@@ -2,7 +2,6 @@
 -- Isolate the review's eleven-catalog installation from unrelated suite fixtures.
 local rows=require("rows")
 local M={}
-M.orphan_receipts=rows.orphan_receipts
 M.global_deadline=rows.global_deadline
 M.position=rows.position
 M.advance=rows.advance

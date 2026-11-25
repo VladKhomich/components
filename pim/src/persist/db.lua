@@ -21,6 +21,15 @@ function M.db_id(): (string?, error?)
     return id, nil
 end
 
+function M.receipt_days(): (integer?, error?)
+    local binding, err = registry.get("kickside.pim.binding:catalog")
+    if err then return nil, failure.coded(err, "internal") end
+    local retention = binding and binding.meta and binding.meta.retention
+    local days = retention and math.tointeger(tonumber(retention.event_days))
+    if not days then return nil, failure.corrupt("catalog event retention is missing") end
+    return days, nil
+end
+
 function M.open(): (sql.DB?, error?)
     local id, err = M.db_id()
     if err or not id then return nil, err end

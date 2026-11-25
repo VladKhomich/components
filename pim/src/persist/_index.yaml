@@ -189,7 +189,7 @@ entries:
       failure: kickside.pim.domain:failure
       attachments: kickside.pim.extensions:plugin_attachments
       release_jobs: kickside.pim.persist:release_jobs
-      receipts: kickside.pim.persist:receipts
+      receipt_repo: kickside.pim.persist:receipt_repo
       schema_cleanup: kickside.pim.persist:schema_cleanup
       merge_rows: kickside.pim.persist:merge_rows
       driver: kickside.pim.persist:fold_driver
@@ -345,18 +345,17 @@ entries:
       lifecycle_enqueue: kickside.core.jobs.persist:lifecycle_enqueue
       consts: kickside.pim.domain:consts
 
-  - name: receipts
+  - name: receipt_repo
     kind: library.lua
-    source: file://receipts.lua
-    modules: [registry]
+    source: file://receipt_repo.lua
     imports:
-      database: kickside.pim.persist:db
-      codec: kickside.pim.persist:codec
       catalog_repo: kickside.pim.persist:catalog_repo
-      values: kickside.pim.domain:values
       clock: kickside.pim.persist:clock
-      types: kickside.pim:types
+      codec: kickside.pim.persist:codec
+      failure: kickside.pim.domain:failure
       persist_types: kickside.pim.persist:types
+      types: kickside.pim:types
+      values: kickside.pim.domain:values
 
   - name: creation_repo
     kind: library.lua

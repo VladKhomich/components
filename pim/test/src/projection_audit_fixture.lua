@@ -6,6 +6,7 @@ M.FoldResult=FoldResult
 local failing=false
 function M.reset(value: boolean) failing=value end
 local function cleanup_error(): error return errors.new({kind=errors.UNAVAILABLE,retryable=true,message="release failed",details={code="release_failed"}}) end
+function M.receipt_days(): (integer, error?) return 90, nil end
 function M.open(): (unknown,error?)
     return {type=function() return "sqlite" end,begin=function() return {commit=function() return true,nil end,rollback=function() return nil,cleanup_error() end},nil end,release=function() return nil,cleanup_error() end},nil
 end

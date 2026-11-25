@@ -4,12 +4,30 @@ local fixture=require("fixture")
 local database = require("database")
 local catalog_repo = require("catalog_repo")
 local pipeline=require("pipeline")
-local receipts=require("receipts")
+local receipt_repo = require("receipt_repo")
 local clock=require("clock")
 local funcs=require("funcs")
 local json=require("json")
 local fs=require("fs")
 local layout=require("layout")
+local function read_receipt(catalog_id, marker)
+    local stored, err = database.with_db(function(ex) return receipt_repo.get(ex, catalog_id, marker) end)
+    if not stored then return nil, nil, err end
+    return stored.receipt, stored.first_seq, nil
+end
+
+local function reserve(catalog_id, marker, hashed, position, at)
+    return database.with_tx("test reservation", function(tx, dialect)
+        return receipt_repo.reserve(tx, catalog_id, marker, hashed, position, at, 90, dialect)
+    end)
+end
+
+local function save_noop(catalog_id, marker, hashed, result, position, at)
+    return database.with_tx("test no-op", function(tx, dialect)
+        return receipt_repo.noop(tx, catalog_id, marker, hashed, result, position, at, 90, dialect)
+    end)
+end
+
 local function define()
     test.describe("round three review",function()
         for _,noop_first in ipairs({true,false}) do
@@ -24,7 +42,7 @@ local function define()
                 append_events=function(_self,r)
                     appended=appended+1
                     assert(database.with_tx("test fold",function(tx)
-                        assert(not receipts.record(tx,h.id,r.events[1].body.receipt,seq+1,clock.now()))
+                        assert(receipt_repo.record(tx, h.id, r.events[1].body.receipt, seq + 1, clock.now(), 90))
                         return true,nil
                     end))
                     seq=seq+1
@@ -33,9 +51,9 @@ local function define()
             local function command(noop,build)
                 return {client=client,thread={id=h.id,kind="test",source="test"},actor="test",deadline_ms=1000,
                     fingerprint={op=noop and "noop" or "effectful"},idempotency={namespace="race",key="key"},
-                    receipt=function(marker) return receipts.get(h.id,marker) end,
-                    reserve=function(marker,hashed,position,at) return receipts.reserve(h.id,marker,hashed,position,at) end,
-                    noop=function(marker,hashed,result,position,at) return receipts.noop(h.id,marker,hashed,result,position,at) end,
+                    receipt=function(marker) return read_receipt(h.id,marker) end,
+                    reserve=function(marker,hashed,position,at) return reserve(h.id,marker,hashed,position,at) end,
+                    noop=function(marker,hashed,result,position,at) return save_noop(h.id,marker,hashed,result,position,at) end,
                     build=build or function(s) return {result={class="unchanged"},events={},as_of=s,catalog_seq=s},nil end}
             end
             local winner
@@ -60,9 +78,9 @@ local function define()
             local function command(noop)
                 return {client=client,thread={id=h.id,kind="test",source="test"},actor="test",deadline_ms=1000,
                     fingerprint={op=noop and "noop" or "effectful"},idempotency={namespace="pending",key="key"},
-                    receipt=function(marker) return receipts.get(h.id,marker) end,
-                    reserve=function(marker,hashed,position,at) return receipts.reserve(h.id,marker,hashed,position,at) end,
-                    noop=function(marker,hashed,result,position,at) return receipts.noop(h.id,marker,hashed,result,position,at) end,
+                    receipt=function(marker) return read_receipt(h.id,marker) end,
+                    reserve=function(marker,hashed,position,at) return reserve(h.id,marker,hashed,position,at) end,
+                    noop=function(marker,hashed,result,position,at) return save_noop(h.id,marker,hashed,result,position,at) end,
                     build=function(s) return {result={class="unchanged"},events=noop and {} or {{type="test",body={}}},as_of=s,catalog_seq=s,expect={head=s}},nil end}
             end
             client.append_events=function(_self,r)
@@ -70,7 +88,7 @@ local function define()
                 test.is_nil(out);test.eq(err:details().code,"idempotency_conflict")
                 if not failed then failed=true;return nil,errors.new({kind=errors.UNAVAILABLE,retryable=true,message="interrupted append"}) end
                 assert(database.with_tx("test fold",function(tx)
-                    assert(not receipts.record(tx,h.id,r.events[1].body.receipt,seq+1,clock.now()));return true,nil
+                    assert(receipt_repo.record(tx, h.id, r.events[1].body.receipt, seq + 1, clock.now(), 90));return true,nil
                 end))
                 seq=seq+1;return {max_seq=seq},nil
             end

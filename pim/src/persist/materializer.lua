@@ -28,7 +28,7 @@ local asset_rows = require("asset_rows")
 local item_index = require("item_index")
 local schema_cleanup = require("schema_cleanup")
 local release_jobs = require("release_jobs")
-local receipts = require("receipts")
+local receipt_repo = require("receipt_repo")
 local proposal_rows = require("proposal_rows")
 local attachments = require("attachments")
 
@@ -461,7 +461,7 @@ end
 
 -- Item recomputation and schema cleanup share row_budget; partial schema cleanup leaves the checkpoint before its event.
 function M.fold(tx: sql.Transaction, dialect: string, catalog_id: string, events: { types.RawEvent }, to_seq: integer,
-    row_budget: integer): (FoldResult?, error?)
+    row_budget: integer, receipt_days: integer): (FoldResult?, error?)
     local catalog, err = catalog_repo.get(tx, catalog_id, dialect)
     if err then return nil, err end
     local applied = catalog and catalog.applied_seq or 0
@@ -580,7 +580,7 @@ function M.fold(tx: sql.Transaction, dialect: string, catalog_id: string, events
             if err then return nil, err end
             first_seq = first_seq - (receipt.event_count :: integer) + 1
         end
-        err = receipts.record(tx, catalog_id, receipt, first_seq, entry.at)
+        _, err = receipt_repo.record(tx, catalog_id, receipt, first_seq, entry.at, receipt_days)
         if err then return nil, err end
     end
     return result, nil

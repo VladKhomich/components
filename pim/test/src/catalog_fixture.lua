@@ -31,7 +31,7 @@ end
 function M.fold(h: fixture.Handle, events: { types.RawEvent }, to_seq: integer, budget: integer): (materializer.FoldResult?, error?)
     local db = assert(database.open())
     local tx = assert(db:begin())
-    local out, err = materializer.fold(tx, db:type(), h.id, events, to_seq, budget)
+    local out, err = materializer.fold(tx, db:type(), h.id, events, to_seq, budget, 90)
     tx:rollback()
     db:release()
     return out, err

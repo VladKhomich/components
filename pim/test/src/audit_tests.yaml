@@ -147,7 +147,7 @@ entries:
       database: app:projection_audit_fixture
       catalog_repo: kickside.pim.persist:catalog_repo
       materializer: app:projection_audit_materializer
-      receipts: kickside.pim.persist:receipts
+      receipt_repo: kickside.pim.persist:receipt_repo
       release_jobs: kickside.pim.persist:release_jobs
       jobs: kickside.core.jobs:jobs
       types: kickside.pim:types
@@ -249,7 +249,7 @@ entries:
       database: kickside.pim.persist:db
       catalog_repo: kickside.pim.persist:catalog_repo
       pipeline: kickside.pim.command:pipeline
-      receipts: kickside.pim.persist:receipts
+      receipt_repo: kickside.pim.persist:receipt_repo
       clock: kickside.pim.persist:clock
       layout: kickside.pim.persist:layout
   - name: r3_creation_store
@@ -335,6 +335,7 @@ entries:
       database: kickside.pim.persist:db
       codec: kickside.pim.persist:codec
       catalog_repo: kickside.pim.persist:catalog_repo
+      receipt_repo: kickside.pim.persist:receipt_repo
       retention_rows: app:r3_retention_rows
       threads: kickside.pim.command:threads
       policy: kickside.pim.domain:policy
@@ -358,6 +359,6 @@ entries:
       database: kickside.pim.persist:db
       catalog_repo: kickside.pim.persist:catalog_repo
       creation_repo: kickside.pim.persist:creation_repo
-      receipts: kickside.pim.persist:receipts
+      receipt_repo: kickside.pim.persist:receipt_repo
       cleanup_rows: kickside.pim.persist:cleanup_rows
       clock: kickside.pim.persist:clock

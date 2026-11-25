@@ -30,7 +30,8 @@ local failure = require("failure")
 local clock = require("clock")
 local release_jobs = require("release_jobs")
 
-local receipts = require("receipts")
+local receipt_repo = require("receipt_repo")
+local logger = require("logger"):named("kickside.pim.command.writer")
 local M = {}
 
 type Build = (persist_types.Executor, types.Catalog, integer, types.Policy) -> (types.Plan?, error?)
@@ -66,6 +67,15 @@ local function run(catalog_id: string, idempotency: types.Idempotency?, fingerpr
     local c, cerr = threads.open()
     if not c then return nil, cerr end
     local actor = actor_id()
+    local function save_receipt(marker: string, hashed: string, position: pipeline.ReceiptPosition, at: string,
+        result: types.JsonObject?): (boolean?, error?)
+        local days, days_err = database.receipt_days()
+        if days_err or not days then return nil, days_err end
+        return database.with_tx("command key reservation", function(tx, dialect)
+            if result then return receipt_repo.noop(tx, catalog_id, marker, hashed, result, position, at, days, dialect) end
+            return receipt_repo.reserve(tx, catalog_id, marker, hashed, position, at, days, dialect)
+        end)
+    end
     local out, err = pipeline.run({
         client = c, actor = actor, deadline_ms = operating.command_deadline_ms, deadline = deadline, fingerprint = fingerprint,
             trace_context = trace_context, idempotency = idempotency,
@@ -79,13 +89,15 @@ local function run(catalog_id: string, idempotency: types.Idempotency?, fingerpr
                 local _, access_err = items.authorize_source(catalog, source, actor)
                 if access_err then return nil, nil, access_err end
             end
-            return receipts.get(catalog_id, marker)
+            local stored, err = database.with_db(function(ex) return receipt_repo.get(ex, catalog_id, marker) end)
+            if err or not stored then return nil, nil, err end
+            return stored.receipt, stored.first_seq, nil
         end,
         reserve = function(marker: string, hashed: string, position: pipeline.ReceiptPosition, at: string)
-            return receipts.reserve(catalog_id, marker, hashed, position, at)
+            return save_receipt(marker, hashed, position, at, nil)
         end,
         noop = function(marker: string, hashed: string, result: types.JsonObject, position: pipeline.ReceiptPosition, at: string)
-            return receipts.noop(catalog_id, marker, hashed, result, position, at)
+            return save_receipt(marker, hashed, position, at, result)
         end,
         thread = { id = catalog_id, kind = consts.PROJECTION_KIND, source = consts.EXTERNAL_SOURCE },
         build = function(last_seq: integer): (pipeline.Attempt?, error?)
@@ -256,11 +268,9 @@ local function run_plan(catalog_id: string, request: types.ReleaseRequest, op: s
     return out :: types.ApplyResult, nil
 end
 
--- The projection has folded the proposal by the time the command returns.
--- Refresh the inbox count before acknowledging the proposal command.
-local function publish_proposal_count(catalog_id: string): error?
+local function publish_proposal_count(catalog_id: string)
     local _, err = funcs.call("kickside.pim.binding:publish_meta", { thread_id = catalog_id, proposal_only = true })
-    return err
+    if err then logger:warn("catalog proposal count refresh failed", { catalog_id = catalog_id, error = tostring(err) }) end
 end
 
 -- propose validates at the command head and records the proposal for review.
@@ -296,8 +306,7 @@ function M.propose(catalog_id: string, request: types.ProposeRequest): (types.Pr
                 events = { { type = EV.PROPOSAL_SUBMITTED, subject = "proposals", body = body } } }, nil
         end, nil, request.source)
     if err or not out then return nil, err end
-    local merr = publish_proposal_count(catalog_id)
-    if merr then return nil, merr end
+    publish_proposal_count(catalog_id)
     local recorded = out :: types.ProposeResult
     return { proposal_id = recorded.proposal_id, status = recorded.status }, nil
 end
@@ -367,8 +376,7 @@ function M.decide(catalog_id: string, request: types.DecideRequest): (types.Deci
             return { result = result, events = events }, nil
         end)
     if err or not out then return nil, err end
-    local merr = publish_proposal_count(catalog_id)
-    if merr then return nil, merr end
+    publish_proposal_count(catalog_id)
     local recorded = out :: types.DecideResult
     return { proposal_id = id, status = recorded.status, result = recorded.result }, nil
 end

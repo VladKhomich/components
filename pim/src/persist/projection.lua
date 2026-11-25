@@ -42,9 +42,11 @@ function M.run(raw: unknown): (Output?, error?)
     end
     local to_seq = type(input.range) == "table" and math.tointeger(input.range.to_seq) or nil
     if not to_seq then return nil, errors.new({ details = { code = "projection_input_invalid" }, kind = errors.INVALID, message = "projection input missing range" }) end
+    local receipt_days, retention_err = database.receipt_days()
+    if retention_err or not receipt_days then return nil, retention_err end
     local lifecycle_job: string?=nil
     local folded,transaction_error=database.with_tx("projection",function(tx: persist_types.Executor,dialect: string): (materializer.FoldResult?,error?)
-    local folded, fold_err = materializer.fold(tx :: sql.Transaction, dialect, catalog_id, input.events or {}, to_seq, consts.LIMITS.fold_rows)
+    local folded, fold_err = materializer.fold(tx :: sql.Transaction, dialect, catalog_id, input.events or {}, to_seq, consts.LIMITS.fold_rows, receipt_days)
     if fold_err or not folded then
         return nil, fold_err
     end

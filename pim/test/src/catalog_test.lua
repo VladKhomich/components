@@ -369,7 +369,7 @@ local function define()
             local tx = assert(db:begin())
             local events = {}
             for _, r in ipairs(rows) do events[#events + 1] = { seq = r.seq, type = r.type, body = r.body } end
-            local out, err = materializer.fold(tx, db:type(), h.id, events, math.tointeger(tonumber(rows[#rows].seq)) :: integer, 20000)
+            local out, err = materializer.fold(tx, db:type(), h.id, events, math.tointeger(tonumber(rows[#rows].seq)) :: integer, 20000, 90)
             test.is_nil(err)
             tx:commit()
             local after = assert(db:query("SELECT product_id, version FROM kickside_pim_product WHERE catalog_id = $1 ORDER BY product_id", { h.id }))

@@ -234,7 +234,7 @@ local function define()
             local original = "SELECT " .. column .. " AS value FROM " .. previous.item_table .. "_item"
             local before_rows = assert(tx:query(original, {}))
             local folded = assert(materializer.fold(tx, db:type(), h.id,
-                { { seq = seq, type = "kickside.pim.events:schema.applied", body = body } }, seq, 20000))
+                { { seq = seq, type = "kickside.pim.events:schema.applied", body = body } }, seq, 20000, 90))
             local after = assert(catalog_repo.get(tx, h.id))
             local after_rows = assert(tx:query(original, {}))
             assert(tx:rollback())

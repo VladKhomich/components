@@ -32,7 +32,7 @@ local function define()
             }
             local db = assert(database.open())
             local tx = assert(db:begin())
-            local out, err = materializer.fold(tx, db:type(), h.id, batch, seq + 1, 1)
+            local out, err = materializer.fold(tx, db:type(), h.id, batch, seq + 1, 1, 90)
             local stopped = assert(catalog_repo.get(tx, h.id)).applied_seq
             local descendants = assert(tx:query("SELECT product_id, updated_seq FROM kickside_pim_product WHERE catalog_id = $1 AND root_id = $2", { h.id, root }))
             local parent = assert(product_repo.get(tx, h.id, root))
@@ -42,7 +42,7 @@ local function define()
                 local lineage = assert(product_repo.lineage(tx, h.id, product))
                 resolved_names[#resolved_names + 1] = resolve.resolve(current.compiled, product, lineage, current.compiled.attributes["core.name"], { locale = "en" }).value
             end
-            local continued, cerr = materializer.fold(tx, db:type(), h.id, batch, seq + 1, 1)
+            local continued, cerr = materializer.fold(tx, db:type(), h.id, batch, seq + 1, 1, 90)
             local final_seq = assert(catalog_repo.get(tx, h.id)).applied_seq
             local after = assert(product_repo.get(tx, h.id, root))
             local final_rows = assert(tx:query("SELECT updated_seq FROM kickside_pim_product WHERE catalog_id = $1 AND root_id = $2", { h.id, root }))
@@ -67,7 +67,7 @@ local function define()
             local db = assert(database.open())
             local tx = assert(db:begin())
             local _, err = materializer.fold(tx, db:type(), "unprojected", { { seq = 1, type = "kickside.pim.events:product.deleted",
-                body = { product_id = "p", actor = "a", at = "2026-01-01T00:00:00Z" } } }, 1, 100)
+                body = { product_id = "p", actor = "a", at = "2026-01-01T00:00:00Z" } } }, 1, 100, 90)
             tx:rollback()
             db:release()
             test.not_nil(err)

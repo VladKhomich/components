@@ -80,16 +80,6 @@ function M.prune_publications(tx: persist_types.Executor, catalog_id: string, be
     return #rows, nil
 end
 
-function M.orphan_receipts(tx:persist_types.Executor,limit:integer): (integer?,boolean?,error?)
-    -- All expired receipts are eligible, regardless of catalog existence.
-    local rows,err=tx:query("SELECT catalog_id,marker FROM kickside_pim_receipt WHERE expires_at<$1 ORDER BY expires_at,catalog_id,marker LIMIT $2",{clock.now(),limit})
-    if err then return nil,nil,err end
-    for _,row in ipairs(rows or {}) do
-        local _,derr=tx:execute("DELETE FROM kickside_pim_receipt WHERE catalog_id=$1 AND marker=$2 AND expires_at<$3",{row.catalog_id,row.marker,clock.now()})
-        if derr then return nil,nil,derr end
-    end
-    return #(rows or {}),#(rows or {})==limit,nil
-end
 function M.global_deadline(db:persist_types.Executor,pending_days:integer): (integer?,error?)
     local earliest:integer?=nil
     for _,class in ipairs({{name="kickside_pim_creation",column="reserved_at",days=pending_days},{name="kickside_pim_receipt",column="expires_at",days=0}}) do

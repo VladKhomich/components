@@ -50,6 +50,7 @@ entries:
       database: kickside.pim.persist:db
       codec: kickside.pim.persist:codec
       catalog_repo: kickside.pim.persist:catalog_repo
+      receipt_repo: kickside.pim.persist:receipt_repo
       retention_rows: kickside.pim.persist:retention_rows
       threads: app:retirement_ambiguous_threads
       policy: kickside.pim.domain:policy

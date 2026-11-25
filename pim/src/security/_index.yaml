@@ -260,7 +260,7 @@ entries:
         - kickside.pim.persist:types
         - kickside.pim.jobs:owner
         - kickside.pim.persist:creation_repo
-        - kickside.pim.persist:receipts
+        - kickside.pim.persist:receipt_repo
         - kickside.pim.persist:catalog_repo
         - kickside.pim.persist:product_repo
         - kickside.pim.persist:term_repo

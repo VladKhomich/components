@@ -22,7 +22,7 @@ local function define()
             local replay = fixture.catalog({ bare = true }).id
             local db = assert(database.open())
             local tx = assert(db:begin())
-            local out, err = materializer.fold(tx, db:type(), replay, events, events[#events].seq, 20000)
+            local out, err = materializer.fold(tx, db:type(), replay, events, events[#events].seq, 20000, 90)
             local count = tonumber(assert(tx:query("SELECT COUNT(*) AS n FROM kickside_pim_attribute_usage WHERE catalog_id = $1", { replay }))[1].n)
             tx:rollback()
             db:release()
@@ -69,7 +69,7 @@ local function define()
             local complete = false
             for i = 1, 30 do
                 local tx = assert(db:begin())
-                local result, err = materializer.fold(tx, db:type(), h.id, { event }, seq, 2)
+                local result, err = materializer.fold(tx, db:type(), h.id, { event }, seq, 2, 90)
                 test.is_nil(err, tostring(err))
                 if result.last_seq == seq then
                     local applied = assert(catalog_repo.get(tx, h.id))

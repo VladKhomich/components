@@ -98,10 +98,10 @@ entries:
     meta:
       comment: The single PIM write path - head-checked appends with projection catch-up.
     source: file://writer.lua
-    modules: [security, uuid, funcs]
+    modules: [security, uuid, funcs, logger]
     imports:
       policy: kickside.pim.domain:policy
-      receipts: kickside.pim.persist:receipts
+      receipt_repo: kickside.pim.persist:receipt_repo
       release_jobs: kickside.pim.persist:release_jobs
       clock: kickside.pim.persist:clock
       failure: kickside.pim.domain:failure

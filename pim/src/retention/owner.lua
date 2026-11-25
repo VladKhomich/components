@@ -7,6 +7,7 @@ local history = require("history")
 local database = require("database")
 local codec = require("codec")
 local catalog_repo = require("catalog_repo")
+local receipt_repo = require("receipt_repo")
 local retention_rows = require("retention_rows")
 local threads = require("threads")
 local policy = require("policy")
@@ -202,13 +203,11 @@ function M.run(_input:unknown): Result
     local global_share=math.min(50,BATCH//4)
     local reclaimed, reclaim_err = owner.reclaim_creations(global_share, base.pending_creation_days)
     if reclaim_err or not reclaimed then return { success = false, error = reclaim_err } end
-    local expire_more=false
-    local expired,expire_err=database.with_tx("global receipt expiry",function(tx:persist_types.Executor,_dialect:string): (integer?,error?)
-        local n,more,err=retention_rows.orphan_receipts(tx,global_share)
-        expire_more=more
-        return n,err
+    local expired, expire_err = database.with_tx("global receipt expiry", function(tx)
+        return receipt_repo.expire_orphans(tx, global_share)
     end)
     if expire_err or not expired then return {success=false,error=expire_err} end
+    local expire_more = expired == global_share
     local db,err=database.open()
     if not db then return {success=false,error=err} end
     local global_deadline,gerr=retention_rows.global_deadline(db,base.pending_creation_days)
