@@ -6,7 +6,7 @@ SHELL := bash
 .SHELLFLAGS := -o pipefail -ec
 WIPPY_ARGS ?=
 
-.PHONY: setup lockrefresh lint typecheck strict check check-module test test-pg pack verify release-check
+.PHONY: setup lockrefresh lint typecheck strict check check-module structure test test-pg pack verify release-check
 setup:
 	$(WIPPY) install
 	cd test && $(WIPPY) install
@@ -23,6 +23,8 @@ check-module:
 	node scripts/generate-contracts.mjs --check
 	python3 -B scripts/test-pim-plans.py
 	WIPPY="$(WIPPY)" node scripts/check-module.mjs
+structure:
+	node scripts/check-module.mjs --structure-only
 test:
 	cd test && WIPPY="$(WIPPY)" ./run.sh $(WIPPY_ARGS)
 test-pg:

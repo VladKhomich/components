@@ -525,6 +525,11 @@ jobs:
         path: providers
         token: ${{ secrets.SOURCE_READ_TOKEN || github.token }}
         persist-credentials: false
+    - name: Report PIM structure findings
+      if: ${{ matrix.module == 'pim' && matrix.engine == 'sqlite' }}
+      run: |
+        python3 -B scripts/test_check_structure.py
+        make -C pim structure
     - name: Build, lint and Lua module tests
       env:
         PGPORT: '5433'

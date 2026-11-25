@@ -1,11 +1,27 @@
 // SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 import { checkDependencies, checkEndpoints, parseYamlDocuments, run } from './module-rules.mjs'
+import { spawnSync } from 'node:child_process'
 import { access, readFile, readdir, stat } from 'node:fs/promises'
 import { dirname, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 let failed = false
+
+function checkStructure() {
+  const checker = resolve(root, '../scripts/check_structure.py')
+  const peer = resolve(root, '../pim-admin')
+  const args = ['-B', checker, root, '--greenfield', 'pim', '--peer', peer]
+  console.log('PIM structure check (report only)')
+  const { error, status, signal } = spawnSync('python3', args, { stdio: 'inherit' })
+  if (error) throw error
+  if (status !== 0 && status !== 1) {
+    throw new Error(`PIM structure checker failed (${signal || status})`)
+  }
+}
+
+checkStructure()
+if (process.argv[2] === '--structure-only') process.exit(0)
 
 function report(message) {
   console.error(`check-module: ${message}`)
