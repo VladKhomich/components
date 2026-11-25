@@ -4,6 +4,21 @@ local contract = require("contract")
 local security = require("security")
 local error_envelope = require("error_envelope")
 local M = {}
+
+local CODE_BY_KIND: { [string]: string } = {
+    [errors.INVALID] = "invalid_request",
+    [errors.PERMISSION_DENIED] = "permission_denied",
+    [errors.NOT_FOUND] = "not_found",
+    [errors.CONFLICT] = "conflict",
+    [errors.ALREADY_EXISTS] = "already_exists",
+    [errors.UNAVAILABLE] = "unavailable",
+    [errors.RATE_LIMITED] = "rate_limited",
+    [errors.TIMEOUT] = "timeout",
+    [errors.CANCELED] = "canceled",
+    [errors.INTERNAL] = "internal",
+    [errors.UNKNOWN] = "unknown",
+}
+
 type Input = { [string]: unknown }
 type Catalog = { [string]: ((Catalog, Input) -> (unknown, error?))? }
 M.Catalog = Catalog
@@ -31,8 +46,7 @@ function M.call(method: string, input: Input): (unknown, error?)
     if details and type(details.code) == "string" and details.code ~= "" then
         return result, method_err
     end
-    local kind = method_err:kind()
-    local code = kind == errors.INVALID and "invalid_request" or kind:lower()
+    local code = CODE_BY_KIND[method_err:kind()] or "unknown"
     return result, error_envelope.wrap(method_err, "catalog " .. method, { code = code })
 end
 return M
