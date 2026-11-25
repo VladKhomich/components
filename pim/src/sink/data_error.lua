@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- Data boundaries retain native classification beside their DataError fields.
-local failure = require("failure")
 local M = {}
 type Code = "auth_expired" | "rate_limited" | "invalid_config" | "invalid_request" | "not_found" | "conflict"
     | "permission_denied" | "provider_unavailable" | "provider_error" | "cursor_expired" | "history_unavailable"
@@ -26,8 +25,8 @@ end
 function M.failure(err: error, override: CodeOverride?, scope: string?): Failure
     local kind = err:kind()
     local code = boundary_code(kind, override)
-    err = failure.coded(err, code)
     local details = (err:details() or {}) :: NativeDetails
+    if type(details.code) ~= "string" or details.code == "" then details.code = code end
     details.kind, details.retryable = kind, err:retryable()
     return { success = false, error = { code = code, message = err:message(), retriable = err:retryable() == true, scope = scope or "item",
         details = details } }

@@ -6,13 +6,10 @@
 local writable_sink = require("writable_sink")
 local registry = require("registry")
 local json = require("json")
-local shape = require("shape")
-local writer = require("writer")
-local requests = require("requests")
+local catalog_client = require("catalog_client")
 local types = require("types")
 
 local data_error = require("data_error")
-local failure = require("failure")
 
 local M = {}
 
@@ -52,21 +49,21 @@ function M.write(req: Request): Result
     local origin, origin_fail = writable_sink.origin(req)
     if not origin then
         local reported = origin_fail :: { error: { message: string, code: string } }
-        return data_error.failure(failure.invalid(reported.error.message, { code = reported.error.code }))
+        return data_error.failure(errors.new({ kind = errors.INVALID, message = reported.error.message,
+            retryable = false, details = { code = reported.error.code } }))
     end
     local config: Config = req.config or {}
     local catalog_id = writable_sink.trim(config.catalog_id)
     if catalog_id == "" then return fail("config.catalog_id is required", "invalid_config") end
     if req.sink_op ~= "upsert" then return fail("unsupported sink_op " .. tostring(req.sink_op)) end
     local input: Input = req.input or {}
-    local port, lerr = registry.get("kickside.pim.sink:products_port")
-    if lerr then return data_error.failure(lerr) end
+    local port, lookup_err = registry.get("kickside.pim.sink:products_port")
+    if lookup_err then return data_error.failure(lookup_err) end
     if not port then return fail("products port unavailable", "contract_unavailable", true) end
-    local schema, serr = json.decode(port.data.input_schema :: string)
-    if serr then return data_error.failure(serr) end
-    local invalid_input = shape.check(shape.tolerant(schema :: types.JsonObject), input, "sink input")
-    if invalid_input then return data_error.failure(invalid_input, "invalid_request") end
-    if input.sku ~= nil and type(input.sku) ~= "string" then return fail("input.sku must be a string", "invalid_request") end
+    local schema, schema_err = json.decode(port.data.input_schema :: string)
+    if schema_err then return data_error.failure(schema_err) end
+    local valid, validation_err = json.validate(schema, input)
+    if not valid then return fail("sink input is malformed: " .. tostring(validation_err)) end
     local sku = writable_sink.trim(input.sku)
     if sku == "" then return fail("input.sku is required") end
     local key = writable_sink.trim(req.idempotency_key)
@@ -74,12 +71,12 @@ function M.write(req: Request): Result
     local item: types.ApplyItem = { product = { sku = sku }, upsert = true, seq = input.seq, set = input.set, clear = input.clear,
         unset = input.unset, status = input.status,
         create = { family = input.family, parent = input.parent_sku and { sku = input.parent_sku } or nil } }
-    local request: types.ApplyRequest = { items = { item }, source = config.source, origin = { type = "automation", id = origin },
+    local request: types.ApplyRequest & { catalog_id: string } = {
+        catalog_id = catalog_id, items = { item }, source = config.source, origin = { type = "automation", id = origin },
         idempotency = { namespace = "sink", key = origin .. SEP .. "upsert" .. SEP .. key }, trace_context = req.trace_context }
-    local perr = requests.parse("apply", request)
-    if perr then return data_error.failure(perr, "invalid_request") end
-    local out, err = writer.apply(catalog_id, request)
+    local result, err = catalog_client.call("apply", request)
     if err then return data_error.write(err) end
+    local out = result :: types.ApplyResult?
     if not out then return fail("apply returned no result", "contract_unavailable", true) end
     local o = out.outcomes[1]
     if o.outcome == "created" then return { success = true, result = "created", dest_ref = { product_id = o.product_id } } end

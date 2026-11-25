@@ -177,4 +177,26 @@ M.list_releases = with_catalog("list_releases", function(id: string, input: unkn
     return release_reads.releases(id, input :: types.ReleasesRequest)
 end)
 
+function M.update(input: unknown): (types.UpdateResult?, error?)
+    local ui_app = require("ui_app")
+    local err = requests.parse("update", input)
+    if err then return nil, err end
+    local request = input :: types.UpdateRequest
+    local id, resolve_err = locate.resolve(request.catalog_id)
+    if resolve_err or not id then return nil, resolve_err end
+    return ui_app.update(id, request.ui_app)
+end
+
+function M.adopt_asset(input: unknown): (types.JsonObject?, error?)
+    local assets = require("assets")
+    local invalid = requests.parse("adopt_asset", input)
+    if invalid then return nil, invalid end
+    local request = input :: { catalog_id: string?, upload_id: string }
+    local catalog_id, locate_err = locate.resolve(request.catalog_id)
+    if locate_err or not catalog_id then return nil, locate_err end
+    local version, err = assets.adopt(catalog_id, request.upload_id)
+    if err or not version then return nil, err end
+    return requests.output("adopt_asset", { asset = { ref = { "asset", version } } })
+end
+
 return M

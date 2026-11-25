@@ -1823,11 +1823,11 @@ ordered changes and merges bounded pages in the feed's `(updated_seq, product_id
 
 | Surface | Kind | Contract |
 |---|---|---|
-| `kickside.pim.source:products` | `kickside.data:pullable` | live, trashed and tombstoned products in `(updated_seq, product_id)` order up to `applied_seq` (while `rebuilding`, up to the rebuilding generation's `schema.applied` seq − 1, so rows the rebuild stamps with that seq are never skipped); `op` upsert (live) or delete (trashed, purged); `item_key` = product id; `dedup_key` = `product_id:updated_seq`; `source_version` = 20-digit zero-padded `updated_seq`; payload: sku, family, parent, level, status, version, resolved values per served context; `source_gap` below the tombstone floor; config `{ catalog_id, families?, aspects? }` |
-| `kickside.pim.source:publications` | `kickside.data:pullable` | per channel, `(seq, product_id)` order and cursor; upsert = published release snapshot, delete = withdrawal; `item_key` = product id, `dedup_key` = `channel:product_id:seq`, `source_version` = 20-digit zero-padded `seq` |
-| `kickside.pim.source:proposals` | `kickside.data:pullable` | pending proposals in `(created_at, proposal_id)` order with the same tuple as the resumable cursor, for inbox routing (§11); `item_key`, `dedup_key` and `source_version` = proposal id, `occurred_at` = `created_at` |
+| `kickside.pim.sink:products_feed` | `kickside.data:pullable` | live, trashed and tombstoned products in `(updated_seq, product_id)` order up to `applied_seq` (while `rebuilding`, up to the rebuilding generation's `schema.applied` seq − 1, so rows the rebuild stamps with that seq are never skipped); `op` upsert (live) or delete (trashed, purged); `item_key` = product id; `dedup_key` = `product_id:updated_seq`; `source_version` = 20-digit zero-padded `updated_seq`; payload: sku, family, parent, level, status, version, resolved values per served context; `source_gap` below the tombstone floor; config `{ catalog_id, families?, aspects? }` |
+| `kickside.pim.sink:publications` | `kickside.data:pullable` | per channel, `(seq, product_id)` order and cursor; upsert = published release snapshot, delete = withdrawal; `item_key` = product id, `dedup_key` = `channel:product_id:seq`, `source_version` = 20-digit zero-padded `seq` |
+| `kickside.pim.sink:proposals` | `kickside.data:pullable` | pending proposals in `(created_at, proposal_id)` order with the same tuple as the resumable cursor, for inbox routing (§11); `item_key`, `dedup_key` and `source_version` = proposal id, `occurred_at` = `created_at` |
 | `kickside.pim.flow.sink:products` | `kickside.data:writable` | `upsert` items as a registered source; idempotency `sink/(origin, sink_op, key)` |
-| collection ports | `kickside.automation.port` | standalone `kickside.pim.source:products_port`, `publications_port` and `proposals_port` bind their corresponding pullables |
+| collection ports | `kickside.automation.port` | standalone `kickside.pim.sink:products_feed_port`, `publications_port` and `proposals_port` bind their corresponding pullables |
 | event ports | `kickside.automation.port` | one per event type; wake-ups, not state |
 | Blocks | `kickside.block` (`kickside.pim.blocks`) | `get_product`, `query_products`, `apply`, `release`: one function Block per composed contract method; config `catalog_id` through the catalog picker, input = the method's request without it, run as the Flow's caller. The Wait for PIM product Block also configures its timeout. |
 | Agent tools | `agent.trait` `kickside.pim.traits:pim_readonly` | `PIMCatalogs` → `list`, `PIMSchemaGet` → `get_schema`, `PIMSchemaOptions` → `schema_options`, `PIMTerms` → `list_terms`, `PIMQuery` → `query`, `PIMGet` → `get`, `PIMExplain` → `explain`, `PIMHistory` → `list_history`, `PIMLinks` → `list_links`, `PIMProposals` → `list_proposals`, `PIMReleases` → `list_releases`, `PIMReleaseGet` → `get_release`, `PIMModelReleaseGet` → `get_model_release`, `PIMWaitForProduct` → `wait_for_product`, `PIMPublications` → `list_publications`, `PIMChanges` → `list_changes` |
@@ -1925,7 +1925,7 @@ PIMDecide also reports the decision status and any application result. In a
 PIMRelease outcome, `queued` means work is pending and supplies `request_id`
 and `job_id` for tracking.
 
-- Contract `kickside.pim:catalog` (binding `kickside.pim.service:catalog`):
+- Contract `kickside.pim:catalog` (binding `kickside.pim.binding:catalog_service`):
   `create`, `list`, `get_schema`, `plan_schema`, `apply_schema`, `get`,
   `query`, `explain`, `list_history`, `list_links`, `list_changes`, `list_publications`,
   `get_release`, `list_releases`, `apply`, `propose`, `decide`, `list_proposals`,

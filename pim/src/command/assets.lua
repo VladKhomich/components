@@ -5,18 +5,13 @@ local clock = require("clock")
 local writer = require("writer")
 local component = require("component")
 local asset_rows = require("asset_rows")
-local locate = require("locate")
-local requests = require("requests")
 local failure = require("failure")
 local store = require("store")
 local types = require("types")
 
-local function run(input: unknown): (types.JsonObject?, error?)
-    local invalid = requests.parse("adopt_asset", input)
-    if invalid then return nil, invalid end
-    local request = input :: {catalog_id: string?, upload_id: string}
-    local catalog_id, locate_err = locate.resolve(request.catalog_id)
-    if locate_err or not catalog_id then return nil, locate_err end
+local M = {}
+
+function M.adopt(catalog_id: string, upload_id: string): (string?, error?)
     local _, access_err = component.validate_access(catalog_id, component.ACCESS.WRITE)
     if access_err then return nil, access_err end
     local version = uuid.v7()
@@ -29,7 +24,7 @@ local function run(input: unknown): (types.JsonObject?, error?)
     end)
     if pending_err or not pending then return nil, pending_err end
     local asset, adopt_err = funcs.call("kickside.uploads:adopt_component_upload",
-        { component_id = catalog_id, version_id = version, upload_id = request.upload_id, lease_until = lease })
+        { component_id = catalog_id, version_id = version, upload_id = upload_id, lease_until = lease })
     if adopt_err then return nil, adopt_err end
     if not asset then return nil, failure.corrupt("asset adoption returned no version") end
     local _, finish_err = store.transaction("finish catalog asset", function(tx: types.Executor, _dialect: string)
@@ -38,7 +33,7 @@ local function run(input: unknown): (types.JsonObject?, error?)
         return true, nil
     end)
     if finish_err then return nil, finish_err end
-    return requests.output("adopt_asset", { asset = {ref = {"asset", version}} })
+    return version, nil
 end
 
-return {run = run}
+return M

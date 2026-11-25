@@ -17,7 +17,7 @@ entries:
 
   - name: item_output_publish
     kind: security.policy
-    meta: { private: true, service_only: true, comment: "Apply, proposal decisions, the sink and import publish product and term changes." }
+    meta: { private: true, service_only: true, comment: "Apply, proposal decisions and import publish product and term changes." }
     policy:
       resources:
         - kickside.pim.events:product.created

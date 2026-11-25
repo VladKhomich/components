@@ -194,12 +194,6 @@ entries:
       failure: kickside.pim:failure
       types: kickside.pim:types
 
-  - name: data_error
-    kind: library.lua
-    source: file://data_error.lua
-    imports:
-      failure: kickside.pim:failure
-
   - name: client
     kind: library.lua
     source: file://client.lua

@@ -93,7 +93,7 @@ local function define()
                 { sku = 5 },
             } :: { Map }) do
                 local out = write(h.call, "k-shape", input)
-                test.eq(out.success, false)
+                test.eq(out.success, false, json.encode(input))
                 test.eq(code(out), "invalid_request")
             end
         end)

@@ -245,7 +245,7 @@ local function define()
             local binding = assert(registry.get("kickside.pim.binding:catalog_service"))
             local methods = binding.data.contracts[1].methods
             for _, name in ipairs(METHODS) do
-                test.eq(methods[name], "kickside.pim.service:" .. name)
+                test.eq(methods[name], "kickside.pim.binding:" .. name)
                 local fn = assert(registry.get(methods[name]))
                 test.eq(fn.kind, "function.lua")
             end

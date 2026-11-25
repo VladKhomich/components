@@ -99,38 +99,38 @@ entries:
       - contract: kickside.pim:catalog
         default: true
         methods:
-          create: kickside.pim.service:create
-          list: kickside.pim.service:list
-          get_catalog: kickside.pim.service:get_catalog
-          get_schema: kickside.pim.service:get_schema
-          policy_defaults: kickside.pim.service:policy_defaults
-          update: kickside.pim.service:update
-          configure_plugin: kickside.pim.service:configure_plugin
-          plugin_feed: kickside.pim.service:plugin_feed
-          plugin_context: kickside.pim.service:plugin_context
-          plan_schema: kickside.pim.service:plan_schema
-          apply_schema: kickside.pim.service:apply_schema
-          get: kickside.pim.service:get
-          query: kickside.pim.service:query
-          list_history: kickside.pim.service:list_history
-          adopt_asset: kickside.pim.service:adopt_asset
-          apply: kickside.pim.service:apply
-          propose: kickside.pim.service:propose
-          decide: kickside.pim.service:decide
-          list_proposals: kickside.pim.service:list_proposals
-          release: kickside.pim.service:release
-          withdraw: kickside.pim.service:withdraw
-          rebuild: kickside.pim.service:rebuild
-          list_links: kickside.pim.service:list_links
-          explain: kickside.pim.service:explain
-          list_changes: kickside.pim.service:list_changes
-          list_publications: kickside.pim.service:list_publications
-          get_release: kickside.pim.service:get_release
-          get_model_release: kickside.pim.service:get_model_release
-          wait_for_product: kickside.pim.service:wait_for_product
-          list_releases: kickside.pim.service:list_releases
-          list_terms: kickside.pim.service:list_terms
-          schema_options: kickside.pim.service:schema_options
+          create: kickside.pim.binding:create
+          list: kickside.pim.binding:list
+          get_catalog: kickside.pim.binding:get_catalog
+          get_schema: kickside.pim.binding:get_schema
+          policy_defaults: kickside.pim.binding:policy_defaults
+          update: kickside.pim.binding:update
+          configure_plugin: kickside.pim.binding:configure_plugin
+          plugin_feed: kickside.pim.binding:plugin_feed
+          plugin_context: kickside.pim.binding:plugin_context
+          plan_schema: kickside.pim.binding:plan_schema
+          apply_schema: kickside.pim.binding:apply_schema
+          get: kickside.pim.binding:get
+          query: kickside.pim.binding:query
+          list_history: kickside.pim.binding:list_history
+          adopt_asset: kickside.pim.binding:adopt_asset
+          apply: kickside.pim.binding:apply
+          propose: kickside.pim.binding:propose
+          decide: kickside.pim.binding:decide
+          list_proposals: kickside.pim.binding:list_proposals
+          release: kickside.pim.binding:release
+          withdraw: kickside.pim.binding:withdraw
+          rebuild: kickside.pim.binding:rebuild
+          list_links: kickside.pim.binding:list_links
+          explain: kickside.pim.binding:explain
+          list_changes: kickside.pim.binding:list_changes
+          list_publications: kickside.pim.binding:list_publications
+          get_release: kickside.pim.binding:get_release
+          get_model_release: kickside.pim.binding:get_model_release
+          wait_for_product: kickside.pim.binding:wait_for_product
+          list_releases: kickside.pim.binding:list_releases
+          list_terms: kickside.pim.binding:list_terms
+          schema_options: kickside.pim.binding:schema_options
 
   - name: access
     kind: library.lua
@@ -140,3 +140,280 @@ entries:
       failure: kickside.pim:failure
       component: kickside.component:component
       execution_identity: kickside.execution:execution_identity
+
+  - name: adopt_asset
+    kind: function.lua
+    source: file://catalog.lua
+    method: adopt_asset
+    security:
+      policies: [kickside.pim.security:upload_adopt_call, kickside.pim.security:upload_adopt, kickside.pim.security:asset_reserve_publish]
+    imports: &catalog_imports
+      writer: kickside.pim.command:writer
+      reader: kickside.pim.read:reader
+      create: kickside.pim.command:create
+      locate: kickside.pim.read:locate
+      types: kickside.pim:types
+      feeds: kickside.pim.read:feeds
+      release_reads: kickside.pim.read:releases
+      wait: kickside.pim.read:wait
+      requests: kickside.pim:requests
+      plugin_feed: kickside.pim.extensions:plugin_feed
+      assets: kickside.pim.command:assets
+      ui_app: kickside.pim.command:ui_app
+
+  - name: create
+    kind: function.lua
+    meta: { comment: "kickside.pim:catalog create." }
+    source: file://catalog.lua
+    method: create
+    security:
+      groups: [kickside.pim.security:manifest_reader]
+      policies:
+        - kickside.pim.security:schema_output_publish
+        - kickside.pim.security:catalog_public_meta
+    imports: *catalog_imports
+
+  - name: update
+    kind: function.lua
+    meta: { comment: "kickside.pim:catalog update." }
+    source: file://catalog.lua
+    method: update
+    security:
+      policies:
+        - kickside.pim.security:catalog_public_meta
+    imports: *catalog_imports
+
+  - name: list
+    kind: function.lua
+    meta: { comment: "kickside.pim:catalog list." }
+    source: file://catalog.lua
+    method: list
+    imports: *catalog_imports
+
+  - name: get_catalog
+    kind: function.lua
+    meta: { comment: "kickside.pim:catalog get_catalog." }
+    source: file://catalog.lua
+    method: get_catalog
+    imports: *catalog_imports
+
+  - name: get_schema
+    kind: function.lua
+    security:
+      groups: [kickside.pim.security:manifest_reader]
+    meta: { comment: "kickside.pim:catalog get_schema." }
+    source: file://catalog.lua
+    method: get_schema
+    imports: *catalog_imports
+
+  - name: policy_defaults
+    kind: function.lua
+    meta: { comment: "kickside.pim:catalog policy_defaults." }
+    source: file://catalog.lua
+    method: policy_defaults
+    imports: *catalog_imports
+
+  - name: plan_schema
+    kind: function.lua
+    security:
+      groups: [kickside.pim.security:manifest_reader]
+    meta: { comment: "kickside.pim:catalog plan_schema." }
+    source: file://catalog.lua
+    method: plan_schema
+    imports: *catalog_imports
+
+  - name: apply_schema
+    kind: function.lua
+    meta: { comment: "kickside.pim:catalog apply_schema." }
+    source: file://catalog.lua
+    method: apply_schema
+    security:
+      groups: [kickside.pim.security:manifest_reader]
+      policies:
+        - kickside.pim.security:schema_output_publish
+    imports: *catalog_imports
+
+  - name: get
+    kind: function.lua
+    meta: { comment: "kickside.pim:catalog get." }
+    source: file://catalog.lua
+    method: get
+    imports: *catalog_imports
+
+  - name: query
+    kind: function.lua
+    meta: { comment: "kickside.pim:catalog query." }
+    source: file://catalog.lua
+    method: query
+    imports: *catalog_imports
+
+  - name: list_history
+    kind: function.lua
+    meta: { comment: "kickside.pim:catalog list_history." }
+    source: file://catalog.lua
+    method: list_history
+    imports: *catalog_imports
+
+  - name: apply
+    kind: function.lua
+    meta: { comment: "kickside.pim:catalog apply." }
+    source: file://catalog.lua
+    method: apply
+    security:
+      policies:
+        - kickside.pim.security:item_output_publish
+    imports: *catalog_imports
+
+  - name: propose
+    kind: function.lua
+    meta: { comment: "kickside.pim:catalog propose." }
+    source: file://catalog.lua
+    method: propose
+    security:
+      policies: [kickside.pim.security:proposal_submit_publish]
+    imports: *catalog_imports
+
+  - name: decide
+    kind: function.lua
+    meta: { comment: "kickside.pim:catalog decide." }
+    source: file://catalog.lua
+    method: decide
+    security:
+      policies:
+        - kickside.pim.security:item_output_publish
+        - kickside.pim.security:proposal_decide_publish
+    imports: *catalog_imports
+
+  - name: list_proposals
+    kind: function.lua
+    meta: { comment: "kickside.pim:catalog list_proposals." }
+    source: file://catalog.lua
+    method: list_proposals
+    imports: *catalog_imports
+
+  - name: release
+    kind: function.lua
+    meta: { comment: "kickside.pim:catalog release." }
+    source: file://catalog.lua
+    method: release
+    security:
+      policies:
+        - kickside.pim.security:release_output_publish
+    imports: *catalog_imports
+
+  - name: withdraw
+    kind: function.lua
+    meta: { comment: "kickside.pim:catalog withdraw." }
+    source: file://catalog.lua
+    method: withdraw
+    security:
+      policies:
+        - kickside.pim.security:withdraw_output_publish
+    imports: *catalog_imports
+
+  - name: rebuild
+    kind: function.lua
+    meta: { comment: "kickside.pim:catalog rebuild." }
+    source: file://catalog.lua
+    method: rebuild
+    imports: *catalog_imports
+
+  - name: list_links
+    kind: function.lua
+    meta: { comment: "kickside.pim:catalog list_links." }
+    source: file://catalog.lua
+    method: list_links
+    imports: *catalog_imports
+
+  - name: explain
+    kind: function.lua
+    meta: { comment: "kickside.pim:catalog explain." }
+    source: file://catalog.lua
+    method: explain
+    imports: *catalog_imports
+
+  - name: list_changes
+    kind: function.lua
+    meta: { comment: "kickside.pim:catalog list_changes." }
+    source: file://catalog.lua
+    method: list_changes
+    imports: *catalog_imports
+
+  - name: list_publications
+    kind: function.lua
+    meta: { comment: "kickside.pim:catalog list_publications." }
+    source: file://catalog.lua
+    method: list_publications
+    imports: *catalog_imports
+
+  - name: get_release
+    kind: function.lua
+    meta: { comment: "kickside.pim:catalog get_release." }
+    source: file://catalog.lua
+    method: get_release
+    imports: *catalog_imports
+
+  - name: get_model_release
+    kind: function.lua
+    meta: { comment: "kickside.pim:catalog get_model_release." }
+    source: file://catalog.lua
+    method: get_model_release
+    imports: *catalog_imports
+
+  - name: wait_for_product
+    kind: function.lua
+    meta: { comment: "kickside.pim:catalog wait_for_product." }
+    source: file://catalog.lua
+    method: wait_for_product
+    imports: *catalog_imports
+
+  - name: list_terms
+    kind: function.lua
+    meta: { comment: "kickside.pim:catalog list_terms." }
+    source: file://catalog.lua
+    method: list_terms
+    imports: *catalog_imports
+
+  - name: schema_options
+    kind: function.lua
+    security:
+      groups: [kickside.pim.security:manifest_reader]
+    meta: { comment: "kickside.pim:catalog schema_options." }
+    source: file://catalog.lua
+    method: schema_options
+    imports: *catalog_imports
+
+  - name: list_releases
+    kind: function.lua
+    meta: { comment: "kickside.pim:catalog list_releases." }
+    source: file://catalog.lua
+    method: list_releases
+    imports: *catalog_imports
+  - name: configure_plugin
+    kind: function.lua
+    meta: { comment: "kickside.pim:catalog configure_plugin." }
+    source: file://catalog.lua
+    method: configure_plugin
+    security:
+      groups: [kickside.pim.security:manifest_reader]
+      policies:
+        - kickside.pim.security:schema_output_publish
+    imports: *catalog_imports
+
+  - name: plugin_context
+    kind: function.lua
+    meta: { comment: "kickside.pim:catalog plugin_context." }
+    source: file://catalog.lua
+    method: plugin_context
+    security:
+      groups: [kickside.pim.security:manifest_reader]
+    imports: *catalog_imports
+
+  - name: plugin_feed
+    kind: function.lua
+    meta: { comment: "kickside.pim:catalog plugin_feed." }
+    source: file://catalog.lua
+    method: plugin_feed
+    security:
+      groups: [kickside.pim.security:manifest_reader]
+    imports: *catalog_imports

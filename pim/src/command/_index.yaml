@@ -227,3 +227,16 @@ entries:
       merge_rows: kickside.pim.persist:merge_rows
       execution_identity: kickside.execution:execution_identity
       resolve: kickside.pim.domain:resolve
+
+  - name: assets
+    kind: library.lua
+    source: file://assets.lua
+    modules: [funcs, uuid]
+    imports:
+      component: kickside.component:component
+      clock: kickside.pim:clock
+      writer: kickside.pim.command:writer
+      asset_rows: kickside.pim.persist:asset_rows
+      failure: kickside.pim:failure
+      store: kickside.pim.persist:store
+      types: kickside.pim:types

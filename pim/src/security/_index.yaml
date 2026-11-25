@@ -93,9 +93,9 @@ entries:
         - kickside.pim.ports:product_withdrawn
         - kickside.pim.ports:proposal_submitted
         - kickside.pim.ports:proposal_decided
-        - kickside.pim.source:publications_port
-        - kickside.pim.source:products_port
-        - kickside.pim.source:proposals_port
+        - kickside.pim.sink:publications_port
+        - kickside.pim.sink:products_feed_port
+        - kickside.pim.sink:proposals_port
         - kickside.pim.sink:products_port
         - kickside.pim.blocks:get_product
         - kickside.pim.blocks:query_products
@@ -129,7 +129,7 @@ entries:
         - kickside.pim:requests
         - kickside.pim:types
         - kickside.pim:consts
-        - kickside.pim:data_error
+        - kickside.pim.sink:data_error
         - kickside.pim:client
         - kickside.pim:failure
         - kickside.pim:clock
@@ -222,6 +222,7 @@ entries:
         - kickside.pim.command:item_state
         - kickside.pim.command:item_patch
         - kickside.pim.command:writer
+        - kickside.pim.command:assets
         - kickside.pim.command:releases
         - kickside.pim.command:proposals
         - kickside.pim.command:create
@@ -341,38 +342,38 @@ entries:
         - kickside.pim.security:user_security_scope
         - kickside.pim.security:tool_access
         - kickside.pim.security:plugin_defer
-        - kickside.pim.service:create
-        - kickside.pim.service:update
-        - kickside.pim.service:list
-        - kickside.pim.service:get_catalog
-        - kickside.pim.service:get_schema
-        - kickside.pim.service:policy_defaults
-        - kickside.pim.service:plan_schema
-        - kickside.pim.service:apply_schema
-        - kickside.pim.service:get
-        - kickside.pim.service:query
-        - kickside.pim.service:list_history
-        - kickside.pim.service:apply
-        - kickside.pim.service:propose
-        - kickside.pim.service:decide
-        - kickside.pim.service:list_proposals
-        - kickside.pim.service:release
-        - kickside.pim.service:withdraw
-        - kickside.pim.service:rebuild
-        - kickside.pim.service:list_links
-        - kickside.pim.service:explain
-        - kickside.pim.service:list_changes
-        - kickside.pim.service:list_publications
-        - kickside.pim.service:get_release
-        - kickside.pim.service:get_model_release
-        - kickside.pim.service:wait_for_product
-        - kickside.pim.service:list_terms
-        - kickside.pim.service:schema_options
-        - kickside.pim.service:list_releases
-        - kickside.pim.service:configure_plugin
-        - kickside.pim.service:plugin_context
-        - kickside.pim.service:plugin_feed
-        - kickside.pim.service:adopt_asset
+        - kickside.pim.binding:create
+        - kickside.pim.binding:update
+        - kickside.pim.binding:list
+        - kickside.pim.binding:get_catalog
+        - kickside.pim.binding:get_schema
+        - kickside.pim.binding:policy_defaults
+        - kickside.pim.binding:plan_schema
+        - kickside.pim.binding:apply_schema
+        - kickside.pim.binding:get
+        - kickside.pim.binding:query
+        - kickside.pim.binding:list_history
+        - kickside.pim.binding:apply
+        - kickside.pim.binding:propose
+        - kickside.pim.binding:decide
+        - kickside.pim.binding:list_proposals
+        - kickside.pim.binding:release
+        - kickside.pim.binding:withdraw
+        - kickside.pim.binding:rebuild
+        - kickside.pim.binding:list_links
+        - kickside.pim.binding:explain
+        - kickside.pim.binding:list_changes
+        - kickside.pim.binding:list_publications
+        - kickside.pim.binding:get_release
+        - kickside.pim.binding:get_model_release
+        - kickside.pim.binding:wait_for_product
+        - kickside.pim.binding:list_terms
+        - kickside.pim.binding:schema_options
+        - kickside.pim.binding:list_releases
+        - kickside.pim.binding:configure_plugin
+        - kickside.pim.binding:plugin_context
+        - kickside.pim.binding:plugin_feed
+        - kickside.pim.binding:adopt_asset
         - kickside.pim.settings:block
         - kickside.pim.settings:audit
         - kickside.pim.settings:audit_days
@@ -383,15 +384,15 @@ entries:
         - kickside.pim.sink:write
         - kickside.pim.sink:products
         - kickside.pim.sink:products_port
-        - kickside.pim.source:pull
-        - kickside.pim.source:publications
-        - kickside.pim.source:publications_port
-        - kickside.pim.source:pull_products
-        - kickside.pim.source:products
-        - kickside.pim.source:products_port
-        - kickside.pim.source:pull_proposals
-        - kickside.pim.source:proposals
-        - kickside.pim.source:proposals_port
+        - kickside.pim.sink:pull
+        - kickside.pim.sink:publications
+        - kickside.pim.sink:publications_port
+        - kickside.pim.sink:pull_products
+        - kickside.pim.sink:products_feed
+        - kickside.pim.sink:products_feed_port
+        - kickside.pim.sink:pull_proposals
+        - kickside.pim.sink:proposals
+        - kickside.pim.sink:proposals_port
       actions:
         - registry.get
         - registry.find

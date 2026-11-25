@@ -170,13 +170,13 @@ function M.run(input: unknown): (unknown, error?)
     if op == "pull_products" or op == "pull_proposals" then
         req.config = req.config or {}
         req.config.catalog_id = id
-        local binding = op == "pull_products" and "kickside.pim.source:products" or "kickside.pim.source:proposals"
+        local binding = op == "pull_products" and "kickside.pim.sink:products_feed" or "kickside.pim.sink:proposals"
         return invoke(open("kickside.data:pullable", binding), "pull", req)
     end
     if op == "pull" then
         req.config = req.config or {}
         req.config.catalog_id = id
-        return invoke(open("kickside.data:pullable", "kickside.pim.source:publications"), "pull", req)
+        return invoke(open("kickside.data:pullable", "kickside.pim.sink:publications"), "pull", req)
     end
     if op == "sink" then
         req.config = req.config or {}
