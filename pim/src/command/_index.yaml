@@ -149,6 +149,7 @@ entries:
     source: file://releases.lua
     modules: [hash, uuid]
     imports:
+      release_repo: kickside.pim.persist:release_repo
       execution_identity: kickside.execution:execution_identity
       links: kickside.pim.extensions:links
       consts: kickside.pim.domain:consts

@@ -271,6 +271,7 @@ entries:
         - kickside.pim.binding:publish_meta
         - kickside.pim.persist:proposal_rows
         - kickside.pim.persist:read_model
+        - kickside.pim.persist:release_repo
         - kickside.pim.persist:retention_rows
         - kickside.pim.persist:derived
         - kickside.pim.persist:item_index

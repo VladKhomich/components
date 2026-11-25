@@ -1,10 +1,10 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local access = require("access")
+local release_repo = require("release_repo")
 local clock = require("clock")
 local consts = require("consts")
 local evaluate = require("evaluate")
 local threads = require("threads")
-local read_model = require("read_model")
 local reader = require("reader")
 local store = require("store")
 local time = require("time")
@@ -51,7 +51,7 @@ local function matches(tx: persist_types.Executor, catalog: types.Catalog, produ
     if predicate.status then return product.status == predicate.status, nil end
     if predicate.complete then return complete(tx, catalog, product, predicate.complete.channel, predicate.complete.locale) end
     local pub = predicate.publication :: { channel: string, state: string }
-    local state, err = read_model.publication_state(tx, catalog.catalog_id, product.product_id, pub.channel)
+    local state, err = release_repo.publication_state(tx, catalog.catalog_id, product.product_id, pub.channel)
     if err then return nil, err end
     return state == pub.state, nil
 end

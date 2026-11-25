@@ -3,6 +3,7 @@
 -- the command head from product rows, and releases a
 -- self-contained snapshot to every channel the item is ready for.
 local hash = require("hash")
+local release_repo = require("release_repo")
 local uuid = require("uuid")
 local consts = require("consts")
 local store = require("store")
@@ -177,16 +178,9 @@ function M.release(db: persist_types.Executor, catalog: types.Catalog, request: 
                     local digest = tostring(hash.sha256(text))
                     local current = published[p.product_id]
                     if not current then
-                        local publications, perr = db:query([[SELECT p.channel, p.release_id, r.hash
-                            FROM kickside_pim_publication p JOIN kickside_pim_release r
-                            ON r.catalog_id = p.catalog_id AND r.release_id = p.release_id
-                            WHERE p.catalog_id = $1 AND p.product_id = $2 AND p.state = 'published']],
-                            { catalog.catalog_id, p.product_id })
-                        if perr then return nil, perr end
-                        current = {}
-                        for _, pub in ipairs(publications or {}) do
-                            current[pub.channel :: string] = { release_id = pub.release_id :: string, hash = pub.hash :: string }
-                        end
+                        local publications, perr = release_repo.published(db, catalog.catalog_id, p.product_id)
+                        if perr or not publications then return nil, perr end
+                        current = publications
                         published[p.product_id] = current
                     end
                     local existing: string? = nil
@@ -224,7 +218,7 @@ end
 function M.withdraw(db: persist_types.Executor, catalog: types.Catalog, request: types.ReleaseRequest): (Planned?, error?)
     local outcomes: { types.Outcome } = {}
     local events: { types.Event } = {}
-    local publications: { [string]: { store.Publication } } = {}
+    local publications: { [string]: { release_repo.Publication } } = {}
     for index, item in ipairs(request.items) do
         local outcome: types.Outcome
         local p, err = load(db, catalog.catalog_id, item.product)
@@ -237,7 +231,7 @@ function M.withdraw(db: persist_types.Executor, catalog: types.Catalog, request:
         else
             local rows = publications[p.product_id]
             if not rows then
-                local loaded, derr = store.publications(db, catalog.catalog_id, p.product_id)
+                local loaded, derr = release_repo.publications(db, catalog.catalog_id, p.product_id)
                 if derr or not loaded then return nil, derr end
                 rows = loaded
                 publications[p.product_id] = rows

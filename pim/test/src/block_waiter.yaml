@@ -22,7 +22,7 @@ entries:
       consts: kickside.pim.domain:consts
       evaluate: kickside.pim.domain:evaluate
       threads: kickside.pim.read:threads
-      read_model: kickside.pim.persist:read_model
+      release_repo: kickside.pim.persist:release_repo
       reader: kickside.pim.read:reader
       store: kickside.pim.persist:store
       types: kickside.pim:types

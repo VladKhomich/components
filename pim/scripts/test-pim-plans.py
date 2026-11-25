@@ -36,7 +36,7 @@ class QueryPlans(unittest.TestCase):
             print(f"asset retention {method} plan:", plan)
 
     def test_release_seeks_product(self):
-        source = (ROOT / "src/command/releases.lua").read_text()
+        source = (ROOT / "src/persist/release_repo.lua").read_text()
         query = re.search(r"query\(\[\[(SELECT p\.channel, p\.release_id, r\.hash.*?)\]\]", source, re.S).group(1)
         plan = str(self.db.execute("EXPLAIN QUERY PLAN " + query, named(("catalog", "00100"))).fetchall())
         self.assertIn("catalog_id=? AND product_id=?", plan)
@@ -135,8 +135,8 @@ class QueryPlans(unittest.TestCase):
     def test_publication_tuple_seek(self):
         self.db.execute("UPDATE kickside_pim_publication SET state='withdrawn'")
         self.db.executemany("INSERT INTO kickside_pim_publication VALUES('catalog','web',?,?,'withdrawn',1,'2000')", [(f"{n:05}", f"{n:05}") for n in range(4000,8000)])
-        source = (ROOT / "src/persist/read_model.lua").read_text()
-        query = re.search(r"function M.publications.*?db:query\(\[\[(.*?)\]\]", source, re.S).group(1)
+        source = (ROOT / "src/persist/release_repo.lua").read_text()
+        query = re.search(r"function M.feed.*?db:query\(\[\[(.*?)\]\]", source, re.S).group(1)
         costs = []
         for cursor in ["00000", "04000", "07799"]:
             params = ("catalog", "web", 1, cursor, 200) if "(p.seq, p.product_id)" in query else ("catalog", "web", 1, 1, cursor, 200)
@@ -160,7 +160,7 @@ class QueryPlans(unittest.TestCase):
         self.assertEqual(len(rows), 50)
         self.assertLess(steps, 1000)
         self.db.execute("INSERT INTO kickside_pim_publication_floor VALUES('catalog','web',1,'03950')")
-        read = (ROOT / "src/persist/read_model.lua").read_text()
+        read = (ROOT / "src/persist/release_repo.lua").read_text()
         floor = re.search(r"function M.publication_floor.*?db:query\(\[\[(.*?)\]\]", read, re.S).group(1)
         # Positional binding matches the runtime's SQLite driver.
         params = ("catalog", "web", 1, "03949", 0, "")

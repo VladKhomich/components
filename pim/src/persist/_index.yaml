@@ -230,11 +230,20 @@ entries:
     source: file://read_model.lua
     modules: [json, sql]
     imports:
-      codec: kickside.pim.persist:codec
       store: kickside.pim.persist:store
       select: kickside.pim.persist:select
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types
+
+  - name: release_repo
+    kind: library.lua
+    source: file://release_repo.lua
+    imports:
+      codec: kickside.pim.persist:codec
+      failure: kickside.pim.domain:failure
+      narrow: kickside.pim.domain:narrow
+      persist_types: kickside.pim.persist:types
+      types: kickside.pim:types
 
   - name: retention_rows
     kind: library.lua

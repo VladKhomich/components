@@ -46,6 +46,7 @@ entries:
       comment: Product reads and item queries; every answer reports as_of.
     source: file://reader.lua
     imports:
+      release_repo: kickside.pim.persist:release_repo
       defaults: kickside.pim.read:settings
       failure: kickside.pim.domain:failure
       layout: kickside.pim.persist:layout
@@ -88,6 +89,7 @@ entries:
       comment: Cursor-resumable feeds over durable state - product changes and channel publications.
     source: file://feeds.lua
     imports:
+      release_repo: kickside.pim.persist:release_repo
       consts: kickside.pim.domain:consts
       narrow: kickside.pim.domain:narrow
       codec: kickside.pim.persist:codec
@@ -103,12 +105,12 @@ entries:
     source: file://wait.lua
     modules: [time]
     imports:
+      release_repo: kickside.pim.persist:release_repo
       access: kickside.pim.read:access
       clock: kickside.pim.persist:clock
       consts: kickside.pim.domain:consts
       evaluate: kickside.pim.domain:evaluate
       threads: kickside.pim.read:threads
-      read_model: kickside.pim.persist:read_model
       reader: kickside.pim.read:reader
       store: kickside.pim.persist:store
       types: kickside.pim:types
@@ -122,13 +124,13 @@ entries:
       comment: Release reads - one release by id, and a product's releases newest first.
     source: file://releases.lua
     imports:
+      release_repo: kickside.pim.persist:release_repo
       consts: kickside.pim.domain:consts
       failure: kickside.pim.domain:failure
       jobs: kickside.core.jobs:jobs
       codec: kickside.pim.persist:codec
       store: kickside.pim.persist:store
       release_jobs: kickside.pim.persist:release_jobs
-      read_model: kickside.pim.persist:read_model
       access: kickside.pim.read:access
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types

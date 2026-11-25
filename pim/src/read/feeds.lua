@@ -2,6 +2,7 @@
 -- Feeds (spec 12): cursor-resumable pages over durable state, so a consumer can
 -- build its read model from cursor zero at any time and follow it.
 local codec = require("codec")
+local release_repo = require("release_repo")
 local store = require("store")
 local consts = require("consts")
 local read_model = require("read_model")
@@ -97,7 +98,7 @@ function M.publications(catalog_id: string, request: types.PublicationsRequest):
     if lerr or not limit then return nil, lerr end
     local after: types.PublicationCursor = request.after or { seq = 0, product_id = "" }
     return access.with_snapshot(caller, function(tx: persist_types.Executor, catalog: types.Catalog, _dialect: string): (types.PublicationsResult?, error?)
-        local floor, ferr = read_model.publication_floor(tx, catalog_id, request.channel, after)
+        local floor, ferr = release_repo.publication_floor(tx, catalog_id, request.channel, after)
         if ferr then return nil, ferr end
         local expiry_floor = floor and { seq = floor.seq :: integer, product_id = floor.product_id :: string } or nil
         if floor and after.seq > 0 and floor.expired == 1 then
@@ -106,11 +107,11 @@ function M.publications(catalog_id: string, request: types.PublicationsRequest):
                 details = { code = "cursor_expired", floor = expiry_floor } })
         end
         if not floor and not (catalog.compiled.channels or {})[request.channel] then
-            local seen, kerr = read_model.channel_seen(tx, catalog_id, request.channel)
+            local seen, kerr = release_repo.channel_seen(tx, catalog_id, request.channel)
             if kerr then return nil, kerr end
             if not seen then return nil, access.invalid("unknown channel " .. request.channel) end
         end
-        local rows, qerr = read_model.publications(tx, catalog_id, request.channel, after, limit + 1)
+        local rows, qerr = release_repo.feed(tx, catalog_id, request.channel, after, limit + 1)
         if qerr then return nil, qerr end
         local items: { types.PublicationItem } = {}
         local last = after

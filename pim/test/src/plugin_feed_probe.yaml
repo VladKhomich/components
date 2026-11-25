@@ -79,6 +79,7 @@ entries:
       proposal_rows: kickside.pim.persist:proposal_rows
       defaults: kickside.pim.read:settings
       read_model: kickside.pim.persist:read_model
+      release_repo: kickside.pim.persist:release_repo
 
   - name: snapshot_access
     kind: library.lua

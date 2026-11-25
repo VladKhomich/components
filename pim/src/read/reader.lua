@@ -2,6 +2,7 @@
 local failure=require("failure")
 -- Reads (spec 7): one product with its resolved view, and item queries over the
 -- generated item table. Every answer reports as_of, the folded catalog seq.
+local release_repo = require("release_repo")
 local consts = require("consts")
 local base64 = require("base64")
 local json = require("json")
@@ -88,7 +89,7 @@ function M.get(catalog_id: string, request: types.GetRequest): (types.GetResult?
                     owner = r.owner and r.owner.product_id or nil }
             end
         end
-        local pubs, perr = store.publications(tx, catalog_id, p.product_id)
+        local pubs, perr = release_repo.publications(tx, catalog_id, p.product_id)
         if perr or not pubs then return nil, perr end
         local publications: { types.PublicationState } = {}
         for i, pub in ipairs(pubs) do publications[i] = { channel = pub.channel, release_id = pub.release_id, state = pub.state } end

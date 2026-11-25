@@ -2,13 +2,13 @@
 -- Release reads: current publications protect immutable snapshots; unreferenced
 -- releases expire after the catalog audit window.
 local consts = require("consts")
+local release_repo = require("release_repo")
 local failure = require("failure")
 local jobs = require("jobs")
 local codec = require("codec")
 local store = require("store")
 local release_jobs = require("release_jobs")
 local sql = require("sql")
-local read_model = require("read_model")
 local access = require("access")
 local types = require("types")
 local persist_types = require("persist_types")
@@ -31,7 +31,7 @@ function M.get_release(catalog_id: string, request: types.GetReleaseRequest): (t
     local caller, access_err = access.reader(catalog_id)
     if access_err or not caller then return nil, access_err end
     return access.with_snapshot(caller, function(tx: persist_types.Executor, _catalog: types.Catalog, _dialect: string): (types.GetReleaseResult?, error?)
-        local row, err = read_model.release(tx, catalog_id, request.release_id)
+        local row, err = release_repo.get(tx, catalog_id, request.release_id)
         if err then return nil, err end
         if not row then return nil, errors.new({ kind = errors.NOT_FOUND, message = "release not found", details = { code = "release_not_found" } }) end
         local release, rerr = record(row)
@@ -84,7 +84,7 @@ function M.releases(catalog_id: string, request: types.ReleasesRequest): (types.
         else return nil, access.invalid("product id or sku required") end
         if err then return nil, err end
         if not p then return nil, errors.new({ kind = errors.NOT_FOUND, message = "product not found", details = { code = "product_not_found" } }) end
-        local rows, qerr = read_model.releases(tx, catalog_id, p.product_id, request.before, limit + 1)
+        local rows, qerr = release_repo.history(tx, catalog_id, p.product_id, request.before, limit + 1)
         if qerr then return nil, qerr end
         local out: { types.ReleaseRecord } = {}
         for i = 1, math.min(#(rows or {}), limit) do

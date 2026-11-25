@@ -2,7 +2,6 @@
 -- Read statements: the pages behind feeds, links, releases and export. Each takes
 -- the executor of the caller's read snapshot and answers rows.
 local json = require("json")
-local codec = require("codec")
 local store = require("store")
 local select = require("select")
 local sql = require("sql")
@@ -55,45 +54,6 @@ function M.changed_products(db: persist_types.Executor, dialect: string, catalog
     end
     local rows, err = db:query(statement, params)
     return rows_of(rows, err, "changes read")
-end
-
--- channel_seen reports whether a channel still has publication rows.
-function M.channel_seen(db: persist_types.Executor, catalog_id: string, channel: string): (boolean?, error?)
-    local rows, err = db:query("SELECT 1 AS present FROM kickside_pim_publication WHERE catalog_id = $1 AND channel = $2 LIMIT 1", { catalog_id, channel })
-    if err then return nil, errors.wrap(err, "channel lookup failed") end
-    return #(rows or {}) > 0, nil
-end
-
-function M.publication_state(db: persist_types.Executor, catalog_id: string, product_id: string, channel: string): (string?, error?)
-    local rows, err = db:query("SELECT state FROM kickside_pim_publication WHERE catalog_id = $1 AND channel = $2 AND product_id = $3",
-        { catalog_id, channel, product_id })
-    if err then return nil, errors.wrap(err, "publication state read failed") end
-    local row = rows and rows[1]
-    if not row then return nil, nil end
-    return codec.need(row, "state")
-end
-
-function M.publication_floor(db: persist_types.Executor, catalog_id: string, channel: string, after: types.PublicationCursor): (persist_types.Row?, error?)
-    local seen = after.expiry_floor or { seq = 0, product_id = "" }
-    local rows, err = db:query([[WITH floor AS (
-        SELECT seq, product_id FROM kickside_pim_publication_floor WHERE catalog_id = $1 AND channel = $2
-    )
-    SELECT seq, product_id,
-        CASE WHEN (seq, product_id) > ($3, $4) AND (seq, product_id) > ($5, $6) THEN 1 ELSE 0 END AS expired
-        FROM floor]],
-        { catalog_id, channel, after.seq, after.product_id, seen.seq, seen.product_id })
-    if err then return nil, errors.wrap(err, "publication floor read failed") end
-    if not rows or not rows[1] then return nil, nil end
-    return codec.decode_row(rows[1], { seq = "int", product_id = "text", expired = "int" })
-end
-
--- publications pages one channel in (seq, product_id) order with its releases.
-function M.publications(db: persist_types.Executor, catalog_id: string, channel: string, after: types.FeedPosition, limit: integer): ({ persist_types.Row }?, error?)
-    local rows, err = db:query([[SELECT p.product_id, p.release_id, p.state, p.seq, p.updated_at, r.snapshot, r.hash, r.version
-        FROM kickside_pim_publication p LEFT JOIN kickside_pim_release r ON r.catalog_id = p.catalog_id AND r.release_id = p.release_id
-        WHERE p.catalog_id = $1 AND p.channel = $2 AND (p.seq, p.product_id) > ($3, $4) ORDER BY p.seq, p.product_id LIMIT $5]],
-        { catalog_id, channel, after.seq, after.product_id, limit })
-    return rows_of(rows, err, "publications read")
 end
 
 -- ItemFilter narrows an item query by system columns and hierarchy.
@@ -168,30 +128,6 @@ function M.links(db: persist_types.Executor, dialect: string, catalog_id: string
     return rows_of(rows, err, "links read")
 end
 
-local RELEASE_COLUMNS = "release_id, product_id, version, generation, snapshot, hash, channels, seq, created_at"
-
--- release reads one release row.
-function M.release(db: persist_types.Executor, catalog_id: string, release_id: string): (persist_types.Row?, error?)
-    local rows, err = db:query("SELECT " .. RELEASE_COLUMNS .. " FROM kickside_pim_release WHERE catalog_id = $1 AND release_id = $2", { catalog_id, release_id })
-    if err then return nil, errors.wrap(err, "release read failed") end
-    return rows and rows[1] or nil, nil
-end
-
--- releases pages a product's releases newest first, before a seq.
-function M.releases(db: persist_types.Executor, catalog_id: string, product_id: string, before: integer?, limit: integer): ({ persist_types.Row }?, error?)
-    local params: persist_types.SqlParams = { catalog_id, product_id }
-    local statement = "SELECT " .. RELEASE_COLUMNS .. " FROM kickside_pim_release WHERE catalog_id = $1 AND product_id = $2"
-    if before then
-        params[#params + 1] = before
-        statement = statement .. " AND seq < $" .. #params
-    end
-    params[#params + 1] = limit
-    statement = statement .. " ORDER BY seq DESC LIMIT $" .. #params
-    local rows, err = db:query(statement, params)
-    return rows_of(rows, err, "releases read")
-end
-
--- One indexed sibling seek supports bounded depth-first term streaming.
 function M.term_sibling(db:persist_types.Executor,catalog_id:string,vocabulary:string,parent:string?,after:string): (persist_types.Row?,error?)
     local statement="SELECT vocabulary,code,parent,labels,retired FROM kickside_pim_term WHERE catalog_id=$1 AND vocabulary=$2 AND code>$3 AND parent IS NULL ORDER BY code LIMIT 1"
     local params:persist_types.SqlParams={catalog_id,vocabulary,after}

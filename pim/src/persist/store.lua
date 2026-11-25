@@ -349,25 +349,6 @@ function M.family_occupied(db: persist_types.Executor, catalog_id: string, famil
     return rows ~= nil and rows[1] ~= nil, nil
 end
 
-type Publication = { channel: string, release_id: string?, state: string, seq: integer }
-M.Publication = Publication
-
--- publications lists a product's publication state per channel.
-function M.publications(db: persist_types.Executor, catalog_id: string, product_id: string): ({ Publication }?, error?)
-    local rows, err = db:query("SELECT channel, release_id, state, seq FROM kickside_pim_publication WHERE catalog_id = $1 AND product_id = $2 ORDER BY channel",
-        { catalog_id, product_id })
-    if err then return nil, errors.wrap(err, "publication read failed") end
-    local out: { Publication } = {}
-    for _, r in ipairs(rows or {}) do
-        local row: Row = r
-    local decoded, decode_err = codec.decode_row(row, { channel = "text", state = "text", seq = "int" })
-    if decode_err or not decoded then return nil, decode_err end
-    row = decoded
-        out[#out + 1] = { channel = row.channel :: string, release_id = narrow.text(row.release_id), state = row.state :: string, seq = row.seq :: integer }
-    end
-    return out, nil
-end
-
 -- table_exists answers whether the database holds a table named name.
 function M.table_exists(db: persist_types.Executor, dialect: string, name: string): (boolean?, error?)
     local statement = dialect == sql.type.POSTGRES and "SELECT 1 AS present WHERE to_regclass($1) IS NOT NULL"
