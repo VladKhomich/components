@@ -22,7 +22,7 @@ entries:
       comment: Rebuild job - runs rewrite batches as the catalog's execution identity until the rebuild ends.
     source: file://rebuild.lua
     method: run
-    modules: [funcs]
+    modules: [funcs, logger]
     security:
       policies:
         - kickside.pim.security:rebuild_defer
@@ -39,7 +39,7 @@ entries:
       execution_identity: kickside.execution:execution_identity
       database: kickside.pim.persist:db
       catalog_repo: kickside.pim.persist:catalog_repo
-      rebuild_rows: kickside.pim.persist:rebuild_rows
+      rebuild_repo: kickside.pim.persist:rebuild_repo
       document: kickside.pim.domain:document
       item_index: kickside.pim.persist:item_index
       types: kickside.pim:types
@@ -52,7 +52,7 @@ entries:
       comment: One rebuild batch - rewrites item rows and drops removed attribute values; the job calls it as the catalog's execution identity.
     source: file://rebuild.lua
     method: batch
-    modules: [funcs]
+    modules: [funcs, logger]
     imports: *rebuild_imports
 
   - name: term_merge
@@ -74,7 +74,7 @@ entries:
       jobs: kickside.core.jobs:jobs
       execution_identity: kickside.execution:execution_identity
       database: kickside.pim.persist:db
-      merge_rows: kickside.pim.persist:merge_rows
+      merge_repo: kickside.pim.persist:merge_repo
       writer: kickside.pim.command:writer
       types: kickside.pim:types
 

@@ -154,7 +154,7 @@ entries:
     modules: [uuid]
     imports:
       content: kickside.pim.read:content
-      asset_rows: kickside.pim.persist:asset_rows
+      asset_repo: kickside.pim.persist:asset_repo
       database: kickside.pim.persist:db
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types
@@ -166,7 +166,7 @@ entries:
     modules: [uuid]
     imports:
       content: kickside.pim.read:content
-      asset_rows: kickside.pim.persist:asset_rows
+      asset_repo: kickside.pim.persist:asset_repo
       database: kickside.pim.persist:db
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types

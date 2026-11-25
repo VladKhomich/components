@@ -10,7 +10,7 @@ local funcs = require("funcs")
 local uuid = require("uuid")
 local policy = require("policy")
 local consts = require("consts")
-local proposal_rows = require("proposal_rows")
+local proposal_repo = require("proposal_repo")
 local database = require("database")
 local catalog_repo = require("catalog_repo")
 local threads = require("threads")
@@ -291,7 +291,7 @@ function M.propose(catalog_id: string, request: types.ProposeRequest): (types.Pr
             if conflict then return nil, conflict end
             local effective = policy.effective(settings, catalog.compiled.policy)
             if bytes > effective.proposal_bytes then return nil, invalid("proposal exceeds configured byte budget", { code = "proposal_budget_exceeded" }) end
-            local count, qerr = proposal_rows.count(db, catalog_id, effective.proposal_count)
+            local count, qerr = proposal_repo.count(db, catalog_id, effective.proposal_count)
             if qerr or not count then return nil, qerr end
             if count >= effective.proposal_count then return nil, invalid("catalog proposal quota reached", { code = "proposal_limit" }) end
             local captured, berr = proposals.capture(db, catalog, request)
@@ -324,7 +324,7 @@ local function settled(applied: types.ApplyResult): types.DecisionStatus
 end
 
 local function get_proposal(db: persist_types.Executor, catalog_id: string, id: string): (types.Proposal?, error?)
-    local proposal, err = proposal_rows.get(db, catalog_id, id)
+    local proposal, err = proposal_repo.get(db, catalog_id, id)
     if err then return nil, err end
     if not proposal then return nil, errors.new({ kind = errors.NOT_FOUND, message = "proposal not found", details = { code = "proposal_not_found" } }) end
     return proposal, nil

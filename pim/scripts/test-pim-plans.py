@@ -18,7 +18,7 @@ class QueryPlans(unittest.TestCase):
     def tearDown(self):
         self.db.close()
     def test_asset_retention_seeks_only_collectible_versions(self):
-        source = (ROOT / "src/persist/asset_rows.lua").read_text()
+        source = (ROOT / "src/persist/asset_repo.lua").read_text()
         self.db.execute("""INSERT INTO kickside_pim_catalog
             (catalog_id,generation,compiled,digest,layout_digest,item_table,applied_seq,product_count,item_count,trashed_count,tombstone_floor_seq,created_at,updated_at)
             VALUES('catalog',1,'{}','','','',1,0,0,0,0,'','')""")
@@ -42,7 +42,7 @@ class QueryPlans(unittest.TestCase):
         self.assertIn("catalog_id=? AND product_id=?", plan)
         print("release publication lookup plan:", plan)
     def test_proposal_quota_and_decision_use_indexed_access(self):
-        source = (ROOT / "src/persist/proposal_rows.lua").read_text()
+        source = (ROOT / "src/persist/proposal_repo.lua").read_text()
         quota = re.search(r"\[\[(SELECT COUNT\(\*\) AS n FROM.*?)\]\]", source, re.S).group(1)
         decision = re.search(r"\[\[(UPDATE kickside_pim_proposal.*?)\]\]", source, re.S).group(1)
         self.db.executemany("""INSERT INTO kickside_pim_proposal
@@ -58,7 +58,7 @@ class QueryPlans(unittest.TestCase):
         self.assertIn("catalog_id=? AND proposal_id=?", decision_plan)
         print("proposal quota and decision plans:", quota_plan, decision_plan)
     def test_channel_cleanup_page_work_is_constant(self):
-        source = (ROOT / "src/persist/schema_cleanup.lua").read_text()
+        source = (ROOT / "src/persist/release_repo.lua").read_text()
         query = re.search(r"\[\[(SELECT product_id FROM kickside_pim_publication.*?)\]\]", source, re.S).group(1)
         steps = []
         for page in range(80):
@@ -150,7 +150,7 @@ class QueryPlans(unittest.TestCase):
         self.assertLess(max(costs), 15000)
     def test_publication_expiry_and_floor_use_index_seeks(self):
         self.db.execute("UPDATE kickside_pim_publication SET state='withdrawn' WHERE product_id >= '03900'")
-        retention = (ROOT / "src/persist/retention_rows.lua").read_text()
+        retention = (ROOT / "src/persist/release_repo.lua").read_text()
         expiry = re.search(r"function M.prune_publications.*?tx:query\(\[\[(.*?)\]\]", retention, re.S).group(1)
         params = ("catalog", "2001", 50)
         plan = str(self.db.execute("EXPLAIN QUERY PLAN " + expiry, named(params)).fetchall())

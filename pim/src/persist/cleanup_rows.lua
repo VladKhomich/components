@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- Bounded deletion of catalog-owned rows, including generated tables.
 local catalog_repo = require("catalog_repo")
-local assets = require("asset_rows")
+local assets = require("asset_repo")
 local layout = require("layout")
 local persist_types = require("persist_types")
 local sql = require("sql")

@@ -30,10 +30,10 @@ Namespaces (one concern each):
 
 - `kickside/pim`: `kickside.pim` (definition, deps, requirements, consts,
   types, requests, contracts `catalog` and `link_target`) · `.binding` (kind,
-  deletable, service binding) · `.events` · `.domain` (document, resolve,
+  deletable, service binding, public metadata) · `.events` · `.domain` (document, resolve,
   evaluate, snapshot, policy) · `.schema` (compile, merge, classify, sections) ·
-  `.persist` (store, read_model, proposal_rows, retention_rows, derived,
-  item_index, projection, public_meta, materializer, tables) · `.migrations` ·
+  `.persist` (catalog, product, term, derived, release, proposal, history, merge,
+  receipt, creation, asset and rebuild repositories, item index, projection, materializer) · `.migrations` ·
   `.command` (create, items, item_state, item_patch, writer, proposals, releases) ·
   `.read` (access, locate, reader, feeds, releases) · `.service` · `.api` · `.jobs`
   (rebuild) · `.retention` · `.types` · `.extensions` (checks) · `.settings` ·
@@ -1250,7 +1250,7 @@ The projection and post-commit entrypoints therefore require exact framework
 invocation grants, with no member invocation grant. Metadata validation of a
 plugin worker uses a separate read-only declaration capability.
 
-`kickside.pim.persist:publish_meta` admits catalog readers and republishes stored
+`kickside.pim.binding:publish_meta` admits catalog readers and republishes stored
 counts; `kickside.pim.extensions:plugin_projections` requires WRITE and enrolls
 the host lifecycle job to converge only toward stored desired plugin state. It does not
 perform convergence in the catalog projection or wait for attachment deletion.
@@ -1970,7 +1970,8 @@ Administration opens the new catalog's schema editor with “Define its schema�
   pending_proposal_count, generation, status, rebuild_error.
 - Portable export/import rejects locally malformed requests with `INVALID`,
   `details.code = invalid_request` and `retryable = false` in its failure envelope.
-- Realtime: every projection commit updates public meta, and Kickside's
+- Realtime: after each projection commit, PIM refreshes public meta. If the
+  refresh fails, PIM logs the error and keeps the committed result. Kickside's
   `set_meta` notifies every catalog reader on `component.<catalog_id>` with
   `component.meta.changed` (carrying `last_event_seq`). Clients treat it as a
   wake-up and read `list_changes` from their cursor; realtime carries no state and

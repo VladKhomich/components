@@ -59,27 +59,6 @@ function M.prune_tombstones(tx: persist_types.Executor, catalog_id: string, tomb
     return #tombs, nil
 end
 
--- The owner holds the catalog lock. A reader's snapshot sees both the
--- withdrawals and their expiry floor before or after this transaction.
-function M.prune_publications(tx: persist_types.Executor, catalog_id: string, before: string, limit: integer): (integer?, error?)
-    local rows, err = tx:query([[SELECT channel, product_id, seq FROM kickside_pim_publication
-        WHERE catalog_id = $1 AND state <> 'published' AND updated_at < $2
-        ORDER BY updated_at, channel, product_id LIMIT $3]], { catalog_id, before, limit })
-    if err or not rows then return nil, err end
-    for _, row in ipairs(rows) do
-        local _, derr = tx:execute([[DELETE FROM kickside_pim_publication
-            WHERE catalog_id = $1 AND channel = $2 AND product_id = $3]], { catalog_id, row.channel, row.product_id })
-        if derr then return nil, derr end
-        local _, ferr = tx:execute([[INSERT INTO kickside_pim_publication_floor (catalog_id, channel, seq, product_id)
-            VALUES ($1, $2, $3, $4) ON CONFLICT (catalog_id, channel) DO UPDATE
-            SET seq = excluded.seq, product_id = excluded.product_id
-            WHERE (kickside_pim_publication_floor.seq, kickside_pim_publication_floor.product_id) < (excluded.seq, excluded.product_id)]],
-            { catalog_id, row.channel, row.seq, row.product_id })
-        if ferr then return nil, ferr end
-    end
-    return #rows, nil
-end
-
 function M.global_deadline(db:persist_types.Executor,pending_days:integer): (integer?,error?)
     local earliest:integer?=nil
     for _,class in ipairs({{name="kickside_pim_creation",column="reserved_at",days=pending_days},{name="kickside_pim_receipt",column="expires_at",days=0}}) do

@@ -20,16 +20,17 @@ local narrow = require("narrow")
 local types = require("types")
 local persist_types = require("persist_types")
 local jobs = require("jobs")
-local merge_rows = require("merge_rows")
+local merge_repo = require("merge_repo")
 
 local document = require("document")
 local derived = require("derived")
-local asset_rows = require("asset_rows")
+local asset_repo = require("asset_repo")
 local item_index = require("item_index")
 local schema_cleanup = require("schema_cleanup")
+local release_repo = require("release_repo")
 local release_jobs = require("release_jobs")
 local receipt_repo = require("receipt_repo")
-local proposal_rows = require("proposal_rows")
+local proposal_repo = require("proposal_repo")
 local attachments = require("attachments")
 
 local M = {}
@@ -54,11 +55,6 @@ local PRODUCT_EVENTS: { [string]: boolean } = {
     [EV.PRODUCT_CREATED] = true, [EV.PRODUCT_CHANGED] = true, [EV.PRODUCT_MOVED] = true,
     [EV.PRODUCT_DELETED] = true, [EV.PRODUCT_RESTORED] = true, [EV.PRODUCT_PURGED] = true,
 }
-
-local function exec(tx: persist_types.Executor, statement: string, params: persist_types.SqlParams?): error?
-    local _, err = tx:execute(statement, params or {})
-    return err
-end
 
 local function mark(batch: Batch, product_id: string)
     if not batch.ids[product_id] then
@@ -89,35 +85,6 @@ local function count(batch: Batch, product: types.Product, from: string?, to: st
 end
 
 local REBUILD = consts.REBUILD_OWNER
--- publish records a channel's publication state for a product when seq is newer
--- than the one it holds. Downstream modules read these rows as a feed.
-local function publish(tx: persist_types.Executor, catalog_id: string, channel: string, product_id: string, release_id: string?,
-    state: string, seq: integer): error?
-    return exec(tx, [[INSERT INTO kickside_pim_publication (catalog_id, channel, product_id, release_id, state, seq, updated_at)
-        VALUES ($1, $2, $3, $4, $5, $6, $7)
-        ON CONFLICT (catalog_id, channel, product_id) DO UPDATE SET release_id = excluded.release_id, state = excluded.state,
-        seq = excluded.seq, updated_at = excluded.updated_at WHERE kickside_pim_publication.seq < excluded.seq]],
-        { catalog_id, channel, product_id, release_id or sql.NULL, state, seq, clock.now() })
-end
-
--- unpublish_where withdraws the published rows matching column = value,
--- optionally only on the listed channels.
-local function unpublish_where(tx: persist_types.Executor, catalog_id: string, column: string, value: string,
-    channels: { [string]: boolean }?, seq: integer): error?
-    local rows, err = tx:query("SELECT channel, product_id, release_id FROM kickside_pim_publication WHERE catalog_id = $1 AND "
-        .. column .. " = $2 AND state = 'published'", { catalog_id, value })
-    if err then return err end
-    for _, r in ipairs(rows or {}) do
-        if not channels or channels[r.channel] then
-            local decoded, derr = codec.decode_row(r, { channel = "text", product_id = "text" })
-            if derr or not decoded then return derr end
-            local perr = publish(tx, catalog_id, decoded.channel :: string, decoded.product_id :: string, narrow.text(r.release_id), "withdrawn", seq)
-            if perr then return perr end
-        end
-    end
-    return nil
-end
-
 -- schedule_rebuild marks the catalog for rebuild from the schema event at seq and
 -- demands the rebuild slot in the fold's transaction; the caller wakes the job
 -- after commit.
@@ -319,7 +286,7 @@ local function apply_product(tx: sql.Transaction, catalog: types.Catalog, event:
     local after = p.state == "live" and document.usage(compiled, p.document) or {}
     derived.usage_delta(batch.usage, before, after)
     if event.type == EV.PRODUCT_DELETED then
-        err = unpublish_where(tx, catalog_id, "product_id", p.product_id, nil, seq)
+        _, err = release_repo.unpublish_where(tx, catalog_id, "product_id", p.product_id, nil, seq)
         if err then return err end
     end
     count(batch, p, state_before, p.state)
@@ -335,19 +302,16 @@ end
 local function apply_release(tx: sql.Transaction, catalog: types.Catalog, event: types.ReleaseEvent): error?
     local b = event.body
     local catalog_id = catalog.catalog_id
-    local err = exec(tx, [[INSERT INTO kickside_pim_release (catalog_id, release_id, product_id, version, generation, snapshot,
-        hash, channels, seq, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) ON CONFLICT (catalog_id, release_id) DO NOTHING]],
-        { catalog_id, b.release_id, b.product_id, b.version, b.generation, values.canonical(b.snapshot), b.hash,
-            values.canonical(b.channels), event.seq, clock.now() })
+    local _, err = release_repo.insert(tx, catalog_id, b, event.seq)
     if err then return err end
     if b.snapshot.links then
-        err = asset_rows.release(tx, catalog_id, b.release_id, b.snapshot.links)
+        _, err = asset_repo.release(tx, catalog_id, b.release_id, b.snapshot.links)
         if err then return err end
     end
     local _, product_err = product_repo.set_release(tx, catalog_id, b.product_id, b.release_id)
     if product_err then return product_err end
     for _, id in ipairs(b.channels or {}) do
-        err = publish(tx, catalog_id, id, b.product_id, b.release_id, "published", event.seq)
+        _, err = release_repo.publish(tx, catalog_id, id, b.product_id, b.release_id, "published", event.seq)
         if err then return err end
     end
     return nil
@@ -361,7 +325,7 @@ local function apply_term(tx: sql.Transaction, dialect: string, catalog_id: stri
     local pending = b.merge
     if not pending then return nil, nil end
     pending.trace_context=trace
-    local perr = merge_rows.record(tx, pending)
+    local _, perr = merge_repo.record(tx, pending)
     if perr then return nil, perr end
     local job, jerr = jobs.enqueue_tx(tx, dialect, { namespace = "pim", scope = "merge", key = catalog_id .. ":" .. b.vocabulary .. ":" .. b.code,
         owner_locator = { kind = "component", id = catalog_id }, job_type = consts.MERGE_OWNER, max_attempts = 5, trace_context=trace,
@@ -482,18 +446,22 @@ function M.fold(tx: sql.Transaction, dialect: string, catalog_id: string, events
             if step.type == EV.PROPOSAL_SUBMITTED or step.type == EV.PROPOSAL_DECIDED then
                 if not catalog then return failure.corrupt("catalog event before its schema") end
                 if step.type == EV.PROPOSAL_SUBMITTED then
-                    return proposal_rows.submit(tx, catalog_id, step.body :: types.ProposalSubmittedBody)
+                    local _, err = proposal_repo.submit(tx, catalog_id, step.body :: types.ProposalSubmittedBody)
+                    return err
                 end
-                return proposal_rows.decide(tx, catalog_id, step.body :: types.ProposalDecidedBody)
+                local _, err = proposal_repo.decide(tx, catalog_id, step.body :: types.ProposalDecidedBody)
+                return err
             end
             if step.type == EV.ASSET_RESERVED then
                 if not catalog then return failure.corrupt("catalog event before its schema") end
-                return asset_rows.reserve(tx, catalog_id, step.body.asset_id :: string, step.body.lease_until :: string)
+                local _, err = asset_repo.reserve(tx, catalog_id, step.body.asset_id :: string, step.body.lease_until :: string)
+                return err
             end
             if step.type == EV.ASSETS_REAPING then
                 if not catalog then return failure.corrupt("catalog event before its schema") end
                 local ids = step.body.ids :: {string}
-                return asset_rows.fence(tx, catalog_id, ids)
+                local _, err = asset_repo.fence(tx, catalog_id, ids)
+                return err
             end
             local event = typed(step)
             local herr: error?
@@ -545,7 +513,8 @@ function M.fold(tx: sql.Transaction, dialect: string, catalog_id: string, events
             elseif event.kind == "withdraw" then
                 local channels: { [string]: boolean } = {}
                 for _, c in ipairs(event.body.channels or {}) do channels[c] = true end
-                herr = unpublish_where(tx, catalog_id, "product_id", event.body.product_id, channels, event.seq)
+                local _
+                _, herr = release_repo.unpublish_where(tx, catalog_id, "product_id", event.body.product_id, channels, event.seq)
             end
             if not herr and catalog then herr = record_history(catalog_id, event, batch.history) end
             return herr
@@ -563,7 +532,7 @@ function M.fold(tx: sql.Transaction, dialect: string, catalog_id: string, events
     _, err = derived_repo.flush(tx, catalog_id, current.compiled, batch)
     if not err then _, err = derived_repo.flush_usage(tx, catalog_id, batch.usage) end
     if not err then
-        err = history.write(tx, batch.history)
+        _, err = history.write(tx, batch.history)
     end
     if not err then err = item_index.recompute(tx, dialect, current, batch.ids, batch.cache) end
     if err then return nil, err end

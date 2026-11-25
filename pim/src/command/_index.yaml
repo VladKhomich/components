@@ -111,7 +111,7 @@ entries:
       persist_types: kickside.pim.persist:types
       component: kickside.component:component
       consts: kickside.pim.domain:consts
-      proposal_rows: kickside.pim.persist:proposal_rows
+      proposal_repo: kickside.pim.persist:proposal_repo
       database: kickside.pim.persist:db
       catalog_repo: kickside.pim.persist:catalog_repo
       threads: kickside.pim.command:threads
@@ -242,7 +242,7 @@ entries:
       persist_types: kickside.pim.persist:types
       item_state: kickside.pim.command:item_state
       item_patch: kickside.pim.command:item_patch
-      merge_rows: kickside.pim.persist:merge_rows
+      merge_repo: kickside.pim.persist:merge_repo
       execution_identity: kickside.execution:execution_identity
       resolve: kickside.pim.domain:resolve
 
@@ -262,7 +262,7 @@ entries:
       component: kickside.component:component
       clock: kickside.pim.persist:clock
       writer: kickside.pim.command:writer
-      asset_rows: kickside.pim.persist:asset_rows
+      asset_repo: kickside.pim.persist:asset_repo
       database: kickside.pim.persist:db
       persist_types: kickside.pim.persist:types
       uploads: kickside.pim.command:uploads

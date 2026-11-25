@@ -1,4 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local clock = require("clock")
+local sql = require("sql")
+local values = require("values")
 local codec = require("codec")
 local failure = require("failure")
 local narrow = require("narrow")
@@ -105,6 +108,84 @@ function M.history(db: persist_types.Executor, catalog_id: string, product_id: s
     statement = statement .. " ORDER BY seq DESC LIMIT $" .. #params
     local rows, err = db:query(statement, params)
     return rows_of(rows, err, "releases read")
+end
+
+function M.insert(tx: persist_types.Executor, catalog_id: string, b: types.ReleaseBody, seq: integer): (boolean?, error?)
+    local _, err = tx:execute([[INSERT INTO kickside_pim_release (catalog_id, release_id, product_id, version, generation, snapshot,
+        hash, channels, seq, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) ON CONFLICT (catalog_id, release_id) DO NOTHING]],
+        { catalog_id, b.release_id, b.product_id, b.version, b.generation, values.canonical(b.snapshot), b.hash,
+            values.canonical(b.channels), seq, clock.now() })
+    if err then return nil, failure.coded(errors.wrap(err, "release write failed"), "internal") end
+    return true, nil
+end
+
+-- publish records a channel's publication state for a product when seq is newer
+-- than the one it holds. Downstream modules read these rows as a feed.
+function M.publish(tx: persist_types.Executor, catalog_id: string, channel: string, product_id: string, release_id: string?,
+    state: string, seq: integer): (boolean?, error?)
+    local _, err = tx:execute([[INSERT INTO kickside_pim_publication (catalog_id, channel, product_id, release_id, state, seq, updated_at)
+        VALUES ($1, $2, $3, $4, $5, $6, $7)
+        ON CONFLICT (catalog_id, channel, product_id) DO UPDATE SET release_id = excluded.release_id, state = excluded.state,
+        seq = excluded.seq, updated_at = excluded.updated_at WHERE kickside_pim_publication.seq < excluded.seq]],
+        { catalog_id, channel, product_id, release_id or sql.NULL, state, seq, clock.now() })
+    if err then return nil, failure.coded(errors.wrap(err, "publication write failed"), "internal") end
+    return true, nil
+end
+
+-- unpublish_where withdraws the published rows matching column = value,
+-- optionally only on the listed channels.
+function M.unpublish_where(tx: persist_types.Executor, catalog_id: string, column: "product_id" | "channel", value: string,
+    channels: { [string]: boolean }?, seq: integer): (boolean?, error?)
+    local rows, err = tx:query("SELECT channel, product_id, release_id FROM kickside_pim_publication WHERE catalog_id = $1 AND "
+        .. column .. " = $2 AND state = 'published'", { catalog_id, value })
+    if err then return nil, failure.coded(errors.wrap(err, "published rows read failed"), "internal") end
+    for _, r in ipairs(rows or {}) do
+        if not channels or channels[r.channel] then
+            local decoded, derr = codec.decode_row(r, { channel = "text", product_id = "text" })
+            if derr or not decoded then return nil, derr end
+            local _, perr = M.publish(tx, catalog_id, decoded.channel :: string, decoded.product_id :: string, narrow.text(r.release_id), "withdrawn", seq)
+            if perr then return nil, perr end
+        end
+    end
+    return true, nil
+end
+
+type Withdrawn = { rows: integer, more: boolean }
+
+function M.withdraw_channel(tx: persist_types.Executor, catalog_id: string, channel: string, seq: integer, at: string,
+    limit: integer): (Withdrawn?, error?)
+    local rows, err = tx:query([[SELECT product_id FROM kickside_pim_publication WHERE catalog_id = $1 AND channel = $2
+        AND state = 'published' ORDER BY product_id LIMIT $3]], { catalog_id, channel, math.max(limit, 1) })
+    if err then return nil, failure.coded(err, "internal") end
+    local count = #(rows or {})
+    if limit == 0 then return { rows = 0, more = count > 0 }, nil end
+    for _, row in ipairs(rows or {}) do
+        local _, write_err = tx:execute([[UPDATE kickside_pim_publication SET state = 'withdrawn', seq = $1, updated_at = $2
+            WHERE catalog_id = $3 AND channel = $4 AND product_id = $5]], { seq, at, catalog_id, channel, row.product_id })
+        if write_err then return nil, failure.coded(write_err, "internal") end
+    end
+    return { rows = count, more = count == limit }, nil
+end
+
+-- The owner holds the catalog lock. A reader's snapshot sees both the
+-- withdrawals and their expiry floor before or after this transaction.
+function M.prune_publications(tx: persist_types.Executor, catalog_id: string, before: string, limit: integer): (integer?, error?)
+    local rows, err = tx:query([[SELECT channel, product_id, seq FROM kickside_pim_publication
+        WHERE catalog_id = $1 AND state <> 'published' AND updated_at < $2
+        ORDER BY updated_at, channel, product_id LIMIT $3]], { catalog_id, before, limit })
+    if err then return nil, failure.coded(errors.wrap(err, "publication expiry read failed"), "internal") end
+    for _, row in ipairs(rows or {}) do
+        local _, derr = tx:execute([[DELETE FROM kickside_pim_publication
+            WHERE catalog_id = $1 AND channel = $2 AND product_id = $3]], { catalog_id, row.channel, row.product_id })
+        if derr then return nil, failure.coded(errors.wrap(derr, "publication expiry delete failed"), "internal") end
+        local _, ferr = tx:execute([[INSERT INTO kickside_pim_publication_floor (catalog_id, channel, seq, product_id)
+            VALUES ($1, $2, $3, $4) ON CONFLICT (catalog_id, channel) DO UPDATE
+            SET seq = excluded.seq, product_id = excluded.product_id
+            WHERE (kickside_pim_publication_floor.seq, kickside_pim_publication_floor.product_id) < (excluded.seq, excluded.product_id)]],
+            { catalog_id, row.channel, row.seq, row.product_id })
+        if ferr then return nil, failure.coded(errors.wrap(ferr, "publication floor write failed"), "internal") end
+    end
+    return #(rows or {}), nil
 end
 
 return M

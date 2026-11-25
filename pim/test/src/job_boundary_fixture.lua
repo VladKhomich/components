@@ -41,5 +41,5 @@ end
 function M.get(_db: unknown, _catalog_id: string, _vocabulary: string, _from: string): (types.Merge?, error?)
     return { catalog_id = "catalog", vocabulary = "v", from = "a", into = "b", identity = {}, requested_by = "actor", created_at = "now" }, nil
 end
-function M.delete(_db: unknown, _catalog_id: string, _vocabulary: string, _from: string): error? return nil end
+function M.delete(_db: unknown, _catalog_id: string, _vocabulary: string, _from: string): (boolean?, error?) return true, nil end
 return M

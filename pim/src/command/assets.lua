@@ -4,7 +4,7 @@ local uuid = require("uuid")
 local clock = require("clock")
 local writer = require("writer")
 local component = require("component")
-local asset_rows = require("asset_rows")
+local asset_repo = require("asset_repo")
 local database = require("database")
 local persist_types = require("persist_types")
 
@@ -19,13 +19,13 @@ function M.adopt(catalog_id: string, upload_id: string): (string?, error?)
     if reserve_err or not reserved then return nil, reserve_err end
     -- Confirm the live reservation before copying bytes outside the catalog transaction.
     local pending, pending_err = database.with_db(function(db: persist_types.Executor)
-        return asset_rows.require_reservation(db, catalog_id, version, lease)
+        return asset_repo.require_reservation(db, catalog_id, version, lease)
     end)
     if pending_err or not pending then return nil, pending_err end
     local _, adopt_err = uploads.adopt(catalog_id, version, upload_id, lease)
     if adopt_err then return nil, adopt_err end
     local _, finish_err = database.with_tx("finish catalog asset", function(tx: persist_types.Executor, _dialect: string)
-        local err = asset_rows.adopted(tx, catalog_id, version)
+        local _, err = asset_repo.adopted(tx, catalog_id, version)
         if err then return nil, err end
         return true, nil
     end)

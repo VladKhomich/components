@@ -119,7 +119,7 @@ local function define()
         end)
         test.it("rejects malformed history JSON", function()
             local db = { query = function() return { { seq = 1, n = 1, subject = "p:x", kind = "value", actor = "a", at = "now", before = "{" } }, nil end }
-            local value, _, err = history.page(db :: persist_types.Executor, "catalog", { limit = 10 })
+            local value, err = history.page(db :: persist_types.Executor, "catalog", { limit = 10 })
             test.is_nil(value)
             test.not_nil(err)
             test.eq(err:details().code, "row_corrupt")

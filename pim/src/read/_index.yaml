@@ -55,7 +55,7 @@ entries:
       failure: kickside.pim.domain:failure
       layout: kickside.pim.persist:layout
       plugin_reads: kickside.pim.read:plugins
-      history: kickside.pim.persist:history
+      history: kickside.pim.persist:history_repo
       consts: kickside.pim.domain:consts
       database: kickside.pim.persist:db
       codec: kickside.pim.persist:codec
@@ -68,7 +68,7 @@ entries:
       resolve: kickside.pim.domain:resolve
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types
-      proposal_rows: kickside.pim.persist:proposal_rows
+      proposal_repo: kickside.pim.persist:proposal_repo
 
   - name: plugins
     kind: library.lua

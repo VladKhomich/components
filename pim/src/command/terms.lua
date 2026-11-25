@@ -8,7 +8,7 @@ local persist_types = require("persist_types")
 local references = require("references")
 local item_state = require("item_state")
 local item_patch = require("item_patch")
-local merge_rows = require("merge_rows")
+local merge_repo = require("merge_repo")
 local clock = require("clock")
 local execution_identity = require("execution_identity")
 local resolve = require("resolve")
@@ -54,7 +54,7 @@ function M.plan_merge(st: item_state.State, item: types.ApplyItem, edit: Edit): 
     local into_state, ierr = item_state.term_state(st, m.vocabulary, m.into)
     if ierr then return nil, nil, ierr end
     if into_state ~= "live" then return nil, item_state.fail("invalid", "unknown or retired term " .. m.vocabulary .. ":" .. m.into), nil end
-    local pending,perr=merge_rows.get(st.db,st.catalog_id,m.vocabulary,m.from)
+    local pending,perr=merge_repo.get(st.db,st.catalog_id,m.vocabulary,m.from)
     if perr then return nil,nil,perr end
     if (pending and pending.into~=m.into) or (from_row.merged_into and from_row.merged_into~=m.into) then
         return nil,item_state.fail("conflict","outstanding term merge has another destination",{code="term_merge_conflict"}),nil

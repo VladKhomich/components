@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
-local asset_rows = require("asset_rows")
+local asset_repo = require("asset_repo")
 local bulk = require("bulk")
 local codec = require("codec")
 local derived = require("derived")
@@ -26,7 +26,7 @@ function M.flush(tx: persist_types.Executor, catalog_id: string, compiled: types
     local used: { [string]: boolean } = {}
     local has_assets = compiled.has_assets == true
     if has_assets and #ids > 0 then
-        local old, err = asset_rows.products(tx, catalog_id, ids)
+        local old, err = asset_repo.products(tx, catalog_id, ids)
         if err then return nil, failure.coded(err, "internal") end
         removed = old or {}
     end
@@ -63,8 +63,9 @@ function M.flush(tx: persist_types.Executor, catalog_id: string, compiled: types
             used[id] = nil
         end
     end
-    if not err and next(used) then err = asset_rows.protect(tx, catalog_id, used) end
-    if not err and next(removed) then err = asset_rows.schedule(tx, catalog_id, removed) end
+    local _
+    if not err and next(used) then _, err = asset_repo.protect(tx, catalog_id, used) end
+    if not err and next(removed) then _, err = asset_repo.schedule(tx, catalog_id, removed) end
     if err then return nil, failure.coded(err, "internal") end
     return true, nil
 end

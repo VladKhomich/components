@@ -3,11 +3,12 @@ version: "1.0"
 namespace: kickside.pim.persist
 
 entries:
-  - name: asset_rows
+  - name: asset_repo
     kind: library.lua
-    source: file://asset_rows.lua
+    source: file://asset_repo.lua
     modules: [time]
     imports:
+      failure: kickside.pim.domain:failure
       clock: kickside.pim.persist:clock
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types
@@ -80,7 +81,7 @@ entries:
     source: file://derived_repo.lua
     modules: [sql]
     imports:
-      asset_rows: kickside.pim.persist:asset_rows
+      asset_repo: kickside.pim.persist:asset_repo
       bulk: kickside.pim.persist:bulk
       codec: kickside.pim.persist:codec
       derived: kickside.pim.domain:derived
@@ -124,11 +125,11 @@ entries:
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types
 
-  - name: history
+  - name: history_repo
     kind: library.lua
     meta:
       comment: Change history - collect a fold's change rows, write them in bulk, page them newest first, prune by age.
-    source: file://history.lua
+    source: file://history_repo.lua
     modules: [sql, json]
     imports:
       failure: kickside.pim.domain:failure
@@ -184,17 +185,18 @@ entries:
       derived_repo: kickside.pim.persist:derived_repo
       product_repo: kickside.pim.persist:product_repo
       term_repo: kickside.pim.persist:term_repo
-      asset_rows: kickside.pim.persist:asset_rows
-      proposal_rows: kickside.pim.persist:proposal_rows
+      asset_repo: kickside.pim.persist:asset_repo
+      proposal_repo: kickside.pim.persist:proposal_repo
       failure: kickside.pim.domain:failure
       attachments: kickside.pim.extensions:plugin_attachments
+      release_repo: kickside.pim.persist:release_repo
       release_jobs: kickside.pim.persist:release_jobs
       receipt_repo: kickside.pim.persist:receipt_repo
       schema_cleanup: kickside.pim.persist:schema_cleanup
-      merge_rows: kickside.pim.persist:merge_rows
+      merge_repo: kickside.pim.persist:merge_repo
       driver: kickside.pim.persist:fold_driver
       narrow: kickside.pim.domain:narrow
-      history: kickside.pim.persist:history
+      history: kickside.pim.persist:history_repo
       clock: kickside.pim.persist:clock
       consts: kickside.pim.domain:consts
       values: kickside.pim.domain:values
@@ -228,19 +230,12 @@ entries:
 
   - name: proposal_repo
     kind: library.lua
-    source: file://proposal_repo.lua
-    imports:
-      codec: kickside.pim.persist:codec
-      failure: kickside.pim.domain:failure
-      persist_types: kickside.pim.persist:types
-
-  - name: proposal_rows
-    kind: library.lua
     meta:
       comment: Proposal rows - stored commands and their decisions.
-    source: file://proposal_rows.lua
+    source: file://proposal_repo.lua
     modules: [sql]
     imports:
+      failure: kickside.pim.domain:failure
       narrow: kickside.pim.domain:narrow
       codec: kickside.pim.persist:codec
       values: kickside.pim.domain:values
@@ -250,12 +245,15 @@ entries:
   - name: release_repo
     kind: library.lua
     source: file://release_repo.lua
+    modules: [sql]
     imports:
+      clock: kickside.pim.persist:clock
       codec: kickside.pim.persist:codec
       failure: kickside.pim.domain:failure
       narrow: kickside.pim.domain:narrow
       persist_types: kickside.pim.persist:types
       types: kickside.pim:types
+      values: kickside.pim.domain:values
 
   - name: retention_rows
     kind: library.lua
@@ -286,24 +284,26 @@ entries:
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types
 
-  - name: rebuild_rows
+  - name: rebuild_repo
     kind: library.lua
     meta:
       comment: Rebuild statements - the next page of products and the rebuild cursor.
-    source: file://rebuild_rows.lua
+    source: file://rebuild_repo.lua
     modules: [json, sql]
     imports:
+      failure: kickside.pim.domain:failure
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types
       layout: kickside.pim.persist:layout
 
-  - name: merge_rows
+  - name: merge_repo
     kind: library.lua
     meta:
       comment: Pending term merge rows.
-    source: file://merge_rows.lua
+    source: file://merge_repo.lua
     modules: [sql]
     imports:
+      failure: kickside.pim.domain:failure
       narrow: kickside.pim.domain:narrow
       values: kickside.pim.domain:values
       codec: kickside.pim.persist:codec
@@ -315,7 +315,7 @@ entries:
     source: file://cleanup_rows.lua
     modules: [sql]
     imports:
-      asset_rows: kickside.pim.persist:asset_rows
+      asset_repo: kickside.pim.persist:asset_repo
       catalog_repo: kickside.pim.persist:catalog_repo
       layout: kickside.pim.persist:layout
       persist_types: kickside.pim.persist:types
@@ -324,8 +324,9 @@ entries:
     kind: library.lua
     source: file://schema_cleanup.lua
     imports:
+      release_repo: kickside.pim.persist:release_repo
       references: kickside.pim.domain:references
-      asset_rows: kickside.pim.persist:asset_rows
+      asset_repo: kickside.pim.persist:asset_repo
       cleanup_rows: kickside.pim.persist:cleanup_rows
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types
@@ -371,7 +372,7 @@ entries:
     kind: library.lua
     source: file://archive_rows.lua
     imports:
-      asset_rows: kickside.pim.persist:asset_rows
+      asset_repo: kickside.pim.persist:asset_repo
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types
 

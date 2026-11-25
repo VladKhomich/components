@@ -329,12 +329,13 @@ entries:
       cleanup_rows: kickside.pim.persist:cleanup_rows
       error_envelope: kickside.contract:error_envelope
       cleanup: app:r3_retention_cleanup
-      history: kickside.pim.persist:history
+      history: kickside.pim.persist:history_repo
       clock: kickside.pim.persist:clock
       consts: kickside.pim.domain:consts
       database: kickside.pim.persist:db
       codec: kickside.pim.persist:codec
       catalog_repo: kickside.pim.persist:catalog_repo
+      release_repo: kickside.pim.persist:release_repo
       receipt_repo: kickside.pim.persist:receipt_repo
       retention_rows: app:r3_retention_rows
       threads: kickside.pim.command:threads

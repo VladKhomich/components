@@ -30,7 +30,7 @@ local function seed(h: sql.DB)
     end
     history.collect(rows, { catalog_id = C2, seq = 1, subject = "p:a", actor = "u2", at = "2026-01-01T00:00:00Z", source = "feed" },
         { { kind = "created" } })
-    assert(not history.write(h, rows))
+    assert(history.write(h, rows))
 end
 
 local function define()
@@ -39,7 +39,7 @@ local function define()
             local h = db()
             fresh(h)
             seed(h)
-            local all = assert((history.page(h, C1, { limit = 50 })))
+            local all = assert(history.page(h, C1, { limit = 50 })).rows
             test.eq(#all, 8)
             test.eq(all[1].seq, 4)
             test.eq(all[1].n, 2)
@@ -53,7 +53,7 @@ local function define()
             local erp = all[3]
             test.eq(erp.seq, 3)
             test.eq(erp.source, "erp")
-            local other = assert((history.page(h, C2, { limit = 50 })))
+            local other = assert(history.page(h, C2, { limit = 50 })).rows
             test.eq(#other, 1)
             test.eq(other[1].source, "feed")
             h:release()
@@ -66,14 +66,14 @@ local function define()
             local seen: { string } = {}
             local before: string? = nil
             repeat
-                local page, next_cursor, err = history.page(h, C1, { subject = "p:a", before = before, limit = 3 })
+                local page, err = history.page(h, C1, { subject = "p:a", before = before, limit = 3 })
                 assert(page, tostring(err))
-                for _, e in ipairs(page) do seen[#seen + 1] = e.seq .. ":" .. e.n end
-                before = next_cursor
+                for _, e in ipairs(page.rows) do seen[#seen + 1] = e.seq .. ":" .. e.n end
+                before = page.next_cursor
             until before == nil
             test.eq(table.concat(seen, ","), "4:2,4:1,2:2,2:1")
             for _, bad in ipairs({ "x", "1:", ":1", "1:2:3" }) do
-                local _, _, err = history.page(h, C1, { before = bad, limit = 3 })
+                local _, err = history.page(h, C1, { before = bad, limit = 3 })
                 test.not_nil(err, bad)
             end
             h:release()
@@ -86,8 +86,8 @@ local function define()
             test.eq(history.prune(h, C1, "2026-01-03T00:00:00Z", 3), 3)
             test.eq(history.prune(h, C1, "2026-01-03T00:00:00Z", 3), 1)
             test.eq(history.prune(h, C1, "2026-01-03T00:00:00Z", 3), 0)
-            test.eq(#assert((history.page(h, C1, { limit = 50 }))), 4)
-            test.eq(#assert((history.page(h, C2, { limit = 50 }))), 1)
+            test.eq(#assert(history.page(h, C1, { limit = 50 })).rows, 4)
+            test.eq(#assert(history.page(h, C2, { limit = 50 })).rows, 1)
             h:release()
         end)
     end)

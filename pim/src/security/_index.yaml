@@ -142,7 +142,7 @@ entries:
         - kickside.pim.extensions:asset_target
         - kickside.pim.extensions:asset_resolve
         - kickside.pim.extensions:asset_describe
-        - kickside.pim.persist:asset_rows
+        - kickside.pim.persist:asset_repo
         - kickside.pim.retention:assets
         - kickside.pim:dep.kickside.uploads
         - kickside.contract:content_provider
@@ -266,20 +266,20 @@ entries:
         - kickside.pim.persist:term_repo
         - kickside.pim.persist:bulk
         - kickside.pim.persist:layout
-        - kickside.pim.persist:history
+        - kickside.pim.persist:history_repo
         - kickside.pim.persist:fold_driver
         - kickside.pim.persist:operands
         - kickside.pim.persist:tree
         - kickside.pim.persist:index_query
         - kickside.pim.persist:materializer
         - kickside.pim.binding:publish_meta
-        - kickside.pim.persist:proposal_rows
+        - kickside.pim.persist:proposal_repo
         - kickside.pim.persist:release_repo
         - kickside.pim.persist:retention_rows
         - kickside.pim.persist:derived_repo
         - kickside.pim.persist:item_index
-        - kickside.pim.persist:rebuild_rows
-        - kickside.pim.persist:merge_rows
+        - kickside.pim.persist:rebuild_repo
+        - kickside.pim.persist:merge_repo
         - kickside.pim.persist:cleanup_rows
         - kickside.pim.persist:schema_cleanup
         - kickside.pim.persist:release_jobs

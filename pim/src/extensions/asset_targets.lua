@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local content = require("content")
 local uuid = require("uuid")
-local asset_rows = require("asset_rows")
+local asset_repo = require("asset_repo")
 local database = require("database")
 local types = require("types")
 local persist_types = require("persist_types")
@@ -15,7 +15,7 @@ function M.describe(request: Request): ({targets: {[string]: types.LinkTarget}}?
     for _, id in ipairs(request.ids) do
         if uuid.validate(id) then
             local active, aerr = database.with_db(function(db: persist_types.Executor)
-                return asset_rows.active(db, request.catalog_id, id)
+                return asset_repo.active(db, request.catalog_id, id)
             end)
             if aerr then return nil, aerr end
             if active then

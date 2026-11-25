@@ -12,6 +12,7 @@ local jobs = require("jobs")
 local budget = require("budget")
 local failure = require("failure")
 local component = require("component")
+local logger = require("logger"):named("kickside.pim.jobs.rebuild")
 local execution_identity = require("execution_identity")
 local consts = require("consts")
 local funcs = require("funcs")
@@ -19,7 +20,7 @@ local clock = require("clock")
 local database = require("database")
 local catalog_repo = require("catalog_repo")
 local product_repo = require("product_repo")
-local rebuild_rows = require("rebuild_rows")
+local rebuild_repo = require("rebuild_repo")
 local document = require("document")
 local item_index = require("item_index")
 local types = require("types")
@@ -48,13 +49,13 @@ local function rewrite(catalog_id: string): (Progress?, error?)
         local current, cerr = catalog_repo.get(tx, catalog_id, dialect)
         if cerr then return nil, cerr end
         if not current then return { done = true }, nil end
-        local ready, rerr = rebuild_rows.prepare(tx, dialect, current, BATCH)
+        local ready, rerr = rebuild_repo.prepare(tx, dialect, current, BATCH)
         if rerr then return nil, rerr end
         if not ready then return { done = false }, nil end
         if current.rebuild_after == nil then return { done = true }, nil end
         local rebuild_seq = current.rebuild_seq
         if not rebuild_seq then return nil, failure.corrupt("rebuild has no schema seq") end
-        local rows, qerr = rebuild_rows.page(tx, catalog_id, current.rebuild_after :: string, BATCH)
+        local rows, qerr = rebuild_repo.page(tx, catalog_id, current.rebuild_after :: string, BATCH)
         if qerr or not rows then return nil, qerr end
         local ids: { [string]: boolean } = {}
         local cache: { [string]: types.Product } = {}
@@ -74,12 +75,12 @@ local function rewrite(catalog_id: string): (Progress?, error?)
         if not err then err = item_index.recompute(tx, dialect, current, ids, cache) end
         if err then return nil, err end
         if #rows == BATCH then
-            local aerr = rebuild_rows.advance(tx, catalog_id, rows[#rows].product_id :: string)
+            local _, aerr = rebuild_repo.advance(tx, catalog_id, rows[#rows].product_id :: string)
             if aerr then return nil, aerr end
             return { done = false }, nil
         end
-        local done, ferr = rebuild_rows.finish(tx, current)
-        if ferr then return nil, ferr end
+        local done, ferr = rebuild_repo.finish(tx, current)
+        if ferr or done == nil then return nil, ferr end
         return { done = done, published = true }, nil
     end)
 end
@@ -113,7 +114,7 @@ function M.batch(input: BatchInput): (job_types.BatchResult?, error?)
     if berr or not progress then return nil, berr end
     if progress.done or progress.published then
         local _, merr = funcs.call("kickside.pim.binding:publish_meta", { thread_id = input.catalog_id,projection_only=true })
-        if merr then return nil, merr end
+        if merr then logger:warn("catalog rebuild metadata refresh failed", { catalog_id = input.catalog_id, error = tostring(merr) }) end
     end
     return { done = progress.done }, nil
 end

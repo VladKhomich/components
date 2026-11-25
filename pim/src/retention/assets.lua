@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
-local asset_rows = require("asset_rows")
+local asset_repo = require("asset_repo")
 local clock = require("clock")
 local consts = require("consts")
 local uploads = require("uploads")
@@ -14,7 +14,7 @@ type Collected = { deleted: integer, spent: integer, more: boolean, deadline_ms:
 M.Collected = Collected
 
 function M.collect(catalog: string, limit: integer, teardown: boolean?): (Collected?, error?)
-    local rows, err = database.with_db(function(db: persist_types.Executor) return asset_rows.collectable(db, catalog, limit + 1, teardown) end)
+    local rows, err = database.with_db(function(db: persist_types.Executor) return asset_repo.collectable(db, catalog, limit + 1, teardown) end)
     if err or not rows then return nil, err end
     local out: Collected = {deleted = 0, spent = 0, more = #rows > limit}
     for i = 1, math.min(#rows, limit) do
@@ -33,7 +33,7 @@ function M.collect(catalog: string, limit: integer, teardown: boolean?): (Collec
                 out.error = out.error or reap_err
             else
                 local _, forget_err = database.with_tx("retire collected asset", function(tx: persist_types.Executor, _dialect: string): (boolean?, error?)
-                    local ferr = asset_rows.forget(tx, catalog, id)
+                    local _, ferr = asset_repo.forget(tx, catalog, id)
                     if ferr then return nil, ferr end
                     return true, nil
                 end)
@@ -55,7 +55,7 @@ function M.retain(c: types.ThreadsClient, catalog: string, limit: integer): (Col
     end
     local capacity = limit - collected.spent
     local candidates, scan_err = database.with_db(function(db: persist_types.Executor)
-        return asset_rows.due(db, catalog, capacity)
+        return asset_repo.due(db, catalog, capacity)
     end)
     if scan_err or not candidates then return nil, scan_err end
     if #candidates.ids > 0 then
@@ -66,7 +66,7 @@ function M.retain(c: types.ThreadsClient, catalog: string, limit: integer): (Col
         collected.more = true
         collected.spent = collected.spent + #candidates.ids
     end
-    local deadline, deadline_err = database.with_db(function(db: persist_types.Executor) return asset_rows.deadline(db, catalog) end)
+    local deadline, deadline_err = database.with_db(function(db: persist_types.Executor) return asset_repo.deadline(db, catalog) end)
     if deadline_err then return nil, deadline_err end
     collected.deadline_ms = deadline
     return collected, nil

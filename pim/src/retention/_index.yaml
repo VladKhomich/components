@@ -8,7 +8,7 @@ entries:
     source: file://assets.lua
     modules: [time]
     imports:
-      asset_rows: kickside.pim.persist:asset_rows
+      asset_repo: kickside.pim.persist:asset_repo
       clock: kickside.pim.persist:clock
       consts: kickside.pim.domain:consts
       database: kickside.pim.persist:db
@@ -37,12 +37,13 @@ entries:
       cleanup_rows: kickside.pim.persist:cleanup_rows
       error_envelope: kickside.contract:error_envelope
       cleanup: kickside.pim.retention:cleanup
-      history: kickside.pim.persist:history
+      history: kickside.pim.persist:history_repo
       clock: kickside.pim.persist:clock
       consts: kickside.pim.domain:consts
       database: kickside.pim.persist:db
       codec: kickside.pim.persist:codec
       catalog_repo: kickside.pim.persist:catalog_repo
+      release_repo: kickside.pim.persist:release_repo
       receipt_repo: kickside.pim.persist:receipt_repo
       retention_rows: kickside.pim.persist:retention_rows
       threads: kickside.pim.command:threads

@@ -8,6 +8,7 @@ local database = require("database")
 local codec = require("codec")
 local catalog_repo = require("catalog_repo")
 local receipt_repo = require("receipt_repo")
+local release_repo = require("release_repo")
 local retention_rows = require("retention_rows")
 local threads = require("threads")
 local policy = require("policy")
@@ -105,7 +106,7 @@ local function prune(catalog_id:string,effective:types.Policy,limit:integer,curs
                 if effective.audit_days>0 then removed,err=history.prune(tx,catalog_id,clock.ago(effective.audit_days),quota);spent=removed;more=removed==quota end
             elseif name=="publication" then
                 if effective.audit_days>0 then
-                    removed,err=retention_rows.prune_publications(tx,catalog_id,clock.ago(effective.audit_days),quota)
+                    removed,err=release_repo.prune_publications(tx,catalog_id,clock.ago(effective.audit_days),quota)
                     spent=removed
                     more=removed==quota
                 end

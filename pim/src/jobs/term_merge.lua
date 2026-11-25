@@ -11,7 +11,7 @@ local execution_identity = require("execution_identity")
 local consts = require("consts")
 local clock = require("clock")
 local database = require("database")
-local merge_rows = require("merge_rows")
+local merge_repo = require("merge_repo")
 local writer = require("writer")
 local types = require("types")
 
@@ -57,7 +57,7 @@ function M.run(input: Input): (RunResult?, error?)
     if oerr or not operating then return nil,oerr end
     local db, derr = database.open()
     if not db then return nil, derr end
-    local pending, perr = merge_rows.get(db, catalog_id, vocabulary, from)
+    local pending, perr = merge_repo.get(db, catalog_id, vocabulary, from)
     perr = error_envelope.cleanup(function() return db:release() end, perr, "merge state database release")
     if perr then return nil, perr end
     if not pending then return { merged = true }, nil end
@@ -75,7 +75,7 @@ function M.run(input: Input): (RunResult?, error?)
         if (out :: BatchResult).remaining == 0 then
             local done_db, oerr = database.open()
             if not done_db then return nil, oerr end
-            local merr = merge_rows.delete(done_db, catalog_id, vocabulary, from)
+            local _, merr = merge_repo.delete(done_db, catalog_id, vocabulary, from)
             merr = error_envelope.cleanup(function() return done_db:release() end, merr, "merge completion database release")
             if merr then return nil, merr end
             return { merged = true }, nil

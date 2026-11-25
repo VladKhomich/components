@@ -259,7 +259,7 @@ entries:
     imports:
       derived_repo: kickside.pim.persist:derived_repo
       term_repo: kickside.pim.persist:term_repo
-      merge_rows: kickside.pim.persist:merge_rows
+      merge_repo: kickside.pim.persist:merge_repo
       clock: kickside.pim.persist:clock
       test: wippy.test:test
       fixture: app:fixture
@@ -1408,7 +1408,7 @@ entries:
     modules: [sql]
     imports:
       test: wippy.test:test
-      history: kickside.pim.persist:history
+      history: kickside.pim.persist:history_repo
       persist_types: kickside.pim.persist:types
 
   - name: tree_fixture
@@ -1458,7 +1458,7 @@ entries:
       test: wippy.test:test
       database: kickside.pim.persist:db
       catalog_repo: kickside.pim.persist:catalog_repo
-      history: kickside.pim.persist:history
+      history: kickside.pim.persist:history_repo
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types
       layout: kickside.pim.persist:layout
@@ -1981,7 +1981,7 @@ entries:
       consts: kickside.pim.domain:consts
       jobs: app:job_boundary_fixture
       database: app:job_store_fixture
-      merge_rows: app:job_merge_rows_fixture
+      merge_repo: app:job_merge_rows_fixture
       execution_identity: app:job_execution_identity_fixture
       writer: kickside.pim.command:writer
       types: kickside.pim:types
@@ -2110,7 +2110,7 @@ entries:
       fixture: app:fixture
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types
-      history: kickside.pim.persist:history
+      history: kickside.pim.persist:history_repo
 
 
   - name: migration_shape_test
@@ -2295,7 +2295,7 @@ entries:
       items: kickside.pim.command:items
       defaults: kickside.pim.read:settings
       materializer: kickside.pim.persist:materializer
-      merge_rows: kickside.pim.persist:merge_rows
+      merge_repo: kickside.pim.persist:merge_repo
       types: kickside.pim:types
 
   - name: link_discovery_registry
@@ -2325,7 +2325,7 @@ entries:
   - name: rebuild_progress_probe
     kind: library.lua
     source: file://rebuild_progress_probe.lua
-    modules: [funcs]
+    modules: [funcs, logger]
     imports:
       product_repo: kickside.pim.persist:product_repo
       job_types: kickside.pim.jobs:types
@@ -2339,7 +2339,7 @@ entries:
       clock: kickside.pim.persist:clock
       database: kickside.pim.persist:db
       catalog_repo: kickside.pim.persist:catalog_repo
-      rebuild_rows: kickside.pim.persist:rebuild_rows
+      rebuild_repo: kickside.pim.persist:rebuild_repo
       document: kickside.pim.domain:document
       item_index: kickside.pim.persist:item_index
       types: kickside.pim:types
@@ -2378,7 +2378,7 @@ entries:
       persist_types: kickside.pim.persist:types
       component: kickside.component:component
       consts: kickside.pim.domain:consts
-      proposal_rows: kickside.pim.persist:proposal_rows
+      proposal_repo: kickside.pim.persist:proposal_repo
       database: kickside.pim.persist:db
       catalog_repo: kickside.pim.persist:catalog_repo
       threads: kickside.pim.command:threads
@@ -2450,7 +2450,7 @@ entries:
       jobs: app:job_boundary_fixture
       execution_identity: kickside.execution:execution_identity
       database: kickside.pim.persist:db
-      merge_rows: kickside.pim.persist:merge_rows
+      merge_repo: kickside.pim.persist:merge_repo
       writer: kickside.pim.command:writer
       types: kickside.pim:types
 

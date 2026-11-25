@@ -65,7 +65,7 @@ entries:
       failure: kickside.pim.domain:failure
       layout: kickside.pim.persist:layout
       plugin_reads: kickside.pim.read:plugins
-      history: kickside.pim.persist:history
+      history: kickside.pim.persist:history_repo
       consts: kickside.pim.domain:consts
       database: app:snapshot_store_fixture
       codec: kickside.pim.persist:codec
@@ -78,7 +78,7 @@ entries:
       resolve: kickside.pim.domain:resolve
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types
-      proposal_rows: kickside.pim.persist:proposal_rows
+      proposal_repo: kickside.pim.persist:proposal_repo
       defaults: kickside.pim.read:settings
       release_repo: kickside.pim.persist:release_repo
 

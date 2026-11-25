@@ -13,7 +13,7 @@ local product_repo = require("product_repo")
 local term_repo = require("term_repo")
 local derived_repo = require("derived_repo")
 local index_query = require("index_query")
-local proposal_rows = require("proposal_rows")
+local proposal_repo = require("proposal_repo")
 local access = require("access")
 local defaults = require("defaults")
 local scopes = require("scopes")
@@ -431,8 +431,9 @@ function M.history(catalog_id: string, request: types.HistoryRequest?): (types.H
             end
             subject = "p:" .. product_id
         end
-        local rows, next_cursor, err = history.page(tx, catalog_id, { subject = subject, before = q.before, limit = limit })
-        if err or not rows then return nil, err end
+        local page, err = history.page(tx, catalog_id, { subject = subject, before = q.before, limit = limit })
+        if err or not page then return nil, err end
+        local rows = page.rows
         if product_id and subject and #rows == 0 and skus[product_id] == nil then
             local p, perr = product_repo.get(tx, catalog_id, product_id)
             if perr then return nil, perr end
@@ -461,7 +462,7 @@ function M.history(catalog_id: string, request: types.HistoryRequest?): (types.H
                 attribute = attr and attr.code or nil, ctx = r.ctx, before = r.before, after = r.after, actor = r.actor,
                 source = r.source, origin = r.origin, at = r.at }
         end
-        return { entries = entries, next = next_cursor }, nil
+        return { entries = entries, next = page.next_cursor }, nil
     end, q.min_seq)
 end
 
@@ -474,7 +475,7 @@ function M.proposals(catalog_id: string, request: types.ProposalsRequest?): (typ
     if limit < 1 or limit > consts.LIMITS.page then return nil, invalid("limit must be 1.." .. consts.LIMITS.page) end
     local db, err = database.open()
     if not db then return nil, err end
-    local list, lerr = proposal_rows.list(db, catalog_id, q.status, limit + 1, q.after)
+    local list, lerr = proposal_repo.list(db, catalog_id, q.status, limit + 1, q.after)
     lerr = database.release(db, lerr)
     if lerr then return nil, lerr end
     local rows = list or {}

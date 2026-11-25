@@ -107,7 +107,8 @@ local function define()
         end)
 
         test.it("seeks old subject history within a tied event", function()
-            local rows, next_page = history.page(measured, CATALOG, { subject = "p:subject", before = "1:501", limit = 5 })
+            local page = assert(history.page(measured, CATALOG, { subject = "p:subject", before = "1:501", limit = 5 }))
+            local rows, next_page = page.rows, page.next_cursor
             assert(rows)
             test.eq(#rows, 5)
             test.eq(rows[1].n, 500)

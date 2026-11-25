@@ -29,6 +29,7 @@ type Entry = {
 }
 -- Page asks for rows newest first, optionally of one subject and before a cursor.
 type Page = { subject: string?, before: string?, limit: integer }
+type PageResult = { rows: { Entry }, next_cursor: string? }
 M.Change = Change
 
 local function encoded(v: unknown): unknown
@@ -58,8 +59,10 @@ function M.collect(out: { persist_types.SqlParams }, stamp: Stamp, changes: { Ch
 end
 
 -- write inserts collected rows in bulk.
-function M.write(db: persist_types.Executor, rows: { persist_types.SqlParams }): error?
-    return bulk.insert(db, TABLE, COLUMNS, rows)
+function M.write(db: persist_types.Executor, rows: { persist_types.SqlParams }): (boolean?, error?)
+    local err = bulk.insert(db, TABLE, COLUMNS, rows)
+    if err then return nil, failure.coded(err, "internal") end
+    return true, nil
 end
 
 -- cursor parses a "seq:n" history cursor.
@@ -71,13 +74,13 @@ end
 function M.has_subject(db: persist_types.Executor, catalog_id: string, subject: string): (boolean?, error?)
     local rows, err = db:query("SELECT 1 FROM " .. TABLE .. " WHERE catalog_id = $1 AND subject = $2 LIMIT 1",
         { catalog_id, subject })
-    if err then return nil, errors.wrap(err, "history subject read failed") end
+    if err then return nil, failure.coded(errors.wrap(err, "history subject read failed"), "internal") end
     return #(rows or {}) > 0, nil
 end
 
 -- page reads one page of catalog_id's rows newest first and returns the cursor
 -- of the next page when the page is full.
-function M.page(db: persist_types.Executor, catalog_id: string, p: Page): ({ Entry }?, string?, error?)
+function M.page(db: persist_types.Executor, catalog_id: string, p: Page): (PageResult?, error?)
     local statement: { string } = { "SELECT seq, n, subject, kind, attribute_id, ctx, before, after, actor, source, origin, at FROM "
         .. TABLE .. " WHERE catalog_id = $1" }
     local params: persist_types.SqlParams = { catalog_id }
@@ -87,7 +90,7 @@ function M.page(db: persist_types.Executor, catalog_id: string, p: Page): ({ Ent
     end
     if p.before ~= nil then
         local seq, n = M.cursor(p.before :: string)
-        if not seq or not n then return nil, nil, errors.new({ details = { code = "history_cursor_invalid" }, kind = errors.INVALID, message = "before must be a history cursor" }) end
+        if not seq or not n then return nil, errors.new({ details = { code = "history_cursor_invalid" }, kind = errors.INVALID, message = "before must be a history cursor" }) end
         local a = #params + 1
         params[a], params[a + 1] = seq, n
         statement[#statement + 1] = "AND (seq, n) < ($" .. a .. ", $" .. (a + 1) .. ")"
@@ -95,20 +98,20 @@ function M.page(db: persist_types.Executor, catalog_id: string, p: Page): ({ Ent
     params[#params + 1] = p.limit
     statement[#statement + 1] = "ORDER BY seq DESC, n DESC LIMIT $" .. #params
     local rows, err = db:query(table.concat(statement, " "), params)
-    if err then return nil, nil, errors.wrap(err, "history read failed") end
+    if err then return nil, failure.coded(errors.wrap(err, "history read failed"), "internal") end
     local entries: { Entry } = {}
     for _, raw in ipairs(rows or {}) do
         local r: persist_types.Row = raw
         local seq, n = narrow.int(r.seq), narrow.int(r.n)
         if not seq or not n or type(r.subject) ~= "string" or type(r.kind) ~= "string" or type(r.actor) ~= "string" or type(r.at) ~= "string" then
-            return nil, nil, failure.corrupt("history row is malformed")
+            return nil, failure.corrupt("history row is malformed")
         end
         local before, berr = decoded(r.before)
-        if berr then return nil, nil, berr end
+        if berr then return nil, berr end
         local after, aerr = decoded(r.after)
-        if aerr then return nil, nil, aerr end
+        if aerr then return nil, aerr end
         local origin, oerr = decoded(r.origin)
-        if oerr then return nil, nil, oerr end
+        if oerr then return nil, oerr end
         entries[#entries + 1] = { seq = seq, n = n, subject = r.subject :: string, kind = r.kind :: string, attribute_id = narrow.int(r.attribute_id),
             ctx = type(r.ctx) == "string" and r.ctx :: string or nil, before = before, after = after,
             actor = r.actor :: string, source = type(r.source) == "string" and r.source :: string or nil, origin = origin,
@@ -119,7 +122,7 @@ function M.page(db: persist_types.Executor, catalog_id: string, p: Page): ({ Ent
         local last = entries[#entries]
         next_cursor = tostring(last.seq) .. ":" .. tostring(last.n)
     end
-    return entries, next_cursor, nil
+    return { rows = entries, next_cursor = next_cursor }, nil
 end
 
 -- prune deletes up to limit of catalog_id's rows older than before (a canonical
@@ -127,7 +130,7 @@ end
 function M.prune(db: persist_types.Executor, catalog_id: string, before: string, limit: integer): (integer?, error?)
     local out, err = db:execute("DELETE FROM " .. TABLE .. " WHERE catalog_id = $1 AND (seq, n) IN (SELECT seq, n FROM " .. TABLE
         .. " WHERE catalog_id = $2 AND at < $3 ORDER BY at,seq,n LIMIT $4)", { catalog_id, catalog_id, before, limit })
-    if err then return nil, errors.wrap(err, "change history prune failed") end
+    if err then return nil, failure.coded(errors.wrap(err, "change history prune failed"), "internal") end
     local n = narrow.int(out and out.rows_affected)
     if not n then return nil, errors.new({ details = { code = "internal" }, kind = errors.INTERNAL, message = "change history prune reported no row count" }) end
     return n, nil

@@ -6,6 +6,8 @@ local layout = require("layout")
 local json = require("json")
 local sql = require("sql")
 
+local failure = require("failure")
+
 local M = {}
 
 -- Page across every key, including tombstones, so a run of purged keys cannot
@@ -13,14 +15,14 @@ local M = {}
 function M.page(tx: persist_types.Executor, catalog_id: string, after: string, limit: integer): ({ persist_types.Row }?, error?)
     local rows, err = tx:query([[SELECT * FROM kickside_pim_product WHERE catalog_id = $1 AND product_id > $2
         ORDER BY product_id LIMIT $3]], { catalog_id, after, limit })
-    if err then return nil, errors.wrap(err, "rebuild page read failed") end
+    if err then return nil, failure.coded(errors.wrap(err, "rebuild page read failed"), "internal") end
     return rows or {}, nil
 end
 
 local function save_storage(tx: persist_types.Executor, catalog_id: string, storage: types.RebuildStorage?): error?
     local _, err = tx:execute("UPDATE kickside_pim_catalog SET rebuild_storage = $1 WHERE catalog_id = $2",
         { storage and json.encode(storage) or sql.NULL, catalog_id })
-    return err
+    return err and failure.coded(err, "internal") or nil
 end
 
 -- Retired storage receives no more writes. Seek past deleted keys so a batch
@@ -28,11 +30,17 @@ end
 local function retire(tx: persist_types.Executor, dialect: string, t: persist_types.Table, after: string, limit: integer): (string?, error?)
     local rows, err = tx:query("SELECT product_id FROM " .. t.names.item .. " WHERE product_id > $1 ORDER BY product_id LIMIT $2",
         { after, limit })
-    if err or not rows then return nil, err end
-    if #rows == 0 then return nil, layout.drop(tx, t.names) end
+    if err then return nil, failure.coded(err, "internal") end
+    if not rows then return nil, failure.corrupt("rebuild page returned no result") end
+    if #rows == 0 then
+        local drop_err = layout.drop(tx, t.names)
+        return nil, drop_err and failure.coded(drop_err, "internal") or nil
+    end
     local ids: { string } = {}
     for i, row in ipairs(rows) do ids[i] = row.product_id :: string end
-    return ids[#ids], layout.delete_rows(tx, dialect, t, ids)
+    local delete_err = layout.delete_rows(tx, dialect, t, ids)
+    if delete_err then return nil, failure.coded(delete_err, "internal") end
+    return ids[#ids], nil
 end
 
 -- Prepare the empty target before its first page. If a schema superseded a
@@ -46,17 +54,21 @@ function M.prepare(tx: persist_types.Executor, dialect: string, catalog: types.C
         if err then return nil, err end
         if last then
             other.retired_after = last
-            return false, save_storage(tx, catalog.catalog_id, storage)
+            local write_err = save_storage(tx, catalog.catalog_id, storage)
+            if write_err then return nil, write_err end
+            return false, nil
         end
         storage.other = nil
         local keep = not layout.same(storage.active, catalog.compiled.layout)
-        return false, save_storage(tx, catalog.catalog_id, keep and storage or nil)
+        local write_err = save_storage(tx, catalog.catalog_id, keep and storage or nil)
+        if write_err then return nil, write_err end
+        return false, nil
     end
     if not other and not layout.same(storage.active, catalog.compiled.layout) then
         local names = layout.names(catalog.catalog_id, catalog.generation)
         local desired = catalog.compiled.layout
         local err = layout.create(tx, dialect, layout.of(names.base, desired))
-        if err then return nil, err end
+        if err then return nil, failure.coded(err, "internal") end
         storage.other = { base = names.base, layout = desired }
         local write_err = save_storage(tx, catalog.catalog_id, storage)
         if write_err then return nil, write_err end
@@ -64,13 +76,14 @@ function M.prepare(tx: persist_types.Executor, dialect: string, catalog: types.C
     return true, nil
 end
 
-function M.advance(tx: persist_types.Executor, catalog_id: string, last: string): error?
+function M.advance(tx: persist_types.Executor, catalog_id: string, last: string): (boolean?, error?)
     local _, err = tx:execute("UPDATE kickside_pim_catalog SET rebuild_after = $1 WHERE catalog_id = $2", { last, catalog_id })
-    return err
+    if err then return nil, failure.coded(err, "internal") end
+    return true, nil
 end
 
 -- Publish the built table set and all pending indexes in the same commit.
-function M.finish(tx: persist_types.Executor, catalog: types.Catalog): (boolean, error?)
+function M.finish(tx: persist_types.Executor, catalog: types.Catalog): (boolean?, error?)
     local storage = catalog.rebuild_storage
     local other = storage and storage.other
     local base = catalog.item_table
@@ -82,7 +95,8 @@ function M.finish(tx: persist_types.Executor, catalog: types.Catalog): (boolean,
     end
     local _, err = tx:execute([[UPDATE kickside_pim_catalog SET rebuild_after = NULL, rebuild_seq = NULL, pending_columns = NULL,
         item_table = $1, rebuild_storage = $2 WHERE catalog_id = $3]], { base, retired, catalog.catalog_id })
-    return other == nil, err
+    if err then return nil, failure.coded(err, "internal") end
+    return other == nil, nil
 end
 
 return M
