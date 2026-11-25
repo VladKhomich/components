@@ -160,6 +160,7 @@ entries:
       links: kickside.pim.extensions:links
       consts: kickside.pim.domain:consts
       jobs: kickside.core.jobs:jobs
+      database: kickside.pim.persist:db
       failure: kickside.pim.domain:failure
       release_job_repo: kickside.pim.persist:release_job_repo
       evaluate: kickside.pim.domain:evaluate

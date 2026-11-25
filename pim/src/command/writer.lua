@@ -56,7 +56,7 @@ end
 -- run executes one command through the command pipeline under the
 -- head guard, giving the planner the catalog, thread head and deployment policy.
 local function run(catalog_id: string, idempotency: types.Idempotency?, fingerprint: unknown, trace_context: types.TraceContext?,
-    build: Build, deadline: clock.Deadline?, source: string?, transactional: boolean?): (types.CommandResult?, error?)
+    build: Build, deadline: clock.Deadline?, source: string?): (types.CommandResult?, error?)
     local base, oerr = defaults.read()
     if oerr or not base then return nil, oerr end
     local current, rerr = database.with_db(function(db: persist_types.Executor): (types.Catalog?, error?)
@@ -110,13 +110,11 @@ local function run(catalog_id: string, idempotency: types.Idempotency?, fingerpr
                 return { result = plan.result :: types.JsonObject, events = plan.events, expect = { head = head },
                     as_of = head, catalog_seq = catalog.applied_seq, receipt_after_fold = plan.receipt_after_fold }, nil
             end
-            local function prepare(ex: persist_types.Executor): (pipeline.Attempt?, error?)
-                local catalog, rerr = catalog_repo.get(ex, catalog_id)
+            return database.with_db(function(db): (pipeline.Attempt?, error?)
+                local catalog, rerr = catalog_repo.get(db, catalog_id)
                 if rerr then return nil, rerr end
-                return attempt(ex, catalog)
-            end
-            if transactional then return database.with_tx("release planning", prepare) end
-            return database.with_db(prepare)
+                return attempt(db, catalog)
+            end)
         end,
     })
     if err or not out then return nil, err end
@@ -266,7 +264,7 @@ local function run_plan(catalog_id: string, request: types.ReleaseRequest, op: s
             if perr or not planned then return nil, perr end
             return { result = { outcomes = planned.outcomes, applied = #planned.events > 0 }, events = planned.events,
                 receipt_after_fold = planned.receipt_after_fold }, nil
-        end, deadline, nil, op == "release")
+        end, deadline)
     if err then return nil, err end
     return out :: types.ApplyResult, nil
 end

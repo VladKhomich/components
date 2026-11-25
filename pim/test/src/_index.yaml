@@ -2038,6 +2038,7 @@ entries:
     modules: [time]
     imports:
       model_release_planner: app:model_release_planner
+      model_release_store: app:model_release_store
       catalog_repo: kickside.pim.persist:catalog_repo
       database: kickside.pim.persist:db
       test: wippy.test:test
@@ -2050,6 +2051,12 @@ entries:
     source: file://model_release_jobs_status.lua
     imports:
       jobs: kickside.core.jobs:jobs
+
+  - name: model_release_store
+    kind: library.lua
+    source: file://model_release_store.lua
+    imports:
+      database: kickside.pim.persist:db
 
   - name: error_codes_test
     kind: function.lua
@@ -2699,6 +2706,7 @@ entries:
       links: kickside.pim.extensions:links
       consts: kickside.pim.domain:consts
       jobs: app:model_release_jobs_status
+      database: app:model_release_store
       failure: kickside.pim.domain:failure
       release_job_repo: kickside.pim.persist:release_job_repo
       evaluate: kickside.pim.domain:evaluate

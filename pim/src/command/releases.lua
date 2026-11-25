@@ -10,6 +10,7 @@ local product_repo = require("product_repo")
 local term_repo = require("term_repo")
 local release_job_repo = require("release_job_repo")
 local jobs = require("jobs")
+local database = require("database")
 local failure = require("failure")
 local evaluate = require("evaluate")
 local checks = require("checks")
@@ -93,17 +94,19 @@ local function channel_problem(compiled: types.Compiled, channels: { unknown }?)
     return nil
 end
 
-local function active_request(tx: persist_types.Executor, catalog_id: string, model_id: string, version: integer): (release_job_repo.Reference?, error?)
-    local requests, err = release_job_repo.active(tx, catalog_id, model_id, version)
-    if err or not requests then return nil, err end
-    for _, request in ipairs(requests) do
-        local job_id = request.job_id :: string
-        local statuses, status_err = jobs.get_job_statuses_tx(tx :: persist_types.Transaction, { job_id })
-        if status_err then return nil, failure.coded(status_err, "internal") end
-        local status = statuses and statuses[job_id]
-        if status == "pending" or status == "running" then return request, nil end
-    end
-    return nil, nil
+local function active_request(catalog_id: string, model_id: string, version: integer): (release_job_repo.Reference?, error?)
+    return database.with_tx("model release lookup", function(tx): (release_job_repo.Reference?, error?)
+        local requests, err = release_job_repo.active(tx, catalog_id, model_id, version)
+        if err or not requests then return nil, err end
+        for _, request in ipairs(requests) do
+            local job_id = request.job_id :: string
+            local statuses, status_err = jobs.get_job_statuses_tx(tx, { job_id })
+            if status_err then return nil, failure.coded(status_err, "internal") end
+            local status = statuses and statuses[job_id]
+            if status == "pending" or status == "running" then return request, nil end
+        end
+        return nil, nil
+    end)
 end
 
 function M.release(db: persist_types.Executor, catalog: types.Catalog, request: types.ReleaseRequest): (Planned?, error?)
@@ -137,7 +140,7 @@ function M.release(db: persist_types.Executor, catalog: types.Catalog, request: 
             local job = models[model_key]
             if not job then
                 local jerr: error?
-                job, jerr = active_request(db, catalog.catalog_id, p.product_id, p.version)
+                job, jerr = active_request(catalog.catalog_id, p.product_id, p.version)
                 if jerr then return nil, jerr end
                 if not job then
                     local identity, ierr = execution_identity.capture()
