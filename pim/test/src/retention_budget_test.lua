@@ -43,6 +43,13 @@ local function series(last: integer): string
     return "WITH RECURSIVE nums(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM nums WHERE n<" .. last .. ") "
 end
 
+local function seed_catalog(db: types.Executor, source: string, id: string, compiled: string)
+    execute(db, [[INSERT INTO kickside_pim_catalog(catalog_id,generation,compiled,digest,layout_digest,item_table,
+        applied_seq,product_count,item_count,trashed_count,tombstone_floor_seq,created_at,updated_at)
+        SELECT $2,generation,$3,digest,layout_digest,item_table,applied_seq,0,0,0,0,created_at,updated_at
+        FROM kickside_pim_catalog WHERE catalog_id=$1]], { source, id, compiled })
+end
+
 local function define()
     test.describe("retention sweep budget", function()
         test.it("retains an active catalog at the minimum budget under sustained global work and teardown", function()
@@ -243,10 +250,15 @@ local function define()
             local early,later="0-fair-a-"..h.id,"0-fair-b-"..h.id
             local compiled=assert(store.catalog(db,h.id)).compiled
             compiled.policy={audit_days=1,trash_days=1,tombstone_days=1}
-            for _,id in ipairs({early,later}) do
-                assert(db:execute([[WITH source AS (SELECT * FROM kickside_pim_catalog WHERE catalog_id=$1) INSERT INTO kickside_pim_catalog(catalog_id,generation,compiled,digest,layout_digest,item_table,applied_seq,product_count,item_count,trashed_count,tombstone_floor_seq,created_at,updated_at)
-                    SELECT $2,generation,$3,digest,layout_digest,item_table,applied_seq,0,0,0,0,created_at,updated_at FROM source]],{h.id,id,json.encode(compiled)}))
+            local encoded = assert(json.encode(compiled))
+            local seed = assert(db:begin())
+            seed_catalog(seed, h.id, early, encoded)
+            seed_catalog(seed, h.id, later, encoded)
+            local prefix = "00000000-0000-4000-8000-000000000"
+            for n = 1, 60 do
+                seed_catalog(seed, h.id, prefix .. string.format("%03d", n), encoded)
             end
+            assert(seed:commit())
             assert(db:execute("UPDATE kickside_pim_retention SET catalog_id='',inclusive=0,product_after='',deadline_ms=NULL WHERE owner_id='pim'",{}))
             assert(db:execute("INSERT INTO kickside_pim_change(catalog_id,seq,n,subject,kind,actor,at) VALUES($1,1,1,'schema','schema','a','2000-01-01T00:00:00Z')",{later}))
             local advanced=false
@@ -262,9 +274,56 @@ local function define()
             end
             assert(db:execute("DELETE FROM kickside_pim_change WHERE catalog_id IN ($1,$2)",{early,later}))
             assert(db:execute("DELETE FROM kickside_pim_catalog WHERE catalog_id IN ($1,$2)",{early,later}))
+            execute(db, "DELETE FROM kickside_pim_catalog WHERE catalog_id LIKE $1", { prefix .. "%" })
+            reset_position(db)
             assert(db:release())
             test.is_true(advanced,"later catalogs receive retention while earlier work is replenished")
         end)
+
+        test.it("visits each catalog once per sweep round in byte order", function()
+            local h = fixture.catalog({ bare = true })
+            local db = assert(store.open())
+            local saved_position = assert(retention_rows.position(db))
+            local encoded = assert(json.encode(assert(store.catalog(db, h.id)).compiled))
+            local prefix = "00000000-0000-4000-8000-0000000070"
+            local expected = { prefix .. "-1", prefix .. "01", prefix .. "02", prefix .. "03" }
+            for _, id in ipairs(expected) do
+                seed_catalog(db, h.id, id, encoded)
+            end
+            -- A successor keeps the checkpoint visible after the last expected visit.
+            seed_catalog(db, h.id, prefix .. "04", encoded)
+
+            local settings = assert(assert(contract.get("kickside.settings:settings")):open())
+            local original = assert(defaults.read()).maintenance_catalogs
+            local function set_cap(value: integer)
+                local result, err = settings:set({ namespace = "kickside.pim", key = "maintenance_catalogs",
+                    value = value, actor_id = "harness" })
+                assert(result and result.success, tostring(err or (result and result.error)))
+            end
+
+            set_cap(1)
+            local rounds: { string } = {}
+            local visits = 0
+            for round = 1, 2 do
+                start_at(db, expected[1])
+                local checkpoints: { string } = {}
+                for i = 1, #expected do
+                    visits = visits + owner().catalogs
+                    checkpoints[i] = assert(retention_rows.position(db)).catalog_id
+                end
+                rounds[round] = table.concat(checkpoints, ",")
+            end
+            set_cap(original)
+            execute(db, "DELETE FROM kickside_pim_catalog WHERE catalog_id LIKE $1", { prefix .. "%" })
+            assert(not retention_rows.advance(db, saved_position))
+            assert(db:release())
+
+            test.eq(visits, 2 * #expected)
+            for _, round in ipairs(rounds) do
+                test.eq(round, table.concat(expected, ","))
+            end
+        end)
+
         test.it("pages across catalogs with durable progress and one overall row budget", function()
             local h = fixture.catalog()
             local db = assert(store.open())

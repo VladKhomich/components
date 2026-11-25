@@ -212,7 +212,7 @@ function M.run(_input:unknown): Result
     if gerr then return {success=false,error=store.release(db,gerr)} end
     local position,perr=retention_rows.position(db)
     local rows:{types.Row}?
-    if not perr and position then rows,perr=retention_rows.catalogs(db,position,CATALOGS+1) end
+    if not perr and position then rows,perr=retention_rows.catalogs(db,db:type(),position,CATALOGS+1) end
     perr=store.release(db,perr)
     if perr or not position then return {success=false,error=perr} end
     local page=rows or {}

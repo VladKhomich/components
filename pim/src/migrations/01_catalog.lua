@@ -246,6 +246,9 @@ for _, statement in ipairs(POSTGRES) do
     SQLITE[#SQLITE + 1] = s
 end
 
+-- SQLite's primary key already indexes catalog IDs in byte order.
+POSTGRES[#POSTGRES + 1] = [[CREATE INDEX kickside_pim_catalog_page ON kickside_pim_catalog(catalog_id COLLATE "C")]]
+
 local DROP = {
     "DROP TABLE kickside_pim_import_map",
     "DROP TABLE kickside_pim_import_work",

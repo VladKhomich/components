@@ -126,14 +126,17 @@ function M.advance(db: types.Executor, position: Position): error?
     return err
 end
 
--- Take the key page before probing teardown so queued keys can advance the sweep.
-function M.catalogs(db: types.Executor, position: Position, limit: integer): ({ types.Row }?, error?)
-    local rows, err = db:query([[SELECT page.catalog_id, page.compiled, page.retention_after,
+local CATALOGS_POSTGRES = [[SELECT page.catalog_id, page.compiled, page.retention_after,
         COALESCE((SELECT 1 FROM kickside_pim_cleanup AS q WHERE q.catalog_id = page.catalog_id), 0) AS teardown
         FROM (SELECT catalog_id, compiled, retention_after FROM kickside_pim_catalog
-            WHERE catalog_id >= $1 AND (catalog_id > $1 OR $2 = 1)
-            ORDER BY catalog_id LIMIT $3) AS page ORDER BY page.catalog_id]],
-        { position.catalog_id, position.inclusive, limit })
+            WHERE catalog_id COLLATE "C" >= $1 AND (catalog_id COLLATE "C" > $1 OR $2 = 1)
+            ORDER BY catalog_id COLLATE "C" LIMIT $3) AS page ORDER BY page.catalog_id COLLATE "C"]]
+local CATALOGS_SQLITE = CATALOGS_POSTGRES:gsub(' COLLATE "C"', '')
+
+-- Take the key page before probing teardown so queued keys can advance the sweep.
+function M.catalogs(db: types.Executor, dialect: string?, position: Position, limit: integer): ({ types.Row }?, error?)
+    local statement = dialect == sql.type.POSTGRES and CATALOGS_POSTGRES or CATALOGS_SQLITE
+    local rows, err = db:query(statement, { position.catalog_id, position.inclusive, limit })
     if err then return nil, errors.wrap(err, "catalog scan failed") end
     return rows or {}, nil
 end

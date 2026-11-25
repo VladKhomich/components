@@ -91,7 +91,7 @@ class QueryPlans(unittest.TestCase):
                             [(f"{n:06}",) for n in range(100001)])
         self.db.execute("INSERT INTO kickside_pim_cleanup(catalog_id,cleaned) SELECT catalog_id,0 FROM kickside_pim_catalog WHERE catalog_id < '100000'")
         source = (ROOT / "src/persist/retention_rows.lua").read_text()
-        query = re.search(r"function M.catalogs.*?db:query\(\[\[(.*?)\]\]", source, re.S).group(1)
+        query = re.search(r"local CATALOGS_POSTGRES = \[\[(.*?)\]\]", source, re.S).group(1).replace(' COLLATE "C"', '')
         costs = []
         for cursor, inclusive in [("000000", 1), ("049999", 0), ("099999", 0)]:
             # One catalog slot plus one lookahead.
