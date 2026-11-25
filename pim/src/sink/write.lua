@@ -45,6 +45,18 @@ end
 
 local SEP = string.char(31)
 
+-- Empty Lua tables can reach JSON validation as either container type.
+local function accept_empty_containers(schema: types.JsonObject)
+    local fields = schema.properties :: types.JsonObject
+    local empty_object: types.JsonObject = { type = "object", maxProperties = 0 }
+    for _, field in ipairs({ "set", "clear", "unset" }) do
+        fields[field] = { anyOf = { fields[field], empty_object } }
+    end
+    local definitions = schema["$defs"] :: types.JsonObject
+    local value_fields = (definitions.value :: types.JsonObject).properties :: types.JsonObject
+    value_fields.ctx = { anyOf = { value_fields.ctx, { type = "array", maxItems = 0 } } }
+end
+
 function M.write(req: Request): Result
     local origin, origin_fail = writable_sink.origin(req)
     if not origin then
@@ -62,6 +74,7 @@ function M.write(req: Request): Result
     if not port then return fail("products port unavailable", "contract_unavailable", true) end
     local schema, schema_err = json.decode(port.data.input_schema :: string)
     if schema_err then return data_error.failure(schema_err) end
+    accept_empty_containers(schema :: types.JsonObject)
     local valid, validation_err = json.validate(schema, input)
     if not valid then return fail("sink input is malformed: " .. tostring(validation_err)) end
     local sku = writable_sink.trim(input.sku)

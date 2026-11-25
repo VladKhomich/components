@@ -28,6 +28,15 @@ end
 
 local function define()
     test.describe("sink requests", function()
+        test.it("accepts empty value lists and contexts", function()
+            local h = fixture.catalog()
+            local empty_lists = write(h.call, "empty-lists", { sku = "EMPTY-LISTS", set = {}, clear = {}, unset = {} })
+            test.is_true(empty_lists.success, json.encode(empty_lists))
+            local empty_context = write(h.call, "empty-context", { sku = "EMPTY-CONTEXT",
+                set = { { attr = "core.gtin", ctx = {}, value = "0" } } })
+            test.is_true(empty_context.success, json.encode(empty_context))
+        end)
+
         test.it("keeps one scoped destination across stable-identity deliveries and replays their own receipts", function()
             local h = scoped.catalog(scoped.member())
             local identity = { identity_key = "stable-product" }
