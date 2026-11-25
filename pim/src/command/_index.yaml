@@ -208,12 +208,12 @@ entries:
     meta:
       comment: Actor-scoped, idempotent catalog creation through the threads contract, with an optional initial schema.
     source: file://create.lua
-    modules: [hash, security, json]
+    modules: [hash, security, json, uuid]
     imports:
       catalog_repo: kickside.pim.persist:catalog_repo
       component_types: kickside.component:types
       envelope: kickside.component:envelope
-      creations: kickside.pim.persist:creations
+      creation_repo: kickside.pim.persist:creation_repo
       ui_app: kickside.pim.command:ui_app
       failure: kickside.pim.domain:failure
       component: kickside.component:component

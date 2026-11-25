@@ -19,7 +19,8 @@ local persist_types = require("persist_types")
 local values = require("values")
 local ui_app = require("ui_app")
 
-local creations=require("creations")
+local creation_repo = require("creation_repo")
+local uuid = require("uuid")
 local M = {}
 
 local ID_NAMESPACE = "kickside.pim.create.v1"
@@ -54,7 +55,9 @@ local function existing(catalog_id: string, request: types.JsonObject): (boolean
     local context,cerr=component.get_private_context(catalog_id)
     if cerr then return nil,cerr end
     context=context or {}
-    local proven,perr=creations.proves(catalog_id,catalog_id,request,context.pim_creation)
+    local proven, perr = database.with_db(function(ex)
+        return creation_repo.proves(ex, catalog_id, catalog_id, request, context.pim_creation)
+    end)
     if perr then return nil,perr end
     if not proven then
         return nil, errors.new({kind=errors.CONFLICT,retryable=false,message="catalog id has no matching PIM creation provenance",details={code="idempotency_conflict"}})
@@ -102,7 +105,9 @@ function M.create(input: types.CreateRequest): (types.CreateResult?, error?)
 
     local service,oerr=component.get_service()
     if oerr or not service then return nil,oerr end
-    local token,perr=creations.prepare(catalog_id,catalog_id,request)
+    local token, perr = database.with_tx("prepare catalog provenance", function(tx)
+        return creation_repo.prepare(tx, catalog_id, catalog_id, request, uuid.v4() :: string)
+    end)
     if perr or not token then return nil,perr end
     local raw,rawerr=service:register({component_id=catalog_id,impl_id=consts.CATALOG_IMPL,
         parent_id=parent_id~="" and parent_id or nil,private_context={pim_creation=token},
@@ -118,8 +123,10 @@ function M.create(input: types.CreateRequest): (types.CreateResult?, error?)
         return { catalog_id = catalog_id, title = title, generation = 1, replayed = true }, nil
     end
 
-    local confirmed=creations.confirm(catalog_id)
-    if confirmed then return nil,confirmed end
+    local _, confirm_err = database.with_tx("confirm catalog provenance", function(tx)
+        return creation_repo.confirm(tx, catalog_id)
+    end)
+    if confirm_err then return nil, confirm_err end
 
     local client,terr=threads.open()
     if terr or not client then return nil,terr end

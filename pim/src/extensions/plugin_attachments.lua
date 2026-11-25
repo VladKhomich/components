@@ -2,8 +2,10 @@
 -- Attachments belong to the catalog lifecycle and hold each plugin's private state.
 local hash = require("hash")
 local component = require("component")
+local database = require("database")
 local registration = require("registration")
-local creations=require("creations")
+local creation_repo = require("creation_repo")
+local uuid = require("uuid")
 local component_types=require("component_types")
 local envelope = require("envelope")
 local types = require("types")
@@ -27,7 +29,9 @@ function M.ensure(catalog_id: string, plugin_id: string, generation: integer, ki
     local row = rows and rows[1]
     local request={plugin=plugin_id,generation=generation,kind=kind}
     if row then
-        local proven,perr=creations.proves(catalog_id,id,request,(row.private_context or {}).pim_creation)
+        local proven, perr = database.with_db(function(ex)
+            return creation_repo.proves(ex, catalog_id, id, request, (row.private_context or {}).pim_creation)
+        end)
         if perr then return nil,nil,perr end
         if not proven then return nil,nil,errors.new({kind=errors.CONFLICT,retryable=false,message="attachment has no PIM creation provenance",details={code="attachment_mismatch"}}) end
     end
@@ -39,7 +43,9 @@ function M.ensure(catalog_id: string, plugin_id: string, generation: integer, ki
             return nil,nil,errors.new({kind=errors.CONFLICT,retryable=false,message="attachment differs from the activation intent",
                 details={code="attachment_mismatch"}})
         end
-        local token,perr=creations.prepare(catalog_id,id,request)
+        local token, perr = database.with_tx("prepare attachment provenance", function(tx)
+            return creation_repo.prepare(tx, catalog_id, id :: string, request, uuid.v4() :: string)
+        end)
         if perr or not token then return nil,nil,perr end
         local registered = registration.register_root_attachment({component_id=id,impl_id=kind,
             private_context={pim_creation=token,catalog_id=catalog_id,pim_plugin=plugin_id,generation=generation,config=config},
@@ -47,8 +53,10 @@ function M.ensure(catalog_id: string, plugin_id: string, generation: integer, ki
         local eerr = envelope.error_of(registered :: component_types.ServiceEnvelope?, "register")
         if eerr then return nil, nil, eerr end
     end
-    local confirmed=creations.confirm(id)
-    if confirmed then return nil,nil,confirmed end
+    local _, confirm_err = database.with_tx("confirm attachment provenance", function(tx)
+        return creation_repo.confirm(tx, id)
+    end)
+    if confirm_err then return nil, nil, confirm_err end
     if row and (row.meta or {}).owner~=catalog_id then
         local _,merr=component.set_meta(id,{owner=catalog_id})
         if merr then return nil,nil,merr end
@@ -99,6 +107,9 @@ function M.remove(id: string): error?
     if err then return err :: error end
     local eerr=envelope.error_of(result :: component_types.ServiceEnvelope?,"delete")
     if eerr then return eerr end
-    return creations.forget(id)
+    local _, forget_err = database.with_tx("retire attachment provenance", function(tx)
+        return creation_repo.forget(tx, id)
+    end)
+    return forget_err
 end
 return M

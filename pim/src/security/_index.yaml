@@ -258,7 +258,8 @@ entries:
         - kickside.pim.events:proposal.decided
         - kickside.pim.persist:config
         - kickside.pim.persist:types
-        - kickside.pim.persist:creations
+        - kickside.pim.jobs:owner
+        - kickside.pim.persist:creation_repo
         - kickside.pim.persist:receipts
         - kickside.pim.persist:catalog_repo
         - kickside.pim.persist:product_repo

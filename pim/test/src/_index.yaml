@@ -2624,10 +2624,11 @@ entries:
   - name: ownership_probe
     kind: function.lua
     source: file://ownership_probe.lua
-    modules: [time, json]
+    modules: [time, json, uuid]
     method: run
     imports:
-      creations: kickside.pim.persist:creations
+      database: kickside.pim.persist:db
+      creation_repo: kickside.pim.persist:creation_repo
       create: kickside.pim.command:create
       threads: kickside.pim.command:threads
       attachments: kickside.pim.extensions:plugin_attachments

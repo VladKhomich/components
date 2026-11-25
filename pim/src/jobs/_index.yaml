@@ -3,6 +3,15 @@ version: "1.0"
 namespace: kickside.pim.jobs
 
 entries:
+  - name: owner
+    kind: library.lua
+    source: file://owner.lua
+    imports:
+      clock: kickside.pim.persist:clock
+      component: kickside.component:component
+      creation_repo: kickside.pim.persist:creation_repo
+      database: kickside.pim.persist:db
+
   - name: types
     kind: library.lua
     source: file://types.lua

@@ -256,24 +256,19 @@ entries:
     kind: library.lua
     source: file://r3_creation_store.lua
     imports: {database: 'kickside.pim.persist:db'}
-  - name: r3_creations
+  - name: r3_creation_database
     kind: library.lua
-    source: file://r3_creations.lua
-    modules: [uuid, sql]
-    imports:
-      clock: kickside.pim.persist:clock
-      component: kickside.component:component
-      database: app:r3_creation_store
-      persist_types: kickside.pim.persist:types
-      values: kickside.pim.domain:values
+    source: file://lifecycle_audit_alias.lua
+    imports: {fixture: 'app:r3_creation_store'}
   - name: r3_attachments
     kind: library.lua
     source: file://r3_attachments.lua
-    modules: [hash, registry]
+    modules: [hash, registry, uuid]
     imports:
       registration: app:r3_creation_store
+      database: app:r3_creation_database
       component: kickside.component:component
-      creations: app:r3_creations
+      creation_repo: kickside.pim.persist:creation_repo
       component_types: kickside.component:types
       envelope: kickside.component:envelope
       types: kickside.pim:types
@@ -295,7 +290,7 @@ entries:
   - name: r3_create
     kind: library.lua
     source: file://r3_create.lua
-    modules: [hash, security, json]
+    modules: [hash, security, json, uuid]
     imports:
       catalog_repo: kickside.pim.persist:catalog_repo
       failure: kickside.pim.domain:failure
@@ -310,7 +305,7 @@ entries:
       values: kickside.pim.domain:values
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types
-      creations: app:r3_creations
+      creation_repo: kickside.pim.persist:creation_repo
       ui_app: kickside.pim.command:ui_app
 
   - name: r3_retention_rows
@@ -327,7 +322,7 @@ entries:
       policies: [kickside.pim.security:module_runtime, kickside.pim.security:retention_db_access, kickside.pim.security:purge_output_publish, kickside.pim.security:catalog_delete_report, kickside.pim.security:subject_retirement]
     imports:
       assets: kickside.pim.retention:assets
-      creations: kickside.pim.persist:creations
+      owner: kickside.pim.jobs:owner
       archive_rows: kickside.pim.persist:archive_rows
       references: kickside.pim.domain:references
       failure: kickside.pim.domain:failure
@@ -356,13 +351,13 @@ entries:
     source: file://round4_test.lua
     method: run
     meta: {type: test, suite: kickside_pim, timeout: 180s}
-    modules: [funcs, json]
+    modules: [funcs, json, uuid]
     imports:
       test: wippy.test:test
       fixture: app:fixture
       database: kickside.pim.persist:db
       catalog_repo: kickside.pim.persist:catalog_repo
-      creations: kickside.pim.persist:creations
+      creation_repo: kickside.pim.persist:creation_repo
       receipts: kickside.pim.persist:receipts
       cleanup_rows: kickside.pim.persist:cleanup_rows
       clock: kickside.pim.persist:clock

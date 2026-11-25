@@ -6,12 +6,13 @@ entries:
   - name: plugin_attachments
     kind: library.lua
     source: file://plugin_attachments.lua
-    modules: [hash, registry]
+    modules: [hash, registry, uuid]
     imports:
+      database: kickside.pim.persist:db
       values: kickside.pim.domain:values
       component_types: kickside.component:types
       registration: kickside.component.binding:child_registration
-      creations: kickside.pim.persist:creations
+      creation_repo: kickside.pim.persist:creation_repo
       component: kickside.component:component
       envelope: kickside.component:envelope
       types: kickside.pim:types

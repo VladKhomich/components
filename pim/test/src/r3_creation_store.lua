@@ -10,8 +10,7 @@ function M.register_root_attachment(request,catalog_id,plugin)
     assert(type(request.private_context.pim_creation)=="string")
     return {success=true,component_id=request.component_id}
 end
-function M.open() return database.open() end
-function M.release(db,err) return database.release(db,err) end
+function M.with_db(fn) return database.with_db(fn) end
 function M.with_tx(what,fn)
     return database.with_tx(what,function(tx,dialect)
         local wrapped={query=function(_self,s,p) return tx:query(s,p) end,

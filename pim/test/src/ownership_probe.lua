@@ -2,7 +2,9 @@
 local create=require("create")
 local threads=require("threads")
 local attachments=require("attachments")
-local creations=require("creations")
+local creation_repo = require("creation_repo")
+local uuid = require("uuid")
+local database = require("database")
 local component=require("component")
 local M={}
 function M.run(input: {catalog_id: string, attachment: boolean?,phase:string?,grant:string?}): (unknown,error?)
@@ -12,11 +14,13 @@ function M.run(input: {catalog_id: string, attachment: boolean?,phase:string?,gr
         if input.phase=="create_delete" then
             -- Seed confirmed provenance from the previous registration sequence.
             local request={plugin="app:projection_plugin",generation=99,kind="app:empty_plugin_attachment"}
-            local token=assert(creations.prepare(input.catalog_id,id,request))
+            local token = assert(database.with_tx("test prepare", function(tx)
+                return creation_repo.prepare(tx, input.catalog_id, id, request, uuid.v4())
+            end))
             local registered=assert(service:register({component_id=id,impl_id=request.kind,
                 private_context={catalog_id=input.catalog_id,pim_plugin=request.plugin,generation=request.generation,pim_creation=token}}))
             assert(registered.success)
-            assert(creations.confirm(id)==nil)
+            assert(database.with_tx("test confirm", function(tx) return creation_repo.confirm(tx, id) end))
             assert(component.set_meta(id,{owner=input.catalog_id}))
             local removed=assert(service:delete({component_id=id}))
             assert(removed.success)

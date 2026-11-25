@@ -23,7 +23,7 @@ local cleanup_rows=require("cleanup_rows")
 local archive_rows=require("archive_rows")
 local references=require("references")
 local failure=require("failure")
-local creations=require("creations")
+local owner = require("owner")
 local M = {}
 
 -- A half share for trash still leaves a full four-unit tombstone retirement.
@@ -200,8 +200,8 @@ function M.run(_input:unknown): Result
     if serr or not base then return {success=false,error=serr} end
     local BATCH, CATALOGS = base.maintenance_rows, base.maintenance_catalogs
     local global_share=math.min(50,BATCH//4)
-    local abandoned,abandon_more,examined,abandon_err=creations.reclaim(global_share,base.pending_creation_days)
-    if abandon_err or not abandoned or not examined then return {success=false,error=abandon_err} end
+    local reclaimed, reclaim_err = owner.reclaim_creations(global_share, base.pending_creation_days)
+    if reclaim_err or not reclaimed then return { success = false, error = reclaim_err } end
     local expire_more=false
     local expired,expire_err=database.with_tx("global receipt expiry",function(tx:persist_types.Executor,_dialect:string): (integer?,error?)
         local n,more,err=retention_rows.orphan_receipts(tx,global_share)
@@ -219,7 +219,7 @@ function M.run(_input:unknown): Result
     perr=database.release(db,perr)
     if perr or not position then return {success=false,error=perr} end
     local page=rows or {}
-    local spent=examined+expired
+    local spent=reclaimed.examined+expired
     local cleanup_limit=BATCH-spent
     local cleanup_catalogs=CATALOGS
     if #page>0 then
@@ -235,7 +235,7 @@ function M.run(_input:unknown): Result
     local blocked=cleaned.blocked
     local c,terr=threads.open()
     if terr or not c then return {success=false,error=terr} end
-    local deleted=abandoned+expired+cleaned.deleted
+    local deleted=reclaimed.removed+expired+cleaned.deleted
     spent=spent+cleaned.spent
     local visited=cleaned.catalogs
     local scan_limit=CATALOGS-visited
@@ -247,7 +247,7 @@ function M.run(_input:unknown): Result
     if global_deadline then deadline=deadline and math.min(deadline,global_deadline) or global_deadline end
     if cleaned.deadline_ms then deadline=deadline and math.min(deadline,cleaned.deadline_ms) or cleaned.deadline_ms end
     local scan_more=#page>scan_limit
-    local backlog,deferred=position.pending==1 or abandon_more==true or expire_more,false
+    local backlog,deferred=position.pending==1 or reclaimed.more or expire_more,false
     for i=1,math.min(#page,scan_limit) do
         if BATCH-spent<MIN_RETENTION_ROWS then scan_more=true;break end
         local row=page[i]

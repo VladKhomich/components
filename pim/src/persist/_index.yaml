@@ -358,16 +358,15 @@ entries:
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types
 
-  - name: creations
+  - name: creation_repo
     kind: library.lua
-    source: file://creations.lua
-    modules: [uuid, sql]
+    source: file://creation_repo.lua
     imports:
       clock: kickside.pim.persist:clock
-      component: kickside.component:component
-      database: kickside.pim.persist:db
-      values: kickside.pim.domain:values
+      codec: kickside.pim.persist:codec
+      failure: kickside.pim.domain:failure
       persist_types: kickside.pim.persist:types
+      values: kickside.pim.domain:values
 
   - name: archive_rows
     kind: library.lua
