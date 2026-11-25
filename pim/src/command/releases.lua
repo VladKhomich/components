@@ -8,7 +8,9 @@ local uuid = require("uuid")
 local consts = require("consts")
 local product_repo = require("product_repo")
 local term_repo = require("term_repo")
-local release_jobs = require("release_jobs")
+local release_job_repo = require("release_job_repo")
+local jobs = require("jobs")
+local failure = require("failure")
 local evaluate = require("evaluate")
 local checks = require("checks")
 local snapshot = require("snapshot")
@@ -91,11 +93,24 @@ local function channel_problem(compiled: types.Compiled, channels: { unknown }?)
     return nil
 end
 
+local function active_request(tx: persist_types.Executor, catalog_id: string, model_id: string, version: integer): (release_job_repo.Reference?, error?)
+    local requests, err = release_job_repo.active(tx, catalog_id, model_id, version)
+    if err or not requests then return nil, err end
+    for _, request in ipairs(requests) do
+        local job_id = request.job_id :: string
+        local statuses, status_err = jobs.get_job_statuses_tx(tx :: persist_types.Transaction, { job_id })
+        if status_err then return nil, failure.coded(status_err, "internal") end
+        local status = statuses and statuses[job_id]
+        if status == "pending" or status == "running" then return request, nil end
+    end
+    return nil, nil
+end
+
 function M.release(db: persist_types.Executor, catalog: types.Catalog, request: types.ReleaseRequest): (Planned?, error?)
     local compiled = catalog.compiled
     local outcomes: { types.Outcome } = {}
     local events: { types.Event } = {}
-    local models: { [string]: release_jobs.Reference } = {}
+    local models: { [string]: release_job_repo.Reference } = {}
     local receipt_after_fold = false
     local published: { [string]: { [string]: { release_id: string, hash: string } } } = {}
     for index, item in ipairs(request.items) do
@@ -122,7 +137,7 @@ function M.release(db: persist_types.Executor, catalog: types.Catalog, request: 
             local job = models[model_key]
             if not job then
                 local jerr: error?
-                job, jerr = release_jobs.active(db, catalog.catalog_id, p.product_id, p.version)
+                job, jerr = active_request(db, catalog.catalog_id, p.product_id, p.version)
                 if jerr then return nil, jerr end
                 if not job then
                     local identity, ierr = execution_identity.capture()
@@ -134,9 +149,9 @@ function M.release(db: persist_types.Executor, catalog: types.Catalog, request: 
                     job = { request_id = request_id }
                     receipt_after_fold = true
                 end
-                models[model_key] = job :: release_jobs.Reference
+                models[model_key] = job :: release_job_repo.Reference
             end
-            local reference = job :: release_jobs.Reference
+            local reference = job :: release_job_repo.Reference
             outcome = { outcome = "queued", product_id = p.product_id, version = p.version,
                 request_id = reference.request_id, job_id = reference.job_id }
         else

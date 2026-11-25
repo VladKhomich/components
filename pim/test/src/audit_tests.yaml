@@ -149,7 +149,7 @@ entries:
       catalog_repo: kickside.pim.persist:catalog_repo
       materializer: app:projection_audit_materializer
       receipt_repo: kickside.pim.persist:receipt_repo
-      release_jobs: kickside.pim.persist:release_jobs
+      release_job_repo: kickside.pim.persist:release_job_repo
       jobs: kickside.core.jobs:jobs
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types

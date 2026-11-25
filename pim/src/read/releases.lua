@@ -7,8 +7,7 @@ local failure = require("failure")
 local jobs = require("jobs")
 local codec = require("codec")
 local product_repo = require("product_repo")
-local release_jobs = require("release_jobs")
-local sql = require("sql")
+local release_job_repo = require("release_job_repo")
 local access = require("access")
 local types = require("types")
 local persist_types = require("persist_types")
@@ -48,12 +47,12 @@ function M.get_model_release(catalog_id: string, request: types.ModelReleaseRequ
     local caller, access_err = access.reader(catalog_id)
     if access_err or not caller then return nil, access_err end
     return access.with_snapshot(caller, function(tx: persist_types.Executor, _: types.Catalog, _dialect: string): (types.ModelReleaseResult?, error?)
-        local task, err = release_jobs.get(tx, catalog_id, request.request_id)
+        local task, err = release_job_repo.get(tx, catalog_id, request.request_id)
         if err or not task then return nil, err end
         local status: types.ModelReleaseStatus = "done"
         if task.done ~= 1 then
             -- Release tasks and their Jobs rows are enqueued in the same database.
-            local states, jerr = jobs.get_job_statuses_tx(tx :: sql.Transaction, { task.job_id })
+            local states, jerr = jobs.get_job_statuses_tx(tx :: persist_types.Transaction, { task.job_id })
             if jerr then return nil, jerr end
             local job_status = states and states[task.job_id]
             if not job_status then

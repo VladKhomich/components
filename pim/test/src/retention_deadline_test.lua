@@ -74,8 +74,8 @@ local function define()
                     [[INSERT INTO kickside_pim_proposal(catalog_id,proposal_id,origin,items,base,generation,status,created_by,created_at)
                         VALUES($1,$2,'{}','[]','{}',1,'pending','fixture',$3)]] },
                 { name = "release_job", days = policy.abandoned_work_days, insert =
-                    [[INSERT INTO kickside_pim_release_job(catalog_id,request_id,model_id,root,identity,job_id,after_product,done,created_at)
-                        VALUES($1,$2,'product',1,'{}','job','',0,$3)]] },
+                    [[INSERT INTO kickside_pim_release_job(catalog_id,request_id,model_id, version,root,identity,job_id,after_product,done,created_at)
+                        VALUES($1,$2,'product',1,1,'{}','job','',0,$3)]] },
                 { name = "publication", days = policy.audit_days, insert =
                     [[INSERT INTO kickside_pim_publication(catalog_id,channel,product_id,state,seq,updated_at)
                         VALUES($1,'web',$2,'withdrawn',1,$3)]] },

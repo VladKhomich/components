@@ -28,7 +28,7 @@ local persist_types = require("persist_types")
 local failure = require("failure")
 
 local clock = require("clock")
-local release_jobs = require("release_jobs")
+local release_job_repo = require("release_job_repo")
 
 local receipt_repo = require("receipt_repo")
 local logger = require("logger"):named("kickside.pim.command.writer")
@@ -55,7 +55,7 @@ end
 -- run executes one command through the command pipeline under the
 -- head guard, giving the planner the catalog, thread head and deployment policy.
 local function run(catalog_id: string, idempotency: types.Idempotency?, fingerprint: unknown, trace_context: types.TraceContext?,
-    build: Build, deadline: clock.Deadline?, source: string?): (types.CommandResult?, error?)
+    build: Build, deadline: clock.Deadline?, source: string?, transactional: boolean?): (types.CommandResult?, error?)
     local base, oerr = defaults.read()
     if oerr or not base then return nil, oerr end
     local current, rerr = database.with_db(function(db: persist_types.Executor): (types.Catalog?, error?)
@@ -109,11 +109,13 @@ local function run(catalog_id: string, idempotency: types.Idempotency?, fingerpr
                 return { result = plan.result :: types.JsonObject, events = plan.events, expect = { head = head },
                     as_of = head, catalog_seq = catalog.applied_seq, receipt_after_fold = plan.receipt_after_fold }, nil
             end
-            return database.with_db(function(db): (pipeline.Attempt?, error?)
-                local catalog, rerr = catalog_repo.get(db, catalog_id)
+            local function prepare(ex: persist_types.Executor): (pipeline.Attempt?, error?)
+                local catalog, rerr = catalog_repo.get(ex, catalog_id)
                 if rerr then return nil, rerr end
-                return attempt(db, catalog)
-            end)
+                return attempt(ex, catalog)
+            end
+            if transactional then return database.with_tx("release planning", prepare) end
+            return database.with_db(prepare)
         end,
     })
     if err or not out then return nil, err end
@@ -263,7 +265,7 @@ local function run_plan(catalog_id: string, request: types.ReleaseRequest, op: s
             if perr or not planned then return nil, perr end
             return { result = { outcomes = planned.outcomes, applied = #planned.events > 0 }, events = planned.events,
                 receipt_after_fold = planned.receipt_after_fold }, nil
-        end, deadline)
+        end, deadline, nil, op == "release")
     if err then return nil, err end
     return out :: types.ApplyResult, nil
 end
@@ -402,7 +404,7 @@ function M.release(catalog_id: string, request: types.ReleaseRequest, deadline: 
     for _, outcome in ipairs(out.outcomes) do
         if outcome.request_id and not outcome.job_id then
             return database.with_db(function(db): (types.ApplyResult?, error?)
-                local jerr = release_jobs.attach_ids(db, catalog_id, out.outcomes)
+                local _, jerr = release_job_repo.attach_ids(db, catalog_id, out.outcomes)
                 if jerr then return nil, jerr end
                 return out, nil
             end)

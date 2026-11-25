@@ -111,7 +111,8 @@ entries:
       error_envelope: kickside.contract:error_envelope
       jobs: kickside.core.jobs:jobs
       execution_identity: kickside.execution:execution_identity
-      release_jobs: kickside.pim.persist:release_jobs
+      release_job_repo: kickside.pim.persist:release_job_repo
+      product_repo: kickside.pim.persist:product_repo
       database: kickside.pim.persist:db
       writer: kickside.pim.command:writer
       consts: kickside.pim.domain:consts

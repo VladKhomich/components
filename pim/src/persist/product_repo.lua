@@ -285,4 +285,22 @@ function M.export_page(db: persist_types.Executor, catalog_id: string, after_lev
     return rows_of(rows, err, "export read")
 end
 
+type ReleaseProduct = { product_id: string, version: integer }
+
+function M.release_page(ex: persist_types.Executor, catalog_id: string, model_id: string, root: boolean,
+    after: string, limit: integer): ({ ReleaseProduct }?, error?)
+    local column = root and "root_id" or "parent_id"
+    local rows, err = ex:query("SELECT product_id, version FROM kickside_pim_product WHERE catalog_id = $1 AND " .. column
+        .. " = $2 AND product_id > $3 AND is_item = 1 AND state = 'live' AND status = 'active' ORDER BY product_id LIMIT $4",
+        { catalog_id, model_id, after, limit })
+    if err then return nil, failure.coded(err, "internal") end
+    local products: { ReleaseProduct } = {}
+    for _, raw in ipairs(rows or {}) do
+        local row, decode_err = codec.decode_row(raw, { product_id = "text", version = "int" })
+        if decode_err or not row then return nil, decode_err end
+        products[#products + 1] = { product_id = row.product_id :: string, version = row.version :: integer }
+    end
+    return products, nil
+end
+
 return M

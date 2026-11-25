@@ -23,8 +23,8 @@ local function queue_fixture(catalog_id: string, scheduled_at: string?): string
     local job = assert(jobs.enqueue_tx(tx, db:type(), { namespace = "pim", scope = catalog_id, key = request_id,
         owner_locator = { kind = "component", id = catalog_id }, job_type = "kickside.pim.jobs:release_model",
         max_attempts = 1, scheduled_at = scheduled_at, immutable_payload = { catalog_id = catalog_id, request_id = request_id } }))
-    assert(tx:execute([[INSERT INTO kickside_pim_release_job (catalog_id, request_id, model_id, root, identity, job_id, after_product, done)
-        VALUES ($1, $2, 'model', 1, '{}', $3, 'last-on-page', 0)]], { catalog_id, request_id, job.id }))
+    assert(tx:execute([[INSERT INTO kickside_pim_release_job (catalog_id, request_id, model_id, version, root, identity, job_id, after_product, done)
+        VALUES ($1, $2, 'model', 1, 1, '{}', $3, 'last-on-page', 0)]], { catalog_id, request_id, job.id }))
     assert(tx:commit())
     assert(db:release())
     return job.id :: string
@@ -47,8 +47,12 @@ local function define()
 
             local function status(value: string)
                 local db = assert(database.open())
-                assert(db:execute([[UPDATE kickside_job SET status=$1, scheduled_at='2090-01-01T00:00:00Z',
+                local tx = assert(db:begin())
+                assert(tx:execute([[UPDATE kickside_job SET status=$1, scheduled_at='2090-01-01T00:00:00Z',
                     lease_until='2090-01-01T00:00:00Z' WHERE id=$2]], { value, job.job_id }))
+                assert(tx:execute("UPDATE kickside_pim_release_job SET done = $1 WHERE catalog_id = $2 AND request_id = $3",
+                    { value == "done" and 1 or 0, h.id, job.request_id }))
+                assert(tx:commit())
                 assert(db:release())
             end
             for _, state in ipairs({ "pending", "running" }) do
@@ -60,6 +64,7 @@ local function define()
                 test.eq(duplicate.outcomes[1].job_id, job.job_id)
                 test.is_false(duplicate.applied)
             end
+            status("dead")
             local later = assert(h.call("release", { items = { item } })).outcomes[1]
             test.not_nil(later.job_id)
             test.is_true(later.job_id ~= job.job_id, "a terminal job leaves the version free to release again")
@@ -162,8 +167,8 @@ local function define()
             local h = scoped.catalog(owner)
             assert(h.call("grant", { subject_id = reader.id, mask = 3 }))
             local db = assert(database.open())
-            assert(db:execute([[INSERT INTO kickside_pim_release_job (catalog_id, request_id, model_id, root, identity, job_id, after_product, done)
-                VALUES ($1, 'access-probe', 'model', 1, '{}', 'unclaimed', '', 0)]], { h.id }))
+            assert(db:execute([[INSERT INTO kickside_pim_release_job (catalog_id, request_id, model_id, version, root, identity, job_id, after_product, done)
+                VALUES ($1, 'access-probe', 'model', 1, 1, '{}', 'unclaimed', '', 0)]], { h.id }))
             db:release()
             assert(h.call("grant", { subject_id = reader.id, mask = 1 }))
             local out, err = reader.call("release_model_batch", { request_id = "access-probe", deadline = "2090-01-01T00:00:00Z" }, h.id)

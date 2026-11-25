@@ -2377,7 +2377,7 @@ entries:
     imports:
       policy: kickside.pim.domain:policy
       receipt_repo: kickside.pim.persist:receipt_repo
-      release_jobs: kickside.pim.persist:release_jobs
+      release_job_repo: kickside.pim.persist:release_job_repo
       clock: kickside.pim.persist:clock
       failure: kickside.pim.domain:failure
       pipeline: app:conflict_fixture
@@ -2697,7 +2697,9 @@ entries:
       execution_identity: kickside.execution:execution_identity
       links: kickside.pim.extensions:links
       consts: kickside.pim.domain:consts
-      release_jobs: kickside.pim.persist:release_jobs
+      jobs: app:model_release_jobs_status
+      failure: kickside.pim.domain:failure
+      release_job_repo: kickside.pim.persist:release_job_repo
       evaluate: kickside.pim.domain:evaluate
       checks: kickside.pim.extensions:checks
       snapshot: kickside.pim.domain:snapshot

@@ -190,7 +190,7 @@ entries:
       failure: kickside.pim.domain:failure
       attachments: kickside.pim.extensions:plugin_attachments
       release_repo: kickside.pim.persist:release_repo
-      release_jobs: kickside.pim.persist:release_jobs
+      release_job_repo: kickside.pim.persist:release_job_repo
       receipt_repo: kickside.pim.persist:receipt_repo
       schema_cleanup: kickside.pim.persist:schema_cleanup
       merge_repo: kickside.pim.persist:merge_repo
@@ -331,20 +331,17 @@ entries:
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types
 
-  - name: release_jobs
+  - name: release_job_repo
     kind: library.lua
-    source: file://release_jobs.lua
+    source: file://release_job_repo.lua
     modules: [sql]
     imports:
       clock: kickside.pim.persist:clock
-      database: kickside.pim.persist:db
       codec: kickside.pim.persist:codec
+      failure: kickside.pim.domain:failure
       values: kickside.pim.domain:values
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types
-      jobs: kickside.core.jobs:jobs
-      lifecycle_enqueue: kickside.core.jobs.persist:lifecycle_enqueue
-      consts: kickside.pim.domain:consts
 
   - name: receipt_repo
     kind: library.lua

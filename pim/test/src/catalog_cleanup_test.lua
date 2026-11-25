@@ -120,8 +120,8 @@ local function define()
             assert(tx:execute("INSERT INTO kickside_pim_schema_work (catalog_id, seq) VALUES ($1, 1000)", { h.id }))
             for i = 1, 501 do
                 local key = "cleanup-" .. i
-                assert(tx:execute([[INSERT INTO kickside_pim_release_job (catalog_id, request_id, model_id, root, identity, job_id, after_product, done)
-                    VALUES ($1, $2, $2, 1, '{}', $2, '', 0)]], { h.id, key }))
+                assert(tx:execute([[INSERT INTO kickside_pim_release_job (catalog_id, request_id, model_id, version, root, identity, job_id, after_product, done)
+                    VALUES ($1, $2, $2, 1, 1, '{}', $2, '', 0)]], { h.id, key }))
                 assert(tx:execute("INSERT INTO " .. current.item_table .. "_item (product_id, root_id, family, status, version, updated_seq, findings, sku_fold) VALUES ($1, $1, 'generic', 'active', 1, 1, '{}', $1)", { key }))
                 assert(tx:execute("INSERT INTO " .. current.item_table .. "_set (product_id, col, value_key) VALUES ($1, 'cleanup', 'value')", { key }))
                 assert(tx:execute([[INSERT INTO kickside_pim_change (catalog_id, seq, n, subject, kind, actor, at) VALUES ($1, $2, 1, 'schema', 'schema', 'actor', 'now')]], { h.id, 10000 + i }))

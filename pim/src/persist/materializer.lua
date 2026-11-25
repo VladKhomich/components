@@ -28,7 +28,7 @@ local asset_repo = require("asset_repo")
 local item_index = require("item_index")
 local schema_cleanup = require("schema_cleanup")
 local release_repo = require("release_repo")
-local release_jobs = require("release_jobs")
+local release_job_repo = require("release_job_repo")
 local receipt_repo = require("receipt_repo")
 local proposal_repo = require("proposal_repo")
 local attachments = require("attachments")
@@ -484,15 +484,17 @@ function M.fold(tx: sql.Transaction, dialect: string, catalog_id: string, events
                         return nil
                     end
                 end
-                local job: string?
-                catalog, job, herr = apply_schema(tx, dialect, catalog, catalog_id, event)
-                if job then result.rebuild_job = job end
-            elseif not catalog then
-                herr = failure.corrupt("catalog event before its schema")
-            elseif event.kind == "model_release" then
-                local job: string?
-                job, herr = release_jobs.record(tx, dialect, catalog_id, event.body, step.trace_context)
-                if job then result.jobs[#result.jobs + 1] = job end
+                local body = event.body
+                local job, job_err = jobs.enqueue_tx(tx, dialect, { namespace = "pim", scope = "release_model:" .. catalog_id,
+                    key = body.product_id .. ":" .. body.version, owner_locator = { kind = "component", id = catalog_id },
+                    job_type = consts.RELEASE_OWNER, max_attempts = 5, trace_context = step.trace_context,
+                    immutable_payload = { catalog_id = catalog_id, request_id = body.request_id } })
+                local job_id = job and job.id
+                if job_err then return job_err end
+                if type(job_id) ~= "string" then return failure.corrupt("release enqueue returns no job id") end
+                local _, insert_err = release_job_repo.insert(tx, catalog_id, body, job_id, step.trace_context)
+                if insert_err then return insert_err end
+                result.jobs[#result.jobs + 1] = job_id
             elseif event.kind == "term" then
                 local job: string?
                 job, herr = apply_term(tx, dialect, catalog_id, event,step.trace_context)
@@ -545,7 +547,8 @@ function M.fold(tx: sql.Transaction, dialect: string, catalog_id: string, events
         local receipt, first_seq = entry.receipt, entry.seq
         if receipt.after_fold then
             local outcomes = (receipt.result :: types.JsonObject).outcomes :: { types.Outcome }
-            err = release_jobs.attach_ids(tx, catalog_id, outcomes)
+            local _
+            _, err = release_job_repo.attach_ids(tx, catalog_id, outcomes)
             if err then return nil, err end
             first_seq = first_seq - (receipt.event_count :: integer) + 1
         end

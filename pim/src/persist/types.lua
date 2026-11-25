@@ -3,7 +3,8 @@ local sql = require("sql")
 local types = require("types")
 
 -- A database handle or an open transaction; statements run on either.
-type Executor = sql.DB | sql.Transaction
+type Transaction = sql.Transaction
+type Executor = sql.DB | Transaction
 
 -- SQL parameter lists and result rows; rows are narrowed field by field.
 type SqlParams = { unknown }
@@ -28,6 +29,7 @@ type Condition = { sql: string, args: { unknown } }
 
 return {
     Executor = Executor,
+    Transaction = Transaction,
     SqlParams = SqlParams,
     Row = Row,
     ItemRow = ItemRow,

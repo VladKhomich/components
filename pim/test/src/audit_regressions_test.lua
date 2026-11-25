@@ -187,7 +187,7 @@ local function define()
                 assert(tx:execute([[INSERT INTO kickside_pim_receipt(catalog_id,marker,request_hash,result,first_seq,event_count,noop,expires_at)
                     VALUES($1,$2,'hash','{}',1,1,1,'2000-01-01T00:00:00Z')]],{h.id,"old-"..n}))
                 assert(tx:execute([[INSERT INTO kickside_pim_proposal(catalog_id,proposal_id,origin,items,base,generation,status,created_by,created_at) VALUES($1,$2,'{}','[]','{}',1,'rejected','reader','2000-01-01T00:00:00Z')]],{h.id,"old-"..n}))
-                assert(tx:execute([[INSERT INTO kickside_pim_release_job(catalog_id,request_id,model_id,root,identity,job_id,after_product,done,completed_at) VALUES($1,$2,'model',1,'{}','job','',1,'2000-01-01T00:00:00Z')]],{h.id,"old-"..n}))
+                assert(tx:execute([[INSERT INTO kickside_pim_release_job(catalog_id,request_id,model_id, version,root,identity,job_id,after_product,done,completed_at) VALUES($1,$2,'model',1,1,'{}','job','',1,'2000-01-01T00:00:00Z')]],{h.id,"old-"..n}))
             end
             assert(tx:commit()); assert(db:release())
             local removed=0

@@ -225,10 +225,11 @@ local POSTGRES = {
         owner_id text NOT NULL PRIMARY KEY, catalog_id text NOT NULL, inclusive integer NOT NULL, product_after text NOT NULL,
         deadline_ms bigint, pending integer NOT NULL DEFAULT 0, cleanup_turn integer NOT NULL DEFAULT 0)]],
     [[CREATE TABLE kickside_pim_release_job (
-        catalog_id text NOT NULL, request_id text NOT NULL, model_id text NOT NULL,
+        catalog_id text NOT NULL, request_id text NOT NULL, model_id text NOT NULL, version integer NOT NULL,
         root integer NOT NULL, identity text NOT NULL, channels text, job_id text NOT NULL, trace_context text, completed_at text, created_at text,
         after_product text NOT NULL, batch text, done integer NOT NULL,
         PRIMARY KEY (catalog_id, request_id))]],
+    [[CREATE INDEX kickside_pim_release_job_model ON kickside_pim_release_job(catalog_id,model_id,version) WHERE done=0]],
     [[CREATE INDEX kickside_pim_release_job_abandoned ON kickside_pim_release_job(catalog_id,created_at,request_id) WHERE done=0]],
     [[CREATE INDEX kickside_pim_release_job_expiry ON kickside_pim_release_job(catalog_id,completed_at,request_id) WHERE done=1]],
     [[CREATE TABLE kickside_pim_schema_work (

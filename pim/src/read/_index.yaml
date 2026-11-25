@@ -120,7 +120,6 @@ entries:
 
   - name: releases
     kind: library.lua
-    modules: [sql]
     meta:
       comment: Release reads - one release by id, and a product's releases newest first.
     source: file://releases.lua
@@ -131,7 +130,7 @@ entries:
       failure: kickside.pim.domain:failure
       jobs: kickside.core.jobs:jobs
       codec: kickside.pim.persist:codec
-      release_jobs: kickside.pim.persist:release_jobs
+      release_job_repo: kickside.pim.persist:release_job_repo
       access: kickside.pim.read:access
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types

@@ -282,7 +282,7 @@ entries:
         - kickside.pim.persist:merge_repo
         - kickside.pim.persist:cleanup_rows
         - kickside.pim.persist:schema_cleanup
-        - kickside.pim.persist:release_jobs
+        - kickside.pim.persist:release_job_repo
         - kickside.pim.domain:compile
         - kickside.pim.domain:merge
         - kickside.pim.domain:declaration_shape
