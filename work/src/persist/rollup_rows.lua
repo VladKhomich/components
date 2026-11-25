@@ -21,7 +21,7 @@ end
 
 
 -- query preserves each event's identity while sharing its graph traversal statement.
-local function query(tx: sql.DB | sql.Transaction, board: types.Board, changed: { local_types.Seed }, limit: integer?, links: { [string]: boolean }?): ({ types.Row }?, error?)
+local function query(tx: sql.DB | sql.Transaction, dialect: string, board: types.Board, changed: { local_types.Seed }, limit: integer?, links: { [string]: boolean }?): ({ types.Row }?, error?)
     local depth = 0
     for _, f in ipairs(board.compiled.fields) do
         if f.rollup then depth = math.max(depth, hops(f.rollup.where)) end
@@ -72,10 +72,11 @@ local function query(tx: sql.DB | sql.Transaction, board: types.Board, changed: 
                 .. " AND i.item_id = holders.id AND i.type IN (" .. table.concat(kinds, ",") .. "))"
         end
     end
+    local edge_item = dialect == sql.type.POSTGRES and 'item_id COLLATE "default"' or "item_id"
     local statement = "seed_rows(event_no, id, hop, seq) AS (VALUES " .. table.concat(seeds, ",") .. "), edges(a, b) AS (SELECT from_id, to_id FROM kickside_work_link WHERE board_id = " .. owner .. " AND to_board_id = " .. owner
         .. " UNION ALL SELECT to_id, from_id FROM kickside_work_link WHERE board_id = " .. owner .. " AND to_board_id = " .. owner
-        .. " UNION ALL SELECT item_id, parent_id FROM kickside_work_item WHERE board_id = " .. owner .. " AND parent_id IS NOT NULL"
-        .. " UNION ALL SELECT parent_id, item_id FROM kickside_work_item WHERE board_id = " .. owner .. " AND parent_id IS NOT NULL), peers(event_no, id, hop, seq) AS (SELECT event_no, id, hop, seq FROM seed_rows " .. [[ UNION
+        .. " UNION ALL SELECT " .. edge_item .. ", parent_id FROM kickside_work_item WHERE board_id = " .. owner .. " AND parent_id IS NOT NULL"
+        .. " UNION ALL SELECT parent_id, " .. edge_item .. " FROM kickside_work_item WHERE board_id = " .. owner .. " AND parent_id IS NOT NULL), peers(event_no, id, hop, seq) AS (SELECT event_no, id, hop, seq FROM seed_rows " .. [[ UNION
         SELECT p.event_no, e.b, p.hop + 1, p.seq FROM peers p JOIN edges e ON e.a = p.id WHERE p.hop < ]] .. hop_limit .. [[), holders(event_no, id, seq) AS (
         SELECT event_no, id, seq FROM peers UNION ALL SELECT p.event_no, i.parent_id, p.seq FROM peers p JOIN kickside_work_item i
         ON i.board_id = ]] .. owner .. [[ AND i.item_id = p.id WHERE i.parent_id IS NOT NULL
@@ -97,7 +98,7 @@ local function seeds(changed: { [string]: integer }, event_no: integer): { local
     return out
 end
 
-function M.expand(tx: sql.DB | sql.Transaction, board: types.Board, changed: { [string]: integer }): ({ [string]: integer }?, error?)
+function M.expand(tx: sql.DB | sql.Transaction, dialect: string, board: types.Board, changed: { [string]: integer }): ({ [string]: integer }?, error?)
     local all = seeds(changed, 1)
     local found: { [string]: integer } = {}
     local settings,settings_err=limits.read()
@@ -106,7 +107,7 @@ function M.expand(tx: sql.DB | sql.Transaction, board: types.Board, changed: { [
     for first = 1, #all, per do
         local batch: { local_types.Seed } = {}
         for i = first, math.min(first + per - 1, #all) do batch[#batch + 1] = all[i] end
-        local rows, err = query(tx, board, batch)
+        local rows, err = query(tx, dialect, board, batch)
         if err then return nil, err end
         for _, row in ipairs(rows or {}) do
             local id, ierr = store.need(row, "id")
@@ -120,7 +121,7 @@ function M.expand(tx: sql.DB | sql.Transaction, board: types.Board, changed: { [
 end
 
 -- admit bounds each event independently in configured storage batches.
-function M.admit(tx: sql.DB | sql.Transaction, board: types.Board, events: { { [string]: integer } }, limit: integer, links: { [string]: boolean }): error?
+function M.admit(tx: sql.DB | sql.Transaction, dialect: string, board: types.Board, events: { { [string]: integer } }, limit: integer, links: { [string]: boolean }): error?
     local settings,settings_err=limits.read()
     if settings_err or not settings then return settings_err end
     local per=settings.storage_batch
@@ -129,7 +130,7 @@ function M.admit(tx: sql.DB | sql.Transaction, board: types.Board, events: { { [
         for i = first, math.min(first + per - 1, #events) do
             for _, seed in ipairs(seeds(events[i], i)) do batch[#batch + 1] = seed end
         end
-        local rows, err = query(tx, board, batch, limit, links)
+        local rows, err = query(tx, dialect, board, batch, limit, links)
         if err then return err end
         if rows and rows[1] then
             return errors.new({ kind = errors.INVALID, message = "event dependency fan-out exceeds " .. limit .. " items", details = { code = "event_fanout_limit", limit = limit } })

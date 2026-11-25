@@ -65,7 +65,8 @@ function M.create(db: storage.Executor, dialect: string, t: types.GeneratedTable
     local pg = is_pg(dialect)
     local names, layout = t.names, t.layout
     local text_t = pg and "text" or "TEXT"
-    local cols: { string } = { "item_id " .. text_t .. " NOT NULL PRIMARY KEY" }
+    local item_id_type = column_type("text", pg)
+    local cols: { string } = { "item_id " .. item_id_type .. " NOT NULL PRIMARY KEY" }
     local has_rank = false
     for _, s in ipairs(t.system) do
         cols[#cols + 1] = s.name .. " " .. column_type(s.kind, pg) .. " NOT NULL"
@@ -74,7 +75,7 @@ function M.create(db: storage.Executor, dialect: string, t: types.GeneratedTable
     for _, c in ipairs(layout.columns) do cols[#cols + 1] = c.column .. " " .. column_type(c.kind, pg) end
     local stmts: { string } = {
         "CREATE TABLE " .. names.item .. " (" .. table.concat(cols, ", ") .. ")" .. (pg and "" or " STRICT"),
-        "CREATE TABLE " .. names.set .. " (item_id " .. text_t .. " NOT NULL, col " .. text_t .. " NOT NULL, value_key "
+        "CREATE TABLE " .. names.set .. " (item_id " .. item_id_type .. " NOT NULL, col " .. text_t .. " NOT NULL, value_key "
             .. text_t .. " NOT NULL, PRIMARY KEY (item_id, col, value_key))" .. (pg and "" or " STRICT"),
         "CREATE INDEX " .. names.set .. "_lookup ON " .. names.set .. " (col, value_key, item_id)",
     }

@@ -30,7 +30,7 @@ function M.apply(tx: sql.Transaction, dialect: string, board: types.Board, event
     end
     if item.move_id ~= body.operation_id or not body.moved_to then return batch_rows.corrupt("moved_out names another reservation") end
     if rollups.active(board) then
-        local affected, aerr = rollup_rows.expand(tx, board, { [item.item_id] = event.seq })
+        local affected, aerr = rollup_rows.expand(tx, dialect, board, { [item.item_id] = event.seq })
         if aerr or not affected then return aerr end
         batch.observed = batch.observed or {}
         for id, seq in pairs(affected) do batch.observed[id] = math.max(batch.observed[id] or 0, seq) end

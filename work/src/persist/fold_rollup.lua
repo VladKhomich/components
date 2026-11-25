@@ -135,7 +135,7 @@ function M.finish(tx: sql.Transaction, board: types.Board, batch: types.FoldBatc
     local err = fold_batch.flush(tx, batch)
     if err then return err end
     if batch.observed and next(batch.observed) then
-        local expanded, eerr = rollup_rows.expand(tx, board, batch.observed)
+        local expanded, eerr = rollup_rows.expand(tx, dialect, board, batch.observed)
         if eerr or not expanded then return eerr end
         local ids: { string } = {}
         for id in pairs(expanded) do ids[#ids + 1] = id end

@@ -28,7 +28,7 @@ local POSTGRES = {
         board_id text NOT NULL, plugin text NOT NULL, attachment_id text NOT NULL, impl_id text NOT NULL,
         config text NOT NULL, lifecycle text NOT NULL DEFAULT '{"state":"pending"}', progress text NOT NULL DEFAULT '{}', active integer NOT NULL, revision bigint NOT NULL, applied_revision bigint NOT NULL DEFAULT 0, PRIMARY KEY (board_id, plugin))]],
     [[CREATE TABLE kickside_work_board (
-        board_id text NOT NULL PRIMARY KEY,
+        board_id text COLLATE "C" NOT NULL PRIMARY KEY,
         key_prefix text NOT NULL,
         generation integer NOT NULL,
         schema_version bigint NOT NULL,
@@ -73,7 +73,7 @@ local POSTGRES = {
     [[CREATE INDEX kickside_work_generation_expiry ON kickside_work_generation (board_id, applied_at, generation)]],
     [[CREATE TABLE kickside_work_item (
         board_id text NOT NULL,
-        item_id text NOT NULL,
+        item_id text COLLATE "C" NOT NULL,
         number bigint NOT NULL,
         type text NOT NULL,
         state text NOT NULL,
@@ -201,7 +201,7 @@ local POSTGRES = {
 
 local SQLITE = {}
 for _, statement in ipairs(POSTGRES) do
-    local s = statement:gsub("bigint", "INTEGER"):gsub("integer", "INTEGER"):gsub(" text", " TEXT")
+    local s = statement:gsub(' COLLATE "C"', ""):gsub("bigint", "INTEGER"):gsub("integer", "INTEGER"):gsub(" text", " TEXT")
     if s:find("^CREATE TABLE") then s = s .. " STRICT" end
     SQLITE[#SQLITE + 1] = s
 end

@@ -163,7 +163,7 @@ local function admit_rollups(work: types.PrepareContext, plan: types.OpPlan): ty
             if event.body.previous then seeds[event.body.previous] = 1 end
             affected[#affected + 1] = seeds
         end
-        local err = rollup_rows.admit(work.db, work.board, affected, consts.LIMITS.fold_rows, work.links)
+        local err = rollup_rows.admit(work.db, work.dialect, work.board, affected, consts.LIMITS.fold_rows, work.links)
         if err then return M.failed(err) end
     end
     return plan
