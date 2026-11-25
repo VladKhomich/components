@@ -19,7 +19,8 @@ local function define()
             local seq=assert(catalog_repo.get(db,h.id)).applied_seq
             assert(db:release())
             local appended=0
-            local client={catch_up_projection=function() return {done=true,last_seq=seq},nil end,
+            local client={find=function() return {event_count=seq},nil end,
+                catch_up_projection=function() return {done=true,last_seq=seq},nil end,
                 append_events=function(_self,r)
                     appended=appended+1
                     assert(database.with_tx("test fold",function(tx)
@@ -54,7 +55,8 @@ local function define()
             local h=fixture.catalog();local db=assert(database.open())
             local seq=assert(catalog_repo.get(db,h.id)).applied_seq;assert(db:release())
             local failed=false
-            local client={catch_up_projection=function() return {done=true,last_seq=seq},nil end}
+            local client={find=function() return {event_count=seq},nil end,
+                catch_up_projection=function() return {done=true,last_seq=seq},nil end}
             local function command(noop)
                 return {client=client,thread={id=h.id,kind="test",source="test"},actor="test",deadline_ms=1000,
                     fingerprint={op=noop and "noop" or "effectful"},idempotency={namespace="pending",key="key"},
