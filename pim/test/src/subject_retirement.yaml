@@ -53,7 +53,7 @@ entries:
       retention_rows: kickside.pim.persist:retention_rows
       threads: app:retirement_ambiguous_threads
       policy: kickside.pim.domain:policy
-      defaults: kickside.pim.settings:defaults
+      defaults: kickside.pim.read:settings
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types
 

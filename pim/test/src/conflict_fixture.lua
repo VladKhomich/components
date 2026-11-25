@@ -37,6 +37,7 @@ function M.run(command: pipeline.Command): (unknown, error?)
         local appended = false
         local interrupted = errors.new({ kind = errors.UNAVAILABLE, message = "interrupted proposal command" })
         command.client = {
+            find = function(_, request) return client:find(request) end,
             append_events = function(_, request)
                 if phase == "append" then return nil, interrupted end
                 local out, err = client:append_events(request)
@@ -97,6 +98,7 @@ function M.run(command: pipeline.Command): (unknown, error?)
     local client = command.client
     local first = true
     command.client = {
+        find = function(_, request) return client:find(request) end,
         append_events = function(_, request)
             if not first then return client:append_events(request) end
             first = false

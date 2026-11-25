@@ -4,6 +4,6 @@ local M={}
 function M.run(input)
     local c,err=threads.open()
     if err then return nil,err end
-    return c:retire_subjects({thread_id=input.catalog_id,subjects={"p:absent"}})
+    return threads.retire_subjects(c, input.catalog_id, { "p:absent" })
 end
 return M

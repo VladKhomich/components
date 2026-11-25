@@ -33,7 +33,7 @@ function M.page(catalog_id: string, request: types.PluginFeedRequest): (types.Pl
     if aerr or not caller then return nil, aerr end
     local client,terr=threads.open()
     if terr or not client then return nil,terr end
-    local head,herr=client:find({thread_id=catalog_id})
+    local head,herr=threads.find(client, catalog_id)
     if herr then return nil,herr end
     if not head then return nil,errors.new({kind=errors.NOT_FOUND,message="catalog thread is absent",details={code="catalog_not_found"}}) end
     local plugin, perr = plugins.load(request.plugin)
@@ -41,12 +41,12 @@ function M.page(catalog_id: string, request: types.PluginFeedRequest): (types.Pl
     if plugin then
         for _,p in ipairs(plugin.projections or {}) do if p.kind==request.kind and p.input=="state" then declared=p end end
     end
-    local pair: threads.ProjectionCursor?=nil
+    local pair: types.ProjectionCursor?=nil
     local registration_error: error?=nil
     local body: Body?=nil
     local host_position = 0
     if declared then
-        local raw,rerr=client:get_projection_cursor({thread_id=catalog_id,kind=request.kind,projection_key="kickside.pim.plugin:"..request.plugin})
+        local raw,rerr=threads.get_projection_cursor(client, {thread_id=catalog_id,kind=request.kind,projection_key="kickside.pim.plugin:"..request.plugin})
         registration_error=rerr
         pair=raw
         if pair then
@@ -61,7 +61,7 @@ function M.page(catalog_id: string, request: types.PluginFeedRequest): (types.Pl
     -- The native cursor also covers facts the catalog model filters out. Capture
     -- its position before opening the snapshot that will serve the feed page.
     if pair and not registration_error then
-        local native, err = client:get_projection_cursor({ thread_id = catalog_id, kind = consts.PROJECTION_KIND })
+        local native, err = threads.get_projection_cursor(client, { thread_id = catalog_id, kind = consts.PROJECTION_KIND })
         if err then
             registration_error = err
         else

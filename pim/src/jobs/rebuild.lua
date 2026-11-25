@@ -39,7 +39,9 @@ type RunResult = job_types.SelfCompleted | { rebuilt: boolean }
 -- rewrite rebuilds the next products in one transaction; it answers true when the
 -- rebuild is complete.
 local function rewrite(catalog_id: string): (Progress?, error?)
-    local operating,oerr=defaults.catalog(catalog_id)
+    local operating, oerr = database.with_db(function(ex)
+        return defaults.catalog_policy(ex, catalog_id)
+    end)
     if oerr or not operating then return nil,oerr end
     local BATCH=operating.rebuild_rows
     return database.with_tx("rebuild batch", function(tx: persist_types.Executor, dialect: string): (Progress?, error?)
@@ -100,7 +102,9 @@ end
 function M.batch(input: BatchInput): (job_types.BatchResult?, error?)
     local _, access_err = component.validate_access(input.catalog_id, component.ACCESS.ADMIN)
     if access_err then return nil, failure.coded(errors.wrap(access_err, "rebuild catalog access"), "component_access_denied") end
-    local operating,oerr=defaults.catalog(input.catalog_id)
+    local operating, oerr = database.with_db(function(ex)
+        return defaults.catalog_policy(ex, input.catalog_id)
+    end)
     if oerr or not operating then return nil,oerr end
     local deadline, derr = budget.deadline(input.deadline)
     if derr or not deadline then return nil, derr end
@@ -147,7 +151,9 @@ function M.run(input: Input): (RunResult | Parked | nil, error?)
     if not job or type(catalog_id) ~= "string" then
         return nil, errors.new({ kind = errors.INVALID, retryable = false, message = "rebuild job is malformed", details = { code = "rebuild_job_invalid" } })
     end
-    local operating,oerr=defaults.catalog(catalog_id)
+    local operating, oerr = database.with_db(function(ex)
+        return defaults.catalog_policy(ex, catalog_id)
+    end)
     if oerr or not operating then return nil,oerr end
     local deadline, deadline_err = budget.deadline(job.deadline)
     if deadline_err or not deadline then return nil, deadline_err end

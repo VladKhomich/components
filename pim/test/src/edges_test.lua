@@ -22,11 +22,11 @@ local function db(): sql.DB
     return h
 end
 
-local function client(overrides: Map): threads.Client
+local function client(overrides: Map): types.ThreadsClient
     local c: Map = {}
     for k, v in pairs(overrides) do c[k] = v end
     local untyped: unknown = c
-    return untyped :: threads.Client
+    return untyped :: types.ThreadsClient
 end
 
 local function key(e: Named): string? return e.name end
@@ -224,7 +224,7 @@ local function define()
         test.it("reports an unfinished catch-up without an error", function()
             local out, err = threads.catch_up(client({ catch_up_projection = function(_s: unknown, _r: unknown): (unknown, error?) return { done = false }, nil end }), "t", "k", clock.deadline(100))
             test.is_nil(err)
-            test.is_false((out :: threads.CatchUp).done)
+            test.is_false((out :: types.ThreadCatchUp).done)
         end)
         test.it("reports an append without a position", function()
             local _, err = threads.append(client({ append_events = function(_s: unknown, _r: unknown): (unknown, error?) return {}, nil end }), "t", {}, nil)

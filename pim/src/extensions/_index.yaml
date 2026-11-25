@@ -26,6 +26,7 @@ entries:
     imports:
       component: kickside.component:component
       threads: kickside.pim.command:threads
+      read_threads: kickside.pim.read:threads
       plugins: kickside.pim.extensions:plugins
       writer: kickside.pim.command:writer
       consts: kickside.pim.domain:consts
@@ -48,6 +49,7 @@ entries:
     imports:
       component: kickside.component:component
       threads: kickside.pim.command:threads
+      read_threads: kickside.pim.read:threads
       plugins: kickside.pim.extensions:plugins
       writer: kickside.pim.command:writer
       consts: kickside.pim.domain:consts
@@ -66,7 +68,7 @@ entries:
     imports:
       values: kickside.pim.domain:values
       failure: kickside.pim.domain:failure
-      threads: kickside.pim.command:threads
+      threads: kickside.pim.read:threads
       plugin_feed: kickside.pim.extensions:plugin_feed
       types: kickside.pim:types
 
@@ -92,7 +94,7 @@ entries:
       shape: kickside.pim.domain:shape
       values: kickside.pim.domain:values
       worker: kickside.core.projections.persist:worker
-      defaults: kickside.pim.settings:defaults
+      defaults: kickside.pim.read:settings
       types: kickside.pim:types
 
   - name: seams
@@ -148,8 +150,9 @@ entries:
     kind: function.lua
     source: file://asset_targets.lua
     method: resolve
-    modules: [contract, security, uuid]
+    modules: [uuid]
     imports:
+      content: kickside.pim.read:content
       asset_rows: kickside.pim.persist:asset_rows
       database: kickside.pim.persist:db
       types: kickside.pim:types
@@ -159,8 +162,9 @@ entries:
     kind: function.lua
     source: file://asset_targets.lua
     method: describe
-    modules: [contract, security, uuid]
+    modules: [uuid]
     imports:
+      content: kickside.pim.read:content
       asset_rows: kickside.pim.persist:asset_rows
       database: kickside.pim.persist:db
       types: kickside.pim:types
@@ -203,6 +207,6 @@ entries:
       feeds: kickside.pim.read:feeds
       database: kickside.pim.persist:db
       plugins: kickside.pim.extensions:plugins
-      threads: kickside.pim.command:threads
+      threads: kickside.pim.read:threads
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types

@@ -18,6 +18,7 @@ entries:
       values: kickside.pim.domain:values
       component: app:lifecycle_audit_component
       threads: app:lifecycle_audit_threads
+      read_threads: kickside.pim.read:threads
       plugins: app:lifecycle_audit_plugins
       database: app:lifecycle_audit_store
       catalog_repo: app:lifecycle_audit_catalog_repo
@@ -67,8 +68,11 @@ entries:
 
   - name: lifecycle_audit_threads
     kind: library.lua
-    source: file://lifecycle_audit_alias.lua
-    imports: {fixture: 'app:lifecycle_audit_fixture'}
+    source: file://lifecycle_audit_threads.lua
+    imports:
+      fixture: app:lifecycle_audit_fixture
+      command: kickside.pim.command:threads
+      reader: kickside.pim.read:threads
 
   - name: lifecycle_audit_plugins
     kind: library.lua
@@ -204,7 +208,7 @@ entries:
     imports:
       term_line: kickside.pim.domain:term_line
       input: kickside.pim.portability:input
-      defaults: kickside.pim.settings:defaults
+      defaults: kickside.pim.read:settings
       error_envelope: kickside.contract:error_envelope
       fs: app:import_storage_fixture
       failure: kickside.pim.domain:failure
@@ -340,7 +344,7 @@ entries:
       retention_rows: app:r3_retention_rows
       threads: kickside.pim.command:threads
       policy: kickside.pim.domain:policy
-      defaults: kickside.pim.settings:defaults
+      defaults: kickside.pim.read:settings
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types
 

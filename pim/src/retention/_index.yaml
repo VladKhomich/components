@@ -6,13 +6,14 @@ entries:
   - name: assets
     kind: library.lua
     source: file://assets.lua
-    modules: [funcs, time]
+    modules: [time]
     imports:
       asset_rows: kickside.pim.persist:asset_rows
       clock: kickside.pim.persist:clock
       consts: kickside.pim.domain:consts
       database: kickside.pim.persist:db
       threads: kickside.pim.command:threads
+      uploads: kickside.pim.command:uploads
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types
 
@@ -45,7 +46,7 @@ entries:
       retention_rows: kickside.pim.persist:retention_rows
       threads: kickside.pim.command:threads
       policy: kickside.pim.domain:policy
-      defaults: kickside.pim.settings:defaults
+      defaults: kickside.pim.read:settings
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types
 

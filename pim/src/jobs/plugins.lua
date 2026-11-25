@@ -7,6 +7,7 @@ local component = require("component")
 local execution_identity = require("execution_identity")
 local types = require("types")
 local defaults = require("defaults")
+local database = require("database")
 local job_types = require("job_types")
 local M = {}
 type Input = job_types.Input<{ catalog_id: string }>
@@ -22,7 +23,9 @@ function M.run(input: Input): (job_types.SelfCompleted | job_types.BatchResult |
     local identity = context and (context :: types.JsonObject)[execution_identity.CONTEXT_KEY]
     local _, ierr = execution_identity.validate(identity)
     if ierr then return nil, ierr :: error end
-    local operating,oerr=defaults.catalog(payload.catalog_id)
+    local operating, oerr = database.with_db(function(ex)
+        return defaults.catalog_policy(ex, payload.catalog_id)
+    end)
     if oerr or not operating then return nil,oerr end
     for _ = 1, operating.job_batches do
         if not budget.enough(deadline, operating.command_deadline_ms) then break end

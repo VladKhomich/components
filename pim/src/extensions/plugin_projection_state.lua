@@ -8,7 +8,7 @@ local values=require("values")
 local failure=require("failure")
 local M = {}
 local PREFIX = "kickside.pim.plugin:"
-local function current(pair: threads.ProjectionCursor, projection: types.PluginProjection, intent: types.PluginIntent?): (types.PluginProjectionState?, error?)
+local function current(pair: types.ProjectionCursor, projection: types.PluginProjection, intent: types.PluginIntent?): (types.PluginProjectionState?, error?)
     local decoded: unknown = pair.projection.body
     if type(decoded) == "string" then
         local err: error?
@@ -40,7 +40,7 @@ function M.states(catalog_id: string, plugin: types.Plugin, intent: types.Plugin
     if err or not client then return nil, err end
     local states: { [string]: types.PluginProjectionState } = {}
     for _, p in ipairs(plugin.projections or {}) do
-        local pair, rerr = client:get_projection_cursor({ thread_id = catalog_id, kind = p.kind, projection_key = PREFIX .. plugin.id })
+        local pair, rerr = threads.get_projection_cursor(client, { thread_id = catalog_id, kind = p.kind, projection_key = PREFIX .. plugin.id })
         if rerr and rerr:kind() ~= errors.NOT_FOUND then return nil, rerr end
         if pair then
             local state, serr = current(pair, p, intent)

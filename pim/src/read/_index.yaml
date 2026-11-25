@@ -3,6 +3,29 @@ version: "1.0"
 namespace: kickside.pim.read
 
 entries:
+  - name: content
+    kind: library.lua
+    source: file://content.lua
+    modules: [contract, security]
+
+  - name: settings
+    kind: library.lua
+    source: file://settings.lua
+    modules: [contract]
+    imports:
+      policy: kickside.pim.domain:policy
+      catalog_repo: kickside.pim.persist:catalog_repo
+      types: kickside.pim:types
+      persist_types: kickside.pim.persist:types
+
+  - name: threads
+    kind: library.lua
+    source: file://threads.lua
+    modules: [contract, security]
+    imports:
+      failure: kickside.pim.domain:failure
+      types: kickside.pim:types
+
   - name: access
     kind: library.lua
     meta:
@@ -23,7 +46,7 @@ entries:
       comment: Product reads and item queries; every answer reports as_of.
     source: file://reader.lua
     imports:
-      defaults: kickside.pim.settings:defaults
+      defaults: kickside.pim.read:settings
       failure: kickside.pim.domain:failure
       layout: kickside.pim.persist:layout
       plugin_reads: kickside.pim.read:plugins
@@ -84,10 +107,9 @@ entries:
       clock: kickside.pim.persist:clock
       consts: kickside.pim.domain:consts
       evaluate: kickside.pim.domain:evaluate
-      projection_reader: kickside.core.projections.persist:reader
+      threads: kickside.pim.read:threads
       read_model: kickside.pim.persist:read_model
       reader: kickside.pim.read:reader
-      database: kickside.pim.persist:db
       store: kickside.pim.persist:store
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types

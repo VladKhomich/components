@@ -12,6 +12,7 @@ type Map = { [string]: unknown }
 type Fake = {
     last_seq: integer, done: boolean, appended: { { events: { types.Event }, expect: unknown } }, conflicts: { string },
     markers: { [string]: { seq: integer, body: unknown } }, marker_lookups: integer,
+    find: (Fake, { thread_id: string }) -> (types.ThreadHead?, error?),
     catch_up_projection: (Fake, { [string]: unknown }) -> (unknown, error?),
     receipt: (string) -> (unknown, integer?, error?),
     append_events: (Fake, { [string]: unknown }) -> (unknown, error?),
@@ -21,6 +22,9 @@ type Fake = {
 
 local function fake(): Fake
     local f: Fake = { last_seq = 10, done = true, appended = {}, conflicts = {}, markers = {}, marker_lookups = 0 } :: Fake
+    f.find = function(self: Fake, _request: { thread_id: string }): (types.ThreadHead?, error?)
+        return { event_count = self.last_seq }, nil
+    end
     f.catch_up_projection = function(self: Fake, _r: { [string]: unknown }): (unknown, error?)
         return { done = self.done, last_seq = self.done and self.last_seq or nil }, nil
     end
@@ -102,6 +106,9 @@ local function define()
 
         local function hold_later_append(f: Fake)
             local head = f.last_seq + 1
+        f.find = function(_self: Fake, _request: { thread_id: string }): (types.ThreadHead?, error?)
+            return { event_count = head }, nil
+        end
             f.catch_up_projection = function(self: Fake, request: Map): (unknown, error?)
                 local target = (request.target_seq or head) :: integer
                 local done = target <= self.last_seq

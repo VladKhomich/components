@@ -4,7 +4,6 @@ local contract = require("contract")
 local policy = require("policy")
 local types = require("types")
 local persist_types = require("persist_types")
-local database = require("database")
 local catalog_repo = require("catalog_repo")
 
 local M = {}
@@ -52,15 +51,12 @@ function M.read(): (types.Policy?, error?)
     }, nil
 end
 
--- Resolve a command/job's operating policy once at its execution boundary.
-function M.catalog(catalog_id:string): (types.Policy?,error?)
-    local base,err=M.read()
-    if err or not base then return nil,err end
-    return database.with_db(function(db:persist_types.Executor): (types.Policy?,error?)
-        local catalog,cerr=catalog_repo.get(db,catalog_id)
-        if cerr then return nil,cerr end
-        return policy.effective(base,catalog and catalog.compiled.policy or nil),nil
-    end)
+function M.catalog_policy(ex: persist_types.Executor, catalog_id: string): (types.Policy?, error?)
+    local base, err = M.read()
+    if err or not base then return nil, err end
+    local catalog, read_err = catalog_repo.get(ex, catalog_id)
+    if read_err then return nil, read_err end
+    return policy.effective(base, catalog and catalog.compiled.policy or nil), nil
 end
 
 -- namespace reads every effective value of a settings namespace (a plugin's

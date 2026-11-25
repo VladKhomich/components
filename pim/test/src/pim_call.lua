@@ -10,6 +10,7 @@ local component = require("component")
 local merge_fixture = require("merge_fixture")
 local conflict_fixture = require("conflict_fixture")
 local conflict_writer = require("conflict_writer")
+local read_threads = require("read_threads")
 local M = {}
 
 local CATALOG_METHODS = { create = true, list = true, get_catalog = true, update = true, get_schema = true, plan_schema = true, apply_schema = true, get = true,
@@ -86,6 +87,11 @@ function M.run(input: unknown): (unknown, error?)
             worker_input_mode = "prefetch_events", events = {input = req.inputs}, ensure = true,
             projection_key = req.projection_key, cursor_key = req.cursor_key,
         })
+    end
+    if op == "projection_cursor" then
+        local client, err = read_threads.open()
+        if err or not client then return nil, err end
+        return read_threads.get_projection_cursor(client, { thread_id = id, kind = "kickside.pim:catalog_model" })
     end
     if op == "projection_padding" then
         local client = open("kickside.core:threads")

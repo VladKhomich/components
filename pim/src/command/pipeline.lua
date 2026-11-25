@@ -1,19 +1,21 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- An append uses the guard from its plan. A conflict rebuilds the plan, and success waits for the projection.
 local clock = require("clock")
+local failure = require("failure")
 local receipts = require("receipts")
+local read_threads = require("read_threads")
 local threads = require("threads")
 local types = require("types")
 
 local M = {}
 
 type Thread = { id: string, kind: string, source: string }
-type Attempt = { result: types.JsonObject, events: { types.Event }, expect: threads.Expect?,
+type Attempt = { result: types.JsonObject, events: { types.Event }, expect: types.ThreadExpect?,
     as_of: integer, catalog_seq: integer, receipt_after_fold: boolean? }
 type ReceiptPosition = receipts.Position
 type Build = (integer) -> (Attempt?, error?)
 type Command = receipts.Callbacks & {
-    client: threads.Client, thread: Thread, actor: string, deadline_ms: integer, deadline: clock.Deadline?, fingerprint: unknown,
+    client: types.ThreadsClient, thread: Thread, actor: string, deadline_ms: integer, deadline: clock.Deadline?, fingerprint: unknown,
     idempotency: types.Idempotency?, trace_context: types.TraceContext?, build: Build,
 }
 M.Thread = Thread
@@ -27,7 +29,14 @@ M.marker = receipts.marker
 
 -- Missing the requested projection position is a retryable unavailability.
 local function covered(c: Command, deadline: clock.Deadline, target_seq: integer?): (integer?, error?)
-    local caught, err = threads.catch_up(c.client, c.thread.id, c.thread.kind, deadline, target_seq)
+    local target = target_seq
+    if target == nil then
+        local head, err = read_threads.find(c.client, c.thread.id)
+        if err then return nil, err end
+        if not head then return nil, failure.catalog_not_initialized() end
+        target = head.event_count
+    end
+    local caught, err = threads.catch_up(c.client, c.thread.id, c.thread.kind, deadline, target)
     if err or not caught then return nil, err end
     local last_seq = caught.last_seq
     if not caught.done or not last_seq then

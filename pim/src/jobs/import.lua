@@ -22,7 +22,9 @@ type Input = job_types.Input<{ catalog_id: string, request_id: string }>
 function M.run(input: Input): (job_types.SelfCompleted | job_types.BatchResult | nil, error?)
     local job,payload=input.job,input.payload
     if not job or not payload then return nil,errors.new({kind=errors.INVALID,retryable=false,message="import job is malformed",details={code="import_job_invalid"}}) end
-    local operating,oerr=defaults.catalog(payload.catalog_id)
+    local operating, oerr = database.with_db(function(ex)
+        return defaults.catalog_policy(ex, payload.catalog_id)
+    end)
     if oerr or not operating then return nil,oerr end
     local deadline,derr=budget.deadline(job.deadline)
     if derr or not deadline then return nil,derr end

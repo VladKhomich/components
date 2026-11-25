@@ -19,7 +19,7 @@ entries:
         - kickside.pim.security:rebuild_defer
     imports: &rebuild_imports
       job_types: kickside.pim.jobs:types
-      defaults: kickside.pim.settings:defaults
+      defaults: kickside.pim.read:settings
       failure: kickside.pim.domain:failure
       budget: kickside.pim.jobs:budget
       clock: kickside.pim.persist:clock
@@ -57,7 +57,7 @@ entries:
         - kickside.pim.security:merge_defer
     imports: &merge_imports
       job_types: kickside.pim.jobs:types
-      defaults: kickside.pim.settings:defaults
+      defaults: kickside.pim.read:settings
       error_envelope: kickside.contract:error_envelope
       budget: kickside.pim.jobs:budget
       clock: kickside.pim.persist:clock
@@ -96,7 +96,7 @@ entries:
       policies: [kickside.pim.security:release_defer]
     imports: &release_imports
       job_types: kickside.pim.jobs:types
-      defaults: kickside.pim.settings:defaults
+      defaults: kickside.pim.read:settings
       component: kickside.component:component
       failure: kickside.pim.domain:failure
       error_envelope: kickside.contract:error_envelope
@@ -128,7 +128,8 @@ entries:
       policies: [kickside.pim.security:plugin_defer]
     imports:
       job_types: kickside.pim.jobs:types
-      defaults: kickside.pim.settings:defaults
+      defaults: kickside.pim.read:settings
+      database: kickside.pim.persist:db
       jobs: kickside.core.jobs:jobs
       budget: kickside.pim.jobs:budget
       clock: kickside.pim.persist:clock
@@ -144,7 +145,7 @@ entries:
       policies: [kickside.pim.security:import_defer]
     imports: &import_imports
       job_types: kickside.pim.jobs:types
-      defaults: kickside.pim.settings:defaults
+      defaults: kickside.pim.read:settings
       jobs: kickside.core.jobs:jobs
       work: kickside.pim.portability:import_work
       database: kickside.pim.persist:db

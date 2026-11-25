@@ -126,7 +126,7 @@ function M.prepare_initial_schema(catalog_id: string, request: types.SchemaReque
 end
 
 -- Only the registration winner can append the prepared first schema.
-function M.commit_initial_schema(client: threads.Client, catalog_id: string, plan: types.Plan): error?
+function M.commit_initial_schema(client: types.ThreadsClient, catalog_id: string, plan: types.Plan): error?
     local access_err = require_access(catalog_id, component.ACCESS.ADMIN)
     if access_err then return access_err end
     local operating, err = defaults.read()

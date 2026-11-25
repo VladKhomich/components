@@ -332,6 +332,8 @@ entries:
         - kickside.pim.portability:import_work
         - kickside.pim.portability:result
         - kickside.pim.read:access
+        - kickside.pim.read:threads
+        - kickside.pim.read:settings
         - kickside.pim.read:reader
         - kickside.pim.read:wait
         - kickside.pim.read:feeds
@@ -381,7 +383,6 @@ entries:
         - kickside.pim.settings:trash_days
         - kickside.pim.settings:tombstone_days
         - kickside.pim.settings:validate
-        - kickside.pim.settings:defaults
         - kickside.pim.sink:write
         - kickside.pim.sink:products
         - kickside.pim.sink:products_port

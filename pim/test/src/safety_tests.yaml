@@ -24,7 +24,7 @@ entries:
     method: run
     modules: [funcs, time]
     imports:
-      defaults: kickside.pim.settings:defaults
+      defaults: kickside.pim.read:settings
       retention_rows: kickside.pim.persist:retention_rows
       test: wippy.test:test
       fixture: app:fixture
@@ -47,7 +47,9 @@ entries:
     imports:
       contract: app:settings_failure_fixture
       policy: kickside.pim.domain:policy
+      catalog_repo: kickside.pim.persist:catalog_repo
       types: kickside.pim:types
+      persist_types: kickside.pim.persist:types
 
   - name: settings_errors_test
     kind: function.lua

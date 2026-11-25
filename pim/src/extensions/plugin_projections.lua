@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- The lifecycle job converges current intent independently for each plugin.
 local threads = require("threads")
+local read_threads = require("read_threads")
 local plugins = require("plugins")
 local attachments = require("attachments")
 local database = require("database")
@@ -16,8 +17,6 @@ local writer = require("writer")
 local sql = require("sql")
 local M = {}
 local PREFIX = "kickside.pim.plugin:"
-type Definition = { id: string, kind: string, projection_key: string, body: unknown }
-type Page = { projections: { Definition }, projections_has_more: boolean, projections_cursor: string? }
 
 local function enqueue(tx: persist_types.Executor, dialect: string, catalog_id: string): (string?, error?)
     local job, err = jobs.enqueue_tx(tx :: sql.Transaction, dialect, { namespace = "pim", scope = "plugins", key = catalog_id,
@@ -31,14 +30,13 @@ local function converge(catalog_id: string, id: string, intent: types.PluginInte
     local client, err = threads.open()
     if err or not client then return nil, err end
     local key = PREFIX .. id
-    local raw, lerr = client:list_projections({ thread_id = catalog_id, limit = 200, projections_cursor = intent.projection_after })
-    if lerr then return nil, lerr end
-    local page = raw :: Page
+    local page, lerr = read_threads.list_projections(client, catalog_id, intent.projection_after)
+    if lerr or not page then return nil, lerr end
     local expected: { [string]: boolean } = {}
     for _, projection in ipairs((plugin and plugin.projections) or {}) do expected[projection.kind] = true end
     for _, projection in ipairs(page.projections) do
         if projection.projection_key == key and (not intent.active or not expected[projection.kind]) then
-            local _, rerr = client:remove_projection({ thread_id = catalog_id, projection_id = projection.id })
+            local _, rerr = threads.remove_projection(client, catalog_id, projection.id)
             if rerr then return nil, rerr end
         end
     end
@@ -63,7 +61,7 @@ local function converge(catalog_id: string, id: string, intent: types.PluginInte
     local floor: integer? = nil
     for _, p in ipairs((plugin and plugin.projections) or {}) do
         local previous: types.JsonObject? = nil
-        local pair, perr = client:get_projection_cursor({thread_id=catalog_id,kind=p.kind,projection_key=key})
+        local pair, perr = read_threads.get_projection_cursor(client, { thread_id = catalog_id, kind = p.kind, projection_key = key })
         if perr and perr:kind() ~= errors.NOT_FOUND then return nil, perr end
         if pair then
             local body: unknown = pair.projection.body
@@ -82,9 +80,9 @@ local function converge(catalog_id: string, id: string, intent: types.PluginInte
         local reset = previous ~= nil and (previous.start_seq ~= intent.seq or not values.equal(previous.config, intent.config) or previous.revision ~= p.revision or previous.attachment_id ~= intent.attachment_id)
         if not previous or reset then
             if floor == nil then
-                local boundary, berr = client:prune_boundary({ thread_id = catalog_id })
+                local boundary, berr = read_threads.prune_boundary(client, catalog_id)
                 if berr then return nil, berr end
-                floor = assert(boundary).max_pruned_seq
+                floor = assert(boundary)
             end
             if intent.seq <= floor then
                 return nil, errors.new({ kind = errors.CONFLICT, retryable = false,
@@ -102,7 +100,7 @@ local function converge(catalog_id: string, id: string, intent: types.PluginInte
             for _, event_type in ipairs(events) do
                 if not seen[event_type] then inputs[#inputs + 1] = { type = event_type }; seen[event_type] = true end
             end
-            local _, rerr = client:register_projection({ thread_id = catalog_id, kind = p.kind, projection_key = key,
+            local _, rerr = threads.register_projection(client, { thread_id = catalog_id, kind = p.kind, projection_key = key,
                 worker_ref = p.worker_ref, worker_input_mode = "prefetch_events", events = { input = inputs }, start_seq = intent.seq - 1, reset = reset,
                 worker_config = { attachment_id = intent.attachment_id, plugin = id, config = intent.config, input = p.input, revision = p.revision, start_seq = intent.seq } })
             if rerr then return nil, rerr end

@@ -503,6 +503,7 @@ entries:
       conflict_fixture: app:conflict_fixture
       conflict_writer: app:conflict_writer_probe
       merge_fixture: app:merge_fixture
+      read_threads: kickside.pim.read:threads
       component: kickside.component:component
 
   - name: dep.blocks
@@ -1895,7 +1896,7 @@ entries:
       failure: kickside.pim.domain:failure
       shape: kickside.pim.domain:shape
       values: kickside.pim.domain:values
-      defaults: kickside.pim.settings:defaults
+      defaults: kickside.pim.read:settings
       types: kickside.pim:types
 
   - name: extension_errors_test
@@ -1943,6 +1944,7 @@ entries:
     source: file://job_boundary_fixture.lua
     modules: [sql]
     imports:
+      database: kickside.pim.persist:db
       types: kickside.pim:types
 
   - name: job_store_fixture
@@ -1968,7 +1970,7 @@ entries:
     source: file://term_merge_boundary_probe.lua
     imports:
       job_types: kickside.pim.jobs:types
-      defaults: kickside.pim.settings:defaults
+      defaults: kickside.pim.read:settings
       error_envelope: kickside.contract:error_envelope
       budget: kickside.pim.jobs:budget
       clock: kickside.pim.persist:clock
@@ -2002,7 +2004,7 @@ entries:
     method: run
     modules: [funcs, json, contract]
     imports:
-      defaults: kickside.pim.settings:defaults
+      defaults: kickside.pim.read:settings
       retention_rows: kickside.pim.persist:retention_rows
       persist_types: kickside.pim.persist:types
       test: wippy.test:test
@@ -2286,7 +2288,7 @@ entries:
       database: kickside.pim.persist:db
       catalog_repo: kickside.pim.persist:catalog_repo
       items: kickside.pim.command:items
-      defaults: kickside.pim.settings:defaults
+      defaults: kickside.pim.read:settings
       materializer: kickside.pim.persist:materializer
       merge_rows: kickside.pim.persist:merge_rows
       types: kickside.pim:types
@@ -2321,7 +2323,7 @@ entries:
     modules: [funcs]
     imports:
       job_types: kickside.pim.jobs:types
-      defaults: kickside.pim.settings:defaults
+      defaults: kickside.pim.read:settings
       jobs: app:job_boundary_fixture
       budget: kickside.pim.jobs:budget
       failure: kickside.pim.domain:failure
@@ -2380,7 +2382,7 @@ entries:
       releases: kickside.pim.command:releases
       schema_plan: kickside.pim.command:schema_plan
       proposals: kickside.pim.command:proposals
-      defaults: kickside.pim.settings:defaults
+      defaults: kickside.pim.read:settings
       values: kickside.pim.domain:values
 
 
@@ -2435,7 +2437,7 @@ entries:
         - kickside.pim.security:merge_defer
     imports:
       job_types: kickside.pim.jobs:types
-      defaults: kickside.pim.settings:defaults
+      defaults: kickside.pim.read:settings
       error_envelope: kickside.contract:error_envelope
       budget: kickside.pim.jobs:budget
       clock: kickside.pim.persist:clock

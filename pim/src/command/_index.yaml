@@ -6,13 +6,13 @@ entries:
   - name: threads
     kind: library.lua
     meta:
-      comment: Typed Core threads client - open as the caller, append under expect, catch up, find receipts.
+      comment: Writes and catches up catalog threads under the caller's scope.
     source: file://threads.lua
-    modules: [contract, security, json]
     imports:
       failure: kickside.pim.domain:failure
       narrow: kickside.pim.domain:narrow
       clock: kickside.pim.persist:clock
+      read_threads: kickside.pim.read:threads
       types: kickside.pim:types
 
   - name: pipeline
@@ -23,6 +23,8 @@ entries:
     imports:
       clock: kickside.pim.persist:clock
       threads: kickside.pim.command:threads
+      read_threads: kickside.pim.read:threads
+      failure: kickside.pim.domain:failure
       receipts: kickside.pim.command:receipts
       types: kickside.pim:types
 
@@ -117,7 +119,7 @@ entries:
       releases: kickside.pim.command:releases
       schema_plan: kickside.pim.command:schema_plan
       proposals: kickside.pim.command:proposals
-      defaults: kickside.pim.settings:defaults
+      defaults: kickside.pim.read:settings
       values: kickside.pim.domain:values
 
   - name: schema_plan
@@ -237,15 +239,23 @@ entries:
       execution_identity: kickside.execution:execution_identity
       resolve: kickside.pim.domain:resolve
 
+  - name: uploads
+    kind: library.lua
+    source: file://uploads.lua
+    modules: [funcs]
+    imports:
+      consts: kickside.pim.domain:consts
+      failure: kickside.pim.domain:failure
+
   - name: assets
     kind: library.lua
     source: file://assets.lua
-    modules: [funcs, uuid]
+    modules: [uuid]
     imports:
       component: kickside.component:component
       clock: kickside.pim.persist:clock
       writer: kickside.pim.command:writer
       asset_rows: kickside.pim.persist:asset_rows
-      failure: kickside.pim.domain:failure
       database: kickside.pim.persist:db
       persist_types: kickside.pim.persist:types
+      uploads: kickside.pim.command:uploads

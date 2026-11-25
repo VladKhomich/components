@@ -8,6 +8,7 @@ local ctx = require("ctx")
 local component = require("component")
 local input = require("input")
 local defaults = require("defaults")
+local database = require("database")
 local consts = require("consts")
 local threads = require("threads")
 local types = require("types")
@@ -44,7 +45,7 @@ function M.handler(args: types.PortableArgs): types.PortableResult
 
     local c, oerr = threads.open()
     if oerr or not c then return fail(errors.wrap(oerr, "threads open failed")) end
-    local terr = threads.ensure(c, { component_id = catalog_id, impl_id = consts.CATALOG_IMPL, thread_class = consts.THREAD_CLASS })
+    local _, terr = threads.ensure(c, { component_id = catalog_id, impl_id = consts.CATALOG_IMPL, thread_class = consts.THREAD_CLASS })
     if terr then return fail(errors.wrap(terr, "thread")) end
 
     local decoded, decode_err = input.object(storage,base .. "schema.json")
@@ -59,7 +60,9 @@ function M.handler(args: types.PortableArgs): types.PortableResult
     end
     local task,serr=work.start(catalog_id,args.storage_id,args.path,declaration,plugin_configs)
     if serr or not task then return fail(serr :: error) end
-    local operating,operr=defaults.catalog(catalog_id)
+    local operating, operr = database.with_db(function(ex)
+        return defaults.catalog_policy(ex, catalog_id)
+    end)
     if operr or not operating then return fail(operr :: error) end
     local deadline=clock.deadline(operating.command_deadline_ms*5)
     for _=1,operating.job_batches do

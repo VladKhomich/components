@@ -51,7 +51,9 @@ function M.run(input: Input): (RunResult?, error?)
     if not job or type(catalog_id) ~= "string" or type(vocabulary) ~= "string" or type(from) ~= "string" then
         return nil, errors.new({ kind = errors.INVALID, retryable = false, message = "term merge job is malformed", details = { code = "term_merge_job_invalid" } })
     end
-    local operating,oerr=defaults.catalog(catalog_id)
+    local operating, oerr = database.with_db(function(ex)
+        return defaults.catalog_policy(ex, catalog_id)
+    end)
     if oerr or not operating then return nil,oerr end
     local db, derr = database.open()
     if not db then return nil, derr end

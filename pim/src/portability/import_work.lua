@@ -129,7 +129,9 @@ end
 
 local function entry(v:types.ExportedValue): types.ValueEntry return {attr=v.attr,ctx=v.ctx,value=v.value,source=v.source} end
 local function prepare(work:import_types.Work): (import_types.Frozen?,error?)
-    local operating,oerr=defaults.catalog(work.catalog_id)
+    local operating, oerr = database.with_db(function(ex)
+        return defaults.catalog_policy(ex, work.catalog_id)
+    end)
     if oerr or not operating then return nil,oerr end
     local BATCH=operating.import_rows
     local pos=work.position

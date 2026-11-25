@@ -63,7 +63,9 @@ local function define()
         end)
         test.it("uses only future eligibility for work, proposals and publication withdrawals", function()
             local h = fixture.catalog({ bare = true })
-            local policy = assert(defaults.catalog(h.id))
+            local policy = assert(database.with_db(function(ex)
+                return defaults.catalog_policy(ex, h.id)
+            end))
             local classes = {
                 { name = "import_work", days = policy.import_days, insert =
                     [[INSERT INTO kickside_pim_import_work(catalog_id,request_id,storage_id,path,identity,position,job_id,done,completed_at)

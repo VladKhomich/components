@@ -43,7 +43,8 @@ entries:
         - kickside.pim.security:schema_output_publish
     imports:
       input: kickside.pim.portability:input
-      defaults: kickside.pim.settings:defaults
+      defaults: kickside.pim.read:settings
+      database: kickside.pim.persist:db
       work: kickside.pim.portability:import_work
       jobs: kickside.core.jobs:jobs
       clock: kickside.pim.persist:clock
@@ -69,7 +70,7 @@ entries:
     imports:
       term_line: kickside.pim.domain:term_line
       input: kickside.pim.portability:input
-      defaults: kickside.pim.settings:defaults
+      defaults: kickside.pim.read:settings
       error_envelope: kickside.contract:error_envelope
       failure: kickside.pim.domain:failure
       component: kickside.component:component

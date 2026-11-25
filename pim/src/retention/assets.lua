@@ -2,7 +2,7 @@
 local asset_rows = require("asset_rows")
 local clock = require("clock")
 local consts = require("consts")
-local funcs = require("funcs")
+local uploads = require("uploads")
 local database = require("database")
 local threads = require("threads")
 local time = require("time")
@@ -27,10 +27,10 @@ function M.collect(catalog: string, limit: integer, teardown: boolean?): (Collec
             out.deadline_ms = out.deadline_ms and math.min(out.deadline_ms, until_ms) or until_ms
         else
             local id = row.asset_id :: string
-            local result, reap_err = funcs.call("kickside.uploads:reap_component_upload", {component_id = catalog, version_id = id, owner_impl = consts.CATALOG_IMPL})
+            local _, reap_err = uploads.reap(catalog, id)
             out.spent = out.spent + 1
-            if reap_err or not result then
-                out.error = out.error or reap_err or errors.new({kind = errors.INTERNAL, message = "asset collection returned no result"})
+            if reap_err then
+                out.error = out.error or reap_err
             else
                 local _, forget_err = database.with_tx("retire collected asset", function(tx: persist_types.Executor, _dialect: string): (boolean?, error?)
                     local ferr = asset_rows.forget(tx, catalog, id)
@@ -45,7 +45,7 @@ function M.collect(catalog: string, limit: integer, teardown: boolean?): (Collec
     return out, nil
 end
 
-function M.retain(c: threads.Client, catalog: string, limit: integer): (Collected?, error?)
+function M.retain(c: types.ThreadsClient, catalog: string, limit: integer): (Collected?, error?)
     if limit < 1 then return {deleted = 0, spent = 0, more = false}, nil end
     local collected, collect_err = M.collect(catalog, limit)
     if collect_err or not collected then return nil, collect_err end

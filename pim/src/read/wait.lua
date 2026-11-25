@@ -3,10 +3,9 @@ local access = require("access")
 local clock = require("clock")
 local consts = require("consts")
 local evaluate = require("evaluate")
-local projection_reader = require("projection_reader")
+local threads = require("threads")
 local read_model = require("read_model")
 local reader = require("reader")
-local database = require("database")
 local store = require("store")
 local time = require("time")
 local types = require("types")
@@ -24,7 +23,6 @@ type Context = {
     observed: integer,
     product_id: string?,
 }
-type ProjectionCursor = { id: string, status: string }
 type Notice = { status: string, last_seq: integer? }
 type Observation = types.ReadStamp & { product: types.WaitProductMatch? }
 
@@ -83,13 +81,13 @@ local function projection_unavailable(): error
 end
 
 local function projection_id(catalog_id: string): (string?, error?)
-    return database.with_db(function(db): (string?, error?)
-        local pair, err = projection_reader.find_projection_cursor(db, catalog_id, { kind = consts.PROJECTION_KIND })
-        if err then return nil, err end
-        local cursor = pair and (pair :: { cursor: ProjectionCursor }).cursor
-        if not cursor or cursor.status ~= "active" then return nil, projection_unavailable() end
-        return cursor.id, nil
-    end)
+    local client, err = threads.open()
+    if err or not client then return nil, err end
+    local pair, read_err = threads.get_projection_cursor(client, { thread_id = catalog_id, kind = consts.PROJECTION_KIND })
+    if read_err then return nil, read_err end
+    local cursor = pair and pair.cursor
+    if not cursor or cursor.status ~= "active" then return nil, projection_unavailable() end
+    return cursor.id, nil
 end
 
 local function await_advance(waiter: table, observed: integer): (boolean?, error?)
@@ -103,8 +101,6 @@ local function await_advance(waiter: table, observed: integer): (boolean?, error
 end
 
 local function follow(ctx: Context): (types.WaitProductMatch?, error?)
-    -- READ has already admitted the caller. Only resolve the backend address;
-    -- the catalog's raw thread is separately gated.
     local id, err = projection_id(ctx.catalog_id)
     if err or not id then return nil, err end
     while not clock.passed(ctx.deadline) do

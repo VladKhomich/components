@@ -122,7 +122,7 @@ function M.create(input: types.CreateRequest): (types.CreateResult?, error?)
 
     local client,terr=threads.open()
     if terr or not client then return nil,terr end
-    local terr=threads.ensure(client,{component_id=catalog_id,impl_id=consts.CATALOG_IMPL,thread_class=consts.THREAD_CLASS})
+    local _, terr=threads.ensure(client,{component_id=catalog_id,impl_id=consts.CATALOG_IMPL,thread_class=consts.THREAD_CLASS})
     if terr then return nil,terr end
 
     local commit_err = writer.commit_initial_schema(client, catalog_id, plan)

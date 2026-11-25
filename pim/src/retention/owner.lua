@@ -39,7 +39,7 @@ type Result = { success: boolean, deleted: integer?, catalogs: integer?, needs_c
 -- purge appends one system-only purge event per trashed product past the
 -- window, each guarded by the product's subject version, so a product restored
 -- or changed since the scan keeps its state and is reconsidered next run.
-local function purge(c: threads.Client, catalog_id: string, days: integer, limit: integer, after: string): (integer?, integer?, string?, boolean?, error?)
+local function purge(c: types.ThreadsClient, catalog_id: string, days: integer, limit: integer, after: string): (integer?, integer?, string?, boolean?, error?)
     local db, err = database.open()
     if not db then return nil, nil, nil, nil, err end
     local rows, qerr = retention_rows.trashed(db, catalog_id, clock.ago(days), limit, after)
@@ -144,7 +144,7 @@ local function prune(catalog_id:string,effective:types.Policy,limit:integer,curs
 end
 
 type Retained = { removed: integer, spent: integer, more: boolean, skipped: boolean?, deadline_ms: integer?, asset_error: error? }
-local function retain(c:threads.Client,base:types.Policy,catalog_id:string,r:persist_types.Row,limit:integer,cycle:string): (Retained?,error?)
+local function retain(c:types.ThreadsClient,base:types.Policy,catalog_id:string,r:persist_types.Row,limit:integer,cycle:string): (Retained?,error?)
     local decoded,derr=codec.decode_row(r,{compiled="json"})
     if derr or not decoded then return nil,derr end
     local effective=policy.effective(base,((decoded.compiled :: types.Compiled).policy :: types.PolicyOverrides))
@@ -179,7 +179,7 @@ local function retain(c:threads.Client,base:types.Policy,catalog_id:string,r:per
         for _,row in ipairs(tombs) do
             for _,prefix in ipairs({"p:","r:","model-release:"}) do subjects[#subjects+1]=prefix..row.product_id end
         end
-        local retired,rerr=c:retire_subjects({thread_id=catalog_id,subjects=subjects})
+        local retired,rerr=threads.retire_subjects(c, catalog_id, subjects)
         if rerr then return nil,rerr end
         if not retired then return nil,failure.corrupt("subject retirement returned no result") end
         local removed,derr=database.with_tx("retired tombstones",function(tx:persist_types.Executor,dialect:string): (integer?,error?)

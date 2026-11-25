@@ -2,7 +2,9 @@
 -- Job dependencies expose executed work and lease completion to boundary tests.
 local types = require("types")
 local sql = require("sql")
+local database = require("database")
 local M = { calls = 0, completed = 0, request = nil :: unknown }
+M.with_db = database.with_db
 local source: error? = nil
 local release_error: error? = nil
 local done_after = 1

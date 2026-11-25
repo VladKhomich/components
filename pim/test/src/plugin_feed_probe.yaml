@@ -7,7 +7,8 @@ entries:
     modules: [json]
     source: file://feed_threads_fixture.lua
     imports:
-      threads: kickside.pim.command:threads
+      threads: kickside.pim.read:threads
+      types: kickside.pim:types
 
   - name: plugin_feed_probe
     kind: library.lua
@@ -76,7 +77,7 @@ entries:
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types
       proposal_rows: kickside.pim.persist:proposal_rows
-      defaults: kickside.pim.settings:defaults
+      defaults: kickside.pim.read:settings
       read_model: kickside.pim.persist:read_model
 
   - name: snapshot_access

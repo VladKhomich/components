@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- Source-linked owner sees a lost reply after Core commits; its PIM address must survive.
 local threads=require("threads")
-local M={append=threads.append,mismatch=threads.mismatch}
+local M={append=threads.append,mismatch=threads.mismatch,retire_subjects=threads.retire_subjects}
 function M.open()
     local c,err=threads.open()
     if err then return nil,err end

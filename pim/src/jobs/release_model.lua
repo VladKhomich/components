@@ -51,7 +51,9 @@ function M.run(input: Input): (Result?, error?)
     if not job or not payload or type(payload.catalog_id) ~= "string" or type(payload.request_id) ~= "string" then
         return nil, errors.new({ kind = errors.INVALID, message = "model release job is malformed", details = { code = "release_model_job_invalid" } })
     end
-    local operating,oerr=defaults.catalog(payload.catalog_id)
+    local operating, oerr = database.with_db(function(ex)
+        return defaults.catalog_policy(ex, payload.catalog_id)
+    end)
     if oerr or not operating then return nil,oerr end
     local deadline, derr = budget.deadline(job.deadline)
     if derr or not deadline then return nil, derr end
