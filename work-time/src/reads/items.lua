@@ -31,6 +31,10 @@ local function marks(ids: { string }): { string }
     return params
 end
 
+local function total_item_key(ctx: types.Context): string
+    return ctx.board.dialect == sql.type.POSTGRES and 'i.item_id COLLATE "default"' or "i.item_id"
+end
+
 -- The same bounded admission is used for requested cards and sprint estimate members.
 function M.visible(tx: sql.Transaction, ctx: types.Context, ids: { string }): ({ types.Summary }?, error?)
     if #ids == 0 then return {}, nil end
@@ -38,8 +42,8 @@ function M.visible(tx: sql.Transaction, ctx: types.Context, ids: { string }): ({
     snapshot.args(args, ids)
     snapshot.args(args, ctx.visibility.args)
     local result, err = snapshot.query(tx, "SELECT i.item_id, t.minutes, t.entry_count FROM " .. ctx.names.item .. [[ i
-        LEFT JOIN kickside_work_time_total t ON t.attachment_id = ? AND t.item_id = i.item_id
-        WHERE i.item_id IN (]] .. table.concat(marks(ids), ",") .. ") AND i.life = 'live' AND (" .. ctx.visibility.sql .. ")", args)
+        LEFT JOIN kickside_work_time_total t ON t.attachment_id = ? AND t.item_id = ]] .. total_item_key(ctx)
+        .. " WHERE i.item_id IN (" .. table.concat(marks(ids), ",") .. ") AND i.life = 'live' AND (" .. ctx.visibility.sql .. ")", args)
     if err or not result then return nil, err end
     local visible: { string } = {}
     local by_id: { [string]: types.Row } = {}
@@ -108,7 +112,7 @@ function M.subtree(tx: sql.Transaction, ctx: types.Context, request: types.Reque
         WHERE col = 'path_under' AND value_key = ? AND item_id > ? ORDER BY item_id LIMIT ?)
         SELECT c.item_id, t.minutes FROM candidates c LEFT JOIN ]] .. ctx.names.item .. [[ i
           ON i.item_id = c.item_id AND i.life = 'live' AND (]] .. ctx.visibility.sql .. [[)
-        LEFT JOIN kickside_work_time_total t ON t.attachment_id = ? AND t.item_id = i.item_id ORDER BY c.item_id]], args)
+        LEFT JOIN kickside_work_time_total t ON t.attachment_id = ? AND t.item_id = ]] .. total_item_key(ctx) .. " ORDER BY c.item_id", args)
     if query_err or not rows then return nil, query_err end
     local minutes = (after.minutes :: integer?) or root.minutes
     local count = math.min(#rows, SUBTREE_PAGE)

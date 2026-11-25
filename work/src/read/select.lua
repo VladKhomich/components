@@ -28,9 +28,10 @@ end
 -- Probe the plugin's item index while walking the ordered Work page.
 -- OFFSET 0 keeps PostgreSQL from flattening EXISTS into a join that can
 -- scan the whole plugin scope. SQLite requires LIMIT when using OFFSET.
-local function scope_predicate(r: domain.Reader, sq: domain.AdmittedScope): (string?, { unknown }?, error?)
+local function scope_predicate(r: domain.Reader, dialect: string, sq: domain.AdmittedScope): (string?, { unknown }?, error?)
     local scope = sq.scope
-    local parts: { string } = { "s." .. scope.board_column .. " = ?", "s." .. scope.item_column .. " = i.item_id" }
+    local item = dialect == sql.type.POSTGRES and 'i.item_id COLLATE "default"' or "i.item_id"
+    local parts: { string } = { "s." .. scope.board_column .. " = ?", "s." .. scope.item_column .. " = " .. item }
     local args: { unknown } = { r.board_id }
     local names: { string } = {}
     for name in pairs(sq.where or {}) do names[#names + 1] = name end
@@ -155,7 +156,7 @@ function M.items(r: domain.Reader, t: domain.GeneratedTable, dialect: string, q:
         residual = fragment.residual == true
     end
     for _, sq in ipairs(admitted) do
-        local predicate, args, serr = scope_predicate(r, sq)
+        local predicate, args, serr = scope_predicate(r, dialect, sq)
         if serr or not predicate or not args then return nil, serr end
         clauses[#clauses + 1] = { sql = predicate, args = args }
     end
