@@ -321,7 +321,7 @@ entries:
       policies: [kickside.pim.security:module_runtime, kickside.pim.security:retention_db_access, kickside.pim.security:purge_output_publish, kickside.pim.security:catalog_delete_report, kickside.pim.security:subject_retirement]
     imports:
       product_repo: kickside.pim.persist:product_repo
-      assets: kickside.pim.retention:assets
+      assets: kickside.pim.jobs:assets
       owner: kickside.pim.jobs:owner
       references: kickside.pim.domain:references
       failure: kickside.pim.domain:failure

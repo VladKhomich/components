@@ -143,7 +143,7 @@ entries:
         - kickside.pim.extensions:asset_resolve
         - kickside.pim.extensions:asset_describe
         - kickside.pim.persist:asset_repo
-        - kickside.pim.retention:assets
+        - kickside.pim.jobs:assets
         - kickside.pim:dep.kickside.uploads
         - kickside.contract:content_provider
         - kickside.uploads:content_provider

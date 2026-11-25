@@ -177,8 +177,22 @@ entries:
     kind: library.lua
     source: file://cleanup.lua
     imports:
-      assets: kickside.pim.retention:assets
+      assets: kickside.pim.jobs:assets
       database: kickside.pim.persist:db
       maintenance_repo: kickside.pim.persist:maintenance_repo
       lifecycle_report: kickside.core.lifecycle:report
+      persist_types: kickside.pim.persist:types
+
+  - name: assets
+    kind: library.lua
+    source: file://assets.lua
+    modules: [time]
+    imports:
+      asset_repo: kickside.pim.persist:asset_repo
+      clock: kickside.pim.persist:clock
+      consts: kickside.pim.domain:consts
+      database: kickside.pim.persist:db
+      threads: kickside.pim.command:threads
+      uploads: kickside.pim.command:uploads
+      types: kickside.pim:types
       persist_types: kickside.pim.persist:types
