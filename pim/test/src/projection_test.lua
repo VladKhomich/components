@@ -7,6 +7,8 @@ local test = require("test")
 local json = require("json")
 local fixture = require("fixture")
 local funcs = require("funcs")
+local security = require("security")
+local actors = require("actors")
 local time = require("time")
 local jobs = require("jobs")
 local uuid = require("uuid")
@@ -122,6 +124,26 @@ local function define()
                 test.is_nil(err, fn)
                 test.eq(out.published, false, fn)
             end
+        end)
+
+        test.it("keeps a committed fold successful when public meta publication fails", function()
+            local h = fixture.catalog()
+            local applied = assert(h.call("apply", { items = { {
+                product = { sku = "META-HINT" }, create = { family = "generic" },
+            } } }))
+            test.eq(applied.outcomes[1].outcome, "created")
+            local scope = assert(security.new_scope({ assert(security.policy("app:user")) }))
+            local outsider = funcs.new():with_actor(actors.make(uuid.v4())):with_scope(scope)
+            local _, publish_err = outsider:call("kickside.pim.binding:publish_meta", { thread_id = h.id })
+            test.not_nil(publish_err)
+            test.eq(publish_err:kind(), errors.PERMISSION_DENIED)
+
+            local result, err = outsider:call("kickside.pim.binding:projection_committed", { thread_id = h.id })
+            test.is_nil(err, tostring(err))
+            test.eq(result.published, false)
+            local product = assert(h.call("get", { product = { sku = "META-HINT" } })).product
+            test.eq(product.product_id, applied.outcomes[1].product_id)
+            test.eq(catalog(h).applied_seq, applied.seq)
         end)
     end)
 
