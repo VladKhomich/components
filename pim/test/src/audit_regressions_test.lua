@@ -149,7 +149,7 @@ local function define()
                 assert(db:execute([[INSERT INTO kickside_pim_catalog(catalog_id,generation,compiled,digest,layout_digest,item_table,applied_seq,product_count,item_count,trashed_count,tombstone_floor_seq,created_at,updated_at)
                     VALUES($1,1,$2,'d','d',$3,0,0,0,0,0,'2000','2000')]],{string.format("zz-audit-blocked-%02d",n),n==1 and "broken" or json.encode(current.compiled),current.item_table}))
             end
-            assert(db:execute("UPDATE kickside_pim_retention SET catalog_id='zz-audit-blocked-',inclusive=0,product_after=''",{}))
+            assert(retention_rows.advance(db,{catalog_id="zz-audit-blocked-",inclusive=0,product_after=""}))
             assert(db:release())
             local out,err=funcs.call("kickside.pim.retention:owner",{})
             local clean=assert(store.open())

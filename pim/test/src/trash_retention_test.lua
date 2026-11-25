@@ -36,7 +36,7 @@ local function define()
             local tied = assert(db:query([[SELECT product_id FROM kickside_pim_product
                 WHERE catalog_id=$1 ORDER BY state_at,product_id LIMIT 1 OFFSET 24]], { h.id }))
             local last = tied[1].product_id
-            assert(not retention_rows.advance(db, { catalog_id = h.id, inclusive = 1, product_after = "" }))
+            assert(retention_rows.advance(db, { catalog_id = h.id, inclusive = 1, product_after = "" }))
             assert(db:release())
             local sweep = assert(funcs.call("kickside.pim.retention:owner", {}))
             test.is_true(sweep.success, tostring(sweep.error))

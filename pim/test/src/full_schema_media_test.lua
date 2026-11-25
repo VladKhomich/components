@@ -127,9 +127,9 @@ local function retention_until(catalog_id: string, done: () -> boolean)
     for _ = 1, 80 do
         -- Start each bounded owner pass at the catalog whose assets we are checking.
         local db = assert(sql.get("app:db"))
-        local cursor_err = retention_rows.advance(db, {catalog_id = catalog_id, inclusive = 1, product_after = ""})
+        local advanced, cursor_err = retention_rows.advance(db, {catalog_id = catalog_id, inclusive = 1, product_after = ""})
         db:release()
-        assert(not cursor_err, tostring(cursor_err))
+        assert(advanced, tostring(cursor_err))
         local result, err = funcs.call("kickside.pim.retention:owner", {})
         assert(not err and result and result.success, tostring(err) .. " " .. json.encode(result))
         for _, blocked in ipairs(result.blocked or {}) do

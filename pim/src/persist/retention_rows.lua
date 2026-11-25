@@ -109,21 +109,31 @@ M.Position = Position
 
 function M.position(db: types.Executor): (Position?, error?)
     local rows, err = db:query("SELECT catalog_id, inclusive, product_after, deadline_ms, pending, cleanup_turn FROM kickside_pim_retention WHERE owner_id = 'pim'", {})
-    if err then return nil, err end
-    if not rows or not rows[1] then return nil, failure.corrupt("retention position is missing") end
+    if err then return nil, failure.coded(err, "retention_position_read") end
+    if not rows or not rows[1] then
+        return { catalog_id = "", inclusive = 0, product_after = "", pending = 0, cleanup_turn = 0 }, nil
+    end
     local row, derr = store.decode_row(rows[1], { catalog_id = "text", inclusive = "int", product_after = "text", cleanup_turn = "int" })
     if derr or not row then return nil, derr end
     return { catalog_id = row.catalog_id :: string, inclusive = row.inclusive :: integer, product_after = row.product_after :: string,
         deadline_ms = tonumber(row.deadline_ms) :: integer?, pending = tonumber(row.pending) :: integer?, cleanup_turn = row.cleanup_turn :: integer }, nil
 end
 
-function M.advance(db: types.Executor, position: Position): error?
-    local _, err = db:execute([[UPDATE kickside_pim_retention SET catalog_id = $1, inclusive = $2, product_after = $3,
-        deadline_ms = $4, pending = $5, cleanup_turn = $6 WHERE owner_id = 'pim'
-        AND (catalog_id<>$1 OR inclusive<>$2 OR product_after<>$3 OR COALESCE(deadline_ms,0)<>COALESCE(CAST($4 AS BIGINT),0)
-            OR pending<>$5 OR cleanup_turn<>$6)]],
+function M.advance(db: types.Executor, position: Position): (boolean?, error?)
+    local _, err = db:execute([[INSERT INTO kickside_pim_retention (owner_id, catalog_id, inclusive, product_after,
+        deadline_ms, pending, cleanup_turn) VALUES ('pim', $1, $2, $3, $4, $5, $6)
+        ON CONFLICT (owner_id) DO UPDATE SET catalog_id = excluded.catalog_id, inclusive = excluded.inclusive,
+            product_after = excluded.product_after, deadline_ms = excluded.deadline_ms, pending = excluded.pending,
+            cleanup_turn = excluded.cleanup_turn
+        WHERE kickside_pim_retention.catalog_id <> excluded.catalog_id
+            OR kickside_pim_retention.inclusive <> excluded.inclusive
+            OR kickside_pim_retention.product_after <> excluded.product_after
+            OR kickside_pim_retention.deadline_ms IS DISTINCT FROM excluded.deadline_ms
+            OR kickside_pim_retention.pending <> excluded.pending
+            OR kickside_pim_retention.cleanup_turn <> excluded.cleanup_turn]],
         { position.catalog_id, position.inclusive, position.product_after, position.deadline_ms or sql.NULL, position.pending or 0, position.cleanup_turn or 0 })
-    return err
+    if err then return nil, failure.coded(err, "retention_position_write") end
+    return true, nil
 end
 
 local CATALOGS_POSTGRES = [[SELECT page.catalog_id, page.compiled, page.retention_after,

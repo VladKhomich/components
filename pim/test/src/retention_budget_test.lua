@@ -32,11 +32,11 @@ local function owner()
 end
 
 local function reset_position(db)
-    assert(not retention_rows.advance(db, { catalog_id = "", inclusive = 0, product_after = "" }))
+    assert(retention_rows.advance(db, { catalog_id = "", inclusive = 0, product_after = "" }))
 end
 
 local function start_at(db, catalog_id: string)
-    assert(not retention_rows.advance(db, { catalog_id = catalog_id, inclusive = 1, product_after = "" }))
+    assert(retention_rows.advance(db, { catalog_id = catalog_id, inclusive = 1, product_after = "" }))
 end
 
 local function series(last: integer): string
@@ -317,7 +317,7 @@ local function define()
             end
             set_cap(original)
             execute(db, "DELETE FROM kickside_pim_catalog WHERE catalog_id LIKE $1", { prefix .. "%" })
-            assert(not retention_rows.advance(db, saved_position))
+            assert(retention_rows.advance(db, saved_position))
             assert(db:release())
 
             test.eq(visits, 2 * #expected)
@@ -370,7 +370,7 @@ local function define()
                     if out.needs_continue and position.catalog_id == "" then
                         position.catalog_id = first
                         position.inclusive = 1
-                        assert(not retention_rows.advance(read, position))
+                        assert(retention_rows.advance(read, position))
                     end
                     assert(read:release())
                     if not out.needs_continue then
@@ -385,7 +385,7 @@ local function define()
             local cleanup = assert(store.open())
             execute(cleanup, "DELETE FROM kickside_pim_change WHERE catalog_id LIKE 'z-retention-%'")
             execute(cleanup, "DELETE FROM kickside_pim_catalog WHERE catalog_id LIKE 'z-retention-%'")
-            assert(not retention_rows.advance(cleanup, saved_position))
+            assert(retention_rows.advance(cleanup, saved_position))
             assert(cleanup:release())
             assert(ran, tostring(err))
         end)

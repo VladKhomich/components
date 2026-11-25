@@ -148,7 +148,7 @@ end
 -- retain drains the retention owner's bounded continuation protocol.
 function M.retain(owner: string?): (unknown, error?)
     local db = assert(store.open())
-    assert(not retention_rows.advance(db, { catalog_id = "", inclusive = 0, product_after = "" }))
+    assert(retention_rows.advance(db, { catalog_id = "", inclusive = 0, product_after = "" }))
     db:release()
     local deleted = 0
     local first_error: error? = nil

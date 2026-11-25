@@ -224,7 +224,6 @@ local POSTGRES = {
     [[CREATE TABLE kickside_pim_retention (
         owner_id text NOT NULL PRIMARY KEY, catalog_id text NOT NULL, inclusive integer NOT NULL, product_after text NOT NULL,
         deadline_ms bigint, pending integer NOT NULL DEFAULT 0, cleanup_turn integer NOT NULL DEFAULT 0)]],
-    [[INSERT INTO kickside_pim_retention (owner_id, catalog_id, inclusive, product_after) VALUES ('pim', '', 0, '')]],
     [[CREATE TABLE kickside_pim_release_job (
         catalog_id text NOT NULL, request_id text NOT NULL, model_id text NOT NULL,
         root integer NOT NULL, identity text NOT NULL, channels text, job_id text NOT NULL, trace_context text, completed_at text, created_at text,

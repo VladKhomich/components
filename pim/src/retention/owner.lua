@@ -282,9 +282,7 @@ function M.run(_input:unknown): Result
     next_position.cleanup_turn=CATALOGS==1 and last_catalog_id~=nil and cleaned.needs_continue and 1 or 0
     if scan_more then next_position.deadline_ms=deadline;next_position.pending=backlog and 1 or 0 end
     local _,aerr=store.transaction("retention position",function(tx:types.Executor,_dialect:string): (boolean?,error?)
-        local err=retention_rows.advance(tx,next_position)
-        if err then return nil,err end
-        return true,nil
+        return retention_rows.advance(tx,next_position)
     end)
     if aerr then return {success=false,deleted=deleted,catalogs=visited,error=aerr} end
     return {success=true,blocked=blocked,deleted=deleted,catalogs=visited,needs_continue=more,sweep_complete=not more,deadline_ms=deadline}
