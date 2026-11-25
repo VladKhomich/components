@@ -3,7 +3,7 @@ local fixture = require("fixture")
 local database = require("database")
 local product_repo = require("product_repo")
 local funcs = require("funcs")
-local retention_rows = require("retention_rows")
+local maintenance_repo = require("maintenance_repo")
 local types = require("types")
 local function trash(h: fixture.Handle, sku: string): string
     local found = h.call("get", { product = { sku = sku } })
@@ -43,7 +43,7 @@ type OwnerResult = { success: boolean, deleted: integer, needs_continue: boolean
 
 local function run_owner(h: fixture.Handle): OwnerResult
     local db = assert(database.open())
-    assert(retention_rows.advance(db, { catalog_id = h.id, inclusive = 1, product_after = "" }))
+    assert(maintenance_repo.advance(db, { catalog_id = h.id, inclusive = 1, product_after = "" }))
     db:release()
     local out, err = funcs.call("kickside.pim.retention:owner", {})
     assert(not err, tostring(err))

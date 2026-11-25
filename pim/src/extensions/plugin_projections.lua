@@ -14,12 +14,11 @@ local values = require("values")
 local json = require("json")
 local consts = require("consts")
 local writer = require("writer")
-local sql = require("sql")
 local M = {}
 local PREFIX = "kickside.pim.plugin:"
 
 local function enqueue(tx: persist_types.Executor, dialect: string, catalog_id: string): (string?, error?)
-    local job, err = jobs.enqueue_tx(tx :: sql.Transaction, dialect, { namespace = "pim", scope = "plugins", key = catalog_id,
+    local job, err = jobs.enqueue_tx(tx :: persist_types.Transaction, dialect, { namespace = "pim", scope = "plugins", key = catalog_id,
         owner_locator = { kind = "component", id = catalog_id }, slot = true, demand = true,
         job_type = "kickside.pim.jobs:plugins", immutable_payload = { catalog_id = catalog_id } })
     if err then return nil, err end
@@ -165,7 +164,7 @@ function M.batch(input: { catalog_id: string }): ({ done: boolean, reconcile: bo
                 else state.lifecycle = lifecycle end
                 local encoded=values.canonical(current.plugin_state)
                 if encoded~=before then
-                    local _, uerr = tx:execute("UPDATE kickside_pim_catalog SET plugin_state = $1 WHERE catalog_id = $2", { encoded, input.catalog_id })
+                    local _, uerr = catalog_repo.set_plugin_state(tx, input.catalog_id, current.plugin_state)
                     if uerr then return nil, uerr end
                 end
             end
@@ -176,9 +175,7 @@ function M.batch(input: { catalog_id: string }): ({ done: boolean, reconcile: bo
     local after=#ids>20 and ids[20] or ""
     if after~=(catalog.plugin_after or "") then
         local _,aerr=database.with_tx("plugin scan position",function(tx: persist_types.Executor,_dialect: string): (boolean?,error?)
-            local _,err=tx:execute("UPDATE kickside_pim_catalog SET plugin_after=$1 WHERE catalog_id=$2 AND plugin_after<>$1",{after,input.catalog_id})
-            if err then return nil,err end
-            return true,nil
+            return catalog_repo.set_plugin_after(tx, input.catalog_id, after)
         end)
         if aerr then return nil,aerr end
     end
@@ -197,7 +194,7 @@ function M.run(input: { catalog_id: string }): (boolean?, error?)
         for _, state in pairs(catalog.plugin_state) do state.lifecycle = { state = "pending" } end
         local encoded=values.canonical(catalog.plugin_state)
         if encoded~=before then
-            local _, uerr = tx:execute("UPDATE kickside_pim_catalog SET plugin_state = $1 WHERE catalog_id = $2", { encoded, input.catalog_id })
+            local _, uerr = catalog_repo.set_plugin_state(tx, input.catalog_id, catalog.plugin_state)
             if uerr then return nil, uerr end
         end
         return enqueue(tx, dialect, input.catalog_id)

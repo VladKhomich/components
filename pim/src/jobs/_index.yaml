@@ -158,6 +158,7 @@ entries:
       defaults: kickside.pim.read:settings
       jobs: kickside.core.jobs:jobs
       work: kickside.pim.portability:import_work
+      import_repo: kickside.pim.persist:import_repo
       database: kickside.pim.persist:db
       budget: kickside.pim.jobs:budget
       clock: kickside.pim.persist:clock
@@ -171,3 +172,13 @@ entries:
     security:
       policies: [kickside.pim.security:item_output_publish, kickside.pim.security:schema_output_publish]
     imports: *import_imports
+
+  - name: cleanup
+    kind: library.lua
+    source: file://cleanup.lua
+    imports:
+      assets: kickside.pim.retention:assets
+      database: kickside.pim.persist:db
+      maintenance_repo: kickside.pim.persist:maintenance_repo
+      lifecycle_report: kickside.core.lifecycle:report
+      persist_types: kickside.pim.persist:types

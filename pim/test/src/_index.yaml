@@ -15,7 +15,7 @@ entries:
     imports:
       persist_types: kickside.pim.persist:types
       database: kickside.pim.persist:db
-      retention_rows: kickside.pim.persist:retention_rows
+      maintenance_repo: kickside.pim.persist:maintenance_repo
       consts: kickside.pim.domain:consts
       test: wippy.test:test
       clock: kickside.pim.persist:clock
@@ -112,7 +112,7 @@ entries:
     imports:
       types: kickside.pim:types
       database: kickside.pim.persist:db
-      retention_rows: kickside.pim.persist:retention_rows
+      maintenance_repo: kickside.pim.persist:maintenance_repo
       actors: app:actors
 
   - name: schema_test
@@ -1934,14 +1934,13 @@ entries:
     modules: [funcs, json, time]
     imports:
       layout: kickside.pim.persist:layout
-      retention_rows: kickside.pim.persist:retention_rows
+      maintenance_repo: kickside.pim.persist:maintenance_repo
       persist_types: kickside.pim.persist:types
       test: wippy.test:test
       fixture: app:fixture
       scoped: app:scoped
       database: kickside.pim.persist:db
       catalog_repo: kickside.pim.persist:catalog_repo
-      cleanup_rows: kickside.pim.persist:cleanup_rows
 
   - name: job_boundary_fixture
     kind: library.lua
@@ -2009,7 +2008,7 @@ entries:
     modules: [funcs, json, contract]
     imports:
       defaults: kickside.pim.read:settings
-      retention_rows: kickside.pim.persist:retention_rows
+      maintenance_repo: kickside.pim.persist:maintenance_repo
       persist_types: kickside.pim.persist:types
       test: wippy.test:test
       fixture: app:fixture
@@ -2375,6 +2374,7 @@ entries:
     source: file://conflict_writer_probe.lua
     modules: [security, uuid, funcs, logger]
     imports:
+      maintenance_repo: kickside.pim.persist:maintenance_repo
       policy: kickside.pim.domain:policy
       receipt_repo: kickside.pim.persist:receipt_repo
       release_job_repo: kickside.pim.persist:release_job_repo
@@ -2417,9 +2417,10 @@ entries:
     method: run
     modules: [funcs, json]
     imports:
+      product_repo: kickside.pim.persist:product_repo
       trash_fixture: app:trash_fixture
       steps: app:steps
-      retention_rows: kickside.pim.persist:retention_rows
+      maintenance_repo: kickside.pim.persist:maintenance_repo
       test: wippy.test:test
       fixture: app:fixture
       database: kickside.pim.persist:db
@@ -2436,7 +2437,7 @@ entries:
       product_repo: kickside.pim.persist:product_repo
       fixture: app:fixture
       database: kickside.pim.persist:db
-      retention_rows: kickside.pim.persist:retention_rows
+      maintenance_repo: kickside.pim.persist:maintenance_repo
       types: kickside.pim:types
 
   - name: controlled_term_merge
@@ -2609,9 +2610,10 @@ entries:
     method: run
     modules: [json, funcs, registry]
     imports:
+      product_repo: kickside.pim.persist:product_repo
       clock: kickside.pim.persist:clock
       plugins: kickside.pim.extensions:plugins
-      retention_rows: kickside.pim.persist:retention_rows
+      maintenance_repo: kickside.pim.persist:maintenance_repo
       component: kickside.component:component
       create: kickside.pim.command:create
       attachments: kickside.pim.extensions:plugin_attachments

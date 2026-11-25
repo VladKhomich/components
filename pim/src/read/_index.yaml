@@ -143,10 +143,9 @@ entries:
     imports:
       trim_text: kickside.pim.domain:text
       database: kickside.pim.persist:db
-      codec: kickside.pim.persist:codec
+      catalog_repo: kickside.pim.persist:catalog_repo
       failure: kickside.pim.domain:failure
       access: kickside.pim.read:access
       types: kickside.pim:types
-      persist_types: kickside.pim.persist:types
       component: kickside.component:component
       consts: kickside.pim.domain:consts

@@ -36,14 +36,13 @@ entries:
       actor: { id: system:kickside.pim.retention }
       policies: [kickside.pim.security:module_runtime, kickside.pim.security:retention_db_access, kickside.pim.security:purge_output_publish, kickside.pim.security:catalog_delete_report, kickside.pim.security:subject_retirement]
     imports:
+      product_repo: kickside.pim.persist:product_repo
       assets: kickside.pim.retention:assets
       owner: kickside.pim.jobs:owner
-      archive_rows: kickside.pim.persist:archive_rows
       references: kickside.pim.domain:references
       failure: kickside.pim.domain:failure
-      cleanup_rows: kickside.pim.persist:cleanup_rows
       error_envelope: kickside.contract:error_envelope
-      cleanup: kickside.pim.retention:cleanup
+      cleanup: kickside.pim.jobs:cleanup
       history: kickside.pim.persist:history_repo
       clock: kickside.pim.persist:clock
       consts: kickside.pim.domain:consts
@@ -52,7 +51,7 @@ entries:
       catalog_repo: kickside.pim.persist:catalog_repo
       release_repo: kickside.pim.persist:release_repo
       receipt_repo: kickside.pim.persist:receipt_repo
-      retention_rows: kickside.pim.persist:retention_rows
+      maintenance_repo: kickside.pim.persist:maintenance_repo
       threads: app:retirement_ambiguous_threads
       policy: kickside.pim.domain:policy
       defaults: kickside.pim.read:settings

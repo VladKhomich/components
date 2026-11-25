@@ -275,12 +275,12 @@ entries:
         - kickside.pim.binding:publish_meta
         - kickside.pim.persist:proposal_repo
         - kickside.pim.persist:release_repo
-        - kickside.pim.persist:retention_rows
+        - kickside.pim.persist:maintenance_repo
+        - kickside.pim.persist:import_repo
         - kickside.pim.persist:derived_repo
         - kickside.pim.persist:item_index
         - kickside.pim.persist:rebuild_repo
         - kickside.pim.persist:merge_repo
-        - kickside.pim.persist:cleanup_rows
         - kickside.pim.persist:schema_cleanup
         - kickside.pim.persist:release_job_repo
         - kickside.pim.domain:compile
@@ -343,7 +343,7 @@ entries:
         - kickside.pim.read:feeds
         - kickside.pim.read:releases
         - kickside.pim.read:locate
-        - kickside.pim.retention:cleanup
+        - kickside.pim.jobs:cleanup
         - kickside.pim.security:module_access
         - kickside.pim.security:pim_endpoint_access
         - kickside.pim.security:user_security_scope

@@ -3,13 +3,14 @@
 -- revalidates at the head, and the retention owner purges past the window,
 -- leaves tombstones, prunes them and the change history, and raises the floor.
 local test = require("test")
+local product_repo = require("product_repo")
 local funcs = require("funcs")
 local json = require("json")
 local steps = require("steps")
 local fixture = require("fixture")
 local database = require("database")
 local catalog_repo = require("catalog_repo")
-local retention_rows = require("retention_rows")
+local maintenance_repo = require("maintenance_repo")
 local types = require("types")
 local clock = require("clock")
 
@@ -37,7 +38,7 @@ local function define()
             local tied = assert(db:query([[SELECT product_id FROM kickside_pim_product
                 WHERE catalog_id=$1 ORDER BY state_at,product_id LIMIT 1 OFFSET 24]], { h.id }))
             local last = tied[1].product_id
-            assert(retention_rows.advance(db, { catalog_id = h.id, inclusive = 1, product_after = "" }))
+            assert(maintenance_repo.advance(db, { catalog_id = h.id, inclusive = 1, product_after = "" }))
             assert(db:release())
             local sweep = assert(funcs.call("kickside.pim.retention:owner", {}))
             test.is_true(sweep.success, tostring(sweep.error))
@@ -234,8 +235,8 @@ local function define()
             local edge = "2020-06-01T12:00:00Z"
             exec("UPDATE kickside_pim_product SET state_at = $1 WHERE catalog_id = $2 AND product_id = $3", { edge, h.id, id })
             local db = assert(database.open())
-            local at_edge = assert((retention_rows.trashed(db, h.id, edge, 10)))
-            local past = assert((retention_rows.trashed(db, h.id, "2020-06-01T12:00:01Z", 10)))
+            local at_edge = assert((product_repo.trashed(db, h.id, edge, 10)))
+            local past = assert((product_repo.trashed(db, h.id, "2020-06-01T12:00:01Z", 10)))
             db:release()
             test.eq(#at_edge, 0)
             test.eq(#past, 1)

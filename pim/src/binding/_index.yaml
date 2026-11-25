@@ -45,11 +45,10 @@ entries:
         - kickside.pim.security:catalog_delete_report
     imports:
       database: kickside.pim.persist:db
-      cleanup_rows: kickside.pim.persist:cleanup_rows
       persist_types: kickside.pim.persist:types
       access: kickside.pim.binding:access
-      retention_rows: kickside.pim.persist:retention_rows
-      cleanup: kickside.pim.retention:cleanup
+      maintenance_repo: kickside.pim.persist:maintenance_repo
+      cleanup: kickside.pim.jobs:cleanup
 
   - name: catalog
     kind: contract.binding

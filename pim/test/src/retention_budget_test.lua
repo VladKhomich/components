@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local test = require("test")
-local retention_rows = require("retention_rows")
+local maintenance_repo = require("maintenance_repo")
 local defaults = require("defaults")
 local contract = require("contract")
 local persist_types = require("persist_types")
@@ -33,11 +33,11 @@ local function owner()
 end
 
 local function reset_position(db)
-    assert(retention_rows.advance(db, { catalog_id = "", inclusive = 0, product_after = "" }))
+    assert(maintenance_repo.advance(db, { catalog_id = "", inclusive = 0, product_after = "" }))
 end
 
 local function start_at(db, catalog_id: string)
-    assert(retention_rows.advance(db, { catalog_id = catalog_id, inclusive = 1, product_after = "" }))
+    assert(maintenance_repo.advance(db, { catalog_id = catalog_id, inclusive = 1, product_after = "" }))
 end
 
 local function series(last: integer): string
@@ -227,12 +227,12 @@ local function define()
                 for i, id in ipairs({ first, second }) do
                     local sweep = owner()
                     test.is_true(sweep.needs_continue)
-                    test.eq(assert(retention_rows.position(db)).catalog_id, id)
+                    test.eq(assert(maintenance_repo.position(db)).catalog_id, id)
                     test.eq(remaining(active), 1)
                     test.eq(remaining(deleting), 120 - 50 * (i - 1))
 
                     test.eq(owner().catalogs, 1)
-                    test.eq(assert(retention_rows.position(db)).catalog_id, id)
+                    test.eq(assert(maintenance_repo.position(db)).catalog_id, id)
                     test.eq(remaining(deleting), 120 - 50 * i)
                 end
                 test.eq(owner().catalogs, 1)
@@ -286,7 +286,7 @@ local function define()
         test.it("visits each catalog once per sweep round in byte order", function()
             local h = fixture.catalog({ bare = true })
             local db = assert(database.open())
-            local saved_position = assert(retention_rows.position(db))
+            local saved_position = assert(maintenance_repo.position(db))
             local encoded = assert(json.encode(assert(catalog_repo.get(db, h.id)).compiled))
             local prefix = "00000000-0000-4000-8000-0000000070"
             local expected = { prefix .. "-1", prefix .. "01", prefix .. "02", prefix .. "03" }
@@ -312,13 +312,13 @@ local function define()
                 local checkpoints: { string } = {}
                 for i = 1, #expected do
                     visits = visits + owner().catalogs
-                    checkpoints[i] = assert(retention_rows.position(db)).catalog_id
+                    checkpoints[i] = assert(maintenance_repo.position(db)).catalog_id
                 end
                 rounds[round] = table.concat(checkpoints, ",")
             end
             set_cap(original)
             execute(db, "DELETE FROM kickside_pim_catalog WHERE catalog_id LIKE $1", { prefix .. "%" })
-            assert(retention_rows.advance(db, saved_position))
+            assert(maintenance_repo.advance(db, saved_position))
             assert(db:release())
 
             test.eq(visits, 2 * #expected)
@@ -331,7 +331,7 @@ local function define()
             local h = fixture.catalog()
             local db = assert(database.open())
             local first = "z-retention-001"
-            local saved_position = assert(retention_rows.position(db))
+            local saved_position = assert(maintenance_repo.position(db))
             local compiled = assert(catalog_repo.get(db, h.id)).compiled
             compiled.policy = { audit_days = 1, trash_days = 1, tombstone_days = 1 }
             local encoded = assert(json.encode(compiled))
@@ -361,7 +361,7 @@ local function define()
                     test.is_true(out.deleted <= 500, "overall retention row budget")
                     test.is_true(out.catalogs <= 10, "catalog page budget")
                     local read = assert(database.open())
-                    local position = assert(retention_rows.position(read))
+                    local position = assert(maintenance_repo.position(read))
                     local current = position.catalog_id .. ":" .. tostring(position.inclusive)
                     if previous and previous ~= current then advanced = true end
                     previous = current
@@ -371,7 +371,7 @@ local function define()
                     if out.needs_continue and position.catalog_id == "" then
                         position.catalog_id = first
                         position.inclusive = 1
-                        assert(retention_rows.advance(read, position))
+                        assert(maintenance_repo.advance(read, position))
                     end
                     assert(read:release())
                     if not out.needs_continue then
@@ -386,7 +386,7 @@ local function define()
             local cleanup = assert(database.open())
             execute(cleanup, "DELETE FROM kickside_pim_change WHERE catalog_id LIKE 'z-retention-%'")
             execute(cleanup, "DELETE FROM kickside_pim_catalog WHERE catalog_id LIKE 'z-retention-%'")
-            assert(retention_rows.advance(cleanup, saved_position))
+            assert(maintenance_repo.advance(cleanup, saved_position))
             assert(cleanup:release())
             assert(ran, tostring(err))
         end)

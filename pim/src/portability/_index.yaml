@@ -67,7 +67,7 @@ entries:
   - name: import_work
     kind: library.lua
     source: file://import_work.lua
-    modules: [fs, json, hash, sql]
+    modules: [fs, json, hash]
     imports:
       product_repo: kickside.pim.persist:product_repo
       term_line: kickside.pim.domain:term_line
@@ -77,23 +77,15 @@ entries:
       failure: kickside.pim.domain:failure
       component: kickside.component:component
       database: kickside.pim.persist:db
-      codec: kickside.pim.persist:codec
       catalog_repo: kickside.pim.persist:catalog_repo
       writer: kickside.pim.command:writer
       jobs: kickside.core.jobs:jobs
       execution_identity: kickside.execution:execution_identity
       values: kickside.pim.domain:values
       references: kickside.pim.domain:references
-      clock: kickside.pim.persist:clock
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types
-      import_types: kickside.pim.portability:types
-
-  - name: types
-    kind: library.lua
-    source: file://types.lua
-    imports:
-      types: kickside.pim:types
+      import_repo: kickside.pim.persist:import_repo
 
   - name: input
     kind: library.lua

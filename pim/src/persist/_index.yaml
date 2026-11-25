@@ -255,13 +255,16 @@ entries:
       types: kickside.pim:types
       values: kickside.pim.domain:values
 
-  - name: retention_rows
+  - name: maintenance_repo
     kind: library.lua
     meta:
-      comment: Retention statements - the scans and prunes the retention owner runs.
-    source: file://retention_rows.lua
-    modules: [sql, time, json]
+      comment: Bounded retention scans and catalog cleanup.
+    source: file://maintenance_repo.lua
+    modules: [sql, time]
     imports:
+      asset_repo: kickside.pim.persist:asset_repo
+      catalog_repo: kickside.pim.persist:catalog_repo
+      layout: kickside.pim.persist:layout
       failure: kickside.pim.domain:failure
       clock: kickside.pim.persist:clock
       codec: kickside.pim.persist:codec
@@ -310,16 +313,6 @@ entries:
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types
 
-  - name: cleanup_rows
-    kind: library.lua
-    source: file://cleanup_rows.lua
-    modules: [sql]
-    imports:
-      asset_repo: kickside.pim.persist:asset_repo
-      catalog_repo: kickside.pim.persist:catalog_repo
-      layout: kickside.pim.persist:layout
-      persist_types: kickside.pim.persist:types
-
   - name: schema_cleanup
     kind: library.lua
     source: file://schema_cleanup.lua
@@ -327,9 +320,21 @@ entries:
       release_repo: kickside.pim.persist:release_repo
       references: kickside.pim.domain:references
       asset_repo: kickside.pim.persist:asset_repo
-      cleanup_rows: kickside.pim.persist:cleanup_rows
+      maintenance_repo: kickside.pim.persist:maintenance_repo
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types
+
+  - name: import_repo
+    kind: library.lua
+    source: file://import_repo.lua
+    modules: [sql]
+    imports:
+      clock: kickside.pim.persist:clock
+      codec: kickside.pim.persist:codec
+      failure: kickside.pim.domain:failure
+      persist_types: kickside.pim.persist:types
+      types: kickside.pim:types
+      values: kickside.pim.domain:values
 
   - name: release_job_repo
     kind: library.lua
@@ -364,14 +369,6 @@ entries:
       failure: kickside.pim.domain:failure
       persist_types: kickside.pim.persist:types
       values: kickside.pim.domain:values
-
-  - name: archive_rows
-    kind: library.lua
-    source: file://archive_rows.lua
-    imports:
-      asset_repo: kickside.pim.persist:asset_repo
-      types: kickside.pim:types
-      persist_types: kickside.pim.persist:types
 
   - name: clock
     kind: library.lua

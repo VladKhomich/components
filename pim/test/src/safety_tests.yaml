@@ -25,7 +25,7 @@ entries:
     modules: [funcs, time]
     imports:
       defaults: kickside.pim.read:settings
-      retention_rows: kickside.pim.persist:retention_rows
+      maintenance_repo: kickside.pim.persist:maintenance_repo
       test: wippy.test:test
       fixture: app:fixture
       database: kickside.pim.persist:db

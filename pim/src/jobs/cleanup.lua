@@ -2,8 +2,7 @@
 -- Durable teardown pages finish before their lifecycle completion report.
 local database = require("database")
 local assets = require("assets")
-local rows = require("retention_rows")
-local cleanup_rows = require("cleanup_rows")
+local maintenance_repo = require("maintenance_repo")
 local lifecycle_report = require("lifecycle_report")
 local persist_types = require("persist_types")
 local M = {}
@@ -15,15 +14,13 @@ function M.report(catalog_id: string): error?
     if err then return errors.wrap(err, "catalog delete report") end
     if not reported then return errors.new({ kind = errors.INTERNAL, message = "catalog delete report returns no result", details = { code = "internal" } }) end
     local _, ferr = database.with_tx("catalog cleanup report", function(tx: persist_types.Executor, _dialect: string): (boolean?, error?)
-        local derr = rows.finish_cleanup(tx, catalog_id)
-        if derr then return nil, derr end
-        return true, nil
+        return maintenance_repo.finish_cleanup(tx, catalog_id)
     end)
     return ferr
 end
 
 function M.run(limit: integer, catalog_limit: integer): (Result?,error?)
-    local candidates,err=database.with_db(function(db): ({rows.Cleanup}?,error?) return rows.cleanup_page(db,catalog_limit+1) end)
+    local candidates,err=database.with_db(function(db): ({maintenance_repo.Cleanup}?,error?) return maintenance_repo.cleanup_page(db,catalog_limit+1) end)
     if err or not candidates then return nil,err end
     local deleted,visited,spent=0,0,0
     local blocked: {{component_id:string,error:error}}={}
@@ -34,9 +31,7 @@ function M.run(limit: integer, catalog_limit: integer): (Result?,error?)
         local selected=candidates[i]
         visited=visited+1
         local _,aerr=database.with_tx("cleanup attempt",function(tx: persist_types.Executor,_dialect: string): (boolean?,error?)
-            local err=rows.attempt_cleanup(tx,selected.catalog_id)
-            if err then return nil,err end
-            return true,nil
+            return maintenance_repo.attempt_cleanup(tx, selected.catalog_id)
         end)
         if aerr then return nil,aerr end
         local media, media_err = assets.collect(selected.catalog_id, math.min(10, limit-spent), true)
@@ -55,10 +50,10 @@ function M.run(limit: integer, catalog_limit: integer): (Result?,error?)
             local page,perr=database.with_tx("catalog cleanup",function(tx: persist_types.Executor,dialect: string): (Page?,error?)
                 local cleaned,rows_removed=selected.cleaned==1,0
                 if not cleaned then
-                    local done,derr,count=cleanup_rows.catalog(tx,dialect,selected.catalog_id,math.min(50,limit-spent))
-                    if derr then return nil,derr end
-                    cleaned,rows_removed=done==true,count :: integer
-                    local qerr=rows.enqueue_cleanup(tx,selected.catalog_id,cleaned)
+                    local page, teardown_err = maintenance_repo.teardown_page(tx, dialect, selected.catalog_id, math.min(50, limit-spent))
+                    if teardown_err or not page then return nil, teardown_err end
+                    cleaned, rows_removed = page.done, page.removed
+                    local _, qerr = maintenance_repo.enqueue_cleanup(tx, selected.catalog_id, cleaned)
                     if qerr then return nil,qerr end
                 end
                 return {catalog_id=selected.catalog_id,cleaned=cleaned,deleted=rows_removed},nil

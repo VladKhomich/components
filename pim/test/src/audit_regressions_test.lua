@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local test = require("test")
+local product_repo = require("product_repo")
 local fixture = require("fixture")
 local steps = require("steps")
 local values = require("values")
@@ -18,7 +19,7 @@ local attachments = require("attachments")
 local threads = require("threads")
 local funcs = require("funcs")
 local registry = require("registry")
-local retention_rows=require("retention_rows")
+local maintenance_repo=require("maintenance_repo")
 local json=require("json")
 local plugins=require("plugins")
 
@@ -152,7 +153,7 @@ local function define()
                 assert(db:execute([[INSERT INTO kickside_pim_catalog(catalog_id,generation,compiled,digest,layout_digest,item_table,applied_seq,product_count,item_count,trashed_count,tombstone_floor_seq,created_at,updated_at)
                     VALUES($1,1,$2,'d','d',$3,0,0,0,0,0,'2000','2000')]],{string.format("zz-audit-blocked-%02d",n),n==1 and "broken" or json.encode(current.compiled),current.item_table}))
             end
-            assert(retention_rows.advance(db,{catalog_id="zz-audit-blocked-",inclusive=0,product_after=""}))
+            assert(maintenance_repo.advance(db,{catalog_id="zz-audit-blocked-",inclusive=0,product_after=""}))
             assert(db:release())
             local out,err=funcs.call("kickside.pim.retention:owner",{})
             local clean=assert(database.open())
@@ -174,7 +175,7 @@ local function define()
                 for _,row in ipairs(assert(db:query("EXPLAIN QUERY PLAN "..statement,args))) do plan=plan..tostring(row.detail) end
                 return db:query(statement,args)
             end} :: persist_types.Executor
-            local _,err=retention_rows.trashed(executor,h.id,"2099-01-01T00:00:00Z",10,"")
+            local _,err=product_repo.trashed(executor,h.id,"2099-01-01T00:00:00Z",10,"")
             assert(db:release())
             test.is_nil(err,tostring(err))
             test.is_nil(plan:find("TEMP B-TREE",1,true),plan)

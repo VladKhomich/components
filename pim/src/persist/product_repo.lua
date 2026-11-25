@@ -303,4 +303,19 @@ function M.release_page(ex: persist_types.Executor, catalog_id: string, model_id
     return products, nil
 end
 
+-- trashed pages expired trash in stable product order.
+function M.trashed(db: persist_types.Executor, catalog_id: string, before: string, limit: integer, after: string?): ({ persist_types.Row }?, error?)
+    local cursor: {at: string,id: string}={at="",id=""}
+    if after and after~="" then
+        local parsed,jerr=json.decode(after)
+        if jerr or type(parsed)~="table" then return nil,failure.corrupt("trash retention cursor is malformed","product_after") end
+        cursor=parsed :: {at:string,id:string}
+    end
+    local rows, err = db:query([[SELECT product_id,version,state_at FROM kickside_pim_product
+        WHERE catalog_id=$1 AND state <> 'live' AND state='trashed' AND state_at < $2
+        AND (state_at,product_id)>($3,$4) ORDER BY state_at,product_id LIMIT $5]],{catalog_id,before,cursor.at,cursor.id,limit})
+    if err then return nil, failure.coded(errors.wrap(err, "trash scan failed"), "internal") end
+    return rows or {}, nil
+end
+
 return M

@@ -23,7 +23,7 @@ entries:
       groups: [kickside.pim.security:manifest_reader]
     source: file://plugin_projections.lua
     method: run
-    modules: [sql, json]
+    modules: [json]
     imports:
       component: kickside.component:component
       threads: kickside.pim.command:threads
@@ -46,7 +46,7 @@ entries:
       policies: [kickside.pim.security:lifecycle_output_publish, kickside.pim.security:lifecycle_prune_boundary, kickside.component:attachment_seal_access]
     source: file://plugin_projections.lua
     method: batch
-    modules: [sql, json]
+    modules: [json]
     imports:
       component: kickside.component:component
       threads: kickside.pim.command:threads

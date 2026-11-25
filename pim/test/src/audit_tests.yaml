@@ -170,11 +170,11 @@ entries:
     meta: {type: test, suite: kickside_pim}
     imports:
       test: wippy.test:test
-      work: kickside.pim.portability:import_work
+      import_repo: kickside.pim.persist:import_repo
       types: kickside.pim:types
     source: |
       local test = require("test")
-      local work = require("work")
+      local import_repo = require("import_repo")
       local types = require("types")
 
       local function define()
@@ -190,7 +190,7 @@ entries:
                           }}, nil
                       end
                   }
-                  local saved, err = work.get(tx :: types.Executor, "catalog")
+                  local saved, err = import_repo.get(tx :: types.Executor, "catalog")
                   test.is_nil(saved)
                   test.eq(assert(err):details().code, "row_corrupt")
                   test.eq(err:details().field, "batch")
@@ -203,7 +203,7 @@ entries:
   - name: import_work_probe
     kind: library.lua
     source: file://import_work_probe.lua
-    modules: [json, hash, sql]
+    modules: [json, hash]
     imports:
       product_repo: kickside.pim.persist:product_repo
       term_line: kickside.pim.domain:term_line
@@ -214,17 +214,15 @@ entries:
       failure: kickside.pim.domain:failure
       component: kickside.component:component
       database: kickside.pim.persist:db
-      codec: kickside.pim.persist:codec
       catalog_repo: kickside.pim.persist:catalog_repo
       writer: kickside.pim.command:writer
       jobs: kickside.core.jobs:jobs
       execution_identity: kickside.execution:execution_identity
       values: kickside.pim.domain:values
       references: kickside.pim.domain:references
-      clock: kickside.pim.persist:clock
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types
-      import_types: kickside.pim.portability:types
+      import_repo: kickside.pim.persist:import_repo
 
   - name: import_storage_fixture
     kind: library.lua
@@ -312,7 +310,7 @@ entries:
   - name: r3_retention_rows
     kind: library.lua
     source: file://r3_retention_rows.lua
-    imports: {rows: 'kickside.pim.persist:retention_rows'}
+    imports: {rows: 'kickside.pim.persist:maintenance_repo'}
   - name: r3_retention_owner
     kind: function.lua
     source: file://r3_retention_owner.lua
@@ -322,12 +320,11 @@ entries:
       actor: {id: 'system:kickside.pim.retention'}
       policies: [kickside.pim.security:module_runtime, kickside.pim.security:retention_db_access, kickside.pim.security:purge_output_publish, kickside.pim.security:catalog_delete_report, kickside.pim.security:subject_retirement]
     imports:
+      product_repo: kickside.pim.persist:product_repo
       assets: kickside.pim.retention:assets
       owner: kickside.pim.jobs:owner
-      archive_rows: kickside.pim.persist:archive_rows
       references: kickside.pim.domain:references
       failure: kickside.pim.domain:failure
-      cleanup_rows: kickside.pim.persist:cleanup_rows
       error_envelope: kickside.contract:error_envelope
       cleanup: app:r3_retention_cleanup
       history: kickside.pim.persist:history_repo
@@ -338,7 +335,7 @@ entries:
       catalog_repo: kickside.pim.persist:catalog_repo
       release_repo: kickside.pim.persist:release_repo
       receipt_repo: kickside.pim.persist:receipt_repo
-      retention_rows: app:r3_retention_rows
+      maintenance_repo: app:r3_retention_rows
       threads: kickside.pim.command:threads
       policy: kickside.pim.domain:policy
       defaults: kickside.pim.read:settings
@@ -362,5 +359,5 @@ entries:
       catalog_repo: kickside.pim.persist:catalog_repo
       creation_repo: kickside.pim.persist:creation_repo
       receipt_repo: kickside.pim.persist:receipt_repo
-      cleanup_rows: kickside.pim.persist:cleanup_rows
+      maintenance_repo: kickside.pim.persist:maintenance_repo
       clock: kickside.pim.persist:clock

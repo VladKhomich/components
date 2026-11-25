@@ -4,7 +4,7 @@ local time = require("time")
 local clock = require("clock")
 local consts = require("consts")
 local database = require("database")
-local retention_rows=require("retention_rows")
+local maintenance_repo=require("maintenance_repo")
 local persist_types = require("persist_types")
 local function define()
     test.describe("command deadlines", function()
@@ -17,10 +17,10 @@ local function define()
         end)
         test.it("stores millisecond retention checkpoints without narrowing them",function()
             local db=assert(database.open())
-            local before=assert(retention_rows.position(db))
+            local before=assert(maintenance_repo.position(db))
             local deadline=clock.millis()+86400000
-            local advanced,err=retention_rows.advance(db,{catalog_id="",inclusive=0,product_after="",deadline_ms=deadline})
-            local saved=advanced and assert(retention_rows.position(db)) or nil
+            local advanced,err=maintenance_repo.advance(db,{catalog_id="",inclusive=0,product_after="",deadline_ms=deadline})
+            local saved=advanced and assert(maintenance_repo.position(db)) or nil
             local changed=-1
             local quiet_err:error?=nil
             if saved then
@@ -29,10 +29,10 @@ local function define()
                     if result then changed=tonumber(result.rows_affected) :: integer end
                     return result,qerr
                 end} :: persist_types.Executor
-                local _,advance_err=retention_rows.advance(measured,saved)
+                local _,advance_err=maintenance_repo.advance(measured,saved)
                 quiet_err=advance_err
             end
-            local _,restore_err=retention_rows.advance(db,before)
+            local _,restore_err=maintenance_repo.advance(db,before)
             assert(db:release())
             test.is_nil(err,tostring(err))
             test.is_nil(restore_err,tostring(restore_err))

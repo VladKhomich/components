@@ -29,6 +29,7 @@ local failure = require("failure")
 
 local clock = require("clock")
 local release_job_repo = require("release_job_repo")
+local maintenance_repo = require("maintenance_repo")
 
 local receipt_repo = require("receipt_repo")
 local logger = require("logger"):named("kickside.pim.command.writer")
@@ -124,9 +125,9 @@ end
 
 function M.reserve_asset(catalog_id: string, version_id: string, lease: string): (types.CommandResult?, error?)
     return run(catalog_id, nil, {asset_id = version_id}, nil, function(db: persist_types.Executor): (types.Plan?, error?)
-        local deleting, err = db:query("SELECT 1 FROM kickside_pim_cleanup WHERE catalog_id=$1", {catalog_id})
+        local deleting, err = maintenance_repo.cleanup_pending(db, catalog_id)
         if err then return nil, err end
-        if deleting and #deleting > 0 then return nil, failure.catalog_not_initialized() end
+        if deleting then return nil, failure.catalog_not_initialized() end
         local event: types.Event = {type = EV.ASSET_RESERVED, subject = "assets", body = {asset_id = version_id, lease_until = lease}}
         return {result = {}, events = {event}}, nil
     end)

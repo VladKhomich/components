@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- Schema fan-out resumes from the rows left by each committed bounded page.
-local cleanup_rows = require("cleanup_rows")
+local maintenance_repo = require("maintenance_repo")
 local asset_repo = require("asset_repo")
 local release_repo = require("release_repo")
 local references = require("references")
@@ -13,11 +13,11 @@ function M.run(tx: persist_types.Executor, catalog: types.Catalog, event: types.
     local before, after = catalog.compiled, event.body.compiled
     local catalog_id = catalog.catalog_id
     local spent = 0
-    local function remove(name: string, keys: string, where: string, params: persist_types.SqlParams): (boolean?, error?)
-        local n, more, err = cleanup_rows.page(tx, name, keys, where, params, budget - spent)
-        if err or not n then return nil, err end
-        spent = spent + n
-        return more, nil
+    local function remove(name: string, key: string | integer): (boolean?, error?)
+        local page, err = maintenance_repo.prune_schema(tx, catalog_id, name, key, budget - spent)
+        if err or not page then return nil, err end
+        spent = spent + page.removed
+        return page.more, nil
     end
     local kept: { [integer]: boolean } = {}
     for _, attr in pairs(after.attributes) do kept[attr.id] = true end
@@ -32,9 +32,8 @@ function M.run(tx: persist_types.Executor, catalog: types.Catalog, event: types.
             spent = spent + dropped.rows
             if dropped.more then return { rows = spent, more = true }, nil end
         end
-        for _, t in ipairs({ { "kickside_pim_ref", "product_id, attribute_id, ctx, path" },
-            { "kickside_pim_unique_value", "attribute_id, value_key" }, { "kickside_pim_attribute_usage", "attribute_id" } }) do
-            local more, err = remove(t[1], t[2], "catalog_id = $1 AND attribute_id = $2", { catalog_id, id })
+        for _, class in ipairs({ "ref", "unique_value", "usage" }) do
+            local more, err = remove(class, id)
             if err then return nil, err end
             if more then return { rows = spent, more = true }, nil end
         end
@@ -52,8 +51,8 @@ function M.run(tx: persist_types.Executor, catalog: types.Catalog, event: types.
     for code in pairs(before.vocabularies) do if not after.vocabularies[code] then vocabularies[#vocabularies + 1] = code end end
     table.sort(vocabularies)
     for _, code in ipairs(vocabularies) do
-        for _, t in ipairs({ { "kickside_pim_term", "vocabulary, code" }, { "kickside_pim_merge", "vocabulary, from_code" } }) do
-            local more, err = remove(t[1], t[2], "catalog_id = $1 AND vocabulary = $2", { catalog_id, code })
+        for _, class in ipairs({ "term", "merge" }) do
+            local more, err = remove(class, code)
             if err then return nil, err end
             if more then return { rows = spent, more = true }, nil end
         end

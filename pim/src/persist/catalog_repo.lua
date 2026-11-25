@@ -37,6 +37,23 @@ function M.get(ex: persist_types.Executor, catalog_id: string, lock_dialect: str
     }, nil
 end
 
+function M.committed(ex: persist_types.Executor, ids: { string }): ({ [string]: persist_types.Row }?, error?)
+    if #ids == 0 then return {}, nil end
+    local params: { string } = {}
+    for i = 1, #ids do params[i] = "$" .. tostring(i) end
+    local rows, err = ex:query("SELECT catalog_id, generation, product_count, item_count, rebuild_after"
+        .. " FROM kickside_pim_catalog WHERE catalog_id IN (" .. table.concat(params, ",") .. ")", ids)
+    if err then return nil, failure.coded(errors.wrap(err, "catalog discovery failed"), "internal") end
+    local by_id: { [string]: persist_types.Row } = {}
+    for _, row in ipairs(rows or {}) do
+        local decoded, derr = codec.decode_row(row, { catalog_id = "text", generation = "int",
+            product_count = "int", item_count = "int" })
+        if derr or not decoded then return nil, derr end
+        by_id[decoded.catalog_id :: string] = decoded
+    end
+    return by_id, nil
+end
+
 function M.schema_applying(ex: persist_types.Executor, catalog_id: string): (integer?, error?)
     local rows, err = ex:query("SELECT seq FROM kickside_pim_schema_work WHERE catalog_id = $1", { catalog_id })
     if err then return nil, failure.coded(err, "internal") end
@@ -93,6 +110,16 @@ function M.set_plugin_state(tx: persist_types.Executor, catalog_id: string,
     state: { [string]: types.PluginIntent }): (boolean?, error?)
     return write(tx, "UPDATE kickside_pim_catalog SET plugin_state = $1 WHERE catalog_id = $2",
         { values.canonical(state), catalog_id }, "plugin state write failed")
+end
+
+function M.set_plugin_after(tx: persist_types.Executor, catalog_id: string, after: string): (boolean?, error?)
+    return write(tx, "UPDATE kickside_pim_catalog SET plugin_after = $1 WHERE catalog_id = $2 AND plugin_after <> $1",
+        { after, catalog_id }, "plugin cursor write failed")
+end
+
+function M.set_retention_cursor(tx: persist_types.Executor, catalog_id: string, encoded: string): (boolean?, error?)
+    return write(tx, "UPDATE kickside_pim_catalog SET retention_after = $1 WHERE catalog_id = $2 AND retention_after <> $1",
+        { encoded, catalog_id }, "retention cursor write failed")
 end
 
 function M.schedule_rebuild(tx: persist_types.Executor, catalog_id: string, seq: integer, job_id: string,

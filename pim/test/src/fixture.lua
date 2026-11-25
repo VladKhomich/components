@@ -5,7 +5,7 @@ local funcs = require("funcs")
 local uuid = require("uuid")
 local actors = require("actors")
 local database = require("database")
-local retention_rows = require("retention_rows")
+local maintenance_repo = require("maintenance_repo")
 
 local json = require("json")
 local types = require("types")
@@ -148,7 +148,7 @@ end
 -- retain drains the retention owner's bounded continuation protocol.
 function M.retain(owner: string?): (unknown, error?)
     local db = assert(database.open())
-    assert(retention_rows.advance(db, { catalog_id = "", inclusive = 0, product_after = "" }))
+    assert(maintenance_repo.advance(db, { catalog_id = "", inclusive = 0, product_after = "" }))
     db:release()
     local deleted = 0
     local first_error: error? = nil

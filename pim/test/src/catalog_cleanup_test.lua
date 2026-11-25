@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
-local cleanup_rows = require("cleanup_rows")
-local retention_rows = require("retention_rows")
+local maintenance_repo = require("maintenance_repo")
 local persist_types = require("persist_types")
 local funcs = require("funcs")
 local time = require("time")
@@ -70,7 +69,8 @@ local function define()
                 local _, mark_err = tx:execute("UPDATE kickside_components SET deleting_at = $1 WHERE component_id = $2",
                     { time.now():utc():format_rfc3339(), removing.id })
                 if mark_err then return nil, mark_err end
-                return cleanup_rows.catalog(tx, dialect, removing.id, 500)
+                local page, page_err = maintenance_repo.teardown_page(tx, dialect, removing.id, 500)
+                return page and page.done, page_err
             end)
             assert(not err, tostring(err))
             local first, list_err = live.call("list", { limit = 1 })
@@ -194,9 +194,10 @@ local function define()
             test.is_true(assert(h.call("delete_component", {})).success)
             test.is_true(unregistered(h.id))
             local done, derr = database.with_tx("finish fixture data page", function(tx: persist_types.Executor, dialect: string): (boolean?, error?)
-                local complete, err = cleanup_rows.catalog(tx, dialect, h.id, 50)
-                if err or not complete then return nil, err end
-                return true, retention_rows.enqueue_cleanup(tx, h.id, true)
+                local page, err = maintenance_repo.teardown_page(tx, dialect, h.id, 50)
+                if err or not page then return nil, err end
+                test.is_true(page.done)
+                return maintenance_repo.enqueue_cleanup(tx, h.id, true)
             end)
             test.is_nil(derr, tostring(derr))
             test.is_true(done)
@@ -221,9 +222,9 @@ local function define()
                 assert(db:execute([[INSERT INTO kickside_pim_merge (catalog_id, vocabulary, from_code, into_code, identity, requested_by, created_at)
                     VALUES ($1, 'v', 'a', 'b', '{}', 'actor', 'now')]], { id }))
             end
-            local done, derr = cleanup_rows.catalog(db, db:type(), "cleanup-delete", 500)
+            local page, derr = maintenance_repo.teardown_page(db, db:type(), "cleanup-delete", 500)
             test.is_nil(derr)
-            test.is_true(done)
+            test.is_true(page.done)
             local rows = assert(db:query("SELECT catalog_id FROM kickside_pim_merge WHERE catalog_id IN ($1, $2)", { "cleanup-delete", "cleanup-keep" }))
             db:execute("DELETE FROM kickside_pim_merge WHERE catalog_id = $1", { "cleanup-keep" })
             db:release()

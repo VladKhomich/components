@@ -2,7 +2,7 @@
 local fixture = require("fixture")
 local json = require("json")
 local registry = require("registry")
-local retention_rows = require("retention_rows")
+local maintenance_repo = require("maintenance_repo")
 local scoped = require("scoped")
 local sql = require("sql")
 local steps = require("steps")
@@ -127,7 +127,7 @@ local function retention_until(catalog_id: string, done: () -> boolean)
     for _ = 1, 80 do
         -- Start each bounded owner pass at the catalog whose assets we are checking.
         local db = assert(sql.get("app:db"))
-        local advanced, cursor_err = retention_rows.advance(db, {catalog_id = catalog_id, inclusive = 1, product_after = ""})
+        local advanced, cursor_err = maintenance_repo.advance(db, {catalog_id = catalog_id, inclusive = 1, product_after = ""})
         db:release()
         assert(advanced, tostring(cursor_err))
         local result, err = funcs.call("kickside.pim.retention:owner", {})

@@ -9,7 +9,8 @@ local codec = require("codec")
 local catalog_repo = require("catalog_repo")
 local receipt_repo = require("receipt_repo")
 local release_repo = require("release_repo")
-local retention_rows = require("retention_rows")
+local maintenance_repo = require("maintenance_repo")
+local product_repo = require("product_repo")
 local threads = require("threads")
 local policy = require("policy")
 local defaults = require("defaults")
@@ -21,8 +22,6 @@ local assets = require("assets")
 local error_envelope = require("error_envelope")
 
 local json=require("json")
-local cleanup_rows=require("cleanup_rows")
-local archive_rows=require("archive_rows")
 local references=require("references")
 local failure=require("failure")
 local owner = require("owner")
@@ -32,8 +31,8 @@ local M = {}
 local MIN_RETENTION_ROWS = 8
 
 -- Pruned is what one prune transaction removed and whether more remains.
-type Pruned = { removed: integer, spent:integer, more: boolean, tombstones: {retention_rows.Tombstone}? }
-type Cursor={trash:string?,next:integer?,archives:{[string]:archive_rows.Cursor},cycle:string?,complete:{[string]:boolean}?}
+type Pruned = { removed: integer, spent:integer, more: boolean, tombstones: {maintenance_repo.Tombstone}? }
+type Cursor={trash:string?,next:integer?,archives:{[string]:maintenance_repo.Cursor},cycle:string?,complete:{[string]:boolean}?}
 
 type Result = { success: boolean, deleted: integer?, catalogs: integer?, needs_continue: boolean?, sweep_complete: boolean?, deadline_ms: integer?, error: error?,blocked: {{component_id:string,error:error}}? }
 
@@ -44,7 +43,7 @@ type Result = { success: boolean, deleted: integer?, catalogs: integer?, needs_c
 local function purge(c: types.ThreadsClient, catalog_id: string, days: integer, limit: integer, after: string): (integer?, integer?, string?, boolean?, error?)
     local db, err = database.open()
     if not db then return nil, nil, nil, nil, err end
-    local rows, qerr = retention_rows.trashed(db, catalog_id, clock.ago(days), limit, after)
+    local rows, qerr = product_repo.trashed(db, catalog_id, clock.ago(days), limit, after)
     qerr = error_envelope.cleanup(function() return db:release() end, qerr, "trash scan database release")
     if qerr then return nil, nil, nil, nil, qerr end
     local actor = (security.actor() :: security.Actor):id()
@@ -85,7 +84,9 @@ local function prune(catalog_id:string,effective:types.Policy,limit:integer,curs
                 end
             end
         end
-        local classes={"release_job","release_abandoned","proposal","import_map","import_work","publication","release","generation","term","usage","history","tombstone"}
+        local classes = {"release_job","release_abandoned","proposal","import_map","import_work","publication","release","generation","term","usage","history","tombstone"}
+        local days = { release_job = effective.completed_work_days, release_abandoned = effective.abandoned_work_days,
+            proposal = effective.proposal_days, import_map = effective.import_days, import_work = effective.import_days }
         local start=cursor.next or 1
         for offset=0,#classes-1 do
             local n=(start+offset-1)%#classes+1
@@ -96,11 +97,13 @@ local function prune(catalog_id:string,effective:types.Policy,limit:integer,curs
             local err:error?=nil
             if name=="release" or name=="generation" or name=="term" then
                 if effective.audit_days>0 and not (cursor.complete or {})[name] then
-                    local next_cursor:archive_rows.Cursor?
-                    removed,spent,next_cursor,err=archive_rows.page(tx,catalog,name,clock.ago(effective.audit_days),quota,cursor.archives[name],defaults)
-                    cursor.archives[name]=next_cursor
-                    if not next_cursor and removed==0 then (cursor.complete :: {[string]:boolean})[name]=true end
-                    more=next_cursor~=nil or (removed or 0)>0
+                    local page, page_err = maintenance_repo.archive_page(tx, catalog, name, clock.ago(effective.audit_days),
+                        quota, cursor.archives[name], defaults)
+                    if page_err or not page then return nil, page_err end
+                    removed, spent = page.removed, page.spent
+                    cursor.archives[name] = page.cursor
+                    if not page.cursor and removed == 0 then (cursor.complete :: {[string]:boolean})[name] = true end
+                    more = page.cursor ~= nil or removed > 0
                 end
             elseif name=="history" then
                 if effective.audit_days>0 then removed,err=history.prune(tx,catalog_id,clock.ago(effective.audit_days),quota);spent=removed;more=removed==quota end
@@ -114,21 +117,16 @@ local function prune(catalog_id:string,effective:types.Policy,limit:integer,curs
                 -- Three exact subject seeks plus one owner deletion per product.
                 local capacity=math.min(33,quota//4)
                 if capacity>0 then
-                    out.tombstones,err=retention_rows.tombstones(tx,catalog_id,clock.ago(effective.tombstone_days),capacity)
+                    out.tombstones,err=maintenance_repo.tombstones(tx,catalog_id,clock.ago(effective.tombstone_days),capacity)
                     spent=4*#(out.tombstones or {})
                     more=#(out.tombstones or {})==capacity
                 else more=true end
                 if more then cursor.next=n end
             else
-                local table_name,keys,where,params="","","",{catalog_id} :: persist_types.SqlParams
-                if name=="release_job" then table_name="kickside_pim_release_job";keys="completed_at,request_id";where="done=1 AND completed_at<$2";params[2]=clock.ago(effective.completed_work_days)
-                elseif name=="release_abandoned" then table_name="kickside_pim_release_job";keys="created_at,request_id";where="done=0 AND created_at<$2";params[2]=clock.ago(effective.abandoned_work_days)
-                elseif name=="proposal" then table_name="kickside_pim_proposal";keys="created_at,proposal_id";where="created_at<$2";params[2]=clock.ago(effective.proposal_days)
-                elseif name=="import_map" then table_name="kickside_pim_import_map";keys="old_id";where="EXISTS(SELECT 1 FROM kickside_pim_import_work w WHERE w.catalog_id=$1 AND w.done=1 AND w.completed_at<$2)";params[2]=clock.ago(effective.import_days)
-                elseif name=="import_work" then table_name="kickside_pim_import_work";keys="catalog_id";where="done=1 AND completed_at<$2 AND NOT EXISTS(SELECT 1 FROM kickside_pim_import_map m WHERE m.catalog_id=$1)";params[2]=clock.ago(effective.import_days)
-                elseif name=="usage" then table_name="kickside_pim_attribute_usage";keys="attribute_id";where="products=0"
-                end
-                if table_name~="" then removed,more,err=cleanup_rows.page(tx,table_name,keys,"catalog_id=$1 AND "..where,params,quota);spent=removed end
+                local window = days[name]
+                local page, page_err = maintenance_repo.prune_class(tx, catalog_id, name, window and clock.ago(window) or nil, quota)
+                if page_err or not page then return nil, page_err end
+                removed, spent, more = page.removed, page.removed, page.more
             end
             if err or not removed or not spent then return nil,err end
             -- Deletion can remove a generation or term's last protection.
@@ -139,7 +137,7 @@ local function prune(catalog_id:string,effective:types.Policy,limit:integer,curs
         -- Cycle/completion metadata alone does not make an idle checkpoint dirty.
         if out.spent==0 and not had_cursor and cursor.trash==nil and not out.more then return out,nil end
         local encoded=json.encode(cursor)
-        local _,uerr=tx:execute("UPDATE kickside_pim_catalog SET retention_after=$1 WHERE catalog_id=$2 AND retention_after<>$1",{encoded,catalog_id})
+        local _,uerr=catalog_repo.set_retention_cursor(tx, catalog_id, encoded)
         if uerr then return nil,uerr end
         return out,nil
     end)
@@ -159,7 +157,7 @@ local function retain(c:types.ThreadsClient,base:types.Policy,catalog_id:string,
     cursor.complete=cursor.complete or {}
     local db,err=database.open()
     if not db then return nil,err end
-    local deadline,qerr=retention_rows.deadline(db,catalog_id,effective)
+    local deadline,qerr=maintenance_repo.deadline(db,catalog_id,effective)
     qerr=database.release(db,qerr)
     if qerr then return nil,qerr end
     local media, media_err = assets.retain(c, catalog_id, math.min(10, (limit - MIN_RETENTION_ROWS) // 2))
@@ -188,7 +186,7 @@ local function retain(c:types.ThreadsClient,base:types.Policy,catalog_id:string,
             local catalog,cerr=catalog_repo.get(tx,catalog_id,dialect)
             if cerr then return nil,cerr end
             if not catalog then return 0,nil end
-            return retention_rows.prune_tombstones(tx,catalog_id,tombs,catalog.tombstone_floor_seq)
+            return maintenance_repo.prune_tombstones(tx,catalog_id,tombs,catalog.tombstone_floor_seq)
         end)
         if derr or not removed then return nil,derr end
         pruned.removed=pruned.removed+removed
@@ -211,11 +209,11 @@ function M.run(_input:unknown): Result
     local expire_more = expired == global_share
     local db,err=database.open()
     if not db then return {success=false,error=err} end
-    local global_deadline,gerr=retention_rows.global_deadline(db,base.pending_creation_days)
+    local global_deadline,gerr=maintenance_repo.global_deadline(db,base.pending_creation_days)
     if gerr then return {success=false,error=database.release(db,gerr)} end
-    local position,perr=retention_rows.position(db)
+    local position,perr=maintenance_repo.position(db)
     local rows:{persist_types.Row}?
-    if not perr and position then rows,perr=retention_rows.catalogs(db,db:type(),position,CATALOGS+1) end
+    if not perr and position then rows,perr=maintenance_repo.catalogs(db,db:type(),position,CATALOGS+1) end
     perr=database.release(db,perr)
     if perr or not position then return {success=false,error=perr} end
     local page=rows or {}
@@ -273,7 +271,7 @@ function M.run(_input:unknown): Result
             end
         end
     end
-    local next_position:retention_rows.Position=position
+    local next_position:maintenance_repo.Position=position
     if not scan_more then
         next_position={catalog_id="",inclusive=0,product_after=""}
     elseif last_catalog_id then
@@ -285,7 +283,7 @@ function M.run(_input:unknown): Result
     next_position.cleanup_turn=CATALOGS==1 and last_catalog_id~=nil and cleaned.needs_continue and 1 or 0
     if scan_more then next_position.deadline_ms=deadline;next_position.pending=backlog and 1 or 0 end
     local _,aerr=database.with_tx("retention position",function(tx:persist_types.Executor,_dialect:string): (boolean?,error?)
-        return retention_rows.advance(tx,next_position)
+        return maintenance_repo.advance(tx,next_position)
     end)
     if aerr then return {success=false,deleted=deleted,catalogs=visited,error=aerr} end
     return {success=true,blocked=blocked,deleted=deleted,catalogs=visited,needs_continue=more,sweep_complete=not more,deadline_ms=deadline}

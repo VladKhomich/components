@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- One-shot import progress and each exact next command survive process loss.
 local database = require("database")
-local codec = require("codec")
 local catalog_repo = require("catalog_repo")
 local product_repo = require("product_repo")
 local writer=require("writer")
@@ -15,11 +14,9 @@ local defaults=require("defaults")
 local fs=require("fs")
 local json=require("json")
 local hash=require("hash")
-local clock=require("clock")
 local types=require("types")
 local persist_types = require("persist_types")
-local import_types=require("import_types")
-local sql=require("sql")
+local import_repo=require("import_repo")
 local component=require("component")
 local failure=require("failure")
 local error_envelope=require("error_envelope")
@@ -28,35 +25,16 @@ local M={}
 local function invalid(message:string,code:string): error
     return errors.new({kind=errors.INVALID,retryable=false,message=message,details={code=code}})
 end
-function M.get(tx:persist_types.Executor,catalog_id:string,lock:string?): (import_types.Work?,error?)
-    local rows,err=tx:query("SELECT * FROM kickside_pim_import_work WHERE catalog_id=$1"..(lock=="postgres" and " FOR UPDATE" or ""),{catalog_id})
-    if err or not rows or not rows[1] then return nil,err :: error? end
-    local row,derr=codec.decode_row(rows[1],{catalog_id="text",request_id="text",storage_id="text",path="text",identity="json",position="json",batch="json?",job_id="text",done="int"})
-    if derr or not row then return nil, derr end
-    local batch = row.batch :: { method: unknown, request: unknown, mappings: unknown, next: unknown }?
-    if batch then
-        if type(batch.request) ~= "table" or type(batch.mappings) ~= "table" or type(batch.next) ~= "table"
-            or (batch.method ~= "schema" and batch.method ~= "items" and batch.method ~= "advance") then
-            return nil, failure.corrupt("invalid frozen import command", "batch")
-        end
-        local request = batch.request :: { declaration: unknown, items: unknown }
-        if (batch.method == "schema" and type(request.declaration) ~= "table")
-            or (batch.method == "items" and type(request.items) ~= "table") then
-            return nil, failure.corrupt("invalid frozen import request", "batch")
-        end
-    end
-    return row :: import_types.Work, nil
-end
-function M.start(catalog_id:string,storage_id:string,path:string,declaration:types.Declaration,configs:{[string]:types.JsonObject}): (import_types.Work?,error?)
+function M.start(catalog_id:string,storage_id:string,path:string,declaration:types.Declaration,configs:{[string]:types.JsonObject}): (import_repo.Work?,error?)
     local database_id,dberr=database.db_id()
     if dberr or not database_id then return nil,dberr end
     local identity,ierr=execution_identity.capture()
     if ierr or not identity then return nil,ierr :: error? end
     local request_id=tostring(hash.sha256(catalog_id.."\0"..storage_id.."\0"..path))
-    return database.with_tx("import admission",function(tx:persist_types.Executor,dialect:string): (import_types.Work?,error?)
+    return database.with_tx("import admission",function(tx:persist_types.Executor,dialect:string): (import_repo.Work?,error?)
         local fence_err=component.fence(tx,catalog_id,database_id)
         if fence_err then return nil,fence_err end
-        local prior,perr=M.get(tx,catalog_id,dialect)
+        local prior,perr=import_repo.get(tx,catalog_id,dialect)
         if perr then return nil,perr end
         if prior then
             if prior.request_id~=request_id then return nil,invalid("catalog already has another import","import_conflict") end
@@ -65,15 +43,15 @@ function M.start(catalog_id:string,storage_id:string,path:string,declaration:typ
         local populated,qerr=product_repo.populated(tx,catalog_id)
         if qerr then return nil,qerr end
         if populated then return nil,invalid("a new import needs an empty catalog","import_conflict") end
-        local job,jerr=jobs.enqueue_tx(tx :: sql.Transaction,dialect,{namespace="pim",scope="import",key=request_id,max_attempts=5,
+        local job,jerr=jobs.enqueue_tx(tx :: persist_types.Transaction,dialect,{namespace="pim",scope="import",key=request_id,max_attempts=5,
             owner_locator={kind="component",id=catalog_id},job_type="kickside.pim.jobs:import",immutable_payload={catalog_id=catalog_id,request_id=request_id}})
         if jerr or not job then return nil,jerr end
-        local position:import_types.Position={phase="schema",file=1,offset=1,after=""}
-        local frozen:import_types.Frozen={method="schema",request={declaration=declaration,plugin_configs=configs,idempotency={namespace="import",key=request_id..":schema"}},mappings={},next={phase="terms",file=1,offset=1,after=""}}
-        local _,err=tx:execute([[INSERT INTO kickside_pim_import_work(catalog_id,request_id,storage_id,path,identity,position,batch,job_id,done)
-            VALUES($1,$2,$3,$4,$5,$6,$7,$8,0)]],{catalog_id,request_id,storage_id,path,values.canonical(identity),values.canonical(position),values.canonical(frozen),job.id})
-        if err then return nil,err :: error? end
-        return M.get(tx,catalog_id)
+        local position:import_repo.Position={phase="schema",file=1,offset=1,after=""}
+        local frozen:import_repo.Frozen={method="schema",request={declaration=declaration,plugin_configs=configs,idempotency={namespace="import",key=request_id..":schema"}},mappings={},next={phase="terms",file=1,offset=1,after=""}}
+        local _, err = import_repo.insert(tx, { catalog_id = catalog_id, request_id = request_id, storage_id = storage_id,
+            path = path, identity = identity, position = position, batch = frozen, job_id = job.id :: string, done = 0 })
+        if err then return nil, err end
+        return import_repo.get(tx, catalog_id)
     end)
 end
 
@@ -128,7 +106,7 @@ local function term_page(storage: fs.FS,path: string,offset: integer,BATCH:integ
 end
 
 local function entry(v:types.ExportedValue): types.ValueEntry return {attr=v.attr,ctx=v.ctx,value=v.value,source=v.source} end
-local function prepare(work:import_types.Work): (import_types.Frozen?,error?)
+local function prepare(work:import_repo.Work): (import_repo.Frozen?,error?)
     local operating, oerr = database.with_db(function(ex)
         return defaults.catalog_policy(ex, work.catalog_id)
     end)
@@ -139,8 +117,8 @@ local function prepare(work:import_types.Work): (import_types.Frozen?,error?)
     if serr or not storage then return nil,serr end
     local base=work.path.."/data/"
     local items:{types.ApplyItem}={}
-    local mappings:{import_types.Mapping}={}
-    local next_pos:import_types.Position={phase=pos.phase,file=pos.file,offset=pos.offset,after=pos.after}
+    local mappings:{import_repo.Mapping}={}
+    local next_pos:import_repo.Position={phase=pos.phase,file=pos.file,offset=pos.offset,after=pos.after}
     if pos.phase=="terms" then
         local rows,cursor,done,err=term_page(storage,base.."terms.jsonl",pos.offset,BATCH)
         if err or not rows or not cursor then return nil,err end
@@ -172,15 +150,13 @@ local function prepare(work:import_types.Work): (import_types.Frozen?,error?)
     elseif pos.phase=="references" then
         local db,derr=database.open()
         if not db then return nil,derr end
-        local rows,rerr=db:query("SELECT old_id,new_id,sku,refs FROM kickside_pim_import_map WHERE catalog_id=$1 AND old_id>$2 ORDER BY old_id LIMIT $3",{work.catalog_id,pos.after,BATCH})
+        local rows,rerr=import_repo.map_page(db, work.catalog_id, pos.after, BATCH)
         if rerr then return nil,database.release(db,rerr) end
         local catalog,cerr=catalog_repo.get(db,work.catalog_id)
         if cerr or not catalog then return nil,database.release(db,cerr) end
-        for _,row in ipairs(rows or {}) do
-            local decoded,jerr=codec.decode_row(row,{old_id="text",new_id="text",refs="json"})
-            if jerr or not decoded then return nil,database.release(db,jerr) end
+        for _, row in ipairs(rows or {}) do
             local set:{types.ValueEntry}={}
-            for _,v in ipairs(decoded.refs :: {types.ExportedValue}) do
+            for _,v in ipairs(row.refs) do
                 local attr=catalog.compiled.attributes[v.attr]
                 if not attr or v.value==nil then return nil,database.release(db,invalid("reference attribute is missing","invalid_reference")) end
                 local value,verr=values.normalize(attr,v.value)
@@ -189,10 +165,10 @@ local function prepare(work:import_types.Work): (import_types.Frozen?,error?)
                 for _,occurrence in ipairs(references.collect(attr,value)) do
                     local ref=occurrence.value.ref
                     if ref[1]=="product" then
-                        local target,terr=db:query("SELECT new_id FROM kickside_pim_import_map WHERE catalog_id=$1 AND old_id=$2",{work.catalog_id,ref[2]})
+                        local target,terr=import_repo.map_target(db, work.catalog_id, ref[2])
                         if terr then return nil,database.release(db,terr) end
-                        if not target or not target[1] then return nil,database.release(db,invalid("reference target is outside this import","invalid_reference")) end
-                        map[ref[2]]=target[1].new_id :: string
+                        if not target then return nil,database.release(db,invalid("reference target is outside this import","invalid_reference")) end
+                        map[ref[2]]=target
                     end
                 end
                 local remapped=references.map(attr,value,function(ref:types.Ref,_path:string,_vocabulary:string?):types.Ref
@@ -202,13 +178,13 @@ local function prepare(work:import_types.Work): (import_types.Frozen?,error?)
                 set[#set+1]={attr=v.attr,ctx=v.ctx,value=remapped,source=v.source}
             end
             if #set>0 then
-                items[#items+1]={product={id=decoded.new_id :: string},expect_version="any",set=set}
+                items[#items+1]={product={id=row.new_id},expect_version="any",set=set}
                 if #values.canonical(items)>3000000 then
                     if #items==1 then return nil,database.release(db,invalid("import references exceed command budget","import_chunk_limit")) end
                     table.remove(items);break
                 end
             end
-            next_pos.after=decoded.old_id :: string
+            next_pos.after=row.old_id
         end
         local release_err=database.release(db,nil)
         if release_err then return nil,release_err end
@@ -232,18 +208,18 @@ end
 function M.batch(catalog_id:string): (boolean?,error?)
     local db,derr=database.open()
     if not db then return nil,derr end
-    local work,werr=M.get(db,catalog_id)
+    local work,werr=import_repo.get(db,catalog_id)
     werr=database.release(db,werr)
     if werr or not work then return nil,werr end
     if work.done==1 then return true,nil end
     if not work.batch then
         local built,berr=prepare(work)
         if berr or not built then return nil,berr end
-        local current,ferr=database.with_tx("freeze import command",function(tx:persist_types.Executor,dialect:string): (import_types.Work?,error?)
-            local current,cerr=M.get(tx,catalog_id,dialect)
+        local current,ferr=database.with_tx("freeze import command",function(tx:persist_types.Executor,dialect:string): (import_repo.Work?,error?)
+            local current,cerr=import_repo.get(tx,catalog_id,dialect)
             if cerr or not current then return nil,cerr end
             if not current.batch and values.equal(current.position,work.position) then
-                local _,err=tx:execute("UPDATE kickside_pim_import_work SET batch=$1 WHERE catalog_id=$2",{values.canonical(built),catalog_id})
+                local _,err=import_repo.freeze(tx, catalog_id, built)
                 if err then return nil,err :: error? end
                 current.batch=built
             end
@@ -273,34 +249,30 @@ function M.batch(catalog_id:string): (boolean?,error?)
         outcomes=out.outcomes
     end
     local _,aerr=database.with_tx("advance import command",function(tx:persist_types.Executor,dialect:string): (boolean?,error?)
-        local current,cerr=M.get(tx,catalog_id,dialect)
+        local current,cerr=import_repo.get(tx,catalog_id,dialect)
         if cerr or not current then return nil,cerr end
         if not values.equal(current.batch,frozen) then return true,nil end
         for n,mapping in ipairs(frozen.mappings) do
             local id=outcomes[n] and outcomes[n].product_id
             if not id then return nil,failure.corrupt("import outcome lacks product id","product_id") end
-            local _,merr=tx:execute([[INSERT INTO kickside_pim_import_map(catalog_id,old_id,new_id,sku,refs) VALUES($1,$2,$3,$4,$5)
-                ON CONFLICT(catalog_id,old_id) DO NOTHING]],{catalog_id,mapping.old_id,id,mapping.sku,values.canonical(mapping.refs)})
-            if merr then return nil,merr end
+            local _, map_err = import_repo.map_insert(tx, catalog_id, mapping, id)
+            if map_err then return nil, map_err end
         end
-        local _,err=tx:execute("UPDATE kickside_pim_import_work SET position=$1,batch=NULL,done=$2,completed_at=$3 WHERE catalog_id=$4",{values.canonical(frozen.next),frozen.next.phase=="done" and 1 or 0,frozen.next.phase=="done" and clock.now() or require("sql").NULL,catalog_id})
-        if err then return nil,err :: error? end
-        return true,nil
+        return import_repo.advance(tx, catalog_id, frozen.next)
     end)
     if aerr then return nil,aerr end
     return frozen.next.phase=="done",nil
 end
 
 function M.result(catalog_id:string,id_map:types.IdMap?): (types.IdMap?,error?)
-    local db,err=database.open()
-    if not db then return nil,err :: error? end
-    local rows,qerr=db:query("SELECT old_id,new_id FROM kickside_pim_import_map WHERE catalog_id=$1 ORDER BY old_id",{catalog_id})
-    qerr=database.release(db,qerr)
-    if qerr then return nil,qerr end
-    local out=id_map or {}
-    out.rows=out.rows or {}
-    out.rows.pim_product={}
-    for _,row in ipairs(rows or {}) do out.rows.pim_product[row.old_id :: string]=row.new_id :: string end
-    return out,nil
+    local ids, err = database.with_db(function(ex)
+        return import_repo.map_all(ex, catalog_id)
+    end)
+    if err or not ids then return nil, err end
+    local out = id_map or {}
+    out.rows = out.rows or {}
+    out.rows.pim_product = ids
+    return out, nil
 end
+
 return M

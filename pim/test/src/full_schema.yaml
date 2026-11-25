@@ -152,4 +152,4 @@ entries:
       scoped: app:scoped
       types: kickside.pim:types
       catalog_fixture: app:catalog_fixture
-      retention_rows: kickside.pim.persist:retention_rows
+      maintenance_repo: kickside.pim.persist:maintenance_repo

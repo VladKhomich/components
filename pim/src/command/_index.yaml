@@ -102,6 +102,7 @@ entries:
     imports:
       policy: kickside.pim.domain:policy
       receipt_repo: kickside.pim.persist:receipt_repo
+      maintenance_repo: kickside.pim.persist:maintenance_repo
       release_job_repo: kickside.pim.persist:release_job_repo
       clock: kickside.pim.persist:clock
       failure: kickside.pim.domain:failure
