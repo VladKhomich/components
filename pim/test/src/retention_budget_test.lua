@@ -44,10 +44,12 @@ local function series(last: integer): string
 end
 
 local function seed_catalog(db: types.Executor, source: string, id: string, compiled: string)
-    execute(db, [[INSERT INTO kickside_pim_catalog(catalog_id,generation,compiled,digest,layout_digest,item_table,
+    local result = execute(db, [[WITH source AS (SELECT * FROM kickside_pim_catalog WHERE catalog_id=$1)
+        INSERT INTO kickside_pim_catalog(catalog_id,generation,compiled,digest,layout_digest,item_table,
         applied_seq,product_count,item_count,trashed_count,tombstone_floor_seq,created_at,updated_at)
         SELECT $2,generation,$3,digest,layout_digest,item_table,applied_seq,0,0,0,0,created_at,updated_at
-        FROM kickside_pim_catalog WHERE catalog_id=$1]], { source, id, compiled })
+        FROM source]], { source, id, compiled })
+    assert(result.rows_affected == 1, "retention fixture catalog was not seeded: " .. id)
 end
 
 local function define()
