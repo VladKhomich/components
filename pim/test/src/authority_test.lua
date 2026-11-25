@@ -10,7 +10,7 @@ local registry = require("registry")
 local values = require("values")
 local M = {}
 local callbacks = {
-    "kickside.pim.persist:projection", "kickside.pim.persist:projection_committed",
+    "kickside.pim.persist:projection", "kickside.pim.binding:projection_committed",
     "kickside.pim.extensions:plugin_batch","kickside.pim.jobs:import","kickside.pim.jobs:import_batch",
     "kickside.pim.jobs:rebuild",
     "kickside.pim.jobs:term_merge", "kickside.pim.jobs:release_model",
@@ -42,13 +42,13 @@ local function define()
             end)
         end
         for _, helper in ipairs({
-            { id = "kickside.pim.persist:publish_meta", input_key = "thread_id" },
+            { id = "kickside.pim.binding:publish_meta", input_key = "thread_id" },
             { id = "kickside.pim.extensions:plugin_projections", input_key = "catalog_id" },
         }) do
             test.it("refuses " .. helper.id .. " without catalog access and preserves stored state", function()
                 local owner, stranger = scoped.member(), scoped.member()
                 local h = scoped.catalog(owner)
-                assert(call(owner, owner.scope, "kickside.pim.persist:publish_meta", { thread_id = h.id }))
+                assert(call(owner, owner.scope, "kickside.pim.binding:publish_meta", { thread_id = h.id }))
                 local db = assert(database.open())
                 local before = assert(catalog_repo.get(db, h.id))
                 db:release()
@@ -69,7 +69,7 @@ local function define()
                 local h = scoped.catalog(member)
                 assert(h.call("apply", { items = { { product = { sku = "COUNTS" }, create = { family = "footwear" } } } }))
                 assert(h.call("settle", {}))
-                assert(call(member, member.scope, "kickside.pim.persist:publish_meta", { thread_id = h.id }))
+                assert(call(member, member.scope, "kickside.pim.binding:publish_meta", { thread_id = h.id }))
                 local db = assert(database.open())
                 local before = assert(catalog_repo.get(db, h.id))
                 db:release()

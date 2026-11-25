@@ -259,7 +259,7 @@ end
 -- The projection has folded the proposal by the time the command returns.
 -- Refresh the inbox count before acknowledging the proposal command.
 local function publish_proposal_count(catalog_id: string): error?
-    local _, err = funcs.call("kickside.pim.persist:publish_meta", { thread_id = catalog_id, proposal_only = true })
+    local _, err = funcs.call("kickside.pim.binding:publish_meta", { thread_id = catalog_id, proposal_only = true })
     return err
 end
 

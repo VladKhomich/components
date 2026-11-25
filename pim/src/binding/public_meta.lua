@@ -6,35 +6,32 @@ local component = require("component")
 local funcs = require("funcs")
 local database = require("database")
 local catalog_repo = require("catalog_repo")
-local store = require("store")
+local proposal_repo = require("proposal_repo")
 local narrow = require("narrow")
 local jobs = require("jobs")
+local persist_types = require("persist_types")
 local types = require("types")
 
 local M = {}
 
 type Input = { thread_id: string?,projection_only: boolean?,proposal_only: boolean? }
 type Published = { published: boolean }
+type Counts = { catalog: types.Catalog, pending: integer? }
 
 function M.publish(input: Input): (Published?, error?)
     local catalog_id = input.thread_id
     if type(catalog_id) ~= "string" or catalog_id == "" then return { published = false }, nil end
-    local db, err = database.open()
-    if not db then return nil, err end
-    local catalog, cerr = catalog_repo.get(db, catalog_id)
-    if cerr then return nil, database.release(db, cerr) end
-    if not catalog then
-        local rerr = database.release(db, nil)
-        if rerr then return nil, rerr end
-        return { published = false }, nil
-    end
-    local pending: integer?=nil
-    local perr: error?=nil
-    if not input.projection_only then
-        pending,perr=store.count(db,"SELECT COUNT(*) AS n FROM kickside_pim_proposal WHERE catalog_id=$1 AND status='pending'",{catalog_id},"catalog count")
-    end
-    perr=database.release(db,perr)
-    if perr then return nil,perr end
+    local result, err = database.with_db(function(ex: persist_types.Executor): (Counts?, error?)
+        local catalog, read_err = catalog_repo.get(ex, catalog_id)
+        if read_err or not catalog then return nil, read_err end
+        if input.projection_only then return { catalog = catalog }, nil end
+        local pending, count_err = proposal_repo.count_pending(ex, catalog_id)
+        if count_err then return nil, count_err end
+        return { catalog = catalog, pending = pending }, nil
+    end)
+    if err then return nil, err end
+    if not result then return { published = false }, nil end
+    local catalog, pending = result.catalog, result.pending
     local _, aerr = component.validate_access(catalog_id, component.ACCESS.READ)
     if aerr then return nil, aerr end
     -- A parked rebuild keeps its failure on the Jobs row; meta shows it until a run succeeds.
@@ -57,7 +54,7 @@ end
 -- after_commit is the projection's post-commit hook; it publishes under the
 -- trusted meta policy of publish_meta.
 function M.after_commit(input: Input): (Published?, error?)
-    local out, err = funcs.call("kickside.pim.persist:publish_meta", {thread_id=input.thread_id,projection_only=true})
+    local out, err = funcs.call("kickside.pim.binding:publish_meta", {thread_id=input.thread_id,projection_only=true})
     if err then return nil, err end
     if type(out) ~= "table" or type((out :: { [string]: unknown }).published) ~= "boolean" then
         return nil, errors.new({ details = { code = "internal" }, kind = errors.INTERNAL, message = "publish_meta returned no result" })

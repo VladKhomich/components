@@ -268,7 +268,7 @@ entries:
         - kickside.pim.persist:tree
         - kickside.pim.persist:select
         - kickside.pim.persist:materializer
-        - kickside.pim.persist:publish_meta
+        - kickside.pim.binding:publish_meta
         - kickside.pim.persist:proposal_rows
         - kickside.pim.persist:read_model
         - kickside.pim.persist:retention_rows
@@ -586,7 +586,7 @@ entries:
     policy:
       resources:
         - kickside.pim.persist:projection
-        - kickside.pim.persist:projection_committed
+        - kickside.pim.binding:projection_committed
         - kickside.pim.binding:delete_func
         - kickside.pim.migrations:01_catalog
         - kickside.pim.jobs:rebuild

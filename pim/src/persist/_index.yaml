@@ -186,7 +186,7 @@ entries:
     kind: function.lua
     meta:
       type: projection.worker
-      post_commit_ref: "func://kickside.pim.persist:projection_committed"
+      post_commit_ref: "func://kickside.pim.binding:projection_committed"
       comment: Catalog projection worker; one transaction per prefetched batch.
     source: file://projection.lua
     method: run
@@ -201,40 +201,13 @@ entries:
       persist_types: kickside.pim.persist:types
       consts: kickside.pim.domain:consts
 
-  - name: projection_committed
-    kind: function.lua
-    meta: { type: projection.worker, comment: Publishes catalog public meta after the projection commit. }
-    source: file://public_meta.lua
-    method: after_commit
-    modules: [funcs]
+  - name: proposal_repo
+    kind: library.lua
+    source: file://proposal_repo.lua
     imports:
-      narrow: kickside.pim.domain:narrow
-      component: kickside.component:component
-      database: kickside.pim.persist:db
-      catalog_repo: kickside.pim.persist:catalog_repo
-      store: kickside.pim.persist:store
-      jobs: kickside.core.jobs:jobs
-      types: kickside.pim:types
-
-  - name: publish_meta
-    kind: function.lua
-    meta:
-      private: true
-      comment: Writes a catalog's public counts, generation and rebuild state.
-    source: file://public_meta.lua
-    method: publish
-    modules: [funcs]
-    security:
-      policies:
-        - kickside.pim.security:catalog_public_meta
-    imports:
-      narrow: kickside.pim.domain:narrow
-      component: kickside.component:component
-      database: kickside.pim.persist:db
-      catalog_repo: kickside.pim.persist:catalog_repo
-      store: kickside.pim.persist:store
-      jobs: kickside.core.jobs:jobs
-      types: kickside.pim:types
+      codec: kickside.pim.persist:codec
+      failure: kickside.pim.domain:failure
+      persist_types: kickside.pim.persist:types
 
   - name: proposal_rows
     kind: library.lua

@@ -3,6 +3,36 @@ version: "1.0"
 namespace: kickside.pim.binding
 
 entries:
+  - name: projection_committed
+    kind: function.lua
+    meta:
+      type: projection.worker
+      comment: Publishes catalog public metadata after the projection commits.
+    source: file://public_meta.lua
+    method: after_commit
+    modules: [funcs]
+    imports: &public_meta_imports
+      catalog_repo: kickside.pim.persist:catalog_repo
+      component: kickside.component:component
+      database: kickside.pim.persist:db
+      jobs: kickside.core.jobs:jobs
+      narrow: kickside.pim.domain:narrow
+      persist_types: kickside.pim.persist:types
+      proposal_repo: kickside.pim.persist:proposal_repo
+      types: kickside.pim:types
+
+  - name: publish_meta
+    kind: function.lua
+    meta:
+      private: true
+      comment: Writes catalog counts and rebuild state to public component metadata.
+    source: file://public_meta.lua
+    method: publish
+    modules: [funcs]
+    security:
+      policies: [kickside.pim.security:catalog_public_meta]
+    imports: *public_meta_imports
+
   - name: delete_func
     kind: function.lua
     meta:

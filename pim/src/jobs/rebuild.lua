@@ -112,7 +112,7 @@ function M.batch(input: BatchInput): (job_types.BatchResult?, error?)
     local progress, berr = rewrite(input.catalog_id)
     if berr or not progress then return nil, berr end
     if progress.done or progress.published then
-        local _, merr = funcs.call("kickside.pim.persist:publish_meta", { thread_id = input.catalog_id,projection_only=true })
+        local _, merr = funcs.call("kickside.pim.binding:publish_meta", { thread_id = input.catalog_id,projection_only=true })
         if merr then return nil, merr end
     end
     return { done = progress.done }, nil

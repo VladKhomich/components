@@ -116,7 +116,7 @@ local function define()
 
     test.describe("public meta", function()
         test.it("reports nothing published for a thread without a catalog", function()
-            for _, fn in ipairs({ "kickside.pim.persist:publish_meta", "kickside.pim.persist:projection_committed" }) do
+            for _, fn in ipairs({ "kickside.pim.binding:publish_meta", "kickside.pim.binding:projection_committed" }) do
                 local out, err = funcs.call(fn, { thread_id = uuid.v4() })
                 test.is_nil(err, fn)
                 test.eq(out.published, false, fn)
@@ -222,7 +222,7 @@ local function define()
             end
             test.is_true(parked, json.encode(observed))
             test.is_true(h.call("query", {}).rebuilding)
-            local published, perr = h.executor:call("kickside.pim.persist:publish_meta", { thread_id = h.id })
+            local published, perr = h.executor:call("kickside.pim.binding:publish_meta", { thread_id = h.id })
             test.is_nil(perr, tostring(perr))
             test.is_true(published.published)
             local meta, merr = h.call("component_meta", {})
