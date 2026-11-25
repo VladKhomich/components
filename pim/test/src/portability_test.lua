@@ -55,7 +55,8 @@ local function define()
             local target=fixture.catalog({bare=true})
             local args={storage_id="app:exports",path=path}
             local stopped=assert(target.call("portable",{method="import_into",args=args}))
-            assert(storage:writefile(file,saved))
+            -- Publish the repaired chunk atomically for the running job.
+            assert(storage:writefile(file, saved, { atomic = true }))
             test.is_false(stopped.success)
             test.eq(stopped.kind, errors.INVALID, json.encode(stopped))
             test.eq(stopped.details.code, "invalid_request")
