@@ -1,0 +1,31 @@
+-- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local types = require("types")
+local config = require("config")
+local env = require("env")
+local funcs = require("funcs")
+local security = require("security")
+
+local M = {}
+
+function M.driver(): (types.DriverSelection?, error?)
+    local selection, err = funcs.call("kickside.mail.read:driver_selection")
+    return selection :: types.DriverSelection?, err
+end
+
+function M.mail(): (types.Settings?, error?)
+    local values, err = config.settings("kickside.mail")
+    return values :: types.Settings?, err
+end
+
+function M.appearance(): (types.Appearance?, error?)
+    local values, err = config.settings("kickside.ui")
+    if err then return nil, err end
+    local url, url_err = env.get("PUBLIC_API_URL")
+    if url_err and url_err:kind() ~= errors.NOT_FOUND then return nil, url_err end
+    local actor, actor_err = security.actor()
+    if actor_err then return nil, actor_err end
+    local meta = actor and actor:meta()
+    return {title = values.title, url = url, sender_name = meta and meta.full_name}, nil
+end
+
+return M
