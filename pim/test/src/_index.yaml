@@ -120,14 +120,14 @@ entries:
     meta: { type: test, suite: kickside_pim, comment: Declaration compile, ids, ownership, layout and resolution. }
     source: file://schema_test.lua
     method: run
-    modules: [json]
+    modules: [json, registry]
     imports:
       types: kickside.pim:types
       schema_fixture: app:schema_fixture
       test: wippy.test:test
-      schema: kickside.pim.schema:compile
-      changes: kickside.pim.schema:classify
-      declaration: kickside.pim.schema:merge
+      schema: kickside.pim.domain:compile
+      changes: kickside.pim.domain:classify
+      declaration: kickside.pim.domain:merge
 
   - name: catalog_test
     kind: function.lua
@@ -533,7 +533,7 @@ entries:
     modules: [json]
     imports:
       catalog_fixture: app:catalog_fixture
-      changes: kickside.pim.schema:classify
+      changes: kickside.pim.domain:classify
       test: wippy.test:test
       fixture: app:fixture
       store: kickside.pim.persist:store
@@ -1366,8 +1366,8 @@ entries:
       clock: kickside.pim.persist:clock
       bulk: kickside.pim.persist:bulk
       shape: kickside.pim.domain:shape
-      declaration: kickside.pim.schema:merge
-      changes: kickside.pim.schema:classify
+      declaration: kickside.pim.domain:merge
+      changes: kickside.pim.domain:classify
       threads: kickside.pim.command:threads
       types: kickside.pim:types
 
@@ -1378,8 +1378,8 @@ entries:
     method: run
     imports:
       test: wippy.test:test
-      declaration: kickside.pim.schema:merge
-      changes: kickside.pim.schema:classify
+      declaration: kickside.pim.domain:merge
+      changes: kickside.pim.domain:classify
       types: kickside.pim:types
 
   - name: change_rows_test
@@ -2000,7 +2000,7 @@ entries:
       test: wippy.test:test
       fixture: app:fixture
       store: kickside.pim.persist:store
-      schema: kickside.pim.schema:compile
+      schema: kickside.pim.domain:compile
       seams: kickside.pim.extensions:seams
       materializer: kickside.pim.persist:materializer
       types: kickside.pim:types
@@ -2039,7 +2039,7 @@ entries:
     method: run
     imports:
       test: wippy.test:test
-      schema: kickside.pim.schema:compile
+      schema: kickside.pim.domain:compile
       types: kickside.pim:types
 
 
@@ -2180,10 +2180,10 @@ entries:
       schema_fixture: app:schema_fixture
       policy: kickside.pim.domain:policy
       test: wippy.test:test
-      schema: kickside.pim.schema:compile
-      changes: kickside.pim.schema:classify
+      schema: kickside.pim.domain:compile
+      changes: kickside.pim.domain:classify
       resolve: kickside.pim.domain:resolve
-      declaration: kickside.pim.schema:merge
+      declaration: kickside.pim.domain:merge
 
   - name: type_value_fixture
     kind: library.lua

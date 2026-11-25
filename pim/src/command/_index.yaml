@@ -86,7 +86,7 @@ entries:
       types: kickside.pim:types
       consts: kickside.pim.domain:consts
       store: kickside.pim.persist:store
-      schema: kickside.pim.schema:compile
+      schema: kickside.pim.domain:compile
       values: kickside.pim.domain:values
       item_state: kickside.pim.command:item_state
 
@@ -134,9 +134,9 @@ entries:
       seams: kickside.pim.extensions:seams
       store: kickside.pim.persist:store
       terms: kickside.pim.command:terms
-      schema: kickside.pim.schema:compile
-      declaration: kickside.pim.schema:merge
-      changes: kickside.pim.schema:classify
+      schema: kickside.pim.domain:compile
+      declaration: kickside.pim.domain:merge
+      changes: kickside.pim.domain:classify
       values: kickside.pim.domain:values
 
   - name: releases

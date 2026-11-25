@@ -497,6 +497,16 @@ type ProjectionInput = { thread_id: string, range: ProjectionRange, events: { Ra
 type TypeFunctions = { normalize: string?, validate: string? }
 -- Type metadata a kickside.pim.type registry entry declares.
 type TypeMeta = { type: string, form: string, indexes: { string }?, target: string?, config_schema: JsonObject?, functions: TypeFunctions? }
+type CheckDigestLookup = (string) -> (string?, error?)
+type ScopeLookup = (string) -> (boolean, error?)
+type PluginLookup = (string) -> error?
+type Lookups = {
+    type_of: (string) -> (TypeMeta?, error?),
+    check_digest: CheckDigestLookup?,
+    scope: ScopeLookup?,
+    plugin: PluginLookup?,
+    link_kind: ((string) -> (boolean, error?))?,
+}
 -- Normalized is one answer of a normalize function: the refined value or why the
 -- value is refused.
 type Normalized = { value: unknown?, error: string? }
@@ -531,6 +541,7 @@ return {
         SchemaChange = SchemaChange, ContextValues = ContextValues, Snapshot = Snapshot,
     CheckProduct = CheckProduct, CheckInput = CheckInput, CheckResult = CheckResult, FindingDetail = FindingDetail, Finding = Finding,
     CodedFinding = CodedFinding, ExtensionFinding = ExtensionFinding,
+    Lookups = Lookups, CheckDigestLookup = CheckDigestLookup, ScopeLookup = ScopeLookup, PluginLookup = PluginLookup,
     Outcome = Outcome, OutcomeStatus = OutcomeStatus, ColumnValue = ColumnValue, ProductRef = ProductRef,
     ValueEntry = ValueEntry, CreateSpec = CreateSpec, TermRef = TermRef, ExpectVersion = ExpectVersion,
     ApplyItem = ApplyItem, Idempotency = Idempotency, ApplyRequest = ApplyRequest, ApplyResult = ApplyResult,

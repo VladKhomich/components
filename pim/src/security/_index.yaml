@@ -279,12 +279,12 @@ entries:
         - kickside.pim.persist:cleanup_rows
         - kickside.pim.persist:schema_cleanup
         - kickside.pim.persist:release_jobs
-        - kickside.pim.schema:compile
-        - kickside.pim.schema:merge
+        - kickside.pim.domain:compile
+        - kickside.pim.domain:merge
         - kickside.pim.domain:declaration_shape
-        - kickside.pim.schema:classify
-        - kickside.pim.schema:sections
-        - kickside.pim.schema:contexts
+        - kickside.pim.domain:classify
+        - kickside.pim.domain:sections
+        - kickside.pim.domain:contexts
         - kickside.pim.jobs:budget
         - kickside.pim.extensions:plugin_attachments
         - kickside.pim.extensions:plugin_projections

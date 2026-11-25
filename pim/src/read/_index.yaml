@@ -35,7 +35,7 @@ entries:
       scopes: kickside.pim.extensions:scopes
       seams: kickside.pim.extensions:seams
       links: kickside.pim.extensions:links
-      schema: kickside.pim.schema:compile
+      schema: kickside.pim.domain:compile
       resolve: kickside.pim.domain:resolve
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types

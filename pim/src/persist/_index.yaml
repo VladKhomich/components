@@ -28,7 +28,7 @@ entries:
       error_envelope: kickside.contract:error_envelope
       persisted_json: kickside.contract:persisted_json
       narrow: kickside.pim.domain:narrow
-      schema: kickside.pim.schema:compile
+      schema: kickside.pim.domain:compile
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types
       bulk: kickside.pim.persist:bulk
@@ -139,7 +139,7 @@ entries:
       consts: kickside.pim.domain:consts
       values: kickside.pim.domain:values
       layout: kickside.pim.persist:layout
-      sections: kickside.pim.schema:sections
+      sections: kickside.pim.domain:sections
       store: kickside.pim.persist:store
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types

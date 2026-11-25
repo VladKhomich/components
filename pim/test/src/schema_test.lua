@@ -3,6 +3,7 @@ local test = require("test")
 local schema = require("schema")
 local changes = require("changes")
 local json = require("json")
+local registry = require("registry")
 local declaration = require("declaration")
 
 local schema_fixture = require("schema_fixture")
@@ -11,6 +12,16 @@ local DECL, type_of = schema_fixture.declaration, schema_fixture.type_of
 
 local function define()
     test.describe("schema compile", function()
+        test.it("registers schema libraries in the domain namespace", function()
+            for _, name in ipairs({ "compile", "merge", "classify", "sections", "contexts", "declaration_shape" }) do
+                local id = "kickside.pim.domain:" .. name
+                local entry = assert(registry.get(id))
+                test.eq(entry.kind, "library.lua")
+                test.is_nil((registry.get("kickside.pim.schema:" .. name)))
+            end
+            test.is_nil((registry.get("kickside.pim.schema:types")))
+        end)
+
         test.it("merges explicit plugin membership and removes only named members", function()
             local first: types.Declaration = { plugins = { { use = "app:one" }, { use = "app:two" } } }
             test.is_nil(declaration.check_shape(first))

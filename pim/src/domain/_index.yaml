@@ -30,7 +30,7 @@ entries:
     source: file://resolve.lua
     imports:
       types: kickside.pim:types
-      schema: kickside.pim.schema:compile
+      schema: kickside.pim.domain:compile
 
   - name: evaluate
     kind: library.lua
@@ -123,3 +123,64 @@ entries:
     modules: [json]
     imports:
       types: kickside.pim:types
+
+  - name: compile
+    kind: library.lua
+    meta:
+      comment: Schema declaration compiler, context keys and change classification.
+    source: file://compile.lua
+    modules: [hash]
+    imports:
+      references: kickside.pim.domain:references
+      failure: kickside.pim.domain:failure
+      shape: kickside.pim.domain:shape
+      consts: kickside.pim.domain:consts
+      values: kickside.pim.domain:values
+      policy: kickside.pim.domain:policy
+      sections: kickside.pim.domain:sections
+      contexts: kickside.pim.domain:contexts
+      types: kickside.pim:types
+
+  - name: merge
+    kind: library.lua
+    meta:
+      comment: Declaration merge - named entries replace, omitted entries stay, remove destroys.
+    source: file://merge.lua
+    imports:
+      failure: kickside.pim.domain:failure
+      shape: kickside.pim.domain:shape
+      declaration_shape: kickside.pim.domain:declaration_shape
+      policy: kickside.pim.domain:policy
+      values: kickside.pim.domain:values
+      types: kickside.pim:types
+
+  - name: classify
+    kind: library.lua
+    meta:
+      comment: Schema change classification against catalog usage.
+    source: file://classify.lua
+    imports:
+      sections: kickside.pim.domain:sections
+      values: kickside.pim.domain:values
+      types: kickside.pim:types
+
+  - name: sections
+    kind: library.lua
+    meta:
+      comment: Schema sections that compile on their own - sources, channels, layout, scopes and plugins.
+    source: file://sections.lua
+    modules: [hash]
+    imports:
+      consts: kickside.pim.domain:consts
+      values: kickside.pim.domain:values
+      failure: kickside.pim.domain:failure
+      types: kickside.pim:types
+
+  - name: contexts
+    kind: library.lua
+    meta: { comment: Context validation and bounded dimension expansion. }
+    source: file://contexts.lua
+    imports:
+      consts: kickside.pim.domain:consts
+      types: kickside.pim:types
+      failure: kickside.pim.domain:failure
