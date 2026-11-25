@@ -5,6 +5,7 @@ local uuid = require("uuid")
 local asset_rows = require("asset_rows")
 local store = require("store")
 local types = require("types")
+local persist_types = require("persist_types")
 
 type Request = { catalog_id: string, ids: {string} }
 type Info = { filename: string, content_type: string, size: integer, checksum: string?,
@@ -20,7 +21,7 @@ function M.describe(request: Request): ({targets: {[string]: types.LinkTarget}}?
     local actor, scope = security.actor(), security.scope()
     for _, id in ipairs(request.ids) do
         if uuid.validate(id) then
-            local active, aerr = store.with_db(function(db: types.Executor)
+            local active, aerr = store.with_db(function(db: persist_types.Executor)
                 return asset_rows.active(db, request.catalog_id, id)
             end)
             if aerr then return nil, aerr end

@@ -5,6 +5,7 @@ local plugins = require("plugins")
 local attachments = require("attachments")
 local store = require("store")
 local types = require("types")
+local persist_types = require("persist_types")
 local component = require("component")
 local jobs = require("jobs")
 local values = require("values")
@@ -17,7 +18,7 @@ local PREFIX = "kickside.pim.plugin:"
 type Definition = { id: string, kind: string, projection_key: string, body: unknown }
 type Page = { projections: { Definition }, projections_has_more: boolean, projections_cursor: string? }
 
-local function enqueue(tx: types.Executor, dialect: string, catalog_id: string): (string?, error?)
+local function enqueue(tx: persist_types.Executor, dialect: string, catalog_id: string): (string?, error?)
     local job, err = jobs.enqueue_tx(tx :: sql.Transaction, dialect, { namespace = "pim", scope = "plugins", key = catalog_id,
         owner_locator = { kind = "component", id = catalog_id }, slot = true, demand = true,
         job_type = "kickside.pim.jobs:plugins", immutable_payload = { catalog_id = catalog_id } })
@@ -153,7 +154,7 @@ function M.batch(input: { catalog_id: string }): ({ done: boolean, reconcile: bo
             if retryable then retry_error=retry_error or err; pending=true end
             lifecycle = { state = retryable and "pending" or "failed", error = plugins.lifecycle_error(err) }
         end
-        local _, serr = store.transaction("plugin lifecycle", function(tx: types.Executor, dialect: string): (boolean?, error?)
+        local _, serr = store.transaction("plugin lifecycle", function(tx: persist_types.Executor, dialect: string): (boolean?, error?)
             local current, rerr = store.catalog(tx, input.catalog_id, dialect)
             if rerr or not current then return nil, rerr end
             local state = current.plugin_state[id]
@@ -175,7 +176,7 @@ function M.batch(input: { catalog_id: string }): ({ done: boolean, reconcile: bo
     end
     local after=#ids>20 and ids[20] or ""
     if after~=(catalog.plugin_after or "") then
-        local _,aerr=store.transaction("plugin scan position",function(tx: types.Executor,_dialect: string): (boolean?,error?)
+        local _,aerr=store.transaction("plugin scan position",function(tx: persist_types.Executor,_dialect: string): (boolean?,error?)
             local _,err=tx:execute("UPDATE kickside_pim_catalog SET plugin_after=$1 WHERE catalog_id=$2 AND plugin_after<>$1",{after,input.catalog_id})
             if err then return nil,err end
             return true,nil
@@ -190,7 +191,7 @@ end
 function M.run(input: { catalog_id: string }): (boolean?, error?)
     local _, aerr = component.validate_access(input.catalog_id, component.ACCESS.WRITE)
     if aerr then return nil, aerr end
-    local job_id, err = store.transaction("plugin demand", function(tx: types.Executor, dialect: string): (string?, error?)
+    local job_id, err = store.transaction("plugin demand", function(tx: persist_types.Executor, dialect: string): (string?, error?)
         local catalog, cerr = store.catalog(tx, input.catalog_id, dialect)
         if cerr or not catalog then return nil, cerr end
         local before=values.canonical(catalog.plugin_state)

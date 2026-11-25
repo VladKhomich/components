@@ -17,6 +17,7 @@ local pio = require("portable_io")
 local input=require("input")
 local term_line=require("term_line")
 local types = require("types")
+local persist_types = require("persist_types")
 local references = require("references")
 local portable_result = require("portable_result")
 local failure = require("failure")
@@ -60,7 +61,7 @@ function M.handler(args: types.PortableArgs): types.PortableResult
     local path = args.path
     local storage, ferr = fs.get(args.storage_id)
     if ferr or not storage then return fail(errors.wrap(ferr, "storage")) end
-    local result, _, snapshot_err = store.snapshot(catalog_id, function(db: types.Executor, catalog: types.Catalog, _dialect: string): (types.PortableResult?, error?)
+    local result, _, snapshot_err = store.snapshot(catalog_id, function(db: persist_types.Executor, catalog: types.Catalog, _dialect: string): (types.PortableResult?, error?)
     local declaration, derr = store.declaration(db, catalog_id, catalog.generation)
     if derr then return nil, errors.wrap(derr, "declaration") end
     if not declaration then return nil, failure.corrupt("catalog generation is missing") end
@@ -133,7 +134,7 @@ function M.handler(args: types.PortableArgs): types.PortableResult
         if qerr then return nil, qerr end
         if not page or #page == 0 then break end
         for _, raw in ipairs(page) do
-            local r: types.Row = raw
+            local r: persist_types.Row = raw
             local decoded, derr2 = store.decode_row(r, { product_id = "text", sku = "text", family = "text", level = "int", status = "text", document = "json" })
             if derr2 or not decoded then return nil, derr2 end
             r = decoded

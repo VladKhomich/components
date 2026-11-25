@@ -14,6 +14,7 @@ local json=require("json")
 local hash=require("hash")
 local clock=require("clock")
 local types=require("types")
+local persist_types = require("persist_types")
 local import_types=require("import_types")
 local sql=require("sql")
 local component=require("component")
@@ -24,7 +25,7 @@ local M={}
 local function invalid(message:string,code:string): error
     return errors.new({kind=errors.INVALID,retryable=false,message=message,details={code=code}})
 end
-function M.get(tx:types.Executor,catalog_id:string,lock:string?): (import_types.Work?,error?)
+function M.get(tx:persist_types.Executor,catalog_id:string,lock:string?): (import_types.Work?,error?)
     local rows,err=tx:query("SELECT * FROM kickside_pim_import_work WHERE catalog_id=$1"..(lock=="postgres" and " FOR UPDATE" or ""),{catalog_id})
     if err or not rows or not rows[1] then return nil,err :: error? end
     local row,derr=store.decode_row(rows[1],{catalog_id="text",request_id="text",storage_id="text",path="text",identity="json",position="json",batch="json?",job_id="text",done="int"})
@@ -49,7 +50,7 @@ function M.start(catalog_id:string,storage_id:string,path:string,declaration:typ
     local identity,ierr=execution_identity.capture()
     if ierr or not identity then return nil,ierr :: error? end
     local request_id=tostring(hash.sha256(catalog_id.."\0"..storage_id.."\0"..path))
-    return store.transaction("import admission",function(tx:types.Executor,dialect:string): (import_types.Work?,error?)
+    return store.transaction("import admission",function(tx:persist_types.Executor,dialect:string): (import_types.Work?,error?)
         local fence_err=component.fence(tx,catalog_id,database_id)
         if fence_err then return nil,fence_err end
         local prior,perr=M.get(tx,catalog_id,dialect)
@@ -233,7 +234,7 @@ function M.batch(catalog_id:string): (boolean?,error?)
     if not work.batch then
         local built,berr=prepare(work)
         if berr or not built then return nil,berr end
-        local current,ferr=store.transaction("freeze import command",function(tx:types.Executor,dialect:string): (import_types.Work?,error?)
+        local current,ferr=store.transaction("freeze import command",function(tx:persist_types.Executor,dialect:string): (import_types.Work?,error?)
             local current,cerr=M.get(tx,catalog_id,dialect)
             if cerr or not current then return nil,cerr end
             if not current.batch and values.equal(current.position,work.position) then
@@ -266,7 +267,7 @@ function M.batch(catalog_id:string): (boolean?,error?)
         end
         outcomes=out.outcomes
     end
-    local _,aerr=store.transaction("advance import command",function(tx:types.Executor,dialect:string): (boolean?,error?)
+    local _,aerr=store.transaction("advance import command",function(tx:persist_types.Executor,dialect:string): (boolean?,error?)
         local current,cerr=M.get(tx,catalog_id,dialect)
         if cerr or not current then return nil,cerr end
         if not values.equal(current.batch,frozen) then return true,nil end

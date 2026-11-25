@@ -6,14 +6,15 @@ entries:
     kind: library.lua
     source: file://lifecycle_audit_fixture.lua
     modules: [json]
-    imports: {types: 'kickside.pim:types', store: 'kickside.pim.persist:store', plugins: 'kickside.pim.extensions:plugins'}
+    imports: {types: 'kickside.pim:types', persist_types: 'kickside.pim.persist:types', store: 'kickside.pim.persist:store', plugins: 'kickside.pim.extensions:plugins'}
   - name: lifecycle_audit_probe
     kind: library.lua
     source: file://lifecycle_audit_probe.lua
     modules: [json, sql]
     imports:
       types: kickside.pim:types
-      consts: kickside.pim:consts
+      persist_types: kickside.pim.persist:types
+      consts: kickside.pim.domain:consts
       values: kickside.pim.domain:values
       component: app:lifecycle_audit_component
       threads: app:lifecycle_audit_threads
@@ -55,7 +56,7 @@ entries:
       threads: app:lifecycle_audit_threads
       plugin_feed: kickside.pim.extensions:plugin_feed
       values: kickside.pim.domain:values
-      failure: kickside.pim:failure
+      failure: kickside.pim.domain:failure
       types: kickside.pim:types
 
   - name: lifecycle_audit_component
@@ -104,10 +105,9 @@ entries:
     source: file://api_audit_probe.lua
     modules: [json, security]
     imports:
-      consts: kickside.pim:consts
+      types: kickside.pim:types
       http: app:api_audit_fixture
       catalog_client: app:api_audit_client
-      native_failure: kickside.pim:failure
       http_errors: kickside.contract:http_errors
       http_params: kickside.contract:http_params
   - name: audit_http_test
@@ -123,7 +123,7 @@ entries:
     kind: library.lua
     source: file://projection_audit_fixture.lua
     imports:
-      types: kickside.pim:types
+      persist_types: kickside.pim.persist:types
       store: kickside.pim.persist:store
       error_envelope: kickside.contract:error_envelope
   - name: projection_audit_materializer
@@ -141,7 +141,8 @@ entries:
       release_jobs: kickside.pim.persist:release_jobs
       jobs: kickside.core.jobs:jobs
       types: kickside.pim:types
-      consts: kickside.pim:consts
+      persist_types: kickside.pim.persist:types
+      consts: kickside.pim.domain:consts
   - name: audit_cleanup_test
     kind: function.lua
     source: file://audit_cleanup_test.lua
@@ -193,12 +194,12 @@ entries:
     source: file://import_work_probe.lua
     modules: [json, hash, sql]
     imports:
-      term_line: kickside.pim:term_line
+      term_line: kickside.pim.domain:term_line
       input: kickside.pim.portability:input
       defaults: kickside.pim.settings:defaults
       error_envelope: kickside.contract:error_envelope
       fs: app:import_storage_fixture
-      failure: kickside.pim:failure
+      failure: kickside.pim.domain:failure
       component: kickside.component:component
       store: kickside.pim.persist:store
       writer: kickside.pim.command:writer
@@ -206,8 +207,9 @@ entries:
       execution_identity: kickside.execution:execution_identity
       values: kickside.pim.domain:values
       references: kickside.pim.domain:references
-      clock: kickside.pim:clock
+      clock: kickside.pim.persist:clock
       types: kickside.pim:types
+      persist_types: kickside.pim.persist:types
       import_types: kickside.pim.portability:types
 
   - name: import_storage_fixture
@@ -234,7 +236,7 @@ entries:
       store: kickside.pim.persist:store
       pipeline: kickside.pim.command:pipeline
       receipts: kickside.pim.persist:receipts
-      clock: kickside.pim:clock
+      clock: kickside.pim.persist:clock
       layout: kickside.pim.persist:layout
   - name: r3_creation_store
     kind: library.lua
@@ -245,10 +247,10 @@ entries:
     source: file://r3_creations.lua
     modules: [uuid, sql]
     imports:
-      clock: kickside.pim:clock
+      clock: kickside.pim.persist:clock
       component: kickside.component:component
       store: app:r3_creation_store
-      types: kickside.pim:types
+      persist_types: kickside.pim.persist:types
       values: kickside.pim.domain:values
   - name: r3_attachments
     kind: library.lua
@@ -281,17 +283,18 @@ entries:
     source: file://r3_create.lua
     modules: [hash, security, json]
     imports:
-      failure: kickside.pim:failure
+      failure: kickside.pim.domain:failure
       component: kickside.component:component
-      consts: kickside.pim:consts
+      consts: kickside.pim.domain:consts
       envelope: kickside.component:envelope
       component_types: kickside.component:types
       threads: app:r3_creation_threads
       writer: kickside.pim.command:writer
       store: kickside.pim.persist:store
-      trim_text: kickside.pim:text
+      trim_text: kickside.pim.domain:text
       values: kickside.pim.domain:values
       types: kickside.pim:types
+      persist_types: kickside.pim.persist:types
       creations: app:r3_creations
       ui_app: kickside.pim.command:ui_app
 
@@ -312,19 +315,20 @@ entries:
       creations: kickside.pim.persist:creations
       archive_rows: kickside.pim.persist:archive_rows
       references: kickside.pim.domain:references
-      failure: kickside.pim:failure
+      failure: kickside.pim.domain:failure
       cleanup_rows: kickside.pim.persist:cleanup_rows
       error_envelope: kickside.contract:error_envelope
       cleanup: app:r3_retention_cleanup
       history: kickside.pim.persist:history
-      clock: kickside.pim:clock
-      consts: kickside.pim:consts
+      clock: kickside.pim.persist:clock
+      consts: kickside.pim.domain:consts
       store: kickside.pim.persist:store
       retention_rows: app:r3_retention_rows
       threads: kickside.pim.command:threads
       policy: kickside.pim.domain:policy
       defaults: kickside.pim.settings:defaults
       types: kickside.pim:types
+      persist_types: kickside.pim.persist:types
 
   - name: r3_retention_cleanup
     kind: library.lua
@@ -343,4 +347,4 @@ entries:
       creations: kickside.pim.persist:creations
       receipts: kickside.pim.persist:receipts
       cleanup_rows: kickside.pim.persist:cleanup_rows
-      clock: kickside.pim:clock
+      clock: kickside.pim.persist:clock

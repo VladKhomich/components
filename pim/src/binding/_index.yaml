@@ -16,7 +16,7 @@ entries:
     imports:
       store: kickside.pim.persist:store
       cleanup_rows: kickside.pim.persist:cleanup_rows
-      types: kickside.pim:types
+      persist_types: kickside.pim.persist:types
       access: kickside.pim.binding:access
       retention_rows: kickside.pim.persist:retention_rows
       cleanup: kickside.pim.retention:cleanup
@@ -137,9 +137,20 @@ entries:
     source: file://access.lua
     modules: [security]
     imports:
-      failure: kickside.pim:failure
+      failure: kickside.pim.domain:failure
       component: kickside.component:component
       execution_identity: kickside.execution:execution_identity
+
+  - name: requests
+    kind: library.lua
+    meta:
+      comment: Parses catalog requests against their contract method's input schema before the method acts.
+    source: file://requests.lua
+    modules: [contract, json, registry]
+    imports:
+      trim_text: kickside.pim.domain:text
+      shape: kickside.pim.domain:shape
+      types: kickside.pim:types
 
   - name: adopt_asset
     kind: function.lua
@@ -156,7 +167,7 @@ entries:
       feeds: kickside.pim.read:feeds
       release_reads: kickside.pim.read:releases
       wait: kickside.pim.read:wait
-      requests: kickside.pim:requests
+      requests: kickside.pim.binding:requests
       plugin_feed: kickside.pim.extensions:plugin_feed
       assets: kickside.pim.command:assets
       ui_app: kickside.pim.command:ui_app

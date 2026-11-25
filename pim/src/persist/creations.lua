@@ -2,7 +2,7 @@
 -- A durable token reserves creation before registration; component fields alone prove nothing.
 local store=require("store")
 local values=require("values")
-local types=require("types")
+local persist_types = require("persist_types")
 local uuid=require("uuid")
 local clock=require("clock")
 local component=require("component")
@@ -18,7 +18,7 @@ function M.proves(catalog_id: string, component_id: string, request: unknown, to
     return rows~=nil and rows[1]~=nil and rows[1].request==values.canonical(request) and type(token)=="string" and rows[1].token==token,nil
 end
 function M.prepare(catalog_id: string,component_id: string,request: unknown): (string?,error?)
-    return store.transaction("prepare component provenance",function(tx: types.Executor,_dialect: string): (string?,error?)
+    return store.transaction("prepare component provenance",function(tx: persist_types.Executor,_dialect: string): (string?,error?)
         local token=M.token()
         local _,ierr=tx:execute("INSERT INTO kickside_pim_creation(catalog_id,component_id,request,token,reserved_at) VALUES($1,$2,$3,$4,$5) ON CONFLICT(component_id) DO UPDATE SET reserved_at=excluded.reserved_at WHERE kickside_pim_creation.reserved_at IS NOT NULL",{catalog_id,component_id,values.canonical(request),token,clock.now()})
         if ierr then return nil,ierr end
@@ -34,7 +34,7 @@ end
 -- An accepted PIM removal ends this instance's ownership. External repair
 -- deletion does not call this path and keeps its record for replacement checks.
 function M.forget(component_id: string): error?
-    local _,err=store.transaction("retire component provenance",function(tx:types.Executor,_dialect:string): (boolean?,error?)
+    local _,err=store.transaction("retire component provenance",function(tx:persist_types.Executor,_dialect:string): (boolean?,error?)
         local _,derr=tx:execute("DELETE FROM kickside_pim_creation WHERE component_id=$1",{component_id})
         if derr then return nil,derr end
         return true,nil
@@ -44,7 +44,7 @@ end
 -- Confirmation never replaces the token; a registered but interrupted request
 -- remains recoverable even if confirmation itself fails.
 function M.confirm(component_id:string): error?
-    local _,err=store.transaction("confirm component provenance",function(tx:types.Executor,_dialect:string): (boolean?,error?)
+    local _,err=store.transaction("confirm component provenance",function(tx:persist_types.Executor,_dialect:string): (boolean?,error?)
         local _,uerr=tx:execute("UPDATE kickside_pim_creation SET reserved_at=NULL WHERE component_id=$1 AND reserved_at IS NOT NULL",{component_id})
         return uerr==nil,uerr
     end)
@@ -54,7 +54,7 @@ end
 -- Only pending reservations age; one bounded component lookup reconciles any
 -- successful registration whose caller stopped before confirmation.
 function M.reclaim(limit:integer,days:integer): (integer?,boolean?,integer?,error?)
-    local candidates,err=store.with_db(function(db:types.Executor): ({types.Row}?,error?)
+    local candidates,err=store.with_db(function(db:persist_types.Executor): ({persist_types.Row}?,error?)
         return db:query("SELECT component_id,token FROM kickside_pim_creation WHERE reserved_at IS NOT NULL AND reserved_at<$1 ORDER BY reserved_at,component_id LIMIT $2",{clock.ago(days),limit})
     end)
     if err or not candidates then return nil,nil,nil,err end
@@ -66,7 +66,7 @@ function M.reclaim(limit:integer,days:integer): (integer?,boolean?,integer?,erro
         if cerr then return nil,nil,nil,cerr end
         for _,row in ipairs(components or {}) do present[row.component_id]=true end
     end
-    local removed,derr=store.transaction("expire creation reservations",function(tx:types.Executor,dialect:string): (integer?,error?)
+    local removed,derr=store.transaction("expire creation reservations",function(tx:persist_types.Executor,dialect:string): (integer?,error?)
         local n=0
         for _,row in ipairs(candidates) do
             -- Lock/recheck the age so a reconciliation cannot delete a confirmed row.

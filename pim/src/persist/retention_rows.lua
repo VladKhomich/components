@@ -6,13 +6,14 @@ local sql = require("sql")
 local time = require("time")
 local clock = require("clock")
 local types = require("types")
+local persist_types = require("persist_types")
 
 local json=require("json")
 local M = {}
 
 
 -- trashed pages expired trash in stable product order.
-function M.trashed(db: types.Executor, catalog_id: string, before: string, limit: integer, after: string?): ({ types.Row }?, error?)
+function M.trashed(db: persist_types.Executor, catalog_id: string, before: string, limit: integer, after: string?): ({ persist_types.Row }?, error?)
     local cursor: {at: string,id: string}={at="",id=""}
     if after and after~="" then
         local parsed,jerr=json.decode(after)
@@ -30,7 +31,7 @@ end
 -- retry addresses until the owner retires all three Core subjects outside SQL.
 type Tombstone = {product_id: string, updated_seq: integer}
 M.Tombstone = Tombstone
-function M.tombstones(tx: types.Executor, catalog_id: string, before: string, limit: integer): ({Tombstone}?, error?)
+function M.tombstones(tx: persist_types.Executor, catalog_id: string, before: string, limit: integer): ({Tombstone}?, error?)
     local rows, err = tx:query([[SELECT product_id, updated_seq FROM kickside_pim_product WHERE catalog_id = $1 AND state <> 'live' AND state = $2
         AND state_at < $3 ORDER BY state_at, product_id LIMIT $4]], { catalog_id, "purged", before, limit })
     if err then return nil, errors.wrap(err, "tombstone scan failed") end
@@ -44,7 +45,7 @@ function M.tombstones(tx: types.Executor, catalog_id: string, before: string, li
 end
 
 -- Delete only the exact permanently purged page whose Core retirement succeeded.
-function M.prune_tombstones(tx: types.Executor, catalog_id: string, tombs: {Tombstone}, floor_seq: integer): (integer?, error?)
+function M.prune_tombstones(tx: persist_types.Executor, catalog_id: string, tombs: {Tombstone}, floor_seq: integer): (integer?, error?)
     local floor = floor_seq
     for _, row in ipairs(tombs) do
         local _, err = tx:execute("DELETE FROM kickside_pim_product WHERE catalog_id=$1 AND product_id=$2 AND state='purged' AND updated_seq=$3", {catalog_id, row.product_id, row.updated_seq})
@@ -60,7 +61,7 @@ end
 
 -- The owner holds the catalog lock. A reader's snapshot sees both the
 -- withdrawals and their expiry floor before or after this transaction.
-function M.prune_publications(tx: types.Executor, catalog_id: string, before: string, limit: integer): (integer?, error?)
+function M.prune_publications(tx: persist_types.Executor, catalog_id: string, before: string, limit: integer): (integer?, error?)
     local rows, err = tx:query([[SELECT channel, product_id, seq FROM kickside_pim_publication
         WHERE catalog_id = $1 AND state <> 'published' AND updated_at < $2
         ORDER BY updated_at, channel, product_id LIMIT $3]], { catalog_id, before, limit })
@@ -79,7 +80,7 @@ function M.prune_publications(tx: types.Executor, catalog_id: string, before: st
     return #rows, nil
 end
 
-function M.orphan_receipts(tx:types.Executor,limit:integer): (integer?,boolean?,error?)
+function M.orphan_receipts(tx:persist_types.Executor,limit:integer): (integer?,boolean?,error?)
     -- All expired receipts are eligible, regardless of catalog existence.
     local rows,err=tx:query("SELECT catalog_id,marker FROM kickside_pim_receipt WHERE expires_at<$1 ORDER BY expires_at,catalog_id,marker LIMIT $2",{clock.now(),limit})
     if err then return nil,nil,err end
@@ -89,7 +90,7 @@ function M.orphan_receipts(tx:types.Executor,limit:integer): (integer?,boolean?,
     end
     return #(rows or {}),#(rows or {})==limit,nil
 end
-function M.global_deadline(db:types.Executor,pending_days:integer): (integer?,error?)
+function M.global_deadline(db:persist_types.Executor,pending_days:integer): (integer?,error?)
     local earliest:integer?=nil
     for _,class in ipairs({{name="kickside_pim_creation",column="reserved_at",days=pending_days},{name="kickside_pim_receipt",column="expires_at",days=0}}) do
         local rows,err=db:query("SELECT "..class.column.." AS at FROM "..class.name.." WHERE "..class.column..">=$1 ORDER BY "..class.column.." LIMIT 1",{clock.ago(class.days)})
@@ -107,7 +108,7 @@ end
 type Position = { catalog_id: string, inclusive: integer, product_after: string, deadline_ms: integer?, pending: integer?, cleanup_turn: integer? }
 M.Position = Position
 
-function M.position(db: types.Executor): (Position?, error?)
+function M.position(db: persist_types.Executor): (Position?, error?)
     local rows, err = db:query("SELECT catalog_id, inclusive, product_after, deadline_ms, pending, cleanup_turn FROM kickside_pim_retention WHERE owner_id = 'pim'", {})
     if err then return nil, failure.coded(err, "retention_position_read") end
     if not rows or not rows[1] then
@@ -119,7 +120,7 @@ function M.position(db: types.Executor): (Position?, error?)
         deadline_ms = tonumber(row.deadline_ms) :: integer?, pending = tonumber(row.pending) :: integer?, cleanup_turn = row.cleanup_turn :: integer }, nil
 end
 
-function M.advance(db: types.Executor, position: Position): (boolean?, error?)
+function M.advance(db: persist_types.Executor, position: Position): (boolean?, error?)
     local _, err = db:execute([[INSERT INTO kickside_pim_retention (owner_id, catalog_id, inclusive, product_after,
         deadline_ms, pending, cleanup_turn) VALUES ('pim', $1, $2, $3, $4, $5, $6)
         ON CONFLICT (owner_id) DO UPDATE SET catalog_id = excluded.catalog_id, inclusive = excluded.inclusive,
@@ -144,7 +145,7 @@ local CATALOGS_POSTGRES = [[SELECT page.catalog_id, page.compiled, page.retentio
 local CATALOGS_SQLITE = CATALOGS_POSTGRES:gsub(' COLLATE "C"', '')
 
 -- Take the key page before probing teardown so queued keys can advance the sweep.
-function M.catalogs(db: types.Executor, dialect: string?, position: Position, limit: integer): ({ types.Row }?, error?)
+function M.catalogs(db: persist_types.Executor, dialect: string?, position: Position, limit: integer): ({ persist_types.Row }?, error?)
     local statement = dialect == sql.type.POSTGRES and CATALOGS_POSTGRES or CATALOGS_SQLITE
     local rows, err = db:query(statement, { position.catalog_id, position.inclusive, limit })
     if err then return nil, errors.wrap(err, "catalog scan failed") end
@@ -154,13 +155,13 @@ end
 type Cleanup = { catalog_id: string, cleaned: integer }
 M.Cleanup=Cleanup
 
-function M.enqueue_cleanup(tx: types.Executor, catalog_id: string, cleaned: boolean): error?
+function M.enqueue_cleanup(tx: persist_types.Executor, catalog_id: string, cleaned: boolean): error?
     local _, err = tx:execute([[INSERT INTO kickside_pim_cleanup (catalog_id, cleaned) VALUES ($1, $2)
         ON CONFLICT (catalog_id) DO UPDATE SET cleaned = excluded.cleaned]], { catalog_id, cleaned and 1 or 0 })
     return err
 end
 
-function M.cleanup_page(db: types.Executor,limit: integer): ({Cleanup}?,error?)
+function M.cleanup_page(db: persist_types.Executor,limit: integer): ({Cleanup}?,error?)
     local rows,err=db:query("SELECT catalog_id,cleaned FROM kickside_pim_cleanup ORDER BY attempted_at,catalog_id LIMIT $1",{limit})
     if err then return nil,err end
     local out:{Cleanup}={}
@@ -172,18 +173,18 @@ function M.cleanup_page(db: types.Executor,limit: integer): ({Cleanup}?,error?)
     return out,nil
 end
 
-function M.attempt_cleanup(tx: types.Executor,catalog_id: string): error?
+function M.attempt_cleanup(tx: persist_types.Executor,catalog_id: string): error?
     local _,err=tx:execute("UPDATE kickside_pim_cleanup SET attempted_at=$1 WHERE catalog_id=$2",{clock.deadline(0).at,catalog_id})
     return err
 end
 
-function M.finish_cleanup(tx: types.Executor, catalog_id: string): error?
+function M.finish_cleanup(tx: persist_types.Executor, catalog_id: string): error?
     local _, err = tx:execute("DELETE FROM kickside_pim_cleanup WHERE catalog_id = $1", { catalog_id })
     return err
 end
 
 -- The strict age comparison makes a row eligible in the next timestamp second.
-function M.deadline(db: types.Executor, catalog_id: string, effective: types.Policy): (integer?, error?)
+function M.deadline(db: persist_types.Executor, catalog_id: string, effective: types.Policy): (integer?, error?)
     local earliest: integer? = nil
     local classes = {
         { table = "kickside_pim_import_work",column="completed_at",days=effective.import_days },

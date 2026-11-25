@@ -23,6 +23,7 @@ local values = require("values")
 local defaults = require("defaults")
 local plugins = require("plugins")
 local types = require("types")
+local persist_types = require("persist_types")
 local failure = require("failure")
 
 local clock = require("clock")
@@ -31,7 +32,7 @@ local release_jobs = require("release_jobs")
 local receipts = require("receipts")
 local M = {}
 
-type Build = (types.Executor, types.Catalog, integer, types.Policy) -> (types.Plan?, error?)
+type Build = (persist_types.Executor, types.Catalog, integer, types.Policy) -> (types.Plan?, error?)
 
 local EV = consts.EVENTS
 local invalid = failure.invalid
@@ -55,7 +56,7 @@ local function run(catalog_id: string, idempotency: types.Idempotency?, fingerpr
     build: Build, deadline: clock.Deadline?, source: string?): (types.CommandResult?, error?)
     local base, oerr = defaults.read()
     if oerr or not base then return nil, oerr end
-    local current, rerr = store.with_db(function(db: types.Executor): (types.Catalog?, error?)
+    local current, rerr = store.with_db(function(db: persist_types.Executor): (types.Catalog?, error?)
         return store.catalog(db, catalog_id)
     end)
     if rerr then return nil, rerr end
@@ -71,7 +72,7 @@ local function run(catalog_id: string, idempotency: types.Idempotency?, fingerpr
         receipt_requires_head = source ~= nil,
         receipt = function(marker: string): (types.Receipt?, integer?, error?)
             if source then
-                local catalog, err = store.with_db(function(db: types.Executor) return store.catalog(db, catalog_id) end)
+                local catalog, err = store.with_db(function(db: persist_types.Executor) return store.catalog(db, catalog_id) end)
                 if err then return nil, nil, err end
                 if not catalog then return nil, nil, failure.catalog_not_initialized() end
                 local _, access_err = items.authorize_source(catalog, source, actor)
@@ -87,7 +88,7 @@ local function run(catalog_id: string, idempotency: types.Idempotency?, fingerpr
         end,
         thread = { id = catalog_id, kind = consts.PROJECTION_KIND, source = consts.EXTERNAL_SOURCE },
         build = function(last_seq: integer): (pipeline.Attempt?, error?)
-            local function attempt(db: types.Executor, catalog: types.Catalog?): (pipeline.Attempt?, error?)
+            local function attempt(db: persist_types.Executor, catalog: types.Catalog?): (pipeline.Attempt?, error?)
                 if not catalog then return nil, failure.catalog_not_initialized() end
                 local head=math.max(catalog.applied_seq,last_seq)
                 local plan,berr=build(db,catalog,head,base)
@@ -107,7 +108,7 @@ local function run(catalog_id: string, idempotency: types.Idempotency?, fingerpr
 end
 
 function M.reserve_asset(catalog_id: string, version_id: string, lease: string): (types.CommandResult?, error?)
-    return run(catalog_id, nil, {asset_id = version_id}, nil, function(db: types.Executor): (types.Plan?, error?)
+    return run(catalog_id, nil, {asset_id = version_id}, nil, function(db: persist_types.Executor): (types.Plan?, error?)
         local deleting, err = db:query("SELECT 1 FROM kickside_pim_cleanup WHERE catalog_id=$1", {catalog_id})
         if err then return nil, err end
         if deleting and #deleting > 0 then return nil, failure.catalog_not_initialized() end
@@ -118,7 +119,7 @@ end
 
 -- Creation prepares generation one before reserving or registering its component.
 function M.prepare_initial_schema(catalog_id: string, request: types.SchemaRequest): (types.Plan?, error?)
-    return store.with_db(function(db: types.Executor): (types.Plan?, error?)
+    return store.with_db(function(db: persist_types.Executor): (types.Plan?, error?)
         return schema_plan.apply(db, nil, catalog_id, request)
     end)
 end
@@ -145,7 +146,7 @@ end
 function M.plan_schema(catalog_id: string, request: types.SchemaRequest): (types.SchemaPlanResult?, error?)
     local access_err = require_access(catalog_id, component.ACCESS.ADMIN)
     if access_err then return nil, access_err end
-    return store.with_db(function(db: types.Executor): (types.SchemaPlanResult?, error?)
+    return store.with_db(function(db: persist_types.Executor): (types.SchemaPlanResult?, error?)
         local catalog, err = store.catalog(db, catalog_id)
         if err then return nil, err end
         if not catalog then return nil, failure.catalog_not_initialized() end
@@ -160,7 +161,7 @@ function M.apply_schema(catalog_id: string, request: types.SchemaRequest): (type
     local access_err = require_access(catalog_id, component.ACCESS.ADMIN)
     if access_err then return nil, access_err end
     local out, err = run(catalog_id, request.idempotency, { op = "apply_schema", declaration = request.declaration, expected_generation = request.expected_generation, plugin_configs = request.plugin_configs }, request.trace_context,
-        function(db: types.Executor, catalog: types.Catalog): (types.Plan?, error?)
+        function(db: persist_types.Executor, catalog: types.Catalog): (types.Plan?, error?)
             return schema_plan.apply(db, catalog, catalog_id, request)
         end)
     if err or not out then return nil, err end
@@ -171,7 +172,7 @@ end
 function M.configure_plugin(catalog_id: string, request: types.PluginConfigRequest): (types.CommandResult?, error?)
     local access_err = require_access(catalog_id, component.ACCESS.ADMIN)
     if access_err then return nil, access_err end
-    return run(catalog_id, nil, request, nil, function(_db: types.Executor, catalog: types.Catalog, _head: integer): (types.Plan?, error?)
+    return run(catalog_id, nil, request, nil, function(_db: persist_types.Executor, catalog: types.Catalog, _head: integer): (types.Plan?, error?)
         if not catalog.compiled.plugins[request.plugin] then
             return nil, errors.new({ kind = errors.NOT_FOUND, retryable = false, message = "plugin is inactive", details = { code = "plugin_inactive", plugin = request.plugin } })
         end
@@ -189,7 +190,7 @@ end
 function M.rebuild_plugin(catalog_id: string, plugin: string): (types.CommandResult?, error?)
     local aerr = require_access(catalog_id, component.ACCESS.WRITE)
     if aerr then return nil, aerr end
-    return run(catalog_id, nil, { plugin = plugin }, nil, function(_db: types.Executor, catalog: types.Catalog, _head: integer): (types.Plan?, error?)
+    return run(catalog_id, nil, { plugin = plugin }, nil, function(_db: persist_types.Executor, catalog: types.Catalog, _head: integer): (types.Plan?, error?)
         if not catalog.compiled.plugins[plugin] then return nil, errors.new({ kind = errors.NOT_FOUND, message = "plugin is inactive", details = { code = "plugin_inactive" } }) end
         return { result = {}, events = { { type = EV.PLUGIN_REBUILD, subject = "plugin:" .. plugin, body = { plugin = plugin } } } }, nil
     end)
@@ -203,7 +204,7 @@ local function execute(catalog_id: string, request: types.ApplyRequest, deadline
     local prepared: items.Prepared = { refined = {}, links = {} }
     local out, err = run(catalog_id, request.idempotency,
         pipeline.apply_fingerprint(request), request.trace_context,
-        function(db: types.Executor, catalog: types.Catalog, _head: integer, settings: types.Policy): (types.Plan?, error?)
+        function(db: persist_types.Executor, catalog: types.Catalog, _head: integer, settings: types.Policy): (types.Plan?, error?)
             local conflict = schema_plan.require_generation(request.expected_generation, catalog.generation)
             if conflict then return nil, conflict end
             local planned, perr = items.plan(db, catalog, request, actor_id(), settings, prepared)
@@ -238,13 +239,13 @@ function M.import_items(catalog_id: string, request: types.ApplyRequest): (types
 end
 
 local function run_plan(catalog_id: string, request: types.ReleaseRequest, op: string,
-    plan: (types.Executor, types.Catalog, types.ReleaseRequest) -> (releases.Planned?, error?), deadline: clock.Deadline?): (types.ApplyResult?, error?)
+    plan: (persist_types.Executor, types.Catalog, types.ReleaseRequest) -> (releases.Planned?, error?), deadline: clock.Deadline?): (types.ApplyResult?, error?)
     local access_err = require_access(catalog_id, component.ACCESS.WRITE)
     if access_err then return nil, access_err end
     if #request.items == 0 then return nil, invalid("items required") end
     if #request.items > consts.LIMITS.release_items then return nil, invalid("too many items") end
     local out, err = run(catalog_id, request.idempotency, { op = op, items = request.items }, request.trace_context,
-        function(db: types.Executor, catalog: types.Catalog, _head: integer): (types.Plan?, error?)
+        function(db: persist_types.Executor, catalog: types.Catalog, _head: integer): (types.Plan?, error?)
             local planned, perr = plan(db, catalog, request)
             if perr or not planned then return nil, perr end
             return { result = { outcomes = planned.outcomes, applied = #planned.events > 0 }, events = planned.events,
@@ -272,7 +273,7 @@ function M.propose(catalog_id: string, request: types.ProposeRequest): (types.Pr
     local bytes = #values.canonical(request)
     local prepared: items.Prepared = { refined = {}, links = {} }
     local out, err = run(catalog_id, request.idempotency, fingerprint, request.trace_context,
-        function(db: types.Executor, catalog: types.Catalog, _head: integer, settings: types.Policy): (types.Plan?, error?)
+        function(db: persist_types.Executor, catalog: types.Catalog, _head: integer, settings: types.Policy): (types.Plan?, error?)
             local _, source_err = items.authorize_source(catalog, request.source, actor_id())
             if source_err then return nil, source_err end
             local conflict = schema_plan.require_generation(request.expected_generation, catalog.generation)
@@ -312,7 +313,7 @@ local function settled(applied: types.ApplyResult): types.DecisionStatus
     return "conflict"
 end
 
-local function get_proposal(db: types.Executor, catalog_id: string, id: string): (types.Proposal?, error?)
+local function get_proposal(db: persist_types.Executor, catalog_id: string, id: string): (types.Proposal?, error?)
     local proposal, err = proposal_rows.get(db, catalog_id, id)
     if err then return nil, err end
     if not proposal then return nil, errors.new({ kind = errors.NOT_FOUND, message = "proposal not found", details = { code = "proposal_not_found" } }) end
@@ -337,7 +338,7 @@ function M.decide(catalog_id: string, request: types.DecideRequest): (types.Deci
     local id = request.proposal_id
     local prepared: items.Prepared = { refined = {}, links = {} }
     local out, err = run(catalog_id, nil, nil, request.trace_context,
-        function(db: types.Executor, catalog: types.Catalog, head: integer, settings: types.Policy): (types.Plan?, error?)
+        function(db: persist_types.Executor, catalog: types.Catalog, head: integer, settings: types.Policy): (types.Plan?, error?)
             local proposal, perr = get_proposal(db, catalog_id, id)
             if perr or not proposal then return nil, perr end
             if proposal.status ~= "pending" and proposal.status ~= "conflict" then

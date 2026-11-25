@@ -6,20 +6,21 @@ local consts = require("consts")
 local failure = require("failure")
 local store = require("store")
 local types = require("types")
+local persist_types = require("persist_types")
 
 local M = {}
 
 local trim = require("trim_text").trim
 
-local function committed(ids: { string }): ({ [string]: types.Row }?, error?)
+local function committed(ids: { string }): ({ [string]: persist_types.Row }?, error?)
     if #ids == 0 then return {}, nil end
     local params: { string } = {}
     for i = 1, #ids do params[i] = "$" .. tostring(i) end
-    return store.with_db(function(db: types.Executor): ({ [string]: types.Row }?, error?)
+    return store.with_db(function(db: persist_types.Executor): ({ [string]: persist_types.Row }?, error?)
         local rows, err = db:query("SELECT catalog_id, generation, product_count, item_count, rebuild_after"
             .. " FROM kickside_pim_catalog WHERE catalog_id IN (" .. table.concat(params, ",") .. ")", ids)
         if err then return nil, errors.wrap(err, "catalog discovery failed") end
-        local by_id: { [string]: types.Row } = {}
+        local by_id: { [string]: persist_types.Row } = {}
         for _, row in ipairs(rows or {}) do
             local decoded, derr = store.decode_row(row, { catalog_id = "text", generation = "int",
                 product_count = "int", item_count = "int" })

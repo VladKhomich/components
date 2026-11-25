@@ -112,6 +112,7 @@ entries:
       policy: kickside.pim.domain:policy
       store: kickside.pim.persist:store
       types: kickside.pim:types
+      persist_types: kickside.pim.persist:types
 
   - name: proposal_days
     kind: registry.entry

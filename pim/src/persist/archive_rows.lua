@@ -2,6 +2,7 @@
 -- Age-ordered candidate pages: protected rows consume budget and advance the
 -- cursor, so neither their number nor their position makes a pass unbounded.
 local types=require("types")
+local persist_types = require("persist_types")
 local asset_rows=require("asset_rows")
 local M={}
 type Key=string|integer
@@ -12,12 +13,12 @@ local CLASSES:{[string]:{table:string,at:string,keys:{string},filter:string}}={
     generation={table="kickside_pim_generation",at="applied_at",keys={"generation"},filter=""},
     term={table="kickside_pim_term",at="retired_at",keys={"vocabulary","code"},filter=" AND retired=1"},
 }
-local function exists(tx:types.Executor,statement:string,params:types.SqlParams): (boolean?,error?)
+local function exists(tx:persist_types.Executor,statement:string,params:persist_types.SqlParams): (boolean?,error?)
     local rows,err=tx:query(statement.." LIMIT 1",params)
     if err then return nil,err end
     return rows~=nil and #rows>0,nil
 end
-local function protected(tx:types.Executor,catalog:types.Catalog,name:string,row:types.Row,defaults:{[string]:boolean}): (boolean?,error?)
+local function protected(tx:persist_types.Executor,catalog:types.Catalog,name:string,row:persist_types.Row,defaults:{[string]:boolean}): (boolean?,error?)
     local id=catalog.catalog_id
     if name=="release" then
         return exists(tx,"SELECT 1 FROM kickside_pim_publication WHERE catalog_id=$1 AND release_id=$2 AND state='published'",{id,row.release_id})
@@ -37,12 +38,12 @@ local function protected(tx:types.Executor,catalog:types.Catalog,name:string,row
     if merr or merging then return merging,merr end
     return exists(tx,"SELECT 1 FROM kickside_pim_merge WHERE catalog_id=$1 AND vocabulary=$2 AND into_code=$3",{id,vocabulary,code})
 end
-function M.page(tx:types.Executor,catalog:types.Catalog,name:string,before:string,limit:integer,cursor:Cursor?,defaults:{[string]:boolean}): (integer?,integer?,Cursor?,error?)
+function M.page(tx:persist_types.Executor,catalog:types.Catalog,name:string,before:string,limit:integer,cursor:Cursor?,defaults:{[string]:boolean}): (integer?,integer?,Cursor?,error?)
     if limit==0 then return 0,0,cursor,nil end
     local class=CLASSES[name]
     local cols={class.at}
     for _,key in ipairs(class.keys) do cols[#cols+1]=key end
-    local params:types.SqlParams={catalog.catalog_id,before}
+    local params:persist_types.SqlParams={catalog.catalog_id,before}
     local condition="catalog_id=$1 AND "..class.at.."<$2"..class.filter
     if cursor then
         params[#params+1]=cursor.at
@@ -68,7 +69,7 @@ function M.page(tx:types.Executor,catalog:types.Catalog,name:string,before:strin
                 local _,uerr=tx:execute("UPDATE kickside_pim_product SET release_id=NULL WHERE catalog_id=$1 AND release_id=$2",{catalog.catalog_id,row.release_id})
                 if uerr then return nil,nil,nil,uerr end
             end
-            local bound:types.SqlParams={catalog.catalog_id}
+            local bound:persist_types.SqlParams={catalog.catalog_id}
             local where="catalog_id=$1"
             for _,key in ipairs(class.keys) do bound[#bound+1]=row[key];where=where.." AND "..key.."=$"..#bound end
             local _,derr=tx:execute("DELETE FROM "..class.table.." WHERE "..where,bound)

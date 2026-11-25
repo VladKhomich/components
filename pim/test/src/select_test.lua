@@ -9,6 +9,7 @@ local layout = require("layout")
 local select = require("select")
 local scopes = require("scopes")
 local types = require("types")
+local persist_types = require("persist_types")
 local narrow = require("narrow")
 
 type Map = { [string]: unknown }
@@ -61,12 +62,12 @@ local function system(status: string, version: integer, sku_fold: string): { [st
 end
 
 -- fixture builds a fresh table set and ten items r01..r10.
-local function fixture(h: sql.DB): types.Table
-    local t: types.Table = { names = layout.names(CATALOG), layout = LAYOUT }
+local function fixture(h: sql.DB): persist_types.Table
+    local t: persist_types.Table = { names = layout.names(CATALOG), layout = LAYOUT }
     assert(not layout.drop(h, t.names))
     exec(h, "DELETE FROM kickside_pim_product WHERE catalog_id = $1 OR catalog_id = $2", { CATALOG, "stranger" })
     assert(not layout.create(h, h:type(), t))
-    local rows: { types.ItemRow } = {}
+    local rows: { persist_types.ItemRow } = {}
     for i = 1, 10 do
         local id = string.format("r%02d", i)
         exec(h, [[INSERT INTO kickside_pim_product (catalog_id, product_id, sku, family, root_id, level, is_item, version, status, state,
@@ -82,10 +83,10 @@ local function fixture(h: sql.DB): types.Table
     return t
 end
 
-local function run(h: sql.DB, t: types.Table, q: types.ItemQuery, opts: Map?): ({ string }?, types.Cursor?, error?)
+local function run(h: sql.DB, t: persist_types.Table, q: types.ItemQuery, opts: Map?): ({ string }?, types.Cursor?, error?)
     local o: Map = opts or {}
     local plan, err = select.items(reader(o.level :: string? or "read"), t, h:type(), q, resolve,
-        (o.admitted :: { types.AdmittedScope }?) or {}, (o.conditions :: { types.Condition }?) or {}, { "status" })
+        (o.admitted :: { types.AdmittedScope }?) or {}, (o.conditions :: { persist_types.Condition }?) or {}, { "status" })
     if err or not plan then return nil, nil, err end
     local limit: integer = (o.limit :: integer?) or 50
     local rows, _, qerr = select.rows(h, plan, limit)
@@ -105,13 +106,13 @@ local function run(h: sql.DB, t: types.Table, q: types.ItemQuery, opts: Map?): (
     return out, after, nil
 end
 
-local function ids(h: sql.DB, t: types.Table, q: types.ItemQuery, opts: Map?): { string }
+local function ids(h: sql.DB, t: persist_types.Table, q: types.ItemQuery, opts: Map?): { string }
     local out, _, err = run(h, t, q, opts)
     assert(out, tostring(err))
     return out
 end
 
-local function drain(h: sql.DB, t: types.Table, q: types.ItemQuery, limit: integer): { string }
+local function drain(h: sql.DB, t: persist_types.Table, q: types.ItemQuery, limit: integer): { string }
     local out: { string } = {}
     local after: types.Cursor? = nil
     for _ = 1, 30 do
@@ -132,12 +133,12 @@ local function define()
             local t=fixture(h)
             if h:type()~="sqlite" then h:release();return end
             local plans=""
-            local measured={execute=function(_self:unknown,statement:string,params:types.SqlParams)
+            local measured={execute=function(_self:unknown,statement:string,params:persist_types.SqlParams)
                 if statement:find("DELETE FROM "..t.names.fts,1,true) then
                     for _,row in ipairs(assert(h:query("EXPLAIN QUERY PLAN "..statement,params))) do plans=plans..tostring(row.detail).."\n" end
                 end
                 return h:execute(statement,params)
-            end} :: types.Executor
+            end} :: persist_types.Executor
             local err=layout.delete_rows(measured,h:type(),t,{"r05"})
             assert(h:release())
             test.is_nil(err,tostring(err))
@@ -324,7 +325,7 @@ local function define()
             local pending = layout.pending_columns(before, after, {}, {})
             test.eq(#pending, 1)
             test.eq(pending[1], "f1")
-            local rows: { types.ItemRow } = { { id = "r01", system = system("active", 1, "c-1"),
+            local rows: { persist_types.ItemRow } = { { id = "r01", system = system("active", 1, "c-1"),
                 values = { f1 = 7, f2 = 8 }, sets = {}, flags = {} } }
             assert(not layout.write_rows(h, h:type(), t, rows, after))
             local active = assert(layout.read_row(h, t, "r01"))

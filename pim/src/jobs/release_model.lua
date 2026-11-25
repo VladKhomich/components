@@ -11,6 +11,7 @@ local budget = require("budget")
 local error_envelope = require("error_envelope")
 local clock = require("clock")
 local types = require("types")
+local persist_types = require("persist_types")
 local component = require("component")
 local failure = require("failure")
 local job_types = require("job_types")
@@ -36,7 +37,7 @@ function M.batch(input: BatchInput): (job_types.BatchResult?, error?)
                 details = { code = "model_release_item_refused", outcome = outcome } })
         end
     end
-    local _, aerr = store.transaction("model release position", function(tx: types.Executor, _dialect: string): (boolean?, error?)
+    local _, aerr = store.transaction("model release position", function(tx: persist_types.Executor, _dialect: string): (boolean?, error?)
         local saved = release_jobs.advance(tx, input.catalog_id, input.request_id, batch.items[#batch.items].product.id :: string)
         if saved then return nil, saved end
         return true, nil

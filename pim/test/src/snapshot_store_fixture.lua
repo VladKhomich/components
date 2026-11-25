@@ -2,6 +2,7 @@
 local store=require("store")
 local funcs=require("funcs")
 local types=require("types")
+local persist_types = require("persist_types")
 local M={}
 local mode=""
 local armed=false
@@ -17,8 +18,8 @@ local function interleave(id:string)
     }))
     assert(changed.outcomes[1].outcome=="updated")
 end
-function M.snapshot<T>(id:string,fn:(types.Executor,types.Catalog,string)->(T?,error?)): (T?,types.Catalog?,error?)
-    local out,catalog,err=store.snapshot(id,function(tx:types.Executor,c:types.Catalog,dialect:string): (T?,error?)
+function M.snapshot<T>(id:string,fn:(persist_types.Executor,types.Catalog,string)->(T?,error?)): (T?,types.Catalog?,error?)
+    local out,catalog,err=store.snapshot(id,function(tx:persist_types.Executor,c:types.Catalog,dialect:string): (T?,error?)
         return fn(tx,c,dialect)
     end)
     if (mode=="schema" or mode=="feed") and not err then interleave(id) end

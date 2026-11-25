@@ -7,12 +7,13 @@ local narrow = require("narrow")
 local values = require("values")
 local store = require("store")
 local types = require("types")
+local persist_types = require("persist_types")
 local references = require("references")
 
 local M = {}
 
 -- record keeps the merge for its job: one pending merge per retired term.
-function M.record(db: types.Executor, m: types.Merge): error?
+function M.record(db: persist_types.Executor, m: types.Merge): error?
     local _, derr = db:execute("DELETE FROM kickside_pim_merge WHERE catalog_id = $1 AND vocabulary = $2 AND from_code = $3",
         { m.catalog_id, m.vocabulary, m.from })
     if derr then return errors.wrap(derr, "merge row replace failed") end
@@ -23,11 +24,11 @@ function M.record(db: types.Executor, m: types.Merge): error?
     return nil
 end
 
-function M.get(db: types.Executor, catalog_id: string, vocabulary: string, from: string): (types.Merge?, error?)
+function M.get(db: persist_types.Executor, catalog_id: string, vocabulary: string, from: string): (types.Merge?, error?)
     local rows, err = db:query("SELECT * FROM kickside_pim_merge WHERE catalog_id = $1 AND vocabulary = $2 AND from_code = $3",
         { catalog_id, vocabulary, from })
     if err then return nil, errors.wrap(err, "merge row read failed") end
-    local row: types.Row? = rows and rows[1]
+    local row: persist_types.Row? = rows and rows[1]
     if not row then return nil, nil end
     local decoded, derr = store.decode_row(row, { into_code = "text", identity = "json", requested_by = "text", created_at = "text",trace_context="json?" })
     if derr or not decoded then return nil, derr end
@@ -37,14 +38,14 @@ function M.get(db: types.Executor, catalog_id: string, vocabulary: string, from:
         created_at = row.created_at :: string, trace_context=row.trace_context :: types.TraceContext? }, nil
 end
 
-function M.delete(db: types.Executor, catalog_id: string, vocabulary: string, from: string): error?
+function M.delete(db: persist_types.Executor, catalog_id: string, vocabulary: string, from: string): error?
     local _, err = db:execute("DELETE FROM kickside_pim_merge WHERE catalog_id = $1 AND vocabulary = $2 AND from_code = $3",
         { catalog_id, vocabulary, from })
     if err then return errors.wrap(err, "merge row delete failed") end
     return nil
 end
 
-local function holder_page(params: types.SqlParams, limit: integer, pending: { [string]: types.Product }?): (string, string)
+local function holder_page(params: persist_types.SqlParams, limit: integer, pending: { [string]: types.Product }?): (string, string)
     -- The fold only retains references for live products.
     local extra = store.exclusions(params, pending, "product_id")
     params[#params + 1] = limit
@@ -53,18 +54,18 @@ local function holder_page(params: types.SqlParams, limit: integer, pending: { [
 end
 
 -- count_products counts live holders up to the caller's admission threshold.
-function M.count_products(db: types.Executor, catalog_id: string, kind: string, target: string, limit: integer,
+function M.count_products(db: persist_types.Executor, catalog_id: string, kind: string, target: string, limit: integer,
     pending: { [string]: types.Product }?): (integer?, error?)
-    local params: types.SqlParams = { catalog_id, kind, target }
+    local params: persist_types.SqlParams = { catalog_id, kind, target }
     local page = holder_page(params, limit, pending)
     return store.count(db, "SELECT COUNT(*) AS n FROM (" .. page .. ") holders", params, "reference count failed")
 end
 
 -- references lists where the first limit live products (by id) reference
 -- target, every reference of each.
-function M.references(db: types.Executor, catalog_id: string, kind: string, target: string, limit: integer,
-    pending: { [string]: types.Product }?): ({ types.TermRefRow }?, error?)
-    local params: types.SqlParams = { catalog_id, kind, target }
+function M.references(db: persist_types.Executor, catalog_id: string, kind: string, target: string, limit: integer,
+    pending: { [string]: types.Product }?): ({ persist_types.TermRefRow }?, error?)
+    local params: persist_types.SqlParams = { catalog_id, kind, target }
     local page, extra = holder_page(params, limit, pending)
     -- The last holder bounds the second seek without splitting its references.
     local rows, err = db:query([[SELECT product_id, attribute_id, ctx, path FROM kickside_pim_ref
@@ -72,7 +73,7 @@ function M.references(db: types.Executor, catalog_id: string, kind: string, targ
         AND product_id <= (SELECT MAX(product_id) FROM (]] .. page .. ") holders)" .. extra
         .. " ORDER BY product_id", params)
     if err then return nil, errors.wrap(err, "reference read failed") end
-    local out: { types.TermRefRow } = {}
+    local out: { persist_types.TermRefRow } = {}
     for _, r in ipairs(rows or {}) do
         local decoded, derr = store.decode_row(r, { product_id = "text", attribute_id = "int", ctx = "text", path = "text" })
         if derr or not decoded then return nil, derr end

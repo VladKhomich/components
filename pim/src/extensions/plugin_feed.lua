@@ -8,6 +8,7 @@ local threads = require("threads")
 local consts = require("consts")
 local json = require("json")
 local types = require("types")
+local persist_types = require("persist_types")
 local values=require("values")
 local failure=require("failure")
 local M = {}
@@ -70,7 +71,7 @@ function M.page(catalog_id: string, request: types.PluginFeedRequest): (types.Pl
             else registration_error = failure.corrupt("catalog cursor position is malformed", "last_seq") end
         end
     end
-    local result,_,serr=store.snapshot(catalog_id,function(tx: types.Executor,catalog: types.Catalog,dialect: string): (types.PluginFeed?,error?)
+    local result,_,serr=store.snapshot(catalog_id,function(tx: persist_types.Executor,catalog: types.Catalog,dialect: string): (types.PluginFeed?,error?)
     local intent = catalog.plugin_state[request.plugin]
     if not intent or not intent.active then
         return nil, errors.new({ kind = errors.NOT_FOUND, message = "plugin is inactive", details = { code = "plugin_inactive" } })

@@ -2,6 +2,7 @@
 -- Model release intent and frozen page commands survive worker interruptions.
 local store = require("store")
 local types = require("types")
+local persist_types = require("persist_types")
 local values = require("values")
 local sql = require("sql")
 local jobs = require("jobs")
@@ -21,7 +22,7 @@ end
 
 -- The Jobs unique index covers exactly pending and running rows. The immutable
 -- payload carries the request ID even when PIM's task rows have been retained away.
-function M.active(db: types.Executor, catalog_id: string, model_id: string, version: integer): (Reference?, error?)
+function M.active(db: persist_types.Executor, catalog_id: string, model_id: string, version: integer): (Reference?, error?)
     local key, kerr = lifecycle_enqueue.identity_parts({ job_identity = identity(catalog_id, model_id, version) }, "")
     if kerr or not key then return nil, kerr end
     local rows, err = db:query([[SELECT id, CAST(payload AS text) AS payload FROM kickside_job
@@ -33,7 +34,7 @@ function M.active(db: types.Executor, catalog_id: string, model_id: string, vers
 end
 
 -- Complete release outcomes using primary-key seeks, once per new job in the batch.
-function M.attach_ids(db: types.Executor, catalog_id: string, outcomes: { types.Outcome }): error?
+function M.attach_ids(db: persist_types.Executor, catalog_id: string, outcomes: { types.Outcome }): error?
     local ids: { [string]: string } = {}
     for _, outcome in ipairs(outcomes) do
         local request_id = outcome.request_id
@@ -53,7 +54,7 @@ function M.attach_ids(db: types.Executor, catalog_id: string, outcomes: { types.
     return nil
 end
 
-function M.get(tx: types.Executor, catalog_id: string, request_id: string): (Task?, error?)
+function M.get(tx: persist_types.Executor, catalog_id: string, request_id: string): (Task?, error?)
     local rows, err = tx:query("SELECT * FROM kickside_pim_release_job WHERE catalog_id = $1 AND request_id = $2", { catalog_id, request_id })
     if err then return nil, err end
     if not rows or not rows[1] then return nil, errors.new({ kind = errors.NOT_FOUND, message = "model release request is missing", details = { code = "model_release_absent" } }) end
@@ -82,7 +83,7 @@ end
 
 -- prepare freezes the exact command before execution; a redelivery reuses it.
 function M.prepare(catalog_id: string, request_id: string): (Task?, error?)
-    return store.transaction("model release page", function(tx: types.Executor, _dialect: string): (Task?, error?)
+    return store.transaction("model release page", function(tx: persist_types.Executor, _dialect: string): (Task?, error?)
         local task, err = M.get(tx, catalog_id, request_id)
         if err or not task then return nil, err end
         if task.done == 1 or task.batch then return task, nil end
@@ -113,7 +114,7 @@ function M.prepare(catalog_id: string, request_id: string): (Task?, error?)
     end)
 end
 
-function M.advance(db: types.Executor, catalog_id: string, request_id: string, after: string): error?
+function M.advance(db: persist_types.Executor, catalog_id: string, request_id: string, after: string): error?
     local _, err = db:execute([[UPDATE kickside_pim_release_job SET after_product = $1, batch = NULL
         WHERE catalog_id = $2 AND request_id = $3]], { after, catalog_id, request_id })
     return err

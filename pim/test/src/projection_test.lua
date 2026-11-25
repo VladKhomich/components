@@ -14,11 +14,12 @@ local store = require("store")
 local narrow = require("narrow")
 local materializer = require("materializer")
 local types = require("types")
+local persist_types = require("persist_types")
 
 local catalog_fixture = require("catalog_fixture")
 local catalog = catalog_fixture.catalog
 
-local function exec(statement: string, params: types.SqlParams)
+local function exec(statement: string, params: persist_types.SqlParams)
     local db = assert(store.open())
     local _, err = db:execute(statement, params)
     db:release()

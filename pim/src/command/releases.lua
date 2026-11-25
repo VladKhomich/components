@@ -13,6 +13,7 @@ local snapshot = require("snapshot")
 local links = require("links")
 local values = require("values")
 local types = require("types")
+local persist_types = require("persist_types")
 
 local execution_identity = require("execution_identity")
 
@@ -23,7 +24,7 @@ M.Planned = Planned
 
 local EV = consts.EVENTS
 
-local function load(db: types.Executor, catalog_id: string, ref: types.ProductRef?): (types.Product?, error?)
+local function load(db: persist_types.Executor, catalog_id: string, ref: types.ProductRef?): (types.Product?, error?)
     if type(ref) ~= "table" then return nil, nil end
     local p: types.Product?
     local err: error?
@@ -34,7 +35,7 @@ local function load(db: types.Executor, catalog_id: string, ref: types.ProductRe
     return p, nil
 end
 
-local function terms(db: types.Executor, catalog_id: string, refs: { [string]: boolean }): ({ [string]: { [string]: string } }?, error?)
+local function terms(db: persist_types.Executor, catalog_id: string, refs: { [string]: boolean }): ({ [string]: { [string]: string } }?, error?)
     local out: { [string]: { [string]: string } } = {}
     for ref in pairs(refs) do
         local vocabulary, code = ref:match("^([^:]+):(.+)$")
@@ -88,7 +89,7 @@ local function channel_problem(compiled: types.Compiled, channels: { unknown }?)
     return nil
 end
 
-function M.release(db: types.Executor, catalog: types.Catalog, request: types.ReleaseRequest): (Planned?, error?)
+function M.release(db: persist_types.Executor, catalog: types.Catalog, request: types.ReleaseRequest): (Planned?, error?)
     local compiled = catalog.compiled
     local outcomes: { types.Outcome } = {}
     local events: { types.Event } = {}
@@ -220,7 +221,7 @@ function M.release(db: types.Executor, catalog: types.Catalog, request: types.Re
     return { outcomes = outcomes, events = events, receipt_after_fold = receipt_after_fold }, nil
 end
 
-function M.withdraw(db: types.Executor, catalog: types.Catalog, request: types.ReleaseRequest): (Planned?, error?)
+function M.withdraw(db: persist_types.Executor, catalog: types.Catalog, request: types.ReleaseRequest): (Planned?, error?)
     local outcomes: { types.Outcome } = {}
     local events: { types.Event } = {}
     local publications: { [string]: { store.Publication } } = {}

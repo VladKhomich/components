@@ -6,6 +6,7 @@ local values = require("values")
 local checks = require("checks")
 local type_functions = require("type_functions")
 local types = require("types")
+local persist_types = require("persist_types")
 local data_error = require("data_error")
 local store = require("store")
 
@@ -167,10 +168,10 @@ local function define()
             local db=assert(store.open())
             if db:type()~="sqlite" then assert(db:release()); return end
             local plan=""
-            local executor={query=function(_self: unknown,statement: string,args: types.SqlParams): (unknown,error?)
+            local executor={query=function(_self: unknown,statement: string,args: persist_types.SqlParams): (unknown,error?)
                 for _,row in ipairs(assert(db:query("EXPLAIN QUERY PLAN "..statement,args))) do plan=plan..tostring(row.detail) end
                 return db:query(statement,args)
-            end} :: types.Executor
+            end} :: persist_types.Executor
             local _,err=retention_rows.trashed(executor,h.id,"2099-01-01T00:00:00Z",10,"")
             assert(db:release())
             test.is_nil(err,tostring(err))

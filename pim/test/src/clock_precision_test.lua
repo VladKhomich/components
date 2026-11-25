@@ -5,9 +5,16 @@ local clock = require("clock")
 local consts = require("consts")
 local store=require("store")
 local retention_rows=require("retention_rows")
-local types=require("types")
+local persist_types = require("persist_types")
 local function define()
     test.describe("command deadlines", function()
+        test.it("returns a typed error for a malformed instant", function()
+            local expiry, err = clock.after("not an instant", 1)
+            test.is_nil(expiry)
+            test.not_nil(err)
+            test.eq(err:kind(), errors.INVALID)
+            test.eq(err:details().code, "invalid_instant")
+        end)
         test.it("stores millisecond retention checkpoints without narrowing them",function()
             local db=assert(store.open())
             local before=assert(retention_rows.position(db))
@@ -17,11 +24,11 @@ local function define()
             local changed=-1
             local quiet_err:error?=nil
             if saved then
-                local measured={execute=function(_self:unknown,statement:string,params:types.SqlParams)
+                local measured={execute=function(_self:unknown,statement:string,params:persist_types.SqlParams)
                     local result,qerr=db:execute(statement,params)
                     if result then changed=tonumber(result.rows_affected) :: integer end
                     return result,qerr
-                end} :: types.Executor
+                end} :: persist_types.Executor
                 local _,advance_err=retention_rows.advance(measured,saved)
                 quiet_err=advance_err
             end

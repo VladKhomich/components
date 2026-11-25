@@ -8,6 +8,7 @@ local narrow = require("narrow")
 local snapshot = require("snapshot")
 local access = require("access")
 local types = require("types")
+local persist_types = require("persist_types")
 
 local M = {}
 
@@ -30,12 +31,12 @@ function M.changes(catalog_id: string, request: types.ChangesRequest): (types.Ch
     if access_err or not caller then return nil, access_err end
     local limit, lerr = page_limit(request.limit)
     if lerr or not limit then return nil, lerr end
-    return access.with_snapshot(caller, function(tx: types.Executor,catalog: types.Catalog,dialect: string): (types.ChangesResult?,error?)
+    return access.with_snapshot(caller, function(tx: persist_types.Executor,catalog: types.Catalog,dialect: string): (types.ChangesResult?,error?)
         return M.changes_snapshot(tx,dialect,catalog,request,limit)
     end)
 end
 
-function M.changes_snapshot(tx: types.Executor,dialect: string,catalog: types.Catalog,request: types.ChangesRequest,limit: integer): (types.ChangesResult?,error?)
+function M.changes_snapshot(tx: persist_types.Executor,dialect: string,catalog: types.Catalog,request: types.ChangesRequest,limit: integer): (types.ChangesResult?,error?)
     local catalog_id=catalog.catalog_id
     local cursor: types.ChangesCursor = request.cursor or {seq=0,product_id=""}
         local floor = catalog.tombstone_floor_seq
@@ -94,7 +95,7 @@ function M.publications(catalog_id: string, request: types.PublicationsRequest):
     local limit, lerr = page_limit(request.limit)
     if lerr or not limit then return nil, lerr end
     local after: types.PublicationCursor = request.after or { seq = 0, product_id = "" }
-    return access.with_snapshot(caller, function(tx: types.Executor, catalog: types.Catalog, _dialect: string): (types.PublicationsResult?, error?)
+    return access.with_snapshot(caller, function(tx: persist_types.Executor, catalog: types.Catalog, _dialect: string): (types.PublicationsResult?, error?)
         local floor, ferr = read_model.publication_floor(tx, catalog_id, request.channel, after)
         if ferr then return nil, ferr end
         local expiry_floor = floor and { seq = floor.seq :: integer, product_id = floor.product_id :: string } or nil
@@ -113,7 +114,7 @@ function M.publications(catalog_id: string, request: types.PublicationsRequest):
         local items: { types.PublicationItem } = {}
         local last = after
         for i = 1, math.min(#(rows or {}), limit) do
-            local r: types.Row = rows[i]
+            local r: persist_types.Row = rows[i]
             local decoded, derr = store.decode_row(r, { seq = "int", state = "text", product_id = "text", updated_at = "text", snapshot = "json?" })
             if derr or not decoded then return nil, derr end
             r = decoded

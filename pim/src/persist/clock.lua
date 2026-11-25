@@ -45,7 +45,12 @@ function M.millis(): integer
     return math.floor(time.now():unix_nano() / 1000000)
 end
 
-function M.after(at: string, days: integer): string
-    return assert(time.parse(time.RFC3339, at)):add(days * 86400 * time.SECOND):format(time.RFC3339)
+function M.after(at: string, days: integer): (string?, error?)
+    local instant, err = time.parse(time.RFC3339, at)
+    if not instant then
+        return nil, errors.new({ kind = errors.INVALID, retryable = false, message = "invalid RFC3339 instant",
+            details = { code = "invalid_instant" }, cause = err })
+    end
+    return instant:add(days * 86400 * time.SECOND):format(time.RFC3339), nil
 end
 return M

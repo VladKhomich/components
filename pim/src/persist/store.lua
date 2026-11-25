@@ -3,10 +3,10 @@
 local json = require("json")
 local registry = require("registry")
 local sql = require("sql")
-local consts = require("consts")
 local schema = require("schema")
 local narrow = require("narrow")
 local types = require("types")
+local persist_types = require("persist_types")
 local bulk = require("bulk")
 
 local persisted_json = require("persisted_json")
@@ -15,7 +15,7 @@ local error_envelope = require("error_envelope")
 local failure = require("failure")
 local M = {}
 
-type Row = types.Row
+type Row = persist_types.Row
 type Term = { vocabulary: string, code: string, parent: string?, retired: integer, labels: { [string]: string } }
 
 local function unconfigured(): error
@@ -23,7 +23,7 @@ local function unconfigured(): error
 end
 
 local function db_id(): (string?, error?)
-    local entry, err = registry.get(consts.DB_CONFIG)
+    local entry, err = registry.get("kickside.pim.persist:config")
     if err then return nil, errors.wrap(err, "PIM database configuration lookup failed") end
     if not entry then return nil, unconfigured() end
     local db_id = (entry.meta or {}).db_id
@@ -76,7 +76,7 @@ function M.decode_row(row: Row, fields: { [string]: string }): (Row?, error?)
 end
 
 -- count decodes the one required aggregate row returned by a count query.
-function M.count(db: types.Executor, statement: string, params: types.SqlParams, context: string): (integer?, error?)
+function M.count(db: persist_types.Executor, statement: string, params: persist_types.SqlParams, context: string): (integer?, error?)
     local rows, err = db:query(statement, params)
     if err then return nil, errors.wrap(err, context) end
     if not rows or not rows[1] then
@@ -87,7 +87,7 @@ end
 
 -- catalog(db, id, lock_dialect?) returns the catalog row with its compiled model, or
 -- nil. With a dialect it locks the row (PostgreSQL FOR UPDATE; SQLite's writer lock).
-function M.catalog(db: types.Executor, catalog_id: string, lock_dialect: string?): (types.Catalog?, error?)
+function M.catalog(db: persist_types.Executor, catalog_id: string, lock_dialect: string?): (types.Catalog?, error?)
     local suffix = ""
     if lock_dialect == sql.type.POSTGRES then suffix = " FOR UPDATE" end
     local rows, err = db:query("SELECT * FROM kickside_pim_catalog WHERE catalog_id = $1" .. suffix, { catalog_id })
@@ -128,7 +128,7 @@ end
 -- from_row parses a full kickside_pim_product row.
 M.from_row = product_row
 
-function M.product(db: types.Executor, catalog_id: string, product_id: string): (types.Product?, error?)
+function M.product(db: persist_types.Executor, catalog_id: string, product_id: string): (types.Product?, error?)
     local rows, err = db:query("SELECT * FROM kickside_pim_product WHERE catalog_id = $1 AND product_id = $2", { catalog_id, product_id })
     if err then return nil, errors.wrap(err, "product read failed") end
     local row = rows and rows[1]
@@ -136,7 +136,7 @@ function M.product(db: types.Executor, catalog_id: string, product_id: string): 
     return product_row(row)
 end
 
-function M.product_by_sku(db: types.Executor, catalog_id: string, sku: string): (types.Product?, error?)
+function M.product_by_sku(db: persist_types.Executor, catalog_id: string, sku: string): (types.Product?, error?)
     local rows, err = db:query("SELECT * FROM kickside_pim_product WHERE catalog_id = $1 AND sku = $2 AND state = 'live'", { catalog_id, sku })
     if err then return nil, errors.wrap(err, "product read failed") end
     local row = rows and rows[1]
@@ -146,11 +146,11 @@ end
 
 -- select_in reads the products whose column is one of values, one statement
 -- per chunk; extra narrows the rows further.
-local function select_in(db: types.Executor, catalog_id: string, column: string, values: { string }, extra: string): ({ types.Product }?, error?)
+local function select_in(db: persist_types.Executor, catalog_id: string, column: string, values: { string }, extra: string): ({ types.Product }?, error?)
     local out: { types.Product } = {}
     local per = 10000
     for first = 1, #values, per do
-        local params: types.SqlParams = { catalog_id }
+        local params: persist_types.SqlParams = { catalog_id }
         local marks: { string } = {}
         for i = first, math.min(first + per - 1, #values) do
             params[#params + 1] = values[i]
@@ -169,17 +169,17 @@ local function select_in(db: types.Executor, catalog_id: string, column: string,
 end
 
 -- products reads the given products by id.
-function M.products(db: types.Executor, catalog_id: string, ids: { string }): ({ types.Product }?, error?)
+function M.products(db: persist_types.Executor, catalog_id: string, ids: { string }): ({ types.Product }?, error?)
     return select_in(db, catalog_id, "product_id", ids, "")
 end
 
 -- products_by_sku reads the live holders of the given skus.
-function M.products_by_sku(db: types.Executor, catalog_id: string, skus: { string }): ({ types.Product }?, error?)
+function M.products_by_sku(db: persist_types.Executor, catalog_id: string, skus: { string }): ({ types.Product }?, error?)
     return select_in(db, catalog_id, "sku", skus, " AND state = 'live'")
 end
 
 -- load returns a product through cache, reading and caching it on a miss.
-function M.load(db: types.Executor, catalog_id: string, cache: { [string]: types.Product }, product_id: string): (types.Product?, error?)
+function M.load(db: persist_types.Executor, catalog_id: string, cache: { [string]: types.Product }, product_id: string): (types.Product?, error?)
     local cached = cache[product_id]
     if cached then return cached, nil end
     local p, err = M.product(db, catalog_id, product_id)
@@ -190,7 +190,7 @@ end
 
 -- lineage maps each level on the product's path to its product, reading
 -- through cache when one is given.
-function M.lineage(db: types.Executor, catalog_id: string, product: types.Product, cache: { [string]: types.Product }?): (types.Lineage?, error?)
+function M.lineage(db: persist_types.Executor, catalog_id: string, product: types.Product, cache: { [string]: types.Product }?): (types.Lineage?, error?)
     local known: { [string]: types.Product } = cache or {}
     local out: types.Lineage = { [product.level] = product }
     local at = product
@@ -204,7 +204,7 @@ function M.lineage(db: types.Executor, catalog_id: string, product: types.Produc
     return out, nil
 end
 
-local function product_fields(p: types.Product): types.SqlParams
+local function product_fields(p: types.Product): persist_types.SqlParams
     local document = next(p.document) == nil and "{}" or json.encode(p.document)
     local source_seq = next(p.source_seq) == nil and "{}" or json.encode(p.source_seq)
     return { p.sku, p.family, p.parent_id or sql.NULL, p.root_id, p.level, p.is_item, p.axis_key or sql.NULL,
@@ -221,10 +221,10 @@ local product_columns: { bulk.Column } = {
 
 -- write_products persists independent creations or leaf edits in one batch.
 -- Leaf edits preserve the product row's identity and hierarchy keys.
-function M.write_products(db: types.Executor, catalog_id: string, products: { types.Product }, insert: boolean): error?
-    local rows: { types.SqlParams } = {}
+function M.write_products(db: persist_types.Executor, catalog_id: string, products: { types.Product }, insert: boolean): error?
+    local rows: { persist_types.SqlParams } = {}
     for _, p in ipairs(products) do
-        local params: types.SqlParams = { catalog_id, p.product_id }
+        local params: persist_types.SqlParams = { catalog_id, p.product_id }
         for _, value in ipairs(product_fields(p)) do params[#params + 1] = value end
         rows[#rows + 1] = params
     end
@@ -234,7 +234,7 @@ function M.write_products(db: types.Executor, catalog_id: string, products: { ty
     return bulk.insert(db, "kickside_pim_product", product_columns, rows, conflict)
 end
 
-function M.save_product(db: types.Executor, catalog_id: string, p: types.Product): error?
+function M.save_product(db: persist_types.Executor, catalog_id: string, p: types.Product): error?
     local params = product_fields(p)
     params[#params + 1] = catalog_id
     params[#params + 1] = p.product_id
@@ -254,17 +254,17 @@ local function term_row(row: Row): (Term?, error?)
         labels = row.labels :: { [string]: string } }, nil
 end
 
-function M.term(db: types.Executor, catalog_id: string, vocabulary: string, code: string): (Term?, error?)
+function M.term(db: persist_types.Executor, catalog_id: string, vocabulary: string, code: string): (Term?, error?)
     local rows, err = M.read_terms(db, catalog_id, { { vocabulary = vocabulary, code = code } })
     if err then return nil, err end
     return rows and rows[1], nil
 end
 
 -- read_terms reads exact vocabulary/code pairs in bounded statements.
-function M.read_terms(db: types.Executor, catalog_id: string, refs: { types.TermRef }): ({ Term }?, error?)
+function M.read_terms(db: persist_types.Executor, catalog_id: string, refs: { types.TermRef }): ({ Term }?, error?)
     local out: { Term } = {}
     for first = 1, #refs, 10000 do
-        local params: types.SqlParams = { catalog_id }
+        local params: persist_types.SqlParams = { catalog_id }
         local pairs: { string } = {}
         for i = first, math.min(first + 9999, #refs) do
             params[#params + 1] = refs[i].vocabulary
@@ -285,9 +285,9 @@ end
 
 -- terms pages one vocabulary's terms by code after a cursor: live ones, or every
 -- one when retired is set; parent narrows to the children of one term.
-function M.terms(db: types.Executor, catalog_id: string, vocabulary: string, filter: { parent: string?, retired: boolean?, after: string? },
+function M.terms(db: persist_types.Executor, catalog_id: string, vocabulary: string, filter: { parent: string?, retired: boolean?, after: string? },
     limit: integer): ({ Term }?, error?)
-    local params: types.SqlParams = { catalog_id, vocabulary }
+    local params: persist_types.SqlParams = { catalog_id, vocabulary }
     local statement = "SELECT * FROM kickside_pim_term WHERE catalog_id = $1 AND vocabulary = $2"
     if not filter.retired then statement = statement .. " AND retired = 0" end
     if filter.parent ~= nil then
@@ -312,7 +312,7 @@ function M.terms(db: types.Executor, catalog_id: string, vocabulary: string, fil
 end
 
 -- unique_owner returns the product holding a unique value, if any.
-function M.unique_owner(db: types.Executor, catalog_id: string, attribute_id: integer, key: string): (string?, error?)
+function M.unique_owner(db: persist_types.Executor, catalog_id: string, attribute_id: integer, key: string): (string?, error?)
     local rows, err = db:query([[SELECT product_id FROM kickside_pim_unique_value
         WHERE catalog_id = $1 AND attribute_id = $2 AND value_key = $3]], { catalog_id, attribute_id, key })
     if err then return nil, errors.wrap(err, "unique value read failed") end
@@ -321,7 +321,7 @@ function M.unique_owner(db: types.Executor, catalog_id: string, attribute_id: in
 end
 
 -- axis_slots maps each axis key under parent_id to the live child holding it.
-function M.axis_slots(db: types.Executor, catalog_id: string, parent_id: string): ({ [string]: string }?, error?)
+function M.axis_slots(db: persist_types.Executor, catalog_id: string, parent_id: string): ({ [string]: string }?, error?)
     local rows, err = db:query([[SELECT product_id, axis_key FROM kickside_pim_product
         WHERE catalog_id = $1 AND parent_id = $2 AND axis_key IS NOT NULL AND state = 'live']], { catalog_id, parent_id })
     if err then return nil, errors.wrap(err, "axis read failed") end
@@ -335,7 +335,7 @@ function M.axis_slots(db: types.Executor, catalog_id: string, parent_id: string)
     return out, nil
 end
 
-local function exclusions<T>(params: types.SqlParams, pending: { [string]: T }?, column: string?): string
+local function exclusions<T>(params: persist_types.SqlParams, pending: { [string]: T }?, column: string?): string
     local marks: { string } = {}
     for id in pairs(pending or {}) do
         params[#params + 1] = id
@@ -346,8 +346,8 @@ local function exclusions<T>(params: types.SqlParams, pending: { [string]: T }?,
 end
 M.exclusions = exclusions
 
-function M.has_children(db: types.Executor, catalog_id: string, product_id: string, pending: { [string]: types.Product }?): (boolean?, error?)
-    local params: types.SqlParams = { catalog_id, product_id }
+function M.has_children(db: persist_types.Executor, catalog_id: string, product_id: string, pending: { [string]: types.Product }?): (boolean?, error?)
+    local params: persist_types.SqlParams = { catalog_id, product_id }
     local extra = exclusions(params, pending)
     local rows, err = db:query([[SELECT 1 AS present FROM kickside_pim_product
         WHERE catalog_id = $1 AND parent_id = $2 AND state = 'live']] .. extra .. " LIMIT 1", params)
@@ -355,14 +355,14 @@ function M.has_children(db: types.Executor, catalog_id: string, product_id: stri
     return rows ~= nil and rows[1] ~= nil, nil
 end
 
-function M.count_descendants(db: types.Executor, catalog_id: string, root_id: string): (integer?, error?)
+function M.count_descendants(db: persist_types.Executor, catalog_id: string, root_id: string): (integer?, error?)
     return M.count(db, [[SELECT COUNT(*) AS n FROM kickside_pim_product
         WHERE catalog_id = $1 AND root_id = $2 AND product_id <> $3 AND state = 'live']], { catalog_id, root_id, root_id }, "descendant count failed")
 end
 
-function M.count_refs(db: types.Executor, catalog_id: string, kind: string, target: string,
+function M.count_refs(db: persist_types.Executor, catalog_id: string, kind: string, target: string,
     pending: { [string]: types.Product }?, excluded: string?): (integer?, error?)
-    local params: types.SqlParams = { catalog_id, kind, target }
+    local params: persist_types.SqlParams = { catalog_id, kind, target }
     local statement = "SELECT COUNT(*) AS n FROM kickside_pim_ref WHERE catalog_id = $1 AND kind = $2 AND target = $3"
     if excluded then
         params[#params + 1] = excluded
@@ -372,9 +372,9 @@ function M.count_refs(db: types.Executor, catalog_id: string, kind: string, targ
     return M.count(db, statement .. extra, params, "reference count failed")
 end
 
-function M.count_child_terms(db: types.Executor, catalog_id: string, vocabulary: string, code: string,
+function M.count_child_terms(db: persist_types.Executor, catalog_id: string, vocabulary: string, code: string,
     pending: { [string]: boolean }?): (integer?, error?)
-    local params: types.SqlParams = { catalog_id, vocabulary, code }
+    local params: persist_types.SqlParams = { catalog_id, vocabulary, code }
     local extra = exclusions(params, pending, "code")
     return M.count(db, [[SELECT COUNT(*) AS n FROM kickside_pim_term
         WHERE catalog_id = $1 AND vocabulary = $2 AND parent = $3 AND retired = 0]] .. extra, params, "child term count failed")
@@ -384,7 +384,7 @@ end
 type Generation = { declaration: types.Declaration, compiled: types.Compiled }
 
 -- generation returns the declaration and compiled model of one generation.
-function M.generation(db: types.Executor, catalog_id: string, generation: integer): (Generation?, error?)
+function M.generation(db: persist_types.Executor, catalog_id: string, generation: integer): (Generation?, error?)
     local rows, err = db:query("SELECT declaration, compiled FROM kickside_pim_generation WHERE catalog_id = $1 AND generation = $2",
         { catalog_id, generation })
     if err then return nil, errors.wrap(err, "generation read failed") end
@@ -399,14 +399,14 @@ function M.generation(db: types.Executor, catalog_id: string, generation: intege
 end
 
 -- declaration returns the effective declaration of the catalog's active generation.
-function M.declaration(db: types.Executor, catalog_id: string, generation: integer): (types.Declaration?, error?)
+function M.declaration(db: persist_types.Executor, catalog_id: string, generation: integer): (types.Declaration?, error?)
     local g, err = M.generation(db, catalog_id, generation)
     if err or not g then return nil, err end
     return g.declaration, nil
 end
 
 -- usage reads live product and index incompatibility counts per attribute.
-function M.usage(db: types.Executor, catalog_id: string): ({ [integer]: types.AttributeUsage }?, error?)
+function M.usage(db: persist_types.Executor, catalog_id: string): ({ [integer]: types.AttributeUsage }?, error?)
     local rows, err = db:query([[SELECT attribute_id, products, key_violations, order_violations
         FROM kickside_pim_attribute_usage WHERE catalog_id = $1 AND products > 0]], { catalog_id })
     if err then return nil, errors.wrap(err, "attribute usage read failed") end
@@ -423,7 +423,7 @@ end
 
 -- Seek on both columns of the partial index. A family-only lower bound can
 -- make SQLite skip the catalog key and sort before applying LIMIT.
-function M.family_occupied(db: types.Executor, catalog_id: string, family: string): (boolean, error?)
+function M.family_occupied(db: persist_types.Executor, catalog_id: string, family: string): (boolean, error?)
     local rows, err = db:query([[SELECT 1 FROM (
         SELECT catalog_id, family FROM kickside_pim_product
         WHERE (catalog_id, family) >= ($1, $2) AND state = 'live'
@@ -437,7 +437,7 @@ type Publication = { channel: string, release_id: string?, state: string, seq: i
 M.Publication = Publication
 
 -- publications lists a product's publication state per channel.
-function M.publications(db: types.Executor, catalog_id: string, product_id: string): ({ Publication }?, error?)
+function M.publications(db: persist_types.Executor, catalog_id: string, product_id: string): ({ Publication }?, error?)
     local rows, err = db:query("SELECT channel, release_id, state, seq FROM kickside_pim_publication WHERE catalog_id = $1 AND product_id = $2 ORDER BY channel",
         { catalog_id, product_id })
     if err then return nil, errors.wrap(err, "publication read failed") end
@@ -453,7 +453,7 @@ function M.publications(db: types.Executor, catalog_id: string, product_id: stri
 end
 
 -- table_exists answers whether the database holds a table named name.
-function M.table_exists(db: types.Executor, dialect: string, name: string): (boolean?, error?)
+function M.table_exists(db: persist_types.Executor, dialect: string, name: string): (boolean?, error?)
     local statement = dialect == sql.type.POSTGRES and "SELECT 1 AS present WHERE to_regclass($1) IS NOT NULL"
         or "SELECT 1 AS present FROM sqlite_master WHERE type = 'table' AND name = $1"
     local rows, err = db:query(statement, { name })
@@ -461,7 +461,7 @@ function M.table_exists(db: types.Executor, dialect: string, name: string): (boo
     return rows ~= nil and #rows > 0, nil
 end
 
-function M.populated(db: types.Executor, catalog_id: string): (boolean?, error?)
+function M.populated(db: persist_types.Executor, catalog_id: string): (boolean?, error?)
     local rows, err = db:query("SELECT 1 AS present FROM kickside_pim_product WHERE catalog_id = $1 LIMIT 1", { catalog_id })
     if err then return nil, errors.wrap(err, "product presence read failed") end
     return rows ~= nil and rows[1] ~= nil, nil
@@ -482,7 +482,7 @@ function M.with_db<T>(fn: (sql.DB) -> (T?,error?)): (T?,error?)
 end
 
 -- transaction commits successful writes and retains failures from cleanup.
-function M.transaction<T>(what: string, fn: (types.Executor, string) -> (T?, error?)): (T?, error?)
+function M.transaction<T>(what: string, fn: (persist_types.Executor, string) -> (T?, error?)): (T?, error?)
     local db, err = M.open()
     if not db then return nil, err end
     local tx, berr = db:begin()
@@ -502,7 +502,7 @@ function M.transaction<T>(what: string, fn: (types.Executor, string) -> (T?, err
 end
 
 -- snapshot runs every callback query in one read-only repeatable snapshot.
-function M.snapshot<T>(catalog_id: string, fn: (types.Executor, types.Catalog, string) -> (T?, error?)): (T?, types.Catalog?, error?)
+function M.snapshot<T>(catalog_id: string, fn: (persist_types.Executor, types.Catalog, string) -> (T?, error?)): (T?, types.Catalog?, error?)
     local db, err = M.open()
     if not db then return nil, nil, err end
     local options = db:type() == sql.type.POSTGRES and { isolation = sql.isolation.REPEATABLE_READ, read_only = true } or nil

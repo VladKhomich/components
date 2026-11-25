@@ -28,12 +28,13 @@ entries:
       threads: kickside.pim.command:threads
       plugins: kickside.pim.extensions:plugins
       writer: kickside.pim.command:writer
-      consts: kickside.pim:consts
+      consts: kickside.pim.domain:consts
       jobs: kickside.core.jobs:jobs
       values: kickside.pim.domain:values
       attachments: kickside.pim.extensions:plugin_attachments
       store: kickside.pim.persist:store
       types: kickside.pim:types
+      persist_types: kickside.pim.persist:types
 
   - name: plugin_batch
     kind: function.lua
@@ -48,12 +49,13 @@ entries:
       threads: kickside.pim.command:threads
       plugins: kickside.pim.extensions:plugins
       writer: kickside.pim.command:writer
-      consts: kickside.pim:consts
+      consts: kickside.pim.domain:consts
       jobs: kickside.core.jobs:jobs
       values: kickside.pim.domain:values
       attachments: kickside.pim.extensions:plugin_attachments
       store: kickside.pim.persist:store
       types: kickside.pim:types
+      persist_types: kickside.pim.persist:types
 
   - name: plugin_projection_state
     kind: library.lua
@@ -61,7 +63,7 @@ entries:
     source: file://plugin_projection_state.lua
     imports:
       values: kickside.pim.domain:values
-      failure: kickside.pim:failure
+      failure: kickside.pim.domain:failure
       threads: kickside.pim.command:threads
       plugin_feed: kickside.pim.extensions:plugin_feed
       types: kickside.pim:types
@@ -73,7 +75,7 @@ entries:
     source: file://checks.lua
     modules: [funcs, time, channel]
     imports:
-      shape: kickside.pim:shape
+      shape: kickside.pim.domain:shape
       types: kickside.pim:types
 
   - name: plugins
@@ -84,8 +86,8 @@ entries:
     modules: [registry, contract, security]
     imports:
       plugin_schema: kickside.contract:plugin_schema
-      failure: kickside.pim:failure
-      shape: kickside.pim:shape
+      failure: kickside.pim.domain:failure
+      shape: kickside.pim.domain:shape
       values: kickside.pim.domain:values
       worker: kickside.core.projections.persist:worker
       defaults: kickside.pim.settings:defaults
@@ -98,7 +100,7 @@ entries:
     source: file://seams.lua
     modules: [registry, hash]
     imports:
-      failure: kickside.pim:failure
+      failure: kickside.pim.domain:failure
       types: kickside.pim:types
       values: kickside.pim.domain:values
 
@@ -109,7 +111,7 @@ entries:
     source: file://type_functions.lua
     modules: [funcs]
     imports:
-      shape: kickside.pim:shape
+      shape: kickside.pim.domain:shape
       types: kickside.pim:types
 
   - name: scopes
@@ -119,7 +121,7 @@ entries:
     source: file://scopes.lua
     modules: [registry]
     imports:
-      failure: kickside.pim:failure
+      failure: kickside.pim.domain:failure
       types: kickside.pim:types
 
   - name: links
@@ -149,6 +151,7 @@ entries:
       asset_rows: kickside.pim.persist:asset_rows
       store: kickside.pim.persist:store
       types: kickside.pim:types
+      persist_types: kickside.pim.persist:types
 
   - name: asset_describe
     kind: function.lua
@@ -159,6 +162,7 @@ entries:
       asset_rows: kickside.pim.persist:asset_rows
       store: kickside.pim.persist:store
       types: kickside.pim:types
+      persist_types: kickside.pim.persist:types
 
   - name: component_target
     kind: contract.binding
@@ -190,8 +194,8 @@ entries:
     source: file://plugin_feed.lua
     modules: [json]
     imports:
-      consts: kickside.pim:consts
-      failure: kickside.pim:failure
+      consts: kickside.pim.domain:consts
+      failure: kickside.pim.domain:failure
       values: kickside.pim.domain:values
       access: kickside.pim.read:access
       feeds: kickside.pim.read:feeds
@@ -199,3 +203,4 @@ entries:
       plugins: kickside.pim.extensions:plugins
       threads: kickside.pim.command:threads
       types: kickside.pim:types
+      persist_types: kickside.pim.persist:types

@@ -18,15 +18,15 @@ entries:
     modules: [time]
     imports:
       access: kickside.pim.read:access
-      clock: kickside.pim:clock
-      consts: kickside.pim:consts
+      clock: kickside.pim.persist:clock
+      consts: kickside.pim.domain:consts
       evaluate: kickside.pim.domain:evaluate
-      limits: kickside.pim:catalog_limits
       projection_reader: kickside.core.projections.persist:reader
       read_model: kickside.pim.persist:read_model
       reader: kickside.pim.read:reader
       store: kickside.pim.persist:store
       types: kickside.pim:types
+      persist_types: kickside.pim.persist:types
       waiters: app:block_waiter_fixture
 
   - name: block_waiter_fixture

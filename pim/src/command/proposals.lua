@@ -5,6 +5,7 @@
 local failure = require("failure")
 local store = require("store")
 local types = require("types")
+local persist_types = require("persist_types")
 
 
 local M = {}
@@ -13,7 +14,7 @@ local invalid = failure.invalid
 type Capture = { items: { types.CapturedProposalItem }, base: { [string]: integer } }
 
 -- capture resolves product addresses and pins their versions at the guarded head.
-function M.capture(db: types.Executor, catalog: types.Catalog, request: types.ProposeRequest): (Capture?, error?)
+function M.capture(db: persist_types.Executor, catalog: types.Catalog, request: types.ProposeRequest): (Capture?, error?)
     local compiled = catalog.compiled
     local items: { types.CapturedProposalItem } = {}
     local base: { [string]: integer } = {}

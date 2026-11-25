@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local store=require("store")
-local types=require("types")
+local persist_types = require("persist_types")
 type FoldResult={last_seq: integer,previous_seq: integer,jobs:{string},rebuild_job:string?}
 local M={}
 M.FoldResult=FoldResult
@@ -14,7 +14,7 @@ function M.fold(): (unknown,error?)
     if failing then return nil,errors.new({kind=errors.INVALID,retryable=false,message="fold failed",details={code="fold_failed"}}) end
     return {last_seq=1,previous_seq=0,jobs={}},nil
 end
-function M.transaction<T>(what: string,fn: (types.Executor,string)->(T?,error?)): (T?,error?)
+function M.transaction<T>(what: string,fn: (persist_types.Executor,string)->(T?,error?)): (T?,error?)
     local db=assert(M.open())
     local tx=assert(db:begin())
     local out,err=fn(tx,"sqlite")

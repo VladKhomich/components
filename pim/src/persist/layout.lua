@@ -7,11 +7,12 @@ local hash = require("hash")
 local sql = require("sql")
 local bulk = require("bulk")
 local types = require("types")
+local persist_types = require("persist_types")
 local search = require("search")
 
 local M = {}
 
-local SYSTEM: { types.SystemColumn } = {
+local SYSTEM: { persist_types.SystemColumn } = {
     { name = "root_id", kind = "text" }, { name = "family", kind = "text" }, { name = "status", kind = "text" },
     { name = "version", kind = "int" }, { name = "updated_seq", kind = "int" }, { name = "findings", kind = "text" },
     { name = "sku_fold", kind = "text" },
@@ -27,25 +28,25 @@ local function is_pg(dialect: string): boolean
     return dialect == sql.type.POSTGRES
 end
 
-local function exec(db: types.Executor, statement: string): error?
+local function exec(db: persist_types.Executor, statement: string): error?
     local _, err = db:execute(statement, {})
     return err
 end
 
 -- Each layout replacement builds under a fresh base.
-function M.names(catalog_id: string, generation: integer?): types.Names
+function M.names(catalog_id: string, generation: integer?): persist_types.Names
     local token = tostring(hash.sha256(catalog_id)):gsub("[^a-fA-F0-9]", ""):lower():sub(1, 16)
     local suffix = generation and ("_g" .. generation) or ""
     return M.from_base("pim_" .. token .. suffix)
 end
 
 -- from_base derives the table names of a stored table-set base.
-function M.from_base(base: string): types.Names
+function M.from_base(base: string): persist_types.Names
     return { base = ident(base), item = ident(base .. "_item"), set = ident(base .. "_set"), fts = ident(base .. "_fts") }
 end
 
 -- of returns the descriptor of a catalog's generated tables at base with layout l.
-function M.of(base: string, l: types.Layout): types.Table
+function M.of(base: string, l: types.Layout): persist_types.Table
     return { names = M.from_base(base), layout = l }
 end
 
@@ -62,7 +63,7 @@ local function typed(layout: types.Layout): { types.Column }
     return out
 end
 
-local function fts_create(names: types.Names): string
+local function fts_create(names: persist_types.Names): string
     return "CREATE VIRTUAL TABLE " .. names.fts .. " USING fts5(body, tokenize = 'ascii')"
 end
 
@@ -78,7 +79,7 @@ local function scalar_indexes(stmts: { string }, item: string, column: types.Col
 end
 
 -- create builds the generated tables of t.
-function M.create(db: types.Executor, dialect: string, t: types.Table): error?
+function M.create(db: persist_types.Executor, dialect: string, t: persist_types.Table): error?
     local pg = is_pg(dialect)
     local names, layout = t.names, t.layout
     local text_t = pg and "text" or "TEXT"
@@ -135,7 +136,7 @@ function M.same(before: types.Layout, after: types.Layout): boolean
         and same_columns(before.search, after.search) and same_columns(before.flags, after.flags)
 end
 
-function M.active(catalog: types.Catalog): types.Table
+function M.active(catalog: types.Catalog): persist_types.Table
     local storage = catalog.rebuild_storage
     return M.of(catalog.item_table, storage and storage.active or catalog.compiled.layout)
 end
@@ -165,7 +166,7 @@ function M.pending_columns(before: types.Layout, after: types.Layout, pending: {
 end
 
 -- drop removes a catalog's generated tables.
-function M.drop(db: types.Executor, names: types.Names): error?
+function M.drop(db: persist_types.Executor, names: persist_types.Names): error?
     for _, name in ipairs({ names.fts, names.set, names.item }) do
         local err = exec(db, "DROP TABLE IF EXISTS " .. name)
         if err then return errors.wrap(err, "generated table drop failed") end
@@ -174,18 +175,18 @@ function M.drop(db: types.Executor, names: types.Names): error?
 end
 
 -- read_row returns the generated row of one item, or nil when it has none.
-function M.read_row(db: types.Executor, t: types.Table, id: string): (types.Row?, error?)
+function M.read_row(db: persist_types.Executor, t: persist_types.Table, id: string): (persist_types.Row?, error?)
     local rows, err = db:query("SELECT * FROM " .. t.names.item .. " WHERE product_id = $1", { id })
     if err then return nil, errors.wrap(err, "generated row read failed") end
     return rows and rows[1] or nil, nil
 end
 
 -- delete_rows removes the generated rows of the given items.
-function M.delete_rows(db: types.Executor, dialect: string, t: types.Table, ids: { string }): error?
+function M.delete_rows(db: persist_types.Executor, dialect: string, t: persist_types.Table, ids: { string }): error?
     local names = t.names
     if not is_pg(dialect) and #t.layout.search > 0 then
         for first=1,#ids,1000 do
-            local params:types.SqlParams={}
+            local params:persist_types.SqlParams={}
             local marks:{string}={}
             for n=first,math.min(first+999,#ids) do
                 params[#params+1]=ids[n];marks[#marks+1]="$"..#params
@@ -201,7 +202,7 @@ end
 
 -- write_rows replaces the generated rows of a batch of items: one bulk
 -- delete, then bulk inserts of item, set and search rows.
-function M.write_rows(db: types.Executor, dialect: string, t: types.Table, rows: { types.ItemRow },
+function M.write_rows(db: persist_types.Executor, dialect: string, t: persist_types.Table, rows: { persist_types.ItemRow },
     computed: types.Layout?): error?
     local ids: { string } = {}
     for i, row in ipairs(rows) do ids[i] = row.id end
@@ -224,11 +225,11 @@ function M.write_rows(db: types.Executor, dialect: string, t: types.Table, rows:
     local desired_sets = by_column(desired.sets)
     local searchable = #physical.search > 0 and same_columns(physical.search, desired.search)
     if pg and searchable then columns[#columns + 1] = { name = "search", expr = "string_to_array(%s, ' ')" } end
-    local item_rows: { types.SqlParams } = {}
-    local set_rows: { types.SqlParams } = {}
-    local fts_rows: { types.SqlParams } = {}
+    local item_rows: { persist_types.SqlParams } = {}
+    local set_rows: { persist_types.SqlParams } = {}
+    local fts_rows: { persist_types.SqlParams } = {}
     for _, row in ipairs(rows) do
-        local params: types.SqlParams = { row.id }
+        local params: persist_types.SqlParams = { row.id }
         for _, s in ipairs(SYSTEM) do
             local v = row.system[s.name]
             if v == nil then return errors.new({ details = { code = "internal" }, kind = errors.INTERNAL, message = "generated row lacks system column " .. s.name }) end

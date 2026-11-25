@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local cleanup_rows = require("cleanup_rows")
 local retention_rows = require("retention_rows")
-local types = require("types")
+local persist_types = require("persist_types")
 local funcs = require("funcs")
 local time = require("time")
 local json = require("json")
@@ -64,7 +64,7 @@ local function define()
         test.it("lists live catalogs while a deletion-marked catalog awaits unregister", function()
             local owner = scoped.member()
             local removing, live = scoped.catalog(owner), scoped.catalog(owner)
-            local _, err = store.transaction("directory teardown fixture", function(tx: types.Executor, dialect: string): (boolean?, error?)
+            local _, err = store.transaction("directory teardown fixture", function(tx: persist_types.Executor, dialect: string): (boolean?, error?)
                 local _, mark_err = tx:execute("UPDATE kickside_components SET deleting_at = $1 WHERE component_id = $2",
                     { time.now():utc():format_rfc3339(), removing.id })
                 if mark_err then return nil, mark_err end
@@ -191,7 +191,7 @@ local function define()
             assert(db:release())
             test.is_true(assert(h.call("delete_component", {})).success)
             test.is_true(unregistered(h.id))
-            local done, derr = store.transaction("finish fixture data page", function(tx: types.Executor, dialect: string): (boolean?, error?)
+            local done, derr = store.transaction("finish fixture data page", function(tx: persist_types.Executor, dialect: string): (boolean?, error?)
                 local complete, err = cleanup_rows.catalog(tx, dialect, h.id, 50)
                 if err or not complete then return nil, err end
                 return true, retention_rows.enqueue_cleanup(tx, h.id, true)

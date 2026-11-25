@@ -4,6 +4,7 @@ local test = require("test")
 local store = require("store")
 local items = require("items")
 local types = require("types")
+local persist_types = require("persist_types")
 local function define()
     test.describe("command state", function()
         test.it("restores with the current case insensitive axis key",function()
@@ -44,7 +45,7 @@ local function define()
             local catalog = assert(store.catalog(db, h.id))
             local reads = 0
             local measured = {
-                query = function(_self: unknown, statement: string, params: types.SqlParams?)
+                query = function(_self: unknown, statement: string, params: persist_types.SqlParams?)
                     reads = reads + 1
                     return db:query(statement, params)
                 end,
@@ -56,7 +57,7 @@ local function define()
                     { attr = "core.materials", value = { "nylon", "rubber" } },
                 } }
             end
-            local out, err = items.plan((measured :: unknown) :: types.Executor, catalog, { items = list }, h.actor:id(),
+            local out, err = items.plan((measured :: unknown) :: persist_types.Executor, catalog, { items = list }, h.actor:id(),
                 { audit = "fields", audit_days = 365, trash_days = 30, tombstone_days = 90 })
             assert(db:release())
             test.is_nil(err, tostring(err))

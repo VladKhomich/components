@@ -7,6 +7,7 @@ local plugin_projections = require("plugin_projections")
 local registry = require("registry")
 local store = require("store")
 local types = require("types")
+local persist_types = require("persist_types")
 
 local M = {}
 
@@ -107,7 +108,7 @@ end
 function M.context(catalog_id: string, plugin: string): (types.PluginContext?, error?)
     local _, access_err = access.reader(catalog_id)
     if access_err then return nil, access_err end
-    local state, _, err = store.snapshot(catalog_id, function(_tx: types.Executor, catalog: types.Catalog, _dialect: string): (types.PluginIntent?, error?)
+    local state, _, err = store.snapshot(catalog_id, function(_tx: persist_types.Executor, catalog: types.Catalog, _dialect: string): (types.PluginIntent?, error?)
         if not catalog.compiled.plugins[plugin] then
             return nil, errors.new({ kind = errors.NOT_FOUND, retryable = false, message = "plugin is inactive",
                 details = { code = "plugin_inactive", plugin = plugin } })

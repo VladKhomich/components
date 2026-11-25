@@ -5,7 +5,7 @@
 local test = require("test")
 local sql = require("sql")
 local bulk = require("bulk")
-local types = require("types")
+local persist_types = require("persist_types")
 
 local function db(): sql.DB
     local handle, err = sql.get("app:db")
@@ -13,7 +13,7 @@ local function db(): sql.DB
     return handle
 end
 
-local function count(h: sql.DB, statement: string, params: types.SqlParams): integer
+local function count(h: sql.DB, statement: string, params: persist_types.SqlParams): integer
     local rows, err = h:query(statement, params)
     assert(rows, tostring(err))
     return math.tointeger(tonumber(rows[1].n)) :: integer
@@ -31,7 +31,7 @@ local function define()
         test.it("inserts more rows than one statement may bind", function()
             local h = db()
             fresh(h)
-            local rows: { types.SqlParams } = {}
+            local rows: { persist_types.SqlParams } = {}
             for i = 1, 25000 do rows[i] = { "a", "id" .. i, i } end
             test.is_nil(bulk.insert(h, "bulk_probe", COLUMNS, rows))
             test.eq(count(h, "SELECT COUNT(*) AS n FROM bulk_probe WHERE scope = $1", { "a" }), 25000)
@@ -42,7 +42,7 @@ local function define()
         test.it("applies a suffix to every chunk and wraps column expressions", function()
             local h = db()
             fresh(h)
-            local rows: { types.SqlParams } = {}
+            local rows: { persist_types.SqlParams } = {}
             for i = 1, 12000 do rows[i] = { "a", "id" .. i, 1 } end
             test.is_nil(bulk.insert(h, "bulk_probe", COLUMNS, rows))
             test.is_nil(bulk.insert(h, "bulk_probe", COLUMNS, rows, " ON CONFLICT (scope, id) DO UPDATE SET n = bulk_probe.n + excluded.n"))
@@ -56,7 +56,7 @@ local function define()
         test.it("deletes only the listed ids inside the scope", function()
             local h = db()
             fresh(h)
-            local rows: { types.SqlParams } = {}
+            local rows: { persist_types.SqlParams } = {}
             for i = 1, 100 do
                 rows[#rows + 1] = { "a", "id" .. i, i }
                 rows[#rows + 1] = { "b", "id" .. i, i }

@@ -6,6 +6,7 @@ local store = require("store")
 local materializer = require("materializer")
 local jobs = require("jobs")
 local types = require("types")
+local persist_types = require("persist_types")
 local consts = require("consts")
 
 local json = require("json")
@@ -14,7 +15,7 @@ local M = {}
 
 type Output = { body: unknown, last_seq: integer }
 
-local function plugin_change(tx: types.Executor, catalog_id: string, events: { types.RawEvent }): (boolean?, error?)
+local function plugin_change(tx: persist_types.Executor, catalog_id: string, events: { types.RawEvent }): (boolean?, error?)
     for _, event in ipairs(events) do
         if event.type == consts.EVENTS.SCHEMA_APPLIED then
             local body = event.body :: types.SchemaBody
@@ -42,7 +43,7 @@ function M.run(raw: unknown): (Output?, error?)
     local to_seq = type(input.range) == "table" and math.tointeger(input.range.to_seq) or nil
     if not to_seq then return nil, errors.new({ details = { code = "projection_input_invalid" }, kind = errors.INVALID, message = "projection input missing range" }) end
     local lifecycle_job: string?=nil
-    local folded,transaction_error=store.transaction("projection",function(tx: types.Executor,dialect: string): (materializer.FoldResult?,error?)
+    local folded,transaction_error=store.transaction("projection",function(tx: persist_types.Executor,dialect: string): (materializer.FoldResult?,error?)
     local folded, fold_err = materializer.fold(tx :: sql.Transaction, dialect, catalog_id, input.events or {}, to_seq, consts.LIMITS.fold_rows)
     if fold_err or not folded then
         return nil, fold_err

@@ -12,6 +12,7 @@ local attachments = require("attachments")
 local terms = require("terms")
 local values = require("values")
 local types = require("types")
+local persist_types = require("persist_types")
 local changes_of = require("changes")
 
 local M = {}
@@ -51,7 +52,7 @@ local function incompatible_index(previous: types.Compiled, compiled: types.Comp
     return nil
 end
 
-local function plan_schema(db: types.Executor, catalog: types.Catalog?, catalog_id: string, request: types.SchemaRequest): (SchemaPlan?, error?)
+local function plan_schema(db: persist_types.Executor, catalog: types.Catalog?, catalog_id: string, request: types.SchemaRequest): (SchemaPlan?, error?)
     local generation = catalog and catalog.generation or 0
     local conflict = M.require_generation(request.expected_generation, generation)
     if conflict then return nil, conflict end
@@ -165,14 +166,14 @@ local function schema_command(plan: SchemaPlan): (types.Plan?, error?)
     return { result = result, events = { event } }, nil
 end
 
-function M.preview(db: types.Executor, catalog: types.Catalog, catalog_id: string, request: types.SchemaRequest): (types.SchemaPlanResult?, error?)
+function M.preview(db: persist_types.Executor, catalog: types.Catalog, catalog_id: string, request: types.SchemaRequest): (types.SchemaPlanResult?, error?)
     local plan, err = plan_schema(db, catalog, catalog_id, request)
     if err or not plan then return nil, err end
     return { generation = plan.generation, class = plan.class, changes = plan.changes, refused = plan.refused,
         migration = #plan.refused > 0 and MIGRATION or nil }, nil
 end
 
-function M.apply(db: types.Executor, catalog: types.Catalog?, catalog_id: string, request: types.SchemaRequest): (types.Plan?, error?)
+function M.apply(db: persist_types.Executor, catalog: types.Catalog?, catalog_id: string, request: types.SchemaRequest): (types.Plan?, error?)
     local plan, err = plan_schema(db, catalog, catalog_id, request)
     if err or not plan then return nil, err end
     return schema_command(plan)

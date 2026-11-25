@@ -21,6 +21,7 @@ local rebuild_rows = require("rebuild_rows")
 local document = require("document")
 local item_index = require("item_index")
 local types = require("types")
+local persist_types = require("persist_types")
 
 local job_types = require("job_types")
 local M = {}
@@ -39,7 +40,7 @@ local function rewrite(catalog_id: string): (Progress?, error?)
     local operating,oerr=defaults.catalog(catalog_id)
     if oerr or not operating then return nil,oerr end
     local BATCH=operating.rebuild_rows
-    return store.transaction("rebuild batch", function(tx: types.Executor, dialect: string): (Progress?, error?)
+    return store.transaction("rebuild batch", function(tx: persist_types.Executor, dialect: string): (Progress?, error?)
         local current, cerr = store.catalog(tx, catalog_id, dialect)
         if cerr then return nil, cerr end
         if not current then return { done = true }, nil end

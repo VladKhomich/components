@@ -2,15 +2,16 @@
 local clock = require("clock")
 local time = require("time")
 local types = require("types")
+local persist_types = require("persist_types")
 
 local M = {}
-function M.reserve(db: types.Executor, catalog: string, id: string, lease: string): error?
+function M.reserve(db: persist_types.Executor, catalog: string, id: string, lease: string): error?
     local _, err = db:execute("INSERT INTO kickside_pim_asset (catalog_id, asset_id, due_at) VALUES ($1,$2,$3)",
         {catalog, id, lease})
     return err
 end
 
-function M.require_reservation(db: types.Executor, catalog: string, id: string, lease: string): (boolean?, error?)
+function M.require_reservation(db: persist_types.Executor, catalog: string, id: string, lease: string): (boolean?, error?)
     local rows, err = db:query([[SELECT 1 FROM kickside_pim_asset
         WHERE catalog_id=$1 AND asset_id=$2 AND adopting=1 AND reaping=0 AND due_at=$3 AND due_at>$4
         AND NOT EXISTS (SELECT 1 FROM kickside_pim_cleanup WHERE catalog_id=$1)]], {catalog, id, lease, clock.now()})
@@ -22,7 +23,7 @@ function M.require_reservation(db: types.Executor, catalog: string, id: string, 
     return true, nil
 end
 
-function M.adopted(db: types.Executor, catalog: string, id: string): error?
+function M.adopted(db: persist_types.Executor, catalog: string, id: string): error?
     local result, err = db:execute([[UPDATE kickside_pim_asset SET adopting=0
         WHERE catalog_id=$1 AND asset_id=$2 AND reaping=0 AND adopting=1]], {catalog, id})
     if err then return err end
@@ -32,14 +33,14 @@ function M.adopted(db: types.Executor, catalog: string, id: string): error?
     return nil
 end
 
-function M.active(db: types.Executor, catalog: string, id: string): (boolean?, error?)
+function M.active(db: persist_types.Executor, catalog: string, id: string): (boolean?, error?)
     local rows, err = db:query([[SELECT 1 FROM kickside_pim_asset
         WHERE catalog_id=$1 AND asset_id=$2 AND reaping=0 AND adopting=0]], {catalog, id})
     if err then return nil, err end
     return rows ~= nil and #rows > 0, nil
 end
 
-function M.schedule(db: types.Executor, catalog: string, ids: {[string]: boolean}, at: string?): error?
+function M.schedule(db: persist_types.Executor, catalog: string, ids: {[string]: boolean}, at: string?): error?
     local when = at or clock.now()
     for id in pairs(ids) do
         local _, err = db:execute([[UPDATE kickside_pim_asset SET due_at=$1
@@ -50,7 +51,7 @@ function M.schedule(db: types.Executor, catalog: string, ids: {[string]: boolean
     return nil
 end
 
-function M.protect(db: types.Executor, catalog: string, ids: {[string]: boolean}): error?
+function M.protect(db: persist_types.Executor, catalog: string, ids: {[string]: boolean}): error?
     for id in pairs(ids) do
         local _, err = db:execute([[UPDATE kickside_pim_asset SET due_at=NULL
             WHERE catalog_id=$1 AND asset_id=$2 AND due_at IS NOT NULL AND reaping=0]], {catalog, id})
@@ -59,10 +60,10 @@ function M.protect(db: types.Executor, catalog: string, ids: {[string]: boolean}
     return nil
 end
 
-function M.products(db: types.Executor, catalog: string, product_ids: {string}): ({[string]: boolean}?, error?)
+function M.products(db: persist_types.Executor, catalog: string, product_ids: {string}): ({[string]: boolean}?, error?)
     local found: {[string]: boolean} = {}
     for first = 1, #product_ids, 200 do
-        local params: types.SqlParams = {catalog}
+        local params: persist_types.SqlParams = {catalog}
         local marks: {string} = {}
         for i = first, math.min(first + 199, #product_ids) do
             params[#params + 1] = product_ids[i]
@@ -76,7 +77,7 @@ function M.products(db: types.Executor, catalog: string, product_ids: {string}):
     return found, nil
 end
 
-function M.drop_attribute(db: types.Executor, catalog: string, attr: integer, limit: integer): (integer?, boolean?, error?)
+function M.drop_attribute(db: persist_types.Executor, catalog: string, attr: integer, limit: integer): (integer?, boolean?, error?)
     local selected = [[SELECT product_id,ctx,path,kind,target FROM kickside_pim_ref WHERE catalog_id=$1
         AND attribute_id=$2 ORDER BY product_id,ctx,path LIMIT $3]]
     local rows, err = db:query(selected, {catalog, attr, math.max(limit, 1)})
@@ -93,7 +94,7 @@ function M.drop_attribute(db: types.Executor, catalog: string, attr: integer, li
     return count, count == limit, M.schedule(db, catalog, ids)
 end
 
-function M.release(db: types.Executor, catalog: string, release_id: string, links: {[string]: types.LinkTarget}): error?
+function M.release(db: persist_types.Executor, catalog: string, release_id: string, links: {[string]: types.LinkTarget}): error?
     local used: {[string]: boolean} = {}
     for key in pairs(links) do
         local id = key:match("^asset:(.+)$")
@@ -108,7 +109,7 @@ function M.release(db: types.Executor, catalog: string, release_id: string, link
     return M.protect(db, catalog, used)
 end
 
-function M.unpin_release(db: types.Executor, catalog: string, release_id: string): error?
+function M.unpin_release(db: persist_types.Executor, catalog: string, release_id: string): error?
     local holder = "release:" .. release_id
     local removed, err = db:query("SELECT target FROM kickside_pim_ref WHERE catalog_id=$1 AND product_id=$2", {catalog, holder})
     if err then return err end
@@ -121,7 +122,7 @@ function M.unpin_release(db: types.Executor, catalog: string, release_id: string
 end
 
 type Due = {ids: {string}, head: integer?}
-function M.due(db: types.Executor, catalog: string, limit: integer): (Due?, error?)
+function M.due(db: persist_types.Executor, catalog: string, limit: integer): (Due?, error?)
     local rows, err = db:query([[SELECT a.asset_id, c.applied_seq FROM kickside_pim_asset AS a
         JOIN kickside_pim_catalog AS c ON c.catalog_id=a.catalog_id
         WHERE a.catalog_id=$1 AND a.reaping=0 AND a.due_at IS NOT NULL AND a.due_at <= $2
@@ -133,7 +134,7 @@ function M.due(db: types.Executor, catalog: string, limit: integer): (Due?, erro
     return {ids = ids, head = head}, nil
 end
 
-function M.deadline(db: types.Executor, catalog: string): (integer?, error?)
+function M.deadline(db: persist_types.Executor, catalog: string): (integer?, error?)
     local rows, err = db:query([[SELECT due_at FROM kickside_pim_asset
         WHERE catalog_id=$1 AND reaping=0 AND due_at IS NOT NULL AND due_at > $2
         ORDER BY due_at,asset_id LIMIT 1]], {catalog, clock.now()})
@@ -143,7 +144,7 @@ function M.deadline(db: types.Executor, catalog: string): (integer?, error?)
     return at:unix_nano() // 1000000, nil
 end
 
-function M.fence(db: types.Executor, catalog: string, ids: {string}): error?
+function M.fence(db: persist_types.Executor, catalog: string, ids: {string}): error?
     for _, id in ipairs(ids) do
         local _, err = db:execute([[UPDATE kickside_pim_asset SET reaping=1 WHERE catalog_id=$1 AND asset_id=$2
             AND due_at IS NOT NULL AND reaping=0 AND NOT EXISTS (
@@ -153,7 +154,7 @@ function M.fence(db: types.Executor, catalog: string, ids: {string}): error?
     return nil
 end
 
-function M.collectable(db: types.Executor, catalog: string, limit: integer, teardown: boolean?): ({types.Row}?, error?)
+function M.collectable(db: persist_types.Executor, catalog: string, limit: integer, teardown: boolean?): ({persist_types.Row}?, error?)
     if teardown then
         return db:query([[SELECT asset_id,due_at,adopting FROM kickside_pim_asset
             WHERE catalog_id=$1 ORDER BY asset_id LIMIT $2]], {catalog, limit})
@@ -162,7 +163,7 @@ function M.collectable(db: types.Executor, catalog: string, limit: integer, tear
         ORDER BY asset_id LIMIT $2]], {catalog, limit})
 end
 
-function M.forget(db: types.Executor, catalog: string, id: string): error?
+function M.forget(db: persist_types.Executor, catalog: string, id: string): error?
     local _, err = db:execute("DELETE FROM kickside_pim_asset WHERE catalog_id=$1 AND asset_id=$2", {catalog, id})
     return err
 end

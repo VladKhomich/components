@@ -9,8 +9,8 @@ entries:
     method: run
     modules: [funcs, registry]
     imports:
-      clock: kickside.pim:clock
-      consts: kickside.pim:consts
+      clock: kickside.pim.persist:clock
+      consts: kickside.pim.domain:consts
       fixture: app:fixture
       materializer: kickside.pim.persist:materializer
       schema: kickside.pim.schema:compile

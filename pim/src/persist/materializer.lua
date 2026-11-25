@@ -14,6 +14,7 @@ local driver = require("driver")
 local store = require("store")
 local narrow = require("narrow")
 local types = require("types")
+local persist_types = require("persist_types")
 local jobs = require("jobs")
 local merge_rows = require("merge_rows")
 
@@ -38,7 +39,7 @@ type FoldReceipt = { seq: integer, at: string, receipt: types.Receipt }
 -- commits with applied_seq.
 type Batch = {
     cache: { [string]: types.Product }, ids: IdSet, rows: integer, derived: IdSet, usage: derived.Usage,
-    history: { types.SqlParams }, products: integer, items: integer, trashed: integer,
+    history: { persist_types.SqlParams }, products: integer, items: integer, trashed: integer,
     product_writes: { [string]: types.Product }, product_inserts: boolean,
     prefetched: { [string]: types.Product }, prefetched_through: integer,
 }
@@ -50,7 +51,7 @@ local PRODUCT_EVENTS: { [string]: boolean } = {
     [EV.PRODUCT_DELETED] = true, [EV.PRODUCT_RESTORED] = true, [EV.PRODUCT_PURGED] = true,
 }
 
-local function exec(tx: types.Executor, statement: string, params: types.SqlParams?): error?
+local function exec(tx: persist_types.Executor, statement: string, params: persist_types.SqlParams?): error?
     local _, err = tx:execute(statement, params or {})
     return err
 end
@@ -67,7 +68,7 @@ local function descendants_column(product: types.Product): string
     return product.level == 0 and "root_id" or "parent_id"
 end
 
-local function mark_affected(tx: types.Executor, catalog_id: string, product: types.Product, batch: Batch): error?
+local function mark_affected(tx: persist_types.Executor, catalog_id: string, product: types.Product, batch: Batch): error?
     if product.is_item == 1 then
         mark(batch, product.product_id)
         return nil
@@ -96,7 +97,7 @@ end
 local REBUILD = consts.REBUILD_OWNER
 -- publish records a channel's publication state for a product when seq is newer
 -- than the one it holds. Downstream modules read these rows as a feed.
-local function publish(tx: types.Executor, catalog_id: string, channel: string, product_id: string, release_id: string?,
+local function publish(tx: persist_types.Executor, catalog_id: string, channel: string, product_id: string, release_id: string?,
     state: string, seq: integer): error?
     return exec(tx, [[INSERT INTO kickside_pim_publication (catalog_id, channel, product_id, release_id, state, seq, updated_at)
         VALUES ($1, $2, $3, $4, $5, $6, $7)
@@ -107,7 +108,7 @@ end
 
 -- unpublish_where withdraws the published rows matching column = value,
 -- optionally only on the listed channels.
-local function unpublish_where(tx: types.Executor, catalog_id: string, column: string, value: string,
+local function unpublish_where(tx: persist_types.Executor, catalog_id: string, column: string, value: string,
     channels: { [string]: boolean }?, seq: integer): error?
     local rows, err = tx:query("SELECT channel, product_id, release_id FROM kickside_pim_publication WHERE catalog_id = $1 AND "
         .. column .. " = $2 AND state = 'published'", { catalog_id, value })
@@ -218,7 +219,7 @@ local function apply_schema(tx: sql.Transaction, dialect: string, catalog: types
     return refreshed, job, rerr
 end
 
-local function flush_products(tx: types.Executor, catalog_id: string, batch: Batch): error?
+local function flush_products(tx: persist_types.Executor, catalog_id: string, batch: Batch): error?
     if next(batch.product_writes) == nil then return nil end
     local rows: { types.Product } = {}
     for _, product in pairs(batch.product_writes) do rows[#rows + 1] = product end
@@ -228,7 +229,7 @@ end
 
 -- Read consecutive edits together. Structural events use the live fold cache
 -- and database. A model stamp invalidates any still-unused prefetched rows.
-local function prefetch_edits(tx: types.Executor, catalog_id: string, batch: Batch, events: { types.RawEvent }, first: integer,
+local function prefetch_edits(tx: persist_types.Executor, catalog_id: string, batch: Batch, events: { types.RawEvent }, first: integer,
     first_body: unknown): error?
     local ids: { string } = {}
     local seen: IdSet = {}
@@ -431,7 +432,7 @@ local function history_rows(event: types.FoldEvent): (string, { history.Change }
 end
 
 -- record_history collects the event's change rows (spec 5.6).
-local function record_history(catalog_id: string, event: types.FoldEvent, rows: { types.SqlParams }): error?
+local function record_history(catalog_id: string, event: types.FoldEvent, rows: { persist_types.SqlParams }): error?
     local subject, changes = history_rows(event)
     local actor, at = event.body.actor, event.body.at
     if not actor or not at then

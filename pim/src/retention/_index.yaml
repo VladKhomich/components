@@ -9,11 +9,12 @@ entries:
     modules: [funcs, time]
     imports:
       asset_rows: kickside.pim.persist:asset_rows
-      clock: kickside.pim:clock
-      consts: kickside.pim:consts
+      clock: kickside.pim.persist:clock
+      consts: kickside.pim.domain:consts
       store: kickside.pim.persist:store
       threads: kickside.pim.command:threads
       types: kickside.pim:types
+      persist_types: kickside.pim.persist:types
 
   - name: owner
     kind: function.lua
@@ -31,19 +32,20 @@ entries:
       creations: kickside.pim.persist:creations
       archive_rows: kickside.pim.persist:archive_rows
       references: kickside.pim.domain:references
-      failure: kickside.pim:failure
+      failure: kickside.pim.domain:failure
       cleanup_rows: kickside.pim.persist:cleanup_rows
       error_envelope: kickside.contract:error_envelope
       cleanup: kickside.pim.retention:cleanup
       history: kickside.pim.persist:history
-      clock: kickside.pim:clock
-      consts: kickside.pim:consts
+      clock: kickside.pim.persist:clock
+      consts: kickside.pim.domain:consts
       store: kickside.pim.persist:store
       retention_rows: kickside.pim.persist:retention_rows
       threads: kickside.pim.command:threads
       policy: kickside.pim.domain:policy
       defaults: kickside.pim.settings:defaults
       types: kickside.pim:types
+      persist_types: kickside.pim.persist:types
 
   - name: cleanup
     kind: library.lua
@@ -54,4 +56,4 @@ entries:
       retention_rows: kickside.pim.persist:retention_rows
       cleanup_rows: kickside.pim.persist:cleanup_rows
       lifecycle_report: kickside.core.lifecycle:report
-      types: kickside.pim:types
+      persist_types: kickside.pim.persist:types

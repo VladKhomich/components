@@ -4,24 +4,25 @@ local cleanup_rows = require("cleanup_rows")
 local asset_rows = require("asset_rows")
 local references = require("references")
 local types = require("types")
+local persist_types = require("persist_types")
 local M = {}
 type Result = { rows: integer, more: boolean }
 
-function M.pending(tx: types.Executor, catalog_id: string, seq: integer): error?
+function M.pending(tx: persist_types.Executor, catalog_id: string, seq: integer): error?
     local _, err = tx:execute([[INSERT INTO kickside_pim_schema_work (catalog_id, seq) VALUES ($1, $2)
         ON CONFLICT (catalog_id) DO UPDATE SET seq = excluded.seq]], { catalog_id, seq })
     return err
 end
-function M.complete(tx: types.Executor, catalog_id: string): error?
+function M.complete(tx: persist_types.Executor, catalog_id: string): error?
     local _, err = tx:execute("DELETE FROM kickside_pim_schema_work WHERE catalog_id = $1", { catalog_id })
     return err
 end
 
-function M.run(tx: types.Executor, catalog: types.Catalog, event: types.SchemaEvent, budget: integer): (Result?, error?)
+function M.run(tx: persist_types.Executor, catalog: types.Catalog, event: types.SchemaEvent, budget: integer): (Result?, error?)
     local before, after = catalog.compiled, event.body.compiled
     local catalog_id = catalog.catalog_id
     local spent = 0
-    local function remove(name: string, keys: string, where: string, params: types.SqlParams): (boolean?, error?)
+    local function remove(name: string, keys: string, where: string, params: persist_types.SqlParams): (boolean?, error?)
         local n, more, err = cleanup_rows.page(tx, name, keys, where, params, budget - spent)
         if err or not n then return nil, err end
         spent = spent + n

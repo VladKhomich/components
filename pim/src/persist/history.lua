@@ -10,6 +10,7 @@ local bulk = require("bulk")
 local values = require("values")
 local narrow = require("narrow")
 local types = require("types")
+local persist_types = require("persist_types")
 local error_envelope = require("error_envelope")
 
 local M = {}
@@ -48,7 +49,7 @@ local COLUMNS: { bulk.Column } = { { name = "catalog_id" }, { name = "seq" }, { 
     { name = "origin" }, { name = "at" } }
 
 -- collect appends the rows of one event to out, numbered from 1 in order.
-function M.collect(out: { types.SqlParams }, stamp: Stamp, changes: { Change })
+function M.collect(out: { persist_types.SqlParams }, stamp: Stamp, changes: { Change })
     for n, c in ipairs(changes) do
         local source = c.source or stamp.source
         out[#out + 1] = { stamp.catalog_id, stamp.seq, n, stamp.subject, c.kind, c.attribute_id or sql.NULL, c.ctx or sql.NULL,
@@ -57,7 +58,7 @@ function M.collect(out: { types.SqlParams }, stamp: Stamp, changes: { Change })
 end
 
 -- write inserts collected rows in bulk.
-function M.write(db: types.Executor, rows: { types.SqlParams }): error?
+function M.write(db: persist_types.Executor, rows: { persist_types.SqlParams }): error?
     return bulk.insert(db, TABLE, COLUMNS, rows)
 end
 
@@ -67,7 +68,7 @@ function M.cursor(text: string): (integer?, integer?)
     return math.tointeger(tonumber(a)), math.tointeger(tonumber(b))
 end
 
-function M.has_subject(db: types.Executor, catalog_id: string, subject: string): (boolean?, error?)
+function M.has_subject(db: persist_types.Executor, catalog_id: string, subject: string): (boolean?, error?)
     local rows, err = db:query("SELECT 1 FROM " .. TABLE .. " WHERE catalog_id = $1 AND subject = $2 LIMIT 1",
         { catalog_id, subject })
     if err then return nil, errors.wrap(err, "history subject read failed") end
@@ -76,10 +77,10 @@ end
 
 -- page reads one page of catalog_id's rows newest first and returns the cursor
 -- of the next page when the page is full.
-function M.page(db: types.Executor, catalog_id: string, p: Page): ({ Entry }?, string?, error?)
+function M.page(db: persist_types.Executor, catalog_id: string, p: Page): ({ Entry }?, string?, error?)
     local statement: { string } = { "SELECT seq, n, subject, kind, attribute_id, ctx, before, after, actor, source, origin, at FROM "
         .. TABLE .. " WHERE catalog_id = $1" }
-    local params: types.SqlParams = { catalog_id }
+    local params: persist_types.SqlParams = { catalog_id }
     if p.subject then
         params[#params + 1] = p.subject
         statement[#statement + 1] = "AND subject = $" .. #params
@@ -97,7 +98,7 @@ function M.page(db: types.Executor, catalog_id: string, p: Page): ({ Entry }?, s
     if err then return nil, nil, errors.wrap(err, "history read failed") end
     local entries: { Entry } = {}
     for _, raw in ipairs(rows or {}) do
-        local r: types.Row = raw
+        local r: persist_types.Row = raw
         local seq, n = narrow.int(r.seq), narrow.int(r.n)
         if not seq or not n or type(r.subject) ~= "string" or type(r.kind) ~= "string" or type(r.actor) ~= "string" or type(r.at) ~= "string" then
             return nil, nil, failure.corrupt("history row is malformed")
@@ -123,7 +124,7 @@ end
 
 -- prune deletes up to limit of catalog_id's rows older than before (a canonical
 -- timestamp), oldest first, and returns how many it deleted.
-function M.prune(db: types.Executor, catalog_id: string, before: string, limit: integer): (integer?, error?)
+function M.prune(db: persist_types.Executor, catalog_id: string, before: string, limit: integer): (integer?, error?)
     local out, err = db:execute("DELETE FROM " .. TABLE .. " WHERE catalog_id = $1 AND (seq, n) IN (SELECT seq, n FROM " .. TABLE
         .. " WHERE catalog_id = $2 AND at < $3 ORDER BY at,seq,n LIMIT $4)", { catalog_id, catalog_id, before, limit })
     if err then return nil, errors.wrap(err, "change history prune failed") end

@@ -10,6 +10,7 @@ local threads = require("threads")
 local policy = require("policy")
 local defaults = require("defaults")
 local types = require("types")
+local persist_types = require("persist_types")
 
 local cleanup = require("cleanup")
 local assets = require("assets")
@@ -67,7 +68,7 @@ end
 -- Each row class receives a share, including classes whose oldest rows are
 -- protected. The catalog lock is shared with projection folding.
 local function prune(catalog_id:string,effective:types.Policy,limit:integer,cursor:Cursor,had_cursor:boolean): (Pruned?,error?)
-    return store.transaction("retention",function(tx:types.Executor,dialect:string): (Pruned?,error?)
+    return store.transaction("retention",function(tx:persist_types.Executor,dialect:string): (Pruned?,error?)
         local catalog,cerr=store.catalog(tx,catalog_id,dialect)
         if cerr then return nil,cerr end
         if not catalog then return {removed=0,spent=0,more=false},nil end
@@ -115,7 +116,7 @@ local function prune(catalog_id:string,effective:types.Policy,limit:integer,curs
                 else more=true end
                 if more then cursor.next=n end
             else
-                local table_name,keys,where,params="","","",{catalog_id} :: types.SqlParams
+                local table_name,keys,where,params="","","",{catalog_id} :: persist_types.SqlParams
                 if name=="release_job" then table_name="kickside_pim_release_job";keys="completed_at,request_id";where="done=1 AND completed_at<$2";params[2]=clock.ago(effective.completed_work_days)
                 elseif name=="release_abandoned" then table_name="kickside_pim_release_job";keys="created_at,request_id";where="done=0 AND created_at<$2";params[2]=clock.ago(effective.abandoned_work_days)
                 elseif name=="proposal" then table_name="kickside_pim_proposal";keys="created_at,proposal_id";where="created_at<$2";params[2]=clock.ago(effective.proposal_days)
@@ -141,7 +142,7 @@ local function prune(catalog_id:string,effective:types.Policy,limit:integer,curs
 end
 
 type Retained = { removed: integer, spent: integer, more: boolean, skipped: boolean?, deadline_ms: integer?, asset_error: error? }
-local function retain(c:threads.Client,base:types.Policy,catalog_id:string,r:types.Row,limit:integer,cycle:string): (Retained?,error?)
+local function retain(c:threads.Client,base:types.Policy,catalog_id:string,r:persist_types.Row,limit:integer,cycle:string): (Retained?,error?)
     local decoded,derr=store.decode_row(r,{compiled="json"})
     if derr or not decoded then return nil,derr end
     local effective=policy.effective(base,((decoded.compiled :: types.Compiled).policy :: types.PolicyOverrides))
@@ -179,7 +180,7 @@ local function retain(c:threads.Client,base:types.Policy,catalog_id:string,r:typ
         local retired,rerr=c:retire_subjects({thread_id=catalog_id,subjects=subjects})
         if rerr then return nil,rerr end
         if not retired then return nil,failure.corrupt("subject retirement returned no result") end
-        local removed,derr=store.transaction("retired tombstones",function(tx:types.Executor,dialect:string): (integer?,error?)
+        local removed,derr=store.transaction("retired tombstones",function(tx:persist_types.Executor,dialect:string): (integer?,error?)
             local catalog,cerr=store.catalog(tx,catalog_id,dialect)
             if cerr then return nil,cerr end
             if not catalog then return 0,nil end
@@ -200,7 +201,7 @@ function M.run(_input:unknown): Result
     local abandoned,abandon_more,examined,abandon_err=creations.reclaim(global_share,base.pending_creation_days)
     if abandon_err or not abandoned or not examined then return {success=false,error=abandon_err} end
     local expire_more=false
-    local expired,expire_err=store.transaction("global receipt expiry",function(tx:types.Executor,_dialect:string): (integer?,error?)
+    local expired,expire_err=store.transaction("global receipt expiry",function(tx:persist_types.Executor,_dialect:string): (integer?,error?)
         local n,more,err=retention_rows.orphan_receipts(tx,global_share)
         expire_more=more
         return n,err
@@ -211,7 +212,7 @@ function M.run(_input:unknown): Result
     local global_deadline,gerr=retention_rows.global_deadline(db,base.pending_creation_days)
     if gerr then return {success=false,error=store.release(db,gerr)} end
     local position,perr=retention_rows.position(db)
-    local rows:{types.Row}?
+    local rows:{persist_types.Row}?
     if not perr and position then rows,perr=retention_rows.catalogs(db,db:type(),position,CATALOGS+1) end
     perr=store.release(db,perr)
     if perr or not position then return {success=false,error=perr} end
@@ -281,7 +282,7 @@ function M.run(_input:unknown): Result
     next_position.product_after=more and cycle or ""
     next_position.cleanup_turn=CATALOGS==1 and last_catalog_id~=nil and cleaned.needs_continue and 1 or 0
     if scan_more then next_position.deadline_ms=deadline;next_position.pending=backlog and 1 or 0 end
-    local _,aerr=store.transaction("retention position",function(tx:types.Executor,_dialect:string): (boolean?,error?)
+    local _,aerr=store.transaction("retention position",function(tx:persist_types.Executor,_dialect:string): (boolean?,error?)
         return retention_rows.advance(tx,next_position)
     end)
     if aerr then return {success=false,deleted=deleted,catalogs=visited,error=aerr} end

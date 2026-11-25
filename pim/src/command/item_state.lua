@@ -6,6 +6,7 @@ local store = require("store")
 local consts = require("consts")
 local values = require("values")
 local types = require("types")
+local persist_types = require("persist_types")
 local derived = require("derived")
 local merge_rows = require("merge_rows")
 
@@ -13,7 +14,7 @@ local M = {}
 
 type PendingTerm = { merged_into: string?, labels: { [string]: string }, parent: string?, retired: boolean }
 type State = {
-    db: types.Executor, catalog: types.Catalog, compiled: types.Compiled, catalog_id: string, actor: string,
+    db: persist_types.Executor, catalog: types.Catalog, compiled: types.Compiled, catalog_id: string, actor: string,
     source: types.Source?, products: { [string]: types.Product }, skus: { [string]: string },
     freed: { [string]: boolean }, gone: { [string]: boolean }, uniques: { [string]: string }, released: { [string]: boolean }, axes: { [string]: string },
     vacated: { [string]: boolean }, stored_skus: { [string]: boolean }, siblings: { [string]: { [string]: string } },
@@ -51,7 +52,7 @@ function M.copy_document(d: types.Document): types.Document
 end
 
 -- State gives each item the catalog as left by the items before it.
-function M.new_state(db: types.Executor, catalog: types.Catalog, actor: string, source: types.Source?): State
+function M.new_state(db: persist_types.Executor, catalog: types.Catalog, actor: string, source: types.Source?): State
     return { db = db, catalog = catalog, compiled = catalog.compiled, catalog_id = catalog.catalog_id, actor = actor,
         source = source, products = {}, skus = {}, freed = {}, gone = {}, uniques = {}, released = {}, axes = {}, vacated = {},
             stored_skus = {}, siblings = {}, terms = {}, counted = {}, descendant_delta = {},
@@ -257,8 +258,8 @@ function M.has_children(st: State, id: string): (boolean?, error?)
 end
 
 -- pending_references derives relationships from the command's current documents.
-local function pending_references(st: State, kind: string, target: string, excluded: string?): ({ types.TermRefRow }?, error?)
-    local out: { types.TermRefRow } = {}
+local function pending_references(st: State, kind: string, target: string, excluded: string?): ({ persist_types.TermRefRow }?, error?)
+    local out: { persist_types.TermRefRow } = {}
     for _, p in pairs(st.products) do
         if p.state == "live" and p.product_id ~= excluded then
             local refs, _, rerr = derived.derived_rows(st.compiled, p)
@@ -298,7 +299,7 @@ function M.count_child_terms(st: State, vocabulary: string, parent: string): (in
 end
 
 -- merge_references overlays pending documents on persisted relationships before paging products.
-function M.merge_references(st: State, target: string, retiring: boolean): ({ types.TermRefRow }?, integer?, error?)
+function M.merge_references(st: State, target: string, retiring: boolean): ({ persist_types.TermRefRow }?, integer?, error?)
     local cap = consts.LIMITS.merge_holders
     local total, err = merge_rows.count_products(st.db, st.catalog_id, "term", target, cap + 1, st.products)
     if err or total == nil then return nil, nil, err end
@@ -314,13 +315,13 @@ function M.merge_references(st: State, target: string, retiring: boolean): ({ ty
     local rows, rerr = merge_rows.references(st.db, st.catalog_id, "term", target, limit, st.products)
     if rerr or not rows then return nil, nil, rerr end
     for _, r in ipairs(pending) do rows[#rows + 1] = r end
-    table.sort(rows, function(a: types.TermRefRow, b: types.TermRefRow): boolean
+    table.sort(rows, function(a: persist_types.TermRefRow, b: persist_types.TermRefRow): boolean
         if a.product_id ~= b.product_id then return a.product_id < b.product_id end
         if a.attribute_id ~= b.attribute_id then return a.attribute_id < b.attribute_id end
         if a.ctx ~= b.ctx then return a.ctx < b.ctx end
         return a.path < b.path
     end)
-    local out: { types.TermRefRow } = {}
+    local out: { persist_types.TermRefRow } = {}
     local last: string? = nil
     local products = 0
     for _, r in ipairs(rows) do

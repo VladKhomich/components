@@ -20,10 +20,10 @@ entries:
     imports: &rebuild_imports
       job_types: kickside.pim.jobs:types
       defaults: kickside.pim.settings:defaults
-      failure: kickside.pim:failure
+      failure: kickside.pim.domain:failure
       budget: kickside.pim.jobs:budget
-      clock: kickside.pim:clock
-      consts: kickside.pim:consts
+      clock: kickside.pim.persist:clock
+      consts: kickside.pim.domain:consts
       jobs: kickside.core.jobs:jobs
       component: kickside.component:component
       execution_identity: kickside.execution:execution_identity
@@ -32,6 +32,7 @@ entries:
       document: kickside.pim.domain:document
       item_index: kickside.pim.persist:item_index
       types: kickside.pim:types
+      persist_types: kickside.pim.persist:types
 
   - name: rebuild_batch
     kind: function.lua
@@ -57,8 +58,8 @@ entries:
       defaults: kickside.pim.settings:defaults
       error_envelope: kickside.contract:error_envelope
       budget: kickside.pim.jobs:budget
-      clock: kickside.pim:clock
-      consts: kickside.pim:consts
+      clock: kickside.pim.persist:clock
+      consts: kickside.pim.domain:consts
       jobs: kickside.core.jobs:jobs
       execution_identity: kickside.execution:execution_identity
       store: kickside.pim.persist:store
@@ -83,7 +84,7 @@ entries:
     modules: [time]
     imports:
       job_types: kickside.pim.jobs:types
-      clock: kickside.pim:clock
+      clock: kickside.pim.persist:clock
 
   - name: release_model
     kind: function.lua
@@ -95,17 +96,18 @@ entries:
       job_types: kickside.pim.jobs:types
       defaults: kickside.pim.settings:defaults
       component: kickside.component:component
-      failure: kickside.pim:failure
+      failure: kickside.pim.domain:failure
       error_envelope: kickside.contract:error_envelope
       jobs: kickside.core.jobs:jobs
       execution_identity: kickside.execution:execution_identity
       release_jobs: kickside.pim.persist:release_jobs
       store: kickside.pim.persist:store
       writer: kickside.pim.command:writer
-      consts: kickside.pim:consts
+      consts: kickside.pim.domain:consts
       budget: kickside.pim.jobs:budget
-      clock: kickside.pim:clock
+      clock: kickside.pim.persist:clock
       types: kickside.pim:types
+      persist_types: kickside.pim.persist:types
 
   - name: release_model_batch
     kind: function.lua
@@ -127,7 +129,7 @@ entries:
       defaults: kickside.pim.settings:defaults
       jobs: kickside.core.jobs:jobs
       budget: kickside.pim.jobs:budget
-      clock: kickside.pim:clock
+      clock: kickside.pim.persist:clock
       component: kickside.component:component
       execution_identity: kickside.execution:execution_identity
       types: kickside.pim:types
@@ -145,7 +147,7 @@ entries:
       work: kickside.pim.portability:import_work
       store: kickside.pim.persist:store
       budget: kickside.pim.jobs:budget
-      clock: kickside.pim:clock
+      clock: kickside.pim.persist:clock
       component: kickside.component:component
       execution_identity: kickside.execution:execution_identity
   - name: import_batch

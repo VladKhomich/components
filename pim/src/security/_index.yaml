@@ -126,15 +126,15 @@ entries:
         - kickside.pim:target_db
         - kickside.pim:api_router
         - kickside.pim:catalog_event_retention_days
-        - kickside.pim:requests
+        - kickside.pim.binding:requests
         - kickside.pim:types
-        - kickside.pim:consts
+        - kickside.pim.domain:consts
         - kickside.pim.sink:data_error
         - kickside.pim:client
-        - kickside.pim:failure
-        - kickside.pim:clock
-        - kickside.pim:narrow
-        - kickside.pim:shape
+        - kickside.pim.domain:failure
+        - kickside.pim.persist:clock
+        - kickside.pim.domain:narrow
+        - kickside.pim.domain:shape
         - kickside.pim:schema_provider
         - kickside.pim:family_check
         - kickside.pim:catalog
@@ -256,6 +256,7 @@ entries:
         - kickside.pim.events:proposal.submitted
         - kickside.pim.events:proposal.decided
         - kickside.pim.persist:config
+        - kickside.pim.persist:types
         - kickside.pim.persist:creations
         - kickside.pim.persist:receipts
         - kickside.pim.persist:store
@@ -280,7 +281,7 @@ entries:
         - kickside.pim.persist:release_jobs
         - kickside.pim.schema:compile
         - kickside.pim.schema:merge
-        - kickside.pim.schema:declaration_shape
+        - kickside.pim.domain:declaration_shape
         - kickside.pim.schema:classify
         - kickside.pim.schema:sections
         - kickside.pim.schema:contexts

@@ -3,7 +3,7 @@
 local store = require("store")
 local assets = require("asset_rows")
 local layout = require("layout")
-local types = require("types")
+local persist_types = require("persist_types")
 local sql = require("sql")
 local M = {}
 
@@ -30,8 +30,8 @@ local TABLES: { Table } = {
 }
 
 -- page deletes at most limit matching rows and reports the remaining work.
-function M.page(tx: types.Executor, name: string, keys: string, where: string, params: types.SqlParams, limit: integer): (integer?, boolean?, error?)
-    local bound: types.SqlParams = {}
+function M.page(tx: persist_types.Executor, name: string, keys: string, where: string, params: persist_types.SqlParams, limit: integer): (integer?, boolean?, error?)
+    local bound: persist_types.SqlParams = {}
     for i, value in ipairs(params) do bound[i] = value end
     bound[#bound + 1] = math.max(1, limit)
     local selection = "SELECT " .. keys .. " FROM " .. name .. " WHERE " .. where .. " ORDER BY " .. keys .. " LIMIT $" .. #bound
@@ -46,7 +46,7 @@ function M.page(tx: types.Executor, name: string, keys: string, where: string, p
     return n, n == limit, nil
 end
 
-local function generated_page(tx: types.Executor, dialect: string, t: types.Table, limit: integer): (boolean?, error?, integer?)
+local function generated_page(tx: persist_types.Executor, dialect: string, t: persist_types.Table, limit: integer): (boolean?, error?, integer?)
     local names = t.names
     local remaining = limit
     local generated: { Table } = { { name = names.set, keys = "product_id, col, value_key" }, { name = names.item, keys = "product_id" } }
@@ -62,7 +62,7 @@ local function generated_page(tx: types.Executor, dialect: string, t: types.Tabl
     return true, nil, limit - remaining
 end
 
-function M.catalog(tx: types.Executor, dialect: string, catalog_id: string, limit: integer): (boolean?, error?, integer?)
+function M.catalog(tx: persist_types.Executor, dialect: string, catalog_id: string, limit: integer): (boolean?, error?, integer?)
     local current, cerr = store.catalog(tx, catalog_id, dialect)
     if cerr then return nil, cerr end
     local owned, asset_err = assets.collectable(tx, catalog_id, 1, true)

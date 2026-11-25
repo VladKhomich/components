@@ -12,6 +12,8 @@ local registry = require("registry")
 local time = require("time")
 local summary_component = require("summary_component")
 local summary_locate = require("summary_locate")
+local client_probe = require("client_probe")
+local contract_fixture = require("contract_fixture")
 
 type Map = { [string]: unknown }
 
@@ -174,6 +176,17 @@ local function define()
     end)
 
     test.describe("catalog contract", function()
+        test.it("codes an uncoded method error and preserves its details", function()
+            contract_fixture.set("method_error")
+            local value, err = client_probe.call("get", {})
+            test.is_nil(value)
+            test.not_nil(err)
+            test.eq(err:kind(), errors.NOT_FOUND)
+            test.eq(err:details().code, "not_found")
+            test.eq(err:details().resource, "product")
+            test.is_false(err:retryable())
+        end)
+
         test.it("keeps a stored product reference set when apply sends a non-array replacement", function()
             local h = fixture.catalog()
             local target = assert(steps.one(h, { product = { sku = "TARGET" }, create = {} }).product_id)

@@ -11,8 +11,8 @@ entries:
     modules: [json]
     imports:
       casefold: kickside.core:casefold
-      failure: kickside.pim:failure
-      shape: kickside.pim:shape
+      failure: kickside.pim.domain:failure
+      shape: kickside.pim.domain:shape
       types: kickside.pim:types
 
   - name: policy
@@ -72,5 +72,54 @@ entries:
   - name: references
     kind: library.lua
     source: file://references.lua
+    imports:
+      types: kickside.pim:types
+
+  - name: consts
+    kind: library.lua
+    meta:
+      comment: Stable PIM identifiers, event types and limits.
+    source: file://consts.lua
+    imports:
+      types: kickside.pim:types
+
+  - name: failure
+    kind: library.lua
+    source: file://failure.lua
+    imports:
+      error_envelope: kickside.contract:error_envelope
+
+  - name: shape
+    kind: library.lua
+    meta:
+      comment: Tolerant JSON schemas - validate decoded Lua values where an empty table stands for an empty list.
+    source: file://shape.lua
+    modules: [json]
+    imports:
+      consts: kickside.pim.domain:consts
+      types: kickside.pim:types
+
+  - name: text
+    kind: library.lua
+    source: file://text.lua
+
+  - name: narrow
+    kind: library.lua
+    meta:
+      comment: Narrowing of values read from SQL rows and contract results.
+    source: file://narrow.lua
+
+  - name: term_line
+    kind: library.lua
+    source: file://term_line.lua
+    modules: [json]
+    imports:
+      failure: kickside.pim.domain:failure
+      types: kickside.pim:types
+
+  - name: declaration_shape
+    kind: library.lua
+    source: file://declaration_shape.lua
+    modules: [json]
     imports:
       types: kickside.pim:types

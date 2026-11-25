@@ -4,6 +4,7 @@
 local values = require("values")
 local bulk = require("bulk")
 local types = require("types")
+local persist_types = require("persist_types")
 local references = require("references")
 local asset_rows = require("asset_rows")
 
@@ -63,7 +64,7 @@ end
 
 -- flush_derived replaces the ref and unique rows of every product the batch
 -- touched with rows from its final state.
-function M.flush_derived(tx: types.Executor, catalog_id: string, compiled: types.Compiled, batch: Touched): error?
+function M.flush_derived(tx: persist_types.Executor, catalog_id: string, compiled: types.Compiled, batch: Touched): error?
     local ids: { string } = {}
     for id in pairs(batch.derived) do ids[#ids + 1] = id end
     table.sort(ids)
@@ -79,8 +80,8 @@ function M.flush_derived(tx: types.Executor, catalog_id: string, compiled: types
     local err = bulk.delete_in(tx, "kickside_pim_ref", scope, { catalog_id }, "product_id", ids)
     if not err then err = bulk.delete_in(tx, "kickside_pim_unique_value", scope, { catalog_id }, "product_id", ids) end
     if err then return err end
-    local ref_rows: { types.SqlParams } = {}
-    local unique_rows: { types.SqlParams } = {}
+    local ref_rows: { persist_types.SqlParams } = {}
+    local unique_rows: { persist_types.SqlParams } = {}
     for _, id in ipairs(ids) do
         local product = batch.cache[id]
         if product and (product.state == "live" or (has_assets and product.state == "trashed")) then
@@ -115,8 +116,8 @@ function M.flush_derived(tx: types.Executor, catalog_id: string, compiled: types
 end
 
 -- flush_usage applies the batch's usage deltas, one upsert per chunk.
-function M.flush_usage(tx: types.Executor, catalog_id: string, usage: Usage): error?
-    local rows: { types.SqlParams } = {}
+function M.flush_usage(tx: persist_types.Executor, catalog_id: string, usage: Usage): error?
+    local rows: { persist_types.SqlParams } = {}
     for id, delta in pairs(usage) do
         if delta.products ~= 0 or delta.key_violations ~= 0 or delta.order_violations ~= 0 then
             rows[#rows + 1] = { catalog_id, id, delta.products, delta.key_violations, delta.order_violations }

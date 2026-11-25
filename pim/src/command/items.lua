@@ -7,6 +7,7 @@ local consts = require("consts")
 local store = require("store")
 local values = require("values")
 local types = require("types")
+local persist_types = require("persist_types")
 local policy = require("policy")
 
 local item_state = require("item_state")
@@ -380,7 +381,7 @@ function M.authorize_source(catalog: types.Catalog, id: string?, actor: string):
     return source, nil
 end
 
-function M.plan(db: types.Executor, catalog: types.Catalog, request: types.ApplyRequest & { proposal_id: string? }, actor: string, defaults: types.Policy,
+function M.plan(db: persist_types.Executor, catalog: types.Catalog, request: types.ApplyRequest & { proposal_id: string? }, actor: string, defaults: types.Policy,
     prepared: Prepared?, proposal: boolean?): (PlanResult?, error?)
     local source, access_err = M.authorize_source(catalog, request.source, actor)
     if access_err then return nil, access_err end

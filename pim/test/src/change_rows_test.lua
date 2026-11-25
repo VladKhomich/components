@@ -5,7 +5,7 @@
 local test = require("test")
 local sql = require("sql")
 local history = require("history")
-local types = require("types")
+local persist_types = require("persist_types")
 
 local C1, C2 = "change-rows-1", "change-rows-2"
 
@@ -20,7 +20,7 @@ local function fresh(h: sql.DB)
 end
 
 local function seed(h: sql.DB)
-    local rows: { types.SqlParams } = {}
+    local rows: { persist_types.SqlParams } = {}
     for seq = 1, 4 do
         history.collect(rows, { catalog_id = C1, seq = seq, subject = seq % 2 == 0 and "p:a" or "p:b", actor = "u1",
             at = string.format("2026-01-0%dT00:00:00Z", seq), origin = seq == 4 and { job = "x" } or nil }, {

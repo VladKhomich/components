@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- Request parsing for the kickside.pim:catalog methods. Each method's input
--- schema in the contract definition (_index.yaml) is the single statement of
+-- schema in the root _index.yaml is the single statement of
 -- its request shape; parse checks a request against it before the method acts,
 -- so a malformed request ends as invalid at the boundary.
 local trim = require("trim_text").trim

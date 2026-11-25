@@ -3,25 +3,25 @@ local test = require("test")
 local retention_rows = require("retention_rows")
 local defaults = require("defaults")
 local contract = require("contract")
-local types = require("types")
+local persist_types = require("persist_types")
 local fixture = require("fixture")
 local store = require("store")
 local funcs = require("funcs")
 local json = require("json")
 
-local function execute(db, statement: string, params: types.SqlParams?)
+local function execute(db, statement: string, params: persist_types.SqlParams?)
     local result, err = db:execute(statement, params or {})
     assert(result, tostring(err))
     return result
 end
 
-local function query(db, statement: string, params: types.SqlParams?): { types.Row }
+local function query(db, statement: string, params: persist_types.SqlParams?): { persist_types.Row }
     local rows, err = db:query(statement, params or {})
     assert(rows, tostring(err))
     return rows
 end
 
-local function count(db, statement: string, params: types.SqlParams?): integer
+local function count(db, statement: string, params: persist_types.SqlParams?): integer
     return assert(math.tointeger(tonumber(query(db, statement, params)[1].n)))
 end
 
@@ -43,7 +43,7 @@ local function series(last: integer): string
     return "WITH RECURSIVE nums(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM nums WHERE n<" .. last .. ") "
 end
 
-local function seed_catalog(db: types.Executor, source: string, id: string, compiled: string)
+local function seed_catalog(db: persist_types.Executor, source: string, id: string, compiled: string)
     local result = execute(db, [[WITH source AS (SELECT * FROM kickside_pim_catalog WHERE catalog_id=$1)
         INSERT INTO kickside_pim_catalog(catalog_id,generation,compiled,digest,layout_digest,item_table,
         applied_seq,product_count,item_count,trashed_count,tombstone_floor_seq,created_at,updated_at)

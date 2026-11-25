@@ -6,7 +6,7 @@ local store = require("store")
 local cleanup_rows = require("cleanup_rows")
 local retention_rows = require("retention_rows")
 local cleanup = require("cleanup")
-local types = require("types")
+local persist_types = require("persist_types")
 local M = {}
 type Result = { success: boolean, error: error? }
 function M.delete(): Result
@@ -16,7 +16,7 @@ function M.delete(): Result
     end
     local aerr = access.delete(catalog_id)
     if aerr then return { success = false, error = aerr } end
-    local done, err = store.transaction("catalog delete", function(tx: types.Executor, dialect: string): (boolean?, error?)
+    local done, err = store.transaction("catalog delete", function(tx: persist_types.Executor, dialect: string): (boolean?, error?)
         local complete, cerr = cleanup_rows.catalog(tx, dialect, catalog_id, 500)
         if cerr then return nil, cerr end
         local qerr = retention_rows.enqueue_cleanup(tx, catalog_id, complete == true)

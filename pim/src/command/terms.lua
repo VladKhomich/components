@@ -4,6 +4,7 @@ local failure=require("failure")
 local consts = require("consts")
 local values = require("values")
 local types = require("types")
+local persist_types = require("persist_types")
 local references = require("references")
 local item_state = require("item_state")
 local item_patch = require("item_patch")
@@ -16,7 +17,7 @@ local M = {}
 local EV = consts.EVENTS
 
 -- A vocabulary can become flat once none of its stored terms has a parent.
-function M.check_hierarchy_change(db: types.Executor, catalog_id: string, previous: { [string]: types.Vocabulary },
+function M.check_hierarchy_change(db: persist_types.Executor, catalog_id: string, previous: { [string]: types.Vocabulary },
     effective: { [string]: types.Vocabulary }): error?
     for code, vocabulary in pairs(effective) do
         local before = previous[code]
@@ -95,7 +96,7 @@ function M.plan_merge(st: item_state.State, item: types.ApplyItem, edit: Edit): 
         st.terms[from_key] = { merged_into=m.into, labels = from_row.labels, parent = from_row.parent, retired = true }
     end
     local order: { string } = {}
-    local per_product: { [string]: { types.TermRefRow } } = {}
+    local per_product: { [string]: { persist_types.TermRefRow } } = {}
     for _, r in ipairs(rows) do
         if not per_product[r.product_id] then
             per_product[r.product_id] = {}

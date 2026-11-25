@@ -10,10 +10,11 @@ entries:
     source: file://access.lua
     modules: [security]
     imports:
-      failure: kickside.pim:failure
+      failure: kickside.pim.domain:failure
       component: kickside.component:component
       store: kickside.pim.persist:store
       types: kickside.pim:types
+      persist_types: kickside.pim.persist:types
 
   - name: reader
     kind: library.lua
@@ -23,11 +24,11 @@ entries:
     source: file://reader.lua
     imports:
       defaults: kickside.pim.settings:defaults
-      failure: kickside.pim:failure
+      failure: kickside.pim.domain:failure
       layout: kickside.pim.persist:layout
       plugin_reads: kickside.pim.read:plugins
       history: kickside.pim.persist:history
-      consts: kickside.pim:consts
+      consts: kickside.pim.domain:consts
       store: kickside.pim.persist:store
       access: kickside.pim.read:access
       select: kickside.pim.persist:select
@@ -37,6 +38,7 @@ entries:
       schema: kickside.pim.schema:compile
       resolve: kickside.pim.domain:resolve
       types: kickside.pim:types
+      persist_types: kickside.pim.persist:types
       proposal_rows: kickside.pim.persist:proposal_rows
       read_model: kickside.pim.persist:read_model
 
@@ -47,11 +49,12 @@ entries:
     imports:
       access: kickside.pim.read:access
       component: kickside.component:component
-      failure: kickside.pim:failure
+      failure: kickside.pim.domain:failure
       plugins: kickside.pim.extensions:plugins
       plugin_projections: kickside.pim.extensions:plugin_projection_state
       store: kickside.pim.persist:store
       types: kickside.pim:types
+      persist_types: kickside.pim.persist:types
 
   - name: feeds
     kind: library.lua
@@ -59,13 +62,14 @@ entries:
       comment: Cursor-resumable feeds over durable state - product changes and channel publications.
     source: file://feeds.lua
     imports:
-      consts: kickside.pim:consts
-      narrow: kickside.pim:narrow
+      consts: kickside.pim.domain:consts
+      narrow: kickside.pim.domain:narrow
       store: kickside.pim.persist:store
       read_model: kickside.pim.persist:read_model
       snapshot: kickside.pim.domain:snapshot
       access: kickside.pim.read:access
       types: kickside.pim:types
+      persist_types: kickside.pim.persist:types
 
   - name: wait
     kind: library.lua
@@ -73,15 +77,15 @@ entries:
     modules: [time]
     imports:
       access: kickside.pim.read:access
-      clock: kickside.pim:clock
-      consts: kickside.pim:consts
+      clock: kickside.pim.persist:clock
+      consts: kickside.pim.domain:consts
       evaluate: kickside.pim.domain:evaluate
-      limits: kickside.pim:catalog_limits
       projection_reader: kickside.core.projections.persist:reader
       read_model: kickside.pim.persist:read_model
       reader: kickside.pim.read:reader
       store: kickside.pim.persist:store
       types: kickside.pim:types
+      persist_types: kickside.pim.persist:types
       waiters: kickside.core.threads:cursor_waiters
 
   - name: releases
@@ -91,14 +95,15 @@ entries:
       comment: Release reads - one release by id, and a product's releases newest first.
     source: file://releases.lua
     imports:
-      consts: kickside.pim:consts
-      failure: kickside.pim:failure
+      consts: kickside.pim.domain:consts
+      failure: kickside.pim.domain:failure
       jobs: kickside.core.jobs:jobs
       store: kickside.pim.persist:store
       release_jobs: kickside.pim.persist:release_jobs
       read_model: kickside.pim.persist:read_model
       access: kickside.pim.read:access
       types: kickside.pim:types
+      persist_types: kickside.pim.persist:types
 
   - name: locate
     kind: library.lua
@@ -106,10 +111,11 @@ entries:
       comment: Readable catalogs and the explicit-or-only catalog selection rule.
     source: file://locate.lua
     imports:
-      trim_text: kickside.pim:text
+      trim_text: kickside.pim.domain:text
       store: kickside.pim.persist:store
-      failure: kickside.pim:failure
+      failure: kickside.pim.domain:failure
       access: kickside.pim.read:access
       types: kickside.pim:types
+      persist_types: kickside.pim.persist:types
       component: kickside.component:component
-      consts: kickside.pim:consts
+      consts: kickside.pim.domain:consts

@@ -5,7 +5,7 @@ local assets = require("assets")
 local rows = require("retention_rows")
 local cleanup_rows = require("cleanup_rows")
 local lifecycle_report = require("lifecycle_report")
-local types = require("types")
+local persist_types = require("persist_types")
 local M = {}
 type Page = { catalog_id: string, cleaned: boolean, deleted: integer }
 type Result = { spent: integer, deadline_ms: integer?, deleted: integer, catalogs: integer, needs_continue: boolean, blocked: {{component_id:string,error:error}} }
@@ -14,7 +14,7 @@ function M.report(catalog_id: string): error?
     local reported, err = lifecycle_report.component_deleted(catalog_id)
     if err then return errors.wrap(err, "catalog delete report") end
     if not reported then return errors.new({ kind = errors.INTERNAL, message = "catalog delete report returns no result", details = { code = "internal" } }) end
-    local _, ferr = store.transaction("catalog cleanup report", function(tx: types.Executor, _dialect: string): (boolean?, error?)
+    local _, ferr = store.transaction("catalog cleanup report", function(tx: persist_types.Executor, _dialect: string): (boolean?, error?)
         local derr = rows.finish_cleanup(tx, catalog_id)
         if derr then return nil, derr end
         return true, nil
@@ -33,7 +33,7 @@ function M.run(limit: integer, catalog_limit: integer): (Result?,error?)
         if spent==limit then more=true;break end
         local selected=candidates[i]
         visited=visited+1
-        local _,aerr=store.transaction("cleanup attempt",function(tx: types.Executor,_dialect: string): (boolean?,error?)
+        local _,aerr=store.transaction("cleanup attempt",function(tx: persist_types.Executor,_dialect: string): (boolean?,error?)
             local err=rows.attempt_cleanup(tx,selected.catalog_id)
             if err then return nil,err end
             return true,nil
@@ -52,7 +52,7 @@ function M.run(limit: integer, catalog_limit: integer): (Result?,error?)
         elseif media.more or media.deadline_ms or spent==limit then
             more = more or spent==limit or (media.more and (media.spent > 0 or not media.deadline_ms))
         else
-            local page,perr=store.transaction("catalog cleanup",function(tx: types.Executor,dialect: string): (Page?,error?)
+            local page,perr=store.transaction("catalog cleanup",function(tx: persist_types.Executor,dialect: string): (Page?,error?)
                 local cleaned,rows_removed=selected.cleaned==1,0
                 if not cleaned then
                     local done,derr,count=cleanup_rows.catalog(tx,dialect,selected.catalog_id,math.min(50,limit-spent))

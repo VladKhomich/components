@@ -13,7 +13,7 @@ entries:
       fixture: app:fixture
       catalog_fixture: app:catalog_fixture
       store: kickside.pim.persist:store
-      clock: kickside.pim:clock
+      clock: kickside.pim.persist:clock
       input: kickside.pim.portability:input
       policy: kickside.pim.domain:policy
 

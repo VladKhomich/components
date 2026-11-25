@@ -5,11 +5,12 @@ local security = require("security")
 local component = require("component")
 local store = require("store")
 local types = require("types")
+local persist_types = require("persist_types")
 local failure = require("failure")
 
 local M = {}
 
-type Snapshot<T> = (types.Executor, types.Catalog, string) -> (T?, error?)
+type Snapshot<T> = (persist_types.Executor, types.Catalog, string) -> (T?, error?)
 
 M.invalid = failure.invalid
 
@@ -45,7 +46,7 @@ end
 -- the catalog's committed state. A read that names a min_seq the projection has
 -- yet to reach answers a retryable unavailability at once.
 function M.with_snapshot<T: types.ReadStamp>(r: Reader, fn: Snapshot<T>, min_seq: integer?): (T?, error?)
-    local result, catalog, err = store.snapshot(r.catalog_id, function(tx: types.Executor, c: types.Catalog, dialect: string): (T?, error?)
+    local result, catalog, err = store.snapshot(r.catalog_id, function(tx: persist_types.Executor, c: types.Catalog, dialect: string): (T?, error?)
         if min_seq and min_seq > c.applied_seq then
             return nil, errors.new({ kind = errors.UNAVAILABLE, retryable = true, message = "the projection has not reached seq " .. min_seq,
                 details = { code = "projection_behind", applied_seq = c.applied_seq } })

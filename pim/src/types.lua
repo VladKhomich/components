@@ -2,18 +2,28 @@
 -- Shared PIM types. Modules import this library and annotate with types.<Type>.
 -- Values that cross a boundary (requests, decoded JSON, registry meta) enter as
 -- unknown and are narrowed by the declaration or value checks before use.
-local sql = require("sql")
+-- BEGIN generated limits
+local LIMITS = {
+    items = 500,
+    release_items = 100,
+    columns = 12,
+    page = 200,
+    page_default = 50,
+    discovery_page = 100,
+    feed_page = 500,
+    count = 10000,
+    scan = 200000,
+    wait_max_ms = 60000,
+    wait_default_ms = 30000,
+    request_bytes = 4194304,
+    request_depth = 16,
+    request_entries = 4096,
+}
+-- END
 
 -- JSON documents as decoded or encoded.
 type Json = nil | boolean | number | string | { Json } | { [string]: Json }
 type JsonObject = { [string]: Json }
-
--- A database handle or an open transaction; statements run on either.
-type Executor = sql.DB | sql.Transaction
-
--- SQL parameter lists and result rows; rows are narrowed field by field.
-type SqlParams = { unknown }
-type Row = { [string]: unknown }
 
 -- Canonical values. The attribute's form gives which variant a value holds.
 type Dec = { m: integer, e: integer }
@@ -271,18 +281,6 @@ type Outcome = {
     request_id: string?, job_id: string?, release_id: string?, hash: string?, channels: { string }?, rewritten: integer?, deferred: integer?,
 }
 type ColumnValue = string | integer | boolean
--- ItemRow is one item's generated row: system values, index values by column,
--- set keys by column, searchable text and flags by column.
-type ItemRow = {
-    id: string, system: { [string]: ColumnValue }, values: { [string]: ColumnValue }, sets: { [string]: { string } },
-    text: string?, flags: { [string]: integer },
-}
-type Names = { base: string, item: string, set: string, fts: string }
--- System columns every generated item row keeps (kind text or int).
-type SystemColumn = { name: string, kind: string }
--- Table is one catalog's generated table set at a layout.
-type Table = { names: Names, layout: Layout }
-
 type ProductRef = { id: string?, sku: string? }
 type ValueEntry = { attr: string, ctx: Ctx?, value: unknown, source: string? }
 type CreateSpec = { family: string?, parent: ProductRef? }
@@ -293,8 +291,6 @@ type TermMerge = { vocabulary: string, from: string, into: string }
 -- until no value references the retired term.
 type Merge = { catalog_id: string, vocabulary: string, from: string, into: string, identity: JsonObject, source: string?,
     requested_by: string, created_at: string,trace_context: TraceContext? }
--- TermRefRow locates one term reference inside a product's document.
-type TermRefRow = { product_id: string, attribute_id: integer, ctx: string, path: string }
 type ExpectVersion = integer | "any"
 type ApplyItem = {
     product: ProductRef?, create: CreateSpec?, upsert: boolean?, expect_version: ExpectVersion?, seq: integer?,
@@ -359,8 +355,6 @@ type ItemQuery = { where: Where?, text: string?, sort: Sort?, after: Cursor?, co
 -- canonical form first.
 type Target = { column: string, kind: string, set: boolean, shape: ValueShape, coerce: ((unknown) -> unknown)? }
 type Resolver = (string, { [string]: string }?) -> (Target?, error?)
--- Condition is a clause over alias i (generated row) and r (product row).
-type Condition = { sql: string, args: { unknown } }
 type ReadyFilter = { set: string, value: boolean }
 type PublishedFilter = { channel: string }
 -- Scopes (spec 3.5): declarative filters over plugin tables in PIM's database.
@@ -515,7 +509,8 @@ type CommandResult = ApplyResult | SchemaResult | ProposeResult | DecideResult |
 type Plan = { result: CommandResult, events: { Event }, receipt_after_fold: boolean? }
 
 return {
-    Json = Json, JsonObject = JsonObject, SqlParams = SqlParams, Row = Row, Dec = Dec, Quantity = Quantity, Ref = Ref, Record = Record,
+    LIMITS = LIMITS,
+    Json = Json, JsonObject = JsonObject, Dec = Dec, Quantity = Quantity, Ref = Ref, Record = Record,
     Scalar = Scalar, Value = Value, Ctx = Ctx, Cell = Cell, Coordinates = Coordinates, Document = Document,
     AttributeUsage = AttributeUsage,
     AttributeConfig = AttributeConfig, MemberSpec = MemberSpec, ValueShape = ValueShape,
@@ -536,7 +531,7 @@ return {
         SchemaChange = SchemaChange, ContextValues = ContextValues, Snapshot = Snapshot,
     CheckProduct = CheckProduct, CheckInput = CheckInput, CheckResult = CheckResult, FindingDetail = FindingDetail, Finding = Finding,
     CodedFinding = CodedFinding, ExtensionFinding = ExtensionFinding,
-    Outcome = Outcome, OutcomeStatus = OutcomeStatus, ColumnValue = ColumnValue, ItemRow = ItemRow, Names = Names, ProductRef = ProductRef,
+    Outcome = Outcome, OutcomeStatus = OutcomeStatus, ColumnValue = ColumnValue, ProductRef = ProductRef,
     ValueEntry = ValueEntry, CreateSpec = CreateSpec, TermRef = TermRef, ExpectVersion = ExpectVersion,
     ApplyItem = ApplyItem, Idempotency = Idempotency, ApplyRequest = ApplyRequest, ApplyResult = ApplyResult,
     SchemaRequest = SchemaRequest, SchemaResult = SchemaResult, SchemaPlanResult = SchemaPlanResult,
@@ -545,14 +540,14 @@ return {
     ProposeResult = ProposeResult, DecideRequest = DecideRequest, DecideResult = DecideResult, RebuildResult = RebuildResult,
     ProposalStatus = ProposalStatus, DecisionStatus = DecisionStatus,
         TypeMeta = TypeMeta, ReadStamp = ReadStamp, ResolvedValue = ResolvedValue, ProductView = ProductView,
-    GetRequest = GetRequest, GetResult = GetResult, Where = Where, Executor = Executor, Origin = Origin, TraceContext = TraceContext, Sort = Sort,
+    GetRequest = GetRequest, GetResult = GetResult, Where = Where, Origin = Origin, TraceContext = TraceContext, Sort = Sort,
     Cursor = Cursor, SortValue = SortValue, QueryToken = QueryToken, QueryPosition = QueryPosition, ReadyFilter = ReadyFilter,
     QueryRequest = QueryRequest, QueryItem = QueryItem, QueryResult = QueryResult, AttributeView = AttributeView,
     SchemaView = SchemaView, HistoryRequest = HistoryRequest, HistoryEntry = HistoryEntry, HistoryResult = HistoryResult,
     ProposalCursor = ProposalCursor, ProposalsRequest = ProposalsRequest, ProposalsResult = ProposalsResult, PublicationState = PublicationState,
     PublishedFilter = PublishedFilter, ScopeQuery = ScopeQuery, PluginEntry = PluginEntry,
         PluginView = PluginView, PluginSchema = PluginSchema, Fragment = Fragment, LinkTarget = LinkTarget, Refined = Refined,
-        TermMerge = TermMerge, Merge = Merge, TermRefRow = TermRefRow, AdmittedScope = AdmittedScope, FeedGap = FeedGap,
+        TermMerge = TermMerge, Merge = Merge, AdmittedScope = AdmittedScope, FeedGap = FeedGap,
         FeedPosition = FeedPosition, ChangesCursor = ChangesCursor,
         ChangesRequest = ChangesRequest,
     ChangeTerm = ChangeTerm, ChangeItem = ChangeItem, ChangesResult = ChangesResult, PublicationsRequest = PublicationsRequest,
@@ -571,8 +566,8 @@ return {
     ExportedProduct = ExportedProduct, PortableArgs = PortableArgs, IdMap = IdMap, PortableManifest = PortableManifest,
     PortableResult = PortableResult, ProjectionRange = ProjectionRange,
     ProjectionBody = ProjectionBody, ProjectionInput = ProjectionInput, CommandResult = CommandResult, Plan = Plan,
-    SystemColumn = SystemColumn, Table = Table, Reader = Reader, ItemQuery = ItemQuery, Target = Target, Resolver = Resolver,
-    Condition = Condition, ScopeFilter = ScopeFilter, Scope = Scope, TypeFunctions = TypeFunctions, Normalized = Normalized,
+    Reader = Reader, ItemQuery = ItemQuery, Target = Target, Resolver = Resolver,
+    ScopeFilter = ScopeFilter, Scope = Scope, TypeFunctions = TypeFunctions, Normalized = Normalized,
     TypeFinding = TypeFinding, Plugin = Plugin, PluginProjection = PluginProjection, PluginProjectionState = PluginProjectionState,
     TypeFunctionRequest = TypeFunctionRequest, NormalizeResult = NormalizeResult, ValidateResult = ValidateResult,
     PluginManifest = PluginManifest, PluginProjectionDeclaration = PluginProjectionDeclaration, ProviderRequest = ProviderRequest, ProviderResult = ProviderResult,

@@ -17,9 +17,9 @@ entries:
     modules: [hash]
     imports:
       references: kickside.pim.domain:references
-      failure: kickside.pim:failure
-      shape: kickside.pim:shape
-      consts: kickside.pim:consts
+      failure: kickside.pim.domain:failure
+      shape: kickside.pim.domain:shape
+      consts: kickside.pim.domain:consts
       values: kickside.pim.domain:values
       policy: kickside.pim.domain:policy
       sections: kickside.pim.schema:sections
@@ -27,22 +27,15 @@ entries:
       types: kickside.pim:types
       lookups_types: kickside.pim.schema:types
 
-  - name: declaration_shape
-    kind: library.lua
-    source: file://declaration_shape.lua
-    modules: [json]
-    imports:
-      types: kickside.pim:types
-
   - name: merge
     kind: library.lua
     meta:
       comment: Declaration merge - named entries replace, omitted entries stay, remove destroys.
     source: file://merge.lua
     imports:
-      failure: kickside.pim:failure
-      shape: kickside.pim:shape
-      declaration_shape: kickside.pim.schema:declaration_shape
+      failure: kickside.pim.domain:failure
+      shape: kickside.pim.domain:shape
+      declaration_shape: kickside.pim.domain:declaration_shape
       policy: kickside.pim.domain:policy
       values: kickside.pim.domain:values
       types: kickside.pim:types
@@ -64,9 +57,9 @@ entries:
     source: file://sections.lua
     modules: [hash]
     imports:
-      consts: kickside.pim:consts
+      consts: kickside.pim.domain:consts
       values: kickside.pim.domain:values
-      failure: kickside.pim:failure
+      failure: kickside.pim.domain:failure
       types: kickside.pim:types
       lookups_types: kickside.pim.schema:types
 
@@ -75,6 +68,6 @@ entries:
     meta: { comment: Context validation and bounded dimension expansion. }
     source: file://contexts.lua
     imports:
-      consts: kickside.pim:consts
+      consts: kickside.pim.domain:consts
       types: kickside.pim:types
-      failure: kickside.pim:failure
+      failure: kickside.pim.domain:failure

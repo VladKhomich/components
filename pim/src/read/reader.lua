@@ -20,6 +20,7 @@ local layout = require("layout")
 local history = require("history")
 local plugin_reads = require("plugin_reads")
 local types = require("types")
+local persist_types = require("persist_types")
 
 local M = {}
 
@@ -35,7 +36,7 @@ end
 -- readiness reads an item's readiness from its generated row, as the fold
 -- computed it: one entry per requirement set the row holds a flag for, with
 -- the open findings of that set.
-local function readiness(tx: types.Executor, catalog: types.Catalog, item: types.Product): ({ [string]: { types.Finding } }?, error?)
+local function readiness(tx: persist_types.Executor, catalog: types.Catalog, item: types.Product): ({ [string]: { types.Finding } }?, error?)
     local row, err = layout.read_row(tx, layout.active(catalog), item.product_id)
     if err then return nil, err end
     if not row then return nil, failure.corrupt("item " .. item.product_id .. " has no generated row") end
@@ -50,7 +51,7 @@ local function readiness(tx: types.Executor, catalog: types.Catalog, item: types
     return out, nil
 end
 
-function M.live_product(tx: types.Executor, catalog_id: string, ref: types.ProductRef): (types.Product?, error?)
+function M.live_product(tx: persist_types.Executor, catalog_id: string, ref: types.ProductRef): (types.Product?, error?)
     local p: types.Product?
     local err: error?
     if type(ref.id) == "string" then p, err = store.product(tx, catalog_id, ref.id)
@@ -68,7 +69,7 @@ function M.get(catalog_id: string, request: types.GetRequest): (types.GetResult?
     local caller, access_err = access.reader(catalog_id)
     if access_err or not caller then return nil, access_err end
     local ref: types.ProductRef = request and request.product or {}
-    return with_snapshot(caller, function(tx: types.Executor, catalog: types.Catalog, _dialect: string): (types.GetResult?, error?)
+    return with_snapshot(caller, function(tx: persist_types.Executor, catalog: types.Catalog, _dialect: string): (types.GetResult?, error?)
         local p, err = M.live_product(tx, catalog_id, ref)
         if err or not p then return nil, err end
         local compiled = catalog.compiled
@@ -102,7 +103,7 @@ function M.get(catalog_id: string, request: types.GetRequest): (types.GetResult?
 end
 
 -- anchor reads the live product a hierarchy filter names.
-local function anchor(tx: types.Executor, catalog_id: string, ref: types.ProductRef): (types.Product?, error?)
+local function anchor(tx: persist_types.Executor, catalog_id: string, ref: types.ProductRef): (types.Product?, error?)
     local p: types.Product?
     local aerr: error?
     if ref.id then p, aerr = store.product(tx, catalog_id, ref.id :: string)
@@ -194,7 +195,7 @@ function M.query(catalog_id: string, request: types.QueryRequest?): (types.Query
     end
     local admitted, scope_err = scopes.admit(caller, q.scopes)
     if scope_err or not admitted then return nil, scope_err end
-    return with_snapshot(caller, function(tx: types.Executor, catalog: types.Catalog, dialect: string): (types.QueryResult?, error?)
+    return with_snapshot(caller, function(tx: persist_types.Executor, catalog: types.Catalog, dialect: string): (types.QueryResult?, error?)
         local compiled = catalog.compiled
         local channel = q.published and q.published.channel
         if channel and not compiled.channels[channel] then
@@ -260,7 +261,7 @@ function M.query(catalog_id: string, request: types.QueryRequest?): (types.Query
         if ierr or not rows then return nil, ierr end
         local out: { types.QueryItem } = {}
         for i = 1, math.min(#rows, limit) do
-            local r: types.Row = rows[i]
+            local r: persist_types.Row = rows[i]
             local decoded, derr = store.decode_row(r, { product_id = "text", sku = "text", version = "int", status = "text", family = "text" })
             if derr or not decoded then return nil, derr end
             r = decoded
@@ -300,7 +301,7 @@ function M.get_schema(catalog_id: string, request: types.GetSchemaRequest?): (ty
     local wanted = request and request.generation
     local captured: {[string]:types.PluginIntent}={}
     local compiled: types.Compiled? = nil
-    local view: types.SchemaView?, verr: error? = with_snapshot(caller, function(tx: types.Executor, catalog: types.Catalog,
+    local view: types.SchemaView?, verr: error? = with_snapshot(caller, function(tx: persist_types.Executor, catalog: types.Catalog,
         _dialect: string): (types.SchemaView?, error?)
         local g, err = store.generation(tx, catalog_id, wanted or catalog.generation)
         if err then return nil, err end
@@ -335,7 +336,7 @@ function M.policy_defaults(catalog_id: string): (types.Policy?, error?)
         return nil, errors.new({ kind = errors.PERMISSION_DENIED, message = "catalog administration is required",
             details = { code = "catalog_access_denied" } })
     end
-    local exists, cerr = store.with_db(function(db: types.Executor): (boolean?, error?)
+    local exists, cerr = store.with_db(function(db: persist_types.Executor): (boolean?, error?)
         local rows, rerr = db:query("SELECT 1 FROM kickside_pim_catalog WHERE catalog_id = $1", { catalog_id })
         if rerr then return nil, rerr end
         return rows and rows[1] ~= nil, nil
@@ -377,7 +378,7 @@ function M.list_terms(catalog_id: string, request: types.ListTermsRequest): (typ
     if access_err or not caller then return nil, access_err end
     local limit = request.limit or consts.LIMITS.page
     if limit < 1 or limit > consts.LIMITS.page then return nil, invalid("limit must be 1.." .. consts.LIMITS.page) end
-    return with_snapshot(caller, function(tx: types.Executor, catalog: types.Catalog, _dialect: string): (types.ListTermsResult?, error?)
+    return with_snapshot(caller, function(tx: persist_types.Executor, catalog: types.Catalog, _dialect: string): (types.ListTermsResult?, error?)
         if not catalog.compiled.vocabularies[request.vocabulary] then return nil, invalid("unknown vocabulary " .. tostring(request.vocabulary)) end
         local rows, err = store.terms(tx, catalog_id, request.vocabulary, { parent = request.parent, retired = request.retired, after = request.after }, limit + 1)
         if err or not rows then return nil, err end
@@ -405,7 +406,7 @@ function M.history(catalog_id: string, request: types.HistoryRequest?): (types.H
         local seq, n = history.cursor(tostring(q.before))
         if not seq or not n then return nil, invalid("before must be a history cursor") end
     end
-    return with_snapshot(caller, function(tx: types.Executor, catalog: types.Catalog, _dialect: string): (types.HistoryResult?, error?)
+    return with_snapshot(caller, function(tx: persist_types.Executor, catalog: types.Catalog, _dialect: string): (types.HistoryResult?, error?)
         local subject: string? = nil
         local product_id: string? = nil
         local skus: { [string]: string | false } = {}
@@ -492,13 +493,13 @@ function M.links(catalog_id: string, request: types.LinksRequest): (types.LinksR
         or type(after.ctx) ~= "string" or type(after.path) ~= "string") then
         return nil, invalid("after must be a links cursor")
     end
-    return with_snapshot(caller, function(tx: types.Executor, catalog: types.Catalog, dialect: string): (types.LinksResult?, error?)
+    return with_snapshot(caller, function(tx: persist_types.Executor, catalog: types.Catalog, dialect: string): (types.LinksResult?, error?)
         local rows, err = read_model.links(tx, dialect, catalog_id, request.kind, request.target, request.after, limit + 1)
         if err then return nil, err end
         local by_id = catalog.compiled.by_id or {}
         local items: { types.LinkRow } = {}
         for i = 1, math.min(#(rows or {}), limit) do
-            local r: types.Row = rows[i]
+            local r: persist_types.Row = rows[i]
             local decoded, derr = store.decode_row(r, { product_id = "text", sku = "text", attribute_id = "int", ctx = "text", path = "text" })
             if derr or not decoded then return nil, derr end
             r = decoded
@@ -521,7 +522,7 @@ end
 function M.explain(catalog_id: string, request: types.ExplainRequest): (types.ExplainResult?, error?)
     local caller, access_err = access.reader(catalog_id)
     if access_err or not caller then return nil, access_err end
-    return with_snapshot(caller, function(tx: types.Executor, catalog: types.Catalog, _dialect: string): (types.ExplainResult?, error?)
+    return with_snapshot(caller, function(tx: persist_types.Executor, catalog: types.Catalog, _dialect: string): (types.ExplainResult?, error?)
         local compiled = catalog.compiled
         local attr = compiled.attributes[request.attr]
         if not attr then return nil, invalid("unknown attribute " .. request.attr) end

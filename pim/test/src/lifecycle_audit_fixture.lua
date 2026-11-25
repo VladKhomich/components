@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local types=require("types")
+local persist_types = require("persist_types")
 local store=require("store")
 local json=require("json")
 local plugins=require("plugins")
@@ -26,8 +27,8 @@ function M.counts(): (integer,integer,integer) return removed,ensured,rebuilt en
 M.ACCESS={WRITE=2}
 function M.validate_access(_id: string,_mask: integer): (boolean,error?) return true,nil end
 function M.catalog(_tx: unknown,_id: string,_dialect: string?): (types.Catalog?,error?) return current,nil end
-function M.transaction<T>(_what: string,fn: (types.Executor,string)->(T?,error?)): (T?,error?)
-    return fn({execute=function() writes=writes+1;return true,nil end} :: types.Executor,"sqlite")
+function M.transaction<T>(_what: string,fn: (persist_types.Executor,string)->(T?,error?)): (T?,error?)
+    return fn({execute=function() writes=writes+1;return true,nil end} :: persist_types.Executor,"sqlite")
 end
 function M.load(_id: string): (types.Plugin?,error?)
     if mode=="missing" then return nil,errors.new({kind=errors.INVALID,retryable=false,message="missing",details={code="unknown_plugin"}}) end

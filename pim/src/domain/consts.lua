@@ -1,10 +1,9 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- Stable PIM identifiers, event types and limits.
 
-local catalog_limits = require("catalog_limits")
+local limits = require("types").LIMITS
 local M = {}
 
-M.DB_CONFIG = "kickside.pim.persist:config"
 M.PROJECTION_KIND = "kickside.pim:catalog_model"
 M.CATALOG_IMPL = "kickside.pim.binding:catalog"
 M.THREAD_CLASS = "pim.catalog"
@@ -43,12 +42,12 @@ M.STATUSES = { active = true, draft = true, archived = true }
 
 M.LIMITS = {
     asset_bytes = 25 * 1024 * 1024,
-    items = catalog_limits.items,
+    items = limits.items,
     -- merge_inline is how many products a term merge rewrites in its own
     -- command; the rest wait for the term merge job.
     merge_inline = 500,
     -- columns is how many attributes a query may resolve per item.
-    columns = catalog_limits.columns,
+    columns = limits.columns,
     document_bytes = 262144,
     dimensions = 4,
     members = 64,
@@ -56,18 +55,18 @@ M.LIMITS = {
     descendants = 2000,
     indexed_columns = 400,
     command_deadline_ms = 5000,
-    request_bytes = 4194304,
-    request_depth = 16,
-    request_entries = 4096,
-    page = catalog_limits.page,
-    page_default = catalog_limits.page_default,
-    feed_page = catalog_limits.feed_page,
-    count = catalog_limits.count,
-    scan = catalog_limits.scan,
+    request_bytes = limits.request_bytes,
+    request_depth = limits.request_depth,
+    request_entries = limits.request_entries,
+    page = limits.page,
+    page_default = limits.page_default,
+    feed_page = limits.feed_page,
+    count = limits.count,
+    scan = limits.scan,
     term_depth = 64,
     requirement_sets = 64,
     snapshot_bytes = 524288,
-    release_items = catalog_limits.release_items,
+    release_items = limits.release_items,
     fold_rows = 20000,
     merge_holders = 20000,
     sku_bytes = 128,

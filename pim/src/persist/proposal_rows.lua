@@ -5,18 +5,19 @@ local narrow = require("narrow")
 local values = require("values")
 local sql = require("sql")
 local types = require("types")
+local persist_types = require("persist_types")
 
 local M = {}
 
 
 -- count stops at the quota. The catalog prefix of the primary key bounds this read.
-function M.count(db: types.Executor, catalog_id: string, limit: integer): (integer?, error?)
+function M.count(db: persist_types.Executor, catalog_id: string, limit: integer): (integer?, error?)
     return store.count(db, [[SELECT COUNT(*) AS n FROM
         (SELECT 1 FROM kickside_pim_proposal WHERE catalog_id = $1 LIMIT $2) proposals]],
         { catalog_id, limit }, "proposal quota")
 end
 
-function M.submit(db: types.Executor, catalog_id: string, body: types.ProposalSubmittedBody): error?
+function M.submit(db: persist_types.Executor, catalog_id: string, body: types.ProposalSubmittedBody): error?
     local origin: types.JsonObject = { type = body.origin and body.origin.type, id = body.origin and body.origin.id,
         provenance = body.provenance }
     local _, err = db:execute([[INSERT INTO kickside_pim_proposal (catalog_id, proposal_id, source, origin, items, base, generation,
@@ -27,7 +28,7 @@ function M.submit(db: types.Executor, catalog_id: string, body: types.ProposalSu
     return nil
 end
 
-local function decode(r: types.Row): (types.Proposal?, error?)
+local function decode(r: persist_types.Row): (types.Proposal?, error?)
     local decoded, err = store.decode_row(r, { proposal_id = "text", status = "text", created_by = "text", created_at = "text",
         origin = "json", items = "json", base = "json", generation = "int", result = "json?" })
     if err or not decoded then return nil, err end
@@ -41,16 +42,16 @@ local function decode(r: types.Row): (types.Proposal?, error?)
         decided_by = narrow.text(r.decided_by), decided_at = narrow.text(r.decided_at) } , nil
 end
 
-function M.get(db: types.Executor, catalog_id: string, proposal_id: string): (types.Proposal?, error?)
+function M.get(db: persist_types.Executor, catalog_id: string, proposal_id: string): (types.Proposal?, error?)
     local rows, err = db:query("SELECT * FROM kickside_pim_proposal WHERE catalog_id = $1 AND proposal_id = $2", { catalog_id, proposal_id })
     if err then return nil, errors.wrap(err, "proposal read failed") end
     if not rows or not rows[1] then return nil, nil end
     return decode(rows[1])
 end
 
-function M.list(db: types.Executor, catalog_id: string, status: string?, limit: integer, after: types.ProposalCursor?): ({ types.Proposal }?, error?)
+function M.list(db: persist_types.Executor, catalog_id: string, status: string?, limit: integer, after: types.ProposalCursor?): ({ types.Proposal }?, error?)
     local where = "catalog_id = $1"
-    local params: types.SqlParams = { catalog_id }
+    local params: persist_types.SqlParams = { catalog_id }
     if status then
         params[#params + 1] = status
         where = where .. " AND status = $" .. #params
@@ -74,7 +75,7 @@ end
 
 -- A proposal can expire between command planning and folding its decision.
 -- The fact is still retained by the thread. Only its inbox row has expired.
-function M.decide(db: types.Executor, catalog_id: string, body: types.ProposalDecidedBody): error?
+function M.decide(db: persist_types.Executor, catalog_id: string, body: types.ProposalDecidedBody): error?
     local _, err = db:execute([[UPDATE kickside_pim_proposal SET status = $1, result = $2, decided_by = $3, decided_at = $4
         WHERE catalog_id = $5 AND proposal_id = $6]],
         { body.status, body.result and values.canonical(body.result) or sql.NULL,

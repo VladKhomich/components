@@ -6,6 +6,7 @@ local layout = require("layout")
 local select = require("select")
 local values = require("values")
 local types = require("types")
+local persist_types = require("persist_types")
 
 type Map = { [string]: unknown }
 
@@ -61,12 +62,12 @@ local ROWS: { Map } = {
     { tags = {} },
 }
 
-function M.table(h: sql.DB): types.Table
-    local t: types.Table = { names = layout.names(CATALOG), layout = LAYOUT }
+function M.table(h: sql.DB): persist_types.Table
+    local t: persist_types.Table = { names = layout.names(CATALOG), layout = LAYOUT }
     assert(not layout.drop(h, t.names))
     exec(h, "DELETE FROM kickside_pim_product WHERE catalog_id = $1", { CATALOG })
     assert(not layout.create(h, h:type(), t))
-    local rows: { types.ItemRow } = {}
+    local rows: { persist_types.ItemRow } = {}
     for i, r in ipairs(ROWS) do
         local id = "r" .. i
         exec(h, [[INSERT INTO kickside_pim_product (catalog_id, product_id, sku, family, root_id, level, is_item, version, status, state,
@@ -82,7 +83,7 @@ function M.table(h: sql.DB): types.Table
 end
 
 -- run_as answers where for a reader with the given actor.
-function M.run_as(h: sql.DB, t: types.Table, where: Map, actor: string?): (string?, error?)
+function M.run_as(h: sql.DB, t: persist_types.Table, where: Map, actor: string?): (string?, error?)
     local reader: types.Reader = { catalog_id = CATALOG, actor = actor, allows = M.READER.allows }
     local plan, err = select.items(reader, t, h:type(), { where = where }, resolve, {}, {}, { "status" })
     if err or not plan then return nil, err end
@@ -94,19 +95,19 @@ function M.run_as(h: sql.DB, t: types.Table, where: Map, actor: string?): (strin
     return table.concat(out, ","), nil
 end
 
-function M.run(h: sql.DB, t: types.Table, where: Map): (string?, error?)
+function M.run(h: sql.DB, t: persist_types.Table, where: Map): (string?, error?)
     return M.run_as(h, t, where, M.READER.actor)
 end
 
 -- reindex rewrites one item's time column through the value's key form.
-function M.reindex(h: sql.DB, t: types.Table, id: string, at: string): error?
+function M.reindex(h: sql.DB, t: persist_types.Table, id: string, at: string): error?
     local key, kerr = values.key("time", at, {})
     if kerr then return kerr end
     local _, err = h:execute("UPDATE " .. t.names.item .. " SET f5 = $1 WHERE product_id = $2", { key, id })
     return err
 end
 
-function M.ids(h: sql.DB, t: types.Table, where: Map): string
+function M.ids(h: sql.DB, t: persist_types.Table, where: Map): string
     local out, err = M.run(h, t, where)
     assert(out, tostring(err))
     return out

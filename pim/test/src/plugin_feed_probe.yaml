@@ -14,8 +14,8 @@ entries:
     source: file://plugin_feed_probe.lua
     modules: [json]
     imports:
-      consts: kickside.pim:consts
-      failure: kickside.pim:failure
+      consts: kickside.pim.domain:consts
+      failure: kickside.pim.domain:failure
       values: kickside.pim.domain:values
       access: kickside.pim.read:access
       feeds: kickside.pim.read:feeds
@@ -23,6 +23,7 @@ entries:
       plugins: kickside.pim.extensions:plugins
       threads: app:feed_threads_fixture
       types: kickside.pim:types
+      persist_types: kickside.pim.persist:types
 
   - name: feed_head_probe
     kind: function.lua
@@ -40,6 +41,7 @@ entries:
     imports:
       store: kickside.pim.persist:store
       types: kickside.pim:types
+      persist_types: kickside.pim.persist:types
   - name: schema_snapshot_probe
     kind: function.lua
     source: file://schema_snapshot_probe.lua
@@ -55,11 +57,11 @@ entries:
       comment: Product reads and item queries; every answer reports as_of.
     source: file://snapshot_reader.lua
     imports:
-      failure: kickside.pim:failure
+      failure: kickside.pim.domain:failure
       layout: kickside.pim.persist:layout
       plugin_reads: kickside.pim.read:plugins
       history: kickside.pim.persist:history
-      consts: kickside.pim:consts
+      consts: kickside.pim.domain:consts
       store: app:snapshot_store_fixture
       access: app:snapshot_access
       select: kickside.pim.persist:select
@@ -69,6 +71,7 @@ entries:
       schema: kickside.pim.schema:compile
       resolve: kickside.pim.domain:resolve
       types: kickside.pim:types
+      persist_types: kickside.pim.persist:types
       proposal_rows: kickside.pim.persist:proposal_rows
       defaults: kickside.pim.settings:defaults
       read_model: kickside.pim.persist:read_model
@@ -80,7 +83,8 @@ entries:
     source: file://snapshot_access.lua
     modules: [security]
     imports:
-      failure: kickside.pim:failure
+      failure: kickside.pim.domain:failure
       component: kickside.component:component
       store: app:snapshot_store_fixture
       types: kickside.pim:types
+      persist_types: kickside.pim.persist:types

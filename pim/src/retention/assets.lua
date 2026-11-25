@@ -7,13 +7,14 @@ local store = require("store")
 local threads = require("threads")
 local time = require("time")
 local types = require("types")
+local persist_types = require("persist_types")
 
 local M = {}
 type Collected = { deleted: integer, spent: integer, more: boolean, deadline_ms: integer?, error: error? }
 M.Collected = Collected
 
 function M.collect(catalog: string, limit: integer, teardown: boolean?): (Collected?, error?)
-    local rows, err = store.with_db(function(db: types.Executor) return asset_rows.collectable(db, catalog, limit + 1, teardown) end)
+    local rows, err = store.with_db(function(db: persist_types.Executor) return asset_rows.collectable(db, catalog, limit + 1, teardown) end)
     if err or not rows then return nil, err end
     local out: Collected = {deleted = 0, spent = 0, more = #rows > limit}
     for i = 1, math.min(#rows, limit) do
@@ -31,7 +32,7 @@ function M.collect(catalog: string, limit: integer, teardown: boolean?): (Collec
             if reap_err or not result then
                 out.error = out.error or reap_err or errors.new({kind = errors.INTERNAL, message = "asset collection returned no result"})
             else
-                local _, forget_err = store.transaction("retire collected asset", function(tx: types.Executor, _dialect: string): (boolean?, error?)
+                local _, forget_err = store.transaction("retire collected asset", function(tx: persist_types.Executor, _dialect: string): (boolean?, error?)
                     local ferr = asset_rows.forget(tx, catalog, id)
                     if ferr then return nil, ferr end
                     return true, nil
@@ -53,7 +54,7 @@ function M.retain(c: threads.Client, catalog: string, limit: integer): (Collecte
         return collected, nil
     end
     local capacity = limit - collected.spent
-    local candidates, scan_err = store.with_db(function(db: types.Executor)
+    local candidates, scan_err = store.with_db(function(db: persist_types.Executor)
         return asset_rows.due(db, catalog, capacity)
     end)
     if scan_err or not candidates then return nil, scan_err end
@@ -65,7 +66,7 @@ function M.retain(c: threads.Client, catalog: string, limit: integer): (Collecte
         collected.more = true
         collected.spent = collected.spent + #candidates.ids
     end
-    local deadline, deadline_err = store.with_db(function(db: types.Executor) return asset_rows.deadline(db, catalog) end)
+    local deadline, deadline_err = store.with_db(function(db: persist_types.Executor) return asset_rows.deadline(db, catalog) end)
     if deadline_err then return nil, deadline_err end
     collected.deadline_ms = deadline
     return collected, nil

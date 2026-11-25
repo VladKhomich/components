@@ -10,9 +10,7 @@ local security = require("security")
 local http_errors = require("http_errors")
 local http_params = require("http_params")
 
-local native_failure = require("native_failure")
-
-local consts=require("consts")
+local types = require("types")
 local M = {}
 
 type Envelope = { [string]: unknown }
@@ -24,7 +22,6 @@ local function respond(res: http.Response, status: number, body: Envelope)
 end
 
 local function failure(err: error): (number, Envelope)
-    err = native_failure.coded(err, "internal")
     local status = http_errors.classify(err)
     return status, http_errors.response(err) :: Envelope
 end
@@ -48,7 +45,7 @@ local function call(method: string, input: Body): (number, Envelope)
 end
 
 local function begin(): (http.Response?, http.Request?)
-    local res, req = http.response(), http.request({max_body=consts.LIMITS.request_bytes})
+    local res, req = http.response(), http.request({max_body=types.LIMITS.request_bytes})
     if not res or not req then return nil, nil end
     res:set_content_type(http.CONTENT.JSON)
     if not security.actor() then

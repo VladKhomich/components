@@ -8,8 +8,9 @@ entries:
     source: file://asset_rows.lua
     modules: [time]
     imports:
-      clock: kickside.pim:clock
+      clock: kickside.pim.persist:clock
       types: kickside.pim:types
+      persist_types: kickside.pim.persist:types
 
   - name: config
     kind: registry.entry
@@ -23,13 +24,13 @@ entries:
     source: file://store.lua
     modules: [json, sql, registry]
     imports:
-      failure: kickside.pim:failure
+      failure: kickside.pim.domain:failure
       error_envelope: kickside.contract:error_envelope
       persisted_json: kickside.contract:persisted_json
-      narrow: kickside.pim:narrow
-      consts: kickside.pim:consts
+      narrow: kickside.pim.domain:narrow
       schema: kickside.pim.schema:compile
       types: kickside.pim:types
+      persist_types: kickside.pim.persist:types
       bulk: kickside.pim.persist:bulk
 
   - name: bulk
@@ -38,7 +39,7 @@ entries:
       comment: Multi-row INSERT and DELETE in chunks under the bind-parameter limits of SQLite and PostgreSQL.
     source: file://bulk.lua
     imports:
-      types: kickside.pim:types
+      persist_types: kickside.pim.persist:types
 
   - name: layout
     kind: library.lua
@@ -50,6 +51,7 @@ entries:
       search: kickside.pim.domain:search
       bulk: kickside.pim.persist:bulk
       types: kickside.pim:types
+      persist_types: kickside.pim.persist:types
 
   - name: history
     kind: library.lua
@@ -58,12 +60,13 @@ entries:
     source: file://history.lua
     modules: [sql, json]
     imports:
-      failure: kickside.pim:failure
+      failure: kickside.pim.domain:failure
       error_envelope: kickside.contract:error_envelope
-      narrow: kickside.pim:narrow
+      narrow: kickside.pim.domain:narrow
       bulk: kickside.pim.persist:bulk
       values: kickside.pim.domain:values
       types: kickside.pim:types
+      persist_types: kickside.pim.persist:types
 
   - name: fold_driver
     kind: library.lua
@@ -72,9 +75,9 @@ entries:
     source: file://fold_driver.lua
     modules: [registry, json]
     imports:
-      failure: kickside.pim:failure
-      narrow: kickside.pim:narrow
-      shape: kickside.pim:shape
+      failure: kickside.pim.domain:failure
+      narrow: kickside.pim.domain:narrow
+      shape: kickside.pim.domain:shape
       types: kickside.pim:types
 
   - name: operands
@@ -83,8 +86,8 @@ entries:
       comment: Operands - $actor and $now values resolved when a query compiles.
     source: file://operands.lua
     imports:
-      failure: kickside.pim:failure
-      clock: kickside.pim:clock
+      failure: kickside.pim.domain:failure
+      clock: kickside.pim.persist:clock
       types: kickside.pim:types
 
   - name: tree
@@ -93,10 +96,11 @@ entries:
       comment: The filter tree - and, or, not and typed leaves compiled to one SQL fragment with bound values.
     source: file://tree.lua
     imports:
-      failure: kickside.pim:failure
+      failure: kickside.pim.domain:failure
       values: kickside.pim.domain:values
       operands: kickside.pim.persist:operands
       types: kickside.pim:types
+      persist_types: kickside.pim.persist:types
 
   - name: select
     kind: library.lua
@@ -106,11 +110,12 @@ entries:
     modules: [sql]
     imports:
       search: kickside.pim.domain:search
-      failure: kickside.pim:failure
+      failure: kickside.pim.domain:failure
       tree: kickside.pim.persist:tree
       scopes: kickside.pim.extensions:scopes
-      narrow: kickside.pim:narrow
+      narrow: kickside.pim.domain:narrow
       types: kickside.pim:types
+      persist_types: kickside.pim.persist:types
 
   - name: materializer
     kind: library.lua
@@ -121,22 +126,23 @@ entries:
     imports:
       asset_rows: kickside.pim.persist:asset_rows
       proposal_rows: kickside.pim.persist:proposal_rows
-      failure: kickside.pim:failure
+      failure: kickside.pim.domain:failure
       attachments: kickside.pim.extensions:plugin_attachments
       release_jobs: kickside.pim.persist:release_jobs
       receipts: kickside.pim.persist:receipts
       schema_cleanup: kickside.pim.persist:schema_cleanup
       merge_rows: kickside.pim.persist:merge_rows
       driver: kickside.pim.persist:fold_driver
-      narrow: kickside.pim:narrow
+      narrow: kickside.pim.domain:narrow
       history: kickside.pim.persist:history
-      clock: kickside.pim:clock
-      consts: kickside.pim:consts
+      clock: kickside.pim.persist:clock
+      consts: kickside.pim.domain:consts
       values: kickside.pim.domain:values
       layout: kickside.pim.persist:layout
       sections: kickside.pim.schema:sections
       store: kickside.pim.persist:store
       types: kickside.pim:types
+      persist_types: kickside.pim.persist:types
       jobs: kickside.core.jobs:jobs
       document: kickside.pim.domain:document
       derived: kickside.pim.persist:derived
@@ -156,7 +162,8 @@ entries:
       materializer: kickside.pim.persist:materializer
       jobs: kickside.core.jobs:jobs
       types: kickside.pim:types
-      consts: kickside.pim:consts
+      persist_types: kickside.pim.persist:types
+      consts: kickside.pim.domain:consts
 
   - name: projection_committed
     kind: function.lua
@@ -165,7 +172,7 @@ entries:
     method: after_commit
     modules: [funcs]
     imports:
-      narrow: kickside.pim:narrow
+      narrow: kickside.pim.domain:narrow
       component: kickside.component:component
       store: kickside.pim.persist:store
       jobs: kickside.core.jobs:jobs
@@ -183,7 +190,7 @@ entries:
       policies:
         - kickside.pim.security:catalog_public_meta
     imports:
-      narrow: kickside.pim:narrow
+      narrow: kickside.pim.domain:narrow
       component: kickside.component:component
       store: kickside.pim.persist:store
       jobs: kickside.core.jobs:jobs
@@ -196,10 +203,11 @@ entries:
     source: file://proposal_rows.lua
     modules: [sql]
     imports:
-      narrow: kickside.pim:narrow
+      narrow: kickside.pim.domain:narrow
       store: kickside.pim.persist:store
       values: kickside.pim.domain:values
       types: kickside.pim:types
+      persist_types: kickside.pim.persist:types
 
   - name: read_model
     kind: library.lua
@@ -211,6 +219,7 @@ entries:
       store: kickside.pim.persist:store
       select: kickside.pim.persist:select
       types: kickside.pim:types
+      persist_types: kickside.pim.persist:types
 
   - name: retention_rows
     kind: library.lua
@@ -219,10 +228,11 @@ entries:
     source: file://retention_rows.lua
     modules: [sql, time, json]
     imports:
-      failure: kickside.pim:failure
-      clock: kickside.pim:clock
+      failure: kickside.pim.domain:failure
+      clock: kickside.pim.persist:clock
       store: kickside.pim.persist:store
       types: kickside.pim:types
+      persist_types: kickside.pim.persist:types
 
   - name: derived
     kind: library.lua
@@ -235,6 +245,7 @@ entries:
       values: kickside.pim.domain:values
       bulk: kickside.pim.persist:bulk
       types: kickside.pim:types
+      persist_types: kickside.pim.persist:types
 
   - name: item_index
     kind: library.lua
@@ -250,6 +261,7 @@ entries:
       layout: kickside.pim.persist:layout
       store: kickside.pim.persist:store
       types: kickside.pim:types
+      persist_types: kickside.pim.persist:types
 
   - name: rebuild_rows
     kind: library.lua
@@ -259,6 +271,7 @@ entries:
     modules: [json, sql]
     imports:
       types: kickside.pim:types
+      persist_types: kickside.pim.persist:types
       layout: kickside.pim.persist:layout
 
   - name: merge_rows
@@ -268,12 +281,13 @@ entries:
     source: file://merge_rows.lua
     modules: [sql]
     imports:
-      failure: kickside.pim:failure
+      failure: kickside.pim.domain:failure
       references: kickside.pim.domain:references
-      narrow: kickside.pim:narrow
+      narrow: kickside.pim.domain:narrow
       values: kickside.pim.domain:values
       store: kickside.pim.persist:store
       types: kickside.pim:types
+      persist_types: kickside.pim.persist:types
 
   - name: cleanup_rows
     kind: library.lua
@@ -283,7 +297,7 @@ entries:
       asset_rows: kickside.pim.persist:asset_rows
       store: kickside.pim.persist:store
       layout: kickside.pim.persist:layout
-      types: kickside.pim:types
+      persist_types: kickside.pim.persist:types
 
   - name: schema_cleanup
     kind: library.lua
@@ -293,19 +307,21 @@ entries:
       asset_rows: kickside.pim.persist:asset_rows
       cleanup_rows: kickside.pim.persist:cleanup_rows
       types: kickside.pim:types
+      persist_types: kickside.pim.persist:types
 
   - name: release_jobs
     kind: library.lua
     source: file://release_jobs.lua
     modules: [sql]
     imports:
-      clock: kickside.pim:clock
+      clock: kickside.pim.persist:clock
       store: kickside.pim.persist:store
       values: kickside.pim.domain:values
       types: kickside.pim:types
+      persist_types: kickside.pim.persist:types
       jobs: kickside.core.jobs:jobs
       lifecycle_enqueue: kickside.core.jobs.persist:lifecycle_enqueue
-      consts: kickside.pim:consts
+      consts: kickside.pim.domain:consts
 
   - name: receipts
     kind: library.lua
@@ -314,23 +330,39 @@ entries:
     imports:
       store: kickside.pim.persist:store
       values: kickside.pim.domain:values
-      clock: kickside.pim:clock
+      clock: kickside.pim.persist:clock
       types: kickside.pim:types
+      persist_types: kickside.pim.persist:types
 
   - name: creations
     kind: library.lua
     source: file://creations.lua
     modules: [uuid, sql]
     imports:
-      clock: kickside.pim:clock
+      clock: kickside.pim.persist:clock
       component: kickside.component:component
       store: kickside.pim.persist:store
       values: kickside.pim.domain:values
-      types: kickside.pim:types
+      persist_types: kickside.pim.persist:types
 
   - name: archive_rows
     kind: library.lua
     source: file://archive_rows.lua
     imports:
       asset_rows: kickside.pim.persist:asset_rows
+      types: kickside.pim:types
+      persist_types: kickside.pim.persist:types
+
+  - name: clock
+    kind: library.lua
+    meta:
+      comment: Deadlines and canonical RFC3339 UTC timestamps.
+    source: file://clock.lua
+    modules: [time]
+
+  - name: types
+    kind: library.lua
+    source: file://types.lua
+    modules: [sql]
+    imports:
       types: kickside.pim:types

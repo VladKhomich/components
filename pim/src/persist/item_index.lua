@@ -7,6 +7,7 @@ local checks = require("checks")
 local layout = require("layout")
 local store = require("store")
 local types = require("types")
+local persist_types = require("persist_types")
 local search = require("search")
 
 local M = {}
@@ -14,10 +15,10 @@ local M = {}
 type IdSet = { [string]: boolean }
 
 -- item_row computes the generated row of one item from its lineage.
-local function item_row(compiled: types.Compiled, item: types.Product, lineage: types.Lineage): (types.ItemRow?, error?)
+local function item_row(compiled: types.Compiled, item: types.Product, lineage: types.Lineage): (persist_types.ItemRow?, error?)
     local columns = compiled.layout
     local by_id = compiled.by_id or {}
-    local row: types.ItemRow = { id = item.product_id, system = {}, values = {}, sets = {}, flags = {} }
+    local row: persist_types.ItemRow = { id = item.product_id, system = {}, values = {}, sets = {}, flags = {} }
     local open: { [string]: { types.Finding } } = {}
     local readiness = evaluate.item(compiled, item, lineage, checks.run, "interactive")
     for _, c in ipairs(columns.flags) do
@@ -76,7 +77,7 @@ end
 -- recompute rewrites the generated rows of the given items in bulk: live items
 -- get fresh rows, all others lose theirs. cache holds products the caller
 -- already loaded or changed; the rest are read in bulk.
-function M.recompute(tx: types.Executor, dialect: string, catalog: types.Catalog, ids: IdSet, cache: { [string]: types.Product }?): error?
+function M.recompute(tx: persist_types.Executor, dialect: string, catalog: types.Catalog, ids: IdSet, cache: { [string]: types.Product }?): error?
     local compiled = catalog.compiled
     local known: { [string]: types.Product } = cache or {}
     local missing: { string } = {}
@@ -84,7 +85,7 @@ function M.recompute(tx: types.Executor, dialect: string, catalog: types.Catalog
     local loaded, lerr = store.products(tx, catalog.catalog_id, missing)
     if lerr or not loaded then return lerr end
     for _, p in ipairs(loaded) do known[p.product_id] = p end
-    local rows: { types.ItemRow } = {}
+    local rows: { persist_types.ItemRow } = {}
     local gone: { string } = {}
     local order: { string } = {}
     for id in pairs(ids) do order[#order + 1] = id end
@@ -101,7 +102,7 @@ function M.recompute(tx: types.Executor, dialect: string, catalog: types.Catalog
             gone[#gone + 1] = id
         end
     end
-    local function write(t: types.Table): error?
+    local function write(t: persist_types.Table): error?
         local err = layout.delete_rows(tx, dialect, t, gone)
         if not err then err = layout.write_rows(tx, dialect, t, rows, compiled.layout) end
         return err

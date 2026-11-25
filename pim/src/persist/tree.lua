@@ -12,11 +12,12 @@ local failure = require("failure")
 local values = require("values")
 local operands = require("operands")
 local types = require("types")
+local persist_types = require("persist_types")
 
 local M = {}
 
 -- A scalar equality can also restrict the candidate walk.
-type Fragment = types.Condition & { equality_column: string? }
+type Fragment = persist_types.Condition & { equality_column: string? }
 M.Fragment = Fragment
 -- Environment is what a tree compiles against: the reader, the generated set
 -- table, the dialect's substring position function and the field resolver.

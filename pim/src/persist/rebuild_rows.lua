@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- Rebuild statements: the next page of products and the rebuild cursor.
 local types = require("types")
+local persist_types = require("persist_types")
 local layout = require("layout")
 local json = require("json")
 local sql = require("sql")
@@ -9,14 +10,14 @@ local M = {}
 
 -- Page across every key, including tombstones, so a run of purged keys cannot
 -- turn one batch into an unbounded scan.
-function M.page(tx: types.Executor, catalog_id: string, after: string, limit: integer): ({ types.Row }?, error?)
+function M.page(tx: persist_types.Executor, catalog_id: string, after: string, limit: integer): ({ persist_types.Row }?, error?)
     local rows, err = tx:query([[SELECT * FROM kickside_pim_product WHERE catalog_id = $1 AND product_id > $2
         ORDER BY product_id LIMIT $3]], { catalog_id, after, limit })
     if err then return nil, errors.wrap(err, "rebuild page read failed") end
     return rows or {}, nil
 end
 
-local function save_storage(tx: types.Executor, catalog_id: string, storage: types.RebuildStorage?): error?
+local function save_storage(tx: persist_types.Executor, catalog_id: string, storage: types.RebuildStorage?): error?
     local _, err = tx:execute("UPDATE kickside_pim_catalog SET rebuild_storage = $1 WHERE catalog_id = $2",
         { storage and json.encode(storage) or sql.NULL, catalog_id })
     return err
@@ -24,7 +25,7 @@ end
 
 -- Retired storage receives no more writes. Seek past deleted keys so a batch
 -- can reach its page without walking dead entries still in the index.
-local function retire(tx: types.Executor, dialect: string, t: types.Table, after: string, limit: integer): (string?, error?)
+local function retire(tx: persist_types.Executor, dialect: string, t: persist_types.Table, after: string, limit: integer): (string?, error?)
     local rows, err = tx:query("SELECT product_id FROM " .. t.names.item .. " WHERE product_id > $1 ORDER BY product_id LIMIT $2",
         { after, limit })
     if err or not rows then return nil, err end
@@ -36,7 +37,7 @@ end
 
 -- Prepare the empty target before its first page. If a schema superseded a
 -- target, drain that storage first so only two table sets can exist at once.
-function M.prepare(tx: types.Executor, dialect: string, catalog: types.Catalog, limit: integer): (boolean?, error?)
+function M.prepare(tx: persist_types.Executor, dialect: string, catalog: types.Catalog, limit: integer): (boolean?, error?)
     local storage = catalog.rebuild_storage
     if not storage then return true, nil end
     local other = storage.other
@@ -63,13 +64,13 @@ function M.prepare(tx: types.Executor, dialect: string, catalog: types.Catalog, 
     return true, nil
 end
 
-function M.advance(tx: types.Executor, catalog_id: string, last: string): error?
+function M.advance(tx: persist_types.Executor, catalog_id: string, last: string): error?
     local _, err = tx:execute("UPDATE kickside_pim_catalog SET rebuild_after = $1 WHERE catalog_id = $2", { last, catalog_id })
     return err
 end
 
 -- Publish the built table set and all pending indexes in the same commit.
-function M.finish(tx: types.Executor, catalog: types.Catalog): (boolean, error?)
+function M.finish(tx: persist_types.Executor, catalog: types.Catalog): (boolean, error?)
     local storage = catalog.rebuild_storage
     local other = storage and storage.other
     local base = catalog.item_table

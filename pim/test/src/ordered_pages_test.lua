@@ -4,6 +4,7 @@ local store = require("store")
 local read_model = require("read_model")
 local history = require("history")
 local types = require("types")
+local persist_types = require("persist_types")
 local layout = require("layout")
 local select = require("select")
 local fixture = require("fixture")
@@ -29,7 +30,7 @@ local function define()
         local plan = ""
         local measured_plans: { string } = {}
         local walked = 0
-        local measured = { query = function(_self: unknown, statement: string, args: types.SqlParams)
+        local measured = { query = function(_self: unknown, statement: string, args: persist_types.SqlParams)
             local prefix = pg and "EXPLAIN (ANALYZE, TIMING OFF) " or "EXPLAIN QUERY PLAN "
             local lines, err = db:query(prefix .. statement, args)
             assert(lines, tostring(err))
@@ -40,7 +41,7 @@ local function define()
             local rows, query_err = db:query(statement, args)
             for _, row in ipairs(rows or {}) do walked = walked + (tonumber(row.walk_count) or 0) end
             return rows, query_err
-        end } :: types.Executor
+        end } :: persist_types.Executor
         local id = pg and "lpad(n::text, 5, '0')" or "printf('%05d', n)"
         test.before_all(function()
             clear()
@@ -160,7 +161,7 @@ local function define()
         end)
 
         local sparse_catalog: string? = nil
-        local sparse_table: types.Table? = nil
+        local sparse_table: persist_types.Table? = nil
         test.it("seeks a sparse indexed stage in a 440,000-item catalog", function()
             local h = fixture.catalog({ bare = true })
             local declaration = { aspects = { { namespace = "core", attributes = {

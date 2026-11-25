@@ -11,20 +11,21 @@ entries:
     method: handler
     modules: [fs, ctx, json]
     imports:
-      term_line: kickside.pim:term_line
+      term_line: kickside.pim.domain:term_line
       input: kickside.pim.portability:input
       error_envelope: kickside.contract:error_envelope
       references: kickside.pim.domain:references
       component: kickside.component:component
-      narrow: kickside.pim:narrow
-      consts: kickside.pim:consts
+      narrow: kickside.pim.domain:narrow
+      consts: kickside.pim.domain:consts
       store: kickside.pim.persist:store
       read_model: kickside.pim.persist:read_model
       resolve: kickside.pim.domain:resolve
       portable_io: kickside.component.portability:portable_io
       types: kickside.pim:types
+      persist_types: kickside.pim.persist:types
       portable_result: kickside.pim.portability:result
-      failure: kickside.pim:failure
+      failure: kickside.pim.domain:failure
 
   - name: import_into
     kind: function.lua
@@ -43,20 +44,20 @@ entries:
       defaults: kickside.pim.settings:defaults
       work: kickside.pim.portability:import_work
       jobs: kickside.core.jobs:jobs
-      clock: kickside.pim:clock
+      clock: kickside.pim.persist:clock
       component: kickside.component:component
       threads: kickside.pim.command:threads
-      consts: kickside.pim:consts
+      consts: kickside.pim.domain:consts
       types: kickside.pim:types
       portable_result: kickside.pim.portability:result
-      failure: kickside.pim:failure
+      failure: kickside.pim.domain:failure
 
   - name: result
     kind: library.lua
     meta: { comment: Structured portable failure envelopes. }
     source: file://result.lua
     imports:
-      failure: kickside.pim:failure
+      failure: kickside.pim.domain:failure
       types: kickside.pim:types
 
   - name: import_work
@@ -64,11 +65,11 @@ entries:
     source: file://import_work.lua
     modules: [fs, json, hash, sql]
     imports:
-      term_line: kickside.pim:term_line
+      term_line: kickside.pim.domain:term_line
       input: kickside.pim.portability:input
       defaults: kickside.pim.settings:defaults
       error_envelope: kickside.contract:error_envelope
-      failure: kickside.pim:failure
+      failure: kickside.pim.domain:failure
       component: kickside.component:component
       store: kickside.pim.persist:store
       writer: kickside.pim.command:writer
@@ -76,8 +77,9 @@ entries:
       execution_identity: kickside.execution:execution_identity
       values: kickside.pim.domain:values
       references: kickside.pim.domain:references
-      clock: kickside.pim:clock
+      clock: kickside.pim.persist:clock
       types: kickside.pim:types
+      persist_types: kickside.pim.persist:types
       import_types: kickside.pim.portability:types
 
   - name: types

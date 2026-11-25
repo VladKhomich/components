@@ -9,8 +9,7 @@ entries:
     source: file://access.lua
     modules: [http, json, security]
     imports:
-      consts: kickside.pim:consts
-      native_failure: kickside.pim:failure
+      types: kickside.pim:types
       catalog_client: kickside.pim:client
       http_errors: kickside.contract:http_errors
       http_params: kickside.contract:http_params

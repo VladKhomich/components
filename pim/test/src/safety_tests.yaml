@@ -28,7 +28,7 @@ entries:
       test: wippy.test:test
       fixture: app:fixture
       store: kickside.pim.persist:store
-      clock: kickside.pim:clock
+      clock: kickside.pim.persist:clock
       retention_service: app:retention_service
 
   - name: retention_service
@@ -81,7 +81,7 @@ entries:
     modules: [security]
     imports:
       contract: app:contract_failure_fixture
-      failure: kickside.pim:failure
+      error_envelope: kickside.contract:error_envelope
 
   - name: contract_errors_test
     kind: function.lua
@@ -98,11 +98,11 @@ entries:
     kind: library.lua
     source: file://request_error_probe.lua
     imports:
-      trim_text: kickside.pim:text
+      trim_text: kickside.pim.domain:text
       json: app:schema_json_probe
       registry: app:schema_registry_probe
       contract: app:contract_failure_fixture
-      shape: kickside.pim:shape
+      shape: kickside.pim.domain:shape
       types: kickside.pim:types
 
 

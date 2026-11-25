@@ -2,7 +2,7 @@
 -- Multi-row statements in bounded chunks, so a fold writes a batch of rows in a
 -- few round trips. Chunks stay under the bind-parameter limits of SQLite and
 -- PostgreSQL; placeholders are numbered in order of appearance.
-local types = require("types")
+local persist_types = require("persist_types")
 
 local M = {}
 
@@ -12,7 +12,7 @@ M.Column = Column
 
 local MAX_PARAMS = 30000
 
-local function exec(db: types.Executor, statement: string, params: types.SqlParams): error?
+local function exec(db: persist_types.Executor, statement: string, params: persist_types.SqlParams): error?
     local _, err = db:execute(statement, params)
     return err
 end
@@ -20,7 +20,7 @@ end
 -- insert writes rows (one parameter list per row, in column order) with as
 -- few INSERT statements as the parameter limit allows. suffix is appended to
 -- each statement (an ON CONFLICT clause).
-function M.insert(db: types.Executor, table_name: string, columns: { Column }, rows: { types.SqlParams }, suffix: string?): error?
+function M.insert(db: persist_types.Executor, table_name: string, columns: { Column }, rows: { persist_types.SqlParams }, suffix: string?): error?
     if #rows == 0 then return nil end
     local names: { string } = {}
     for i, c in ipairs(columns) do names[i] = c.name end
@@ -28,7 +28,7 @@ function M.insert(db: types.Executor, table_name: string, columns: { Column }, r
     local head = "INSERT INTO " .. table_name .. " (" .. table.concat(names, ", ") .. ") VALUES "
     for first = 1, #rows, per do
         local tuples: { string } = {}
-        local params: types.SqlParams = {}
+        local params: persist_types.SqlParams = {}
         for r = first, math.min(first + per - 1, #rows) do
             local marks: { string } = {}
             for i, c in ipairs(columns) do
@@ -46,11 +46,11 @@ end
 
 -- delete_in deletes the rows of table_name whose column is one of ids, within
 -- the rows matching scope (a condition with leading parameters scope_params).
-function M.delete_in(db: types.Executor, table_name: string, scope: string?, scope_params: types.SqlParams, column: string, ids: { string }): error?
+function M.delete_in(db: persist_types.Executor, table_name: string, scope: string?, scope_params: persist_types.SqlParams, column: string, ids: { string }): error?
     if #ids == 0 then return nil end
     local per = MAX_PARAMS - #scope_params
     for first = 1, #ids, per do
-        local params: types.SqlParams = {}
+        local params: persist_types.SqlParams = {}
         for _, p in ipairs(scope_params) do params[#params + 1] = p end
         local marks: { string } = {}
         for i = first, math.min(first + per - 1, #ids) do

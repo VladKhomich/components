@@ -3,6 +3,7 @@
 local contract = require("contract")
 local policy = require("policy")
 local types = require("types")
+local persist_types = require("persist_types")
 local store = require("store")
 
 local M = {}
@@ -54,7 +55,7 @@ end
 function M.catalog(catalog_id:string): (types.Policy?,error?)
     local base,err=M.read()
     if err or not base then return nil,err end
-    return store.with_db(function(db:types.Executor): (types.Policy?,error?)
+    return store.with_db(function(db:persist_types.Executor): (types.Policy?,error?)
         local catalog,cerr=store.catalog(db,catalog_id)
         if cerr then return nil,cerr end
         return policy.effective(base,catalog and catalog.compiled.policy or nil),nil

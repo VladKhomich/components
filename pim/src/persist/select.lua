@@ -11,13 +11,14 @@ local tree = require("tree")
 local scopes = require("scopes")
 local narrow = require("narrow")
 local types = require("types")
+local persist_types = require("persist_types")
 local search = require("search")
 
 local M = {}
 
-type Statement = { statement: string, args: types.SqlParams }
+type Statement = { statement: string, args: persist_types.SqlParams }
 type Count = Statement & { cap: integer }
-type Range = { condition: types.Condition?, direction: string? }
+type Range = { condition: persist_types.Condition?, direction: string? }
 -- A filtered page spends one scan budget across all its ordered ranges.
 type Plan = {
     sort_column: string?, tables: { string }, count: Count?, after: types.Cursor?, scan: integer?,
@@ -100,7 +101,7 @@ local function ranges(column: string?, direction: string, after: types.Cursor?):
     elseif not after then
         out[#out + 1] = { direction = direction, condition = { sql = c .. " IS NOT NULL", args = {} } }
     end
-    local nulls: types.Condition = { sql = c .. " IS NULL", args = {} }
+    local nulls: persist_types.Condition = { sql = c .. " IS NULL", args = {} }
     if after and after.v == nil then
         nulls = { sql = c .. " IS NULL AND i.product_id > ?", args = { after.id } }
     end
@@ -124,8 +125,8 @@ end
 -- items builds the page query of q over t for reader r. returning names the
 -- system columns to select besides product_id and sku. q.count, when
 -- set, is the cap of the count the plan also carries.
-function M.items(r: types.Reader, t: types.Table, dialect: string, q: types.ItemQuery, resolve: types.Resolver,
-    admitted: { types.AdmittedScope }, conditions: { types.Condition }, returning: { string }): (Plan?, error?)
+function M.items(r: types.Reader, t: persist_types.Table, dialect: string, q: types.ItemQuery, resolve: types.Resolver,
+    admitted: { types.AdmittedScope }, conditions: { persist_types.Condition }, returning: { string }): (Plan?, error?)
     local names = t.names
     local selected: { string } = { "i.product_id AS product_id" }
     for _, name in ipairs(returning) do selected[#selected + 1] = "i." .. name end
@@ -227,7 +228,7 @@ function M.items(r: types.Reader, t: types.Table, dialect: string, q: types.Item
             :order_by(order(range, false)):limit(size)
     end
 
-    local function compiled(outer: sql.SelectBuilder, first: types.SqlParams, second: types.SqlParams): Statement
+    local function compiled(outer: sql.SelectBuilder, first: persist_types.SqlParams, second: persist_types.SqlParams): Statement
         for _, arg in ipairs(second) do first[#first + 1] = arg end
         local statement = outer:placeholder_format(format):to_sql()
         return { statement = statement, args = first }
@@ -235,7 +236,7 @@ function M.items(r: types.Reader, t: types.Table, dialect: string, q: types.Item
 
     local counted: Count? = nil
     if q.count then
-        local function bounded_count(budget: integer): (sql.SelectBuilder, types.SqlParams)
+        local function bounded_count(budget: integer): (sql.SelectBuilder, persist_types.SqlParams)
             -- Stream the prefix and one lookahead from the same index. The last
             -- row reports whether the budget was exceeded without testing it.
             local candidates = sql.builder.select("i.*", "row_number() OVER (ORDER BY i.product_id) AS walk_pos")
@@ -248,7 +249,7 @@ function M.items(r: types.Reader, t: types.Table, dialect: string, q: types.Item
             return filtered(matched, edge), keys
         end
         local matched: sql.SelectBuilder
-        local keys: types.SqlParams = {}
+        local keys: persist_types.SqlParams = {}
         if scan then
             matched, keys = bounded_count(scan)
         else
@@ -294,7 +295,7 @@ function M.items(r: types.Reader, t: types.Table, dialect: string, q: types.Item
 end
 
 -- cursor_of reads a row's position as a keyset cursor.
-function M.cursor_of(row: types.Row, sort_column: string?): types.Cursor
+function M.cursor_of(row: persist_types.Row, sort_column: string?): types.Cursor
     local v: types.SortValue? = nil
     if sort_column then
         local raw = row.sort_value
@@ -305,8 +306,8 @@ end
 
 -- rows runs the plan's page under its scan bound. When the walk ends before the
 -- page fills it answers the cursor to continue from.
-function M.rows(db: types.Executor, plan: Plan, limit: integer): ({ types.Row }?, types.Cursor?, error?)
-    local hits: { types.Row } = {}
+function M.rows(db: persist_types.Executor, plan: Plan, limit: integer): ({ persist_types.Row }?, types.Cursor?, error?)
+    local hits: { persist_types.Row } = {}
     local after, remaining = plan.after, plan.scan
     local wanted = limit + 1
     local batch = wanted
@@ -344,7 +345,7 @@ end
 
 -- total runs the plan's count: the exact number of matches up to its cap. Past the
 -- cap, or past a bounded scan, it answers what it counted with estimated set.
-function M.total(db: types.Executor, count: Count): (integer?, boolean?, error?)
+function M.total(db: persist_types.Executor, count: Count): (integer?, boolean?, error?)
     local rows, err = db:query(count.statement, count.args)
     if err then return nil, nil, err end
     local n = rows and rows[1] and narrow.int(rows[1].n)

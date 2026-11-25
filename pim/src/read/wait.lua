@@ -3,13 +3,13 @@ local access = require("access")
 local clock = require("clock")
 local consts = require("consts")
 local evaluate = require("evaluate")
-local limits = require("limits")
 local projection_reader = require("projection_reader")
 local read_model = require("read_model")
 local reader = require("reader")
 local store = require("store")
 local time = require("time")
 local types = require("types")
+local persist_types = require("persist_types")
 local waiters = require("waiters")
 
 local M = {}
@@ -27,7 +27,7 @@ type ProjectionCursor = { id: string, status: string }
 type Notice = { status: string, last_seq: integer? }
 type Observation = types.ReadStamp & { product: types.WaitProductMatch? }
 
-local function complete(tx: types.Executor, catalog: types.Catalog, product: types.Product, channel: string?, locale: string?): (boolean?, error?)
+local function complete(tx: persist_types.Executor, catalog: types.Catalog, product: types.Product, channel: string?, locale: string?): (boolean?, error?)
     local compiled = catalog.compiled
     local target = channel and compiled.channels[channel]
     if channel and not target then return nil, access.invalid("unknown channel " .. channel) end
@@ -48,7 +48,7 @@ local function complete(tx: types.Executor, catalog: types.Catalog, product: typ
     return evaluate.locale_complete(compiled, product, lineage, locale :: string), nil
 end
 
-local function matches(tx: types.Executor, catalog: types.Catalog, product: types.Product, predicate: types.WaitPredicate): (boolean?, error?)
+local function matches(tx: persist_types.Executor, catalog: types.Catalog, product: types.Product, predicate: types.WaitPredicate): (boolean?, error?)
     if predicate.status then return product.status == predicate.status, nil end
     if predicate.complete then return complete(tx, catalog, product, predicate.complete.channel, predicate.complete.locale) end
     local pub = predicate.publication :: { channel: string, state: string }
@@ -58,7 +58,7 @@ local function matches(tx: types.Executor, catalog: types.Catalog, product: type
 end
 
 local function observe(ctx: Context, caller: types.Reader): (types.WaitProductMatch?, error?)
-    local observed, err = access.with_snapshot(caller, function(tx: types.Executor, catalog: types.Catalog, _: string): (Observation?, error?)
+    local observed, err = access.with_snapshot(caller, function(tx: persist_types.Executor, catalog: types.Catalog, _: string): (Observation?, error?)
         if catalog.applied_seq <= ctx.observed or catalog.applied_seq < ctx.floor or clock.passed(ctx.deadline) then return {}, nil end
         local product, perr = reader.live_product(tx, ctx.catalog_id, ctx.product_id and { id = ctx.product_id } or ctx.request.product)
         if perr or not product then return nil, perr end
@@ -131,7 +131,7 @@ local function follow(ctx: Context): (types.WaitProductMatch?, error?)
 end
 
 function M.product(catalog_id: string, request: types.WaitProductRequest): (types.WaitProductResult?, error?)
-    local deadline = clock.deadline(request.timeout_ms or limits.wait_default_ms)
+    local deadline = clock.deadline(request.timeout_ms or types.LIMITS.wait_default_ms)
     local caller, err = access.reader(catalog_id)
     if err or not caller then return nil, err end
     local cursor = request.cursor or { seq = 0, product_id = "" }

@@ -7,7 +7,7 @@ local component = require("component")
 local asset_rows = require("asset_rows")
 local failure = require("failure")
 local store = require("store")
-local types = require("types")
+local persist_types = require("persist_types")
 
 local M = {}
 
@@ -19,7 +19,7 @@ function M.adopt(catalog_id: string, upload_id: string): (string?, error?)
     local reserved, reserve_err = writer.reserve_asset(catalog_id, version, lease)
     if reserve_err or not reserved then return nil, reserve_err end
     -- Confirm the live reservation before copying bytes outside the catalog transaction.
-    local pending, pending_err = store.with_db(function(db: types.Executor)
+    local pending, pending_err = store.with_db(function(db: persist_types.Executor)
         return asset_rows.require_reservation(db, catalog_id, version, lease)
     end)
     if pending_err or not pending then return nil, pending_err end
@@ -27,7 +27,7 @@ function M.adopt(catalog_id: string, upload_id: string): (string?, error?)
         { component_id = catalog_id, version_id = version, upload_id = upload_id, lease_until = lease })
     if adopt_err then return nil, adopt_err end
     if not asset then return nil, failure.corrupt("asset adoption returned no version") end
-    local _, finish_err = store.transaction("finish catalog asset", function(tx: types.Executor, _dialect: string)
+    local _, finish_err = store.transaction("finish catalog asset", function(tx: persist_types.Executor, _dialect: string)
         local err = asset_rows.adopted(tx, catalog_id, version)
         if err then return nil, err end
         return true, nil
