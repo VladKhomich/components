@@ -95,6 +95,21 @@ PLATFORM = [fixture("platform")]
 
 
 class StructureCheckTest(unittest.TestCase):
+    def test_work_plugins_are_below_reads_and_above_domain(self):
+        module = check_structure.run(fixture("good-work"))
+        self.assertEqual([str(f) for f in module.findings], [])
+        self.assertEqual(module.level("plugins"), "persist")
+
+    def test_work_structure_reports_findings_without_failing_the_target(self):
+        repo = Path(HERE).parent
+        result = subprocess.run(
+            ["make", "-C", "work", "structure", "STRUCTURE_PLATFORM_ARGS="], cwd=repo,
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn("S3 src/consts.lua:1", result.stdout)
+        self.assertRegex(result.stdout, r"work \(kickside\.work\): [1-9][0-9]* findings")
+
     def test_mail_structure_target_passes_on_mail(self):
         repo = Path(HERE).parent
         result = subprocess.run(

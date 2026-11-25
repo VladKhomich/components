@@ -13,6 +13,51 @@ local function define()
             for i = #pending, 1, -1 do pending[i]() end
         end)
 
+        test.it("visits all 60 UUID boards once per discovery round in byte order", function()
+            local sample = fixture.board()
+            steps.retention_sweep()
+            local db = assert(store.open())
+            cleanup[#cleanup + 1] = function() db:release() end
+            local prefix = "ffffffff-ffff-4ffe-8fff-"
+            local ids: { string } = {}
+            for n = 1, 60 do
+                ids[n] = prefix .. (n % 2 == 0 and "a" or "F") .. string.format("%011x", n)
+            end
+            table.sort(ids)
+            local seed = assert(db:begin())
+            for _, id in ipairs(ids) do
+                assert(seed:execute("INSERT INTO kickside_thread (id, thread_class) VALUES ($1, 'work.board')", { id }))
+                cleanup[#cleanup + 1] = function()
+                    assert(db:execute("DELETE FROM kickside_work_board WHERE board_id = $1", { id }))
+                    assert(db:execute("DELETE FROM kickside_thread WHERE id = $1", { id }))
+                end
+                local result = assert(seed:execute([[WITH source AS (
+                    SELECT * FROM kickside_work_board WHERE board_id = $1
+                ) INSERT INTO kickside_work_board
+                    (board_id,key_prefix,generation,schema_version,compiled,digest,applied_seq,snapshot_seq,counter,tombstone_floor_seq,created_at,updated_at)
+                    SELECT $2,key_prefix,generation,schema_version,compiled,digest,0,0,0,0,created_at,updated_at FROM source]],
+                    { sample.id, id }))
+                assert(result.rows_affected == 1)
+            end
+            assert(seed:commit())
+            assert(sample.call("set_setting", { namespace = "kickside.work", key = "cleanup_batch", value = 1 }))
+            cleanup[#cleanup + 1] = function()
+                assert(sample.call("unset_setting", { namespace = "kickside.work", key = "cleanup_batch" }))
+            end
+            for round = 1, 2 do
+                assert(db:execute([[UPDATE kickside_work_retention SET orphan_after = '~', board_after = $1,
+                    inclusive = 0, board_scan = 'all', board_through = NULL, discovery_turn = 0, pending_page_budget = 0
+                    WHERE owner_id = 'work']], { prefix }))
+                for n = 1, #ids - 1 do
+                    test.is_true(steps.retention_run().needs_continue)
+                    local position = assert(db:query("SELECT board_after, board_through FROM kickside_work_retention WHERE owner_id = 'work'", {}))[1]
+                    test.eq(position.board_through, ids[#ids], "round " .. round .. " upper bound")
+                    test.eq(position.board_after, ids[n], "round " .. round .. " visit " .. n)
+                end
+                test.is_false(steps.retention_run().needs_continue)
+            end
+        end)
+
         test.it("closes a discovery lap while larger board IDs are still being inserted", function()
             local sample = fixture.board()
             steps.retention_sweep()

@@ -6,6 +6,7 @@ local steps = require("steps")
 local store = require("store")
 local directory_probe = require("directory_probe")
 local component = require("component")
+local tables = require("tables")
 
 local function define()
     test.describe("cross-board query", function()
@@ -64,6 +65,53 @@ local function define()
             local readable = member.http("POST", "/" .. a.id .. "/query", { boards = "readable", order = { field = "estimate" } })
             test.eq(readable.status, 200)
             test.eq(#readable.body.data.items, 10)
+        end)
+
+        local function tied_ids(board: fixture.Handle): { string }
+            local ids = { "00000000-0000-4000-8000-F00000000001", "00000000-0000-4000-8000-a00000000002" }
+            local original = { steps.create(board, "task", { estimate = 1 }), steps.create(board, "task", { estimate = 1 }) }
+            local db = assert(store.open())
+            local tx = assert(db:begin())
+            local row = assert(store.item(tx, board.id, original[2]))
+            for n, id in ipairs(ids) do
+                assert(tx:execute([[UPDATE kickside_work_item SET item_id = $1, updated_seq = $2
+                    WHERE board_id = $3 AND item_id = $4]], { id, row.updated_seq, board.id, original[n] }))
+                assert(tx:execute("UPDATE " .. tables.names(board.id).item .. " SET item_id = $1 WHERE item_id = $2",
+                    { id, original[n] }))
+            end
+            assert(tx:commit())
+            db:release()
+            return ids
+        end
+
+        test.it("merges tied item IDs in byte order across boards", function()
+            local owner = scoped.admin()
+            local a, b = scoped.board(owner), scoped.board(owner)
+            if a.id > b.id then a, b = b, a end
+            local ids = tied_ids(a)
+            local last = steps.create(b, "task", { estimate = 1 })
+            local cursor = nil
+            for _, id in ipairs({ ids[1], ids[2], last }) do
+                local response = owner.http("POST", "/" .. a.id .. "/query", {
+                    boards = { b.id, a.id }, order = { field = "estimate" }, limit = 1, cross_after = cursor,
+                })
+                test.eq(response.status, 200, tostring(response.body.message))
+                test.eq(#response.body.data.items, 1)
+                test.eq(response.body.data.items[1].id, id)
+                cursor = response.body.data.cross_after
+            end
+            test.is_nil(cursor)
+        end)
+
+        test.it("resumes change feed ties in byte order", function()
+            local board = fixture.board()
+            local ids = tied_ids(board)
+            local first = assert(board.call("list_changes", { limit = 1 }))
+            test.eq(first.items[1].item_id, ids[1])
+            test.is_true(first.has_more)
+            local last = assert(board.call("list_changes", { cursor = first.next, limit = 1 }))
+            test.eq(last.items[1].item_id, ids[2])
+            test.is_false(last.has_more)
         end)
 
         test.it("rejects 51 boards, unreadable boards and incompatible forms", function()

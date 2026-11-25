@@ -119,6 +119,7 @@ entries:
     component: kickside.component:component
     directory_probe: app:directory_probe
     store: kickside.work.persist:store
+    tables: kickside.work.domain:layout
     test: wippy.test:test
     scoped: app:scoped
     fixture: app:fixture
