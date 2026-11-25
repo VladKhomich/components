@@ -2039,10 +2039,18 @@ entries:
     method: run
     modules: [time]
     imports:
+      model_release_planner: app:model_release_planner
+      catalog_repo: kickside.pim.persist:catalog_repo
       database: kickside.pim.persist:db
       test: wippy.test:test
       fixture: app:fixture
       scoped: app:scoped
+      jobs: kickside.core.jobs:jobs
+
+  - name: model_release_jobs_status
+    kind: library.lua
+    source: file://model_release_jobs_status.lua
+    imports:
       jobs: kickside.core.jobs:jobs
 
   - name: error_codes_test
@@ -2675,3 +2683,24 @@ entries:
     modules: [registry, funcs]
     imports:
       test: wippy.test:test
+
+  - name: model_release_planner
+    kind: library.lua
+    meta:
+      comment: Plans release and withdraw commands from product rows at the command head.
+    source: file://model_release_planner.lua
+    modules: [hash, uuid]
+    imports:
+      product_repo: kickside.pim.persist:product_repo
+      term_repo: kickside.pim.persist:term_repo
+      release_repo: kickside.pim.persist:release_repo
+      execution_identity: kickside.execution:execution_identity
+      links: kickside.pim.extensions:links
+      consts: kickside.pim.domain:consts
+      release_jobs: kickside.pim.persist:release_jobs
+      evaluate: kickside.pim.domain:evaluate
+      checks: kickside.pim.extensions:checks
+      snapshot: kickside.pim.domain:snapshot
+      values: kickside.pim.domain:values
+      types: kickside.pim:types
+      persist_types: kickside.pim.persist:types
