@@ -253,7 +253,8 @@ function M.batch(catalog_id:string): (boolean?,error?)
         local current,cerr=import_repo.get(tx,catalog_id,dialect)
         if cerr or not current then return nil,cerr end
         if not values.equal(current.batch,frozen) then return true,nil end
-        for n,mapping in ipairs(frozen.mappings) do
+        local mappings = frozen.mappings :: { import_repo.Mapping }
+        for n, mapping in ipairs(mappings) do
             local id=outcomes[n] and outcomes[n].product_id
             if not id then return nil,failure.corrupt("import outcome lacks product id","product_id") end
             local _, map_err = import_repo.map_insert(tx, catalog_id, mapping, id)

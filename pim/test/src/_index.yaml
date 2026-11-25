@@ -1226,11 +1226,10 @@ entries:
       failure: kickside.pim.domain:failure
       access: kickside.pim.read:access
       types: kickside.pim:types
-      persist_types: kickside.pim.persist:types
       component: app:summary_component
       consts: kickside.pim.domain:consts
       database: kickside.pim.persist:db
-      codec: kickside.pim.persist:codec
+      catalog_repo: kickside.pim.persist:catalog_repo
 
   - name: contract_test
     kind: function.lua
