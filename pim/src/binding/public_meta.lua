@@ -4,6 +4,7 @@
 -- UIs render from component meta. The fold itself only writes PIM tables.
 local component = require("component")
 local funcs = require("funcs")
+local logger = require("logger"):named("kickside.pim.binding.public_meta")
 local database = require("database")
 local catalog_repo = require("catalog_repo")
 local proposal_repo = require("proposal_repo")
@@ -54,10 +55,10 @@ end
 -- after_commit is the projection's post-commit hook; it publishes under the
 -- trusted meta policy of publish_meta.
 function M.after_commit(input: Input): (Published?, error?)
-    local out, err = funcs.call("kickside.pim.binding:publish_meta", {thread_id=input.thread_id,projection_only=true})
-    if err then return nil, err end
-    if type(out) ~= "table" or type((out :: { [string]: unknown }).published) ~= "boolean" then
-        return nil, errors.new({ details = { code = "internal" }, kind = errors.INTERNAL, message = "publish_meta returned no result" })
+    local out, err = funcs.call("kickside.pim.binding:publish_meta", { thread_id = input.thread_id, projection_only = true })
+    if err or type(out) ~= "table" or type((out :: { [string]: unknown }).published) ~= "boolean" then
+        logger:warn("catalog public metadata refresh failed", { catalog_id = input.thread_id, error = err and tostring(err) or "missing result" })
+        return { published = false }, nil
     end
     return { published = (out :: { [string]: unknown }).published :: boolean }, nil
 end

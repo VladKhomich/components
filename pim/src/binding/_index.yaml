@@ -10,7 +10,7 @@ entries:
       comment: Publishes catalog public metadata after the projection commits.
     source: file://public_meta.lua
     method: after_commit
-    modules: [funcs]
+    modules: [funcs, logger]
     imports: &public_meta_imports
       catalog_repo: kickside.pim.persist:catalog_repo
       component: kickside.component:component
@@ -28,7 +28,7 @@ entries:
       comment: Writes catalog counts and rebuild state to public component metadata.
     source: file://public_meta.lua
     method: publish
-    modules: [funcs]
+    modules: [funcs, logger]
     security:
       policies: [kickside.pim.security:catalog_public_meta]
     imports: *public_meta_imports
