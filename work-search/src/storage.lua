@@ -93,12 +93,21 @@ local function visible(board: work.Board?, args: { unknown }): (string?, error?)
     if not board then return "", nil end
     local condition, err = access_rows.item_visibility(board)
     if err or not condition then return nil, err end
+    args[#args + 1] = board.board_id
     local offset = #args
-    args[offset + 1] = board.board_id
+    local board_key = "$" .. offset
     for _, value in ipairs(condition.args) do args[#args + 1] = value end
-    -- Keep the Work item check a point lookup driven by each lexical hit.
-    local statement = [[ AND (SELECT 1 FROM kickside_work_item r
-        WHERE r.board_id=? AND r.item_id=s.item_id AND r.updated_seq=s.source_seq AND r.life='live' AND ]] .. condition.sql .. ") = 1"
+    local postgres = board.dialect == sql.type.POSTGRES
+    local item_key = postgres and 's.item_id COLLATE "C"' or "s.item_id"
+    local match = "r.board_id=" .. board_key .. " AND r.item_id=" .. item_key
+        .. " AND r.updated_seq=s.source_seq AND r.life='live' AND " .. condition.sql
+    local result, seek = "1", match
+    if postgres then
+        -- Seek one primary-key candidate before checking visibility.
+        result = "CASE WHEN " .. match .. " THEN 1 ELSE 0 END"
+        seek = "(r.board_id,r.item_id)>=(" .. board_key .. "," .. item_key .. ") ORDER BY r.board_id,r.item_id LIMIT 1"
+    end
+    local statement = (" AND (SELECT %s FROM kickside_work_item r WHERE %s) = 1"):format(result, seek)
     return (statement:gsub("%?", function(): string
         offset = offset + 1
         return "$" .. offset
