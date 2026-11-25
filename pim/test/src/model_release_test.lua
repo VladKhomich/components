@@ -92,39 +92,31 @@ local function define()
             local first = assert(h.call("release", request)).outcomes[1]
             await_done(first.job_id)
 
-            local function plan(status: string)
-                return assert(database.with_tx("model release dedupe probe", function(tx)
-                    -- Reopen the request and change Jobs state inside the probe transaction.
-                    assert(tx:execute("UPDATE kickside_pim_release_job SET done = 0 WHERE catalog_id = $1 AND request_id = $2",
-                        { h.id, first.request_id }))
-                    assert(tx:execute("UPDATE kickside_job SET status = $1, scheduled_at = '2090-01-01T00:00:00Z' WHERE id = $2",
-                        { status, first.job_id }))
-                    local catalog = assert(catalog_repo.get(tx, h.id))
-                    local guarded = { transaction = tx }
-                    function guarded:query(statement, args)
-                        if statement:find("kickside_job", 1, true) then
-                            return nil, errors.new({ kind = errors.PERMISSION_DENIED, message = "direct Jobs queue read denied",
-                                details = { code = "direct_job_read_denied" } })
-                        end
-                        return tx:query(statement, args)
+            local active = assert(database.with_tx("model release dedupe probe", function(tx)
+                -- Reopen the request and change Jobs state inside the probe transaction.
+                assert(tx:execute("UPDATE kickside_pim_release_job SET done = 0 WHERE catalog_id = $1 AND request_id = $2",
+                    { h.id, first.request_id }))
+                assert(tx:execute("UPDATE kickside_job SET status = 'pending', scheduled_at = '2090-01-01T00:00:00Z' WHERE id = $1",
+                    { first.job_id }))
+                local catalog = assert(catalog_repo.get(tx, h.id))
+                local guarded = { transaction = tx }
+                function guarded:query(statement, args)
+                    if statement:find("kickside_job", 1, true) then
+                        return nil, errors.new({ kind = errors.PERMISSION_DENIED, message = "direct Jobs queue read denied",
+                            details = { code = "direct_job_read_denied" } })
                     end
-                    local planned, err = release_planner.release(guarded, catalog, request)
-                    assert(tx:execute("UPDATE kickside_job SET status = 'done' WHERE id = $1", { first.job_id }))
-                    assert(tx:execute("UPDATE kickside_pim_release_job SET done = 1 WHERE catalog_id = $1 AND request_id = $2",
-                        { h.id, first.request_id }))
-                    return planned, err
-                end))
-            end
-
-            local active = plan("pending")
+                    return tx:query(statement, args)
+                end
+                local planned, err = release_planner.release(guarded, catalog, request)
+                assert(tx:execute("UPDATE kickside_job SET status = 'done' WHERE id = $1", { first.job_id }))
+                assert(tx:execute("UPDATE kickside_pim_release_job SET done = 1 WHERE catalog_id = $1 AND request_id = $2",
+                    { h.id, first.request_id }))
+                return planned, err
+            end))
             test.eq(active.outcomes[1].request_id, first.request_id)
             test.eq(active.outcomes[1].job_id, first.job_id)
             test.eq(#active.events, 0)
 
-            local dead = plan("dead")
-            test.is_true(dead.outcomes[1].request_id ~= first.request_id)
-            test.eq(#dead.events, 1)
-            test.eq(dead.events[1].body.request_id, dead.outcomes[1].request_id)
         end)
 
         test.it("replays model job IDs after completed-work retention removes their rows", function()

@@ -10,7 +10,7 @@ entries:
   - name: lifecycle_audit_probe
     kind: library.lua
     source: file://lifecycle_audit_probe.lua
-    modules: [json, sql]
+    modules: [json]
     imports:
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types
@@ -88,7 +88,9 @@ entries:
   - name: lifecycle_audit_catalog_repo
     kind: library.lua
     source: file://lifecycle_audit_catalog_repo.lua
-    imports: {fixture: 'app:lifecycle_audit_fixture'}
+    imports:
+      fixture: app:lifecycle_audit_fixture
+      catalog_repo: kickside.pim.persist:catalog_repo
 
   - name: lifecycle_audit_attachments
     kind: library.lua

@@ -84,13 +84,13 @@ local function prune(catalog_id:string,effective:types.Policy,limit:integer,curs
                 end
             end
         end
-        local classes = {"release_job","release_abandoned","proposal","import_map","import_work","publication","release","generation","term","usage","history","tombstone"}
-        local days = { release_job = effective.completed_work_days, release_abandoned = effective.abandoned_work_days,
+        local classes: { string } = {"release_job","release_abandoned","proposal","import_map","import_work","publication","release","generation","term","usage","history","tombstone"}
+        local days: { [string]: integer } = { release_job = effective.completed_work_days, release_abandoned = effective.abandoned_work_days,
             proposal = effective.proposal_days, import_map = effective.import_days, import_work = effective.import_days }
         local start=cursor.next or 1
         for offset=0,#classes-1 do
             local n=(start+offset-1)%#classes+1
-            local name=classes[n]
+            local name = classes[n] :: string
             local quota=limit-out.spent
             if out.spent==limit then out.more=true;break end
             local removed,spent,more=0,0,false

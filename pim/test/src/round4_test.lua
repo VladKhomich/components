@@ -86,7 +86,7 @@ local function define()
             local h=fixture.catalog();local db=assert(database.open())
             local seq=assert(catalog_repo.get(db,h.id)).applied_seq;assert(db:release())
             assert(database.with_tx("test teardown",function(tx,dialect)
-                if phase=="deleted" then assert(maintenance_repo.teardown_page(tx,dialect,h.id,10000))
+                if phase=="deleted" then assert(assert(maintenance_repo.teardown_page(tx,dialect,h.id,10000)).done)
                 else assert(tx:execute("INSERT INTO kickside_pim_cleanup(catalog_id,cleaned) VALUES($1,0)",{h.id})) end
                 return true,nil
             end))

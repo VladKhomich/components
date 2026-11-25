@@ -41,6 +41,23 @@ class QueryPlans(unittest.TestCase):
         plan = str(self.db.execute("EXPLAIN QUERY PLAN " + query, named(("catalog", "00100"))).fetchall())
         self.assertIn("catalog_id=? AND product_id=?", plan)
         print("release publication lookup plan:", plan)
+    def test_model_release_seeks_only_open_requests_for_the_version(self):
+        source = (ROOT / "src/persist/release_job_repo.lua").read_text()
+        query = re.search(r"function M.active.*?ex:query\(\[\[(.*?)\]\]", source, re.S).group(1)
+        self.db.executemany("""INSERT INTO kickside_pim_release_job
+            (catalog_id,request_id,model_id,version,root,identity,job_id,after_product,done)
+            VALUES('catalog',?,'model',?,1,'{}','job','',?)""",
+            [(f"completed-{n:05}", 1, 1) for n in range(10000)] +
+            [(f"other-version-{n:05}", 2, 0) for n in range(10000)] +
+            [("active", 1, 0)])
+        params = ("catalog", "model", 1)
+        rows, steps = self.measure(query, params)
+        plan = str(self.db.execute("EXPLAIN QUERY PLAN " + query, named(params)).fetchall())
+        self.assertEqual(rows, [("active", "job")])
+        self.assertIn("kickside_pim_release_job_model (catalog_id=? AND model_id=? AND version=?)", plan)
+        self.assertLess(steps, 100)
+        print("model release admission plan:", plan, "VM steps:", steps)
+
     def test_proposal_quota_and_decision_use_indexed_access(self):
         source = (ROOT / "src/persist/proposal_repo.lua").read_text()
         quota = re.search(r"\[\[(SELECT COUNT\(\*\) AS n FROM.*?)\]\]", source, re.S).group(1)
@@ -90,7 +107,7 @@ class QueryPlans(unittest.TestCase):
         self.db.executemany("INSERT INTO kickside_pim_catalog(catalog_id,generation,compiled,digest,layout_digest,item_table,applied_seq,product_count,item_count,trashed_count,tombstone_floor_seq,created_at,updated_at) VALUES(?,1,'{}','','','',1,0,0,0,0,'','')",
                             [(f"{n:06}",) for n in range(100001)])
         self.db.execute("INSERT INTO kickside_pim_cleanup(catalog_id,cleaned) SELECT catalog_id,0 FROM kickside_pim_catalog WHERE catalog_id < '100000'")
-        source = (ROOT / "src/persist/retention_rows.lua").read_text()
+        source = (ROOT / "src/persist/maintenance_repo.lua").read_text()
         query = re.search(r"local CATALOGS_POSTGRES = \[\[(.*?)\]\]", source, re.S).group(1).replace(' COLLATE "C"', '')
         costs = []
         for cursor, inclusive in [("000000", 1), ("049999", 0), ("099999", 0)]:

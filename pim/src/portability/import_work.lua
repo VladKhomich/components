@@ -49,7 +49,7 @@ function M.start(catalog_id:string,storage_id:string,path:string,declaration:typ
         local position:import_repo.Position={phase="schema",file=1,offset=1,after=""}
         local frozen:import_repo.Frozen={method="schema",request={declaration=declaration,plugin_configs=configs,idempotency={namespace="import",key=request_id..":schema"}},mappings={},next={phase="terms",file=1,offset=1,after=""}}
         local _, err = import_repo.insert(tx, { catalog_id = catalog_id, request_id = request_id, storage_id = storage_id,
-            path = path, identity = identity, position = position, batch = frozen, job_id = job.id :: string, done = 0 })
+            path = path, identity = identity :: types.JsonObject, position = position, batch = frozen, job_id = job.id :: string, done = 0 })
         if err then return nil, err end
         return import_repo.get(tx, catalog_id)
     end)

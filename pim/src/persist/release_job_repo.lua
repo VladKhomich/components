@@ -16,8 +16,7 @@ M.Task = Task
 
 function M.active(ex: persist_types.Executor, catalog_id: string, model_id: string, version: integer): ({ Reference }?, error?)
     local rows, err = ex:query([[SELECT request_id, job_id FROM kickside_pim_release_job
-        WHERE catalog_id = $1 AND model_id = $2 AND version = $3 AND done = 0
-        ORDER BY request_id DESC]], { catalog_id, model_id, version })
+        WHERE catalog_id = $1 AND model_id = $2 AND version = $3 AND done = 0]], { catalog_id, model_id, version })
     if err then return nil, failure.coded(err, "internal") end
     local requests: { Reference } = {}
     for _, row in ipairs(rows or {}) do
@@ -25,6 +24,7 @@ function M.active(ex: persist_types.Executor, catalog_id: string, model_id: stri
         if decode_err or not request then return nil, decode_err end
         requests[#requests + 1] = { request_id = request.request_id :: string, job_id = request.job_id :: string }
     end
+    table.sort(requests, function(a: Reference, b: Reference): boolean return a.request_id > b.request_id end)
     return requests, nil
 end
 

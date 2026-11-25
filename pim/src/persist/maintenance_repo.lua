@@ -315,6 +315,7 @@ local RETENTION_CLASSES: { [string]: { table: string, keys: string, where: strin
 
 function M.prune_class(tx: persist_types.Executor, catalog_id: string, name: string, cutoff: string?, quota: integer): (DeletePage?, error?)
     local class = RETENTION_CLASSES[name]
+    if not class then return nil, failure.corrupt("unknown retention class", name) end
     local params: persist_types.SqlParams = { catalog_id }
     if cutoff then params[2] = cutoff end
     return delete_page(tx, class.table, class.keys, "catalog_id = $1 AND " .. class.where, params, quota)
@@ -330,6 +331,7 @@ local SCHEMA_CLASSES: { [string]: { table: string, keys: string, column: string 
 
 function M.prune_schema(tx: persist_types.Executor, catalog_id: string, name: string, key: string | integer, quota: integer): (DeletePage?, error?)
     local class = SCHEMA_CLASSES[name]
+    if not class then return nil, failure.corrupt("unknown schema cleanup class", name) end
     return delete_page(tx, class.table, class.keys, "catalog_id = $1 AND " .. class.column .. " = $2", { catalog_id, key }, quota)
 end
 
