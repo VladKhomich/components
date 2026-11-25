@@ -19,7 +19,9 @@ function M.writes(): integer return writes end
 function M.list_system(_input:unknown): ({unknown},error?)
     return {{meta={owner="catalog"},private_context={pim_creation="token",config={}}}},nil
 end
-function M.proves(_catalog:string,_id:string,_request:unknown,_token:unknown): (boolean,error?) return true,nil end
+function M.proves(_ex: persist_types.Executor, _catalog: string, _id: string, _request: unknown, _token: unknown): (boolean, error?)
+    return true, nil
+end
 function M.set_meta(_id:string,_meta:unknown): (boolean,error?) writes=writes+1;return true,nil end
 function M.update(_id:string,_ops:unknown): (boolean,error?) writes=writes+1;return true,nil end
 function M.state(): types.PluginIntent return current.plugin_state.a end
@@ -27,6 +29,9 @@ function M.counts(): (integer,integer,integer) return removed,ensured,rebuilt en
 M.ACCESS={WRITE=2}
 function M.validate_access(_id: string,_mask: integer): (boolean,error?) return true,nil end
 function M.get(_tx: unknown,_id: string,_dialect: string?): (types.Catalog?,error?) return current,nil end
+function M.with_db<T>(fn: (persist_types.Executor) -> (T?, error?)): (T?, error?)
+    return fn({} :: persist_types.Executor)
+end
 function M.with_tx<T>(_what: string,fn: (persist_types.Executor,string)->(T?,error?)): (T?,error?)
     return fn({execute=function() writes=writes+1;return true,nil end} :: persist_types.Executor,"sqlite")
 end
@@ -64,5 +69,5 @@ function M.ensure(_catalog: string,_plugin: string,_generation: integer,_kind: s
 end
 function M.remove(_id: string): error? removed=removed+1; return nil end
 function M.rebuild_plugin(_catalog: string,_plugin: string): (boolean,error?) rebuilt=rebuilt+1; return true,nil end
-function M.confirm(_id) return nil end
+function M.confirm(_tx: persist_types.Executor, _id: string): (boolean, error?) return true, nil end
 return M

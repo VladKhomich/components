@@ -40,11 +40,12 @@ entries:
   - name: attachment_audit_probe
     kind: library.lua
     source: file://attachment_audit_probe.lua
-    modules: [hash, registry]
+    modules: [hash, registry, uuid]
     imports:
       registration: kickside.component.binding:child_registration
       component: app:lifecycle_audit_component
-      creations: app:lifecycle_audit_fixture
+      database: app:lifecycle_audit_store
+      creation_repo: app:lifecycle_audit_fixture
       component_types: kickside.component:types
       envelope: kickside.component:envelope
       types: kickside.pim:types
