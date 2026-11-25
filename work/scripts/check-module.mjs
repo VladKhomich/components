@@ -28,6 +28,7 @@ async function walk(directory) {
 }
 
 const identity = { organization: 'kickside', module: 'work', namespace: 'kickside.work' }
+process.stdout.write(await run('make', ['--no-print-directory', '-s', 'structure'], { cwd: root }))
 const yamlFiles = (await walk(resolve(root, 'src'))).filter(path => /\.ya?ml$/.test(path))
 const documents = await parseYamlDocuments(await Promise.all([
   readFile(resolve(root, 'wippy.yaml'), 'utf8'),

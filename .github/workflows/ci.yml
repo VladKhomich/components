@@ -579,6 +579,16 @@ jobs:
       run: |
         python3 -B scripts/test_check_structure.py
         make structure-mail-platform
+    - name: Report Work family structure findings
+      if: ${{ matrix.engine == 'sqlite' && contains(fromJSON('["work","work-time","work-search","work-kanban","work-admin"]'), matrix.module) }}
+      env:
+        MODULE: ${{ matrix.module }}
+      run: |
+        if [[ "$MODULE" == work ]]; then
+          python3 -B scripts/test_check_structure.py
+          make -C work structure STRUCTURE_MODULE=work-planning
+        fi
+        make -C "$MODULE" structure
     - name: Build, lint and Lua module tests
       env:
         PGPORT: '5433'

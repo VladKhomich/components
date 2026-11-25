@@ -100,6 +100,16 @@ class StructureCheckTest(unittest.TestCase):
         self.assertEqual([str(f) for f in module.findings], [])
         self.assertEqual(module.level("plugins"), "persist")
 
+    def test_work_harness_yamls_load_strictly(self):
+        repo = Path(HERE).parent
+        files = sorted(repo.glob("work*/test/src/**/*.yaml"))
+        self.assertTrue(files)
+        for path in files:
+            with self.subTest(path=path.relative_to(repo)):
+                loader = check_structure.StrictYaml()
+                loader.load(path.read_text(encoding="utf-8"))
+                self.assertEqual(loader.problems, [])
+
     def test_work_structure_reports_findings_without_failing_the_target(self):
         repo = Path(HERE).parent
         result = subprocess.run(

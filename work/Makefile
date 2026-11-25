@@ -1,10 +1,14 @@
 # SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 # kickside/work: lint, typecheck and test the module through its harness on SQLite and PostgreSQL.
 WIPPY ?= wippy
+PLATFORM_SOURCE ?= ../../kickside
+STRUCTURE_MODULE ?= work
+STRUCTURE_PEERS := work work-planning work-time work-search work-kanban work-admin
+STRUCTURE_PLATFORM_ARGS ?= $(foreach dir,$(wildcard $(PLATFORM_SOURCE)/core $(PLATFORM_SOURCE)/platform),--platform "$(dir)")
 SHELL := bash
 .SHELLFLAGS := -o pipefail -ec
 
-.PHONY: setup lockrefresh lint typecheck check-module test test-pg verify
+.PHONY: setup lockrefresh lint typecheck check-module test test-pg structure verify
 setup:
 	cd test && $(WIPPY) install
 lockrefresh:
@@ -18,6 +22,10 @@ test:
 test-pg:
 	cd test && WIPPY="$(WIPPY)" PGPORT="$(or $(WORK_PG_PORT),$(PGPORT))" bash ../../test-support/postgres.sh kickside_test_work \
 		bash -ec './run.sh --profile postgres --set "vars.pg_host=$$PGHOST" --set "vars.pg_port=$$PGPORT" --set "vars.pg_database=$$PGDATABASE"'
+
+structure:
+	python3 -B ../scripts/check_structure.py "../$(STRUCTURE_MODULE)" --report-only --greenfield "$(STRUCTURE_MODULE)" \
+		$(foreach peer,$(STRUCTURE_PEERS),--peer "../$(peer)") $(STRUCTURE_PLATFORM_ARGS)
 
 check-module:
 	node scripts/generate-contracts.mjs --check

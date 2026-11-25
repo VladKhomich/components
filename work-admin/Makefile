@@ -6,7 +6,7 @@ WORK_ADMIN_PG_PORT ?= 5434
 SHELL := bash
 .SHELLFLAGS := -o pipefail -ec
 
-.PHONY: setup lockrefresh ui-kit ui-widgets ui-setup ui-lock ui-test test-ui typecheck build lint strict check test test-pg test-published test-scope pack verify publish
+.PHONY: setup lockrefresh ui-kit ui-widgets ui-setup ui-lock ui-test test-ui typecheck build lint strict check test test-pg structure test-published test-scope pack verify publish
 setup: ui-setup
 	cd test && $(WIPPY) install
 	$(MAKE) ui-widgets
@@ -40,6 +40,8 @@ test:
 	cd test && WIPPY="$(WIPPY)" ./run.sh $(WIPPY_ARGS)
 test-pg:
 	$(MAKE) test WIPPY_ARGS="--profile postgres --set vars.pg_port=$(WORK_ADMIN_PG_PORT) $(WIPPY_ARGS)"
+structure:
+	$(MAKE) -C ../work structure STRUCTURE_MODULE=work-admin
 test-published:
 	WIPPY="$(WIPPY)" node scripts/test-variant.mjs published $(WIPPY_ARGS)
 test-scope:

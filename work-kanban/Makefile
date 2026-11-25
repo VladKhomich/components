@@ -1,11 +1,12 @@
 # SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 WIPPY ?= wippy
 WIPPY_ARGS ?=
+WORK_KANBAN_PG_PORT ?= 5434
 VERSION ?= $(shell node -p "require('../.release-please-manifest.json')['work-kanban'] || '0.1.0'")
 SHELL := bash
 .SHELLFLAGS := -o pipefail -ec
 
-.PHONY: setup ui-kit ui-setup build typecheck ui-test lint test pack pack-public check verify
+.PHONY: setup ui-kit ui-setup build typecheck ui-test lint test test-pg structure pack pack-public check verify
 setup: ui-setup
 	cd test && $(WIPPY) install
 
@@ -31,6 +32,12 @@ lint:
 
 test:
 	cd test && WIPPY="$(WIPPY)" ./run.sh $(WIPPY_ARGS)
+
+test-pg:
+	$(MAKE) test WIPPY_ARGS="--profile postgres --set vars.pg_port=$(WORK_KANBAN_PG_PORT) $(WIPPY_ARGS)"
+
+structure:
+	$(MAKE) -C ../work structure STRUCTURE_MODULE=work-kanban
 
 check:
 	node --test test/package.test.mjs
