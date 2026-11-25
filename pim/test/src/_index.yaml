@@ -117,7 +117,7 @@ entries:
 
   - name: schema_test
     kind: function.lua
-    meta: { type: test, suite: kickside_pim, comment: Declaration compile, ids, ownership, layout and resolution. }
+    meta: { type: test, suite: kickside_pim, comment: "Declaration compile, ids, ownership, layout and resolution." }
     source: file://schema_test.lua
     method: run
     modules: [json, registry]
@@ -131,7 +131,7 @@ entries:
 
   - name: catalog_test
     kind: function.lua
-    meta: { type: test, suite: kickside_pim, timeout: 300s, comment: Command path, projection, replay, uniqueness and queries on the real thread stack. }
+    meta: { type: test, suite: kickside_pim, timeout: 300s, comment: "Command path, projection, replay, uniqueness and queries on the real thread stack." }
     source: file://catalog_test.lua
     method: run
     modules: [json, time, channel]
@@ -144,7 +144,7 @@ entries:
 
   - name: history_test
     kind: function.lua
-    meta: { type: test, suite: kickside_pim, timeout: 300s, comment: Change history rows and the audit policy across settings, catalog policy and sources. }
+    meta: { type: test, suite: kickside_pim, timeout: 300s, comment: "Change history rows and the audit policy across settings, catalog policy and sources." }
     source: file://history_test.lua
     method: run
     modules: [funcs, registry]
@@ -156,7 +156,7 @@ entries:
 
   - name: trash_test
     kind: function.lua
-    meta: { type: test, suite: kickside_pim, timeout: 300s, comment: Trash, restore, purge, tombstones and change-history retention. }
+    meta: { type: test, suite: kickside_pim, timeout: 300s, comment: "Trash, restore, purge, tombstones and change-history retention." }
     source: file://trash_test.lua
     method: run
     imports:
@@ -169,7 +169,7 @@ entries:
 
   - name: projection_test
     kind: function.lua
-    meta: { type: test, suite: kickside_pim, timeout: 300s, comment: Fold budget, catalog counters, descendant stamping and the rebuild slot. }
+    meta: { type: test, suite: kickside_pim, timeout: 300s, comment: "Fold budget, catalog counters, descendant stamping and the rebuild slot." }
     source: file://projection_test.lua
     method: run
     modules: [funcs, uuid, time, json]
@@ -186,7 +186,7 @@ entries:
 
   - name: feeds_test
     kind: function.lua
-    meta: { type: test, suite: kickside_pim, timeout: 300s, comment: Changes and publications feeds, release, schema, link, hierarchy and explain reads. }
+    meta: { type: test, suite: kickside_pim, timeout: 300s, comment: "Changes and publications feeds, release, schema, link, hierarchy and explain reads." }
     source: file://feeds_test.lua
     method: run
     modules: [time]
@@ -246,7 +246,7 @@ entries:
 
   - name: merge_test
     kind: function.lua
-    meta: { type: test, suite: kickside_pim, timeout: 300s, comment: Term merge - inline rewrite, refusals, and the job beyond 500 products. }
+    meta: { type: test, suite: kickside_pim, timeout: 300s, comment: "Term merge - inline rewrite, refusals, and the job beyond 500 products." }
     source: file://merge_test.lua
     method: run
     modules: [sql, json, time, funcs]
@@ -262,7 +262,7 @@ entries:
 
   - name: enforce_test
     kind: function.lua
-    meta: { type: test, suite: kickside_pim, timeout: 300s, comment: Enforced checks - compile rule, rejection before state changes, level ownership, exemptions, proposals. }
+    meta: { type: test, suite: kickside_pim, timeout: 300s, comment: "Enforced checks - compile rule, rejection before state changes, level ownership, exemptions, proposals." }
     source: file://enforce_test.lua
     method: run
     modules: [json]
@@ -274,7 +274,7 @@ entries:
 
   - name: links_test
     kind: function.lua
-    meta: { type: test, suite: kickside_pim, timeout: 300s, comment: Link kinds - bound targets, one resolve per kind per command, index, release labels, degradation. }
+    meta: { type: test, suite: kickside_pim, timeout: 300s, comment: "Link kinds - bound targets, one resolve per kind per command, index, release labels, degradation." }
     source: file://links_test.lua
     method: run
     modules: [sql, json]
@@ -320,7 +320,7 @@ entries:
 
   - name: context_test
     kind: function.lua
-    meta: { type: test, suite: kickside_pim, timeout: 300s, comment: Contexts and fallback chains through writes, reads, explain, snapshots and indexes. }
+    meta: { type: test, suite: kickside_pim, timeout: 300s, comment: "Contexts and fallback chains through writes, reads, explain, snapshots and indexes." }
     source: file://context_test.lua
     method: run
     imports:
@@ -331,7 +331,7 @@ entries:
 
   - name: ownership_test
     kind: function.lua
-    meta: { type: test, suite: kickside_pim, timeout: 300s, comment: Ownership levels, variation axes, hierarchy, moves and the descendant limit. }
+    meta: { type: test, suite: kickside_pim, timeout: 300s, comment: "Ownership levels, variation axes, hierarchy, moves and the descendant limit." }
     source: file://ownership_test.lua
     method: run
     modules: [time]
@@ -527,7 +527,7 @@ entries:
 
   - name: schema_change_test
     kind: function.lua
-    meta: { type: test, suite: kickside_pim, timeout: 300s, comment: Schema evolution - merge, rename, removal, refusal, rebuild and migration. }
+    meta: { type: test, suite: kickside_pim, timeout: 300s, comment: "Schema evolution - merge, rename, removal, refusal, rebuild and migration." }
     source: file://schema_change_test.lua
     method: run
     modules: [json]
@@ -542,7 +542,7 @@ entries:
 
   - name: release_test
     kind: function.lua
-    meta: { type: test, suite: kickside_pim, timeout: 300s, comment: Readiness, release, publication state and the publications feed. }
+    meta: { type: test, suite: kickside_pim, timeout: 300s, comment: "Readiness, release, publication state and the publications feed." }
     source: file://release_test.lua
     method: run
     modules: [json]
@@ -600,7 +600,7 @@ entries:
 
   - name: scopes_test
     kind: function.lua
-    meta: { type: test, suite: kickside_pim, timeout: 300s, comment: Declarative scopes - plugin-table filters, validation, access and missing tables. }
+    meta: { type: test, suite: kickside_pim, timeout: 300s, comment: "Declarative scopes - plugin-table filters, validation, access and missing tables." }
     source: file://scopes_test.lua
     method: run
     imports:
@@ -636,7 +636,7 @@ entries:
 
   - name: checks_test
     kind: function.lua
-    meta: { type: test, suite: kickside_pim, timeout: 300s, comment: Requirement sets, the authored rule, channel coverage and readiness reads. }
+    meta: { type: test, suite: kickside_pim, timeout: 300s, comment: "Requirement sets, the authored rule, channel coverage and readiness reads." }
     source: file://checks_test.lua
     method: run
     imports:
@@ -648,7 +648,7 @@ entries:
 
   - name: query_test
     kind: function.lua
-    meta: { type: test, suite: kickside_pim, timeout: 300s, comment: Item-table filters, keyset paging, text search and the get, explain and links views. }
+    meta: { type: test, suite: kickside_pim, timeout: 300s, comment: "Item-table filters, keyset paging, text search and the get, explain and links views." }
     source: file://query_test.lua
     method: run
     modules: [json, base64]
@@ -974,7 +974,7 @@ entries:
 
   - name: type_functions_test
     kind: function.lua
-    meta: { type: test, suite: kickside_pim, timeout: 300s, comment: Type functions - config schema at compile, batched normalize and validate in prepare, unavailability. }
+    meta: { type: test, suite: kickside_pim, timeout: 300s, comment: "Type functions - config schema at compile, batched normalize and validate in prepare, unavailability." }
     source: file://type_functions_test.lua
     method: run
     modules: [sql, json]
@@ -1066,7 +1066,7 @@ entries:
 
   - name: sink_test
     kind: function.lua
-    meta: { type: test, suite: kickside_pim, timeout: 300s, comment: The products sink - requests, upserts, ordering and failure shapes. }
+    meta: { type: test, suite: kickside_pim, timeout: 300s, comment: "The products sink - requests, upserts, ordering and failure shapes." }
     source: file://sink_test.lua
     method: run
     imports:
@@ -1079,7 +1079,7 @@ entries:
 
   - name: concurrency_test
     kind: function.lua
-    meta: { type: test, suite: kickside_pim, timeout: 600s, comment: Races through the head check - one winner, no lost writes, exact counts. }
+    meta: { type: test, suite: kickside_pim, timeout: 600s, comment: "Races through the head check - one winner, no lost writes, exact counts." }
     source: file://concurrency_test.lua
     method: run
     modules: [time, channel]
@@ -1092,7 +1092,7 @@ entries:
 
   - name: lifecycle_test
     kind: function.lua
-    meta: { type: test, suite: kickside_pim, timeout: 600s, comment: Catalog lifecycle, projection counters and replay, portability and read views. }
+    meta: { type: test, suite: kickside_pim, timeout: 600s, comment: "Catalog lifecycle, projection counters and replay, portability and read views." }
     source: file://lifecycle_test.lua
     method: run
     modules: [time]
@@ -1140,7 +1140,7 @@ entries:
 
   - name: isolation_test
     kind: function.lua
-    meta: { type: test, suite: kickside_pim, timeout: 600s, comment: Component access matrix, catalog isolation and revocation. }
+    meta: { type: test, suite: kickside_pim, timeout: 600s, comment: "Component access matrix, catalog isolation and revocation." }
     source: file://isolation_test.lua
     method: run
     imports:
@@ -1152,7 +1152,7 @@ entries:
 
   - name: proposals_test
     kind: function.lua
-    meta: { type: test, suite: kickside_pim, timeout: 300s, comment: Proposals - propose validation, accept outcomes, reject and decision races. }
+    meta: { type: test, suite: kickside_pim, timeout: 300s, comment: "Proposals - propose validation, accept outcomes, reject and decision races." }
     source: file://proposals_test.lua
     method: run
     modules: [json]
@@ -1216,7 +1216,7 @@ entries:
 
   - name: contract_test
     kind: function.lua
-    meta: { type: test, suite: kickside_pim, timeout: 300s, comment: The catalog contract - create, list, schema plan, history, min_seq and decisions. }
+    meta: { type: test, suite: kickside_pim, timeout: 300s, comment: "The catalog contract - create, list, schema plan, history, min_seq and decisions." }
     source: file://contract_test.lua
     method: run
     modules: [registry, time, sql, json]
@@ -1235,7 +1235,7 @@ entries:
 
   - name: access_policy_test
     kind: function.lua
-    meta: { type: test, suite: kickside_pim, comment: Endpoint policy, requirements and unauthenticated HTTP refusal. }
+    meta: { type: test, suite: kickside_pim, comment: "Endpoint policy, requirements and unauthenticated HTTP refusal." }
     source: file://access_policy_test.lua
     method: run
     modules: [registry, security, http_client]
@@ -1245,7 +1245,7 @@ entries:
 
   - name: ports_test
     kind: function.lua
-    meta: { type: test, suite: kickside_pim, timeout: 300s, comment: Automation ports resolve to their bindings and events, and every emitted event matches its declared schema. }
+    meta: { type: test, suite: kickside_pim, timeout: 300s, comment: "Automation ports resolve to their bindings and events, and every emitted event matches its declared schema." }
     source: file://ports_test.lua
     method: run
     modules: [registry, json]
@@ -1258,7 +1258,7 @@ entries:
 
   - name: access_test
     kind: function.lua
-    meta: { type: test, suite: kickside_pim, timeout: 300s, comment: Catalog ACL - outsider, READ, WRITE and ADMIN principals. }
+    meta: { type: test, suite: kickside_pim, timeout: 300s, comment: "Catalog ACL - outsider, READ, WRITE and ADMIN principals." }
     source: file://access_test.lua
     method: run
     imports:
@@ -1268,7 +1268,7 @@ entries:
   # ─── Unit suites of PIM's value, schema, query, command and fold internals ──
   - name: values_test
     kind: function.lua
-    meta: { type: test, suite: kickside_pim, comment: Canonical forms, keys and order values. }
+    meta: { type: test, suite: kickside_pim, comment: "Canonical forms, keys and order values." }
     source: file://values_test.lua
     method: run
     imports:
@@ -1312,7 +1312,7 @@ entries:
 
   - name: fold_driver_test
     kind: function.lua
-    meta: { type: test, suite: kickside_pim, comment: Fold driver - parsing, applied skip, ordering and the row budget. }
+    meta: { type: test, suite: kickside_pim, comment: "Fold driver - parsing, applied skip, ordering and the row budget." }
     source: file://fold_driver_test.lua
     method: run
     imports:
@@ -1346,7 +1346,7 @@ entries:
 
   - name: pipeline_test
     kind: function.lua
-    meta: { type: test, suite: kickside_pim, comment: Command pipeline - idempotency, retry under expect, read-your-writes. }
+    meta: { type: test, suite: kickside_pim, comment: "Command pipeline - idempotency, retry under expect, read-your-writes." }
     source: file://pipeline_test.lua
     method: run
     imports:
@@ -1356,7 +1356,7 @@ entries:
 
   - name: edges_test
     kind: function.lua
-    meta: { type: test, suite: kickside_pim, comment: Edge cases of narrowing, clock, bulk, shape, merge helpers and the thread client. }
+    meta: { type: test, suite: kickside_pim, comment: "Edge cases of narrowing, clock, bulk, shape, merge helpers and the thread client." }
     source: file://edges_test.lua
     method: run
     modules: [sql, json]
@@ -1384,7 +1384,7 @@ entries:
 
   - name: change_rows_test
     kind: function.lua
-    meta: { type: test, suite: kickside_pim, comment: Change history rows - collect, page, prune. }
+    meta: { type: test, suite: kickside_pim, comment: "Change history rows - collect, page, prune." }
     source: file://change_rows_test.lua
     method: run
     modules: [sql]
@@ -1496,7 +1496,7 @@ entries:
 
   - name: type_function_batches_test
     kind: function.lua
-    meta: { type: test, suite: kickside_pim, comment: Type functions - batched normalize and validate, answer checks. }
+    meta: { type: test, suite: kickside_pim, comment: "Type functions - batched normalize and validate, answer checks." }
     source: file://type_function_batches_test.lua
     method: run
     imports:
@@ -1588,7 +1588,7 @@ entries:
 
   - name: manifest_test
     kind: function.lua
-    meta: { type: test, suite: kickside_pim, comment: Plugin manifests - load, config checks, effective config. }
+    meta: { type: test, suite: kickside_pim, comment: "Plugin manifests - load, config checks, effective config." }
     source: file://manifest_test.lua
     method: run
     modules: [sql, security, funcs]
@@ -1775,7 +1775,7 @@ entries:
   # ─── Component-level configuration across two catalogs ──────────────────
   - name: catalog_config_test
     kind: function.lua
-    meta: { type: test, suite: kickside_pim, timeout: 300s, comment: Two catalogs with different schemas, plugins and settings in one install. }
+    meta: { type: test, suite: kickside_pim, timeout: 300s, comment: "Two catalogs with different schemas, plugins and settings in one install." }
     source: file://catalog_config_test.lua
     method: run
     modules: [contract, sql]
@@ -1829,7 +1829,7 @@ entries:
 
   - name: blocks_test
     kind: function.lua
-    meta: { type: test, suite: kickside_pim, timeout: 300s, comment: Catalog Blocks - valid kickside.block/v1 declarations over the catalog contract, lowered to function nodes and run as the caller. }
+    meta: { type: test, suite: kickside_pim, timeout: 300s, comment: "Catalog Blocks - valid kickside.block/v1 declarations over the catalog contract, lowered to function nodes and run as the caller." }
     source: file://blocks_test.lua
     method: run
     modules: [registry, json, funcs, time]
@@ -2103,7 +2103,7 @@ entries:
 
   - name: fold_replay_test
     kind: function.lua
-    meta: { type: test, suite: kickside_pim, timeout: 600s, comment: Catalog lifecycle, projection counters and replay, portability and read views. }
+    meta: { type: test, suite: kickside_pim, timeout: 600s, comment: "Catalog lifecycle, projection counters and replay, portability and read views." }
     source: file://fold_replay_test.lua
     method: run
     imports:
@@ -2118,7 +2118,7 @@ entries:
 
   - name: portable_roundtrip_test
     kind: function.lua
-    meta: { type: test, suite: kickside_pim, timeout: 600s, comment: Catalog lifecycle, projection counters and replay, portability and read views. }
+    meta: { type: test, suite: kickside_pim, timeout: 600s, comment: "Catalog lifecycle, projection counters and replay, portability and read views." }
     source: file://portable_roundtrip_test.lua
     method: run
     modules: [uuid, json, fs]
@@ -2131,7 +2131,7 @@ entries:
 
   - name: read_views_test
     kind: function.lua
-    meta: { type: test, suite: kickside_pim, timeout: 600s, comment: Catalog lifecycle, projection counters and replay, portability and read views. }
+    meta: { type: test, suite: kickside_pim, timeout: 600s, comment: "Catalog lifecycle, projection counters and replay, portability and read views." }
     source: file://read_views_test.lua
     method: run
     imports:
@@ -2143,7 +2143,7 @@ entries:
 
   - name: integration_access_test
     kind: function.lua
-    meta: { type: test, suite: kickside_pim, timeout: 600s, comment: Catalog lifecycle, projection counters and replay, portability and read views. }
+    meta: { type: test, suite: kickside_pim, timeout: 600s, comment: "Catalog lifecycle, projection counters and replay, portability and read views." }
     source: file://integration_access_test.lua
     method: run
     modules: [http_client, json]
@@ -2157,7 +2157,7 @@ entries:
 
   - name: product_http_test
     kind: function.lua
-    meta: { type: test, suite: kickside_pim, timeout: 600s, comment: HTTP product lookup, schema preconditions and publication filters. }
+    meta: { type: test, suite: kickside_pim, timeout: 600s, comment: "HTTP product lookup, schema preconditions and publication filters." }
     source: file://product_http_test.lua
     method: run
     modules: [json]
@@ -2171,7 +2171,7 @@ entries:
 
   - name: schema_rules_test
     kind: function.lua
-    meta: { type: test, suite: kickside_pim, comment: Declaration compile, ids, ownership, layout and resolution. }
+    meta: { type: test, suite: kickside_pim, comment: "Declaration compile, ids, ownership, layout and resolution." }
     source: file://schema_rules_test.lua
     method: run
     modules: [json]
@@ -2191,7 +2191,7 @@ entries:
 
   - name: schema_change_edges_test
     kind: function.lua
-    meta: { type: test, suite: kickside_pim, timeout: 300s, comment: Schema evolution - merge, rename, removal, refusal, rebuild and migration. }
+    meta: { type: test, suite: kickside_pim, timeout: 300s, comment: "Schema evolution - merge, rename, removal, refusal, rebuild and migration." }
     source: file://schema_change_edges_test.lua
     method: run
     imports:
@@ -2361,7 +2361,7 @@ entries:
 
   - name: trash_retention_test
     kind: function.lua
-    meta: { type: test, suite: kickside_pim, timeout: 300s, comment: Trash, restore, purge, tombstones and change-history retention. }
+    meta: { type: test, suite: kickside_pim, timeout: 300s, comment: "Trash, restore, purge, tombstones and change-history retention." }
     source: file://trash_retention_test.lua
     method: run
     modules: [funcs, json]
