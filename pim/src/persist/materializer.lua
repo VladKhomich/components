@@ -484,6 +484,12 @@ function M.fold(tx: sql.Transaction, dialect: string, catalog_id: string, events
                         return nil
                     end
                 end
+                local job: string?
+                catalog, job, herr = apply_schema(tx, dialect, catalog, catalog_id, event)
+                if job then result.rebuild_job = job end
+            elseif not catalog then
+                herr = failure.corrupt("catalog event before its schema")
+            elseif event.kind == "model_release" then
                 local body = event.body
                 local job, job_err = jobs.enqueue_tx(tx, dialect, { namespace = "pim", scope = "release_model:" .. catalog_id,
                     key = body.product_id .. ":" .. body.version, owner_locator = { kind = "component", id = catalog_id },
@@ -547,9 +553,8 @@ function M.fold(tx: sql.Transaction, dialect: string, catalog_id: string, events
         local receipt, first_seq = entry.receipt, entry.seq
         if receipt.after_fold then
             local outcomes = (receipt.result :: types.JsonObject).outcomes :: { types.Outcome }
-            local _
-            _, err = release_job_repo.attach_ids(tx, catalog_id, outcomes)
-            if err then return nil, err end
+            local _, attach_err = release_job_repo.attach_ids(tx, catalog_id, outcomes)
+            if attach_err then return nil, attach_err end
             first_seq = first_seq - (receipt.event_count :: integer) + 1
         end
         _, err = receipt_repo.record(tx, catalog_id, receipt, first_seq, entry.at, receipt_days)
