@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local test = require("test")
 local registry = require("registry")
+local database = require("database")
 local store = require("store")
 local function define()
     test.describe("initial catalog schema", function()
@@ -14,7 +15,7 @@ local function define()
             test.eq(ids[1], "kickside.pim.migrations:01_catalog")
         end)
         test.it("creates durable tables without seeding a retention position", function()
-            local db = assert(store.open())
+            local db = assert(database.open())
             for _, name in ipairs({ "merge", "release_job", "schema_work", "retention", "cleanup", "asset" }) do
                 local exists, err = store.table_exists(db, db:type(), "kickside_pim_" .. name)
                 test.is_nil(err, tostring(err))
@@ -25,7 +26,7 @@ local function define()
             test.eq(#rows, 0)
         end)
         test.it("requires a captured generation in proposal storage", function()
-            local db = assert(store.open())
+            local db = assert(database.open())
             local statement = db:type() == "postgres" and
                 "SELECT column_name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'kickside_pim_proposal' AND column_name = 'generation' AND is_nullable = 'NO'" or
                 "SELECT name FROM pragma_table_info('kickside_pim_proposal') WHERE name = 'generation' AND \"notnull\" = 1"
@@ -34,7 +35,7 @@ local function define()
             test.eq(#rows, 1)
         end)
         test.it("indexes retired product eligibility by catalog, state and time", function()
-            local db = assert(store.open())
+            local db = assert(database.open())
             local statement = db:type() == "postgres" and
                 "SELECT indexdef AS definition FROM pg_indexes WHERE indexname='kickside_pim_product_retention'" or
                 "SELECT sql AS definition FROM sqlite_master WHERE type='index' AND name='kickside_pim_product_retention'"
@@ -46,7 +47,7 @@ local function define()
             test.not_nil(definition:find("state <> 'live'", 1, true))
         end)
         test.it("keeps the pending release page's position in its frozen command alone", function()
-            local db = assert(store.open())
+            local db = assert(database.open())
             local statement = db:type() == "postgres" and
                 "SELECT column_name AS name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'kickside_pim_release_job'" or
                 "PRAGMA table_info(kickside_pim_release_job)"

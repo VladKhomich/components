@@ -10,7 +10,7 @@ local error_envelope = require("error_envelope")
 local execution_identity = require("execution_identity")
 local consts = require("consts")
 local clock = require("clock")
-local store = require("store")
+local database = require("database")
 local merge_rows = require("merge_rows")
 local writer = require("writer")
 local types = require("types")
@@ -53,7 +53,7 @@ function M.run(input: Input): (RunResult?, error?)
     end
     local operating,oerr=defaults.catalog(catalog_id)
     if oerr or not operating then return nil,oerr end
-    local db, derr = store.open()
+    local db, derr = database.open()
     if not db then return nil, derr end
     local pending, perr = merge_rows.get(db, catalog_id, vocabulary, from)
     perr = error_envelope.cleanup(function() return db:release() end, perr, "merge state database release")
@@ -71,7 +71,7 @@ function M.run(input: Input): (RunResult?, error?)
             { deferred_owner = consts.MERGE_OWNER, execution_root = catalog_id })
         if berr then return nil, berr :: error end
         if (out :: BatchResult).remaining == 0 then
-            local done_db, oerr = store.open()
+            local done_db, oerr = database.open()
             if not done_db then return nil, oerr end
             local merr = merge_rows.delete(done_db, catalog_id, vocabulary, from)
             merr = error_envelope.cleanup(function() return done_db:release() end, merr, "merge completion database release")

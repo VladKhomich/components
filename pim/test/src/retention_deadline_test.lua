@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local test = require("test")
 local fixture = require("fixture")
-local store = require("store")
+local database = require("database")
 local clock = require("clock")
 local funcs = require("funcs")
 local time = require("time")
@@ -11,7 +11,7 @@ local defaults = require("defaults")
 local function define()
     test.describe("retention eligibility deadlines", function()
         test.it("writes the initial retention position on its first sweep", function()
-            local db = assert(store.open())
+            local db = assert(database.open())
             assert(db:execute("DELETE FROM kickside_pim_retention WHERE owner_id = 'pim'", {}))
             assert(db:release())
 
@@ -20,7 +20,7 @@ local function define()
             test.not_nil(result)
             test.is_true(result.success, tostring(result.error))
 
-            db = assert(store.open())
+            db = assert(database.open())
             local rows = assert(db:query([[
                 SELECT catalog_id, inclusive, product_after FROM kickside_pim_retention WHERE owner_id = 'pim'
             ]], {}))
@@ -35,11 +35,11 @@ local function define()
             assert(h.call("apply_schema", { declaration = { policy = { trash_days = 1 } } }))
             assert(h.call("apply", { items = { { product = { sku = "DEADLINE" }, create = { family = "generic" } } } }))
             assert(h.call("apply", { items = { { product = { sku = "DEADLINE" }, expect_version = "any", delete = true } } }))
-            local db = assert(store.open())
+            local db = assert(database.open())
             assert(db:execute("UPDATE kickside_pim_product SET state_at=$1 WHERE catalog_id=$2 AND sku='DEADLINE'", { clock.offset(-86400 + 2), h.id }))
             db:release()
             local collected, err = retention_service.observe(function(): (boolean?, error?)
-                local db, derr = store.open()
+                local db, derr = database.open()
                 if derr then return nil, derr end
                 local rows, rerr = db:query("SELECT state FROM kickside_pim_product WHERE catalog_id=$1 AND sku='DEADLINE'", { h.id })
                 db:release()
@@ -78,7 +78,7 @@ local function define()
                     [[INSERT INTO kickside_pim_publication(catalog_id,channel,product_id,state,seq,updated_at)
                         VALUES($1,'web',$2,'withdrawn',1,$3)]] },
             }
-            local db = assert(store.open())
+            local db = assert(database.open())
             for _, class in ipairs(classes) do
                 local seconds = class.days * 86400
                 local old = clock.offset(-seconds - 120)

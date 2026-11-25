@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local fixture = require("fixture")
-local store = require("store")
+local database = require("database")
+local catalog_repo = require("catalog_repo")
 local materializer = require("materializer")
 local uuid = require("uuid")
 local types = require("types")
@@ -8,8 +9,8 @@ local json = require("json")
 local M = {}
 type Map = { [string]: unknown }
 function M.catalog(h: fixture.Handle): types.Catalog
-    local db = assert(store.open())
-    local c = assert(store.catalog(db, h.id))
+    local db = assert(database.open())
+    local c = assert(catalog_repo.get(db, h.id))
     db:release()
     return c
 end
@@ -28,7 +29,7 @@ function M.kind(err: unknown): string?
 end
 
 function M.fold(h: fixture.Handle, events: { types.RawEvent }, to_seq: integer, budget: integer): (materializer.FoldResult?, error?)
-    local db = assert(store.open())
+    local db = assert(database.open())
     local tx = assert(db:begin())
     local out, err = materializer.fold(tx, db:type(), h.id, events, to_seq, budget)
     tx:rollback()
@@ -50,7 +51,7 @@ function M.import(call: fixture.Call, path: string, id_map: Map?): Map
 end
 
 function M.count_rows(statement: string, params: { unknown }): integer
-    local db = assert(store.open())
+    local db = assert(database.open())
     local rows = assert(db:query(statement, params))
     db:release()
     return math.tointeger(tonumber(rows[1].n)) :: integer

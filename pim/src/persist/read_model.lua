@@ -2,6 +2,7 @@
 -- Read statements: the pages behind feeds, links, releases and export. Each takes
 -- the executor of the caller's read snapshot and answers rows.
 local json = require("json")
+local codec = require("codec")
 local store = require("store")
 local select = require("select")
 local sql = require("sql")
@@ -69,7 +70,7 @@ function M.publication_state(db: persist_types.Executor, catalog_id: string, pro
     if err then return nil, errors.wrap(err, "publication state read failed") end
     local row = rows and rows[1]
     if not row then return nil, nil end
-    return store.need(row, "state")
+    return codec.need(row, "state")
 end
 
 function M.publication_floor(db: persist_types.Executor, catalog_id: string, channel: string, after: types.PublicationCursor): (persist_types.Row?, error?)
@@ -83,7 +84,7 @@ function M.publication_floor(db: persist_types.Executor, catalog_id: string, cha
         { catalog_id, channel, after.seq, after.product_id, seen.seq, seen.product_id })
     if err then return nil, errors.wrap(err, "publication floor read failed") end
     if not rows or not rows[1] then return nil, nil end
-    return store.decode_row(rows[1], { seq = "int", product_id = "text", expired = "int" })
+    return codec.decode_row(rows[1], { seq = "int", product_id = "text", expired = "int" })
 end
 
 -- publications pages one channel in (seq, product_id) order with its releases.

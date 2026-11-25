@@ -4,7 +4,7 @@
 -- declared types and ops, and the scope's access level enforced per caller.
 local test = require("test")
 local fixture = require("fixture")
-local store = require("store")
+local database = require("database")
 local types = require("types")
 
 type Map = { [string]: unknown }
@@ -13,7 +13,7 @@ local STOCK = "app:stock_scope"
 local ADOPTED = { STOCK, "app:cost_scope", "app:ghost_scope" }
 
 local function exec(statement: string, params: { unknown })
-    local db = assert(store.open())
+    local db = assert(database.open())
     local _, err = db:execute(statement, params)
     db:release()
     assert(not err, tostring(err))

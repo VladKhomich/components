@@ -11,7 +11,7 @@ entries:
       asset_rows: kickside.pim.persist:asset_rows
       clock: kickside.pim.persist:clock
       consts: kickside.pim.domain:consts
-      store: kickside.pim.persist:store
+      database: kickside.pim.persist:db
       threads: kickside.pim.command:threads
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types
@@ -39,7 +39,9 @@ entries:
       history: kickside.pim.persist:history
       clock: kickside.pim.persist:clock
       consts: kickside.pim.domain:consts
-      store: kickside.pim.persist:store
+      database: kickside.pim.persist:db
+      codec: kickside.pim.persist:codec
+      catalog_repo: kickside.pim.persist:catalog_repo
       retention_rows: kickside.pim.persist:retention_rows
       threads: kickside.pim.command:threads
       policy: kickside.pim.domain:policy
@@ -52,7 +54,7 @@ entries:
     source: file://cleanup.lua
     imports:
       assets: kickside.pim.retention:assets
-      store: kickside.pim.persist:store
+      database: kickside.pim.persist:db
       retention_rows: kickside.pim.persist:retention_rows
       cleanup_rows: kickside.pim.persist:cleanup_rows
       lifecycle_report: kickside.core.lifecycle:report

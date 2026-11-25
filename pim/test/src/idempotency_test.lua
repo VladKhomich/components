@@ -2,7 +2,7 @@
 -- Idempotency keys: replay, conflicts, namespaces and what is stored.
 local test = require("test")
 local fixture = require("fixture")
-local store = require("store")
+local database = require("database")
 local types = require("types")
 local clock = require("clock")
 local prune = require("prune")
@@ -190,14 +190,14 @@ local function define()
             test.eq(assert(apply(h, { same }, "expiry", "noop")).outcomes[1].outcome, "unchanged")
             test.is_true(assert(apply(h, { create("RECEIPT-A") }, "expiry", "eventful")).replayed)
             test.is_true(assert(apply(h, { same }, "expiry", "noop")).replayed)
-            local db = assert(store.open())
+            local db = assert(database.open())
             local expired = assert(db:execute([[UPDATE kickside_pim_receipt SET expires_at=$1
                 WHERE catalog_id=$2 AND marker LIKE 'r:6:expiry%']],
                 { "2000-01-01T00:00:00Z", h.id }))
             test.eq(expired.rows_affected, 2)
             assert(db:release())
             test.is_true(assert(fixture.retain()).success)
-            local check = assert(store.open())
+            local check = assert(database.open())
             local receipts = assert(check:query([[SELECT marker FROM kickside_pim_receipt
                 WHERE catalog_id=$1 AND marker LIKE 'r:6:expiry%']], { h.id }))
             assert(check:release())
@@ -219,7 +219,7 @@ local function define()
             test.is_true(assert(apply(h, { create("ORIGINAL") }, "expiry", "event")).replayed)
             test.is_true(assert(apply(h, unchanged, "expiry", "noop")).replayed)
 
-            local db = assert(store.open())
+            local db = assert(database.open())
             local actor = h.actor:id()
             local suffix = #actor .. ":" .. actor
             local expired = assert(db:execute("UPDATE kickside_pim_receipt SET expires_at = $1 WHERE catalog_id = $2 AND marker IN ($3, $4)",

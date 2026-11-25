@@ -18,6 +18,8 @@ entries:
       component: kickside.component:component
       narrow: kickside.pim.domain:narrow
       consts: kickside.pim.domain:consts
+      database: kickside.pim.persist:db
+      codec: kickside.pim.persist:codec
       store: kickside.pim.persist:store
       read_model: kickside.pim.persist:read_model
       resolve: kickside.pim.domain:resolve
@@ -71,6 +73,9 @@ entries:
       error_envelope: kickside.contract:error_envelope
       failure: kickside.pim.domain:failure
       component: kickside.component:component
+      database: kickside.pim.persist:db
+      codec: kickside.pim.persist:codec
+      catalog_repo: kickside.pim.persist:catalog_repo
       store: kickside.pim.persist:store
       writer: kickside.pim.command:writer
       jobs: kickside.core.jobs:jobs

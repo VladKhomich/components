@@ -4,7 +4,7 @@ local defaults=require("defaults")
 local jobs = require("jobs")
 local execution_identity = require("execution_identity")
 local release_jobs = require("release_jobs")
-local store = require("store")
+local database = require("database")
 local writer = require("writer")
 local consts = require("consts")
 local budget = require("budget")
@@ -37,7 +37,7 @@ function M.batch(input: BatchInput): (job_types.BatchResult?, error?)
                 details = { code = "model_release_item_refused", outcome = outcome } })
         end
     end
-    local _, aerr = store.transaction("model release position", function(tx: persist_types.Executor, _dialect: string): (boolean?, error?)
+    local _, aerr = database.with_tx("model release position", function(tx: persist_types.Executor, _dialect: string): (boolean?, error?)
         local saved = release_jobs.advance(tx, input.catalog_id, input.request_id, batch.items[#batch.items].product.id :: string)
         if saved then return nil, saved end
         return true, nil
@@ -55,7 +55,7 @@ function M.run(input: Input): (Result?, error?)
     if oerr or not operating then return nil,oerr end
     local deadline, derr = budget.deadline(job.deadline)
     if derr or not deadline then return nil, derr end
-    local db, oerr = store.open()
+    local db, oerr = database.open()
     if oerr or not db then return nil, oerr end
     local task, terr = release_jobs.get(db, payload.catalog_id, payload.request_id)
     terr = error_envelope.cleanup(function() return db:release() end, terr, "model release state database release")

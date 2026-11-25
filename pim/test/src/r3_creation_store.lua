@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
-local store=require("store")
+local database = require("database")
 local M={}
 local fail=true
 function M.reset(value) fail=value~=false end
@@ -10,10 +10,10 @@ function M.register_root_attachment(request,catalog_id,plugin)
     assert(type(request.private_context.pim_creation)=="string")
     return {success=true,component_id=request.component_id}
 end
-function M.open() return store.open() end
-function M.release(db,err) return store.release(db,err) end
-function M.transaction(what,fn)
-    return store.transaction(what,function(tx,dialect)
+function M.open() return database.open() end
+function M.release(db,err) return database.release(db,err) end
+function M.with_tx(what,fn)
+    return database.with_tx(what,function(tx,dialect)
         local wrapped={query=function(_self,s,p) return tx:query(s,p) end,
             execute=function(_self,s,p)
                 if fail and s:find("INSERT INTO kickside_pim_creation",1,true) then

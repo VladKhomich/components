@@ -1,5 +1,8 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- One-shot import progress and each exact next command survive process loss.
+local database = require("database")
+local codec = require("codec")
+local catalog_repo = require("catalog_repo")
 local store=require("store")
 local writer=require("writer")
 local jobs=require("jobs")
@@ -28,7 +31,7 @@ end
 function M.get(tx:persist_types.Executor,catalog_id:string,lock:string?): (import_types.Work?,error?)
     local rows,err=tx:query("SELECT * FROM kickside_pim_import_work WHERE catalog_id=$1"..(lock=="postgres" and " FOR UPDATE" or ""),{catalog_id})
     if err or not rows or not rows[1] then return nil,err :: error? end
-    local row,derr=store.decode_row(rows[1],{catalog_id="text",request_id="text",storage_id="text",path="text",identity="json",position="json",batch="json?",job_id="text",done="int"})
+    local row,derr=codec.decode_row(rows[1],{catalog_id="text",request_id="text",storage_id="text",path="text",identity="json",position="json",batch="json?",job_id="text",done="int"})
     if derr or not row then return nil, derr end
     local batch = row.batch :: { method: unknown, request: unknown, mappings: unknown, next: unknown }?
     if batch then
@@ -45,12 +48,12 @@ function M.get(tx:persist_types.Executor,catalog_id:string,lock:string?): (impor
     return row :: import_types.Work, nil
 end
 function M.start(catalog_id:string,storage_id:string,path:string,declaration:types.Declaration,configs:{[string]:types.JsonObject}): (import_types.Work?,error?)
-    local database_id,dberr=store.database_id()
+    local database_id,dberr=database.db_id()
     if dberr or not database_id then return nil,dberr end
     local identity,ierr=execution_identity.capture()
     if ierr or not identity then return nil,ierr :: error? end
     local request_id=tostring(hash.sha256(catalog_id.."\0"..storage_id.."\0"..path))
-    return store.transaction("import admission",function(tx:persist_types.Executor,dialect:string): (import_types.Work?,error?)
+    return database.with_tx("import admission",function(tx:persist_types.Executor,dialect:string): (import_types.Work?,error?)
         local fence_err=component.fence(tx,catalog_id,database_id)
         if fence_err then return nil,fence_err end
         local prior,perr=M.get(tx,catalog_id,dialect)
@@ -165,28 +168,28 @@ local function prepare(work:import_types.Work): (import_types.Frozen?,error?)
         next_pos.offset=pos.offset+#items
         if next_pos.offset>#rows then next_pos.file=pos.file+1;next_pos.offset=1 end
     elseif pos.phase=="references" then
-        local db,derr=store.open()
+        local db,derr=database.open()
         if not db then return nil,derr end
         local rows,rerr=db:query("SELECT old_id,new_id,sku,refs FROM kickside_pim_import_map WHERE catalog_id=$1 AND old_id>$2 ORDER BY old_id LIMIT $3",{work.catalog_id,pos.after,BATCH})
-        if rerr then return nil,store.release(db,rerr) end
-        local catalog,cerr=store.catalog(db,work.catalog_id)
-        if cerr or not catalog then return nil,store.release(db,cerr) end
+        if rerr then return nil,database.release(db,rerr) end
+        local catalog,cerr=catalog_repo.get(db,work.catalog_id)
+        if cerr or not catalog then return nil,database.release(db,cerr) end
         for _,row in ipairs(rows or {}) do
-            local decoded,jerr=store.decode_row(row,{old_id="text",new_id="text",refs="json"})
-            if jerr or not decoded then return nil,store.release(db,jerr) end
+            local decoded,jerr=codec.decode_row(row,{old_id="text",new_id="text",refs="json"})
+            if jerr or not decoded then return nil,database.release(db,jerr) end
             local set:{types.ValueEntry}={}
             for _,v in ipairs(decoded.refs :: {types.ExportedValue}) do
                 local attr=catalog.compiled.attributes[v.attr]
-                if not attr or v.value==nil then return nil,store.release(db,invalid("reference attribute is missing","invalid_reference")) end
+                if not attr or v.value==nil then return nil,database.release(db,invalid("reference attribute is missing","invalid_reference")) end
                 local value,verr=values.normalize(attr,v.value)
-                if verr or not value then return nil,store.release(db,verr) end
+                if verr or not value then return nil,database.release(db,verr) end
                 local map:{[string]:string}={}
                 for _,occurrence in ipairs(references.collect(attr,value)) do
                     local ref=occurrence.value.ref
                     if ref[1]=="product" then
                         local target,terr=db:query("SELECT new_id FROM kickside_pim_import_map WHERE catalog_id=$1 AND old_id=$2",{work.catalog_id,ref[2]})
-                        if terr then return nil,store.release(db,terr) end
-                        if not target or not target[1] then return nil,store.release(db,invalid("reference target is outside this import","invalid_reference")) end
+                        if terr then return nil,database.release(db,terr) end
+                        if not target or not target[1] then return nil,database.release(db,invalid("reference target is outside this import","invalid_reference")) end
                         map[ref[2]]=target[1].new_id :: string
                     end
                 end
@@ -199,13 +202,13 @@ local function prepare(work:import_types.Work): (import_types.Frozen?,error?)
             if #set>0 then
                 items[#items+1]={product={id=decoded.new_id :: string},expect_version="any",set=set}
                 if #values.canonical(items)>3000000 then
-                    if #items==1 then return nil,store.release(db,invalid("import references exceed command budget","import_chunk_limit")) end
+                    if #items==1 then return nil,database.release(db,invalid("import references exceed command budget","import_chunk_limit")) end
                     table.remove(items);break
                 end
             end
             next_pos.after=decoded.old_id :: string
         end
-        local release_err=store.release(db,nil)
+        local release_err=database.release(db,nil)
         if release_err then return nil,release_err end
         if #(rows or {})<BATCH and (not rows or not rows[#rows] or next_pos.after==rows[#rows].old_id) then next_pos.phase="done" end
     else return nil,failure.corrupt("import phase is invalid","position") end
@@ -225,16 +228,16 @@ local function copy_request<Request>(request: Request): (Request?, error?)
 end
 
 function M.batch(catalog_id:string): (boolean?,error?)
-    local db,derr=store.open()
+    local db,derr=database.open()
     if not db then return nil,derr end
     local work,werr=M.get(db,catalog_id)
-    werr=store.release(db,werr)
+    werr=database.release(db,werr)
     if werr or not work then return nil,werr end
     if work.done==1 then return true,nil end
     if not work.batch then
         local built,berr=prepare(work)
         if berr or not built then return nil,berr end
-        local current,ferr=store.transaction("freeze import command",function(tx:persist_types.Executor,dialect:string): (import_types.Work?,error?)
+        local current,ferr=database.with_tx("freeze import command",function(tx:persist_types.Executor,dialect:string): (import_types.Work?,error?)
             local current,cerr=M.get(tx,catalog_id,dialect)
             if cerr or not current then return nil,cerr end
             if not current.batch and values.equal(current.position,work.position) then
@@ -267,7 +270,7 @@ function M.batch(catalog_id:string): (boolean?,error?)
         end
         outcomes=out.outcomes
     end
-    local _,aerr=store.transaction("advance import command",function(tx:persist_types.Executor,dialect:string): (boolean?,error?)
+    local _,aerr=database.with_tx("advance import command",function(tx:persist_types.Executor,dialect:string): (boolean?,error?)
         local current,cerr=M.get(tx,catalog_id,dialect)
         if cerr or not current then return nil,cerr end
         if not values.equal(current.batch,frozen) then return true,nil end
@@ -287,10 +290,10 @@ function M.batch(catalog_id:string): (boolean?,error?)
 end
 
 function M.result(catalog_id:string,id_map:types.IdMap?): (types.IdMap?,error?)
-    local db,err=store.open()
+    local db,err=database.open()
     if not db then return nil,err :: error? end
     local rows,qerr=db:query("SELECT old_id,new_id FROM kickside_pim_import_map WHERE catalog_id=$1 ORDER BY old_id",{catalog_id})
-    qerr=store.release(db,qerr)
+    qerr=database.release(db,qerr)
     if qerr then return nil,qerr end
     local out=id_map or {}
     out.rows=out.rows or {}

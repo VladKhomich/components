@@ -32,7 +32,8 @@ entries:
       jobs: kickside.core.jobs:jobs
       values: kickside.pim.domain:values
       attachments: kickside.pim.extensions:plugin_attachments
-      store: kickside.pim.persist:store
+      database: kickside.pim.persist:db
+      catalog_repo: kickside.pim.persist:catalog_repo
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types
 
@@ -53,7 +54,8 @@ entries:
       jobs: kickside.core.jobs:jobs
       values: kickside.pim.domain:values
       attachments: kickside.pim.extensions:plugin_attachments
-      store: kickside.pim.persist:store
+      database: kickside.pim.persist:db
+      catalog_repo: kickside.pim.persist:catalog_repo
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types
 
@@ -149,7 +151,7 @@ entries:
     modules: [contract, security, uuid]
     imports:
       asset_rows: kickside.pim.persist:asset_rows
-      store: kickside.pim.persist:store
+      database: kickside.pim.persist:db
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types
 
@@ -160,7 +162,7 @@ entries:
     modules: [contract, security, uuid]
     imports:
       asset_rows: kickside.pim.persist:asset_rows
-      store: kickside.pim.persist:store
+      database: kickside.pim.persist:db
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types
 
@@ -199,7 +201,7 @@ entries:
       values: kickside.pim.domain:values
       access: kickside.pim.read:access
       feeds: kickside.pim.read:feeds
-      store: kickside.pim.persist:store
+      database: kickside.pim.persist:db
       plugins: kickside.pim.extensions:plugins
       threads: kickside.pim.command:threads
       types: kickside.pim:types

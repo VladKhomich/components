@@ -16,6 +16,8 @@ local execution_identity = require("execution_identity")
 local consts = require("consts")
 local funcs = require("funcs")
 local clock = require("clock")
+local database = require("database")
+local catalog_repo = require("catalog_repo")
 local store = require("store")
 local rebuild_rows = require("rebuild_rows")
 local document = require("document")
@@ -40,8 +42,8 @@ local function rewrite(catalog_id: string): (Progress?, error?)
     local operating,oerr=defaults.catalog(catalog_id)
     if oerr or not operating then return nil,oerr end
     local BATCH=operating.rebuild_rows
-    return store.transaction("rebuild batch", function(tx: persist_types.Executor, dialect: string): (Progress?, error?)
-        local current, cerr = store.catalog(tx, catalog_id, dialect)
+    return database.with_tx("rebuild batch", function(tx: persist_types.Executor, dialect: string): (Progress?, error?)
+        local current, cerr = catalog_repo.get(tx, catalog_id, dialect)
         if cerr then return nil, cerr end
         if not current then return { done = true }, nil end
         local ready, rerr = rebuild_rows.prepare(tx, dialect, current, BATCH)

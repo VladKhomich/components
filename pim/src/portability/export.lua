@@ -9,6 +9,8 @@ local ctx = require("ctx")
 local component = require("component")
 local json = require("json")
 local consts = require("consts")
+local database = require("database")
+local codec = require("codec")
 local store = require("store")
 local read_model = require("read_model")
 local narrow = require("narrow")
@@ -61,7 +63,7 @@ function M.handler(args: types.PortableArgs): types.PortableResult
     local path = args.path
     local storage, ferr = fs.get(args.storage_id)
     if ferr or not storage then return fail(errors.wrap(ferr, "storage")) end
-    local result, _, snapshot_err = store.snapshot(catalog_id, function(db: persist_types.Executor, catalog: types.Catalog, _dialect: string): (types.PortableResult?, error?)
+    local result, _, snapshot_err = database.with_snapshot(catalog_id, function(db: persist_types.Executor, catalog: types.Catalog, _dialect: string): (types.PortableResult?, error?)
     local declaration, derr = store.declaration(db, catalog_id, catalog.generation)
     if derr then return nil, errors.wrap(derr, "declaration") end
     if not declaration then return nil, failure.corrupt("catalog generation is missing") end
@@ -94,7 +96,7 @@ function M.handler(args: types.PortableArgs): types.PortableResult
                 local row,rerr=read_model.term_sibling(db,catalog_id,vocabulary,frame.parent,frame.after)
                 if rerr then return rerr end
                 if not row then table.remove(stack) else
-                    local decoded,derr2=store.decode_row(row,{vocabulary="text",code="text",labels="json",retired="int"})
+                    local decoded,derr2=codec.decode_row(row,{vocabulary="text",code="text",labels="json",retired="int"})
                     if derr2 or not decoded then return derr2 end
                     local term:types.ExportedTerm={vocabulary=vocabulary,code=decoded.code :: string,parent=narrow.text(row.parent),labels=decoded.labels :: {[string]:string},retired=decoded.retired==1}
                     local line,lerr=term_line.encode(term)
@@ -135,7 +137,7 @@ function M.handler(args: types.PortableArgs): types.PortableResult
         if not page or #page == 0 then break end
         for _, raw in ipairs(page) do
             local r: persist_types.Row = raw
-            local decoded, derr2 = store.decode_row(r, { product_id = "text", sku = "text", family = "text", level = "int", status = "text", document = "json" })
+            local decoded, derr2 = codec.decode_row(r, { product_id = "text", sku = "text", family = "text", level = "int", status = "text", document = "json" })
             if derr2 or not decoded then return nil, derr2 end
             r = decoded
             local plain, refs = values_of(catalog.compiled, r.document :: types.Document)

@@ -5,7 +5,8 @@ local merge = require("merge")
 local clock = require("clock")
 local scoped = require("scoped")
 local catalog_fixture = require("catalog_fixture")
-local store = require("store")
+local database = require("database")
+local catalog_repo = require("catalog_repo")
 
 type JobInput = { job: { id: string, lease_token: string, execution_seq: integer, deadline: string }, payload: { catalog_id: string, vocabulary: string, from: string } }
 local function input(deadline: string): JobInput
@@ -19,12 +20,12 @@ local function define()
             catalog_fixture.boot(h)
             local reader = scoped.member()
             assert(h.call("grant", { subject_id = reader.id, mask = 1 }))
-            local db = assert(store.open())
+            local db = assert(database.open())
             assert(db:execute("UPDATE kickside_pim_catalog SET rebuild_after = '', rebuild_seq = applied_seq WHERE catalog_id = $1", { h.id }))
             db:release()
             local out, err = reader.call("rebuild_batch", { deadline = "2090-01-01T00:00:00Z" }, h.id)
-            local read = assert(store.open())
-            local after = assert(store.catalog(read, h.id)).rebuild_after
+            local read = assert(database.open())
+            local after = assert(catalog_repo.get(read, h.id)).rebuild_after
             assert(read:execute("UPDATE kickside_pim_catalog SET rebuild_after = NULL, rebuild_seq = NULL WHERE catalog_id = $1", { h.id }))
             read:release()
             test.is_nil(out)

@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local test = require("test")
-local store = require("store")
+local database = require("database")
+local catalog_repo = require("catalog_repo")
 local read_model = require("read_model")
 local history = require("history")
 local types = require("types")
@@ -16,7 +17,7 @@ local SERIES = "WITH RECURSIVE series(n) AS (SELECT 1 UNION ALL SELECT n + 1 FRO
 
 local function define()
     test.describe("ordered read pages", function()
-        local db = assert(store.open())
+        local db = assert(database.open())
         local pg = db:type() == "postgres"
         local function execute(statement: string)
             local _, err = db:execute(statement, { CATALOG })
@@ -169,7 +170,7 @@ local function define()
             } } } }
             local applied, schema_err = h.call("apply_schema", { declaration = declaration })
             assert(applied, tostring(schema_err))
-            local catalog = assert((store.catalog(db, h.id)))
+            local catalog = assert((catalog_repo.get(db, h.id)))
             local t = layout.active(catalog)
             sparse_catalog, sparse_table = h.id, t
             local column = t.layout.columns[1].column

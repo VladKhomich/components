@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local types=require("types")
 local persist_types = require("persist_types")
-local store=require("store")
+local database = require("database")
 local json=require("json")
 local plugins=require("plugins")
 local M={lifecycle_error=plugins.lifecycle_error}
@@ -26,8 +26,8 @@ function M.state(): types.PluginIntent return current.plugin_state.a end
 function M.counts(): (integer,integer,integer) return removed,ensured,rebuilt end
 M.ACCESS={WRITE=2}
 function M.validate_access(_id: string,_mask: integer): (boolean,error?) return true,nil end
-function M.catalog(_tx: unknown,_id: string,_dialect: string?): (types.Catalog?,error?) return current,nil end
-function M.transaction<T>(_what: string,fn: (persist_types.Executor,string)->(T?,error?)): (T?,error?)
+function M.get(_tx: unknown,_id: string,_dialect: string?): (types.Catalog?,error?) return current,nil end
+function M.with_tx<T>(_what: string,fn: (persist_types.Executor,string)->(T?,error?)): (T?,error?)
     return fn({execute=function() writes=writes+1;return true,nil end} :: persist_types.Executor,"sqlite")
 end
 function M.load(_id: string): (types.Plugin?,error?)
@@ -56,7 +56,7 @@ local function client(): unknown
     }
 end
 function M.open(): (unknown,error?) return client(),nil end
-function M.release(db: unknown,err: error?): error? return store.release(db,err) end
+function M.release(db: unknown,err: error?): error? return database.release(db,err) end
 function M.ensure(_catalog: string,_plugin: string,_generation: integer,_kind: string,_title: string?,_config: unknown): (string?,boolean?,error?)
     if mode=="transient" then return nil,nil,errors.new({kind=errors.UNAVAILABLE,retryable=true,message="offline",details={code="attachment_offline"}}) end
     if mode=="deterministic" then return nil,nil,errors.new({kind=errors.INVALID,retryable=false,message="invalid",details={code="attachment_bad"}}) end

@@ -5,6 +5,9 @@ local failure=require("failure")
 local consts = require("consts")
 local base64 = require("base64")
 local json = require("json")
+local database = require("database")
+local codec = require("codec")
+local catalog_repo = require("catalog_repo")
 local store = require("store")
 local read_model = require("read_model")
 local proposal_rows = require("proposal_rows")
@@ -40,7 +43,7 @@ local function readiness(tx: persist_types.Executor, catalog: types.Catalog, ite
     local row, err = layout.read_row(tx, layout.active(catalog), item.product_id)
     if err then return nil, err end
     if not row then return nil, failure.corrupt("item " .. item.product_id .. " has no generated row") end
-    local decoded, oerr = store.decode_row(row, { findings = "json" })
+    local decoded, oerr = codec.decode_row(row, { findings = "json" })
     if oerr or not decoded then return nil, oerr end
     local open = decoded.findings :: { [string]: { types.Finding } }
     local out: { [string]: { types.Finding } } = {}
@@ -262,7 +265,7 @@ function M.query(catalog_id: string, request: types.QueryRequest?): (types.Query
         local out: { types.QueryItem } = {}
         for i = 1, math.min(#rows, limit) do
             local r: persist_types.Row = rows[i]
-            local decoded, derr = store.decode_row(r, { product_id = "text", sku = "text", version = "int", status = "text", family = "text" })
+            local decoded, derr = codec.decode_row(r, { product_id = "text", sku = "text", version = "int", status = "text", family = "text" })
             if derr or not decoded then return nil, derr end
             r = decoded
             out[i] = { product_id = (r.product_id :: string), sku = (r.sku :: string), version = (r.version :: integer),
@@ -336,7 +339,7 @@ function M.policy_defaults(catalog_id: string): (types.Policy?, error?)
         return nil, errors.new({ kind = errors.PERMISSION_DENIED, message = "catalog administration is required",
             details = { code = "catalog_access_denied" } })
     end
-    local exists, cerr = store.with_db(function(db: persist_types.Executor): (boolean?, error?)
+    local exists, cerr = database.with_db(function(db: persist_types.Executor): (boolean?, error?)
         local rows, rerr = db:query("SELECT 1 FROM kickside_pim_catalog WHERE catalog_id = $1", { catalog_id })
         if rerr then return nil, rerr end
         return rows and rows[1] ~= nil, nil
@@ -355,10 +358,10 @@ function M.schema_options(catalog_id: string, _request: types.SchemaOptionsReque
     if terr or not types_list then return nil, terr end
     local scope_list, serr = scopes.find()
     if serr or not scope_list then return nil, serr end
-    local db, derr = store.open()
+    local db, derr = database.open()
     if derr or not db then return nil, derr end
-    local catalog, cerr = store.catalog(db, catalog_id)
-    cerr = store.release(db, cerr)
+    local catalog, cerr = catalog_repo.get(db, catalog_id)
+    cerr = database.release(db, cerr)
     if cerr then return nil, cerr end
     if not catalog then return nil, failure.catalog_not_initialized() end
     local plugin_list, perr = plugin_reads.list(catalog_id, catalog.plugin_state, catalog.compiled)
@@ -469,10 +472,10 @@ function M.proposals(catalog_id: string, request: types.ProposalsRequest?): (typ
     local q: types.ProposalsRequest = request or {}
     local limit = q.limit or consts.LIMITS.page_default
     if limit < 1 or limit > consts.LIMITS.page then return nil, invalid("limit must be 1.." .. consts.LIMITS.page) end
-    local db, err = store.open()
+    local db, err = database.open()
     if not db then return nil, err end
     local list, lerr = proposal_rows.list(db, catalog_id, q.status, limit + 1, q.after)
-    lerr = store.release(db, lerr)
+    lerr = database.release(db, lerr)
     if lerr then return nil, lerr end
     local rows = list or {}
     local more = #rows > limit
@@ -500,7 +503,7 @@ function M.links(catalog_id: string, request: types.LinksRequest): (types.LinksR
         local items: { types.LinkRow } = {}
         for i = 1, math.min(#(rows or {}), limit) do
             local r: persist_types.Row = rows[i]
-            local decoded, derr = store.decode_row(r, { product_id = "text", sku = "text", attribute_id = "int", ctx = "text", path = "text" })
+            local decoded, derr = codec.decode_row(r, { product_id = "text", sku = "text", attribute_id = "int", ctx = "text", path = "text" })
             if derr or not decoded then return nil, derr end
             r = decoded
             local attribute_id = (r.attribute_id :: integer)

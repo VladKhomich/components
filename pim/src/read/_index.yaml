@@ -12,7 +12,7 @@ entries:
     imports:
       failure: kickside.pim.domain:failure
       component: kickside.component:component
-      store: kickside.pim.persist:store
+      database: kickside.pim.persist:db
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types
 
@@ -29,6 +29,9 @@ entries:
       plugin_reads: kickside.pim.read:plugins
       history: kickside.pim.persist:history
       consts: kickside.pim.domain:consts
+      database: kickside.pim.persist:db
+      codec: kickside.pim.persist:codec
+      catalog_repo: kickside.pim.persist:catalog_repo
       store: kickside.pim.persist:store
       access: kickside.pim.read:access
       select: kickside.pim.persist:select
@@ -52,7 +55,7 @@ entries:
       failure: kickside.pim.domain:failure
       plugins: kickside.pim.extensions:plugins
       plugin_projections: kickside.pim.extensions:plugin_projection_state
-      store: kickside.pim.persist:store
+      database: kickside.pim.persist:db
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types
 
@@ -64,6 +67,7 @@ entries:
     imports:
       consts: kickside.pim.domain:consts
       narrow: kickside.pim.domain:narrow
+      codec: kickside.pim.persist:codec
       store: kickside.pim.persist:store
       read_model: kickside.pim.persist:read_model
       snapshot: kickside.pim.domain:snapshot
@@ -83,6 +87,7 @@ entries:
       projection_reader: kickside.core.projections.persist:reader
       read_model: kickside.pim.persist:read_model
       reader: kickside.pim.read:reader
+      database: kickside.pim.persist:db
       store: kickside.pim.persist:store
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types
@@ -98,6 +103,7 @@ entries:
       consts: kickside.pim.domain:consts
       failure: kickside.pim.domain:failure
       jobs: kickside.core.jobs:jobs
+      codec: kickside.pim.persist:codec
       store: kickside.pim.persist:store
       release_jobs: kickside.pim.persist:release_jobs
       read_model: kickside.pim.persist:read_model
@@ -112,7 +118,8 @@ entries:
     source: file://locate.lua
     imports:
       trim_text: kickside.pim.domain:text
-      store: kickside.pim.persist:store
+      database: kickside.pim.persist:db
+      codec: kickside.pim.persist:codec
       failure: kickside.pim.domain:failure
       access: kickside.pim.read:access
       types: kickside.pim:types

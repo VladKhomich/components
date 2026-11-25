@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- Durable teardown pages finish before their lifecycle completion report.
-local store = require("store")
+local database = require("database")
 local assets = require("assets")
 local rows = require("retention_rows")
 local cleanup_rows = require("cleanup_rows")
@@ -14,7 +14,7 @@ function M.report(catalog_id: string): error?
     local reported, err = lifecycle_report.component_deleted(catalog_id)
     if err then return errors.wrap(err, "catalog delete report") end
     if not reported then return errors.new({ kind = errors.INTERNAL, message = "catalog delete report returns no result", details = { code = "internal" } }) end
-    local _, ferr = store.transaction("catalog cleanup report", function(tx: persist_types.Executor, _dialect: string): (boolean?, error?)
+    local _, ferr = database.with_tx("catalog cleanup report", function(tx: persist_types.Executor, _dialect: string): (boolean?, error?)
         local derr = rows.finish_cleanup(tx, catalog_id)
         if derr then return nil, derr end
         return true, nil
@@ -23,7 +23,7 @@ function M.report(catalog_id: string): error?
 end
 
 function M.run(limit: integer, catalog_limit: integer): (Result?,error?)
-    local candidates,err=store.with_db(function(db): ({rows.Cleanup}?,error?) return rows.cleanup_page(db,catalog_limit+1) end)
+    local candidates,err=database.with_db(function(db): ({rows.Cleanup}?,error?) return rows.cleanup_page(db,catalog_limit+1) end)
     if err or not candidates then return nil,err end
     local deleted,visited,spent=0,0,0
     local blocked: {{component_id:string,error:error}}={}
@@ -33,7 +33,7 @@ function M.run(limit: integer, catalog_limit: integer): (Result?,error?)
         if spent==limit then more=true;break end
         local selected=candidates[i]
         visited=visited+1
-        local _,aerr=store.transaction("cleanup attempt",function(tx: persist_types.Executor,_dialect: string): (boolean?,error?)
+        local _,aerr=database.with_tx("cleanup attempt",function(tx: persist_types.Executor,_dialect: string): (boolean?,error?)
             local err=rows.attempt_cleanup(tx,selected.catalog_id)
             if err then return nil,err end
             return true,nil
@@ -52,7 +52,7 @@ function M.run(limit: integer, catalog_limit: integer): (Result?,error?)
         elseif media.more or media.deadline_ms or spent==limit then
             more = more or spent==limit or (media.more and (media.spent > 0 or not media.deadline_ms))
         else
-            local page,perr=store.transaction("catalog cleanup",function(tx: persist_types.Executor,dialect: string): (Page?,error?)
+            local page,perr=database.with_tx("catalog cleanup",function(tx: persist_types.Executor,dialect: string): (Page?,error?)
                 local cleaned,rows_removed=selected.cleaned==1,0
                 if not cleaned then
                     local done,derr,count=cleanup_rows.catalog(tx,dialect,selected.catalog_id,math.min(50,limit-spent))

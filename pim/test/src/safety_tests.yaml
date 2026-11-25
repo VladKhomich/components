@@ -14,7 +14,8 @@ entries:
       fixture: app:fixture
       scoped: app:scoped
       values: kickside.pim.domain:values
-      store: kickside.pim.persist:store
+      database: kickside.pim.persist:db
+      catalog_repo: kickside.pim.persist:catalog_repo
 
   - name: retention_deadline_test
     kind: function.lua
@@ -27,7 +28,7 @@ entries:
       retention_rows: kickside.pim.persist:retention_rows
       test: wippy.test:test
       fixture: app:fixture
-      store: kickside.pim.persist:store
+      database: kickside.pim.persist:db
       clock: kickside.pim.persist:clock
       retention_service: app:retention_service
 
@@ -134,7 +135,7 @@ entries:
       fixture: app:fixture
       steps: app:steps
       catalog_fixture: app:catalog_fixture
-      store: kickside.pim.persist:store
+      database: kickside.pim.persist:db
       types: kickside.pim:types
 
   - name: schema_bounds_test
@@ -157,7 +158,7 @@ entries:
     imports:
       test: wippy.test:test
       fixture: app:fixture
-      store: kickside.pim.persist:store
+      database: kickside.pim.persist:db
       types: kickside.pim:types
 
   - name: schema_json_probe

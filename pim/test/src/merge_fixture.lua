@@ -2,7 +2,8 @@
 -- Planning and folding stay in an uncommitted transaction, so no worker can
 -- observe the merge until the test explicitly issues the command.
 local security = require("security")
-local store = require("store")
+local database = require("database")
+local catalog_repo = require("catalog_repo")
 local items = require("items")
 local defaults = require("defaults")
 local materializer = require("materializer")
@@ -10,11 +11,11 @@ local merge_rows = require("merge_rows")
 local types = require("types")
 local M = {}
 function M.plan(catalog_id: string, source: string?): (unknown, error?)
-    local db, err = store.open()
+    local db, err = database.open()
     if err or not db then return nil, err end
     local tx, terr = db:begin()
     if terr or not tx then db:release(); return nil, terr end
-    local catalog, cerr = store.catalog(tx, catalog_id)
+    local catalog, cerr = catalog_repo.get(tx, catalog_id)
     local settings, serr = defaults.read()
     if cerr or serr or not catalog or not settings then tx:rollback(); db:release(); return nil, cerr or serr end
     local actor = assert(security.actor())

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local fixture = require("fixture")
+local database = require("database")
 local store = require("store")
 local funcs = require("funcs")
 local retention_rows = require("retention_rows")
@@ -13,7 +14,7 @@ local function trash(h: fixture.Handle, sku: string): string
 end
 
 local function restore(h: fixture.Handle, id: string): types.Outcome
-    local db = assert(store.open())
+    local db = assert(database.open())
     local p = assert(store.product(db, h.id, id))
     db:release()
     local out, err = h.call("apply", { items = { { product = { id = id }, expect_version = p.version, restore = true } } })
@@ -22,14 +23,14 @@ local function restore(h: fixture.Handle, id: string): types.Outcome
 end
 
 local function exec(statement: string, params: { unknown })
-    local db = assert(store.open())
+    local db = assert(database.open())
     local _, err = db:execute(statement, params)
     db:release()
     assert(not err, tostring(err))
 end
 
 local function product(h: fixture.Handle, id: string): types.Product?
-    local db = assert(store.open())
+    local db = assert(database.open())
     local p, err = store.product(db, h.id, id)
     db:release()
     assert(not err, tostring(err))
@@ -41,7 +42,7 @@ end
 type OwnerResult = { success: boolean, deleted: integer, needs_continue: boolean? }
 
 local function run_owner(h: fixture.Handle): OwnerResult
-    local db = assert(store.open())
+    local db = assert(database.open())
     assert(retention_rows.advance(db, { catalog_id = h.id, inclusive = 1, product_after = "" }))
     db:release()
     local out, err = funcs.call("kickside.pim.retention:owner", {})

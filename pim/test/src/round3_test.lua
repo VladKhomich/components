@@ -1,7 +1,8 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local test=require("test")
 local fixture=require("fixture")
-local store=require("store")
+local database = require("database")
+local catalog_repo = require("catalog_repo")
 local pipeline=require("pipeline")
 local receipts=require("receipts")
 local clock=require("clock")
@@ -14,14 +15,14 @@ local function define()
         for _,noop_first in ipairs({true,false}) do
         test.it(noop_first and "reserves a noop key before a competing effectful append" or "reserves an effectful key before a competing noop",function()
             local h=fixture.catalog()
-            local db=assert(store.open())
-            local seq=assert(store.catalog(db,h.id)).applied_seq
+            local db=assert(database.open())
+            local seq=assert(catalog_repo.get(db,h.id)).applied_seq
             assert(db:release())
             local appended=0
             local client={catch_up_projection=function() return {done=true,last_seq=seq},nil end,
                 append_events=function(_self,r)
                     appended=appended+1
-                    assert(store.transaction("test fold",function(tx)
+                    assert(database.with_tx("test fold",function(tx)
                         assert(not receipts.record(tx,h.id,r.events[1].body.receipt,seq+1,clock.now()))
                         return true,nil
                     end))
@@ -50,8 +51,8 @@ local function define()
         end)
         end
         test.it("keeps a pending reservation exclusive and retries an interrupted append",function()
-            local h=fixture.catalog();local db=assert(store.open())
-            local seq=assert(store.catalog(db,h.id)).applied_seq;assert(db:release())
+            local h=fixture.catalog();local db=assert(database.open())
+            local seq=assert(catalog_repo.get(db,h.id)).applied_seq;assert(db:release())
             local failed=false
             local client={catch_up_projection=function() return {done=true,last_seq=seq},nil end}
             local function command(noop)
@@ -66,7 +67,7 @@ local function define()
                 local out,err=pipeline.run(command(true))
                 test.is_nil(out);test.eq(err:details().code,"idempotency_conflict")
                 if not failed then failed=true;return nil,errors.new({kind=errors.UNAVAILABLE,retryable=true,message="interrupted append"}) end
-                assert(store.transaction("test fold",function(tx)
+                assert(database.with_tx("test fold",function(tx)
                     assert(not receipts.record(tx,h.id,r.events[1].body.receipt,seq+1,clock.now()));return true,nil
                 end))
                 seq=seq+1;return {max_seq=seq},nil
@@ -86,31 +87,31 @@ local function define()
                 local out=assert(h.call("release",{items={{product={id=model.product_id},expect_version=model.version,channels={"web"}}},idempotency={namespace="fresh",key=tostring(attempt)}}))
                 local request=out.outcomes[1].request_id
                 for _=1,200 do
-                    local db=assert(store.open())
+                    local db=assert(database.open())
                     local row=assert(db:query("SELECT done FROM kickside_pim_release_job WHERE catalog_id=$1 AND request_id=$2",{h.id,request}))[1]
                     assert(db:release())
                     if tonumber(row.done)==1 then break end
                     require("time").after("50ms"):receive()
                 end
-                local db=assert(store.open())
+                local db=assert(database.open())
                 local row=assert(db:query("SELECT done FROM kickside_pim_release_job WHERE catalog_id=$1 AND request_id=$2",{h.id,request}))[1]
                 assert(db:release());test.eq(tonumber(row.done),1)
             end
         end)
         test.it("expires abandoned release tasks by their creation age",function()
             local h=fixture.catalog()
-            local db=assert(store.open())
+            local db=assert(database.open())
             local _,err=db:execute([[INSERT INTO kickside_pim_release_job(catalog_id,request_id,model_id,root,identity,job_id,after_product,done,created_at)
                 VALUES($1,'abandoned','model',1,'{}','missing','',0,'2000-01-01T00:00:00Z')]],{h.id})
             assert(db:release());test.is_nil(err,tostring(err))
             assert(fixture.retain())
-            db=assert(store.open())
+            db=assert(database.open())
             local rows=assert(db:query("SELECT request_id FROM kickside_pim_release_job WHERE catalog_id=$1",{h.id}))
             assert(db:release());test.eq(#rows,0)
         end)
         test.it("quiesces with eleven catalogs of protected archive candidates",function()
             local h=fixture.catalog()
-            local db=assert(store.open());local compiled=assert(store.catalog(db,h.id)).compiled
+            local db=assert(database.open());local compiled=assert(catalog_repo.get(db,h.id)).compiled
             compiled.policy={audit_days=1}
             local tx=assert(db:begin())
             for c=1,11 do
@@ -155,7 +156,7 @@ local function define()
             test.eq(retried.generation,1)
         end)
         test.it("uses predicate-leading schema cleanup indexes without sorting",function()
-            local h=fixture.catalog();local db=assert(store.open());local catalog=assert(store.catalog(db,h.id))
+            local h=fixture.catalog();local db=assert(database.open());local catalog=assert(catalog_repo.get(db,h.id))
             local names=layout.from_base(catalog.item_table)
             if db:type()=="sqlite" then
                 local cases={
@@ -179,7 +180,7 @@ local function define()
             local storage=assert(fs.get("app:exports"));assert(storage:mkdir(path));assert(storage:mkdir(path.."/data"))
             local content=string.rep(line,#line==1 and 4000000 or 64)..json.encode({vocabulary="categories",code="after-blanks",labels={en="Term"}}).."\n"
             assert(storage:writefile(path.."/data/terms.jsonl",content))
-            local db=assert(store.open())
+            local db=assert(database.open())
             assert(db:execute([[INSERT INTO kickside_pim_import_work(catalog_id,request_id,storage_id,path,identity,position,job_id,done) VALUES($1,'blank','app:exports',$2,'{}',$3,'manual',0)]],{h.id,path,json.encode({phase="terms",file=1,offset=1,after=""})}))
             local out,err=h.executor:call("app:import_batch_probe",{catalog_id=h.id})
             test.is_nil(err,tostring(err))

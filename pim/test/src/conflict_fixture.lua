@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
-local store = require("store")
+local database = require("database")
+local catalog_repo = require("catalog_repo")
 local pipeline = require("pipeline")
 local writer = require("writer")
 local types = require("types")
@@ -86,7 +87,7 @@ function M.run(command: pipeline.Command): (unknown, error?)
             end
         else
             if revocation_timing == "during conflict review" then
-                local catalog = assert(store.with_db(function(db) return store.catalog(db, catalog_id) end))
+                local catalog = assert(database.with_db(function(db) return catalog_repo.get(db, catalog_id) end))
                 assert(command.build(catalog.applied_seq))
             end
             revoke()

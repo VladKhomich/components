@@ -16,17 +16,49 @@ entries:
     kind: registry.entry
     meta:
       comment: Host-selected database id for PIM persistence.
+      db_id: ""
+
+  - name: db
+    kind: library.lua
+    source: file://db.lua
+    modules: [registry, sql]
+    imports:
+      catalog_repo: kickside.pim.persist:catalog_repo
+      error_envelope: kickside.contract:error_envelope
+      failure: kickside.pim.domain:failure
+      types: kickside.pim:types
+
+  - name: codec
+    kind: library.lua
+    source: file://codec.lua
+    imports:
+      narrow: kickside.pim.domain:narrow
+      persist_types: kickside.pim.persist:types
+      persisted_json: kickside.contract:persisted_json
+      error_envelope: kickside.contract:error_envelope
+      failure: kickside.pim.domain:failure
+
+  - name: catalog_repo
+    kind: library.lua
+    source: file://catalog_repo.lua
+    modules: [sql]
+    imports:
+      codec: kickside.pim.persist:codec
+      narrow: kickside.pim.domain:narrow
+      schema: kickside.pim.domain:compile
+      types: kickside.pim:types
+      persist_types: kickside.pim.persist:types
+      failure: kickside.pim.domain:failure
 
   - name: store
     kind: library.lua
     meta:
       comment: Row access over the fixed PIM tables.
     source: file://store.lua
-    modules: [json, sql, registry]
+    modules: [json, sql]
     imports:
       failure: kickside.pim.domain:failure
-      error_envelope: kickside.contract:error_envelope
-      persisted_json: kickside.contract:persisted_json
+      codec: kickside.pim.persist:codec
       narrow: kickside.pim.domain:narrow
       schema: kickside.pim.domain:compile
       types: kickside.pim:types
@@ -140,6 +172,8 @@ entries:
       values: kickside.pim.domain:values
       layout: kickside.pim.persist:layout
       sections: kickside.pim.domain:sections
+      codec: kickside.pim.persist:codec
+      catalog_repo: kickside.pim.persist:catalog_repo
       store: kickside.pim.persist:store
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types
@@ -156,8 +190,10 @@ entries:
       comment: Catalog projection worker; one transaction per prefetched batch.
     source: file://projection.lua
     method: run
-    modules: [json, funcs, sql]
+    modules: [json, sql]
     imports:
+      database: kickside.pim.persist:db
+      catalog_repo: kickside.pim.persist:catalog_repo
       store: kickside.pim.persist:store
       materializer: kickside.pim.persist:materializer
       jobs: kickside.core.jobs:jobs
@@ -174,6 +210,8 @@ entries:
     imports:
       narrow: kickside.pim.domain:narrow
       component: kickside.component:component
+      database: kickside.pim.persist:db
+      catalog_repo: kickside.pim.persist:catalog_repo
       store: kickside.pim.persist:store
       jobs: kickside.core.jobs:jobs
       types: kickside.pim:types
@@ -192,6 +230,8 @@ entries:
     imports:
       narrow: kickside.pim.domain:narrow
       component: kickside.component:component
+      database: kickside.pim.persist:db
+      catalog_repo: kickside.pim.persist:catalog_repo
       store: kickside.pim.persist:store
       jobs: kickside.core.jobs:jobs
       types: kickside.pim:types
@@ -204,6 +244,7 @@ entries:
     modules: [sql]
     imports:
       narrow: kickside.pim.domain:narrow
+      codec: kickside.pim.persist:codec
       store: kickside.pim.persist:store
       values: kickside.pim.domain:values
       types: kickside.pim:types
@@ -216,6 +257,7 @@ entries:
     source: file://read_model.lua
     modules: [json, sql]
     imports:
+      codec: kickside.pim.persist:codec
       store: kickside.pim.persist:store
       select: kickside.pim.persist:select
       types: kickside.pim:types
@@ -230,7 +272,7 @@ entries:
     imports:
       failure: kickside.pim.domain:failure
       clock: kickside.pim.persist:clock
-      store: kickside.pim.persist:store
+      codec: kickside.pim.persist:codec
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types
 
@@ -285,6 +327,7 @@ entries:
       references: kickside.pim.domain:references
       narrow: kickside.pim.domain:narrow
       values: kickside.pim.domain:values
+      codec: kickside.pim.persist:codec
       store: kickside.pim.persist:store
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types
@@ -295,7 +338,7 @@ entries:
     modules: [sql]
     imports:
       asset_rows: kickside.pim.persist:asset_rows
-      store: kickside.pim.persist:store
+      catalog_repo: kickside.pim.persist:catalog_repo
       layout: kickside.pim.persist:layout
       persist_types: kickside.pim.persist:types
 
@@ -315,7 +358,8 @@ entries:
     modules: [sql]
     imports:
       clock: kickside.pim.persist:clock
-      store: kickside.pim.persist:store
+      database: kickside.pim.persist:db
+      codec: kickside.pim.persist:codec
       values: kickside.pim.domain:values
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types
@@ -328,7 +372,9 @@ entries:
     source: file://receipts.lua
     modules: [registry]
     imports:
-      store: kickside.pim.persist:store
+      database: kickside.pim.persist:db
+      codec: kickside.pim.persist:codec
+      catalog_repo: kickside.pim.persist:catalog_repo
       values: kickside.pim.domain:values
       clock: kickside.pim.persist:clock
       types: kickside.pim:types
@@ -341,7 +387,7 @@ entries:
     imports:
       clock: kickside.pim.persist:clock
       component: kickside.component:component
-      store: kickside.pim.persist:store
+      database: kickside.pim.persist:db
       values: kickside.pim.domain:values
       persist_types: kickside.pim.persist:types
 

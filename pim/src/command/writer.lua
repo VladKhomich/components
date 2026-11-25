@@ -11,7 +11,8 @@ local uuid = require("uuid")
 local policy = require("policy")
 local consts = require("consts")
 local proposal_rows = require("proposal_rows")
-local store = require("store")
+local database = require("database")
+local catalog_repo = require("catalog_repo")
 local threads = require("threads")
 local pipeline = require("pipeline")
 local jobs = require("jobs")
@@ -56,8 +57,8 @@ local function run(catalog_id: string, idempotency: types.Idempotency?, fingerpr
     build: Build, deadline: clock.Deadline?, source: string?): (types.CommandResult?, error?)
     local base, oerr = defaults.read()
     if oerr or not base then return nil, oerr end
-    local current, rerr = store.with_db(function(db: persist_types.Executor): (types.Catalog?, error?)
-        return store.catalog(db, catalog_id)
+    local current, rerr = database.with_db(function(db: persist_types.Executor): (types.Catalog?, error?)
+        return catalog_repo.get(db, catalog_id)
     end)
     if rerr then return nil, rerr end
     if not current then return nil, failure.catalog_not_initialized() end
@@ -72,7 +73,7 @@ local function run(catalog_id: string, idempotency: types.Idempotency?, fingerpr
         receipt_requires_head = source ~= nil,
         receipt = function(marker: string): (types.Receipt?, integer?, error?)
             if source then
-                local catalog, err = store.with_db(function(db: persist_types.Executor) return store.catalog(db, catalog_id) end)
+                local catalog, err = database.with_db(function(db: persist_types.Executor) return catalog_repo.get(db, catalog_id) end)
                 if err then return nil, nil, err end
                 if not catalog then return nil, nil, failure.catalog_not_initialized() end
                 local _, access_err = items.authorize_source(catalog, source, actor)
@@ -96,8 +97,8 @@ local function run(catalog_id: string, idempotency: types.Idempotency?, fingerpr
                 return { result = plan.result :: types.JsonObject, events = plan.events, expect = { head = head },
                     as_of = head, catalog_seq = catalog.applied_seq, receipt_after_fold = plan.receipt_after_fold }, nil
             end
-            return store.with_db(function(db): (pipeline.Attempt?, error?)
-                local catalog, rerr = store.catalog(db, catalog_id)
+            return database.with_db(function(db): (pipeline.Attempt?, error?)
+                local catalog, rerr = catalog_repo.get(db, catalog_id)
                 if rerr then return nil, rerr end
                 return attempt(db, catalog)
             end)
@@ -119,7 +120,7 @@ end
 
 -- Creation prepares generation one before reserving or registering its component.
 function M.prepare_initial_schema(catalog_id: string, request: types.SchemaRequest): (types.Plan?, error?)
-    return store.with_db(function(db: persist_types.Executor): (types.Plan?, error?)
+    return database.with_db(function(db: persist_types.Executor): (types.Plan?, error?)
         return schema_plan.apply(db, nil, catalog_id, request)
     end)
 end
@@ -146,8 +147,8 @@ end
 function M.plan_schema(catalog_id: string, request: types.SchemaRequest): (types.SchemaPlanResult?, error?)
     local access_err = require_access(catalog_id, component.ACCESS.ADMIN)
     if access_err then return nil, access_err end
-    return store.with_db(function(db: persist_types.Executor): (types.SchemaPlanResult?, error?)
-        local catalog, err = store.catalog(db, catalog_id)
+    return database.with_db(function(db: persist_types.Executor): (types.SchemaPlanResult?, error?)
+        local catalog, err = catalog_repo.get(db, catalog_id)
         if err then return nil, err end
         if not catalog then return nil, failure.catalog_not_initialized() end
         return schema_plan.preview(db, catalog, catalog_id, request)
@@ -377,7 +378,7 @@ end
 function M.rebuild(catalog_id: string): (types.RebuildResult?, error?)
     local access_err = require_access(catalog_id, component.ACCESS.ADMIN)
     if access_err then return nil, access_err end
-    local catalog,err=store.with_db(function(db): (types.Catalog?,error?) return store.catalog(db,catalog_id) end)
+    local catalog,err=database.with_db(function(db): (types.Catalog?,error?) return catalog_repo.get(db,catalog_id) end)
     if err then return nil,err end
     if not catalog then return nil, failure.catalog_not_initialized() end
     if catalog.rebuild_after == nil or not catalog.rebuild_job then return { rebuilding = false }, nil end
@@ -392,7 +393,7 @@ function M.release(catalog_id: string, request: types.ReleaseRequest, deadline: 
     if err or not out then return nil, err end
     for _, outcome in ipairs(out.outcomes) do
         if outcome.request_id and not outcome.job_id then
-            return store.with_db(function(db): (types.ApplyResult?, error?)
+            return database.with_db(function(db): (types.ApplyResult?, error?)
                 local jerr = release_jobs.attach_ids(db, catalog_id, out.outcomes)
                 if jerr then return nil, jerr end
                 return out, nil

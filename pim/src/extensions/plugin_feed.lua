@@ -2,7 +2,7 @@
 -- The host owns durable feed positions and bootstrap state.
 local access = require("access")
 local feeds = require("feeds")
-local store = require("store")
+local database = require("database")
 local plugins = require("plugins")
 local threads = require("threads")
 local consts = require("consts")
@@ -71,7 +71,7 @@ function M.page(catalog_id: string, request: types.PluginFeedRequest): (types.Pl
             else registration_error = failure.corrupt("catalog cursor position is malformed", "last_seq") end
         end
     end
-    local result,_,serr=store.snapshot(catalog_id,function(tx: persist_types.Executor,catalog: types.Catalog,dialect: string): (types.PluginFeed?,error?)
+    local result,_,serr=database.with_snapshot(catalog_id,function(tx: persist_types.Executor,catalog: types.Catalog,dialect: string): (types.PluginFeed?,error?)
     local intent = catalog.plugin_state[request.plugin]
     if not intent or not intent.active then
         return nil, errors.new({ kind = errors.NOT_FOUND, message = "plugin is inactive", details = { code = "plugin_inactive" } })

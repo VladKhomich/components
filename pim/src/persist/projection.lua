@@ -2,6 +2,8 @@
 -- Catalog projection worker: folds each prefetched batch in one transaction.
 -- Batches can be delivered again before the cursor advances; the fold skips events
 -- at or below catalog.applied_seq, which commits with the folded rows.
+local database = require("database")
+local catalog_repo = require("catalog_repo")
 local store = require("store")
 local materializer = require("materializer")
 local jobs = require("jobs")
@@ -43,7 +45,7 @@ function M.run(raw: unknown): (Output?, error?)
     local to_seq = type(input.range) == "table" and math.tointeger(input.range.to_seq) or nil
     if not to_seq then return nil, errors.new({ details = { code = "projection_input_invalid" }, kind = errors.INVALID, message = "projection input missing range" }) end
     local lifecycle_job: string?=nil
-    local folded,transaction_error=store.transaction("projection",function(tx: persist_types.Executor,dialect: string): (materializer.FoldResult?,error?)
+    local folded,transaction_error=database.with_tx("projection",function(tx: persist_types.Executor,dialect: string): (materializer.FoldResult?,error?)
     local folded, fold_err = materializer.fold(tx :: sql.Transaction, dialect, catalog_id, input.events or {}, to_seq, consts.LIMITS.fold_rows)
     if fold_err or not folded then
         return nil, fold_err
@@ -52,7 +54,7 @@ function M.run(raw: unknown): (Output?, error?)
     if perr then return nil, perr end
     for _, event in ipairs(input.events or {}) do
         if (event.type == consts.EVENTS.PLUGIN_CONFIGURED or event.type == consts.EVENTS.PLUGIN_REBUILD) and event.seq <= folded.last_seq then
-            local catalog, cerr = store.catalog(tx, catalog_id)
+            local catalog, cerr = catalog_repo.get(tx, catalog_id)
             if cerr or not catalog then return nil, cerr end
             local body = event.body :: { plugin: string, config: types.JsonObject? }
             local state = catalog.plugin_state[body.plugin]

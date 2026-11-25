@@ -4,7 +4,7 @@ local fixture = require("fixture")
 local scoped = require("scoped")
 local time = require("time")
 local jobs = require("jobs")
-local store = require("store")
+local database = require("database")
 
 local function await_done(job_id: string)
     for _ = 1, 200 do
@@ -15,7 +15,7 @@ local function await_done(job_id: string)
 end
 
 local function queue_fixture(catalog_id: string, scheduled_at: string?): string
-    local db = assert(store.open())
+    local db = assert(database.open())
     local tx = assert(db:begin())
     local request_id = "release-status"
     local job = assert(jobs.enqueue_tx(tx, db:type(), { namespace = "pim", scope = catalog_id, key = request_id,
@@ -44,7 +44,7 @@ local function define()
             await_done(job.job_id)
 
             local function status(value: string)
-                local db = assert(store.open())
+                local db = assert(database.open())
                 assert(db:execute([[UPDATE kickside_job SET status=$1, scheduled_at='2090-01-01T00:00:00Z',
                     lease_until='2090-01-01T00:00:00Z' WHERE id=$2]], { value, job.job_id }))
                 assert(db:release())
@@ -92,11 +92,11 @@ local function define()
                 test.eq(first.outcomes[i].outcome, "queued")
                 await_done(first.outcomes[i].job_id)
             end
-            local db = assert(store.open())
+            local db = assert(database.open())
             assert(db:execute("UPDATE kickside_pim_release_job SET completed_at='2000-01-01T00:00:00Z' WHERE catalog_id=$1", { h.id }))
             assert(db:release())
             test.is_true(assert(fixture.retain()).success)
-            db = assert(store.open())
+            db = assert(database.open())
             local rows = assert(db:query("SELECT request_id FROM kickside_pim_release_job WHERE catalog_id=$1", { h.id }))
             assert(db:release())
             test.eq(#rows, 0)
@@ -116,13 +116,13 @@ local function define()
             local owner, reader = scoped.member(), scoped.member()
             local h = scoped.catalog(owner)
             assert(h.call("grant", { subject_id = reader.id, mask = 3 }))
-            local db = assert(store.open())
+            local db = assert(database.open())
             assert(db:execute([[INSERT INTO kickside_pim_release_job (catalog_id, request_id, model_id, root, identity, job_id, after_product, done)
                 VALUES ($1, 'access-probe', 'model', 1, '{}', 'unclaimed', '', 0)]], { h.id }))
             db:release()
             assert(h.call("grant", { subject_id = reader.id, mask = 1 }))
             local out, err = reader.call("release_model_batch", { request_id = "access-probe", deadline = "2090-01-01T00:00:00Z" }, h.id)
-            local read = assert(store.open())
+            local read = assert(database.open())
             local state = assert(read:query("SELECT done FROM kickside_pim_release_job WHERE catalog_id = $1 AND request_id = 'access-probe'", { h.id }))[1]
             assert(read:execute("DELETE FROM kickside_pim_release_job WHERE catalog_id = $1 AND request_id = 'access-probe'", { h.id }))
             read:release()
@@ -165,7 +165,7 @@ local function define()
                 if count == 5 and job.status == "done" then break end
                 time.after("50ms"):receive()
             end
-            local db=assert(store.open())
+            local db=assert(database.open())
             local rows=assert(db:query("SELECT trace_id,run_id,correlation_key FROM kickside_event WHERE thread_id=$1 AND type=$2",{h.id,"kickside.pim.events:product.released"}))
             for _,event in ipairs(rows) do
                 test.eq(event.trace_id,"model-trace")

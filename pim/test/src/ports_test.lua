@@ -4,7 +4,7 @@ local registry = require("registry")
 local json = require("json")
 local fixture = require("fixture")
 local steps = require("steps")
-local store = require("store")
+local database = require("database")
 local types = require("types")
 
 -- every_event drives one catalog through every command kind, so its thread
@@ -31,7 +31,7 @@ local function every_event(h: fixture.Handle)
     h.call("apply", { items = { { product = { id = id }, expect_version = "any", delete = true } } })
     h.call("apply", { items = { { product = { id = id }, expect_version = "any", restore = true } } })
     h.call("apply", { items = { { product = { id = id }, expect_version = "any", delete = true } } })
-    local db = assert(store.open())
+    local db = assert(database.open())
     assert(db:execute("UPDATE kickside_pim_product SET state_at = $1 WHERE catalog_id = $2 AND product_id = $3",
         { "2000-01-01T00:00:00Z", h.id, id }))
     db:release()

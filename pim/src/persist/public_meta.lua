@@ -4,6 +4,8 @@
 -- UIs render from component meta. The fold itself only writes PIM tables.
 local component = require("component")
 local funcs = require("funcs")
+local database = require("database")
+local catalog_repo = require("catalog_repo")
 local store = require("store")
 local narrow = require("narrow")
 local jobs = require("jobs")
@@ -17,12 +19,12 @@ type Published = { published: boolean }
 function M.publish(input: Input): (Published?, error?)
     local catalog_id = input.thread_id
     if type(catalog_id) ~= "string" or catalog_id == "" then return { published = false }, nil end
-    local db, err = store.open()
+    local db, err = database.open()
     if not db then return nil, err end
-    local catalog, cerr = store.catalog(db, catalog_id)
-    if cerr then return nil, store.release(db, cerr) end
+    local catalog, cerr = catalog_repo.get(db, catalog_id)
+    if cerr then return nil, database.release(db, cerr) end
     if not catalog then
-        local rerr = store.release(db, nil)
+        local rerr = database.release(db, nil)
         if rerr then return nil, rerr end
         return { published = false }, nil
     end
@@ -31,7 +33,7 @@ function M.publish(input: Input): (Published?, error?)
     if not input.projection_only then
         pending,perr=store.count(db,"SELECT COUNT(*) AS n FROM kickside_pim_proposal WHERE catalog_id=$1 AND status='pending'",{catalog_id},"catalog count")
     end
-    perr=store.release(db,perr)
+    perr=database.release(db,perr)
     if perr then return nil,perr end
     local _, aerr = component.validate_access(catalog_id, component.ACCESS.READ)
     if aerr then return nil, aerr end

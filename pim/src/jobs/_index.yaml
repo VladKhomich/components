@@ -27,6 +27,8 @@ entries:
       jobs: kickside.core.jobs:jobs
       component: kickside.component:component
       execution_identity: kickside.execution:execution_identity
+      database: kickside.pim.persist:db
+      catalog_repo: kickside.pim.persist:catalog_repo
       store: kickside.pim.persist:store
       rebuild_rows: kickside.pim.persist:rebuild_rows
       document: kickside.pim.domain:document
@@ -62,7 +64,7 @@ entries:
       consts: kickside.pim.domain:consts
       jobs: kickside.core.jobs:jobs
       execution_identity: kickside.execution:execution_identity
-      store: kickside.pim.persist:store
+      database: kickside.pim.persist:db
       merge_rows: kickside.pim.persist:merge_rows
       writer: kickside.pim.command:writer
       types: kickside.pim:types
@@ -101,7 +103,7 @@ entries:
       jobs: kickside.core.jobs:jobs
       execution_identity: kickside.execution:execution_identity
       release_jobs: kickside.pim.persist:release_jobs
-      store: kickside.pim.persist:store
+      database: kickside.pim.persist:db
       writer: kickside.pim.command:writer
       consts: kickside.pim.domain:consts
       budget: kickside.pim.jobs:budget
@@ -145,7 +147,7 @@ entries:
       defaults: kickside.pim.settings:defaults
       jobs: kickside.core.jobs:jobs
       work: kickside.pim.portability:import_work
-      store: kickside.pim.persist:store
+      database: kickside.pim.persist:db
       budget: kickside.pim.jobs:budget
       clock: kickside.pim.persist:clock
       component: kickside.component:component

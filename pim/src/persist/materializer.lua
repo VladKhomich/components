@@ -11,6 +11,8 @@ local layout = require("layout")
 local sections = require("sections")
 local history = require("history")
 local driver = require("driver")
+local codec = require("codec")
+local catalog_repo = require("catalog_repo")
 local store = require("store")
 local narrow = require("narrow")
 local types = require("types")
@@ -77,7 +79,7 @@ local function mark_affected(tx: persist_types.Executor, catalog_id: string, pro
         .. descendants_column(product) .. " = $2 AND is_item = 1", { catalog_id, product.product_id })
     if err then return err end
     for _, r in ipairs(rows or {}) do
-        local id, derr = store.need(r, "product_id")
+        local id, derr = codec.need(r, "product_id")
         if derr or not id then return derr end
         mark(batch, id)
     end
@@ -115,7 +117,7 @@ local function unpublish_where(tx: persist_types.Executor, catalog_id: string, c
     if err then return err end
     for _, r in ipairs(rows or {}) do
         if not channels or channels[r.channel] then
-            local decoded, derr = store.decode_row(r, { channel = "text", product_id = "text" })
+            local decoded, derr = codec.decode_row(r, { channel = "text", product_id = "text" })
             if derr or not decoded then return derr end
             local perr = publish(tx, catalog_id, decoded.channel :: string, decoded.product_id :: string, narrow.text(r.release_id), "withdrawn", seq)
             if perr then return perr end
@@ -215,7 +217,7 @@ local function apply_schema(tx: sql.Transaction, dialect: string, catalog: types
     end
     local _, derr = tx:execute("UPDATE kickside_pim_catalog SET plugin_state = $1 WHERE catalog_id = $2", { values.canonical(desired), catalog_id })
     if derr then return nil, nil, derr end
-    local refreshed, rerr = store.catalog(tx, catalog_id)
+    local refreshed, rerr = catalog_repo.get(tx, catalog_id)
     return refreshed, job, rerr
 end
 
@@ -475,7 +477,7 @@ end
 -- Item recomputation and schema cleanup share row_budget; partial schema cleanup leaves the checkpoint before its event.
 function M.fold(tx: sql.Transaction, dialect: string, catalog_id: string, events: { types.RawEvent }, to_seq: integer,
     row_budget: integer): (FoldResult?, error?)
-    local catalog, err = store.catalog(tx, catalog_id, dialect)
+    local catalog, err = catalog_repo.get(tx, catalog_id, dialect)
     if err then return nil, err end
     local applied = catalog and catalog.applied_seq or 0
     local result: FoldResult = { last_seq = to_seq, jobs = {} }

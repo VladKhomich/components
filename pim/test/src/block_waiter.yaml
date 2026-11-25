@@ -24,6 +24,7 @@ entries:
       projection_reader: kickside.core.projections.persist:reader
       read_model: kickside.pim.persist:read_model
       reader: kickside.pim.read:reader
+      database: kickside.pim.persist:db
       store: kickside.pim.persist:store
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types

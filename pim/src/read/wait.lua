@@ -6,6 +6,7 @@ local evaluate = require("evaluate")
 local projection_reader = require("projection_reader")
 local read_model = require("read_model")
 local reader = require("reader")
+local database = require("database")
 local store = require("store")
 local time = require("time")
 local types = require("types")
@@ -82,7 +83,7 @@ local function projection_unavailable(): error
 end
 
 local function projection_id(catalog_id: string): (string?, error?)
-    return store.with_db(function(db): (string?, error?)
+    return database.with_db(function(db): (string?, error?)
         local pair, err = projection_reader.find_projection_cursor(db, catalog_id, { kind = consts.PROJECTION_KIND })
         if err then return nil, err end
         local cursor = pair and (pair :: { cursor: ProjectionCursor }).cursor

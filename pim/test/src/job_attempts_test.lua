@@ -2,7 +2,7 @@
 local test = require("test")
 local fixture = require("fixture")
 local jobs = require("jobs")
-local store = require("store")
+local database = require("database")
 local time = require("time")
 
 local function define()
@@ -27,7 +27,7 @@ local function define()
                 time.after("50ms"):receive()
             end
             test.is_true(terminal)
-            local db = assert(store.open())
+            local db = assert(database.open())
             local runs, rerr = db:query("SELECT status FROM kickside_job_run WHERE job_id = $1 ORDER BY execution_seq", { job.id })
             test.is_nil(rerr, tostring(rerr))
             test.eq(#runs, 2, "run history: " .. job.id)

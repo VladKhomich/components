@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- Feeds (spec 12): cursor-resumable pages over durable state, so a consumer can
 -- build its read model from cursor zero at any time and follow it.
+local codec = require("codec")
 local store = require("store")
 local consts = require("consts")
 local read_model = require("read_model")
@@ -115,7 +116,7 @@ function M.publications(catalog_id: string, request: types.PublicationsRequest):
         local last = after
         for i = 1, math.min(#(rows or {}), limit) do
             local r: persist_types.Row = rows[i]
-            local decoded, derr = store.decode_row(r, { seq = "int", state = "text", product_id = "text", updated_at = "text", snapshot = "json?" })
+            local decoded, derr = codec.decode_row(r, { seq = "int", state = "text", product_id = "text", updated_at = "text", snapshot = "json?" })
             if derr or not decoded then return nil, derr end
             r = decoded
             local seq = r.seq :: integer

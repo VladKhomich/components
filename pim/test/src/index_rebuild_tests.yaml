@@ -16,6 +16,8 @@ entries:
       schema: kickside.pim.domain:compile
       seams: kickside.pim.extensions:seams
       steps: app:steps
+      database: kickside.pim.persist:db
+      catalog_repo: kickside.pim.persist:catalog_repo
       store: kickside.pim.persist:store
       test: wippy.test:test
       types: kickside.pim:types

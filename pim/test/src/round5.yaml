@@ -12,7 +12,7 @@ entries:
       test: wippy.test:test
       fixture: app:fixture
       catalog_fixture: app:catalog_fixture
-      store: kickside.pim.persist:store
+      database: kickside.pim.persist:db
       clock: kickside.pim.persist:clock
       input: kickside.pim.portability:input
       policy: kickside.pim.domain:policy

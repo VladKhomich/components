@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- Model release intent and frozen page commands survive worker interruptions.
-local store = require("store")
+local database = require("database")
+local codec = require("codec")
 local types = require("types")
 local persist_types = require("persist_types")
 local values = require("values")
@@ -28,7 +29,7 @@ function M.active(db: persist_types.Executor, catalog_id: string, model_id: stri
     local rows, err = db:query([[SELECT id, CAST(payload AS text) AS payload FROM kickside_job
         WHERE job_identity = $1 AND status IN ('pending','running')]], { key })
     if err or not rows or not rows[1] then return nil, err end
-    local job, derr = store.decode_row(rows[1], { id = "text", payload = "json" })
+    local job, derr = codec.decode_row(rows[1], { id = "text", payload = "json" })
     if derr or not job then return nil, derr end
     return { request_id = (job.payload :: types.JsonObject).request_id :: string, job_id = job.id :: string }, nil
 end
@@ -58,7 +59,7 @@ function M.get(tx: persist_types.Executor, catalog_id: string, request_id: strin
     local rows, err = tx:query("SELECT * FROM kickside_pim_release_job WHERE catalog_id = $1 AND request_id = $2", { catalog_id, request_id })
     if err then return nil, err end
     if not rows or not rows[1] then return nil, errors.new({ kind = errors.NOT_FOUND, message = "model release request is missing", details = { code = "model_release_absent" } }) end
-    local r, derr = store.decode_row(rows[1], { request_id = "text", model_id = "text", root = "int", identity = "json", channels = "json?",
+    local r, derr = codec.decode_row(rows[1], { request_id = "text", model_id = "text", root = "int", identity = "json", channels = "json?",
         job_id = "text", after_product = "text", batch = "json?", done = "int",trace_context="json?" })
     if derr or not r then return nil, derr end
     return { trace_context=r.trace_context :: types.TraceContext?,request_id = r.request_id :: string, model_id = r.model_id :: string, root = r.root :: integer,
@@ -83,7 +84,7 @@ end
 
 -- prepare freezes the exact command before execution; a redelivery reuses it.
 function M.prepare(catalog_id: string, request_id: string): (Task?, error?)
-    return store.transaction("model release page", function(tx: persist_types.Executor, _dialect: string): (Task?, error?)
+    return database.with_tx("model release page", function(tx: persist_types.Executor, _dialect: string): (Task?, error?)
         local task, err = M.get(tx, catalog_id, request_id)
         if err or not task then return nil, err end
         if task.done == 1 or task.batch then return task, nil end
@@ -95,7 +96,7 @@ function M.prepare(catalog_id: string, request_id: string): (Task?, error?)
         local items: { types.ReleaseItem } = {}
         local last = task.after_product
         for _, row in ipairs(rows or {}) do
-            local r, derr = store.decode_row(row, { product_id = "text", version = "int" })
+            local r, derr = codec.decode_row(row, { product_id = "text", version = "int" })
             if derr or not r then return nil, derr end
             last = r.product_id :: string
             items[#items + 1] = { product = { id = last }, expect_version = r.version :: integer, channels = task.channels }

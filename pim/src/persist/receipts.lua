@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- Receipts share the catalog event window, including successful eventless writes.
-local store = require("store")
+local database = require("database")
+local codec = require("codec")
+local catalog_repo = require("catalog_repo")
 local values = require("values")
 local clock = require("clock")
 local registry = require("registry")
@@ -13,15 +15,15 @@ local function get(db: persist_types.Executor,catalog_id: string,marker: string)
     local rows,qerr=db:query("SELECT * FROM kickside_pim_receipt WHERE catalog_id=$1 AND marker=$2 AND expires_at > $3",{catalog_id,marker,clock.now()})
     if qerr then return nil,nil,qerr end
     if not rows or not rows[1] then return nil,nil,nil end
-    local r,derr=store.decode_row(rows[1],{request_hash="text",result="json",first_seq="int",event_count="int",noop="int"})
+    local r,derr=codec.decode_row(rows[1],{request_hash="text",result="json",first_seq="int",event_count="int",noop="int"})
     if derr or not r then return nil,nil,derr end
     return {request_hash=r.request_hash :: string,result=r.result :: types.JsonObject,event_count=r.event_count :: integer,noop=r.noop==1},r.first_seq :: integer,nil
 end
 function M.get(catalog_id: string, marker: string): (Receipt?, integer?, error?)
-    local db,err=store.open()
+    local db,err=database.open()
     if not db then return nil,nil,err end
     local receipt,seq,qerr=get(db,catalog_id,marker)
-    qerr=store.release(db,qerr)
+    qerr=database.release(db,qerr)
     if qerr then return nil,nil,qerr end
     return receipt,seq,nil
 end
@@ -50,8 +52,8 @@ end
 -- Both paths reserve under the fold's catalog lock. A zero-count non-noop is
 -- a pending hash reservation, completed only by the fold or an eventless result.
 local function reserve(catalog_id: string,marker: string,hashed: string,position: Position,at: string,result: types.JsonObject?): (boolean?,error?)
-    return store.transaction("command key reservation",function(tx: persist_types.Executor,dialect: string): (boolean?,error?)
-        local catalog,cerr=store.catalog(tx,catalog_id,dialect)
+    return database.with_tx("command key reservation",function(tx: persist_types.Executor,dialect: string): (boolean?,error?)
+        local catalog,cerr=catalog_repo.get(tx,catalog_id,dialect)
         if cerr then return nil,cerr end
         local deleting,derr=tx:query("SELECT catalog_id FROM kickside_pim_cleanup WHERE catalog_id=$1",{catalog_id})
         if derr then return nil,derr end

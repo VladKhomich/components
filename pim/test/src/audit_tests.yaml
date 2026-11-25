@@ -6,7 +6,7 @@ entries:
     kind: library.lua
     source: file://lifecycle_audit_fixture.lua
     modules: [json]
-    imports: {types: 'kickside.pim:types', persist_types: 'kickside.pim.persist:types', store: 'kickside.pim.persist:store', plugins: 'kickside.pim.extensions:plugins'}
+    imports: {types: 'kickside.pim:types', persist_types: 'kickside.pim.persist:types', database: 'kickside.pim.persist:db', plugins: 'kickside.pim.extensions:plugins'}
   - name: lifecycle_audit_probe
     kind: library.lua
     source: file://lifecycle_audit_probe.lua
@@ -19,7 +19,8 @@ entries:
       component: app:lifecycle_audit_component
       threads: app:lifecycle_audit_threads
       plugins: app:lifecycle_audit_plugins
-      store: app:lifecycle_audit_store
+      database: app:lifecycle_audit_store
+      catalog_repo: app:lifecycle_audit_catalog_repo
       attachments: app:lifecycle_audit_attachments
       writer: app:lifecycle_audit_writer
       jobs: app:lifecycle_audit_jobs
@@ -79,6 +80,11 @@ entries:
     source: file://lifecycle_audit_alias.lua
     imports: {fixture: 'app:lifecycle_audit_fixture'}
 
+  - name: lifecycle_audit_catalog_repo
+    kind: library.lua
+    source: file://lifecycle_audit_catalog_repo.lua
+    imports: {fixture: 'app:lifecycle_audit_fixture'}
+
   - name: lifecycle_audit_attachments
     kind: library.lua
     source: file://lifecycle_audit_alias.lua
@@ -135,7 +141,9 @@ entries:
     source: file://projection_audit_probe.lua
     modules: [json, sql]
     imports:
-      store: app:projection_audit_fixture
+      database: app:projection_audit_fixture
+      catalog_repo: kickside.pim.persist:catalog_repo
+      store: kickside.pim.persist:store
       materializer: app:projection_audit_materializer
       receipts: kickside.pim.persist:receipts
       release_jobs: kickside.pim.persist:release_jobs
@@ -201,6 +209,9 @@ entries:
       fs: app:import_storage_fixture
       failure: kickside.pim.domain:failure
       component: kickside.component:component
+      database: kickside.pim.persist:db
+      codec: kickside.pim.persist:codec
+      catalog_repo: kickside.pim.persist:catalog_repo
       store: kickside.pim.persist:store
       writer: kickside.pim.command:writer
       jobs: kickside.core.jobs:jobs
@@ -233,7 +244,8 @@ entries:
     imports:
       test: wippy.test:test
       fixture: app:fixture
-      store: kickside.pim.persist:store
+      database: kickside.pim.persist:db
+      catalog_repo: kickside.pim.persist:catalog_repo
       pipeline: kickside.pim.command:pipeline
       receipts: kickside.pim.persist:receipts
       clock: kickside.pim.persist:clock
@@ -241,7 +253,7 @@ entries:
   - name: r3_creation_store
     kind: library.lua
     source: file://r3_creation_store.lua
-    imports: {store: 'kickside.pim.persist:store'}
+    imports: {database: 'kickside.pim.persist:db'}
   - name: r3_creations
     kind: library.lua
     source: file://r3_creations.lua
@@ -249,7 +261,7 @@ entries:
     imports:
       clock: kickside.pim.persist:clock
       component: kickside.component:component
-      store: app:r3_creation_store
+      database: app:r3_creation_store
       persist_types: kickside.pim.persist:types
       values: kickside.pim.domain:values
   - name: r3_attachments
@@ -290,7 +302,7 @@ entries:
       component_types: kickside.component:types
       threads: app:r3_creation_threads
       writer: kickside.pim.command:writer
-      store: kickside.pim.persist:store
+      database: kickside.pim.persist:db
       trim_text: kickside.pim.domain:text
       values: kickside.pim.domain:values
       types: kickside.pim:types
@@ -322,7 +334,9 @@ entries:
       history: kickside.pim.persist:history
       clock: kickside.pim.persist:clock
       consts: kickside.pim.domain:consts
-      store: kickside.pim.persist:store
+      database: kickside.pim.persist:db
+      codec: kickside.pim.persist:codec
+      catalog_repo: kickside.pim.persist:catalog_repo
       retention_rows: app:r3_retention_rows
       threads: kickside.pim.command:threads
       policy: kickside.pim.domain:policy
@@ -343,7 +357,8 @@ entries:
     imports:
       test: wippy.test:test
       fixture: app:fixture
-      store: kickside.pim.persist:store
+      database: kickside.pim.persist:db
+      catalog_repo: kickside.pim.persist:catalog_repo
       creations: kickside.pim.persist:creations
       receipts: kickside.pim.persist:receipts
       cleanup_rows: kickside.pim.persist:cleanup_rows

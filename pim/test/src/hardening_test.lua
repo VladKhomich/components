@@ -6,6 +6,8 @@
 local test = require("test")
 local fixture = require("fixture")
 local steps = require("steps")
+local database = require("database")
+local catalog_repo = require("catalog_repo")
 local store = require("store")
 local types = require("types")
 local json = require("json")
@@ -21,7 +23,7 @@ local BARE = "app:bare_plugin"
 local plugins = fixture.plugins
 
 local function exec(statement: string, params: { unknown })
-    local db = assert(store.open())
+    local db = assert(database.open())
     local _, err = db:execute(statement, params)
     db:release()
     assert(not err, tostring(err))
@@ -147,8 +149,8 @@ local function define()
         end)
 
         local function orphan(h: fixture.Handle)
-            local db = assert(store.open())
-            local catalog = assert(store.catalog(db, h.id))
+            local db = assert(database.open())
+            local catalog = assert(catalog_repo.get(db, h.id))
             local declaration = assert(store.declaration(db, h.id, catalog.generation))
             db:release()
             declaration.plugins = { { use = "app:uninstalled" } }
@@ -322,7 +324,7 @@ local function define()
 
         test.it("preserves the native SQL classification when a scope's column is missing", function()
             local h = stocked()
-            local db = assert(store.open())
+            local db = assert(database.open())
             local _, native_err = db:query("SELECT shelf_number FROM pim_test_stock")
             assert(db:release())
             test.not_nil(native_err)

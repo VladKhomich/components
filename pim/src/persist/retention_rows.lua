@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local failure=require("failure")
 -- Retention statements: the scans and prunes the retention owner runs.
-local store = require("store")
+local codec = require("codec")
 local sql = require("sql")
 local time = require("time")
 local clock = require("clock")
@@ -37,7 +37,7 @@ function M.tombstones(tx: persist_types.Executor, catalog_id: string, before: st
     if err then return nil, errors.wrap(err, "tombstone scan failed") end
     local out: {Tombstone} = {}
     for _, raw in ipairs(rows or {}) do
-        local row, derr = store.decode_row(raw, {product_id="text", updated_seq="int"})
+        local row, derr = codec.decode_row(raw, {product_id="text", updated_seq="int"})
         if derr or not row then return nil, derr end
         out[#out+1] = {product_id=row.product_id :: string, updated_seq=row.updated_seq :: integer}
     end
@@ -114,7 +114,7 @@ function M.position(db: persist_types.Executor): (Position?, error?)
     if not rows or not rows[1] then
         return { catalog_id = "", inclusive = 0, product_after = "", pending = 0, cleanup_turn = 0 }, nil
     end
-    local row, derr = store.decode_row(rows[1], { catalog_id = "text", inclusive = "int", product_after = "text", cleanup_turn = "int" })
+    local row, derr = codec.decode_row(rows[1], { catalog_id = "text", inclusive = "int", product_after = "text", cleanup_turn = "int" })
     if derr or not row then return nil, derr end
     return { catalog_id = row.catalog_id :: string, inclusive = row.inclusive :: integer, product_after = row.product_after :: string,
         deadline_ms = tonumber(row.deadline_ms) :: integer?, pending = tonumber(row.pending) :: integer?, cleanup_turn = row.cleanup_turn :: integer }, nil
@@ -166,7 +166,7 @@ function M.cleanup_page(db: persist_types.Executor,limit: integer): ({Cleanup}?,
     if err then return nil,err end
     local out:{Cleanup}={}
     for _,raw in ipairs(rows or {}) do
-        local row,derr=store.decode_row(raw,{catalog_id="text",cleaned="int"})
+        local row,derr=codec.decode_row(raw,{catalog_id="text",cleaned="int"})
         if derr or not row then return nil,derr end
         out[#out+1]={catalog_id=row.catalog_id :: string,cleaned=row.cleaned :: integer}
     end

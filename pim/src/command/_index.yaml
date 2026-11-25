@@ -109,7 +109,8 @@ entries:
       component: kickside.component:component
       consts: kickside.pim.domain:consts
       proposal_rows: kickside.pim.persist:proposal_rows
-      store: kickside.pim.persist:store
+      database: kickside.pim.persist:db
+      catalog_repo: kickside.pim.persist:catalog_repo
       threads: kickside.pim.command:threads
       jobs: kickside.core.jobs:jobs
       items: kickside.pim.command:items
@@ -210,7 +211,7 @@ entries:
       component: kickside.component:component
       consts: kickside.pim.domain:consts
       writer: kickside.pim.command:writer
-      store: kickside.pim.persist:store
+      database: kickside.pim.persist:db
       trim_text: kickside.pim.domain:text
       values: kickside.pim.domain:values
       types: kickside.pim:types
@@ -246,5 +247,5 @@ entries:
       writer: kickside.pim.command:writer
       asset_rows: kickside.pim.persist:asset_rows
       failure: kickside.pim.domain:failure
-      store: kickside.pim.persist:store
+      database: kickside.pim.persist:db
       persist_types: kickside.pim.persist:types

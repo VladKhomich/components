@@ -110,7 +110,8 @@ entries:
     modules: [contract]
     imports:
       policy: kickside.pim.domain:policy
-      store: kickside.pim.persist:store
+      database: kickside.pim.persist:db
+      catalog_repo: kickside.pim.persist:catalog_repo
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types
 

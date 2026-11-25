@@ -19,7 +19,7 @@ entries:
       values: kickside.pim.domain:values
       access: kickside.pim.read:access
       feeds: kickside.pim.read:feeds
-      store: app:snapshot_store_fixture
+      database: app:snapshot_store_fixture
       plugins: kickside.pim.extensions:plugins
       threads: app:feed_threads_fixture
       types: kickside.pim:types
@@ -39,7 +39,7 @@ entries:
     source: file://snapshot_store_fixture.lua
     modules: [funcs]
     imports:
-      store: kickside.pim.persist:store
+      database: kickside.pim.persist:db
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types
   - name: schema_snapshot_probe
@@ -62,7 +62,10 @@ entries:
       plugin_reads: kickside.pim.read:plugins
       history: kickside.pim.persist:history
       consts: kickside.pim.domain:consts
-      store: app:snapshot_store_fixture
+      database: app:snapshot_store_fixture
+      codec: kickside.pim.persist:codec
+      catalog_repo: kickside.pim.persist:catalog_repo
+      store: kickside.pim.persist:store
       access: app:snapshot_access
       select: kickside.pim.persist:select
       scopes: kickside.pim.extensions:scopes
@@ -85,6 +88,6 @@ entries:
     imports:
       failure: kickside.pim.domain:failure
       component: kickside.component:component
-      store: app:snapshot_store_fixture
+      database: app:snapshot_store_fixture
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types

@@ -6,7 +6,8 @@
 local test = require("test")
 local fixture = require("fixture")
 local steps = require("steps")
-local store = require("store")
+local database = require("database")
+local catalog_repo = require("catalog_repo")
 local types = require("types")
 
 type Map = { [string]: unknown }
@@ -98,8 +99,8 @@ local function define()
         test.it("serves readiness and explain findings from the folded item row", function()
             local h = fixture.catalog()
             fixture.boot(h)
-            local db = assert(store.open())
-            local catalog = assert(store.catalog(db, h.id))
+            local db = assert(database.open())
+            local catalog = assert(catalog_repo.get(db, h.id))
             local column: string? = nil
             for _, c in ipairs(catalog.compiled.layout.flags) do if c.ctx == "web" then column = c.column end end
             local id = assert(steps.get(h, "RDG-moss-40")).product.product_id

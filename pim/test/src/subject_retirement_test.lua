@@ -2,7 +2,7 @@
 local test=require("test")
 local fixture=require("fixture")
 local trash_fixture=require("trash_fixture")
-local store=require("store")
+local database = require("database")
 local funcs=require("funcs")
 local jobs=require("jobs")
 local time=require("time")
@@ -11,7 +11,7 @@ local registry=require("registry")
 local scoped=require("scoped")
 local OLD="2000-01-01T00:00:00Z"
 local function subjects(h)
-    local db=assert(store.open())
+    local db=assert(database.open())
     local rows=assert(db:query("SELECT subject,version FROM kickside_thread_subject WHERE thread_id=$1",{h.id}))
     assert(db:release())
     local out={}
@@ -22,7 +22,7 @@ local function age(h,state)
     trash_fixture.exec("UPDATE kickside_pim_product SET state_at=$1 WHERE catalog_id=$2 AND state=$3",{OLD,h.id,state})
 end
 local function tombs(h)
-    local db=assert(store.open())
+    local db=assert(database.open())
     local n=tonumber(assert(db:query("SELECT COUNT(*) AS n FROM kickside_pim_product WHERE catalog_id=$1 AND state='purged'",{h.id}))[1].n)
     assert(db:release());return n
 end
@@ -93,7 +93,7 @@ local function define()
                 time.after("50ms"):receive()
             end
             test.is_true(done);test.not_nil(subjects(h)["model-release:"..model.product_id])
-            local db=assert(store.open())
+            local db=assert(database.open())
             local rows=assert(db:query("SELECT product_id,version FROM kickside_pim_product WHERE catalog_id=$1 AND state='live' ORDER BY level DESC,product_id",{h.id}));assert(db:release())
             for _,row in ipairs(rows) do assert(h.call("apply",{items={{product={id=row.product_id},expect_version=tonumber(row.version),delete=true}}})) end
             age(h,"trashed");trash_fixture.run_owner(h);age(h,"purged");trash_fixture.run_owner(h)
@@ -104,7 +104,7 @@ local function define()
             local h=fixture.catalog()
             local id=assert(h.call("apply",{items={{product={sku="ambiguous"},create={}}}})).outcomes[1].product_id
             trash_fixture.trash(h,"ambiguous");age(h,"trashed");trash_fixture.run_owner(h);age(h,"purged")
-            local db=assert(store.open())
+            local db=assert(database.open())
             assert(db:execute("UPDATE kickside_pim_retention SET catalog_id=$1,inclusive=1,product_after='',pending=0,deadline_ms=NULL WHERE owner_id='pim'",{h.id}));assert(db:release())
             local out=assert(funcs.call("app:retirement_ambiguous_owner",{}))
             test.is_true(out.success);test.is_true(#out.blocked>0);test.eq(tombs(h),1)

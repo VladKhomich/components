@@ -3,7 +3,7 @@ local defaults=require("defaults")
 -- Imports run as the captured requesting administrator under a leased one-shot job.
 local jobs=require("jobs")
 local work=require("work")
-local store=require("store")
+local database = require("database")
 local budget=require("budget")
 local clock=require("clock")
 local component=require("component")
@@ -26,10 +26,10 @@ function M.run(input: Input): (job_types.SelfCompleted | job_types.BatchResult |
     if oerr or not operating then return nil,oerr end
     local deadline,derr=budget.deadline(job.deadline)
     if derr or not deadline then return nil,derr end
-    local db,oerr=store.open()
+    local db,oerr=database.open()
     if not db then return nil,oerr end
     local task,terr=work.get(db,payload.catalog_id)
-    terr=store.release(db,terr)
+    terr=database.release(db,terr)
     if terr then return nil,terr end
     if not task or task.request_id~=payload.request_id or task.done==1 then return {done=true},nil end
     for _=1,operating.job_batches do

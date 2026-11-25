@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local database = require("database")
 local store=require("store")
 local funcs=require("funcs")
 local types=require("types")
@@ -18,17 +19,14 @@ local function interleave(id:string)
     }))
     assert(changed.outcomes[1].outcome=="updated")
 end
-function M.snapshot<T>(id:string,fn:(persist_types.Executor,types.Catalog,string)->(T?,error?)): (T?,types.Catalog?,error?)
-    local out,catalog,err=store.snapshot(id,function(tx:persist_types.Executor,c:types.Catalog,dialect:string): (T?,error?)
+function M.with_snapshot<T>(id:string,fn:(persist_types.Executor,types.Catalog,string)->(T?,error?)): (T?,types.Catalog?,error?)
+    local out,catalog,err=database.with_snapshot(id,function(tx:persist_types.Executor,c:types.Catalog,dialect:string): (T?,error?)
         return fn(tx,c,dialect)
     end)
     if (mode=="schema" or mode=="feed") and not err then interleave(id) end
     return out,catalog,err
 end
-M.open=store.open
-M.catalog=store.catalog
-M.release=store.release
-M.decode_row=store.decode_row
-M.generation=store.generation
-M.with_db=store.with_db
+M.open=database.open
+M.release=database.release
+M.with_db=database.with_db
 return M

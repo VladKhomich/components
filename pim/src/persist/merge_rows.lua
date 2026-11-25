@@ -5,6 +5,7 @@ local failure=require("failure")
 local sql = require("sql")
 local narrow = require("narrow")
 local values = require("values")
+local codec = require("codec")
 local store = require("store")
 local types = require("types")
 local persist_types = require("persist_types")
@@ -30,7 +31,7 @@ function M.get(db: persist_types.Executor, catalog_id: string, vocabulary: strin
     if err then return nil, errors.wrap(err, "merge row read failed") end
     local row: persist_types.Row? = rows and rows[1]
     if not row then return nil, nil end
-    local decoded, derr = store.decode_row(row, { into_code = "text", identity = "json", requested_by = "text", created_at = "text",trace_context="json?" })
+    local decoded, derr = codec.decode_row(row, { into_code = "text", identity = "json", requested_by = "text", created_at = "text",trace_context="json?" })
     if derr or not decoded then return nil, derr end
     row = decoded
     return { catalog_id = catalog_id, vocabulary = vocabulary, from = from, into = row.into_code :: string,
@@ -75,7 +76,7 @@ function M.references(db: persist_types.Executor, catalog_id: string, kind: stri
     if err then return nil, errors.wrap(err, "reference read failed") end
     local out: { persist_types.TermRefRow } = {}
     for _, r in ipairs(rows or {}) do
-        local decoded, derr = store.decode_row(r, { product_id = "text", attribute_id = "int", ctx = "text", path = "text" })
+        local decoded, derr = codec.decode_row(r, { product_id = "text", attribute_id = "int", ctx = "text", path = "text" })
         if derr or not decoded then return nil, derr end
         r = decoded
         if not references.valid_path(r.path :: string) then

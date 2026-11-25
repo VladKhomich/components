@@ -5,7 +5,8 @@ local defaults = require("defaults")
 local contract = require("contract")
 local persist_types = require("persist_types")
 local fixture = require("fixture")
-local store = require("store")
+local database = require("database")
+local catalog_repo = require("catalog_repo")
 local funcs = require("funcs")
 local json = require("json")
 
@@ -56,7 +57,7 @@ local function define()
     test.describe("retention sweep budget", function()
         test.it("retains an active catalog at the minimum budget under sustained global work and teardown", function()
             local h = fixture.catalog({ bare = true })
-            local db = assert(store.open())
+            local db = assert(database.open())
             local original = assert(defaults.read()).maintenance_rows
             local settings = assert(assert(contract.get("kickside.settings:settings")):open())
             local function set_rows(value: integer)
@@ -102,7 +103,7 @@ local function define()
 
         test.it("shares the visit limit between queued teardowns and ordinary catalog retention", function()
             local h = fixture.catalog({ bare = true })
-            local db = assert(store.open())
+            local db = assert(database.open())
             local cap = assert(defaults.read()).maintenance_catalogs
             test.eq(cap, 10)
             local tx = assert(db:begin())
@@ -122,7 +123,7 @@ local function define()
             start_at(db, "0-retention-active-1")
             assert(db:release())
             local sweep = owner()
-            local read = assert(store.open())
+            local read = assert(database.open())
             local ordinary = 8 - count(read, [[SELECT COUNT(*) AS n FROM kickside_pim_change WHERE catalog_id LIKE '0-retention-active-%']])
             local teardown = count(read, [[SELECT COUNT(*) AS n FROM kickside_pim_cleanup
                 WHERE catalog_id LIKE '0-retention-delete-%' AND attempted_at<>'']])
@@ -139,7 +140,7 @@ local function define()
 
         test.it("alternates real teardown and active retention at both minimum settings", function()
             local h = fixture.catalog({ bare = true })
-            local db = assert(store.open())
+            local db = assert(database.open())
             local settings = assert(assert(contract.get("kickside.settings:settings")):open())
             local original = assert(defaults.read())
             local function change(key: string, value: integer)
@@ -192,7 +193,7 @@ local function define()
 
         test.it("checkpoints teardown keys within the catalog budget and reaches the next active catalog", function()
             local h = fixture.catalog({ bare = true })
-            local db = assert(store.open())
+            local db = assert(database.open())
             local settings = assert(assert(contract.get("kickside.settings:settings")):open())
             local original = assert(defaults.read()).maintenance_catalogs
             local function set_cap(value: integer)
@@ -248,9 +249,9 @@ local function define()
 
         test.it("rotates past a replenished early catalog",function()
             local h=fixture.catalog()
-            local db=assert(store.open())
+            local db=assert(database.open())
             local early,later="0-fair-a-"..h.id,"0-fair-b-"..h.id
-            local compiled=assert(store.catalog(db,h.id)).compiled
+            local compiled=assert(catalog_repo.get(db,h.id)).compiled
             compiled.policy={audit_days=1,trash_days=1,tombstone_days=1}
             local encoded = assert(json.encode(compiled))
             local seed = assert(db:begin())
@@ -284,9 +285,9 @@ local function define()
 
         test.it("visits each catalog once per sweep round in byte order", function()
             local h = fixture.catalog({ bare = true })
-            local db = assert(store.open())
+            local db = assert(database.open())
             local saved_position = assert(retention_rows.position(db))
-            local encoded = assert(json.encode(assert(store.catalog(db, h.id)).compiled))
+            local encoded = assert(json.encode(assert(catalog_repo.get(db, h.id)).compiled))
             local prefix = "00000000-0000-4000-8000-0000000070"
             local expected = { prefix .. "-1", prefix .. "01", prefix .. "02", prefix .. "03" }
             for _, id in ipairs(expected) do
@@ -328,10 +329,10 @@ local function define()
 
         test.it("pages across catalogs with durable progress and one overall row budget", function()
             local h = fixture.catalog()
-            local db = assert(store.open())
+            local db = assert(database.open())
             local first = "z-retention-001"
             local saved_position = assert(retention_rows.position(db))
-            local compiled = assert(store.catalog(db, h.id)).compiled
+            local compiled = assert(catalog_repo.get(db, h.id)).compiled
             compiled.policy = { audit_days = 1, trash_days = 1, tombstone_days = 1 }
             local encoded = assert(json.encode(compiled))
             local tx = assert(db:begin())
@@ -359,7 +360,7 @@ local function define()
                     local out = owner()
                     test.is_true(out.deleted <= 500, "overall retention row budget")
                     test.is_true(out.catalogs <= 10, "catalog page budget")
-                    local read = assert(store.open())
+                    local read = assert(database.open())
                     local position = assert(retention_rows.position(read))
                     local current = position.catalog_id .. ":" .. tostring(position.inclusive)
                     if previous and previous ~= current then advanced = true end
@@ -382,7 +383,7 @@ local function define()
                 test.is_true(done)
                 test.is_true(advanced)
             end)
-            local cleanup = assert(store.open())
+            local cleanup = assert(database.open())
             execute(cleanup, "DELETE FROM kickside_pim_change WHERE catalog_id LIKE 'z-retention-%'")
             execute(cleanup, "DELETE FROM kickside_pim_catalog WHERE catalog_id LIKE 'z-retention-%'")
             assert(retention_rows.advance(cleanup, saved_position))

@@ -4,6 +4,7 @@
 local consts = require("consts")
 local failure = require("failure")
 local jobs = require("jobs")
+local codec = require("codec")
 local store = require("store")
 local release_jobs = require("release_jobs")
 local sql = require("sql")
@@ -16,7 +17,7 @@ local M = {}
 
 
 local function record(r: persist_types.Row): (types.ReleaseRecord?, error?)
-    local decoded, err = store.decode_row(r, { release_id = "text", product_id = "text", version = "int", generation = "int", hash = "text", seq = "int", created_at = "text", snapshot = "json", channels = "json" })
+    local decoded, err = codec.decode_row(r, { release_id = "text", product_id = "text", version = "int", generation = "int", hash = "text", seq = "int", created_at = "text", snapshot = "json", channels = "json" })
     if err or not decoded then return nil, err end
     r = decoded
     local snap: types.Snapshot = r.snapshot :: types.Snapshot

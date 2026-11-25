@@ -4,7 +4,9 @@ local security = require("security")
 local consts = require("consts")
 local clock = require("clock")
 local history = require("history")
-local store = require("store")
+local database = require("database")
+local codec = require("codec")
+local catalog_repo = require("catalog_repo")
 local retention_rows = require("retention_rows")
 local threads = require("threads")
 local policy = require("policy")
@@ -38,7 +40,7 @@ type Result = { success: boolean, deleted: integer?, catalogs: integer?, needs_c
 -- window, each guarded by the product's subject version, so a product restored
 -- or changed since the scan keeps its state and is reconsidered next run.
 local function purge(c: threads.Client, catalog_id: string, days: integer, limit: integer, after: string): (integer?, integer?, string?, boolean?, error?)
-    local db, err = store.open()
+    local db, err = database.open()
     if not db then return nil, nil, nil, nil, err end
     local rows, qerr = retention_rows.trashed(db, catalog_id, clock.ago(days), limit, after)
     qerr = error_envelope.cleanup(function() return db:release() end, qerr, "trash scan database release")
@@ -48,9 +50,9 @@ local function purge(c: threads.Client, catalog_id: string, days: integer, limit
     local purged, skipped = 0, false
     local last = after
     for _, r in ipairs(rows or {}) do
-        local product_id, iderr = store.need(r, "product_id")
+        local product_id, iderr = codec.need(r, "product_id")
         if iderr or not product_id then return nil, nil, nil, nil, iderr end
-        local version, verr = store.need_int(r, "version")
+        local version, verr = codec.need_int(r, "version")
         if verr or not version then return nil, nil, nil, nil, verr end
         local subject = "p:" .. product_id
         local body: types.ProductBody = { product_id = product_id, actor = actor, at = at }
@@ -68,8 +70,8 @@ end
 -- Each row class receives a share, including classes whose oldest rows are
 -- protected. The catalog lock is shared with projection folding.
 local function prune(catalog_id:string,effective:types.Policy,limit:integer,cursor:Cursor,had_cursor:boolean): (Pruned?,error?)
-    return store.transaction("retention",function(tx:persist_types.Executor,dialect:string): (Pruned?,error?)
-        local catalog,cerr=store.catalog(tx,catalog_id,dialect)
+    return database.with_tx("retention",function(tx:persist_types.Executor,dialect:string): (Pruned?,error?)
+        local catalog,cerr=catalog_repo.get(tx,catalog_id,dialect)
         if cerr then return nil,cerr end
         if not catalog then return {removed=0,spent=0,more=false},nil end
         local out:Pruned={removed=0,spent=0,more=false}
@@ -143,7 +145,7 @@ end
 
 type Retained = { removed: integer, spent: integer, more: boolean, skipped: boolean?, deadline_ms: integer?, asset_error: error? }
 local function retain(c:threads.Client,base:types.Policy,catalog_id:string,r:persist_types.Row,limit:integer,cycle:string): (Retained?,error?)
-    local decoded,derr=store.decode_row(r,{compiled="json"})
+    local decoded,derr=codec.decode_row(r,{compiled="json"})
     if derr or not decoded then return nil,derr end
     local effective=policy.effective(base,((decoded.compiled :: types.Compiled).policy :: types.PolicyOverrides))
     local parsed,jerr=json.decode((r.retention_after or "{}") :: string)
@@ -153,10 +155,10 @@ local function retain(c:threads.Client,base:types.Policy,catalog_id:string,r:per
     local had_cursor=cursor.trash~=nil or next(cursor.archives)~=nil
     if cursor.cycle~=cycle then cursor.cycle=cycle;cursor.complete={} end
     cursor.complete=cursor.complete or {}
-    local db,err=store.open()
+    local db,err=database.open()
     if not db then return nil,err end
     local deadline,qerr=retention_rows.deadline(db,catalog_id,effective)
-    qerr=store.release(db,qerr)
+    qerr=database.release(db,qerr)
     if qerr then return nil,qerr end
     local media, media_err = assets.retain(c, catalog_id, math.min(10, (limit - MIN_RETENTION_ROWS) // 2))
     if media_err or not media then return nil, media_err end
@@ -180,8 +182,8 @@ local function retain(c:threads.Client,base:types.Policy,catalog_id:string,r:per
         local retired,rerr=c:retire_subjects({thread_id=catalog_id,subjects=subjects})
         if rerr then return nil,rerr end
         if not retired then return nil,failure.corrupt("subject retirement returned no result") end
-        local removed,derr=store.transaction("retired tombstones",function(tx:persist_types.Executor,dialect:string): (integer?,error?)
-            local catalog,cerr=store.catalog(tx,catalog_id,dialect)
+        local removed,derr=database.with_tx("retired tombstones",function(tx:persist_types.Executor,dialect:string): (integer?,error?)
+            local catalog,cerr=catalog_repo.get(tx,catalog_id,dialect)
             if cerr then return nil,cerr end
             if not catalog then return 0,nil end
             return retention_rows.prune_tombstones(tx,catalog_id,tombs,catalog.tombstone_floor_seq)
@@ -201,20 +203,20 @@ function M.run(_input:unknown): Result
     local abandoned,abandon_more,examined,abandon_err=creations.reclaim(global_share,base.pending_creation_days)
     if abandon_err or not abandoned or not examined then return {success=false,error=abandon_err} end
     local expire_more=false
-    local expired,expire_err=store.transaction("global receipt expiry",function(tx:persist_types.Executor,_dialect:string): (integer?,error?)
+    local expired,expire_err=database.with_tx("global receipt expiry",function(tx:persist_types.Executor,_dialect:string): (integer?,error?)
         local n,more,err=retention_rows.orphan_receipts(tx,global_share)
         expire_more=more
         return n,err
     end)
     if expire_err or not expired then return {success=false,error=expire_err} end
-    local db,err=store.open()
+    local db,err=database.open()
     if not db then return {success=false,error=err} end
     local global_deadline,gerr=retention_rows.global_deadline(db,base.pending_creation_days)
-    if gerr then return {success=false,error=store.release(db,gerr)} end
+    if gerr then return {success=false,error=database.release(db,gerr)} end
     local position,perr=retention_rows.position(db)
     local rows:{persist_types.Row}?
     if not perr and position then rows,perr=retention_rows.catalogs(db,db:type(),position,CATALOGS+1) end
-    perr=store.release(db,perr)
+    perr=database.release(db,perr)
     if perr or not position then return {success=false,error=perr} end
     local page=rows or {}
     local spent=examined+expired
@@ -249,9 +251,9 @@ function M.run(_input:unknown): Result
     for i=1,math.min(#page,scan_limit) do
         if BATCH-spent<MIN_RETENTION_ROWS then scan_more=true;break end
         local row=page[i]
-        local catalog_id,iderr=store.need(row,"catalog_id")
+        local catalog_id,iderr=codec.need(row,"catalog_id")
         if iderr or not catalog_id then return {success=false,error=iderr} end
-        local teardown,qerr=store.need_int(row,"teardown")
+        local teardown,qerr=codec.need_int(row,"teardown")
         if qerr then return {success=false,error=qerr} end
         last_catalog_id=catalog_id
         if teardown==0 then
@@ -282,7 +284,7 @@ function M.run(_input:unknown): Result
     next_position.product_after=more and cycle or ""
     next_position.cleanup_turn=CATALOGS==1 and last_catalog_id~=nil and cleaned.needs_continue and 1 or 0
     if scan_more then next_position.deadline_ms=deadline;next_position.pending=backlog and 1 or 0 end
-    local _,aerr=store.transaction("retention position",function(tx:persist_types.Executor,_dialect:string): (boolean?,error?)
+    local _,aerr=database.with_tx("retention position",function(tx:persist_types.Executor,_dialect:string): (boolean?,error?)
         return retention_rows.advance(tx,next_position)
     end)
     if aerr then return {success=false,deleted=deleted,catalogs=visited,error=aerr} end

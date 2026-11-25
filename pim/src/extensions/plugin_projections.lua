@@ -3,7 +3,8 @@
 local threads = require("threads")
 local plugins = require("plugins")
 local attachments = require("attachments")
-local store = require("store")
+local database = require("database")
+local catalog_repo = require("catalog_repo")
 local types = require("types")
 local persist_types = require("persist_types")
 local component = require("component")
@@ -114,10 +115,10 @@ end
 function M.batch(input: { catalog_id: string }): ({ done: boolean, reconcile: boolean? }?, error?)
     local _, aerr = component.validate_access(input.catalog_id, component.ACCESS.WRITE)
     if aerr then return nil, aerr end
-    local db, oerr = store.open()
+    local db, oerr = database.open()
     if oerr or not db then return nil, oerr end
-    local catalog, cerr = store.catalog(db, input.catalog_id)
-    cerr = store.release(db, cerr)
+    local catalog, cerr = catalog_repo.get(db, input.catalog_id)
+    cerr = database.release(db, cerr)
     if cerr then return nil, cerr end
     if not catalog then return { done = true }, nil end
     local ids: {string}={}
@@ -154,8 +155,8 @@ function M.batch(input: { catalog_id: string }): ({ done: boolean, reconcile: bo
             if retryable then retry_error=retry_error or err; pending=true end
             lifecycle = { state = retryable and "pending" or "failed", error = plugins.lifecycle_error(err) }
         end
-        local _, serr = store.transaction("plugin lifecycle", function(tx: persist_types.Executor, dialect: string): (boolean?, error?)
-            local current, rerr = store.catalog(tx, input.catalog_id, dialect)
+        local _, serr = database.with_tx("plugin lifecycle", function(tx: persist_types.Executor, dialect: string): (boolean?, error?)
+            local current, rerr = catalog_repo.get(tx, input.catalog_id, dialect)
             if rerr or not current then return nil, rerr end
             local state = current.plugin_state[id]
             if state and state.seq == intent.seq then
@@ -176,7 +177,7 @@ function M.batch(input: { catalog_id: string }): ({ done: boolean, reconcile: bo
     end
     local after=#ids>20 and ids[20] or ""
     if after~=(catalog.plugin_after or "") then
-        local _,aerr=store.transaction("plugin scan position",function(tx: persist_types.Executor,_dialect: string): (boolean?,error?)
+        local _,aerr=database.with_tx("plugin scan position",function(tx: persist_types.Executor,_dialect: string): (boolean?,error?)
             local _,err=tx:execute("UPDATE kickside_pim_catalog SET plugin_after=$1 WHERE catalog_id=$2 AND plugin_after<>$1",{after,input.catalog_id})
             if err then return nil,err end
             return true,nil
@@ -191,8 +192,8 @@ end
 function M.run(input: { catalog_id: string }): (boolean?, error?)
     local _, aerr = component.validate_access(input.catalog_id, component.ACCESS.WRITE)
     if aerr then return nil, aerr end
-    local job_id, err = store.transaction("plugin demand", function(tx: persist_types.Executor, dialect: string): (string?, error?)
-        local catalog, cerr = store.catalog(tx, input.catalog_id, dialect)
+    local job_id, err = database.with_tx("plugin demand", function(tx: persist_types.Executor, dialect: string): (string?, error?)
+        local catalog, cerr = catalog_repo.get(tx, input.catalog_id, dialect)
         if cerr or not catalog then return nil, cerr end
         local before=values.canonical(catalog.plugin_state)
         for _, state in pairs(catalog.plugin_state) do state.lifecycle = { state = "pending" } end

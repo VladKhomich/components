@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- Proposal rows: stored commands and their decisions.
+local codec = require("codec")
 local store = require("store")
 local narrow = require("narrow")
 local values = require("values")
@@ -29,7 +30,7 @@ function M.submit(db: persist_types.Executor, catalog_id: string, body: types.Pr
 end
 
 local function decode(r: persist_types.Row): (types.Proposal?, error?)
-    local decoded, err = store.decode_row(r, { proposal_id = "text", status = "text", created_by = "text", created_at = "text",
+    local decoded, err = codec.decode_row(r, { proposal_id = "text", status = "text", created_by = "text", created_at = "text",
         origin = "json", items = "json", base = "json", generation = "int", result = "json?" })
     if err or not decoded then return nil, err end
     r = decoded

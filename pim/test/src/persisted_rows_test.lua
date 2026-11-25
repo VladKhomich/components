@@ -2,9 +2,74 @@
 local merge_rows = require("merge_rows")
 local history = require("history")
 local store = require("store")
+local db = require("db")
+local fixture = require("fixture")
 local persist_types = require("persist_types")
+local registry = require("registry")
 local test = require("test")
+local types = require("types")
+
+local CONFIG = "kickside.pim.persist:config"
+
 local function define()
+    local configured = assert(registry.get(CONFIG)).meta.db_id
+    test.describe("database access", function()
+        test.it("returns the installed target or a coded error when db_id is unset", function()
+            local id, err = db.db_id()
+            if configured == "" then
+                test.is_nil(id)
+                test.not_nil(err)
+                test.eq(err:kind(), errors.UNAVAILABLE)
+                test.eq(err:details().code, "database_unavailable")
+            else
+                test.is_nil(err)
+                test.eq(id, configured)
+            end
+        end)
+        if configured == "" then return end
+
+        test.it("rolls back writes when a transaction callback returns an error", function()
+            local catalog = fixture.catalog({ bare = true })
+            local rejected = errors.new({ kind = errors.INVALID, message = "rollback test", details = { code = "rollback_test" } })
+            local value, err = db.with_tx("rollback test", function(tx: persist_types.Executor): (boolean?, error?)
+                assert(tx:execute("INSERT INTO kickside_pim_schema_work (catalog_id, seq) VALUES ($1, 1000)", { catalog.id }))
+                return true, rejected
+            end)
+            test.is_nil(value)
+            test.not_nil(err)
+            test.eq(err:kind(), errors.INVALID)
+            test.eq(err:details().code, "rollback_test")
+            local rows = assert(db.with_db(function(ex: persist_types.Executor)
+                return ex:query("SELECT seq FROM kickside_pim_schema_work WHERE catalog_id = $1", { catalog.id })
+            end))
+            test.eq(#rows, 0)
+        end)
+
+        test.it("refuses a read snapshot while schema work is active", function()
+            local catalog = fixture.catalog({ bare = true })
+            assert(db.with_tx("seed schema work", function(tx: persist_types.Executor): (boolean?, error?)
+                local _, err = tx:execute("INSERT INTO kickside_pim_schema_work (catalog_id, seq) VALUES ($1, 1000)", { catalog.id })
+                return err == nil, err
+            end))
+            local called = false
+            local value, snapshot, err = db.with_snapshot(catalog.id, function(_: persist_types.Executor, _: types.Catalog): (boolean?, error?)
+                called = true
+                return true, nil
+            end)
+            assert(db.with_tx("clear schema work", function(tx: persist_types.Executor): (boolean?, error?)
+                local _, err = tx:execute("DELETE FROM kickside_pim_schema_work WHERE catalog_id = $1", { catalog.id })
+                return err == nil, err
+            end))
+            test.is_nil(value)
+            test.is_nil(snapshot)
+            test.is_false(called)
+            test.not_nil(err)
+            test.eq(err:kind(), errors.UNAVAILABLE)
+            test.eq(err:details().code, "schema_applying")
+            test.eq(err:details().seq, 1000)
+        end)
+    end)
+
     test.describe("persisted rows", function()
         test.it("returns malformed persisted JSON as a native error", function()
             local db = { query = function() return { { product_id = "product", sku = "sku", family = "generic", root_id = "product",

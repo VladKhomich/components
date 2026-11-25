@@ -2,7 +2,7 @@
 local test = require("test")
 local registry = require("registry")
 local fixture = require("fixture")
-local store = require("store")
+local database = require("database")
 local types = require("types")
 
 type Map = { [string]: unknown }
@@ -72,7 +72,7 @@ local function define()
             test.is_true(replay.replayed)
             test.eq(replay.seq, first.seq)
             test.eq(assert(h.call("get", { product = { sku = "RDG" } })).values["core.care"].value, "later")
-            local db = assert(store.open())
+            local db = assert(database.open())
             assert(db:execute("DELETE FROM kickside_event WHERE thread_id = $1 AND seq = $2", { h.id, first.seq }))
             assert(db:release())
             local after = command()

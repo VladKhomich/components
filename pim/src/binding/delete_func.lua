@@ -2,7 +2,7 @@
 -- Catalog teardown commits one page and transfers remaining work to retention.
 local ctx = require("ctx")
 local access = require("access")
-local store = require("store")
+local database = require("database")
 local cleanup_rows = require("cleanup_rows")
 local retention_rows = require("retention_rows")
 local cleanup = require("cleanup")
@@ -16,7 +16,7 @@ function M.delete(): Result
     end
     local aerr = access.delete(catalog_id)
     if aerr then return { success = false, error = aerr } end
-    local done, err = store.transaction("catalog delete", function(tx: persist_types.Executor, dialect: string): (boolean?, error?)
+    local done, err = database.with_tx("catalog delete", function(tx: persist_types.Executor, dialect: string): (boolean?, error?)
         local complete, cerr = cleanup_rows.catalog(tx, dialect, catalog_id, 500)
         if cerr then return nil, cerr end
         local qerr = retention_rows.enqueue_cleanup(tx, catalog_id, complete == true)

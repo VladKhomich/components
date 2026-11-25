@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- Bounded deletion of catalog-owned rows, including generated tables.
-local store = require("store")
+local catalog_repo = require("catalog_repo")
 local assets = require("asset_rows")
 local layout = require("layout")
 local persist_types = require("persist_types")
@@ -63,7 +63,7 @@ local function generated_page(tx: persist_types.Executor, dialect: string, t: pe
 end
 
 function M.catalog(tx: persist_types.Executor, dialect: string, catalog_id: string, limit: integer): (boolean?, error?, integer?)
-    local current, cerr = store.catalog(tx, catalog_id, dialect)
+    local current, cerr = catalog_repo.get(tx, catalog_id, dialect)
     if cerr then return nil, cerr end
     local owned, asset_err = assets.collectable(tx, catalog_id, 1, true)
     if asset_err then return nil, asset_err end

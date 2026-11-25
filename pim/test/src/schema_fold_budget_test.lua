@@ -1,7 +1,8 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local test = require("test")
 local fixture = require("fixture")
-local store = require("store")
+local database = require("database")
+local catalog_repo = require("catalog_repo")
 local schema = require("schema")
 local seams = require("seams")
 local materializer = require("materializer")
@@ -19,7 +20,7 @@ local function define()
             assert(h.call("apply_schema", { declaration = { remove = { attributes = { "core.token" } } } }))
             local events = assert(h.call("events", {})).events
             local replay = fixture.catalog({ bare = true }).id
-            local db = assert(store.open())
+            local db = assert(database.open())
             local tx = assert(db:begin())
             local out, err = materializer.fold(tx, db:type(), replay, events, events[#events].seq, 20000)
             local count = tonumber(assert(tx:query("SELECT COUNT(*) AS n FROM kickside_pim_attribute_usage WHERE catalog_id = $1", { replay }))[1].n)
@@ -39,8 +40,8 @@ local function define()
                     { code = "body", type = "kickside.pim.types:rich_text", index = "text" },
                 } } } } }))
             assert(h.call("apply", { items = { { product = { sku = "SEED" }, create = {} } } }))
-            local db = assert(store.open())
-            local current = assert(store.catalog(db, h.id))
+            local db = assert(database.open())
+            local current = assert(catalog_repo.get(db, h.id))
             local next_compiled = assert(schema.compile(current.compiled, {}, { type_of = seams.load_type }))
             local attr = current.compiled.attributes["core.token"].id
             local set_col = current.compiled.layout.sets[1].column
@@ -71,7 +72,7 @@ local function define()
                 local result, err = materializer.fold(tx, db:type(), h.id, { event }, seq, 2)
                 test.is_nil(err, tostring(err))
                 if result.last_seq == seq then
-                    local applied = assert(store.catalog(tx, h.id))
+                    local applied = assert(catalog_repo.get(tx, h.id))
                     test.eq(applied.generation, current.generation + 1)
                     test.not_nil(applied.rebuild_after)
                     test.eq(applied.item_table, current.item_table)
@@ -83,7 +84,7 @@ local function define()
                 test.is_true(before - after <= 2, "schema fan-out spends the row budget")
                 if i == 1 then
                     test.eq(result.last_seq, seq - 1)
-                    local value, _, read_err = store.snapshot(h.id, function() return true, nil end)
+                    local value, _, read_err = database.with_snapshot(h.id, function() return true, nil end)
                     test.is_nil(value)
                     test.eq(read_err:kind(), errors.UNAVAILABLE)
                     test.eq(read_err:details().code, "schema_applying")
@@ -93,7 +94,7 @@ local function define()
                     complete = true
                     break
                 end
-                test.eq(assert(store.catalog(db, h.id)).applied_seq, seq - 1)
+                test.eq(assert(catalog_repo.get(db, h.id)).applied_seq, seq - 1)
                 before = after
             end
             test.is_true(complete)

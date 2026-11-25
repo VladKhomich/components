@@ -1,7 +1,8 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local fixture = require("fixture")
 local test = require("test")
-local store = require("store")
+local database = require("database")
+local catalog_repo = require("catalog_repo")
 local items = require("items")
 local types = require("types")
 local persist_types = require("persist_types")
@@ -12,8 +13,8 @@ local function define()
             fixture.boot(h)
             local old=assert(h.call("get",{product={sku="RDG-moss-40"}})).product
             assert(h.call("apply",{items={{product={id=old.product_id},expect_version="any",delete=true}}}))
-            local db=assert(store.open())
-            local catalog=assert(store.catalog(db,h.id))
+            local db=assert(database.open())
+            local catalog=assert(catalog_repo.get(db,h.id))
             -- Text axes are refused by today's compiler. Exercise re-admission
             -- against a captured compiled schema at the planner boundary.
             local attr=catalog.compiled.attributes["core.size"]
@@ -41,8 +42,8 @@ local function define()
         test.it("plans 260 creates with term references within two head reads", function()
             local h = fixture.catalog()
             fixture.seed_terms(h)
-            local db = assert(store.open())
-            local catalog = assert(store.catalog(db, h.id))
+            local db = assert(database.open())
+            local catalog = assert(catalog_repo.get(db, h.id))
             local reads = 0
             local measured = {
                 query = function(_self: unknown, statement: string, params: persist_types.SqlParams?)

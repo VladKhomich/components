@@ -14,7 +14,7 @@ entries:
       policies:
         - kickside.pim.security:catalog_delete_report
     imports:
-      store: kickside.pim.persist:store
+      database: kickside.pim.persist:db
       cleanup_rows: kickside.pim.persist:cleanup_rows
       persist_types: kickside.pim.persist:types
       access: kickside.pim.binding:access

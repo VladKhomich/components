@@ -8,18 +8,20 @@ local json = require("json")
 local test = require("test")
 local fixture = require("fixture")
 local scoped = require("scoped")
+local database = require("database")
+local catalog_repo = require("catalog_repo")
 local store = require("store")
 
 local TABLES = { "creation", "receipt", "import_work", "import_map", "schema_work", "release_job", "change", "proposal",
     "publication", "publication_floor", "release", "attribute_usage", "unique_value", "ref", "product", "term", "generation", "merge", "catalog" }
 local function counts(catalog_id: string): integer
-    local db = assert(store.open())
+    local db = assert(database.open())
     local total = 0
     for _, name in ipairs(TABLES) do
         local rows = assert(db:query("SELECT COUNT(*) AS n FROM kickside_pim_" .. name .. " WHERE catalog_id = $1", { catalog_id }))
         total = total + (tonumber(rows[1].n) :: integer)
     end
-    local current, cerr = store.catalog(db, catalog_id)
+    local current, cerr = catalog_repo.get(db, catalog_id)
     assert(not cerr, tostring(cerr))
     if current then
         for _, suffix in ipairs({ "_item", "_set", "_fts" }) do
@@ -36,7 +38,7 @@ local function counts(catalog_id: string): integer
     return total
 end
 local function reports(catalog_id: string): integer
-    local db = assert(store.open())
+    local db = assert(database.open())
     local rows = assert(db:query("SELECT body FROM kickside_event WHERE type = $1", { "kickside.lifecycle.events:component.deleted" }))
     db:release()
     local n = 0
@@ -50,7 +52,7 @@ end
 local function unregistered(catalog_id: string): boolean
     local deadline = time.now():add(30 * time.SECOND)
     repeat
-        local db = assert(store.open())
+        local db = assert(database.open())
         local rows = assert(db:query("SELECT component_id FROM kickside_components WHERE component_id = $1", { catalog_id }))
         assert(db:release())
         if #rows == 0 then return true end
@@ -64,7 +66,7 @@ local function define()
         test.it("lists live catalogs while a deletion-marked catalog awaits unregister", function()
             local owner = scoped.member()
             local removing, live = scoped.catalog(owner), scoped.catalog(owner)
-            local _, err = store.transaction("directory teardown fixture", function(tx: persist_types.Executor, dialect: string): (boolean?, error?)
+            local _, err = database.with_tx("directory teardown fixture", function(tx: persist_types.Executor, dialect: string): (boolean?, error?)
                 local _, mark_err = tx:execute("UPDATE kickside_components SET deleting_at = $1 WHERE component_id = $2",
                     { time.now():utc():format_rfc3339(), removing.id })
                 if mark_err then return nil, mark_err end
@@ -102,8 +104,8 @@ local function define()
             local h, other = fixture.catalog(), fixture.catalog()
             fixture.boot(h)
             fixture.boot(other)
-            local db = assert(store.open())
-            local current = assert(store.catalog(db, h.id))
+            local db = assert(database.open())
+            local current = assert(catalog_repo.get(db, h.id))
             local tx = assert(db:begin())
             assert(tx:execute([[INSERT INTO kickside_pim_creation(catalog_id,component_id,request,token)
                 VALUES($1,$2,'{}','fixture')]], { h.id, h.id .. "-fixture" }))
@@ -163,7 +165,7 @@ local function define()
                 before = after
             end
             test.eq(counts(h.id), 0)
-            local verify = assert(store.open())
+            local verify = assert(database.open())
             for _, name in ipairs(TABLES) do
                 local rows = assert(verify:query("SELECT COUNT(*) AS n FROM kickside_pim_" .. name .. " WHERE catalog_id = $1", { h.id }))
                 test.eq(tonumber(rows[1].n), 0, name)
@@ -184,14 +186,14 @@ local function define()
 
         test.it("resumes a committed teardown awaiting its lifecycle report", function()
             local h = fixture.catalog({ bare = true })
-            local db = assert(store.open())
+            local db = assert(database.open())
             assert(db:execute([[WITH RECURSIVE nums(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM nums WHERE n<501)
                 INSERT INTO kickside_pim_change(catalog_id,seq,n,subject,kind,actor,at)
                 SELECT $1,n+1000,1,'schema','schema','fixture','2000-01-01T00:00:00Z' FROM nums]], { h.id }))
             assert(db:release())
             test.is_true(assert(h.call("delete_component", {})).success)
             test.is_true(unregistered(h.id))
-            local done, derr = store.transaction("finish fixture data page", function(tx: persist_types.Executor, dialect: string): (boolean?, error?)
+            local done, derr = database.with_tx("finish fixture data page", function(tx: persist_types.Executor, dialect: string): (boolean?, error?)
                 local complete, err = cleanup_rows.catalog(tx, dialect, h.id, 50)
                 if err or not complete then return nil, err end
                 return true, retention_rows.enqueue_cleanup(tx, h.id, true)
@@ -203,7 +205,7 @@ local function define()
             local resumed, rerr = funcs.call("kickside.pim.retention:owner", {})
             test.is_nil(rerr, tostring(rerr))
             test.is_true(resumed.success, tostring(resumed.error))
-            local check = assert(store.open())
+            local check = assert(database.open())
             local queue = assert(check:query("SELECT catalog_id FROM kickside_pim_cleanup WHERE catalog_id=$1", { h.id }))
             assert(check:release())
             test.eq(#queue, 0)
@@ -214,7 +216,7 @@ local function define()
     end)
     test.describe("catalog cleanup", function()
         test.it("removes pending merge rows only for the deleted catalog", function()
-            local db = assert(store.open())
+            local db = assert(database.open())
             for _, id in ipairs({ "cleanup-delete", "cleanup-keep" }) do
                 assert(db:execute([[INSERT INTO kickside_pim_merge (catalog_id, vocabulary, from_code, into_code, identity, requested_by, created_at)
                     VALUES ($1, 'v', 'a', 'b', '{}', 'actor', 'now')]], { id }))

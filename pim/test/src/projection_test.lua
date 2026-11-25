@@ -10,6 +10,7 @@ local funcs = require("funcs")
 local time = require("time")
 local jobs = require("jobs")
 local uuid = require("uuid")
+local database = require("database")
 local store = require("store")
 local narrow = require("narrow")
 local materializer = require("materializer")
@@ -20,7 +21,7 @@ local catalog_fixture = require("catalog_fixture")
 local catalog = catalog_fixture.catalog
 
 local function exec(statement: string, params: persist_types.SqlParams)
-    local db = assert(store.open())
+    local db = assert(database.open())
     local _, err = db:execute(statement, params)
     db:release()
     assert(not err, tostring(err))
@@ -52,7 +53,7 @@ local function define()
             test.eq(c.product_count, 8)
             test.eq(c.item_count, 5)
             test.eq(c.trashed_count, 1)
-            local db = assert(store.open())
+            local db = assert(database.open())
             local p = assert(store.product(db, h.id, id))
             db:release()
             h.call("apply", { items = { { product = { id = id }, expect_version = p.version, restore = true } } })
@@ -78,7 +79,7 @@ local function define()
             local id = made.outcomes[1].product_id
             local attr = (catalog(h).compiled.attributes["marketing.tagline"] :: types.Attribute).id
             local function used(): integer
-                local db = assert(store.open())
+                local db = assert(database.open())
                 local usage = assert(store.usage(db, h.id))
                 db:release()
                 return usage[attr] and usage[attr].products or 0
@@ -90,7 +91,7 @@ local function define()
                 return plan.class
             end
             local function apply(item: { [string]: unknown }): types.Outcome
-                local db = assert(store.open())
+                local db = assert(database.open())
                 local p = assert(store.product(db, h.id, id))
                 db:release()
                 item.product = { id = id }
@@ -131,7 +132,7 @@ local function define()
             local out = h.call("apply", { items = { { product = { sku = "RDG" }, expect_version = root.version,
                 set = { { attr = "core.name", ctx = { locale = "en" }, value = "Ridgeline trail boot" } } } } })
             local seq = out.seq
-            local db = assert(store.open())
+            local db = assert(database.open())
             local rows = assert(db:query("SELECT updated_seq FROM kickside_pim_product WHERE catalog_id = $1 AND root_id = $2 AND product_id <> $3",
                 { h.id, root.product_id, root.product_id }))
             db:release()
@@ -153,7 +154,7 @@ local function define()
                 { product_id = id, generation = 1, patch = {}, actor = "a", at = "2026-01-01T00:00:00Z", surprise = true },
                 { generation = 1, patch = {}, actor = "a", at = "2026-01-01T00:00:00Z" },
             } :: { { [string]: unknown } }) do
-                local db = assert(store.open())
+                local db = assert(database.open())
                 local tx = assert(db:begin())
                 local _, err = materializer.fold(tx, db:type(), h.id, { { seq = last + 1, type = "kickside.pim.events:product.changed", body = body } },
                     last + 1, 20000)
@@ -172,7 +173,7 @@ local function define()
             local page = assert(h.call("events", {}))
             local events: { types.RawEvent } = page.events
             local last = math.tointeger(tonumber(events[#events].seq)) :: integer
-            local db = assert(store.open())
+            local db = assert(database.open())
             local tx = assert(db:begin())
             local folded, err = materializer.fold(tx, db:type(), uuid.v4(), events, last, 3)
             tx:rollback()
@@ -206,7 +207,7 @@ local function define()
                         test.is_nil(rerr, tostring(rerr))
                         if row and row.last_error ~= nil and row.status == "pending" and row.scheduled_at == nil then
                             test.eq(row.execution_seq, 1)
-                            local db = assert(store.open())
+                            local db = assert(database.open())
                             local runs, run_err = db:query("SELECT status FROM kickside_job_run WHERE job_id = $1 ORDER BY execution_seq", { c.rebuild_job })
                             assert(db:release())
                             test.is_nil(run_err, tostring(run_err))

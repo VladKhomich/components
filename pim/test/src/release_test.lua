@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local test = require("test")
 local fixture = require("fixture")
-local store = require("store")
+local database = require("database")
 local json = require("json")
 
 type Map = { [string]: unknown }
@@ -133,7 +133,7 @@ local function define()
             test.eq(#feed.items, 1)
             test.eq(feed.items[1].payload.release_id, second.release_id)
             test.eq(feed.items[1].payload.snapshot.values["core.gtin"][""], "changed-gtin")
-            local db = assert(store.open())
+            local db = assert(database.open())
             local rows = assert(db:query("SELECT snapshot FROM kickside_pim_release WHERE catalog_id = $1 AND product_id = $2 ORDER BY seq",
                 { h.id, first.product_id }))
             db:release()
