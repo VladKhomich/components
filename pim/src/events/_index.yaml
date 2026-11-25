@@ -18,7 +18,7 @@ entries:
         class: { type: string }
         changes: { type: array, items: { type: object } }
         actor: { type: string }
-        at: { type: string, description: Command time, RFC3339 UTC. }
+        at: { type: string, description: "Command time, RFC3339 UTC." }
         receipt: { type: object, description: Command receipt carried by the first event of an idempotent command. }
       required: [generation, declaration, compiled, class]
 
@@ -46,7 +46,7 @@ entries:
         approval_item_id: { type: string }
         actor: { type: string }
         audit: { type: boolean, description: Whether this event's value steps enter the change history. }
-        at: { type: string, description: Command time, RFC3339 UTC. }
+        at: { type: string, description: "Command time, RFC3339 UTC." }
         receipt: { type: object, description: Command receipt carried by the first event of an idempotent command. }
       required: [product_id, sku, family, level, is_item, generation, patch]
 
@@ -70,7 +70,7 @@ entries:
         approval_item_id: { type: string }
         actor: { type: string }
         audit: { type: boolean, description: Whether this event's value steps enter the change history. }
-        at: { type: string, description: Command time, RFC3339 UTC. }
+        at: { type: string, description: "Command time, RFC3339 UTC." }
         receipt: { type: object, description: Command receipt carried by the first event of an idempotent command. }
       required: [product_id, generation, patch]
 
@@ -91,7 +91,7 @@ entries:
         approval_item_id: { type: string }
         audit: { type: boolean, description: Whether this event's value steps enter the change history. }
         actor: { type: string }
-        at: { type: string, description: Command time, RFC3339 UTC. }
+        at: { type: string, description: "Command time, RFC3339 UTC." }
         receipt: { type: object, description: Command receipt carried by the first event of an idempotent command. }
       required: [product_id, parent_id, axis_key]
 
@@ -110,7 +110,7 @@ entries:
         approval_item_id: { type: string }
         audit: { type: boolean, description: Whether this event's value steps enter the change history. }
         actor: { type: string }
-        at: { type: string, description: Command time, RFC3339 UTC. }
+        at: { type: string, description: "Command time, RFC3339 UTC." }
         receipt: { type: object, description: Command receipt carried by the first event of an idempotent command. }
       required: [product_id]
 
@@ -130,7 +130,7 @@ entries:
         approval_item_id: { type: string }
         audit: { type: boolean, description: Whether this event's value steps enter the change history. }
         actor: { type: string }
-        at: { type: string, description: Command time, RFC3339 UTC. }
+        at: { type: string, description: "Command time, RFC3339 UTC." }
         receipt: { type: object, description: Command receipt carried by the first event of an idempotent command. }
       required: [product_id]
 
@@ -166,7 +166,7 @@ entries:
       properties:
         product_id: { type: string }
         actor: { type: string }
-        at: { type: string, description: Command time, RFC3339 UTC. }
+        at: { type: string, description: "Command time, RFC3339 UTC." }
       required: [product_id]
 
   - name: term.changed
@@ -184,7 +184,7 @@ entries:
         merge: { type: object, description: Deferred merge intent persisted with the term and its job. }
         merged_into: { type: string, description: The term every value referencing this retired term is re-pointed at. }
         actor: { type: string }
-        at: { type: string, description: Command time, RFC3339 UTC. }
+        at: { type: string, description: "Command time, RFC3339 UTC." }
         receipt: { type: object, description: Command receipt carried by the first event of an idempotent command. }
       required: [vocabulary, code, labels, retired]
 
@@ -203,7 +203,7 @@ entries:
         hash: { type: string }
         channels: { type: array, items: { type: string } }
         actor: { type: string }
-        at: { type: string, description: Command time, RFC3339 UTC. }
+        at: { type: string, description: "Command time, RFC3339 UTC." }
         receipt: { type: object, description: Command receipt for an idempotent release. }
       required: [product_id, release_id, version, generation, snapshot, hash, channels]
 
@@ -217,7 +217,7 @@ entries:
         product_id: { type: string }
         channels: { type: array, items: { type: string } }
         actor: { type: string }
-        at: { type: string, description: Command time, RFC3339 UTC. }
+        at: { type: string, description: "Command time, RFC3339 UTC." }
         receipt: { type: object, description: Command receipt carried by the first event of an idempotent command. }
       required: [product_id, channels]
 

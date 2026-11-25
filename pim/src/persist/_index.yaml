@@ -173,7 +173,9 @@ entries:
 
   - name: publish_meta
     kind: function.lua
-    meta: { private: true, comment: Writes a catalog's public counts, generation and rebuild state. }
+    meta:
+      private: true
+      comment: Writes a catalog's public counts, generation and rebuild state.
     source: file://public_meta.lua
     method: publish
     modules: [funcs]
