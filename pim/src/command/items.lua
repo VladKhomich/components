@@ -4,7 +4,7 @@ local failure=require("failure")
 -- their events (spec 6, steps 4-5). Later items in one command see earlier ones.
 local uuid = require("uuid")
 local consts = require("consts")
-local store = require("store")
+local derived_repo = require("derived_repo")
 local values = require("values")
 local types = require("types")
 local persist_types = require("persist_types")
@@ -316,7 +316,7 @@ local function plan_restore(st: item_state.State, item: types.ApplyItem): (types
         local slot = attr.id .. "|" .. key
         local held: string? = st.uniques[slot]
         if held == nil and not st.released[slot] then
-            local owner, oerr = store.unique_owner(st.db, st.catalog_id, attr.id, key)
+            local owner, oerr = derived_repo.unique_owner(st.db, st.catalog_id, attr.id, key)
             if oerr then return nil, nil, oerr end
             held = owner
         end

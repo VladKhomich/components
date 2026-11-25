@@ -4,14 +4,12 @@
 -- at or below catalog.applied_seq, which commits with the folded rows.
 local database = require("database")
 local catalog_repo = require("catalog_repo")
-local store = require("store")
 local materializer = require("materializer")
 local jobs = require("jobs")
 local types = require("types")
 local persist_types = require("persist_types")
 local consts = require("consts")
 
-local json = require("json")
 local sql=require("sql")
 local M = {}
 
@@ -23,7 +21,7 @@ local function plugin_change(tx: persist_types.Executor, catalog_id: string, eve
             local body = event.body :: types.SchemaBody
             if next(body.compiled.plugins) ~= nil then return true, nil end
             if body.generation > 1 then
-                local before, err = store.declaration(tx, catalog_id, body.generation - 1)
+                local before, err = catalog_repo.declaration(tx, catalog_id, body.generation - 1)
                 if err then return nil, err end
                 if before and next(before.plugins or {}) ~= nil then return true, nil end
             end
@@ -60,7 +58,7 @@ function M.run(raw: unknown): (Output?, error?)
             local state = catalog.plugin_state[body.plugin]
             if state and state.active and event.seq > state.seq then
                 state.config, state.seq, state.lifecycle = body.config or state.config, event.seq, { state = "pending" }
-                local _, uerr = tx:execute("UPDATE kickside_pim_catalog SET plugin_state = $1 WHERE catalog_id = $2", { json.encode(catalog.plugin_state), catalog_id })
+                local _, uerr = catalog_repo.set_plugin_state(tx, catalog_id, catalog.plugin_state)
                 if uerr then return nil, uerr end
             end
             changed = true

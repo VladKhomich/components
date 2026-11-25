@@ -65,4 +65,14 @@ function M.delete_in(db: persist_types.Executor, table_name: string, scope: stri
     return nil
 end
 
+function M.exclude_pending<T>(params: persist_types.SqlParams, pending: { [string]: T }?, column: string): string
+    local marks: { string } = {}
+    for id in pairs(pending or {}) do
+        params[#params + 1] = id
+        marks[#marks + 1] = "$" .. #params
+    end
+    if #marks == 0 then return "" end
+    return " AND " .. column .. " NOT IN (" .. table.concat(marks, ",") .. ")"
+end
+
 return M

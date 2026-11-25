@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local database = require("database")
-local store = require("store")
+local term_repo = require("term_repo")
 -- Vocabulary terms: codes, labels, hierarchy, retirement and their use by products.
 local test = require("test")
 local fixture = require("fixture")
@@ -209,7 +209,7 @@ local function define()
             test.is_nil(err)
             test.is_true(out.applied)
             local db = assert(database.open())
-            local term = assert(store.term(db, h.id, "categories", "batch"))
+            local term = assert(term_repo.get(db, h.id, "categories", "batch"))
             db:release()
             test.eq(term.labels.en, "Batch")
             test.eq(term.retired, 1)

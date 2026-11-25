@@ -3,9 +3,9 @@
 -- build its read model from cursor zero at any time and follow it.
 local codec = require("codec")
 local release_repo = require("release_repo")
-local store = require("store")
+local product_repo = require("product_repo")
+local term_repo = require("term_repo")
 local consts = require("consts")
-local read_model = require("read_model")
 local narrow = require("narrow")
 local snapshot = require("snapshot")
 local access = require("access")
@@ -47,13 +47,13 @@ function M.changes_snapshot(tx: persist_types.Executor,dialect: string,catalog: 
         end
         local ceiling = catalog.applied_seq
         if catalog.rebuild_after ~= nil and catalog.rebuild_seq then ceiling = (catalog.rebuild_seq :: integer) - 1 end
-        local rows, err = read_model.changed_products(tx, dialect, catalog_id, ceiling, cursor, request.families, limit + 1)
+        local rows, err = product_repo.changed(tx, dialect, catalog_id, ceiling, cursor, request.families, limit + 1)
         if err then return nil, err end
         local items: { types.ChangeItem } = {}
         local page: { types.Product } = {}
         local cache: { [string]: types.Product } = {}
         for i = 1, math.min(#(rows or {}), limit) do
-            local p, perr = store.from_row(rows[i])
+            local p, perr = product_repo.from_row(rows[i])
             if perr or not p then return nil, perr end
             page[i] = p
             cache[p.product_id] = p
@@ -63,7 +63,7 @@ function M.changes_snapshot(tx: persist_types.Executor,dialect: string,catalog: 
                 updated_seq = p.updated_seq or 0, sku = p.sku, family = p.family, parent_id = p.parent_id, root_id = p.root_id,
                 level = p.level, status = p.status, version = p.version }
             if p.state == "live" then
-                local lineage, lerr2 = store.lineage(tx, catalog_id, p, cache)
+                local lineage, lerr2 = product_repo.lineage(tx, catalog_id, p, cache)
                 if lerr2 or not lineage then return nil, lerr2 end
                 local snap, term_refs = snapshot.build(catalog.compiled, p, lineage)
                 item.values = snap.values
@@ -72,7 +72,7 @@ function M.changes_snapshot(tx: persist_types.Executor,dialect: string,catalog: 
                     local vocabulary, code = ref:match("^([^:]+):(.+)$")
                     refs[#refs + 1] = { vocabulary = vocabulary :: string, code = code :: string }
                 end
-                local terms, terr = store.read_terms(tx, catalog_id, refs)
+                local terms, terr = term_repo.read(tx, catalog_id, refs)
                 if terr then return nil, terr end
                 item.terms = {}
                 for _, term in ipairs(terms or {}) do

@@ -101,7 +101,7 @@ class QueryPlans(unittest.TestCase):
         self.assertLess(max(costs), 200, "catalog discovery must not walk a prefix to fill the page")
 
     def test_live_family_occupancy_is_an_indexed_existence_seek(self):
-        source = (ROOT / "src/persist/store.lua").read_text()
+        source = (ROOT / "src/persist/product_repo.lua").read_text()
         query = re.search(r"function M.family_occupied.*?db:query\(\[\[(.*?)\]\]", source, re.S).group(1)
         self.db.executemany(
             """INSERT INTO kickside_pim_product(catalog_id,product_id,sku,root_id,family,level,is_item,state,status,version,document,source_seq,created_seq,updated_seq)
@@ -170,7 +170,7 @@ class QueryPlans(unittest.TestCase):
         self.assertEqual(self.db.execute(floor, ("catalog", "web", 1, "03949", 1, "03950")).fetchall(), [(1, "03950", 0)])
     def test_export_tuple_seek(self):
         self.db.executemany("INSERT INTO kickside_pim_product(catalog_id,product_id,sku,root_id,family,level,is_item,state,status,version,document,source_seq,created_seq,updated_seq) VALUES('catalog',?,?,?,'generic',0,1,'live','active',1,'{}','{}',1,1)", [(f"{n:05}", f"sku{n}", f"{n:05}") for n in range(8000)])
-        source = (ROOT / "src/persist/read_model.lua").read_text()
+        source = (ROOT / "src/persist/product_repo.lua").read_text()
         query = re.search(r"function M.export_page.*?db:query\(\[\[(.*?)\]\]", source, re.S).group(1)
         costs = []
         for cursor in ["00000", "03000", "06999"]:
@@ -192,7 +192,7 @@ class QueryPlans(unittest.TestCase):
             for path in ("1", "2")
         ))
         self.db.execute("ANALYZE")
-        source = (ROOT / "src/persist/merge_rows.lua").read_text()
+        source = (ROOT / "src/persist/derived_repo.lua").read_text()
         holders = re.search(r"\[\[(SELECT DISTINCT product_id.*?)\]\]", source, re.S).group(1)
         page = re.search(r"\[\[(SELECT product_id, attribute_id, ctx, path.*?)\]\]", source, re.S).group(1)
         excluded = " AND product_id NOT IN ($4)"

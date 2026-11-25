@@ -6,7 +6,7 @@ local release_repo = require("release_repo")
 local failure = require("failure")
 local jobs = require("jobs")
 local codec = require("codec")
-local store = require("store")
+local product_repo = require("product_repo")
 local release_jobs = require("release_jobs")
 local sql = require("sql")
 local access = require("access")
@@ -79,8 +79,8 @@ function M.releases(catalog_id: string, request: types.ReleasesRequest): (types.
         local ref = request.product
         local p: types.Product?
         local err: error?
-        if ref.id then p, err = store.product(tx, catalog_id, ref.id :: string)
-        elseif ref.sku then p, err = store.product_by_sku(tx, catalog_id, ref.sku :: string)
+        if ref.id then p, err = product_repo.get(tx, catalog_id, ref.id :: string)
+        elseif ref.sku then p, err = product_repo.by_sku(tx, catalog_id, ref.sku :: string)
         else return nil, access.invalid("product id or sku required") end
         if err then return nil, err end
         if not p then return nil, errors.new({ kind = errors.NOT_FOUND, message = "product not found", details = { code = "product_not_found" } }) end

@@ -5,6 +5,7 @@
 -- system columns; the catalog's layout declares the indexed attributes.
 local hash = require("hash")
 local sql = require("sql")
+local failure = require("failure")
 local bulk = require("bulk")
 local types = require("types")
 local persist_types = require("persist_types")
@@ -254,6 +255,15 @@ function M.write_rows(db: persist_types.Executor, dialect: string, t: persist_ty
     if not err then err = bulk.insert(db, names.set, { { name = "product_id" }, { name = "col" }, { name = "value_key" } }, set_rows) end
     if not err then err = bulk.insert(db, names.fts, { { name="rowid",expr="(SELECT rowid FROM "..names.item.." WHERE product_id=%s)" }, { name = "body" } }, fts_rows) end
     return err
+end
+
+-- table_exists answers whether the database holds a table named name.
+function M.table_exists(db: persist_types.Executor, dialect: string, name: string): (boolean?, error?)
+    local statement = dialect == sql.type.POSTGRES and "SELECT 1 AS present WHERE to_regclass($1) IS NOT NULL"
+        or "SELECT 1 AS present FROM sqlite_master WHERE type = 'table' AND name = $1"
+    local rows, err = db:query(statement, { name })
+    if err then return nil, failure.coded(errors.wrap(err, "table lookup failed"), "internal") end
+    return rows ~= nil and #rows > 0, nil
 end
 
 return M

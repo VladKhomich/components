@@ -46,6 +46,10 @@ entries:
       comment: Product reads and item queries; every answer reports as_of.
     source: file://reader.lua
     imports:
+      derived_repo: kickside.pim.persist:derived_repo
+      index_query: kickside.pim.persist:index_query
+      product_repo: kickside.pim.persist:product_repo
+      term_repo: kickside.pim.persist:term_repo
       release_repo: kickside.pim.persist:release_repo
       defaults: kickside.pim.read:settings
       failure: kickside.pim.domain:failure
@@ -56,9 +60,7 @@ entries:
       database: kickside.pim.persist:db
       codec: kickside.pim.persist:codec
       catalog_repo: kickside.pim.persist:catalog_repo
-      store: kickside.pim.persist:store
       access: kickside.pim.read:access
-      select: kickside.pim.persist:select
       scopes: kickside.pim.extensions:scopes
       seams: kickside.pim.extensions:seams
       links: kickside.pim.extensions:links
@@ -67,7 +69,6 @@ entries:
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types
       proposal_rows: kickside.pim.persist:proposal_rows
-      read_model: kickside.pim.persist:read_model
 
   - name: plugins
     kind: library.lua
@@ -89,12 +90,12 @@ entries:
       comment: Cursor-resumable feeds over durable state - product changes and channel publications.
     source: file://feeds.lua
     imports:
+      product_repo: kickside.pim.persist:product_repo
+      term_repo: kickside.pim.persist:term_repo
       release_repo: kickside.pim.persist:release_repo
       consts: kickside.pim.domain:consts
       narrow: kickside.pim.domain:narrow
       codec: kickside.pim.persist:codec
-      store: kickside.pim.persist:store
-      read_model: kickside.pim.persist:read_model
       snapshot: kickside.pim.domain:snapshot
       access: kickside.pim.read:access
       types: kickside.pim:types
@@ -105,6 +106,7 @@ entries:
     source: file://wait.lua
     modules: [time]
     imports:
+      product_repo: kickside.pim.persist:product_repo
       release_repo: kickside.pim.persist:release_repo
       access: kickside.pim.read:access
       clock: kickside.pim.persist:clock
@@ -112,7 +114,6 @@ entries:
       evaluate: kickside.pim.domain:evaluate
       threads: kickside.pim.read:threads
       reader: kickside.pim.read:reader
-      store: kickside.pim.persist:store
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types
       waiters: kickside.core.threads:cursor_waiters
@@ -124,12 +125,12 @@ entries:
       comment: Release reads - one release by id, and a product's releases newest first.
     source: file://releases.lua
     imports:
+      product_repo: kickside.pim.persist:product_repo
       release_repo: kickside.pim.persist:release_repo
       consts: kickside.pim.domain:consts
       failure: kickside.pim.domain:failure
       jobs: kickside.core.jobs:jobs
       codec: kickside.pim.persist:codec
-      store: kickside.pim.persist:store
       release_jobs: kickside.pim.persist:release_jobs
       access: kickside.pim.read:access
       types: kickside.pim:types

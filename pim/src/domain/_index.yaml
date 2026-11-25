@@ -184,3 +184,11 @@ entries:
       consts: kickside.pim.domain:consts
       types: kickside.pim:types
       failure: kickside.pim.domain:failure
+
+  - name: derived
+    kind: library.lua
+    source: file://derived.lua
+    imports:
+      references: kickside.pim.domain:references
+      types: kickside.pim:types
+      values: kickside.pim.domain:values

@@ -8,7 +8,7 @@
 local failure = require("failure")
 local sql = require("sql")
 local tree = require("tree")
-local scopes = require("scopes")
+local layout = require("layout")
 local narrow = require("narrow")
 local types = require("types")
 local persist_types = require("persist_types")
@@ -35,6 +35,16 @@ local function marks(n: integer): string
     local out: { string } = {}
     for i = 1, n do out[i] = "?" end
     return table.concat(out, ", ")
+end
+
+-- scope_value checks one filter value against the column's declared type.
+local function scope_value(f: types.ScopeFilter, raw: unknown): types.ColumnValue?
+    if f.type == "integer" then
+        if type(raw) == "number" then return math.tointeger(raw) end
+        return nil
+    end
+    if type(raw) == "string" then return raw end
+    return nil
 end
 
 -- scope_predicate builds the membership test one admitted scope query adds:
@@ -65,7 +75,7 @@ local function scope_predicate(r: types.Reader, sq: types.AdmittedScope): (strin
             end
             if #list == 0 then return nil, nil, invalid("scope filter " .. name .. " " .. op .. " needs a value") end
             for _, item in ipairs(list) do
-                local v = scopes.value(f, item)
+                local v = scope_value(f, item)
                 if v == nil then return nil, nil, invalid("scope filter " .. name .. " takes " .. f.type .. " values") end
                 args[#args + 1] = v
             end
@@ -122,10 +132,10 @@ local function restrict(base: sql.SelectBuilder, range: Range): sql.SelectBuilde
     return base:where(condition.sql, table.unpack(condition.args))
 end
 
--- items builds the page query of q over t for reader r. returning names the
+-- plan builds the page query of q over t for reader r. returning names the
 -- system columns to select besides product_id and sku. q.count, when
 -- set, is the cap of the count the plan also carries.
-function M.items(r: types.Reader, t: persist_types.Table, dialect: string, q: types.ItemQuery, resolve: types.Resolver,
+function M.plan(r: types.Reader, t: persist_types.Table, dialect: string, q: types.ItemQuery, resolve: types.Resolver,
     admitted: { types.AdmittedScope }, conditions: { persist_types.Condition }, returning: { string }): (Plan?, error?)
     local names = t.names
     local selected: { string } = { "i.product_id AS product_id" }
@@ -317,7 +327,7 @@ function M.rows(db: persist_types.Executor, plan: Plan, limit: integer): ({ pers
             local size = remaining and math.tointeger(math.min(remaining, batch)) or nil
             local page = plan.page(range, size, wanted - #hits)
             local rows, err = db:query(page.statement, page.args)
-            if err then return nil, nil, err end
+            if err then return nil, nil, failure.coded(err, "internal") end
             if not rows then return nil, nil, errors.new({ details = { code = "internal" }, kind = errors.INTERNAL, message = "query returned no rows" }) end
             if not size then
                 for _, row in ipairs(rows) do hits[#hits + 1] = row end
@@ -347,11 +357,63 @@ end
 -- cap, or past a bounded scan, it answers what it counted with estimated set.
 function M.total(db: persist_types.Executor, count: Count): (integer?, boolean?, error?)
     local rows, err = db:query(count.statement, count.args)
-    if err then return nil, nil, err end
+    if err then return nil, nil, failure.coded(err, "internal") end
     local n = rows and rows[1] and narrow.int(rows[1].n)
     if not n then return nil, nil, errors.new({ details = { code = "internal" }, kind = errors.INTERNAL, message = "count returned no number" }) end
     if n > count.cap then return count.cap, true, nil end
     return n, narrow.int(rows[1].beyond) == 1, nil
+end
+
+-- ItemFilter narrows an item query by system columns and hierarchy.
+type ItemFilter = { family: string?, status: string?, root_id: string?, parent_id: string? }
+M.ItemFilter = ItemFilter
+
+-- conditions are the query clauses of a filter.
+function M.conditions(catalog_id: string, f: ItemFilter): { persist_types.Condition }
+    local out: { persist_types.Condition } = {}
+    if f.family then out[#out + 1] = { sql = "i.family = ?", args = { f.family } } end
+    if f.status then out[#out + 1] = { sql = "i.status = ?", args = { f.status } } end
+    if f.root_id then out[#out + 1] = { sql = "i.root_id = ?", args = { f.root_id } } end
+    if f.parent_id then
+        out[#out + 1] = { sql = "(SELECT parent_id FROM kickside_pim_product WHERE catalog_id = ? AND product_id = i.product_id) = ?",
+            args = { catalog_id, f.parent_id } }
+    end
+    return out
+end
+
+-- ready_condition is the clause on a readiness flag column.
+function M.ready_condition(column: string, ready: boolean): persist_types.Condition
+    return { sql = "i." .. column .. " = ?", args = { ready and 1 or 0 } }
+end
+
+-- items runs a compiled item query under its scan bound, and its count. A query reaching scope tables
+-- depends on them, so their failure is an outage of the scope.
+function M.items(tx: persist_types.Executor, dialect: string, plan: Plan, limit: integer): ({ persist_types.Row }?, integer?, boolean?, types.Cursor?, error?)
+    for _, name in ipairs(plan.tables) do
+        local present, terr = layout.table_exists(tx, dialect, name)
+        if terr then return nil, nil, nil, nil, terr end
+        if not present then return nil, nil, nil, nil, errors.new({ kind = errors.INVALID,
+            message = "scope table " .. name .. " does not exist", details = { code = "database_unavailable" } }) end
+    end
+    local function failed(what: string, err: error): ({ persist_types.Row }?, integer?, boolean?, types.Cursor?, error?)
+        if #plan.tables > 0 then return nil, nil, nil, nil, errors.wrap(err, "scoped " .. what .. " failed") end
+        return nil, nil, nil, nil, errors.wrap(err, "item " .. what .. " failed")
+    end
+    local rows, stopped, err = M.rows(tx, plan, limit)
+    if err or not rows then return failed("query", err or errors.new({ details = { code = "internal" }, kind = errors.INTERNAL, message = "item query returned no rows" })) end
+    if not plan.count then return rows, nil, nil, stopped, nil end
+    local total, estimated, cerr = M.total(tx, plan.count :: Count)
+    if cerr then return failed("count", cerr) end
+    return rows, total, estimated, stopped, nil
+end
+
+-- published_condition is the query clause for items published on a channel.
+function M.published_condition(catalog_id: string, channel: string?): persist_types.Condition
+    local sql = "EXISTS (SELECT 1 FROM kickside_pim_publication pub WHERE pub.catalog_id = ?"
+        .. " AND pub.product_id = i.product_id AND pub.state = 'published'"
+    local args: { unknown } = { catalog_id }
+    if channel then sql = sql .. " AND pub.channel = ?"; args[#args + 1] = channel end
+    return { sql = sql .. ")", args = args }
 end
 
 return M

@@ -3,7 +3,7 @@
 -- holds a value, a different value and no value.
 local sql = require("sql")
 local layout = require("layout")
-local select = require("select")
+local index_query = require("index_query")
 local values = require("values")
 local types = require("types")
 local persist_types = require("persist_types")
@@ -85,9 +85,9 @@ end
 -- run_as answers where for a reader with the given actor.
 function M.run_as(h: sql.DB, t: persist_types.Table, where: Map, actor: string?): (string?, error?)
     local reader: types.Reader = { catalog_id = CATALOG, actor = actor, allows = M.READER.allows }
-    local plan, err = select.items(reader, t, h:type(), { where = where }, resolve, {}, {}, { "status" })
+    local plan, err = index_query.plan(reader, t, h:type(), { where = where }, resolve, {}, {}, { "status" })
     if err or not plan then return nil, err end
-    local rows, _, qerr = select.rows(h, plan, 50)
+    local rows, _, qerr = index_query.rows(h, plan, 50)
     if qerr or not rows then return nil, qerr end
     local out: { string } = {}
     for i, r in ipairs(rows) do out[i] = tostring(r.product_id) end

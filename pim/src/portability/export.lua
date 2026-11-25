@@ -11,8 +11,9 @@ local json = require("json")
 local consts = require("consts")
 local database = require("database")
 local codec = require("codec")
-local store = require("store")
-local read_model = require("read_model")
+local catalog_repo = require("catalog_repo")
+local product_repo = require("product_repo")
+local term_repo = require("term_repo")
 local narrow = require("narrow")
 local resolve = require("resolve")
 local pio = require("portable_io")
@@ -64,7 +65,7 @@ function M.handler(args: types.PortableArgs): types.PortableResult
     local storage, ferr = fs.get(args.storage_id)
     if ferr or not storage then return fail(errors.wrap(ferr, "storage")) end
     local result, _, snapshot_err = database.with_snapshot(catalog_id, function(db: persist_types.Executor, catalog: types.Catalog, _dialect: string): (types.PortableResult?, error?)
-    local declaration, derr = store.declaration(db, catalog_id, catalog.generation)
+    local declaration, derr = catalog_repo.declaration(db, catalog_id, catalog.generation)
     if derr then return nil, errors.wrap(derr, "declaration") end
     if not declaration then return nil, failure.corrupt("catalog generation is missing") end
     local files: { string } = { "data/schema.json", "data/terms.jsonl", "data/plugin-configs.json" }
@@ -93,7 +94,7 @@ function M.handler(args: types.PortableArgs): types.PortableResult
             local stack:{{parent:string?,after:string}}={{after=""}}
             while #stack>0 do
                 local frame=stack[#stack]
-                local row,rerr=read_model.term_sibling(db,catalog_id,vocabulary,frame.parent,frame.after)
+                local row,rerr=term_repo.sibling(db,catalog_id,vocabulary,frame.parent,frame.after)
                 if rerr then return rerr end
                 if not row then table.remove(stack) else
                     local decoded,derr2=codec.decode_row(row,{vocabulary="text",code="text",labels="json",retired="int"})
@@ -132,7 +133,7 @@ function M.handler(args: types.PortableArgs): types.PortableResult
     end
     local after_level, after_id = -1, ""
     while true do
-        local page, qerr = read_model.export_page(db, catalog_id, after_level, after_id, CHUNK)
+        local page, qerr = product_repo.export_page(db, catalog_id, after_level, after_id, CHUNK)
         if qerr then return nil, qerr end
         if not page or #page == 0 then break end
         for _, raw in ipairs(page) do

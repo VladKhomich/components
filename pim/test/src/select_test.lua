@@ -6,7 +6,7 @@
 local test = require("test")
 local sql = require("sql")
 local layout = require("layout")
-local select = require("select")
+local index_query = require("index_query")
 local scopes = require("scopes")
 local types = require("types")
 local persist_types = require("persist_types")
@@ -85,11 +85,11 @@ end
 
 local function run(h: sql.DB, t: persist_types.Table, q: types.ItemQuery, opts: Map?): ({ string }?, types.Cursor?, error?)
     local o: Map = opts or {}
-    local plan, err = select.items(reader(o.level :: string? or "read"), t, h:type(), q, resolve,
+    local plan, err = index_query.plan(reader(o.level :: string? or "read"), t, h:type(), q, resolve,
         (o.admitted :: { types.AdmittedScope }?) or {}, (o.conditions :: { persist_types.Condition }?) or {}, { "status" })
     if err or not plan then return nil, nil, err end
     local limit: integer = (o.limit :: integer?) or 50
-    local rows, _, qerr = select.rows(h, plan, limit)
+    local rows, _, qerr = index_query.rows(h, plan, limit)
     assert(rows, tostring(qerr))
     local out: { string } = {}
     for i = 1, math.min(#rows, limit) do out[i] = tostring(rows[i].product_id) end
@@ -377,8 +377,8 @@ local function define()
         test.it("selects the sku and named system columns", function()
             local h = db()
             local t = fixture(h)
-            local plan = assert(select.items(reader("read"), t, h:type(), {}, resolve, {}, {}, { "status", "version" }))
-            local rows = assert((select.rows(h, plan, 1)))
+            local plan = assert(index_query.plan(reader("read"), t, h:type(), {}, resolve, {}, {}, { "status", "version" }))
+            local rows = assert((index_query.rows(h, plan, 1)))
             test.eq(rows[1].sku, "C-1")
             test.eq(rows[1].status, "active")
             test.eq(narrow.int(rows[1].version), 1)
@@ -401,9 +401,9 @@ local function define()
             exec(h, "DROP TABLE IF EXISTS rt_stock")
             exec(h, "CREATE TABLE rt_stock (catalog_id TEXT NOT NULL, product_id TEXT NOT NULL, available INTEGER NOT NULL)")
             local admitted = assert(scopes.admit(reader("read"), { { id = "app:probe_stock", where = {} } }))
-            local plan = assert(select.items(reader("read"), t, h:type(), {}, resolve, admitted, {}, {}))
+            local plan = assert(index_query.plan(reader("read"), t, h:type(), {}, resolve, admitted, {}, {}))
             test.eq(plan.tables[1], "rt_stock")
-            local bare = assert(select.items(reader("read"), t, h:type(), {}, resolve, {}, {}, {}))
+            local bare = assert(index_query.plan(reader("read"), t, h:type(), {}, resolve, {}, {}, {}))
             test.eq(#bare.tables, 0)
             h:release()
         end)
@@ -416,13 +416,26 @@ local function define()
         end)
 
         test.it("reads scope values strictly by declared type", function()
-            local int: types.ScopeFilter = { column = "c", type = "integer", ops = {} }
-            local text: types.ScopeFilter = { column = "c", type = "text", ops = {} }
-            test.eq(scopes.value(int, 5), 5)
-            test.is_nil(scopes.value(int, 5.5))
-            test.is_nil(scopes.value(int, "5"))
-            test.eq(scopes.value(text, "x"), "x")
-            test.is_nil(scopes.value(text, 5))
+            local h = db()
+            local t = fixture(h)
+            local scope: types.Scope = { id = "probe", table = "rt_stock", catalog_column = "catalog_id",
+                product_column = "product_id", access = "read", filters = {
+                    available = { column = "available", type = "integer", ops = { eq = true } },
+                    label = { column = "label", type = "text", ops = { eq = true } },
+                } }
+            local function plan(field: string, value: unknown): (index_query.Plan?, error?)
+                return index_query.plan(reader("read"), t, h:type(), {}, resolve,
+                    { { scope = scope, where = { [field] = { eq = value } } } }, {}, {})
+            end
+            test.not_nil(plan("available", 5))
+            test.not_nil(plan("label", "x"))
+            for _, input in ipairs({ { field = "available", value = 5.5 }, { field = "available", value = "5" },
+                { field = "label", value = 5 } }) do
+                local query, err = plan(input.field, input.value)
+                test.is_nil(query)
+                test.eq(assert(err):kind(), errors.INVALID)
+            end
+            h:release()
         end)
     end)
 end

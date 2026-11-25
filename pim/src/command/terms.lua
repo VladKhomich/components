@@ -13,6 +13,7 @@ local clock = require("clock")
 local execution_identity = require("execution_identity")
 local resolve = require("resolve")
 local term_line = require("term_line")
+local term_repo = require("term_repo")
 local M = {}
 local EV = consts.EVENTS
 
@@ -22,10 +23,9 @@ function M.check_hierarchy_change(db: persist_types.Executor, catalog_id: string
     for code, vocabulary in pairs(effective) do
         local before = previous[code]
         if before and before.hierarchical and not vocabulary.hierarchical then
-            local rows, err = db:query([[SELECT 1 FROM kickside_pim_term
-                WHERE catalog_id = $1 AND vocabulary = $2 AND parent IS NOT NULL LIMIT 1]], { catalog_id, code })
-            if err then return errors.wrap(err, "vocabulary parent link check failed") end
-            if rows and #rows > 0 then
+            local present, err = term_repo.has_parented(db, catalog_id, code)
+            if err then return err end
+            if present then
                 return failure.invalid("vocabulary " .. code .. " still has term parent links",
                     { code = "vocabulary_parent_links_exist", vocabulary = code })
             end

@@ -1,7 +1,8 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
-local merge_rows = require("merge_rows")
+local derived_repo = require("derived_repo")
 local history = require("history")
-local store = require("store")
+local product_repo = require("product_repo")
+local catalog_repo = require("catalog_repo")
 local db = require("db")
 local fixture = require("fixture")
 local persist_types = require("persist_types")
@@ -27,6 +28,20 @@ local function define()
             end
         end)
         if configured == "" then return end
+
+        test.it("reports catalog existence before and after creation", function()
+            local created = fixture.catalog({ bare = true })
+            local absent, err = db.with_db(function(ex: persist_types.Executor): (boolean?, error?)
+                return catalog_repo.exists(ex, created.id .. "-missing")
+            end)
+            test.is_nil(err)
+            test.is_false(absent)
+            local present, present_err = db.with_db(function(ex: persist_types.Executor): (boolean?, error?)
+                return catalog_repo.exists(ex, created.id)
+            end)
+            test.is_nil(present_err)
+            test.is_true(present)
+        end)
 
         test.it("rolls back writes when a transaction callback returns an error", function()
             local catalog = fixture.catalog({ bare = true })
@@ -74,7 +89,7 @@ local function define()
         test.it("returns malformed persisted JSON as a native error", function()
             local db = { query = function() return { { product_id = "product", sku = "sku", family = "generic", root_id = "product",
                 level = 0, is_item = 1, version = 1, status = "active", state = "live", document = "{", source_seq = "{}" } }, nil end }
-            local value, err = store.product(db :: persist_types.Executor, "catalog", "product")
+            local value, err = product_repo.get(db :: persist_types.Executor, "catalog", "product")
             test.is_nil(value)
             test.not_nil(err)
             test.eq(err:kind(), errors.INTERNAL)
@@ -86,7 +101,7 @@ local function define()
                 local row = { product_id = "product", sku = "sku", family = "generic", root_id = "product",
                     level = 0, is_item = 1, version = 1, status = "active", state = "live", document = "{}", source_seq = "{}" }
                 row[field] = nil
-                local value, err = store.from_row(row :: persist_types.Row)
+                local value, err = product_repo.from_row(row :: persist_types.Row)
                 test.is_nil(value)
                 test.eq(err:kind(), errors.INTERNAL)
                 test.eq(err:details().code, "row_corrupt")
@@ -95,7 +110,7 @@ local function define()
         end)
         test.it("returns a malformed reference position as a native error", function()
             local db = { query = function() return { { product_id = "product", attribute_id = 1, ctx = "", path = "bad" } }, nil end }
-            local rows, err = merge_rows.references(db :: persist_types.Executor, "catalog", "term", "v:term", 1)
+            local rows, err = derived_repo.references(db :: persist_types.Executor, "catalog", "term", "v:term", 1)
             test.is_nil(rows)
             test.not_nil(err)
             test.eq(err:kind(), errors.INTERNAL)

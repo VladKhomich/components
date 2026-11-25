@@ -134,7 +134,6 @@ entries:
     source: file://projection_audit_fixture.lua
     imports:
       persist_types: kickside.pim.persist:types
-      store: kickside.pim.persist:store
       error_envelope: kickside.contract:error_envelope
   - name: projection_audit_materializer
     kind: library.lua
@@ -143,11 +142,10 @@ entries:
   - name: projection_audit_probe
     kind: library.lua
     source: file://projection_audit_probe.lua
-    modules: [json, sql]
+    modules: [sql]
     imports:
       database: app:projection_audit_fixture
       catalog_repo: kickside.pim.persist:catalog_repo
-      store: kickside.pim.persist:store
       materializer: app:projection_audit_materializer
       receipts: kickside.pim.persist:receipts
       release_jobs: kickside.pim.persist:release_jobs
@@ -206,6 +204,7 @@ entries:
     source: file://import_work_probe.lua
     modules: [json, hash, sql]
     imports:
+      product_repo: kickside.pim.persist:product_repo
       term_line: kickside.pim.domain:term_line
       input: kickside.pim.portability:input
       defaults: kickside.pim.read:settings
@@ -216,7 +215,6 @@ entries:
       database: kickside.pim.persist:db
       codec: kickside.pim.persist:codec
       catalog_repo: kickside.pim.persist:catalog_repo
-      store: kickside.pim.persist:store
       writer: kickside.pim.command:writer
       jobs: kickside.core.jobs:jobs
       execution_identity: kickside.execution:execution_identity
@@ -299,6 +297,7 @@ entries:
     source: file://r3_create.lua
     modules: [hash, security, json]
     imports:
+      catalog_repo: kickside.pim.persist:catalog_repo
       failure: kickside.pim.domain:failure
       component: kickside.component:component
       consts: kickside.pim.domain:consts

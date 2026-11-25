@@ -3,7 +3,7 @@
 -- catalog READ. Accepting plans the edits with the schema generation and
 -- product versions the proposal was based on, with the proposal as provenance.
 local failure = require("failure")
-local store = require("store")
+local product_repo = require("product_repo")
 local types = require("types")
 local persist_types = require("persist_types")
 
@@ -22,8 +22,8 @@ function M.capture(db: persist_types.Executor, catalog: types.Catalog, request: 
         local ref = item.product
         local p: types.Product?
         local err: error?
-        if ref.id then p, err = store.product(db, catalog.catalog_id, ref.id)
-        elseif ref.sku then p, err = store.product_by_sku(db, catalog.catalog_id, ref.sku) end
+        if ref.id then p, err = product_repo.get(db, catalog.catalog_id, ref.id)
+        elseif ref.sku then p, err = product_repo.by_sku(db, catalog.catalog_id, ref.sku) end
         if err then return nil, err end
         if not p or p.state ~= "live" then return nil, invalid("item " .. i .. ": product not found") end
         if item.expect_version ~= nil and item.expect_version ~= p.version then

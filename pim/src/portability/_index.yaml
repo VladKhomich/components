@@ -11,6 +11,9 @@ entries:
     method: handler
     modules: [fs, ctx, json]
     imports:
+      catalog_repo: kickside.pim.persist:catalog_repo
+      product_repo: kickside.pim.persist:product_repo
+      term_repo: kickside.pim.persist:term_repo
       term_line: kickside.pim.domain:term_line
       input: kickside.pim.portability:input
       error_envelope: kickside.contract:error_envelope
@@ -20,8 +23,6 @@ entries:
       consts: kickside.pim.domain:consts
       database: kickside.pim.persist:db
       codec: kickside.pim.persist:codec
-      store: kickside.pim.persist:store
-      read_model: kickside.pim.persist:read_model
       resolve: kickside.pim.domain:resolve
       portable_io: kickside.component.portability:portable_io
       types: kickside.pim:types
@@ -68,6 +69,7 @@ entries:
     source: file://import_work.lua
     modules: [fs, json, hash, sql]
     imports:
+      product_repo: kickside.pim.persist:product_repo
       term_line: kickside.pim.domain:term_line
       input: kickside.pim.portability:input
       defaults: kickside.pim.read:settings
@@ -77,7 +79,6 @@ entries:
       database: kickside.pim.persist:db
       codec: kickside.pim.persist:codec
       catalog_repo: kickside.pim.persist:catalog_repo
-      store: kickside.pim.persist:store
       writer: kickside.pim.command:writer
       jobs: kickside.core.jobs:jobs
       execution_identity: kickside.execution:execution_identity

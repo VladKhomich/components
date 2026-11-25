@@ -13,6 +13,7 @@ local json = require("json")
 local threads = require("threads")
 local writer = require("writer")
 local database = require("database")
+local catalog_repo = require("catalog_repo")
 local types = require("types")
 local persist_types = require("persist_types")
 local values = require("values")
@@ -59,9 +60,9 @@ local function existing(catalog_id: string, request: types.JsonObject): (boolean
         return nil, errors.new({kind=errors.CONFLICT,retryable=false,message="catalog id has no matching PIM creation provenance",details={code="idempotency_conflict"}})
     end
     return database.with_db(function(db: persist_types.Executor): (boolean?, error?)
-        local rows, err = db:query("SELECT catalog_id FROM kickside_pim_catalog WHERE catalog_id=$1", { catalog_id })
+        local present, err = catalog_repo.exists(db, catalog_id)
         if err then return nil, err end
-        if not rows or not rows[1] then return nil, failure.catalog_not_initialized() end
+        if not present then return nil, failure.catalog_not_initialized() end
         return true, nil
     end)
 end

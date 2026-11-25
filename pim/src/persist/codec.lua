@@ -41,4 +41,10 @@ function M.decode_row(row: Row, fields: { [string]: string }): (Row?, error?)
     return out, nil
 end
 
+function M.count(rows: { Row }?, err: error?, context: string): (integer?, error?)
+    if err then return nil, failure.coded(errors.wrap(err, context), "internal") end
+    if not rows or not rows[1] then return nil, failure.corrupt("count returned no row", "n") end
+    return need_int(rows[1], "n")
+end
+
 return M

@@ -6,7 +6,8 @@ local hash = require("hash")
 local release_repo = require("release_repo")
 local uuid = require("uuid")
 local consts = require("consts")
-local store = require("store")
+local product_repo = require("product_repo")
+local term_repo = require("term_repo")
 local release_jobs = require("release_jobs")
 local evaluate = require("evaluate")
 local checks = require("checks")
@@ -29,8 +30,8 @@ local function load(db: persist_types.Executor, catalog_id: string, ref: types.P
     if type(ref) ~= "table" then return nil, nil end
     local p: types.Product?
     local err: error?
-    if type(ref.id) == "string" then p, err = store.product(db, catalog_id, ref.id)
-    elseif type(ref.sku) == "string" then p, err = store.product_by_sku(db, catalog_id, ref.sku) end
+    if type(ref.id) == "string" then p, err = product_repo.get(db, catalog_id, ref.id)
+    elseif type(ref.sku) == "string" then p, err = product_repo.by_sku(db, catalog_id, ref.sku) end
     if err then return nil, err end
     if p and p.state ~= "live" then return nil, nil end
     return p, nil
@@ -41,7 +42,7 @@ local function terms(db: persist_types.Executor, catalog_id: string, refs: { [st
     for ref in pairs(refs) do
         local vocabulary, code = ref:match("^([^:]+):(.+)$")
         if vocabulary and code then
-            local t, err = store.term(db, catalog_id, vocabulary, code)
+            local t, err = term_repo.get(db, catalog_id, vocabulary, code)
             if err then return nil, err end
             if t then out[ref] = t.labels end
         end
@@ -139,7 +140,7 @@ function M.release(db: persist_types.Executor, catalog: types.Catalog, request: 
             outcome = { outcome = "queued", product_id = p.product_id, version = p.version,
                 request_id = reference.request_id, job_id = reference.job_id }
         else
-            local lineage, lerr = store.lineage(db, catalog.catalog_id, p)
+            local lineage, lerr = product_repo.lineage(db, catalog.catalog_id, p)
             if lerr or not lineage then return nil, lerr end
             local view_wide = evaluate.checks(compiled, p, lineage, checks.run, "release")
             local ready: { string } = {}

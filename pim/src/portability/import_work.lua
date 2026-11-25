@@ -3,7 +3,7 @@
 local database = require("database")
 local codec = require("codec")
 local catalog_repo = require("catalog_repo")
-local store=require("store")
+local product_repo = require("product_repo")
 local writer=require("writer")
 local jobs=require("jobs")
 local execution_identity=require("execution_identity")
@@ -62,7 +62,7 @@ function M.start(catalog_id:string,storage_id:string,path:string,declaration:typ
             if prior.request_id~=request_id then return nil,invalid("catalog already has another import","import_conflict") end
             return prior,nil
         end
-        local populated,qerr=store.populated(tx,catalog_id)
+        local populated,qerr=product_repo.populated(tx,catalog_id)
         if qerr then return nil,qerr end
         if populated then return nil,invalid("a new import needs an empty catalog","import_conflict") end
         local job,jerr=jobs.enqueue_tx(tx :: sql.Transaction,dialect,{namespace="pim",scope="import",key=request_id,max_attempts=5,

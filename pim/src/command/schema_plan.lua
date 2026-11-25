@@ -1,7 +1,9 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local consts = require("consts")
 local failure = require("failure")
-local store = require("store")
+local catalog_repo = require("catalog_repo")
+local derived_repo = require("derived_repo")
+local product_repo = require("product_repo")
 local schema = require("schema")
 local declaration = require("declaration")
 local seams = require("seams")
@@ -59,7 +61,7 @@ local function plan_schema(db: persist_types.Executor, catalog: types.Catalog?, 
     local prev = catalog and catalog.compiled or nil
     local prev_declaration: types.Declaration? = nil
     if catalog then
-        local stored, derr = store.declaration(db, catalog_id, generation)
+        local stored, derr = catalog_repo.declaration(db, catalog_id, generation)
         if derr then return nil, derr end
         prev_declaration = stored
     end
@@ -120,7 +122,7 @@ local function plan_schema(db: persist_types.Executor, catalog: types.Catalog?, 
     end
     local usage: { [integer]: types.AttributeUsage } = {}
     if catalog then
-        local used, uerr = store.usage(db, catalog_id)
+        local used, uerr = derived_repo.usage(db, catalog_id)
         if uerr or not used then return nil, uerr end
         usage = used
     end
@@ -131,7 +133,7 @@ local function plan_schema(db: persist_types.Executor, catalog: types.Catalog?, 
     if populated and prev then
         for code in pairs(prev.families) do
             if changes_of.family_needs_occupancy(prev, compiled, code, product_usage) then
-                local occupied, ferr = store.family_occupied(db, catalog_id, code)
+                local occupied, ferr = product_repo.family_occupied(db, catalog_id, code)
                 if ferr then return nil, ferr end
                 family_occupied[code] = occupied
             end

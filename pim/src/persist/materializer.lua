@@ -13,7 +13,9 @@ local history = require("history")
 local driver = require("driver")
 local codec = require("codec")
 local catalog_repo = require("catalog_repo")
-local store = require("store")
+local product_repo = require("product_repo")
+local term_repo = require("term_repo")
+local derived_repo = require("derived_repo")
 local narrow = require("narrow")
 local types = require("types")
 local persist_types = require("persist_types")
@@ -65,24 +67,14 @@ local function mark(batch: Batch, product_id: string)
     end
 end
 
--- descendants_column names the product column that holds a model's descendants.
-local function descendants_column(product: types.Product): string
-    return product.level == 0 and "root_id" or "parent_id"
-end
-
 local function mark_affected(tx: persist_types.Executor, catalog_id: string, product: types.Product, batch: Batch): error?
     if product.is_item == 1 then
         mark(batch, product.product_id)
         return nil
     end
-    local rows, err = tx:query("SELECT product_id FROM kickside_pim_product WHERE catalog_id = $1 AND "
-        .. descendants_column(product) .. " = $2 AND is_item = 1", { catalog_id, product.product_id })
-    if err then return err end
-    for _, r in ipairs(rows or {}) do
-        local id, derr = codec.need(r, "product_id")
-        if derr or not id then return derr end
-        mark(batch, id)
-    end
+    local ids, err = product_repo.descendant_items(tx, catalog_id, product)
+    if err or not ids then return err end
+    for _, id in ipairs(ids) do mark(batch, id) end
     return nil
 end
 
@@ -136,8 +128,7 @@ local function schedule_rebuild(tx: sql.Transaction, dialect: string, catalog_id
     if jerr then return nil, jerr end
     local job_id = job and narrow.text(job.id)
     if not job_id then return nil, errors.new({ details = { code = "internal" }, kind = errors.INTERNAL, message = "rebuild enqueue returned no job id" }) end
-    local err = exec(tx, "UPDATE kickside_pim_catalog SET rebuild_after = $1, rebuild_seq = $2, rebuild_job = $3, pending_columns = $4 WHERE catalog_id = $5",
-        { "", seq, job_id, values.canonical(pending), catalog_id })
+    local _, err = catalog_repo.schedule_rebuild(tx, catalog_id, seq, job_id, pending)
     if err then return nil, err end
     return job_id, nil
 end
@@ -147,22 +138,23 @@ local function apply_schema(tx: sql.Transaction, dialect: string, catalog: types
     local body = event.body
     local compiled: types.Compiled = body.compiled
     local stamp = clock.now()
-    local encoded = json.encode(compiled)
+    local encoded, encode_err = json.encode(compiled)
+    if encode_err then return nil, nil, failure.coded(encode_err, "internal") end
+    if not encoded then return nil, nil, failure.corrupt("compiled schema did not encode") end
+    local _: boolean?
     local err: error?
     local job: string? = nil
     if not catalog then
         local names = layout.names(catalog_id)
         err = layout.create(tx, dialect, layout.of(names.base, compiled.layout))
         if err then return nil, nil, err end
-        err = exec(tx, [[INSERT INTO kickside_pim_catalog (catalog_id, generation, compiled, digest, layout_digest, item_table,
-            applied_seq, product_count, item_count, trashed_count, tombstone_floor_seq, created_at, updated_at)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)]],
-            { catalog_id, body.generation, encoded, compiled.digest, compiled.layout_digest, names.base, event.seq, 0, 0, 0, 0, stamp, stamp })
+        _, err = catalog_repo.insert(tx, { catalog_id = catalog_id, generation = body.generation, compiled = encoded,
+            digest = compiled.digest, layout_digest = compiled.layout_digest, item_table = names.base, seq = event.seq, at = stamp })
     else
         local prev = catalog.compiled
         local populated = false
         if prev.digest ~= compiled.digest then
-            local present, perr = store.populated(tx, catalog_id)
+            local present, perr = product_repo.populated(tx, catalog_id)
             if perr then return nil, nil, perr end
             populated = present == true
         end
@@ -179,9 +171,8 @@ local function apply_schema(tx: sql.Transaction, dialect: string, catalog: types
                 if other and not layout.same(other.layout, compiled.layout) then other.retired_after = other.retired_after or "" end
             end
         end
-        err = exec(tx, [[UPDATE kickside_pim_catalog SET generation = $1, compiled = $2, digest = $3, layout_digest = $4,
-            rebuild_storage = $5, updated_at = $6 WHERE catalog_id = $7]],
-            { body.generation, encoded, compiled.digest, compiled.layout_digest, storage and json.encode(storage) or sql.NULL, stamp, catalog_id })
+        _, err = catalog_repo.update_generation(tx, catalog_id, { generation = body.generation, compiled = encoded,
+            digest = compiled.digest, layout_digest = compiled.layout_digest, at = stamp }, storage)
         if not err and prev.digest ~= compiled.digest and (populated or storage) then
             local previous, current = sections.readiness(prev), sections.readiness(compiled)
             local changed: { [string]: boolean } = {}
@@ -193,12 +184,11 @@ local function apply_schema(tx: sql.Transaction, dialect: string, catalog: types
         end
     end
     if err then return nil, nil, err end
-    err = exec(tx, [[INSERT INTO kickside_pim_generation (catalog_id, generation, declaration, compiled, digest, class, actor, applied_seq,
-        applied_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)]],
-        { catalog_id, body.generation, json.encode(body.declaration), encoded, compiled.digest, body.class, tostring(body.actor or ""),
-            event.seq, stamp })
+    _, err = catalog_repo.insert_generation(tx, { catalog_id = catalog_id, generation = body.generation,
+        declaration = body.declaration, compiled = encoded, digest = compiled.digest, class = body.class,
+        actor = body.actor or "", seq = event.seq, at = stamp })
     if err then return nil, nil, err end
-    local completed = schema_cleanup.complete(tx, catalog_id)
+    local _, completed = catalog_repo.schema_work_done(tx, catalog_id)
     if completed then return nil, nil, completed end
     local desired: { [string]: types.PluginIntent } = catalog and catalog.plugin_state or {}
     for id, state in pairs(desired) do
@@ -215,7 +205,7 @@ local function apply_schema(tx: sql.Transaction, dialect: string, catalog: types
                 config = (body.plugin_configs or {})[id] or {}, lifecycle = { state = "pending" } }
         end
     end
-    local _, derr = tx:execute("UPDATE kickside_pim_catalog SET plugin_state = $1 WHERE catalog_id = $2", { values.canonical(desired), catalog_id })
+    local _, derr = catalog_repo.set_plugin_state(tx, catalog_id, desired)
     if derr then return nil, nil, derr end
     local refreshed, rerr = catalog_repo.get(tx, catalog_id)
     return refreshed, job, rerr
@@ -226,7 +216,8 @@ local function flush_products(tx: persist_types.Executor, catalog_id: string, ba
     local rows: { types.Product } = {}
     for _, product in pairs(batch.product_writes) do rows[#rows + 1] = product end
     batch.product_writes = {}
-    return store.write_products(tx, catalog_id, rows, batch.product_inserts)
+    local _, err = product_repo.write(tx, catalog_id, rows, batch.product_inserts)
+    return err
 end
 
 -- Read consecutive edits together. Structural events use the live fold cache
@@ -247,7 +238,7 @@ local function prefetch_edits(tx: persist_types.Executor, catalog_id: string, ba
             seen[id] = true
         end
     end
-    local products, err = store.products(tx, catalog_id, ids)
+    local products, err = product_repo.many(tx, catalog_id, ids)
     if err or not products then return err end
     for _, product in ipairs(products) do batch.prefetched[product.product_id] = product end
     return nil
@@ -259,12 +250,13 @@ local function apply_product(tx: sql.Transaction, catalog: types.Catalog, event:
     local compiled = catalog.compiled
     local seq = event.seq
     local product: types.Product?
+    local _: boolean?
     local err: error?
     if event.kind == "created" then
         local created = event.body
         local root_id = created.product_id
         if body.parent_id then
-            local parent, perr = store.load(tx, catalog_id, batch.cache, body.parent_id :: string)
+            local parent, perr = product_repo.load(tx, catalog_id, batch.cache, body.parent_id :: string)
             if perr then return perr end
             if not parent then return failure.corrupt("created product names a missing parent") end
             root_id = parent.root_id
@@ -278,7 +270,7 @@ local function apply_product(tx: sql.Transaction, catalog: types.Catalog, event:
             product = batch.prefetched[body.product_id]
             batch.prefetched[body.product_id] = nil
         end
-        if not product then product, err = store.load(tx, catalog_id, batch.cache, body.product_id) end
+        if not product then product, err = product_repo.load(tx, catalog_id, batch.cache, body.product_id) end
         if err then return err end
         if not product then return failure.corrupt("event names a missing product") end
     end
@@ -317,9 +309,9 @@ local function apply_product(tx: sql.Transaction, catalog: types.Catalog, event:
         batch.product_inserts = insert
         batch.product_writes[p.product_id] = p
     elseif insert then
-        err = store.write_products(tx, catalog_id, { p }, true)
+        _, err = product_repo.write(tx, catalog_id, { p }, true)
     else
-        err = store.save_product(tx, catalog_id, p)
+        _, err = product_repo.save(tx, catalog_id, p)
     end
     if err then return err end
     batch.cache[p.product_id] = p
@@ -333,8 +325,7 @@ local function apply_product(tx: sql.Transaction, catalog: types.Catalog, event:
     count(batch, p, state_before, p.state)
     if p.is_item == 0 and #(body.patch or {}) > 0 then
         -- A model's values resolve into every descendant, so their views change too.
-        err = exec(tx, "UPDATE kickside_pim_product SET updated_seq = $1 WHERE catalog_id = $2 AND "
-            .. descendants_column(p) .. " = $3 AND product_id <> $4 AND state <> 'purged'", { seq, catalog_id, p.product_id, p.product_id })
+        _, err = product_repo.touch_descendants(tx, catalog_id, p, seq)
         if err then return err end
         batch.prefetched = {}
     end
@@ -353,9 +344,8 @@ local function apply_release(tx: sql.Transaction, catalog: types.Catalog, event:
         err = asset_rows.release(tx, catalog_id, b.release_id, b.snapshot.links)
         if err then return err end
     end
-    err = exec(tx, "UPDATE kickside_pim_product SET release_id = $1 WHERE catalog_id = $2 AND product_id = $3",
-        { b.release_id, catalog_id, b.product_id })
-    if err then return err end
+    local _, product_err = product_repo.set_release(tx, catalog_id, b.product_id, b.release_id)
+    if product_err then return product_err end
     for _, id in ipairs(b.channels or {}) do
         err = publish(tx, catalog_id, id, b.product_id, b.release_id, "published", event.seq)
         if err then return err end
@@ -366,12 +356,7 @@ end
 -- apply_term stores the term, merge intent and job together in the fold transaction.
 local function apply_term(tx: sql.Transaction, dialect: string, catalog_id: string, event: types.TermEvent,trace: types.TraceContext?): (string?, error?)
     local b = event.body
-    local err = exec(tx, "DELETE FROM kickside_pim_term WHERE catalog_id = $1 AND vocabulary = $2 AND code = $3",
-        { catalog_id, b.vocabulary, b.code })
-    if err then return nil, err end
-    err = exec(tx, [[INSERT INTO kickside_pim_term (catalog_id, vocabulary, code, parent, labels, retired, updated_seq,retired_at)
-        VALUES ($1, $2, $3, $4, $5, $6, $7,$8)]], { catalog_id, b.vocabulary, b.code, b.parent or sql.NULL,
-        json.encode(b.labels or {}), b.retired and 1 or 0, event.seq,b.retired and b.at or sql.NULL })
+    local _, err = term_repo.replace(tx, catalog_id, b, event.seq)
     if err then return nil, err end
     local pending = b.merge
     if not pending then return nil, nil end
@@ -525,7 +510,7 @@ function M.fold(tx: sql.Transaction, dialect: string, catalog_id: string, events
                     if cerr or not cleaned then return cerr end
                     batch.rows = batch.rows + cleaned.rows
                     if cleaned.more then
-                        local perr = schema_cleanup.pending(tx, catalog_id, event.seq)
+                        local _, perr = catalog_repo.schema_work_pending(tx, catalog_id, event.seq)
                         if perr then return perr end
                         pending = true
                         return nil
@@ -545,10 +530,9 @@ function M.fold(tx: sql.Transaction, dialect: string, catalog_id: string, events
                 job, herr = apply_term(tx, dialect, catalog_id, event,step.trace_context)
                 if job then result.jobs[#result.jobs + 1] = job end
                 if not herr then
-                    local refs, rerr = tx:query("SELECT 1 FROM kickside_pim_ref WHERE catalog_id=$1 AND kind='term' AND target=$2 LIMIT 1",
-                        { catalog_id, event.body.vocabulary .. ":" .. event.body.code })
+                    local refs, rerr = derived_repo.has_term_refs(tx, catalog_id, event.body.vocabulary .. ":" .. event.body.code)
                     if rerr then return rerr end
-                    if #(refs or {}) > 0 then
+                    if refs then
                         local rebuild, berr = schedule_rebuild(tx, dialect, catalog_id, event.seq, catalog.pending_columns)
                         if berr then return berr end
                         result.rebuild_job = rebuild
@@ -575,17 +559,16 @@ function M.fold(tx: sql.Transaction, dialect: string, catalog_id: string, events
     local active: { [integer]: boolean } = {}
     for _, attr in pairs(current.compiled.attributes) do active[attr.id] = true end
     for id in pairs(batch.usage) do if not active[id] then batch.usage[id] = nil end end
-    err = derived.flush_derived(tx, catalog_id, current.compiled, batch)
-    if not err then err = derived.flush_usage(tx, catalog_id, batch.usage) end
+    local _: boolean?
+    _, err = derived_repo.flush(tx, catalog_id, current.compiled, batch)
+    if not err then _, err = derived_repo.flush_usage(tx, catalog_id, batch.usage) end
     if not err then
         err = history.write(tx, batch.history)
     end
     if not err then err = item_index.recompute(tx, dialect, current, batch.ids, batch.cache) end
     if err then return nil, err end
     if result.last_seq > current.applied_seq then
-        err = exec(tx, [[UPDATE kickside_pim_catalog SET applied_seq = $1, product_count = product_count + $2,
-            item_count = item_count + $3, trashed_count = trashed_count + $4 WHERE catalog_id = $5]],
-            { result.last_seq, batch.products, batch.items, batch.trashed, catalog_id })
+        _, err = catalog_repo.advance_applied(tx, catalog_id, result.last_seq, batch)
         if err then return nil, err end
     end
     for _, entry in ipairs(fold_receipts) do

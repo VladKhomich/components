@@ -1,15 +1,11 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
-local failure=require("failure")
--- Term merge persistence: the pending merge row a job finishes, and the term
--- references a merge rewrites, read from the projection's reference rows.
+-- Pending term merges and their completion.
 local sql = require("sql")
 local narrow = require("narrow")
 local values = require("values")
 local codec = require("codec")
-local store = require("store")
 local types = require("types")
 local persist_types = require("persist_types")
-local references = require("references")
 
 local M = {}
 
@@ -44,48 +40,6 @@ function M.delete(db: persist_types.Executor, catalog_id: string, vocabulary: st
         { catalog_id, vocabulary, from })
     if err then return errors.wrap(err, "merge row delete failed") end
     return nil
-end
-
-local function holder_page(params: persist_types.SqlParams, limit: integer, pending: { [string]: types.Product }?): (string, string)
-    -- The fold only retains references for live products.
-    local extra = store.exclusions(params, pending, "product_id")
-    params[#params + 1] = limit
-    return [[SELECT DISTINCT product_id FROM kickside_pim_ref
-        WHERE catalog_id = $1 AND kind = $2 AND target = $3]] .. extra .. " ORDER BY product_id LIMIT $" .. #params, extra
-end
-
--- count_products counts live holders up to the caller's admission threshold.
-function M.count_products(db: persist_types.Executor, catalog_id: string, kind: string, target: string, limit: integer,
-    pending: { [string]: types.Product }?): (integer?, error?)
-    local params: persist_types.SqlParams = { catalog_id, kind, target }
-    local page = holder_page(params, limit, pending)
-    return store.count(db, "SELECT COUNT(*) AS n FROM (" .. page .. ") holders", params, "reference count failed")
-end
-
--- references lists where the first limit live products (by id) reference
--- target, every reference of each.
-function M.references(db: persist_types.Executor, catalog_id: string, kind: string, target: string, limit: integer,
-    pending: { [string]: types.Product }?): ({ persist_types.TermRefRow }?, error?)
-    local params: persist_types.SqlParams = { catalog_id, kind, target }
-    local page, extra = holder_page(params, limit, pending)
-    -- The last holder bounds the second seek without splitting its references.
-    local rows, err = db:query([[SELECT product_id, attribute_id, ctx, path FROM kickside_pim_ref
-        WHERE catalog_id = $1 AND kind = $2 AND target = $3
-        AND product_id <= (SELECT MAX(product_id) FROM (]] .. page .. ") holders)" .. extra
-        .. " ORDER BY product_id", params)
-    if err then return nil, errors.wrap(err, "reference read failed") end
-    local out: { persist_types.TermRefRow } = {}
-    for _, r in ipairs(rows or {}) do
-        local decoded, derr = codec.decode_row(r, { product_id = "text", attribute_id = "int", ctx = "text", path = "text" })
-        if derr or not decoded then return nil, derr end
-        r = decoded
-        if not references.valid_path(r.path :: string) then
-            return nil, failure.corrupt("PIM reference path is malformed","path")
-        end
-        out[#out + 1] = { product_id = (r.product_id :: string), attribute_id = (r.attribute_id :: integer),
-            ctx = (r.ctx :: string), path = r.path :: string }
-    end
-    return out, nil
 end
 
 

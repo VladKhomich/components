@@ -2,12 +2,13 @@
 local test = require("test")
 local database = require("database")
 local catalog_repo = require("catalog_repo")
-local read_model = require("read_model")
+local derived_repo = require("derived_repo")
+local index_query = require("index_query")
+local product_repo = require("product_repo")
 local history = require("history")
 local types = require("types")
 local persist_types = require("persist_types")
 local layout = require("layout")
-local select = require("select")
 local fixture = require("fixture")
 local consts = require("consts")
 local base64 = require("base64")
@@ -64,28 +65,41 @@ local function define()
         end)
 
         test.it("seeks directly within a tied sequence and respects the change ceiling", function()
-            local rows = assert((read_model.changed_products(measured, db:type(), CATALOG, 1, { seq = 1, product_id = "11500" }, nil, 5)))
+            local rows = assert((product_repo.changed(measured, db:type(), CATALOG, 1, { seq = 1, product_id = "11500" }, nil, 5)))
             test.eq(#rows, 5)
             test.eq(rows[1].product_id, "11501")
             test.eq(rows[5].product_id, "11505")
             test.not_nil(plan:find("kickside_pim_product_changes", 1, true), plan)
             test.not_nil(plan:gsub("%s", ""):find(pg and "ROW(updated_seq,product_id)>" or "(updated_seq,product_id)>", 1, true), plan)
-            local past = assert((read_model.changed_products(db, db:type(), CATALOG, 0, { seq = 0, product_id = "" }, nil, 5)))
+            local past = assert((product_repo.changed(db, db:type(), CATALOG, 0, { seq = 0, product_id = "" }, nil, 5)))
             test.eq(#past, 0)
         end)
 
+        test.it("visits each product once across consecutive pages with equal sequences", function()
+            local cursor: types.ChangesCursor = { seq = 1, product_id = "11995" }
+            for _, expected in ipairs({ { "11996", "11997" }, { "11998", "11999" }, { "12000" }, {} }) do
+                local rows, err = product_repo.changed(db, db:type(), CATALOG, 2, cursor, nil, 2)
+                assert(rows, tostring(err))
+                test.eq(#rows, #expected)
+                for i, row in ipairs(rows) do
+                    test.eq(row.product_id, expected[i])
+                    cursor = { seq = assert(math.tointeger(tonumber(row.updated_seq))), product_id = row.product_id :: string }
+                end
+            end
+        end)
+
         test.it("seeks sparse family pages and merges tied changes in cursor order", function()
-            local first, err = read_model.changed_products(measured, db:type(), CATALOG, 1, { seq = 0, product_id = "" },
+            local first, err = product_repo.changed(measured, db:type(), CATALOG, 1, { seq = 0, product_id = "" },
                 { "rare_b", "missing", "rare_a", "rare_a" }, 2)
             assert(first, tostring(err))
             test.eq(#first, 2)
             test.eq(first[1].product_id, "00011")
             test.eq(first[2].product_id, "00012")
-            local next_page = assert((read_model.changed_products(measured, db:type(), CATALOG, 1, { seq = 1, product_id = "00012" },
+            local next_page = assert((product_repo.changed(measured, db:type(), CATALOG, 1, { seq = 1, product_id = "00012" },
                 { "rare_b", "rare_a" }, 2)))
             test.eq(#next_page, 1)
             test.eq(next_page[1].product_id, "11001")
-            local empty = assert((read_model.changed_products(measured, db:type(), CATALOG, 1, { seq = 0, product_id = "" }, { "missing" }, 2)))
+            local empty = assert((product_repo.changed(measured, db:type(), CATALOG, 1, { seq = 0, product_id = "" }, { "missing" }, 2)))
             test.eq(#empty, 0)
             test.not_nil(plan:find("kickside_pim_product_family_changes", 1, true), plan)
             test.not_nil(plan:gsub("%s", ""):find("(family,updated_seq,product_id)>", 1, true), plan)
@@ -103,7 +117,7 @@ local function define()
         end)
 
         test.it("seeks a backlink page through the URI path tie", function()
-            local rows = assert((read_model.links(measured, db:type(), CATALOG, "term", "target",
+            local rows = assert((derived_repo.links(measured, db:type(), CATALOG, "term", "target",
                 { product_id = "11500", attribute_id = 7, ctx = "", path = "a" }, 5)))
             test.eq(#rows, 5)
             test.eq(rows[1].product_id, "11500")
@@ -128,12 +142,12 @@ local function define()
             assert(not err, tostring(err))
             assert(db:execute("ANALYZE " .. t.names.item, {}))
             local q: types.ItemQuery = { text = "!missing", sort = { field = "value", dir = "desc" }, after = { id = "11500", v = 1150 }, scan = 50, count = 10 }
-            local compiled = assert((select.items({ catalog_id = CATALOG, allows = function(): boolean return true end },
+            local compiled = assert((index_query.plan({ catalog_id = CATALOG, allows = function(): boolean return true end },
                 t, db:type(), q, function(): (types.Target?, error?)
                     return { column = "f1", kind = "number", set = false, shape = { form = "int", cardinality = "one", config = {} } }, nil
                 end, {}, {}, { "status" })))
             measured_plans = {}
-            local rows, edge, page_err = select.rows(measured, compiled, 5)
+            local rows, edge, page_err = index_query.rows(measured, compiled, 5)
             assert(rows and edge, tostring(page_err))
             test.eq(#rows, 0)
             test.eq(edge.id, "11450")
@@ -145,7 +159,7 @@ local function define()
                 test.is_nil(plans:find("Seq Scan on kickside_pim_product", 1, true), plans)
             end
             measured_plans = {}
-            local total, estimated = select.total(measured, compiled.count :: select.Count)
+            local total, estimated = index_query.total(measured, compiled.count :: index_query.Count)
             test.eq(total, 0)
             test.is_true(estimated)
             test.eq(#measured_plans, 1, "the count returns its lookahead in the same database walk")
@@ -206,19 +220,19 @@ local function define()
             test.eq(sorted.items[1].sku, "p440000")
             test.is_nil(sorted.after)
 
-            local function compile(q: types.ItemQuery): select.Plan
-                return assert((select.items({ catalog_id = h.id, allows = function(): boolean return true end },
+            local function compile(q: types.ItemQuery): index_query.Plan
+                return assert((index_query.plan({ catalog_id = h.id, allows = function(): boolean return true end },
                     t, db:type(), q, function(): (types.Target?, error?)
                         return { column = column, kind = "key", set = false, shape = { form = "text", cardinality = "one", config = {} } }, nil
-                    end, {}, read_model.item_conditions(h.id, { status = "active" }), {})))
+                    end, {}, index_query.conditions(h.id, { status = "active" }), {})))
             end
             local compiled = compile({ where = where, scan = consts.LIMITS.scan, count = consts.LIMITS.count })
             measured_plans = {}
             walked = 0
-            local rows = assert((select.rows(measured, compiled, 5)))
+            local rows = assert((index_query.rows(measured, compiled, 5)))
             test.eq(#rows, 1)
             test.eq(walked, 1, "only the matching index candidate is examined")
-            local total, estimated = select.total(measured, assert(compiled.count))
+            local total, estimated = index_query.total(measured, assert(compiled.count))
             test.eq(total, 1)
             test.is_false(estimated)
             for _, query_plan in ipairs(measured_plans) do
@@ -242,12 +256,12 @@ local function define()
                 sort = { field = "core.stage", dir = "asc" }, text = "!missing",
                 after = { id = "p100000", v = "queued" }, scan = 3, count = 5 })
             walked = 0
-            local rejected, edge = select.rows(measured, dense, 5)
+            local rejected, edge = index_query.rows(measured, dense, 5)
             test.eq(#assert(rejected), 0)
             test.eq(walked, 3)
             test.eq(assert(edge).id, "p100003")
             test.eq(assert(edge).v, "queued")
-            local bounded, truncated = select.total(measured, assert(dense.count))
+            local bounded, truncated = index_query.total(measured, assert(dense.count))
             test.eq(bounded, 0)
             test.is_true(truncated)
         end)

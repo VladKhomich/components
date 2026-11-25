@@ -6,7 +6,7 @@ local consts = require("consts")
 local evaluate = require("evaluate")
 local threads = require("threads")
 local reader = require("reader")
-local store = require("store")
+local product_repo = require("product_repo")
 local time = require("time")
 local types = require("types")
 local persist_types = require("persist_types")
@@ -38,7 +38,7 @@ local function complete(tx: persist_types.Executor, catalog: types.Catalog, prod
         if not known then return nil, access.invalid("unknown locale " .. locale) end
     end
     if product.is_item ~= 1 then return false, nil end
-    local lineage, err = store.lineage(tx, catalog.catalog_id, product)
+    local lineage, err = product_repo.lineage(tx, catalog.catalog_id, product)
     if err or not lineage then return nil, err end
     if target then
         local findings = evaluate.channel(compiled, product, lineage, target, {})

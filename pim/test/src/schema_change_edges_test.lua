@@ -3,7 +3,7 @@ local test = require("test")
 local fixture = require("fixture")
 local steps = require("steps")
 local database = require("database")
-local store = require("store")
+local term_repo = require("term_repo")
 
 type Map = { [string]: unknown }
 
@@ -53,7 +53,7 @@ local function define()
             local applied, err = h.call("apply_schema", { declaration = patch })
             if applied then
                 local db = assert(database.open())
-                local term, term_err = store.term(db, h.id, "labels", "blue")
+                local term, term_err = term_repo.get(db, h.id, "labels", "blue")
                 assert(db:release())
                 assert(not term_err, tostring(term_err))
                 local links = assert(h.call("list_links", { kind = "term", target = "labels:blue" }))

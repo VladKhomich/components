@@ -8,7 +8,7 @@ local item_state = require("item_state")
 local consts = require("consts")
 local schema = require("schema")
 local shape = require("shape")
-local store = require("store")
+local derived_repo = require("derived_repo")
 local values = require("values")
 local links = require("links")
 local type_functions = require("type_functions")
@@ -435,7 +435,7 @@ function M.build_patch(st: item_state.State, p: types.Product, item: types.Apply
                 local slot = id .. "|" .. key
                 local held = st.uniques[slot]
                 if held == nil and not st.released[slot] then
-                    local owner, err = store.unique_owner(st.db, st.catalog_id, attr.id, key)
+                    local owner, err = derived_repo.unique_owner(st.db, st.catalog_id, attr.id, key)
                     if err then return nil, nil, err end
                     held = owner
                 end

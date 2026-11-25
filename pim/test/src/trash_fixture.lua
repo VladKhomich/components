@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local fixture = require("fixture")
 local database = require("database")
-local store = require("store")
+local product_repo = require("product_repo")
 local funcs = require("funcs")
 local retention_rows = require("retention_rows")
 local types = require("types")
@@ -15,7 +15,7 @@ end
 
 local function restore(h: fixture.Handle, id: string): types.Outcome
     local db = assert(database.open())
-    local p = assert(store.product(db, h.id, id))
+    local p = assert(product_repo.get(db, h.id, id))
     db:release()
     local out, err = h.call("apply", { items = { { product = { id = id }, expect_version = p.version, restore = true } } })
     assert(not err, tostring(err))
@@ -31,7 +31,7 @@ end
 
 local function product(h: fixture.Handle, id: string): types.Product?
     local db = assert(database.open())
-    local p, err = store.product(db, h.id, id)
+    local p, err = product_repo.get(db, h.id, id)
     db:release()
     assert(not err, tostring(err))
     return p

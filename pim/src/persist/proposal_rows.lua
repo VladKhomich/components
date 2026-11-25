@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- Proposal rows: stored commands and their decisions.
 local codec = require("codec")
-local store = require("store")
 local narrow = require("narrow")
 local values = require("values")
 local sql = require("sql")
@@ -13,9 +12,10 @@ local M = {}
 
 -- count stops at the quota. The catalog prefix of the primary key bounds this read.
 function M.count(db: persist_types.Executor, catalog_id: string, limit: integer): (integer?, error?)
-    return store.count(db, [[SELECT COUNT(*) AS n FROM
+    local rows, err = db:query([[SELECT COUNT(*) AS n FROM
         (SELECT 1 FROM kickside_pim_proposal WHERE catalog_id = $1 LIMIT $2) proposals]],
-        { catalog_id, limit }, "proposal quota")
+        { catalog_id, limit })
+    return codec.count(rows, err, "proposal quota")
 end
 
 function M.submit(db: persist_types.Executor, catalog_id: string, body: types.ProposalSubmittedBody): error?

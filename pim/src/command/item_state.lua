@@ -2,13 +2,14 @@
 local failure=require("failure")
 -- Command state: each item sees the catalog as the items before it left it. It
 -- holds the products, keys, axis slots and terms the command has touched.
-local store = require("store")
+local derived_repo = require("derived_repo")
+local product_repo = require("product_repo")
+local term_repo = require("term_repo")
 local consts = require("consts")
 local values = require("values")
 local types = require("types")
 local persist_types = require("persist_types")
 local derived = require("derived")
-local merge_rows = require("merge_rows")
 
 local M = {}
 
@@ -62,7 +63,7 @@ end
 
 function M.load(st: State, product_id: string): (types.Product?, error?)
     if st.products[product_id] then return st.products[product_id], nil end
-    local p, err = store.product(st.db, st.catalog_id, product_id)
+    local p, err = product_repo.get(st.db, st.catalog_id, product_id)
     if err or not p then return nil, err end
     st.products[product_id] = p
     return p, nil
@@ -92,7 +93,7 @@ function M.read_skus(st: State, skus: { string }): error?
         end
     end
     if #wanted == 0 then return nil end
-    local found, err = store.products_by_sku(st.db, st.catalog_id, wanted)
+    local found, err = product_repo.many_by_sku(st.db, st.catalog_id, wanted)
     if err or not found then return err end
     for _, p in ipairs(found) do
         if not st.products[p.product_id] then st.products[p.product_id] = p end
@@ -136,7 +137,7 @@ function M.read_terms(st: State, refs: { types.TermRef }): error?
         end
     end
     if #wanted == 0 then return nil end
-    local found, err = store.read_terms(st.db, st.catalog_id, wanted)
+    local found, err = term_repo.read(st.db, st.catalog_id, wanted)
     if err or not found then return err end
     for _, ref in ipairs(wanted) do st.stored_terms[ref.vocabulary .. ":" .. ref.code] = false end
     for _, term in ipairs(found) do
@@ -190,7 +191,7 @@ function M.check_axis(st: State, parent_id: string, key: string, product_id: str
     if held == nil and not st.vacated[slot] then
         local stored = st.siblings[parent_id]
         if stored == nil then
-            local slots, err = store.axis_slots(st.db, st.catalog_id, parent_id)
+            local slots, err = product_repo.axis_slots(st.db, st.catalog_id, parent_id)
             if err or not slots then return nil, err end
             stored = slots
             st.siblings[parent_id] = slots
@@ -220,7 +221,7 @@ end
 function M.has_room(st: State, root: string): (boolean, error?)
     local stored = st.counted[root]
     if stored == nil then
-        local n, err = store.count_descendants(st.db, st.catalog_id, root)
+        local n, err = product_repo.count_descendants(st.db, st.catalog_id, root)
         if err or n == nil then return false, err end
         stored = n
         st.counted[root] = n
@@ -254,7 +255,7 @@ function M.has_children(st: State, id: string): (boolean?, error?)
     for _, p in pairs(st.products) do
         if p.state == "live" and p.parent_id == id then return true, nil end
     end
-    return store.has_children(st.db, st.catalog_id, id, st.products)
+    return product_repo.has_children(st.db, st.catalog_id, id, st.products)
 end
 
 -- pending_references derives relationships from the command's current documents.
@@ -276,7 +277,7 @@ local function pending_references(st: State, kind: string, target: string, exclu
 end
 
 function M.count_refs(st: State, kind: string, target: string, excluded: string?): (integer?, error?)
-    local n, err = store.count_refs(st.db, st.catalog_id, kind, target, st.products, excluded)
+    local n, err = derived_repo.count_refs(st.db, st.catalog_id, kind, target, st.products, excluded)
     if err then return nil, err end
     local refs, rerr = pending_references(st, kind, target, excluded)
     if rerr or not refs then return nil, rerr end
@@ -293,7 +294,7 @@ function M.count_child_terms(st: State, vocabulary: string, parent: string): (in
             if not term.retired and term.parent == parent then count = count + 1 end
         end
     end
-    local stored, err = store.count_child_terms(st.db, st.catalog_id, vocabulary, parent, pending)
+    local stored, err = term_repo.count_children(st.db, st.catalog_id, vocabulary, parent, pending)
     if err or stored == nil then return nil, err end
     return stored + count, nil
 end
@@ -301,7 +302,7 @@ end
 -- merge_references overlays pending documents on persisted relationships before paging products.
 function M.merge_references(st: State, target: string, retiring: boolean): ({ persist_types.TermRefRow }?, integer?, error?)
     local cap = consts.LIMITS.merge_holders
-    local total, err = merge_rows.count_products(st.db, st.catalog_id, "term", target, cap + 1, st.products)
+    local total, err = derived_repo.count_products(st.db, st.catalog_id, "term", target, cap + 1, st.products)
     if err or total == nil then return nil, nil, err end
     if total > cap then return {}, total, nil end
     local pending, perr = pending_references(st, "term", target, nil)
@@ -312,7 +313,7 @@ function M.merge_references(st: State, target: string, retiring: boolean): ({ pe
     end
     if total > cap then return {}, total, nil end
     local limit = retiring and total or consts.LIMITS.merge_inline
-    local rows, rerr = merge_rows.references(st.db, st.catalog_id, "term", target, limit, st.products)
+    local rows, rerr = derived_repo.references(st.db, st.catalog_id, "term", target, limit, st.products)
     if rerr or not rows then return nil, nil, rerr end
     for _, r in ipairs(pending) do rows[#rows + 1] = r end
     table.sort(rows, function(a: persist_types.TermRefRow, b: persist_types.TermRefRow): boolean
@@ -337,7 +338,7 @@ function M.merge_references(st: State, target: string, retiring: boolean): ({ pe
             wanted[r.product_id] = true
         end
     end
-    local loaded, lerr = store.products(st.db, st.catalog_id, ids)
+    local loaded, lerr = product_repo.many(st.db, st.catalog_id, ids)
     if lerr or not loaded then return nil, nil, lerr end
     for _, product in ipairs(loaded) do st.products[product.product_id] = product end
     return out, total, nil

@@ -11,7 +11,8 @@ local time = require("time")
 local jobs = require("jobs")
 local uuid = require("uuid")
 local database = require("database")
-local store = require("store")
+local derived_repo = require("derived_repo")
+local product_repo = require("product_repo")
 local narrow = require("narrow")
 local materializer = require("materializer")
 local types = require("types")
@@ -54,7 +55,7 @@ local function define()
             test.eq(c.item_count, 5)
             test.eq(c.trashed_count, 1)
             local db = assert(database.open())
-            local p = assert(store.product(db, h.id, id))
+            local p = assert(product_repo.get(db, h.id, id))
             db:release()
             h.call("apply", { items = { { product = { id = id }, expect_version = p.version, restore = true } } })
             c = catalog(h)
@@ -80,7 +81,7 @@ local function define()
             local attr = (catalog(h).compiled.attributes["marketing.tagline"] :: types.Attribute).id
             local function used(): integer
                 local db = assert(database.open())
-                local usage = assert(store.usage(db, h.id))
+                local usage = assert(derived_repo.usage(db, h.id))
                 db:release()
                 return usage[attr] and usage[attr].products or 0
             end
@@ -92,7 +93,7 @@ local function define()
             end
             local function apply(item: { [string]: unknown }): types.Outcome
                 local db = assert(database.open())
-                local p = assert(store.product(db, h.id, id))
+                local p = assert(product_repo.get(db, h.id, id))
                 db:release()
                 item.product = { id = id }
                 item.expect_version = p.version

@@ -104,14 +104,4 @@ function M.admit(r: types.Reader, queries: { types.ScopeQuery }?): ({ types.Admi
     return out, nil
 end
 
--- value checks one filter value against the column's declared type.
-function M.value(f: types.ScopeFilter, raw: unknown): types.ColumnValue?
-    if f.type == "integer" then
-        if type(raw) == "number" then return math.tointeger(raw) end
-        return nil
-    end
-    if type(raw) == "string" then return raw end
-    return nil
-end
-
 return M

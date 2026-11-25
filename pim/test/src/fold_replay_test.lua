@@ -5,7 +5,7 @@ local fixture = require("fixture")
 local steps = require("steps")
 local database = require("database")
 local catalog_repo = require("catalog_repo")
-local store = require("store")
+local product_repo = require("product_repo")
 local materializer = require("materializer")
 local types = require("types")
 
@@ -35,16 +35,16 @@ local function define()
             local out, err = materializer.fold(tx, db:type(), h.id, batch, seq + 1, 1)
             local stopped = assert(catalog_repo.get(tx, h.id)).applied_seq
             local descendants = assert(tx:query("SELECT product_id, updated_seq FROM kickside_pim_product WHERE catalog_id = $1 AND root_id = $2", { h.id, root }))
-            local parent = assert(store.product(tx, h.id, root))
+            local parent = assert(product_repo.get(tx, h.id, root))
             local resolved_names = {}
             for _, row in ipairs(descendants) do
-                local product = assert(store.product(tx, h.id, row.product_id))
-                local lineage = assert(store.lineage(tx, h.id, product))
+                local product = assert(product_repo.get(tx, h.id, row.product_id))
+                local lineage = assert(product_repo.lineage(tx, h.id, product))
                 resolved_names[#resolved_names + 1] = resolve.resolve(current.compiled, product, lineage, current.compiled.attributes["core.name"], { locale = "en" }).value
             end
             local continued, cerr = materializer.fold(tx, db:type(), h.id, batch, seq + 1, 1)
             local final_seq = assert(catalog_repo.get(tx, h.id)).applied_seq
-            local after = assert(store.product(tx, h.id, root))
+            local after = assert(product_repo.get(tx, h.id, root))
             local final_rows = assert(tx:query("SELECT updated_seq FROM kickside_pim_product WHERE catalog_id = $1 AND root_id = $2", { h.id, root }))
             assert(tx:rollback())
             assert(db:release())
@@ -134,7 +134,7 @@ local function define()
             h.call("apply_schema", { declaration = { remove = { attributes = { "core.care" } } } })
             steps.rebuilt(h)
             local db = assert(database.open())
-            local p = assert(store.product_by_sku(db, h.id, "RDG"))
+            local p = assert(product_repo.by_sku(db, h.id, "RDG"))
             db:release()
             test.is_nil(p.document[tostring(id)])
         end)

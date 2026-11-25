@@ -8,16 +8,6 @@ local persist_types = require("persist_types")
 local M = {}
 type Result = { rows: integer, more: boolean }
 
-function M.pending(tx: persist_types.Executor, catalog_id: string, seq: integer): error?
-    local _, err = tx:execute([[INSERT INTO kickside_pim_schema_work (catalog_id, seq) VALUES ($1, $2)
-        ON CONFLICT (catalog_id) DO UPDATE SET seq = excluded.seq]], { catalog_id, seq })
-    return err
-end
-function M.complete(tx: persist_types.Executor, catalog_id: string): error?
-    local _, err = tx:execute("DELETE FROM kickside_pim_schema_work WHERE catalog_id = $1", { catalog_id })
-    return err
-end
-
 function M.run(tx: persist_types.Executor, catalog: types.Catalog, event: types.SchemaEvent, budget: integer): (Result?, error?)
     local before, after = catalog.compiled, event.body.compiled
     local catalog_id = catalog.catalog_id

@@ -17,6 +17,7 @@ entries:
     source: file://block_wait_probe.lua
     modules: [time]
     imports:
+      product_repo: kickside.pim.persist:product_repo
       access: kickside.pim.read:access
       clock: kickside.pim.persist:clock
       consts: kickside.pim.domain:consts
@@ -24,7 +25,6 @@ entries:
       threads: kickside.pim.read:threads
       release_repo: kickside.pim.persist:release_repo
       reader: kickside.pim.read:reader
-      store: kickside.pim.persist:store
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types
       waiters: app:block_waiter_fixture

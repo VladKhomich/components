@@ -9,12 +9,13 @@ local json = require("json")
 local database = require("database")
 local codec = require("codec")
 local catalog_repo = require("catalog_repo")
-local store = require("store")
-local read_model = require("read_model")
+local product_repo = require("product_repo")
+local term_repo = require("term_repo")
+local derived_repo = require("derived_repo")
+local index_query = require("index_query")
 local proposal_rows = require("proposal_rows")
 local access = require("access")
 local defaults = require("defaults")
-local select = require("select")
 local scopes = require("scopes")
 local seams = require("seams")
 local links = require("links")
@@ -58,8 +59,8 @@ end
 function M.live_product(tx: persist_types.Executor, catalog_id: string, ref: types.ProductRef): (types.Product?, error?)
     local p: types.Product?
     local err: error?
-    if type(ref.id) == "string" then p, err = store.product(tx, catalog_id, ref.id)
-    elseif type(ref.sku) == "string" then p, err = store.product_by_sku(tx, catalog_id, ref.sku)
+    if type(ref.id) == "string" then p, err = product_repo.get(tx, catalog_id, ref.id)
+    elseif type(ref.sku) == "string" then p, err = product_repo.by_sku(tx, catalog_id, ref.sku)
     else return nil, invalid("product id or sku required") end
     if err then return nil, err end
     if not p or p.state ~= "live" then
@@ -79,7 +80,7 @@ function M.get(catalog_id: string, request: types.GetRequest): (types.GetResult?
         local compiled = catalog.compiled
         local cerr = schema.check_context(compiled.dimensions, request.context)
         if cerr then return nil, cerr end
-        local lineage, lerr = store.lineage(tx, catalog_id, p)
+        local lineage, lerr = product_repo.lineage(tx, catalog_id, p)
         if lerr or not lineage then return nil, lerr end
         local view: { [string]: types.ResolvedValue } = {}
         for code, attr in pairs(compiled.attributes) do
@@ -110,8 +111,8 @@ end
 local function anchor(tx: persist_types.Executor, catalog_id: string, ref: types.ProductRef): (types.Product?, error?)
     local p: types.Product?
     local aerr: error?
-    if ref.id then p, aerr = store.product(tx, catalog_id, ref.id :: string)
-    elseif ref.sku then p, aerr = store.product_by_sku(tx, catalog_id, ref.sku :: string) end
+    if ref.id then p, aerr = product_repo.get(tx, catalog_id, ref.id :: string)
+    elseif ref.sku then p, aerr = product_repo.by_sku(tx, catalog_id, ref.sku :: string) end
     if aerr then return nil, aerr end
     if not p or p.state ~= "live" then return nil, errors.new({ kind = errors.NOT_FOUND, message = "hierarchy anchor not found", details = { code = "product_not_found" } }) end
     return p, nil
@@ -206,7 +207,7 @@ function M.query(catalog_id: string, request: types.QueryRequest?): (types.Query
             return nil, invalid("unknown channel " .. channel, { code = "unknown_channel", channel = channel })
         end
         local pending = pending_indexes(catalog)
-        local item_filter: read_model.ItemFilter = { family = q.family, status = q.status }
+        local item_filter: index_query.ItemFilter = { family = q.family, status = q.status }
         if q.root then
             local root, rerr = anchor(tx, catalog_id, q.root :: types.ProductRef)
             if rerr or not root then return nil, rerr end
@@ -220,9 +221,9 @@ function M.query(catalog_id: string, request: types.QueryRequest?): (types.Query
             if perr or not parent then return nil, perr end
             item_filter.parent_id = parent.product_id
         end
-        local conditions = read_model.item_conditions(catalog_id, item_filter)
+        local conditions = index_query.conditions(catalog_id, item_filter)
         if q.published then
-            conditions[#conditions + 1] = read_model.published_condition(catalog_id, channel)
+            conditions[#conditions + 1] = index_query.published_condition(catalog_id, channel)
         end
         if q.ready then
             local column: string? = nil
@@ -231,7 +232,7 @@ function M.query(catalog_id: string, request: types.QueryRequest?): (types.Query
             end
             if not column then return nil, invalid("unknown requirement set " .. tostring(q.ready.set)) end
             if pending[column :: string] then return nil, building("readiness of " .. tostring(q.ready.set)) end
-            conditions[#conditions + 1] = read_model.ready_condition(column :: string, q.ready.value == true)
+            conditions[#conditions + 1] = index_query.ready_condition(column :: string, q.ready.value == true)
         end
         local resolve_field = field_resolver(compiled, pending)
         for _, a in ipairs(admitted) do
@@ -258,10 +259,10 @@ function M.query(catalog_id: string, request: types.QueryRequest?): (types.Query
         end
         local page: types.ItemQuery = { where = q.where, text = q.text, sort = q.sort, after = after,
             count = q.count and consts.LIMITS.count or nil, scan = consts.LIMITS.scan }
-        local plan, berr = select.items(caller, layout.of(catalog.item_table, compiled.layout), dialect, page, resolve_field, admitted,
+        local plan, berr = index_query.plan(caller, layout.of(catalog.item_table, compiled.layout), dialect, page, resolve_field, admitted,
             conditions, { "version", "status", "family" })
         if berr or not plan then return nil, berr end
-        local rows, total, estimated, stopped, ierr = read_model.items(tx, dialect, plan, limit)
+        local rows, total, estimated, stopped, ierr = index_query.items(tx, dialect, plan, limit)
         if ierr or not rows then return nil, ierr end
         local out: { types.QueryItem } = {}
         for i = 1, math.min(#rows, limit) do
@@ -275,10 +276,10 @@ function M.query(catalog_id: string, request: types.QueryRequest?): (types.Query
         if columns then
             local cache: { [string]: types.Product } = {}
             for _, item in ipairs(out) do
-                local p, perr = store.load(tx, catalog_id, cache, item.product_id :: string)
+                local p, perr = product_repo.load(tx, catalog_id, cache, item.product_id :: string)
                 if perr then return nil, perr end
                 if p then
-                    local lineage, lerr = store.lineage(tx, catalog_id, p, cache)
+                    local lineage, lerr = product_repo.lineage(tx, catalog_id, p, cache)
                     if lerr or not lineage then return nil, lerr end
                     local values: { [string]: types.Value } = {}
                     for _, attr in ipairs(columns) do
@@ -289,7 +290,7 @@ function M.query(catalog_id: string, request: types.QueryRequest?): (types.Query
                 end
             end
         end
-        local position = stopped or (#rows > limit and select.cursor_of(rows[limit], plan.sort_column) or nil)
+        local position = stopped or (#rows > limit and index_query.cursor_of(rows[limit], plan.sort_column) or nil)
         return { items = out, after = position and query_token(position) or nil,
             total = total, estimated = estimated, incomplete = stopped ~= nil or nil }, nil
     end, q.min_seq)
@@ -307,7 +308,7 @@ function M.get_schema(catalog_id: string, request: types.GetSchemaRequest?): (ty
     local compiled: types.Compiled? = nil
     local view: types.SchemaView?, verr: error? = with_snapshot(caller, function(tx: persist_types.Executor, catalog: types.Catalog,
         _dialect: string): (types.SchemaView?, error?)
-        local g, err = store.generation(tx, catalog_id, wanted or catalog.generation)
+        local g, err = catalog_repo.generation(tx, catalog_id, wanted or catalog.generation)
         if err then return nil, err end
         if not g then return nil, errors.new({ kind = errors.NOT_FOUND, message = "schema generation not found", details = { code = "schema_generation_not_found" } }) end
         local declaration = g.declaration
@@ -341,9 +342,7 @@ function M.policy_defaults(catalog_id: string): (types.Policy?, error?)
             details = { code = "catalog_access_denied" } })
     end
     local exists, cerr = database.with_db(function(db: persist_types.Executor): (boolean?, error?)
-        local rows, rerr = db:query("SELECT 1 FROM kickside_pim_catalog WHERE catalog_id = $1", { catalog_id })
-        if rerr then return nil, rerr end
-        return rows and rows[1] ~= nil, nil
+        return catalog_repo.exists(db, catalog_id)
     end)
     if cerr then return nil, cerr end
     if not exists then return nil, failure.catalog_not_initialized() end
@@ -384,7 +383,7 @@ function M.list_terms(catalog_id: string, request: types.ListTermsRequest): (typ
     if limit < 1 or limit > consts.LIMITS.page then return nil, invalid("limit must be 1.." .. consts.LIMITS.page) end
     return with_snapshot(caller, function(tx: persist_types.Executor, catalog: types.Catalog, _dialect: string): (types.ListTermsResult?, error?)
         if not catalog.compiled.vocabularies[request.vocabulary] then return nil, invalid("unknown vocabulary " .. tostring(request.vocabulary)) end
-        local rows, err = store.terms(tx, catalog_id, request.vocabulary, { parent = request.parent, retired = request.retired, after = request.after }, limit + 1)
+        local rows, err = term_repo.page(tx, catalog_id, request.vocabulary, { parent = request.parent, retired = request.retired, after = request.after }, limit + 1)
         if err or not rows then return nil, err end
         local terms: { types.TermView } = {}
         for i = 1, math.min(#rows, limit) do
@@ -422,7 +421,7 @@ function M.history(catalog_id: string, request: types.HistoryRequest?): (types.H
             if type(ref.id) == "string" then
                 product_id = ref.id
             elseif type(ref.sku) == "string" then
-                local p, perr = store.product_by_sku(tx, catalog_id, ref.sku)
+                local p, perr = product_repo.by_sku(tx, catalog_id, ref.sku)
                 if perr then return nil, perr end
                 if not p then return nil, product_not_found() end
                 product_id = p.product_id
@@ -435,7 +434,7 @@ function M.history(catalog_id: string, request: types.HistoryRequest?): (types.H
         local rows, next_cursor, err = history.page(tx, catalog_id, { subject = subject, before = q.before, limit = limit })
         if err or not rows then return nil, err end
         if product_id and subject and #rows == 0 and skus[product_id] == nil then
-            local p, perr = store.product(tx, catalog_id, product_id)
+            local p, perr = product_repo.get(tx, catalog_id, product_id)
             if perr then return nil, perr end
             if not p then
                 local retained, herr = history.has_subject(tx, catalog_id, subject)
@@ -451,7 +450,7 @@ function M.history(catalog_id: string, request: types.HistoryRequest?): (types.H
             if r.subject:sub(1, 2) == "p:" then
                 local product_id = r.subject:sub(3)
                 if skus[product_id] == nil then
-                    local p, perr = store.product(tx, catalog_id, product_id :: string)
+                    local p, perr = product_repo.get(tx, catalog_id, product_id :: string)
                     if perr then return nil, perr end
                     skus[product_id] = p and p.sku or false
                 end
@@ -498,7 +497,7 @@ function M.links(catalog_id: string, request: types.LinksRequest): (types.LinksR
         return nil, invalid("after must be a links cursor")
     end
     return with_snapshot(caller, function(tx: persist_types.Executor, catalog: types.Catalog, dialect: string): (types.LinksResult?, error?)
-        local rows, err = read_model.links(tx, dialect, catalog_id, request.kind, request.target, request.after, limit + 1)
+        local rows, err = derived_repo.links(tx, dialect, catalog_id, request.kind, request.target, request.after, limit + 1)
         if err then return nil, err end
         local by_id = catalog.compiled.by_id or {}
         local items: { types.LinkRow } = {}
@@ -535,12 +534,12 @@ function M.explain(catalog_id: string, request: types.ExplainRequest): (types.Ex
         local ref = request.product
         local p: types.Product?
         local err: error?
-        if ref.id then p, err = store.product(tx, catalog_id, ref.id :: string)
-        elseif ref.sku then p, err = store.product_by_sku(tx, catalog_id, ref.sku :: string)
+        if ref.id then p, err = product_repo.get(tx, catalog_id, ref.id :: string)
+        elseif ref.sku then p, err = product_repo.by_sku(tx, catalog_id, ref.sku :: string)
         else return nil, invalid("product id or sku required") end
         if err then return nil, err end
         if not p or p.state ~= "live" then return nil, errors.new({ kind = errors.NOT_FOUND, message = "product not found", details = { code = "product_not_found" } }) end
-        local lineage, lerr = store.lineage(tx, catalog_id, p)
+        local lineage, lerr = product_repo.lineage(tx, catalog_id, p)
         if lerr or not lineage then return nil, lerr end
         local r = resolve.resolve(compiled, p, lineage, attr, request.context)
         local findings: { [string]: { types.Finding } }? = nil

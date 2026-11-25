@@ -18,6 +18,7 @@ entries:
       policies:
         - kickside.pim.security:rebuild_defer
     imports: &rebuild_imports
+      product_repo: kickside.pim.persist:product_repo
       job_types: kickside.pim.jobs:types
       defaults: kickside.pim.read:settings
       failure: kickside.pim.domain:failure
@@ -29,7 +30,6 @@ entries:
       execution_identity: kickside.execution:execution_identity
       database: kickside.pim.persist:db
       catalog_repo: kickside.pim.persist:catalog_repo
-      store: kickside.pim.persist:store
       rebuild_rows: kickside.pim.persist:rebuild_rows
       document: kickside.pim.domain:document
       item_index: kickside.pim.persist:item_index

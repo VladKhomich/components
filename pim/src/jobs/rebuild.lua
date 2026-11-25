@@ -18,7 +18,7 @@ local funcs = require("funcs")
 local clock = require("clock")
 local database = require("database")
 local catalog_repo = require("catalog_repo")
-local store = require("store")
+local product_repo = require("product_repo")
 local rebuild_rows = require("rebuild_rows")
 local document = require("document")
 local item_index = require("item_index")
@@ -61,7 +61,7 @@ local function rewrite(catalog_id: string): (Progress?, error?)
         local products: { types.Product } = {}
         for _, r in ipairs(rows) do
             if r.state ~= "purged" then
-                local p, perr = store.from_row(r)
+                local p, perr = product_repo.from_row(r)
                 if perr or not p then return nil, perr end
                 document.compact(current.compiled, p.document :: types.Document)
                 if (p.updated_seq or 0) < rebuild_seq then p.updated_seq = rebuild_seq end
@@ -70,7 +70,7 @@ local function rewrite(catalog_id: string): (Progress?, error?)
                 ids[p.product_id] = true
             end
         end
-        local err = store.write_products(tx, catalog_id, products, false)
+        local _, err = product_repo.write(tx, catalog_id, products, false)
         if not err then err = item_index.recompute(tx, dialect, current, ids, cache) end
         if err then return nil, err end
         if #rows == BATCH then

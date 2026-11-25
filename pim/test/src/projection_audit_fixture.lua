@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
-local store=require("store")
 local persist_types = require("persist_types")
 type FoldResult={last_seq: integer,previous_seq: integer,jobs:{string},rebuild_job:string?}
 local M={}

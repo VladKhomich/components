@@ -45,12 +45,12 @@ entries:
     source: file://items.lua
     modules: [uuid]
     imports:
+      derived_repo: kickside.pim.persist:derived_repo
       failure: kickside.pim.domain:failure
       terms: kickside.pim.command:terms
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types
       consts: kickside.pim.domain:consts
-      store: kickside.pim.persist:store
       values: kickside.pim.domain:values
       policy: kickside.pim.domain:policy
       item_state: kickside.pim.command:item_state
@@ -64,14 +64,15 @@ entries:
       comment: Command state - the catalog as earlier items in the command left it.
     source: file://item_state.lua
     imports:
+      derived: kickside.pim.domain:derived
+      derived_repo: kickside.pim.persist:derived_repo
+      product_repo: kickside.pim.persist:product_repo
+      term_repo: kickside.pim.persist:term_repo
       failure: kickside.pim.domain:failure
-      merge_rows: kickside.pim.persist:merge_rows
-      derived: kickside.pim.persist:derived
       values: kickside.pim.domain:values
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types
       consts: kickside.pim.domain:consts
-      store: kickside.pim.persist:store
 
   - name: item_patch
     kind: library.lua
@@ -80,6 +81,7 @@ entries:
     source: file://item_patch.lua
     modules: [hash, json]
     imports:
+      derived_repo: kickside.pim.persist:derived_repo
       document: kickside.pim.domain:document
       references: kickside.pim.domain:references
       shape: kickside.pim.domain:shape
@@ -87,7 +89,6 @@ entries:
       links: kickside.pim.extensions:links
       types: kickside.pim:types
       consts: kickside.pim.domain:consts
-      store: kickside.pim.persist:store
       schema: kickside.pim.domain:compile
       values: kickside.pim.domain:values
       item_state: kickside.pim.command:item_state
@@ -126,6 +127,9 @@ entries:
     kind: library.lua
     source: file://schema_plan.lua
     imports:
+      catalog_repo: kickside.pim.persist:catalog_repo
+      derived_repo: kickside.pim.persist:derived_repo
+      product_repo: kickside.pim.persist:product_repo
       failure: kickside.pim.domain:failure
       plugins: kickside.pim.extensions:plugins
       attachments: kickside.pim.extensions:plugin_attachments
@@ -135,7 +139,6 @@ entries:
       persist_types: kickside.pim.persist:types
       consts: kickside.pim.domain:consts
       seams: kickside.pim.extensions:seams
-      store: kickside.pim.persist:store
       terms: kickside.pim.command:terms
       schema: kickside.pim.domain:compile
       declaration: kickside.pim.domain:merge
@@ -149,11 +152,12 @@ entries:
     source: file://releases.lua
     modules: [hash, uuid]
     imports:
+      product_repo: kickside.pim.persist:product_repo
+      term_repo: kickside.pim.persist:term_repo
       release_repo: kickside.pim.persist:release_repo
       execution_identity: kickside.execution:execution_identity
       links: kickside.pim.extensions:links
       consts: kickside.pim.domain:consts
-      store: kickside.pim.persist:store
       release_jobs: kickside.pim.persist:release_jobs
       evaluate: kickside.pim.domain:evaluate
       checks: kickside.pim.extensions:checks
@@ -168,8 +172,8 @@ entries:
       comment: Stored proposals - base versions, decisions and the apply request that accepts one.
     source: file://proposals.lua
     imports:
+      product_repo: kickside.pim.persist:product_repo
       failure: kickside.pim.domain:failure
-      store: kickside.pim.persist:store
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types
 
@@ -206,6 +210,7 @@ entries:
     source: file://create.lua
     modules: [hash, security, json]
     imports:
+      catalog_repo: kickside.pim.persist:catalog_repo
       component_types: kickside.component:types
       envelope: kickside.component:envelope
       creations: kickside.pim.persist:creations
@@ -226,6 +231,7 @@ entries:
     meta: { comment: Sequential term edits and validated merge planning. }
     source: file://terms.lua
     imports:
+      term_repo: kickside.pim.persist:term_repo
       term_line: kickside.pim.domain:term_line
       failure: kickside.pim.domain:failure
       references: kickside.pim.domain:references

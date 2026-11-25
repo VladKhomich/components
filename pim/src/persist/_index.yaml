@@ -41,8 +41,9 @@ entries:
   - name: catalog_repo
     kind: library.lua
     source: file://catalog_repo.lua
-    modules: [sql]
+    modules: [json, sql]
     imports:
+      values: kickside.pim.domain:values
       codec: kickside.pim.persist:codec
       narrow: kickside.pim.domain:narrow
       schema: kickside.pim.domain:compile
@@ -50,20 +51,57 @@ entries:
       persist_types: kickside.pim.persist:types
       failure: kickside.pim.domain:failure
 
-  - name: store
+  - name: product_repo
     kind: library.lua
-    meta:
-      comment: Row access over the fixed PIM tables.
-    source: file://store.lua
+    source: file://product_repo.lua
     modules: [json, sql]
     imports:
-      failure: kickside.pim.domain:failure
-      codec: kickside.pim.persist:codec
-      narrow: kickside.pim.domain:narrow
-      schema: kickside.pim.domain:compile
-      types: kickside.pim:types
-      persist_types: kickside.pim.persist:types
       bulk: kickside.pim.persist:bulk
+      codec: kickside.pim.persist:codec
+      failure: kickside.pim.domain:failure
+      narrow: kickside.pim.domain:narrow
+      persist_types: kickside.pim.persist:types
+      types: kickside.pim:types
+
+  - name: term_repo
+    kind: library.lua
+    source: file://term_repo.lua
+    modules: [json, sql]
+    imports:
+      bulk: kickside.pim.persist:bulk
+      codec: kickside.pim.persist:codec
+      failure: kickside.pim.domain:failure
+      narrow: kickside.pim.domain:narrow
+      persist_types: kickside.pim.persist:types
+      types: kickside.pim:types
+
+  - name: derived_repo
+    kind: library.lua
+    source: file://derived_repo.lua
+    modules: [sql]
+    imports:
+      asset_rows: kickside.pim.persist:asset_rows
+      bulk: kickside.pim.persist:bulk
+      codec: kickside.pim.persist:codec
+      derived: kickside.pim.domain:derived
+      failure: kickside.pim.domain:failure
+      narrow: kickside.pim.domain:narrow
+      persist_types: kickside.pim.persist:types
+      references: kickside.pim.domain:references
+      types: kickside.pim:types
+
+  - name: index_query
+    kind: library.lua
+    source: file://index_query.lua
+    modules: [sql]
+    imports:
+      failure: kickside.pim.domain:failure
+      layout: kickside.pim.persist:layout
+      narrow: kickside.pim.domain:narrow
+      persist_types: kickside.pim.persist:types
+      search: kickside.pim.domain:search
+      tree: kickside.pim.persist:tree
+      types: kickside.pim:types
 
   - name: bulk
     kind: library.lua
@@ -80,6 +118,7 @@ entries:
     source: file://layout.lua
     modules: [hash, sql]
     imports:
+      failure: kickside.pim.domain:failure
       search: kickside.pim.domain:search
       bulk: kickside.pim.persist:bulk
       types: kickside.pim:types
@@ -134,21 +173,6 @@ entries:
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types
 
-  - name: select
-    kind: library.lua
-    meta:
-      comment: Query compiler - one item query over a generated table set into one dialect-neutral SELECT.
-    source: file://select.lua
-    modules: [sql]
-    imports:
-      search: kickside.pim.domain:search
-      failure: kickside.pim.domain:failure
-      tree: kickside.pim.persist:tree
-      scopes: kickside.pim.extensions:scopes
-      narrow: kickside.pim.domain:narrow
-      types: kickside.pim:types
-      persist_types: kickside.pim.persist:types
-
   - name: materializer
     kind: library.lua
     meta:
@@ -156,6 +180,10 @@ entries:
     source: file://materializer.lua
     modules: [json, sql]
     imports:
+      derived: kickside.pim.domain:derived
+      derived_repo: kickside.pim.persist:derived_repo
+      product_repo: kickside.pim.persist:product_repo
+      term_repo: kickside.pim.persist:term_repo
       asset_rows: kickside.pim.persist:asset_rows
       proposal_rows: kickside.pim.persist:proposal_rows
       failure: kickside.pim.domain:failure
@@ -174,12 +202,10 @@ entries:
       sections: kickside.pim.domain:sections
       codec: kickside.pim.persist:codec
       catalog_repo: kickside.pim.persist:catalog_repo
-      store: kickside.pim.persist:store
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types
       jobs: kickside.core.jobs:jobs
       document: kickside.pim.domain:document
-      derived: kickside.pim.persist:derived
       item_index: kickside.pim.persist:item_index
 
   - name: projection
@@ -190,11 +216,10 @@ entries:
       comment: Catalog projection worker; one transaction per prefetched batch.
     source: file://projection.lua
     method: run
-    modules: [json, sql]
+    modules: [sql]
     imports:
       database: kickside.pim.persist:db
       catalog_repo: kickside.pim.persist:catalog_repo
-      store: kickside.pim.persist:store
       materializer: kickside.pim.persist:materializer
       jobs: kickside.core.jobs:jobs
       types: kickside.pim:types
@@ -218,20 +243,7 @@ entries:
     imports:
       narrow: kickside.pim.domain:narrow
       codec: kickside.pim.persist:codec
-      store: kickside.pim.persist:store
       values: kickside.pim.domain:values
-      types: kickside.pim:types
-      persist_types: kickside.pim.persist:types
-
-  - name: read_model
-    kind: library.lua
-    meta:
-      comment: Read statements - the pages behind feeds, links, releases and export.
-    source: file://read_model.lua
-    modules: [json, sql]
-    imports:
-      store: kickside.pim.persist:store
-      select: kickside.pim.persist:select
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types
 
@@ -258,32 +270,19 @@ entries:
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types
 
-  - name: derived
-    kind: library.lua
-    meta:
-      comment: Rows derived from documents - refs, unique values and attribute usage.
-    source: file://derived.lua
-    imports:
-      asset_rows: kickside.pim.persist:asset_rows
-      references: kickside.pim.domain:references
-      values: kickside.pim.domain:values
-      bulk: kickside.pim.persist:bulk
-      types: kickside.pim:types
-      persist_types: kickside.pim.persist:types
-
   - name: item_index
     kind: library.lua
     meta:
       comment: The generated item table - each live item's row, computed from its lineage.
     source: file://item_index.lua
     imports:
+      product_repo: kickside.pim.persist:product_repo
       resolve: kickside.pim.domain:resolve
       values: kickside.pim.domain:values
       search: kickside.pim.domain:search
       evaluate: kickside.pim.domain:evaluate
       checks: kickside.pim.extensions:checks
       layout: kickside.pim.persist:layout
-      store: kickside.pim.persist:store
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types
 
@@ -301,16 +300,13 @@ entries:
   - name: merge_rows
     kind: library.lua
     meta:
-      comment: Pending term merge rows and the term references a merge rewrites.
+      comment: Pending term merge rows.
     source: file://merge_rows.lua
     modules: [sql]
     imports:
-      failure: kickside.pim.domain:failure
-      references: kickside.pim.domain:references
       narrow: kickside.pim.domain:narrow
       values: kickside.pim.domain:values
       codec: kickside.pim.persist:codec
-      store: kickside.pim.persist:store
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types
 

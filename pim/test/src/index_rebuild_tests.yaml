@@ -9,6 +9,7 @@ entries:
     method: run
     modules: [funcs, registry]
     imports:
+      layout: kickside.pim.persist:layout
       clock: kickside.pim.persist:clock
       consts: kickside.pim.domain:consts
       fixture: app:fixture
@@ -18,7 +19,6 @@ entries:
       steps: app:steps
       database: kickside.pim.persist:db
       catalog_repo: kickside.pim.persist:catalog_repo
-      store: kickside.pim.persist:store
       test: wippy.test:test
       types: kickside.pim:types
   - name: rebuild_readiness_check

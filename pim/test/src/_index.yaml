@@ -136,11 +136,11 @@ entries:
     method: run
     modules: [json, time, channel]
     imports:
+      product_repo: kickside.pim.persist:product_repo
       test: wippy.test:test
       fixture: app:fixture
       database: kickside.pim.persist:db
       catalog_repo: kickside.pim.persist:catalog_repo
-      store: kickside.pim.persist:store
       materializer: kickside.pim.persist:materializer
       types: kickside.pim:types
 
@@ -177,12 +177,13 @@ entries:
     method: run
     modules: [funcs, uuid, time, json]
     imports:
+      derived_repo: kickside.pim.persist:derived_repo
+      product_repo: kickside.pim.persist:product_repo
       catalog_fixture: app:catalog_fixture
       narrow: kickside.pim.domain:narrow
       test: wippy.test:test
       fixture: app:fixture
       database: kickside.pim.persist:db
-      store: kickside.pim.persist:store
       materializer: kickside.pim.persist:materializer
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types
@@ -255,6 +256,8 @@ entries:
     method: run
     modules: [sql, json, time, funcs]
     imports:
+      derived_repo: kickside.pim.persist:derived_repo
+      term_repo: kickside.pim.persist:term_repo
       merge_rows: kickside.pim.persist:merge_rows
       clock: kickside.pim.persist:clock
       test: wippy.test:test
@@ -263,7 +266,6 @@ entries:
       steps: app:steps
       types: kickside.pim:types
       database: kickside.pim.persist:db
-      store: kickside.pim.persist:store
 
   - name: enforce_test
     kind: function.lua
@@ -387,12 +389,12 @@ entries:
     source: file://terms_test.lua
     method: run
     imports:
+      term_repo: kickside.pim.persist:term_repo
       test: wippy.test:test
       fixture: app:fixture
       steps: app:steps
       types: kickside.pim:types
       database: kickside.pim.persist:db
-      store: kickside.pim.persist:store
 
   - name: dep.test
     kind: ns.dependency
@@ -539,12 +541,13 @@ entries:
     method: run
     modules: [json]
     imports:
+      derived_repo: kickside.pim.persist:derived_repo
+      product_repo: kickside.pim.persist:product_repo
       catalog_fixture: app:catalog_fixture
       changes: kickside.pim.domain:classify
       test: wippy.test:test
       fixture: app:fixture
       database: kickside.pim.persist:db
-      store: kickside.pim.persist:store
       steps: app:steps
       types: kickside.pim:types
 
@@ -1072,7 +1075,6 @@ entries:
       steps: app:steps
       database: kickside.pim.persist:db
       catalog_repo: kickside.pim.persist:catalog_repo
-      store: kickside.pim.persist:store
       types: kickside.pim:types
 
   - name: sink_test
@@ -1109,12 +1111,12 @@ entries:
     method: run
     modules: [time]
     imports:
+      product_repo: kickside.pim.persist:product_repo
       catalog_fixture: app:catalog_fixture
       test: wippy.test:test
       fixture: app:fixture
       steps: app:steps
       database: kickside.pim.persist:db
-      store: kickside.pim.persist:store
 
   - name: access_cases
     kind: library.lua
@@ -1142,6 +1144,7 @@ entries:
     method: run
     modules: [json, http_client]
     imports:
+      product_repo: kickside.pim.persist:product_repo
       scope_fixture: app:scope_fixture
       types: kickside.pim:types
       test: wippy.test:test
@@ -1149,7 +1152,6 @@ entries:
       scoped: app:scoped
       access_cases: app:access_cases
       database: kickside.pim.persist:db
-      store: kickside.pim.persist:store
       steps: app:steps
 
   - name: isolation_test
@@ -1414,8 +1416,8 @@ entries:
     source: file://tree_fixture.lua
     modules: [sql]
     imports:
+      index_query: kickside.pim.persist:index_query
       layout: kickside.pim.persist:layout
-      select: kickside.pim.persist:select
       values: kickside.pim.domain:values
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types
@@ -1427,9 +1429,9 @@ entries:
     method: run
     modules: []
     imports:
+      index_query: kickside.pim.persist:index_query
       test: wippy.test:test
       fixtures: app:tree_fixture
-      select: kickside.pim.persist:select
       tree: kickside.pim.persist:tree
       types: kickside.pim:types
 
@@ -1449,15 +1451,16 @@ entries:
     method: run
     modules: [base64]
     imports:
+      derived_repo: kickside.pim.persist:derived_repo
+      index_query: kickside.pim.persist:index_query
+      product_repo: kickside.pim.persist:product_repo
       test: wippy.test:test
       database: kickside.pim.persist:db
       catalog_repo: kickside.pim.persist:catalog_repo
-      read_model: kickside.pim.persist:read_model
       history: kickside.pim.persist:history
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types
       layout: kickside.pim.persist:layout
-      select: kickside.pim.persist:select
       fixture: app:fixture
       consts: kickside.pim.domain:consts
 
@@ -1468,10 +1471,10 @@ entries:
     method: run
     modules: [sql]
     imports:
+      index_query: kickside.pim.persist:index_query
       narrow: kickside.pim.domain:narrow
       test: wippy.test:test
       layout: kickside.pim.persist:layout
-      select: kickside.pim.persist:select
       scopes: kickside.pim.extensions:scopes
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types
@@ -1929,6 +1932,7 @@ entries:
     method: run
     modules: [funcs, json, time]
     imports:
+      layout: kickside.pim.persist:layout
       retention_rows: kickside.pim.persist:retention_rows
       persist_types: kickside.pim.persist:types
       test: wippy.test:test
@@ -1936,7 +1940,6 @@ entries:
       scoped: app:scoped
       database: kickside.pim.persist:db
       catalog_repo: kickside.pim.persist:catalog_repo
-      store: kickside.pim.persist:store
       cleanup_rows: kickside.pim.persist:cleanup_rows
 
   - name: job_boundary_fixture
@@ -2098,14 +2101,15 @@ entries:
     method: run
     modules: [registry]
     imports:
+      derived_repo: kickside.pim.persist:derived_repo
+      product_repo: kickside.pim.persist:product_repo
       test: wippy.test:test
+      catalog_repo: kickside.pim.persist:catalog_repo
       db: kickside.pim.persist:db
       fixture: app:fixture
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types
-      store: kickside.pim.persist:store
       history: kickside.pim.persist:history
-      merge_rows: kickside.pim.persist:merge_rows
 
 
   - name: migration_shape_test
@@ -2115,9 +2119,9 @@ entries:
     method: run
     modules: [registry]
     imports:
+      layout: kickside.pim.persist:layout
       test: wippy.test:test
       database: kickside.pim.persist:db
-      store: kickside.pim.persist:store
 
   - name: catalog_fixture
     kind: library.lua
@@ -2136,6 +2140,7 @@ entries:
     source: file://fold_replay_test.lua
     method: run
     imports:
+      product_repo: kickside.pim.persist:product_repo
       resolve: kickside.pim.domain:resolve
       catalog_fixture: app:catalog_fixture
       test: wippy.test:test
@@ -2143,7 +2148,6 @@ entries:
       steps: app:steps
       database: kickside.pim.persist:db
       catalog_repo: kickside.pim.persist:catalog_repo
-      store: kickside.pim.persist:store
       materializer: kickside.pim.persist:materializer
       types: kickside.pim:types
 
@@ -2226,11 +2230,11 @@ entries:
     source: file://schema_change_edges_test.lua
     method: run
     imports:
+      term_repo: kickside.pim.persist:term_repo
       catalog_fixture: app:catalog_fixture
       test: wippy.test:test
       fixture: app:fixture
       database: kickside.pim.persist:db
-      store: kickside.pim.persist:store
       steps: app:steps
 
 
@@ -2322,6 +2326,7 @@ entries:
     source: file://rebuild_progress_probe.lua
     modules: [funcs]
     imports:
+      product_repo: kickside.pim.persist:product_repo
       job_types: kickside.pim.jobs:types
       defaults: kickside.pim.read:settings
       jobs: app:job_boundary_fixture
@@ -2333,7 +2338,6 @@ entries:
       clock: kickside.pim.persist:clock
       database: kickside.pim.persist:db
       catalog_repo: kickside.pim.persist:catalog_repo
-      store: kickside.pim.persist:store
       rebuild_rows: kickside.pim.persist:rebuild_rows
       document: kickside.pim.domain:document
       item_index: kickside.pim.persist:item_index
@@ -2420,9 +2424,9 @@ entries:
     source: file://trash_fixture.lua
     modules: [funcs]
     imports:
+      product_repo: kickside.pim.persist:product_repo
       fixture: app:fixture
       database: kickside.pim.persist:db
-      store: kickside.pim.persist:store
       retention_rows: kickside.pim.persist:retention_rows
       types: kickside.pim:types
 
