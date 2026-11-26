@@ -9,6 +9,7 @@ entries:
     modules: [funcs]
     imports:
       probe: app:block_wait_probe
+      threads: app:block_threads_fixture
       types: kickside.pim:types
       waiter: app:block_waiter_fixture
 
@@ -22,7 +23,7 @@ entries:
       clock: kickside.pim.persist:clock
       consts: kickside.pim.domain:consts
       evaluate: kickside.pim.domain:evaluate
-      threads: app:block_waiter_fixture
+      threads: app:block_threads_fixture
       release_repo: kickside.pim.persist:release_repo
       reader: kickside.pim.read:reader
       types: kickside.pim:types
@@ -34,5 +35,11 @@ entries:
     source: file://block_waiter_fixture.lua
     imports:
       waiters: kickside.core.threads:cursor_waiters
+      threads: app:block_threads_fixture
+
+  - name: block_threads_fixture
+    kind: library.lua
+    source: file://block_threads_fixture.lua
+    imports:
       threads: kickside.pim.read:threads
       types: kickside.pim:types

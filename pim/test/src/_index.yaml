@@ -94,7 +94,7 @@ entries:
     meta:
       comment: Lets a session run the harness caller function and nothing else; the application baseline carries the session's own actor and scope into the call.
     policy:
-      resources: ['app:pim_call', 'app:direct_call']
+      resources: ['app:pim_call', 'app:direct_call', 'app:block_cursor_wait']
       actions: ['funcs.call']
       effect: allow
 
@@ -1854,7 +1854,7 @@ entries:
     meta: { type: test, suite: kickside_pim, timeout: 300s, comment: "Catalog Blocks - valid kickside.block/v1 declarations over the catalog contract, lowered to function nodes and run as the caller." }
     source: file://blocks_test.lua
     method: run
-    modules: [registry, json, funcs, time]
+    modules: [registry, json, funcs, time, security]
     imports:
       test: wippy.test:test
       fixture: app:fixture

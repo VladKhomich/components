@@ -4,6 +4,7 @@
 -- run as the caller.
 local test = require("test")
 local registry = require("registry")
+local security = require("security")
 local json = require("json")
 local funcs = require("funcs")
 local fixture = require("fixture")
@@ -215,7 +216,8 @@ local function define()
             local owner, writer = scoped.member(), scoped.member()
             local h = scoped.catalog(owner)
             assert(h.call("grant", { subject_id = writer.id, mask = 2 }))
-            local out, err = funcs.new():with_actor(writer.actor):with_scope(writer.scope):call("app:block_cursor_wait", {
+            local scope = writer.scope:with(assert(security.policy("app:caller_only")))
+            local out, err = funcs.new():with_actor(writer.actor):with_scope(scope):call("app:block_cursor_wait", {
                 catalog_id = h.id, cursor = { seq = 0, product_id = "" }, denied = true,
             })
             test.is_nil(err, tostring(err))
