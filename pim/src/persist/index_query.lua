@@ -1,14 +1,14 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- The query compiler: one item query over a catalog's generated table set,
 -- compiled with sql.builder. Identifiers come only from the
--- layout and admitted scope declarations; every value is a bound argument, and
+-- layout; every value is a bound argument, and
 -- the builder writes the dialect's placeholders. The filter tree and sorts name
 -- fields the resolver maps to generated columns; conditions add clauses over
 -- alias i (generated row).
 local failure = require("failure")
 local sql = require("sql")
 local tree = require("tree")
-local layout = require("layout")
+local json = require("json")
 local narrow = require("narrow")
 local types = require("types")
 local persist_types = require("persist_types")
@@ -21,75 +21,16 @@ type Count = Statement & { cap: integer }
 type Range = { condition: persist_types.Condition?, direction: string? }
 -- A filtered page spends one scan budget across all its ordered ranges.
 type Plan = {
-    sort_column: string?, tables: { string }, count: Count?, after: types.Cursor?, scan: integer?,
+    sort_column: string?, count: Count?, after: types.Cursor?, scan: integer?,
     ranges: (types.Cursor?) -> { Range }, page: (Range, integer?, integer) -> Statement,
 }
 M.Plan = Plan
 M.Count = Count
 
-local OPS = { eq = "=", lt = "<", lte = "<=", gt = ">", gte = ">=" }
+type Candidates = { kind: "ids", ids: { string } }
+M.Candidates = Candidates
 
 local invalid = failure.invalid
-
-local function marks(n: integer): string
-    local out: { string } = {}
-    for i = 1, n do out[i] = "?" end
-    return table.concat(out, ", ")
-end
-
--- scope_value checks one filter value against the column's declared type.
-local function scope_value(f: types.ScopeFilter, raw: unknown): types.ColumnValue?
-    if f.type == "integer" then
-        if type(raw) == "number" then return math.tointeger(raw) end
-        return nil
-    end
-    if type(raw) == "string" then return raw end
-    return nil
-end
-
--- scope_predicate builds the membership test one admitted scope query adds:
--- the item is among the scope table's rows matching every named filter.
-local function scope_predicate(r: types.Reader, sq: types.AdmittedScope): (string?, { unknown }?, error?)
-    local scope = sq.scope
-    local parts: { string } = { scope.catalog_column .. " = ?" }
-    local args: { unknown } = { r.catalog_id }
-    local names: { string } = {}
-    for name in pairs(sq.where or {}) do names[#names + 1] = name end
-    table.sort(names)
-    for _, name in ipairs(names) do
-        local f = scope.filters[name]
-        if not f then return nil, nil, invalid("scope " .. scope.id .. " has no filter " .. tostring(name)) end
-        local ops = sq.where[name]
-        if type(ops) ~= "table" then return nil, nil, invalid("scope filter " .. name .. " takes { op = value }") end
-        local op_names: { string } = {}
-        for op in pairs(ops) do op_names[#op_names + 1] = op end
-        table.sort(op_names)
-        for _, op in ipairs(op_names) do
-            if not f.ops[op] then return nil, nil, invalid("scope filter " .. name .. " does not take " .. tostring(op)) end
-            local raw = ops[op]
-            local list: { unknown }
-            if op == "in" then
-                list = type(raw) == "table" and raw :: { unknown } or {}
-            else
-                list = { raw }
-            end
-            if #list == 0 then return nil, nil, invalid("scope filter " .. name .. " " .. op .. " needs a value") end
-            for _, item in ipairs(list) do
-                local v = scope_value(f, item)
-                if v == nil then return nil, nil, invalid("scope filter " .. name .. " takes " .. f.type .. " values") end
-                args[#args + 1] = v
-            end
-            if op == "in" then
-                parts[#parts + 1] = f.column .. " IN (" .. marks(#list) .. ")"
-            else
-                parts[#parts + 1] = f.column .. " " .. OPS[op] .. " ?"
-            end
-        end
-    end
-    parts[#parts + 1] = scope.product_column .. " = i.product_id"
-    return "EXISTS (SELECT 1 FROM " .. scope.table .. " WHERE " .. table.concat(parts, " AND ") .. ")",
-        args, nil
-end
 
 -- A sort always breaks ties by ascending product ID and puts nulls last.
 -- An ascending tuple seeks both keys. Descending mixes directions, so it
@@ -136,7 +77,7 @@ end
 -- system columns to select besides product_id and sku. q.count, when
 -- set, is the cap of the count the plan also carries.
 function M.plan(r: types.Reader, t: persist_types.Table, dialect: string, q: types.ItemQuery, resolve: types.Resolver,
-    admitted: { types.AdmittedScope }, conditions: { persist_types.Condition }, returning: { string }): (Plan?, error?)
+    candidates: { Candidates }, conditions: { persist_types.Condition }, returning: { string }): (Plan?, error?)
     local names = t.names
     local selected: { string } = { "i.product_id AS product_id" }
     for _, name in ipairs(returning) do selected[#selected + 1] = "i." .. name end
@@ -166,13 +107,6 @@ function M.plan(r: types.Reader, t: persist_types.Table, dialect: string, q: typ
                 .. key_sql .. ")", args = { table.concat(tokens, " AND "), key_arg } }
         end
     end
-    local tables: { string } = {}
-    for _, sq in ipairs(admitted) do
-        local predicate, args, serr = scope_predicate(r, sq)
-        if serr or not predicate or not args then return nil, serr end
-        clauses[#clauses + 1] = { sql = predicate, args = args }
-        tables[#tables + 1] = sq.scope.table
-    end
     local sort_column: string? = nil
     if q.sort then
         local target, err = resolve(q.sort.field, q.sort.ctx)
@@ -190,6 +124,28 @@ function M.plan(r: types.Reader, t: persist_types.Table, dialect: string, q: typ
     local direction = q.sort and q.sort.dir == "desc" and "DESC" or "ASC"
     local pg = dialect == sql.type.POSTGRES
     local format = pg and sql.builder.dollar or sql.builder.question
+    local item_source, scope_arg = names.item, nil
+    if #candidates > 0 then
+        local ids: { [string]: boolean } = {}
+        for _, id in ipairs(candidates[1].ids) do ids[id] = true end
+        for i = 2, #candidates do
+            local intersection: { [string]: boolean } = {}
+            for _, id in ipairs(candidates[i].ids) do
+                if ids[id] then intersection[id] = true end
+            end
+            ids = intersection
+        end
+        local encoded, err = json.encode(ids)
+        if err or not encoded then return nil, err end
+        scope_arg = encoded
+        if pg then
+            item_source = "(SELECT item.* FROM json_each(CAST(? AS json)) ids CROSS JOIN LATERAL (SELECT * FROM "
+                .. names.item .. " WHERE product_id = ids.key OFFSET 0) item)"
+        else
+            item_source = "(SELECT item.*, item.rowid AS rowid FROM json_each(?) ids CROSS JOIN "
+                .. names.item .. " item ON item.product_id = ids.key)"
+        end
+    end
     -- A fixed scalar index key leaves product ID as the index's order.
     local seek: tree.Fragment? = nil
     for i, c in ipairs(clauses) do
@@ -198,7 +154,7 @@ function M.plan(r: types.Reader, t: persist_types.Table, dialect: string, q: typ
             break
         end
     end
-    local scan = (seek ~= nil or #clauses > 0) and q.scan or nil
+    local scan = not scope_arg and (seek ~= nil or #clauses > 0) and q.scan or nil
 
     local function seeking(base: sql.SelectBuilder): sql.SelectBuilder
         if seek then return base:where(seek.sql, table.unpack(seek.args)) end
@@ -208,7 +164,7 @@ function M.plan(r: types.Reader, t: persist_types.Table, dialect: string, q: typ
     local function filtered(base: sql.SelectBuilder, lookahead: string?): sql.SelectBuilder
         local include = lookahead and ("WHEN " .. lookahead .. " THEN 1 ") or ""
         for _, c in ipairs(clauses) do
-            -- Keep correlated scope and publication checks on the candidate row.
+            -- Keep correlated filters on the candidate row.
             base = base:where("CASE " .. include .. "WHEN " .. c.sql .. " THEN 1 ELSE 0 END = 1", table.unpack(c.args))
         end
         return base
@@ -240,6 +196,7 @@ function M.plan(r: types.Reader, t: persist_types.Table, dialect: string, q: typ
 
     local function compiled(outer: sql.SelectBuilder, first: persist_types.SqlParams, second: persist_types.SqlParams): Statement
         for _, arg in ipairs(second) do first[#first + 1] = arg end
+        if scope_arg then table.insert(first, 1, scope_arg) end
         local statement = outer:placeholder_format(format):to_sql()
         return { statement = statement, args = first }
     end
@@ -263,7 +220,7 @@ function M.plan(r: types.Reader, t: persist_types.Table, dialect: string, q: typ
         if scan then
             matched, keys = bounded_count(scan)
         else
-            matched = filtered(seeking(sql.builder.select("0 AS beyond"):from(names.item .. " i")))
+            matched = filtered(seeking(sql.builder.select("0 AS beyond"):from(item_source .. " i")))
         end
         local within, args = matched:limit(q.count + 1):to_sql()
         local outer = sql.builder.select("count(*) FILTER (WHERE beyond = 0) AS n", "coalesce(max(beyond), 0) AS beyond")
@@ -274,8 +231,9 @@ function M.plan(r: types.Reader, t: persist_types.Table, dialect: string, q: typ
 
     local function page(range: Range, size: integer?, wanted: integer): Statement
         if not size then
-            local query, args = restrict(seeking(matching(selected, names.item, false):columns(sort_value)), range)
+            local query, args = restrict(seeking(matching(selected, item_source, false):columns(sort_value)), range)
                 :order_by(order(range, false)):limit(wanted):placeholder_format(format):to_sql()
+            if scope_arg then table.insert(args, 1, scope_arg) end
             return { statement = query, args = args }
         end
         local walk, keys = candidate(range, size):to_sql()
@@ -300,7 +258,7 @@ function M.plan(r: types.Reader, t: persist_types.Table, dialect: string, q: typ
         return ranges(sort_sql, direction, after)
     end
 
-    return { sort_column = sort_column, tables = tables, count = counted, after = q.after, scan = scan,
+    return { sort_column = sort_column, count = counted, after = q.after, scan = scan,
         ranges = page_ranges, page = page }, nil
 end
 
@@ -386,24 +344,13 @@ function M.ready_condition(column: string, ready: boolean): persist_types.Condit
     return { sql = "i." .. column .. " = ?", args = { ready and 1 or 0 } }
 end
 
--- items runs a compiled item query under its scan bound, and its count. A query reaching scope tables
--- depends on them, so their failure is an outage of the scope.
-function M.items(tx: persist_types.Executor, dialect: string, plan: Plan, limit: integer): ({ persist_types.Row }?, integer?, boolean?, types.Cursor?, error?)
-    for _, name in ipairs(plan.tables) do
-        local present, terr = layout.table_exists(tx, dialect, name)
-        if terr then return nil, nil, nil, nil, terr end
-        if not present then return nil, nil, nil, nil, errors.new({ kind = errors.INVALID,
-            message = "scope table " .. name .. " does not exist", details = { code = "database_unavailable" } }) end
-    end
-    local function failed(what: string, err: error): ({ persist_types.Row }?, integer?, boolean?, types.Cursor?, error?)
-        if #plan.tables > 0 then return nil, nil, nil, nil, errors.wrap(err, "scoped " .. what .. " failed") end
-        return nil, nil, nil, nil, errors.wrap(err, "item " .. what .. " failed")
-    end
+-- items runs a compiled item query and its optional count.
+function M.items(tx: persist_types.Executor, plan: Plan, limit: integer): ({ persist_types.Row }?, integer?, boolean?, types.Cursor?, error?)
     local rows, stopped, err = M.rows(tx, plan, limit)
-    if err or not rows then return failed("query", err or errors.new({ details = { code = "internal" }, kind = errors.INTERNAL, message = "item query returned no rows" })) end
+    if err or not rows then return nil, nil, nil, nil, err end
     if not plan.count then return rows, nil, nil, stopped, nil end
     local total, estimated, cerr = M.total(tx, plan.count :: Count)
-    if cerr then return failed("count", cerr) end
+    if cerr then return nil, nil, nil, nil, cerr end
     return rows, total, estimated, stopped, nil
 end
 

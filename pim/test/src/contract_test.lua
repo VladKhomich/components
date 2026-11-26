@@ -59,9 +59,14 @@ local function define()
             for _, check in ipairs(options.checks :: { Map }) do checks[check.id :: string] = check end
             test.eq(assert(checks["app:weight_check"]).title, "Maximum weight")
             test.eq(checks["app:weight_check"].plugin, "app:seam_fixture")
-            local scope_ids: { [string]: boolean } = {}
-            for _, s in ipairs(options.scopes :: { Map }) do scope_ids[s.id :: string] = true end
-            test.is_true(scope_ids["app:stock_scope"] == true, "harness scope listed")
+            local scope_ids: { [string]: types.ScopeOption } = {}
+            for _, scope in ipairs(options.scopes :: { types.ScopeOption }) do scope_ids[scope.id] = scope end
+            local stock = assert(scope_ids["app:stock_scope"])
+            test.eq(stock.title, "Stock by location")
+            test.eq(stock.filters.location.type, "text")
+            test.eq(table.concat(stock.filters.location.ops, ","), "eq,in")
+            test.eq(assert(scope_ids["app:cost_scope"]).access, "write")
+            test.is_nil(scope_ids["app:hostile_scope"])
             local plugin_ids: { [string]: Map } = {}
             for _, p in ipairs(options.plugins :: { Map }) do plugin_ids[p.plugin :: string] = p end
             test.eq(assert(plugin_ids["app:zones_plugin"]).installed, true)

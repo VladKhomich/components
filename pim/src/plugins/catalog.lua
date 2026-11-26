@@ -81,7 +81,7 @@ function M.list(): ({ types.PluginDiscovery }?, error?)
     return out, nil
 end
 
-type Claim = { owner: string, conflicting: string?, attribute: types.PluginType?, check: types.PluginCheck? }
+type Claim = { owner: string, conflicting: string?, attribute: types.PluginType?, check: types.PluginCheck?, scope: types.PluginScope? }
 type Seams = { plugins: { types.PluginDiscovery }, claims: { [string]: Claim } }
 M.Seams = Seams
 
@@ -89,11 +89,12 @@ function M.seams(): (Seams?, error?)
     local installed, err = M.list()
     if err or not installed then return nil, err end
     local claims: { [string]: Claim } = {}
-    local function claim(id: string, owner: string, attribute: types.PluginType?, check: types.PluginCheck?)
+    local function claim(id: string, owner: string, attribute: types.PluginType?, check: types.PluginCheck?, scope: types.PluginScope?)
         local held = claims[id]
-        if not held then claims[id] = { owner = owner, attribute = attribute, check = check }
+        if not held then claims[id] = { owner = owner, attribute = attribute, check = check, scope = scope }
         elseif held.owner == owner then
             held.attribute, held.check = attribute or held.attribute, check or held.check
+            held.scope = scope or held.scope
         else held.conflicting = held.conflicting or owner end
     end
     for _, entry in ipairs(installed) do
@@ -101,6 +102,7 @@ function M.seams(): (Seams?, error?)
         if p then
             for _, attribute in ipairs(p.types) do claim(attribute.id, p.id, attribute) end
             for _, check in ipairs(p.checks) do claim(check.id, p.id, nil, check) end
+            for _, scope in ipairs(p.scopes) do claim(scope.id, p.id, nil, nil, scope) end
             for _, id in ipairs(p.seams) do claim(id, p.id) end
         end
     end

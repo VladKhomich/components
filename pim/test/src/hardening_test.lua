@@ -254,7 +254,7 @@ local function define()
             local other = assert(steps.get(h, "RDG-moss-41")).product.product_id
             exec("INSERT INTO pim_test_stock (catalog_id, product_id, location_id, available) VALUES ($1, $2, $3, $4), ($5, $6, $7, $8)",
                 { h.id, id, "WH1", 5, h.id, other, "WH2", 0 })
-            local _, err = h.call("apply_schema", { declaration = { scopes = { "app:stock_scope", "app:cost_scope", "app:wrong_column_scope" } } })
+            local _, err = h.call("apply_schema", { declaration = { plugins = { { use = "app:seam_fixture" } }, scopes = { "app:stock_scope", "app:cost_scope", "app:wrong_column_scope" } } })
             assert(not err, tostring(err))
             return h
         end

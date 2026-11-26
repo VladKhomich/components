@@ -1,107 +1,61 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
--- Scope declarations: a kickside.pim.scope registry entry names a plugin table
--- in PIM's database and the columns products may be filtered by. Declarations
--- hold identifiers only; the query compiler writes the SQL.
+local contract = require("contract")
 local failure = require("failure")
-local registry = require("registry")
+local shape = require("shape")
 local types = require("types")
 
 local M = {}
+local SCOPE = "kickside.pim:scope"
 
-M.TYPE = "kickside.pim.scope"
-
--- Value types a scope filter column may declare, and the ops each may take.
-local OPS: { [string]: boolean } = { eq = true, ["in"] = true, lt = true, lte = true, gt = true, gte = true }
-local VALUE_TYPES: { [string]: boolean } = { text = true, integer = true }
-local ACCESS: { [string]: boolean } = { read = true, write = true, admin = true }
-
-local invalid = failure.invalid
-
-local function identifier(v: unknown): string?
-    if type(v) ~= "string" then return nil end
-    if not v:match("^[a-z_][a-z0-9_]*$") or #v > 63 then return nil end
-    return v
+function M.match(binding: types.ScopeBinding, request: types.ScopeMatchRequest): (types.ScopeMatchResult?, error?)
+    local raw, err = binding:match(request)
+    if err then return nil, failure.coded(err, "scope_match_failed") end
+    local page = type(raw) == "table" and raw :: types.JsonObject or {}
+    local length = shape.array_length(page.ids)
+    local after = page.after
+    local valid = length ~= nil and length <= request.limit
+        and (after == nil or (type(after) == "string" and after ~= "" and length > 0))
+    if valid then
+        for _, id in ipairs(page.ids :: { unknown }) do
+            if type(id) ~= "string" or id == "" then valid = false; break end
+        end
+    end
+    if not valid then
+        return nil, errors.new({ kind = errors.INTERNAL, message = "scope returned an invalid match page",
+            details = { code = "scope_match_invalid" } })
+    end
+    return page :: types.ScopeMatchResult, nil
 end
 
--- load reads and checks the scope entry id.
-function M.load(id: string): (types.Scope?, error?)
-    local entry, err = registry.get(id)
-    if err and err:kind() ~= errors.NOT_FOUND then return nil, errors.wrap(err, "scope lookup " .. id) end
-    if not entry then return nil, invalid("unknown scope " .. id, { code = "unknown_scope", entry = id }) end
-    local meta = entry.meta
-    if type(meta) ~= "table" then return nil, invalid(id .. " is not a product scope") end
-    local m = meta :: { [string]: unknown }
-    if m.type ~= M.TYPE then return nil, invalid(id .. " is not a product scope") end
-    local table_name, catalog_column, product_column = identifier(m.table), identifier(m.catalog_column), identifier(m.product_column)
-    if not table_name or not catalog_column or not product_column then
-        return nil, invalid(id .. " declares table, catalog_column and product_column as identifiers")
-    end
-    local access = m.access == nil and "read" or m.access
-    if type(access) ~= "string" or not ACCESS[access] then return nil, invalid(id .. " access is read, write or admin") end
-    if type(m.filters) ~= "table" then return nil, invalid(id .. " declares no filters") end
-    local filters: { [string]: types.ScopeFilter } = {}
-    for name, raw in pairs(m.filters :: { [unknown]: unknown }) do
-        local key = identifier(name)
-        if not key or type(raw) ~= "table" then return nil, invalid(id .. " filter " .. tostring(name) .. " is malformed") end
-        local f = raw :: { [string]: unknown }
-        local column = identifier(f.column)
-        local value_type = f.type
-        if not column or type(value_type) ~= "string" or not VALUE_TYPES[value_type] or type(f.ops) ~= "table" then
-            return nil, invalid(id .. " filter " .. key .. " needs a column, a type of text or integer, and ops")
+function M.candidates(id: string, request: types.ScopeMatchRequest, cap: integer): ({ string }?, error?)
+    local definition, err = contract.get(SCOPE)
+    if err then return nil, failure.coded(err, "contract_unavailable") end
+    if not definition then return nil, errors.new({ kind = errors.UNAVAILABLE, message = "scope contract is unavailable",
+        details = { code = "contract_unavailable" } }) end
+    local binding, open_err = definition:open(id)
+    if open_err then return nil, failure.coded(open_err, "contract_unavailable") end
+    if not binding then return nil, errors.new({ kind = errors.UNAVAILABLE, message = "scope binding is unavailable",
+        details = { code = "contract_unavailable", scope = id } }) end
+    local client = binding :: types.ScopeBinding
+    local ids: { string } = {}
+    local continuations: { [string]: boolean } = {}
+    repeat
+        request.limit = math.min(request.limit, cap - #ids + 1)
+        local page, match_err = M.match(client, request)
+        if match_err or not page then return nil, match_err end
+        for _, product_id in ipairs(page.ids) do ids[#ids + 1] = product_id end
+        if #ids > cap then
+            return nil, failure.invalid("scope matches more than " .. cap .. " products", { code = "scope_too_broad", scope = id })
         end
-        local ops: { [string]: boolean } = {}
-        for _, op in ipairs(f.ops :: { unknown }) do
-            if type(op) ~= "string" or not OPS[op] then return nil, invalid(id .. " filter " .. key .. " names unknown op " .. tostring(op)) end
-            ops[op] = true
+        local after = page.after
+        if after then
+            if continuations[after] then return nil, errors.new({ kind = errors.INTERNAL, message = "scope repeated a match continuation",
+                details = { code = "scope_match_invalid", scope = id } }) end
+            continuations[after] = true
         end
-        filters[key] = { column = column, type = value_type, ops = ops }
-    end
-    return { id = id, table = table_name, catalog_column = catalog_column, product_column = product_column, filters = filters,
-        access = access }, nil
-end
-
--- find lists every declared product scope the caller may read, in id order.
-function M.find(): ({ types.ScopeOption }?, error?)
-    local entries, err = registry.find({ [".kind"] = "registry.entry", ["meta.type"] = M.TYPE })
-    if err then return nil, errors.wrap(err, "scope lookup failed") end
-    local out: { types.ScopeOption } = {}
-    for _, e in ipairs(entries or {}) do
-        local id = tostring(e.id)
-        local raw = type(e.meta) == "table" and e.meta :: { [string]: unknown } or {}
-        local scope, lerr = M.load(id)
-        if lerr and lerr:kind() ~= errors.INVALID then return nil, lerr end
-        if lerr or not scope then
-            out[#out + 1] = { id = id, title = type(raw.title) == "string" and raw.title :: string or nil, access = "", filters = {}, problem = tostring(lerr) }
-        else
-            local filters: { [string]: types.ScopeFilterOption } = {}
-            for name, f in pairs(scope.filters) do
-                local ops: { string } = {}
-                for op in pairs(f.ops) do ops[#ops + 1] = op end
-                table.sort(ops)
-                filters[name] = { type = f.type, ops = ops }
-            end
-            out[#out + 1] = { id = id, title = type(raw.title) == "string" and raw.title :: string or nil, access = scope.access, filters = filters }
-        end
-    end
-    table.sort(out, function(a: types.ScopeOption, b: types.ScopeOption): boolean return a.id < b.id end)
-    return out, nil
-end
-
--- admit loads every scope a query names and checks the reader's access to
--- each. Callers admit before opening a read transaction, keeping security calls
--- outside it.
-function M.admit(r: types.Reader, queries: { types.ScopeQuery }?): ({ types.AdmittedScope }?, error?)
-    local out: { types.AdmittedScope } = {}
-    for _, sq in ipairs(queries or {}) do
-        if type(sq) ~= "table" or type(sq.id) ~= "string" then return nil, invalid("a scope query names its scope id") end
-        local scope, err = M.load(sq.id)
-        if err or not scope then return nil, err end
-        if not r.allows(scope.access) then
-            return nil, errors.new({ kind = errors.PERMISSION_DENIED, message = "scope " .. scope.id .. " needs " .. scope.access .. " access", details = { code = "scope_access_denied", scope = scope.id } })
-        end
-        out[#out + 1] = { scope = scope, where = sq.where or {} }
-    end
-    return out, nil
+        request.after = after
+    until request.after == nil
+    return ids, nil
 end
 
 return M

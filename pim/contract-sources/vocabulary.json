@@ -714,12 +714,12 @@
           },
           "scopes": {
             "type": "array",
-            "description": "Plugin scope filters listed by PIMSchemaOptions and adopted in PIMSchemaGet; omit for no plugin filters.",
+            "description": "Plugin scope filters listed by PIMSchemaOptions and adopted in PIMSchemaGet. Refines the query by intersecting each scope’s matches, up to 5,000 candidate IDs per scope.",
             "items": {
               "type": "object",
               "required": ["id"],
               "properties": {
-                "id": {"type": "string", "description": "Scope registry id listed by PIMSchemaOptions and adopted by this catalog in PIMSchemaGet."},
+                "id": {"type": "string", "description": "Scope binding ID listed by PIMSchemaOptions and adopted by this catalog in PIMSchemaGet."},
                 "where": {"type": "object", "description": "Filter names and {operator: value} objects declared by this scope in PIMSchemaOptions; omit for scope membership only."}
               },
               "additionalProperties": false

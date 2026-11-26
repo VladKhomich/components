@@ -7,7 +7,6 @@ local test = require("test")
 local sql = require("sql")
 local layout = require("layout")
 local index_query = require("index_query")
-local scopes = require("scopes")
 local types = require("types")
 local persist_types = require("persist_types")
 local narrow = require("narrow")
@@ -86,7 +85,7 @@ end
 local function run(h: sql.DB, t: persist_types.Table, q: types.ItemQuery, opts: Map?): ({ string }?, types.Cursor?, error?)
     local o: Map = opts or {}
     local plan, err = index_query.plan(reader(o.level :: string? or "read"), t, h:type(), q, resolve,
-        (o.admitted :: { types.AdmittedScope }?) or {}, (o.conditions :: { persist_types.Condition }?) or {}, { "status" })
+        (o.candidates :: { index_query.Candidates }?) or {}, (o.conditions :: { persist_types.Condition }?) or {}, { "status" })
     if err or not plan then return nil, nil, err end
     local limit: integer = (o.limit :: integer?) or 50
     local rows, _, qerr = index_query.rows(h, plan, limit)
@@ -206,27 +205,23 @@ local function define()
             h:release()
         end)
 
-        test.it("applies admitted scopes and refuses scopes above the reader's access", function()
+        test.it("intersects candidate sets with item filters before ordering and counting", function()
             local h = db()
             local t = fixture(h)
-            exec(h, "DROP TABLE IF EXISTS rt_stock")
-            exec(h, "CREATE TABLE rt_stock (catalog_id TEXT NOT NULL, product_id TEXT NOT NULL, available INTEGER NOT NULL)")
-            exec(h, "INSERT INTO rt_stock (catalog_id, product_id, available) VALUES ($1, $2, $3), ($4, $5, $6), ($7, $8, $9)",
-                { CATALOG, "r01", 4, CATALOG, "r02", 0, "other", "r03", 9 })
-            local admitted = assert(scopes.admit(reader("read"), { { id = "app:probe_stock", where = { available = { gt = 0 } } } }))
-            local found = ids(h, t, {}, { admitted = admitted })
-            test.eq(#found, 1)
-            test.eq(found[1], "r01")
-            local _, denied = scopes.admit(reader("read"), { { id = "app:probe_stock_admin", where = {} } })
-            test.not_nil(denied)
-            test.not_nil((scopes.admit(reader("admin"), { { id = "app:probe_stock_admin", where = {} } })))
-            for _, bad in ipairs({ { id = "app:probe_nope", where = {} }, { id = "app:probe_hostile", where = {} } } :: { types.ScopeQuery }) do
-                local _, err = scopes.admit(reader("admin"), { bad })
-                test.not_nil(err)
-            end
-            local wrong_op = assert(scopes.admit(reader("read"), { { id = "app:probe_stock", where = { available = { lt = 3 } } } }))
-            local _, _, err = run(h, t, {}, { admitted = wrong_op })
-            test.not_nil(err)
+            local candidates: { index_query.Candidates } = {
+                { kind = "ids", ids = { "r01", "r02", "r04", "r04", "absent" } },
+                { kind = "ids", ids = { "r02", "r04", "r05", "absent" } },
+            }
+            local q: types.ItemQuery = { where = { field = "color", op = "eq", value = "moss" },
+                sort = { field = "size" }, count = 50 }
+            local plan = assert(index_query.plan(reader("read"), t, h:type(), q, resolve, candidates, {}, {}))
+            local rows, total, _, _, err = index_query.items(h, plan, 1)
+            assert(rows, tostring(err))
+            test.eq(total, 2)
+            test.eq(rows[1].product_id, "r04")
+            test.eq(rows[2].product_id, "r02")
+            q.after = index_query.cursor_of(rows[1], plan.sort_column)
+            test.eq(table.concat(ids(h, t, q, { candidates = candidates }), ","), "r02")
             h:release()
         end)
 
@@ -395,46 +390,30 @@ local function define()
             h:release()
         end)
 
-        test.it("reports the scope tables a plan reads", function()
+        test.it("returns an empty page and count for an empty candidate intersection", function()
             local h = db()
             local t = fixture(h)
-            exec(h, "DROP TABLE IF EXISTS rt_stock")
-            exec(h, "CREATE TABLE rt_stock (catalog_id TEXT NOT NULL, product_id TEXT NOT NULL, available INTEGER NOT NULL)")
-            local admitted = assert(scopes.admit(reader("read"), { { id = "app:probe_stock", where = {} } }))
-            local plan = assert(index_query.plan(reader("read"), t, h:type(), {}, resolve, admitted, {}, {}))
-            test.eq(plan.tables[1], "rt_stock")
-            local bare = assert(index_query.plan(reader("read"), t, h:type(), {}, resolve, {}, {}, {}))
-            test.eq(#bare.tables, 0)
+            local candidates: { index_query.Candidates } = {
+                { kind = "ids", ids = { "r01" } },
+                { kind = "ids", ids = { "r02" } },
+            }
+            local plan = assert(index_query.plan(reader("read"), t, h:type(), { count = 50 }, resolve, candidates, {}, {}))
+            local rows, total, _, _, err = index_query.items(h, plan, 10)
+            assert(rows, tostring(err))
+            test.eq(#rows, 0)
+            test.eq(total, 0)
             h:release()
         end)
 
-        test.it("refuses scope queries without an id", function()
-            local bad: { types.ScopeQuery } = { { where = {} } :: types.ScopeQuery }
-            local _, err = scopes.admit(reader("read"), bad)
-            test.eq((err :: error):kind(), errors.INVALID)
-            test.eq(#assert(scopes.admit(reader("read"), nil)), 0)
-        end)
-
-        test.it("reads scope values strictly by declared type", function()
+        test.it("binds candidate ids as values and intersects with indexed full text", function()
             local h = db()
             local t = fixture(h)
-            local scope: types.Scope = { id = "probe", table = "rt_stock", catalog_column = "catalog_id",
-                product_column = "product_id", access = "read", filters = {
-                    available = { column = "available", type = "integer", ops = { eq = true } },
-                    label = { column = "label", type = "text", ops = { eq = true } },
-                } }
-            local function plan(field: string, value: unknown): (index_query.Plan?, error?)
-                return index_query.plan(reader("read"), t, h:type(), {}, resolve,
-                    { { scope = scope, where = { [field] = { eq = value } } } }, {}, {})
-            end
-            test.not_nil(plan("available", 5))
-            test.not_nil(plan("label", "x"))
-            for _, input in ipairs({ { field = "available", value = 5.5 }, { field = "available", value = "5" },
-                { field = "label", value = 5 } }) do
-                local query, err = plan(input.field, input.value)
-                test.is_nil(query)
-                test.eq(assert(err):kind(), errors.INVALID)
-            end
+            local hostile = "r01') OR 1=1 --"
+            local candidates: { index_query.Candidates } = { { kind = "ids", ids = { hostile, "r01", "r05" } } }
+            local q: types.ItemQuery = { text = "hiking" }
+            test.eq(table.concat(ids(h, t, q, { candidates = candidates }), ","), "r05")
+            local plan = assert(index_query.plan(reader("read"), t, h:type(), q, resolve, candidates, {}, {}))
+            test.is_nil(plan.page(plan.ranges(nil)[1], nil, 11).statement:find(hostile, 1, true))
             h:release()
         end)
     end)

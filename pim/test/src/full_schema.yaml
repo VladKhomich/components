@@ -82,6 +82,7 @@ entries:
       - { id: retail, families: [model, standalone], requirements: [retail_de] }
     plugins:
       - { use: 'app:full_schema_plugin' }
+      - { use: 'app:seam_fixture' }
     scopes: ['app:stock_scope']
     policy: { audit_days: 30 }
 

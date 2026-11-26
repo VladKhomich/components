@@ -380,7 +380,8 @@ local function define()
             local changes = assert(registry.snapshot()):changes()
             changes:create({ id = describe, kind = "function.lua", meta = {},
                 data = { source = description_source({ interface_version = 1, title = "Competing",
-                    attachment = "app.compliance:attachment", manifest = manifest, seams = { SCOPE } }), method = "describe", modules = { "json" } } })
+                    attachment = "app.compliance:attachment", manifest = manifest,
+                    scopes = { { id = SCOPE, title = "Competing", access = "read", filters = {} } } }), method = "describe", modules = { "json" } } })
             changes:create({ id = competing, kind = "contract.binding", meta = {},
                 data = { contracts = { { contract = "kickside.pim:plugin", methods = { describe = describe,
                     validate_config = "app.compliance:plugin_ok", attached = "app.compliance:plugin_ok", detached = "app.compliance:plugin_ok" } } } } })

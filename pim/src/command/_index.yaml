@@ -211,7 +211,6 @@ entries:
       plugin_config: kickside.pim.command:plugin_config
       attachments: kickside.pim.command:attachments
       links: kickside.pim.plugins:links
-      scopes: kickside.pim.plugins:scopes
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types
       consts: kickside.pim.domain:consts

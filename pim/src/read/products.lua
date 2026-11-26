@@ -8,6 +8,8 @@ local index_query = require("index_query")
 local json = require("json")
 local layout = require("layout")
 local persist_types = require("persist_types")
+local plugin_shape = require("plugin_shape")
+local plugins = require("plugins")
 local product_repo = require("product_repo")
 local release_repo = require("release_repo")
 local resolve = require("resolve")
@@ -186,8 +188,6 @@ function M.query(catalog_id: string, request: types.QueryRequest?): (types.Query
         after = query_position(q.after)
         if not after then return nil, invalid("after must be a PIMQuery continuation") end
     end
-    local admitted, scope_err = scopes.admit(caller, q.scopes)
-    if scope_err or not admitted then return nil, scope_err end
     return with_snapshot(caller, function(tx: persist_types.Executor, catalog: types.Catalog, dialect: string): (types.QueryResult?, error?)
         local compiled = catalog.compiled
         local channel = q.published and q.published.channel
@@ -223,11 +223,6 @@ function M.query(catalog_id: string, request: types.QueryRequest?): (types.Query
             conditions[#conditions + 1] = index_query.ready_condition(column :: string, q.ready.value == true)
         end
         local resolve_field = field_resolver(compiled, pending)
-        for _, a in ipairs(admitted) do
-            if not (compiled.scopes or {})[a.scope.id] then return nil, errors.new({ kind = errors.INVALID,
-                message = "scope " .. a.scope.id .. " is not adopted by this catalog",
-                details = { code = "scope_not_adopted" } }) end
-        end
         if type(q.text) == "string" and q.text ~= "" then
             for _, c in ipairs(compiled.layout.search) do
                 if pending[c.column] then return nil, building("text search") end
@@ -247,10 +242,40 @@ function M.query(catalog_id: string, request: types.QueryRequest?): (types.Query
         end
         local page: types.ItemQuery = { where = q.where, text = q.text, sort = q.sort, after = after,
             count = q.count and consts.LIMITS.count or nil, scan = consts.LIMITS.scan }
-        local plan, berr = index_query.plan(caller, layout.of(catalog.item_table, compiled.layout), dialect, page, resolve_field, admitted,
+        local candidates: { index_query.Candidates } = {}
+        local requested = q.scopes or {}
+        if #requested > 0 then
+            local seams, scope_err = plugins.seams()
+            if scope_err or not seams then return nil, scope_err end
+            for _, sq in ipairs(requested) do
+                local claim, conflict = plugins.seam(seams, sq.id)
+                if conflict then return nil, conflict end
+                local scope = claim and claim.scope
+                if not scope then return nil, invalid("unknown scope " .. sq.id, { code = "unknown_scope", entry = sq.id }) end
+                if not compiled.scopes[sq.id] then
+                    return nil, invalid("scope " .. sq.id .. " is not adopted by this catalog", { code = "scope_not_adopted" })
+                end
+                if not compiled.plugins[claim.owner] then
+                    return nil, invalid("scope " .. sq.id .. " has no active owner", { code = "unknown_scope", entry = sq.id })
+                end
+                if not caller.allows(scope.access) then
+                    return nil, errors.new({ kind = errors.PERMISSION_DENIED, message = "scope " .. sq.id .. " needs " .. scope.access .. " access",
+                        details = { code = "scope_access_denied", scope = sq.id } })
+                end
+                local params_err = plugin_shape.scope_params(scope, sq.where or {})
+                if params_err then return nil, params_err end
+            end
+            local stamp = { as_of = catalog.applied_seq, generation = catalog.generation }
+            for _, sq in ipairs(requested) do
+                local ids, match_err = scopes.candidates(sq.id, { catalog_id = catalog_id, stamp = stamp, params = sq.where or {}, limit = 200 }, 5000)
+                if match_err or not ids then return nil, match_err end
+                candidates[#candidates + 1] = { kind = "ids", ids = ids }
+            end
+        end
+        local plan, berr = index_query.plan(caller, layout.of(catalog.item_table, compiled.layout), dialect, page, resolve_field, candidates,
             conditions, { "version", "status", "family" })
         if berr or not plan then return nil, berr end
-        local rows, total, estimated, stopped, ierr = index_query.items(tx, dialect, plan, limit)
+        local rows, total, estimated, stopped, ierr = index_query.items(tx, plan, limit)
         if ierr or not rows then return nil, ierr end
         local out: { types.QueryItem } = {}
         for i = 1, math.min(#rows, limit) do

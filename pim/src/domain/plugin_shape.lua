@@ -168,6 +168,32 @@ local function seam_items(id: string, namespace: string, field: string, raw: unk
     return items, nil
 end
 
+local SCOPE_OPS = { eq = true, ["in"] = true, lt = true, lte = true, gt = true, gte = true }
+
+function M.scope_params(scope: types.PluginScope, params: types.ScopeParams): error?
+    for name, ops in pairs(params) do
+        local filter = scope.filters[name]
+        if not filter then return failure.invalid("scope " .. scope.id .. " has no filter " .. tostring(name)) end
+        if type(ops) ~= "table" then return failure.invalid("scope filter " .. name .. " takes { op = value }") end
+        for op, value in pairs(ops) do
+            local allowed = false
+            for _, candidate in ipairs(filter.ops) do
+                if candidate == op then allowed = true; break end
+            end
+            if not allowed then return failure.invalid("scope filter " .. name .. " does not take " .. tostring(op)) end
+            local list = op == "in" and value or { value }
+            local n = shape.array_length(list)
+            if not n or n == 0 then return failure.invalid("scope filter " .. name .. " " .. op .. " needs a value") end
+            for _, item in ipairs(list :: { unknown }) do
+                local valid = filter.type == "text" and type(item) == "string"
+                    or filter.type == "integer" and type(item) == "number" and math.tointeger(item) ~= nil
+                if not valid then return failure.invalid("scope filter " .. name .. " takes " .. filter.type .. " values") end
+            end
+        end
+    end
+    return nil
+end
+
 function M.describe(id: string, raw: unknown): (types.Described?, error?)
     if type(raw) ~= "table" or shape.budget(raw, 65536) then
         return nil, invalid("plugin description must be an object of at most 65,536 canonical bytes", { code = "plugin_describe_invalid", plugin = id })
@@ -222,6 +248,27 @@ function M.describe(id: string, raw: unknown): (types.Described?, error?)
             return nil, invalid("check revision must be a positive integer", { field = "checks", seam = item.id })
         end
     end
+    local scope_items, scope_err = seam_items(id, namespace, "scopes", m.scopes)
+    if scope_err or not scope_items then return nil, scope_err end
+    for _, item in ipairs(scope_items) do
+        local access, filters = item.access, item.filters
+        if (access ~= "read" and access ~= "write" and access ~= "admin") or type(filters) ~= "table" then
+            return nil, invalid("scope requires read, write or admin access and a filter map", { field = "scopes", seam = item.id })
+        end
+        for name, raw_filter in pairs(filters :: { [unknown]: unknown }) do
+            local filter = type(raw_filter) == "table" and raw_filter :: types.JsonObject or {}
+            local n = shape.array_length(filter.ops)
+            if type(name) ~= "string" or not name:match("^[a-z_][a-z0-9_]*$") or #name > 63
+                or (filter.type ~= "text" and filter.type ~= "integer") or not n or n == 0 then
+                return nil, invalid("scope filters require a name, text or integer type, and operators", { field = "scopes", seam = item.id })
+            end
+            for _, op in ipairs(filter.ops :: { unknown }) do
+                if type(op) ~= "string" or not SCOPE_OPS[op] then
+                    return nil, invalid("scope filter names an unknown operator", { field = "scopes", seam = item.id })
+                end
+            end
+        end
+    end
     local schema: types.JsonObject = EMPTY_SCHEMA
     if m.config_schema ~= nil then
         if type(m.config_schema) ~= "table" or (m.config_schema :: types.JsonObject).type ~= "object" then
@@ -243,7 +290,8 @@ function M.describe(id: string, raw: unknown): (types.Described?, error?)
         title = m.title :: string, description = m.description :: string?, icon = m.icon :: string?,
         category = m.category :: string?, settings = m.settings :: string?, attachment = m.attachment :: string, manifest = manifest,
         requires = requires, seams = seams, config_schema = schema, projections = declarations, tools = tool_list,
-        types = (type_items :: unknown) :: { types.PluginType }, checks = (check_items :: unknown) :: { types.PluginCheck } }, nil
+        types = (type_items :: unknown) :: { types.PluginType }, checks = (check_items :: unknown) :: { types.PluginCheck },
+        scopes = (scope_items :: unknown) :: { types.PluginScope } }, nil
 end
 
 function M.config(p: types.Described, app: types.JsonObject?, own: types.JsonObject?): (types.JsonObject?, error?)

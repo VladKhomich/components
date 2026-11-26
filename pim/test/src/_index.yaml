@@ -561,55 +561,66 @@ entries:
       database: kickside.pim.persist:db
 
   - name: stock_scope
-    kind: registry.entry
-    meta:
-      type: kickside.pim.scope
-      comment: Harness scope - stock rows per location.
-      table: pim_test_stock
-      catalog_column: catalog_id
-      product_column: product_id
-      access: read
-      filters:
-        location: { column: location_id, type: text, ops: [eq, in] }
-        available: { column: available, type: integer, ops: [gt, gte, eq] }
+    kind: contract.binding
+    contracts:
+      - contract: kickside.pim:scope
+        methods: { match: 'app:scope_match_stock' }
 
   - name: cost_scope
-    kind: registry.entry
-    meta:
-      type: kickside.pim.scope
-      comment: Harness scope - restricted to catalog admins.
-      table: pim_test_stock
-      catalog_column: catalog_id
-      product_column: product_id
-      access: admin
-      filters:
-        available: { column: available, type: integer, ops: [gt] }
+    kind: contract.binding
+    contracts:
+      - contract: kickside.pim:scope
+        methods: { match: 'app:scope_match_stock' }
 
   - name: ghost_scope
-    kind: registry.entry
-    meta:
-      type: kickside.pim.scope
-      comment: Harness scope - names a table that does not exist.
-      table: pim_test_missing
-      catalog_column: catalog_id
-      product_column: product_id
-      filters:
-        available: { column: available, type: integer, ops: [gt] }
+    kind: contract.binding
+    contracts:
+      - contract: kickside.pim:scope
+        methods: { match: 'app:scope_match_missing' }
 
   - name: hostile_scope
-    kind: registry.entry
-    meta:
-      type: kickside.pim.scope
-      comment: Harness scope - a table name that is not an identifier.
-      table: "pim_test_stock; DROP TABLE kickside_pim_product"
-      catalog_column: catalog_id
-      product_column: product_id
-      filters:
-        available: { column: available, type: integer, ops: [gt] }
+    kind: contract.binding
+    contracts:
+      - contract: kickside.pim:scope
+        methods: { match: 'app:scope_match_stock' }
+
+  - name: scope_matches
+    kind: library.lua
+    source: file://scope_matches.lua
+    modules: [sql]
+    imports: { types: 'kickside.pim:types' }
+
+  - name: scope_match_stock
+    kind: function.lua
+    source: file://scope_matches.lua
+    method: stock
+    modules: [sql]
+    imports: { types: 'kickside.pim:types' }
+
+  - name: scope_match_missing
+    kind: function.lua
+    source: file://scope_matches.lua
+    method: missing
+    modules: [sql]
+    imports: { types: 'kickside.pim:types' }
+
+  - name: scope_match_wrong_column
+    kind: function.lua
+    source: file://scope_matches.lua
+    method: wrong_column
+    modules: [sql]
+    imports: { types: 'kickside.pim:types' }
+
+  - name: scope_match_probe
+    kind: function.lua
+    source: file://scope_matches.lua
+    method: probe
+    modules: [sql]
+    imports: { types: 'kickside.pim:types' }
 
   - name: scopes_test
     kind: function.lua
-    meta: { type: test, suite: kickside_pim, timeout: 300s, comment: "Declarative scopes - plugin-table filters, validation, access and missing tables." }
+    meta: { type: test, suite: kickside_pim, timeout: 300s, comment: "Product scope paging, filters, access and plugin failures." }
     source: file://scopes_test.lua
     method: run
     imports:
@@ -1117,55 +1128,34 @@ entries:
       types: kickside.pim:types
 
   - name: bad_access_scope
-    kind: registry.entry
-    meta:
-      type: kickside.pim.scope
-      comment: Harness scope - unknown access level.
-      table: pim_test_stock
-      catalog_column: catalog_id
-      product_column: product_id
-      access: owner
-      filters: { available: { column: available, type: integer, ops: [gt] } }
+    kind: contract.binding
+    contracts:
+      - contract: kickside.pim:scope
+        methods: { match: 'app:scope_match_stock' }
 
   - name: bad_type_scope
-    kind: registry.entry
-    meta:
-      type: kickside.pim.scope
-      comment: Harness scope - unknown filter type.
-      table: pim_test_stock
-      catalog_column: catalog_id
-      product_column: product_id
-      filters: { available: { column: available, type: float, ops: [gt] } }
+    kind: contract.binding
+    contracts:
+      - contract: kickside.pim:scope
+        methods: { match: 'app:scope_match_stock' }
 
   - name: bad_op_scope
-    kind: registry.entry
-    meta:
-      type: kickside.pim.scope
-      comment: Harness scope - unknown filter op.
-      table: pim_test_stock
-      catalog_column: catalog_id
-      product_column: product_id
-      filters: { available: { column: available, type: integer, ops: [like] } }
+    kind: contract.binding
+    contracts:
+      - contract: kickside.pim:scope
+        methods: { match: 'app:scope_match_stock' }
 
   - name: hostile_column_scope
-    kind: registry.entry
-    meta:
-      type: kickside.pim.scope
-      comment: Harness scope - a filter column that is not an identifier.
-      table: pim_test_stock
-      catalog_column: catalog_id
-      product_column: product_id
-      filters: { available: { column: "available) OR (1=1", type: integer, ops: [gt] } }
+    kind: contract.binding
+    contracts:
+      - contract: kickside.pim:scope
+        methods: { match: 'app:scope_match_stock' }
 
   - name: wrong_column_scope
-    kind: registry.entry
-    meta:
-      type: kickside.pim.scope
-      comment: Harness scope - a filter column the table lacks.
-      table: pim_test_stock
-      catalog_column: catalog_id
-      product_column: product_id
-      filters: { shelf: { column: shelf_number, type: integer, ops: [gt] } }
+    kind: contract.binding
+    contracts:
+      - contract: kickside.pim:scope
+        methods: { match: 'app:scope_match_wrong_column' }
 
   - name: hardening_test
     kind: function.lua
@@ -1577,43 +1567,26 @@ entries:
       narrow: kickside.pim.domain:narrow
       test: wippy.test:test
       layout: kickside.pim.persist:layout
-      scopes: kickside.pim.plugins:scopes
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types
 
   - name: probe_stock
-    kind: registry.entry
-    meta:
-      type: kickside.pim.scope
-      comment: Harness scope - stock rows per item, readable by readers.
-      table: rt_stock
-      catalog_column: catalog_id
-      product_column: product_id
-      filters:
-        available: { column: available, type: integer, ops: [gt, eq] }
+    kind: contract.binding
+    contracts:
+      - contract: kickside.pim:scope
+        methods: { match: 'app:scope_match_probe' }
 
   - name: probe_stock_admin
-    kind: registry.entry
-    meta:
-      type: kickside.pim.scope
-      comment: Harness scope - restricted to admins.
-      table: rt_stock
-      catalog_column: catalog_id
-      product_column: product_id
-      access: admin
-      filters:
-        available: { column: available, type: integer, ops: [gt] }
+    kind: contract.binding
+    contracts:
+      - contract: kickside.pim:scope
+        methods: { match: 'app:scope_match_probe' }
 
   - name: probe_hostile
-    kind: registry.entry
-    meta:
-      type: kickside.pim.scope
-      comment: Harness scope - a table name that is not an identifier.
-      table: "rt_stock; DROP TABLE kickside_pim_product"
-      catalog_column: catalog_id
-      product_column: product_id
-      filters:
-        available: { column: available, type: integer, ops: [gt] }
+    kind: contract.binding
+    contracts:
+      - contract: kickside.pim:scope
+        methods: { match: 'app:scope_match_probe' }
 
   - name: type_function_batches_test
     kind: function.lua
@@ -2162,14 +2135,6 @@ entries:
     kind: library.lua
     source: file://registry_failure_fixture.lua
 
-  - name: scopes_failure_probe
-    kind: library.lua
-    source: file://scopes_failure_probe.lua
-    imports:
-      registry: app:registry_failure_fixture
-      failure: kickside.pim.domain:failure
-      types: kickside.pim:types
-
   - name: types_failure_probe
     kind: library.lua
     source: file://types_failure_probe.lua
@@ -2190,7 +2155,6 @@ entries:
       test: wippy.test:test
       registry_fixture: app:registry_failure_fixture
       type_entries: app:types_failure_probe
-      scopes: app:scopes_failure_probe
 
   - name: collection_sources_test
     kind: function.lua
@@ -3412,6 +3376,12 @@ entries:
         - app:wordless_check
         - app:config_check
         - app:checks_replay_probe
+        - app:stock_scope
+        - app:cost_scope
+        - app:ghost_scope
+        - app:wrong_column_scope
+        - app:probe_stock
+        - app:probe_stock_admin
         - app:seam_fixture
         - app:rebuild_check_plugin
         - app:code_functions

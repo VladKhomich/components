@@ -9,7 +9,6 @@ local links = require("links")
 local persist_types = require("persist_types")
 local plugin_reads = require("plugin_reads")
 local schema = require("schema")
-local scopes = require("scopes")
 local type_entries = require("type_entries")
 local plugins = require("plugins")
 local term_repo = require("term_repo")
@@ -83,8 +82,6 @@ function M.schema_options(catalog_id: string, _request: types.SchemaOptionsReque
     if access_err then return nil, access_err end
     local types_list, terr = type_entries.find()
     if terr or not types_list then return nil, terr end
-    local scope_list, serr = scopes.find()
-    if serr or not scope_list then return nil, serr end
     local db, derr = database.open()
     if derr or not db then return nil, derr end
     local catalog, cerr = catalog_repo.get(db, catalog_id)
@@ -94,6 +91,7 @@ function M.schema_options(catalog_id: string, _request: types.SchemaOptionsReque
     local seams, discovery_err = plugins.seams()
     if discovery_err or not seams then return nil, discovery_err end
     local checks: { types.CheckOption } = {}
+    local scope_list: { types.ScopeOption } = {}
     for id, claim in pairs(seams.claims) do
         local attribute, check = claim.attribute, claim.check
         if attribute and not claim.conflicting then
@@ -101,9 +99,11 @@ function M.schema_options(catalog_id: string, _request: types.SchemaOptionsReque
                 indexes = attribute.indexes or { "none" }, target = attribute.target, config_schema = attribute.config_schema })
         end
         if check and not claim.conflicting then checks[#checks + 1] = { id = id, title = check.title, plugin = claim.owner } end
+        if claim.scope and not claim.conflicting then scope_list[#scope_list + 1] = claim.scope end
     end
     table.sort(types_list, function(a: types.TypeOption, b: types.TypeOption): boolean return a.id < b.id end)
     table.sort(checks, function(a: types.CheckOption, b: types.CheckOption): boolean return a.id < b.id end)
+    table.sort(scope_list, function(a: types.ScopeOption, b: types.ScopeOption): boolean return a.id < b.id end)
     local plugin_list, perr = plugin_reads.list(catalog_id, catalog.plugin_state, catalog.compiled, seams.plugins)
     if perr or not plugin_list then return nil, perr end
     local kinds, kerr = links.kinds()

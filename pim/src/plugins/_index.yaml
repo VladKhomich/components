@@ -54,11 +54,12 @@ entries:
   - name: scopes
     kind: library.lua
     meta:
-      comment: Scope declarations - plugin tables products may be filtered by, checked from their registry entries and admitted per reader.
+      comment: Collect bounded match pages from a plugin scope binding.
     source: file://scopes.lua
-    modules: [registry]
+    modules: [contract]
     imports:
       failure: kickside.pim.domain:failure
+      shape: kickside.pim.domain:shape
       types: kickside.pim:types
 
   - name: links

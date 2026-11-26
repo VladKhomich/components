@@ -1,7 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
--- Declarative scopes (spec 3.5): items filtered by plugin rows in PIM's
--- database, with identifiers from the scope entry, values checked against its
--- declared types and ops, and the scope's access level enforced per caller.
+-- A scope binding supplies candidates after PIM validates filters and access.
 local test = require("test")
 local fixture = require("fixture")
 local database = require("database")
@@ -24,7 +22,7 @@ end
 local function stock(): fixture.Handle
     local h = fixture.catalog()
     fixture.boot(h)
-    local _, aerr = h.call("apply_schema", { declaration = { scopes = ADOPTED } })
+    local _, aerr = h.call("apply_schema", { declaration = { plugins = { { use = "app:seam_fixture" } }, scopes = ADOPTED } })
     assert(not aerr, tostring(aerr))
     exec([[CREATE TABLE IF NOT EXISTS pim_test_stock (catalog_id TEXT NOT NULL, product_id TEXT NOT NULL, location_id TEXT NOT NULL,
         available INTEGER NOT NULL)]], {})
@@ -84,10 +82,16 @@ local function define()
 
         test.it("refuses more than five thousand scope candidates before catalog filtering", function()
             local h = stock()
-            exec([[WITH RECURSIVE ids(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM ids WHERE n < 5001)
+            exec([[WITH RECURSIVE ids(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM ids WHERE n < 5000)
                 INSERT INTO pim_test_stock (catalog_id, product_id, location_id, available)
                 SELECT $1, '!' || CAST(n AS TEXT), 'BULK', 1 FROM ids]], { h.id })
-            local _, err = h.call("query", scoped({ location = { eq = "BULK" } }))
+            local request = scoped({ location = { eq = "BULK" } })
+            request.count = true
+            local page = assert(h.call("query", request))
+            test.eq(#page.items, 0)
+            test.eq(page.total, 0)
+            exec("INSERT INTO pim_test_stock (catalog_id, product_id, location_id, available) VALUES ($1, '!5001', 'BULK', 1)", { h.id })
+            local _, err = h.call("query", request)
             test.not_nil(err)
             test.eq((err :: error):kind(), errors.INVALID)
             test.eq((err :: error):details().code, "scope_too_broad")
@@ -130,11 +134,12 @@ local function define()
             test.eq(#(allowed :: types.QueryResult).items, 3)
         end)
 
-        test.it("refuses a scope whose table is missing, and refuses to adopt a malformed scope", function()
+        test.it("propagates a plugin outage and refuses to adopt a malformed scope", function()
             local h = stock()
             local _, missing = h.call("query", scoped({ available = { gt = 0 } }, "app:ghost_scope"))
             test.not_nil(missing)
-            test.eq((missing :: error):details().code, "database_unavailable")
+            test.eq((missing :: error):kind(), errors.UNAVAILABLE)
+            test.eq((missing :: error):details().code, "scope_data_unavailable")
             local _, hostile = h.call("apply_schema", { declaration = { scopes = { "app:hostile_scope" } } })
             test.not_nil(hostile)
             local _, unknown = h.call("apply_schema", { declaration = { scopes = { "app:nope" } } })

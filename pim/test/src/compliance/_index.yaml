@@ -50,15 +50,18 @@ entries:
         methods: { normalize: app.compliance:normalize, validate: app.compliance:validate }
 
   - name: approved
-    kind: registry.entry
-    meta:
-      type: kickside.pim.scope
-      title: Supplier approved
-      table: pim_test_compliance_replica
-      catalog_column: catalog_id
-      product_column: product_id
-      filters:
-        region: { column: region, type: text, ops: [eq, in] }
+    kind: contract.binding
+    contracts:
+      - contract: kickside.pim:scope
+        methods: { match: 'app.compliance:match' }
+
+  - name: match
+    kind: function.lua
+    source: file://scope.lua
+    method: run
+    imports:
+      scope_matches: app:scope_matches
+      types: kickside.pim:types
 
   - name: schema
     kind: contract.binding
@@ -263,7 +266,7 @@ entries:
     meta: { private: true }
     groups: [kickside.pim.security:plugins]
     policy:
-      resources: [app.compliance:plugin, app.compliance:schema, app.compliance:certificate_functions, app.compliance:check]
+      resources: [app.compliance:plugin, app.compliance:schema, app.compliance:certificate_functions, app.compliance:check, app.compliance:approved]
       actions: [contract.open]
       effect: allow
 

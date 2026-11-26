@@ -51,6 +51,8 @@ entries:
       index_query: kickside.pim.persist:index_query
       layout: kickside.pim.persist:layout
       persist_types: kickside.pim.persist:types
+      plugin_shape: kickside.pim.domain:plugin_shape
+      plugins: kickside.pim.plugins:catalog
       product_repo: kickside.pim.persist:product_repo
       release_repo: kickside.pim.persist:release_repo
       resolve: kickside.pim.domain:resolve
@@ -73,7 +75,6 @@ entries:
       plugin_reads: kickside.pim.read:plugins
       plugins: kickside.pim.plugins:catalog
       schema: kickside.pim.domain:compile
-      scopes: kickside.pim.plugins:scopes
       type_entries: kickside.pim.plugins:types
       term_repo: kickside.pim.persist:term_repo
       types: kickside.pim:types

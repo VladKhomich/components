@@ -120,17 +120,19 @@ type PluginTool = { id: string, access: "read" | "write" }
 type PluginProjectionDeclaration = { kind: string, worker: string, input: "state" | "events", revision: integer, events: { string }? }
 type PluginType = { id: string, title: string, form: string, indexes: { string }?, target: string?, config_schema: JsonObject?, functions: string? }
 type PluginCheck = { id: string, title: string, revision: integer }
+type ScopeFilter = { type: "text" | "integer", ops: { string } }
+type PluginScope = { id: string, title: string, access: "read" | "write" | "admin", filters: { [string]: ScopeFilter } }
 type Describe = {
     interface_version: integer, title: string, description: string?, icon: string?, category: string?, settings: string?,
     attachment: string, manifest: string, config_schema: JsonObject?, schema: PluginSchemaSource?, projections: { PluginProjectionDeclaration }?,
     tools: { PluginTool }?, requires: { string }?, seams: { string }?,
-    types: { PluginType }?, checks: { PluginCheck }?,
+    types: { PluginType }?, checks: { PluginCheck }?, scopes: { PluginScope }?,
 }
 type Described = {
     id: string, digest: string, interface_version: integer, title: string, description: string?, icon: string?, category: string?,
     settings: string?, attachment: string, manifest: string, config_schema: JsonObject, schema: PluginSchemaSource?,
     projections: { PluginProjection }, tools: { PluginTool }, requires: { string }, seams: { string },
-    types: { PluginType }, checks: { PluginCheck },
+    types: { PluginType }, checks: { PluginCheck }, scopes: { PluginScope },
 }
 type PluginBinding = {
     describe: (PluginBinding, JsonObject) -> (unknown, error?),
@@ -372,13 +374,11 @@ type Target = { column: string, kind: string, set: boolean, shape: ValueShape, c
 type Resolver = (string, { [string]: string }?) -> (Target?, error?)
 type ReadyFilter = { set: string, value: boolean }
 type PublishedFilter = { channel: string }
--- Scopes (spec 3.5): declarative filters over plugin tables in PIM's database.
-type ScopeFilter = { column: string, type: string, ops: { [string]: boolean } }
-type Scope = { id: string, table: string, catalog_column: string, product_column: string, filters: { [string]: ScopeFilter },
-    access: string }
-type ScopeQuery = { id: string, where: { [string]: { [string]: unknown } } }
--- AdmittedScope is a scope query whose scope the reader's access allows.
-type AdmittedScope = { scope: Scope, where: { [string]: { [string]: unknown } } }
+type ScopeParams = { [string]: { [string]: unknown } }
+type ScopeQuery = { id: string, where: ScopeParams? }
+type ScopeMatchRequest = { catalog_id: string, stamp: { as_of: integer, generation: integer }, params: ScopeParams, after: string?, limit: integer }
+type ScopeMatchResult = { ids: { string }, after: string? }
+type ScopeBinding = { match: (ScopeBinding, ScopeMatchRequest) -> (unknown, error?) }
 type QueryRequest = {
     where: Where?, text: string?, family: string?, status: string?, sort: Sort?, limit: integer?, after: QueryToken?, count: boolean?,
     ready: ReadyFilter?, published: PublishedFilter?, parent: ProductRef?, root: ProductRef?, scopes: { ScopeQuery }?,
@@ -468,8 +468,7 @@ type GetSchemaRequest = { generation: integer? }
 type SchemaOptionsRequest = {}
 type TypeOption = { id: string, title: string?, form: string, indexes: { string }, target: string?, config_schema: JsonObject?, problem: string? }
 type CheckOption = { id: string, title: string, plugin: string }
-type ScopeFilterOption = { type: string, ops: { string } }
-type ScopeOption = { id: string, title: string?, access: string, filters: { [string]: ScopeFilterOption }, problem: string? }
+type ScopeOption = PluginScope
 type PluginOption = PluginView & { config_schema: JsonObject }
 type LinkKindOption = { kind: string, binding: string, title: string? }
 type SchemaOptions = { types: { TypeOption }, checks: { CheckOption }, scopes: { ScopeOption }, plugins: { PluginOption }, link_kinds: { LinkKindOption } }
@@ -609,7 +608,7 @@ return {
     ProposalCursor = ProposalCursor, ProposalsRequest = ProposalsRequest, ProposalsResult = ProposalsResult, PublicationState = PublicationState,
     PublishedFilter = PublishedFilter, ScopeQuery = ScopeQuery, PluginEntry = PluginEntry,
         PluginView = PluginView, PluginSchema = PluginSchema, Fragment = Fragment, LinkTarget = LinkTarget, Refined = Refined,
-        TermMerge = TermMerge, Merge = Merge, AdmittedScope = AdmittedScope, FeedGap = FeedGap,
+        TermMerge = TermMerge, Merge = Merge, FeedGap = FeedGap,
         FeedPosition = FeedPosition, ChangesCursor = ChangesCursor,
         ChangesRequest = ChangesRequest,
     ChangeTerm = ChangeTerm, ChangeItem = ChangeItem, ChangesResult = ChangesResult, PublicationsRequest = PublicationsRequest,
@@ -619,7 +618,7 @@ return {
     TermView = TermView, ListTermsRequest = ListTermsRequest, ListTermsResult = ListTermsResult,
     GetReleaseRequest = GetReleaseRequest, GetReleaseResult = GetReleaseResult, ReleasesRequest = ReleasesRequest,
     ModelReleaseRequest = ModelReleaseRequest, ModelReleaseStatus = ModelReleaseStatus, ModelReleaseResult = ModelReleaseResult,
-    ReleasesResult = ReleasesResult, GetSchemaRequest = GetSchemaRequest, SchemaOptionsRequest = SchemaOptionsRequest, TypeOption = TypeOption, CheckOption = CheckOption, ScopeFilterOption = ScopeFilterOption,
+    ReleasesResult = ReleasesResult, GetSchemaRequest = GetSchemaRequest, SchemaOptionsRequest = SchemaOptionsRequest, TypeOption = TypeOption, CheckOption = CheckOption,
     ScopeOption = ScopeOption, PluginOption = PluginOption, LinkKindOption = LinkKindOption, SchemaOptions = SchemaOptions, ExplainRequest = ExplainRequest,
     ExplainResult = ExplainResult, CreateRequest = CreateRequest, CreateResult = CreateResult,
     UpdateRequest = UpdateRequest, UpdateResult = UpdateResult, ListRequest = ListRequest,
@@ -632,7 +631,8 @@ return {
     ProjectionAddress = ProjectionAddress, ProjectionCursor = ProjectionCursor, ProjectionPage = ProjectionPage,
     ProjectionRegistration = ProjectionRegistration,
     Reader = Reader, ItemQuery = ItemQuery, Target = Target, Resolver = Resolver,
-    ScopeFilter = ScopeFilter, Scope = Scope, TypeBinding = TypeBinding, PluginType = PluginType, PluginCheck = PluginCheck, Normalized = Normalized,
+    ScopeParams = ScopeParams, ScopeMatchRequest = ScopeMatchRequest, ScopeMatchResult = ScopeMatchResult, ScopeBinding = ScopeBinding,
+    ScopeFilter = ScopeFilter, PluginScope = PluginScope, TypeBinding = TypeBinding, PluginType = PluginType, PluginCheck = PluginCheck, Normalized = Normalized,
     TypeFinding = TypeFinding, Described = Described, PluginTool = PluginTool, PluginBinding = PluginBinding, PluginDiscovery = PluginDiscovery, PluginProjection = PluginProjection, PluginProjectionState = PluginProjectionState,
     TypeFunctionRequest = TypeFunctionRequest, NormalizeResult = NormalizeResult, ValidateResult = ValidateResult,
     Describe = Describe, PluginProjectionDeclaration = PluginProjectionDeclaration, ProviderRequest = ProviderRequest, ProviderResult = ProviderResult,

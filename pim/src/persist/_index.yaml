@@ -94,10 +94,9 @@ entries:
   - name: index_query
     kind: library.lua
     source: file://index_query.lua
-    modules: [sql]
+    modules: [json, sql]
     imports:
       failure: kickside.pim.domain:failure
-      layout: kickside.pim.persist:layout
       narrow: kickside.pim.domain:narrow
       persist_types: kickside.pim.persist:types
       search: kickside.pim.domain:search

@@ -105,7 +105,7 @@ local function define()
         test.it("carries plugin choices and adopted scopes into the imported catalog", function()
             local src = fixture.catalog()
             local _, aerr = src.call("apply_schema", { declaration = {
-                plugins = { { use = "app:shelf_plugin" } },
+                plugins = { { use = "app:shelf_plugin" }, { use = "app:seam_fixture" } },
                 scopes = { "app:stock_scope" } } , plugin_configs = { ["app:shelf_plugin"] = { location = "WH4" } } })
             test.is_nil(aerr)
             local path = "export-" .. uuid.v4()

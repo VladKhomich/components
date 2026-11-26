@@ -455,7 +455,7 @@
         },
         "scopes": {
           "type": "array",
-          "description": "Scope registry ids to remove.",
+          "description": "Scope binding IDs to remove.",
           "items": {
             "type": "string"
           }

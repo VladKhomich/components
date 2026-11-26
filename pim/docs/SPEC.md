@@ -331,14 +331,14 @@ is invisible rather than half-visible.
 | Plugin | `kickside.pim.plugin` entry; explicit schema membership; configuration in its attachment | host validates schema commands and configuration; lifecycle job converges | structured `problem` and per-plugin `lifecycle`; host and other plugins continue |
 | Link kind | binding of contract `kickside.pim:link_target` | command prepare and release, as caller | item `invalid_reference` / command `unavailable` |
 | Check | `kickside.pim.check` entry | writes and direct release as caller, deferred checks as the catalog identity | `check_unavailable` finding or rejection for enforced checks |
-| Scope | `kickside.pim.scope` entry (declarative) | query | query `invalid` / `unavailable` |
+| Scope | `kickside.pim:scope.match` | query | query `invalid` / `unavailable` |
 | Feeds | consume PIM sources (§12) | plugin's own dataflow | plugin's own retries |
 | Writes | `apply` / sink as a registered source (§6) | PIM command | ordinary outcomes |
 | UI (pim-ui) | `kickside.pim.ui.editor`, `.link`, `.panel`, `.column`, `.action` | browser | slot falls back to the shell's view |
 | Shell | `ui.nav_item`, Blocks, tools | Kickside shell | Kickside's own |
 
 PIM owns its extension vocabulary: `kickside.pim.type`, `kickside.pim.plugin`,
-`kickside.pim.check`, `kickside.pim.scope` and the `kickside.pim:schema_provider`
+`kickside.pim.check` and the `kickside.pim:schema_provider`
 contract. Scope entries address rows with `catalog_column` and `product_column`.
 
 ### 3.1 Types — `kickside.pim.type`
@@ -659,40 +659,42 @@ release checks omit both fields. Write enforcement runs at `apply`, `propose`
 at `decide`. `restore` and catalog import are exempt: they bring back values
 that were accepted when they were written.
 
-### 3.5 Scopes — `kickside.pim.scope`
+### 3.5 Scopes — `kickside.pim:scope`
 
-Plugin data that changes faster than product content (stock, live prices)
-stays in plugin tables. A scope declares how PIM may filter items by it; PIM
-generates the SQL with its dialect compiler, so no plugin SQL text exists:
+Operational data such as stock stays in a plugin's own store. The plugin
+declares a scope binding and describes its filters and required catalog
+access in `describe().scopes`:
 
 ```yaml
-- name: stock
-  kind: registry.entry
-  meta:
-    type: kickside.pim.scope
-    table: inventory_stock                  # in PIM's database (target_db)
-    catalog_column: catalog_id
-    product_column: product_id
+scopes:
+  - id: inventory.pim:stock
+    title: Stock by location
+    access: read
     filters:
-      location:  { column: location_id, type: text,    ops: [eq, in] }
-      available: { column: available,   type: integer, ops: [gt, gte, eq] }
+      location: { type: text, ops: [eq, in] }
+      available: { type: integer, ops: [gt, gte, eq] }
 ```
 
-A query names it: `scopes: [{ id: "inventory.pim:stock", where: { available:
-{ gt: 0 }, location: { eq: "WH1" } } }]`. PIM validates identifiers against
-`^[a-z_][a-z0-9_]{0,62}$`, values against the declared types and ops, and
-requires a row matching the candidate's catalog and product ID and all
-predicates in the scope. Predicates within one scope combine with AND.
-An unknown scope or a missing table is `invalid`; a database error is
-`unavailable`. The plugin owns the table, its retention and an index leading
-with `(catalog_column, product_column)`; PIM cannot verify the index, so the
-query scan cap (§7) is the guard.
+The catalog activates the plugin and adopts the scope ID in its schema.
+A query supplies it as `scopes: [{ id: "inventory.pim:stock", where:
+{ available: { gt: 0 }, location: { eq: "WH1" } } }]`. PIM checks the
+caller's independent `read`, `write`, or `admin` grant and validates the
+filter names, operators and value types. An empty `where` asks the binding
+for its unfiltered membership.
 
-A scope entry declares `access: read | write | admin` on the catalog; PIM
-resolves it per caller and refuses the scope otherwise. Scope tables live in
-PIM's database (install constraint). Scopes only filter: PIM never selects
-plugin columns, so plugin values reach the UI through the plugin's own API
-(3.7).
+The binding's `match` method receives `{catalog_id, stamp: {as_of,
+generation}, params, after?, limit}` and returns `{ids, after?}`. It reads
+its own data for the catalog, combines the requested filters with AND, and
+returns at most `limit` distinct product IDs per page. The limit is at most
+200. Each continuation uses the same catalog stamp and parameters. The
+binding omits `after` on the last page.
+
+PIM intersects all scope matches with its own catalog query before applying
+the product sort and continuation. More than 5,000 candidates from any
+scope returns `INVALID` with `scope_too_broad`. Missing catalog access
+returns `PERMISSION_DENIED` with `scope_access_denied`. Plugin errors keep
+their native kind and detail code. Plugin values reach the UI through the
+plugin's own API (§3.7).
 
 ### 3.6 Feeds and writes
 
@@ -2070,7 +2072,7 @@ feed backfill from zero.
 
 ## 17. Installation
 
-PIM's `target_db` must be the Core database; plugin scope tables live in that same database. Sink, sources, ports, Blocks and agent tools are included in the core. UI shells and reference plugin implementations are delivered independently.
+PIM's `target_db` must be the Core database. Scope bindings choose their own storage. Sink, sources, ports, Blocks and agent tools are included in the core. UI shells and reference plugin implementations are delivered independently.
 
 ## 18. Non-goals
 

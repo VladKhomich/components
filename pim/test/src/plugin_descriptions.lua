@@ -655,6 +655,7 @@ end
 
 function M.seam_fixture()
     local code_config = { type = "object", properties = { length = { type = "integer", minimum = 1 } }, additionalProperties = false }
+    local available = { type = "integer", ops = { "gt" } }
     return {
         manifest = "app:seam_fixture_manifest", interface_version = 1,
         title = "Harness types and checks", attachment = "app:empty_plugin_attachment",
@@ -669,6 +670,16 @@ function M.seam_fixture()
                 config_schema = code_config, functions = "app:probe_code_functions" },
             { id = "app:probe_text_type", title = "Probe text", form = "text", indexes = { "none", "key" } },
             { id = "app:probe_term_type", title = "Probe term", form = "ref", target = "term" },
+        },
+        scopes = {
+            { id = "app:stock_scope", title = "Stock by location", access = "read", filters = {
+                location = { type = "text", ops = { "eq", "in" } }, available = { type = "integer", ops = { "eq", "gt", "gte" } },
+            } },
+            { id = "app:cost_scope", title = "Cost access", access = "write", filters = { available = available } },
+            { id = "app:ghost_scope", title = "Unavailable replica", access = "read", filters = { available = available } },
+            { id = "app:wrong_column_scope", title = "Shelf", access = "read", filters = { shelf = available } },
+            { id = "app:probe_stock", title = "Test stock", access = "read", filters = { available = available } },
+            { id = "app:probe_stock_admin", title = "Test stock administration", access = "admin", filters = { available = available } },
         },
         checks = {
             { id = "app:actor_check", title = "Actor", revision = 1 },

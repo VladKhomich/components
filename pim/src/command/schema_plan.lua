@@ -7,7 +7,6 @@ local derived_repo = require("derived_repo")
 local product_repo = require("product_repo")
 local schema = require("schema")
 local declaration = require("declaration")
-local scopes = require("scopes")
 local links = require("links")
 local plugins = require("plugins")
 local schemas = require("schemas")
@@ -118,8 +117,10 @@ local function plan_schema(db: persist_types.Executor, catalog: types.Catalog?, 
             return err
         end,
         scope = function(id: string): (boolean, error?)
-            local scope, err = scopes.load(id)
-            return scope ~= nil, err
+            local seams, err = discover()
+            if not seams then return false, err end
+            local claim, conflict = plugins.seam(seams, id)
+            return claim ~= nil and claim.scope ~= nil, conflict
         end,
     })
     if cerr or not next_compiled then return nil, cerr end

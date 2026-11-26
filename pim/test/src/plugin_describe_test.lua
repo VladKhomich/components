@@ -74,6 +74,24 @@ local function define()
             test.eq(assert(plugins.load("app:probe_version_one_plugin")).interface_version, 1)
         end)
 
+        test.it("checks scope filter shapes and binding provenance", function()
+            local raw: types.JsonObject = { interface_version = 1, title = "Scope probe", attachment = "app:attachment",
+                manifest = "app:scope_probe_manifest" }
+            for _, bad in ipairs({
+                { id = "app:sample", access = "owner", filters = {} },
+                { id = "app:sample", access = "read", filters = { available = { type = "float", ops = { "eq" } } } },
+                { id = "app:sample", access = "read", filters = { available = { type = "integer", ops = { "like" } } } },
+                { id = "app:sample", access = "read", filters = { ["available)"] = { type = "integer", ops = { "eq" } } } },
+                { id = "foreign:sample", access = "read", filters = {} },
+            }) do
+                bad.title = "Sample"
+                raw.scopes = { bad }
+                local value, err = plugin_shape.describe("app:scope_probe", raw)
+                test.is_nil(value)
+                test.eq(assert(err):details().field, "scopes")
+            end
+        end)
+
         test.it("rejects unsupported interface versions before validating the rest of the description", function()
             for _, suffix in ipairs({ "future", "string", "false" }) do
                 local id = "app:probe_version_" .. suffix .. "_plugin"
