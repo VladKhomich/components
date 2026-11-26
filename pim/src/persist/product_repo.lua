@@ -7,7 +7,6 @@ local narrow = require("narrow")
 local persist_types = require("persist_types")
 local sql = require("sql")
 local types = require("types")
-local values = require("values")
 
 local M = {}
 
@@ -112,7 +111,7 @@ local function product_fields(p: types.Product): persist_types.SqlParams
     local source_seq = next(p.source_seq) == nil and "{}" or json.encode(p.source_seq)
     return { p.sku, p.family, p.parent_id or sql.NULL, p.root_id, p.level, p.is_item, p.axis_key or sql.NULL,
         p.version, p.status, p.state, p.state_at or sql.NULL, document, source_seq, p.release_id or sql.NULL, p.created_seq, p.updated_seq,
-        p.checks and values.canonical(p.checks) or sql.NULL, p.check_due_seq or sql.NULL }
+        p.checks and json.encode(p.checks) or sql.NULL, p.check_due_seq or sql.NULL }
 end
 
 local product_columns: { bulk.Column } = {
@@ -231,7 +230,7 @@ function M.set_checks(tx: persist_types.Executor, catalog_id: string, product_id
     generation: integer, findings: types.CheckFindings): (boolean?, error?)
     local _, err = tx:execute([[UPDATE kickside_pim_product SET checks = $1, check_due_seq = NULL
         WHERE catalog_id = $2 AND product_id = $3 AND version = $4]], {
-        values.canonical({ generation = generation, findings = findings }), catalog_id, product_id, version })
+        json.encode({ generation = generation, findings = findings }), catalog_id, product_id, version })
     if err then return nil, failure.coded(errors.wrap(err, "product checks write failed"), "internal") end
     return true, nil
 end

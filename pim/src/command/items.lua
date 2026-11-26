@@ -83,7 +83,7 @@ local function live_event(st: item_state.State, p: types.Product, kind: string, 
             if err or not lineage then return nil, nil, err end
             body.checks = checks.interactive(st.catalog, p, lineage)
         else
-            body.checks = { generation = st.catalog.generation, findings = {} }
+            body.checks = { generation = st.catalog.generation, findings = table.create(0, 1) }
         end
     end
     return { type = kind, subject = "p:" .. p.product_id, body = stamp(st, p, body, seq) }, outcome, nil

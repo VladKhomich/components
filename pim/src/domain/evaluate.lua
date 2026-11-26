@@ -116,7 +116,7 @@ function M.has_interactive(family: types.Family?): boolean
 end
 
 function M.interactive(compiled: types.Compiled, item: types.Product, lineage: types.Lineage, run: Runner): types.CheckFindings
-    local findings: types.CheckFindings = {}
+    local findings: types.CheckFindings = table.create(0, 1)
     local family = compiled.families[item.family]
     for _, check in ipairs(family and family.checks or {}) do
         if check.cost == "interactive" then
