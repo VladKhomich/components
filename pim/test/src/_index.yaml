@@ -2787,3 +2787,21 @@ entries:
       values: kickside.pim.domain:values
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types
+
+  - name: command_order_test
+    kind: function.lua
+    meta: { type: test, suite: kickside_pim, timeout: 120s }
+    source: file://command_order_test.lua
+    method: run
+    modules: [funcs, security]
+    imports:
+      fixture: app:fixture
+      scoped: app:scoped
+      test: wippy.test:test
+
+  - name: deny_proposal_meta
+    kind: security.policy
+    policy:
+      resources: kickside.pim.binding:publish_meta
+      actions: funcs.call
+      effect: deny
