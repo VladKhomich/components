@@ -71,6 +71,7 @@ entries:
       links: kickside.pim.plugins:links
       persist_types: kickside.pim.persist:types
       plugin_reads: kickside.pim.read:plugins
+      plugins: kickside.pim.plugins:catalog
       schema: kickside.pim.domain:compile
       scopes: kickside.pim.plugins:scopes
       type_entries: kickside.pim.plugins:types
