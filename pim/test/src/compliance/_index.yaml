@@ -47,7 +47,7 @@ entries:
     kind: contract.binding
     contracts:
       - contract: kickside.pim:attribute_type
-        methods: { normalize: validate: app.compliance:validate }
+        methods: { normalize: app.compliance:normalize, validate: app.compliance:validate }
 
   - name: approved
     kind: registry.entry
