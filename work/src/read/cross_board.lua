@@ -282,7 +282,10 @@ local function run(request: types.QueryRequest, columns: { string }?): (types.Qu
 end
 
 function M.query(request: types.QueryRequest, columns: { string }?): (types.QueryResult?, error?)
-    if request.boards ~= nil then return run(request, columns) end
+    if request.boards ~= nil then
+        if request.require_complete then return nil, invalid("require_complete needs a single board_id") end
+        return run(request, columns)
+    end
     if request.cross_after ~= nil then return nil, access.invalid("cross_after requires boards") end
     local id, err = locate.resolve(request.board_id)
     if err or not id then return nil, err end

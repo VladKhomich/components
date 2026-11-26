@@ -11,7 +11,7 @@ local function target_invalid(code: string, field: string, message: string): err
     return errors.new({ kind = errors.INVALID, message = message, details = { code = code, field = field } })
 end
 
-local SYSTEM: { [string]: string } = { type = "type", state = "state", category = "category", parent = "parent_id", rank = "rank",
+local SYSTEM: { [string]: string } = { id = "item_id", type = "type", state = "state", category = "category", parent = "parent_id", rank = "rank",
     number = "number", life = "life", created_seq = "created_seq", updated_seq = "updated_seq", created_at = "created_at", updated_at = "updated_at" }
 
 function M.builtin(code: string): boolean

@@ -36,7 +36,7 @@ local function includes(list: { string }?, name: string): boolean
 end
 local QUERY_KEYS: { [string]: boolean } = { budget = true, include = true, group_by = true, sub_group_by = true, group_after = true,
     group_limit = true, measures = true, board_id = true, where = true, scopes = true, order = true, after = true, limit = true,
-    min_seq = true, include_trashed = true }
+    min_seq = true, include_trashed = true, require_complete = true }
 local COUNT_KEYS: { [string]: boolean } = { budget = true, board_id = true, where = true, scopes = true, min_seq = true, include_trashed = true }
 local BULK_SCAN_LIMIT = 200000
 
@@ -72,6 +72,7 @@ local function validate(request: types.QueryRequest, counted: boolean): error?
     end
     if request.limit ~= nil and (request.limit < 1 or request.limit > 200) then return access.invalid("limit must be 1..200") end
     if request.include_trashed ~= nil and type(request.include_trashed) ~= "boolean" then return access.invalid("include_trashed is a boolean") end
+    if request.require_complete ~= nil and type(request.require_complete) ~= "boolean" then return access.invalid("require_complete is a boolean") end
     return nil
 end
 
@@ -311,6 +312,30 @@ function M.matching(tx: types.Executor, board: domain.Board, dialect: string, wh
     return selected, nil
 end
 
+local function restricted(): error
+    return errors.new({ kind = errors.PERMISSION_DENIED, message = "Selection is unavailable under the caller's access.",
+        details = { code = "selection_restricted" } })
+end
+
+-- Verify visibility across the filter before applying any page or grouping.
+local function complete(tx: types.Executor, board: domain.Board, dialect: string, request: types.QueryRequest,
+    grants: { [string]: boolean }?, scan: integer?, ids: domain.SearchResults?): error?
+    local visibility = board.compiled.visibility
+    if not visibility or (visibility.bypass == "admin" and board.caller and board.caller.admin) then return nil end
+    local selection: types.QueryRequest = { board_id = board.board_id, where = request.where, scopes = request.scopes,
+        include_trashed = request.include_trashed, min_seq = request.min_seq }
+    local expected: integer? = nil
+    for _, unfiltered in ipairs({ true, false }) do
+        local plan, err = compile(tx, dialect, board, selection, true, grants, nil, scan, {}, nil, ids, unfiltered)
+        if err or not plan or not plan.count then return err or restricted() end
+        local total, count_err = select.total(tx, plan.count)
+        if count_err or not total then return count_err or restricted() end
+        if total.estimated or (expected ~= nil and total.total ~= expected) then return restricted() end
+        expected = total.total
+    end
+    return nil
+end
+
 function M.page(request: types.QueryRequest, context: types.ReadContext?, check: types.PageCheck?, reference: types.ReferenceOrder?): (types.QueryPage?, error?)
     local verr = validate(request, false)
     if verr then return nil, verr end
@@ -356,6 +381,10 @@ function M.page(request: types.QueryRequest, context: types.ReadContext?, check:
         local rebuilding, perr = pending(tx, board, request, false)
         if perr then return nil, perr end
         if rebuilding then return { items = {}, cursors = {}, reindexing = true }, nil end
+        if request.require_complete then
+            local cerr = complete(tx, board, dialect, request, grants, scan, search_ids)
+            if cerr then return nil, cerr end
+        end
         return read_page(tx, board, plan, allowance, sort, request, listing)
     end, shared)
     if read_err or not result then return nil, read_err end
@@ -369,11 +398,6 @@ function M.page(request: types.QueryRequest, context: types.ReadContext?, check:
         result.incomplete, result.groups, result.group_after = true, nil, nil
     end
     return result :: types.QueryPage, nil
-end
-
-local function restricted(): error
-    return errors.new({ kind = errors.PERMISSION_DENIED, message = "Selection is unavailable under the caller's access.",
-        details = { code = "selection_restricted" } })
 end
 
 -- An edit can affect a subset of a scope, while visibility must cover the whole
@@ -391,20 +415,8 @@ function M.select_for_edit(request: types.QueryRequest, scope: domain.Where, fie
             return nil, errors.new({ kind = errors.UNAVAILABLE, retryable = true, message = "Selection awaits its indexes.",
                 details = { code = "projection_pending" } })
         end
-        local visibility = board.compiled.visibility
-        if visibility and not (visibility.bypass == "admin" and board.caller and board.caller.admin) then
-            local all: types.QueryRequest = { board_id = board.board_id, where = scope }
-            local raw, raw_err = compile(tx, dialect, board, all, true, nil, nil, nil, nil, nil, nil, true)
-            if raw_err or not raw or not raw.count then return nil, raw_err end
-            local total, total_err = select.total(tx, raw.count)
-            if total_err or not total then return nil, total_err end
-            if total.estimated then return nil, restricted() end
-            local visible, visible_err = compile(tx, dialect, board, all, true)
-            if visible_err or not visible or not visible.count then return nil, visible_err end
-            local admitted, count_err = select.total(tx, visible.count)
-            if count_err or not admitted then return nil, count_err end
-            if total.total ~= admitted.total then return nil, restricted() end
-        end
+        local coverage_err = complete(tx, board, dialect, { board_id = board.board_id, where = scope })
+        if coverage_err then return nil, coverage_err end
         local plan, plan_err = compile(tx, dialect, board, request, false)
         if plan_err or not plan then return nil, plan_err end
         local page, rows_err = select.rows(tx, plan)

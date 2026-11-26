@@ -65,6 +65,7 @@ local function many(c: types.FilterCompilation, target: types.ColumnTarget, labe
     local resolved, err = operands.resolve(c.reader, raw)
     if err then return nil, err end
     if type(resolved) ~= "table" or #(resolved :: { unknown }) == 0 then return nil, invalid(label .. " needs a list of values") end
+    if target.column == "item_id" and #(resolved :: { unknown }) > 200 then return nil, invalid(label .. " takes at most 200 ids") end
     local out: { unknown } = {}
     for i, item in ipairs(resolved :: { unknown }) do
         local v, err = one(c, target, label, item)
@@ -211,6 +212,7 @@ local function leaf(c: types.FilterCompilation, n: { [string]: unknown }): (type
     local target, err = c.resolve(field, n.ctx :: { [string]: string }?)
     if err or not target then return nil, err or invalid("unknown field " .. field) end
     local label = field .. " " .. op
+    if target.column == "item_id" and op ~= "eq" and op ~= "in" then return nil, invalid("id filters by eq or in") end
     if op == "member_of" then return member_of(c, target, label, n.value) end
     if op == "is_state" then
         if not target.state_column then return nil, invalid(label .. " requires a declared indexed field") end

@@ -364,6 +364,39 @@ type SubtreeStats = { size: integer, depth: integer }
 type DeleteResult = { success: boolean }
 
 
+-- Public board read requests and results.
+type ReadStamp = { as_of: integer?, generation: integer? }
+type PluginContext = ReadStamp & { access: BoardAccess, attachment_id: string?, interface_version: integer, config: JsonObject?, lifecycle: PluginLifecycle, projections: { [string]: PluginProjectionState } }
+type ConsumerPlacement = { id: string, slot: string, tag: string?, title: string, order: integer, access: string, plugin: string, target: string }
+type SchemaView = ReadStamp & { pack: JsonObject?, outdated: boolean?, plugins: { PluginView }?, extensions: { ConsumerPlacement }?, declaration: Declaration, compiled: JsonObject, digest: string, key_prefix: string, migration_error: string? }
+type ApprovalView = { principal: PrincipalDecl, decision: string, at: string }
+type GateView = { entered_by: PrincipalDecl, entered_at: string, approvals: { ApprovalView }, can_approve: boolean }
+type AwaitingView = { since: string, by: string?, can_act: boolean, principals: { PrincipalDecl }? }
+type ItemView = { board_id: string,
+    id: string, key: string, type: string, state: string | { [string]: string }, category: string, visit: integer, process_generation: integer, version: integer, parent: string?, life: string,
+    awaiting: AwaitingView?, gate: GateView?, findings: { Finding }?, transitions: { TransitionView }?, rank: string?, value_states: { [string]: string }, values: { [string]: unknown }, created_seq: integer, updated_seq: integer,
+}
+type LinkView = { type: string, direction: string, board: string?, item: string?, unavailable: boolean?, at: string }
+type CommentView = { id: string, body: string, mentions: { PrincipalDecl }, author: string, version: integer, created_at: string, edited_at: string? }
+type StageRun = { retry_at: string?, visit: integer, attempt: integer, state: string, started_at: string, finished_at: string?, outcome: string?, flow_run: string?, outputs: JsonObject?, progress: JsonObject? }
+type TransitionView = { id: string, name: string, to: string, require: { string }, region: string? }
+type GetResult = ReadStamp & {
+    title: string?, description: string?, icon: string?,
+    access: BoardAccess,
+    field_edit: { [string]: FieldEdit }?,
+    stage_runs: { StageRun }?,
+    item: ItemView, links: { LinkView }?, children: { ItemView }?, comments: { CommentView }?, transitions: { TransitionView }?,
+}
+type Order = Sort | { Sort }
+type BoardSelection = { string } | string
+type CrossCursor = { id: string, boards: { [string]: Cursor }, frontiers: { [string]: Cursor | boolean }, selection: { string } }
+type ReadBudget = { rows: integer?, deadline: string? }
+type QueryRequest = { budget: ReadBudget?, include: { string }?, group_by: string?, sub_group_by: string?, group_after: string?, group_limit: integer?, measures: { Measure }?, boards: BoardSelection?, cross_after: CrossCursor?, board_id: string, where: Where?, scopes: { ScopeQuery }?, order: Order?, after: Cursor?, limit: integer?, min_seq: integer?, include_trashed: boolean?, require_complete: boolean? }
+type MeasureValue = string | number
+type QueryGroupRow = { field: string, value: unknown, count: integer, items: { ItemView }, after: Cursor?, measures: { [string]: MeasureValue }? }
+type QueryGroup = QueryGroupRow & { groups: { QueryGroupRow }? }
+type QueryResult = ReadStamp & { incomplete: boolean?, group_limited: boolean?, groups: { QueryGroup }?, group_after: string?, positions: { [string]: ReadStamp }?, cross_after: CrossCursor?, items: { ItemView }, after: Cursor?, reindexing: boolean }
+
 type BoardClient = { [string]: (BoardClient, Row) -> (unknown, error?) }
 return { SearchResults = SearchResults, StageBindingRequest = StageBindingRequest, FlowRef = FlowRef, OperationPosition = OperationPosition, OperationalLimits = OperationalLimits, SettingRule = SettingRule, PrincipalSource = PrincipalSource, Memberships = Memberships, Approvals = Approvals, BoardClient = BoardClient, BoardMeta = BoardMeta, BoardAccess = BoardAccess, StateItem = StateItem, AutoBudget = AutoBudget, TimerEffect = TimerEffect, ProcessData = ProcessData, Timer = Timer, Release = Release, Stage = Stage, Region = Region, Wip = Wip, WorkingState = WorkingState, TraceContext = TraceContext,
     CommandError = CommandError, Deadline = Deadline, ThreadRequest = ThreadRequest, ThreadClient = ThreadClient, CatchUp = CatchUp, ThreadExpect = ThreadExpect,
@@ -394,4 +427,9 @@ return { SearchResults = SearchResults, StageBindingRequest = StageBindingReques
     PatchStep = PatchStep, Target = Target, Receipt = Receipt, EventBody = EventBody, PatchEventBody = PatchEventBody, External = External, Event = Event,
     FoldBatch = FoldBatch, FoldResult = FoldResult, StageCheckpoint = StageCheckpoint, RawEvent = RawEvent, FoldEvent = FoldEvent, ProjectionRange = ProjectionRange, ProjectionBody = ProjectionBody,
     ProjectionInput = ProjectionInput, ComponentMeta = ComponentMeta, ComponentRow = ComponentRow,
+    ReadStamp = ReadStamp, PluginContext = PluginContext, ConsumerPlacement = ConsumerPlacement, SchemaView = SchemaView, ApprovalView = ApprovalView,
+    GateView = GateView, AwaitingView = AwaitingView, ItemView = ItemView, LinkView = LinkView, CommentView = CommentView,
+    StageRun = StageRun, TransitionView = TransitionView, GetResult = GetResult, Order = Order, BoardSelection = BoardSelection,
+    CrossCursor = CrossCursor, ReadBudget = ReadBudget, QueryRequest = QueryRequest, MeasureValue = MeasureValue, QueryGroupRow = QueryGroupRow,
+    QueryGroup = QueryGroup, QueryResult = QueryResult,
 }

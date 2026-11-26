@@ -5,7 +5,6 @@ local domain = require("domain")
 
 type Json = domain.Json
 type JsonObject = domain.JsonObject
-type Declaration = domain.Declaration
 
 -- Count counts the matches up to cap + 1, before any page or cursor applies.
 type Count = { statement: string, args: { unknown }, cap: integer, beyond: string?, beyond_args: { unknown }? }
@@ -18,40 +17,30 @@ type MeasureColumn = { id: string, scale: integer, decimal_key: boolean }
 type GroupSeek = (boolean, GroupKey?, string?, integer) -> (string, { unknown })
 type Plan = { group_seek: GroupSeek?, bounded: BoundedPlan?, query: sql.SelectBuilder, tails: { sql.SelectBuilder },
     count: Count?, groups: integer, measures: { MeasureColumn }?, take: integer }
-type ReadStamp = { as_of: integer?, generation: integer? }
+type ReadStamp = domain.ReadStamp
 type PluginSelection = ReadStamp & { state: domain.PluginState }
-type PluginAdmission = { state: domain.PluginState, manifest: domain.Plugin, config: JsonObject }
 type PluginOptions = ReadStamp & { plugins: { domain.PluginView }, field_types: { domain.FieldTypeOption } }
-type PluginContext = { attachment_id: string?, interface_version: integer, config: JsonObject?, lifecycle: domain.PluginLifecycle, projections: { [string]: domain.PluginProjectionState } }
+type PluginContext = domain.PluginContext
 type PluginContextRequest = { board_id: string, plugin: string }
 type PluginFeedRequest = PluginContextRequest & { attachment_id: string, projection_id: string, kind: string, token: string? }
 type PluginFeed = ReadStamp & { attachment_id: string, config: JsonObject, bootstrap: boolean, reset: boolean, generation: integer, changes: { ChangeItem }, token: string, done: boolean }
 type SchemaGetRequest = { budget: ReadBudget?, board_id: string, generation: integer?, check_plugins: boolean?, include_extensions: boolean? }
-type ConsumerPlacement = { id: string, slot: string, tag: string?, title: string, order: integer, access: string, plugin: string, target: string }
+type ConsumerPlacement = domain.ConsumerPlacement
 type SchemaPlugin = domain.PluginView
-type SchemaView = ReadStamp & { pack: JsonObject?, outdated: boolean?, plugins: { SchemaPlugin }?, extensions: { ConsumerPlacement }?, declaration: Declaration, compiled: JsonObject, digest: string, key_prefix: string, migration_error: string? }
+type SchemaView = domain.SchemaView
 type ItemRef = { id: string?, key: string? }
 type GetRequest = { budget: ReadBudget?, board_id: string?, item: ItemRef, include: { string }?, min_seq: integer? }
-type ApprovalView = { principal: domain.PrincipalDecl, decision: string, at: string }
-type GateView = { entered_by: domain.PrincipalDecl, entered_at: string, approvals: { ApprovalView }, can_approve: boolean }
-type AwaitingView = { since: string, by: string?, can_act: boolean, principals: { domain.PrincipalDecl }? }
-type ItemView = { board_id: string,
-    id: string, key: string, type: string, state: string | { [string]: string }, category: string, visit: integer, process_generation: integer, version: integer, parent: string?, life: string,
-    awaiting: AwaitingView?, gate: GateView?, findings: { domain.Finding }?, transitions: { TransitionView }?, rank: string?, value_states: { [string]: string }, values: { [string]: unknown }, created_seq: integer, updated_seq: integer,
-}
-type LinkView = { type: string, direction: string, board: string?, item: string?, unavailable: boolean?, at: string }
-type CommentView = { id: string, body: string, mentions: { domain.PrincipalDecl }, author: string, version: integer, created_at: string, edited_at: string? }
-type StageRun = { retry_at: string?, visit: integer, attempt: integer, state: string, started_at: string, finished_at: string?, outcome: string?, flow_run: string?, outputs: JsonObject?, progress: JsonObject? }
+type ApprovalView = domain.ApprovalView
+type GateView = domain.GateView
+type AwaitingView = domain.AwaitingView
+type ItemView = domain.ItemView
+type LinkView = domain.LinkView
+type CommentView = domain.CommentView
+type StageRun = domain.StageRun
 type StageRunsRequest = { budget: ReadBudget?, board_id: string, item: ItemRef, after: string?, limit: integer?, min_seq: integer? }
 type StageRunsResult = ReadStamp & { stage_runs: { StageRun }, after: string? }
-type TransitionView = { id: string, name: string, to: string, require: { string }, region: string? }
-type GetResult = ReadStamp & {
-    title: string?, description: string?, icon: string?,
-    access: domain.BoardAccess,
-    field_edit: { [string]: domain.FieldEdit }?,
-    stage_runs: { StageRun }?,
-    item: ItemView, links: { LinkView }?, children: { ItemView }?, comments: { CommentView }?, transitions: { TransitionView }?,
-}
+type TransitionView = domain.TransitionView
+type GetResult = domain.GetResult
 type ChangesCursor = { floor: integer?, access: string?, seq: integer, item_id: string, position: string? }
 type ChangesRequest = { budget: ReadBudget?, selection: domain.Where?, board_id: string, cursor: ChangesCursor?, limit: integer?, min_seq: integer? }
 type ChangeItem = { awaiting: AwaitingView?, gate: GateView?, rank: string?,
@@ -70,25 +59,25 @@ type HistoryResult = ReadStamp & { entries: { HistoryEntry }, next: string?, int
 type TimeInStateRequest = { budget: ReadBudget?, after: integer?, board_id: string, item: ItemRef, field: string?, min_seq: integer? }
 type TimeInStateResult = ReadStamp & { after: integer?, field: string, periods: { IntervalView }, totals: { [string]: integer } }
 
-type Order = domain.Sort | { domain.Sort }
+type Order = domain.Order
 type ReferenceOrder = { after: domain.Cursor?, admission: string }
-type BoardSelection = { string } | string
+type BoardSelection = domain.BoardSelection
 type BoardAdmission = { generation: integer, digest: string, caller: domain.AccessCaller? }
 type CrossAdmission = { ids: { string }, boards: { [string]: BoardAdmission }, sort: domain.Sort, reference: boolean }
-type CrossCursor = { id: string, boards: { [string]: domain.Cursor }, frontiers: { [string]: domain.Cursor | boolean }, selection: { string } }
+type CrossCursor = domain.CrossCursor
 type QueryPage = ReadStamp & { incomplete: boolean?, group_limited: boolean?, scanned: integer?, groups: { QueryGroup }?, group_after: string?, items: { ItemView }, cursors: { domain.Cursor }, following: domain.Cursor?, after: domain.Cursor?, reindexing: boolean }
-type ReadBudget = { rows: integer?, deadline: string? }
+type ReadBudget = domain.ReadBudget
 type ReadAllowance = { rows: integer, remaining: integer, deadline: domain.Deadline }
-type QueryRequest = { budget: ReadBudget?, include: { string }?, group_by: string?, sub_group_by: string?, group_after: string?, group_limit: integer?, measures: { domain.Measure }?, boards: BoardSelection?, cross_after: CrossCursor?, board_id: string, where: domain.Where?, scopes: { domain.ScopeQuery }?, order: Order?, after: domain.Cursor?, limit: integer?, min_seq: integer?, include_trashed: boolean? }
-type MeasureValue = string | number
-type QueryGroupRow = { field: string, value: unknown, count: integer, items: { ItemView }, after: domain.Cursor?, measures: { [string]: MeasureValue }? }
-type QueryGroup = QueryGroupRow & { groups: { QueryGroupRow }? }
+type QueryRequest = domain.QueryRequest
+type MeasureValue = domain.MeasureValue
+type QueryGroupRow = domain.QueryGroupRow
+type QueryGroup = domain.QueryGroup
 type GroupKey = string | integer
 type GroupPosition = { parent: GroupKey?, child: GroupKey? }
 type GroupBucket = { key: GroupKey?, count: integer, rows: { domain.Row }, totals: { [integer]: string }?, children: { GroupBucket }? }
 type GroupPage = { buckets: { GroupBucket }?, after: string?, limited: boolean, scanned: integer }
 type CrossCandidate = { board: string, index: integer, key: domain.Cursor, item: ItemView }
-type QueryResult = ReadStamp & { incomplete: boolean?, group_limited: boolean?, groups: { QueryGroup }?, group_after: string?, positions: { [string]: ReadStamp }?, cross_after: CrossCursor?, items: { ItemView }, after: domain.Cursor?, reindexing: boolean }
+type QueryResult = domain.QueryResult
 type EditMember = { item_id: string, version: integer }
 type EditSelection = ReadStamp & { members: { EditMember }, over_limit: boolean? }
 type CountResult = ReadStamp & { incomplete: boolean?, total: integer?, estimated: boolean?, reindexing: boolean }
@@ -118,7 +107,7 @@ type Redactor = (string, unknown) -> (unknown, error?)
 type TransitionCandidate = { item: domain.Item, root: domain.Item, transition: domain.Transition, region: string? }
 type TransitionGroup = { candidates: { TransitionCandidate }, items: { domain.Item }, where: unknown, require: { string },
     model: domain.Model, process: domain.Process }
-return { AwaitingView = AwaitingView, GateView = GateView, ApprovalView = ApprovalView, StageRun = StageRun, StageRunsRequest = StageRunsRequest, StageRunsResult = StageRunsResult, JsonObject = JsonObject, PluginFeedRequest = PluginFeedRequest, PluginFeed = PluginFeed, PluginContext = PluginContext, PluginSelection = PluginSelection, PluginAdmission = PluginAdmission, PluginOptions = PluginOptions, PluginContextRequest = PluginContextRequest, TransitionCandidate = TransitionCandidate, TransitionGroup = TransitionGroup, Redactor = Redactor, BudgetUsage = BudgetUsage, ReadBudget = ReadBudget, ReadAllowance = ReadAllowance, SchemaPlugin = SchemaPlugin, QueryGroupRow = QueryGroupRow, QueryGroup = QueryGroup,
+return { AwaitingView = AwaitingView, GateView = GateView, ApprovalView = ApprovalView, StageRun = StageRun, StageRunsRequest = StageRunsRequest, StageRunsResult = StageRunsResult, JsonObject = JsonObject, PluginFeedRequest = PluginFeedRequest, PluginFeed = PluginFeed, PluginContext = PluginContext, PluginSelection = PluginSelection, PluginOptions = PluginOptions, PluginContextRequest = PluginContextRequest, TransitionCandidate = TransitionCandidate, TransitionGroup = TransitionGroup, Redactor = Redactor, BudgetUsage = BudgetUsage, ReadBudget = ReadBudget, ReadAllowance = ReadAllowance, SchemaPlugin = SchemaPlugin, QueryGroupRow = QueryGroupRow, QueryGroup = QueryGroup,
     Count = Count, RowResult = RowResult, TotalResult = TotalResult, Plan = Plan, BoundedPlan = BoundedPlan,
     MeasureColumn = MeasureColumn, MeasureValue = MeasureValue,
     GroupKey = GroupKey, GroupSeek = GroupSeek, GroupPosition = GroupPosition, GroupBucket = GroupBucket, GroupPage = GroupPage,
