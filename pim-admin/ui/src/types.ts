@@ -85,7 +85,6 @@ export interface Dimension { name: string; members: string[]; fallback: Record<s
 export interface Level { axes: string[] }
 export interface Family {
   code: string
-  owner: Record<string, number>
   levels: Level[]
   item_level: number
   requirements: { id: string; require: string[]; authored: string[] }[]
