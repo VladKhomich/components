@@ -76,7 +76,26 @@ local function define()
             local stamped = assert(checked(h, sampled.product_id, head))
             test.eq(stamped.version, updated.version)
             test.eq(stamped.findings[CHECK][1].code, "too_heavy")
+            steps.checked(h)
             test.eq(readiness(h)[1].code, "too_heavy")
+
+            local settled = catalog_fixture.catalog(h)
+            local db = assert(database.open())
+            local tx = assert(db:begin())
+            local seq = settled.applied_seq + 1
+            local old_generation = { product_id = result.product_id, version = stamped.version,
+                generation = result.generation - 1, findings = result.findings }
+            local folded, err = catalog_fold.fold(tx, db:type(), h.id, {
+                { type = CHECKED, seq = seq, body = result },
+                { type = CHECKED, seq = seq + 1, body = old_generation },
+            }, seq + 1, 100, 90)
+            local rows = assert(tx:query("SELECT findings FROM " .. settled.item_table .. "_item WHERE product_id = $1",
+                { sampled.product_id }))
+            assert(tx:rollback())
+            assert(db:release())
+            assert(folded, tostring(err))
+            test.not_nil(string.find(rows[1].findings :: string, "too_heavy", 1, true))
+            test.is_nil(string.find(rows[1].findings :: string, '"stale"', 1, true))
         end)
 
         test.it("rescans live items in check-backed families after a plugin rebuild", function()
@@ -123,6 +142,7 @@ local function define()
 
             test.eq(steps.set(h, "RDG", "core.care", "From the model").outcome, "updated")
             test.not_nil(checked(h, leaf, current.applied_seq))
+            steps.checked(h)
             test.eq(#readiness(h), 0)
         end)
     end)
