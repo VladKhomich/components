@@ -5,6 +5,7 @@
 local failure = require("failure")
 local component = require("component")
 local hash = require("hash")
+local identity = require("identity")
 local security = require("security")
 local consts = require("consts")
 local envelope = require("envelope")
@@ -23,27 +24,17 @@ local creation_repo = require("creation_repo")
 local uuid = require("uuid")
 local M = {}
 
-local ID_NAMESPACE = "kickside.pim.create.v1"
 local ICON = "tabler:packages"
 
 local trim = require("trim_text").trim
 
 local invalid = failure.invalid
 
-local function uuid_from_digest(digest: string): string
-    local hex = digest:gsub("[^a-fA-F0-9]", ""):lower():sub(1, 32)
-    hex = hex:sub(1, 12) .. "5" .. hex:sub(14, 16) .. "8" .. hex:sub(18)
-    return table.concat({ hex:sub(1, 8), hex:sub(9, 12), hex:sub(13, 16), hex:sub(17, 20), hex:sub(21, 32) }, "-")
-end
-
 -- catalog_id derives the caller's catalog id for an idempotency key.
 function M.catalog_id(key: string): (string?, error?)
     local actor = security.actor()
     if not actor then return nil, errors.new({ details = { code = "authentication_required" }, kind = errors.PERMISSION_DENIED, message = "authentication required" }) end
-    local digest, err = hash.sha256(ID_NAMESPACE .. "\0" .. actor:id() .. "\0" .. key)
-    if err then return nil, errors.wrap(err, "catalog id hash failed") end
-    if not digest then return nil, errors.new({ details = { code = "internal" }, kind = errors.INTERNAL, message = "catalog id hash returned nothing" }) end
-    return uuid_from_digest(tostring(digest)), nil
+    return identity.catalog_id(actor:id(), key)
 end
 
 local function existing(catalog_id: string, request: types.JsonObject): (boolean?, error?)

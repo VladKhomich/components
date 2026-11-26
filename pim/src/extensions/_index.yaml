@@ -6,8 +6,9 @@ entries:
   - name: plugin_attachments
     kind: library.lua
     source: file://plugin_attachments.lua
-    modules: [hash, registry, uuid]
+    modules: [registry, uuid]
     imports:
+      identity: kickside.pim.domain:identity
       database: kickside.pim.persist:db
       values: kickside.pim.domain:values
       component_types: kickside.component:types

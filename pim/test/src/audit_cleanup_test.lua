@@ -17,6 +17,12 @@ local function define()
             test.eq(err:details().code,"release_failed")
             test.eq(err:details().operation_error.details.operation_error.details.code,"fold_failed")
         end)
+        test.it("reports the committed checkpoint when a job wake fails", function()
+            fixture.reset(false, true)
+            local out, err = projection.run({ thread_id = "catalog", range = { to_seq = 1 }, events = {} })
+            test.is_nil(err)
+            test.eq(out.last_seq, 1)
+        end)
     end)
 end
 return {run=test.run_cases(define)}

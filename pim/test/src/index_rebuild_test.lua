@@ -3,7 +3,7 @@ local clock = require("clock")
 local consts = require("consts")
 local fixture = require("fixture")
 local funcs = require("funcs")
-local materializer = require("materializer")
+local catalog_fold = require("catalog_fold")
 local registry = require("registry")
 local schema = require("schema")
 local seams = require("seams")
@@ -233,7 +233,7 @@ local function define()
             local column = compiled.layout.columns[1].column
             local original = "SELECT " .. column .. " AS value FROM " .. previous.item_table .. "_item"
             local before_rows = assert(tx:query(original, {}))
-            local folded = assert(materializer.fold(tx, db:type(), h.id,
+            local folded = assert(catalog_fold.fold(tx, db:type(), h.id,
                 { { seq = seq, type = "kickside.pim.events:schema.applied", body = body } }, seq, 20000, 90))
             local after = assert(catalog_repo.get(tx, h.id))
             local after_rows = assert(tx:query(original, {}))

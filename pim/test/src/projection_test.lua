@@ -16,7 +16,7 @@ local database = require("database")
 local derived_repo = require("derived_repo")
 local product_repo = require("product_repo")
 local narrow = require("narrow")
-local materializer = require("materializer")
+local catalog_fold = require("catalog_fold")
 local types = require("types")
 local persist_types = require("persist_types")
 
@@ -179,7 +179,7 @@ local function define()
             } :: { { [string]: unknown } }) do
                 local db = assert(database.open())
                 local tx = assert(db:begin())
-                local _, err = materializer.fold(tx, db:type(), h.id, { { seq = last + 1, type = "kickside.pim.events:product.changed", body = body } },
+                local _, err = catalog_fold.fold(tx, db:type(), h.id, { { seq = last + 1, type = "kickside.pim.events:product.changed", body = body } },
                     last + 1, 20000, 90)
                 tx:rollback()
                 db:release()
@@ -198,11 +198,11 @@ local function define()
             local last = math.tointeger(tonumber(events[#events].seq)) :: integer
             local db = assert(database.open())
             local tx = assert(db:begin())
-            local folded, err = materializer.fold(tx, db:type(), uuid.v4(), events, last, 3, 90)
+            local folded, err = catalog_fold.fold(tx, db:type(), uuid.v4(), events, last, 3, 90)
             tx:rollback()
             db:release()
             test.is_nil(err)
-            local result = folded :: materializer.FoldResult
+            local result = folded :: catalog_fold.FoldResult
             test.is_true(result.last_seq < last)
         end)
     end)

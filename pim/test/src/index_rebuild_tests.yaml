@@ -13,7 +13,7 @@ entries:
       clock: kickside.pim.persist:clock
       consts: kickside.pim.domain:consts
       fixture: app:fixture
-      materializer: kickside.pim.persist:materializer
+      catalog_fold: kickside.pim.persist:catalog_fold
       schema: kickside.pim.domain:compile
       seams: kickside.pim.extensions:seams
       steps: app:steps

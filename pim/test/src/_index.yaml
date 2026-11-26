@@ -141,7 +141,7 @@ entries:
       fixture: app:fixture
       database: kickside.pim.persist:db
       catalog_repo: kickside.pim.persist:catalog_repo
-      materializer: kickside.pim.persist:materializer
+      catalog_fold: kickside.pim.persist:catalog_fold
       types: kickside.pim:types
 
   - name: history_test
@@ -185,7 +185,7 @@ entries:
       test: wippy.test:test
       fixture: app:fixture
       database: kickside.pim.persist:db
-      materializer: kickside.pim.persist:materializer
+      catalog_fold: kickside.pim.persist:catalog_fold
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types
       jobs: kickside.core.jobs:jobs
@@ -2026,7 +2026,7 @@ entries:
       catalog_repo: kickside.pim.persist:catalog_repo
       schema: kickside.pim.domain:compile
       seams: kickside.pim.extensions:seams
-      materializer: kickside.pim.persist:materializer
+      catalog_fold: kickside.pim.persist:catalog_fold
       types: kickside.pim:types
       clock: kickside.pim.persist:clock
 
@@ -2145,7 +2145,18 @@ entries:
       fixture: app:fixture
       database: kickside.pim.persist:db
       catalog_repo: kickside.pim.persist:catalog_repo
-      materializer: kickside.pim.persist:materializer
+      catalog_fold: kickside.pim.persist:catalog_fold
+      types: kickside.pim:types
+
+  - name: domain_fold_test
+    kind: function.lua
+    meta: { type: test, suite: kickside_pim, comment: "Pure catalog fold dispatch and plugin intent transitions." }
+    source: file://domain_fold_test.lua
+    method: run
+    imports:
+      fold: kickside.pim.domain:fold
+      identity: kickside.pim.domain:identity
+      test: wippy.test:test
       types: kickside.pim:types
 
   - name: fold_replay_test
@@ -2162,7 +2173,7 @@ entries:
       steps: app:steps
       database: kickside.pim.persist:db
       catalog_repo: kickside.pim.persist:catalog_repo
-      materializer: kickside.pim.persist:materializer
+      catalog_fold: kickside.pim.persist:catalog_fold
       types: kickside.pim:types
 
   - name: portable_roundtrip_test
@@ -2307,7 +2318,7 @@ entries:
       catalog_repo: kickside.pim.persist:catalog_repo
       items: kickside.pim.command:items
       defaults: kickside.pim.read:settings
-      materializer: kickside.pim.persist:materializer
+      catalog_fold: kickside.pim.persist:catalog_fold
       merge_repo: kickside.pim.persist:merge_repo
       types: kickside.pim:types
 
@@ -2507,7 +2518,7 @@ entries:
     imports:
       scoped: app:scoped
       worker: kickside.core.projections.persist:worker
-      attachments: kickside.pim.extensions:plugin_attachments
+      identity: kickside.pim.domain:identity
       component: kickside.component:component
       test: wippy.test:test
       fixture: app:fixture
@@ -2643,6 +2654,7 @@ entries:
     modules: [time, json, uuid]
     method: run
     imports:
+      identity: kickside.pim.domain:identity
       database: kickside.pim.persist:db
       creation_repo: kickside.pim.persist:creation_repo
       create: kickside.pim.command:create

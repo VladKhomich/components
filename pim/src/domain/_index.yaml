@@ -192,3 +192,36 @@ entries:
       references: kickside.pim.domain:references
       types: kickside.pim:types
       values: kickside.pim.domain:values
+
+  - name: identity
+    kind: library.lua
+    meta:
+      comment: Derives catalog and plugin attachment ids.
+    source: file://identity.lua
+    modules: [hash]
+    imports:
+      failure: kickside.pim.domain:failure
+
+  - name: fold
+    kind: library.lua
+    meta:
+      comment: Types catalog events and derives their history, counters and plugin intents.
+    source: file://fold.lua
+    imports:
+      consts: kickside.pim.domain:consts
+      failure: kickside.pim.domain:failure
+      identity: kickside.pim.domain:identity
+      sections: kickside.pim.domain:sections
+      types: kickside.pim:types
+      values: kickside.pim.domain:values
+
+  - name: index_row
+    kind: library.lua
+    meta:
+      comment: Computes one item index row from its lineage and findings.
+    source: file://index_row.lua
+    imports:
+      resolve: kickside.pim.domain:resolve
+      search: kickside.pim.domain:search
+      types: kickside.pim:types
+      values: kickside.pim.domain:values

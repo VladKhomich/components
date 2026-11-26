@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local sql = require("sql")
+local index_row = require("index_row")
 local types = require("types")
 
 -- A database handle or an open transaction; statements run on either.
@@ -10,12 +11,7 @@ type Executor = sql.DB | Transaction
 type SqlParams = { unknown }
 type Row = { [string]: unknown }
 
--- ItemRow is one item's generated row: system values, index values by column,
--- set keys by column, searchable text and flags by column.
-type ItemRow = {
-    id: string, system: { [string]: types.ColumnValue }, values: { [string]: types.ColumnValue }, sets: { [string]: { string } },
-    text: string?, flags: { [string]: integer },
-}
+type ItemRow = index_row.ItemRow
 type Names = { base: string, item: string, set: string, fts: string }
 -- System columns every generated item row keeps (kind text or int).
 type SystemColumn = { name: string, kind: string }

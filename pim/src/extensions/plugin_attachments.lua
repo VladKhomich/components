@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- Attachments belong to the catalog lifecycle and hold each plugin's private state.
-local hash = require("hash")
+local identity = require("identity")
 local component = require("component")
 local database = require("database")
 local registration = require("registration")
@@ -13,16 +13,8 @@ local registry = require("registry")
 local values = require("values")
 local M = {}
 
-function M.id(catalog_id: string, plugin: string, generation: integer): (string?, error?)
-    local digest, err = hash.sha256("kickside.pim.plugin.attachment\0" .. plugin .. "\0" .. catalog_id .. "\0" .. generation)
-    if err then return nil, errors.wrap(err, "plugin attachment identity") end
-    local hex = tostring(digest):gsub("[^a-fA-F0-9]", ""):lower():sub(1, 32)
-    hex = hex:sub(1, 12) .. "5" .. hex:sub(14, 16) .. "8" .. hex:sub(18)
-    return table.concat({ hex:sub(1, 8), hex:sub(9, 12), hex:sub(13, 16), hex:sub(17, 20), hex:sub(21, 32) }, "-"), nil
-end
-
 function M.ensure(catalog_id: string, plugin_id: string, generation: integer, kind: string, title: string?, config: types.JsonObject, expected_id: string?): (string?, boolean?, error?)
-    local id, ierr = M.id(catalog_id, plugin_id, generation)
+    local id, ierr = identity.attachment_id(catalog_id, plugin_id, generation)
     if ierr or not id then return nil, nil, ierr end
     local rows, rerr = component.list_system({ component_ids = { id }, include = { meta = true, private_context = true }, limit = 1 })
     if rerr then return nil, nil, rerr end

@@ -6,7 +6,7 @@ local database = require("database")
 local catalog_repo = require("catalog_repo")
 local items = require("items")
 local defaults = require("defaults")
-local materializer = require("materializer")
+local catalog_fold = require("catalog_fold")
 local merge_repo = require("merge_repo")
 local types = require("types")
 local M = {}
@@ -27,7 +27,7 @@ function M.plan(catalog_id: string, source: string?): (unknown, error?)
         event.body.actor, event.body.at = actor:id(), "2026-01-01T00:00:00Z"
         events[i] = { seq = catalog.applied_seq + i, type = event.type, body = event.body }
     end
-    local folded, ferr = materializer.fold(tx, db:type(), catalog_id, events, catalog.applied_seq + #events, 20000, 90)
+    local folded, ferr = catalog_fold.fold(tx, db:type(), catalog_id, events, catalog.applied_seq + #events, 20000, 90)
     local pending, merr = merge_repo.get(tx, catalog_id, "categories", "hiking")
     local jobs, jerr = tx:query("SELECT status, max_attempts FROM kickside_job WHERE id = $1", { folded.jobs[1] })
     tx:rollback()

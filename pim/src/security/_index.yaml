@@ -239,6 +239,9 @@ entries:
         - kickside.pim.domain:search
         - kickside.pim.domain:references
         - kickside.pim.domain:derived
+        - kickside.pim.domain:fold
+        - kickside.pim.domain:index_row
+        - kickside.pim.domain:identity
         - kickside.pim.events:schema.applied
         - kickside.pim.events:product.created
         - kickside.pim.events:product.changed
@@ -271,7 +274,11 @@ entries:
         - kickside.pim.persist:operands
         - kickside.pim.persist:tree
         - kickside.pim.persist:index_query
-        - kickside.pim.persist:materializer
+        - kickside.pim.persist:catalog_fold
+        - kickside.pim.persist:fold_schema
+        - kickside.pim.persist:fold_products
+        - kickside.pim.persist:fold_releases
+        - kickside.pim.persist:fold_terms
         - kickside.pim.binding:publish_meta
         - kickside.pim.persist:proposal_repo
         - kickside.pim.persist:release_repo

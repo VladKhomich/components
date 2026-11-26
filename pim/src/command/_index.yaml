@@ -214,6 +214,7 @@ entries:
     source: file://create.lua
     modules: [hash, security, json, uuid]
     imports:
+      identity: kickside.pim.domain:identity
       catalog_repo: kickside.pim.persist:catalog_repo
       component_types: kickside.component:types
       envelope: kickside.component:envelope

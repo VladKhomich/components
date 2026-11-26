@@ -2,7 +2,7 @@
 local fixture = require("fixture")
 local database = require("database")
 local catalog_repo = require("catalog_repo")
-local materializer = require("materializer")
+local catalog_fold = require("catalog_fold")
 local uuid = require("uuid")
 local types = require("types")
 local json = require("json")
@@ -28,10 +28,10 @@ function M.kind(err: unknown): string?
     return (err :: error):kind()
 end
 
-function M.fold(h: fixture.Handle, events: { types.RawEvent }, to_seq: integer, budget: integer): (materializer.FoldResult?, error?)
+function M.fold(h: fixture.Handle, events: { types.RawEvent }, to_seq: integer, budget: integer): (catalog_fold.FoldResult?, error?)
     local db = assert(database.open())
     local tx = assert(db:begin())
-    local out, err = materializer.fold(tx, db:type(), h.id, events, to_seq, budget, 90)
+    local out, err = catalog_fold.fold(tx, db:type(), h.id, events, to_seq, budget, 90)
     tx:rollback()
     db:release()
     return out, err

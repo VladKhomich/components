@@ -2,6 +2,7 @@
 local create=require("create")
 local threads=require("threads")
 local attachments=require("attachments")
+local identity = require("identity")
 local creation_repo = require("creation_repo")
 local uuid = require("uuid")
 local database = require("database")
@@ -9,7 +10,7 @@ local component=require("component")
 local M={}
 function M.run(input: {catalog_id: string, attachment: boolean?,phase:string?,grant:string?}): (unknown,error?)
     if input.phase then
-        local id=assert(attachments.id(input.catalog_id,"app:projection_plugin",99))
+        local id=assert(identity.attachment_id(input.catalog_id,"app:projection_plugin",99))
         local service=assert(component.get_service())
         if input.phase=="create_delete" then
             -- Seed confirmed provenance from the previous registration sequence.
@@ -40,7 +41,7 @@ function M.run(input: {catalog_id: string, attachment: boolean?,phase:string?,gr
         end
     end
     if input.attachment then
-        local id=assert(attachments.id(input.catalog_id,"app:projection_plugin",99))
+        local id=assert(identity.attachment_id(input.catalog_id,"app:projection_plugin",99))
         local service=assert(component.get_service())
         local registered,err=service:register({component_id=id,impl_id="app:empty_plugin_attachment",private_context={catalog_id=input.catalog_id,pim_plugin="app:projection_plugin",generation=99},meta={title="Plugin"}})
         if err then return nil,err end

@@ -6,7 +6,7 @@ local steps = require("steps")
 local database = require("database")
 local catalog_repo = require("catalog_repo")
 local product_repo = require("product_repo")
-local materializer = require("materializer")
+local catalog_fold = require("catalog_fold")
 local types = require("types")
 
 local catalog_fixture = require("catalog_fixture")
@@ -31,9 +31,9 @@ local function define()
                 { seq = seq, type = "kickside.pim.events:plugin.configured", body = '{"plugin":"app:projection_plugin","config":{"label":"after"}}' },
                 { seq = seq + 1, type = "kickside.pim.events:plugin.rebuild", body = { plugin = plugin } },
             }
-            local first = assert(materializer.fold(tx, db:type(), h.id, batch, seq + 1, 100, 90))
+            local first = assert(catalog_fold.fold(tx, db:type(), h.id, batch, seq + 1, 100, 90))
             local folded = assert(catalog_repo.get(tx, h.id)).plugin_state[plugin]
-            local replay = assert(materializer.fold(tx, db:type(), h.id, batch, seq + 1, 100, 90))
+            local replay = assert(catalog_fold.fold(tx, db:type(), h.id, batch, seq + 1, 100, 90))
             assert(tx:rollback())
             assert(db:release())
 
@@ -60,7 +60,7 @@ local function define()
             }
             local db = assert(database.open())
             local tx = assert(db:begin())
-            local out, err = materializer.fold(tx, db:type(), h.id, batch, seq + 1, 1, 90)
+            local out, err = catalog_fold.fold(tx, db:type(), h.id, batch, seq + 1, 1, 90)
             local stopped = assert(catalog_repo.get(tx, h.id)).applied_seq
             local descendants = assert(tx:query("SELECT product_id, updated_seq FROM kickside_pim_product WHERE catalog_id = $1 AND root_id = $2", { h.id, root }))
             local parent = assert(product_repo.get(tx, h.id, root))
@@ -70,7 +70,7 @@ local function define()
                 local lineage = assert(product_repo.lineage(tx, h.id, product))
                 resolved_names[#resolved_names + 1] = resolve.resolve(current.compiled, product, lineage, current.compiled.attributes["core.name"], { locale = "en" }).value
             end
-            local continued, cerr = materializer.fold(tx, db:type(), h.id, batch, seq + 1, 1, 90)
+            local continued, cerr = catalog_fold.fold(tx, db:type(), h.id, batch, seq + 1, 1, 90)
             local final_seq = assert(catalog_repo.get(tx, h.id)).applied_seq
             local after = assert(product_repo.get(tx, h.id, root))
             local final_rows = assert(tx:query("SELECT updated_seq FROM kickside_pim_product WHERE catalog_id = $1 AND root_id = $2", { h.id, root }))
@@ -94,7 +94,7 @@ local function define()
         test.it("refuses a product event before any schema", function()
             local db = assert(database.open())
             local tx = assert(db:begin())
-            local _, err = materializer.fold(tx, db:type(), "unprojected", { { seq = 1, type = "kickside.pim.events:product.deleted",
+            local _, err = catalog_fold.fold(tx, db:type(), "unprojected", { { seq = 1, type = "kickside.pim.events:product.deleted",
                 body = { product_id = "p", actor = "a", at = "2026-01-01T00:00:00Z" } } }, 1, 100, 90)
             tx:rollback()
             db:release()
@@ -107,7 +107,7 @@ local function define()
             local next_seq = (math.tointeger(tonumber(all[#all].seq)) :: integer) + 1
             local out, err = fold(h, { { seq = next_seq, type = "kickside.core.threads:note", body = { any = "thing" } } }, next_seq, 100)
             test.is_nil(err)
-            test.eq((out :: materializer.FoldResult).last_seq, next_seq)
+            test.eq((out :: catalog_fold.FoldResult).last_seq, next_seq)
         end)
 
         test.it("removes unique rows on trash and restores them", function()

@@ -40,8 +40,9 @@ entries:
   - name: attachment_audit_probe
     kind: library.lua
     source: file://attachment_audit_probe.lua
-    modules: [hash, registry, uuid]
+    modules: [registry, uuid]
     imports:
+      identity: kickside.pim.domain:identity
       registration: kickside.component.binding:child_registration
       component: app:lifecycle_audit_component
       database: app:lifecycle_audit_store
@@ -138,24 +139,21 @@ entries:
     imports:
       persist_types: kickside.pim.persist:types
       error_envelope: kickside.contract:error_envelope
-  - name: projection_audit_materializer
+  - name: projection_audit_catalog_fold
     kind: library.lua
     source: file://lifecycle_audit_alias.lua
     imports: {fixture: 'app:projection_audit_fixture'}
   - name: projection_audit_probe
     kind: library.lua
     source: file://projection_audit_probe.lua
-    modules: [sql]
+    modules: [logger]
     imports:
-      database: app:projection_audit_fixture
-      catalog_repo: kickside.pim.persist:catalog_repo
-      materializer: app:projection_audit_materializer
-      receipt_repo: kickside.pim.persist:receipt_repo
-      release_job_repo: kickside.pim.persist:release_job_repo
-      jobs: kickside.core.jobs:jobs
-      types: kickside.pim:types
-      persist_types: kickside.pim.persist:types
+      catalog_fold: app:projection_audit_catalog_fold
       consts: kickside.pim.domain:consts
+      database: app:projection_audit_fixture
+      jobs: app:projection_audit_catalog_fold
+      persist_types: kickside.pim.persist:types
+      types: kickside.pim:types
   - name: audit_cleanup_test
     kind: function.lua
     source: file://audit_cleanup_test.lua
@@ -264,8 +262,9 @@ entries:
   - name: r3_attachments
     kind: library.lua
     source: file://r3_attachments.lua
-    modules: [hash, registry, uuid]
+    modules: [registry, uuid]
     imports:
+      identity: kickside.pim.domain:identity
       registration: app:r3_creation_store
       database: app:r3_creation_database
       component: kickside.component:component
@@ -279,6 +278,7 @@ entries:
     source: file://r3_creation_recovery.lua
     method: run
     imports:
+      identity: kickside.pim.domain:identity
       fixture: app:r3_creation_store
       attachments: app:r3_attachments
       create: app:r3_create
@@ -293,6 +293,7 @@ entries:
     source: file://r3_create.lua
     modules: [hash, security, json, uuid]
     imports:
+      identity: kickside.pim.domain:identity
       catalog_repo: kickside.pim.persist:catalog_repo
       failure: kickside.pim.domain:failure
       component: kickside.component:component

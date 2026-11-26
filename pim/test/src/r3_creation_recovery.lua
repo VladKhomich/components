@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local fixture=require("fixture")
 local attachments=require("attachments")
+local identity = require("identity")
 local create=require("create")
 local threads=require("threads")
 local M={}
@@ -17,7 +18,7 @@ function M.run(input)
         return {refused=true,catalog_id=assert(create.catalog_id(request.idempotency_key)),retry_id=retry.catalog_id},nil
     end
     fixture.reset()
-    local expected=assert(attachments.id(input.catalog_id,"app:projection_plugin",98))
+    local expected=assert(identity.attachment_id(input.catalog_id,"app:projection_plugin",98))
     local _,_,first=attachments.ensure(input.catalog_id,"app:projection_plugin",98,"app:empty_plugin_attachment","Plugin",{},expected)
     assert(first and first:kind()==errors.UNAVAILABLE,tostring(first))
     local id,_,err=attachments.ensure(input.catalog_id,"app:projection_plugin",98,"app:empty_plugin_attachment","Plugin",{},expected)

@@ -174,41 +174,102 @@ entries:
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types
 
-  - name: materializer
+  - name: catalog_fold
     kind: library.lua
     meta:
-      comment: Folds catalog events into the fixed and generated tables.
-    source: file://materializer.lua
-    modules: [json, sql]
+      comment: Folds a batch into the catalog read model.
+    source: file://catalog_fold.lua
     imports:
-      derived: kickside.pim.domain:derived
-      derived_repo: kickside.pim.persist:derived_repo
-      product_repo: kickside.pim.persist:product_repo
-      term_repo: kickside.pim.persist:term_repo
       asset_repo: kickside.pim.persist:asset_repo
-      proposal_repo: kickside.pim.persist:proposal_repo
-      failure: kickside.pim.domain:failure
-      attachments: kickside.pim.extensions:plugin_attachments
-      release_repo: kickside.pim.persist:release_repo
-      release_job_repo: kickside.pim.persist:release_job_repo
-      receipt_repo: kickside.pim.persist:receipt_repo
-      schema_cleanup: kickside.pim.persist:schema_cleanup
-      merge_repo: kickside.pim.persist:merge_repo
+      catalog_repo: kickside.pim.persist:catalog_repo
+      consts: kickside.pim.domain:consts
+      derived_repo: kickside.pim.persist:derived_repo
       driver: kickside.pim.persist:fold_driver
-      narrow: kickside.pim.domain:narrow
+      failure: kickside.pim.domain:failure
+      fold: kickside.pim.domain:fold
+      fold_products: kickside.pim.persist:fold_products
+      fold_releases: kickside.pim.persist:fold_releases
+      fold_schema: kickside.pim.persist:fold_schema
+      fold_terms: kickside.pim.persist:fold_terms
       history: kickside.pim.persist:history_repo
+      item_index: kickside.pim.persist:item_index
+      jobs: kickside.core.jobs:jobs
+      persist_types: kickside.pim.persist:types
+      proposal_repo: kickside.pim.persist:proposal_repo
+      receipt_repo: kickside.pim.persist:receipt_repo
+      release_job_repo: kickside.pim.persist:release_job_repo
+      schema_cleanup: kickside.pim.persist:schema_cleanup
+      types: kickside.pim:types
+
+  - name: fold_schema
+    kind: library.lua
+    meta:
+      comment: Applies catalog schema snapshots and schedules rebuild work.
+    source: file://fold_schema.lua
+    modules: [json]
+    imports:
+      catalog_repo: kickside.pim.persist:catalog_repo
       clock: kickside.pim.persist:clock
       consts: kickside.pim.domain:consts
-      values: kickside.pim.domain:values
-      layout: kickside.pim.persist:layout
-      sections: kickside.pim.domain:sections
-      codec: kickside.pim.persist:codec
-      catalog_repo: kickside.pim.persist:catalog_repo
-      types: kickside.pim:types
-      persist_types: kickside.pim.persist:types
+      failure: kickside.pim.domain:failure
+      fold: kickside.pim.domain:fold
       jobs: kickside.core.jobs:jobs
+      layout: kickside.pim.persist:layout
+      narrow: kickside.pim.domain:narrow
+      persist_types: kickside.pim.persist:types
+      product_repo: kickside.pim.persist:product_repo
+      types: kickside.pim:types
+
+  - name: fold_products
+    kind: library.lua
+    meta:
+      comment: Applies product snapshots and coalesces product writes.
+    source: file://fold_products.lua
+    imports:
+      consts: kickside.pim.domain:consts
+      derived: kickside.pim.domain:derived
       document: kickside.pim.domain:document
-      item_index: kickside.pim.persist:item_index
+      driver: kickside.pim.persist:fold_driver
+      failure: kickside.pim.domain:failure
+      fold: kickside.pim.domain:fold
+      narrow: kickside.pim.domain:narrow
+      persist_types: kickside.pim.persist:types
+      product_repo: kickside.pim.persist:product_repo
+      release_repo: kickside.pim.persist:release_repo
+      types: kickside.pim:types
+
+  - name: fold_releases
+    kind: library.lua
+    meta:
+      comment: Applies releases, withdrawals and model release requests.
+    source: file://fold_releases.lua
+    imports:
+      asset_repo: kickside.pim.persist:asset_repo
+      consts: kickside.pim.domain:consts
+      failure: kickside.pim.domain:failure
+      jobs: kickside.core.jobs:jobs
+      narrow: kickside.pim.domain:narrow
+      persist_types: kickside.pim.persist:types
+      product_repo: kickside.pim.persist:product_repo
+      release_job_repo: kickside.pim.persist:release_job_repo
+      release_repo: kickside.pim.persist:release_repo
+      types: kickside.pim:types
+
+  - name: fold_terms
+    kind: library.lua
+    meta:
+      comment: Applies vocabulary changes and records merge and rebuild work.
+    source: file://fold_terms.lua
+    imports:
+      consts: kickside.pim.domain:consts
+      derived_repo: kickside.pim.persist:derived_repo
+      fold_schema: kickside.pim.persist:fold_schema
+      jobs: kickside.core.jobs:jobs
+      merge_repo: kickside.pim.persist:merge_repo
+      narrow: kickside.pim.domain:narrow
+      persist_types: kickside.pim.persist:types
+      term_repo: kickside.pim.persist:term_repo
+      types: kickside.pim:types
 
   - name: projection
     kind: function.lua
@@ -218,15 +279,14 @@ entries:
       comment: Catalog projection worker; one transaction per prefetched batch.
     source: file://projection.lua
     method: run
-    modules: [sql]
+    modules: [logger]
     imports:
-      database: kickside.pim.persist:db
-      catalog_repo: kickside.pim.persist:catalog_repo
-      materializer: kickside.pim.persist:materializer
-      jobs: kickside.core.jobs:jobs
-      types: kickside.pim:types
-      persist_types: kickside.pim.persist:types
+      catalog_fold: kickside.pim.persist:catalog_fold
       consts: kickside.pim.domain:consts
+      database: kickside.pim.persist:db
+      jobs: kickside.core.jobs:jobs
+      persist_types: kickside.pim.persist:types
+      types: kickside.pim:types
 
   - name: proposal_repo
     kind: library.lua
@@ -274,16 +334,14 @@ entries:
   - name: item_index
     kind: library.lua
     meta:
-      comment: The generated item table - each live item's row, computed from its lineage.
+      comment: Recomputes the generated index rows for affected items.
     source: file://item_index.lua
     imports:
-      product_repo: kickside.pim.persist:product_repo
-      resolve: kickside.pim.domain:resolve
-      values: kickside.pim.domain:values
-      search: kickside.pim.domain:search
       evaluate: kickside.pim.domain:evaluate
+      index_row: kickside.pim.domain:index_row
       checks: kickside.pim.extensions:checks
       layout: kickside.pim.persist:layout
+      product_repo: kickside.pim.persist:product_repo
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types
 
@@ -382,4 +440,5 @@ entries:
     source: file://types.lua
     modules: [sql]
     imports:
+      index_row: kickside.pim.domain:index_row
       types: kickside.pim:types
