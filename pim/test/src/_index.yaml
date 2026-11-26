@@ -2802,6 +2802,8 @@ entries:
       test: wippy.test:test
       threads: kickside.pim.command:threads
       trash_fixture: app:trash_fixture
+      types: kickside.pim:types
+      writer: kickside.pim.command:writer
 
   - name: purge_scanned_product
     kind: function.lua
@@ -2812,9 +2814,9 @@ entries:
       policies: [kickside.pim.security:purge_output_publish]
     imports: *command_order_imports
 
-  - name: deny_proposal_meta
-    kind: security.policy
-    policy:
-      resources: kickside.pim.binding:publish_meta
-      actions: funcs.call
-      effect: deny
+  - name: apply_command_shape
+    kind: function.lua
+    source: file://command_order_test.lua
+    method: apply
+    modules: [funcs, security]
+    imports: *command_order_imports

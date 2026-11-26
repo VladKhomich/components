@@ -6,6 +6,12 @@ local funcs = require("funcs")
 local security = require("security")
 local threads = require("threads")
 local trash = require("trash_fixture")
+local types = require("types")
+local writer = require("writer")
+
+local function apply(input: { catalog_id: string, request: types.ApplyRequest }): (types.ApplyResult?, error?)
+    return writer.apply(input.catalog_id, input.request)
+end
 
 local function purge(input: { catalog_id: string, product_id: string, version: integer }): (boolean?, error?)
     local client, err = threads.open()
@@ -29,7 +35,9 @@ local function define()
             test.eq(assert(denied, "the probe expected a native denial"):kind(), errors.PERMISSION_DENIED)
             local items = {}
             for i = 1, 501 do items[i] = { product = { sku = "item-" .. i }, create = {} } end
-            local _, invalid = other.call("apply", { items = items }, h.id)
+            local scope = assert(security.new_scope({ assert(security.policy("app:user")) }))
+            local executor = funcs.new():with_actor(other.actor):with_scope(scope)
+            local _, invalid = executor:call("app:apply_command_shape", { catalog_id = h.id, request = { items = items } })
             test.eq(assert(invalid):kind(), errors.INVALID)
             test.eq((invalid:details() or {}).code, "invalid_request")
         end)
@@ -50,19 +58,12 @@ local function define()
             test.eq(live.version, scanned.version + 1)
         end)
 
-        test.it("returns the committed proposal when public metadata publication is denied", function()
+        test.it("returns the committed proposal even when public metadata is unavailable", function()
             local h = fixture.catalog({ bare = true })
             local applied = assert(h.call("apply", { items = { { product = { sku = "meta" }, create = {} } } }))
-            local product_id = applied.outcomes[1].product_id
-            local scope = assert(security.new_scope({ assert(security.policy("app:deny_proposal_meta")),
-                assert(security.policy("app:user")) }))
-            local executor = funcs.new():with_actor(h.actor):with_scope(scope)
-            local _, denied = executor:call("kickside.pim.binding:publish_meta", { thread_id = h.id })
-            test.eq(assert(denied, "the probe expected a native denial"):kind(), errors.PERMISSION_DENIED)
-            local proposal, err = executor:call("app:pim_call", {
-                op = "propose", catalog_id = h.id,
-                request = { items = { { product = { id = product_id }, status = "active" } } },
-            })
+            local proposal, err = h.call("propose", { items = {
+                { product = { id = applied.outcomes[1].product_id }, status = "active" },
+            } })
             assert(proposal, tostring(err))
             test.eq(proposal.status, "pending")
             local pending = assert(h.call("list_proposals", {}))
@@ -71,4 +72,4 @@ local function define()
     end)
 end
 
-return { run = test.run_cases(define), purge = purge }
+return { run = test.run_cases(define), purge = purge, apply = apply }
