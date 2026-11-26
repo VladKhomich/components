@@ -98,6 +98,25 @@ local function define()
             test.is_nil(string.find(rows[1].findings :: string, '"stale"', 1, true))
         end)
 
+        test.it("checks a due item when the thread head contains an unrelated event", function()
+            local h = setup()
+            local leaf = assert(steps.get(h, LEAF)).product
+            local projected = catalog_fixture.catalog(h).applied_seq
+            local db = assert(database.open())
+            assert(db:execute([[UPDATE kickside_pim_product SET check_due_seq = $1
+                WHERE catalog_id = $2 AND product_id = $3]], { projected, h.id, leaf.product_id }))
+            assert(db:release())
+            local unrelated = assert(h.call("inventory_stock_changed", { product_id = leaf.product_id }))
+            local settled = assert(h.call("settle", {}))
+            test.eq(settled.last_seq, unrelated.max_seq)
+            test.eq(catalog_fixture.catalog(h).applied_seq, projected)
+            local batch, err = h.executor:call("kickside.pim.jobs:checks_batch",
+                { catalog_id = h.id, deadline = clock.deadline(5000).at })
+            assert(batch, tostring(err))
+            test.is_false(batch.continue)
+            test.eq(assert(checked(h, leaf.product_id, math.tointeger(unrelated.max_seq))).version, leaf.version)
+        end)
+
         test.it("rescans live items in check-backed families after a plugin rebuild", function()
             local h = setup()
             local plugin = "app:strict_plugin"
