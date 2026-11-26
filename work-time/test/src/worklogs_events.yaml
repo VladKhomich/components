@@ -7,7 +7,13 @@ entries:
   meta: {type: test, suite: work_time_worklogs_events, timeout: 60s}
   source: file://worklogs_events_test.lua
   method: run
-  modules: [funcs, registry, sql, uuid]
+  modules: [contract, funcs, registry, security, sql, time, uuid]
   imports:
     test: wippy.test:test
     scoped: app:scoped
+- name: work_time_fact_fixture
+  kind: security.policy
+  policy:
+    resources: [kickside.work.time.events:worklog.created]
+    actions: [threads.output.publish]
+    effect: allow

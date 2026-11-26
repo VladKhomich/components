@@ -1,9 +1,12 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local contract = require("contract")
 local funcs = require("funcs")
 local registry = require("registry")
 local scoped = require("scoped")
+local security = require("security")
 local sql = require("sql")
 local test = require("test")
+local time = require("time")
 local uuid = require("uuid")
 
 local PLUGIN = "kickside.work.time:plugin"
@@ -13,13 +16,17 @@ local WORKER = "kickside.work.time.persist:worklog_fold"
 type Row = { [string]: unknown }
 type Event = { seq: integer, type: string, body: Row }
 
-local function fixture(): (string, string)
-    local attachment, board = uuid.v4(), uuid.v4()
+local function seed_attachment(attachment: string, board: string)
     local db = assert(sql.get("app:db"))
-    local _, err = db:execute([[INSERT INTO kickside_work_time_attachment (attachment_id, board_id) VALUES ($1,$2)]],
-        { attachment, board })
+    local _, err = db:execute([[INSERT INTO kickside_work_time_attachment (attachment_id, board_id) VALUES ($1,$2)
+        ON CONFLICT (attachment_id) DO NOTHING]], { attachment, board })
     assert(db:release())
     assert(not err, tostring(err))
+end
+
+local function fixture(): (string, string)
+    local attachment, board = uuid.v4(), uuid.v4()
+    seed_attachment(attachment, board)
     return attachment, board
 end
 
@@ -115,6 +122,34 @@ local function define()
                 test.eq(port.data.binding, manifest.meta.attachment)
                 test.eq(port.data.event, EVENTS .. field)
             end
+        end)
+
+        test.it("folds a fact when Core provisions the attachment thread", function()
+            local admin = scoped.admin()
+            local board = scoped.board(admin)
+            local route = "/" .. board.id
+            local reply = admin.http("POST", route .. "/apply_schema", { declaration = { plugins = { { use = PLUGIN } } } })
+            test.eq(reply.status, 200, reply.raw)
+            local schema = admin.http("POST", route .. "/get_schema", {})
+            test.eq(schema.status, 200, schema.raw)
+            local attachment = schema.body.data.plugins[1].attachment_id :: string
+            seed_attachment(attachment, board.id)
+
+            local publisher = assert(security.policy("app:work_time_fact_fixture"))
+            local definition = assert(contract.get("kickside.core:threads"))
+            local threads = assert(definition:with_actor(admin.actor):with_scope(admin.scope:with(publisher)):open())
+            local fact = created(1, "from-thread", 30)
+            local emitted, emit_err = threads:emit({ component_id = attachment, type = fact.type, body = fact.body })
+            assert(emitted, tostring(emit_err))
+            local caught, catch_err = threads:catch_up_projection({ thread_id = attachment, kind = "kickside.work.time:worklogs",
+                target_seq = emitted.max_seq, deadline = time.now():add(10 * time.SECOND):format(time.RFC3339) })
+            assert(caught, tostring(catch_err))
+            test.eq(caught.done, true)
+            local log = rows("SELECT entry_id, last_seq FROM kickside_work_time_worklog WHERE attachment_id = $1", attachment)[1]
+            test.eq(log.entry_id, "from-thread")
+            test.eq(log.last_seq, emitted.max_seq)
+            local policy = rows("SELECT event_hot_retention_days FROM kickside_retention_policy WHERE thread_id = $1", attachment)[1]
+            test.eq(policy.event_hot_retention_days, 400)
         end)
 
         test.it("replays create, edit and delete using only facts and Time rows", function()
