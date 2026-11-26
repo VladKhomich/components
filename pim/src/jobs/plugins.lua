@@ -9,6 +9,7 @@ local types = require("types")
 local defaults = require("defaults")
 local database = require("database")
 local job_types = require("job_types")
+local plugin_lifecycle = require("plugin_lifecycle")
 local M = {}
 type Input = job_types.Input<{ catalog_id: string }>
 type BatchResult = job_types.BatchResult & { reconcile: boolean? }
@@ -50,7 +51,7 @@ function M.run(input: Input): (job_types.SelfCompleted | job_types.BatchResult |
     return { self_completed = true, completion = completed :: job_types.Completion? }, nil
 end
 function M.batch(input: { catalog_id: string }): ({ done: boolean, reconcile: boolean? }?, error?)
-    return require("plugin_lifecycle").batch(input)
+    return plugin_lifecycle.batch(input)
 end
 
 return M

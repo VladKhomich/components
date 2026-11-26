@@ -94,7 +94,7 @@ entries:
     meta:
       comment: Item patches - values checked against the attribute, source rights and index.
     source: file://item_patch.lua
-    modules: [hash, json]
+    modules: [json]
     imports:
       domain_items: kickside.pim.domain:items
       derived_repo: kickside.pim.persist:derived_repo
