@@ -49,6 +49,58 @@ local function define()
     end)
 
     test.describe("item visibility and field access", function()
+        test.it("selects visible item ids through query, count and explain", function()
+            local admin, member = scoped.admin(), scoped.member()
+            local h = scoped.board(admin, declaration())
+            assert(h.call("grant", { subject_id = member.id, mask = 1 }))
+            local visible = steps.create(h, "task")
+            local hidden = steps.create(h, "task", { level = "internal" })
+            local trashed = steps.create(h, "task")
+            assert(steps.apply(h, { { op = "delete", item = trashed } }))
+            local schema = assert(h.call("get_schema", {}))
+            local where = { field = "id", op = "in", value = { visible, hidden, trashed } }
+            local page = assert(member.call("query", { where = where, min_seq = schema.as_of, budget = { rows = 3 } }, h.id))
+            test.eq(page.as_of, schema.as_of)
+            test.eq(page.generation, schema.generation)
+            test.eq(#page.items, 1)
+            test.eq(page.items[1].id, visible)
+            page = assert(member.call("query", { where = where, include_trashed = true, budget = { rows = 3 } }, h.id))
+            test.eq(#page.items, 2)
+            local ids = { [page.items[1].id] = true, [page.items[2].id] = true }
+            test.is_true(ids[visible])
+            test.is_true(ids[trashed])
+            test.eq(assert(member.call("count", { where = where }, h.id)).total, 1)
+            local exact = { field = "id", op = "eq", value = visible }
+            test.eq(assert(member.call("query", { where = exact }, h.id)).items[1].id, visible)
+            local plan = assert(member.call("explain", { where = exact }, h.id)).plan
+            test.is_true(plan.statement:find("i.item_id =", 1, true) ~= nil)
+        end)
+
+        test.it("checks complete selection across the whole filter before paging", function()
+            local admin, member = scoped.admin(), scoped.member()
+            local h = scoped.board(admin, declaration())
+            assert(h.call("grant", { subject_id = member.id, mask = 1 }))
+            local first = steps.create(h, "task", { title = "Selected" })
+            steps.create(h, "task", { title = "Selected" })
+            local hidden = steps.create(h, "task", { title = "Excluded", level = "internal" })
+            local request = { where = { field = "title", op = "eq", value = "Selected" }, limit = 1,
+                require_complete = true }
+            local page = assert(member.call("query", request, h.id))
+            test.eq(page.items[1].id, first)
+            test.not_nil(page.after)
+            steps.one(h, { op = "set", item = hidden, values = { title = "Selected" } })
+            request.after = page.after
+            local denied, err = member.call("query", request, h.id)
+            test.is_nil(denied)
+            test.eq(err:kind(), errors.PERMISSION_DENIED)
+            test.eq(err:details().code, "selection_restricted")
+            steps.one(h, { op = "delete", item = hidden })
+            test.eq(#assert(member.call("query", request, h.id)).items, 1)
+            request.include_trashed = true
+            local _, trashed_err = member.call("query", request, h.id)
+            test.eq(trashed_err:details().code, "selection_restricted")
+        end)
+
         test.it("rechecks principal and item visibility before returning keyed outcomes", function()
             local admin, member, peer = scoped.admin(), scoped.member(), scoped.member()
             local h = scoped.board(admin, declaration())
