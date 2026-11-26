@@ -154,8 +154,7 @@ local function retain(base:types.Policy,catalog_id:string,r:persist_types.Row,li
     local deadline,qerr=maintenance_repo.deadline(db,catalog_id,effective)
     qerr=database.release(db,qerr)
     if qerr then return nil,qerr end
-    local deadline_at = clock.deadline(effective.command_deadline_ms)
-    local media, media_err = assets.retain(catalog_id, math.min(10, (limit - MIN_RETENTION_ROWS) // 2), deadline_at)
+    local media, media_err = assets.retain(catalog_id, math.min(10, (limit - MIN_RETENTION_ROWS) // 2))
     if media_err or not media then return nil, media_err end
     if media.deadline_ms then deadline = deadline and math.min(deadline, media.deadline_ms) or media.deadline_ms end
     limit = limit - media.spent
@@ -164,7 +163,7 @@ local function retain(base:types.Policy,catalog_id:string,r:persist_types.Row,li
         return product_repo.trashed(ex, catalog_id, clock.ago(effective.trash_days), share, cursor.trash)
     end)
     if scan_err or not rows then return nil, scan_err end
-    local purged, purge_err = maintenance.purge(catalog_id, rows, deadline_at)
+    local purged, purge_err = maintenance.purge(catalog_id, rows)
     if purge_err or not purged then return nil, purge_err end
     local spent = #rows
     local last = rows[spent]

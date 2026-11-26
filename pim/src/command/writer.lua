@@ -38,7 +38,7 @@ function M.run(catalog_id: string, idempotency: types.Idempotency?, fingerprint:
     build: Build, deadline: clock.Deadline?, source: string?): (types.CommandResult?, error?)
     local base, oerr = defaults.read()
     if oerr or not base then return nil, oerr end
-    local current, rerr = database.with_db(function(db: persist_types.Executor): (types.Catalog?, error?)
+    local current, rerr = database.with_db(function(db)
         return catalog_repo.get(db, catalog_id)
     end)
     if rerr then return nil, rerr end
@@ -98,13 +98,29 @@ function M.run(catalog_id: string, idempotency: types.Idempotency?, fingerprint:
 end
 
 function M.system(catalog_id: string, events: { types.Event }, expect: types.ThreadExpect,
-    deadline: clock.Deadline): (integer?, error?)
-    local access_err = M.require_access(catalog_id, component.ACCESS.WRITE)
-    if access_err then return nil, access_err end
+    deadline: clock.Deadline?): (integer?, error?)
+    if deadline then
+        local access_err = M.require_access(catalog_id, component.ACCESS.WRITE)
+        if access_err then return nil, access_err end
+    else
+        -- Core admits scoped retention publications and schedules their fold.
+        local actor = security.actor()
+        if not actor or actor:id() ~= "system:kickside.pim.retention" then
+            return nil, errors.new({ kind = errors.PERMISSION_DENIED,
+                message = "retention publication requires the retention owner", details = { code = "retention_access_denied" } })
+        end
+        for _, event in ipairs(events) do
+            if not security.can("threads.output.publish", event.type) then
+                return nil, errors.new({ kind = errors.PERMISSION_DENIED,
+                    message = "retention publication is outside the owner scope", details = { code = "retention_access_denied" } })
+            end
+        end
+    end
     local client, open_err = threads.open()
     if open_err or not client then return nil, open_err end
     local seq, err = threads.append(client, catalog_id, events, expect)
-    if err or not seq then return nil, err end
+    if err then return nil, failure.coded(err, "append_failed") end
+    if not deadline or not seq then return seq, nil end
     local caught, catch_err = threads.catch_up(client, catalog_id, consts.PROJECTION_KIND, deadline, seq)
     if catch_err then return nil, failure.coded(catch_err, "projection_behind") end
     if not caught or not caught.done then

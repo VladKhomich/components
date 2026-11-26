@@ -41,7 +41,7 @@ function M.collect(catalog: string, limit: integer, teardown: boolean?): (Collec
     return out, nil
 end
 
-function M.retain(catalog: string, limit: integer, deadline_at: clock.Deadline): (Collected?, error?)
+function M.retain(catalog: string, limit: integer): (Collected?, error?)
     if limit < 1 then return {deleted = 0, spent = 0, more = false}, nil end
     local collected, collect_err = M.collect(catalog, limit)
     if collect_err or not collected then return nil, collect_err end
@@ -55,7 +55,7 @@ function M.retain(catalog: string, limit: integer, deadline_at: clock.Deadline):
     end)
     if scan_err or not candidates then return nil, scan_err end
     if #candidates.ids > 0 then
-        local _, reap_err = maintenance.reap_assets(catalog, candidates.ids, candidates.head :: integer, deadline_at)
+        local _, reap_err = maintenance.reap_assets(catalog, candidates.ids, candidates.head :: integer)
         if reap_err then return nil, reap_err end
         collected.more = true
         collected.spent = collected.spent + #candidates.ids

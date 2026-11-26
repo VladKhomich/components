@@ -4,7 +4,6 @@ local fixture = require("fixture")
 local scoped = require("scoped")
 local funcs = require("funcs")
 local security = require("security")
-local clock = require("clock")
 local maintenance = require("maintenance")
 local trash = require("trash_fixture")
 local types = require("types")
@@ -17,7 +16,7 @@ end
 local function purge(input: { catalog_id: string, product_id: string, version: integer }): (boolean?, error?)
     local purged, err = maintenance.purge(input.catalog_id, {
         { product_id = input.product_id, version = input.version },
-    }, clock.deadline(5000))
+    })
     if err then return nil, err end
     return purged == 1, nil
 end

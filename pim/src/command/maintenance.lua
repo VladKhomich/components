@@ -9,7 +9,7 @@ local writer = require("writer")
 
 local M = {}
 
-function M.purge(catalog_id: string, rows: { persist_types.Row }, deadline: clock.Deadline): (integer?, error?)
+function M.purge(catalog_id: string, rows: { persist_types.Row }): (integer?, error?)
     local purged = 0
     local at = clock.now()
     local actor = writer.actor_id()
@@ -21,17 +21,17 @@ function M.purge(catalog_id: string, rows: { persist_types.Row }, deadline: cloc
         local subject = "p:" .. product_id
         local body: types.ProductBody = { product_id = product_id, actor = actor, at = at }
         local seq, err = writer.system(catalog_id, { { type = consts.EVENTS.PRODUCT_PURGED, subject = subject, body = body } },
-            { subject = subject, version = version }, deadline)
+            { subject = subject, version = version })
         if err and not threads.mismatch(err, "version_mismatch") then return nil, err end
         if seq then purged = purged + 1 end
     end
     return purged, nil
 end
 
-function M.reap_assets(catalog_id: string, ids: { string }, head: integer, deadline: clock.Deadline): (boolean?, error?)
+function M.reap_assets(catalog_id: string, ids: { string }, head: integer): (boolean?, error?)
     local seq, err = writer.system(catalog_id, {
         { type = consts.EVENTS.ASSETS_REAPING, subject = "assets", body = { ids = ids } },
-    }, { head = head }, deadline)
+    }, { head = head })
     if err and threads.mismatch(err, "head_mismatch") then return false, nil end
     if err then return nil, err end
     return seq ~= nil, nil
