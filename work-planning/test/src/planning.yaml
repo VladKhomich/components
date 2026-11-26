@@ -17,7 +17,7 @@ entries:
   meta: { type: kickside.work.transition_command }
   source: file://planning_test.lua
   method: prepare
-  modules: [uuid]
+  modules: [uuid, funcs, security]
   imports: &planning_imports
     test: wippy.test:test
     scoped: app:scoped
