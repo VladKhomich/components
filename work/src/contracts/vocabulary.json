@@ -4,7 +4,7 @@
     "max_ops": 200
   },
   "definitions": {
-    "item_query_where": {"type":"object","description":"Filter tree: and/or/not, {field,op,value}, or {awaiting:true} for live items awaiting the caller. Principal member_of accepts a group id or list. Omit for all visible live items. The built-in id takes eq with an item id or in with a list of up to 200 item ids."},
+    "item_query_where": {"type":"object","description":"Filter tree: and/or/not, {field,op,value}, or {awaiting:true}. Use id with eq or in (up to 200 ids), and principal member_of with one or more group ids. Omit for visible live items."},
     "view_title": {"type":"string","minLength":1,"pattern":"\\S","description":"Nonblank display title for the saved view."},
     "field_edit": {"type":"object","additionalProperties":{"type":"string","enum":["editable","field_denied","read_only"]},"description":"Direct patch capability by field code for the caller and item snapshot. Present on live items with declared fields under board WRITE. Field values follow field read access."},
     "report_progress_variant": {"title":"Progress checkpoint","required":["kind","progress"],"not":{"anyOf":[{"required":["outcome"]},{"required":["outputs"]}]}},
