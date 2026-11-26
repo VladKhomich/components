@@ -1,1 +1,1 @@
-../../src/extensions/plugin_attachments.lua
+../../src/command/attachments.lua
