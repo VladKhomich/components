@@ -30,12 +30,15 @@ local function define()
             } })
             test.is_nil(err)
             test.not_nil(out)
-            if out then
-                local compiled = assert(h.call("get_schema", {})).families.footwear
-                test.eq(compiled.owner["shipping.weight"], 2)
-                test.eq(compiled.item_level, 2)
-                test.eq(#compiled.checks, 1)
-            end
+            local compiled = assert(database.with_snapshot(h.id, function(_, catalog)
+                return catalog.compiled.families.footwear, nil
+            end))
+            test.eq(compiled.owner["shipping.weight"], 2)
+            test.eq(#compiled.checks, 1)
+            local view = assert(h.call("get_schema", {})).families.footwear
+            test.eq(view.item_level, 2)
+            test.is_nil(view.owner)
+            test.is_nil(view.checks)
         end)
 
         test.it("matches the route inventory and the endpoint policy exactly", function()
