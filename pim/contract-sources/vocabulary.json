@@ -1834,6 +1834,7 @@
           },
           "ui_apps": {
             "type": "array",
+            "description": "Catalog UI apps described by admitted plugins and their destinations.",
             "items": {"type": "object", "required": ["id", "title", "icon"], "properties": {
               "id": {"type": "string"}, "title": {"type": "string"}, "icon": {"type": "string"},
               "page": {"type": "string"}, "component": {"type": "string"}},
@@ -1841,6 +1842,7 @@
           },
           "packs": {
             "type": "array",
+            "description": "Presets described by admitted plugins and the UI app each selects.",
             "items": {"type": "object", "required": ["id", "title", "ui_app"], "properties": {
               "id": {"type": "string"}, "title": {"type": "string"}, "ui_app": {"type": "string"}}}
           }
