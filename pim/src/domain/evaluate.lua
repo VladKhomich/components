@@ -134,8 +134,10 @@ function M.stored(compiled: types.Compiled, item: types.Product, generation: int
     local stamp = item.checks
     if item.check_due_seq or not stamp or stamp.generation ~= generation then return { { code = "check_pending" } } end
     local findings: { types.Finding } = {}
+    local seen: { [string]: boolean } = {}
     for _, check in ipairs(family.checks) do
-        if check.cost == "interactive" then
+        if check.cost == "interactive" and not seen[check.fn] then
+            seen[check.fn] = true
             for _, finding in ipairs(stamp.findings[check.fn] or {}) do findings[#findings + 1] = finding end
         end
     end

@@ -2166,7 +2166,10 @@ entries:
     source: file://checks_stamp_test.lua
     method: run
     modules: [time]
-    imports:
+    imports: &checks_stamp_imports
+      command_checks: kickside.pim.command:checks
+      clock: kickside.pim.persist:clock
+      writer: kickside.pim.command:writer
       test: wippy.test:test
       fixture: app:fixture
       steps: app:steps
@@ -2174,6 +2177,15 @@ entries:
       catalog_fold: kickside.pim.persist:catalog_fold
       database: kickside.pim.persist:db
       types: kickside.pim:types
+
+  - name: attempt_checks_stamp
+    kind: function.lua
+    source: file://checks_stamp_test.lua
+    method: attempt
+    modules: [time]
+    security:
+      policies: [kickside.pim.security:checks_output_publish]
+    imports: *checks_stamp_imports
 
   - name: checks_replay_probe
     kind: function.lua

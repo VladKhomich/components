@@ -518,7 +518,7 @@ entries:
     meta: { private: true, service_only: true }
     policy:
       resources: [kickside.pim.events:product.checked]
-      actions: [threads.output.publish]
+      actions: threads.output.publish
       effect: allow
 
   - name: plugins

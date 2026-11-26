@@ -317,8 +317,8 @@ functions): it uses the host contract, the declared seams and its own tables.
 **Grant obligation.** PIM calls plugin code as two principals: the command
 caller (types, link resolvers, enforced checks and interactive findings for
 written items) and the catalog's execution identity (deferred interactive
-checks). The deferred job resolves that identity against current authority. Both reach plugin
-entries through their groups. A plugin ships a `<plugin>.security:pim_access`
+checks). The deferred job resolves that identity against current authority.
+Both reach plugin entries through their groups. A plugin ships a `<plugin>.security:pim_access`
 policy granting `registry.get` and `funcs.call` / `contract.call` on exactly
 its seam entries, targeted by its `user_security_scope` requirement. Without
 it the seam fails closed (`unavailable` / `check_unavailable`), never open;
@@ -330,7 +330,7 @@ is invisible rather than half-visible.
 | Type | `kickside.pim.type` entry | command prepare, as caller | item `invalid` / command `unavailable` |
 | Plugin | `kickside.pim.plugin` entry; explicit schema membership; configuration in its attachment | host validates schema commands and configuration; lifecycle job converges | structured `problem` and per-plugin `lifecycle`; host and other plugins continue |
 | Link kind | binding of contract `kickside.pim:link_target` | command prepare and release, as caller | item `invalid_reference` / command `unavailable` |
-| Check | `kickside.pim.check` entry | writes and direct release as caller; deferred checks as the catalog identity | `check_unavailable` finding; enforced → item rejected |
+| Check | `kickside.pim.check` entry | writes and direct release as caller, deferred checks as the catalog identity | `check_unavailable` finding or rejection for enforced checks |
 | Scope | `kickside.pim.scope` entry (declarative) | query | query `invalid` / `unavailable` |
 | Feeds | consume PIM sources (§12) | plugin's own dataflow | plugin's own retries |
 | Writes | `apply` / sink as a registered source (§6) | PIM command | ordinary outcomes |

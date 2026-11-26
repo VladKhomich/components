@@ -9,7 +9,7 @@ local function define()
         test.it("dispatches every folded event to its event kind", function()
             local expected = {
                 ["schema.applied"] = "schema", ["product.created"] = "created", ["product.changed"] = "product",
-                ["product.moved"] = "product", ["product.deleted"] = "product", ["product.restored"] = "product",
+                ["product.moved"] = "product", ["product.checked"] = "checked", ["product.deleted"] = "product", ["product.restored"] = "product",
                 ["product.purged"] = "product", ["product.released"] = "release",
                 ["product.withdrawn"] = "withdraw", ["term.changed"] = "term",
                 ["model.release_requested"] = "model_release", ["proposal.submitted"] = "proposal_submitted",

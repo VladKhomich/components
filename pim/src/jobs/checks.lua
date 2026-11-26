@@ -42,15 +42,20 @@ local function rescan(catalog_id: string): (boolean?, error?)
         local family_after, product_after = "", ""
         if after ~= "" then
             local parsed, decode_err = json.decode(after)
-            if decode_err or type(parsed) ~= "table" then return nil, failure.corrupt("checks rescan cursor is malformed") end
-            local cursor = parsed :: { string }
-            family_after, product_after = cursor[1], cursor[2]
+            local cursor = parsed :: { unknown }?
+            if decode_err or type(cursor) ~= "table" or type(cursor[1]) ~= "string" or type(cursor[2]) ~= "string" then
+                return nil, failure.corrupt("checks rescan cursor is malformed")
+            end
+            family_after, product_after = cursor[1] :: string, cursor[2] :: string
         end
         local family: string? = nil
         for code, rules in pairs(catalog.compiled.families) do
             if code >= family_after and (not family or code < family) and evaluate.has_interactive(rules) then family = code end
         end
-        if not family then return catalog_repo.set_checks_rescan(tx, catalog_id, nil) end
+        if not family then
+            local _, cursor_err = catalog_repo.set_checks_rescan(tx, catalog_id, nil)
+            return false, cursor_err
+        end
         local ids, page_err = product_repo.page_by_family(tx, catalog_id, family, family == family_after and product_after or "", ROWS)
         if page_err or not ids then return nil, page_err end
         local _, due_err = product_repo.mark_due(tx, catalog_id, ids, catalog.applied_seq)

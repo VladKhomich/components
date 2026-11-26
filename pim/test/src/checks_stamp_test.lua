@@ -7,12 +7,15 @@ local catalog_fold = require("catalog_fold")
 local database = require("database")
 local types = require("types")
 local time = require("time")
+local command_checks = require("command_checks")
+local clock = require("clock")
+local writer = require("writer")
 
 local CHECK = "app:weight_check"
 local LEAF = "RDG-moss-40"
 local CHANGED = "kickside.pim.events:product.changed"
 local CHECKED = "kickside.pim.events:product.checked"
-type Stamp = { generation: integer, findings: { [string]: { types.Finding } } }
+type Attempt = { catalog_id: string, head: integer, result: types.CheckedBody }
 
 local function setup(): fixture.Handle
     local h = fixture.catalog()
@@ -28,12 +31,12 @@ local function readiness(h: fixture.Handle): { types.Finding }
     return assert(assert(steps.get(h, LEAF)).readiness).web
 end
 
-local function checked(h: fixture.Handle, id: string, after: integer): unknown
+local function checked(h: fixture.Handle, id: string, after: integer): types.CheckedBody?
     local until_at = time.now():unix_nano() + 20 * time.SECOND
     repeat
         for _, event in ipairs(fixture.events(h)) do
             local body = event.body :: types.JsonObject
-            if event.type == CHECKED and (tonumber(event.seq) or 0) > after and body.product_id == id then return body end
+            if event.type == CHECKED and (tonumber(event.seq) or 0) > after and body.product_id == id then return body :: types.CheckedBody end
         end
         time.after("50ms"):receive()
     until time.now():unix_nano() >= until_at
@@ -50,9 +53,52 @@ local function define()
             local events = fixture.events(h)
             local last = events[#events]
             test.eq(last.type, CHANGED)
-            local stamp = assert((last.body :: types.JsonObject).checks, "product.changed carries its interactive findings") :: Stamp
+            local stamp = assert((last.body :: types.JsonObject).checks, "product.changed carries its interactive findings") :: types.CheckStamp
             test.eq(stamp.generation, catalog_fixture.catalog(h).generation)
             test.eq(stamp.findings[CHECK][1].code, "too_heavy")
+        end)
+
+        test.it("skips a stale checked append after a newer write and stamps the current item when due", function()
+            local h = setup()
+            local sampled = assert(steps.get(h, LEAF)).product
+            local current = catalog_fixture.catalog(h)
+            local result: types.CheckedBody = { product_id = sampled.product_id, version = sampled.version,
+                generation = current.generation, findings = { [CHECK] = { { code = "stale" } } } }
+            local updated = steps.set(h, LEAF, "logistics.net_weight", "3")
+            local head = catalog_fixture.catalog(h).applied_seq
+            test.eq(updated.version, sampled.version + 1)
+            local outcome = assert(h.executor:call("app:attempt_checks_stamp", { catalog_id = h.id, head = head, result = result }))
+            test.is_false(outcome.appended)
+            test.eq(catalog_fixture.catalog(h).applied_seq, head)
+            test.eq(readiness(h)[1].code, "too_heavy")
+
+            test.eq(steps.set(h, "RDG", "core.care", "Changed after the snapshot").outcome, "updated")
+            local stamped = assert(checked(h, sampled.product_id, head))
+            test.eq(stamped.version, updated.version)
+            test.eq(stamped.findings[CHECK][1].code, "too_heavy")
+            test.eq(readiness(h)[1].code, "too_heavy")
+        end)
+
+        test.it("rescans live items in check-backed families after a plugin rebuild", function()
+            local h = setup()
+            local plugin = "app:strict_plugin"
+            assert(h.call("apply_schema", { declaration = { plugins = { { use = plugin } } },
+                plugin_configs = { [plugin] = { endpoint = "before" } } }))
+            steps.rebuilt(h)
+            steps.checked(h)
+            local before = catalog_fixture.catalog(h)
+            local leaf = assert(steps.get(h, LEAF)).product
+            assert(h.executor:call("app:plugin_rebuild", { catalog_id = h.id, plugin = plugin }))
+            local stamped = assert(checked(h, leaf.product_id, before.applied_seq))
+            test.eq(stamped.version, leaf.version)
+            test.eq(stamped.generation, before.generation)
+            steps.checked(h)
+            local count = 0
+            for _, event in ipairs(fixture.events(h)) do
+                if event.type == CHECKED and (tonumber(event.seq) or 0) > before.applied_seq then count = count + 1 end
+            end
+            test.eq(count, 6)
+            test.is_nil(catalog_fixture.catalog(h).checks_rescan_after)
         end)
 
         test.it("marks descendants pending in the fold and settles them through the check job", function()
@@ -82,4 +128,10 @@ local function define()
     end)
 end
 
-return { run = test.run_cases(define) }
+local function attempt(input: Attempt): ({ appended: boolean }?, error?)
+    local seq, err = command_checks.stamp(writer.system, input.catalog_id, input.result, input.head, clock.deadline(5000))
+    if err then return nil, err end
+    return { appended = seq ~= nil }, nil
+end
+
+return { run = test.run_cases(define), attempt = attempt }
