@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local scoped = require("scoped")
-local worker = require("worker")
 local test = require("test")
 local funcs = require("funcs")
 local fixture = require("fixture")
@@ -137,13 +136,6 @@ local function define()
             test.is_nil(err,tostring(err))
             test.not_nil(page)
         end)
-        test.it("revalidates a stored worker binding before dispatch", function()
-            local binding = assert(worker.parse("func://app:scoped_plugin_worker", true))
-            local result, err = worker.validate(binding, false)
-            test.is_nil(result)
-            test.eq(err:kind(), errors.PERMISSION_DENIED)
-        end)
-
         test.it("bootstraps every existing record on idle member activation and follows changes and deletes", function()
             local member = scoped.member()
             local h = scoped.catalog(member)
@@ -373,6 +365,8 @@ local function define()
             test.not_nil(option.config_schema)
             local listed = option.projections["app:product_fold"]
             test.not_nil(listed)
+            test.is_nil(listed.cursor_id)
+            test.is_nil(context.projections["app:product_fold"].cursor_id)
             test.eq(listed.last_seq, progress.last_seq)
             test.eq(listed.last_seq, context.projections["app:product_fold"].last_seq)
             test.eq(listed.parked, context.projections["app:product_fold"].parked)
@@ -539,17 +533,40 @@ local function define()
             test.is_true((view(h).projections["app:product_fold"] :: Map).parked == true)
         end)
 
-        test.it("refuses missing and undeclared workers with condition codes before changing schema", function()
-            local h = fixture.catalog()
-            for id, code in pairs({ ["app:missing_worker_plugin"] = "plugin_projection_invalid", ["app:wrong_worker_plugin"] = "plugin_projection_invalid" }) do
-                local _, err = h.call("apply_schema", { declaration = { plugins = { { use = id } } } })
-                test.not_nil(err)
-                test.eq((err :: error):kind(), errors.INVALID)
-                test.eq((err :: error):details().code, code)
-            end
-            local out = h.call("get_schema", {}) :: types.SchemaView
-            test.eq(out.schema_generation, 1)
-        end)
+        for _, declaration in ipairs({
+            { plugin = "app:missing_worker_plugin", kind = "app:missing_fold", worker = "app:absent_worker", error_kind = errors.NOT_FOUND },
+            { plugin = "app:wrong_worker_plugin", kind = "app:wrong_fold", worker = "app:pim_call", error_kind = errors.INVALID },
+            { plugin = "app:scoped_worker_plugin", kind = "app:scoped_fold", worker = "app:scoped_plugin_worker", error_kind = errors.PERMISSION_DENIED },
+        }) do
+            test.it("records the Threads registration refusal for " .. declaration.plugin, function()
+                local h = fixture.catalog()
+                local _, expected = h.call("register_plugin_projection", {
+                    kind = declaration.kind, projection_key = "kickside.pim.plugin:" .. declaration.plugin,
+                    worker_ref = "func://" .. declaration.worker,
+                })
+                test.not_nil(expected)
+                test.eq(expected:kind(), declaration.error_kind)
+                local applied, apply_err = h.call("apply_schema", { declaration = { plugins = { { use = declaration.plugin } } } })
+                test.is_nil(apply_err, tostring(apply_err))
+                test.eq(applied.generation, 2)
+
+                local lifecycle
+                for _ = 1, 300 do
+                    local context = assert(h.call("plugin_context", { plugin = declaration.plugin }))
+                    lifecycle = context.lifecycle
+                    if lifecycle.state == "failed" then break end
+                    time.sleep("10ms")
+                end
+                test.eq(lifecycle.state, "failed")
+                test.eq(lifecycle.error.kind, expected:kind())
+                test.eq(lifecycle.error.code, expected:details().code)
+                test.eq(lifecycle.error.message, tostring(expected))
+                local listed = assert(h.call("plugin_projections", {}))
+                for _, projection in ipairs(listed.projections) do
+                    test.is_false(projection.kind == declaration.kind)
+                end
+            end)
+        end
     end)
 end
 return { run = test.run_cases(define) }

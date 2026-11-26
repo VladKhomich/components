@@ -175,6 +175,13 @@ entries:
       attachment: app:empty_plugin_attachment
       projections: [{kind: 'app:scoped_fold', input: state, worker_ref: 'func://app:scoped_plugin_worker'}]
 
+  - name: malformed_projection_plugin
+    kind: registry.entry
+    meta:
+      type: kickside.pim.plugin
+      attachment: app:empty_plugin_attachment
+      projections: [{kind: 'app:bad_fold', input: state, worker_ref: 'app:plugin_state_worker'}]
+
   - name: scoped_plugin_worker
     kind: function.lua
     meta: {type: projection.worker}

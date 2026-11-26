@@ -2617,7 +2617,6 @@ entries:
     modules: [funcs, time, sql, json, security]
     imports:
       scoped: app:scoped
-      worker: kickside.core.projections.persist:worker
       identity: kickside.pim.domain:identity
       component: kickside.component:component
       test: wippy.test:test

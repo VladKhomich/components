@@ -124,15 +124,18 @@ local function define()
             end
         end)
 
-        test.it("uses the common projection declaration code for invalid workers", function()
+        test.it("admits projection references and rejects malformed declarations", function()
             for _, id in ipairs({ "app:missing_worker_plugin", "app:wrong_worker_plugin", "app:scoped_worker_plugin" }) do
-                local value, err = plugins.load(id)
-                test.is_nil(value)
-                test.eq(err:kind(), errors.INVALID)
-                test.eq(err:details().code, "plugin_projection_invalid")
-                test.eq(err:details().field, "projections")
-                test.is_false(err:retryable())
+                local plugin, err = plugins.load(id)
+                test.is_nil(err, tostring(err))
+                test.not_nil(plugin.projections[1].worker_ref)
             end
+            local value, err = plugins.load("app:malformed_projection_plugin")
+            test.is_nil(value)
+            test.eq(err:kind(), errors.INVALID)
+            test.eq(err:details().code, "plugin_projection_invalid")
+            test.eq(err:details().field, "projections")
+            test.is_false(err:retryable())
         end)
 
         test.it("reports an active stored configuration that the current declaration refuses", function()
