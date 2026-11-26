@@ -2845,3 +2845,31 @@ entries:
     method: apply
     modules: [funcs, security]
     imports: *command_order_imports
+
+  - name: plugin_discovery_test
+    kind: function.lua
+    meta: { type: test, suite: kickside_pim }
+    source: file://plugin_discovery_test.lua
+    method: run
+    modules: [contract, funcs, registry, security, time]
+    imports:
+      scoped: app:scoped
+      test: wippy.test:test
+      types: kickside.pim:types
+
+  - name: plugin_open_nogroup
+    kind: function.lua
+    source: file://plugin_discovery_test.lua
+    method: open_without_group
+    modules: [contract, funcs, registry, security, time]
+    imports:
+      scoped: app:scoped
+      test: wippy.test:test
+      types: kickside.pim:types
+
+  - name: plugin_open_probe_authority
+    kind: security.policy
+    policy:
+      resources: [kickside.pim:plugin, app:plugin_open_nogroup]
+      actions: [contract.get, contract.implementations, funcs.call]
+      effect: allow
