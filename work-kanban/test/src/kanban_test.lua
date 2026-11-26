@@ -73,6 +73,14 @@ end
 
 local function define()
     test.describe("Kanban over Work", function()
+        test.it("serves its bundle on the host-supplied HTTP service", function()
+            local member = session("member")
+            local path = "/kickside-work-kanban/wippy-meta.json"
+            local status, manifest = member.http("GET", path)
+            test.eq(status, 200)
+            test.eq(manifest.wippy.tagName, "kickside-work-kanban")
+        end)
+
         test.it("discovers only authorized registrations and gives board creation its own capability", function()
             local admin = session("admin")
             local member = session("member")
@@ -194,6 +202,7 @@ local function define()
 
             local path = BOARDS .. "/" .. board
             local schema = ok(owner.http("POST", path .. "/get_schema", { include_extensions = true }))
+            test.eq(schema.declaration.scopes[1], "kickside.work.search:text")
             test.eq(schema.extensions[1].id, "test.kanban:search_panel")
             ok(owner.http("POST", path .. "/apply_schema", {
                 expected_generation = schema.generation,

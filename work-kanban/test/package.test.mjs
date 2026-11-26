@@ -6,6 +6,14 @@ import { test } from 'node:test'
 const root = new URL('../', import.meta.url)
 const read = file => readFile(new URL(file, root), 'utf8')
 
+test('the host supplies the Kanban static server', async () => {
+  const entries = await read('src/_index.yaml')
+  const requirement = entries.split('- name: ui_server\n')[1]?.split('\n- name: ')[0]
+  assert.ok(requirement)
+  assert.match(requirement, /value_kind: http\.service/)
+  assert.doesNotMatch(requirement, /^\s+default:/m)
+})
+
 test('the built portable component agrees with the registry entry and the pinned import map', async () => {
   const [entries, manifest, bundle, importMap] = await Promise.all([
     read('src/_index.yaml'), read('static/wippy-meta.json').then(JSON.parse),

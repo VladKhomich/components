@@ -109,6 +109,28 @@ end
 
 local function define()
     test.describe("Work Search as a Work consumer", function()
+        test.it("installs one migration with the engine's search index", function()
+            local db = assert(sql.get("app:db"))
+            local sqlite = db:type() == sql.type.SQLITE
+            local migrations = assert(db:query("SELECT id FROM _migrations WHERE id LIKE $1", {
+                "kickside.work%search%:%",
+            }))
+            local indexes
+            if sqlite then
+                indexes = assert(db:query([[SELECT sql AS definition FROM sqlite_schema
+                    WHERE type = 'table' AND name = 'kickside_work_search_fts']]))
+            else
+                indexes = assert(db:query([[SELECT indexdef AS definition FROM pg_indexes
+                    WHERE schemaname = current_schema() AND tablename = 'kickside_work_search_row'
+                    AND indexname = 'kickside_work_search_fts']]))
+            end
+            assert(db:release())
+            test.eq(#indexes, 1)
+            test.not_nil((indexes[1].definition :: string):lower():find(sqlite and "using fts5" or "using gist", 1, true))
+            test.eq(#migrations, 1)
+            test.eq(migrations[1].id, "kickside.work.search.migrations:01_search")
+        end)
+
         test.it("discovers a pack that adopts the title and description search scope", function()
             local admin = session(true)
             local packs = checked(admin("list_packs", {}))
