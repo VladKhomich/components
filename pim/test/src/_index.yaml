@@ -2178,6 +2178,8 @@ entries:
     source: file://event_bounds_test.lua
     method: append
     modules: [json]
+    security:
+      policies: [kickside.pim.security:asset_reserve_publish, kickside.pim.security:purge_output_publish]
     imports: *event_bounds_imports
 
   - name: checks_stamp_test
@@ -2794,10 +2796,21 @@ entries:
     source: file://command_order_test.lua
     method: run
     modules: [funcs, security]
-    imports:
+    imports: &command_order_imports
       fixture: app:fixture
       scoped: app:scoped
       test: wippy.test:test
+      threads: kickside.pim.command:threads
+      trash_fixture: app:trash_fixture
+
+  - name: purge_scanned_product
+    kind: function.lua
+    source: file://command_order_test.lua
+    method: purge
+    modules: [funcs, security]
+    security:
+      policies: [kickside.pim.security:purge_output_publish]
+    imports: *command_order_imports
 
   - name: deny_proposal_meta
     kind: security.policy

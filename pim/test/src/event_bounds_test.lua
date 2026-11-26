@@ -38,10 +38,10 @@ local function refused(err: error?, code: string)
     test.eq((failure:details() or {}).code, code)
 end
 
-local function append(input: { catalog_id: string, events: { types.Event } }): (integer?, error?)
+local function append(input: { catalog_id: string, events: { types.Event }, expect: types.ThreadExpect? }): (integer?, error?)
     local client, err = threads.open()
     if err or not client then return nil, err end
-    return threads.append(client, input.catalog_id, input.events)
+    return threads.append(client, input.catalog_id, input.events, input.expect)
 end
 
 local function define()

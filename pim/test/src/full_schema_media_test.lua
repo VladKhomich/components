@@ -15,6 +15,8 @@ local hash = require("hash")
 local http_client = require("http_client")
 local fs = require("fs")
 local funcs = require("funcs")
+local security = require("security")
+local asset_repo = require("asset_repo")
 local uuid = require("uuid")
 
 type Map = { [string]: unknown }
@@ -154,7 +156,77 @@ local function catalog_projection_inputs(): { {type: string, via: string} }
     error("catalog projection declaration missing")
 end
 
+local function append(owner: scoped.Session, h: fixture.Handle, event: types.Event, expect: types.ThreadExpect?): (integer?, error?)
+    local scope = owner.scope:with(assert(security.policy("app:media_race_append")))
+    return funcs.new():with_actor(owner.actor):with_scope(scope):call("app:append_event_bounds",
+        { catalog_id = h.id, events = { event }, expect = expect })
+end
+
+local function reap(owner: scoped.Session, h: fixture.Handle, asset: string, head: integer): (integer?, error?)
+    return append(owner, h, { type = "kickside.pim.events:assets.reaping", subject = "assets",
+        body = { ids = { asset } } }, { head = head })
+end
+
+local function age_asset(h: fixture.Handle, asset: string)
+    local db = assert(sql.get("app:db"))
+    assert(db:execute("UPDATE kickside_pim_asset SET due_at=$1 WHERE catalog_id=$2 AND asset_id=$3",
+        { "2000-01-01T00:00:00Z", h.id, asset }))
+    assert(db:release())
+end
+
+local function head(h: fixture.Handle): integer
+    local db = assert(sql.get("app:db"))
+    local rows = assert(db:query("SELECT applied_seq FROM kickside_pim_catalog WHERE catalog_id=$1", { h.id }))
+    assert(db:release())
+    return assert(math.tointeger(tonumber(rows[1].applied_seq)))
+end
+
 local function media_cases()
+    test.it("cannot complete adoption after the retention fence wins", function()
+        local owner = scoped.member()
+        local h = catalog(owner)
+        local asset = uuid.v4()
+        local lease = "2000-01-01T00:00:00Z"
+        assert(append(owner, h, { type = "kickside.pim.events:asset.reserved", subject = "assets",
+            body = { asset_id = asset, lease_until = lease } }))
+        assert(h.call("settle", {}))
+        assert(reap(owner, h, asset, head(h)))
+        assert(h.call("settle", {}))
+        local db = assert(sql.get("app:db"))
+        local pending, check_err = asset_repo.require_reservation(db, h.id, asset, lease)
+        local adopted, finish_err = asset_repo.adopted(db, h.id, asset)
+        assert(db:release())
+        test.is_nil(pending)
+        test.eq(assert(check_err:details()).code, "asset_reservation_unavailable")
+        test.is_nil(adopted)
+        test.eq(assert(finish_err:details()).code, "invalid_reference")
+        outcome(create(h, "LATE-ADOPTION", {media_value(asset)}), "invalid", "invalid_reference")
+    end)
+
+    test.it("refuses an asset reference after the reap fence wins", function()
+        local owner = scoped.member()
+        local h = catalog(owner)
+        local asset = attach(h, upload(owner, "reap-wins.png", "image/png", PNG))
+        age_asset(h, asset)
+        assert(reap(owner, h, asset, head(h)))
+        outcome(create(h, "REAP-WINS", {media_value(asset)}), "invalid", "invalid_reference")
+        retention_until(h.id, function() return not upload_exists(asset) end)
+    end)
+
+    test.it("defers a stale reap when a reference wins and preserves the bytes", function()
+        local owner = scoped.member()
+        local h = catalog(owner)
+        local asset = attach(h, upload(owner, "reference-wins.png", "image/png", PNG))
+        age_asset(h, asset)
+        local sampled = head(h)
+        outcome(create(h, "REFERENCE-WINS", {media_value(asset)}), "created")
+        local _, err = reap(owner, h, asset, sampled)
+        test.eq(assert(err):kind(), errors.CONFLICT)
+        test.eq(assert(err:details()).reason, "head_mismatch")
+        retention_until(h.id, function() return true end)
+        test.eq(send_media(owner, "GET", "/uploads/" .. asset .. "/raw").body, PNG)
+    end)
+
     test.it("adopts media through the catalog cursor while other cursors of the same kind are paused", function()
         local owner = scoped.member()
         local h = catalog(owner)

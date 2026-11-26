@@ -144,7 +144,7 @@ entries:
     meta: { type: test, suite: kickside_pim, timeout: 300s }
     source: file://full_schema_media_test.lua
     method: run
-    modules: [json, registry, time, sql, base64, hash, http_client, fs, funcs, uuid]
+    modules: [json, registry, time, sql, base64, hash, http_client, fs, funcs, uuid, security]
     imports:
       test: wippy.test:test
       fixture: app:fixture
@@ -153,3 +153,11 @@ entries:
       types: kickside.pim:types
       catalog_fixture: app:catalog_fixture
       maintenance_repo: kickside.pim.persist:maintenance_repo
+      asset_repo: kickside.pim.persist:asset_repo
+
+  - name: media_race_append
+    kind: security.policy
+    policy:
+      resources: app:append_event_bounds
+      actions: funcs.call
+      effect: allow
