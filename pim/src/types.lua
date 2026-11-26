@@ -118,7 +118,7 @@ type PluginSchema = { fragment: JsonObject, version: string?, digest: string }
 -- Contributions declared by a plugin.
 type PluginTool = { id: string, access: "read" | "write" }
 type PluginProjectionDeclaration = { kind: string, worker: string, input: "state" | "events", revision: integer, events: { string }? }
-type PluginType = TypeMeta & { id: string, title: string }
+type PluginType = { id: string, title: string, form: string, indexes: { string }?, target: string?, config_schema: JsonObject?, functions: string? }
 type PluginCheck = { id: string, title: string, revision: integer }
 type Describe = {
     interface_version: integer, title: string, description: string?, icon: string?, category: string?, settings: string?,

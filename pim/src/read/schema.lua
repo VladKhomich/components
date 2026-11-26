@@ -97,8 +97,8 @@ function M.schema_options(catalog_id: string, _request: types.SchemaOptionsReque
     for id, claim in pairs(seams.claims) do
         local attribute, check = claim.attribute, claim.check
         if attribute and not claim.conflicting then
-            types_list[#types_list + 1] = { id = id, title = attribute.title, form = attribute.form,
-                indexes = attribute.indexes or { "none" }, target = attribute.target, config_schema = attribute.config_schema }
+            table.insert(types_list, { id = id, title = attribute.title, form = attribute.form,
+                indexes = attribute.indexes or { "none" }, target = attribute.target, config_schema = attribute.config_schema })
         end
         if check and not claim.conflicting then checks[#checks + 1] = { id = id, title = check.title, plugin = claim.owner } end
     end

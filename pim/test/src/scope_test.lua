@@ -211,10 +211,25 @@ local function define()
     test.describe("discovery", function()
         test.it("shows PIM's declarations to members and hides them from outsiders", function()
             local member, outsider = scoped.member(), scoped.outsider()
-            for _, id in ipairs({ "kickside.pim.binding:catalog", "kickside.pim.types:text", "kickside.pim.events:product_created_port", "kickside.pim:catalog" }) do
+            for _, id in ipairs({ "kickside.pim.binding:catalog", "kickside.pim.events:product_created_port", "kickside.pim:catalog" }) do
                 test.eq(member.scope:evaluate(member.actor, "registry.get", id), "allow", id)
                 test.is_false(outsider.scope:evaluate(outsider.actor, "registry.get", id) == "allow", id)
             end
+        end)
+
+        test.it("lists private built-in type declarations through catalog schema options", function()
+            local member = scoped.member()
+            local h = scoped.catalog(member, true)
+            local text = "kickside.pim.types:text"
+            test.is_false(member.scope:evaluate(member.actor, "registry.get", text) == "allow")
+            local options = assert(h.call("schema_options", {})) :: types.SchemaOptions
+            for _, entry in ipairs(options.types) do
+                if entry.id == text then
+                    test.eq(entry.form, "text")
+                    return
+                end
+            end
+            error("the catalog did not list its built-in text type")
         end)
     end)
 
