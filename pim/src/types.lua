@@ -109,30 +109,38 @@ type Source = { id: string, ordering: string, writes: { [string]: boolean }, pri
 type Vocabulary = { code: string, semantic: boolean, hierarchical: boolean }
 -- Membership retains the host-held schema copy resolved for this plugin.
 type PluginEntry = { use: string, schema: PluginSchema? }
--- Where a plugin's schema fragment comes from: a static template in the manifest
+-- Where a plugin's schema fragment comes from: a static template in the description
 -- or a kickside.pim:schema_provider binding.
 type PluginSchemaSource = { template: JsonObject?, provider: string? }
 -- A resolved fragment as the catalog stores it: the fragment in the declaration
 -- vocabulary, the provider's version when it gives one, and the fragment's digest.
 type PluginSchema = { fragment: JsonObject, version: string?, digest: string }
--- Registry metadata authored by a plugin, before the host applies defaults.
-type PluginProjectionDeclaration = { kind: string, worker_ref: string, input: "state" | "events", revision: integer?, events: { string }? }
-type PluginManifest = {
-    type: "kickside.pim.plugin", interface_version: integer?, title: string?, description: string?, icon: string?, category: string?, settings: string?,
-    attachment: string, config_schema: JsonObject?, schema: PluginSchemaSource?, projections: { PluginProjectionDeclaration }?,
-    tools: { string }?, requires: { string }?, seams: { string }?,
+-- Contributions declared by a plugin.
+type PluginTool = { id: string, access: "read" | "write" }
+type PluginProjectionDeclaration = { kind: string, worker: string, input: "state" | "events", revision: integer, events: { string }? }
+type Describe = {
+    interface_version: integer, title: string, description: string?, icon: string?, category: string?, settings: string?,
+    attachment: string, manifest: string, config_schema: JsonObject?, schema: PluginSchemaSource?, projections: { PluginProjectionDeclaration }?,
+    tools: { PluginTool }?, requires: { string }?, seams: { string }?,
 }
--- Plugin is a loaded kickside.pim.plugin manifest.
-type Plugin = {
-    id: string, interface_version: integer, title: string?, description: string?, icon: string?, category: string?, settings: string?, attachment: string?, config_schema: JsonObject, schema: PluginSchemaSource?,
-    projections: { PluginProjection }?, tools: { string }?, requires: { string }?, seams: { string }?,
+type Described = {
+    id: string, digest: string, interface_version: integer, title: string, description: string?, icon: string?, category: string?,
+    settings: string?, attachment: string, manifest: string, config_schema: JsonObject, schema: PluginSchemaSource?,
+    projections: { PluginProjection }, tools: { PluginTool }, requires: { string }, seams: { string },
 }
+type PluginBinding = {
+    describe: (PluginBinding, JsonObject) -> (unknown, error?),
+    validate_config: (PluginBinding, { catalog_id: string, config: JsonObject }) -> (unknown, error?),
+    attached: (PluginBinding, { catalog_id: string, attachment_id: string, generation: integer, config: JsonObject }) -> (unknown, error?),
+    detached: (PluginBinding, { catalog_id: string, attachment_id: string }) -> (unknown, error?),
+}
+type PluginDiscovery = { id: string, described: Described?, problem: error? }
 type PluginLifecycleError = {
     kind: string, code: string?, message: string, field: string?, projection: string?, start_seq: integer?, max_pruned_seq: integer?,
 }
 type PluginLifecycle = { state: string, error: PluginLifecycleError? }
 type PluginIntent = { removing: {string}?, projection_after: string?, active: boolean, generation: integer, seq: integer, attachment_id: string?, config: JsonObject, lifecycle: PluginLifecycle }
-type PluginProjection = { kind: string, worker_ref: string, input: string, revision: integer, events: { string } }
+type PluginProjection = { kind: string, worker: string, input: string, revision: integer, events: { string } }
 type PluginProjectionState = { last_seq: integer, status: string, parked: boolean, bootstrapping: boolean, error: string? }
 -- What a provider resolves against: the catalog, the plugin's effective config
 -- and the copy the catalog holds.
@@ -621,8 +629,8 @@ return {
     ProjectionRegistration = ProjectionRegistration,
     Reader = Reader, ItemQuery = ItemQuery, Target = Target, Resolver = Resolver,
     ScopeFilter = ScopeFilter, Scope = Scope, TypeFunctions = TypeFunctions, Normalized = Normalized,
-    TypeFinding = TypeFinding, Plugin = Plugin, PluginProjection = PluginProjection, PluginProjectionState = PluginProjectionState,
+    TypeFinding = TypeFinding, Described = Described, PluginTool = PluginTool, PluginBinding = PluginBinding, PluginDiscovery = PluginDiscovery, PluginProjection = PluginProjection, PluginProjectionState = PluginProjectionState,
     TypeFunctionRequest = TypeFunctionRequest, NormalizeResult = NormalizeResult, ValidateResult = ValidateResult,
-    PluginManifest = PluginManifest, PluginProjectionDeclaration = PluginProjectionDeclaration, ProviderRequest = ProviderRequest, ProviderResult = ProviderResult,
+    Describe = Describe, PluginProjectionDeclaration = PluginProjectionDeclaration, ProviderRequest = ProviderRequest, ProviderResult = ProviderResult,
     PluginConfigRequest = PluginConfigRequest, PluginFeedRequest = PluginFeedRequest, PluginFeed = PluginFeed, PluginContext = PluginContext, PluginIntent = PluginIntent, PluginLifecycle = PluginLifecycle, PluginSchemaSource = PluginSchemaSource, ResolveContext = ResolveContext,
 }

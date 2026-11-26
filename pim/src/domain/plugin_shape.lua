@@ -1,0 +1,234 @@
+-- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local failure = require("failure")
+local hash = require("hash")
+local shape = require("shape")
+local types = require("types")
+local values = require("values")
+
+local M = {}
+
+local EMPTY_SCHEMA: types.JsonObject = { type = "object", additionalProperties = false }
+
+local function invalid(message: string, details: types.JsonObject?): error
+    local fields = details or {}
+    fields.code = fields.code or "plugin_invalid"
+    return failure.invalid(message, fields)
+end
+
+-- secret follows schema-bearing keywords and local references once per node.
+local function secret(schema: unknown, path: string, root: types.JsonObject, seen: { [unknown]: boolean }): string?
+    if type(schema) ~= "table" or seen[schema] then return nil end
+    seen[schema] = true
+    local s = schema :: types.JsonObject
+    if s.format == "password" or s.writeOnly == true then return path end
+    local ref = s["$ref"]
+    if type(ref) == "string" and (ref :: string):sub(1, 1) == "#" then
+        local pointer = (ref :: string):sub(2):gsub("%%(%x%x)", function(hex: string): string
+            return string.char(tonumber(hex, 16) :: integer)
+        end)
+        local target: unknown = root
+        if pointer:sub(1, 1) == "/" then
+            for part in (pointer:sub(2) .. "/"):gmatch("([^/]*)/") do
+                local key = part:gsub("~1", "/"):gsub("~0", "~")
+                if type(target) == "table" then
+                    local container = target :: { [unknown]: unknown }
+                    local index = key:match("^%d+$") and tonumber(key) or nil
+                    if type(next(container)) == "number" and index then target = container[index + 1]
+                    else target = container[key] end
+                else target = nil end
+            end
+        elseif pointer ~= "" then target = nil end
+        local found = secret(target, path .. " -> " .. (ref :: string), root, seen)
+        if found then return found end
+    end
+    for _, keyword in ipairs({ "properties", "patternProperties", "$defs", "definitions", "dependentSchemas", "dependencies" }) do
+        if type(s[keyword]) == "table" then
+            local entries = s[keyword] :: types.JsonObject
+            local names: { string } = {}
+            for name in pairs(entries) do names[#names + 1] = name end
+            table.sort(names)
+            for _, name in ipairs(names) do
+                local found = secret(entries[name], path .. "." .. name, root, seen)
+                if found then return found end
+            end
+        end
+    end
+    for _, keyword in ipairs({ "allOf", "anyOf", "oneOf", "prefixItems" }) do
+        if type(s[keyword]) == "table" then
+            for i, item in ipairs(s[keyword] :: { unknown }) do
+                local found = secret(item, path .. "." .. keyword .. "[" .. i .. "]", root, seen)
+                if found then return found end
+            end
+        end
+    end
+    for _, keyword in ipairs({ "items", "additionalItems", "additionalProperties", "unevaluatedProperties", "unevaluatedItems", "contains", "propertyNames", "contentSchema", "not", "if", "then", "else" }) do
+        local found = secret(s[keyword], path .. "." .. keyword, root, seen)
+        if found then return found end
+        if keyword == "items" and type(s.items) == "table" then
+            for i, item in ipairs(s.items :: { unknown }) do
+                local nested = secret(item, path .. "[" .. i .. "]", root, seen)
+                if nested then return nested end
+            end
+        end
+    end
+    return nil
+end
+
+local function identities(id: string, field: string, raw: unknown): ({ string }?, error?)
+    if raw == nil then return {}, nil end
+    local function malformed(): error
+        return invalid(id .. " " .. field .. " must be a list of distinct nonempty ids", { field = field })
+    end
+    if not shape.array_length(raw) then return nil, malformed() end
+    local list = raw :: { unknown }
+    local seen: { [string]: boolean } = {}
+    for _, value in ipairs(list) do
+        if type(value) ~= "string" or value == "" or seen[value] then return nil, malformed() end
+        seen[value] = true
+    end
+    return list :: { string }, nil
+end
+
+local function invalid_projection(plugin: string, message: string): error
+    return errors.new({ kind = errors.INVALID, retryable = false, message = message, details = { code = "plugin_projection_invalid", plugin = plugin, field = "projections" } })
+end
+
+local function projection_declarations(plugin: string, raw: unknown): ({ types.PluginProjection }?, error?)
+    if raw == nil then return {}, nil end
+    if not shape.array_length(raw) then return nil, invalid_projection(plugin, "projections must be a list") end
+    local prefix = plugin:match("^(.+:)") or ""
+    local out: { types.PluginProjection } = {}
+    local kinds: { [string]: boolean } = {}
+    for _, value in ipairs(raw :: { unknown }) do
+        if type(value) ~= "table" then return nil, invalid_projection(plugin, "projection must be an object") end
+        local p = value :: types.JsonObject
+        if type(p.kind) ~= "string" or p.kind == "" or kinds[p.kind :: string] then
+            return nil, invalid_projection(plugin, "projection kinds must be nonempty and distinct")
+        end
+        if p.input ~= "state" and p.input ~= "events" then return nil, invalid_projection(plugin, "projection input must be state or events") end
+        local revision = type(p.revision) == "number" and math.tointeger(p.revision) or nil
+        if not revision or revision < 1 then return nil, invalid_projection(plugin, "projection revision must be a positive integer") end
+        local worker = p.worker
+        if prefix == "" or (p.kind :: string):sub(1, #prefix) ~= prefix or type(worker) ~= "string" or
+            worker:sub(1, #prefix) ~= prefix or #worker == #prefix or #(p.kind :: string) == #prefix then
+            return nil, invalid_projection(plugin, "projection kind and worker must belong to the plugin namespace")
+        end
+        if p.input == "state" and p.events ~= nil then return nil, invalid_projection(plugin, "state input declares no event filter") end
+        local events: { string } = {}
+        if p.input == "events" then
+            if not shape.array_length(p.events) then return nil, invalid_projection(plugin, "projection events must be a list") end
+            for _, event in ipairs(p.events :: { unknown }) do
+                if type(event) ~= "string" or event == "" then return nil, invalid_projection(plugin, "projection events must be a list of event types") end
+                events[#events + 1] = event
+            end
+        end
+        kinds[p.kind :: string] = true
+        out[#out + 1] = { kind = p.kind :: string, worker = worker, input = p.input :: string, revision = revision, events = events }
+    end
+    return out, nil
+end
+
+local function tools(plugin: string, raw: unknown): ({ types.PluginTool }?, error?)
+    if raw == nil then return {}, nil end
+    local invalid_tool = invalid("plugin tools must name distinct ids and declare read or write access",
+        { code = "plugin_tool_invalid", plugin = plugin, field = "tools" })
+    if not shape.array_length(raw) then return nil, invalid_tool end
+    local out: { types.PluginTool } = {}
+    local seen: { [string]: boolean } = {}
+    for _, item in ipairs(raw :: { unknown }) do
+        if type(item) ~= "table" then return nil, invalid_tool end
+        local tool = item :: types.JsonObject
+        local id, access = tool.id, tool.access
+        if type(id) ~= "string" or id == "" or seen[id] or (access ~= "read" and access ~= "write") then
+            return nil, invalid_tool
+        end
+        seen[id] = true
+        out[#out + 1] = { id = id, access = access }
+    end
+    return out, nil
+end
+
+function M.describe(id: string, raw: unknown): (types.Described?, error?)
+    if type(raw) ~= "table" or shape.budget(raw, 65536) then
+        return nil, invalid("plugin description must be an object of at most 65,536 canonical bytes", { code = "plugin_describe_invalid", plugin = id })
+    end
+    local canonical = values.canonical(raw)
+    if #canonical > 65536 then
+        return nil, invalid("plugin description exceeds 65,536 canonical bytes", { code = "plugin_describe_invalid", plugin = id })
+    end
+    local m = raw :: types.JsonObject
+    if m.interface_version ~= 1 then
+        return nil, invalid(id .. " requires an unsupported plugin interface version",
+            { code = "plugin_interface_version_unsupported", plugin = id })
+    end
+    for _, field in ipairs({ "title", "attachment", "description", "icon", "category", "settings" }) do
+        local value = m[field]
+        local required = field == "attachment" or field == "title"
+        if (required or value ~= nil) and (type(value) ~= "string" or (required and value == "")) then
+            return nil, invalid(id .. " " .. field .. " must be a string", { field = field })
+        end
+    end
+    local manifest = m.manifest
+    local namespace = id:match("^([^:]+):[^:]+$")
+    if type(manifest) ~= "string" or manifest == id or manifest:match("^([^:]+):[^:]+$") ~= namespace then
+        return nil, invalid("plugin custody manifest must be a distinct id in the plugin binding namespace",
+            { field = "manifest", plugin = id })
+    end
+    local requires, rerr = identities(id, "requires", m.requires)
+    if rerr or not requires then return nil, rerr end
+    local seams, serr = identities(id, "seams", m.seams)
+    if serr or not seams then return nil, serr end
+    local schema: types.JsonObject = EMPTY_SCHEMA
+    if m.config_schema ~= nil then
+        if type(m.config_schema) ~= "table" or (m.config_schema :: types.JsonObject).type ~= "object" then
+            return nil, invalid(id .. " config_schema must describe an object", { field = "config_schema" })
+        end
+        schema = m.config_schema :: types.JsonObject
+        local leak = secret(schema, "config", schema, {})
+        if leak then
+            return nil, invalid(id .. " declares secret " .. leak .. "; secrets belong in its attachment or a connection", { field = "config_schema" })
+        end
+    end
+    local declarations, perr = projection_declarations(id, m.projections)
+    if perr or not declarations then return nil, perr end
+    local tool_list, terr = tools(id, m.tools)
+    if terr or not tool_list then return nil, terr end
+    local digest, derr = hash.sha256(canonical)
+    if derr or not digest then return nil, derr end
+    return { id = id, digest = digest, interface_version = 1,
+        title = m.title :: string, description = m.description :: string?, icon = m.icon :: string?,
+        category = m.category :: string?, settings = m.settings :: string?, attachment = m.attachment :: string, manifest = manifest,
+        requires = requires, seams = seams, config_schema = schema, projections = declarations, tools = tool_list }, nil
+end
+
+function M.config(p: types.Described, app: types.JsonObject?, own: types.JsonObject?): (types.JsonObject?, error?)
+    local config: types.JsonObject = {}
+    for k, v in pairs(app or {}) do config[k] = v end
+    for k, v in pairs(own or {}) do config[k] = v end
+    local err = shape.check(shape.tolerant(p.config_schema), config, p.id .. " config")
+    if err then
+        local field: string? = nil
+        local message = tostring(err)
+        local required = p.config_schema.required
+        if type(required) == "table" then
+            for _, name in ipairs(required :: { unknown }) do
+                if type(name) == "string" and config[name] == nil then
+                    field = name
+                    message = "A required plugin setting is missing."
+                    break
+                end
+            end
+        end
+        return nil, errors.new({ kind = errors.INVALID, retryable = false, message = message,
+            details = { code = "plugin_config_invalid", plugin = p.id, field = field } })
+    end
+    return config, nil
+end
+
+function M.lifecycle_error(err: error): types.PluginLifecycleError
+    local detail = err:details() or {}
+    return { kind = err:kind(), code = detail.code :: string?, message = tostring(err), field = detail.field :: string?,
+        projection = detail.projection :: string?, start_seq = detail.start_seq :: integer?, max_pruned_seq = detail.max_pruned_seq :: integer? }
+end
+
+return M

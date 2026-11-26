@@ -60,7 +60,7 @@ function M.configure_plugin(catalog_id: string, request: types.PluginConfigReque
         end
         local plugin, lerr = plugins.load(request.plugin)
         if lerr or not plugin then return nil, lerr end
-        local config, err = plugin_config.effective(plugin, request.config)
+        local config, err = plugin_config.effective(plugin, catalog_id, request.config)
         if err or not config then return nil, err end
         local intent=catalog.plugin_state[request.plugin]
         if not request.reset and intent and values.equal(intent.config,config) then return {result={class="unchanged"},events={}},nil end

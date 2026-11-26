@@ -1,9 +1,8 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
--- Plugin manifests: a registry entry declares what a plugin is (its settings
--- namespace, config schema, template); per-catalog enablement and config are
--- data, and effective config is the catalog's value over the app's.
 local test = require("test")
 local plugins = require("plugins")
+local plugin_shape = require("plugin_shape")
+local schemas = require("schemas")
 local types = require("types")
 local sql = require("sql")
 local security = require("security")
@@ -36,13 +35,13 @@ local function seed(catalog_id: string, fields: { { string } })
 end
 
 local function define()
-    test.describe("plugin manifests", function()
-        test.it("loads explicit and implicit interface version one", function()
+    test.describe("plugin descriptions", function()
+        test.it("loads interface version one", function()
             test.eq(assert(plugins.load("app:probe_bare_plugin")).interface_version, 1)
             test.eq(assert(plugins.load("app:probe_version_one_plugin")).interface_version, 1)
         end)
 
-        test.it("rejects unsupported interface versions before validating the rest of the manifest", function()
+        test.it("rejects unsupported interface versions before validating the rest of the description", function()
             for _, suffix in ipairs({ "future", "string", "false" }) do
                 local id = "app:probe_version_" .. suffix .. "_plugin"
                 local plugin, err = plugins.load(id)
@@ -63,12 +62,12 @@ local function define()
 
         test.it("validates configuration without deployment activation", function()
             local plugin = assert(plugins.load("app:probe_shelf_plugin"))
-            local value, err = plugins.merged(plugin, { location = "WH0", reorder_days = 14 }, { location = "WH7" })
+            local value, err = plugin_shape.config(plugin, { location = "WH0", reorder_days = 14 }, { location = "WH7" })
             test.is_nil(err)
             test.eq(value.location, "WH7")
             test.eq(value.reorder_days, 14)
             test.is_nil(value.enabled)
-            local refused, invalid = plugins.merged(plugin, { location = "WH0", reorder_days = 14 }, { location = 4 })
+            local refused, invalid = plugin_shape.config(plugin, { location = "WH0", reorder_days = 14 }, { location = 4 })
             test.is_nil(refused)
             test.eq(invalid:kind(), errors.INVALID)
             test.eq(invalid:details().code, "plugin_config_invalid")
@@ -128,7 +127,7 @@ local function define()
             for _, id in ipairs({ "app:missing_worker_plugin", "app:wrong_worker_plugin", "app:scoped_worker_plugin" }) do
                 local plugin, err = plugins.load(id)
                 test.is_nil(err, tostring(err))
-                test.not_nil(plugin.projections[1].worker_ref)
+                test.not_nil(plugin.projections[1].worker)
             end
             local value, err = plugins.load("app:malformed_projection_plugin")
             test.is_nil(value)
@@ -138,30 +137,16 @@ local function define()
             test.is_false(err:retryable())
         end)
 
-        test.it("reports an active stored configuration that the current declaration refuses", function()
-            local id="app:probe_shelf_plugin"
-            local views,err=plugins.list({[id]={active=true,generation=1,seq=1,config={location=17},lifecycle={state="ready"}}},{[id]={use=id}})
-            test.is_nil(err,tostring(err))
-            local current=nil
-            for _,view in ipairs(views) do if view.plugin==id then current=view end end
-            test.not_nil(current.problem)
-            test.eq(current.problem.code,"plugin_config_invalid")
-        end)
-
-        test.it("loads a manifest and refuses what is not one", function()
+        test.it("loads a describe response and refuses other entries", function()
             local p = assert(plugins.load("app:probe_shelf_plugin"))
             test.eq(p.id, "app:probe_shelf_plugin")
             test.eq(p.settings, "app.probe_shelf")
             test.eq(p.category, "Stock")
-            local listed = assert(plugins.list())
-            local shelf: types.PluginOption? = nil
-            for _, option in ipairs(listed) do if option.plugin == "app:probe_shelf_plugin" then shelf = option end end
-            test.eq(assert(shelf).category, "Stock")
             test.eq(p.attachment, "app:probe_shelf_attachment")
             test.not_nil(assert(p.schema).template)
             test.is_nil(assert(p.schema).provider)
             test.not_nil((plugins.load("app:probe_bare_plugin")))
-            for _, bad in ipairs({ "app:nope", "app:manifest_test", "app:probe_leaky_plugin", "app:probe_numeric_category_plugin" }) do
+            for _, bad in ipairs({ "app:nope", "app:plugin_describe_test", "app:probe_leaky_plugin", "app:probe_numeric_category_plugin" }) do
                 local _, err = plugins.load(bad)
                 test.not_nil(err, bad)
             end
@@ -179,23 +164,25 @@ local function define()
 
         test.it("resolves a template as its own fragment with a stable digest and no version", function()
             local p = assert(plugins.load("app:probe_shelf_plugin"))
-            local resolved = assert(plugins.resolve_schema(p, { catalog_id = "o1", config = {} }))
+            local resolved = assert(schemas.resolve(p, { catalog_id = "o1", config = {} }))
             test.eq(aspects(resolved)[1].namespace, "shelf")
             test.is_nil(resolved.version)
             test.is_true(resolved.digest:match("^%x+$") ~= nil and #resolved.digest >= 32, resolved.digest)
-            test.eq(assert(plugins.resolve_schema(p, { catalog_id = "o2", config = { location = "x" } })).digest, resolved.digest)
-            test.is_nil((plugins.resolve_schema(assert(plugins.load("app:probe_bare_plugin")), { catalog_id = "o1", config = {} })))
+            test.eq(assert(schemas.resolve(p, { catalog_id = "o2", config = { location = "x" } })).digest, resolved.digest)
+            test.is_nil((schemas.resolve(assert(plugins.load("app:probe_bare_plugin")), { catalog_id = "o1", config = {} })))
         end)
 
         test.it("digests a fragment by content, not by key order", function()
-            local function manifest(fragment: types.JsonObject): types.Plugin
-                return { id = "app:inline", interface_version = 1, config_schema = { type = "object" }, schema = { template = fragment } }
+            local function described(fragment: types.JsonObject): types.Described
+                local plugin = assert(plugin_shape.describe("app:inline", { title = "Inline", interface_version = 1, attachment = "app:attachment" }))
+                plugin.schema = { template = fragment }
+                return plugin
             end
-            local a = assert(plugins.resolve_schema(manifest({ aspects = { { namespace = "z", attributes = { { code = "k", type = "text", index = "key" } } } }, vocabularies = {} }),
+            local a = assert(schemas.resolve(described({ aspects = { { namespace = "z", attributes = { { code = "k", type = "text", index = "key" } } } }, vocabularies = {} }),
                 { catalog_id = "o", config = {} }))
-            local b = assert(plugins.resolve_schema(manifest({ vocabularies = {}, aspects = { { attributes = { { index = "key", type = "text", code = "k" } }, namespace = "z" } } }),
+            local b = assert(schemas.resolve(described({ vocabularies = {}, aspects = { { attributes = { { index = "key", type = "text", code = "k" } }, namespace = "z" } } }),
                 { catalog_id = "o", config = {} }))
-            local c = assert(plugins.resolve_schema(manifest({ aspects = { { namespace = "z", attributes = { { code = "k", type = "text", index = "none" } } } }, vocabularies = {} }),
+            local c = assert(schemas.resolve(described({ aspects = { { namespace = "z", attributes = { { code = "k", type = "text", index = "none" } } } }, vocabularies = {} }),
                 { catalog_id = "o", config = {} }))
             test.eq(a.digest, b.digest)
             test.is_true(a.digest ~= c.digest)
@@ -238,29 +225,28 @@ local function define()
 
         test.it("checks effective configuration including required keys", function()
             local p = assert(plugins.load("app:probe_shelf_plugin"))
-            test.not_nil(plugins.merged(p, { location = "WH1" }, {}))
-            test.not_nil(plugins.merged(p, { location = "WH1" }, { reorder_days = 3, auto_reorder = false }))
+            test.not_nil(plugin_shape.config(p, { location = "WH1" }, {}))
+            test.not_nil(plugin_shape.config(p, { location = "WH1" }, { reorder_days = 3, auto_reorder = false }))
             for _, bad in ipairs({ { reorder_days = 0 }, { reorder_days = "3" }, { shelf = "x" }, { auto_reorder = "no" } } :: { types.JsonObject }) do
-                local value, err = plugins.merged(p, { location = "WH1" }, bad)
+                local value, err = plugin_shape.config(p, { location = "WH1" }, bad)
                 test.is_nil(value)
                 test.eq(err:details().code, "plugin_config_invalid")
             end
             local bare = assert(plugins.load("app:probe_bare_plugin"))
-            test.not_nil(plugins.merged(bare, {}, {}))
-            local value, err = plugins.merged(bare, {}, { unexpected = 1 })
+            test.not_nil(plugin_shape.config(bare, {}, {}))
+            local value, err = plugin_shape.config(bare, {}, { unexpected = 1 })
             test.is_nil(value)
             test.eq(err:details().code, "plugin_config_invalid")
         end)
 
-        test.it("lists the installed manifests", function()
-            local ids = assert(plugins.find())
-            test.is_true(#ids >= 3)
-            local installed_consumer = false
-            for _, id in ipairs(ids) do
-                test.is_true(id:find("^app:") ~= nil or id == "app.compliance:plugin")
-                if id == "app.compliance:plugin" then installed_consumer = true end
+        test.it("lists admitted descriptions and their tools", function()
+            local discovered = assert(plugins.list())
+            local consumer: types.Described? = nil
+            for _, entry in ipairs(discovered) do
+                if entry.id == "app.compliance:plugin" then consumer = entry.described end
             end
-            test.is_true(installed_consumer)
+            test.eq(assert(consumer).tools[1].id, "app.compliance:approved_items")
+            test.eq(consumer.tools[1].access, "read")
         end)
 
         test.it("refuses secret-shaped config at any depth", function()
@@ -274,13 +260,13 @@ local function define()
 
         test.it("accepts empty lists in config and effective config", function()
             local p = assert(plugins.load("app:probe_listed_plugin"))
-            local e = assert(plugins.merged(p, { tags = { "a" } }, { tags = {} }))
+            local e = assert(plugin_shape.config(p, { tags = { "a" } }, { tags = {} }))
             test.eq(#(e.tags :: { unknown }), 0)
         end)
 
         test.it("rejects deployment values outside the declared configuration", function()
             local p = assert(plugins.load("app:probe_bare_plugin"))
-            local e, err = plugins.merged(p, { enabled = true }, nil)
+            local e, err = plugin_shape.config(p, { enabled = true }, nil)
             test.is_nil(e)
             test.eq(err:details().code, "plugin_config_invalid")
         end)
@@ -288,13 +274,13 @@ local function define()
         test.it("takes the catalog's values over the app's and keeps false as a value", function()
             local p = assert(plugins.load("app:probe_shelf_plugin"))
             local app: types.JsonObject = { location = "WH1", reorder_days = 7, auto_reorder = true }
-            local config = assert(plugins.merged(p, app, { auto_reorder = false }))
+            local config = assert(plugin_shape.config(p, app, { auto_reorder = false }))
             test.eq(config.location, "WH1")
             test.eq(config.reorder_days, 7)
             test.eq(config.auto_reorder, false)
-            local _, missing = plugins.merged(p, { reorder_days = 3 }, {})
+            local _, missing = plugin_shape.config(p, { reorder_days = 3 }, {})
             test.not_nil(missing)
-            local _, invalid = plugins.merged(p, { location = "WH1", reorder_days = -1 }, {})
+            local _, invalid = plugin_shape.config(p, { location = "WH1", reorder_days = -1 }, {})
             test.not_nil(invalid)
         end)
 

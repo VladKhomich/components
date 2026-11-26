@@ -54,7 +54,7 @@ local function define()
             local reader = scoped.member()
             local plugin = "app:shelf_plugin"
             assert(h.call("grant", { subject_id = reader.id, mask = READ }))
-            test.is_false(reader.scope:evaluate(reader.actor, "registry.get", plugin) == "allow")
+            test.is_false(reader.scope:evaluate(reader.actor, "registry.get", "app:shelf_plugin_manifest") == "allow")
             test.eq(reader.invoke(h.id, "get_schema", {}).status, 200)
 
             local applied = assert(h.call("apply_schema", { declaration = { plugins = { { use = plugin } } },
@@ -66,7 +66,12 @@ local function define()
             test.eq(schema.body.data.schema_generation, applied.generation)
             test.not_nil(schema.body.data.attributes["shelf.bin"])
             for _, result in ipairs({ schema, options }) do
-                for _, entry in ipairs(result.body.data.plugins) do test.is_false(entry.plugin == plugin) end
+                local active
+                for _, entry in ipairs(result.body.data.plugins) do
+                    if entry.plugin == plugin then active = entry end
+                end
+                test.is_true(assert(active).active)
+                test.eq(active.title, "Shelf")
             end
             local _, denied = reader.call("plugin_context", { plugin = plugin }, h.id)
             test.eq(denied:kind(), errors.PERMISSION_DENIED)

@@ -13,7 +13,7 @@ local registry = require("registry")
 local values = require("values")
 local M = {}
 
-function M.ensure(catalog_id: string, plugin_id: string, generation: integer, kind: string, title: string?, config: types.JsonObject, expected_id: string?): (string?, boolean?, error?)
+function M.ensure(catalog_id: string, plugin_id: string, manifest: string, generation: integer, kind: string, title: string?, config: types.JsonObject, expected_id: string?): (string?, boolean?, error?)
     local id, ierr = identity.attachment_id(catalog_id, plugin_id, generation)
     if ierr or not id then return nil, nil, ierr end
     local rows, rerr = component.list_system({ component_ids = { id }, include = { meta = true, private_context = true }, limit = 1 })
@@ -41,7 +41,7 @@ function M.ensure(catalog_id: string, plugin_id: string, generation: integer, ki
         if perr or not token then return nil,nil,perr end
         local registered = registration.register_root_attachment({component_id=id,impl_id=kind,
             private_context={pim_creation=token,catalog_id=catalog_id,pim_plugin=plugin_id,generation=generation,config=config},
-            meta={title=title or "Plugin"}},catalog_id,plugin_id)
+            meta={title=title or "Plugin"}},catalog_id,manifest)
         local eerr = envelope.error_of(registered :: component_types.ServiceEnvelope?, "register")
         if eerr then return nil, nil, eerr end
     end

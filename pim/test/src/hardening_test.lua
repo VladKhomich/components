@@ -120,7 +120,7 @@ local function define()
     end)
 
     test.describe("plugins fail closed", function()
-        test.it("refuses a manifest that declares a secret in its config", function()
+        test.it("refuses a description that declares a secret in its config", function()
             local h = fixture.catalog()
             local _, err = h.call("apply_schema", { declaration = { plugins = { { use = "app:leaky_plugin" } } } })
             test.eq(kind(err), errors.INVALID)

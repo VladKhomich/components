@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- Registry conformance forces every contract addition to choose its agent role.
+local plugins = require("plugins")
 local registry = require("registry")
 local security = require("security")
 local json = require("json")
@@ -13,6 +14,10 @@ local exclusions = {
     ["kickside.pim:catalog.get_catalog"] = "Settings resolves one exact catalog; PIMCatalogs already exposes its summary to agents.",
     ["kickside.pim:catalog.plugin_feed"] = "State workers consume opaque feed tokens through the host contract only.",
     ["kickside.pim:catalog.plugin_context"] = "Plugin service admission uses the host contract only.",
+    ["kickside.pim:plugin.describe"] = "The host discovers and validates plugin contributions.",
+    ["kickside.pim:plugin.validate_config"] = "Catalog commands validate effective plugin settings.",
+    ["kickside.pim:plugin.attached"] = "The host owns attachment lifecycle dispatch.",
+    ["kickside.pim:plugin.detached"] = "The host owns attachment lifecycle dispatch.",
     ["kickside.pim:schema_provider.resolve"] = "Provider seam resolves plugin schema declarations.",
     ["kickside.pim:family_check.run"] = "Family checks run inside catalog commands, readiness and release.",
     ["kickside.pim:link_target.resolve"] = "Provider seam resolves link targets.",
@@ -110,8 +115,10 @@ function M.check(inventory_states: Map?)
             for _, id in ipairs(trait.data.tools or {}) do declared[id] = true end
         end
     end
-    for _, plugin in ipairs(assert(registry.find({ ["meta.type"] = "kickside.pim.plugin" }))) do
-        for _, id in ipairs(plugin.meta.tools or {}) do declared[id] = true end
+    for _, entry in ipairs(assert(plugins.list())) do
+        if entry.described then
+            for _, tool in ipairs(entry.described.tools) do declared[tool.id] = true end
+        end
     end
     local aliases: { [string]: string } = {}
     local tool_text: { string } = {}

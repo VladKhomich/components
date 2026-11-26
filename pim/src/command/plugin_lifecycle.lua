@@ -3,6 +3,7 @@
 local threads = require("threads")
 local read_threads = require("read_threads")
 local plugins = require("plugins")
+local plugin_shape = require("plugin_shape")
 local attachments = require("attachments")
 local database = require("database")
 local catalog_repo = require("catalog_repo")
@@ -27,7 +28,7 @@ local function enqueue(tx: persist_types.Executor, dialect: string, catalog_id: 
     return job.id :: string, nil
 end
 
-local function converge(catalog_id: string, id: string, intent: types.PluginIntent, plugin: types.Plugin?): (boolean?, error?)
+local function converge(catalog_id: string, id: string, intent: types.PluginIntent, plugin: types.Described?): (boolean?, error?)
     local client, err = threads.open()
     if err or not client then return nil, err end
     local key = PREFIX .. id
@@ -56,8 +57,9 @@ local function converge(catalog_id: string, id: string, intent: types.PluginInte
         end
         return true, nil
     end
-    local active=plugin :: types.Plugin
-    local _, _, aerr = attachments.ensure(catalog_id, id, intent.generation, active.attachment :: string, active.title, intent.config, intent.attachment_id)
+    local active=plugin :: types.Described
+    local _, _, aerr = attachments.ensure(catalog_id, id, active.manifest, intent.generation,
+        active.attachment, active.title, intent.config, intent.attachment_id)
     if aerr then return nil, aerr end
     local floor: integer? = nil
     for _, p in ipairs((plugin and plugin.projections) or {}) do
@@ -103,7 +105,7 @@ local function converge(catalog_id: string, id: string, intent: types.PluginInte
                 if not seen[event_type] then inputs[#inputs + 1] = { type = event_type }; seen[event_type] = true end
             end
             local _, rerr = threads.register_projection(client, { thread_id = catalog_id, kind = p.kind, projection_key = key,
-                worker_ref = p.worker_ref, worker_input_mode = "prefetch_events", events = { input = inputs }, start_seq = intent.seq - 1, reset = reset,
+                worker_ref = "func://" .. p.worker, worker_input_mode = "prefetch_events", events = { input = inputs }, start_seq = intent.seq - 1, reset = reset,
                 worker_config = { attachment_id = intent.attachment_id, plugin = id, config = intent.config, input = p.input, revision = p.revision, start_seq = intent.seq } })
             if rerr then return nil, rerr end
         end
@@ -137,12 +139,12 @@ function M.batch(input: { catalog_id: string }): ({ done: boolean, reconcile: bo
     for i = 1, math.min(#ids, 20) do
         local id = ids[i]
         local intent = catalog.plugin_state[id] :: types.PluginIntent
-        local plugin: types.Plugin?=nil
+        local plugin: types.Described?=nil
         local err: error?=nil
         if intent.active then
             plugin, err = plugins.load(id)
             if plugin then
-                local _, config_err = plugins.merged(plugin, {}, intent.config)
+                local _, config_err = plugin_shape.config(plugin, nil, intent.config)
                 err = config_err
             end
         end
@@ -153,7 +155,7 @@ function M.batch(input: { catalog_id: string }): ({ done: boolean, reconcile: bo
         if err then
             local retryable=err:retryable()==true or (err:retryable()==nil and (err:kind()==errors.UNAVAILABLE or err:kind()==errors.INTERNAL))
             if retryable then retry_error=retry_error or err; pending=true end
-            lifecycle = { state = retryable and "pending" or "failed", error = plugins.lifecycle_error(err) }
+            lifecycle = { state = retryable and "pending" or "failed", error = plugin_shape.lifecycle_error(err) }
         end
         local _, serr = database.with_tx("plugin lifecycle", function(tx: persist_types.Executor, dialect: string): (boolean?, error?)
             local current, rerr = catalog_repo.get(tx, input.catalog_id, dialect)

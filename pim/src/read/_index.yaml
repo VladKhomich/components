@@ -73,7 +73,7 @@ entries:
       plugin_reads: kickside.pim.read:plugins
       schema: kickside.pim.domain:compile
       scopes: kickside.pim.plugins:scopes
-      seams: kickside.pim.plugins:catalog
+      type_entries: kickside.pim.plugins:types
       term_repo: kickside.pim.persist:term_repo
       types: kickside.pim:types
 
@@ -101,6 +101,7 @@ entries:
       component: kickside.component:component
       failure: kickside.pim.domain:failure
       plugins: kickside.pim.plugins:catalog
+      plugin_shape: kickside.pim.domain:plugin_shape
       locate: kickside.pim.read:locate
       plugin_projections: kickside.pim.read:plugin_state
       database: kickside.pim.persist:db
@@ -196,6 +197,7 @@ entries:
       feeds: kickside.pim.read:feeds
       database: kickside.pim.persist:db
       plugins: kickside.pim.plugins:catalog
+      plugin_shape: kickside.pim.domain:plugin_shape
       threads: kickside.pim.read:threads
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types

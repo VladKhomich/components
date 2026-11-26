@@ -85,18 +85,24 @@ entries:
     scopes: ['app:stock_scope']
     policy: { audit_days: 30 }
 
-  - name: full_schema_plugin
+  - name: full_schema_plugin_manifest
     kind: registry.entry
-    meta:
-      type: kickside.pim.plugin
-      attachment: app:empty_plugin_attachment
-      seams: ['app:full_schema_code']
-      schema:
-        template:
-          aspects:
-            - namespace: quality
-              attributes:
-                - { code: stamp, type: 'app:full_schema_code', index: key, config: { length: 3 } }
+    meta: {type: kickside.pim.plugin, attachment: 'app:empty_plugin_attachment', binding: 'app:full_schema_plugin'}
+
+  - name: full_schema_plugin
+    kind: contract.binding
+    contracts:
+      - contract: kickside.pim:plugin
+        methods:
+          describe: app:full_schema_plugin_describe
+          validate_config: app:plugin_fixture_ok
+          attached: app:plugin_fixture_ok
+          detached: app:plugin_fixture_ok
+
+  - name: full_schema_plugin_describe
+    kind: function.lua
+    source: file://plugin_descriptions.lua
+    method: full_schema_plugin
 
   - name: full_schema_code
     kind: registry.entry

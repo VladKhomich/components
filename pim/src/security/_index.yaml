@@ -312,6 +312,9 @@ entries:
         - kickside.pim.read:plugin_state
         - kickside.pim.plugins:checks
         - kickside.pim.plugins:catalog
+        - kickside.pim.plugins:schemas
+        - kickside.pim.plugins:lifecycle_calls
+        - kickside.pim.domain:plugin_shape
         - kickside.pim.plugins:types
         - kickside.pim.plugins:scopes
         - kickside.pim.plugins:links
@@ -527,20 +530,6 @@ entries:
       actions: threads.output.publish
       effect: allow
 
-  - name: plugins
-    kind: security.scope
-    meta: { private: true }
-    policies: []
-
-  - name: plugins_base
-    kind: security.policy
-    meta: { private: true }
-    groups: [kickside.pim.security:plugins]
-    policy:
-      resources: [kickside.pim:family_check]
-      actions: [contract.get, contract.implementations]
-      effect: allow
-
   # kickside.pim.security:rebuild_defer
   - name: rebuild_defer
     kind: security.policy
@@ -665,20 +654,30 @@ entries:
       actions: [registry.get]
       effect: allow
 
-  - name: manifest_reader
-    kind: security.scope
-    meta:
-      private: true
-      comment: Function-local lookup of tool declarations during plugin validation.
-    policies: []
-
-  - name: manifest_metadata
+  - name: plugins_base
     kind: security.policy
     meta: { private: true }
-    groups: [kickside.pim.security:manifest_reader]
+    groups: [kickside.pim.security:plugins]
     policy:
-      resources: *tool_ids
-      actions: [registry.get, registry.find]
+      resources: [kickside.pim:plugin, kickside.pim:schema_provider, kickside.pim:attribute_type, kickside.pim:family_check, kickside.pim:scope, kickside.pim:link_target, kickside.contract:deletable]
+      actions: [contract.get, contract.implementations]
+      effect: allow
+
+  - name: host_link_targets
+    kind: security.policy
+    meta: { private: true }
+    groups: [kickside.pim.security:plugins]
+    policy:
+      resources: [kickside.pim.binding:asset_target, kickside.pim.binding:component_target]
+      actions: [contract.open]
+      effect: allow
+
+  - name: plugin_calls
+    kind: security.policy
+    meta: { private: true }
+    policy:
+      resources: [kickside.pim:plugin, kickside.pim:schema_provider, kickside.pim:attribute_type, kickside.pim:family_check, kickside.pim:scope, kickside.pim:link_target, describe, validate_config, attached, detached, resolve, normalize, validate, run, match]
+      actions: [contract.get, contract.implementations, contract.call]
       effect: allow
 
   - name: plugin_defer
@@ -699,9 +698,8 @@ entries:
   - name: tools_catalog
     kind: security.policy
     meta: {private: true}
-    groups: [kickside.pim.security:manifest_reader]
     policy:
-      resources: [kickside.agents:tools, kickside.agents.registry:tools_registry, kickside.agents.registry:t_find]
+      resources: [kickside.agents:tools, kickside.agents.registry:tools_registry, kickside.agents.registry:t_find, find]
       actions: [registry.get, registry.find, contract.get, contract.open, contract.call, contract.implementations, contract.security, funcs.call, funcs.security]
       effect: allow
 
