@@ -266,7 +266,6 @@ jobs:
             export TMPDIR="$source_root/work/.wippy/tmp"
             mkdir -p "$TMPDIR"
             make -C work setup
-            cp -R work-planning/test/src work/test/src/planning_backend
             cd work/test
             mkdir -p .wippy
             wippy lint --strict-any --ns kickside.work --ns 'kickside.work.*'
@@ -276,8 +275,6 @@ jobs:
             cd "$source_root"
             version=$(jq -er --arg path work '.[$path]' .release-please-manifest.json)
             wippy publish --config work --version "$version" --dry-run --create --module-visibility public --module-type plugin
-            planning_version=$(jq -r '."work-planning" // "0.1.0"' .release-please-manifest.json)
-            wippy publish --config work-planning --version "$planning_version" --dry-run --create --module-visibility public --module-type plugin
         - module: work
           engine: postgres
           timeout_minutes: 45
@@ -287,7 +284,6 @@ jobs:
             export TMPDIR="$source_root/work/.wippy/tmp"
             mkdir -p "$TMPDIR"
             make -C work setup
-            cp -R work-planning/test/src work/test/src/planning_backend
             cd work/test
             databases=()
             cleanup_databases() { for database in "${databases[@]}"; do dropdb "$database"; done; }
@@ -302,6 +298,26 @@ jobs:
             cd "$source_root"
             version=$(jq -er --arg path work '.[$path]' .release-please-manifest.json)
             wippy publish --config work --version "$version" --dry-run --create --module-visibility public --module-type plugin
+        - module: work-planning
+          engine: sqlite
+          commands: |
+            set -euo pipefail
+            export TMPDIR="$PWD/work-planning/.wippy/tmp"
+            mkdir -p "$TMPDIR"
+            make -C work-planning test lint
+            node work-planning/scripts/generate-contracts.mjs --check
+            version=$(jq -r '."work-planning" // "0.1.0"' .release-please-manifest.json)
+            wippy publish --config work-planning --version "$version" --dry-run --create --module-visibility public --module-type plugin
+        - module: work-planning
+          engine: postgres
+          commands: |
+            set -euo pipefail
+            export TMPDIR="$PWD/work-planning/.wippy/tmp"
+            mkdir -p "$TMPDIR"
+            database="ci_${GITHUB_RUN_ID}_${GITHUB_RUN_ATTEMPT}_work_planning"
+            createdb "$database"
+            trap 'dropdb "$database"' EXIT
+            make -C work-planning test-pg WORK_PLANNING_PG_PORT="$PGPORT" TEST_ARGS="--set vars.pg_database=$database --set vars.pg_host=127.0.0.1"
         - module: work-kanban
           engine: sqlite
           commands: |
@@ -580,13 +596,12 @@ jobs:
         python3 -B scripts/test_check_structure.py
         make structure-mail-platform
     - name: Report Work family structure findings
-      if: ${{ matrix.engine == 'sqlite' && contains(fromJSON('["work","work-time","work-search","work-kanban","work-admin"]'), matrix.module) }}
+      if: ${{ matrix.engine == 'sqlite' && contains(fromJSON('["work","work-planning","work-time","work-search","work-kanban","work-admin"]'), matrix.module) }}
       env:
         MODULE: ${{ matrix.module }}
       run: |
         if [[ "$MODULE" == work ]]; then
           python3 -B scripts/test_check_structure.py
-          make -C work structure STRUCTURE_MODULE=work-planning
         fi
         make -C "$MODULE" structure
     - name: Build, lint and Lua module tests
