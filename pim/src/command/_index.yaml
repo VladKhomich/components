@@ -79,6 +79,7 @@ entries:
       comment: Command state - the catalog as earlier items in the command left it.
     source: file://item_state.lua
     imports:
+      domain_items: kickside.pim.domain:items
       derived: kickside.pim.domain:derived
       derived_repo: kickside.pim.persist:derived_repo
       product_repo: kickside.pim.persist:product_repo

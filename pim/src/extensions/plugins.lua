@@ -453,23 +453,4 @@ function M.resolve_schema(p: types.Plugin, ctx: types.ResolveContext): (types.Pl
         { catalog_id = ctx.catalog_id, plugin = p.id, config = ctx.config, current = ctx.current }, values.canonical)
 end
 
--- resolve answers the schema a plugin contributes to catalog_id for the entry a
--- request names, as the caller: a template as it stands, or what the provider
--- answers for the effective config and the copy the catalog holds. A plugin
--- without a schema source contributes nothing.
-function M.resolve(catalog_id: string, id: string, entry: types.PluginEntry, held: types.PluginEntry?, own: types.JsonObject?): (types.PluginSchema?, error?)
-    local plugin, err = M.load(id)
-    if err or not plugin then return nil, err end
-    local source = plugin.schema
-    if not source then return nil, nil end
-    local config: types.JsonObject = {}
-    if source.provider then
-        local effective, eerr = M.effective(plugin, own)
-        if eerr then return nil, errors.wrap(eerr, "plugin " .. id .. " effective config") end
-        if not effective then return nil, errors.new({ kind = errors.INTERNAL, message = "plugin has no effective config", details = { code = "internal" } }) end
-        config = effective
-    end
-    return M.resolve_schema(plugin, { catalog_id = catalog_id, config = config, current = held and held.schema or nil })
-end
-
 return M

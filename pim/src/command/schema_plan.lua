@@ -70,8 +70,20 @@ local function plan_schema(db: persist_types.Executor, catalog: types.Catalog?, 
     local shape_err = declaration.check_shape(request.declaration)
     if shape_err then return nil, shape_err end
     local incoming, rerr = declaration.resolve_plugins(request.declaration, prev_declaration,
-        function(id: string, entry: types.PluginEntry, held: types.PluginEntry?): (types.PluginSchema?, error?)
-            return plugins.resolve(catalog_id, id, entry, held, request.plugin_configs and request.plugin_configs[id] or (catalog and catalog.plugin_state[id] and catalog.plugin_state[id].config or nil))
+        function(id: string, _entry: types.PluginEntry, held: types.PluginEntry?): (types.PluginSchema?, error?)
+            local plugin, load_err = plugins.load(id)
+            if load_err or not plugin then return nil, load_err end
+            if not plugin.schema then return nil, nil end
+            local config: types.JsonObject = {}
+            if plugin.schema.provider then
+                local intent = catalog and catalog.plugin_state[id]
+                local own = request.plugin_configs and request.plugin_configs[id] or (intent and intent.config)
+                local effective, config_err = plugin_config.effective(plugin, own)
+                if config_err then return nil, errors.wrap(config_err, "plugin " .. id .. " effective config") end
+                if not effective then return nil, failure.corrupt("plugin has no effective config") end
+                config = effective
+            end
+            return plugins.resolve_schema(plugin, { catalog_id = catalog_id, config = config, current = held and held.schema or nil })
         end)
     if rerr or not incoming then return nil, rerr end
     local effective, merr = declaration.merge(prev_declaration, incoming)

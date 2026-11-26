@@ -10,6 +10,7 @@ local values = require("values")
 local types = require("types")
 local persist_types = require("persist_types")
 local derived = require("derived")
+local domain_items = require("domain_items")
 
 local M = {}
 
@@ -179,7 +180,7 @@ function M.check_axis(st: State, parent_id: string, key: string, product_id: str
         end
         held = stored[key]
     end
-    if held and held ~= product_id and not st.gone[held] then return M.fail("conflict", "a sibling already has these axis values", { holder = held }), nil end
+    if held and held ~= product_id and not st.gone[held] then return domain_items.fail("conflict", "a sibling already has these axis values", { holder = held }), nil end
     return nil, nil
 end
 
