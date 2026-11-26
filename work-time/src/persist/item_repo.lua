@@ -2,15 +2,16 @@
 local sql = require("sql")
 local input = require("input")
 
+type Fence = { original_minutes: integer? }
 local M = {}
 
-function M.fence(tx: sql.Transaction, attachment: string, item: string): (boolean?, error?)
-    local row, err = tx:execute([[INSERT INTO kickside_work_time_item (attachment_id, item_id) VALUES ($1,$2)
+function M.fence(tx: sql.Transaction, attachment: string, item: string): (Fence?, error?)
+    local rows, err = tx:query([[INSERT INTO kickside_work_time_item (attachment_id, item_id) VALUES ($1,$2)
         ON CONFLICT (attachment_id, item_id) DO UPDATE SET item_id = excluded.item_id
-        WHERE kickside_work_time_item.retired_at_ms IS NULL]], { attachment, item })
+        WHERE kickside_work_time_item.retired_at_ms IS NULL RETURNING original_minutes]], { attachment, item })
     if err then return nil, err end
-    if row.rows_affected == 0 then return nil, input.missing() end
-    return true, nil
+    if not rows[1] then return nil, input.missing() end
+    return { original_minutes = tonumber(rows[1].original_minutes) :: integer? }, nil
 end
 
 function M.active(ex: sql.DB | sql.Transaction, attachment: string, item: string): (boolean?, error?)

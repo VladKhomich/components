@@ -10,6 +10,7 @@ local worklog_repo = require("worklog_repo")
 local aggregate_repo = require("aggregate_repo")
 local attachment_repo = require("attachment_repo")
 local item_repo = require("item_repo")
+local mark_repo = require("mark_repo")
 
 local BATCH = 50
 local SCOPE_BATCH = 4
@@ -119,6 +120,8 @@ local function drain_scope(tx: storage.Transaction, position: types.Position, it
         if key_err or keys == nil then return nil, key_err end
         deleted = deleted + keys
         if keys == BATCH then return deleted, nil end
+        local _, mark_err = mark_repo.delete(tx, attachment)
+        if mark_err then return nil, mark_err end
         _, finish_err = attachment_repo.drain(tx, attachment)
     end
     if finish_err then return nil, finish_err end

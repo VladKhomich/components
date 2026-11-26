@@ -96,9 +96,9 @@ local function seed(db, board, attachment, items, sprint, now)
     assert(tx:execute([[INSERT INTO kickside_work_time_item (attachment_id, item_id)
         SELECT DISTINCT $1, item_id FROM work_time_stress_seed WHERE TRUE ON CONFLICT DO NOTHING]], { attachment }))
     assert(tx:execute([[INSERT INTO kickside_work_time_worklog
-        (attachment_id, board_id, item_id, person_id, entry_id, version, minutes, work_date, sprint_id)
-        SELECT $1, $2, item_id, person_id, entry_id, 1, 5, work_date, NULLIF(sprint_id, '') FROM work_time_stress_seed]],
-        { attachment, board.id }))
+        (attachment_id, board_id, item_id, person_id, entry_id, version, minutes, work_date, sprint_id, request_hash, created_on, last_seq)
+        SELECT $1, $2, item_id, person_id, entry_id, 1, 5, work_date, NULLIF(sprint_id, ''), 'fixture', $3, 0
+        FROM work_time_stress_seed]], { attachment, board.id, date(now, 0) }))
     assert(tx:execute([[INSERT INTO kickside_work_time_receipt
         (attachment_id, person_id, request_key, request_hash, item_id, entry_id, creation_version, created_on)
         SELECT $1, person_id, entry_id, 'fixture', item_id, entry_id, 1, $2 FROM work_time_stress_seed]],

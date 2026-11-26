@@ -26,6 +26,10 @@ entries:
 - name: estimate
   kind: library.lua
   source: file://estimate.lua
+- name: facts
+  kind: library.lua
+  source: file://facts.lua
+  imports: {types: 'kickside.work.time:types'}
 - name: windows
   kind: library.lua
   source: file://windows.lua

@@ -104,6 +104,14 @@ entries:
       output:
       - {type: 'kickside.work.time.events:worklog.changed', system_only: true}
       - {type: 'kickside.work.time.events:time.over_estimate', system_only: true}
+      - {type: 'kickside.work.time.events:worklog.created', system_only: true}
+      - {type: 'kickside.work.time.events:worklog.edited', system_only: true}
+      - {type: 'kickside.work.time.events:worklog.deleted', system_only: true}
+    projections:
+    - kind: kickside.work.time:worklogs
+      worker_ref: func://kickside.work.time.persist:worklog_fold
+      input_mode: prefetch_events
+    retention: {event_days: 400}
   contracts:
   - contract: kickside.contract:component
     methods: {get_status: 'kickside.core.threads:thread_status'}

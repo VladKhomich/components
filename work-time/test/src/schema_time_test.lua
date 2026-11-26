@@ -153,7 +153,7 @@ local function define()
             local indexes = {}
             for _, row in ipairs(rows or {}) do indexes[row.name] = true end
             local missing_table: string? = nil
-            for _, name in ipairs({ "attachment", "item", "worklog", "receipt", "total", "daily" }) do
+            for _, name in ipairs({ "attachment", "item", "worklog", "receipt", "total", "daily", "mark" }) do
                 local _, table_err = db:query("SELECT attachment_id FROM kickside_work_time_" .. name .. " LIMIT 1", {})
                 if table_err then
                     missing_table = name
@@ -177,8 +177,9 @@ local function define()
         test.it("rejects worklogs with fractional or nonpositive minutes at the storage boundary", function()
             local db = assert(storage.open())
             local insert = [[INSERT INTO kickside_work_time_worklog
-                (attachment_id, board_id, item_id, person_id, entry_id, version, minutes, work_date)
-                VALUES ('duration-attachment', 'duration-board', 'duration-item', 'duration-person', $1, 1, $2, '2026-11-24')]]
+                (attachment_id, board_id, item_id, person_id, entry_id, version, minutes, work_date, request_hash, created_on, last_seq)
+                VALUES ('duration-attachment', 'duration-board', 'duration-item', 'duration-person', $1, 1, $2,
+                    '2026-11-24', 'fixture', '2026-11-24', 0)]]
             local _, fractional = db:execute(insert, { "fractional", "1.5" })
             local _, zero = db:execute(insert, { "zero", "0" })
             db:release()

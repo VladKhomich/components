@@ -3,6 +3,7 @@ local sql = require("sql")
 local types = require("types")
 local input = require("input")
 
+type LockedPosition = types.Position & { retired: boolean }
 local M = {}
 
 -- Take the attachment fence as the first statement in a writer transaction.
@@ -17,11 +18,11 @@ function M.fence(tx: sql.Transaction, position: types.Position): (boolean?, erro
     return true, nil
 end
 
-function M.lock(tx: sql.Transaction, attachment: string): (types.Position?, error?)
+function M.lock(tx: sql.Transaction, attachment: string): (LockedPosition?, error?)
     local rows, err = tx:query([[UPDATE kickside_work_time_attachment SET board_id = board_id
-        WHERE attachment_id = $1 RETURNING board_id]], { attachment })
+        WHERE attachment_id = $1 RETURNING board_id, retired_at_ms]], { attachment })
     if err or not rows[1] then return nil, err end
-    return { board_id = rows[1].board_id :: string, attachment_id = attachment }, nil
+    return { board_id = rows[1].board_id :: string, attachment_id = attachment, retired = rows[1].retired_at_ms ~= nil }, nil
 end
 
 function M.retire(tx: sql.Transaction, attachment: string, board: string, now_ms: integer): (boolean?, error?)

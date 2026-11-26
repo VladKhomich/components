@@ -14,6 +14,8 @@ local UP: { string } = {
     [[CREATE TABLE kickside_work_time_item (
         attachment_id TEXT NOT NULL,
         item_id TEXT NOT NULL,
+        original_minutes BIGINT,
+        estimate_seq BIGINT,
         retired_at_ms BIGINT,
         drained INTEGER NOT NULL DEFAULT 0 CHECK (drained IN (0, 1)),
         PRIMARY KEY (attachment_id, item_id)
@@ -31,12 +33,19 @@ local UP: { string } = {
         work_date TEXT NOT NULL,
         sprint_id TEXT,
         note TEXT,
+        request_hash TEXT NOT NULL,
+        created_on TEXT NOT NULL,
+        last_seq BIGINT NOT NULL,
         PRIMARY KEY (attachment_id, entry_id)
     )]],
     [[CREATE INDEX kickside_work_time_worklog_item_date ON kickside_work_time_worklog (attachment_id, item_id, work_date, entry_id)]],
     [[CREATE INDEX kickside_work_time_worklog_person_date ON kickside_work_time_worklog (attachment_id, person_id, work_date, entry_id)]],
     [[CREATE INDEX kickside_work_time_worklog_board_date ON kickside_work_time_worklog (attachment_id, work_date, entry_id)]],
     [[CREATE INDEX kickside_work_time_worklog_expiry ON kickside_work_time_worklog (work_date, attachment_id, entry_id)]],
+    [[CREATE TABLE kickside_work_time_mark (
+        attachment_id TEXT NOT NULL PRIMARY KEY,
+        seq BIGINT NOT NULL
+    )]],
     [[CREATE TABLE kickside_work_time_receipt (
         attachment_id TEXT NOT NULL,
         person_id TEXT NOT NULL,
@@ -100,7 +109,7 @@ end
 
 local function drop(db)
     execute(db, "DROP VIEW kickside_work_time_active_total")
-    for _, name in ipairs({ "daily", "total", "receipt", "worklog", "item", "attachment" }) do
+    for _, name in ipairs({ "daily", "total", "receipt", "mark", "worklog", "item", "attachment" }) do
         execute(db, "DROP TABLE kickside_work_time_" .. name)
     end
 end
