@@ -196,6 +196,27 @@ local function define()
             test.eq(steps.count_rows("kickside_work_item", h.id, " AND life = 'purged'"), 1)
         end)
 
+        test.it("keeps restorable capacity when the lifecycle feed resets", function()
+            local h = board(scoped.admin())
+            local sprint = steps.create(h, "sprint", { name = "Sprint" })
+            local id = capacity(h, sprint, "points")
+            local kind = "kickside.work.planning:capacity_lifecycle"
+            local function caught_up()
+                local context = assert(h.call("plugin_context", { plugin = PLUGIN }))
+                local cursor = context.projections[kind]
+                return cursor and not cursor.bootstrapping and cursor.last_seq == context.as_of
+            end
+            test.eq(steps.one(h, { op = "delete", item = sprint }).status, "applied")
+            steps.wait_for("Planning sees the trashed sprint", caught_up)
+
+            local db = assert(store.open())
+            assert(db:execute("UPDATE kickside_work_board SET tombstone_floor_seq = applied_seq + 1 WHERE board_id = $1", { h.id }))
+            assert(db:release())
+            task(h, nil, nil, nil)
+            steps.wait_for("Planning catches up after the feed reset", caught_up)
+            test.eq(count_capacity(id), 2)
+        end)
+
         test.it("drains the deactivated attachment and starts a reactivation with unset capacity", function()
             local admin = scoped.admin()
             local h = scoped.board(admin, {
