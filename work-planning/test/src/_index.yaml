@@ -222,6 +222,28 @@ entries:
     value: app:api
   - name: kickside.automation:ui_server
     value: app:gateway
+- name: dep.workflows
+  kind: ns.dependency
+  component: kickside/workflows
+  version: '*'
+  parameters:
+  - {name: 'kickside.workflows:target_db', value: 'app:db'}
+  - {name: 'kickside.workflows:api_router', value: 'app:api'}
+  - {name: 'kickside.workflows:ui_server', value: 'app:gateway'}
+  - {name: 'kickside.workflows:process_host', value: 'app:processes'}
+- name: dep.sync
+  kind: ns.dependency
+  component: kickside/sync
+  version: '*'
+  parameters:
+  - {name: 'kickside.sync:ui_server', value: 'app:gateway'}
+- name: dep.transform
+  kind: ns.dependency
+  component: kickside/transform
+  version: '*'
+  parameters:
+  - {name: 'kickside.transform:ui_server', value: 'app:gateway'}
+  - {name: 'kickside.transform:api_router', value: 'app:api'}
 - name: dep.blocks
   kind: ns.dependency
   version: '*'
