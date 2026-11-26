@@ -39,7 +39,7 @@ function M.plan_sprint(request: Plan): (commands.ApplyResult?, error?)
     end
     local schema, _, err = board.active(request.board_id)
     if not schema then return nil, err end
-    local sprint, read_err = board.sprint(request.board_id, request.sprint_id, schema.as_of)
+    local sprint, read_err = board.sprint(request.board_id, request.sprint_id, schema.as_of :: integer)
     if not sprint then return nil, read_err end
     if sprint.item.state ~= "planned" and sprint.item.state ~= "active" then
         return nil, board.problem(errors.INVALID, "planning_sprint_ineligible", "Choose a planned or active sprint.")

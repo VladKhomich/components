@@ -55,7 +55,7 @@ function M.set_capacity(request: Request): (Result?, error?)
 
     local schema, plugin, err = board.active(request.board_id)
     if not schema or not plugin then return nil, err end
-    local sprint, read_err = board.sprint(request.board_id, request.sprint_id, schema.as_of)
+    local sprint, read_err = board.sprint(request.board_id, request.sprint_id, schema.as_of :: integer)
     if not sprint then return nil, read_err end
     if not sprint.access.write then
         return nil, board.problem(errors.PERMISSION_DENIED, "planning_write_required", "Sprint capacity requires board WRITE.")

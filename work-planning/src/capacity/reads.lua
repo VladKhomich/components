@@ -142,7 +142,7 @@ local function read(request: Request, workload: boolean): (Report?, error?)
         end
         if sprint.as_of ~= schema.as_of then return nil, stale() end
         local capacity, storage_err = storage.read(request.board_id, board.plugin.attachment_id :: string,
-            request.sprint_id, schema.as_of)
+            request.sprint_id, schema.as_of :: integer)
         if not capacity then return nil, storage_err end
         held = capacity
     elseif not workload then

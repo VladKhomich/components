@@ -43,14 +43,14 @@ function M.resolve(request: Resolve): ({ sprint_id: string? }?, error?)
     end
     if item.as_of ~= schema.as_of then return nil, board.stale() end
     if request.sprint_id then
-        local id, sprint_err = candidate(request, request.sprint_id, item.as_of)
+        local id, sprint_err = candidate(request, request.sprint_id, item.as_of :: integer)
         if sprint_err then return nil, sprint_err end
         if id then return { sprint_id = id }, nil end
     end
     local result: { sprint_id: string? } = table.create(0, 1)
     local membership = item.item.values[board.SPRINT_FIELD] :: work.Target?
     if membership and membership.board == request.board_id and membership.item ~= request.sprint_id then
-        local id, sprint_err = candidate(request, membership.item, item.as_of)
+        local id, sprint_err = candidate(request, membership.item, item.as_of :: integer)
         if sprint_err then return nil, sprint_err end
         result.sprint_id = id
     end
@@ -60,10 +60,10 @@ end
 function M.report(request: Report): (Result?, error?)
     local schema, plugin, err = board.active(request.board_id)
     if not schema or not plugin then return nil, err end
-    local sprint, read_err = board.sprint(request.board_id, request.sprint_id, schema.as_of)
+    local sprint, read_err = board.sprint(request.board_id, request.sprint_id, schema.as_of :: integer)
     if not sprint then return nil, read_err end
     local at = sprint.as_of :: integer
-    local capacity, capacity_err = storage.read(request.board_id, plugin.attachment_id :: string, request.sprint_id, sprint.as_of)
+    local capacity, capacity_err = storage.read(request.board_id, plugin.attachment_id :: string, request.sprint_id, sprint.as_of :: integer)
     if not capacity then return nil, capacity_err end
     local fields = mapping.workload(schema.compiled :: work.Compiled, (plugin.config or {}) :: mapping.Config)
     local result: Result = { items = {}, as_of = at, coverage = "complete", unit = capacity.unit or "minutes",
