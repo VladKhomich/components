@@ -21,6 +21,7 @@ type Session = {
     scope: security.Scope,
     call: (string, unknown, string?) -> (unknown, error?),
     http: (string, string, Json?) -> Reply,
+    http_raw: (string, string, string) -> Reply,
     route: (string, string) -> string,
 }
 M.Session = Session
@@ -51,6 +52,7 @@ local function open(actor: security.Actor, scope: security.Scope): Session
         http = function(method: string, path: string, body: Json?): Reply
             return request(method, path, json.encode(body or {}))
         end,
+        http_raw = request,
         route = function(board_id: string, method: string): string
             return "/" .. board_id .. "/" .. method
         end,
