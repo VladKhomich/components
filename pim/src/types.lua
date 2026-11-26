@@ -122,17 +122,27 @@ type PluginType = { id: string, title: string, form: string, indexes: { string }
 type PluginCheck = { id: string, title: string, revision: integer }
 type ScopeFilter = { type: "text" | "integer", ops: { string } }
 type ScopeOption = { id: string, title: string, access: "read" | "write" | "admin", filters: { [string]: ScopeFilter } }
+type LinkKindOption = { kind: string, binding: string, title: string }
+type UIApp = { id: string, title: string, icon: string, page: string?, component: string? }
+type Pack = { id: string, title: string, ui_app: string }
+type Placement = {
+    slot: "panel" | "editor" | "link" | "column" | "action", tag: string, title: string,
+    access: "read" | "write" | "admin", order: integer?, target: string?,
+    type_ref: string?, kind: string?, aspects: { string }?,
+}
 type Describe = {
     interface_version: integer, title: string, description: string?, icon: string?, category: string?, settings: string?,
     attachment: string, manifest: string, config_schema: JsonObject?, schema: PluginSchemaSource?, projections: { PluginProjectionDeclaration }?,
-    tools: { PluginTool }?, requires: { string }?, seams: { string }?,
+    tools: { PluginTool }?, requires: { string }?,
     types: { PluginType }?, checks: { PluginCheck }?, scopes: { ScopeOption }?,
+    link_kinds: { LinkKindOption }?, ui_apps: { UIApp }?, packs: { Pack }?, placements: { Placement }?,
 }
 type Described = {
     id: string, digest: string, interface_version: integer, title: string, description: string?, icon: string?, category: string?,
     settings: string?, attachment: string, manifest: string, config_schema: JsonObject, schema: PluginSchemaSource?,
-    projections: { PluginProjection }, tools: { PluginTool }, requires: { string }, seams: { string },
+    projections: { PluginProjection }, tools: { PluginTool }, requires: { string },
     types: { PluginType }, checks: { PluginCheck }, scopes: { ScopeOption },
+    link_kinds: { LinkKindOption }, ui_apps: { UIApp }, packs: { Pack }, placements: { Placement },
 }
 type PluginBinding = {
     describe: (PluginBinding, JsonObject) -> (unknown, error?),
@@ -167,7 +177,7 @@ type PluginContext = ReadStamp & { attachment_id: string?, config: JsonObject, l
 type PluginReferences = { fields: { string }, scopes: { string }, checks: { string }, plugins: { string }, shell_bindings: { string } }
 type PluginView = { plugin: string, interface_version: integer?, title: string?, description: string?, icon: string?, category: string?, installed: boolean, active: boolean,
     attachment_id: string?, config: JsonObject?, requires: { string }, tools: { string }, lifecycle: PluginLifecycle,
-    projections: { [string]: PluginProjectionState }, problem: PluginProblem?, references: PluginReferences? }
+    projections: { [string]: PluginProjectionState }, placements: { Placement }, problem: PluginProblem?, references: PluginReferences? }
 
 -- The generated layout: index columns per indexed attribute context, and one
 -- flag column per requirement set holding the item's readiness. Key and number
@@ -469,8 +479,8 @@ type SchemaOptionsRequest = {}
 type TypeOption = { id: string, title: string?, form: string, indexes: { string }, target: string?, config_schema: JsonObject?, problem: string? }
 type CheckOption = { id: string, title: string, plugin: string }
 type PluginOption = PluginView & { config_schema: JsonObject }
-type LinkKindOption = { kind: string, binding: string, title: string? }
-type SchemaOptions = { types: { TypeOption }, checks: { CheckOption }, scopes: { ScopeOption }, plugins: { PluginOption }, link_kinds: { LinkKindOption } }
+type SchemaOptions = { types: { TypeOption }, checks: { CheckOption }, scopes: { ScopeOption }, plugins: { PluginOption },
+    link_kinds: { LinkKindOption }, ui_apps: { UIApp }, packs: { Pack } }
 type ExplainRequest = { product: ProductRef, attr: string, context: Ctx? }
 type ExplainResult = ReadStamp & {
     attribute: string, candidates: { string }, resolution: ResolvedValue, findings: { [string]: { Finding } }?,
@@ -619,6 +629,7 @@ return {
     ModelReleaseRequest = ModelReleaseRequest, ModelReleaseStatus = ModelReleaseStatus, ModelReleaseResult = ModelReleaseResult,
     ReleasesResult = ReleasesResult, GetSchemaRequest = GetSchemaRequest, SchemaOptionsRequest = SchemaOptionsRequest, TypeOption = TypeOption, CheckOption = CheckOption,
     ScopeOption = ScopeOption, PluginOption = PluginOption, LinkKindOption = LinkKindOption, SchemaOptions = SchemaOptions, ExplainRequest = ExplainRequest,
+    UIApp = UIApp, Pack = Pack, Placement = Placement,
     ExplainResult = ExplainResult, CreateRequest = CreateRequest, CreateResult = CreateResult,
     UpdateRequest = UpdateRequest, UpdateResult = UpdateResult, ListRequest = ListRequest,
     CatalogAccess = CatalogAccess, CatalogSummary = CatalogSummary, ListResult = ListResult, ComponentMeta = ComponentMeta, ComponentRow = ComponentRow,

@@ -71,44 +71,14 @@ entries:
 
   - name: supplier
     kind: contract.binding
-    meta: { kind: compliance.supplier, title: Supplier }
     contracts:
       - contract: kickside.pim:link_target
         methods: { resolve: 'app.compliance:resolve_supplier', describe: 'app.compliance:describe_supplier' }
-
-  - name: pack
-    kind: registry.entry
-    meta: { type: kickside.pim.pack, title: Supplier compliance }
-    data: { ui_app: 'app.compliance:catalog_ui' }
-
-  - name: catalog_ui
-    kind: registry.entry
-    meta: { type: kickside.pim.ui.app, title: Supplier compliance, icon: "tabler:shield-check", component: pim-test-compliance, packs: ['app.compliance:pack'] }
 
   - name: panel
     kind: registry.entry
     meta: { type: view.component, announced: true, auto_register: true, title: Supplier compliance, tag_name: pim-test-compliance, base_path: pim-test-compliance, entry_point: panel.js }
     props: { type: object, properties: { catalog-id: { type: string } } }
-
-  - name: panel_slot
-    kind: registry.entry
-    meta: { type: kickside.pim.ui.panel, plugin: 'app.compliance:plugin', tag: pim-test-compliance, title: Supplier compliance, target: product, access: read, order: 50 }
-
-  - name: certificate_editor
-    kind: registry.entry
-    meta: { type: kickside.pim.ui.editor, plugin: 'app.compliance:plugin', type_ref: 'app.compliance:certificate', tag: pim-test-compliance-certificate }
-
-  - name: supplier_link
-    kind: registry.entry
-    meta: { type: kickside.pim.ui.link, plugin: 'app.compliance:plugin', kind: compliance.supplier, picker: pim-test-compliance-supplier, detail: pim-test-compliance-supplier }
-
-  - name: region_column
-    kind: registry.entry
-    meta: { type: kickside.pim.ui.column, plugin: 'app.compliance:plugin', tag: pim-test-compliance-region, title: Certificate region, aspects: [compliance], access: read, order: 50 }
-
-  - name: audit_action
-    kind: registry.entry
-    meta: { type: kickside.pim.ui.action, plugin: 'app.compliance:plugin', tag: pim-test-compliance-audit, title: Audit certificates, target: catalog, access: admin, order: 50 }
 
   - name: certificate_component
     kind: registry.entry
@@ -266,7 +236,7 @@ entries:
     meta: { private: true }
     groups: [kickside.pim.security:plugins]
     policy:
-      resources: [app.compliance:plugin, app.compliance:schema, app.compliance:certificate_functions, app.compliance:check, app.compliance:approved]
+      resources: [app.compliance:plugin, app.compliance:schema, app.compliance:certificate_functions, app.compliance:check, app.compliance:approved, app.compliance:supplier]
       actions: [contract.open]
       effect: allow
 
@@ -282,7 +252,7 @@ entries:
     kind: security.policy
     groups: [kickside.security.groups:members]
     policy:
-      resources: [app.compliance:approve, app.compliance:approval_port, app.compliance:attachment, app.compliance:approved, app.compliance:schema, app.compliance:resolve_schema, app.compliance:supplier, app.compliance:resolve_supplier, app.compliance:describe_supplier, app.compliance:catalog_ui, app.compliance:pack, app.compliance:panel, app.compliance:panel_slot, app.compliance:certificate_editor, app.compliance:supplier_link, app.compliance:region_column, app.compliance:audit_action, app.compliance:certificate_component, app.compliance:supplier_component, app.compliance:region_component, app.compliance:audit_component]
+      resources: [app.compliance:approve, app.compliance:approval_port, app.compliance:attachment, app.compliance:approved, app.compliance:schema, app.compliance:resolve_schema, app.compliance:panel, app.compliance:certificate_component, app.compliance:supplier_component, app.compliance:region_component, app.compliance:audit_component]
       actions: [registry.get, registry.find, funcs.call, contract.get, contract.open, contract.call]
       effect: allow
 

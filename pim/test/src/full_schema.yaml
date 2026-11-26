@@ -81,6 +81,7 @@ entries:
       - { id: web, families: [model, standalone], requirements: [web_en] }
       - { id: retail, families: [model, standalone], requirements: [retail_de] }
     plugins:
+      - { use: 'app:link_targets_plugin' }
       - { use: 'app:full_schema_plugin' }
       - { use: 'app:seam_fixture' }
     scopes: ['app:stock_scope']

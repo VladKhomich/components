@@ -67,6 +67,7 @@ entries:
     meta:
       comment: Link targets - bound link kinds, which ids exist for the caller, and their labels for release snapshots.
     source: file://links.lua
-    modules: [contract, registry, security]
+    modules: [contract, security]
     imports:
+      plugins: kickside.pim.plugins:catalog
       types: kickside.pim:types

@@ -13,6 +13,7 @@ local json = require("json")
 type Map = { [string]: unknown }
 
 local LINK = "kickside.pim.types:link"
+local TARGETS = "app:link_targets_plugin"
 
 local function exec(statement: string, params: { unknown })
     local db = assert(sql.get("app:db"))
@@ -36,7 +37,7 @@ local function calls(catalog_id: string, method: string): { { ids: integer } }
     return rows :: { { ids: integer } }
 end
 
-local SUPPLY = { aspects = { { namespace = "supply", attributes = {
+local SUPPLY = { plugins = { { use = TARGETS } }, aspects = { { namespace = "supply", attributes = {
     { code = "warehouse", type = LINK, index = "key", config = { target = "app.location" } },
     { code = "stops", type = LINK, cardinality = "set", config = { target = "app.location" } },
 } } }, families = { { code = "site", aspects = { "supply" }, requirements = {
@@ -64,6 +65,8 @@ local function define()
                 local _, err = h.call("plan_schema", { declaration = { aspects = { { namespace = "supply", attributes = { bad } } } } })
                 test.not_nil(err, json.encode(bad))
             end
+            local _, unowned = h.call("plan_schema", { declaration = { aspects = SUPPLY.aspects } })
+            test.eq(assert(unowned):details().code, "plugin_seam_unowned")
             local _, ok = h.call("apply_schema", { declaration = SUPPLY })
             test.is_nil(ok)
             local view = h.call("get_schema", {}) :: types.SchemaView
@@ -110,7 +113,7 @@ local function define()
 
         test.it("answers unavailable and applies nothing when the binding fails", function()
             local h = fixture.catalog()
-            test.is_nil((select(2, h.call("apply_schema", { declaration = { aspects = { { namespace = "supply", attributes = {
+            test.is_nil((select(2, h.call("apply_schema", { declaration = { plugins = SUPPLY.plugins, aspects = { { namespace = "supply", attributes = {
                 { code = "site", type = LINK, config = { target = "app.offline" } } } } } } }))))
             local _, err = h.call("apply", { items = { { product = { sku = "L-1" }, create = {}, set = { { attr = "supply.site", value = { ref = { "app.offline", "x" } } } } } } })
             test.not_nil(err)

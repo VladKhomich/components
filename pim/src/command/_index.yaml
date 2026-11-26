@@ -260,11 +260,11 @@ entries:
   - name: ui_app
     kind: library.lua
     source: file://ui_app.lua
-    modules: [registry]
     imports:
       component: kickside.component:component
       consts: kickside.pim.domain:consts
       failure: kickside.pim.domain:failure
+      plugins: kickside.pim.plugins:catalog
       types: kickside.pim:types
 
   - name: create

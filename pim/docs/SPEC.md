@@ -3,9 +3,9 @@
 
 ## Catalog UI binding
 
-A UI module registers a `registry.entry` with `meta.type: kickside.pim.ui.app`, a title, an icon, and one destination. Use `meta.page` for a local catalog-route prefix or `meta.component` for a web component tag. Append a slash and the encoded catalog component ID to the route, or pass the ID to the component as its `catalog-id` property. An optional `meta.packs` list names suitable PIM packs. Grant registry discovery for these entries to callers who can use them.
+A shell provider binds `kickside.pim:plugin`. Its `describe().ui_apps` lists each app's `id`, `title`, `icon` and one destination. Use `page` for a local catalog-route prefix or `component` for a web component tag. Append a slash and the encoded catalog component ID to the route, or pass the ID to the component as its `catalog-id` property. The plugin's `describe().packs` lists presets with `id`, `title` and `ui_app`. App and pack IDs belong to the namespace of the plugin binding. `schema_options` lists apps and packs from admitted providers.
 
-`create` and `PIMCatalogCreate` accept an optional `ui_app` registry entry ID. The optional `pack` names a `kickside.pim.pack` registry entry with a `data.ui_app` preset. An explicit creation argument takes precedence. Catalog ADMIN can set the binding through `update`, `PIMCatalogUpdate`, or `POST /pim/catalogs/{id}/settings`. Pass an empty string to clear it. PIM validates the effective binding against the caller-visible registry before writing it. Schema application preserves the binding.
+`create` and `PIMCatalogCreate` accept an optional `ui_app` ID. The optional `pack` selects a preset. An explicit `ui_app` takes precedence. Catalog ADMIN can set the binding through `update`, `PIMCatalogUpdate`, or `POST /pim/catalogs/{id}/settings`. Pass an empty string to clear it. PIM validates the effective binding against admitted providers before writing it. Schema application preserves the binding.
 
 `list`, `PIMCatalogs`, and `GET /pim/catalogs` expose the optional binding for each readable catalog. Pass `ui_app` to apply the exact filter before pagination and use the same filter with each `after` offset. The exact catalog summary also returns the binding when set.
 
@@ -21,7 +21,7 @@ through the seams in §3 and §12.
 | Module | Holds | Depends on |
 |---|---|---|
 | `kickside/pim` | domain, persistence, projection, commands, reads, schema, release, proposals, history, trash, contracts `kickside.pim:catalog` and `kickside.pim:link_target`, backend extension types (type, aspect, check, scope), settings definitions, HTTP API, portability, retention owner, catalog component binding | core, component, jobs, execution, contract, migration, settings |
-| `kickside/pim-ui` | the visual shell: `view.component` surfaces (catalog grid, product editor, schema, proposals), create/manage views, `ui.nav_item` (with `access`), UI extension types (editor, link view, panel, column, action), the extensions endpoint, and its own policy granting `registry.get` on its announced views | pim (HTTP + contract only) |
+| `kickside/pim-ui` | The visual shell supplies catalog surfaces, a `ui.nav_item` and a renderer for plugin placements from `get_schema`. | pim (HTTP + contract only) |
 | `kickside/pim-flow` | integration: pullable sources (products, publications, proposals), writable sink, event ports, Blocks, agent tools trait — thin bindings over the catalog contract; imports nothing from `kickside.pim.persist` | pim, data, automation |
 
 The backend imports nothing from the shell. It declares no views or navigation entries. Separate admin or consumer modules use the catalog contract and HTTP API and own their platform mounts.
@@ -318,23 +318,21 @@ functions): it uses the host contract, the declared seams and its own tables.
 caller (types, link resolvers, enforced checks and interactive findings for
 written items) and the catalog's execution identity (deferred interactive
 checks). The deferred job resolves that identity against current authority.
-Both reach plugin entries through their groups. A plugin ships a `<plugin>.security:pim_access`
-policy granting `registry.get` and `funcs.call` / `contract.call` on exactly
-its seam entries, targeted by its `user_security_scope` requirement. Without
-it the seam fails closed (`unavailable` / `check_unavailable`), never open;
-discovery runs `registry.find` under the same principal, so an ungranted seam
-is invisible rather than half-visible.
+Both reach plugin contracts through their groups. A plugin grants
+`contract.open` on its plugin binding and host-called bindings through
+`kickside.pim.security:plugins`. PIM discovers plugin contract implementations
+and reads contributions from `describe` after admission.
 
 | Seam | Declared as | Runs | Failure |
 |---|---|---|---|
 | Type | `kickside.pim.type` entry | command prepare, as caller | item `invalid` / command `unavailable` |
 | Plugin | `kickside.pim.plugin` entry; explicit schema membership; configuration in its attachment | host validates schema commands and configuration; lifecycle job converges | structured `problem` and per-plugin `lifecycle`; host and other plugins continue |
-| Link kind | binding of contract `kickside.pim:link_target` | command prepare and release, as caller | item `invalid_reference` / command `unavailable` |
+| Link kind | `describe().link_kinds` names a `kickside.pim:link_target` binding | command prepare and release, as caller | item `invalid_reference` / command `unavailable` |
 | Check | `kickside.pim.check` entry | writes and direct release as caller, deferred checks as the catalog identity | `check_unavailable` finding or rejection for enforced checks |
 | Scope | `kickside.pim:scope.match` | query | query `invalid` / `unavailable` |
 | Feeds | consume PIM sources (§12) | plugin's own dataflow | plugin's own retries |
 | Writes | `apply` / sink as a registered source (§6) | PIM command | ordinary outcomes |
-| UI (pim-ui) | `kickside.pim.ui.editor`, `.link`, `.panel`, `.column`, `.action` | browser | slot falls back to the shell's view |
+| UI placements | `describe().placements` | browser | shell uses its own view when a slot is empty |
 | Shell | `ui.nav_item`, Blocks, tools | Kickside shell | Kickside's own |
 
 PIM owns its extension vocabulary: `kickside.pim.type`, `kickside.pim.plugin`,
@@ -585,10 +583,11 @@ brands, price lists) binds PIM's link-target contract:
   contracts:
     - contract: kickside.pim:link_target
       methods: { resolve: inventory.pim:resolve_locations, describe: inventory.pim:describe_locations }
-  meta:
-    kind: inventory.location               # the ref kind
-    title: Location
 ```
+
+Its `describe().link_kinds` lists `{ kind = "inventory.location", title = "Location", binding = "inventory.pim:location_target" }`.
+The binding belongs to the namespace of the plugin binding. PIM reserves
+`asset` for catalog product media and `component` for Kickside component links.
 
 `resolve({ catalog_id, ids })` runs as the caller and returns `{ ids }`, the
 ids that exist and are visible to it; `describe({ catalog_id, ids })` returns
@@ -598,9 +597,9 @@ Link ids are visible to every catalog reader; live labels and details come
 through the owner, and labels embedded in a release are catalog-readable by
 design. An attribute links with the built-in type `kickside.pim.types:link`
 (form ref, index none or key) and `config: { target: inventory.location }`;
-compile refuses a target no binding declares, and `product` and `term`,
-which have their own types. A kind two bindings claim is a configuration
-error. Payload fields on a link (Keeper's pivot columns) are a `record` with
+compilation requires the declaring plugin to be active. Product and term
+references have their own types. A referenced kind that two admitted plugins
+claim returns `plugin_seam_conflict`. Payload fields on a link are a `record` with
 one `ref` member.
 
 - Values live in the document: links are atomic with the product, versioned,
@@ -909,6 +908,15 @@ catalog ACL, scopes, fields and visibility, before returning evidence.
 Plugin entries, attachment bindings with deletable, configuration schemas,
 events with sibling `meta.output_kind`, ports, exact module access policies,
 service-only producers, identity grants and UI slots are declarations.
+
+### UI placements
+
+`get_schema.plugins[].placements` returns the placements of each active,
+admitted plugin. A placement supplies `slot` (`panel`, `editor`, `link`, `column`,
+or `action`), a registered web component `tag`, a `title` and catalog `access`
+(`read`, `write`, or `admin`). Use `order` for sorting, `target` for the surface,
+`type_ref` to match an editor, `kind` to match a link, and `aspects` to match columns
+to schema aspects. Consumers render eligible placements in their own views.
 
 ### 3.12 Declared plugin tools
 

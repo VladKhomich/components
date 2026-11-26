@@ -159,7 +159,7 @@ local function seam_items(id: string, namespace: string, field: string, raw: unk
         if type(seam) ~= "string" or type(item.title) ~= "string" or item.title == "" or seen[seam] then
             return nil, invalid(id .. " " .. field .. " must have distinct ids and titles", { field = field })
         end
-        if seam:match("^([^:?]+):[^:?]+$") ~= namespace then
+        if seam:match("^([^:?%s]+):[^:?%s]+$") ~= namespace then
             return nil, invalid("plugin describes a foreign seam", { code = "plugin_seam_foreign", plugin = id, seam = seam, field = field })
         end
         seen[seam] = true
@@ -169,6 +169,8 @@ local function seam_items(id: string, namespace: string, field: string, raw: unk
 end
 
 local SCOPE_OPS = { eq = true, ["in"] = true, lt = true, lte = true, gt = true, gte = true }
+local PLACEMENT_SLOTS = { panel = true, editor = true, link = true, column = true, action = true }
+local COMPONENT_TAG = "^[a-z][a-z0-9]*%-[a-z0-9][a-z0-9%-]*$"
 
 function M.scope_params(scope: types.ScopeOption, params: types.ScopeParams): error?
     for name, ops in pairs(params) do
@@ -222,8 +224,6 @@ function M.describe(id: string, raw: unknown): (types.Described?, error?)
     end
     local requires, rerr = identities(id, "requires", m.requires)
     if rerr or not requires then return nil, rerr end
-    local seams, serr = identities(id, "seams", m.seams)
-    if serr or not seams then return nil, serr end
     local type_items, type_err = seam_items(id, namespace, "types", m.types)
     if type_err or not type_items then return nil, type_err end
     for _, item in ipairs(type_items) do
@@ -284,14 +284,66 @@ function M.describe(id: string, raw: unknown): (types.Described?, error?)
     if perr or not declarations then return nil, perr end
     local tool_list, terr = tools(id, m.tools)
     if terr or not tool_list then return nil, terr end
+    local link_kinds: { types.LinkKindOption } = {}
+    local kinds: { [string]: boolean } = {}
+    local raw_links = m.link_kinds == nil and {} or m.link_kinds
+    if not shape.array_length(raw_links) then return nil, invalid("link_kinds must be a list", { field = "link_kinds" }) end
+    for _, raw_link in ipairs(raw_links :: { unknown }) do
+        local link = type(raw_link) == "table" and raw_link :: types.JsonObject or {}
+        local kind, binding, title = link.kind, link.binding, link.title
+        if type(kind) ~= "string" or not kind:match("^[^:%s%c]+$") or
+            kind == "asset" or kind == "component" or kind == "product" or kind == "term" or kinds[kind] or
+            type(title) ~= "string" or not title:match("%S") then
+            return nil, invalid("link kinds must have distinct non-reserved names and titles", { field = "link_kinds" })
+        end
+        if type(binding) ~= "string" or binding:match("^([^:?%s]+):[^:?%s]+$") ~= namespace then
+            return nil, invalid("plugin describes a foreign link binding",
+                { code = "plugin_seam_foreign", plugin = id, seam = binding, field = "link_kinds" })
+        end
+        kinds[kind] = true
+        link_kinds[#link_kinds + 1] = { kind = kind, binding = binding, title = title }
+    end
+    local apps, app_err = seam_items(id, namespace, "ui_apps", m.ui_apps)
+    if app_err or not apps then return nil, app_err end
+    for _, app in ipairs(apps) do
+        local page, tag = app.page, app.component
+        local valid = page == nil and type(tag) == "string" and tag:match(COMPONENT_TAG) or
+            tag == nil and type(page) == "string" and page:sub(1, 1) == "/" and page:sub(1, 2) ~= "//" and not page:match("[\\%s%c?#]")
+        if not valid or type(app.icon) ~= "string" or not app.icon:match("%S") or not (app.title :: string):match("%S") then
+            return nil, invalid("UI apps require an icon, a title and one local page or component", { field = "ui_apps", seam = app.id })
+        end
+    end
+    local packs, pack_err = seam_items(id, namespace, "packs", m.packs)
+    if pack_err or not packs then return nil, pack_err end
+    for _, pack in ipairs(packs) do
+        if type(pack.ui_app) ~= "string" or not pack.ui_app:match("^[^:?%s]+:[^:?%s]+$") then
+            return nil, invalid("packs require a UI app id", { field = "packs", seam = pack.id })
+        end
+    end
+    local placements = m.placements == nil and {} or m.placements
+    if not shape.array_length(placements) then return nil, invalid("placements must be a list", { field = "placements" }) end
+    for _, raw_placement in ipairs(placements :: { unknown }) do
+        local p = type(raw_placement) == "table" and raw_placement :: types.JsonObject or {}
+        if type(p.slot) ~= "string" or not PLACEMENT_SLOTS[p.slot] or type(p.tag) ~= "string" or not p.tag:match(COMPONENT_TAG) or
+            type(p.title) ~= "string" or not p.title:match("%S") or (p.access ~= "read" and p.access ~= "write" and p.access ~= "admin") or
+            (p.order ~= nil and (type(p.order) ~= "number" or not math.tointeger(p.order))) or
+            (p.target ~= nil and type(p.target) ~= "string") or (p.type_ref ~= nil and type(p.type_ref) ~= "string") or
+            (p.kind ~= nil and type(p.kind) ~= "string") then
+            return nil, invalid("placements require a slot, component tag, title and access", { field = "placements" })
+        end
+        local _, aspects_err = identities(id, "placements", p.aspects)
+        if aspects_err then return nil, aspects_err end
+    end
     local digest, derr = hash.sha256(canonical)
     if derr or not digest then return nil, derr end
     return { id = id, digest = digest, interface_version = 1,
         title = m.title :: string, description = m.description :: string?, icon = m.icon :: string?,
         category = m.category :: string?, settings = m.settings :: string?, attachment = m.attachment :: string, manifest = manifest,
-        requires = requires, seams = seams, config_schema = schema, projections = declarations, tools = tool_list,
+        requires = requires, config_schema = schema, projections = declarations, tools = tool_list,
         types = (type_items :: unknown) :: { types.PluginType }, checks = (check_items :: unknown) :: { types.PluginCheck },
-        scopes = (scope_items :: unknown) :: { types.ScopeOption } }, nil
+        scopes = (scope_items :: unknown) :: { types.ScopeOption }, link_kinds = link_kinds,
+        ui_apps = (apps :: unknown) :: { types.UIApp }, packs = (packs :: unknown) :: { types.Pack },
+        placements = placements :: { types.Placement } }, nil
 end
 
 function M.config(p: types.Described, app: types.JsonObject?, own: types.JsonObject?): (types.JsonObject?, error?)

@@ -1,21 +1,18 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
--- Link targets (spec 3.3): a plugin that owns entities products point at binds
--- kickside.pim:link_target with meta.kind. PIM discovers kinds through the
--- contract's bindings, asks one binding which ids exist for the caller and
--- asks it to describe ids for release snapshots. Every call runs as the
--- caller; a binding failure keeps its native classification.
+-- The host and admitted plugins resolve link ids in the caller's frame.
 local contract = require("contract")
-local registry = require("registry")
+local plugins = require("plugins")
 local security = require("security")
 local types = require("types")
 
 local M = {}
 
-M.CONTRACT = "kickside.pim:link_target"
-
--- Target is one bound link kind.
-type Target = { kind: string, binding: string, title: string? }
-M.Target = Target
+local CONTRACT = "kickside.pim:link_target"
+local BUILT_INS: { [string]: types.LinkKindOption } = {
+    asset = { kind = "asset", binding = "kickside.pim.binding:asset_target", title = "Product media" },
+    component = { kind = "component", binding = "kickside.pim.binding:component_target", title = "Component" },
+}
+M.BUILT_INS = BUILT_INS
 
 type Instance = {
     resolve: (self: Instance, request: types.JsonObject) -> (unknown, error?),
@@ -28,39 +25,27 @@ local function unavailable(kind: string, message: string, cause: error?): error
         details = { code = "contract_unavailable" }, cause = cause })
 end
 
--- kinds maps every bound link kind to its binding; a kind two bindings claim
--- is an error, since a reference could not say which owner it means.
-function M.kinds(): ({ [string]: Target }?, error?)
-    local bindings, err = contract.find_implementations(M.CONTRACT)
-    if err then return nil, errors.wrap(err, "link target bindings unavailable") end
-    local out: { [string]: Target } = {}
-    for _, binding in ipairs(bindings or {}) do
-        local id = tostring(binding)
-        local entry, gerr = registry.get(id)
-        if gerr then return nil, errors.wrap(gerr, "link target binding " .. id .. " lookup") end
-        if not entry then return nil, errors.new({ kind = errors.INTERNAL, message = "link target binding " .. id .. " is unreadable", details = { code = "internal", binding = id } }) end
-        local meta = type(entry.meta) == "table" and entry.meta :: { [string]: unknown } or {}
-        local kind = meta.kind
-        if type(kind) ~= "string" or kind == "" then return nil, errors.new({ kind = errors.INTERNAL, message = "link target binding " .. id .. " declares no kind", details = { code = "internal", binding = id } }) end
-        if out[kind] then return nil, errors.new({ kind = errors.INTERNAL, retryable = false, message = "link kind " .. kind .. " is bound twice: " .. out[kind].binding .. ", " .. id, details = { code = "internal", kind = kind } }) end
-        out[kind] = { kind = kind, binding = id, title = type(meta.title) == "string" and meta.title :: string or nil }
+function M.kinds(admitted: plugins.Seams): { types.LinkKindOption }
+    local out: { types.LinkKindOption } = {}
+    for _, link in pairs(BUILT_INS) do out[#out + 1] = link end
+    for _, claim in pairs(admitted.claims) do
+        if claim.link and not claim.conflicting then out[#out + 1] = claim.link end
     end
-    return out, nil
+    table.sort(out, function(a, b) return a.kind < b.kind end)
+    return out
 end
 
--- has_kind answers whether a link kind is bound.
-function M.has_kind(kind: string): (boolean, error?)
-    local all, err = M.kinds()
-    if err or not all then return false, err end
-    return all[kind] ~= nil, nil
-end
-
-local function open(kind: string): (Instance?, error?)
-    local all, err = M.kinds()
-    if err or not all then return nil, err end
-    local target = all[kind]
+local function open(kind: string, owner: string?): (Instance?, error?)
+    local target: types.LinkKindOption? = BUILT_INS[kind]
+    if not target and owner then
+        local described, err = plugins.load(owner)
+        if err or not described then return nil, err end
+        for _, link in ipairs(described.link_kinds) do
+            if link.kind == kind then target = link; break end
+        end
+    end
     if not target then return nil, errors.new({ kind = errors.INVALID, message = "unknown link kind " .. kind, details = { code = "unknown_link_kind", kind = kind } }) end
-    local def, derr = contract.get(M.CONTRACT)
+    local def, derr = contract.get(CONTRACT)
     if derr then return nil, errors.wrap(derr, "link target contract unavailable") end
     if not def then return nil, errors.new({ kind = errors.UNAVAILABLE, message = "link target contract unavailable", details = { code = "contract_unavailable" } }) end
     local instance, oerr = def:with_actor(security.actor()):with_scope(security.scope()):open(target.binding)
@@ -75,8 +60,8 @@ local function field(answer: unknown, name: string): unknown
 end
 
 -- resolve answers which of ids exist and are visible to the caller.
-function M.resolve(kind: string, catalog_id: string, ids: { string }): ({ [string]: boolean }?, error?)
-    local instance, err = open(kind)
+function M.resolve(kind: string, catalog_id: string, ids: { string }, owner: string?): ({ [string]: boolean }?, error?)
+    local instance, err = open(kind, owner)
     if err or not instance then return nil, err end
     local answer, rerr = instance:resolve({ catalog_id = catalog_id, ids = ids })
     if rerr then return nil, unavailable(kind, "resolve failed", rerr) end
@@ -92,8 +77,8 @@ end
 
 -- describe answers the label and data of the ids the owner describes; an id it
 -- leaves out is one it no longer knows.
-function M.describe(kind: string, catalog_id: string, ids: { string }): ({ [string]: types.LinkTarget }?, error?)
-    local instance, err = open(kind)
+function M.describe(kind: string, catalog_id: string, ids: { string }, owner: string?): ({ [string]: types.LinkTarget }?, error?)
+    local instance, err = open(kind, owner)
     if err or not instance then return nil, err end
     local answer, derr = instance:describe({ catalog_id = catalog_id, ids = ids })
     if derr then return nil, unavailable(kind, "describe failed", derr) end

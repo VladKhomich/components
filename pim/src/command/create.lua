@@ -81,16 +81,8 @@ function M.create(input: types.CreateRequest): (types.CreateResult?, error?)
     if ferr then return nil, ferr end
     if found then return { catalog_id = catalog_id, title = title, generation = 1, replayed = true }, nil end
 
-    local binding = input.ui_app
-    if input.pack then
-        local preset, preset_err = ui_app.preset(input.pack)
-        if preset_err then return nil, preset_err end
-        binding = binding or preset
-    end
-    if binding then
-        local binding_err = ui_app.validate(binding)
-        if binding_err then return nil, binding_err end
-    end
+    local binding, binding_err = ui_app.validate(input.ui_app, input.pack)
+    if binding_err then return nil, binding_err end
 
     local plan, serr = schema_commands.prepare_initial_schema(catalog_id, schema_request)
     if serr or not plan then return nil, serr end

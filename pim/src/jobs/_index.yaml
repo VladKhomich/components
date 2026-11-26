@@ -195,7 +195,7 @@ entries:
     method: batch
     security:
       groups: [kickside.pim.security:plugins]
-      policies: [kickside.pim.security:plugin_calls, kickside.pim.security:release_output_publish]
+      policies: [kickside.pim.security:plugin_calls, kickside.pim.security:tools_catalog, kickside.pim.security:release_output_publish]
     imports: *release_imports
 
   - name: plugins

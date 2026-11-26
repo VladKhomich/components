@@ -111,7 +111,13 @@ local function plan_schema(db: persist_types.Executor, catalog: types.Catalog?, 
             local claim, conflict = plugins.seam(seams, id)
             return claim and claim.check and claim.check.revision, conflict
         end,
-        link_kind = links.has_kind,
+        link_kind = function(kind: string): (boolean, error?)
+            if links.BUILT_INS[kind] then return true, nil end
+            local seams, err = discover()
+            if not seams then return false, err end
+            local claim, conflict = plugins.seam(seams, kind)
+            return claim ~= nil and claim.link ~= nil, conflict
+        end,
         plugin = function(id: string): error?
             local _, err = plugins.load(id)
             return err

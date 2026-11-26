@@ -237,6 +237,7 @@ entries:
       groups: [kickside.pim.security:plugins]
       policies:
         - kickside.pim.security:plugin_calls
+        - kickside.pim.security:tools_catalog
         - kickside.pim.security:catalog_public_meta
     imports: *catalog_imports
 
@@ -327,6 +328,7 @@ entries:
       groups: [kickside.pim.security:plugins]
       policies:
         - kickside.pim.security:plugin_calls
+        - kickside.pim.security:tools_catalog
         - kickside.pim.security:item_output_publish
     imports: *catalog_imports
 
@@ -337,7 +339,7 @@ entries:
     method: propose
     security:
       groups: [kickside.pim.security:plugins]
-      policies: [kickside.pim.security:plugin_calls, kickside.pim.security:proposal_submit_publish]
+      policies: [kickside.pim.security:plugin_calls, kickside.pim.security:tools_catalog, kickside.pim.security:proposal_submit_publish]
     imports: *catalog_imports
 
   - name: decide
@@ -349,6 +351,7 @@ entries:
       groups: [kickside.pim.security:plugins]
       policies:
         - kickside.pim.security:plugin_calls
+        - kickside.pim.security:tools_catalog
         - kickside.pim.security:item_output_publish
         - kickside.pim.security:proposal_decide_publish
     imports: *catalog_imports
@@ -369,6 +372,7 @@ entries:
       groups: [kickside.pim.security:plugins]
       policies:
         - kickside.pim.security:plugin_calls
+        - kickside.pim.security:tools_catalog
         - kickside.pim.security:release_output_publish
     imports: *catalog_imports
 
@@ -499,7 +503,7 @@ entries:
 
   - name: asset_target
     kind: contract.binding
-    meta: { kind: asset, title: Product media }
+    meta: { title: Product media }
     contracts:
       - contract: kickside.pim:link_target
         methods:
@@ -523,7 +527,7 @@ entries:
 
   - name: component_target
     kind: contract.binding
-    meta: { kind: component, title: Component }
+    meta: { title: Component }
     contracts:
       - contract: kickside.pim:link_target
         methods:

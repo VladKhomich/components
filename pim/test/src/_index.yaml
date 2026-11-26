@@ -77,9 +77,6 @@ entries:
         - app:stock_scope
         - app:cost_scope
         - app:ghost_scope
-        - app:location_target
-        - app:managed_location_target
-        - app:offline_target
       actions: [registry.get, funcs.call]
       effect: allow
 
@@ -203,8 +200,6 @@ entries:
     kind: contract.binding
     meta:
       comment: Harness link target - locations a plugin owns, answered from its own table.
-      kind: app.location
-      title: Location
     contracts:
       - contract: kickside.pim:link_target
         methods:
@@ -215,13 +210,30 @@ entries:
     kind: contract.binding
     meta:
       comment: Harness link target whose owner is offline.
-      kind: app.offline
-      title: Offline
     contracts:
       - contract: kickside.pim:link_target
         methods:
           resolve: app:location_offline
           describe: app:location_offline
+
+  - name: link_targets_plugin_manifest
+    kind: registry.entry
+    meta: {type: kickside.pim.plugin, attachment: 'app:empty_plugin_attachment', binding: 'app:link_targets_plugin'}
+
+  - name: link_targets_plugin
+    kind: contract.binding
+    contracts:
+      - contract: kickside.pim:plugin
+        methods:
+          describe: app:link_targets_plugin_describe
+          validate_config: app:plugin_fixture_ok
+          attached: app:plugin_fixture_ok
+          detached: app:plugin_fixture_ok
+
+  - name: link_targets_plugin_describe
+    kind: function.lua
+    source: file://plugin_descriptions.lua
+    method: link_targets_plugin
 
   - name: location_resolve
     kind: function.lua
@@ -755,7 +767,6 @@ entries:
 
   - name: managed_location_target
     kind: contract.binding
-    meta: { kind: app.managed_location }
     contracts:
       - contract: kickside.pim:link_target
         methods:
@@ -2151,7 +2162,6 @@ entries:
     source: file://extension_errors_test.lua
     method: run
     imports:
-      links: app:link_discovery_probe
       test: wippy.test:test
       registry_fixture: app:registry_failure_fixture
       type_entries: app:types_failure_probe
@@ -2635,23 +2645,6 @@ entries:
       defaults: kickside.pim.read:settings
       catalog_fold: kickside.pim.persist:catalog_fold
       merge_repo: kickside.pim.persist:merge_repo
-      types: kickside.pim:types
-
-  - name: link_discovery_registry
-    kind: library.lua
-    source: file://link_discovery_fixture.lua
-
-  - name: link_discovery_contract
-    kind: library.lua
-    source: file://link_discovery_fixture.lua
-
-  - name: link_discovery_probe
-    kind: library.lua
-    source: file://link_discovery_probe.lua
-    modules: [security]
-    imports:
-      registry: app:link_discovery_registry
-      contract: app:link_discovery_contract
       types: kickside.pim:types
 
   - name: job_component_fixture
@@ -3249,6 +3242,7 @@ entries:
         - app:zones_plugin_manifest
         - app:shelf_replacement_plugin_manifest
         - app:seam_owner_plugin_manifest
+        - app:link_targets_plugin_manifest
         - app:location_contributor_plugin_manifest
         - app:seam_contributor_plugin_manifest
         - app:dynamic_plugin_manifest
@@ -3281,7 +3275,7 @@ entries:
         - app:probe_public_recursive_manifest
         - app:probe_owned_plugin_manifest
         - app:probe_bad_requires_manifest
-        - app:probe_bad_seams_manifest
+        - app:probe_bad_link_kinds_manifest
         - app:probe_secret_allof_manifest
         - app:probe_secret_anyof_manifest
         - app:probe_secret_oneof_manifest
@@ -3313,6 +3307,10 @@ entries:
         - app:zones_plugin
         - app:shelf_replacement_plugin
         - app:seam_owner_plugin
+        - app:link_targets_plugin
+        - app:location_target
+        - app:managed_location_target
+        - app:offline_target
         - app:location_contributor_plugin
         - app:seam_contributor_plugin
         - app:dynamic_plugin
@@ -3345,7 +3343,7 @@ entries:
         - app:probe_public_recursive
         - app:probe_owned_plugin
         - app:probe_bad_requires
-        - app:probe_bad_seams
+        - app:probe_bad_link_kinds
         - app:probe_secret_allof
         - app:probe_secret_anyof
         - app:probe_secret_oneof

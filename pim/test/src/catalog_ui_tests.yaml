@@ -13,40 +13,49 @@ entries:
       scoped: app:scoped
       scope_fixture: app:scope_fixture
 
-  - name: catalog_tracker_ui
+  - name: catalog_shell_manifest
     kind: registry.entry
-    meta:
-      type: kickside.pim.ui.app
-      title: Tracker
-      icon: tabler:packages
-      page: /catalog-tracker
-      packs: [app:catalog_tracker_pack]
+    meta: { type: kickside.pim.plugin, attachment: 'app:empty_plugin_attachment', binding: 'app:catalog_shell' }
 
-  - name: catalog_alternate_ui
+  - name: invalid_catalog_shell_manifest
     kind: registry.entry
-    meta:
-      type: kickside.pim.ui.app
-      title: Alternate
-      icon: tabler:table
-      component: alternate-catalog
+    meta: { type: kickside.pim.plugin, attachment: 'app:empty_plugin_attachment', binding: 'app:invalid_catalog_shell' }
 
-  - name: catalog_invalid_ui
-    kind: registry.entry
-    meta:
-      type: kickside.pim.ui.app
-      title: Invalid
-      icon: tabler:table
-      page: //example.com/catalog
+  - name: catalog_shell
+    kind: contract.binding
+    contracts:
+      - contract: kickside.pim:plugin
+        methods:
+          describe: app:catalog_shell_describe
+          validate_config: app:plugin_fixture_ok
+          attached: app:plugin_fixture_ok
+          detached: app:plugin_fixture_ok
 
-  - name: catalog_tracker_pack
-    kind: registry.entry
-    meta: { type: kickside.pim.pack, title: Tracker }
-    data: { ui_app: 'app:catalog_tracker_ui' }
+  - name: invalid_catalog_shell
+    kind: contract.binding
+    contracts:
+      - contract: kickside.pim:plugin
+        methods:
+          describe: app:invalid_catalog_shell_describe
+          validate_config: app:plugin_fixture_ok
+          attached: app:plugin_fixture_ok
+          detached: app:plugin_fixture_ok
 
-  - name: catalog_ui_discovery
+  - name: catalog_shell_describe
+    kind: function.lua
+    source: file://plugin_descriptions.lua
+    method: catalog_shell
+
+  - name: invalid_catalog_shell_describe
+    kind: function.lua
+    source: file://plugin_descriptions.lua
+    method: invalid_catalog_shell
+
+  - name: catalog_shell_admission
     kind: security.policy
-    groups: [kickside.security.groups:members]
+    meta: { private: true }
+    groups: [kickside.pim.security:plugins]
     policy:
-      resources: [app:catalog_tracker_ui, app:catalog_alternate_ui, app:catalog_invalid_ui, app:catalog_tracker_pack]
-      actions: [registry.get, registry.find]
+      resources: [app:catalog_shell, app:invalid_catalog_shell]
+      actions: [contract.open]
       effect: allow

@@ -81,7 +81,8 @@ function M.list(): ({ types.PluginDiscovery }?, error?)
     return out, nil
 end
 
-type Claim = { owner: string, conflicting: string?, attribute: types.PluginType?, check: types.PluginCheck?, scope: types.ScopeOption? }
+type Claim = { owner: string, conflicting: string?, attribute: types.PluginType?, check: types.PluginCheck?,
+    scope: types.ScopeOption?, link: types.LinkKindOption?, app: types.UIApp?, pack: types.Pack? }
 type Seams = { plugins: { types.PluginDiscovery }, claims: { [string]: Claim } }
 M.Seams = Seams
 
@@ -89,21 +90,23 @@ function M.seams(): (Seams?, error?)
     local installed, err = M.list()
     if err or not installed then return nil, err end
     local claims: { [string]: Claim } = {}
-    local function claim(id: string, owner: string, attribute: types.PluginType?, check: types.PluginCheck?, scope: types.ScopeOption?)
+    local function claim(id: string, owner: string): Claim
         local held = claims[id]
-        if not held then claims[id] = { owner = owner, attribute = attribute, check = check, scope = scope }
-        elseif held.owner == owner then
-            held.attribute, held.check = attribute or held.attribute, check or held.check
-            held.scope = scope or held.scope
-        else held.conflicting = held.conflicting or owner end
+        if not held then
+            held = { owner = owner }
+            claims[id] = held
+        elseif held.owner ~= owner then held.conflicting = held.conflicting or owner end
+        return held
     end
     for _, entry in ipairs(installed) do
         local p = entry.described
         if p then
-            for _, attribute in ipairs(p.types) do claim(attribute.id, p.id, attribute) end
-            for _, check in ipairs(p.checks) do claim(check.id, p.id, nil, check) end
-            for _, scope in ipairs(p.scopes) do claim(scope.id, p.id, nil, nil, scope) end
-            for _, id in ipairs(p.seams) do claim(id, p.id) end
+            for _, attribute in ipairs(p.types) do claim(attribute.id, p.id).attribute = attribute end
+            for _, check in ipairs(p.checks) do claim(check.id, p.id).check = check end
+            for _, scope in ipairs(p.scopes) do claim(scope.id, p.id).scope = scope end
+            for _, link in ipairs(p.link_kinds) do claim(link.kind, p.id).link = link end
+            for _, app in ipairs(p.ui_apps) do claim(app.id, p.id).app = app end
+            for _, pack in ipairs(p.packs) do claim(pack.id, p.id).pack = pack end
         end
     end
     return { plugins = installed, claims = claims }, nil

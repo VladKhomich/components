@@ -11,7 +11,7 @@ type Map = { [string]: unknown }
 local function catalog(): fixture.Handle
     local h = fixture.catalog()
     fixture.boot(h)
-    assert(h.call("apply_schema", { declaration = { aspects = { { namespace = "core", attributes = {
+    assert(h.call("apply_schema", { declaration = { plugins = { { use = "app:link_targets_plugin" } }, aspects = { { namespace = "core", attributes = {
         { code = "bundle", type = "kickside.pim.types:record", cardinality = "list", config = { members = {
             detail = { form = "record", members = {
                 related = { form = "ref", target = "product" },

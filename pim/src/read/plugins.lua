@@ -58,15 +58,7 @@ local function add_plugin_references(catalog_id: string, views: { types.PluginOp
     local binding = row and row.meta and row.meta.pim_ui_app
     if type(binding) == "string" then
         local owner = owners[binding]
-        if owner then
-            if refs[owner] then refs[owner].shell_bindings[1] = binding end
-        else
-            local apps, app_err = registry.find({ [".id"] = binding, [".kind"] = "registry.entry", ["meta.type"] = "kickside.pim.ui.app" })
-            if app_err then return app_err end
-            if not apps or not apps[1] then
-                for _, ref in pairs(refs) do ref.shell_bindings[1] = binding end
-            end
-        end
+        if owner and refs[owner] then refs[owner].shell_bindings[1] = binding end
     end
     for _, ref in pairs(refs) do
         table.sort(ref.fields)
@@ -97,13 +89,14 @@ function M.list(catalog_id: string, states: { [string]: types.PluginIntent }, co
         local details = problem and problem:details() or {}
         local installed = details.code ~= "plugin_not_admitted" and details.code ~= "unknown_plugin"
         if installed or active then
-            local view: types.PluginOption = { plugin = id, installed = installed, active = active, requires = {}, tools = {},
+            local view: types.PluginOption = { plugin = id, installed = installed, active = active, requires = {}, tools = {}, placements = {},
                 lifecycle = state and state.lifecycle or { state = active and "pending" or "ready" },
                 attachment_id = state and state.attachment_id, config = state and state.config, projections = {}, config_schema = {} }
             if plugin then
                 view.interface_version = plugin.interface_version
                 view.title, view.description, view.icon, view.category = plugin.title, plugin.description, plugin.icon, plugin.category
                 view.requires, view.config_schema = plugin.requires, plugin.config_schema
+                if active then view.placements = plugin.placements end
                 for _, tool in ipairs(plugin.tools) do view.tools[#view.tools + 1] = tool.id end
                 if state then
                     local _, config_err = plugin_shape.config(plugin, nil, state.config)

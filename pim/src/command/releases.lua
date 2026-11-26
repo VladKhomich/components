@@ -56,7 +56,7 @@ end
 -- link_targets asks each link kind's owner to describe the ids a snapshot
 -- carries, keyed kind:id; an id the owner no longer knows stays unlabelled.
 -- Nothing is embedded when the snapshot carries no link.
-local function link_targets(catalog_id: string, linked: { [string]: { [string]: boolean } }): ({ [string]: types.LinkTarget }?, error?)
+local function link_targets(catalog: types.Catalog, linked: { [string]: { [string]: boolean } }): ({ [string]: types.LinkTarget }?, error?)
     local kinds: { string } = {}
     for kind in pairs(linked) do kinds[#kinds + 1] = kind end
     if #kinds == 0 then return nil, nil end
@@ -66,7 +66,7 @@ local function link_targets(catalog_id: string, linked: { [string]: { [string]: 
         local ids: { string } = {}
         for id in pairs(linked[kind]) do ids[#ids + 1] = id end
         table.sort(ids)
-        local described, err = links.describe(kind, catalog_id, ids)
+        local described, err = links.describe(kind, catalog.catalog_id, ids, (catalog.compiled.seam_owners or {})[kind])
         if err or not described then return nil, err end
         if kind == "asset" then
             for _, id in ipairs(ids) do
@@ -187,7 +187,7 @@ function M.release(db: persist_types.Executor, catalog: types.Catalog, request: 
                 local labels, terr = terms(db, catalog.catalog_id, refs)
                 if terr or not labels then return nil, terr end
                 snap.terms = labels
-                local described, lerr = link_targets(catalog.catalog_id, linked)
+                local described, lerr = link_targets(catalog, linked)
                 if lerr then return nil, lerr end
                 snap.links = described
                 local text = values.canonical(snap)

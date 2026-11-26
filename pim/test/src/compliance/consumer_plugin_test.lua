@@ -23,6 +23,8 @@ local PEER = "app:folding_plugin"
 local KEY = "kickside.pim.plugin:" .. PLUGIN
 local TOOL = "app.compliance:approved_items"
 local UI = "app.compliance:catalog_ui"
+local PACK = "app.compliance:pack"
+local LINK = "compliance.supplier"
 
 local function execute(statement: string, params: { unknown }?)
     local db = assert(sql.get("app:db"))
@@ -171,20 +173,19 @@ local function define()
             local apps, packs = {}, {}
             for _, app in ipairs(options.ui_apps or {}) do apps[app.id] = app end
             for _, pack in ipairs(options.packs or {}) do packs[pack.id] = pack end
-            local pack = "app.compliance:described_pack"
             local created, err = h.executor:call("app:pim_call", { op = "create", request = {
-                idempotency_key = "described-pack", title = "Described pack", pack = pack,
+                idempotency_key = "described-pack", title = "Described pack", pack = PACK,
             } })
             assert(created, tostring(err))
             test.eq(assert(apps[UI]).component, "pim-test-compliance")
-            test.eq(assert(packs[pack]).ui_app, UI)
+            test.eq(assert(packs[PACK]).ui_app, UI)
             local listed = assert(h.executor:call("app:pim_call", { op = "list", request = { ui_app = UI } }))
             test.eq(listed.catalogs[1].catalog_id, created.catalog_id)
         end)
 
         test.it("publishes placements only while the active plugin is admitted", function()
             prepare_tables()
-            local h = fixture.catalog({ bare = true })
+            local h = scoped.catalog(scoped.member(), true)
             test.eq(#(plugin(h).placements or {}), 0)
             activate(h)
             local placements = plugin(h).placements or {}
@@ -200,16 +201,20 @@ local function define()
         end)
 
         test.it("refuses an update to an app when the provider is not admitted", function()
-            local h = fixture.catalog({ bare = true })
+            local h = scoped.catalog(scoped.member(), true)
             changed("app.compliance:pim_plugin", nil, nil, function()
                 local result, err = h.call("update", { ui_app = UI })
                 test.is_nil(result)
                 test.eq(assert(err):kind(), errors.INVALID)
                 test.eq(err:details().code, "invalid_ui_app")
+                local options = call(h, "schema_options")
+                for _, app in ipairs(options.ui_apps) do test.is_true(app.id ~= UI) end
+                for _, pack in ipairs(options.packs) do test.is_true(pack.id ~= PACK) end
+                for _, link in ipairs(options.link_kinds) do test.is_true(link.kind ~= LINK) end
             end)
         end)
 
-        test.it("installs a pack and panel, activates the provider, and serves a typed, indexed field through its scope and tool", function()
+        test.it("publishes registered placement tags and serves a typed, indexed field through its scope and tool", function()
             prepare_tables()
             local h = fixture.catalog({ bare = true })
             local inactive = fixture.catalog({ bare = true })
@@ -217,26 +222,15 @@ local function define()
             test.is_true(option.installed)
             test.is_false(option.active)
             test.eq(option.interface_version, 1)
-            local created = assert(h.executor:call("app:pim_call", { op = "create", request = {
-                idempotency_key = "compliance-pack", title = "Supplier catalog", pack = "app.compliance:pack",
-            } }))
-            local listed = assert(h.executor:call("app:pim_call", { op = "list", request = { ui_app = UI } }))
-            test.eq(listed.catalogs[1].catalog_id, created.catalog_id)
-            local app = assert(registry.get(UI))
-            local panel = assert(registry.get("app.compliance:panel"))
-            test.eq(panel.meta.tag_name, app.meta.component)
-            test.eq(panel.meta.entry_point, "panel.js")
+            activate(h)
             local bundle = assert(assert(fs.get("app.compliance:files")):readfile("panel.js"))
-            for _, slot in ipairs({ "panel_slot", "certificate_editor", "supplier_link", "region_column", "audit_action" }) do
-                local meta = assert(registry.get("app.compliance:" .. slot)).meta
-                test.eq(meta.plugin, PLUGIN)
-                local tag = meta.tag or meta.picker
+            for _, placement in ipairs(plugin(h).placements) do
+                local tag = placement.tag
                 local view = assert(registry.find({ ["meta.type"] = "view.component", ["meta.tag_name"] = tag }))
                 test.eq(#view, 1)
                 test.eq(view[1].meta.entry_point, "panel.js")
                 test.not_nil(bundle:find(tag, 1, true))
             end
-            activate(h)
             test.eq(plugin(h).config.region, "EU")
             local schema = call(h, "get_schema")
             test.eq(schema.attributes["compliance.certificate"].type, CERT)
@@ -414,7 +408,7 @@ local function define()
             test.is_nil(view.projections[REPLICA])
         end)
 
-        test.it("does not allow an unused scope ownership conflict to block unrelated catalogs", function()
+        test.it("refuses scope and link conflicts when used and keeps unrelated schemas writable", function()
             local first = fixture.catalog({ bare = true })
             local second = fixture.catalog({ bare = true })
             local competing = "app.compliance:competing"
@@ -425,6 +419,7 @@ local function define()
             changes:create({ id = describe, kind = "function.lua", meta = {},
                 data = { source = description_source({ interface_version = 1, title = "Competing",
                     attachment = "app.compliance:attachment", manifest = manifest,
+                    link_kinds = { { kind = LINK, title = "Competing", binding = "app.compliance:competing_link" } },
                     scopes = { { id = SCOPE, title = "Competing", access = "read", filters = {} } } }), method = "describe", modules = { "json" } } })
             changes:create({ id = competing, kind = "contract.binding", meta = {},
                 data = { contracts = { { contract = "kickside.pim:plugin", methods = { describe = describe,
@@ -440,10 +435,17 @@ local function define()
                     plugins = { { use = PLUGIN }, { use = competing } }, scopes = { SCOPE },
                 } })
                 test.not_nil(collision)
+                test.eq(collision:details().code, "plugin_seam_conflict")
+                local _, link_collision = first.call("plan_schema", { declaration = { aspects = {
+                    { namespace = "links", attributes = {
+                        { code = "supplier", type = "kickside.pim.types:link", config = { target = LINK } },
+                    } },
+                } } })
+                test.eq(assert(link_collision):details().code, "plugin_seam_conflict")
+                test.eq(link_collision:details().seam, LINK)
                 call(second, "apply_schema", { declaration = { aspects = {
                     { namespace = "independent", attributes = { { code = "title", type = "kickside.pim.types:text" } } },
                 } } })
-                test.eq(collision:details().code, "plugin_seam_conflict")
             end)
             local restore = assert(registry.snapshot()):changes()
             restore:delete(policy)
@@ -664,12 +666,10 @@ local function define()
                 test.eq(#call(h, "query", { where = query.where }).items, 1)
                 local _, stale = h.call("query", query)
                 test.eq(assert(stale):details().code, "unknown_scope")
-                changed(UI, nil, nil, function()
-                    test.eq(call(h, "get_catalog").ui_app, UI)
-                    test.eq(plugin(h).references.shell_bindings[1], UI)
-                    call(h, "update", { ui_app = "" })
-                    test.is_nil(call(h, "get_catalog").ui_app)
-                end)
+                test.eq(call(h, "get_catalog").ui_app, UI)
+                test.eq(plugin(h).references.shell_bindings[1], UI)
+                call(h, "update", { ui_app = "" })
+                test.is_nil(call(h, "get_catalog").ui_app)
                 call(h, "apply_schema", { declaration = {
                     families = { { code = "supplier_item", aspects = { "base" },
                         requirements = { { id = "web", require = { "base.label" } } } } },

@@ -174,11 +174,11 @@ local function define()
             test.not_nil(value)
         end)
 
-        test.it("loads distinct dependency and seam identities and rejects malformed lists", function()
+        test.it("loads dependencies and type identities and rejects malformed contribution lists", function()
             local plugin = assert(plugins.load("app:probe_owned_plugin"))
             test.eq(plugin.requires[1], "app:probe_bare_plugin")
             test.eq(plugin.types[1].id, "app:probe_type")
-            for _, suffix in ipairs({ "requires", "seams" }) do
+            for _, suffix in ipairs({ "requires", "link_kinds" }) do
                 local value, err = plugins.load("app:probe_bad_" .. suffix)
                 test.is_nil(value)
                 test.eq(err:kind(), errors.INVALID)

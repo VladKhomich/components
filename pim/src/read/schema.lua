@@ -92,26 +92,30 @@ function M.schema_options(catalog_id: string, _request: types.SchemaOptionsReque
     if discovery_err or not seams then return nil, discovery_err end
     local checks: { types.CheckOption } = {}
     local scope_list: { types.ScopeOption } = {}
+    local ui_apps: { types.UIApp } = {}
+    local packs: { types.Pack } = {}
     for id, claim in pairs(seams.claims) do
-        local attribute, check = claim.attribute, claim.check
-        if attribute and not claim.conflicting then
-            table.insert(types_list, { id = id, title = attribute.title, form = attribute.form,
-                indexes = attribute.indexes or { "none" }, target = attribute.target, config_schema = attribute.config_schema })
+        if not claim.conflicting then
+            local attribute, check = claim.attribute, claim.check
+            if attribute then
+                table.insert(types_list, { id = id, title = attribute.title, form = attribute.form,
+                    indexes = attribute.indexes or { "none" }, target = attribute.target, config_schema = attribute.config_schema })
+            end
+            if check then checks[#checks + 1] = { id = id, title = check.title, plugin = claim.owner } end
+            if claim.scope then scope_list[#scope_list + 1] = claim.scope end
+            if claim.app then ui_apps[#ui_apps + 1] = claim.app end
+            if claim.pack then packs[#packs + 1] = claim.pack end
         end
-        if check and not claim.conflicting then checks[#checks + 1] = { id = id, title = check.title, plugin = claim.owner } end
-        if claim.scope and not claim.conflicting then scope_list[#scope_list + 1] = claim.scope end
     end
     table.sort(types_list, function(a: types.TypeOption, b: types.TypeOption): boolean return a.id < b.id end)
     table.sort(checks, function(a: types.CheckOption, b: types.CheckOption): boolean return a.id < b.id end)
     table.sort(scope_list, function(a, b) return a.id < b.id end)
+    table.sort(ui_apps, function(a, b) return a.id < b.id end)
+    table.sort(packs, function(a, b) return a.id < b.id end)
     local plugin_list, perr = plugin_reads.list(catalog_id, catalog.plugin_state, catalog.compiled, seams.plugins)
     if perr or not plugin_list then return nil, perr end
-    local kinds, kerr = links.kinds()
-    if kerr or not kinds then return nil, kerr end
-    local link_kinds: { types.LinkKindOption } = {}
-    for _, t in pairs(kinds) do link_kinds[#link_kinds + 1] = { kind = t.kind, binding = t.binding, title = t.title } end
-    table.sort(link_kinds, function(a: types.LinkKindOption, b: types.LinkKindOption): boolean return a.kind < b.kind end)
-    return { types = types_list, checks = checks, scopes = scope_list, plugins = plugin_list, link_kinds = link_kinds }, nil
+    return { types = types_list, checks = checks, scopes = scope_list, plugins = plugin_list,
+        link_kinds = links.kinds(seams), ui_apps = ui_apps, packs = packs }, nil
 end
 
 -- list_terms(catalog_id, { vocabulary, parent?, retired?, limit?, after? }) pages a

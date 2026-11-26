@@ -7,11 +7,10 @@ local function describe()
         settings = "app.compliance",
         manifest = "app.compliance:plugin_manifest",
         attachment = "app.compliance:attachment",
-        seams = { "compliance.supplier" },
         link_kinds = { { kind = "compliance.supplier", title = "Supplier", binding = "app.compliance:supplier" } },
         ui_apps = { { id = "app.compliance:catalog_ui", title = "Supplier compliance", icon = "tabler:shield-check",
             component = "pim-test-compliance" } },
-        packs = { { id = "app.compliance:described_pack", title = "Supplier compliance", ui_app = "app.compliance:catalog_ui" } },
+        packs = { { id = "app.compliance:pack", title = "Supplier compliance", ui_app = "app.compliance:catalog_ui" } },
         placements = {
             { slot = "panel", tag = "pim-test-compliance", title = "Supplier compliance", target = "product", access = "read", order = 50 },
             { slot = "editor", tag = "pim-test-compliance-certificate", title = "Certificate editor", type_ref = "app.compliance:certificate", access = "write" },

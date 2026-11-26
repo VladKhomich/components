@@ -2,6 +2,25 @@
   "$comment": "SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0",
   "limits": {"items": 500, "release_items": 100, "columns": 12, "page": 200, "page_default": 50, "discovery_page": 100, "feed_page": 500, "count": 10000, "scan": 200000, "wait_max_ms": 60000, "wait_default_ms": 30000, "request_bytes": 4194304, "request_depth": 16, "request_entries": 4096},
   "definitions": {
+    "placements": {
+      "type": "array",
+      "description": "UI placements described by the active, admitted plugin.",
+      "items": {
+        "type": "object",
+        "required": ["slot", "tag", "title", "access"],
+        "properties": {
+          "slot": {"enum": ["panel", "editor", "link", "column", "action"]},
+          "tag": {"type": "string"},
+          "title": {"type": "string"},
+          "access": {"enum": ["read", "write", "admin"]},
+          "order": {"type": "integer"},
+          "target": {"type": "string"},
+          "type_ref": {"type": "string"},
+          "kind": {"type": "string"},
+          "aspects": {"type": "array", "items": {"type": "string"}}
+        }
+      }
+    },
     "catalog_id": {
       "type": "string",
       "description": "Catalog component id returned by PIMCatalogs; the contract resolves an omitted id only when exactly one catalog is readable."
@@ -266,8 +285,8 @@
           "parent_id": {"type": "string", "description": "Parent component id for the new catalog; omit to create a catalog without a parent."},
           "declaration": {"$pim_ref": "declaration"},
           "plugin_configs": {"type": "object", "additionalProperties": {"type": "object"}, "description": "Initial configuration keyed by plugin id for plugins activated by this command."},
-          "pack": {"type": "string", "description": "Catalog pack registry entry id supplying the UI app preset.", "minLength": 1},
-          "ui_app": {"type": "string", "description": "Registered catalog UI app id. Overrides the pack preset.", "minLength": 1}
+          "pack": {"type": "string", "description": "Pack id from an admitted plugin supplying a UI app preset.", "minLength": 1},
+          "ui_app": {"type": "string", "description": "UI app id from an admitted plugin. Overrides the pack preset.", "minLength": 1}
         },
         "required": ["idempotency_key"],
         "additionalProperties": false
@@ -333,7 +352,7 @@
         "type": "object",
         "properties": {
           "catalog_id": {"type": "string", "description": "Catalog component id from PIMCatalogs. Omit to use the sole readable catalog."},
-          "ui_app": {"type": "string", "description": "Registered catalog UI app id. Pass an empty string to clear the binding."}
+          "ui_app": {"type": "string", "description": "UI app id from an admitted plugin. Pass an empty string to clear the binding."}
         },
         "required": ["ui_app"],
         "additionalProperties": false
@@ -400,7 +419,7 @@
             "description": "Installed and active plugins with configuration, lifecycle and projection progress.",
             "items": {
               "type": "object",
-              "required": ["plugin", "installed", "active", "requires", "tools", "lifecycle", "projections"],
+              "required": ["plugin", "installed", "active", "requires", "tools", "lifecycle", "projections", "placements"],
               "properties": {
                 "plugin": {"type": "string"},
                 "interface_version": {"type": "integer", "minimum": 1, "description": "Host interface version accepted for this plugin."},
@@ -414,6 +433,7 @@
                 "config": {"type": "object"},
                 "requires": {"type": "array", "items": {"type": "string"}},
                 "tools": {"type": "array", "items": {"type": "string"}},
+                "placements": {"$pim_ref": "placements"},
                 "lifecycle": {"type": "object"},
                 "projections": {"type": "object"},
                 "references": {
@@ -1718,11 +1738,11 @@
       }
     },
     "schema_options": {
-      "description": "What a catalog's schema may name: attribute types, family checks, product scopes, plugins and link kinds the caller may use.",
+      "description": "Lists attribute types, family checks, product scopes, plugins, link kinds, UI apps and packs available to the caller.",
       "input": {"type": "object", "properties": {"catalog_id": {"$pim_ref": "catalog_id"}}, "additionalProperties": false},
       "output": {
         "type": "object",
-        "required": ["types", "checks", "scopes", "plugins", "link_kinds"],
+        "required": ["types", "checks", "scopes", "plugins", "link_kinds", "ui_apps", "packs"],
         "properties": {
           "types": {
             "type": "array",
@@ -1764,7 +1784,7 @@
             "description": "Installed and active plugins with configuration, lifecycle and projection progress.",
             "items": {
               "type": "object",
-              "required": ["plugin", "installed", "active", "requires", "tools", "lifecycle", "projections", "config_schema"],
+              "required": ["plugin", "installed", "active", "requires", "tools", "lifecycle", "projections", "placements", "config_schema"],
               "properties": {
                 "plugin": {"type": "string"},
                 "interface_version": {"type": "integer", "minimum": 1, "description": "Host interface version accepted for this plugin."},
@@ -1778,6 +1798,7 @@
                 "config": {"type": "object"},
                 "requires": {"type": "array", "items": {"type": "string"}},
                 "tools": {"type": "array", "items": {"type": "string"}},
+                "placements": {"$pim_ref": "placements"},
                 "lifecycle": {"type": "object"},
                 "projections": {"type": "object"},
                 "references": {
@@ -1808,8 +1829,20 @@
           },
           "link_kinds": {
             "type": "array",
-            "items": {"type": "object", "required": ["kind", "binding"], "properties": {"kind": {"type": "string"}, "binding": {"type": "string"}, "title": {"type": "string"}}},
+            "items": {"type": "object", "required": ["kind", "binding", "title"], "properties": {"kind": {"type": "string"}, "binding": {"type": "string"}, "title": {"type": "string"}}},
             "description": "Installed readable link kinds and their identity descriptions."
+          },
+          "ui_apps": {
+            "type": "array",
+            "items": {"type": "object", "required": ["id", "title", "icon"], "properties": {
+              "id": {"type": "string"}, "title": {"type": "string"}, "icon": {"type": "string"},
+              "page": {"type": "string"}, "component": {"type": "string"}},
+              "oneOf": [{"required": ["page"]}, {"required": ["component"]}]}
+          },
+          "packs": {
+            "type": "array",
+            "items": {"type": "object", "required": ["id", "title", "ui_app"], "properties": {
+              "id": {"type": "string"}, "title": {"type": "string"}, "ui_app": {"type": "string"}}}
           }
         }
       }
@@ -1953,7 +1986,7 @@
     },
     "update": {
       "alias": "PIMCatalogUpdate",
-      "description": "Set the registered UI app for a catalog, or clear it with an empty ui_app. Requires catalog ADMIN.",
+      "description": "Set an admitted UI app for a catalog, or clear it with an empty ui_app. Requires catalog ADMIN.",
       "scope": "state.write"
     },
     "plan_schema": {

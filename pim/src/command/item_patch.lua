@@ -161,7 +161,7 @@ local function resolved_links(st: item_state.State, kind: string): ({ [string]: 
     if known then return known, nil end
     local ids, ierr = requested_links(st, kind)
     if ierr or not ids then return nil, ierr end
-    local resolved, err = links.resolve(kind, st.catalog_id, ids)
+    local resolved, err = links.resolve(kind, st.catalog_id, ids, (st.compiled.seam_owners or {})[kind])
     if err or not resolved then return nil, err end
     st.links[kind] = resolved
     return resolved, nil

@@ -72,8 +72,39 @@ function M.seam_owner_plugin()
         interface_version = 1,
         title = "Seam owner plugin",
         attachment = "app:empty_plugin_attachment",
-        seams = { "app.managed_location" },
+        link_kinds = { { kind = "app.managed_location", title = "Managed location", binding = "app:managed_location_target" } },
         types = { { id = "app:contributed_text_type", title = "Plugin-owned text", form = "text" } },
+    }
+end
+
+function M.link_targets_plugin()
+    return {
+        manifest = "app:link_targets_plugin_manifest",
+        interface_version = 1, title = "Location targets", attachment = "app:empty_plugin_attachment",
+        link_kinds = {
+            { kind = "app.location", title = "Location", binding = "app:location_target" },
+            { kind = "app.offline", title = "Offline", binding = "app:offline_target" },
+        },
+    }
+end
+
+function M.catalog_shell()
+    return {
+        manifest = "app:catalog_shell_manifest",
+        interface_version = 1, title = "Catalog shell", attachment = "app:empty_plugin_attachment",
+        ui_apps = {
+            { id = "app:catalog_tracker_ui", title = "Tracker", icon = "tabler:packages", page = "/catalog-tracker" },
+            { id = "app:catalog_alternate_ui", title = "Alternate", icon = "tabler:table", component = "alternate-catalog" },
+        },
+        packs = { { id = "app:catalog_tracker_pack", title = "Tracker", ui_app = "app:catalog_tracker_ui" } },
+    }
+end
+
+function M.invalid_catalog_shell()
+    return {
+        manifest = "app:invalid_catalog_shell_manifest",
+        interface_version = 1, title = "Invalid catalog shell", attachment = "app:empty_plugin_attachment",
+        ui_apps = { { id = "app:catalog_invalid_ui", title = "Invalid", icon = "tabler:table", page = "//example.com/catalog" } },
     }
 end
 
@@ -447,13 +478,13 @@ function M.probe_bad_requires()
     }
 end
 
-function M.probe_bad_seams()
+function M.probe_bad_link_kinds()
     return {
-        manifest = "app:probe_bad_seams_manifest",
+        manifest = "app:probe_bad_link_kinds_manifest",
         interface_version = 1,
-        title = "Probe bad seams",
+        title = "Probe bad link kinds",
         attachment = "app:empty_plugin_attachment",
-        seams = { a = "b" },
+        link_kinds = { a = "b" },
     }
 end
 

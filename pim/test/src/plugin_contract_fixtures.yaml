@@ -79,24 +79,24 @@ entries:
     source: file://plugin_descriptions.lua
     method: probe_bad_requires
 
-  - name: probe_bad_seams_manifest
+  - name: probe_bad_link_kinds_manifest
     kind: registry.entry
-    meta: {type: kickside.pim.plugin, attachment: 'app:empty_plugin_attachment', binding: 'app:probe_bad_seams'}
+    meta: {type: kickside.pim.plugin, attachment: 'app:empty_plugin_attachment', binding: 'app:probe_bad_link_kinds'}
 
-  - name: probe_bad_seams
+  - name: probe_bad_link_kinds
     kind: contract.binding
     contracts:
       - contract: kickside.pim:plugin
         methods:
-          describe: app:probe_bad_seams_describe
+          describe: app:probe_bad_link_kinds_describe
           validate_config: app:plugin_fixture_ok
           attached: app:plugin_fixture_ok
           detached: app:plugin_fixture_ok
 
-  - name: probe_bad_seams_describe
+  - name: probe_bad_link_kinds_describe
     kind: function.lua
     source: file://plugin_descriptions.lua
-    method: probe_bad_seams
+    method: probe_bad_link_kinds
 
   - name: probe_secret_allof_manifest
     kind: registry.entry
