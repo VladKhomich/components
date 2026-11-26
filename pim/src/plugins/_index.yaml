@@ -6,7 +6,7 @@ entries:
   - name: catalog
     kind: library.lua
     source: file://catalog.lua
-    modules: [contract, security]
+    modules: [contract]
     imports:
       plugin_schema: kickside.contract:plugin_schema
       plugin_shape: kickside.pim.domain:plugin_shape

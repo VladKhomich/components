@@ -3,26 +3,36 @@ local contract = require("contract")
 local failure = require("failure")
 local plugin_schema = require("plugin_schema")
 local plugin_shape = require("plugin_shape")
-local security = require("security")
 local types = require("types")
 
 local M = {}
 
 local PLUGIN = "kickside.pim:plugin"
 
+local function unknown_plugin(id: string): error
+    return failure.invalid("unknown plugin " .. id, { code = "unknown_plugin", entry = id })
+end
+
 function M.open(id: string): (types.PluginBinding?, error?)
+    if id:find("?", 1, true) then return nil, unknown_plugin(id) end
     local definition, err = contract.get(PLUGIN)
-    if err or not definition then return nil, err end
-    local binding, oerr = definition:with_actor(security.actor()):with_scope(security.scope()):open(id)
+    if err then return nil, failure.coded(err, "contract_unavailable") end
+    local binding, oerr = definition:open(id)
     if oerr then
         if oerr:kind() == errors.PERMISSION_DENIED then
-            return nil, failure.invalid("plugin is not admitted", { code = "plugin_not_admitted", plugin = id })
+            local ids, ierr = contract.find_implementations(PLUGIN)
+            if ierr or not ids then return nil, ierr end
+            for _, installed in ipairs(ids) do
+                if installed == id then
+                    return nil, failure.invalid("plugin is not admitted", { code = "plugin_not_admitted", plugin = id })
+                end
+            end
+            return nil, unknown_plugin(id)
         end
-        if oerr:kind() == errors.NOT_FOUND then
-            return nil, failure.invalid("unknown plugin " .. id, { code = "unknown_plugin", entry = id })
-        end
-        return nil, oerr
+        if oerr:kind() == errors.NOT_FOUND then return nil, unknown_plugin(id) end
+        return nil, failure.coded(oerr, "contract_unavailable")
     end
+    if not binding or not contract.is(binding, PLUGIN) then return nil, unknown_plugin(id) end
     return binding :: types.PluginBinding, nil
 end
 
@@ -30,7 +40,7 @@ local function validate_tools(plugin: types.Described): error?
     if #plugin.tools == 0 then return nil end
     local definition, err = contract.get("kickside.agents:tools")
     if err or not definition then return err end
-    local service, oerr = definition:with_actor(security.actor()):with_scope(security.scope()):open()
+    local service, oerr = definition:open()
     if oerr or not service then return oerr end
     for _, tool in ipairs(plugin.tools) do
         local descriptor, ferr = service:find({ id = tool.id })

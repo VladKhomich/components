@@ -530,20 +530,6 @@ entries:
       actions: threads.output.publish
       effect: allow
 
-  - name: plugins
-    kind: security.scope
-    meta: { private: true }
-    policies: []
-
-  - name: plugins_base
-    kind: security.policy
-    meta: { private: true }
-    groups: [kickside.pim.security:plugins]
-    policy:
-      resources: [kickside.pim:family_check]
-      actions: [contract.get, contract.implementations]
-      effect: allow
-
   # kickside.pim.security:rebuild_defer
   - name: rebuild_defer
     kind: security.policy
