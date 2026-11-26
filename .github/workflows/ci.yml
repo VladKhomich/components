@@ -380,7 +380,7 @@ jobs:
             trap 'dropdb "$database"' EXIT
             cd work-search/test
             profile=(--profile postgres --set "vars.pg_database=$database" --set vars.pg_host=127.0.0.1 --set "vars.pg_port=$PGPORT")
-            wippy lint --ns kickside.work.search --ns app --level warning "${profile[@]}"
+            wippy lint --ns kickside.work.search --ns 'kickside.work.search.*' --ns app --level warning "${profile[@]}"
             bash run.sh "${profile[@]}"
         - module: pim
           engine: sqlite
