@@ -40,7 +40,7 @@ entries:
   imports:
     handlers: kickside.work.planning.api:handlers
     schemas: kickside.work.planning.domain:schemas
-    access: kickside.work.api:access
+    http_errors: kickside.contract:http_errors
 - name: plan_sprint.endpoint
   kind: http.endpoint
   method: POST
@@ -73,7 +73,7 @@ entries:
   imports:
     handlers: kickside.work.planning.api:handlers
     schemas: kickside.work.planning.domain:schemas
-    access: kickside.work.api:access
+    http_errors: kickside.contract:http_errors
 - name: move_dates.endpoint
   kind: http.endpoint
   method: POST
@@ -110,7 +110,7 @@ entries:
   imports:
     handlers: kickside.work.planning.api:handlers
     schemas: kickside.work.planning.domain:schemas
-    access: kickside.work.api:access
+    http_errors: kickside.contract:http_errors
   security:
     policies: [kickside.work.planning.security:db_access, kickside.work.planning.security:db_config_read]
 - name: check_capacity.endpoint
@@ -149,7 +149,7 @@ entries:
   imports:
     handlers: kickside.work.planning.api:handlers
     schemas: kickside.work.planning.domain:schemas
-    access: kickside.work.api:access
+    http_errors: kickside.contract:http_errors
   security:
     policies: [kickside.work.planning.security:db_access, kickside.work.planning.security:db_config_read]
 - name: set_capacity.endpoint
@@ -188,7 +188,7 @@ entries:
   imports:
     handlers: kickside.work.planning.api:handlers
     schemas: kickside.work.planning.domain:schemas
-    access: kickside.work.api:access
+    http_errors: kickside.contract:http_errors
   security:
     policies: [kickside.work.planning.security:db_access, kickside.work.planning.security:db_config_read]
 - name: workload.endpoint
@@ -223,7 +223,7 @@ entries:
   imports:
     handlers: kickside.work.planning.api:handlers
     schemas: kickside.work.planning.domain:schemas
-    access: kickside.work.api:access
+    http_errors: kickside.contract:http_errors
 - name: roadmap.endpoint
   kind: http.endpoint
   method: POST

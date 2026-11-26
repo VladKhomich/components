@@ -17,18 +17,18 @@ entries:
   meta: { type: kickside.work.transition_command }
   source: file://planning_test.lua
   method: prepare
-  modules: [uuid, funcs, security]
+  modules: [uuid, funcs, security, json]
   imports: &planning_imports
     test: wippy.test:test
     scoped: app:scoped
     fixture: app:fixture
     operations: app:operation_steps
     steps: app:steps
-    reindex: app:sprint_reference_snapshot_probe
+    store: kickside.work.persist:store
 - name: planning_test
   kind: function.lua
   meta: {type: test, suite: kickside_work_planning, timeout: 300s}
   source: file://planning_test.lua
   method: run
-  modules: [uuid, funcs, security]
+  modules: [uuid, funcs, security, json]
   imports: *planning_imports

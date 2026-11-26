@@ -34,7 +34,7 @@ entries:
     return { run = reads.check_capacity }
   method: run
   imports:
-    reads: kickside.work.planning.capacity:reads
+    reads: kickside.work.planning.read:capacity
   security:
     policies: [app:capacity_budget_config]
 - name: capacity_budget_config

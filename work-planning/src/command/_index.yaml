@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: '1.0'
+namespace: kickside.work.planning.command
+entries:
+- name: membership
+  kind: library.lua
+  source: file://membership.lua
+  imports:
+    board: kickside.work.planning.read:board
+    client: kickside.work:client
+    dates: kickside.work.planning.domain:dates
+    mapping: kickside.work.planning.domain:mapping
+    types: kickside.work.planning:types
+    work: kickside.work:types
+- name: capacity
+  kind: library.lua
+  source: file://capacity.lua
+  imports:
+    board: kickside.work.planning.read:board
+    capacity: kickside.work.planning.domain:capacity
+    capacity_repo: kickside.work.planning.persist:capacity_repo
+    identity: kickside.execution:execution_identity
+    planning_db: kickside.work.planning.persist:db
+    types: kickside.work.planning:types

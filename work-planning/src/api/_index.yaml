@@ -5,14 +5,14 @@ entries:
 - name: handlers
   kind: library.lua
   source: file://handlers.lua
+  modules: [json]
   imports:
-    capacity: kickside.work.planning.commands:capacity
-    capacity_reads: kickside.work.planning.capacity:reads
-    edits: kickside.work.planning.commands:edits
-    reference: kickside.work.planning.commands:sprint_reference
+    capacity: kickside.work.planning.command:capacity
+    capacity_reads: kickside.work.planning.read:capacity
+    edits: kickside.work.planning.command:membership
+    reference: kickside.work.planning.read:sprint_reference
     schemas: kickside.work.planning.domain:schemas
-    shape: kickside.work.domain:shape
-    work: kickside.work:types
+    roadmap: kickside.work.planning.read:roadmap
 - name: user_security_scope
   kind: ns.requirement
   meta: {value_kind: security.scope}

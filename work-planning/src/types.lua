@@ -1,9 +1,19 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
-local reads = require("reads")
 local work = require("work")
 
+type Member = { item_id: string, version: integer }
+type CapacityUnit = "minutes" | "points"
+type CapacityRow = { person: string, amount: number }
+type Capacity = { unit: CapacityUnit?, version: integer?, rows: { CapacityRow } }
+type Bucket = { load: number, missing_estimates: integer, items: integer, capacity: number? }
+type Person = Bucket & { person: string }
+type CapacityReport = {
+    unit: CapacityUnit?, version: integer?, rows: { Person }, total: Bucket, unassigned: Bucket,
+    estimates_available: boolean, caller_visible: boolean, incomplete: boolean, as_of: integer,
+}
+
 type PreviewRequest = { board_id: string, sprint_id: string, rollover_id: string? }
-type Snapshot = PreviewRequest & { head: integer, generation: integer, sprint_version: integer, members: { reads.EditMember } }
+type Snapshot = PreviewRequest & { head: integer, generation: integer, sprint_version: integer, members: { Member } }
 type Preview = { snapshot: Snapshot, token: string }
 type CloseRequest = Preview & { key: string }
 type AdoptionRequest = { board_id: string }
@@ -20,5 +30,6 @@ return {
     PreviewRequest = PreviewRequest, Snapshot = Snapshot, Preview = Preview, CloseRequest = CloseRequest,
     AdoptionRequest = AdoptionRequest, ApplyAdoptionRequest = ApplyAdoptionRequest,
     Config = Config, SchemaRequest = SchemaRequest, ItemTypeExtension = ItemTypeExtension, SchemaResult = SchemaResult,
-    EstimateFields = EstimateFields,
+    EstimateFields = EstimateFields, CapacityUnit = CapacityUnit, CapacityRow = CapacityRow, Capacity = Capacity,
+    Bucket = Bucket, Person = Person, CapacityReport = CapacityReport,
 }

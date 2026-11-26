@@ -12,3 +12,17 @@ entries:
   kind: library.lua
   source: file://schemas.lua
   modules: [json]
+- name: dates
+  kind: library.lua
+  source: file://dates.lua
+- name: capacity
+  kind: library.lua
+  source: file://capacity.lua
+  imports:
+    types: kickside.work.planning:types
+- name: report
+  kind: library.lua
+  source: file://report.lua
+  imports:
+    types: kickside.work.planning:types
+    work: kickside.work:types

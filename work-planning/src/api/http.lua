@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local http = require("http")
+local http_errors = require("http_errors")
 local json = require("json")
-local access = require("access")
 local handlers = require("handlers")
 local schemas = require("schemas")
 local M = {}
@@ -11,16 +11,26 @@ local function run(method: string)
     if not res or not req then return end
     local body = req:body()
     local input = body and json.decode(body) or nil
-    if type(input) ~= "table" then return access.invalid_json(res) end
-    -- Validate the wire representation before Lua drops null object values.
-    local ok, invalid = json.validate_string(schemas[method].input, body)
-    if not ok then
-        return access.reject(res, errors.new({ kind = errors.INVALID, details = { code = "invalid_shape" },
-            message = "Planning " .. method .. " request is malformed: " .. tostring(invalid) }))
+    local result, err
+    if type(input) ~= "table" then
+        err = errors.new({ kind = errors.INVALID, details = { code = "invalid_json" }, message = "invalid json" })
+    else
+        -- Validate null values before decoding drops them.
+        local ok, invalid = json.validate_string(schemas[method].input, body)
+        if ok then
+            result, err = handlers[method](input)
+        else
+            err = errors.new({ kind = errors.INVALID, details = { code = "invalid_shape" },
+                message = "Planning " .. method .. " request is malformed: " .. tostring(invalid) })
+        end
     end
-    local result, err = handlers[method](input)
-    if err then return access.reject(res, err) end
-    return access.respond(res, http.STATUS.OK, { success = true, data = result })
+    if err then
+        local status = http_errors.classify(err)
+        res:set_status(status)
+        return res:write_json(http_errors.response(err))
+    end
+    res:set_status(http.STATUS.OK)
+    return res:write_json({ success = true, data = result })
 end
 
 function M.plan_sprint() return run("plan_sprint") end

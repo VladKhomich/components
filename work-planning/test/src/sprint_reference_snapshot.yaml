@@ -2,15 +2,27 @@
 version: '1.0'
 namespace: app
 entries:
-- name: sprint_reference_snapshot_probe
-  kind: library.lua
+- name: planning_snapshot_get
+  kind: function.lua
   source: file://sprint_reference_snapshot_probe.lua
-  modules: [ctx, json]
+  method: get
+  modules: [ctx, funcs]
   imports:
     client: kickside.work:client
-    index_rows: kickside.work.persist:index_rows
-    store: kickside.work.persist:store
-    work: kickside.work:types
+- name: planning_snapshot_plugin_context
+  kind: function.lua
+  source: file://sprint_reference_snapshot_probe.lua
+  method: plugin_context
+  modules: [ctx, funcs]
+  imports:
+    client: kickside.work:client
+- name: planning_snapshot_access
+  kind: security.policy
+  groups: [kickside.security.groups:members]
+  policy:
+    resources: [app:planning_snapshot_get, app:planning_snapshot_plugin_context]
+    actions: [funcs.call]
+    effect: allow
 - name: sprint_reference_snapshot_test
   kind: function.lua
   meta: {type: test, suite: planning_sprint_reference_snapshot, timeout: 60s}

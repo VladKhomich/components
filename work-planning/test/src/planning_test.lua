@@ -7,7 +7,8 @@ local operations = require("operations")
 local steps = require("steps")
 local funcs = require("funcs")
 local security = require("security")
-local reindex = require("reindex")
+local json = require("json")
+local store = require("store")
 
 local PACK = "kickside.work.planning:pack"
 local PLUGIN = "kickside.work.planning:plugin"
@@ -594,7 +595,11 @@ local function define()
             local source = sprint(board, "sprint", true)
             local member = issue(board, source)
             local ready = assert(planning(owner, "plan_close", { board_id = board.id, sprint_id = source }))
-            reindex.enqueue(board.id, ready.snapshot.generation)
+            local db = assert(store.open())
+            assert(db:execute([[INSERT INTO kickside_work_job (board_id, job_id, job_type, key, status)
+                VALUES ($1, 'sprint-close-rebuild', 'reindex', $2, 'pending')]],
+                { board.id, json.encode({ generation = ready.snapshot.generation, after = "", fields = { "title" } }) }))
+            db:release()
             local exec = funcs.new():with_actor(owner.actor):with_scope(owner.scope:with(assert(security.policy("app:user"))))
             local batch, batch_err = exec:call("kickside.work.jobs:reindex_batch", { board_id = board.id })
             assert(batch, steps.detail(batch_err))

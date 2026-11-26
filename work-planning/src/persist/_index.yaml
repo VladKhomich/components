@@ -11,8 +11,9 @@ entries:
 - name: capacity_repo
   kind: library.lua
   source: file://capacity_repo.lua
-  modules: [sql]
   imports:
+    capacity: kickside.work.planning.domain:capacity
+    types: kickside.work.planning:types
     planning_db: kickside.work.planning.persist:db
     work: kickside.work:types
 - name: attachment_repo

@@ -37,7 +37,6 @@ entries:
   kind: library.lua
   source: file://types.lua
   imports:
-    reads: kickside.work.read:types
     work: kickside.work:types
 - name: pack
   kind: registry.entry

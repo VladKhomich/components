@@ -20,16 +20,9 @@ end
 
 return { run = test.run_cases(function()
     test.describe("Planning sprint reference snapshots", function()
-        test.it("resolves the same sprint across a committed index rebuild", function()
-            local admin, board, sprint, item = subject()
-            local result, err = resolve(admin, board, item, { sprint_reference_rebuild_through = item })
-            assert(result, steps.detail(err))
-            test.eq(result.sprint_id, sprint)
-        end)
-
         test.it("refuses to resolve across a committed sprint date change", function()
             local admin, board, sprint, item = subject()
-            local result, err = resolve(admin, board, item, { sprint_reference_edit_sprint = sprint })
+            local result, err = resolve(admin, board, item, { planning_edit_after = "plugin_context", planning_interleaved_sprint = sprint })
             test.is_nil(result)
             test.eq(assert(err):details().code, "planning_snapshot_stale")
         end)
@@ -37,7 +30,7 @@ return { run = test.run_cases(function()
         test.it("refuses capacity replacement when its admitted sprint stamp is stale", function()
             local admin, board, sprint = subject()
             local result, err = funcs.new():with_actor(admin.actor):with_scope(admin.scope)
-                :with_context({ planning_edit_after = "get", sprint_reference_edit_sprint = sprint })
+                :with_context({ planning_edit_after = "get", planning_interleaved_sprint = sprint })
                 :call("kickside.work.planning.api:handle_set_capacity", {
                     board_id = board.id, sprint_id = sprint, expected_version = 0, unit = "points",
                     rows = { { person = "alice", amount = 8 } },

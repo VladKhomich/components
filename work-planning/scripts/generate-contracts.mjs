@@ -123,7 +123,7 @@ ${security}`
   imports:
     handlers: ${api}:handlers
     schemas: ${domain}:schemas
-    access: kickside.work.api:access
+    http_errors: kickside.contract:http_errors
 ${security}- name: ${op.method}.endpoint
   kind: http.endpoint
   method: ${op.http}
