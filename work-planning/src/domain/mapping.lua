@@ -3,13 +3,9 @@ local work = require("work")
 local types = require("types")
 local M = {}
 
-type Config = {
-    issue_types: { string }?, epic_types: { string }?, epic_due_field: string?, points_field: string?,
-}
 type Workload = { assignee: string?, points: string?, original: string?, remaining: string?, sprint: string? }
 type RoadmapType = { start: string, finish: string, progress_field: string?, membership: string? }
 
-M.Config = Config
 M.Workload = Workload
 M.RoadmapType = RoadmapType
 
@@ -27,7 +23,7 @@ local function numeric(field: work.Field?): boolean
     return field ~= nil and field.cardinality == "one" and (field.form == "int" or field.form == "dec")
 end
 
-function M.workload(schema: work.Compiled, config: Config, estimates: types.EstimateFields?): Workload
+function M.workload(schema: work.Compiled, config: types.Config, estimates: types.EstimateFields?): Workload
     local fields = catalog(schema)
     local points = fields[config.points_field or "story_points"]
     local original = estimates and fields[estimates.original]
@@ -43,7 +39,7 @@ function M.workload(schema: work.Compiled, config: Config, estimates: types.Esti
     }
 end
 
-function M.roadmap(schema: work.Compiled, config: Config): ({ [string]: RoadmapType }?, error?)
+function M.roadmap(schema: work.Compiled, config: types.Config): ({ [string]: RoadmapType }?, error?)
     local all_fields = catalog(schema)
     local epics: { [string]: boolean } = {}
     for _, id in ipairs(config.epic_types or {}) do epics[id] = true end

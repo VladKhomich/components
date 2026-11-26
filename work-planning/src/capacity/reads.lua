@@ -161,7 +161,7 @@ local function read(request: Request, workload: boolean): (Report?, error?)
         time_fields = found
     end
     local compiled = schema.compiled :: work.Compiled
-    local fields = mapping.workload(compiled, board.plugin.config :: mapping.Config or {}, time_fields)
+    local fields = mapping.workload(compiled, board.plugin.config :: types.Config or {}, time_fields)
     local original = unit == "points" and fields.points or fields.original
     local remaining = workload and fields.remaining or nil
     local result: Report = {
@@ -214,7 +214,7 @@ end
 function M.roadmap(board_id: string): ({ [string]: mapping.RoadmapType }?, error?)
     local board, err = active_board(board_id)
     if not board then return nil, err end
-    return mapping.roadmap(board.schema.compiled :: work.Compiled, board.plugin.config :: mapping.Config or {})
+    return mapping.roadmap(board.schema.compiled :: work.Compiled, board.plugin.config :: types.Config or {})
 end
 
 return M

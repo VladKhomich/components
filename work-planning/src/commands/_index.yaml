@@ -17,6 +17,7 @@ entries:
     client: kickside.work:client
     commands: kickside.work.command:types
     mapping: kickside.work.planning.domain:mapping
+    types: kickside.work.planning:types
     values: kickside.work.domain:values
     work: kickside.work:types
 - name: capacity
@@ -36,6 +37,7 @@ entries:
     mapping: kickside.work.planning.domain:mapping
     query: kickside.work.read:query
     reads: kickside.work.read:types
+    types: kickside.work.planning:types
     capacity_repo: kickside.work.planning.persist:capacity_repo
     planning_db: kickside.work.planning.persist:db
     values: kickside.work.domain:values

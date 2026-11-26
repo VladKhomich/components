@@ -4,6 +4,7 @@ local budget = require("budget")
 local mapping = require("mapping")
 local query = require("query")
 local reads = require("reads")
+local types = require("types")
 local capacity_repo = require("capacity_repo")
 local planning_db = require("planning_db")
 local values = require("values")
@@ -68,7 +69,7 @@ function M.report(request: Report): (Result?, error?)
         return capacity_repo.get(ex, request.board_id, plugin.attachment_id :: string, request.sprint_id, at)
     end)
     if not capacity then return nil, capacity_err end
-    local fields = mapping.workload(schema.compiled :: work.Compiled, (plugin.config or {}) :: mapping.Config)
+    local fields = mapping.workload(schema.compiled :: work.Compiled, (plugin.config or {}) :: types.Config)
     local result: Result = { items = {}, as_of = at, coverage = "complete", unit = capacity.unit or "minutes",
         points_field = capacity.unit == "points" and fields.points or nil }
     if not fields.sprint then return result, nil end

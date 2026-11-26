@@ -3,6 +3,7 @@ local board = require("board")
 local client = require("client")
 local commands = require("commands")
 local mapping = require("mapping")
+local types = require("types")
 local values = require("values")
 local work = require("work")
 local M = {}
@@ -65,7 +66,7 @@ function M.move_dates(request: Move): (commands.ApplyResult?, error?)
     local item_type = found.item.type
     local first, last = "planning_start", "planning_end"
     if item_type ~= "sprint" then
-        local mapped, map_err = mapping.roadmap(schema.compiled :: work.Compiled, (plugin.config or {}) :: mapping.Config)
+        local mapped, map_err = mapping.roadmap(schema.compiled :: work.Compiled, (plugin.config or {}) :: types.Config)
         if not mapped then return nil, map_err end
         local period = mapped[item_type]
         if not period then

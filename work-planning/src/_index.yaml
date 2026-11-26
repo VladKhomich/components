@@ -160,7 +160,6 @@ entries:
   imports: &pack_imports
     types: kickside.work.planning:types
     work: kickside.work:types
-    mapping: kickside.work.planning.domain:mapping
 - name: schema_provider
   kind: contract.binding
   contracts:

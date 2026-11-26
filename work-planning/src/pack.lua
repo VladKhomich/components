@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local types = require("types")
 local work = require("work")
-local mapping = require("mapping")
 local M = {}
 
 function M.date_order(input: work.GuardRequest): work.GuardResult
@@ -13,7 +12,7 @@ function M.date_order(input: work.GuardRequest): work.GuardResult
     return { allow = true, findings = {} }
 end
 
-function M.adopt_fields(input: { config: mapping.Config }): (types.SchemaResult?, error?)
+function M.adopt_fields(input: types.SchemaRequest): (types.SchemaResult?, error?)
     local extensions: { types.ItemTypeExtension } = {}
     local by_type: { [string]: types.ItemTypeExtension } = {}
     for _, id in ipairs(input.config.issue_types or {}) do
