@@ -167,7 +167,6 @@ local function reap(owner: scoped.Session, h: fixture.Handle, asset: string, hea
     return funcs.new():with_actor(owner.actor):with_scope(scope):call("app:reap_scanned_assets",
         { catalog_id = h.id, ids = { asset }, head = head })
 end
-end
 
 local function age_asset(h: fixture.Handle, asset: string)
     local db = assert(sql.get("app:db"))
