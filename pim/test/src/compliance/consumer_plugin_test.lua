@@ -165,6 +165,50 @@ end
 
 local function define()
     test.describe("third-party supplier compliance", function()
+        test.it("lists the app and pack from describe and resolves the pack on create", function()
+            local h = fixture.catalog({ bare = true })
+            local options = call(h, "schema_options")
+            local apps, packs = {}, {}
+            for _, app in ipairs(options.ui_apps or {}) do apps[app.id] = app end
+            for _, pack in ipairs(options.packs or {}) do packs[pack.id] = pack end
+            local pack = "app.compliance:described_pack"
+            local created, err = h.executor:call("app:pim_call", { op = "create", request = {
+                idempotency_key = "described-pack", title = "Described pack", pack = pack,
+            } })
+            assert(created, tostring(err))
+            test.eq(assert(apps[UI]).component, "pim-test-compliance")
+            test.eq(assert(packs[pack]).ui_app, UI)
+            local listed = assert(h.executor:call("app:pim_call", { op = "list", request = { ui_app = UI } }))
+            test.eq(listed.catalogs[1].catalog_id, created.catalog_id)
+        end)
+
+        test.it("publishes placements only while the active plugin is admitted", function()
+            prepare_tables()
+            local h = fixture.catalog({ bare = true })
+            test.eq(#(plugin(h).placements or {}), 0)
+            activate(h)
+            local placements = plugin(h).placements or {}
+            test.eq(#placements, 5)
+            test.eq(placements[1].slot, "panel")
+            test.eq(placements[1].tag, "pim-test-compliance")
+            changed("app.compliance:pim_plugin", nil, nil, function()
+                local view = plugin(h)
+                test.is_true(view.active)
+                test.is_false(view.installed)
+                test.eq(#(view.placements or {}), 0)
+            end)
+        end)
+
+        test.it("refuses an update to an app when the provider is not admitted", function()
+            local h = fixture.catalog({ bare = true })
+            changed("app.compliance:pim_plugin", nil, nil, function()
+                local result, err = h.call("update", { ui_app = UI })
+                test.is_nil(result)
+                test.eq(assert(err):kind(), errors.INVALID)
+                test.eq(err:details().code, "invalid_ui_app")
+            end)
+        end)
+
         test.it("installs a pack and panel, activates the provider, and serves a typed, indexed field through its scope and tool", function()
             prepare_tables()
             local h = fixture.catalog({ bare = true })

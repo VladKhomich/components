@@ -36,6 +36,19 @@ end
 
 local function define()
     test.describe("plugin descriptions", function()
+        test.it("rejects plugin claims for built-in link kinds", function()
+            for _, kind in ipairs({ "asset", "component" }) do
+                local described, err = plugin_shape.describe("app:link_probe", {
+                    interface_version = 1, title = "Link probe", attachment = "app:attachment",
+                    manifest = "app:link_probe_manifest",
+                    link_kinds = { { kind = kind, title = "Host link", binding = "app:link" } },
+                })
+                test.is_nil(described)
+                test.eq(assert(err):kind(), errors.INVALID)
+                test.eq(err:details().field, "link_kinds")
+            end
+        end)
+
         test.it("rejects a type id outside the plugin namespace", function()
             local described, err = plugin_shape.describe("app:foreign_type_probe", {
                 interface_version = 1, title = "Foreign type probe", attachment = "app:attachment",
