@@ -190,7 +190,9 @@ entries:
     security:
       policies: [kickside.pim.security:upload_adopt_call, kickside.pim.security:upload_adopt, kickside.pim.security:asset_reserve_publish]
     imports: &catalog_imports
-      writer: kickside.pim.command:writer
+      product_commands: kickside.pim.command:product_commands
+      proposal_commands: kickside.pim.command:proposal_commands
+      schema_commands: kickside.pim.command:schema_commands
       reader: kickside.pim.read:reader
       create: kickside.pim.command:create
       locate: kickside.pim.read:locate

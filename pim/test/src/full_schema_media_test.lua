@@ -132,7 +132,7 @@ local function retention_until(catalog_id: string, done: () -> boolean)
         local advanced, cursor_err = maintenance_repo.advance(db, {catalog_id = catalog_id, inclusive = 1, product_after = ""})
         db:release()
         assert(advanced, tostring(cursor_err))
-        local result, err = funcs.call("kickside.pim.retention:owner", {})
+        local result, err = funcs.call("kickside.pim.jobs:owner", {})
         assert(not err and result and result.success, tostring(err) .. " " .. json.encode(result))
         for _, blocked in ipairs(result.blocked or {}) do
             assert(blocked.component_id ~= catalog_id, tostring(blocked.error))
@@ -162,9 +162,11 @@ local function append(owner: scoped.Session, h: fixture.Handle, event: types.Eve
         { catalog_id = h.id, events = { event }, expect = expect })
 end
 
-local function reap(owner: scoped.Session, h: fixture.Handle, asset: string, head: integer): (integer?, error?)
-    return append(owner, h, { type = "kickside.pim.events:assets.reaping", subject = "assets",
-        body = { ids = { asset } } }, { head = head })
+local function reap(owner: scoped.Session, h: fixture.Handle, asset: string, head: integer): (boolean?, error?)
+    local scope = owner.scope:with(assert(security.policy("app:media_race_append")))
+    return funcs.new():with_actor(owner.actor):with_scope(scope):call("app:reap_scanned_assets",
+        { catalog_id = h.id, ids = { asset }, head = head })
+end
 end
 
 local function age_asset(h: fixture.Handle, asset: string)
@@ -220,9 +222,9 @@ local function media_cases()
         age_asset(h, asset)
         local sampled = head(h)
         outcome(create(h, "REFERENCE-WINS", {media_value(asset)}), "created")
-        local _, err = reap(owner, h, asset, sampled)
-        test.eq(assert(err):kind(), errors.CONFLICT)
-        test.eq(assert(err:details()).reason, "head_mismatch")
+        local deferred, err = reap(owner, h, asset, sampled)
+        test.is_nil(err, tostring(err))
+        test.eq(deferred, false)
         retention_until(h.id, function() return true end)
         test.eq(send_media(owner, "GET", "/uploads/" .. asset .. "/raw").body, PNG)
     end)

@@ -120,7 +120,7 @@ local function define()
             test.is_true(entry.meta.private);test.is_true(entry.meta.service_only)
             local members=assert(security.named_scope("kickside.security.groups:members"))
             test.is_false(members:contains("kickside.pim.security:subject_retirement"))
-            local owner=assert(registry.get("kickside.pim.retention:owner"))
+            local owner=assert(registry.get("kickside.pim.jobs:owner"))
             local found=false
             for _,id in ipairs(owner.data.security.policies) do if id=="kickside.pim.security:subject_retirement" then found=true end end
             test.is_true(found)

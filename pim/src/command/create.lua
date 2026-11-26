@@ -13,6 +13,7 @@ local component_types=require("component_types")
 local json = require("json")
 local threads = require("threads")
 local writer = require("writer")
+local schema_commands = require("schema_commands")
 local database = require("database")
 local catalog_repo = require("catalog_repo")
 local types = require("types")
@@ -91,7 +92,7 @@ function M.create(input: types.CreateRequest): (types.CreateResult?, error?)
         if binding_err then return nil, binding_err end
     end
 
-    local plan, serr = writer.prepare_initial_schema(catalog_id, schema_request)
+    local plan, serr = schema_commands.prepare_initial_schema(catalog_id, schema_request)
     if serr or not plan then return nil, serr end
 
     local service,oerr=component.get_service()

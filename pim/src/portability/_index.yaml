@@ -78,7 +78,8 @@ entries:
       component: kickside.component:component
       database: kickside.pim.persist:db
       catalog_repo: kickside.pim.persist:catalog_repo
-      writer: kickside.pim.command:writer
+      product_commands: kickside.pim.command:product_commands
+      schema_commands: kickside.pim.command:schema_commands
       jobs: kickside.core.jobs:jobs
       execution_identity: kickside.execution:execution_identity
       values: kickside.pim.domain:values

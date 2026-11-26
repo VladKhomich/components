@@ -3,7 +3,9 @@
 -- endpoints and other modules call. Each method runs under the caller's
 -- identity, parses its request against the method's input schema, and maps onto
 -- the writer, reader or catalog lifecycle service.
-local writer = require("writer")
+local product_commands = require("product_commands")
+local proposal_commands = require("proposal_commands")
+local schema_commands = require("schema_commands")
 local reader = require("reader")
 local feeds = require("feeds")
 local release_reads = require("release_reads")
@@ -68,16 +70,16 @@ M.policy_defaults = with_catalog("policy_defaults", reader.policy_defaults)
 
 M.plan_schema = with_catalog("plan_schema", function(id: string, input: unknown): (types.SchemaPlanResult?, error?)
     local request = input :: types.SchemaRequest
-    return writer.plan_schema(id, request)
+    return schema_commands.plan_schema(id, request)
 end)
 
 M.apply_schema = with_catalog("apply_schema", function(id: string, input: unknown): (types.SchemaResult?, error?)
     local request = input :: types.SchemaRequest
-    return writer.apply_schema(id, request)
+    return schema_commands.apply_schema(id, request)
 end)
 
 M.configure_plugin = with_catalog("configure_plugin", function(id: string, input: unknown): (types.CommandResult?, error?)
-    return writer.configure_plugin(id, input :: types.PluginConfigRequest)
+    return schema_commands.configure_plugin(id, input :: types.PluginConfigRequest)
 end)
 
 M.plugin_context = with_catalog("plugin_context", function(id: string, input: unknown): (types.PluginContext?, error?)
@@ -113,17 +115,17 @@ end)
 
 M.apply = with_catalog("apply", function(id: string, input: unknown): (types.ApplyResult?, error?)
     local request = input :: types.ApplyRequest
-    return writer.apply(id, request)
+    return product_commands.apply(id, request)
 end)
 
 M.propose = with_catalog("propose", function(id: string, input: unknown): (types.ProposeResult?, error?)
     local request = input :: types.ProposeRequest
-    return writer.propose(id, request)
+    return proposal_commands.propose(id, request)
 end)
 
 M.decide = with_catalog("decide", function(id: string, input: unknown): (types.DecideResult?, error?)
     local request = input :: types.DecideRequest
-    return writer.decide(id, request)
+    return proposal_commands.decide(id, request)
 end)
 
 M.list_proposals = with_catalog("list_proposals", function(id: string, input: unknown): (types.ProposalsResult?, error?)
@@ -133,16 +135,16 @@ end)
 
 M.release = with_catalog("release", function(id: string, input: unknown): (types.ApplyResult?, error?)
     local request = input :: types.ReleaseRequest
-    return writer.release(id, request)
+    return product_commands.release(id, request)
 end)
 
 M.withdraw = with_catalog("withdraw", function(id: string, input: unknown): (types.ApplyResult?, error?)
     local request = input :: types.ReleaseRequest
-    return writer.withdraw(id, request)
+    return product_commands.withdraw(id, request)
 end)
 
 M.rebuild = with_catalog("rebuild", function(id: string, _input: unknown): (types.RebuildResult?, error?)
-    return writer.rebuild(id)
+    return schema_commands.rebuild(id)
 end)
 
 M.list_links = with_catalog("list_links", function(id: string, input: unknown): (types.LinksResult?, error?)

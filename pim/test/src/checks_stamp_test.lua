@@ -9,7 +9,6 @@ local types = require("types")
 local time = require("time")
 local command_checks = require("command_checks")
 local clock = require("clock")
-local writer = require("writer")
 
 local CHECK = "app:weight_check"
 local LEAF = "RDG-moss-40"
@@ -168,7 +167,7 @@ local function define()
 end
 
 local function attempt(input: Attempt): ({ appended: boolean }?, error?)
-    local seq, err = command_checks.stamp(writer.system, input.catalog_id, input.result, input.head, clock.deadline(5000))
+    local seq, err = command_checks.stamp(input.catalog_id, input.result, input.head, clock.deadline(5000))
     if err then return nil, err end
     return { appended = seq ~= nil }, nil
 end

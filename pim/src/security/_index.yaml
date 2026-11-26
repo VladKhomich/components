@@ -224,6 +224,12 @@ entries:
         - kickside.pim.command:item_state
         - kickside.pim.command:item_patch
         - kickside.pim.command:writer
+        - kickside.pim.command:product_commands
+        - kickside.pim.command:proposal_commands
+        - kickside.pim.command:schema_commands
+        - kickside.pim.command:maintenance
+        - kickside.pim.domain:items
+        - kickside.pim.domain:proposals
         - kickside.pim.command:assets
         - kickside.pim.command:releases
         - kickside.pim.command:proposals
@@ -264,7 +270,6 @@ entries:
         - kickside.pim.events:proposal.decided
         - kickside.pim.persist:config
         - kickside.pim.persist:types
-        - kickside.pim.jobs:owner
         - kickside.pim.persist:creation_repo
         - kickside.pim.persist:receipt_repo
         - kickside.pim.persist:catalog_repo
@@ -646,7 +651,7 @@ entries:
         - kickside.pim.jobs:rebuild_batch
         - kickside.pim.jobs:term_merge_batch
         - kickside.pim.jobs:release_model_batch
-        - kickside.pim.retention:owner
+        - kickside.pim.jobs:owner
       actions: [registry.get, funcs.call]
       effect: allow
 

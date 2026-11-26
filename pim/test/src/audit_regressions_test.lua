@@ -89,7 +89,7 @@ local function define()
             if columns[1].retired_at~=nil then assert(db:execute("UPDATE kickside_pim_term SET retired_at='2000-01-01T00:00:00Z' WHERE catalog_id=$1 AND code='old-retired'",{h.id})) end
             assert(db:execute("UPDATE kickside_pim_retention SET catalog_id='',inclusive=0,product_after='',deadline_ms=NULL WHERE owner_id='pim'",{}))
             for _=1,100 do
-                local out=assert(funcs.call("kickside.pim.retention:owner",{}))
+                local out=assert(funcs.call("kickside.pim.jobs:owner",{}))
                 test.is_true(out.success,tostring(out.error));test.is_true(out.deleted<=500)
                 if not out.needs_continue then break end
             end
@@ -129,7 +129,7 @@ local function define()
             assert(db:execute("UPDATE kickside_pim_catalog SET compiled='broken' WHERE catalog_id=$1",{bad.id}))
             assert(db:execute("INSERT INTO kickside_pim_cleanup(catalog_id,cleaned,attempted_at) VALUES($1,0,''),($2,0,'1')",{bad.id,healthy.id}))
             assert(db:release())
-            local out,err=funcs.call("kickside.pim.retention:owner",{})
+            local out,err=funcs.call("kickside.pim.jobs:owner",{})
             local read=assert(database.open())
             local remains=catalog_repo.get(read,healthy.id)
             assert(read:execute("UPDATE kickside_pim_catalog SET compiled=$1 WHERE catalog_id=$2",{kept,bad.id}))
@@ -155,7 +155,7 @@ local function define()
             end
             assert(maintenance_repo.advance(db,{catalog_id="zz-audit-blocked-",inclusive=0,product_after=""}))
             assert(db:release())
-            local out,err=funcs.call("kickside.pim.retention:owner",{})
+            local out,err=funcs.call("kickside.pim.jobs:owner",{})
             local clean=assert(database.open())
             assert(clean:execute("DELETE FROM kickside_pim_catalog WHERE catalog_id LIKE 'zz-audit-blocked-%'",{}))
             assert(clean:execute("UPDATE kickside_pim_retention SET catalog_id='',inclusive=0,product_after=''",{}))
@@ -193,7 +193,7 @@ local function define()
             assert(tx:commit()); assert(db:release())
             local removed=0
             for _=1,200 do
-                local out=assert(funcs.call("kickside.pim.retention:owner",{}))
+                local out=assert(funcs.call("kickside.pim.jobs:owner",{}))
                 test.is_true(out.success,tostring(out.error))
                 test.is_true(out.deleted<=500)
                 removed=removed+out.deleted

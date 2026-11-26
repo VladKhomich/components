@@ -219,7 +219,8 @@ entries:
       component: kickside.component:component
       database: kickside.pim.persist:db
       catalog_repo: kickside.pim.persist:catalog_repo
-      writer: kickside.pim.command:writer
+      product_commands: kickside.pim.command:product_commands
+      schema_commands: kickside.pim.command:schema_commands
       jobs: kickside.core.jobs:jobs
       execution_identity: kickside.execution:execution_identity
       values: kickside.pim.domain:values
@@ -306,6 +307,7 @@ entries:
       component_types: kickside.component:types
       threads: app:r3_creation_threads
       writer: kickside.pim.command:writer
+      schema_commands: kickside.pim.command:schema_commands
       database: kickside.pim.persist:db
       trim_text: kickside.pim.domain:text
       values: kickside.pim.domain:values
@@ -322,22 +324,22 @@ entries:
     kind: function.lua
     source: file://r3_retention_owner.lua
     method: run
-    modules: [security, json]
+    modules: [json]
     security:
       actor: {id: 'system:kickside.pim.retention'}
       policies: [kickside.pim.security:module_runtime, kickside.pim.security:retention_db_access, kickside.pim.security:purge_output_publish, kickside.pim.security:catalog_delete_report, kickside.pim.security:subject_retirement]
     imports:
       product_repo: kickside.pim.persist:product_repo
       assets: kickside.pim.jobs:assets
-      owner: kickside.pim.jobs:owner
       references: kickside.pim.domain:references
       failure: kickside.pim.domain:failure
-      error_envelope: kickside.contract:error_envelope
       cleanup: app:r3_retention_cleanup
       history: kickside.pim.persist:history_repo
       clock: kickside.pim.persist:clock
-      consts: kickside.pim.domain:consts
       database: kickside.pim.persist:db
+      component: kickside.component:component
+      creation_repo: kickside.pim.persist:creation_repo
+      maintenance: kickside.pim.command:maintenance
       codec: kickside.pim.persist:codec
       catalog_repo: kickside.pim.persist:catalog_repo
       release_repo: kickside.pim.persist:release_repo

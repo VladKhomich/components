@@ -30,7 +30,7 @@ entries:
       threads: kickside.pim.command:threads
       read_threads: kickside.pim.read:threads
       plugins: kickside.pim.extensions:plugins
-      writer: kickside.pim.command:writer
+      schema_commands: kickside.pim.command:schema_commands
       consts: kickside.pim.domain:consts
       jobs: kickside.core.jobs:jobs
       values: kickside.pim.domain:values
@@ -53,7 +53,7 @@ entries:
       threads: kickside.pim.command:threads
       read_threads: kickside.pim.read:threads
       plugins: kickside.pim.extensions:plugins
-      writer: kickside.pim.command:writer
+      schema_commands: kickside.pim.command:schema_commands
       consts: kickside.pim.domain:consts
       jobs: kickside.core.jobs:jobs
       values: kickside.pim.domain:values

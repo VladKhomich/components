@@ -237,3 +237,16 @@ entries:
       search: kickside.pim.domain:search
       types: kickside.pim:types
       values: kickside.pim.domain:values
+
+  - name: items
+    kind: library.lua
+    source: file://items.lua
+    imports:
+      failure: kickside.pim.domain:failure
+      types: kickside.pim:types
+
+  - name: proposals
+    kind: library.lua
+    source: file://proposals.lua
+    imports:
+      types: kickside.pim:types

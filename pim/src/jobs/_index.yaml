@@ -4,13 +4,38 @@ namespace: kickside.pim.jobs
 
 entries:
   - name: owner
-    kind: library.lua
+    kind: function.lua
+    meta:
+      type: kickside.retention.owner
+      comment: Purges trash past its window, prunes change history and tombstones past theirs, and advances each catalog's tombstone floor.
     source: file://owner.lua
+    method: run
+    modules: [json]
+    security:
+      actor: { id: system:kickside.pim.retention }
+      policies: [kickside.pim.security:module_runtime, kickside.pim.security:retention_db_access, kickside.pim.security:purge_output_publish, kickside.pim.security:catalog_delete_report, kickside.pim.security:subject_retirement, kickside.pim.security:upload_reap_call, kickside.pim.security:upload_reap]
     imports:
+      assets: kickside.pim.jobs:assets
+      references: kickside.pim.domain:references
+      failure: kickside.pim.domain:failure
+      cleanup: kickside.pim.jobs:cleanup
+      history: kickside.pim.persist:history_repo
       clock: kickside.pim.persist:clock
+      database: kickside.pim.persist:db
       component: kickside.component:component
       creation_repo: kickside.pim.persist:creation_repo
-      database: kickside.pim.persist:db
+      maintenance: kickside.pim.command:maintenance
+      codec: kickside.pim.persist:codec
+      catalog_repo: kickside.pim.persist:catalog_repo
+      release_repo: kickside.pim.persist:release_repo
+      receipt_repo: kickside.pim.persist:receipt_repo
+      maintenance_repo: kickside.pim.persist:maintenance_repo
+      product_repo: kickside.pim.persist:product_repo
+      threads: kickside.pim.command:threads
+      policy: kickside.pim.domain:policy
+      defaults: kickside.pim.read:settings
+      types: kickside.pim:types
+      persist_types: kickside.pim.persist:types
 
   - name: types
     kind: library.lua
@@ -84,7 +109,6 @@ entries:
       read_threads: kickside.pim.read:threads
       threads: kickside.pim.command:threads
       types: kickside.pim:types
-      writer: kickside.pim.command:writer
 
   - name: checks_batch
     kind: function.lua
@@ -117,7 +141,7 @@ entries:
       execution_identity: kickside.execution:execution_identity
       database: kickside.pim.persist:db
       merge_repo: kickside.pim.persist:merge_repo
-      writer: kickside.pim.command:writer
+      product_commands: kickside.pim.command:product_commands
       types: kickside.pim:types
 
   - name: term_merge_batch
@@ -156,7 +180,7 @@ entries:
       release_job_repo: kickside.pim.persist:release_job_repo
       product_repo: kickside.pim.persist:product_repo
       database: kickside.pim.persist:db
-      writer: kickside.pim.command:writer
+      product_commands: kickside.pim.command:product_commands
       consts: kickside.pim.domain:consts
       budget: kickside.pim.jobs:budget
       clock: kickside.pim.persist:clock
@@ -232,9 +256,7 @@ entries:
     imports:
       asset_repo: kickside.pim.persist:asset_repo
       clock: kickside.pim.persist:clock
-      consts: kickside.pim.domain:consts
       database: kickside.pim.persist:db
-      threads: kickside.pim.command:threads
+      maintenance: kickside.pim.command:maintenance
       uploads: kickside.pim.command:uploads
-      types: kickside.pim:types
       persist_types: kickside.pim.persist:types

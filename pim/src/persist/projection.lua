@@ -11,9 +11,9 @@ local M = {}
 type Output = { body: unknown, last_seq: integer }
 
 local function wake(catalog_id: string, job_id: string)
-    local _, err = jobs.wake_job(job_id, { control = true, ensure_due = true })
-    if err then
-        logger:warn("catalog job wake failed", { catalog_id = catalog_id, job_id = job_id, error = tostring(err) })
+    local result, err = jobs.wake_job(job_id, { control = true, ensure_due = true })
+    if err or not result then
+        logger:warn("catalog job wake failed", { catalog_id = catalog_id, job_id = job_id, error = err and tostring(err) or "missing result" })
     end
 end
 

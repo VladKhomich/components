@@ -15,7 +15,7 @@ local function define()
             assert(db:execute("DELETE FROM kickside_pim_retention WHERE owner_id = 'pim'", {}))
             assert(db:release())
 
-            local result, err = funcs.call("kickside.pim.retention:owner", {})
+            local result, err = funcs.call("kickside.pim.jobs:owner", {})
             test.is_nil(err, tostring(err))
             test.not_nil(result)
             test.is_true(result.success, tostring(result.error))

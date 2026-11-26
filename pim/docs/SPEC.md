@@ -1191,7 +1191,7 @@ values and axis slot free, references valid; otherwise `conflict` or
 `invalid` with the clashing keys. Every stored coordinate and value is validated
 against the current form, context, index and family ownership before append;
 incompatible representations remain trashed. After the
-trash window (§5.9) the retention owner (`kickside.pim.retention:owner`,
+trash window (§5.9) the retention owner (`kickside.pim.jobs:owner`,
 running as a `system:` actor) appends `pim.product.purged`, an output
 declared `system_only: true`; the fold drops the document and refs and keeps a
 tombstone row (`product_id`, `sku`, `state = purged`, `state_at`, `updated_seq`) so feeds
@@ -1226,7 +1226,7 @@ reads stay `rebuilding: true`, and the next
 `apply_schema` or the ADMIN method `rebuild` wakes it to resume from its
 cursor. Failure state lives only on the Jobs row (`last_error`, read with
 `jobs.get_job` through `catalog.rebuild_job`); public meta shows it as
-`rebuild_error` while the rebuild is pending. `kickside.pim.retention:owner` (`kickside.retention.owner`) purges trash past
+`rebuild_error` while the rebuild is pending. `kickside.pim.jobs:owner` (`kickside.retention.owner`) purges trash past
 its window, change rows and tombstones past theirs. Each invocation shares the
 configured row budget (500 by default) across global creation and receipt expiry,
 teardown, and active catalog retention. Teardown and active retention also share

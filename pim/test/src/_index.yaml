@@ -505,7 +505,8 @@ entries:
     modules: [contract, security, funcs]
     imports:
       conflict_fixture: app:conflict_fixture
-      conflict_writer: app:conflict_writer_probe
+      conflict_product: app:conflict_product_probe
+      conflict_proposal: app:conflict_proposal_probe
       merge_fixture: app:merge_fixture
       read_threads: kickside.pim.read:threads
       component: kickside.component:component
@@ -1982,7 +1983,7 @@ entries:
       database: app:job_store_fixture
       merge_repo: app:job_merge_rows_fixture
       execution_identity: app:job_execution_identity_fixture
-      writer: kickside.pim.command:writer
+      product_commands: kickside.pim.command:product_commands
       types: kickside.pim:types
 
   - name: job_boundaries_test
@@ -2172,6 +2173,8 @@ entries:
       threads: kickside.pim.command:threads
       database: kickside.pim.persist:db
       types: kickside.pim:types
+      clock: kickside.pim.persist:clock
+      maintenance: kickside.pim.command:maintenance
 
   - name: append_event_bounds
     kind: function.lua
@@ -2180,6 +2183,15 @@ entries:
     modules: [json]
     security:
       policies: [kickside.pim.security:asset_reserve_publish, kickside.pim.security:purge_output_publish]
+    imports: *event_bounds_imports
+
+  - name: reap_scanned_assets
+    kind: function.lua
+    source: file://event_bounds_test.lua
+    method: reap
+    modules: [json]
+    security:
+      policies: [kickside.pim.security:purge_output_publish]
     imports: *event_bounds_imports
 
   - name: checks_stamp_test
@@ -2191,7 +2203,6 @@ entries:
     imports: &checks_stamp_imports
       command_checks: kickside.pim.command:checks
       clock: kickside.pim.persist:clock
-      writer: kickside.pim.command:writer
       test: wippy.test:test
       fixture: app:fixture
       steps: app:steps
@@ -2448,35 +2459,61 @@ entries:
 
   - name: conflict_writer_probe
     kind: library.lua
-    meta:
-      comment: The single PIM write path - head-checked appends with projection catch-up.
     source: file://conflict_writer_probe.lua
-    modules: [security, uuid, funcs, logger]
+    modules: [security]
     imports:
-      maintenance_repo: kickside.pim.persist:maintenance_repo
-      policy: kickside.pim.domain:policy
-      receipt_repo: kickside.pim.persist:receipt_repo
-      release_job_repo: kickside.pim.persist:release_job_repo
       clock: kickside.pim.persist:clock
-      failure: kickside.pim.domain:failure
-      pipeline: app:conflict_fixture
-      plugins: kickside.pim.extensions:plugins
-      types: kickside.pim:types
-      persist_types: kickside.pim.persist:types
       component: kickside.component:component
       consts: kickside.pim.domain:consts
-      proposal_repo: kickside.pim.persist:proposal_repo
       database: kickside.pim.persist:db
+      failure: kickside.pim.domain:failure
+      persist_types: kickside.pim.persist:types
+      types: kickside.pim:types
       catalog_repo: kickside.pim.persist:catalog_repo
+      defaults: kickside.pim.read:settings
+      domain_items: kickside.pim.domain:items
+      pipeline: app:conflict_fixture
+      policy: kickside.pim.domain:policy
+      receipt_repo: kickside.pim.persist:receipt_repo
       threads: kickside.pim.command:threads
-      jobs: kickside.core.jobs:jobs
+
+  - name: conflict_product_probe
+    kind: library.lua
+    source: file://conflict_product_probe.lua
+    imports:
+      clock: kickside.pim.persist:clock
+      component: kickside.component:component
+      consts: kickside.pim.domain:consts
+      database: kickside.pim.persist:db
+      failure: kickside.pim.domain:failure
+      persist_types: kickside.pim.persist:types
+      types: kickside.pim:types
+      writer: app:conflict_writer_probe
       items: kickside.pim.command:items
+      pipeline: kickside.pim.command:pipeline
+      release_job_repo: kickside.pim.persist:release_job_repo
       releases: kickside.pim.command:releases
       schema_plan: kickside.pim.command:schema_plan
-      proposals: kickside.pim.command:proposals
-      defaults: kickside.pim.read:settings
-      values: kickside.pim.domain:values
 
+  - name: conflict_proposal_probe
+    kind: library.lua
+    source: file://conflict_proposal_probe.lua
+    modules: [funcs, logger, uuid]
+    imports:
+      component: kickside.component:component
+      consts: kickside.pim.domain:consts
+      failure: kickside.pim.domain:failure
+      persist_types: kickside.pim.persist:types
+      types: kickside.pim:types
+      writer: app:conflict_writer_probe
+      capture: kickside.pim.command:proposals
+      domain_items: kickside.pim.domain:items
+      items: kickside.pim.command:items
+      policy: kickside.pim.domain:policy
+      proposal_repo: kickside.pim.persist:proposal_repo
+      proposals: kickside.pim.domain:proposals
+      schema_plan: kickside.pim.command:schema_plan
+      values: kickside.pim.domain:values
 
   - name: conflict_fixture
     kind: library.lua
@@ -2486,7 +2523,8 @@ entries:
       catalog_repo: kickside.pim.persist:catalog_repo
       values: kickside.pim.domain:values
       pipeline: kickside.pim.command:pipeline
-      writer: kickside.pim.command:writer
+      product_commands: kickside.pim.command:product_commands
+      schema_commands: kickside.pim.command:schema_commands
       types: kickside.pim:types
 
   - name: trash_retention_test
@@ -2539,7 +2577,7 @@ entries:
       execution_identity: kickside.execution:execution_identity
       database: kickside.pim.persist:db
       merge_repo: kickside.pim.persist:merge_repo
-      writer: kickside.pim.command:writer
+      product_commands: kickside.pim.command:product_commands
       types: kickside.pim:types
 
 
@@ -2674,7 +2712,7 @@ entries:
     method: run
     security:
       policies: [kickside.pim.security:schema_output_publish]
-    imports: { writer: 'kickside.pim.command:writer' }
+    imports: { schema_commands: 'kickside.pim.command:schema_commands' }
 
   - name: malformed_answer
     kind: function.lua
@@ -2800,10 +2838,11 @@ entries:
       fixture: app:fixture
       scoped: app:scoped
       test: wippy.test:test
-      threads: kickside.pim.command:threads
+      clock: kickside.pim.persist:clock
+      maintenance: kickside.pim.command:maintenance
       trash_fixture: app:trash_fixture
       types: kickside.pim:types
-      writer: kickside.pim.command:writer
+      product_commands: kickside.pim.command:product_commands
 
   - name: purge_scanned_product
     kind: function.lua

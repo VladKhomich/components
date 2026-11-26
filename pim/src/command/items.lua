@@ -6,6 +6,7 @@ local uuid = require("uuid")
 local consts = require("consts")
 local derived_repo = require("derived_repo")
 local values = require("values")
+local domain_items = require("domain_items")
 local types = require("types")
 local persist_types = require("persist_types")
 local policy = require("policy")
@@ -383,20 +384,9 @@ local function referenced_skus(list: { types.ApplyItem }): { string }
     return out
 end
 
-function M.authorize_source(catalog: types.Catalog, id: string?, actor: string): (types.Source?, error?)
-    if id == nil then return nil, nil end
-    local source = catalog.compiled.sources[id]
-    if not source then return nil, failure.unknown_source(id) end
-    if next(source.principals) and not source.principals[actor] then
-        return nil, errors.new({ details = { code = "source_access_denied" }, kind = errors.PERMISSION_DENIED,
-            message = "principal is not bound to source " .. source.id })
-    end
-    return source, nil
-end
-
 function M.plan(db: persist_types.Executor, catalog: types.Catalog, request: types.ApplyRequest & { proposal_id: string? }, actor: string, defaults: types.Policy,
     prepared: Prepared?, proposal: boolean?): (PlanResult?, error?)
-    local source, access_err = M.authorize_source(catalog, request.source, actor)
+    local source, access_err = domain_items.authorize_source(catalog, request.source, actor)
     if access_err then return nil, access_err end
     local st = item_state.new_state(db, catalog, actor, source)
     st.items = request.items

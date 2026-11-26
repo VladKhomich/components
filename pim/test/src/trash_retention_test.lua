@@ -40,7 +40,7 @@ local function define()
             local last = tied[1].product_id
             assert(maintenance_repo.advance(db, { catalog_id = h.id, inclusive = 1, product_after = "" }))
             assert(db:release())
-            local sweep = assert(funcs.call("kickside.pim.retention:owner", {}))
+            local sweep = assert(funcs.call("kickside.pim.jobs:owner", {}))
             test.is_true(sweep.success, tostring(sweep.error))
             test.is_true(sweep.needs_continue)
             local read = assert(database.open())

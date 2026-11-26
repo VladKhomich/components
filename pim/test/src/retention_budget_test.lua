@@ -27,7 +27,7 @@ local function count(db, statement: string, params: persist_types.SqlParams?): i
 end
 
 local function owner()
-    local result, err = funcs.call("kickside.pim.retention:owner", {})
+    local result, err = funcs.call("kickside.pim.jobs:owner", {})
     assert(not err and result and result.success, tostring(err or (result and result.error)))
     return result
 end
@@ -269,7 +269,7 @@ local function define()
                 local tx=assert(db:begin())
                 for n=1,501 do assert(tx:execute("INSERT INTO kickside_pim_change(catalog_id,seq,n,subject,kind,actor,at) VALUES($1,$2,1,'schema','schema','a','2000-01-01T00:00:00Z')",{early,pass*1000+n})) end
                 assert(tx:commit())
-                local out=assert(funcs.call("kickside.pim.retention:owner",{}))
+                local out=assert(funcs.call("kickside.pim.jobs:owner",{}))
                 test.is_true(out.success,tostring(out.error))
                 test.is_true(out.deleted<=500)
                 test.is_true(out.needs_continue,"eligible backlog requests continuation")

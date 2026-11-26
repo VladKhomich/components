@@ -13,7 +13,7 @@ local jobs = require("jobs")
 local values = require("values")
 local json = require("json")
 local consts = require("consts")
-local writer = require("writer")
+local schema_commands = require("schema_commands")
 local M = {}
 local PREFIX = "kickside.pim.plugin:"
 
@@ -72,7 +72,7 @@ local function converge(catalog_id: string, id: string, intent: types.PluginInte
             previous = (body :: types.JsonObject).worker_config :: types.JsonObject?
         end
         if previous and previous.revision ~= p.revision and previous.start_seq == intent.seq then
-            local _, rerr = writer.rebuild_plugin(catalog_id, id)
+            local _, rerr = schema_commands.rebuild_plugin(catalog_id, id)
             if rerr then return nil, rerr end
             return false, nil
         end

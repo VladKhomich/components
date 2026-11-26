@@ -6,7 +6,7 @@ local execution_identity = require("execution_identity")
 local release_job_repo = require("release_job_repo")
 local product_repo = require("product_repo")
 local database = require("database")
-local writer = require("writer")
+local product_commands = require("product_commands")
 local consts = require("consts")
 local budget = require("budget")
 local error_envelope = require("error_envelope")
@@ -57,7 +57,7 @@ function M.batch(input: BatchInput): (job_types.BatchResult?, error?)
     if terr or not task then return nil, terr end
     if task.done == 1 then return { done = true }, nil end
     local batch = task.batch :: types.ReleaseRequest
-    local out, err = writer.release(input.catalog_id, batch, deadline)
+    local out, err = product_commands.release(input.catalog_id, batch, deadline)
     if err or not out then return nil, err :: error end
     for _, outcome in ipairs(out.outcomes) do
         if outcome.outcome ~= "released" and outcome.outcome ~= "unchanged" and outcome.outcome ~= "not_ready" then

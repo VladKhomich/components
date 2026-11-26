@@ -158,6 +158,6 @@ entries:
   - name: media_race_append
     kind: security.policy
     policy:
-      resources: app:append_event_bounds
+      resources: [app:append_event_bounds, app:reap_scanned_assets]
       actions: funcs.call
       effect: allow

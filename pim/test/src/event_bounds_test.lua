@@ -5,6 +5,8 @@ local threads = require("threads")
 local database = require("database")
 local json = require("json")
 local types = require("types")
+local clock = require("clock")
+local maintenance = require("maintenance")
 
 local ROW_BYTES = 4194304
 local PRODUCT_BYTES = 2457600
@@ -116,4 +118,8 @@ local function define()
     end)
 end
 
-return { run = test.run_cases(define), append = append }
+local function reap(input: { catalog_id: string, ids: { string }, head: integer }): (boolean?, error?)
+    return maintenance.reap_assets(input.catalog_id, input.ids, input.head, clock.deadline(5000))
+end
+
+return { run = test.run_cases(define), append = append, reap = reap }

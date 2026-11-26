@@ -45,7 +45,7 @@ local function run_owner(h: fixture.Handle): OwnerResult
     local db = assert(database.open())
     assert(maintenance_repo.advance(db, { catalog_id = h.id, inclusive = 1, product_after = "" }))
     db:release()
-    local out, err = funcs.call("kickside.pim.retention:owner", {})
+    local out, err = funcs.call("kickside.pim.jobs:owner", {})
     assert(not err, tostring(err))
     assert(out.success == true, tostring(out.error))
     local settled, serr = h.call("settle", {})

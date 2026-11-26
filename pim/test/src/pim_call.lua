@@ -9,7 +9,8 @@ local component = require("component")
 
 local merge_fixture = require("merge_fixture")
 local conflict_fixture = require("conflict_fixture")
-local conflict_writer = require("conflict_writer")
+local conflict_product = require("conflict_product")
+local conflict_proposal = require("conflict_proposal")
 local read_threads = require("read_threads")
 local M = {}
 
@@ -43,23 +44,23 @@ function M.run(input: unknown): (unknown, error?)
     end
     if op == "apply_conflicted" then
         conflict_fixture.configure(id, req.changed_generation == true)
-        return conflict_writer.apply(id, req.request)
+        return conflict_product.apply(id, req.request)
     end
     if op == "apply_with_interleaved_guarded_receipt" then
         conflict_fixture.interleave_guarded_receipt(id, req.request)
-        return conflict_writer.apply(id, req.request)
+        return conflict_product.apply(id, req.request)
     end
     if op == "decide_with_source_revocation" then
         conflict_fixture.revoke_source(id, req.declaration, req.timing)
-        return conflict_writer.decide(id, req.request)
+        return conflict_proposal.decide(id, req.request)
     end
     if op == "interrupt_decision" then
         conflict_fixture.interrupt_command(req.phase)
-        return conflict_writer.decide(id, req.request)
+        return conflict_proposal.decide(id, req.request)
     end
     if op == "interrupt_submission" then
         conflict_fixture.interrupt_command("acknowledgement")
-        return conflict_writer.propose(id, req.request)
+        return conflict_proposal.propose(id, req.request)
     end
     if op == "plan_fold_merge" then return merge_fixture.plan(id, req.source) end
     if op == "batch" then

@@ -12,7 +12,7 @@ local consts = require("consts")
 local clock = require("clock")
 local database = require("database")
 local merge_repo = require("merge_repo")
-local writer = require("writer")
+local product_commands = require("product_commands")
 local types = require("types")
 
 local job_types = require("job_types")
@@ -33,7 +33,7 @@ type RunResult = job_types.SelfCompleted | { merged: boolean }
 function M.batch(input: BatchInput): (BatchResult?, error?)
     local deadline, derr = budget.deadline(input.deadline)
     if derr then return nil, derr end
-    local out, err = writer.apply(input.catalog_id, { source = input.source,trace_context=input.trace_context,
+    local out, err = product_commands.apply(input.catalog_id, { source = input.source,trace_context=input.trace_context,
         items = { { term_merge = { vocabulary = input.vocabulary, from = input.from, into = input.into } } } }, deadline)
     if err or not out then return nil, err end
     local first = out.outcomes[1]

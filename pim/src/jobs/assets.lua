@@ -1,12 +1,10 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local asset_repo = require("asset_repo")
 local clock = require("clock")
-local consts = require("consts")
 local uploads = require("uploads")
 local database = require("database")
-local threads = require("threads")
+local maintenance = require("maintenance")
 local time = require("time")
-local types = require("types")
 local persist_types = require("persist_types")
 
 local M = {}
@@ -32,10 +30,8 @@ function M.collect(catalog: string, limit: integer, teardown: boolean?): (Collec
             if reap_err then
                 out.error = out.error or reap_err
             else
-                local _, forget_err = database.with_tx("retire collected asset", function(tx: persist_types.Executor, _dialect: string): (boolean?, error?)
-                    local _, ferr = asset_repo.forget(tx, catalog, id)
-                    if ferr then return nil, ferr end
-                    return true, nil
+                local _, forget_err = database.with_tx("retire collected asset", function(tx: persist_types.Executor)
+                    return asset_repo.forget(tx, catalog, id)
                 end)
                 if forget_err then return nil, forget_err end
                 out.deleted = out.deleted + 1
@@ -45,7 +41,7 @@ function M.collect(catalog: string, limit: integer, teardown: boolean?): (Collec
     return out, nil
 end
 
-function M.retain(c: types.ThreadsClient, catalog: string, limit: integer): (Collected?, error?)
+function M.retain(catalog: string, limit: integer, deadline_at: clock.Deadline): (Collected?, error?)
     if limit < 1 then return {deleted = 0, spent = 0, more = false}, nil end
     local collected, collect_err = M.collect(catalog, limit)
     if collect_err or not collected then return nil, collect_err end
@@ -59,10 +55,8 @@ function M.retain(c: types.ThreadsClient, catalog: string, limit: integer): (Col
     end)
     if scan_err or not candidates then return nil, scan_err end
     if #candidates.ids > 0 then
-        local event: types.Event = {type = consts.EVENTS.ASSETS_REAPING, subject = "assets",
-            body = {ids = candidates.ids}}
-        local _, append_err = threads.append(c, catalog, {event}, {head = candidates.head :: integer})
-        if append_err and not threads.mismatch(append_err, "head_mismatch") then return nil, append_err end
+        local _, reap_err = maintenance.reap_assets(catalog, candidates.ids, candidates.head :: integer, deadline_at)
+        if reap_err then return nil, reap_err end
         collected.more = true
         collected.spent = collected.spent + #candidates.ids
     end

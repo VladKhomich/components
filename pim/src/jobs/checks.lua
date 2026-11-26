@@ -19,7 +19,6 @@ local persist_types = require("persist_types")
 local read_threads = require("read_threads")
 local threads = require("threads")
 local types = require("types")
-local writer = require("writer")
 
 local M = {}
 local OWNER = "kickside.pim.jobs:checks"
@@ -113,7 +112,7 @@ function M.batch(input: BatchInput): (Progress?, error?)
     for _, entry in ipairs(entries) do
         if not budget.enough(deadline, 1000) then return { continue = true }, nil end
         local stamp = checks.interactive(catalog, entry.item, entry.lineage)
-        local seq, stamp_err = checks.stamp(writer.system, catalog_id, { product_id = entry.item.product_id,
+        local seq, stamp_err = checks.stamp(catalog_id, { product_id = entry.item.product_id,
             version = entry.item.version, generation = stamp.generation, findings = stamp.findings }, expected, deadline)
         if stamp_err then return nil, stamp_err end
         if not seq then return { continue = true }, nil end

@@ -4,26 +4,22 @@ local fixture = require("fixture")
 local scoped = require("scoped")
 local funcs = require("funcs")
 local security = require("security")
-local threads = require("threads")
+local clock = require("clock")
+local maintenance = require("maintenance")
 local trash = require("trash_fixture")
 local types = require("types")
-local writer = require("writer")
+local product_commands = require("product_commands")
 
 local function apply(input: { catalog_id: string, request: types.ApplyRequest }): (types.ApplyResult?, error?)
-    return writer.apply(input.catalog_id, input.request)
+    return product_commands.apply(input.catalog_id, input.request)
 end
 
 local function purge(input: { catalog_id: string, product_id: string, version: integer }): (boolean?, error?)
-    local client, err = threads.open()
-    if err or not client then return nil, err end
-    local subject = "p:" .. input.product_id
-    local seq, append_err = threads.append(client, input.catalog_id, { {
-        type = "kickside.pim.events:product.purged", subject = subject,
-        body = { product_id = input.product_id },
-    } }, { subject = subject, version = input.version })
-    if append_err and threads.mismatch(append_err, "version_mismatch") then return false, nil end
-    if append_err then return nil, append_err end
-    return seq ~= nil, nil
+    local purged, err = maintenance.purge(input.catalog_id, {
+        { product_id = input.product_id, version = input.version },
+    }, clock.deadline(5000))
+    if err then return nil, err end
+    return purged == 1, nil
 end
 
 local function define()

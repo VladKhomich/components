@@ -3,7 +3,8 @@
 local database = require("database")
 local catalog_repo = require("catalog_repo")
 local product_repo = require("product_repo")
-local writer=require("writer")
+local product_commands=require("product_commands")
+local schema_commands=require("schema_commands")
 local jobs=require("jobs")
 local execution_identity=require("execution_identity")
 local values=require("values")
@@ -236,13 +237,13 @@ function M.batch(catalog_id:string): (boolean?,error?)
         local request: types.SchemaRequest = frozen.request
         local command, decode_err = copy_request(request)
         if decode_err or not command then return nil, decode_err end
-        local _,err=writer.apply_schema(catalog_id,command)
+        local _,err=schema_commands.apply_schema(catalog_id,command)
         if err then return nil,err :: error? end
     elseif frozen.method=="items" then
         local request: types.ApplyRequest = frozen.request
         local command, decode_err = copy_request(request)
         if decode_err or not command then return nil, decode_err end
-        local out,err=writer.import_items(catalog_id,command)
+        local out,err=product_commands.import_items(catalog_id,command)
         if err or not out then return nil,err :: error? end
         for _,outcome in ipairs(out.outcomes) do
             if outcome.outcome~="created" and outcome.outcome~="updated" and outcome.outcome~="unchanged" then return nil,invalid("import item refused: "..values.canonical(outcome),"import_item_refused") end

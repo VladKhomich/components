@@ -2,7 +2,8 @@
 local database = require("database")
 local catalog_repo = require("catalog_repo")
 local pipeline = require("pipeline")
-local writer = require("writer")
+local product_commands = require("product_commands")
+local schema_commands = require("schema_commands")
 local types = require("types")
 local M = {}
 type Attempt = pipeline.Attempt
@@ -61,9 +62,9 @@ function M.run(command: pipeline.Command): (unknown, error?)
             if first then
                 first = false
                 assert(not receipt and not seq and not err, "the duplicate must actually miss its first receipt read")
-                local winner = assert(writer.apply(catalog_id, guarded))
+                local winner = assert(product_commands.apply(catalog_id, guarded))
                 assert(winner.applied and winner.seq and not winner.replayed, "ordinary winner did not commit")
-                local changed = assert(writer.apply_schema(catalog_id, { declaration = { vocabularies = { { code = "concurrent_schema" } } } }))
+                local changed = assert(schema_commands.apply_schema(catalog_id, { declaration = { vocabularies = { { code = "concurrent_schema" } } } }))
                 assert(changed.generation == assert(guarded.expected_generation) + 1, "ordinary schema edit did not advance the generation")
             end
             return receipt, seq, err
@@ -73,7 +74,7 @@ function M.run(command: pipeline.Command): (unknown, error?)
     local declaration = revocation
     if declaration then
         local function revoke()
-            assert(writer.apply_schema(catalog_id, { declaration = declaration }))
+            assert(schema_commands.apply_schema(catalog_id, { declaration = declaration }))
         end
         if revocation_timing == "before append" then
             local build = command.build
@@ -103,7 +104,7 @@ function M.run(command: pipeline.Command): (unknown, error?)
             if not first then return client:append_events(request) end
             first = false
             if generation_changes then
-                local changed = assert(writer.apply_schema(catalog_id, { declaration = { aspects = {
+                local changed = assert(schema_commands.apply_schema(catalog_id, { declaration = { aspects = {
                     { namespace = "ids", attributes = {
                         { code = "code", type = "app:code_type", index = "key", config = { length = 3 } },
                     } },
