@@ -8,7 +8,7 @@ local persist_types = require("persist_types")
 
 local M = {}
 
-function M.targets(catalog_id: string, ids: { string }): ({ [string]: types.LinkTarget }?, error?)
+function M.describe(catalog_id: string, ids: { string }): ({ [string]: types.LinkTarget }?, error?)
     local targets: {[string]: types.LinkTarget} = {}
     for _, id in ipairs(ids) do
         if uuid.validate(id) then
@@ -28,6 +28,16 @@ function M.targets(catalog_id: string, ids: { string }): ({ [string]: types.Link
         end
     end
     return targets, nil
+end
+
+function M.resolve(catalog_id: string, ids: { string }): ({ string }?, error?)
+    local targets, err = M.describe(catalog_id, ids)
+    if err or not targets then return nil, err end
+    local found: { string } = {}
+    for _, id in ipairs(ids) do
+        if targets[id] then found[#found + 1] = id end
+    end
+    return found, nil
 end
 
 return M

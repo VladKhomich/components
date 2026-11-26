@@ -7,7 +7,6 @@ local derived_repo = require("derived_repo")
 local product_repo = require("product_repo")
 local schema = require("schema")
 local declaration = require("declaration")
-local seams = require("seams")
 local scopes = require("scopes")
 local links = require("links")
 local plugins = require("plugins")
@@ -89,7 +88,7 @@ local function plan_schema(db: persist_types.Executor, catalog: types.Catalog?, 
     local effective, merr = declaration.merge(prev_declaration, incoming)
     if merr or not effective then return nil, merr end
     local next_compiled, cerr = schema.compile(prev, effective, {
-        type_of = seams.load_type, check_digest = seams.check_digest, link_kind = links.has_kind,
+        type_of = plugins.load_type, check_digest = plugins.check_digest, link_kind = links.has_kind,
         plugin = function(id: string): error?
             local _, err = plugins.load(id)
             return err

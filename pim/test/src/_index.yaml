@@ -1477,7 +1477,7 @@ entries:
       narrow: kickside.pim.domain:narrow
       test: wippy.test:test
       layout: kickside.pim.persist:layout
-      scopes: kickside.pim.extensions:scopes
+      scopes: kickside.pim.plugins:scopes
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types
 
@@ -1522,7 +1522,7 @@ entries:
     method: run
     imports:
       test: wippy.test:test
-      type_functions: kickside.pim.extensions:type_functions
+      type_functions: kickside.pim.plugins:types
 
   - name: probe_normalize
     kind: function.lua
@@ -1563,7 +1563,7 @@ entries:
     method: run
     imports:
       test: wippy.test:test
-      seams: kickside.pim.extensions:seams
+      seams: kickside.pim.plugins:catalog
 
   - name: probe_code_type
     kind: registry.entry
@@ -1615,7 +1615,7 @@ entries:
     modules: [sql, security, funcs]
     imports:
       test: wippy.test:test
-      plugins: kickside.pim.extensions:plugins
+      plugins: kickside.pim.plugins:catalog
       types: kickside.pim:types
 
   - name: probe_numeric_category_plugin
@@ -1790,7 +1790,7 @@ entries:
     source: file://probe_resolve.lua
     method: run
     imports:
-      plugins: kickside.pim.extensions:plugins
+      plugins: kickside.pim.plugins:catalog
       types: kickside.pim:types
 
   # ─── Component-level configuration across two catalogs ──────────────────
@@ -1872,16 +1872,6 @@ entries:
     kind: library.lua
     source: file://registry_failure_fixture.lua
 
-  - name: seams_failure_probe
-    kind: library.lua
-    source: file://seams_failure_probe.lua
-    modules: [hash]
-    imports:
-      registry: app:registry_failure_fixture
-      failure: kickside.pim.domain:failure
-      types: kickside.pim:types
-      values: kickside.pim.domain:values
-
   - name: scopes_failure_probe
     kind: library.lua
     source: file://scopes_failure_probe.lua
@@ -1893,15 +1883,13 @@ entries:
   - name: plugins_failure_probe
     kind: library.lua
     source: file://plugins_failure_probe.lua
-    modules: [contract, security]
+    modules: [contract, security, hash]
     imports:
       registry: app:registry_failure_fixture
       plugin_schema: kickside.contract:plugin_schema
-      worker: kickside.core.projections.persist:worker
       failure: kickside.pim.domain:failure
       shape: kickside.pim.domain:shape
       values: kickside.pim.domain:values
-      defaults: kickside.pim.read:settings
       types: kickside.pim:types
 
   - name: extension_errors_test
@@ -1913,7 +1901,6 @@ entries:
       links: app:link_discovery_probe
       test: wippy.test:test
       registry_fixture: app:registry_failure_fixture
-      seams: app:seams_failure_probe
       plugins: app:plugins_failure_probe
       scopes: app:scopes_failure_probe
 
@@ -2027,7 +2014,7 @@ entries:
       database: kickside.pim.persist:db
       catalog_repo: kickside.pim.persist:catalog_repo
       schema: kickside.pim.domain:compile
-      seams: kickside.pim.extensions:seams
+      seams: kickside.pim.plugins:catalog
       catalog_fold: kickside.pim.persist:catalog_fold
       types: kickside.pim:types
       clock: kickside.pim.persist:clock
@@ -2068,7 +2055,7 @@ entries:
     modules: [funcs]
     imports:
       test: wippy.test:test
-      checks: kickside.pim.extensions:checks
+      checks: kickside.pim.plugins:checks
       failure: kickside.pim.domain:failure
       fixture: app:fixture
 
@@ -2728,18 +2715,18 @@ entries:
     imports:
       product_repo: kickside.pim.persist:product_repo
       clock: kickside.pim.persist:clock
-      plugins: kickside.pim.extensions:plugins
+      plugins: kickside.pim.plugins:catalog
       maintenance_repo: kickside.pim.persist:maintenance_repo
       component: kickside.component:component
       create: kickside.pim.command:create
-      attachments: kickside.pim.extensions:plugin_attachments
+      attachments: kickside.pim.command:attachments
       threads: kickside.pim.command:threads
       test: wippy.test:test
       fixture: app:fixture
       steps: app:steps
       values: kickside.pim.domain:values
-      checks: kickside.pim.extensions:checks
-      type_functions: kickside.pim.extensions:type_functions
+      checks: kickside.pim.plugins:checks
+      type_functions: kickside.pim.plugins:types
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types
       data_error: kickside.pim.sink:data_error
@@ -2758,7 +2745,7 @@ entries:
       creation_repo: kickside.pim.persist:creation_repo
       create: kickside.pim.command:create
       threads: kickside.pim.command:threads
-      attachments: kickside.pim.extensions:plugin_attachments
+      attachments: kickside.pim.command:attachments
       component: kickside.component:component
 
   - name: incomplete_tool
@@ -2814,14 +2801,14 @@ entries:
       term_repo: kickside.pim.persist:term_repo
       release_repo: kickside.pim.persist:release_repo
       execution_identity: kickside.execution:execution_identity
-      links: kickside.pim.extensions:links
+      links: kickside.pim.plugins:links
       consts: kickside.pim.domain:consts
       jobs: app:model_release_jobs_status
       database: app:model_release_store
       failure: kickside.pim.domain:failure
       release_job_repo: kickside.pim.persist:release_job_repo
       evaluate: kickside.pim.domain:evaluate
-      checks: kickside.pim.extensions:checks
+      checks: kickside.pim.plugins:checks
       snapshot: kickside.pim.domain:snapshot
       values: kickside.pim.domain:values
       types: kickside.pim:types

@@ -306,20 +306,19 @@ entries:
         - kickside.pim.domain:sections
         - kickside.pim.domain:contexts
         - kickside.pim.jobs:budget
-        - kickside.pim.extensions:plugin_attachments
+        - kickside.pim.command:attachments
         - kickside.pim.command:plugin_lifecycle
         - kickside.pim.command:plugin_config
         - kickside.pim.read:assets
         - kickside.pim.read:plugin_state
-        - kickside.pim.extensions:checks
-        - kickside.pim.extensions:plugins
-        - kickside.pim.extensions:seams
-        - kickside.pim.extensions:type_functions
-        - kickside.pim.extensions:scopes
-        - kickside.pim.extensions:links
-        - kickside.pim.extensions:component_target
-        - kickside.pim.extensions:component_resolve
-        - kickside.pim.extensions:component_describe
+        - kickside.pim.plugins:checks
+        - kickside.pim.plugins:catalog
+        - kickside.pim.plugins:types
+        - kickside.pim.plugins:scopes
+        - kickside.pim.plugins:links
+        - kickside.pim.binding:component_target
+        - kickside.pim.binding:component_resolve
+        - kickside.pim.binding:component_describe
         - kickside.pim.read:plugin_feed
         - kickside.pim.types:text
         - kickside.pim.types:rich_text

@@ -13,6 +13,7 @@ local jobs = require("jobs")
 local values = require("values")
 local json = require("json")
 local consts = require("consts")
+local failure = require("failure")
 local logger = require("logger"):named("kickside.pim.command.plugin_lifecycle")
 local schema_commands = require("schema_commands")
 local M = {}
@@ -82,7 +83,8 @@ local function converge(catalog_id: string, id: string, intent: types.PluginInte
             if floor == nil then
                 local boundary, berr = read_threads.prune_boundary(client, catalog_id)
                 if berr then return nil, berr end
-                floor = assert(boundary)
+                if boundary == nil then return nil, failure.corrupt("thread prune boundary is missing", "max_pruned_seq") end
+                floor = boundary
             end
             if intent.seq <= floor then
                 return nil, errors.new({ kind = errors.CONFLICT, retryable = false,

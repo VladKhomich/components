@@ -1,1 +1,1 @@
-../../src/extensions/links.lua
+../../src/plugins/links.lua

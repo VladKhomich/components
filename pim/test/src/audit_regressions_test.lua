@@ -115,7 +115,7 @@ local function define()
             test.is_nil(plans:find("TEMP B-TREE",1,true),plans)
         end)
         test.it("uses only Component public attachment operations",function()
-            local entry=assert(registry.get("kickside.pim.extensions:plugin_attachments"))
+            local entry=assert(registry.get("kickside.pim.command:attachments"))
             for _,id in pairs(entry.data.imports) do
                 test.is_nil(id:find("kickside.component.persist:",1,true),id)
                 test.is_false(id=="kickside.component:component_command")

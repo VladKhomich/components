@@ -59,14 +59,14 @@ entries:
       item_patch: kickside.pim.command:item_patch
       evaluate: kickside.pim.domain:evaluate
       checks: kickside.pim.command:checks
-      check_runner: kickside.pim.extensions:checks
+      check_runner: kickside.pim.plugins:checks
 
   - name: checks
     kind: library.lua
     source: file://checks.lua
     imports:
       writer: kickside.pim.command:writer
-      runner: kickside.pim.extensions:checks
+      runner: kickside.pim.plugins:checks
       consts: kickside.pim.domain:consts
       evaluate: kickside.pim.domain:evaluate
       types: kickside.pim:types
@@ -101,8 +101,8 @@ entries:
       derived_repo: kickside.pim.persist:derived_repo
       document: kickside.pim.domain:document
       references: kickside.pim.domain:references
-      type_functions: kickside.pim.extensions:type_functions
-      links: kickside.pim.extensions:links
+      type_functions: kickside.pim.plugins:types
+      links: kickside.pim.plugins:links
       types: kickside.pim:types
       consts: kickside.pim.domain:consts
       schema: kickside.pim.domain:compile
@@ -142,7 +142,7 @@ entries:
       writer: kickside.pim.command:writer
       catalog_repo: kickside.pim.persist:catalog_repo
       jobs: kickside.core.jobs:jobs
-      plugins: kickside.pim.extensions:plugins
+      plugins: kickside.pim.plugins:catalog
       plugin_config: kickside.pim.command:plugin_config
       schema_plan: kickside.pim.command:schema_plan
       values: kickside.pim.domain:values
@@ -205,15 +205,14 @@ entries:
       derived_repo: kickside.pim.persist:derived_repo
       product_repo: kickside.pim.persist:product_repo
       failure: kickside.pim.domain:failure
-      plugins: kickside.pim.extensions:plugins
+      plugins: kickside.pim.plugins:catalog
       plugin_config: kickside.pim.command:plugin_config
-      attachments: kickside.pim.extensions:plugin_attachments
-      links: kickside.pim.extensions:links
-      scopes: kickside.pim.extensions:scopes
+      attachments: kickside.pim.command:attachments
+      links: kickside.pim.plugins:links
+      scopes: kickside.pim.plugins:scopes
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types
       consts: kickside.pim.domain:consts
-      seams: kickside.pim.extensions:seams
       terms: kickside.pim.command:terms
       schema: kickside.pim.domain:compile
       declaration: kickside.pim.domain:merge
@@ -232,14 +231,14 @@ entries:
       term_repo: kickside.pim.persist:term_repo
       release_repo: kickside.pim.persist:release_repo
       execution_identity: kickside.execution:execution_identity
-      links: kickside.pim.extensions:links
+      links: kickside.pim.plugins:links
       consts: kickside.pim.domain:consts
       jobs: kickside.core.jobs:jobs
       database: kickside.pim.persist:db
       failure: kickside.pim.domain:failure
       release_job_repo: kickside.pim.persist:release_job_repo
       evaluate: kickside.pim.domain:evaluate
-      checks: kickside.pim.extensions:checks
+      checks: kickside.pim.plugins:checks
       snapshot: kickside.pim.domain:snapshot
       values: kickside.pim.domain:values
       types: kickside.pim:types
@@ -362,12 +361,13 @@ entries:
       component: kickside.component:component
       threads: kickside.pim.command:threads
       read_threads: kickside.pim.read:threads
-      plugins: kickside.pim.extensions:plugins
+      plugins: kickside.pim.plugins:catalog
       schema_commands: kickside.pim.command:schema_commands
       consts: kickside.pim.domain:consts
+      failure: kickside.pim.domain:failure
       jobs: kickside.core.jobs:jobs
       values: kickside.pim.domain:values
-      attachments: kickside.pim.extensions:plugin_attachments
+      attachments: kickside.pim.command:attachments
       database: kickside.pim.persist:db
       catalog_repo: kickside.pim.persist:catalog_repo
       types: kickside.pim:types
@@ -378,7 +378,7 @@ entries:
     source: file://plugin_config.lua
     imports:
       defaults: kickside.pim.read:settings
-      plugins: kickside.pim.extensions:plugins
+      plugins: kickside.pim.plugins:catalog
       types: kickside.pim:types
 
   - name: import
@@ -417,4 +417,19 @@ entries:
       error_envelope: kickside.contract:error_envelope
       failure: kickside.pim.domain:failure
       portable: kickside.pim.domain:portable
+      types: kickside.pim:types
+
+  - name: attachments
+    kind: library.lua
+    source: file://attachments.lua
+    modules: [registry, uuid]
+    imports:
+      identity: kickside.pim.domain:identity
+      database: kickside.pim.persist:db
+      values: kickside.pim.domain:values
+      component_types: kickside.component:types
+      registration: kickside.component.binding:child_registration
+      creation_repo: kickside.pim.persist:creation_repo
+      component: kickside.component:component
+      envelope: kickside.component:envelope
       types: kickside.pim:types

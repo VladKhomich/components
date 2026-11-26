@@ -1,1 +1,1 @@
-../../src/extensions/scopes.lua
+../../src/plugins/scopes.lua

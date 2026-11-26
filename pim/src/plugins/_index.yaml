@@ -1,0 +1,56 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: "1.0"
+namespace: kickside.pim.plugins
+
+entries:
+  - name: catalog
+    kind: library.lua
+    meta:
+      comment: PIM plugins - manifests, app-level values, effective config per catalog and the schema a plugin contributes.
+    source: file://catalog.lua
+    modules: [registry, contract, security, hash]
+    imports:
+      plugin_schema: kickside.contract:plugin_schema
+      failure: kickside.pim.domain:failure
+      shape: kickside.pim.domain:shape
+      values: kickside.pim.domain:values
+      types: kickside.pim:types
+
+  - name: checks
+    kind: library.lua
+    meta:
+      comment: Runs family check functions through funcs.
+    source: file://checks.lua
+    modules: [funcs, time, channel]
+    imports:
+      shape: kickside.pim.domain:shape
+      types: kickside.pim:types
+
+  - name: types
+    kind: library.lua
+    meta:
+      comment: Runs a type's normalize and validate functions, batched per attribute, and checks their answers.
+    source: file://types.lua
+    modules: [funcs]
+    imports:
+      shape: kickside.pim.domain:shape
+      types: kickside.pim:types
+
+  - name: scopes
+    kind: library.lua
+    meta:
+      comment: Scope declarations - plugin tables products may be filtered by, checked from their registry entries and admitted per reader.
+    source: file://scopes.lua
+    modules: [registry]
+    imports:
+      failure: kickside.pim.domain:failure
+      types: kickside.pim:types
+
+  - name: links
+    kind: library.lua
+    meta:
+      comment: Link targets - bound link kinds, which ids exist for the caller, and their labels for release snapshots.
+    source: file://links.lua
+    modules: [contract, registry, security]
+    imports:
+      types: kickside.pim:types

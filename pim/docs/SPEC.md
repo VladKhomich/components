@@ -36,7 +36,7 @@ Namespaces (one concern each):
   receipt, creation, asset and rebuild repositories, item index, projection, materializer) · `.migrations` ·
   `.command` (create, items, item_state, item_patch, writer, proposals, releases) ·
   `.read` (access, locate, reader, feeds, releases) · `.service` · `.api` · `.jobs`
-  (rebuild) · `.retention` · `.types` · `.extensions` (checks) · `.settings` ·
+  (rebuild) · `.retention` · `.types` · `.plugins` (checks) · `.settings` ·
   `.security` · `.portability`. Sink, source and ports live in `kickside/pim`
   until the `kickside/pim-flow` split (17).
 - `kickside/pim-ui`: `kickside.pim.ui` (definition, static, views, nav item)
@@ -507,7 +507,7 @@ a list, and the options listing):
   attachment_id?: string, config?: object,          -- the validated effective configuration
   requires: [..], tools: [..],
   lifecycle: { state: "pending" | "ready" | "failed", error?: { kind, code, message, field?, projection?, start_seq?, max_pruned_seq? } },
-  projections: { <kind>: { cursor_id, last_seq, status, parked, bootstrapping, error? } },
+  projections: { <kind>: { last_seq, status, parked, bootstrapping, error? } },
   problem?: { code, message, field? },
   references?: { fields, scopes, checks, plugins, shell_bindings } }
 ```
@@ -783,7 +783,7 @@ failures stay pending and reach Jobs as native errors; deterministic plugin
 failures isolate. Removal uses stored attachment and projection identities without
 requiring a loadable manifest. A bounded plugin scan reconciles ready registrations
 every five minutes; revision changes append a host rebuild fact through the exact
-producer policy on `plugin_batch`. Read-only entries hold no producer capability.
+producer policy on `plugins_batch`. Read-only entries hold no producer capability.
 An unchanged lifecycle pass does not rewrite attachment owner/configuration,
 catalog plugin state or the plugin scan position; an actual change still converges
 through the same owner operations.
@@ -880,11 +880,10 @@ worker; producer metadata alone does not attach a policy to that frame.
 
 
 Each worker is a `function.lua` with `meta.type: projection.worker`,
-`method: run`, and no configured security frame. Core validates its `func://`
-reference and worker binding before the host registers the cursor. A missing
-worker, a wrong worker type or a malformed projection declaration is
-`INVALID / plugin_projection_invalid` and becomes the plugin's structured
-`problem`; native registry and dependency failures retain their kind and code.
+`method: run`, and no configured security frame. PIM validates the projection declaration shape and reports malformed declarations
+as `INVALID / plugin_projection_invalid`. Threads validates the worker binding
+during registration. A refused worker leaves the plugin lifecycle `failed`
+with the Threads error.
 
 The host uses a projection key scoped to the plugin; Core stores the catalog
 execution identity on the cursor and wakes it after committed appends. The

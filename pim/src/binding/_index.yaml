@@ -490,6 +490,31 @@ entries:
       assets: kickside.pim.read:assets
       types: kickside.pim:types
 
+  - name: component_target
+    kind: contract.binding
+    meta: { kind: component, title: Component }
+    contracts:
+      - contract: kickside.pim:link_target
+        methods:
+          resolve: kickside.pim.binding:component_resolve
+          describe: kickside.pim.binding:component_describe
+
+  - name: component_resolve
+    kind: function.lua
+    source: file://link_targets.lua
+    method: component_resolve
+    imports:
+      component: kickside.component:component
+      types: kickside.pim:types
+
+  - name: component_describe
+    kind: function.lua
+    source: file://link_targets.lua
+    method: component_describe
+    imports:
+      component: kickside.component:component
+      types: kickside.pim:types
+
   - name: export
     kind: function.lua
     meta:

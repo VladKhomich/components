@@ -30,7 +30,7 @@ local function current(pair: types.ProjectionCursor, projection: types.PluginPro
         bootstrapping = token.bootstrapping
     end
     local cursor = pair.cursor
-    return { cursor_id = cursor.id, last_seq = cursor.last_seq, status = cursor.status, parked = cursor.status == "invalid" or cursor.status == "paused",
+    return { last_seq = cursor.last_seq, status = cursor.status, parked = cursor.status == "invalid" or cursor.status == "paused",
         bootstrapping = bootstrapping, error = cursor.last_error }, nil
 end
 

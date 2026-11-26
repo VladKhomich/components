@@ -133,7 +133,7 @@ type PluginLifecycleError = {
 type PluginLifecycle = { state: string, error: PluginLifecycleError? }
 type PluginIntent = { removing: {string}?, projection_after: string?, active: boolean, generation: integer, seq: integer, attachment_id: string?, config: JsonObject, lifecycle: PluginLifecycle }
 type PluginProjection = { kind: string, worker_ref: string, input: string, revision: integer, events: { string } }
-type PluginProjectionState = { cursor_id: string, last_seq: integer, status: string, parked: boolean, bootstrapping: boolean, error: string? }
+type PluginProjectionState = { last_seq: integer, status: string, parked: boolean, bootstrapping: boolean, error: string? }
 -- What a provider resolves against: the catalog, the plugin's effective config
 -- and the copy the catalog holds.
 type ResolveContext = { catalog_id: string, config: JsonObject, current: PluginSchema? }

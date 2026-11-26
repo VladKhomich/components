@@ -12,9 +12,9 @@
 -- declare, and every catalog's schema stays its own data. Manifests and app
 -- values are read here only.
 local contract = require("contract")
+local hash = require("hash")
 local plugin_schema = require("plugin_schema")
 local registry = require("registry")
-local worker = require("worker")
 local security = require("security")
 local failure = require("failure")
 local shape = require("shape")
@@ -26,6 +26,9 @@ local M = {}
 M.TYPE = "kickside.pim.plugin"
 M.PROVIDER = "kickside.pim:schema_provider"
 M.INTERFACE_VERSION = 1
+
+local TYPE_ENTRY = "kickside.pim.type"
+local CHECK_ENTRY = "kickside.pim.check"
 
 local function invalid_projection(plugin: string, message: string): error
     return errors.new({ kind = errors.INVALID, retryable = false, message = message, details = { code = "plugin_projection_invalid", plugin = plugin, field = "projections" } })
@@ -56,21 +59,6 @@ local function projection_declarations(plugin: string, raw: unknown): ({ types.P
         local ref = p.worker_ref
         local id = type(ref) == "string" and (ref :: string):match("^func://(.+)$") or nil
         if not id then return nil, invalid_projection(plugin, "plugin workers require a func:// reference") end
-        local entry, err = registry.get(id)
-        if err and err:kind() ~= errors.NOT_FOUND then return nil, errors.wrap(err, "plugin worker lookup") end
-        if not entry then return nil, invalid_projection(plugin, "plugin projection worker is missing") end
-        if not entry.meta or entry.meta.type ~= "projection.worker" then
-            return nil, invalid_projection(plugin, "plugin worker must declare projection.worker")
-        end
-        local declaration = entry :: {meta: {private: boolean?}?, security: types.JsonObject?, data: {security: types.JsonObject?}?}
-        local configured = declaration.security or (declaration.data and declaration.data.security)
-        if (declaration.meta and declaration.meta.private) or (configured and next(configured) ~= nil) then
-            return nil, invalid_projection(plugin, "plugin projection worker declares a private security frame")
-        end
-        local binding, perr = worker.parse(ref :: string, true)
-        if perr or not binding then return nil, perr end
-        local _, verr = worker.validate(binding, false)
-        if verr then return nil, errors.wrap(verr, "plugin projection worker") end
         if p.input == "state" and p.events ~= nil then return nil, invalid_projection(plugin, "state input declares no event filter") end
         if p.input == "events" and type(p.events) ~= "table" then return nil, invalid_projection(plugin, "projection events must be a list") end
         local events: { string } = {}
@@ -451,6 +439,77 @@ end
 function M.resolve_schema(p: types.Plugin, ctx: types.ResolveContext): (types.PluginSchema?, error?)
     return plugin_schema.resolve(p.id, p.schema, M.PROVIDER,
         { catalog_id = ctx.catalog_id, plugin = p.id, config = ctx.config, current = ctx.current }, values.canonical)
+end
+
+-- load_type reads and checks the type entry id.
+function M.load_type(id: string): (types.TypeMeta?, error?)
+    local entry, err = registry.get(id)
+    if err and err:kind() ~= errors.NOT_FOUND then return nil, errors.wrap(err, "type lookup " .. id) end
+    if not entry then return nil, failure.invalid("unknown type " .. id, { code = "unknown_type", entry = id }) end
+    local meta = entry.meta
+    if type(meta) ~= "table" then return nil, failure.invalid(id .. " is not an attribute type") end
+    local m = meta :: { [string]: unknown }
+    if m.type ~= TYPE_ENTRY or type(m.form) ~= "string" then return nil, failure.invalid(id .. " is not an attribute type") end
+    local indexes: { string }? = nil
+    if type(m.indexes) == "table" then
+        local list: { string } = {}
+        for _, k in ipairs(m.indexes :: { unknown }) do
+            if type(k) == "string" then list[#list + 1] = k end
+        end
+        indexes = list
+    end
+    local config_schema: types.JsonObject? = nil
+    if m.config_schema ~= nil then
+        if type(m.config_schema) ~= "table" or (m.config_schema :: { [string]: unknown }).type ~= "object" then
+            return nil, failure.invalid(id .. " config_schema must describe an object")
+        end
+        config_schema = m.config_schema :: types.JsonObject
+    end
+    local functions: types.TypeFunctions? = nil
+    if m.functions ~= nil then
+        if type(m.functions) ~= "table" then return nil, failure.invalid(id .. " functions must name normalize and validate entries") end
+        local f = m.functions :: { [string]: unknown }
+        for _, name in ipairs({ "normalize", "validate" }) do
+            if f[name] ~= nil and (type(f[name]) ~= "string" or f[name] == "") then return nil, failure.invalid(id .. " functions." .. name .. " must be a function id") end
+        end
+        functions = { normalize = f.normalize :: string?, validate = f.validate :: string? }
+    end
+    return { type = TYPE_ENTRY, form = m.form :: string, indexes = indexes, target = type(m.target) == "string" and m.target :: string or nil,
+        config_schema = config_schema, functions = functions }, nil
+end
+
+-- find_types lists every declared attribute type the caller may read, with
+-- the title its entry carries, in id order. A declaration the engine refuses
+-- is listed with its problem, so a broken module shows instead of vanishing.
+function M.find_types(): ({ types.TypeOption }?, error?)
+    local entries, err = registry.find({ [".kind"] = "registry.entry", ["meta.type"] = TYPE_ENTRY })
+    if err then return nil, errors.wrap(err, "type lookup failed") end
+    local out: { types.TypeOption } = {}
+    for _, e in ipairs(entries or {}) do
+        local id = tostring(e.id)
+        local raw = type(e.meta) == "table" and e.meta :: { [string]: unknown } or {}
+        local title = type(raw.title) == "string" and raw.title :: string or nil
+        local meta, lerr = M.load_type(id)
+        if lerr and lerr:kind() ~= errors.INVALID then return nil, lerr end
+        if lerr or not meta then
+            out[#out + 1] = { id = id, title = title, form = "", indexes = {}, problem = tostring(lerr) }
+        else
+            out[#out + 1] = { id = id, title = title, form = meta.form, indexes = meta.indexes or { "none" }, target = meta.target, config_schema = meta.config_schema }
+        end
+    end
+    table.sort(out, function(a: types.TypeOption, b: types.TypeOption): boolean return a.id < b.id end)
+    return out, nil
+end
+
+-- check_digest identifies the executable registry entry adopted by a schema.
+function M.check_digest(id: string): (string?, error?)
+    local entry, err = registry.get(id)
+    if err then
+        if err:kind() == errors.NOT_FOUND then return nil, nil end
+        return nil, errors.wrap(err, "check lookup " .. id)
+    end
+    if not entry or type(entry.meta) ~= "table" or (entry.meta :: { [string]: unknown }).type ~= CHECK_ENTRY then return nil, nil end
+    return hash.sha256(values.canonical({ kind = entry.kind, data = entry.data }))
 end
 
 return M
