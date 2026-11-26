@@ -34,6 +34,12 @@ local function run(input: Map): (unknown, error?)
     if op == "catch_up_projection" then
         return open("kickside.core:threads"):catch_up_projection(request)
     end
+    if op == "ensure_thread" then
+        return open("kickside.core:threads"):ensure_thread(request)
+    end
+    if op == "find_event_by_external" then
+        return open("kickside.core:threads"):find_event_by_external(request)
+    end
     if op == "grant" then
         return assert(component.get_service()):grant_subtree({
             root_component_id = id,

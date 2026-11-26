@@ -238,14 +238,24 @@ local function define()
             local writer = scoped.member()
             assert(board.call("grant", { subject_id = writer.id, mask = 3 }))
             assert(admin.call("grant", { subject_id = writer.id, mask = 3 }, attachment))
+            local prepared, prepare_err = admin.call("ensure_thread", {
+                component_id = attachment, impl_id = "kickside.work.time:attachment",
+            })
+            assert(prepared, steps.detail(prepare_err))
             local item = steps.create(board, "task")
             run(writer, "create", request(board, item, "writer-catch-up", 15))
             local args = { thread_id = attachment, kind = "kickside.work.time:worklogs" }
             local owner, owner_err = admin.call("catch_up_projection", args)
             assert(owner, steps.detail(owner_err))
             test.eq(owner.done, true)
+            local receipt = { thread_id = attachment, event_type = "kickside.work.time.events:worklog.created",
+                external_source = "kickside.work.time", external_id = "create/" .. writer.id .. "/first-create" }
+            local absent, absent_err = admin.call("find_event_by_external", receipt)
+            assert(absent, steps.detail(absent_err))
+            test.is_nil(absent.event)
+            local lookup, lookup_err = writer.call("find_event_by_external", receipt)
             local caught, err = writer.call("catch_up_projection", args)
-            assert(caught, steps.detail(err))
+            assert(caught and lookup, "projection catch-up " .. steps.detail(err) .. ", receipt " .. steps.detail(lookup_err))
             test.eq(caught.done, true)
         end)
 
