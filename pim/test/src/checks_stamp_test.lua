@@ -7,6 +7,7 @@ local catalog_fold = require("catalog_fold")
 local database = require("database")
 local types = require("types")
 local time = require("time")
+local json = require("json")
 
 local CHECK = "app:weight_check"
 local LEAF = "RDG-moss-40"
@@ -33,7 +34,7 @@ local function checked(h: fixture.Handle, id: string, after: integer): unknown
     repeat
         local page = assert(h.call("events", { after = after }))
         for _, event in ipairs(page.events) do
-            if event.type == CHECKED and event.body.product_id == id then return event.body end
+            if event.type == CHECKED and (type(event.body) == "string" and json.decode(event.body) or event.body).product_id == id then return event.body end
         end
         time.after("50ms"):receive()
     until time.now():unix_nano() >= until_at
@@ -50,7 +51,7 @@ local function define()
             local events = fixture.events(h)
             local last = events[#events]
             test.eq(last.type, CHANGED)
-            local stamp = assert(last.body.checks, "product.changed carries its interactive findings") :: Stamp
+            local stamp = assert((last.body :: types.JsonObject).checks, "product.changed carries its interactive findings") :: Stamp
             test.eq(stamp.generation, catalog_fixture.catalog(h).generation)
             test.eq(stamp.findings[CHECK][1].code, "too_heavy")
         end)

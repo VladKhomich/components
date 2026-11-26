@@ -2164,7 +2164,7 @@ entries:
     meta: { type: test, suite: kickside_pim, timeout: 120s }
     source: file://checks_stamp_test.lua
     method: run
-    modules: [time]
+    modules: [time, json]
     imports:
       test: wippy.test:test
       fixture: app:fixture
@@ -2174,11 +2174,21 @@ entries:
       database: kickside.pim.persist:db
       types: kickside.pim:types
 
+  - name: checks_replay_probe
+    kind: function.lua
+    meta: { type: kickside.pim.check }
+    source: file://actor_check.lua
+    method: run
+    modules: [security]
+    imports:
+      types: kickside.pim:types
+
   - name: fold_replay_test
     kind: function.lua
     meta: { type: test, suite: kickside_pim, timeout: 600s, comment: "Catalog lifecycle, projection counters and replay, portability and read views." }
     source: file://fold_replay_test.lua
     method: run
+    modules: [registry]
     imports:
       product_repo: kickside.pim.persist:product_repo
       resolve: kickside.pim.domain:resolve

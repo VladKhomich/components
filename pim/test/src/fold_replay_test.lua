@@ -8,6 +8,7 @@ local catalog_repo = require("catalog_repo")
 local product_repo = require("product_repo")
 local catalog_fold = require("catalog_fold")
 local types = require("types")
+local registry = require("registry")
 
 local catalog_fixture = require("catalog_fixture")
 local catalog = catalog_fixture.catalog
@@ -16,6 +17,48 @@ local count_rows = catalog_fixture.count_rows
 
 local function define()
     test.describe("fold replay", function()
+        test.it("replays identical product and readiness rows with the catalog's check uninstalled", function()
+            local h = fixture.catalog({ bare = true })
+            local check = "app:checks_replay_probe"
+            assert(h.call("apply_schema", { declaration = { families = { { code = "tested",
+                requirements = { { id = "web" } }, checks = { { check = check } } } } } }))
+            test.eq(steps.one(h, { product = { sku = "TESTED" }, create = { family = "tested" } }).outcome, "created")
+            local events = fixture.events(h)
+            local seq = assert(math.tointeger(tonumber(events[#events].seq)))
+            local live = catalog(h)
+            local db = assert(database.open())
+            local tx = assert(db:begin())
+            local replay_id = h.id .. "-checks-replay"
+            local _, loaded_err = catalog_fold.fold(tx, db:type(), replay_id, events, seq, 100, 90)
+            assert(not loaded_err, tostring(loaded_err))
+            assert(tx:rollback())
+            tx = assert(db:begin())
+            local installed = assert(registry.get(check))
+            local remove = assert(registry.snapshot()):changes()
+            remove:delete(check)
+            assert(not select(2, remove:apply()))
+            local _, replay_err = catalog_fold.fold(tx, db:type(), replay_id, events, seq, 100, 90)
+            local restore = assert(registry.snapshot()):changes()
+            restore:create({ id = check, kind = installed.kind, meta = installed.meta, data = installed.data })
+            assert(not select(2, restore:apply()))
+            assert(not replay_err, tostring(replay_err))
+            local replayed = assert(catalog_repo.get(tx, replay_id))
+            local left = assert(tx:query("SELECT * FROM " .. live.item_table .. "_item", {}))
+            local right = assert(tx:query("SELECT * FROM " .. replayed.item_table .. "_item", {}))
+            local left_products = assert(tx:query("SELECT * FROM kickside_pim_product WHERE catalog_id = $1", { h.id }))
+            local right_products = assert(tx:query("SELECT * FROM kickside_pim_product WHERE catalog_id = $1", { replay_id }))
+            assert(tx:rollback())
+            assert(db:release())
+            test.eq(#left, 1)
+            test.eq(#right, 1)
+            test.eq(#left_products, 1)
+            test.eq(#right_products, 1)
+            for key, value in pairs(left[1]) do test.eq(right[1][key], value, key) end
+            for key, value in pairs(left_products[1]) do
+                if key ~= "catalog_id" then test.eq(right_products[1][key], value, key) end
+            end
+        end)
+
         test.it("folds plugin configuration from the event body once", function()
             local h = fixture.catalog()
             local db = assert(database.open())
