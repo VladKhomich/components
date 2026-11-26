@@ -22,6 +22,7 @@ local exclusions = {
     ["kickside.pim:attribute_type.normalize"] = "Catalog writes refine values through the plugin's type binding.",
     ["kickside.pim:attribute_type.validate"] = "Catalog writes validate values through the plugin's type binding.",
     ["kickside.pim:family_check.run"] = "Family checks run inside catalog commands, readiness and release.",
+    ["kickside.pim:scope.match"] = "PIMQuery resolves scope candidates through this host contract.",
     ["kickside.pim:link_target.resolve"] = "Provider seam resolves link targets.",
     ["kickside.pim:link_target.describe"] = "Provider seam describes link targets.",
     ["kickside.pim.inventory:inventory.attach"] = "Administration owns attachment setup.",
