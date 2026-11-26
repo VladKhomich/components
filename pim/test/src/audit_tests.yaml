@@ -42,7 +42,7 @@ entries:
   - name: attachment_audit_probe
     kind: library.lua
     source: file://attachment_audit_probe.lua
-    modules: [registry, uuid]
+    modules: [contract, uuid]
     imports:
       identity: kickside.pim.domain:identity
       registration: kickside.component.binding:child_registration
@@ -273,7 +273,7 @@ entries:
   - name: r3_attachments
     kind: library.lua
     source: file://r3_attachments.lua
-    modules: [registry, uuid]
+    modules: [contract, uuid]
     imports:
       identity: kickside.pim.domain:identity
       registration: app:r3_creation_store
