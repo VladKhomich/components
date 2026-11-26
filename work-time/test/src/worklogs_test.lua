@@ -109,6 +109,28 @@ end
 
 local function define()
     test.describe("Work Time worklog transactions", function()
+        test.it("records one durable worklog fact for each successful mutation", function()
+            local admin, board, attachment = setup()
+            local item = steps.create(board, "task")
+            local input = request(board, item, "durable", 20)
+            local created = run(admin, "create", input)
+            test.eq(run(admin, "create", input).id, created.id)
+            run(admin, "edit", { board_id = board.id, id = created.id, expected_version = 1, minutes = 25 })
+            run(admin, "delete", { board_id = board.id, id = created.id, expected_version = 2 })
+            local events = query([[SELECT type, subject, body FROM kickside_event WHERE thread_id = $1
+                AND type IN ('kickside.work.time.events:worklog.created', 'kickside.work.time.events:worklog.edited',
+                    'kickside.work.time.events:worklog.deleted') ORDER BY seq]], { attachment })
+            test.eq(#events, 3)
+            for i, kind in ipairs({ "created", "edited", "deleted" }) do
+                local event = events[i]
+                test.eq(event.type, "kickside.work.time.events:worklog." .. kind)
+                test.eq(event.subject, "worklog/" .. created.id)
+                test.eq(assert(json.decode(event.body)).entry_id, created.id)
+            end
+            test.eq(#daily(attachment), 0)
+            test.eq(tonumber(totals(attachment)[1].minutes), 0)
+        end)
+
         test.it("commits rounded direct and daily totals with redacted facts and a stable creation receipt", function()
             local admin, board, attachment = setup(30)
             local item = steps.create(board, "task", { title = "Crossing", [ORIGINAL] = 20 })
