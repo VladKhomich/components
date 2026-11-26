@@ -170,7 +170,7 @@ function M.apply(tx: persist_types.Executor, catalog: types.Catalog, event: type
     fold.count(batch, p, state_before, p.state)
     if p.is_item == 1 then
         M.mark(batch, p.product_id)
-    elseif #(body.patch or {}) > 0 or body.status or event.type == EV.PRODUCT_MOVED then
+    elseif #(body.patch or {}) > 0 or event.type == EV.PRODUCT_MOVED then
         _, err = product_repo.touch_descendants(tx, catalog_id, p, seq)
         if err then return err end
         batch.prefetched = {}
