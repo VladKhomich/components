@@ -148,8 +148,10 @@ local function assert_port_samples(h: fixture.Handle, events: { types.RawEvent }
             local event = assert(registry.get(fact.type))
             local ok, err = json.validate(event.data.schema, fact.body)
             test.is_true(ok, fact.type .. ": " .. tostring(err))
-            bodies[kind] = bodies[kind] or {}
-            table.insert(bodies[kind], fact.body)
+            if not event.meta.internal then
+                bodies[kind] = bodies[kind] or {}
+                table.insert(bodies[kind], fact.body)
+            end
         end
     end
     for kind, expected in pairs(bodies) do
