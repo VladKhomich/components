@@ -15,6 +15,7 @@ entries:
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types
       consts: kickside.pim.domain:consts
+      failure: kickside.pim.domain:failure
       values: kickside.pim.domain:values
       component: app:lifecycle_audit_component
       threads: app:lifecycle_audit_threads
