@@ -126,7 +126,8 @@ local function define()
             end
             assert(db:release())
             test.eq(#indexes, 1)
-            test.not_nil((indexes[1].definition :: string):lower():find(sqlite and "using fts5" or "using gist", 1, true))
+            local method = sqlite and "using fts5" or "using gist"
+            test.is_true((indexes[1].definition :: string):lower():find(method, 1, true) ~= nil)
             test.eq(#migrations, 1)
             test.eq(migrations[1].id, "kickside.work.search.migrations:01_search")
         end)
