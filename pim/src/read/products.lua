@@ -1,31 +1,19 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
-local failure=require("failure")
--- Reads (spec 7): one product with its resolved view, and item queries over the
--- generated item table. Every answer reports as_of, the folded catalog seq.
-local release_repo = require("release_repo")
-local consts = require("consts")
-local base64 = require("base64")
-local json = require("json")
-local database = require("database")
-local codec = require("codec")
-local catalog_repo = require("catalog_repo")
-local product_repo = require("product_repo")
-local term_repo = require("term_repo")
-local derived_repo = require("derived_repo")
-local index_query = require("index_query")
-local proposal_repo = require("proposal_repo")
 local access = require("access")
-local defaults = require("defaults")
-local scopes = require("scopes")
-local seams = require("seams")
-local links = require("links")
-local schema = require("schema")
-local resolve = require("resolve")
+local base64 = require("base64")
+local codec = require("codec")
+local consts = require("consts")
+local failure = require("failure")
+local index_query = require("index_query")
+local json = require("json")
 local layout = require("layout")
-local history = require("history")
-local plugin_reads = require("plugin_reads")
-local types = require("types")
 local persist_types = require("persist_types")
+local product_repo = require("product_repo")
+local release_repo = require("release_repo")
+local resolve = require("resolve")
+local schema = require("schema")
+local scopes = require("scopes")
+local types = require("types")
 
 local M = {}
 
@@ -296,231 +284,6 @@ function M.query(catalog_id: string, request: types.QueryRequest?): (types.Query
     end, q.min_seq)
 end
 
--- get_schema(catalog_id) returns the active declaration and the compiled model's
--- public parts: attributes, families, channels, dimensions and layout.
-M.plugin_context = plugin_reads.context
-
-function M.get_schema(catalog_id: string, request: types.GetSchemaRequest?): (types.SchemaView?, error?)
-    local caller, access_err = access.reader(catalog_id)
-    if access_err or not caller then return nil, access_err end
-    local wanted = request and request.generation
-    local captured: {[string]:types.PluginIntent}={}
-    local compiled: types.Compiled? = nil
-    local view: types.SchemaView?, verr: error? = with_snapshot(caller, function(tx: persist_types.Executor, catalog: types.Catalog,
-        _dialect: string): (types.SchemaView?, error?)
-        local g, err = catalog_repo.generation(tx, catalog_id, wanted or catalog.generation)
-        if err then return nil, err end
-        if not g then return nil, errors.new({ kind = errors.NOT_FOUND, message = "schema generation not found", details = { code = "schema_generation_not_found" } }) end
-        local declaration = g.declaration
-        local c = g.compiled
-        local attributes: { [string]: types.AttributeView } = {}
-        for code, a in pairs(c.attributes) do
-            attributes[code] = { id = a.id, type = a.type, form = a.form, scope = a.scope, cardinality = a.cardinality, index = a.index,
-                index_contexts = a.index_contexts, unique = a.unique, vocabulary = a.vocabulary, default = a.default,
-                plugin = c.aspects[a.aspect].plugin, config = a.config, width = schema.width_of(a) }
-        end
-        captured=catalog.plugin_state
-        compiled=c
-        return { access = { read = caller.allows("read"), write = caller.allows("write"), admin = caller.allows("admin") },
-            schema_generation = wanted or catalog.generation, declaration = declaration, attributes = attributes,
-            families = c.families, channels = c.channels or {},
-            dimensions = c.dimensions, vocabularies = c.vocabularies, sources = c.sources, scopes = c.scopes or {}, plugins = {} }, nil
-    end)
-    if verr or not view or not compiled then return nil,verr end
-    local views,perr=plugin_reads.list(catalog_id,captured,compiled)
-    if perr or not views then return nil,perr end
-    view.plugins=views
-    return view, nil
-end
-
--- policy_defaults requires independent catalog READ and ADMIN before Settings.
-function M.policy_defaults(catalog_id: string): (types.Policy?, error?)
-    local caller, err = access.reader(catalog_id)
-    if err or not caller then return nil, err end
-    if not caller.allows("admin") then
-        return nil, errors.new({ kind = errors.PERMISSION_DENIED, message = "catalog administration is required",
-            details = { code = "catalog_access_denied" } })
-    end
-    local exists, cerr = database.with_db(function(db: persist_types.Executor): (boolean?, error?)
-        return catalog_repo.exists(db, catalog_id)
-    end)
-    if cerr then return nil, cerr end
-    if not exists then return nil, failure.catalog_not_initialized() end
-    return defaults.deployment()
-end
--- schema_options answers what a catalog's schema may name from the registry:
--- attribute types, product scopes, plugins and bound link kinds. It needs READ
--- on the catalog; each listing shows only entries the caller may read.
-function M.schema_options(catalog_id: string, _request: types.SchemaOptionsRequest?): (types.SchemaOptions?, error?)
-    local _, access_err = access.reader(catalog_id)
-    if access_err then return nil, access_err end
-    local types_list, terr = seams.find_types()
-    if terr or not types_list then return nil, terr end
-    local scope_list, serr = scopes.find()
-    if serr or not scope_list then return nil, serr end
-    local db, derr = database.open()
-    if derr or not db then return nil, derr end
-    local catalog, cerr = catalog_repo.get(db, catalog_id)
-    cerr = database.release(db, cerr)
-    if cerr then return nil, cerr end
-    if not catalog then return nil, failure.catalog_not_initialized() end
-    local plugin_list, perr = plugin_reads.list(catalog_id, catalog.plugin_state, catalog.compiled)
-    if perr or not plugin_list then return nil, perr end
-    local kinds, kerr = links.kinds()
-    if kerr or not kinds then return nil, kerr end
-    local link_kinds: { types.LinkKindOption } = {}
-    for _, t in pairs(kinds) do link_kinds[#link_kinds + 1] = { kind = t.kind, binding = t.binding, title = t.title } end
-    table.sort(link_kinds, function(a: types.LinkKindOption, b: types.LinkKindOption): boolean return a.kind < b.kind end)
-    return { types = types_list, scopes = scope_list, plugins = plugin_list, link_kinds = link_kinds }, nil
-end
-
--- list_terms(catalog_id, { vocabulary, parent?, retired?, limit?, after? }) pages a
--- vocabulary's terms by code; next is the cursor of the following page.
-function M.list_terms(catalog_id: string, request: types.ListTermsRequest): (types.ListTermsResult?, error?)
-    local caller, access_err = access.reader(catalog_id)
-    if access_err or not caller then return nil, access_err end
-    local limit = request.limit or consts.LIMITS.page
-    if limit < 1 or limit > consts.LIMITS.page then return nil, invalid("limit must be 1.." .. consts.LIMITS.page) end
-    return with_snapshot(caller, function(tx: persist_types.Executor, catalog: types.Catalog, _dialect: string): (types.ListTermsResult?, error?)
-        if not catalog.compiled.vocabularies[request.vocabulary] then return nil, invalid("unknown vocabulary " .. tostring(request.vocabulary)) end
-        local rows, err = term_repo.page(tx, catalog_id, request.vocabulary, { parent = request.parent, retired = request.retired, after = request.after }, limit + 1)
-        if err or not rows then return nil, err end
-        local terms: { types.TermView } = {}
-        for i = 1, math.min(#rows, limit) do
-            local t = rows[i]
-            terms[i] = { code = t.code, labels = t.labels, parent = t.parent, retired = t.retired == 1 }
-        end
-        local next_cursor: string? = nil
-        if #rows > limit then next_cursor = terms[limit].code end
-        return { terms = terms, next = next_cursor }, nil
-    end)
-end
-
--- history(catalog_id, { product?, before?, limit?, min_seq? }) pages the change
--- history newest first (spec 5.6). `before` is the `next` cursor of the previous
--- page; history outlives event retention because it reads the change rows.
-function M.history(catalog_id: string, request: types.HistoryRequest?): (types.HistoryResult?, error?)
-    local caller, access_err = access.reader(catalog_id)
-    if access_err or not caller then return nil, access_err end
-    local q: types.HistoryRequest = request or {}
-    local limit = q.limit or consts.LIMITS.page_default
-    if limit < 1 or limit > consts.LIMITS.page then return nil, invalid("limit must be 1.." .. consts.LIMITS.page) end
-    if q.before ~= nil then
-        local seq, n = history.cursor(tostring(q.before))
-        if not seq or not n then return nil, invalid("before must be a history cursor") end
-    end
-    return with_snapshot(caller, function(tx: persist_types.Executor, catalog: types.Catalog, _dialect: string): (types.HistoryResult?, error?)
-        local subject: string? = nil
-        local product_id: string? = nil
-        local skus: { [string]: string | false } = {}
-        local function product_not_found(): error
-            return errors.new({ kind = errors.NOT_FOUND, message = "product not found", details = { code = "product_not_found" } })
-        end
-        if q.product then
-            local ref: types.ProductRef = q.product :: types.ProductRef
-            if type(ref.id) == "string" then
-                product_id = ref.id
-            elseif type(ref.sku) == "string" then
-                local p, perr = product_repo.by_sku(tx, catalog_id, ref.sku)
-                if perr then return nil, perr end
-                if not p then return nil, product_not_found() end
-                product_id = p.product_id
-                skus[product_id] = p.sku
-            else
-                return nil, product_not_found()
-            end
-            subject = "p:" .. product_id
-        end
-        local page, err = history.page(tx, catalog_id, { subject = subject, before = q.before, limit = limit })
-        if err or not page then return nil, err end
-        local rows = page.rows
-        if product_id and subject and #rows == 0 and skus[product_id] == nil then
-            local p, perr = product_repo.get(tx, catalog_id, product_id)
-            if perr then return nil, perr end
-            if not p then
-                local retained, herr = history.has_subject(tx, catalog_id, subject)
-                if herr then return nil, herr end
-                if not retained then return nil, product_not_found() end
-            end
-        end
-        local by_id = catalog.compiled.by_id or {}
-        local entries: { types.HistoryEntry } = {}
-        for _, r in ipairs(rows) do
-            local attr = r.attribute_id and by_id[r.attribute_id :: integer] or nil
-            local sku: string? = nil
-            if r.subject:sub(1, 2) == "p:" then
-                local product_id = r.subject:sub(3)
-                if skus[product_id] == nil then
-                    local p, perr = product_repo.get(tx, catalog_id, product_id :: string)
-                    if perr then return nil, perr end
-                    skus[product_id] = p and p.sku or false
-                end
-                local cached = skus[product_id]
-                if type(cached) == "string" then sku = cached end
-            end
-            entries[#entries + 1] = { seq = r.seq, n = r.n, subject = r.subject, sku = sku, kind = r.kind, attribute_id = r.attribute_id,
-                attribute = attr and attr.code or nil, ctx = r.ctx, before = r.before, after = r.after, actor = r.actor,
-                source = r.source, origin = r.origin, at = r.at }
-        end
-        return { entries = entries, next = page.next_cursor }, nil
-    end, q.min_seq)
-end
-
--- proposals(catalog_id, { status?, limit? }) lists proposals for review.
-function M.proposals(catalog_id: string, request: types.ProposalsRequest?): (types.ProposalsResult?, error?)
-    local caller, access_err = access.reader(catalog_id)
-    if access_err or not caller then return nil, access_err end
-    local q: types.ProposalsRequest = request or {}
-    local limit = q.limit or consts.LIMITS.page_default
-    if limit < 1 or limit > consts.LIMITS.page then return nil, invalid("limit must be 1.." .. consts.LIMITS.page) end
-    local db, err = database.open()
-    if not db then return nil, err end
-    local list, lerr = proposal_repo.list(db, catalog_id, q.status, limit + 1, q.after)
-    lerr = database.release(db, lerr)
-    if lerr then return nil, lerr end
-    local rows = list or {}
-    local more = #rows > limit
-    if more then table.remove(rows) end
-    local last = rows[#rows]
-    return { proposals = rows, next = last and { created_at = last.created_at, proposal_id = last.proposal_id } or q.after, has_more = more }, nil
-end
-
--- links(catalog_id, { kind, target, after?, limit? }) lists the live products
--- whose values reference target, for every ref kind.
-function M.links(catalog_id: string, request: types.LinksRequest): (types.LinksResult?, error?)
-    local caller, access_err = access.reader(catalog_id)
-    if access_err or not caller then return nil, access_err end
-    local limit = request.limit or consts.LIMITS.page_default
-    if limit < 1 or limit > consts.LIMITS.page then return nil, invalid("limit must be 1.." .. consts.LIMITS.page) end
-    local after = request.after
-    if after ~= nil and (type(after.product_id) ~= "string" or math.type(after.attribute_id) ~= "integer"
-        or type(after.ctx) ~= "string" or type(after.path) ~= "string") then
-        return nil, invalid("after must be a links cursor")
-    end
-    return with_snapshot(caller, function(tx: persist_types.Executor, catalog: types.Catalog, dialect: string): (types.LinksResult?, error?)
-        local rows, err = derived_repo.links(tx, dialect, catalog_id, request.kind, request.target, request.after, limit + 1)
-        if err then return nil, err end
-        local by_id = catalog.compiled.by_id or {}
-        local items: { types.LinkRow } = {}
-        for i = 1, math.min(#(rows or {}), limit) do
-            local r: persist_types.Row = rows[i]
-            local decoded, derr = codec.decode_row(r, { product_id = "text", sku = "text", attribute_id = "int", ctx = "text", path = "text" })
-            if derr or not decoded then return nil, derr end
-            r = decoded
-            local attribute_id = (r.attribute_id :: integer)
-            local attr = by_id[attribute_id]
-            items[i] = { product_id = (r.product_id :: string), sku = (r.sku :: string), attribute_id = attribute_id,
-                attribute = attr and attr.code or nil, ctx = (r.ctx :: string), path = (r.path :: string) }
-        end
-        local next_cursor: types.LinksCursor? = nil
-        if #(rows or {}) > limit then
-            local last = items[#items]
-            next_cursor = { product_id = last.product_id, attribute_id = last.attribute_id, ctx = last.ctx, path = last.path }
-        end
-        return { items = items, next = next_cursor }, nil
-    end)
-end
-
 -- explain(catalog_id, { product, attr, context? }) shows how a value resolved:
 -- the candidate contexts in order, the resolution, and the readiness findings.
 function M.explain(catalog_id: string, request: types.ExplainRequest): (types.ExplainResult?, error?)
@@ -532,14 +295,8 @@ function M.explain(catalog_id: string, request: types.ExplainRequest): (types.Ex
         if not attr then return nil, invalid("unknown attribute " .. request.attr) end
         local cerr = schema.check_context(compiled.dimensions, request.context)
         if cerr then return nil, cerr end
-        local ref = request.product
-        local p: types.Product?
-        local err: error?
-        if ref.id then p, err = product_repo.get(tx, catalog_id, ref.id :: string)
-        elseif ref.sku then p, err = product_repo.by_sku(tx, catalog_id, ref.sku :: string)
-        else return nil, invalid("product id or sku required") end
-        if err then return nil, err end
-        if not p or p.state ~= "live" then return nil, errors.new({ kind = errors.NOT_FOUND, message = "product not found", details = { code = "product_not_found" } }) end
+        local p, err = M.live_product(tx, catalog_id, request.product)
+        if err or not p then return nil, err end
         local lineage, lerr = product_repo.lineage(tx, catalog_id, p)
         if lerr or not lineage then return nil, lerr end
         local r = resolve.resolve(compiled, p, lineage, attr, request.context)

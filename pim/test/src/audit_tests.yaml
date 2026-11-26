@@ -211,7 +211,11 @@ entries:
     imports:
       product_repo: kickside.pim.persist:product_repo
       term_line: kickside.pim.domain:term_line
-      input: kickside.pim.portability:input
+      input: kickside.pim.command:portable_files
+      portable: kickside.pim.domain:portable
+      consts: kickside.pim.domain:consts
+      clock: kickside.pim.persist:clock
+      threads: kickside.pim.command:threads
       defaults: kickside.pim.read:settings
       error_envelope: kickside.contract:error_envelope
       fs: app:import_storage_fixture

@@ -5,7 +5,7 @@ local clock = require("clock")
 local consts = require("consts")
 local evaluate = require("evaluate")
 local threads = require("threads")
-local reader = require("reader")
+local products = require("products")
 local product_repo = require("product_repo")
 local time = require("time")
 local types = require("types")
@@ -59,7 +59,7 @@ end
 local function observe(ctx: Context, caller: types.Reader): (types.WaitProductMatch?, error?)
     local observed, err = access.with_snapshot(caller, function(tx: persist_types.Executor, catalog: types.Catalog, _: string): (Observation?, error?)
         if catalog.applied_seq <= ctx.observed or catalog.applied_seq < ctx.floor or clock.passed(ctx.deadline) then return {}, nil end
-        local product, perr = reader.live_product(tx, ctx.catalog_id, ctx.product_id and { id = ctx.product_id } or ctx.request.product)
+        local product, perr = products.live_product(tx, ctx.catalog_id, ctx.product_id and { id = ctx.product_id } or ctx.request.product)
         if perr or not product then return nil, perr end
         ctx.product_id = product.product_id
         local matched, merr = matches(tx, catalog, product, ctx.request.predicate)

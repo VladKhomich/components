@@ -1213,7 +1213,6 @@ entries:
       test: wippy.test:test
       fixture: app:fixture
       database: kickside.pim.persist:db
-      portable_result: kickside.pim.portability:result
 
   - name: summary_component
     kind: library.lua

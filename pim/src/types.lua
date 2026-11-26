@@ -382,10 +382,12 @@ type AttributeView = {
     width: string,
 }
 type CatalogAccess = { read: boolean, write: boolean, admin: boolean }
+type SchemaFamily = { code: string, levels: { Level }, item_level: integer, requirements: { Requirement } }
+type SchemaDimension = { name: string, members: { string }, fallback: { [string]: { string } } }
 type SchemaView = ReadStamp & {
     access: CatalogAccess,
-    schema_generation: integer, declaration: Declaration, attributes: { [string]: AttributeView }, families: { [string]: Family },
-    channels: { [string]: Channel }, dimensions: { Dimension }, vocabularies: { [string]: Vocabulary }, sources: { [string]: Source },
+    schema_generation: integer, declaration: Declaration, attributes: { [string]: AttributeView }, families: { [string]: SchemaFamily },
+    channels: { [string]: Channel }, dimensions: { SchemaDimension }, vocabularies: { [string]: Vocabulary }, sources: { [string]: Source },
     scopes: { [string]: boolean }, plugins: { PluginView },
 }
 type HistoryRequest = { product: ProductRef?, before: string?, limit: integer?, min_seq: integer? }
@@ -590,7 +592,8 @@ return {
     GetRequest = GetRequest, GetResult = GetResult, Where = Where, Origin = Origin, TraceContext = TraceContext, Sort = Sort,
     Cursor = Cursor, SortValue = SortValue, QueryToken = QueryToken, QueryPosition = QueryPosition, ReadyFilter = ReadyFilter,
     QueryRequest = QueryRequest, QueryItem = QueryItem, QueryResult = QueryResult, AttributeView = AttributeView,
-    SchemaView = SchemaView, HistoryRequest = HistoryRequest, HistoryEntry = HistoryEntry, HistoryResult = HistoryResult,
+    SchemaView = SchemaView, SchemaFamily = SchemaFamily, SchemaDimension = SchemaDimension,
+    HistoryRequest = HistoryRequest, HistoryEntry = HistoryEntry, HistoryResult = HistoryResult,
     ProposalCursor = ProposalCursor, ProposalsRequest = ProposalsRequest, ProposalsResult = ProposalsResult, PublicationState = PublicationState,
     PublishedFilter = PublishedFilter, ScopeQuery = ScopeQuery, PluginEntry = PluginEntry,
         PluginView = PluginView, PluginSchema = PluginSchema, Fragment = Fragment, LinkTarget = LinkTarget, Refined = Refined,

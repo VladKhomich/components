@@ -253,3 +253,12 @@ entries:
     source: file://proposals.lua
     imports:
       types: kickside.pim:types
+
+  - name: portable
+    kind: library.lua
+    source: file://portable.lua
+    imports:
+      failure: kickside.pim.domain:failure
+      references: kickside.pim.domain:references
+      resolve: kickside.pim.domain:resolve
+      types: kickside.pim:types

@@ -118,8 +118,8 @@ entries:
       - contract: kickside.contract:portable
         context_required: [component_id]
         methods:
-          export: kickside.pim.portability:export
-          import_into: kickside.pim.portability:import_into
+          export: kickside.pim.binding:export
+          import_into: kickside.pim.binding:import_into
 
   - name: catalog_service
     kind: contract.binding
@@ -193,7 +193,10 @@ entries:
       product_commands: kickside.pim.command:product_commands
       proposal_commands: kickside.pim.command:proposal_commands
       schema_commands: kickside.pim.command:schema_commands
-      reader: kickside.pim.read:reader
+      products: kickside.pim.read:products
+      schema_reads: kickside.pim.read:schema
+      history: kickside.pim.read:history
+      plugins: kickside.pim.read:plugins
       create: kickside.pim.command:create
       locate: kickside.pim.read:locate
       types: kickside.pim:types
@@ -486,3 +489,36 @@ entries:
     imports:
       assets: kickside.pim.read:assets
       types: kickside.pim:types
+
+  - name: export
+    kind: function.lua
+    meta:
+      comment: Exports the catalog schema, terms and products.
+    source: file://portable.lua
+    method: export
+    modules: [fs, ctx, json]
+    imports: &portable_imports
+      component: kickside.component:component
+      consts: kickside.pim.domain:consts
+      error_envelope: kickside.contract:error_envelope
+      export: kickside.pim.read:export
+      failure: kickside.pim.domain:failure
+      import: kickside.pim.command:import
+      portable: kickside.pim.domain:portable
+      portable_io: kickside.component.portability:portable_io
+      term_line: kickside.pim.domain:term_line
+      types: kickside.pim:types
+
+  - name: import_into
+    kind: function.lua
+    meta:
+      comment: Imports catalog data into a registered component.
+    source: file://portable.lua
+    method: import_into
+    modules: [fs, ctx, json]
+    security:
+      groups: [kickside.pim.security:manifest_reader]
+      policies:
+        - kickside.pim.security:item_output_publish
+        - kickside.pim.security:schema_output_publish
+    imports: *portable_imports

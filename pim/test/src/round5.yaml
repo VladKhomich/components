@@ -14,7 +14,8 @@ entries:
       catalog_fixture: app:catalog_fixture
       database: kickside.pim.persist:db
       clock: kickside.pim.persist:clock
-      input: kickside.pim.portability:input
+      input: kickside.pim.command:portable_files
+      portable: kickside.pim.domain:portable
       policy: kickside.pim.domain:policy
 
   - name: r5_import_boundary

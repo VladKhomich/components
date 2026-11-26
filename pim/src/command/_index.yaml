@@ -380,3 +380,41 @@ entries:
       defaults: kickside.pim.read:settings
       plugins: kickside.pim.extensions:plugins
       types: kickside.pim:types
+
+  - name: import
+    kind: library.lua
+    source: file://import.lua
+    modules: [fs, json, hash]
+    imports:
+      product_repo: kickside.pim.persist:product_repo
+      term_line: kickside.pim.domain:term_line
+      input: kickside.pim.command:portable_files
+      portable: kickside.pim.domain:portable
+      consts: kickside.pim.domain:consts
+      clock: kickside.pim.persist:clock
+      threads: kickside.pim.command:threads
+      defaults: kickside.pim.read:settings
+      error_envelope: kickside.contract:error_envelope
+      failure: kickside.pim.domain:failure
+      component: kickside.component:component
+      database: kickside.pim.persist:db
+      catalog_repo: kickside.pim.persist:catalog_repo
+      product_commands: kickside.pim.command:product_commands
+      schema_commands: kickside.pim.command:schema_commands
+      jobs: kickside.core.jobs:jobs
+      execution_identity: kickside.execution:execution_identity
+      values: kickside.pim.domain:values
+      references: kickside.pim.domain:references
+      types: kickside.pim:types
+      persist_types: kickside.pim.persist:types
+      import_repo: kickside.pim.persist:import_repo
+
+  - name: portable_files
+    kind: library.lua
+    source: file://portable_files.lua
+    modules: [fs, json]
+    imports:
+      error_envelope: kickside.contract:error_envelope
+      failure: kickside.pim.domain:failure
+      portable: kickside.pim.domain:portable
+      types: kickside.pim:types

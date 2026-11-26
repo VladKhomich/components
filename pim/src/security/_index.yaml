@@ -349,14 +349,15 @@ entries:
         - kickside.pim.ports:model_release_requested
         - kickside.pim.ports:plugin_configured
         - kickside.pim.ports:plugin_rebuild
-        - kickside.pim.portability:export
-        - kickside.pim.portability:import_into
-        - kickside.pim.portability:import_work
-        - kickside.pim.portability:result
+        - kickside.pim.binding:export
+        - kickside.pim.binding:import_into
+        - kickside.pim.command:import
         - kickside.pim.read:access
         - kickside.pim.read:threads
         - kickside.pim.read:settings
-        - kickside.pim.read:reader
+        - kickside.pim.read:products
+        - kickside.pim.read:schema
+        - kickside.pim.read:history
         - kickside.pim.read:wait
         - kickside.pim.read:feeds
         - kickside.pim.read:releases

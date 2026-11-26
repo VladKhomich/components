@@ -6,7 +6,10 @@
 local product_commands = require("product_commands")
 local proposal_commands = require("proposal_commands")
 local schema_commands = require("schema_commands")
-local reader = require("reader")
+local products = require("products")
+local schema_reads = require("schema_reads")
+local history = require("history")
+local plugins = require("plugins")
 local feeds = require("feeds")
 local release_reads = require("release_reads")
 local create = require("create")
@@ -63,10 +66,10 @@ function M.get_catalog(input:unknown): (types.CatalogSummary?,error?)
 end
 
 M.get_schema = with_catalog("get_schema", function(id: string, input: unknown): (types.SchemaView?, error?)
-    return reader.get_schema(id, input :: types.GetSchemaRequest)
+    return schema_reads.get_schema(id, input :: types.GetSchemaRequest)
 end)
 
-M.policy_defaults = with_catalog("policy_defaults", reader.policy_defaults)
+M.policy_defaults = with_catalog("policy_defaults", schema_reads.policy_defaults)
 
 M.plan_schema = with_catalog("plan_schema", function(id: string, input: unknown): (types.SchemaPlanResult?, error?)
     local request = input :: types.SchemaRequest
@@ -83,7 +86,7 @@ M.configure_plugin = with_catalog("configure_plugin", function(id: string, input
 end)
 
 M.plugin_context = with_catalog("plugin_context", function(id: string, input: unknown): (types.PluginContext?, error?)
-    return reader.plugin_context(id, (input :: { plugin: string }).plugin :: string)
+    return plugins.context(id, (input :: { plugin: string }).plugin :: string)
 end)
 
 M.plugin_feed = with_catalog("plugin_feed", function(id: string, input: unknown): (types.PluginFeed?, error?)
@@ -92,25 +95,25 @@ end)
 
 M.get = with_catalog("get", function(id: string, input: unknown): (types.GetResult?, error?)
     local request = input :: types.GetRequest
-    return reader.get(id, request)
+    return products.get(id, request)
 end)
 
 M.query = with_catalog("query", function(id: string, input: unknown): (types.QueryResult?, error?)
     local request = input :: types.QueryRequest
-    return reader.query(id, request)
+    return products.query(id, request)
 end)
 
 M.list_terms = with_catalog("list_terms", function(id: string, input: unknown): (types.ListTermsResult?, error?)
-    return reader.list_terms(id, input :: types.ListTermsRequest)
+    return schema_reads.list_terms(id, input :: types.ListTermsRequest)
 end)
 
 M.schema_options = with_catalog("schema_options", function(id: string, input: unknown): (types.SchemaOptions?, error?)
-    return reader.schema_options(id, input :: types.SchemaOptionsRequest)
+    return schema_reads.schema_options(id, input :: types.SchemaOptionsRequest)
 end)
 
 M.list_history = with_catalog("list_history", function(id: string, input: unknown): (types.HistoryResult?, error?)
     local request = input :: types.HistoryRequest
-    return reader.history(id, request)
+    return history.history(id, request)
 end)
 
 M.apply = with_catalog("apply", function(id: string, input: unknown): (types.ApplyResult?, error?)
@@ -130,7 +133,7 @@ end)
 
 M.list_proposals = with_catalog("list_proposals", function(id: string, input: unknown): (types.ProposalsResult?, error?)
     local request = input :: types.ProposalsRequest
-    return reader.proposals(id, request)
+    return history.proposals(id, request)
 end)
 
 M.release = with_catalog("release", function(id: string, input: unknown): (types.ApplyResult?, error?)
@@ -148,11 +151,11 @@ M.rebuild = with_catalog("rebuild", function(id: string, _input: unknown): (type
 end)
 
 M.list_links = with_catalog("list_links", function(id: string, input: unknown): (types.LinksResult?, error?)
-    return reader.links(id, input :: types.LinksRequest)
+    return history.links(id, input :: types.LinksRequest)
 end)
 
 M.explain = with_catalog("explain", function(id: string, input: unknown): (types.ExplainResult?, error?)
-    return reader.explain(id, input :: types.ExplainRequest)
+    return products.explain(id, input :: types.ExplainRequest)
 end)
 
 M.list_changes = with_catalog("list_changes", function(id: string, input: unknown): (types.ChangesResult?, error?)

@@ -9,7 +9,11 @@ local jobs=require("jobs")
 local execution_identity=require("execution_identity")
 local values=require("values")
 local references=require("references")
-local input=require("input")
+local input = require("input")
+local portable = require("portable")
+local threads = require("threads")
+local consts = require("consts")
+local clock = require("clock")
 local term_line=require("term_line")
 local defaults=require("defaults")
 local fs=require("fs")
@@ -24,37 +28,86 @@ local error_envelope=require("error_envelope")
 local M={}
 
 local function invalid(message:string,code:string): error
-    return errors.new({kind=errors.INVALID,retryable=false,message=message,details={code=code}})
+    return failure.invalid(message, { code = code })
 end
-function M.start(catalog_id:string,storage_id:string,path:string,declaration:types.Declaration,configs:{[string]:types.JsonObject}): (import_repo.Work?,error?)
-    local database_id,dberr=database.db_id()
-    if dberr or not database_id then return nil,dberr end
-    local identity,ierr=execution_identity.capture()
-    if ierr or not identity then return nil,ierr :: error? end
-    local request_id=tostring(hash.sha256(catalog_id.."\0"..storage_id.."\0"..path))
-    return database.with_tx("import admission",function(tx:persist_types.Executor,dialect:string): (import_repo.Work?,error?)
-        local fence_err=component.fence(tx,catalog_id,database_id)
-        if fence_err then return nil,fence_err end
-        local prior,perr=import_repo.get(tx,catalog_id,dialect)
-        if perr then return nil,perr end
+
+function M.start(catalog_id: string, storage: fs.FS, args: types.PortableArgs): (types.IdMap?, error?)
+    local client, open_err = threads.open()
+    if open_err or not client then return nil, errors.wrap(open_err, "threads open failed") end
+    local _, thread_err = threads.ensure(client, { component_id = catalog_id, impl_id = consts.CATALOG_IMPL,
+        thread_class = consts.THREAD_CLASS })
+    if thread_err then return nil, errors.wrap(thread_err, "thread") end
+
+    local base = args.path .. "/data/"
+    local decoded, decode_err = input.object(storage, base .. "schema.json")
+    if decode_err or not decoded then return nil, decode_err end
+    local declaration = decoded :: types.Declaration
+    -- The target assigns attribute ids and resolves plugin schemas.
+    for _, aspect in ipairs(declaration.aspects or {}) do
+        for _, a in ipairs(aspect.attributes or {}) do a.id = nil end
+    end
+    for _, entry in pairs(declaration.plugins or {}) do entry.schema = nil end
+    local configs: { [string]: types.JsonObject } = {}
+    if #(declaration.plugins or {}) > 0 then
+        local config, err = input.object(storage, base .. "plugin-configs.json")
+        if err or not config then return nil, err end
+        configs = config :: { [string]: types.JsonObject }
+    end
+
+    local database_id, db_err = database.db_id()
+    if db_err or not database_id then return nil, db_err end
+    local identity, identity_err = execution_identity.capture()
+    if identity_err or not identity then return nil, identity_err end
+    local request_id = tostring(hash.sha256(catalog_id .. "\0" .. args.storage_id .. "\0" .. args.path))
+    local task, admission_err = database.with_tx("import admission", function(tx: persist_types.Executor, dialect: string): (import_repo.Work?, error?)
+        local fence_err = component.fence(tx, catalog_id, database_id)
+        if fence_err then return nil, fence_err end
+        local prior, prior_err = import_repo.get(tx, catalog_id, dialect)
+        if prior_err then return nil, prior_err end
         if prior then
-            if prior.request_id~=request_id then return nil,invalid("catalog already has another import","import_conflict") end
-            return prior,nil
+            if prior.request_id ~= request_id then return nil, invalid("catalog already has another import", "import_conflict") end
+            return prior, nil
         end
-        local populated,qerr=product_repo.populated(tx,catalog_id)
-        if qerr then return nil,qerr end
-        if populated then return nil,invalid("a new import needs an empty catalog","import_conflict") end
-        local job,jerr=jobs.enqueue_tx(tx :: persist_types.Transaction,dialect,{namespace="pim",scope="import",key=request_id,max_attempts=5,
-            owner_locator={kind="component",id=catalog_id},job_type="kickside.pim.jobs:import",immutable_payload={catalog_id=catalog_id,request_id=request_id}})
-        if jerr or not job then return nil,jerr end
-        local position:import_repo.Position={phase="schema",file=1,offset=1,after=""}
-        local frozen:import_repo.Frozen={method="schema",request={declaration=declaration,plugin_configs=configs,idempotency={namespace="import",key=request_id..":schema"}},mappings={},next={phase="terms",file=1,offset=1,after=""}}
-        local work: import_repo.Work = { catalog_id = catalog_id, request_id = request_id, storage_id = storage_id,
-            path = path, identity = identity :: types.JsonObject, position = position, batch = frozen :: import_repo.Frozen?, job_id = job.id :: string, done = 0 }
+        local populated, product_err = product_repo.populated(tx, catalog_id)
+        if product_err then return nil, product_err end
+        if populated then return nil, invalid("a new import needs an empty catalog", "import_conflict") end
+        local job, job_err = jobs.enqueue_tx(tx :: persist_types.Transaction, dialect, {
+            namespace = "pim", scope = "import", key = request_id, max_attempts = 5,
+            owner_locator = { kind = "component", id = catalog_id }, job_type = "kickside.pim.jobs:import",
+            immutable_payload = { catalog_id = catalog_id, request_id = request_id },
+        })
+        if job_err or not job then return nil, job_err end
+        local position: import_repo.Position = { phase = "schema", file = 1, offset = 1, after = "" }
+        local frozen: import_repo.Frozen = { method = "schema", request = { declaration = declaration, plugin_configs = configs,
+            idempotency = { namespace = "import", key = request_id .. ":schema" } }, mappings = {},
+            next = { phase = "terms", file = 1, offset = 1, after = "" } }
+        local work: import_repo.Work = { catalog_id = catalog_id, request_id = request_id, storage_id = args.storage_id,
+            path = args.path, identity = identity :: types.JsonObject, position = position, batch = frozen :: import_repo.Frozen?, job_id = job.id :: string, done = 0 }
         local _, err = import_repo.insert(tx, work)
         if err then return nil, err end
         return import_repo.get(tx, catalog_id)
     end)
+    if admission_err or not task then return nil, admission_err end
+
+    local operating, policy_err = database.with_db(function(ex)
+        return defaults.catalog_policy(ex, catalog_id)
+    end)
+    if policy_err or not operating then return nil, policy_err end
+    local deadline = clock.deadline(operating.command_deadline_ms * 5)
+    for _ = 1, operating.job_batches do
+        if clock.passed(deadline) then break end
+        local done, batch_err = M.batch(catalog_id)
+        if batch_err then
+            local _, wake_err = jobs.wake_job(task.job_id, { control = true, ensure_due = true })
+            if wake_err then return nil, errors.wrap(wake_err, "import wake after " .. tostring(batch_err)) end
+            return nil, batch_err
+        end
+        if done then return M.result(catalog_id, args.id_map) end
+    end
+    local _, wake_err = jobs.wake_job(task.job_id, { control = true, ensure_due = true })
+    if wake_err then return nil, wake_err end
+    return nil, errors.new({ kind = errors.UNAVAILABLE, retryable = true, message = "import continues in its durable job",
+        details = { code = "import_pending", job_id = task.job_id } })
 end
 
 -- Offset is one plus the next byte to consume; read-ahead is never checkpointed.
@@ -81,7 +134,7 @@ local function term_page(storage: fs.FS,path: string,offset: integer,BATCH:integ
             local length=newline or #buffer
             local line=newline and buffer:sub(1,newline-1) or buffer
             if line:match("%S") then
-                local berr=input.structure(line)
+                local berr=portable.structure(line)
                 if berr then err=berr;break end
                 local decoded,jerr=json.decode(line)
                 if jerr then err=jerr;break end
@@ -134,7 +187,6 @@ local function prepare(work:import_repo.Work): (import_repo.Frozen?,error?)
         if not exists then return {method="advance",request={},mappings={},next={phase="references",file=1,offset=1,after=""}},nil end
         local rows,rerr=input.products(storage,file)
         if rerr or not rows then return nil,rerr :: error? end
-        if #rows>1000 then return nil,invalid("export product chunk exceeds 1000 rows","import_chunk_limit") end
         for n=pos.offset,math.min(#rows,pos.offset+BATCH-1) do
             local p=rows[n] :: types.ExportedProduct
             local set:{types.ValueEntry}={}

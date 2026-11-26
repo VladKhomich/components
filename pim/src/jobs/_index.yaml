@@ -224,7 +224,7 @@ entries:
       job_types: kickside.pim.jobs:types
       defaults: kickside.pim.read:settings
       jobs: kickside.core.jobs:jobs
-      work: kickside.pim.portability:import_work
+      work: kickside.pim.command:import
       import_repo: kickside.pim.persist:import_repo
       database: kickside.pim.persist:db
       budget: kickside.pim.jobs:budget

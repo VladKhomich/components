@@ -25,7 +25,7 @@ entries:
       evaluate: kickside.pim.domain:evaluate
       threads: app:block_threads_fixture
       release_repo: kickside.pim.persist:release_repo
-      reader: kickside.pim.read:reader
+      products: kickside.pim.read:products
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types
       waiters: app:block_waiter_fixture
