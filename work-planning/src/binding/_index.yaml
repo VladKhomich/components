@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: '1.0'
+namespace: kickside.work.planning.binding
+entries:
+- name: delete_attachment
+  kind: function.lua
+  meta: {private: true}
+  source: file://teardown.lua
+  method: delete
+  modules: [ctx]
+  imports:
+    attachment_repo: kickside.work.planning.persist:attachment_repo
+    capacity_repo: kickside.work.planning.persist:capacity_repo
+    component: kickside.component:component
+    planning_db: kickside.work.planning.persist:db
+  security:
+    policies: [kickside.work.planning.security:db_access, kickside.work.planning.security:db_config_read]

@@ -16,29 +16,27 @@ entries:
     board: kickside.work.planning.commands:board
     client: kickside.work:client
     commands: kickside.work.command:types
-    mapping: kickside.work.planning.capacity:mapping
+    mapping: kickside.work.planning.domain:mapping
     values: kickside.work.domain:values
     work: kickside.work:types
 - name: capacity
   kind: library.lua
   source: file://capacity.lua
-  modules: [sql]
   imports:
     board: kickside.work.planning.commands:board
-    bulk: kickside.work.persist:bulk
+    capacity_repo: kickside.work.planning.persist:capacity_repo
     identity: kickside.execution:execution_identity
-    lifecycle: kickside.work.persist:lifecycle
-    storage: kickside.work.planning.capacity:storage
-    work: kickside.work:types
+    planning_db: kickside.work.planning.persist:db
 - name: sprint_reference
   kind: library.lua
   source: file://sprint_reference.lua
   imports:
     board: kickside.work.planning.commands:board
     budget: kickside.work.read:budget
-    mapping: kickside.work.planning.capacity:mapping
+    mapping: kickside.work.planning.domain:mapping
     query: kickside.work.read:query
     reads: kickside.work.read:types
-    storage: kickside.work.planning.capacity:storage
+    capacity_repo: kickside.work.planning.persist:capacity_repo
+    planning_db: kickside.work.planning.persist:db
     values: kickside.work.domain:values
     work: kickside.work:types

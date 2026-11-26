@@ -4,14 +4,15 @@ local budget = require("budget")
 local mapping = require("mapping")
 local query = require("query")
 local reads = require("reads")
-local storage = require("storage")
+local capacity_repo = require("capacity_repo")
+local planning_db = require("planning_db")
 local values = require("values")
 local work = require("work")
 local M = {}
 
 type Resolve = { board_id: string, item: string, work_date: string, sprint_id: string? }
 type Report = { board_id: string, sprint_id: string, limit: integer }
-type Result = { items: { string }, as_of: integer, coverage: string, unit: storage.Unit, points_field: string? }
+type Result = { items: { string }, as_of: integer, coverage: string, unit: capacity_repo.Unit, points_field: string? }
 M.Resolve = Resolve
 M.Report = Report
 M.Result = Result
@@ -63,7 +64,9 @@ function M.report(request: Report): (Result?, error?)
     local sprint, read_err = board.sprint(request.board_id, request.sprint_id, schema.as_of :: integer)
     if not sprint then return nil, read_err end
     local at = sprint.as_of :: integer
-    local capacity, capacity_err = storage.read(request.board_id, plugin.attachment_id :: string, request.sprint_id, sprint.as_of :: integer)
+    local capacity, capacity_err = planning_db.with_db(function(ex: planning_db.DB): (capacity_repo.Capacity?, error?)
+        return capacity_repo.get(ex, request.board_id, plugin.attachment_id :: string, request.sprint_id, at)
+    end)
     if not capacity then return nil, capacity_err end
     local fields = mapping.workload(schema.compiled :: work.Compiled, (plugin.config or {}) :: mapping.Config)
     local result: Result = { items = {}, as_of = at, coverage = "complete", unit = capacity.unit or "minutes",

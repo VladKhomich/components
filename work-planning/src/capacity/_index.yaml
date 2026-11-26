@@ -2,29 +2,6 @@
 version: '1.0'
 namespace: kickside.work.planning.capacity
 entries:
-- name: initial_storage
-  kind: function.lua
-  meta:
-    type: migration
-    tags: [work-planning]
-    timestamp: '2026-11-23T22:30:00Z'
-  source: file://initial_storage.lua
-  method: migrate
-  imports:
-    migration: wippy.migration:migration
-- name: storage
-  kind: library.lua
-  source: file://storage.lua
-  imports:
-    lifecycle: kickside.work.persist:lifecycle
-    work_store: kickside.work.persist:store
-    work_reads: kickside.work.read:types
-- name: mapping
-  kind: library.lua
-  source: file://mapping.lua
-  imports:
-    work: kickside.work:types
-    types: kickside.work.planning:types
 - name: reads
   kind: library.lua
   source: file://reads.lua
@@ -35,8 +12,9 @@ entries:
     work_reads: kickside.work.read:types
     query: kickside.work.read:query
     budget: kickside.work.read:budget
-    storage: kickside.work.planning.capacity:storage
-    mapping: kickside.work.planning.capacity:mapping
+    capacity_repo: kickside.work.planning.persist:capacity_repo
+    planning_db: kickside.work.planning.persist:db
+    mapping: kickside.work.planning.domain:mapping
     types: kickside.work.planning:types
 - name: project
   kind: function.lua
@@ -45,7 +23,10 @@ entries:
   method: run
   imports:
     projection_feed: kickside.work.extensions:plugin_feed
-    storage: kickside.work.planning.capacity:storage
+    capacity_repo: kickside.work.planning.persist:capacity_repo
+    planning_db: kickside.work.planning.persist:db
+  security:
+    policies: [kickside.work.planning.security:db_access, kickside.work.planning.security:db_config_read]
 - name: worker_access
   kind: security.policy
   groups: [wippy.security:process]

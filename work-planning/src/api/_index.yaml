@@ -10,17 +10,9 @@ entries:
     capacity_reads: kickside.work.planning.capacity:reads
     edits: kickside.work.planning.commands:edits
     reference: kickside.work.planning.commands:sprint_reference
-    schemas: kickside.work.planning.contracts:schemas
+    schemas: kickside.work.planning.domain:schemas
     shape: kickside.work.domain:shape
     work: kickside.work:types
-- name: storage_access
-  kind: security.policy
-  meta: {private: true, service_only: true}
-  groups: []
-  policy:
-    resources: [app:db]
-    actions: [db.get]
-    effect: allow
 - name: user_security_scope
   kind: ns.requirement
   meta: {value_kind: security.scope}

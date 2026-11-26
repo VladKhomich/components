@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
-# Generated from src/contracts/vocabulary.json.
+# Generated from src/domain/vocabulary.json.
 version: '1.0'
 namespace: kickside.work.planning.api
 entries:
@@ -39,7 +39,7 @@ entries:
   modules: [http, json]
   imports:
     handlers: kickside.work.planning.api:handlers
-    schemas: kickside.work.planning.contracts:schemas
+    schemas: kickside.work.planning.domain:schemas
     access: kickside.work.api:access
 - name: plan_sprint.endpoint
   kind: http.endpoint
@@ -72,7 +72,7 @@ entries:
   modules: [http, json]
   imports:
     handlers: kickside.work.planning.api:handlers
-    schemas: kickside.work.planning.contracts:schemas
+    schemas: kickside.work.planning.domain:schemas
     access: kickside.work.api:access
 - name: move_dates.endpoint
   kind: http.endpoint
@@ -85,7 +85,7 @@ entries:
   method: check_capacity
   imports: {handlers: 'kickside.work.planning.api:handlers'}
   security:
-    policies: [kickside.work.planning.api:storage_access]
+    policies: [kickside.work.planning.security:db_access, kickside.work.planning.security:db_config_read]
 - name: check_capacity
   kind: function.lua
   meta:
@@ -101,7 +101,7 @@ entries:
   method: check_capacity
   imports: {handlers: 'kickside.work.planning.api:handlers'}
   security:
-    policies: [kickside.work.planning.api:storage_access]
+    policies: [kickside.work.planning.security:db_access, kickside.work.planning.security:db_config_read]
 - name: http_check_capacity
   kind: function.lua
   source: file://http.lua
@@ -109,10 +109,10 @@ entries:
   modules: [http, json]
   imports:
     handlers: kickside.work.planning.api:handlers
-    schemas: kickside.work.planning.contracts:schemas
+    schemas: kickside.work.planning.domain:schemas
     access: kickside.work.api:access
   security:
-    policies: [kickside.work.planning.api:storage_access]
+    policies: [kickside.work.planning.security:db_access, kickside.work.planning.security:db_config_read]
 - name: check_capacity.endpoint
   kind: http.endpoint
   method: POST
@@ -124,7 +124,7 @@ entries:
   method: set_capacity
   imports: {handlers: 'kickside.work.planning.api:handlers'}
   security:
-    policies: [kickside.work.planning.api:storage_access]
+    policies: [kickside.work.planning.security:db_access, kickside.work.planning.security:db_config_read]
 - name: set_capacity
   kind: function.lua
   meta:
@@ -140,7 +140,7 @@ entries:
   method: set_capacity
   imports: {handlers: 'kickside.work.planning.api:handlers'}
   security:
-    policies: [kickside.work.planning.api:storage_access]
+    policies: [kickside.work.planning.security:db_access, kickside.work.planning.security:db_config_read]
 - name: http_set_capacity
   kind: function.lua
   source: file://http.lua
@@ -148,10 +148,10 @@ entries:
   modules: [http, json]
   imports:
     handlers: kickside.work.planning.api:handlers
-    schemas: kickside.work.planning.contracts:schemas
+    schemas: kickside.work.planning.domain:schemas
     access: kickside.work.api:access
   security:
-    policies: [kickside.work.planning.api:storage_access]
+    policies: [kickside.work.planning.security:db_access, kickside.work.planning.security:db_config_read]
 - name: set_capacity.endpoint
   kind: http.endpoint
   method: POST
@@ -163,7 +163,7 @@ entries:
   method: workload
   imports: {handlers: 'kickside.work.planning.api:handlers'}
   security:
-    policies: [kickside.work.planning.api:storage_access]
+    policies: [kickside.work.planning.security:db_access, kickside.work.planning.security:db_config_read]
 - name: workload
   kind: function.lua
   meta:
@@ -179,7 +179,7 @@ entries:
   method: workload
   imports: {handlers: 'kickside.work.planning.api:handlers'}
   security:
-    policies: [kickside.work.planning.api:storage_access]
+    policies: [kickside.work.planning.security:db_access, kickside.work.planning.security:db_config_read]
 - name: http_workload
   kind: function.lua
   source: file://http.lua
@@ -187,10 +187,10 @@ entries:
   modules: [http, json]
   imports:
     handlers: kickside.work.planning.api:handlers
-    schemas: kickside.work.planning.contracts:schemas
+    schemas: kickside.work.planning.domain:schemas
     access: kickside.work.api:access
   security:
-    policies: [kickside.work.planning.api:storage_access]
+    policies: [kickside.work.planning.security:db_access, kickside.work.planning.security:db_config_read]
 - name: workload.endpoint
   kind: http.endpoint
   method: POST
@@ -222,7 +222,7 @@ entries:
   modules: [http, json]
   imports:
     handlers: kickside.work.planning.api:handlers
-    schemas: kickside.work.planning.contracts:schemas
+    schemas: kickside.work.planning.domain:schemas
     access: kickside.work.api:access
 - name: roadmap.endpoint
   kind: http.endpoint
@@ -240,7 +240,7 @@ entries:
   method: report
   imports: {handlers: 'kickside.work.planning.api:handlers'}
   security:
-    policies: [kickside.work.planning.api:storage_access]
+    policies: [kickside.work.planning.security:db_access, kickside.work.planning.security:db_config_read]
 - name: contract_access
   kind: security.policy
   meta: {private: true}

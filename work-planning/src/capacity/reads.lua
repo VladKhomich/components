@@ -4,7 +4,8 @@ local work = require("work")
 local work_reads = require("work_reads")
 local query = require("query")
 local budget = require("budget")
-local storage = require("storage")
+local capacity_repo = require("capacity_repo")
+local planning_db = require("planning_db")
 local mapping = require("mapping")
 local types = require("types")
 local contract = require("contract")
@@ -132,7 +133,7 @@ local function read(request: Request, workload: boolean): (Report?, error?)
     local board, err = active_board(request.board_id)
     if not board then return nil, err end
     local schema = board.schema
-    local held: storage.Capacity = { rows = {} }
+    local held: capacity_repo.Capacity = { rows = {} }
     if request.sprint_id then
         local raw, read_err = board_client.call("get", { board_id = request.board_id, item = { id = request.sprint_id } })
         if read_err or not raw then return nil, read_err end
@@ -141,8 +142,10 @@ local function read(request: Request, workload: boolean): (Report?, error?)
             return nil, problem(errors.NOT_FOUND, "planning_sprint_unavailable", "Sprint not found on this board.")
         end
         if sprint.as_of ~= schema.as_of then return nil, stale() end
-        local capacity, storage_err = storage.read(request.board_id, board.plugin.attachment_id :: string,
-            request.sprint_id, schema.as_of :: integer)
+        local capacity, storage_err = planning_db.with_db(function(ex: planning_db.DB): (capacity_repo.Capacity?, error?)
+            return capacity_repo.get(ex, request.board_id, board.plugin.attachment_id :: string,
+                request.sprint_id :: string, schema.as_of :: integer)
+        end)
         if not capacity then return nil, storage_err end
         held = capacity
     elseif not workload then

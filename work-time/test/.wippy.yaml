@@ -40,6 +40,8 @@ profiles:
         type: [test_support] # Omit the simulated Planning capability from the dependency harness.
     override:
       app:dep.planning:parameters:
+      - name: kickside.work.planning:target_db
+        value: app:db
       - name: kickside.work.planning.api:api_router
         value: app:api
   failing-estimates:
@@ -63,6 +65,8 @@ profiles:
         type: [test_support]
     override:
       app:dep.planning:parameters:
+      - name: kickside.work.planning:target_db
+        value: app:db
       - name: kickside.work.planning.api:api_router
         value: app:api
       kickside.work.time:estimate_fields_binding:contracts:

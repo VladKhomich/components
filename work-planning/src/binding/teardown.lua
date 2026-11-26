@@ -1,7 +1,9 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local ctx = require("ctx")
+local attachment_repo = require("attachment_repo")
+local capacity_repo = require("capacity_repo")
 local component = require("component")
-local storage = require("storage")
+local planning_db = require("planning_db")
 
 local function forbidden(): error
     return errors.new({ kind = errors.PERMISSION_DENIED, message = "Planning attachment deletion has not been committed.",
@@ -17,7 +19,12 @@ local function delete(): ({ success: boolean }?, error?)
     if not row or row.impl_id ~= "kickside.work.planning:attachment" or not row.deleting_at then
         return nil, forbidden()
     end
-    local complete, err = storage.delete_attachment(attachment)
+    local complete, err = planning_db.with_tx(function(tx: planning_db.Transaction): (boolean?, error?)
+        local more, page_err = capacity_repo.delete_page(tx, attachment, 100)
+        if page_err then return nil, page_err end
+        if more then return false, nil end
+        return attachment_repo.delete(tx, attachment)
+    end)
     if err then return nil, err end
     if not complete then
         return nil, errors.new({ kind = errors.CONFLICT, retryable = true, message = "Planning attachment cleanup has another page.",

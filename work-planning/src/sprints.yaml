@@ -163,7 +163,7 @@ entries:
   modules: [funcs, hash, security]
   imports: *sprint_imports
   security:
-    policies: ['kickside.work.planning:commit_sprint']
+    policies: ['kickside.work.planning.security:commit_sprint']
 - name: prepare_close
   kind: function.lua
   meta: { type: kickside.work.transition_command, private: true }
@@ -190,7 +190,7 @@ entries:
   modules: [funcs, hash, security]
   imports: *sprint_imports
   security:
-    policies: [kickside.work.planning:adopt_sprint_close]
+    policies: [kickside.work.planning.security:adopt_sprint_close]
 - name: apply_adoption
   kind: function.lua
   source: file://sprints.lua
@@ -198,4 +198,4 @@ entries:
   modules: [funcs, hash, security]
   imports: *sprint_imports
   security:
-    policies: [kickside.work.planning:adopt_sprint_close]
+    policies: [kickside.work.planning.security:adopt_sprint_close]

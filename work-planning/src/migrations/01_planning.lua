@@ -9,14 +9,13 @@ local function install(db, sqlite: boolean)
         local _, err = db:execute(statement)
         if err then error(err) end
     end
-    execute([[CREATE TABLE kickside_work_planning_sprint (
+    execute([[CREATE TABLE kickside_work_planning_capacity_sprint (
         attachment_id TEXT NOT NULL,
         board_id TEXT NOT NULL,
         sprint_id TEXT NOT NULL,
         unit TEXT NOT NULL CHECK (unit IN ('minutes', 'points')),
         version ]] .. version .. [[ NOT NULL CHECK (version > 0),
-        PRIMARY KEY (attachment_id, sprint_id),
-        FOREIGN KEY (board_id, sprint_id) REFERENCES kickside_work_item (board_id, item_id) ON DELETE CASCADE
+        PRIMARY KEY (attachment_id, sprint_id)
     )]] .. strict)
     execute([[CREATE TABLE kickside_work_planning_capacity (
         attachment_id TEXT NOT NULL,
@@ -24,16 +23,26 @@ local function install(db, sqlite: boolean)
         person TEXT NOT NULL CHECK (person <> ''),
         amount ]] .. amount .. [[ NOT NULL CHECK (amount >= 0),
         PRIMARY KEY (attachment_id, sprint_id, person),
-        FOREIGN KEY (attachment_id, sprint_id) REFERENCES kickside_work_planning_sprint (attachment_id, sprint_id) ON DELETE CASCADE
+        FOREIGN KEY (attachment_id, sprint_id) REFERENCES kickside_work_planning_capacity_sprint (attachment_id, sprint_id) ON DELETE CASCADE
+    )]] .. strict)
+    execute([[CREATE TABLE kickside_work_planning_attachment (
+        attachment_id TEXT PRIMARY KEY NOT NULL,
+        board_id TEXT NOT NULL,
+        retired_at_ms ]] .. version .. [[,
+        drained INTEGER NOT NULL DEFAULT 0 CHECK (drained IN (0, 1))
     )]] .. strict)
     execute([[CREATE INDEX kickside_work_planning_sprint_item
-        ON kickside_work_planning_sprint (board_id, sprint_id)]])
+        ON kickside_work_planning_capacity_sprint (board_id, sprint_id)]])
     execute([[CREATE INDEX kickside_work_planning_capacity_person
         ON kickside_work_planning_capacity (attachment_id, person, sprint_id)]])
+    execute([[CREATE INDEX kickside_work_planning_attachment_retired
+        ON kickside_work_planning_attachment (retired_at_ms, attachment_id)
+        WHERE retired_at_ms IS NOT NULL AND drained = 0]])
 end
 
 local function drop(db)
-    for _, name in ipairs({ "kickside_work_planning_capacity", "kickside_work_planning_sprint" }) do
+    for _, name in ipairs({ "kickside_work_planning_capacity", "kickside_work_planning_capacity_sprint",
+        "kickside_work_planning_attachment" }) do
         local _, err = db:execute("DROP TABLE " .. name)
         if err then error(err) end
     end

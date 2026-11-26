@@ -4,11 +4,12 @@ import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+const vocabulary = 'src/domain/vocabulary.json'
 const { definitions, operations, fixtures } = JSON.parse(
-  await readFile(resolve(root, 'src/contracts/vocabulary.json'), 'utf8'))
+  await readFile(resolve(root, vocabulary), 'utf8'))
 const namespace = 'kickside.work.planning'
 const api = namespace + '.api'
-const contracts = namespace + '.contracts'
+const domain = namespace + '.domain'
 const quote = value => "'" + value.replaceAll("'", "''") + "'"
 const schema = value => quote(JSON.stringify(value))
 const input = op => expand(definitions[op.method])
@@ -29,7 +30,7 @@ function expand(value) {
 
 function yaml(ns) {
   return '# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0\n' +
-    "# Generated from src/contracts/vocabulary.json.\nversion: '1.0'\nnamespace: " + ns + '\nentries:\n'
+    `# Generated from ${vocabulary}.\nversion: '1.0'\nnamespace: ${ns}\nentries:\n`
 }
 
 async function write(path, content) {
@@ -68,8 +69,15 @@ function contract(name, methods) {
   return result
 }
 
-await write('src/contracts/generated.yaml', yaml(namespace) +
-  contract('planning', publicMethods) + contract('sprint_reference', capabilityMethods))
+const index = 'src/_index.yaml'
+const rootIndex = await readFile(resolve(root, index), 'utf8')
+const start = '# BEGIN GENERATED CONTRACTS\n'
+const end = '# END GENERATED CONTRACTS'
+const from = rootIndex.indexOf(start) + start.length
+const to = rootIndex.indexOf(end)
+if (from < start.length || to < from) throw new Error('Missing Planning contract block in ' + index)
+await write(index, rootIndex.slice(0, from) +
+  contract('planning', publicMethods) + contract('sprint_reference', capabilityMethods) + rootIndex.slice(to))
 
 let transports = yaml(api) + `- name: api_router
   kind: ns.requirement
@@ -79,7 +87,7 @@ let transports = yaml(api) + `- name: api_router
 for (const op of publicMethods) transports += `  - {entry: '${api}:${op.method}.endpoint', path: .meta.router}\n`
 
 for (const op of operations) {
-  const security = op.storage ? `  security:\n    policies: [${api}:storage_access]\n` : ''
+  const security = op.storage ? `  security:\n    policies: [${namespace}.security:db_access, ${namespace}.security:db_config_read]\n` : ''
   transports += `- name: handle_${op.method}
   kind: function.lua
   source: file://contract.lua
@@ -114,7 +122,7 @@ ${security}`
   modules: [http, json]
   imports:
     handlers: ${api}:handlers
-    schemas: ${contracts}:schemas
+    schemas: ${domain}:schemas
     access: kickside.work.api:access
 ${security}- name: ${op.method}.endpoint
   kind: http.endpoint
@@ -157,8 +165,8 @@ transports += `- name: contract_access
 await write('src/api/generated.yaml', transports)
 
 const header = '-- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0\n' +
-  '-- Generated from src/contracts/vocabulary.json.\nlocal json = require("json")\n'
+  `-- Generated from ${vocabulary}.\nlocal json = require("json")\n`
 const lua = data => header + 'return assert(json.decode([==[' + JSON.stringify(data) + ']==]))\n'
 const schemas = Object.fromEntries(operations.map(op => [op.method, { input: input(op), output: output(op) }]))
-await write('src/contracts/schemas.lua', lua(schemas))
+await write('src/domain/schemas.lua', lua(schemas))
 await write('test/src/contracts_fixtures.lua', lua(fixtures))

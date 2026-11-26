@@ -54,7 +54,7 @@ return { run = test.run_cases(function()
         test.it("declares Planning configuration and mounts its endpoints on the harness router", function()
             local expected = {
                 ["kickside.work.planning:target_db"] = true,
-                ["kickside.work.planning:user_security_scope"] = true,
+                ["kickside.work.planning.security:user_security_scope"] = true,
                 ["kickside.work.planning.capacity:user_security_scope"] = true,
                 ["kickside.work.planning.api:api_router"] = true,
                 ["kickside.work.planning.api:user_security_scope"] = true,
@@ -83,7 +83,7 @@ return { run = test.run_cases(function()
         end)
 
         test.it("admits members to the declared Planning and sprint endpoints", function()
-            exact("kickside.work.planning:member_endpoints", {
+            exact("kickside.work.planning.security:member_endpoints", {
                 ["kickside.work.api.sprints:plan_close.endpoint"] = true,
                 ["kickside.work.api.sprints:close.endpoint"] = true,
                 ["kickside.work.api.sprints:plan_adoption.endpoint"] = true,
