@@ -5,8 +5,10 @@ local fail=true
 function M.reset(value) fail=value~=false end
 -- This fixture injects the registration result after the real reservation
 -- retry. The Jobs integration exercises Component's native producer admission.
-function M.register_root_attachment(request,catalog_id,plugin)
-    assert(request.private_context.catalog_id==catalog_id and request.private_context.pim_plugin==plugin)
+function M.register_root_attachment(request,catalog_id,manifest)
+    assert(request.private_context.catalog_id==catalog_id)
+    assert(request.private_context.pim_plugin=="app:bare_plugin")
+    assert(manifest=="app:bare_plugin_manifest")
     assert(type(request.private_context.pim_creation)=="string")
     return {success=true,component_id=request.component_id}
 end
