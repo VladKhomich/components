@@ -37,10 +37,11 @@ end
 
 function M.insert_row(tx: sql.Transaction, position: types.Position, entry: types.Entry,
     digest: string, created_on: string, seq: integer): (boolean?, error?)
+    local conflict = seq > 0 and " ON CONFLICT (attachment_id, entry_id) DO NOTHING" or ""
     local result, err = tx:execute([[INSERT INTO kickside_work_time_worklog
         (attachment_id, board_id, item_id, person_id, entry_id, version, minutes, work_date, sprint_id, note,
          request_hash, created_on, last_seq)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) ON CONFLICT (attachment_id, entry_id) DO NOTHING]],
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)]] .. conflict,
         { position.attachment_id, position.board_id, entry.item_id, entry.person_id, entry.id, entry.version, entry.minutes,
             entry.work_date, entry.sprint_id or sql.NULL, entry.note or sql.NULL, digest, created_on, seq })
     if err then return nil, err end
@@ -48,12 +49,8 @@ function M.insert_row(tx: sql.Transaction, position: types.Position, entry: type
 end
 
 function M.insert(tx: sql.Transaction, position: types.Position, entry: types.Entry, key: string, digest: string, today: string): (boolean?, error?)
-    local inserted, err = M.insert_row(tx, position, entry, digest, today, 0)
+    local _, err = M.insert_row(tx, position, entry, digest, today, 0)
     if err then return nil, err end
-    if not inserted then
-        return nil, errors.new({ kind = errors.CONFLICT, message = "Worklog ID already exists",
-            details = { code = "worklog_id_conflict" } })
-    end
     -- An expired explicit-delete receipt can still await the retention sweep.
     local _, receipt_err = tx:execute([[INSERT INTO kickside_work_time_receipt
         (attachment_id, person_id, request_key, request_hash, item_id, entry_id, creation_version, created_on)
