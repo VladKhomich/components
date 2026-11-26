@@ -4,199 +4,92 @@ namespace: app
 entries:
 
   - name: probe_unattached_plugin
-    kind: contract.binding
-    contracts:
-      - contract: kickside.pim:plugin
-        methods:
-          describe: app:probe_unattached_plugin_describe
-          validate_config: app:plugin_fixture_ok
-          attached: app:plugin_fixture_ok
-          detached: app:plugin_fixture_ok
-
-  - name: probe_unattached_plugin_describe
-    kind: function.lua
-    source: file://plugin_descriptions.lua
-    method: probe_unattached_plugin
-
+    kind: registry.entry
+    meta: { type: kickside.pim.plugin }
   - name: probe_public_recursive
-    kind: contract.binding
-    contracts:
-      - contract: kickside.pim:plugin
-        methods:
-          describe: app:probe_public_recursive_describe
-          validate_config: app:plugin_fixture_ok
-          attached: app:plugin_fixture_ok
-          detached: app:plugin_fixture_ok
-
-  - name: probe_public_recursive_describe
-    kind: function.lua
-    source: file://plugin_descriptions.lua
-    method: probe_public_recursive
-
+    kind: registry.entry
+    meta:
+      type: kickside.pim.plugin
+      attachment: app:empty_plugin_attachment
+      config_schema:
+        type: object
+        properties:
+          token: { type: string }
+          nested: { $ref: '#/$defs/node' }
+        $defs:
+          node:
+            type: object
+            properties:
+              child: { $ref: '#/$defs/node' }
   - name: probe_owned_plugin
-    kind: contract.binding
-    contracts:
-      - contract: kickside.pim:plugin
-        methods:
-          describe: app:probe_owned_plugin_describe
-          validate_config: app:plugin_fixture_ok
-          attached: app:plugin_fixture_ok
-          detached: app:plugin_fixture_ok
-
-  - name: probe_owned_plugin_describe
-    kind: function.lua
-    source: file://plugin_descriptions.lua
-    method: probe_owned_plugin
-
+    kind: registry.entry
+    meta:
+      type: kickside.pim.plugin
+      attachment: app:empty_plugin_attachment
+      requires: [app:probe_bare_plugin]
+      seams: [app:probe_type]
   - name: probe_bad_requires
-    kind: contract.binding
-    contracts:
-      - contract: kickside.pim:plugin
-        methods:
-          describe: app:probe_bad_requires_describe
-          validate_config: app:plugin_fixture_ok
-          attached: app:plugin_fixture_ok
-          detached: app:plugin_fixture_ok
-
-  - name: probe_bad_requires_describe
-    kind: function.lua
-    source: file://plugin_descriptions.lua
-    method: probe_bad_requires
-
+    kind: registry.entry
+    meta: { type: kickside.pim.plugin, attachment: 'app:empty_plugin_attachment', requires: [a, a] }
   - name: probe_bad_seams
-    kind: contract.binding
-    contracts:
-      - contract: kickside.pim:plugin
-        methods:
-          describe: app:probe_bad_seams_describe
-          validate_config: app:plugin_fixture_ok
-          attached: app:plugin_fixture_ok
-          detached: app:plugin_fixture_ok
-
-  - name: probe_bad_seams_describe
-    kind: function.lua
-    source: file://plugin_descriptions.lua
-    method: probe_bad_seams
+    kind: registry.entry
+    meta: { type: kickside.pim.plugin, attachment: 'app:empty_plugin_attachment', seams: { a: b } }
 
   - name: probe_secret_allof
-    kind: contract.binding
-    contracts:
-      - contract: kickside.pim:plugin
-        methods:
-          describe: app:probe_secret_allof_describe
-          validate_config: app:plugin_fixture_ok
-          attached: app:plugin_fixture_ok
-          detached: app:plugin_fixture_ok
-
-  - name: probe_secret_allof_describe
-    kind: function.lua
-    source: file://plugin_descriptions.lua
-    method: probe_secret_allof
+    kind: registry.entry
+    meta:
+      type: kickside.pim.plugin
+      attachment: app:empty_plugin_attachment
+      config_schema: { type: object, allOf: [{ properties: { token: { writeOnly: true } } }] }
 
   - name: probe_secret_anyof
-    kind: contract.binding
-    contracts:
-      - contract: kickside.pim:plugin
-        methods:
-          describe: app:probe_secret_anyof_describe
-          validate_config: app:plugin_fixture_ok
-          attached: app:plugin_fixture_ok
-          detached: app:plugin_fixture_ok
-
-  - name: probe_secret_anyof_describe
-    kind: function.lua
-    source: file://plugin_descriptions.lua
-    method: probe_secret_anyof
+    kind: registry.entry
+    meta:
+      type: kickside.pim.plugin
+      attachment: app:empty_plugin_attachment
+      config_schema: { type: object, anyOf: [{ properties: { token: { format: password } } }] }
 
   - name: probe_secret_oneof
-    kind: contract.binding
-    contracts:
-      - contract: kickside.pim:plugin
-        methods:
-          describe: app:probe_secret_oneof_describe
-          validate_config: app:plugin_fixture_ok
-          attached: app:plugin_fixture_ok
-          detached: app:plugin_fixture_ok
-
-  - name: probe_secret_oneof_describe
-    kind: function.lua
-    source: file://plugin_descriptions.lua
-    method: probe_secret_oneof
+    kind: registry.entry
+    meta:
+      type: kickside.pim.plugin
+      attachment: app:empty_plugin_attachment
+      config_schema: { type: object, oneOf: [{ properties: { token: { writeOnly: true } } }] }
 
   - name: probe_secret_defs
-    kind: contract.binding
-    contracts:
-      - contract: kickside.pim:plugin
-        methods:
-          describe: app:probe_secret_defs_describe
-          validate_config: app:plugin_fixture_ok
-          attached: app:plugin_fixture_ok
-          detached: app:plugin_fixture_ok
-
-  - name: probe_secret_defs_describe
-    kind: function.lua
-    source: file://plugin_descriptions.lua
-    method: probe_secret_defs
+    kind: registry.entry
+    meta:
+      type: kickside.pim.plugin
+      attachment: app:empty_plugin_attachment
+      config_schema: { type: object, $defs: { credential: { properties: { token: { writeOnly: true } } } } }
 
   - name: probe_secret_definitions
-    kind: contract.binding
-    contracts:
-      - contract: kickside.pim:plugin
-        methods:
-          describe: app:probe_secret_definitions_describe
-          validate_config: app:plugin_fixture_ok
-          attached: app:plugin_fixture_ok
-          detached: app:plugin_fixture_ok
-
-  - name: probe_secret_definitions_describe
-    kind: function.lua
-    source: file://plugin_descriptions.lua
-    method: probe_secret_definitions
+    kind: registry.entry
+    meta:
+      type: kickside.pim.plugin
+      attachment: app:empty_plugin_attachment
+      config_schema: { type: object, definitions: { credential: { format: password } } }
 
   - name: probe_secret_ref
-    kind: contract.binding
-    contracts:
-      - contract: kickside.pim:plugin
-        methods:
-          describe: app:probe_secret_ref_describe
-          validate_config: app:plugin_fixture_ok
-          attached: app:plugin_fixture_ok
-          detached: app:plugin_fixture_ok
-
-  - name: probe_secret_ref_describe
-    kind: function.lua
-    source: file://plugin_descriptions.lua
-    method: probe_secret_ref
+    kind: registry.entry
+    meta:
+      type: kickside.pim.plugin
+      attachment: app:empty_plugin_attachment
+      config_schema: { type: object, properties: { credential: { $ref: '#/$defs/credential' } }, $defs: { credential: { format: password } } }
 
   - name: probe_secret_tuple
-    kind: contract.binding
-    contracts:
-      - contract: kickside.pim:plugin
-        methods:
-          describe: app:probe_secret_tuple_describe
-          validate_config: app:plugin_fixture_ok
-          attached: app:plugin_fixture_ok
-          detached: app:plugin_fixture_ok
-
-  - name: probe_secret_tuple_describe
-    kind: function.lua
-    source: file://plugin_descriptions.lua
-    method: probe_secret_tuple
+    kind: registry.entry
+    meta:
+      type: kickside.pim.plugin
+      attachment: app:empty_plugin_attachment
+      config_schema: { type: object, properties: { credentials: { type: array, items: [{ format: password }] } } }
 
   - name: probe_secret_additional
-    kind: contract.binding
-    contracts:
-      - contract: kickside.pim:plugin
-        methods:
-          describe: app:probe_secret_additional_describe
-          validate_config: app:plugin_fixture_ok
-          attached: app:plugin_fixture_ok
-          detached: app:plugin_fixture_ok
-
-  - name: probe_secret_additional_describe
-    kind: function.lua
-    source: file://plugin_descriptions.lua
-    method: probe_secret_additional
+    kind: registry.entry
+    meta:
+      type: kickside.pim.plugin
+      attachment: app:empty_plugin_attachment
+      config_schema: { type: object, additionalProperties: { writeOnly: true } }
 
   - name: empty_plugin_attachment
     kind: contract.binding
@@ -218,79 +111,55 @@ entries:
     method: delete
 
   - name: probe_secret_uri_ref
-    kind: contract.binding
-    contracts:
-      - contract: kickside.pim:plugin
-        methods:
-          describe: app:probe_secret_uri_ref_describe
-          validate_config: app:plugin_fixture_ok
-          attached: app:plugin_fixture_ok
-          detached: app:plugin_fixture_ok
-
-  - name: probe_secret_uri_ref_describe
-    kind: function.lua
-    source: file://plugin_descriptions.lua
-    method: probe_secret_uri_ref
+    kind: registry.entry
+    meta:
+      type: kickside.pim.plugin
+      attachment: app:empty_plugin_attachment
+      config_schema:
+        type: object
+        properties:
+          credential: { $ref: '#/credential%20schema~1~0/' }
+        credential schema/~: { "": { format: password } }
 
   - name: probe_secret_array_ref
-    kind: contract.binding
-    contracts:
-      - contract: kickside.pim:plugin
-        methods:
-          describe: app:probe_secret_array_ref_describe
-          validate_config: app:plugin_fixture_ok
-          attached: app:plugin_fixture_ok
-          detached: app:plugin_fixture_ok
-
-  - name: probe_secret_array_ref_describe
-    kind: function.lua
-    source: file://plugin_descriptions.lua
-    method: probe_secret_array_ref
+    kind: registry.entry
+    meta:
+      type: kickside.pim.plugin
+      attachment: app:empty_plugin_attachment
+      config_schema:
+        type: object
+        properties:
+          credential: { $ref: '#/schemas/0' }
+        schemas: [{ writeOnly: true }]
 
   - name: probe_secret_dependencies
-    kind: contract.binding
-    contracts:
-      - contract: kickside.pim:plugin
-        methods:
-          describe: app:probe_secret_dependencies_describe
-          validate_config: app:plugin_fixture_ok
-          attached: app:plugin_fixture_ok
-          detached: app:plugin_fixture_ok
-
-  - name: probe_secret_dependencies_describe
-    kind: function.lua
-    source: file://plugin_descriptions.lua
-    method: probe_secret_dependencies
+    kind: registry.entry
+    meta:
+      type: kickside.pim.plugin
+      attachment: app:empty_plugin_attachment
+      config_schema:
+        type: object
+        dependencies:
+          credential: { properties: { token: { writeOnly: true } } }
 
   - name: probe_secret_content
-    kind: contract.binding
-    contracts:
-      - contract: kickside.pim:plugin
-        methods:
-          describe: app:probe_secret_content_describe
-          validate_config: app:plugin_fixture_ok
-          attached: app:plugin_fixture_ok
-          detached: app:plugin_fixture_ok
-
-  - name: probe_secret_content_describe
-    kind: function.lua
-    source: file://plugin_descriptions.lua
-    method: probe_secret_content
+    kind: registry.entry
+    meta:
+      type: kickside.pim.plugin
+      attachment: app:empty_plugin_attachment
+      config_schema:
+        type: object
+        properties:
+          payload: { type: string, contentSchema: { properties: { token: { format: password } } } }
 
   - name: state_plugin
-    kind: contract.binding
-    contracts:
-      - contract: kickside.pim:plugin
-        methods:
-          describe: app:state_plugin_describe
-          validate_config: app:plugin_fixture_ok
-          attached: app:plugin_fixture_ok
-          detached: app:plugin_fixture_ok
-
-  - name: state_plugin_describe
-    kind: function.lua
-    source: file://plugin_descriptions.lua
-    method: state_plugin
+    kind: registry.entry
+    meta:
+      type: kickside.pim.plugin
+      attachment: app:plugin_attachment
+      config_schema: { type: object, properties: { fail: { type: boolean }, marker: { type: string } }, additionalProperties: false }
+      projections:
+        - { kind: app:state_fold, input: state, worker_ref: 'func://app:plugin_state_worker', revision: 2 }
 
   - name: plugin_state_worker
     kind: function.lua
@@ -300,34 +169,18 @@ entries:
     modules: [sql, json, contract, security]
 
   - name: scoped_worker_plugin
-    kind: contract.binding
-    contracts:
-      - contract: kickside.pim:plugin
-        methods:
-          describe: app:scoped_worker_plugin_describe
-          validate_config: app:plugin_fixture_ok
-          attached: app:plugin_fixture_ok
-          detached: app:plugin_fixture_ok
-
-  - name: scoped_worker_plugin_describe
-    kind: function.lua
-    source: file://plugin_descriptions.lua
-    method: scoped_worker_plugin
+    kind: registry.entry
+    meta:
+      type: kickside.pim.plugin
+      attachment: app:empty_plugin_attachment
+      projections: [{kind: 'app:scoped_fold', input: state, worker_ref: 'func://app:scoped_plugin_worker'}]
 
   - name: malformed_projection_plugin
-    kind: contract.binding
-    contracts:
-      - contract: kickside.pim:plugin
-        methods:
-          describe: app:malformed_projection_plugin_describe
-          validate_config: app:plugin_fixture_ok
-          attached: app:plugin_fixture_ok
-          detached: app:plugin_fixture_ok
-
-  - name: malformed_projection_plugin_describe
-    kind: function.lua
-    source: file://plugin_descriptions.lua
-    method: malformed_projection_plugin
+    kind: registry.entry
+    meta:
+      type: kickside.pim.plugin
+      attachment: app:empty_plugin_attachment
+      projections: [{kind: 'app:bad_fold', input: state, worker_ref: 'app:plugin_state_worker'}]
 
   - name: scoped_plugin_worker
     kind: function.lua
@@ -350,6 +203,14 @@ entries:
     kind: security.policy
     groups: [kickside.security.groups:members]
     policy:
-      resources: [app:plugin_attachment]
+      resources: [app:state_plugin, app:plugin_attachment]
       actions: [registry.get, contract.get, contract.open]
+      effect: allow
+
+  - name: state_worker_metadata
+    kind: security.policy
+    groups: [kickside.pim.security:manifest_reader]
+    policy:
+      resources: [app:plugin_state_worker]
+      actions: [registry.get]
       effect: allow

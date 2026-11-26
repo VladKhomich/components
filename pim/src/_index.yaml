@@ -168,55 +168,6 @@ entries:
     imports:
       error_envelope: kickside.contract:error_envelope
 
-  - name: plugin
-    kind: contract.definition
-    meta:
-      title: PIM plugin
-      comment: Describes a PIM extension and accepts catalog attachment lifecycle calls.
-    methods:
-      - name: describe
-        description: Return the plugin description and its catalog contributions.
-        input_schemas:
-          - format: application/schema+json
-            definition: '{"type":"object","additionalProperties":false}'
-        output_schemas:
-          - format: application/schema+json
-            definition: |
-              {"type":"object","required":["interface_version","title","attachment"],"properties":{
-                "interface_version":{"type":"integer","const":1},"title":{"type":"string"},"description":{"type":"string"},
-                "icon":{"type":"string"},"category":{"type":"string"},"settings":{"type":"string"},"attachment":{"type":"string"},
-                "requires":{"type":"array","items":{"type":"string"}},"seams":{"type":"array","items":{"type":"string"}},
-                "config_schema":{"type":"object"},"schema":{"type":"object"},
-                "projections":{"type":"array","items":{"type":"object","required":["kind","input","revision","worker"],"properties":{
-                  "kind":{"type":"string"},"input":{"enum":["state","events"]},"revision":{"type":"integer","minimum":1},
-                  "worker":{"type":"string"},"events":{"type":"array","items":{"type":"string"}}}}},
-                "tools":{"type":"array","items":{"type":"object","required":["id","access"],"properties":{
-                  "id":{"type":"string"},"access":{"enum":["read","write"]}}}}}}
-      - name: validate_config
-        description: Accept effective catalog configuration or return a typed validation error.
-        input_schemas:
-          - format: application/schema+json
-            definition: '{"type":"object","required":["catalog_id","config"],"properties":{"catalog_id":{"type":"string"},"config":{"type":"object"}},"additionalProperties":false}'
-        output_schemas:
-          - format: application/schema+json
-            definition: '{"type":"object","additionalProperties":false}'
-      - name: attached
-        description: Initialize the attachment for this catalog and generation.
-        input_schemas:
-          - format: application/schema+json
-            definition: '{"type":"object","required":["catalog_id","attachment_id","generation","config"],"properties":{"catalog_id":{"type":"string"},"attachment_id":{"type":"string"},"generation":{"type":"integer"},"config":{"type":"object"}},"additionalProperties":false}'
-        output_schemas:
-          - format: application/schema+json
-            definition: '{"type":"object","additionalProperties":false}'
-      - name: detached
-        description: Notify the plugin before its attachment is deleted.
-        input_schemas:
-          - format: application/schema+json
-            definition: '{"type":"object","required":["catalog_id","attachment_id"],"properties":{"catalog_id":{"type":"string"},"attachment_id":{"type":"string"}},"additionalProperties":false}'
-        output_schemas:
-          - format: application/schema+json
-            definition: '{"type":"object","additionalProperties":false}'
-
   # ─── Plugin schema provider contract ─────────────────────────────────
   - name: schema_provider
     kind: contract.definition

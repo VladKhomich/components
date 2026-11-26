@@ -81,6 +81,7 @@ entries:
         - app:status_check
         - app:actor_check
         - app:full_schema_category_check
+        - app:full_schema_plugin
         - app:full_schema_code
         - app:location_target
         - app:managed_location_target
@@ -674,51 +675,45 @@ entries:
       types: kickside.pim:types
 
   - name: shelf_plugin
-    kind: contract.binding
-    meta: { comment: "Harness plugin for PIM - shelf location per catalog." }
-    contracts:
-      - contract: kickside.pim:plugin
-        methods:
-          describe: app:shelf_plugin_describe
-          validate_config: app:plugin_fixture_ok
-          attached: app:plugin_fixture_ok
-          detached: app:plugin_fixture_ok
-
-  - name: shelf_plugin_describe
-    kind: function.lua
-    source: file://plugin_descriptions.lua
-    method: shelf_plugin
+    kind: registry.entry
+    meta:
+      type: kickside.pim.plugin
+      attachment: app:empty_plugin_attachment
+      comment: Harness plugin for PIM - shelf location per catalog.
+      title: Shelf
+      settings: app.shelf
+      config_schema:
+        type: object
+        properties:
+          location: { type: string, minLength: 2 }
+          reorder_days: { type: integer, minimum: 1 }
+        required: [location]
+        additionalProperties: false
+      schema:
+        template:
+          aspects: [ { namespace: shelf, attributes: [ { code: bin, type: kickside.pim.types:identifier, index: key } ] } ]
 
   - name: zones_plugin
-    kind: contract.binding
-    meta: { comment: "Harness plugin whose template contributes a vocabulary and a select attribute over it." }
-    contracts:
-      - contract: kickside.pim:plugin
-        methods:
-          describe: app:zones_plugin_describe
-          validate_config: app:plugin_fixture_ok
-          attached: app:plugin_fixture_ok
-          detached: app:plugin_fixture_ok
-
-  - name: zones_plugin_describe
-    kind: function.lua
-    source: file://plugin_descriptions.lua
-    method: zones_plugin
+    kind: registry.entry
+    meta:
+      type: kickside.pim.plugin
+      attachment: app:empty_plugin_attachment
+      comment: Harness plugin whose template contributes a vocabulary and a select attribute over it.
+      title: Zones
+      schema:
+        template:
+          vocabularies: [ { code: zones } ]
+          aspects: [ { namespace: placement, attributes: [ { code: zone, type: kickside.pim.types:select, vocabulary: zones, index: key } ] } ]
 
   - name: shelf_replacement_plugin
-    kind: contract.binding
-    contracts:
-      - contract: kickside.pim:plugin
-        methods:
-          describe: app:shelf_replacement_plugin_describe
-          validate_config: app:plugin_fixture_ok
-          attached: app:plugin_fixture_ok
-          detached: app:plugin_fixture_ok
-
-  - name: shelf_replacement_plugin_describe
-    kind: function.lua
-    source: file://plugin_descriptions.lua
-    method: shelf_replacement_plugin
+    kind: registry.entry
+    meta:
+      type: kickside.pim.plugin
+      attachment: app:empty_plugin_attachment
+      title: Replacement Shelf
+      schema:
+        template:
+          aspects: [ { namespace: shelf, attributes: [ { code: bin, type: kickside.pim.types:identifier, index: key } ] } ]
 
   - name: contributed_text_type
     kind: registry.entry
@@ -738,65 +733,51 @@ entries:
           describe: app:location_describe
 
   - name: seam_owner_plugin
-    kind: contract.binding
-    contracts:
-      - contract: kickside.pim:plugin
-        methods:
-          describe: app:seam_owner_plugin_describe
-          validate_config: app:plugin_fixture_ok
-          attached: app:plugin_fixture_ok
-          detached: app:plugin_fixture_ok
-
-  - name: seam_owner_plugin_describe
-    kind: function.lua
-    source: file://plugin_descriptions.lua
-    method: seam_owner_plugin
+    kind: registry.entry
+    meta:
+      type: kickside.pim.plugin
+      attachment: app:empty_plugin_attachment
+      seams: [app:contributed_text_type, app.managed_location]
 
   - name: location_contributor_plugin
-    kind: contract.binding
-    contracts:
-      - contract: kickside.pim:plugin
-        methods:
-          describe: app:location_contributor_plugin_describe
-          validate_config: app:plugin_fixture_ok
-          attached: app:plugin_fixture_ok
-          detached: app:plugin_fixture_ok
-
-  - name: location_contributor_plugin_describe
-    kind: function.lua
-    source: file://plugin_descriptions.lua
-    method: location_contributor_plugin
+    kind: registry.entry
+    meta:
+      type: kickside.pim.plugin
+      attachment: app:empty_plugin_attachment
+      seams: [app:fixed_location_type]
+      schema:
+        template:
+          aspects:
+            - namespace: locations
+              attributes: [{ code: reference, type: 'app:fixed_location_type' }]
 
   - name: seam_contributor_plugin
-    kind: contract.binding
-    contracts:
-      - contract: kickside.pim:plugin
-        methods:
-          describe: app:seam_contributor_plugin_describe
-          validate_config: app:plugin_fixture_ok
-          attached: app:plugin_fixture_ok
-          detached: app:plugin_fixture_ok
-
-  - name: seam_contributor_plugin_describe
-    kind: function.lua
-    source: file://plugin_descriptions.lua
-    method: seam_contributor_plugin
+    kind: registry.entry
+    meta:
+      type: kickside.pim.plugin
+      attachment: app:empty_plugin_attachment
+      schema:
+        template:
+          aspects:
+            - namespace: contributed
+              attributes: [{ code: text, type: 'app:contributed_text_type' }]
 
   - name: dynamic_plugin
-    kind: contract.binding
-    meta: { comment: "Harness plugin whose fields an admin declares in the plugin's own store; a provider resolves them per catalog." }
-    contracts:
-      - contract: kickside.pim:plugin
-        methods:
-          describe: app:dynamic_plugin_describe
-          validate_config: app:plugin_fixture_ok
-          attached: app:plugin_fixture_ok
-          detached: app:plugin_fixture_ok
-
-  - name: dynamic_plugin_describe
-    kind: function.lua
-    source: file://plugin_descriptions.lua
-    method: dynamic_plugin
+    kind: registry.entry
+    meta:
+      type: kickside.pim.plugin
+      attachment: app:empty_plugin_attachment
+      comment: Harness plugin whose fields an admin declares in the plugin's own store; a provider resolves them per catalog.
+      title: Dynamic fields
+      config_schema:
+        type: object
+        properties:
+          namespace: { type: string, pattern: "^[a-z][a-z0-9_]*$" }
+        required: [namespace]
+        additionalProperties: false
+      settings: app.dynamic
+      schema:
+        provider: app:dynamic_provider
 
   - name: dynamic_namespace
     kind: registry.entry
@@ -827,20 +808,13 @@ entries:
     modules: [sql, security]
 
   - name: offline_plugin
-    kind: contract.binding
-    meta: { comment: "Harness plugin whose provider is offline." }
-    contracts:
-      - contract: kickside.pim:plugin
-        methods:
-          describe: app:offline_plugin_describe
-          validate_config: app:plugin_fixture_ok
-          attached: app:plugin_fixture_ok
-          detached: app:plugin_fixture_ok
-
-  - name: offline_plugin_describe
-    kind: function.lua
-    source: file://plugin_descriptions.lua
-    method: offline_plugin
+    kind: registry.entry
+    meta:
+      type: kickside.pim.plugin
+      attachment: app:empty_plugin_attachment
+      comment: Harness plugin whose provider is offline.
+      schema:
+        provider: app:offline_provider
 
   - name: offline_provider
     kind: contract.binding
@@ -911,52 +885,27 @@ entries:
       types: kickside.pim:types
 
   - name: leaky_plugin
-    kind: contract.binding
-    meta: { comment: "Harness plugin - declares a secret-shaped config property." }
-    contracts:
-      - contract: kickside.pim:plugin
-        methods:
-          describe: app:leaky_plugin_describe
-          validate_config: app:plugin_fixture_ok
-          attached: app:plugin_fixture_ok
-          detached: app:plugin_fixture_ok
-
-  - name: leaky_plugin_describe
-    kind: function.lua
-    source: file://plugin_descriptions.lua
-    method: leaky_plugin
+    kind: registry.entry
+    meta:
+      type: kickside.pim.plugin
+      attachment: app:empty_plugin_attachment
+      comment: Harness plugin - declares a secret-shaped config property.
+      config_schema: { type: object, properties: { token: { type: string, writeOnly: true } } }
 
   - name: bare_plugin
-    kind: contract.binding
-    meta: { comment: "Harness plugin - no settings and no config." }
-    contracts:
-      - contract: kickside.pim:plugin
-        methods:
-          describe: app:bare_plugin_describe
-          validate_config: app:plugin_fixture_ok
-          attached: app:plugin_fixture_ok
-          detached: app:plugin_fixture_ok
-
-  - name: bare_plugin_describe
-    kind: function.lua
-    source: file://plugin_descriptions.lua
-    method: bare_plugin
+    kind: registry.entry
+    meta:
+      type: kickside.pim.plugin
+      attachment: app:empty_plugin_attachment
+      comment: Harness plugin - no settings and no config.
 
   - name: strict_plugin
-    kind: contract.binding
-    meta: { comment: "Harness plugin - requires a key with no app-level default." }
-    contracts:
-      - contract: kickside.pim:plugin
-        methods:
-          describe: app:strict_plugin_describe
-          validate_config: app:plugin_fixture_ok
-          attached: app:plugin_fixture_ok
-          detached: app:plugin_fixture_ok
-
-  - name: strict_plugin_describe
-    kind: function.lua
-    source: file://plugin_descriptions.lua
-    method: strict_plugin
+    kind: registry.entry
+    meta:
+      type: kickside.pim.plugin
+      attachment: app:empty_plugin_attachment
+      comment: Harness plugin - requires a key with no app-level default.
+      config_schema: { type: object, properties: { endpoint: { type: string }, flags: { type: array, items: { type: string } }, live: { type: boolean } }, required: [endpoint] }
 
   - name: raising_check
     kind: function.lua
@@ -1614,8 +1563,7 @@ entries:
     method: run
     imports:
       test: wippy.test:test
-      checks: kickside.pim.plugins:checks
-      seams: kickside.pim.plugins:types
+      seams: kickside.pim.plugins:catalog
 
   - name: probe_code_type
     kind: registry.entry
@@ -1659,238 +1607,134 @@ entries:
     kind: registry.entry
     meta: { type: other, comment: Harness entry that is no seam. }
 
-  - name: plugin_describe_test
+  - name: manifest_test
     kind: function.lua
-    meta: { type: test, suite: kickside_pim, comment: "Plugin descriptions and configuration validation." }
-    source: file://plugin_describe_test.lua
+    meta: { type: test, suite: kickside_pim, comment: "Plugin manifests - load, config checks, effective config." }
+    source: file://manifest_test.lua
     method: run
     modules: [sql, security, funcs]
     imports:
       test: wippy.test:test
       plugins: kickside.pim.plugins:catalog
-      plugin_shape: kickside.pim.domain:plugin_shape
-      schemas: kickside.pim.plugins:schemas
       types: kickside.pim:types
 
   - name: probe_numeric_category_plugin
-    kind: contract.binding
-    meta: { comment: "Harness description - a category that is not text." }
-    contracts:
-      - contract: kickside.pim:plugin
-        methods:
-          describe: app:probe_numeric_category_plugin_describe
-          validate_config: app:plugin_fixture_ok
-          attached: app:plugin_fixture_ok
-          detached: app:plugin_fixture_ok
-
-  - name: probe_numeric_category_plugin_describe
-    kind: function.lua
-    source: file://plugin_descriptions.lua
-    method: probe_numeric_category_plugin
-
+    kind: registry.entry
+    meta:
+      type: kickside.pim.plugin
+      comment: Harness manifest - a category that is not text.
+      category: 3
+      attachment: app:probe_shelf_attachment
   - name: probe_shelf_plugin
-    kind: contract.binding
-    meta: { comment: "Harness description - per-catalog shelf settings." }
-    contracts:
-      - contract: kickside.pim:plugin
-        methods:
-          describe: app:probe_shelf_plugin_describe
-          validate_config: app:plugin_fixture_ok
-          attached: app:plugin_fixture_ok
-          detached: app:plugin_fixture_ok
-
-  - name: probe_shelf_plugin_describe
-    kind: function.lua
-    source: file://plugin_descriptions.lua
-    method: probe_shelf_plugin
+    kind: registry.entry
+    meta:
+      type: kickside.pim.plugin
+      comment: Harness manifest - per-catalog shelf settings.
+      title: Shelf
+      category: Stock
+      settings: app.probe_shelf
+      attachment: app:probe_shelf_attachment
+      config_schema:
+        type: object
+        properties:
+          location: { type: string }
+          reorder_days: { type: integer, minimum: 1 }
+          auto_reorder: { type: boolean }
+        required: [location]
+        additionalProperties: false
+      schema:
+        template:
+          aspects: [ { namespace: shelf, attributes: [ { code: bin, type: kickside.pim.types:text } ] } ]
 
   - name: probe_fields_plugin
-    kind: contract.binding
-    meta: { comment: "Harness description whose fields come from a provider reading its own store." }
-    contracts:
-      - contract: kickside.pim:plugin
-        methods:
-          describe: app:probe_fields_plugin_describe
-          validate_config: app:plugin_fixture_ok
-          attached: app:plugin_fixture_ok
-          detached: app:plugin_fixture_ok
-
-  - name: probe_fields_plugin_describe
-    kind: function.lua
-    source: file://plugin_descriptions.lua
-    method: probe_fields_plugin
+    kind: registry.entry
+    meta:
+      type: kickside.pim.plugin
+      attachment: app:empty_plugin_attachment
+      comment: Harness manifest whose fields come from a provider reading its own store.
+      config_schema: { type: object, properties: { prefix: { type: string } }, additionalProperties: false }
+      schema:
+        provider: app:probe_fields_provider
 
   - name: probe_failing_plugin
-    kind: contract.binding
-    meta: { comment: "Harness description whose provider fails." }
-    contracts:
-      - contract: kickside.pim:plugin
-        methods:
-          describe: app:probe_failing_plugin_describe
-          validate_config: app:plugin_fixture_ok
-          attached: app:plugin_fixture_ok
-          detached: app:plugin_fixture_ok
-
-  - name: probe_failing_plugin_describe
-    kind: function.lua
-    source: file://plugin_descriptions.lua
-    method: probe_failing_plugin
+    kind: registry.entry
+    meta:
+      type: kickside.pim.plugin
+      attachment: app:empty_plugin_attachment
+      comment: Harness manifest whose provider fails.
+      schema:
+        provider: app:probe_failing_provider
 
   - name: probe_malformed_plugin
-    kind: contract.binding
-    meta: { comment: "Harness description whose provider answers without a fragment." }
-    contracts:
-      - contract: kickside.pim:plugin
-        methods:
-          describe: app:probe_malformed_plugin_describe
-          validate_config: app:plugin_fixture_ok
-          attached: app:plugin_fixture_ok
-          detached: app:plugin_fixture_ok
-
-  - name: probe_malformed_plugin_describe
-    kind: function.lua
-    source: file://plugin_descriptions.lua
-    method: probe_malformed_plugin
+    kind: registry.entry
+    meta:
+      type: kickside.pim.plugin
+      attachment: app:empty_plugin_attachment
+      comment: Harness manifest whose provider answers without a fragment.
+      schema:
+        provider: app:probe_malformed_provider
 
   - name: probe_two_sources_plugin
-    kind: contract.binding
-    meta: { comment: "Harness description naming both a template and a provider." }
-    contracts:
-      - contract: kickside.pim:plugin
-        methods:
-          describe: app:probe_two_sources_plugin_describe
-          validate_config: app:plugin_fixture_ok
-          attached: app:plugin_fixture_ok
-          detached: app:plugin_fixture_ok
-
-  - name: probe_two_sources_plugin_describe
-    kind: function.lua
-    source: file://plugin_descriptions.lua
-    method: probe_two_sources_plugin
+    kind: registry.entry
+    meta:
+      type: kickside.pim.plugin
+      attachment: app:empty_plugin_attachment
+      comment: Harness manifest naming both a template and a provider.
+      schema:
+        template: { aspects: [] }
+        provider: app:probe_fields_provider
 
   - name: probe_string_template_plugin
-    kind: contract.binding
-    meta: { comment: "Harness description whose template is not an object." }
-    contracts:
-      - contract: kickside.pim:plugin
-        methods:
-          describe: app:probe_string_template_plugin_describe
-          validate_config: app:plugin_fixture_ok
-          attached: app:plugin_fixture_ok
-          detached: app:plugin_fixture_ok
-
-  - name: probe_string_template_plugin_describe
-    kind: function.lua
-    source: file://plugin_descriptions.lua
-    method: probe_string_template_plugin
+    kind: registry.entry
+    meta:
+      type: kickside.pim.plugin
+      attachment: app:empty_plugin_attachment
+      comment: Harness manifest whose template is not an object.
+      schema:
+        template: "aspects"
 
   - name: probe_leaky_plugin
-    kind: contract.binding
-    meta: { comment: "Harness description - declares a secret-shaped config property." }
-    contracts:
-      - contract: kickside.pim:plugin
-        methods:
-          describe: app:probe_leaky_plugin_describe
-          validate_config: app:plugin_fixture_ok
-          attached: app:plugin_fixture_ok
-          detached: app:plugin_fixture_ok
-
-  - name: probe_leaky_plugin_describe
-    kind: function.lua
-    source: file://plugin_descriptions.lua
-    method: probe_leaky_plugin
+    kind: registry.entry
+    meta:
+      type: kickside.pim.plugin
+      attachment: app:empty_plugin_attachment
+      comment: Harness manifest - declares a secret-shaped config property.
+      config_schema:
+        type: object
+        properties:
+          endpoint: { type: string }
+          auth: { type: object, properties: { token: { type: string, writeOnly: true } } }
 
   - name: probe_bare_plugin
-    kind: contract.binding
-    meta: { comment: "Harness description - no settings and no config." }
-    contracts:
-      - contract: kickside.pim:plugin
-        methods:
-          describe: app:probe_bare_plugin_describe
-          validate_config: app:plugin_fixture_ok
-          attached: app:plugin_fixture_ok
-          detached: app:plugin_fixture_ok
-
-  - name: probe_bare_plugin_describe
-    kind: function.lua
-    source: file://plugin_descriptions.lua
-    method: probe_bare_plugin
+    kind: registry.entry
+    meta:
+      type: kickside.pim.plugin
+      attachment: app:empty_plugin_attachment
+      comment: Harness manifest - no settings and no config.
 
   - name: probe_listed_plugin
-    kind: contract.binding
-    meta: { comment: "Harness description with a list in its config." }
-    contracts:
-      - contract: kickside.pim:plugin
-        methods:
-          describe: app:probe_listed_plugin_describe
-          validate_config: app:plugin_fixture_ok
-          attached: app:plugin_fixture_ok
-          detached: app:plugin_fixture_ok
-
-  - name: probe_listed_plugin_describe
-    kind: function.lua
-    source: file://plugin_descriptions.lua
-    method: probe_listed_plugin
+    kind: registry.entry
+    meta:
+      type: kickside.pim.plugin
+      attachment: app:empty_plugin_attachment
+      comment: Harness manifest with a list in its config.
+      config_schema: { type: object, properties: { tags: { type: array, items: { type: string } } } }
 
   - name: probe_version_one_plugin
-    kind: contract.binding
-    contracts:
-      - contract: kickside.pim:plugin
-        methods:
-          describe: app:probe_version_one_plugin_describe
-          validate_config: app:plugin_fixture_ok
-          attached: app:plugin_fixture_ok
-          detached: app:plugin_fixture_ok
-
-  - name: probe_version_one_plugin_describe
-    kind: function.lua
-    source: file://plugin_descriptions.lua
-    method: probe_version_one_plugin
+    kind: registry.entry
+    meta: { type: kickside.pim.plugin, attachment: 'app:empty_plugin_attachment', interface_version: 1 }
 
   - name: probe_version_future_plugin
-    kind: contract.binding
-    contracts:
-      - contract: kickside.pim:plugin
-        methods:
-          describe: app:probe_version_future_plugin_describe
-          validate_config: app:plugin_fixture_ok
-          attached: app:plugin_fixture_ok
-          detached: app:plugin_fixture_ok
-
-  - name: probe_version_future_plugin_describe
-    kind: function.lua
-    source: file://plugin_descriptions.lua
-    method: probe_version_future_plugin
+    kind: registry.entry
+    meta: { type: kickside.pim.plugin, interface_version: 2 }
 
   - name: probe_version_string_plugin
-    kind: contract.binding
-    contracts:
-      - contract: kickside.pim:plugin
-        methods:
-          describe: app:probe_version_string_plugin_describe
-          validate_config: app:plugin_fixture_ok
-          attached: app:plugin_fixture_ok
-          detached: app:plugin_fixture_ok
-
-  - name: probe_version_string_plugin_describe
-    kind: function.lua
-    source: file://plugin_descriptions.lua
-    method: probe_version_string_plugin
+    kind: registry.entry
+    meta: { type: kickside.pim.plugin, interface_version: "1" }
 
   - name: probe_version_false_plugin
-    kind: contract.binding
-    contracts:
-      - contract: kickside.pim:plugin
-        methods:
-          describe: app:probe_version_false_plugin_describe
-          validate_config: app:plugin_fixture_ok
-          attached: app:plugin_fixture_ok
-          detached: app:plugin_fixture_ok
-
-  - name: probe_version_false_plugin_describe
-    kind: function.lua
-    source: file://plugin_descriptions.lua
-    method: probe_version_false_plugin
+    kind: registry.entry
+    meta: { type: kickside.pim.plugin, interface_version: false }
 
   - name: probe_fields_provider
     kind: contract.binding
@@ -1945,11 +1789,7 @@ entries:
     meta: { comment: Runs a plugin schema resolution under the calling actor. }
     source: file://probe_resolve.lua
     method: run
-    security:
-      policies: [kickside.pim.security:plugin_calls]
-      groups: [kickside.pim.security:plugins]
     imports:
-      schemas: kickside.pim.plugins:schemas
       plugins: kickside.pim.plugins:catalog
       types: kickside.pim:types
 
@@ -1967,20 +1807,22 @@ entries:
       types: kickside.pim:types
 
   - name: config_plugin
-    kind: contract.binding
-    meta: { comment: "Harness plugin that only some catalogs choose, contributing the config aspect." }
-    contracts:
-      - contract: kickside.pim:plugin
-        methods:
-          describe: app:config_plugin_describe
-          validate_config: app:plugin_fixture_ok
-          attached: app:plugin_fixture_ok
-          detached: app:plugin_fixture_ok
-
-  - name: config_plugin_describe
-    kind: function.lua
-    source: file://plugin_descriptions.lua
-    method: config_plugin
+    kind: registry.entry
+    meta:
+      type: kickside.pim.plugin
+      attachment: app:empty_plugin_attachment
+      comment: Harness plugin that only some catalogs choose, contributing the config aspect.
+      title: Config probe
+      settings: app.config_plugin
+      config_schema:
+        type: object
+        properties:
+          location: { type: string }
+          zone_limit: { type: integer, minimum: 1 }
+        additionalProperties: false
+      schema:
+        template:
+          aspects: [ { namespace: config, attributes: [ { code: zone, type: kickside.pim.types:text } ] } ]
 
   - name: config_plugin_location
     kind: registry.entry
@@ -2038,22 +1880,14 @@ entries:
       failure: kickside.pim.domain:failure
       types: kickside.pim:types
 
-  - name: types_failure_probe
+  - name: plugins_failure_probe
     kind: library.lua
-    source: file://types_failure_probe.lua
-    modules: [funcs]
+    source: file://plugins_failure_probe.lua
+    modules: [contract, security, hash]
     imports:
       registry: app:registry_failure_fixture
+      plugin_schema: kickside.contract:plugin_schema
       failure: kickside.pim.domain:failure
-      shape: kickside.pim.domain:shape
-      types: kickside.pim:types
-
-  - name: checks_failure_probe
-    kind: library.lua
-    source: file://checks_failure_probe.lua
-    modules: [funcs, time, channel, hash]
-    imports:
-      registry: app:registry_failure_fixture
       shape: kickside.pim.domain:shape
       values: kickside.pim.domain:values
       types: kickside.pim:types
@@ -2067,8 +1901,7 @@ entries:
       links: app:link_discovery_probe
       test: wippy.test:test
       registry_fixture: app:registry_failure_fixture
-      type_entries: app:types_failure_probe
-      checks: app:checks_failure_probe
+      plugins: app:plugins_failure_probe
       scopes: app:scopes_failure_probe
 
   - name: collection_sources_test
@@ -2181,7 +2014,7 @@ entries:
       database: kickside.pim.persist:db
       catalog_repo: kickside.pim.persist:catalog_repo
       schema: kickside.pim.domain:compile
-      seams: kickside.pim.plugins:types
+      seams: kickside.pim.plugins:catalog
       catalog_fold: kickside.pim.persist:catalog_fold
       types: kickside.pim:types
       clock: kickside.pim.persist:clock
@@ -2786,49 +2619,32 @@ entries:
     modules: [sql, security, contract]
 
   - name: folding_plugin
-    kind: contract.binding
-    contracts:
-      - contract: kickside.pim:plugin
-        methods:
-          describe: app:folding_plugin_describe
-          validate_config: app:plugin_fixture_ok
-          attached: app:plugin_fixture_ok
-          detached: app:plugin_fixture_ok
-
-  - name: folding_plugin_describe
-    kind: function.lua
-    source: file://plugin_descriptions.lua
-    method: folding_plugin
+    kind: registry.entry
+    meta:
+      type: kickside.pim.plugin
+      attachment: app:plugin_attachment
+      config_schema: { type: object, properties: { fail: { type: boolean }, marker: { type: string } }, additionalProperties: false }
+      projections:
+        - kind: app:product_fold
+          worker_ref: func://app:plugin_projection_worker
+          input: events
+          events: [kickside.pim.events:product.created, kickside.pim.events:product.changed]
 
   - name: missing_worker_plugin
-    kind: contract.binding
-    contracts:
-      - contract: kickside.pim:plugin
-        methods:
-          describe: app:missing_worker_plugin_describe
-          validate_config: app:plugin_fixture_ok
-          attached: app:plugin_fixture_ok
-          detached: app:plugin_fixture_ok
-
-  - name: missing_worker_plugin_describe
-    kind: function.lua
-    source: file://plugin_descriptions.lua
-    method: missing_worker_plugin
+    kind: registry.entry
+    meta:
+      type: kickside.pim.plugin
+      attachment: app:empty_plugin_attachment
+      projections:
+        - { kind: app:missing_fold, worker_ref: 'func://app:absent_worker', input: events, events: [] }
 
   - name: wrong_worker_plugin
-    kind: contract.binding
-    contracts:
-      - contract: kickside.pim:plugin
-        methods:
-          describe: app:wrong_worker_plugin_describe
-          validate_config: app:plugin_fixture_ok
-          attached: app:plugin_fixture_ok
-          detached: app:plugin_fixture_ok
-
-  - name: wrong_worker_plugin_describe
-    kind: function.lua
-    source: file://plugin_descriptions.lua
-    method: wrong_worker_plugin
+    kind: registry.entry
+    meta:
+      type: kickside.pim.plugin
+      attachment: app:empty_plugin_attachment
+      projections:
+        - { kind: app:wrong_fold, worker_ref: 'func://app:pim_call', input: events, events: [] }
 
   - name: plugin_attachment
     kind: contract.binding
@@ -2859,7 +2675,6 @@ entries:
     imports:
       test: wippy.test:test
       consts: kickside.pim.domain:consts
-      plugins: kickside.pim.plugins:catalog
       requests: kickside.pim.binding:requests
 
   - name: compile_agent
@@ -2870,34 +2685,12 @@ entries:
       compiler: wippy.agent.compiler:compiler
 
   - name: unknown_tool_plugin
-    kind: contract.binding
-    contracts:
-      - contract: kickside.pim:plugin
-        methods:
-          describe: app:unknown_tool_plugin_describe
-          validate_config: app:plugin_fixture_ok
-          attached: app:plugin_fixture_ok
-          detached: app:plugin_fixture_ok
-
-  - name: unknown_tool_plugin_describe
-    kind: function.lua
-    source: file://plugin_descriptions.lua
-    method: unknown_tool_plugin
-
+    kind: registry.entry
+    meta: {type: kickside.pim.plugin, attachment: 'app:empty_plugin_attachment', tools: ['app:absent_tool']}
   - name: wrong_tool_plugin
-    kind: contract.binding
-    contracts:
-      - contract: kickside.pim:plugin
-        methods:
-          describe: app:wrong_tool_plugin_describe
-          validate_config: app:plugin_fixture_ok
-          attached: app:plugin_fixture_ok
-          detached: app:plugin_fixture_ok
+    kind: registry.entry
+    meta: {type: kickside.pim.plugin, attachment: 'app:empty_plugin_attachment', tools: ['app:pim_call']}
 
-  - name: wrong_tool_plugin_describe
-    kind: function.lua
-    source: file://plugin_descriptions.lua
-    method: wrong_tool_plugin
 
   - name: plugin_rebuild
     kind: function.lua
@@ -2961,19 +2754,8 @@ entries:
     method: delete
     meta: {type: tool, title: Incomplete}
   - name: incomplete_tool_plugin
-    kind: contract.binding
-    contracts:
-      - contract: kickside.pim:plugin
-        methods:
-          describe: app:incomplete_tool_plugin_describe
-          validate_config: app:plugin_fixture_ok
-          attached: app:plugin_fixture_ok
-          detached: app:plugin_fixture_ok
-
-  - name: incomplete_tool_plugin_describe
-    kind: function.lua
-    source: file://plugin_descriptions.lua
-    method: incomplete_tool_plugin
+    kind: registry.entry
+    meta: {type: kickside.pim.plugin, attachment: 'app:empty_plugin_attachment', tools: ['app:incomplete_tool']}
 
   - name: dep.agents
     kind: ns.dependency
@@ -3004,7 +2786,7 @@ entries:
   - name: agent_plugin_cases
     kind: library.lua
     source: file://agent_plugin_cases.lua
-    modules: [registry, funcs, contract]
+    modules: [registry, funcs]
     imports:
       test: wippy.test:test
 
@@ -3063,103 +2845,3 @@ entries:
     method: apply
     modules: [funcs, security]
     imports: *command_order_imports
-
-  - name: plugin_discovery_test
-    kind: function.lua
-    meta: { type: test, suite: kickside_pim }
-    source: file://plugin_discovery_test.lua
-    method: run
-    modules: [contract, funcs, registry, security]
-    imports:
-      scoped: app:scoped
-      test: wippy.test:test
-      types: kickside.pim:types
-
-  - name: plugin_open_nogroup
-    kind: function.lua
-    source: file://plugin_discovery_test.lua
-    method: open_without_group
-    modules: [contract, funcs, registry, security]
-    imports:
-      scoped: app:scoped
-      test: wippy.test:test
-      types: kickside.pim:types
-
-  - name: plugin_open_probe_authority
-    kind: security.policy
-    policy:
-      resources: [kickside.pim:plugin, app:plugin_open_nogroup]
-      actions: [contract.get, contract.implementations, funcs.call]
-      effect: allow
-
-  - name: plugin_fixture_ok
-    kind: function.lua
-    source: file://plugin_descriptions.lua
-    method: ok
-
-  - name: pim_plugins
-    kind: security.policy
-    meta: { private: true }
-    groups: [kickside.pim.security:plugins]
-    policy:
-      resources:
-        - app:shelf_plugin
-        - app:zones_plugin
-        - app:shelf_replacement_plugin
-        - app:seam_owner_plugin
-        - app:location_contributor_plugin
-        - app:seam_contributor_plugin
-        - app:dynamic_plugin
-        - app:offline_plugin
-        - app:leaky_plugin
-        - app:bare_plugin
-        - app:strict_plugin
-        - app:probe_numeric_category_plugin
-        - app:probe_shelf_plugin
-        - app:probe_fields_plugin
-        - app:probe_failing_plugin
-        - app:probe_malformed_plugin
-        - app:probe_two_sources_plugin
-        - app:probe_string_template_plugin
-        - app:probe_leaky_plugin
-        - app:probe_bare_plugin
-        - app:probe_listed_plugin
-        - app:probe_version_one_plugin
-        - app:probe_version_future_plugin
-        - app:probe_version_string_plugin
-        - app:probe_version_false_plugin
-        - app:config_plugin
-        - app:folding_plugin
-        - app:missing_worker_plugin
-        - app:wrong_worker_plugin
-        - app:unknown_tool_plugin
-        - app:wrong_tool_plugin
-        - app:incomplete_tool_plugin
-        - app:probe_unattached_plugin
-        - app:probe_public_recursive
-        - app:probe_owned_plugin
-        - app:probe_bad_requires
-        - app:probe_bad_seams
-        - app:probe_secret_allof
-        - app:probe_secret_anyof
-        - app:probe_secret_oneof
-        - app:probe_secret_defs
-        - app:probe_secret_definitions
-        - app:probe_secret_ref
-        - app:probe_secret_tuple
-        - app:probe_secret_additional
-        - app:probe_secret_uri_ref
-        - app:probe_secret_array_ref
-        - app:probe_secret_dependencies
-        - app:probe_secret_content
-        - app:state_plugin
-        - app:scoped_worker_plugin
-        - app:malformed_projection_plugin
-        - app:full_schema_plugin
-        - app:dynamic_provider
-        - app:offline_provider
-        - app:probe_fields_provider
-        - app:probe_failing_provider
-        - app:probe_malformed_provider
-      actions: [contract.open]
-      effect: allow

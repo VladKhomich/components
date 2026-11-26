@@ -10,9 +10,6 @@ local declaration = require("declaration")
 local scopes = require("scopes")
 local links = require("links")
 local plugins = require("plugins")
-local schemas = require("schemas")
-local checks = require("checks")
-local type_entries = require("type_entries")
 local plugin_config = require("plugin_config")
 local attachments = require("attachments")
 local terms = require("terms")
@@ -71,7 +68,6 @@ local function plan_schema(db: persist_types.Executor, catalog: types.Catalog?, 
     end
     local shape_err = declaration.check_shape(request.declaration)
     if shape_err then return nil, shape_err end
-    local configs: { [string]: types.JsonObject } = {}
     local incoming, rerr = declaration.resolve_plugins(request.declaration, prev_declaration,
         function(id: string, _entry: types.PluginEntry, held: types.PluginEntry?): (types.PluginSchema?, error?)
             local plugin, load_err = plugins.load(id)
@@ -81,19 +77,18 @@ local function plan_schema(db: persist_types.Executor, catalog: types.Catalog?, 
             if plugin.schema.provider then
                 local intent = catalog and catalog.plugin_state[id]
                 local own = request.plugin_configs and request.plugin_configs[id] or (intent and intent.config)
-                local effective, config_err = plugin_config.effective(plugin, catalog_id, own)
+                local effective, config_err = plugin_config.effective(plugin, own)
                 if config_err then return nil, errors.wrap(config_err, "plugin " .. id .. " effective config") end
                 if not effective then return nil, failure.corrupt("plugin has no effective config") end
                 config = effective
-                if not held then configs[id] = effective end
             end
-            return schemas.resolve(plugin, { catalog_id = catalog_id, config = config, current = held and held.schema or nil })
+            return plugins.resolve_schema(plugin, { catalog_id = catalog_id, config = config, current = held and held.schema or nil })
         end)
     if rerr or not incoming then return nil, rerr end
     local effective, merr = declaration.merge(prev_declaration, incoming)
     if merr or not effective then return nil, merr end
     local next_compiled, cerr = schema.compile(prev, effective, {
-        type_of = type_entries.load, check_digest = checks.digest, link_kind = links.has_kind,
+        type_of = plugins.load_type, check_digest = plugins.check_digest, link_kind = links.has_kind,
         plugin = function(id: string): error?
             local _, err = plugins.load(id)
             return err
@@ -119,16 +114,17 @@ local function plan_schema(db: persist_types.Executor, catalog: types.Catalog?, 
         if herr then return nil, herr end
     end
     local compiled: types.Compiled = next_compiled
+    local configs: { [string]: types.JsonObject } = {}
     for id, own in pairs(request.plugin_configs or {}) do
         if not next_compiled.plugins[id] or (prev and prev.plugins[id]) then
             return nil, invalid("plugin_configs names an activating plugin", { code = "plugin_config_invalid", plugin = id })
         end
     end
     for id in pairs(next_compiled.plugins) do
-        if not configs[id] and (not prev or not prev.plugins[id]) then
+        if not prev or not prev.plugins[id] then
             local plugin, lerr = plugins.load(id)
             if lerr or not plugin then return nil, lerr end
-            local config, eerr = plugin_config.effective(plugin, catalog_id, request.plugin_configs and request.plugin_configs[id])
+            local config, eerr = plugin_config.effective(plugin, request.plugin_configs and request.plugin_configs[id])
             if eerr or not config then return nil, eerr end
             configs[id] = config
         end

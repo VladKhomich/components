@@ -6,7 +6,7 @@ entries:
     kind: library.lua
     source: file://lifecycle_audit_fixture.lua
     modules: [json]
-    imports: {types: 'kickside.pim:types', persist_types: 'kickside.pim.persist:types', database: 'kickside.pim.persist:db'}
+    imports: {types: 'kickside.pim:types', persist_types: 'kickside.pim.persist:types', database: 'kickside.pim.persist:db', plugins: 'kickside.pim.plugins:catalog'}
   - name: lifecycle_audit_probe
     kind: library.lua
     source: file://lifecycle_audit_probe.lua
@@ -21,7 +21,6 @@ entries:
       threads: app:lifecycle_audit_threads
       read_threads: kickside.pim.read:threads
       plugins: app:lifecycle_audit_plugins
-      plugin_shape: kickside.pim.domain:plugin_shape
       database: app:lifecycle_audit_store
       catalog_repo: app:lifecycle_audit_catalog_repo
       attachments: app:lifecycle_audit_attachments

@@ -42,7 +42,7 @@ local function define()
             assert(h.call("apply", { items = { { product = { sku = "SEED" }, create = {} } } }))
             local db = assert(database.open())
             local current = assert(catalog_repo.get(db, h.id))
-            local next_compiled = assert(schema.compile(current.compiled, {}, { type_of = seams.load }))
+            local next_compiled = assert(schema.compile(current.compiled, {}, { type_of = seams.load_type }))
             local attr = current.compiled.attributes["core.token"].id
             local set_col = current.compiled.layout.sets[1].column
             for i = 1, 5 do

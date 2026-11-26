@@ -4,7 +4,6 @@ local access = require("access")
 local feeds = require("feeds")
 local database = require("database")
 local plugins = require("plugins")
-local plugin_shape = require("plugin_shape")
 local threads = require("threads")
 local consts = require("consts")
 local json = require("json")
@@ -81,7 +80,7 @@ function M.page(catalog_id: string, request: types.PluginFeedRequest): (types.Pl
     if not declared then return nil,errors.new({kind=errors.INVALID,retryable=false,message="plugin declares no such state projection",details={code="plugin_projection_invalid"}}) end
     if registration_error then return nil,registration_error end
     if not pair then return nil,failure.corrupt("projection registration is missing","projection") end
-    local config, merr = plugin_shape.config(plugin, nil, intent.config)
+    local config, merr = plugins.merged(plugin,{},intent.config)
     if merr then return nil, merr end
     if type(body)~="table" or type(body.worker_config)~="table" then return nil,failure.corrupt("stored plugin projection config is malformed","worker_config") end
     local registration=body.worker_config :: types.JsonObject

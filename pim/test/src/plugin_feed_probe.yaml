@@ -22,7 +22,6 @@ entries:
       feeds: kickside.pim.read:feeds
       database: app:snapshot_store_fixture
       plugins: kickside.pim.plugins:catalog
-      plugin_shape: kickside.pim.domain:plugin_shape
       threads: app:feed_threads_fixture
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types
@@ -67,7 +66,7 @@ entries:
       plugin_reads: kickside.pim.read:plugins
       schema: kickside.pim.domain:compile
       scopes: kickside.pim.plugins:scopes
-      type_entries: kickside.pim.plugins:types
+      seams: kickside.pim.plugins:catalog
       term_repo: kickside.pim.persist:term_repo
       types: kickside.pim:types
 

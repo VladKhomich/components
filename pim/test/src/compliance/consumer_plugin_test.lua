@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local test = require("test")
-local contract = require("contract")
 local fixture = require("fixture")
 local scoped = require("scoped")
 local agent_cases = require("agent_cases")
@@ -143,24 +142,12 @@ local function copy(value: Map): Map
 end
 
 local function version(revision: integer, interface_version: integer?): Map
-    local installed = assert(assert(contract.get("kickside.pim:plugin")):open(PLUGIN))
-    local description = assert(installed:describe({}))
-    description.projections[2].revision = revision
-    description.interface_version = interface_version or 1
-    return description
-end
-
-local function description_source(description: Map): string
-    return 'return { describe = function() return require("json").decode(' ..
-        string.format("%q", assert(json.encode(description))) .. ') end }'
-end
-
-local function changed_description(description: Map, run: () -> ())
-    local id = "app.compliance:describe"
-    local data = copy(assert(registry.get(id)).data)
-    data.source = description_source(description)
-    data.modules = { "json" }
-    changed(id, nil, data, run)
+    local meta = copy(assert(registry.get(PLUGIN)).meta)
+    local replica = copy(meta.projections[2])
+    replica.revision = revision
+    meta.projections = { meta.projections[1], replica }
+    meta.interface_version = interface_version or 1
+    return meta
 end
 
 local function define()
@@ -332,7 +319,7 @@ local function define()
             put(h, "VERSIONED", "EU-321")
             settle(h, REPLICA)
             local first = ready(h, REPLICA).last_seq
-            changed_description(version(2), function()
+            changed(PLUGIN, version(2), nil, function()
                 call(h, "plugin_sync")
                 settle(h, REPLICA)
                 test.is_true(ready(h, REPLICA).last_seq > first)
@@ -345,7 +332,7 @@ local function define()
                 return state and state.last_seq > first + 1 and state
             end, "downgraded projection did not reset")
             test.is_false(downgraded.parked)
-            changed_description(version(1, 2), function()
+            changed(PLUGIN, version(1, 2), nil, function()
                 local state = plugin(h)
                 test.is_true(state.active)
                 test.eq(state.problem.code, "plugin_interface_version_unsupported")
@@ -373,19 +360,15 @@ local function define()
         test.it("does not allow an unused scope ownership conflict to block unrelated catalogs", function()
             local first = fixture.catalog({ bare = true })
             local second = fixture.catalog({ bare = true })
-            local competing = "app.compliance:competing"
-            local describe = "app.compliance:competing_describe"
+            local namespace = "app.compliance:competing"
             local changes = assert(registry.snapshot()):changes()
-            changes:create({ id = describe, kind = "function.lua", meta = {},
-                data = { source = description_source({ interface_version = 1, title = "Competing",
-                    attachment = "app.compliance:attachment", seams = { SCOPE } }), method = "describe", modules = { "json" } } })
-            changes:create({ id = competing, kind = "contract.binding", meta = {},
-                data = { contracts = { { contract = "kickside.pim:plugin", methods = { describe = describe,
-                    validate_config = "app.compliance:plugin_ok", attached = "app.compliance:plugin_ok", detached = "app.compliance:plugin_ok" } } } } })
+            changes:create({ id = namespace, kind = "registry.entry",
+                meta = { type = "kickside.pim.plugin", attachment = "app:empty_plugin_attachment", seams = { SCOPE } },
+                data = {} })
             assert(not select(2, changes:apply()))
             local ok, err = pcall(function()
                 local _, collision = first.call("apply_schema", { declaration = {
-                    plugins = { { use = PLUGIN }, { use = competing } }, scopes = { SCOPE },
+                    plugins = { { use = PLUGIN }, { use = namespace } }, scopes = { SCOPE },
                 } })
                 test.not_nil(collision)
                 call(second, "apply_schema", { declaration = { aspects = {
@@ -394,17 +377,16 @@ local function define()
                 test.eq(collision:details().code, "plugin_seam_conflict")
             end)
             local restore = assert(registry.snapshot()):changes()
-            restore:delete(competing)
-            restore:delete(describe)
+            restore:delete(namespace)
             assert(not select(2, restore:apply()))
             assert(ok, tostring(err))
         end)
 
         test.it("applies unrelated catalog schema while an inactive plugin has an unreadable worker", function()
             local h = scoped.catalog(scoped.member())
-            local description = version(1)
-            description.projections[2].worker = "app.compliance:unavailable_worker"
-            changed_description(description, function()
+            local manifest = version(1)
+            manifest.projections[2].worker_ref = "func://app:scoped_plugin_worker"
+            changed(PLUGIN, manifest, nil, function()
                 local result = call(h, "apply_schema", { declaration = { aspects = { {
                     namespace = "independent",
                     attributes = { { code = "title", type = "kickside.pim.types:text" } },
@@ -522,12 +504,12 @@ local function define()
             test.eq(count(h.id), 1)
         end)
 
-        test.it("reconciles a failed active plugin after the package is restored", function()
+        test.it("reconciles a failed active manifest after the package is restored", function()
             prepare_tables()
             local h = fixture.catalog({ bare = true })
             activate(h)
             settle(h, REPLICA)
-            changed_description(version(1, 2), function()
+            changed(PLUGIN, version(1, 2), nil, function()
                 local result = assert(h.executor:call("kickside.pim.jobs:plugins_batch", { catalog_id = h.id }))
                 test.is_true(result.done)
                 test.eq(plugin(h).problem.code, "plugin_interface_version_unsupported")
@@ -550,7 +532,7 @@ local function define()
             config.properties = copy(config.properties)
             config.properties.issuer = { type = "string" }
             meta.config_schema = config
-            changed_description(meta, function()
+            changed(PLUGIN, meta, nil, function()
                 local before = call(h, "get_schema").as_of
                 local result = assert(h.executor:call("kickside.pim.jobs:plugins_batch", { catalog_id = h.id }))
                 test.is_true(result.done)
@@ -573,7 +555,7 @@ local function define()
             for _, invalid_revision in ipairs({ false, 0, 0.5, 1e20 }) do
                 local malformed = version(1)
                 malformed.projections[2].revision = invalid_revision
-                changed_description(malformed, function()
+                changed(PLUGIN, malformed, nil, function()
                     local found = plugin(h)
                     test.eq(found.problem and found.problem.code, "plugin_projection_invalid")
                     local _, err = h.call("apply_schema", { declaration = { plugins = { { use = PLUGIN } } } })

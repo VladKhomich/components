@@ -34,7 +34,7 @@ local function current(pair: types.ProjectionCursor, projection: types.PluginPro
         bootstrapping = bootstrapping, error = cursor.last_error }, nil
 end
 
-function M.states(catalog_id: string, plugin: types.Described, intent: types.PluginIntent?): ({ [string]: types.PluginProjectionState }?, error?)
+function M.states(catalog_id: string, plugin: types.Plugin, intent: types.PluginIntent?): ({ [string]: types.PluginProjectionState }?, error?)
     if #(plugin.projections or {}) == 0 then return nil, nil end
     local client, err = threads.open()
     if err or not client then return nil, err end

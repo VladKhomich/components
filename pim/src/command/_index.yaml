@@ -206,9 +206,6 @@ entries:
       product_repo: kickside.pim.persist:product_repo
       failure: kickside.pim.domain:failure
       plugins: kickside.pim.plugins:catalog
-      schemas: kickside.pim.plugins:schemas
-      checks: kickside.pim.plugins:checks
-      type_entries: kickside.pim.plugins:types
       plugin_config: kickside.pim.command:plugin_config
       attachments: kickside.pim.command:attachments
       links: kickside.pim.plugins:links
@@ -349,7 +346,6 @@ entries:
       threads: kickside.pim.command:threads
       read_threads: kickside.pim.read:threads
       plugins: kickside.pim.plugins:catalog
-      plugin_shape: kickside.pim.domain:plugin_shape
       schema_commands: kickside.pim.command:schema_commands
       consts: kickside.pim.domain:consts
       failure: kickside.pim.domain:failure
@@ -366,8 +362,7 @@ entries:
     source: file://plugin_config.lua
     imports:
       defaults: kickside.pim.read:settings
-      lifecycle_calls: kickside.pim.plugins:lifecycle_calls
-      plugin_shape: kickside.pim.domain:plugin_shape
+      plugins: kickside.pim.plugins:catalog
       types: kickside.pim:types
 
   - name: import

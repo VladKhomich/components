@@ -3,16 +3,6 @@ version: "1.0"
 namespace: kickside.pim.domain
 
 entries:
-  - name: plugin_shape
-    kind: library.lua
-    source: file://plugin_shape.lua
-    modules: [hash]
-    imports:
-      failure: kickside.pim.domain:failure
-      shape: kickside.pim.domain:shape
-      values: kickside.pim.domain:values
-      types: kickside.pim:types
-
   - name: event_bounds
     kind: library.lua
     source: file://event_bounds.lua

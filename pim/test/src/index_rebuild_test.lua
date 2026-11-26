@@ -226,7 +226,7 @@ local function define()
                 { id = previous.compiled.attributes["core.label"].id, code = "label", type = TEXT, index = "key" },
             }
             local declaration: types.Declaration = { aspects = { { namespace = "core", attributes = attributes } } }
-            local compiled = assert(schema.compile(previous.compiled, declaration, { type_of = seams.load }))
+            local compiled = assert(schema.compile(previous.compiled, declaration, { type_of = seams.load_type }))
             local seq = previous.applied_seq + 1
             local body = { generation = previous.generation + 1, declaration = declaration, compiled = compiled,
                 class = "semantic", changes = {}, actor = h.actor:id(), at = clock.now() }

@@ -10,7 +10,7 @@ local persist_types = require("persist_types")
 local plugin_reads = require("plugin_reads")
 local schema = require("schema")
 local scopes = require("scopes")
-local type_entries = require("type_entries")
+local seams = require("seams")
 local term_repo = require("term_repo")
 local types = require("types")
 
@@ -76,11 +76,13 @@ function M.policy_defaults(catalog_id: string): (types.Policy?, error?)
     if not exists then return nil, failure.catalog_not_initialized() end
     return defaults.deployment()
 end
--- schema_options lists the extensions available to a catalog reader.
+-- schema_options answers what a catalog's schema may name from the registry:
+-- attribute types, product scopes, plugins and bound link kinds. It needs READ
+-- on the catalog; each listing shows only entries the caller may read.
 function M.schema_options(catalog_id: string, _request: types.SchemaOptionsRequest?): (types.SchemaOptions?, error?)
     local _, access_err = access.reader(catalog_id)
     if access_err then return nil, access_err end
-    local types_list, terr = type_entries.find()
+    local types_list, terr = seams.find_types()
     if terr or not types_list then return nil, terr end
     local scope_list, serr = scopes.find()
     if serr or not scope_list then return nil, serr end

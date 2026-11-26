@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
--- Plugins per catalog: the binding describes a plugin, KickSide settings hold
+-- Plugins per catalog: the registry declares a plugin, KickSide settings hold
 -- its app-level values, and a catalog ADMIN chooses and configures it in the
 -- catalog schema; get_schema reports what the plugin runs with.
 local test = require("test")
@@ -506,7 +506,7 @@ local function define()
             test.not_nil(schema(h).attributes["shelf.bin"])
         end)
 
-        test.it("refuses unknown plugins and config the description rejects", function()
+        test.it("refuses unknown plugins and config the manifest rejects", function()
             local h = fixture.catalog()
             for _, entry in ipairs({
                 { ["app:nope"] = { enabled = true } },

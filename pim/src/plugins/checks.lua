@@ -6,13 +6,7 @@ local time = require("time")
 local channel = require("channel")
 local types = require("types")
 local shape = require("shape")
-local hash = require("hash")
-local registry = require("registry")
-local values = require("values")
 local M = {}
-
-local CHECK_ENTRY = "kickside.pim.check"
-
 
 local CHECK_TIMEOUT = "250ms"
 local MAX_FINDINGS_BYTES = 8192
@@ -58,17 +52,6 @@ function M.run(fn: string, input: types.CheckInput): ({ types.Finding }?, error?
     end
     if not shape.findings(findings) then return nil, invalid(fn, "finding", "returned malformed finding fields") end
     return findings :: { types.Finding }, nil
-end
-
--- check_digest identifies the executable registry entry adopted by a schema.
-function M.digest(id: string): (string?, error?)
-    local entry, err = registry.get(id)
-    if err then
-        if err:kind() == errors.NOT_FOUND then return nil, nil end
-        return nil, errors.wrap(err, "check lookup " .. id)
-    end
-    if not entry or type(entry.meta) ~= "table" or (entry.meta :: { [string]: unknown }).type ~= CHECK_ENTRY then return nil, nil end
-    return hash.sha256(values.canonical({ kind = entry.kind, data = entry.data }))
 end
 
 return M

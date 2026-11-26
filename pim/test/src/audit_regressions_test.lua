@@ -310,13 +310,10 @@ local function define()
         test.it("places the revision producer capability on the lifecycle batch", function()
             for _,id in ipairs({"plugin_context","plugin_feed"}) do
                 local entry=assert(registry.get("kickside.pim.binding:"..id))
-                local policies = entry.data.security.policies
-                test.eq(#policies, 2)
-                test.eq(policies[1], "kickside.pim.security:plugin_calls")
-                test.eq(policies[2], "kickside.pim.security:tools_catalog")
+                test.eq(#(entry.data.security.policies or {}),0)
             end
             local entry=assert(registry.get("kickside.pim.jobs:plugins_batch"))
-            test.eq(entry.data.security.policies[3], "kickside.pim.security:lifecycle_output_publish")
+            test.eq(entry.data.security.policies[1],"kickside.pim.security:lifecycle_output_publish")
         end)
         for _, shape in ipairs({"object", "sparse", "code", "extra"}) do
             test.it("fails closed on " .. shape .. " plugin findings", function()
