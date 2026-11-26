@@ -35,6 +35,7 @@ local function define()
 
         test.it("derives attachment ids and preserves pending removals when a plugin returns", function()
             local prior_id = assert(identity.attachment_id("catalog", "shelf:plugin", 1))
+            test.eq(prior_id, "f7ffc306-e8a7-575a-8b8b-188c67ffa278")
             local desired: { [string]: types.PluginIntent } = {
                 ["shelf:plugin"] = { active = true, generation = 1, seq = 2, attachment_id = prior_id,
                     removing = { "older" }, config = { label = "old" }, lifecycle = { state = "ready" } },
@@ -54,8 +55,13 @@ local function define()
             test.eq(intent.seq, 4)
             test.eq(intent.attachment_id, assert(identity.attachment_id("catalog", "shelf:plugin", 3)))
             test.is_true(intent.attachment_id ~= prior_id)
-            test.eq(intent.removing, { "older", prior_id })
-            test.eq(removed["shelf:plugin"].removing, { "older" })
+            local removing = assert(intent.removing)
+            test.eq(#removing, 2)
+            test.eq(removing[1], "older")
+            test.eq(removing[2], prior_id)
+            local previous_removing = assert(removed["shelf:plugin"].removing)
+            test.eq(#previous_removing, 1)
+            test.eq(previous_removing[1], "older")
             test.eq(intent.config.label, "from event")
             local continued = assert(fold.plugin_intents("catalog", restored, enabled, 4, 5, nil))
             test.eq(continued["shelf:plugin"], intent)
