@@ -522,3 +522,21 @@ entries:
         - kickside.pim.security:item_output_publish
         - kickside.pim.security:schema_output_publish
     imports: *portable_imports
+
+  - name: trait_build
+    kind: function.lua
+    security:
+      groups: [kickside.pim.security:manifest_reader]
+    source: file://trait_tools.lua
+    method: working
+    imports: &trait_tool_imports
+      requests: kickside.pim.binding:requests
+      plugins: kickside.pim.read:plugins
+
+  - name: trait_build_reads
+    kind: function.lua
+    security:
+      groups: [kickside.pim.security:manifest_reader]
+    source: file://trait_tools.lua
+    method: reads
+    imports: *trait_tool_imports

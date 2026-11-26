@@ -598,8 +598,8 @@ entries:
       - kickside.pim.traits:pim_readonly
       - kickside.pim.traits:pim_trait
       - kickside.pim.traits:pim_admin
-      - kickside.pim.traits:build
-      - kickside.pim.traits:build_reads
+      - kickside.pim.binding:trait_build
+      - kickside.pim.binding:trait_build_reads
       - kickside.pim.traits:list_catalogs
       - kickside.pim.traits:get_schema
       - kickside.pim.traits:schema_options

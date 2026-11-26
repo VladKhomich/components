@@ -104,7 +104,7 @@ local function define()
         test.it("requires tool access to discover traits and invoke their builders", function()
             local member = scoped.member()
             local enabled = member.scope:with(assert(security.policy("kickside.pim.security:tool_access")))
-            for _, id in ipairs({ "kickside.pim.traits:pim_readonly", "kickside.pim.traits:pim_trait", "kickside.pim.traits:pim_admin", "kickside.pim.traits:build", "kickside.pim.traits:build_reads" }) do
+            for _, id in ipairs({ "kickside.pim.traits:pim_readonly", "kickside.pim.traits:pim_trait", "kickside.pim.traits:pim_admin", "kickside.pim.binding:trait_build", "kickside.pim.binding:trait_build_reads" }) do
                 for _, action in ipairs({ "registry.get", "registry.find", "funcs.call" }) do
                     test.is_true(member.scope:evaluate(member.actor, action, id) ~= "allow", id .. " " .. action)
                     test.eq(enabled:evaluate(member.actor, action, id), "allow")

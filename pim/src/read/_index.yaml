@@ -101,6 +101,7 @@ entries:
       component: kickside.component:component
       failure: kickside.pim.domain:failure
       plugins: kickside.pim.extensions:plugins
+      locate: kickside.pim.read:locate
       plugin_projections: kickside.pim.read:plugin_state
       database: kickside.pim.persist:db
       types: kickside.pim:types

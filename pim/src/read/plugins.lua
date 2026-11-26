@@ -2,6 +2,7 @@
 local access = require("access")
 local component = require("component")
 local failure = require("failure")
+local locate = require("locate")
 local plugins = require("plugins")
 local plugin_projections = require("plugin_projections")
 local registry = require("registry")
@@ -129,6 +130,44 @@ function M.context(catalog_id: string, plugin: string): (types.PluginContext?, e
     local retention = (binding :: { meta: { retention: { event_days: integer } } }).meta.retention
     return { attachment_id = state.attachment_id, config = state.config, lifecycle = state.lifecycle,
         projections = projections or {}, retention = { event_days = retention.event_days } }, nil
+end
+
+function M.tools(catalog_id: string?, read_only: boolean): ({ tools: { { id: string } } }?, error?)
+    local intents: { [string]: types.PluginIntent }? = nil
+    local membership: { [string]: types.PluginEntry }? = nil
+    if catalog_id ~= nil then
+        local id, err = locate.resolve(catalog_id)
+        if id and not err then
+            local _, access_err = access.reader(id)
+            err = access_err
+        end
+        if err and (err:kind() == errors.PERMISSION_DENIED or err:kind() == errors.NOT_FOUND) then return { tools = {} }, nil end
+        if err or not id then return nil, err end
+        local _, catalog, snapshot_err = database.with_snapshot(id, function(_tx: persist_types.Executor, _catalog: types.Catalog, _dialect: string)
+            return true, nil
+        end)
+        if snapshot_err or not catalog then return nil, snapshot_err end
+        intents, membership = catalog.plugin_state, catalog.compiled.plugins
+    end
+    local declarations, err = plugins.list(intents, membership)
+    if err or not declarations then return nil, err end
+    local ids: { [string]: boolean } = {}
+    for _, plugin in ipairs(declarations) do
+        if catalog_id == nil or (plugin.active and not plugin.problem) then
+            for _, id in ipairs(plugin.tools) do
+                local tool, tool_err = plugins.tool(id)
+                if tool_err or not tool then return nil, tool_err end
+                local scopes = tool.required_scopes
+                if not read_only or (#scopes == 1 and scopes[1] == "state.read") then ids[id] = true end
+            end
+        end
+    end
+    local sorted: { string } = {}
+    for id in pairs(ids) do sorted[#sorted + 1] = id end
+    table.sort(sorted)
+    local tools: { { id: string } } = {}
+    for _, id in ipairs(sorted) do tools[#tools + 1] = { id = id } end
+    return { tools = tools }, nil
 end
 
 return M

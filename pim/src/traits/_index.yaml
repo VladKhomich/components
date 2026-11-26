@@ -18,7 +18,7 @@ entries:
         additionalProperties: false
     prompt: |
       Read caller-visible catalog schemas, products, terms, history, links, proposals, releases and feeds. Supply catalog_id in the call or configure it in trait context; a call id wins. These tools do not change catalog state.
-    build_func_id: kickside.pim.traits:build_reads
+    build_func_id: kickside.pim.binding:trait_build_reads
     tools:
       - kickside.pim.traits:list_catalogs
       - kickside.pim.traits:get_schema
@@ -53,7 +53,7 @@ entries:
         additionalProperties: false
     prompt: |
       Read and change catalog products and terms, review proposals, publish releases and withdraw publications. Supply catalog_id in the call or configure it in trait context; a call id wins. PIMApply names products by sku or id with expect_version and contextual values as {attr, ctx, value}. PIMAdoptAsset accepts a completed upload ID you own. Apply its returned asset reference to a media field. Pair with the administration trait for catalog structure or configuration.
-    build_func_id: kickside.pim.traits:build
+    build_func_id: kickside.pim.binding:trait_build
     tools:
       - kickside.pim.traits:list_catalogs
       - kickside.pim.traits:get_schema
@@ -105,28 +105,6 @@ entries:
       - kickside.pim.traits:list_catalogs
       - kickside.pim.traits:get_schema
       - kickside.pim.traits:schema_options
-
-  - name: build
-    kind: function.lua
-    security:
-      groups: [kickside.pim.security:manifest_reader]
-    source: file://plugin_tools.lua
-    method: working
-    imports:
-      catalog_client: kickside.pim:client
-      plugins: kickside.pim.extensions:plugins
-      types: kickside.pim:types
-
-  - name: build_reads
-    kind: function.lua
-    security:
-      groups: [kickside.pim.security:manifest_reader]
-    source: file://plugin_tools.lua
-    method: reads
-    imports:
-      catalog_client: kickside.pim:client
-      plugins: kickside.pim.extensions:plugins
-      types: kickside.pim:types
 
   # BEGIN generated tools
   - name: list_catalogs

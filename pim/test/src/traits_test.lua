@@ -362,8 +362,8 @@ local function define()
             test.eq(#reads.data.tools, 16)
             test.eq(#working.data.tools, 22)
             test.eq(#admin.data.tools, 10)
-            test.eq(reads.data.build_func_id, "kickside.pim.traits:build_reads")
-            test.eq(working.data.build_func_id, "kickside.pim.traits:build")
+            test.eq(reads.data.build_func_id, "kickside.pim.binding:trait_build_reads")
+            test.eq(working.data.build_func_id, "kickside.pim.binding:trait_build")
             test.is_nil(admin.data.build_func_id)
             local reads_set: Map = {}
             for _, method in ipairs({ "list_catalogs", "get_schema", "schema_options", "list_terms", "query", "get", "explain", "list_history", "list_links", "list_proposals", "list_releases", "get_release", "get_model_release", "wait_for_product", "list_publications", "list_changes" }) do
