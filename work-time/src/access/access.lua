@@ -44,7 +44,7 @@ function M.admit(db: storage.DB, board_id: string, operation: string): (Admissio
         board.caller = caller
     end
     board.dialect = db:type()
-    return { grants = grants, person_id = principal.id, board = board, attachment_id = active.attachment_id }, nil
+    return { grants = grants, person_id = principal.id :: string, board = board, attachment_id = active.attachment_id }, nil
 end
 
 -- Refresh Work's schema and active attachment on the same transaction that
