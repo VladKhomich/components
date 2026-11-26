@@ -2160,6 +2160,26 @@ entries:
       test: wippy.test:test
       types: kickside.pim:types
 
+  - name: event_bounds_test
+    kind: function.lua
+    meta: { type: test, suite: kickside_pim, timeout: 120s }
+    source: file://event_bounds_test.lua
+    method: run
+    modules: [json]
+    imports: &event_bounds_imports
+      test: wippy.test:test
+      fixture: app:fixture
+      threads: kickside.pim.command:threads
+      database: kickside.pim.persist:db
+      types: kickside.pim:types
+
+  - name: append_event_bounds
+    kind: function.lua
+    source: file://event_bounds_test.lua
+    method: append
+    modules: [json]
+    imports: *event_bounds_imports
+
   - name: checks_stamp_test
     kind: function.lua
     meta: { type: test, suite: kickside_pim, timeout: 120s }
