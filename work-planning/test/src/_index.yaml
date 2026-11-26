@@ -276,6 +276,7 @@ entries:
     comment: Creates boards with the reference delivery schema.
   source: file://fixture.lua
   modules:
+  - security
   - uuid
   - json
 - name: scoped

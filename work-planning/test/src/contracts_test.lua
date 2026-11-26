@@ -1,10 +1,12 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local funcs = require("funcs")
+local http_client = require("http_client")
 local json = require("json")
 local registry = require("registry")
 local security = require("security")
 local fixtures = require("fixtures")
 local fixture = require("fixture")
+local gateway = require("gateway")
 local schemas = require("schemas")
 local scoped = require("scoped")
 local steps = require("steps")
@@ -88,6 +90,22 @@ return { run = test.run_cases(function()
                 ["kickside.work.api.sprints:apply_adoption.endpoint"] = true,
             })
             exact("kickside.work.planning.api:endpoint_access", PLANNING_ENDPOINTS)
+        end)
+
+        test.it("requires authentication and module access for Planning endpoints", function()
+            local outsider = scoped.outsider()
+            local endpoints = { "kickside.work.api.sprints:plan_close.endpoint", "kickside.work.api.sprints:close.endpoint" }
+            for id in pairs(PLANNING_ENDPOINTS) do endpoints[#endpoints + 1] = id end
+            for _, id in ipairs(endpoints) do
+                local endpoint = assert(registry.get(id)).data
+                local path = "/api" .. endpoint.path
+                local response, err = http_client.request(endpoint.method, gateway.url(path), {
+                    body = "{}", headers = { ["Content-Type"] = "application/json" },
+                })
+                test.is_nil(err, path)
+                test.eq(response.status_code, 401, path)
+                test.eq(outsider.http(endpoint.method, path).status, 403, path)
+            end
         end)
 
         test.it("keeps contract inputs and outputs in sync with the same HTTP and tool vocabulary", function()

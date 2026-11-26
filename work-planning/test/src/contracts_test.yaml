@@ -11,10 +11,11 @@ entries:
   meta: {type: test, suite: kickside_work_planning_contracts, timeout: 120s}
   source: file://contracts_test.lua
   method: run
-  modules: [funcs, json, registry, security]
+  modules: [funcs, http_client, json, registry, security]
   imports:
     fixtures: app:planning_contracts_fixtures
     fixture: app:fixture
+    gateway: app:gateway_url
     schemas: kickside.work.planning.contracts:schemas
     scoped: app:scoped
     steps: app:steps

@@ -284,20 +284,14 @@ local function define()
             end
         end)
 
-        test.it("requires authentication and module access for each plugin endpoint", function()
+        test.it("requires authentication and module access for template endpoints", function()
             local outsider = scoped.outsider()
             local board = "00000000-0000-0000-0000-000000000000"
             local templates = "/api/work/boards/" .. board .. "/templates"
             local cases = {
                 { "GET", templates },
                 { "POST", templates .. "/instantiate" },
-                { "POST", "/api/work/sprints/plan_close" },
-                { "POST", "/api/work/sprints/close" },
             }
-            for id in pairs(PLANNING_ENDPOINTS) do
-                local endpoint = assert(registry.get(id))
-                cases[#cases + 1] = { endpoint.data.method, "/api" .. endpoint.data.path }
-            end
             for _, c in ipairs(cases) do
                 local res, err = http_client.request(c[1], gateway.url(c[2]), {
                     body = "{}", headers = { ["Content-Type"] = "application/json" },
