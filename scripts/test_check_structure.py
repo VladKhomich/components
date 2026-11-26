@@ -112,12 +112,19 @@ class StructureCheckTest(unittest.TestCase):
 
     def test_work_structure_reports_findings_without_failing_the_target(self):
         repo = Path(HERE).parent
-        result = subprocess.run(
-            ["make", "-C", "work", "structure", "STRUCTURE_PLATFORM_ARGS="], cwd=repo,
-            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, check=False,
-        )
+        with tempfile.TemporaryDirectory(prefix="work-structure-", dir=HERE) as directory:
+            root = Path(directory)
+            shutil.copytree(fixture("good-work"), root / "work")
+            shutil.copyfile(repo / "work/Makefile", root / "work/Makefile")
+            (root / "work/src/violation.lua").write_text("return {}\n", encoding="utf-8")
+            (root / "scripts").mkdir()
+            shutil.copyfile(repo / "scripts/check_structure.py", root / "scripts/check_structure.py")
+            result = subprocess.run(
+                ["make", "-C", "work", "structure", "STRUCTURE_PEERS=work", "STRUCTURE_PLATFORM_ARGS="],
+                cwd=root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, check=False,
+            )
         self.assertEqual(result.returncode, 0, result.stdout)
-        self.assertIn("S3 src/consts.lua:1", result.stdout)
+        self.assertIn("S3 src/violation.lua:1", result.stdout)
         self.assertRegex(result.stdout, r"work \(kickside\.work\): [1-9][0-9]* findings")
 
     def test_mail_structure_target_passes_on_mail(self):
