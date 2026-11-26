@@ -1,7 +1,10 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- Catalog teardown commits one page and transfers remaining work to retention.
 local ctx = require("ctx")
-local access = require("access")
+local security = require("security")
+local component = require("component")
+local execution_identity = require("execution_identity")
+local failure = require("failure")
 local database = require("database")
 local maintenance_repo = require("maintenance_repo")
 local cleanup = require("cleanup")
@@ -13,8 +16,17 @@ function M.delete(): Result
     if type(catalog_id) ~= "string" or catalog_id == "" then
         return { success = false, error = errors.new({ kind = errors.INVALID, message = "component_id required", details = { code = "component_id_required" } }) }
     end
-    local aerr = access.delete(catalog_id)
-    if aerr then return { success = false, error = aerr } end
+    local actor = security.actor()
+    if not actor then
+        return { success = false, error = errors.new({ kind = errors.PERMISSION_DENIED,
+            message = "component deletion requires an actor", details = { code = "authentication_required" } }) }
+    end
+    if not execution_identity.is_maintenance_key(actor:id()) then
+        local _, access_err = component.validate_access(catalog_id, component.ACCESS.DELETE)
+        if access_err then
+            return { success = false, error = failure.coded(errors.wrap(access_err, "component deletion access"), "component_access_denied") }
+        end
+    end
     local done, err = database.with_tx("catalog delete", function(tx: persist_types.Executor, dialect: string): (boolean?, error?)
         local page, cerr = maintenance_repo.teardown_page(tx, dialect, catalog_id, 500)
         if cerr or not page then return nil, cerr end

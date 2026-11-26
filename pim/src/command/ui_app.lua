@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local registry = require("registry")
 local component = require("component")
-local security = require("security")
 local consts = require("consts")
 local failure = require("failure")
 local types = require("types")
@@ -43,11 +42,6 @@ function M.preset(pack: string): (string?, error?)
         return nil, failure.invalid("catalog UI preset is unavailable: " .. pack, { code = "invalid_pack", pack = pack })
     end
     return binding, nil
-end
-
--- Component's owned metadata validator also runs for generic metadata writes.
-function M.authorize(input: { component_id: string }): (boolean?, error?)
-    return security.can("component.runtime_meta.write", input.component_id, { impl_id = consts.CATALOG_IMPL })
 end
 
 function M.update(id: string, binding: string): (types.UpdateResult?, error?)

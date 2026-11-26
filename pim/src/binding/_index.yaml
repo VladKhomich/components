@@ -37,16 +37,18 @@ entries:
     kind: function.lua
     meta:
       comment: Removes a catalog's generated tables and rows.
-    source: file://delete_func.lua
+    source: file://teardown.lua
     method: delete
-    modules: [ctx]
+    modules: [ctx, security]
     security:
       policies:
         - kickside.pim.security:catalog_delete_report
     imports:
       database: kickside.pim.persist:db
       persist_types: kickside.pim.persist:types
-      access: kickside.pim.binding:access
+      component: kickside.component:component
+      execution_identity: kickside.execution:execution_identity
+      failure: kickside.pim.domain:failure
       maintenance_repo: kickside.pim.persist:maintenance_repo
       cleanup: kickside.pim.jobs:cleanup
 
@@ -163,14 +165,18 @@ entries:
           list_terms: kickside.pim.binding:list_terms
           schema_options: kickside.pim.binding:schema_options
 
-  - name: access
-    kind: library.lua
-    source: file://access.lua
+  - name: ui_app_key
+    kind: registry.entry
+    meta: { type: kickside.component.owned_meta_key, key: pim_ui_app }
+    validator: kickside.pim.binding:authorize_ui_app
+
+  - name: authorize_ui_app
+    kind: function.lua
+    source: file://ui_app.lua
+    method: authorize
     modules: [security]
     imports:
-      failure: kickside.pim.domain:failure
-      component: kickside.component:component
-      execution_identity: kickside.execution:execution_identity
+      consts: kickside.pim.domain:consts
 
   - name: requests
     kind: library.lua

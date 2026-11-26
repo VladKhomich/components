@@ -155,7 +155,7 @@ local function assert_port_samples(h: fixture.Handle, events: { types.RawEvent }
         end
     end
     for kind, expected in pairs(bodies) do
-        local name = "kickside.pim.ports:" .. kind:gsub("%.", "_")
+        local name = EVENT .. kind:gsub("%.", "_") .. "_port"
         test.eq(assert(registry.get(name)).data.event, EVENT .. kind)
         local reply = observer.api("POST", "/automations/source-samples", {
             source = name, config = { thread_id = h.id }, limit = 100,

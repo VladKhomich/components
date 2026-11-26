@@ -259,23 +259,7 @@ entries:
   - name: ui_app
     kind: library.lua
     source: file://ui_app.lua
-    modules: [registry, security]
-    imports:
-      component: kickside.component:component
-      consts: kickside.pim.domain:consts
-      failure: kickside.pim.domain:failure
-      types: kickside.pim:types
-
-  - name: ui_app_key
-    kind: registry.entry
-    meta: { type: kickside.component.owned_meta_key, key: pim_ui_app }
-    validator: kickside.pim.command:authorize_ui_app
-
-  - name: authorize_ui_app
-    kind: function.lua
-    source: file://ui_app.lua
-    method: authorize
-    modules: [registry, security]
+    modules: [registry]
     imports:
       component: kickside.component:component
       consts: kickside.pim.domain:consts

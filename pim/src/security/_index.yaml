@@ -79,21 +79,21 @@ entries:
         - kickside.pim.events:product.withdrawn
         - kickside.pim.events:proposal.submitted
         - kickside.pim.events:proposal.decided
-        - kickside.pim.ports:plugin_configured
-        - kickside.pim.ports:plugin_rebuild
-        - kickside.pim.ports:schema_applied
-        - kickside.pim.ports:product_created
-        - kickside.pim.ports:product_changed
-        - kickside.pim.ports:product_moved
-        - kickside.pim.ports:product_deleted
-        - kickside.pim.ports:product_restored
-        - kickside.pim.ports:product_purged
-        - kickside.pim.ports:term_changed
-        - kickside.pim.ports:model_release_requested
-        - kickside.pim.ports:product_released
-        - kickside.pim.ports:product_withdrawn
-        - kickside.pim.ports:proposal_submitted
-        - kickside.pim.ports:proposal_decided
+        - kickside.pim.events:plugin_configured_port
+        - kickside.pim.events:plugin_rebuild_port
+        - kickside.pim.events:schema_applied_port
+        - kickside.pim.events:product_created_port
+        - kickside.pim.events:product_changed_port
+        - kickside.pim.events:product_moved_port
+        - kickside.pim.events:product_deleted_port
+        - kickside.pim.events:product_restored_port
+        - kickside.pim.events:product_purged_port
+        - kickside.pim.events:term_changed_port
+        - kickside.pim.events:model_release_requested_port
+        - kickside.pim.events:product_released_port
+        - kickside.pim.events:product_withdrawn_port
+        - kickside.pim.events:proposal_submitted_port
+        - kickside.pim.events:proposal_decided_port
         - kickside.pim.sink:publications_port
         - kickside.pim.sink:products_feed_port
         - kickside.pim.sink:proposals_port
@@ -206,7 +206,6 @@ entries:
         - kickside.pim.api:configure_plugin.endpoint
         - kickside.pim.binding:catalog
         - kickside.pim.binding:catalog_service
-        - kickside.pim.binding:access
         - kickside.pim.blocks:get_product
         - kickside.pim.blocks:query_products
         - kickside.pim.blocks:apply
@@ -235,8 +234,8 @@ entries:
         - kickside.pim.command:proposals
         - kickside.pim.command:create
         - kickside.pim.command:ui_app
-        - kickside.pim.command:ui_app_key
-        - kickside.pim.command:authorize_ui_app
+        - kickside.pim.binding:ui_app_key
+        - kickside.pim.binding:authorize_ui_app
         - kickside.pim.command:terms
         - kickside.pim.domain:values
         - kickside.pim.domain:policy
@@ -335,19 +334,19 @@ entries:
         - kickside.pim.types:quantity
         - kickside.pim.types:money
         - kickside.pim.types:record
-        - kickside.pim.ports:schema_applied
-        - kickside.pim.ports:product_created
-        - kickside.pim.ports:product_changed
-        - kickside.pim.ports:product_moved
-        - kickside.pim.ports:product_deleted
-        - kickside.pim.ports:product_restored
-        - kickside.pim.ports:product_purged
-        - kickside.pim.ports:term_changed
-        - kickside.pim.ports:product_released
-        - kickside.pim.ports:product_withdrawn
-        - kickside.pim.ports:model_release_requested
-        - kickside.pim.ports:plugin_configured
-        - kickside.pim.ports:plugin_rebuild
+        - kickside.pim.events:schema_applied_port
+        - kickside.pim.events:product_created_port
+        - kickside.pim.events:product_changed_port
+        - kickside.pim.events:product_moved_port
+        - kickside.pim.events:product_deleted_port
+        - kickside.pim.events:product_restored_port
+        - kickside.pim.events:product_purged_port
+        - kickside.pim.events:term_changed_port
+        - kickside.pim.events:product_released_port
+        - kickside.pim.events:product_withdrawn_port
+        - kickside.pim.events:model_release_requested_port
+        - kickside.pim.events:plugin_configured_port
+        - kickside.pim.events:plugin_rebuild_port
         - kickside.pim.binding:export
         - kickside.pim.binding:import_into
         - kickside.pim.command:import

@@ -211,7 +211,7 @@ local function define()
     test.describe("discovery", function()
         test.it("shows PIM's declarations to members and hides them from outsiders", function()
             local member, outsider = scoped.member(), scoped.outsider()
-            for _, id in ipairs({ "kickside.pim.binding:catalog", "kickside.pim.types:text", "kickside.pim.ports:product_created", "kickside.pim:catalog" }) do
+            for _, id in ipairs({ "kickside.pim.binding:catalog", "kickside.pim.types:text", "kickside.pim.events:product_created_port", "kickside.pim:catalog" }) do
                 test.eq(member.scope:evaluate(member.actor, "registry.get", id), "allow", id)
                 test.is_false(outsider.scope:evaluate(outsider.actor, "registry.get", id) == "allow", id)
             end

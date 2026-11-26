@@ -150,10 +150,11 @@ local function define()
             local ports = assert(registry.find({ [".kind"] = "registry.entry", ["meta.type"] = "kickside.automation.port" }))
             local seen = {}
             for _, p in ipairs(ports) do
-                if p.data.binding == "kickside.pim.binding:catalog" and outputs[p.data.event] then
-                    local event_name = p.data.event:match(":(.+)$"):gsub("%.", "_")
-                    test.eq(tostring(p.id), "kickside.pim.events:" .. event_name .. "_port")
+                local event_name = p.data.event and p.data.event:match("^kickside%.pim%.events:(.+)$")
+                if event_name then
+                    test.eq(tostring(p.id), "kickside.pim.events:" .. event_name:gsub("%.", "_") .. "_port")
                     test.eq(p.data.binding, "kickside.pim.binding:catalog", tostring(p.id))
+                    test.is_true(outputs[p.data.event] == true, tostring(p.id))
                     local event = assert(registry.get(p.data.event))
                     test.eq(event.meta.type, "kickside.core.threads.event")
                     seen[p.data.event] = true
