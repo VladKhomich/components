@@ -57,7 +57,7 @@ function M.start(catalog_id: string, storage: fs.FS, args: types.PortableArgs): 
     local database_id, db_err = database.db_id()
     if db_err or not database_id then return nil, db_err end
     local identity, identity_err = execution_identity.capture()
-    if identity_err or not identity then return nil, identity_err end
+    if identity_err or not identity then return nil, identity_err :: error? end
     local request_id = tostring(hash.sha256(catalog_id .. "\0" .. args.storage_id .. "\0" .. args.path))
     local task, admission_err = database.with_tx("import admission", function(tx: persist_types.Executor, dialect: string): (import_repo.Work?, error?)
         local fence_err = component.fence(tx, catalog_id, database_id)
