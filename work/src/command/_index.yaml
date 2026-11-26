@@ -14,7 +14,7 @@ entries:
     domain: kickside.work:types
 - name: items
   kind: library.lua
-  meta: &id001
+  meta:
     comment: Prepare - turns ops into events against the projection, with per-item expectations.
   source: file://items.lua
   imports:
@@ -249,7 +249,6 @@ entries:
     access: kickside.work.read:access
 - name: prepare_context
   kind: library.lua
-  meta: *id001
   source: file://prepare_context.lua
   imports:
     schema: kickside.work.domain:schema
@@ -265,7 +264,6 @@ entries:
     tree_rows: kickside.work.persist:tree_rows
 - name: item_fields
   kind: library.lua
-  meta: *id001
   source: file://item_fields.lua
   modules:
   - security
@@ -286,7 +284,6 @@ entries:
     prepare_context: kickside.work.command:prepare_context
 - name: item_tree
   kind: library.lua
-  meta: *id001
   source: file://item_tree.lua
   imports:
     rules: kickside.work.domain:access_rules
@@ -300,7 +297,6 @@ entries:
     prepare_context: kickside.work.command:prepare_context
 - name: item_comments
   kind: library.lua
-  meta: *id001
   source: file://item_comments.lua
   modules:
   - uuid

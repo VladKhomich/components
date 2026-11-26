@@ -21,6 +21,7 @@ local function define()
                     VALUES ($1,$2,0,$3,'approve',$4)]], { board.id, item, tostring(i), OLD }))
             end
             assert(tx:commit())
+            steps.ensure_retention_position(db)
             assert(db:execute("UPDATE kickside_work_retention SET orphan_after='~',board_after=$1,inclusive=1,board_scan='all',board_through=NULL,discovery_turn=0 WHERE owner_id='work'",
                 { board.id }))
             db:release()

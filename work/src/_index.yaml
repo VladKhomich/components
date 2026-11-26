@@ -51,12 +51,6 @@ entries:
   targets:
   - entry: kickside.work.migrations:01_work
     path: .meta.target_db
-  - entry: kickside.work.migrations:02_board_ui_app
-    path: .meta.target_db
-  - entry: kickside.work.migrations:03_move_alias_indexes
-    path: .meta.target_db
-  - entry: kickside.work.migrations:04_plugin_attachments
-    path: .meta.target_db
   - entry: kickside.work.templates:migrate_catalog
     path: .meta.target_db
   - entry: kickside.work.persist:config
@@ -186,8 +180,6 @@ entries:
   meta:
     comment: Shared work types - values, declarations, the compiled model, rows and events.
   source: file://types.lua
-  modules:
-  - sql
 - name: dep.kickside.settings
   version: '*'
   kind: ns.dependency

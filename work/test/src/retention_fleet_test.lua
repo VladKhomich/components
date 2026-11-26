@@ -149,6 +149,7 @@ local function define()
             assert(db:execute([[WITH RECURSIVE ids(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM ids WHERE n<901)
                 INSERT INTO kickside_work_receipt (board_id,command_key,request_hash,principal,at,result,seq)
                 SELECT $1,'fleet-' || CAST(n AS text),'hash','fixture','2000-01-01T00:00:00.000000000Z','{}',n FROM ids]], { hot.id }))
+            steps.ensure_retention_position(db)
             assert(db:execute([[UPDATE kickside_work_retention SET orphan_after='~',board_after='',inclusive=0,
                 board_scan='all',pending_page_budget=0,board_through=NULL,discovery_turn=0 WHERE owner_id='work']], {}))
             db:release()

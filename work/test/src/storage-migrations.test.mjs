@@ -9,19 +9,9 @@ import { parseYamlDocuments, run } from '../../../scripts/module-rules.mjs'
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const capture = `
 local direction, engine = arg[2], arg[3]
-local db = { query = function()
-    if arg[4] == "bound" then return {{ name = "ui_app" }}, nil end
-    return {}, nil
-end, execute = function(_, statement, params)
-    for i, value in ipairs(params or {}) do statement = statement:gsub("%$" .. i, "'" .. value .. "'") end
+local db = { execute = function(_, statement)
     io.write(statement, "\\0"); return {}, nil
 end }
-package.preload.operation_expiry = function()
-    return { TERMINAL = "status IN ('done','cancelled','failed')", at = function(dialect)
-        local captured = dialect == "postgres" and "(actor_context::jsonb ->> 'captured_at')" or "json_extract(actor_context, '$.captured_at')"
-        return "(substr(" .. captured .. ", 1, 19) || '.000000000Z')"
-    end }
-end
 package.preload.migration = function()
     return { define = function(fn)
         migration = function(_, body) body() end
@@ -34,13 +24,13 @@ end
 dofile(arg[1])
 `
 
-async function migrationStatements(source, direction, engine = 'sqlite', state = 'legacy') {
-  const result = await run('lua', ['-', resolve(root, 'src', source), direction, engine, state], {}, capture)
+async function migrationStatements(source, direction, engine = 'sqlite') {
+  const result = await run('lua', ['-', resolve(root, 'src', source), direction, engine], {}, capture)
   return result.split('\0').filter(Boolean)
 }
 
-function statements(name, direction, engine, state) {
-  return migrationStatements(`migrations/${name}.lua`, direction, engine, state)
+function statements(name, direction, engine) {
+  return migrationStatements(`migrations/${name}.lua`, direction, engine)
 }
 
 test('Templates own additive catalog initialization on the Work database', async () => {
@@ -158,7 +148,7 @@ for inclusive,page in enumerate(pages):
   console.log('SQLite board seeks (inclusive, cursor, VM instructions)', sqlite.trim())
 
   if (!process.env.WORK_MIGRATION_POSTGRES) return
-  const args = ['exec', '-i', 'kickside-test-pg', 'psql', '-X', '-qAt', '-v', 'ON_ERROR_STOP=1', '-U', 'kickside', '-d', 'kickside_test_work']
+  const args = ['exec', '-i', process.env.WORK_MIGRATION_PG_CONTAINER || 'kickside-test-pg', 'psql', '-X', '-qAt', '-v', 'ON_ERROR_STOP=1', '-U', 'kickside', '-d', 'kickside_test_work']
   const sql = `
 CREATE TEMP TABLE kickside_work_board(board_id text PRIMARY KEY, compiled text, applied_seq bigint, tombstone_floor_seq bigint, retention_after text, retention_due_ms bigint);
 INSERT INTO kickside_work_board(board_id) SELECT lpad(n::text,6,'0') FROM generate_series(1,20000) n;
@@ -361,7 +351,7 @@ test('PostgreSQL initial schema supplies complete populated ordered indexes',
     const initial = await statements('01_work','up','postgres')
     const schema = `work_age_${process.pid}`
     async function psql(script) {
-      const args=['exec','-i','kickside-test-pg','psql','-X','-qAt','-v','ON_ERROR_STOP=1','-U','kickside','-d','kickside_test_work']
+      const args=['exec','-i',process.env.WORK_MIGRATION_PG_CONTAINER || 'kickside-test-pg','psql','-X','-qAt','-v','ON_ERROR_STOP=1','-U','kickside','-d','kickside_test_work']
       return process.env.WORK_MIGRATION_SSH ? run('ssh',[process.env.WORK_MIGRATION_SSH,'docker',...args],{},script) : run('docker',args,{},script)
     }
     const key="lpad(n::text,6,'0')"
@@ -564,7 +554,7 @@ print(json.dumps(metrics))
     ].map(([name,values,count])=>({name:`kickside_work_${name}`,values:{board_id:"'board'",...values},count:count||20000}))
     const schema=`work_protected_${process.pid}`
     async function psql(script) {
-      const args=['exec','-i','kickside-test-pg','psql','-X','-qAt','-v','ON_ERROR_STOP=1','-U','kickside','-d','kickside_test_work']
+      const args=['exec','-i',process.env.WORK_MIGRATION_PG_CONTAINER || 'kickside-test-pg','psql','-X','-qAt','-v','ON_ERROR_STOP=1','-U','kickside','-d','kickside_test_work']
       return process.env.WORK_MIGRATION_SSH?run('ssh',[process.env.WORK_MIGRATION_SSH,'docker',...args],{},script):run('docker',args,{},script)
     }
     await psql(`CREATE SCHEMA ${schema};`)
@@ -920,7 +910,7 @@ test('completed prefix inspection is independent of PostgreSQL key collation', {
   const statement=lifecycle.match(/local rows, err = db:query\(\[\[(SELECT p\.\*[\s\S]*?)\]\]/)[1].replaceAll('$1','1')
   const schema=`work_phase_${process.pid}`
   async function psql(script) {
-    const args=['exec','-i','kickside-test-pg','psql','-X','-qAt','-v','ON_ERROR_STOP=1','-U','kickside','-d','kickside_test_work']
+    const args=['exec','-i',process.env.WORK_MIGRATION_PG_CONTAINER || 'kickside-test-pg','psql','-X','-qAt','-v','ON_ERROR_STOP=1','-U','kickside','-d','kickside_test_work']
     return process.env.WORK_MIGRATION_SSH?run('ssh',[process.env.WORK_MIGRATION_SSH,'docker',...args],{},script):run('docker',args,{},script)
   }
   await psql(`CREATE SCHEMA ${schema}; SET search_path TO ${schema};

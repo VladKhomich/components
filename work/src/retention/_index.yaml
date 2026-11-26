@@ -58,7 +58,7 @@ entries:
 - name: retire_operation
   kind: function.lua
   meta: {private: true, comment: Retires only terminal aged unreferenced operation identities.}
-  source: 'local expiry = require("expiry"); return {run = function(input: {board_id: string, kind: string, key: string}): (boolean?, error?) return expiry.retire(input.board_id, input.kind, input.key) end}'
+  source: file://retire_operation.lua
   method: run
   security:
     actor: {id: system:kickside.work.retention}

@@ -618,6 +618,7 @@ local function define()
             steps.one(h, { op = "delete", item = id })
             local db = assert(store.open())
             assert(db:execute("UPDATE kickside_work_item SET life_at = $1 WHERE board_id = $2 AND item_id = $3", { "2000-01-01T00:00:00Z", h.id, id }))
+            steps.ensure_retention_position(db)
             assert(db:execute("UPDATE kickside_work_retention SET orphan_after='~', board_after = $1, inclusive = 1, board_scan='all', board_through=NULL,discovery_turn=0 WHERE owner_id = 'work'", { h.id }))
             db:release()
             steps.retention_sweep(function(): boolean

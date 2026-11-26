@@ -3,7 +3,6 @@
 -- the shapes the fold and the commands exchange. Values that cross a boundary
 -- (requests, decoded JSON, registry meta) enter as unknown and are narrowed
 -- before use.
-local sql = require("sql")
 
 -- JSON documents as decoded or encoded.
 type Json = nil | boolean | number | string | { Json } | { [string]: Json }

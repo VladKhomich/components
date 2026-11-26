@@ -42,6 +42,11 @@ function M.archive_fields(h: fixture.Handle, declaration: unknown): Map
     return M.call(h, "apply_schema", { declaration = declaration, expected_generation = (plan.generation :: integer) - 1, resolutions = choices })
 end
 
+function M.ensure_retention_position(executor: sql.DB | sql.Transaction)
+    assert(executor:execute([[INSERT INTO kickside_work_retention (owner_id, orphan_after, board_after, inclusive, board_scan)
+        VALUES ('work', '', '', 0, 'all') ON CONFLICT (owner_id) DO NOTHING]], {}))
+end
+
 function M.retention_run(now_ms: integer?): Map
     local executor = funcs.new()
     if now_ms then executor = executor:with_context({ work_retention_now_ms = now_ms }) end

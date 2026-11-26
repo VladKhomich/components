@@ -303,7 +303,6 @@ entries:
 - name: types
   kind: library.lua
   source: file://types.lua
-  modules: &id001 []
   imports:
     domain: kickside.work:types
     commands: kickside.work.command:types
@@ -326,7 +325,6 @@ entries:
 - name: pack_merge
   kind: library.lua
   source: file://pack_merge.lua
-  modules: *id001
   imports:
     types: kickside.work.domain:types
     domain: kickside.work:types

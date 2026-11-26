@@ -99,8 +99,8 @@ end
 function M.orphans(db: sql.DB, limit: integer): ({ { prefix: string, board_id: string, claim_version: integer, present: boolean } }?, error?)
     local rows, err = db:query([[SELECT p.*, CASE WHEN EXISTS (SELECT 1 FROM kickside_work_board b WHERE b.board_id=p.board_id) THEN 1 ELSE 0 END AS present
         FROM (SELECT prefix,board_id,claim_version FROM kickside_work_prefix
-            WHERE (SELECT orphan_after FROM kickside_work_retention WHERE owner_id = 'work') <> '~'
-            AND prefix > (SELECT orphan_after FROM kickside_work_retention WHERE owner_id = 'work')
+            WHERE COALESCE((SELECT orphan_after FROM kickside_work_retention WHERE owner_id = 'work'), '') <> '~'
+            AND prefix > COALESCE((SELECT orphan_after FROM kickside_work_retention WHERE owner_id = 'work'), '')
             ORDER BY prefix LIMIT $1) p]], { limit })
     if err then return nil, err end
     local out: { { prefix: string, board_id: string, claim_version: integer, present: boolean } } = {}
@@ -116,12 +116,13 @@ function M.orphans(db: sql.DB, limit: integer): ({ { prefix: string, board_id: s
     return out, nil
 end
 
-function M.advance_orphans(after: string): error?
-    local _, err = M.transaction(function(tx: sql.Transaction, _dialect: string): (boolean?, error?)
-        local _, err = tx:execute("UPDATE kickside_work_retention SET orphan_after = $1 WHERE owner_id = 'work' AND orphan_after <> $1", { after })
-        return true, err
-    end)
-    return err
+function M.advance_orphans(db: sql.DB, after: string): (boolean?, error?)
+    local _, err = db:execute([[INSERT INTO kickside_work_retention (owner_id, orphan_after, board_after, inclusive, board_scan)
+        VALUES ('work', $1, '', 0, 'all')
+        ON CONFLICT (owner_id) DO UPDATE SET orphan_after = excluded.orphan_after
+        WHERE kickside_work_retention.orphan_after <> excluded.orphan_after]], { after })
+    if err then return nil, err end
+    return true, nil
 end
 
 function M.remove_prefix(db: sql.DB, prefix: string, board_id: string): error?

@@ -123,13 +123,13 @@ function M.run(_input: unknown): types.Result
         elseif done then deleted = deleted + 1 end
     end
     local orphan_more = #found == orphan_limit
-    local advance_err = lifecycle.advance_orphans(orphan_more and found[#found].prefix or "~")
-    if advance_err then return { success = false, error = advance_err } end
-    local left = settings.retention_batch - #found
-    local base, serr = defaults.read()
-    if serr or not base then return { success = false, error = serr } end
     db, err = store.open()
     if not db then return { success = false, error = err } end
+    local _, advance_err = lifecycle.advance_orphans(db, orphan_more and found[#found].prefix or "~")
+    if advance_err then db:release(); return { success = false, error = advance_err } end
+    local left = settings.retention_batch - #found
+    local base, serr = defaults.read()
+    if serr or not base then db:release(); return { success = false, error = serr } end
     local position, poserr = rows.position(db)
     if poserr or not position then db:release(); return { success = false, error = poserr } end
     if position.board_scan == "pending" and position.pending_page_budget == 0 then position.board_scan = "all" end

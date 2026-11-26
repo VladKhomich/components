@@ -1,8 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- Fixed work tables: boards, schema generations, items, key prefixes, receipts, links,
 -- change history, value intervals, comments and board jobs.
-local operation_expiry = require("operation_expiry")
-
 local function run(db, statements)
     for _, statement in ipairs(statements) do
         local _, err = db:execute(statement)
@@ -11,7 +9,7 @@ local function run(db, statements)
 end
 
 local POSTGRES = {
-    [[CREATE TABLE kickside_work_board_meta (board_id text NOT NULL PRIMARY KEY, title text NOT NULL, description text NOT NULL, icon text NOT NULL, applied_seq bigint NOT NULL)]],
+    [[CREATE TABLE kickside_work_board_meta (board_id text NOT NULL PRIMARY KEY, title text NOT NULL, description text NOT NULL, icon text NOT NULL, applied_seq bigint NOT NULL, ui_app text NOT NULL DEFAULT '')]],
     [[CREATE TABLE kickside_work_operation (
         board_id text NOT NULL, operation_id text NOT NULL, kind text NOT NULL, key text, request_hash text NOT NULL,
         actor_id text NOT NULL, actor_context text NOT NULL, data text NOT NULL, status text NOT NULL,
@@ -21,12 +19,15 @@ local POSTGRES = {
         board_id text NOT NULL, key text NOT NULL PRIMARY KEY, item_id text NOT NULL,
         to_board_id text NOT NULL, to_item_id text NOT NULL, at text NOT NULL)]],
     [[CREATE INDEX kickside_work_key_alias_expiry ON kickside_work_key_alias (board_id, at, key)]],
+    [[CREATE INDEX kickside_work_key_alias_endpoint ON kickside_work_key_alias (board_id, item_id, key)]],
+    [[CREATE INDEX kickside_work_key_alias_destination ON kickside_work_key_alias (to_board_id, to_item_id)]],
     [[CREATE TABLE kickside_work_retention (owner_id text NOT NULL PRIMARY KEY, orphan_after text NOT NULL, board_after text NOT NULL, inclusive integer NOT NULL, board_scan text NOT NULL CHECK (board_scan IN ('all','pending')), board_through text, discovery_turn integer NOT NULL DEFAULT 0, pending_page_budget bigint NOT NULL DEFAULT 0 CHECK (pending_page_budget >= 0))]],
-    [[INSERT INTO kickside_work_retention (owner_id, orphan_after, board_after, inclusive, board_scan) VALUES ('work', '', '', 0, 'all')]],
     [[CREATE TABLE kickside_work_visibility (board_id text NOT NULL, item_id text NOT NULL, seq bigint NOT NULL, document text NOT NULL, at text NOT NULL DEFAULT '', PRIMARY KEY (board_id, item_id, seq))]],
     [[CREATE TABLE kickside_work_plugin (
         board_id text NOT NULL, plugin text NOT NULL, attachment_id text NOT NULL, impl_id text NOT NULL,
-        config text NOT NULL, lifecycle text NOT NULL DEFAULT '{"state":"pending"}', progress text NOT NULL DEFAULT '{}', active integer NOT NULL, revision bigint NOT NULL, applied_revision bigint NOT NULL DEFAULT 0, PRIMARY KEY (board_id, plugin))]],
+        config text NOT NULL, lifecycle text NOT NULL DEFAULT '{"state":"pending"}', progress text NOT NULL DEFAULT '{}', active integer NOT NULL, revision bigint NOT NULL, applied_revision bigint NOT NULL DEFAULT 0,
+        described_digest text NOT NULL DEFAULT '', PRIMARY KEY (board_id, plugin))]],
+    [[CREATE INDEX kickside_work_plugin_active ON kickside_work_plugin (plugin, board_id) WHERE active = 1]],
     [[CREATE TABLE kickside_work_board (
         board_id text COLLATE "C" NOT NULL PRIMARY KEY,
         key_prefix text NOT NULL,
@@ -210,8 +211,9 @@ for dialect, statements in pairs({ postgres = POSTGRES, sqlite = SQLITE }) do
     local interval_value = dialect == "postgres" and "md5(value_key)" or "value_key"
     statements[#statements + 1] = "CREATE INDEX kickside_work_interval_value ON kickside_work_interval (board_id, field_id, " ..
         interval_value .. ", started_at)"
+    local captured = dialect == "postgres" and "(actor_context::jsonb ->> 'captured_at')" or "json_extract(actor_context, '$.captured_at')"
     statements[#statements + 1] = "CREATE INDEX kickside_work_operation_expiry ON kickside_work_operation (board_id, " ..
-        operation_expiry.at(dialect) .. ", operation_id) WHERE " .. operation_expiry.TERMINAL
+        "(substr(" .. captured .. ", 1, 19) || '.000000000Z'), operation_id) WHERE status IN ('done', 'cancelled', 'failed')"
 end
 
 local DROP = {
