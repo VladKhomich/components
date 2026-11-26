@@ -108,6 +108,7 @@ local function page(tx: types.Executor, board: domain.Board, dialect: string, re
             local live = held.life == "live" and visible and (not selected or selected[held.item_id] == true)
             local item: types.ChangeItem = { item_id = held.item_id, op = live and "upsert" or "delete",
                 updated_seq = held.updated_seq }
+            if projection then item.life = held.life end
             if visible then item.key = store.key_of(board.key_prefix, held.number); item.type = held.type; item.version = held.version end
             if live then
                 local view, verr = item_view.render(tx, board, held, not projection, nil, projection)
