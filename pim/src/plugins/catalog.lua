@@ -271,7 +271,7 @@ function M.find(): ({ string }?, error?)
 end
 
 function M.lifecycle_error(err: error): types.PluginLifecycleError
-    local detail = err:details()
+    local detail = err:details() or {}
     return { kind = err:kind(), code = detail.code :: string?, message = tostring(err), field = detail.field :: string?,
         projection = detail.projection :: string?, start_seq = detail.start_seq :: integer?, max_pruned_seq = detail.max_pruned_seq :: integer? }
 end

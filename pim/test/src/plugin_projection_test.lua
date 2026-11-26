@@ -559,7 +559,7 @@ local function define()
                 end
                 test.eq(lifecycle.state, "failed")
                 test.eq(lifecycle.error.kind, expected:kind())
-                test.eq(lifecycle.error.code, expected:details().code)
+                test.eq(lifecycle.error.code, (expected:details() or {}).code)
                 test.eq(lifecycle.error.message, tostring(expected))
                 local listed = assert(h.call("plugin_projections", {}))
                 for _, projection in ipairs(listed.projections) do
