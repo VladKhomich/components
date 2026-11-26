@@ -15,7 +15,7 @@ end
 
 local function resolve(admin, board, item, interleave)
     return funcs.new():with_actor(admin.actor):with_scope(admin.scope):with_context(interleave)
-        :call("kickside.work.planning.api:handle_resolve", { board_id = board.id, item = item, work_date = "2026-11-10" })
+        :call("kickside.work.planning.binding:handle_resolve", { board_id = board.id, item = item, work_date = "2026-11-10" })
 end
 
 return { run = test.run_cases(function()
@@ -31,7 +31,7 @@ return { run = test.run_cases(function()
             local admin, board, sprint = subject()
             local result, err = funcs.new():with_actor(admin.actor):with_scope(admin.scope)
                 :with_context({ planning_edit_after = "get", planning_interleaved_sprint = sprint })
-                :call("kickside.work.planning.api:handle_set_capacity", {
+                :call("kickside.work.planning.binding:handle_set_capacity", {
                     board_id = board.id, sprint_id = sprint, expected_version = 0, unit = "points",
                     rows = { { person = "alice", amount = 8 } },
                 })

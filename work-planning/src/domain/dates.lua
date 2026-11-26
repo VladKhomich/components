@@ -5,7 +5,7 @@ local DAYS = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 }
 function M.iso_date(value: string): boolean
     local year, month, day = value:match("^(%d%d%d%d)%-(%d%d)%-(%d%d)$")
     if not year then return false end
-    local y, m, d = tonumber(year), tonumber(month), tonumber(day)
+    local y, m, d = tonumber(year) :: number, tonumber(month) :: number, tonumber(day) :: number
     local days = DAYS[m]
     if not days then return false end
     local leap_day = m == 2 and (y % 400 == 0 or y % 4 == 0 and y % 100 ~= 0)

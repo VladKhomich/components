@@ -1,18 +1,204 @@
 # SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+# Generated from src/domain/vocabulary.json.
 version: '1.0'
 namespace: kickside.work.planning.api
 entries:
-- name: handlers
-  kind: library.lua
-  source: file://handlers.lua
-  modules: [json]
+- name: api_router
+  kind: ns.requirement
+  meta: {value_kind: http.router, comment: Bind to the authenticated Work router.}
+  targets:
+  - {entry: 'kickside.work.planning.api:plan_sprint.endpoint', path: .meta.router}
+  - {entry: 'kickside.work.planning.api:move_dates.endpoint', path: .meta.router}
+  - {entry: 'kickside.work.planning.api:check_capacity.endpoint', path: .meta.router}
+  - {entry: 'kickside.work.planning.api:set_capacity.endpoint', path: .meta.router}
+  - {entry: 'kickside.work.planning.api:workload.endpoint', path: .meta.router}
+  - {entry: 'kickside.work.planning.api:roadmap.endpoint', path: .meta.router}
+- name: plan_sprint
+  kind: function.lua
+  meta:
+    type: tool
+    public: true
+    title: 'Plan sprint membership'
+    llm_alias: WorkPlanSprint
+    llm_description: 'Plan sprint membership'
+    mcp: {required_scopes: [state.write]}
+    input_schema: '{"type":"object","properties":{"board_id":{"type":"string","minLength":1,"maxLength":255},"sprint_id":{"type":"string","minLength":1,"maxLength":255},"key":{"type":"string","minLength":1,"maxLength":255},"changes":{"type":"array","items":{"type":"object","properties":{"item":{"type":"string","minLength":1,"maxLength":255},"expected_version":{"type":"integer","minimum":1,"maximum":9007199254740991},"sprint_id":{"anyOf":[{"type":"string","minLength":1,"maxLength":255},{"type":"null"}],"description":"The sprint being planned. Null or an omitted assignment sends the item to the backlog."}},"required":["item","expected_version"],"additionalProperties":false},"minItems":1,"maxItems":200}},"required":["board_id","sprint_id","key","changes"],"additionalProperties":false}'
+    output_schema: '{"type":"object","properties":{"outcomes":{"type":"array","items":{"type":"object"},"minItems":0,"maxItems":200},"applied":{"type":"boolean"},"seq":{"type":"integer","minimum":0},"as_of":{"type":"integer","minimum":0},"replayed":{"type":"boolean"},"success":{"type":"boolean","const":true}},"required":["outcomes","applied","success"],"additionalProperties":false}'
+  source: file://tools.lua
+  method: plan_sprint
+  imports: {client: 'kickside.work.planning:client', work: 'kickside.work:types'}
+- name: http_plan_sprint
+  kind: function.lua
+  source: file://http.lua
+  method: plan_sprint
+  modules: [http, json]
   imports:
-    capacity: kickside.work.planning.command:capacity
-    capacity_reads: kickside.work.planning.read:capacity
-    edits: kickside.work.planning.command:membership
-    reference: kickside.work.planning.read:sprint_reference
-    schemas: kickside.work.planning.domain:schemas
-    roadmap: kickside.work.planning.read:roadmap
+    client: kickside.work.planning:client
+    http_errors: kickside.contract:http_errors
+- name: plan_sprint.endpoint
+  kind: http.endpoint
+  method: POST
+  func: http_plan_sprint
+  path: /work/planning/plan_sprint
+- name: move_dates
+  kind: function.lua
+  meta:
+    type: tool
+    public: true
+    title: 'Move Planning dates'
+    llm_alias: WorkMovePlanningDates
+    llm_description: 'Move Planning dates'
+    mcp: {required_scopes: [state.write]}
+    input_schema: '{"type":"object","properties":{"board_id":{"type":"string","minLength":1,"maxLength":255},"item":{"type":"string","minLength":1,"maxLength":255},"key":{"type":"string","minLength":1,"maxLength":255},"expected_version":{"type":"integer","minimum":1,"maximum":9007199254740991},"start":{"type":"string","minLength":10,"maxLength":30},"finish":{"type":"string","minLength":10,"maxLength":30}},"required":["board_id","item","key","expected_version","start","finish"],"additionalProperties":false}'
+    output_schema: '{"type":"object","properties":{"outcomes":{"type":"array","items":{"type":"object"},"minItems":0,"maxItems":200},"applied":{"type":"boolean"},"seq":{"type":"integer","minimum":0},"as_of":{"type":"integer","minimum":0},"replayed":{"type":"boolean"},"success":{"type":"boolean","const":true}},"required":["outcomes","applied","success"],"additionalProperties":false}'
+  source: file://tools.lua
+  method: move_dates
+  imports: {client: 'kickside.work.planning:client', work: 'kickside.work:types'}
+- name: http_move_dates
+  kind: function.lua
+  source: file://http.lua
+  method: move_dates
+  modules: [http, json]
+  imports:
+    client: kickside.work.planning:client
+    http_errors: kickside.contract:http_errors
+- name: move_dates.endpoint
+  kind: http.endpoint
+  method: POST
+  func: http_move_dates
+  path: /work/planning/move_dates
+- name: check_capacity
+  kind: function.lua
+  meta:
+    type: tool
+    public: true
+    title: 'Check sprint capacity'
+    llm_alias: WorkCheckSprintCapacity
+    llm_description: 'Check sprint capacity'
+    mcp: {required_scopes: [state.read]}
+    input_schema: '{"type":"object","properties":{"board_id":{"type":"string","minLength":1,"maxLength":255},"sprint_id":{"type":"string","minLength":1,"maxLength":255}},"required":["board_id","sprint_id"],"additionalProperties":false}'
+    output_schema: '{"type":"object","properties":{"unit":{"type":"string","enum":["minutes","points"]},"version":{"type":"integer","minimum":1,"maximum":9007199254740991},"rows":{"type":"array","items":{"type":"object","properties":{"load":{"type":"number"},"items":{"type":"integer","minimum":0},"missing_estimates":{"type":"integer","minimum":0},"person":{"type":"string","minLength":1,"maxLength":255},"capacity":{"type":"number","minimum":0,"maximum":9007199254740991}},"required":["load","items","missing_estimates","person"],"additionalProperties":false}},"total":{"type":"object","properties":{"load":{"type":"number"},"items":{"type":"integer","minimum":0},"missing_estimates":{"type":"integer","minimum":0},"capacity":{"type":"number","minimum":0}},"required":["load","items","missing_estimates"],"additionalProperties":false},"unassigned":{"type":"object","properties":{"load":{"type":"number"},"items":{"type":"integer","minimum":0},"missing_estimates":{"type":"integer","minimum":0},"capacity":{"type":"number","minimum":0,"maximum":9007199254740991}},"required":["load","items","missing_estimates"],"additionalProperties":false},"estimates_available":{"type":"boolean"},"caller_visible":{"type":"boolean","const":true},"incomplete":{"type":"boolean"},"as_of":{"type":"integer","minimum":0},"success":{"type":"boolean","const":true}},"required":["rows","total","unassigned","estimates_available","caller_visible","incomplete","as_of","success"],"additionalProperties":false}'
+  source: file://tools.lua
+  method: check_capacity
+  imports: {client: 'kickside.work.planning:client', work: 'kickside.work:types'}
+- name: http_check_capacity
+  kind: function.lua
+  source: file://http.lua
+  method: check_capacity
+  modules: [http, json]
+  imports:
+    client: kickside.work.planning:client
+    http_errors: kickside.contract:http_errors
+- name: check_capacity.endpoint
+  kind: http.endpoint
+  method: POST
+  func: http_check_capacity
+  path: /work/planning/check_capacity
+- name: set_capacity
+  kind: function.lua
+  meta:
+    type: tool
+    public: true
+    title: 'Set sprint capacity'
+    llm_alias: WorkSetSprintCapacity
+    llm_description: 'Set sprint capacity'
+    mcp: {required_scopes: [state.write]}
+    input_schema: '{"type":"object","properties":{"board_id":{"type":"string","minLength":1,"maxLength":255},"sprint_id":{"type":"string","minLength":1,"maxLength":255},"expected_version":{"type":"integer","minimum":0,"maximum":9007199254740990,"description":"Use zero when capacity has never been set for this sprint."},"unit":{"type":"string","enum":["minutes","points"]},"rows":{"type":"array","items":{"type":"object","properties":{"person":{"type":"string","minLength":1,"maxLength":255},"amount":{"type":"number","minimum":0,"maximum":9007199254740991}},"required":["person","amount"],"additionalProperties":false},"minItems":0,"maxItems":200}},"required":["board_id","sprint_id","expected_version","unit","rows"],"additionalProperties":false}'
+    output_schema: '{"type":"object","properties":{"version":{"type":"integer","minimum":1,"maximum":9007199254740991},"unit":{"type":"string","enum":["minutes","points"]},"success":{"type":"boolean","const":true}},"required":["version","unit","success"],"additionalProperties":false}'
+  source: file://tools.lua
+  method: set_capacity
+  imports: {client: 'kickside.work.planning:client', work: 'kickside.work:types'}
+- name: http_set_capacity
+  kind: function.lua
+  source: file://http.lua
+  method: set_capacity
+  modules: [http, json]
+  imports:
+    client: kickside.work.planning:client
+    http_errors: kickside.contract:http_errors
+- name: set_capacity.endpoint
+  kind: http.endpoint
+  method: POST
+  func: http_set_capacity
+  path: /work/planning/set_capacity
+- name: workload
+  kind: function.lua
+  meta:
+    type: tool
+    public: true
+    title: 'Read sprint workload'
+    llm_alias: WorkReadWorkload
+    llm_description: 'Read sprint workload'
+    mcp: {required_scopes: [state.read]}
+    input_schema: '{"type":"object","properties":{"board_id":{"type":"string","minLength":1,"maxLength":255},"sprint_id":{"type":"string","minLength":1,"maxLength":255}},"required":["board_id","sprint_id"],"additionalProperties":false}'
+    output_schema: '{"type":"object","properties":{"unit":{"type":"string","enum":["minutes","points"]},"version":{"type":"integer","minimum":1,"maximum":9007199254740991},"rows":{"type":"array","items":{"type":"object","properties":{"load":{"type":"number"},"items":{"type":"integer","minimum":0},"missing_estimates":{"type":"integer","minimum":0},"person":{"type":"string","minLength":1,"maxLength":255},"capacity":{"type":"number","minimum":0,"maximum":9007199254740991}},"required":["load","items","missing_estimates","person"],"additionalProperties":false}},"total":{"type":"object","properties":{"load":{"type":"number"},"items":{"type":"integer","minimum":0},"missing_estimates":{"type":"integer","minimum":0},"capacity":{"type":"number","minimum":0}},"required":["load","items","missing_estimates"],"additionalProperties":false},"unassigned":{"type":"object","properties":{"load":{"type":"number"},"items":{"type":"integer","minimum":0},"missing_estimates":{"type":"integer","minimum":0},"capacity":{"type":"number","minimum":0,"maximum":9007199254740991}},"required":["load","items","missing_estimates"],"additionalProperties":false},"estimates_available":{"type":"boolean"},"caller_visible":{"type":"boolean","const":true},"incomplete":{"type":"boolean"},"as_of":{"type":"integer","minimum":0},"success":{"type":"boolean","const":true}},"required":["rows","total","unassigned","estimates_available","caller_visible","incomplete","as_of","success"],"additionalProperties":false}'
+  source: file://tools.lua
+  method: workload
+  imports: {client: 'kickside.work.planning:client', work: 'kickside.work:types'}
+- name: http_workload
+  kind: function.lua
+  source: file://http.lua
+  method: workload
+  modules: [http, json]
+  imports:
+    client: kickside.work.planning:client
+    http_errors: kickside.contract:http_errors
+- name: workload.endpoint
+  kind: http.endpoint
+  method: POST
+  func: http_workload
+  path: /work/planning/workload
+- name: roadmap
+  kind: function.lua
+  meta:
+    type: tool
+    public: true
+    title: 'Read roadmap field mappings'
+    llm_alias: WorkReadRoadmap
+    llm_description: 'Read roadmap field mappings'
+    mcp: {required_scopes: [state.read]}
+    input_schema: '{"type":"object","properties":{"board_id":{"type":"string","minLength":1,"maxLength":255}},"required":["board_id"],"additionalProperties":false}'
+    output_schema: '{"type":"object","properties":{"types":{"type":"object","additionalProperties":{"type":"object","properties":{"start":{"type":"string","minLength":1,"maxLength":255},"finish":{"type":"string","minLength":1,"maxLength":255},"progress_field":{"type":"string","minLength":1,"maxLength":255},"membership":{"type":"string","minLength":1,"maxLength":255}},"required":["start","finish"],"additionalProperties":false}},"success":{"type":"boolean","const":true}},"required":["types","success"],"additionalProperties":false}'
+  source: file://tools.lua
+  method: roadmap
+  imports: {client: 'kickside.work.planning:client', work: 'kickside.work:types'}
+- name: http_roadmap
+  kind: function.lua
+  source: file://http.lua
+  method: roadmap
+  modules: [http, json]
+  imports:
+    client: kickside.work.planning:client
+    http_errors: kickside.contract:http_errors
+- name: roadmap.endpoint
+  kind: http.endpoint
+  method: POST
+  func: http_roadmap
+  path: /work/planning/roadmap
+- name: contract_access
+  kind: security.policy
+  meta: {private: true}
+  groups: []
+  policy:
+    resources: ['kickside.work.planning:planning', 'kickside.work.planning:planning_binding', 'kickside.work.planning:sprint_reference', 'kickside.work.planning:sprint_reference_binding', 'kickside.work.planning.binding:handle_plan_sprint', 'kickside.work.planning.binding:handle_move_dates', 'kickside.work.planning.binding:handle_check_capacity', 'kickside.work.planning.binding:handle_set_capacity', 'kickside.work.planning.binding:handle_workload', 'kickside.work.planning.binding:handle_roadmap', 'kickside.work.planning.binding:handle_resolve', 'kickside.work.planning.binding:handle_report']
+    actions: [registry.get, contract.get, contract.open, contract.call, funcs.call]
+    effect: allow
+- name: tool_access
+  kind: security.policy
+  meta: {private: true}
+  groups: []
+  policy:
+    resources: ['kickside.work.planning.api:plan_sprint', 'kickside.work.planning.api:move_dates', 'kickside.work.planning.api:check_capacity', 'kickside.work.planning.api:set_capacity', 'kickside.work.planning.api:workload', 'kickside.work.planning.api:roadmap']
+    actions: [registry.get, registry.find, funcs.call]
+    effect: allow
+- name: endpoint_access
+  kind: security.policy
+  meta: {private: true}
+  groups: []
+  policy:
+    resources: ['kickside.work.planning.api:plan_sprint.endpoint', 'kickside.work.planning.api:move_dates.endpoint', 'kickside.work.planning.api:check_capacity.endpoint', 'kickside.work.planning.api:set_capacity.endpoint', 'kickside.work.planning.api:workload.endpoint', 'kickside.work.planning.api:roadmap.endpoint']
+    actions: [access]
+    effect: allow
 - name: user_security_scope
   kind: ns.requirement
   meta: {value_kind: security.scope}

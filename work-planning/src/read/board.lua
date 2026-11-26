@@ -66,7 +66,7 @@ end
 
 function M.estimates(board_id: string): (types.EstimateFields?, error?)
     local definition, err = contract.get("kickside.work.time:estimate_fields")
-    if errors.is(err, errors.NOT_FOUND) then return nil, nil end
+    if errors.is(err, errors.NOT_FOUND) or errors.is(err, errors.PERMISSION_DENIED) then return nil, nil end
     if not definition then return nil, err end
     local capability, open_err = definition:open()
     if open_err then return nil, open_err end
@@ -78,7 +78,7 @@ function M.estimates(board_id: string): (types.EstimateFields?, error?)
         if errors.is(field_err, errors.NOT_FOUND) and (field_err:details() or {}).code == "plugin_inactive" then
             return nil, nil
         end
-        return nil, field_err
+        return nil, field_err :: error
     end
     if type(result) ~= "table" or type(result.original) ~= "string" or type(result.remaining) ~= "string" then
         return nil, M.problem(errors.INTERNAL, "time_estimates_invalid", "Work Time returned invalid estimate fields.")

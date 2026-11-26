@@ -2,8 +2,7 @@
 local http = require("http")
 local http_errors = require("http_errors")
 local json = require("json")
-local handlers = require("handlers")
-local schemas = require("schemas")
+local client = require("client")
 local M = {}
 
 local function run(method: string)
@@ -15,14 +14,7 @@ local function run(method: string)
     if type(input) ~= "table" then
         err = errors.new({ kind = errors.INVALID, details = { code = "invalid_json" }, message = "invalid json" })
     else
-        -- Validate null values before decoding drops them.
-        local ok, invalid = json.validate_string(schemas[method].input, body)
-        if ok then
-            result, err = handlers[method](input)
-        else
-            err = errors.new({ kind = errors.INVALID, details = { code = "invalid_shape" },
-                message = "Planning " .. method .. " request is malformed: " .. tostring(invalid) })
-        end
+        result, err = client.call(method, input, body)
     end
     if err then
         local status = http_errors.classify(err)

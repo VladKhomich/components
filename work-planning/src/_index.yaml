@@ -38,6 +38,13 @@ entries:
   source: file://types.lua
   imports:
     work: kickside.work:types
+- name: client
+  kind: library.lua
+  source: file://client.lua
+  modules: [json, registry]
+  imports:
+    client: kickside.work:client
+    work: kickside.work:types
 - name: pack
   kind: registry.entry
   meta:
@@ -241,12 +248,12 @@ entries:
   - contract: kickside.work.planning:planning
     default: true
     methods:
-      plan_sprint: kickside.work.planning.api:handle_plan_sprint
-      move_dates: kickside.work.planning.api:handle_move_dates
-      check_capacity: kickside.work.planning.api:handle_check_capacity
-      set_capacity: kickside.work.planning.api:handle_set_capacity
-      workload: kickside.work.planning.api:handle_workload
-      roadmap: kickside.work.planning.api:handle_roadmap
+      plan_sprint: kickside.work.planning.binding:handle_plan_sprint
+      move_dates: kickside.work.planning.binding:handle_move_dates
+      check_capacity: kickside.work.planning.binding:handle_check_capacity
+      set_capacity: kickside.work.planning.binding:handle_set_capacity
+      workload: kickside.work.planning.binding:handle_workload
+      roadmap: kickside.work.planning.binding:handle_roadmap
 - name: sprint_reference
   kind: contract.definition
   methods:
@@ -272,6 +279,6 @@ entries:
   - contract: kickside.work.planning:sprint_reference
     default: true
     methods:
-      resolve: kickside.work.planning.api:handle_resolve
-      report: kickside.work.planning.api:handle_report
+      resolve: kickside.work.planning.binding:handle_resolve
+      report: kickside.work.planning.binding:handle_report
 # END GENERATED CONTRACTS

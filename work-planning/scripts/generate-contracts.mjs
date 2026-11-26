@@ -10,6 +10,7 @@ const { definitions, operations, fixtures } = JSON.parse(
 const namespace = 'kickside.work.planning'
 const api = namespace + '.api'
 const domain = namespace + '.domain'
+const binding = namespace + '.binding'
 const quote = value => "'" + value.replaceAll("'", "''") + "'"
 const schema = value => quote(JSON.stringify(value))
 const input = op => expand(definitions[op.method])
@@ -65,7 +66,7 @@ function contract(name, methods) {
     default: true
     methods:
 `
-  for (const op of methods) result += `      ${op.method}: ${api}:handle_${op.method}\n`
+  for (const op of methods) result += `      ${op.method}: ${binding}:handle_${op.method}\n`
   return result
 }
 
@@ -86,13 +87,22 @@ let transports = yaml(api) + `- name: api_router
 `
 for (const op of publicMethods) transports += `  - {entry: '${api}:${op.method}.endpoint', path: .meta.router}\n`
 
+let contractHandlers = ''
 for (const op of operations) {
   const security = op.storage ? `  security:\n    policies: [${namespace}.security:db_access, ${namespace}.security:db_config_read]\n` : ''
-  transports += `- name: handle_${op.method}
+  const imports = contractHandlers ? '  imports: *contract_imports' : `  imports: &contract_imports
+    capacity: ${namespace}.command:capacity
+    capacity_reads: ${namespace}.read:capacity
+    edits: ${namespace}.command:membership
+    reference: ${namespace}.read:sprint_reference
+    schemas: ${domain}:schemas
+    roadmap: ${namespace}.read:roadmap`
+  contractHandlers += `- name: handle_${op.method}
   kind: function.lua
-  source: file://contract.lua
+  source: file://contracts.lua
   method: ${op.method}
-  imports: {handlers: '${api}:handlers'}
+  modules: [json]
+${imports}
 ${security}`
   if (op.tool) {
     const result = output(op)
@@ -111,8 +121,8 @@ ${security}`
     output_schema: ${schema(result)}
   source: file://tools.lua
   method: ${op.method}
-  imports: {handlers: '${api}:handlers'}
-${security}`
+  imports: {client: '${namespace}:client', work: 'kickside.work:types'}
+`
   }
   if (op.http) {
     transports += `- name: http_${op.method}
@@ -121,10 +131,9 @@ ${security}`
   method: ${op.method}
   modules: [http, json]
   imports:
-    handlers: ${api}:handlers
-    schemas: ${domain}:schemas
+    client: ${namespace}:client
     http_errors: kickside.contract:http_errors
-${security}- name: ${op.method}.endpoint
+- name: ${op.method}.endpoint
   kind: http.endpoint
   method: ${op.http}
   func: http_${op.method}
@@ -134,7 +143,7 @@ ${security}- name: ${op.method}.endpoint
 }
 
 const contractIds = ['planning', 'planning_binding', 'sprint_reference', 'sprint_reference_binding'].map(name => namespace + ':' + name)
-const handlers = operations.map(op => api + ':handle_' + op.method)
+const handlers = operations.map(op => binding + ':handle_' + op.method)
 const tools = publicMethods.map(op => api + ':' + op.method)
 const endpoints = publicMethods.map(op => api + ':' + op.method + '.endpoint')
 transports += `- name: contract_access
@@ -162,7 +171,25 @@ transports += `- name: contract_access
     actions: [access]
     effect: allow
 `
-await write('src/api/generated.yaml', transports)
+transports += `- name: user_security_scope
+  kind: ns.requirement
+  meta: {value_kind: security.scope}
+  default: kickside.security.groups:members
+  targets:
+  - {entry: '${api}:contract_access', path: '.groups +='}
+  - {entry: '${api}:tool_access', path: '.groups +='}
+  - {entry: '${api}:endpoint_access', path: '.groups +='}
+`
+await write('src/api/_index.yaml', transports)
+
+const bindingIndex = 'src/binding/_index.yaml'
+const bindings = await readFile(resolve(root, bindingIndex), 'utf8')
+const bindingStart = '# BEGIN GENERATED CONTRACT HANDLERS\n'
+const bindingEnd = '# END GENERATED CONTRACT HANDLERS'
+const bindingFrom = bindings.indexOf(bindingStart) + bindingStart.length
+const bindingTo = bindings.indexOf(bindingEnd)
+if (bindingFrom < bindingStart.length || bindingTo < bindingFrom) throw new Error('Missing Planning handler block')
+await write(bindingIndex, bindings.slice(0, bindingFrom) + contractHandlers + bindings.slice(bindingTo))
 
 const header = '-- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0\n' +
   `-- Generated from ${vocabulary}.\nlocal json = require("json")\n`

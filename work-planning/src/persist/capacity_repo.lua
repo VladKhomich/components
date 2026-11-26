@@ -45,9 +45,9 @@ function M.upsert_header(tx: planning_db.Transaction, header: Header, expected: 
         ]], { header.attachment_id, header.board_id, header.sprint_id, header.unit, header.version })
     else
         rows, err = tx:query([[
-            UPDATE kickside_work_planning_capacity_sprint SET unit = $3, version = $4
-            WHERE attachment_id = $1 AND sprint_id = $2 AND version = $5 RETURNING version
-        ]], { header.attachment_id, header.sprint_id, header.unit, header.version, expected })
+            UPDATE kickside_work_planning_capacity_sprint SET unit = $1, version = $2
+            WHERE attachment_id = $3 AND sprint_id = $4 AND version = $5 RETURNING version
+        ]], { header.unit, header.version, header.attachment_id, header.sprint_id, expected })
     end
     if err then return nil, err end
     return rows and rows[1] and header.version or nil, nil
