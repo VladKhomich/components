@@ -3,19 +3,19 @@ local threads = require("threads")
 local types = require("types")
 local M = {}
 
-local lookup = false
+local lookups = 0
 local id: string? = nil
 
 M.open = threads.open
 
 function M.get_projection_cursor(client: types.ThreadsClient, address: types.ProjectionAddress): (types.ProjectionCursor?, error?)
-    lookup = true
+    lookups = lookups + 1
     local result, err = threads.get_projection_cursor(client, address)
     if result then id = result.cursor.id end
     return result, err
 end
 
-function M.looked_up(): boolean return lookup end
+function M.lookup_count(): integer return lookups end
 function M.cursor_id(): string? return id end
 
 return M

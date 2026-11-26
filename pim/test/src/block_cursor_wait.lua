@@ -8,11 +8,12 @@ local waiter = require("waiter")
 local function run(input: { catalog_id: string, cursor: types.ChangesCursor, denied: boolean? }): (types.WaitProductResult | string | nil, error?)
     local sku = "RDG-moss-40"
     if input.denied then
+        local before = threads.lookup_count()
         local result, err = probe.product(input.catalog_id, {
             product = { sku = sku }, cursor = input.cursor, predicate = { status = "draft" }, timeout_ms = 5000,
         })
         assert(not result and err and err:kind() == errors.PERMISSION_DENIED, tostring(err))
-        assert(not threads.looked_up(), "denied reader reached projection lookup")
+        assert(threads.lookup_count() == before, "denied reader reached projection lookup")
         return err:details().code :: string, nil
     end
     local seq: integer? = nil

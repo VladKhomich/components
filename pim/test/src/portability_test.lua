@@ -155,6 +155,18 @@ local function define()
     end)
 
     test.describe("portability", function()
+        test.it("requires catalog read access before exporting data", function()
+            local h = fixture.catalog()
+            local admin, admin_id = fixture.user(h)
+            assert(h.call("grant", { subject_id = admin_id, mask = 8 }))
+            local result, err = admin("portable", {
+                method = "export", args = { storage_id = "app:exports", path = "admin-only-" .. h.id },
+            })
+            test.is_nil(err, tostring(err))
+            test.is_false(result.success)
+            test.eq(result.kind, errors.PERMISSION_DENIED)
+            test.eq(result.details.code, "catalog_access_denied")
+        end)
         test.it("reports malformed imported declarations as nonretryable invalid requests", function()
             local h = fixture.catalog()
             local path = "malformed-" .. uuid.v4()
