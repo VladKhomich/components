@@ -210,6 +210,17 @@ local function define()
             test.eq(matched.product.status, "draft")
             test.is_true(matched.cursor.seq > active.cursor.seq)
         end)
+
+        test.it("refuses a write-only caller before looking up the projection cursor", function()
+            local owner, writer = scoped.member(), scoped.member()
+            local h = scoped.catalog(owner)
+            assert(h.call("grant", { subject_id = writer.id, mask = 2 }))
+            local out, err = funcs.new():with_actor(writer.actor):with_scope(writer.scope):call("app:block_cursor_wait", {
+                catalog_id = h.id, cursor = { seq = 0, product_id = "" }, denied = true,
+            })
+            test.is_nil(err, tostring(err))
+            test.eq(out, "catalog_access_denied")
+        end)
     end)
 end
 

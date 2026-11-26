@@ -4,8 +4,16 @@ local probe = require("probe")
 local types = require("types")
 local waiter = require("waiter")
 
-local function run(input: { catalog_id: string, cursor: types.ChangesCursor }): (types.WaitProductResult?, error?)
+local function run(input: { catalog_id: string, cursor: types.ChangesCursor, denied: boolean? }): (types.WaitProductResult | string | nil, error?)
     local sku = "RDG-moss-40"
+    if input.denied then
+        local result, err = probe.product(input.catalog_id, {
+            product = { sku = sku }, cursor = input.cursor, predicate = { status = "draft" }, timeout_ms = 5000,
+        })
+        assert(not result and err and err:kind() == errors.PERMISSION_DENIED, tostring(err))
+        assert(not waiter.looked_up(), "denied reader reached projection lookup")
+        return err:details().code :: string, nil
+    end
     local seq: integer? = nil
     waiter.before_receive(function()
         local applied, err = funcs.call("app:pim_call", { op = "apply", catalog_id = input.catalog_id, request = { items = {
