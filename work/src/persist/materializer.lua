@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- Folds board events into the work tables. Runs inside the projection
--- transaction; board.applied_seq covers every event at or below it, and
--- board.snapshot_seq tracks the last Work event other than an index rebuild.
+-- transaction; board.applied_seq covers every event at or below it.
 local json = require("json")
 local clock = require("clock")
 local sql = require("sql")
@@ -43,7 +42,7 @@ local function decode(raw: types.RawEvent): (types.FoldEvent?, error?)
     local body: unknown = raw.body
     if type(body) == "string" then body = json.decode(body) end
     local t = raw.type
-    if t ~= EV.PLUGIN_REBUILD and t ~= EV.BOARD_UPDATED and t ~= EV.COMMAND_RECORDED and t ~= EV.PLUGIN_CONFIGURED and t ~= EV.INDEX_REBUILT and t ~= EV.SCHEMA_APPLIED and t ~= EV.ITEM_RANKED and t ~= EV.RANK_REBALANCED and t ~= EV.ROLLUPS_RECOMPUTED and t ~= consts.EVENTS.BULK_PROGRESS and not MOVE_EVENTS[t] and not ITEM_EVENTS[t] and not COMMENT_EVENTS[t] then return nil, nil end
+    if t ~= EV.PLUGIN_REBUILD and t ~= EV.BOARD_UPDATED and t ~= EV.COMMAND_RECORDED and t ~= EV.PLUGIN_CONFIGURED and t ~= EV.SCHEMA_APPLIED and t ~= EV.ITEM_RANKED and t ~= EV.RANK_REBALANCED and t ~= EV.ROLLUPS_RECOMPUTED and t ~= consts.EVENTS.BULK_PROGRESS and not MOVE_EVENTS[t] and not ITEM_EVENTS[t] and not COMMENT_EVENTS[t] then return nil, nil end
     if type(body) ~= "table" then return nil, fold_batch.corrupt("event " .. seq .. " (" .. t .. ") has a malformed body") end
     -- Work is the only writer of these event types (declared outputs of its
     -- binding); each body has the shape its planner built.
@@ -64,7 +63,6 @@ function M.fold(tx: sql.Transaction, dialect: string, board_id: string, events: 
     local metadata, meta_err = board_meta.get(tx, board_id)
     if meta_err then return nil, meta_err end
     local applied = math.max(board and board.applied_seq or 0, metadata and metadata.applied_seq or 0)
-    local snapshot_seq = board and board.snapshot_seq or 0
     local batch: types.FoldBatch = { cache = {}, dirty = {}, history = {}, rows = 0, written = {}, board_id = board_id, usage = {} }
     local parsed: { types.FoldEvent } = {}
     local ids: { string } = {}
@@ -106,8 +104,6 @@ function M.fold(tx: sql.Transaction, dialect: string, board_id: string, events: 
                 batch.rows = batch.rows + 1
             elseif MOVE_EVENTS[event.type] and board then
                 err = fold_moves.apply(tx, dialect, board, event, batch, result)
-            elseif event.type == EV.INDEX_REBUILT and board then
-                err = index_rows.apply(tx, dialect, board, event, batch)
             elseif event.type == EV.SCHEMA_APPLIED then
                 board, err = fold_schema.apply_schema(tx, dialect, board, board_id, event, batch, result)
                 if board then board.caller, board.caller_error = caller, caller_error end
@@ -157,8 +153,7 @@ function M.fold(tx: sql.Transaction, dialect: string, board_id: string, events: 
                 err = fold_items.apply_comment(tx, board, event, batch)
             end
             if err then return nil, errors.wrap(err, "fold of event " .. tostring(event.seq) .. " failed") end
-            if event.type ~= EV.INDEX_REBUILT then snapshot_seq = event.seq end
-            if board and event.type ~= EV.BOARD_UPDATED and event.type ~= EV.PLUGIN_CONFIGURED and event.type ~= EV.INDEX_REBUILT and event.type ~= EV.SCHEMA_APPLIED and event.type ~= EV.ROLLUPS_RECOMPUTED then
+            if board and event.type ~= EV.BOARD_UPDATED and event.type ~= EV.PLUGIN_CONFIGURED and event.type ~= EV.SCHEMA_APPLIED and event.type ~= EV.ROLLUPS_RECOMPUTED then
                 err = fold_rollup.observe(tx, board, batch, event)
                 if err then return nil, err end
             end
@@ -171,20 +166,20 @@ function M.fold(tx: sql.Transaction, dialect: string, board_id: string, events: 
     if not board then return result, nil end
     err = fold_batch.flush(tx, batch)
     if not err then err = fold_process.flush_checkpoints(tx, batch) end
-    if not err and fold_rollup.filtered(board) then err = index_rows.changed(tx, dialect, board, applied, result.last_seq) end
+    if not err and fold_rollup.filtered(board) then err = index_rows.changed(tx, board, applied, result.last_seq) end
     if not err then err = bulk.insert(tx, "kickside_work_change", HISTORY_COLUMNS, batch.history) end
     if not err then err = fold_rollup.finish(tx, board, batch, dialect) end
     if not err then err = fold_batch.flush(tx, batch) end
-    if not err then err = index_rows.changed(tx, dialect, board, applied, result.last_seq) end
+    if not err then err = index_rows.changed(tx, board, applied, result.last_seq) end
     if err then return nil, err end
     if result.last_seq > board.applied_seq then
         local due = clock.deadline(0).ns // 1000000
         -- This checkpoint commits with the rows that can change eligibility.
         -- A coalesced Core wake can therefore recover their board from storage.
-        err = fold_batch.exec(tx, [[UPDATE kickside_work_board SET applied_seq = $1, snapshot_seq = $2, counter = $3,
-            retention_due_ms = CASE WHEN retention_due_ms IS NULL OR retention_due_ms > $4
-                THEN $4 ELSE retention_due_ms END
-            WHERE board_id = $5]], { result.last_seq, snapshot_seq, board.counter, due, board_id })
+        err = fold_batch.exec(tx, [[UPDATE kickside_work_board SET applied_seq = $1, counter = $2,
+            retention_due_ms = CASE WHEN retention_due_ms IS NULL OR retention_due_ms > $3
+                THEN $3 ELSE retention_due_ms END
+            WHERE board_id = $4]], { result.last_seq, board.counter, due, board_id })
         if err then return nil, err end
     end
     return result, nil

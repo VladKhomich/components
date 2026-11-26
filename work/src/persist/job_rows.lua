@@ -81,14 +81,18 @@ function M.finish_rebuild(db: storage.Executor, board_id: string, job_id: string
     return rows ~= nil and rows[1] ~= nil, nil
 end
 
+function M.publish(board_id: string): error?
+    local _, err = funcs.call("kickside.work.persist:publish_meta", { thread_id = board_id })
+    return err
+end
+
 function M.complete(board_id: string, job_id: string, kind: string, key: unknown): (boolean, error?)
     local db, err = store.open()
     if not db then return false, err end
     local done, derr = M.finish_rebuild(db, board_id, job_id, kind, key)
     db:release()
     if derr or not done then return done, derr end
-    local _, perr = funcs.call("kickside.work.persist:publish_meta", { thread_id = board_id })
-    return true, perr
+    return true, M.publish(board_id)
 end
 
 function M.record(board_id: string, job_id: string, status: string, message: string?): error?
@@ -99,8 +103,7 @@ function M.record(board_id: string, job_id: string, status: string, message: str
         { status, message or sql.NULL, status == "failed" and clock.now() or sql.NULL, board_id, job_id })
     db:release()
     if rerr then return rerr end
-    local _, perr = funcs.call("kickside.work.persist:publish_meta", { thread_id = board_id })
-    return perr
+    return M.publish(board_id)
 end
 
 -- rebuilds reads the durable demand and failure state for query admission and public meta.

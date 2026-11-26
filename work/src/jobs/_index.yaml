@@ -178,28 +178,21 @@ entries:
   meta:
     private: true
     comment: Bounded index backfill under the board execution identity.
-  source: file://range_batch.lua
+  source: file://reindex_batch.lua
   method: batch
-  modules:
-  - time
-  - security
   imports:
     limits: kickside.work.settings:limits
-    config: kickside.work.jobs:reindex_config
     component: kickside.component:component
     consts: kickside.work:consts
-    store: kickside.work.persist:store
     threads: kickside.work.persist:threads
-    append: kickside.work.persist:append
     types: kickside.work.jobs:types
-    domain: kickside.work:types
+    index_rows: kickside.work.persist:index_rows
     job_rows: kickside.work.persist:job_rows
+    lifecycle: kickside.work.persist:lifecycle
     deadline: kickside.work.jobs:deadline
-    receipts: kickside.work.command:receipts
   security:
     policies:
     - kickside.work.security:sync_call
-    - kickside.work.security:reindex_output_publish
 - name: types
   kind: library.lua
   source: file://types.lua

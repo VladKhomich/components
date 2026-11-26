@@ -1,9 +1,9 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local sql = require("sql")
 local time = require("time")
-local append = require("append")
+local threads = require("threads")
 local domain = require("domain")
-local M = {}
+local M = { open = threads.open }
 
 local function open(): sql.DB
     local db = assert(sql.get("app:db"))
@@ -23,7 +23,9 @@ function M.release()
     db:release()
 end
 
-function M.writes(client: domain.ThreadClient, board_id: string, writes: { domain.Write }): (integer?, error?)
+function M.catch_up(client: domain.ThreadClient, board_id: string, kind: string, deadline: domain.Deadline): (domain.CatchUp?, error?)
+    local caught, catch_err = threads.catch_up(client, board_id, kind, deadline)
+    if catch_err or not caught or not caught.done then return caught, catch_err end
     while true do
         local db = open()
         local rows, err = db:query("SELECT board_id FROM work_test_reindex_gate WHERE board_id=$1", { board_id })
@@ -32,7 +34,7 @@ function M.writes(client: domain.ThreadClient, board_id: string, writes: { domai
         if not rows or not rows[1] then break end
         time.sleep("10ms")
     end
-    return append.writes(client, board_id, writes)
+    return caught, nil
 end
 
 return M

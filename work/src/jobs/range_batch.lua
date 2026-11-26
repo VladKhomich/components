@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
--- Rebuild batches select a bounded range and append its event under the board identity.
+-- Rollup recompute records one bounded range under the board identity.
 local security = require("security")
 local time = require("time")
 local component = require("component")
@@ -35,12 +35,10 @@ function M.batch(request: types.RecomputeRequest): (types.RecomputeResult?, erro
     end
     local db, derr = store.open()
     if not db then return nil, derr end
-    if config.kind == "recompute" then
-        local pending, perr = job_rows.pending(db, board_id)
-        if perr or #(pending or {}) > 0 then
-            db:release()
-            return nil, perr or errors.new({ details = { code = "contract_unavailable" },  kind = errors.UNAVAILABLE, retryable = true, message = "recompute waits for generated rows" })
-        end
+    local pending, perr = job_rows.pending(db, board_id)
+    if perr or #(pending or {}) > 0 then
+        db:release()
+        return nil, perr or errors.new({ details = { code = "contract_unavailable" }, kind = errors.UNAVAILABLE, retryable = true, message = "recompute waits for generated rows" })
     end
     local rows, rerr = job_rows.demand(db, board_id, config.kind)
     if rerr or not rows or not rows[1] then

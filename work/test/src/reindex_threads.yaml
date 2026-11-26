@@ -2,10 +2,10 @@
 version: '1.0'
 namespace: app
 entries:
-- name: reindex_append
+- name: reindex_threads
   kind: library.lua
-  source: file://reindex_append.lua
+  source: file://reindex_threads.lua
   modules: [sql, time]
   imports:
-    append: kickside.work.persist:append
+    threads: kickside.work.persist:threads
     domain: kickside.work:types

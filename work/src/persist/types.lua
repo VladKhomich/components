@@ -10,10 +10,11 @@ type Published = { published: boolean }
 
 type OwnedTable = { name: string, keys: string, order: string? }
 type Cleanup = { success: boolean, needs_continue: boolean, deleted: integer }
+type ReindexBatch = { done: boolean, completed: boolean? }
 
 type StageRun = { item_id: string, state: string, visit: integer, attempt: integer, started: string, finished: string?, outcome: string? }
 
 type SubtreeMember = { item_id: string, parent_id: string? }
 
 type Seed = { id: string, seq: integer, event_no: integer }
-return { SubtreeMember = SubtreeMember, StageRun = StageRun, Seed = Seed, OwnedTable = OwnedTable, Cleanup = Cleanup, Executor = Executor, Column = Column, Finder = Finder, ProjectionOutput = ProjectionOutput, MetaInput = MetaInput, Published = Published }
+return { SubtreeMember = SubtreeMember, StageRun = StageRun, Seed = Seed, OwnedTable = OwnedTable, Cleanup = Cleanup, ReindexBatch = ReindexBatch, Executor = Executor, Column = Column, Finder = Finder, ProjectionOutput = ProjectionOutput, MetaInput = MetaInput, Published = Published }

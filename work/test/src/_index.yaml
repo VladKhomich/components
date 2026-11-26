@@ -362,7 +362,6 @@ entries:
     - kickside.work.events:item.migrated
     - kickside.work.events:rank.rebalanced
     - kickside.work.events:rollups.recomputed
-    - kickside.work.events:index.rebuilt
     - kickside.work.events:prefix.released
 - name: trusted_append
   kind: function.lua

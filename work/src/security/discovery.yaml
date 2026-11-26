@@ -174,7 +174,6 @@ entries:
     - kickside.work.events:comment.added
     - kickside.work.events:comment.deleted
     - kickside.work.events:comment.edited
-    - kickside.work.events:index.rebuilt
     - kickside.work.events:item.changed
     - kickside.work.events:item.created
     - kickside.work.events:item.deleted
@@ -279,7 +278,6 @@ entries:
     - kickside.work.ports:comment_added
     - kickside.work.ports:comment_deleted
     - kickside.work.ports:comment_edited
-    - kickside.work.ports:index_rebuilt
     - kickside.work.ports:item_changed
     - kickside.work.ports:item_created
     - kickside.work.ports:item_deleted
@@ -362,7 +360,6 @@ entries:
     - kickside.work.security:recompute_defer
     - kickside.work.security:recompute_output_publish
     - kickside.work.security:reindex_defer
-    - kickside.work.security:reindex_output_publish
     - kickside.work.security:retention_output_publish
     - kickside.work.security:subject_retirement
     - kickside.work.security:operation_retirement_call

@@ -8,8 +8,7 @@ entries:
   modules: [ctx, json]
   imports:
     client: kickside.work:client
-    consts: kickside.work:consts
-    materializer: kickside.work.persist:materializer
+    index_rows: kickside.work.persist:index_rows
     store: kickside.work.persist:store
     work: kickside.work:types
 - name: sprint_reference_snapshot_test

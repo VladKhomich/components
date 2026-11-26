@@ -6,9 +6,8 @@ local json = require("json")
 local sql = require("sql")
 local time = require("time")
 local board_client = require("board_client")
-local consts = require("consts")
 local fixture = require("fixture")
-local materializer = require("materializer")
+local index_rows = require("index_rows")
 local scoped = require("scoped")
 local steps = require("steps")
 local test = require("test")
@@ -32,11 +31,11 @@ local function rebuild(board_id, as_of, generation, through)
     assert(tx:execute([[INSERT INTO kickside_work_job (board_id, job_id, job_type, key, status)
         VALUES ($1, 'time-sprint-report-rebuild', 'reindex', $2, 'pending')]],
         { board_id, json.encode({ generation = generation, after = "" }) }))
-    local seq = as_of + 1
-    assert(materializer.fold(tx, db:type(), board_id, { { seq = seq, type = consts.EVENTS.INDEX_REBUILT,
-        body = { recompute = { after = "", through = through, generation = generation } } } }, seq, 5000))
+    assert(index_rows.backfill(tx, db:type(), board_id, 500, 100))
     local job = assert(tx:query("SELECT key FROM kickside_work_job WHERE board_id = $1 AND job_type = 'reindex'", { board_id }))[1]
-    assert(json.decode(job.key).after == through)
+    assert(json.decode(job.key).after >= through)
+    local board = assert(tx:query("SELECT applied_seq FROM kickside_work_board WHERE board_id = $1", { board_id }))[1]
+    assert(tonumber(board.applied_seq) == as_of)
     assert(tx:commit())
     db:release()
 end

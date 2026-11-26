@@ -2,8 +2,7 @@
 local ctx = require("ctx")
 local json = require("json")
 local client = require("client")
-local consts = require("consts")
-local materializer = require("materializer")
+local index_rows = require("index_rows")
 local store = require("store")
 local work = require("work")
 local M = {}
@@ -18,17 +17,13 @@ end
 
 local function rebuild(board_id: string, through: string)
     local db = assert(store.open())
+    local board = assert(store.board(db, board_id))
+    M.enqueue(board_id, board.generation)
     local tx = assert(db:begin())
-    local board = assert(store.board(tx, board_id, db:type()))
-    assert(tx:execute([[INSERT INTO kickside_work_job (board_id, job_id, job_type, key, status)
-        VALUES ($1, 'sprint-reference-rebuild', 'reindex', $2, 'pending')]],
-        { board_id, json.encode({ generation = board.generation, after = "" }) }))
-    local seq = board.applied_seq + 1
-    assert(materializer.fold(tx, db:type(), board_id, { { seq = seq, type = consts.EVENTS.INDEX_REBUILT,
-        body = { recompute = { after = "", through = through, generation = board.generation } } } }, seq, 5000))
+    assert(index_rows.backfill(tx, db:type(), board_id, 500, 100))
     local job = assert(tx:query("SELECT key FROM kickside_work_job WHERE board_id = $1 AND job_type = 'reindex'", { board_id }))[1]
-    assert(json.decode(job.key).after == through)
-    assert(assert(store.board(tx, board_id)).applied_seq == seq)
+    assert(json.decode(job.key).after >= through)
+    assert(assert(store.board(tx, board_id)).applied_seq == board.applied_seq)
     assert(tx:commit())
     db:release()
 end

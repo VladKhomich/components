@@ -35,6 +35,7 @@ entries:
     materializer: kickside.work.persist:materializer
     rollup_fixture: app:rollup_fixture
     lifecycle: kickside.work.persist:lifecycle
+    index_rows: kickside.work.persist:index_rows
     scoped: app:scoped
 - name: query_benchmark_test
   kind: function.lua

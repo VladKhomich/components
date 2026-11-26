@@ -11,6 +11,7 @@ local tables = require("tables")
 local materializer = require("materializer")
 local rollup_fixture = require("rollup_fixture")
 local lifecycle = require("lifecycle")
+local index_rows = require("index_rows")
 
 local function define()
     test.describe("query indexes", function()
@@ -73,31 +74,46 @@ local function define()
             db:release()
         end)
 
-        test.it("reports reindexing and advances only a bounded current-generation range", function()
+        test.it("commits range rows and cursor together and preserves edits between ranges", function()
             local h = fixture.board()
             local ids = {}
             for i = 1, 4 do ids[i] = steps.create(h, "task", { estimate = i }) end
             table.sort(ids)
             local db = assert(store.open())
             local board = assert(store.board(db, h.id))
+            local generated = tables.names(h.id).item
+            assert(db:execute("DELETE FROM " .. generated, {}))
             assert(db:execute([[INSERT INTO kickside_work_job (board_id, job_id, job_type, key, status)
                 VALUES ($1, 'manual-index-test', 'reindex', $2, 'pending')]], { h.id, json.encode({ generation = board.generation, after = "" }) }))
             test.is_true(assert(h.call("query", {})).reindexing)
             local counted = assert(h.call("count", {})); test.is_true(counted.reindexing); test.is_nil(counted.total)
-            local seq = board.applied_seq + 1
-            local tx = assert(db:begin())
-            assert(materializer.fold(tx, db:type(), h.id, { { seq = seq, type = "kickside.work.events:index.rebuilt",
-                body = { recompute = { after = "", through = ids[2], generation = board.generation } } } }, seq, 5000))
-            assert(tx:commit())
-            local row = assert(db:query("SELECT key FROM kickside_work_job WHERE board_id = $1 AND job_type = 'reindex'", { h.id }))[1]
-            test.eq(json.decode(row.key).after, ids[2])
-            tx = assert(db:begin())
-            assert(materializer.fold(tx, db:type(), h.id, { { seq = seq + 1, type = "kickside.work.events:index.rebuilt",
-                body = { recompute = { after = "", through = ids[4], generation = board.generation - 1 } } } }, seq + 1, 5000))
-            assert(tx:commit())
-            row = assert(db:query("SELECT key FROM kickside_work_job WHERE board_id = $1 AND job_type = 'reindex'", { h.id }))[1]
-            test.eq(json.decode(row.key).after, ids[2])
+            local function cursor(): string
+                local row = assert(db:query("SELECT key FROM kickside_work_job WHERE board_id = $1 AND job_type = 'reindex'", { h.id }))[1]
+                return json.decode(row.key).after
+            end
+            local function range(commit: boolean): boolean
+                local tx = assert(db:begin())
+                local result = assert(index_rows.backfill(tx, db:type(), h.id, 2, 100))
+                if commit then assert(tx:commit()) else tx:rollback() end
+                return result.done
+            end
+            test.is_false(range(false))
+            test.eq(cursor(), "")
+            test.eq(assert(store.count(db, "SELECT COUNT(*) AS n FROM " .. generated, {})), 0)
+            test.is_false(range(true))
+            test.eq(cursor(), ids[2])
+            test.eq(assert(store.count(db, "SELECT COUNT(*) AS n FROM " .. generated, {})), 2)
+            test.eq(steps.one(h, { op = "set", item = ids[1], values = { estimate = 10 } }).status, "applied")
+            test.eq(steps.one(h, { op = "set", item = ids[3], values = { estimate = 30 } }).status, "applied")
+            test.is_false(range(true))
+            test.eq(cursor(), ids[4])
+            test.is_true(range(true))
             db:release()
+            for _, expected in ipairs({ { ids[1], 10 }, { ids[3], 30 } }) do
+                local page = steps.call(h, "query", { where = { field = "estimate", op = "eq", value = expected[2] } })
+                test.eq(#page.items, 1)
+                test.eq(page.items[1].id, expected[1])
+            end
         end)
 
         test.it("answers built fields while another field awaits indexing", function()

@@ -7,6 +7,8 @@ local store = require("store")
 local types = require("types")
 local json = require("json")
 local jobs = require("jobs")
+local job_rows = require("job_rows")
+local storage = require("storage")
 local consts = require("consts")
 local fold_batch = require("fold_batch")
 
@@ -42,10 +44,7 @@ local function write_batch(tx: sql.Transaction, board: types.Board, ids: { strin
     return err
 end
 
-function M.write(tx: sql.Transaction, dialect: string, board: types.Board, ids: { string }): error?
-    local settings,settings_err=limits.read()
-    if settings_err or not settings then return settings_err end
-    local per = settings.storage_batch
+local function write(tx: sql.Transaction, board: types.Board, ids: { string }, per: integer): error?
     for first = 1, #ids, per do
         local chunk: { string } = {}
         for i = first, math.min(first + per - 1, #ids) do chunk[#chunk + 1] = ids[i] end
@@ -55,7 +54,7 @@ function M.write(tx: sql.Transaction, dialect: string, board: types.Board, ids: 
     return nil
 end
 
-function M.changed(tx: sql.Transaction, dialect: string, board: types.Board, applied: integer, through: integer): error?
+function M.changed(tx: sql.Transaction, board: types.Board, applied: integer, through: integer): error?
     local rows, err = tx:query("SELECT item_id FROM kickside_work_item WHERE board_id = $1 AND updated_seq > $2 AND updated_seq <= $3 ORDER BY item_id",
         { board.board_id, applied, through })
     if err then return err end
@@ -66,10 +65,11 @@ function M.changed(tx: sql.Transaction, dialect: string, board: types.Board, app
         local decoded_3 = decoded_3 :: string
         ids[#ids + 1] = decoded_3
     end
-    return M.write(tx, dialect, board, ids)
+    if #ids == 0 then return nil end
+    local settings, settings_err = limits.read()
+    if settings_err or not settings then return settings_err end
+    return write(tx, board, ids, settings.storage_batch)
 end
-
--- Index backfill advances through bounded ranges in the board log.
 
 function M.demand(tx: sql.Transaction, dialect: string, board: types.Board, result: types.FoldResult, fields: { string }, trace_context: types.TraceContext?): error?
     local job, err = jobs.enqueue_tx(tx, dialect, { namespace = "kickside.work", scope = "reindex", key = board.board_id,
@@ -86,38 +86,46 @@ function M.demand(tx: sql.Transaction, dialect: string, board: types.Board, resu
     return err
 end
 
-function M.apply(tx: sql.Transaction, dialect: string, board: types.Board, event: types.FoldEvent, batch: types.FoldBatch): error?
-    local range = event.body.recompute
-    if not range then return fold_batch.corrupt("reindex event lacks range") end
-    if range.generation ~= board.generation then return nil end
-    if range.through <= range.after then return fold_batch.corrupt("reindex range must advance") end
-    local jobs_rows, jerr = tx:query("SELECT key, status FROM kickside_work_job WHERE board_id = $1 AND job_type = 'reindex'", { board.board_id })
-    if jerr then return jerr end
-    local row = jobs_rows and jobs_rows[1]
-    if not row or row.status == "done" then return nil end
-    local decoded_2, decode_err = store.stored(row.key, {} :: types.JsonObject)
-    if decode_err then return decode_err end
-    local decoded_2 = decoded_2 :: types.JsonObject
-    local state = decoded_2
-    if state.after ~= range.after or state.generation ~= range.generation then return nil end
-    local err = fold_batch.flush(tx, batch)
-    if err then return err end
-    local rows, rerr = tx:query([[SELECT item_id FROM kickside_work_item WHERE board_id = $1 AND item_id > $2 AND item_id <= $3
-        AND life <> 'purged' ORDER BY item_id LIMIT $4]], { board.board_id, range.after, range.through, consts.MAX_REBUILD_BATCH + 1 })
-    if rerr then return rerr end
-    if #(rows or {}) > consts.MAX_REBUILD_BATCH then return fold_batch.corrupt("reindex range exceeds its batch limit") end
-    local ids: { string } = {}
-    for _, item in ipairs(rows or {}) do
-        local decoded_1, decode_err = store.need(item, "item_id")
-        if decode_err then return decode_err end
-        local decoded_1 = decoded_1 :: string
-        ids[#ids + 1] = decoded_1
+function M.backfill(tx: sql.Transaction, dialect: string, board_id: string, limit: integer, per: integer): (storage.ReindexBatch?, error?)
+    -- The fold takes the same write lock. Both paths read current items and
+    -- upsert the same derived rows, so a range never overwrites a newer edit.
+    local board, board_err = store.board(tx, board_id, dialect)
+    if board_err then return nil, board_err end
+    local demand, demand_err = job_rows.demand(tx, board_id, "reindex")
+    if demand_err then return nil, demand_err end
+    local job = demand and demand[1]
+    if not board or not job then
+        return nil, errors.new({ kind = errors.NOT_FOUND, details = { code = "resource_not_found" }, message = "reindex demand is missing" })
     end
-    err = M.write(tx, dialect, board, ids)
-    if err then return err end
-    batch.rows = batch.rows + #ids
-    return fold_batch.exec(tx, "UPDATE kickside_work_job SET key = $1 WHERE board_id = $2 AND job_type = 'reindex'",
-        { json.encode({ generation = range.generation, after = range.through, fields = state.fields }), board.board_id })
+    if job.status == "done" then return { done = true }, nil end
+    local state, decode_err = store.stored(job.key, {} :: types.JsonObject)
+    if decode_err then return nil, decode_err end
+    local state = state :: types.JsonObject
+    if type(state.after) ~= "string" or state.generation ~= board.generation then
+        return nil, fold_batch.corrupt("reindex demand does not match the current generation")
+    end
+    local job_id, id_err = store.need(job, "job_id")
+    if id_err or not job_id then return nil, id_err end
+    local rows, range_err = job_rows.range(tx, board_id, state.after :: string, limit)
+    if range_err then return nil, range_err end
+    local ids: { string } = {}
+    for _, row in ipairs(rows or {}) do
+        local id, item_err = store.need(row, "item_id")
+        if item_err or not id then return nil, item_err end
+        ids[#ids + 1] = id
+    end
+    if #ids == 0 then
+        local done, finish_err = job_rows.finish_rebuild(tx, board_id, job_id, "reindex", job.key)
+        if finish_err then return nil, finish_err end
+        return { done = done, completed = done }, nil
+    end
+    local err = write(tx, board, ids, per)
+    if err then return nil, err end
+    state.after = ids[#ids]
+    err = fold_batch.exec(tx, "UPDATE kickside_work_job SET key = $1 WHERE board_id = $2 AND job_id = $3",
+        { json.encode(state), board_id, job_id })
+    if err then return nil, err end
+    return { done = false }, nil
 end
 
 return M

@@ -43,7 +43,6 @@ M.EVENTS = {
     ITEM_CREATED = NS .. "item.created",
     ITEM_CHANGED = NS .. "item.changed",
     ITEM_RANKED = NS .. "item.ranked",
-    INDEX_REBUILT = NS .. "index.rebuilt",
     ROLLUPS_RECOMPUTED = NS .. "rollups.recomputed",
     RANK_REBALANCED = NS .. "rank.rebalanced",
     ITEM_PARENTED = NS .. "item.parented",

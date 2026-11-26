@@ -86,8 +86,6 @@ entries:
         system_only: true
       - type: kickside.work.events:rollups.recomputed
         system_only: true
-      - type: kickside.work.events:index.rebuilt
-        system_only: true
       - type: kickside.work.events:item.parented
         system_only: true
       - type: kickside.work.events:item.linked
@@ -145,7 +143,6 @@ entries:
         - type: kickside.work.events:item.ranked
         - type: kickside.work.events:rank.rebalanced
         - type: kickside.work.events:rollups.recomputed
-        - type: kickside.work.events:index.rebuilt
         - type: kickside.work.events:item.parented
         - type: kickside.work.events:item.linked
         - type: kickside.work.events:item.unlinked

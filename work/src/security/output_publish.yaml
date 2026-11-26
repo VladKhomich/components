@@ -107,18 +107,6 @@ entries:
     - kickside.work.events:rollups.recomputed
     actions: threads.output.publish
     effect: allow
-- name: reindex_output_publish
-  kind: security.policy
-  meta:
-    private: true
-    service_only: true
-    producers:
-    - kickside.work.jobs:reindex_batch
-  policy:
-    resources:
-    - kickside.work.events:index.rebuilt
-    actions: threads.output.publish
-    effect: allow
 - name: retention_output_publish
   kind: security.policy
   meta:

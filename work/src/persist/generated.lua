@@ -164,17 +164,23 @@ function M.delete_rows(db: storage.Executor, t: types.GeneratedTable, ids: { str
     return err
 end
 
--- write_rows replaces the generated rows of a batch of items: one bulk
--- delete, then bulk inserts of item and set rows.
+-- write_rows upserts item rows and replaces their set memberships.
 function M.write_rows(db: storage.Executor, t: types.GeneratedTable, rows: { types.IndexRow }): error?
     local ids: { string } = {}
     for i, row in ipairs(rows) do ids[i] = row.id end
-    local err = M.delete_rows(db, t, ids)
+    local err = validate(t)
     if err then return err end
     local names, layout = t.names, t.layout
+    err = bulk.delete_in(db, names.set, nil, {}, "item_id", ids)
+    if err then return err end
     local columns: { storage.Column } = { { name = "item_id" } }
     for _, s in ipairs(t.system) do columns[#columns + 1] = { name = s.name } end
     for _, c in ipairs(layout.columns) do columns[#columns + 1] = { name = c.column } end
+    local updates: { string } = {}
+    for i = 2, #columns do
+        local name = columns[i].name
+        updates[#updates + 1] = name .. " = excluded." .. name
+    end
     local item_rows: { types.SqlParams } = {}
     local set_rows: { types.SqlParams } = {}
     for _, row in ipairs(rows) do
@@ -193,7 +199,7 @@ function M.write_rows(db: storage.Executor, t: types.GeneratedTable, rows: { typ
             for _, key in ipairs(keys) do set_rows[#set_rows + 1] = { row.id, column, key } end
         end
     end
-    err = bulk.insert(db, names.item, columns, item_rows)
+    err = bulk.insert(db, names.item, columns, item_rows, " ON CONFLICT (item_id) DO UPDATE SET " .. table.concat(updates, ", "))
     if not err then err = bulk.insert(db, names.set, { { name = "item_id" }, { name = "col" }, { name = "value_key" } }, set_rows) end
     return err
 end

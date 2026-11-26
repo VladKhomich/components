@@ -252,6 +252,8 @@ entries:
     types: kickside.work:types
     access_rows: kickside.work.persist:access_rows
     jobs: kickside.core.jobs:jobs
+    job_rows: kickside.work.persist:job_rows
+    storage: kickside.work.persist:types
     consts: kickside.work:consts
     fold_batch: kickside.work.persist:fold_batch
 - name: rollup_rows

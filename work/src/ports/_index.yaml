@@ -107,15 +107,6 @@ entries:
   binding: kickside.work.binding:board
   event: kickside.work.events:rollups.recomputed
   config_schema: *id002
-- name: index_rebuilt
-  kind: registry.entry
-  meta:
-    type: kickside.automation.port
-    title: Work index rebuilt
-    icon: tabler:layout-kanban
-  binding: kickside.work.binding:board
-  event: kickside.work.events:index.rebuilt
-  config_schema: *id002
 - name: item_parented
   kind: registry.entry
   meta:
