@@ -693,8 +693,10 @@ PIM intersects all scope matches with its own catalog query before applying
 the product sort and continuation. More than 5,000 candidates from any
 scope returns `INVALID` with `scope_too_broad`. Missing catalog access
 returns `PERMISSION_DENIED` with `scope_access_denied`. Plugin errors keep
-their native kind and detail code. Plugin values reach the UI through the
-plugin's own API (§3.7).
+their native kind and detail code. If PIM's applied sequence or schema
+generation changes during matching, the query returns retryable
+`UNAVAILABLE` with `scope_snapshot_changed`. Plugin values reach the UI
+through the plugin's own API (§3.7).
 
 ### 3.6 Feeds and writes
 

@@ -103,7 +103,7 @@ function M.schema_options(catalog_id: string, _request: types.SchemaOptionsReque
     end
     table.sort(types_list, function(a: types.TypeOption, b: types.TypeOption): boolean return a.id < b.id end)
     table.sort(checks, function(a: types.CheckOption, b: types.CheckOption): boolean return a.id < b.id end)
-    table.sort(scope_list, function(a: types.ScopeOption, b: types.ScopeOption): boolean return a.id < b.id end)
+    table.sort(scope_list, function(a, b) return a.id < b.id end)
     local plugin_list, perr = plugin_reads.list(catalog_id, catalog.plugin_state, catalog.compiled, seams.plugins)
     if perr or not plugin_list then return nil, perr end
     local kinds, kerr = links.kinds()

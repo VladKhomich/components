@@ -204,8 +204,8 @@ function M.query(catalog_id: string, request: types.QueryRequest?): (types.Query
         for _, sq in ipairs(requested) do
             local claim, conflict = plugins.seam(seams, sq.id)
             if conflict then return nil, conflict end
-            local scope = claim and claim.scope
-            if not scope then return nil, invalid("unknown scope " .. sq.id, { code = "unknown_scope", entry = sq.id }) end
+            if not claim or not claim.scope then return nil, invalid("unknown scope " .. sq.id, { code = "unknown_scope", entry = sq.id }) end
+            local scope = claim.scope
             if not compiled.scopes[sq.id] then
                 return nil, invalid("scope " .. sq.id .. " is not adopted by this catalog", { code = "scope_not_adopted" })
             end
