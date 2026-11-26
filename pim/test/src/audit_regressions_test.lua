@@ -304,7 +304,7 @@ local function define()
             local policy=entry.data.policy
             for _,resource in ipairs(policy.resources) do
                 test.is_nil(resource:find("*",1,true),resource)
-                test.is_false(resource=="kickside.pim.extensions:plugin_batch")
+                test.is_false(resource=="kickside.pim.jobs:plugins_batch")
             end
         end)
         test.it("places the revision producer capability on the lifecycle batch", function()
@@ -312,7 +312,7 @@ local function define()
                 local entry=assert(registry.get("kickside.pim.binding:"..id))
                 test.eq(#(entry.data.security.policies or {}),0)
             end
-            local entry=assert(registry.get("kickside.pim.extensions:plugin_batch"))
+            local entry=assert(registry.get("kickside.pim.jobs:plugins_batch"))
             test.eq(entry.data.security.policies[1],"kickside.pim.security:lifecycle_output_publish")
         end)
         for _, shape in ipairs({"object", "sparse", "code", "extra"}) do

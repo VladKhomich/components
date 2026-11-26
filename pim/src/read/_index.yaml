@@ -79,7 +79,7 @@ entries:
       component: kickside.component:component
       failure: kickside.pim.domain:failure
       plugins: kickside.pim.extensions:plugins
-      plugin_projections: kickside.pim.extensions:plugin_projection_state
+      plugin_projections: kickside.pim.read:plugin_state
       database: kickside.pim.persist:db
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types
@@ -149,3 +149,41 @@ entries:
       types: kickside.pim:types
       component: kickside.component:component
       consts: kickside.pim.domain:consts
+
+  - name: plugin_state
+    kind: library.lua
+    modules: [json]
+    source: file://plugin_state.lua
+    imports:
+      values: kickside.pim.domain:values
+      failure: kickside.pim.domain:failure
+      threads: kickside.pim.read:threads
+      plugin_feed: kickside.pim.read:plugin_feed
+      types: kickside.pim:types
+
+  - name: plugin_feed
+    kind: library.lua
+    source: file://plugin_feed.lua
+    modules: [json]
+    imports:
+      consts: kickside.pim.domain:consts
+      failure: kickside.pim.domain:failure
+      values: kickside.pim.domain:values
+      access: kickside.pim.read:access
+      feeds: kickside.pim.read:feeds
+      database: kickside.pim.persist:db
+      plugins: kickside.pim.extensions:plugins
+      threads: kickside.pim.read:threads
+      types: kickside.pim:types
+      persist_types: kickside.pim.persist:types
+
+  - name: assets
+    kind: library.lua
+    source: file://assets.lua
+    modules: [uuid]
+    imports:
+      content: kickside.pim.read:content
+      asset_repo: kickside.pim.persist:asset_repo
+      database: kickside.pim.persist:db
+      types: kickside.pim:types
+      persist_types: kickside.pim.persist:types

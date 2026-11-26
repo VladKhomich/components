@@ -1267,7 +1267,7 @@ invocation grants, with no member invocation grant. Metadata validation of a
 plugin worker uses a separate read-only declaration capability.
 
 `kickside.pim.binding:publish_meta` admits catalog readers and republishes stored
-counts; `kickside.pim.extensions:plugin_projections` requires WRITE and enrolls
+counts; The plugin lifecycle demand requires WRITE and enrolls
 the host lifecycle job to converge only toward stored desired plugin state. It does not
 perform convergence in the catalog projection or wait for attachment deletion.
 Neither accepts caller-provided counts or plugin choices as authority.

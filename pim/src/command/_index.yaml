@@ -142,6 +142,7 @@ entries:
       catalog_repo: kickside.pim.persist:catalog_repo
       jobs: kickside.core.jobs:jobs
       plugins: kickside.pim.extensions:plugins
+      plugin_config: kickside.pim.command:plugin_config
       schema_plan: kickside.pim.command:schema_plan
       values: kickside.pim.domain:values
 
@@ -204,6 +205,7 @@ entries:
       product_repo: kickside.pim.persist:product_repo
       failure: kickside.pim.domain:failure
       plugins: kickside.pim.extensions:plugins
+      plugin_config: kickside.pim.command:plugin_config
       attachments: kickside.pim.extensions:plugin_attachments
       links: kickside.pim.extensions:links
       scopes: kickside.pim.extensions:scopes
@@ -349,3 +351,30 @@ entries:
       database: kickside.pim.persist:db
       persist_types: kickside.pim.persist:types
       uploads: kickside.pim.command:uploads
+
+  - name: plugin_lifecycle
+    kind: library.lua
+    source: file://plugin_lifecycle.lua
+    modules: [json, logger]
+    imports:
+      component: kickside.component:component
+      threads: kickside.pim.command:threads
+      read_threads: kickside.pim.read:threads
+      plugins: kickside.pim.extensions:plugins
+      schema_commands: kickside.pim.command:schema_commands
+      consts: kickside.pim.domain:consts
+      jobs: kickside.core.jobs:jobs
+      values: kickside.pim.domain:values
+      attachments: kickside.pim.extensions:plugin_attachments
+      database: kickside.pim.persist:db
+      catalog_repo: kickside.pim.persist:catalog_repo
+      types: kickside.pim:types
+      persist_types: kickside.pim.persist:types
+
+  - name: plugin_config
+    kind: library.lua
+    source: file://plugin_config.lua
+    imports:
+      defaults: kickside.pim.read:settings
+      plugins: kickside.pim.extensions:plugins
+      types: kickside.pim:types

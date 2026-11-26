@@ -12,6 +12,7 @@ local conflict_fixture = require("conflict_fixture")
 local conflict_product = require("conflict_product")
 local conflict_proposal = require("conflict_proposal")
 local read_threads = require("read_threads")
+local plugin_lifecycle = require("plugin_lifecycle")
 local M = {}
 
 local CATALOG_METHODS = { create = true, list = true, get_catalog = true, update = true, get_schema = true, plan_schema = true, apply_schema = true, get = true,
@@ -122,7 +123,7 @@ function M.run(input: unknown): (unknown, error?)
         return invoke(open("kickside.core:threads"), "list_projections", { thread_id = id, limit = 1000 })
     end
     if op == "plugin_sync" then
-        return funcs.call("kickside.pim.extensions:plugin_projections", { catalog_id = id })
+        return plugin_lifecycle.demand({ catalog_id = id })
     end
     if op == "events" then
         local threads = open("kickside.core:threads")

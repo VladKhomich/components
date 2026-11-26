@@ -11,7 +11,7 @@ local values = require("values")
 local M = {}
 local callbacks = {
     "kickside.pim.persist:projection", "kickside.pim.binding:projection_committed",
-    "kickside.pim.extensions:plugin_batch","kickside.pim.jobs:import","kickside.pim.jobs:import_batch",
+    "kickside.pim.jobs:plugins_batch","kickside.pim.jobs:import","kickside.pim.jobs:import_batch",
     "kickside.pim.jobs:rebuild",
     "kickside.pim.jobs:term_merge", "kickside.pim.jobs:release_model",
     "kickside.pim.jobs:owner", "kickside.pim.binding:delete_func", "kickside.pim.migrations:01_catalog", "kickside.pim.jobs:rebuild_batch", "kickside.pim.jobs:checks", "kickside.pim.jobs:checks_batch", "kickside.pim.jobs:term_merge_batch", "kickside.pim.jobs:release_model_batch",
@@ -43,7 +43,7 @@ local function define()
         end
         for _, helper in ipairs({
             { id = "kickside.pim.binding:publish_meta", input_key = "thread_id" },
-            { id = "kickside.pim.extensions:plugin_projections", input_key = "catalog_id" },
+            { id = "plugin lifecycle demand", input_key = "catalog_id", operation = "plugin_sync" },
         }) do
             test.it("refuses " .. helper.id .. " without catalog access and preserves stored state", function()
                 local owner, stranger = scoped.member(), scoped.member()
@@ -54,7 +54,9 @@ local function define()
                 db:release()
                 local meta = assert(h.call("component_meta", {}))
                 local projections = assert(h.call("plugin_projections", {}))
-                local out, err = call(stranger, stranger.scope, helper.id, { [helper.input_key] = h.id })
+                local out, err
+                if helper.operation then out, err = stranger.call(helper.operation, {}, h.id)
+                else out, err = call(stranger, stranger.scope, helper.id, { [helper.input_key] = h.id }) end
                 test.is_nil(out)
                 test.not_nil(err)
                 test.eq(err:kind(), errors.PERMISSION_DENIED)
@@ -82,8 +84,10 @@ local function define()
                     test.is_true(projection.projection_key:sub(1, #"kickside.pim.plugin:") ~= "kickside.pim.plugin:")
                 end
                 test.eq(next(before.compiled.plugins), nil)
-                local out, err = call(member, member.scope, helper.id, { [helper.input_key] = h.id,
-                    product_count = 999, plugins = { fabricated = { enabled = true } } })
+                local payload = { [helper.input_key] = h.id, product_count = 999, plugins = { fabricated = { enabled = true } } }
+                local out, err
+                if helper.operation then out, err = member.call(helper.operation, payload, h.id)
+                else out, err = call(member, member.scope, helper.id, payload) end
                 test.is_nil(err, tostring(err))
                 test.not_nil(out)
                 db = assert(database.open())

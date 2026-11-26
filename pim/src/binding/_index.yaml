@@ -55,7 +55,7 @@ entries:
     meta:
       class: [pim_catalog]
       root_attachment_producers:
-        kickside.pim.plugin: [kickside.pim.extensions:plugin_batch]
+        kickside.pim.plugin: [kickside.pim.jobs:plugins_batch]
       title: Product catalog
       icon: tabler:packages
       thread_class: pim.catalog
@@ -201,7 +201,7 @@ entries:
       release_reads: kickside.pim.read:releases
       wait: kickside.pim.read:wait
       requests: kickside.pim.binding:requests
-      plugin_feed: kickside.pim.extensions:plugin_feed
+      plugin_feed: kickside.pim.read:plugin_feed
       assets: kickside.pim.command:assets
       ui_app: kickside.pim.command:ui_app
 
@@ -461,3 +461,28 @@ entries:
     security:
       groups: [kickside.pim.security:manifest_reader]
     imports: *catalog_imports
+
+  - name: asset_target
+    kind: contract.binding
+    meta: { kind: asset, title: Product media }
+    contracts:
+      - contract: kickside.pim:link_target
+        methods:
+          resolve: kickside.pim.binding:asset_resolve
+          describe: kickside.pim.binding:asset_describe
+
+  - name: asset_resolve
+    kind: function.lua
+    source: file://link_targets.lua
+    method: asset_resolve
+    imports:
+      assets: kickside.pim.read:assets
+      types: kickside.pim:types
+
+  - name: asset_describe
+    kind: function.lua
+    source: file://link_targets.lua
+    method: asset_describe
+    imports:
+      assets: kickside.pim.read:assets
+      types: kickside.pim:types

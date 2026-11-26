@@ -260,3 +260,14 @@ entries:
       maintenance: kickside.pim.command:maintenance
       uploads: kickside.pim.command:uploads
       persist_types: kickside.pim.persist:types
+
+  - name: plugins_batch
+    kind: function.lua
+    meta: { private: true }
+    security:
+      groups: [kickside.pim.security:manifest_reader]
+      policies: [kickside.pim.security:lifecycle_output_publish, kickside.pim.security:lifecycle_prune_boundary, kickside.component:attachment_seal_access]
+    source: file://plugins.lua
+    method: batch
+    imports:
+      plugin_lifecycle: kickside.pim.command:plugin_lifecycle

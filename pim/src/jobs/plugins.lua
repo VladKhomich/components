@@ -32,7 +32,7 @@ function M.run(input: Input): (job_types.SelfCompleted | job_types.BatchResult |
         local valid, verr = jobs.lease_valid(job.id, budget.lease(job))
         if verr then return nil, verr end
         if not valid then return { self_completed = true }, nil end
-        local result, err = execution_identity.run_as(identity, "kickside.pim.extensions:plugin_batch", payload,
+        local result, err = execution_identity.run_as(identity, "kickside.pim.jobs:plugins_batch", payload,
             { deferred_owner = "kickside.pim.jobs:plugins", execution_root = payload.catalog_id })
         if err then return nil, err :: error end
         local batch = result :: BatchResult
@@ -49,4 +49,8 @@ function M.run(input: Input): (job_types.SelfCompleted | job_types.BatchResult |
     if err then return nil, err :: error end
     return { self_completed = true, completion = completed :: job_types.Completion? }, nil
 end
+function M.batch(input: { catalog_id: string }): ({ done: boolean, reconcile: boolean? }?, error?)
+    return require("plugin_lifecycle").batch(input)
+end
+
 return M

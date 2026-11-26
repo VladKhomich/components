@@ -11,6 +11,7 @@ local seams = require("seams")
 local scopes = require("scopes")
 local links = require("links")
 local plugins = require("plugins")
+local plugin_config = require("plugin_config")
 local attachments = require("attachments")
 local terms = require("terms")
 local values = require("values")
@@ -112,7 +113,7 @@ local function plan_schema(db: persist_types.Executor, catalog: types.Catalog?, 
         if not prev or not prev.plugins[id] then
             local plugin, lerr = plugins.load(id)
             if lerr or not plugin then return nil, lerr end
-            local config, eerr = plugins.effective(plugin, request.plugin_configs and request.plugin_configs[id])
+            local config, eerr = plugin_config.effective(plugin, request.plugin_configs and request.plugin_configs[id])
             if eerr or not config then return nil, eerr end
             configs[id] = config
         end

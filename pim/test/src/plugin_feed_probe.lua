@@ -1,1 +1,1 @@
-../../src/extensions/plugin_feed.lua
+../../src/read/plugin_feed.lua

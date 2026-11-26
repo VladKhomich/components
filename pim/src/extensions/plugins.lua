@@ -19,7 +19,6 @@ local security = require("security")
 local failure = require("failure")
 local shape = require("shape")
 local values = require("values")
-local defaults = require("defaults")
 local types = require("types")
 
 local M = {}
@@ -374,16 +373,6 @@ function M.merged(p: types.Plugin, app: types.JsonObject, own: types.JsonObject?
             details = { code = "plugin_config_invalid", plugin = p.id, field = field } })
     end
     return config, nil
-end
-
-function M.effective(plugin: types.Plugin, own: types.JsonObject?): (types.JsonObject?, error?)
-    local app: types.JsonObject = {}
-    if plugin.settings then
-        local read, err = defaults.namespace(plugin.settings :: string)
-        if err or not read then return nil, err end
-        app = read
-    end
-    return M.merged(plugin, app, own)
 end
 
 -- admit checks dependencies and ownership after compilation resolves type metadata.

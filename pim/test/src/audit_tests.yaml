@@ -58,7 +58,7 @@ entries:
     modules: [json]
     imports:
       threads: app:lifecycle_audit_threads
-      plugin_feed: kickside.pim.extensions:plugin_feed
+      plugin_feed: kickside.pim.read:plugin_feed
       values: kickside.pim.domain:values
       failure: kickside.pim.domain:failure
       types: kickside.pim:types

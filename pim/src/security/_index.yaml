@@ -140,9 +140,9 @@ entries:
         - kickside.pim:family_check
         - kickside.pim:catalog
         - kickside.pim:link_target
-        - kickside.pim.extensions:asset_target
-        - kickside.pim.extensions:asset_resolve
-        - kickside.pim.extensions:asset_describe
+        - kickside.pim.binding:asset_target
+        - kickside.pim.binding:asset_resolve
+        - kickside.pim.binding:asset_describe
         - kickside.pim.persist:asset_repo
         - kickside.pim.jobs:assets
         - kickside.pim:dep.kickside.uploads
@@ -307,8 +307,10 @@ entries:
         - kickside.pim.domain:contexts
         - kickside.pim.jobs:budget
         - kickside.pim.extensions:plugin_attachments
-        - kickside.pim.extensions:plugin_projections
-        - kickside.pim.extensions:plugin_projection_state
+        - kickside.pim.command:plugin_lifecycle
+        - kickside.pim.command:plugin_config
+        - kickside.pim.read:assets
+        - kickside.pim.read:plugin_state
         - kickside.pim.extensions:checks
         - kickside.pim.extensions:plugins
         - kickside.pim.extensions:seams
@@ -318,7 +320,7 @@ entries:
         - kickside.pim.extensions:component_target
         - kickside.pim.extensions:component_resolve
         - kickside.pim.extensions:component_describe
-        - kickside.pim.extensions:plugin_feed
+        - kickside.pim.read:plugin_feed
         - kickside.pim.types:text
         - kickside.pim.types:rich_text
         - kickside.pim.types:identifier
@@ -647,7 +649,7 @@ entries:
         - kickside.pim.jobs:plugins
         - kickside.pim.jobs:release_model
         - kickside.pim.jobs:term_merge
-        - kickside.pim.extensions:plugin_batch
+        - kickside.pim.jobs:plugins_batch
         - kickside.pim.jobs:rebuild_batch
         - kickside.pim.jobs:term_merge_batch
         - kickside.pim.jobs:release_model_batch

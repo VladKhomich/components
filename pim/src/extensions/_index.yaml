@@ -18,62 +18,6 @@ entries:
       envelope: kickside.component:envelope
       types: kickside.pim:types
 
-  - name: plugin_projections
-    kind: function.lua
-    security:
-      groups: [kickside.pim.security:manifest_reader]
-    source: file://plugin_projections.lua
-    method: run
-    modules: [json]
-    imports:
-      component: kickside.component:component
-      threads: kickside.pim.command:threads
-      read_threads: kickside.pim.read:threads
-      plugins: kickside.pim.extensions:plugins
-      schema_commands: kickside.pim.command:schema_commands
-      consts: kickside.pim.domain:consts
-      jobs: kickside.core.jobs:jobs
-      values: kickside.pim.domain:values
-      attachments: kickside.pim.extensions:plugin_attachments
-      database: kickside.pim.persist:db
-      catalog_repo: kickside.pim.persist:catalog_repo
-      types: kickside.pim:types
-      persist_types: kickside.pim.persist:types
-
-  - name: plugin_batch
-    kind: function.lua
-    security:
-      groups: [kickside.pim.security:manifest_reader]
-      policies: [kickside.pim.security:lifecycle_output_publish, kickside.pim.security:lifecycle_prune_boundary, kickside.component:attachment_seal_access]
-    source: file://plugin_projections.lua
-    method: batch
-    modules: [json]
-    imports:
-      component: kickside.component:component
-      threads: kickside.pim.command:threads
-      read_threads: kickside.pim.read:threads
-      plugins: kickside.pim.extensions:plugins
-      schema_commands: kickside.pim.command:schema_commands
-      consts: kickside.pim.domain:consts
-      jobs: kickside.core.jobs:jobs
-      values: kickside.pim.domain:values
-      attachments: kickside.pim.extensions:plugin_attachments
-      database: kickside.pim.persist:db
-      catalog_repo: kickside.pim.persist:catalog_repo
-      types: kickside.pim:types
-      persist_types: kickside.pim.persist:types
-
-  - name: plugin_projection_state
-    kind: library.lua
-    modules: [json]
-    source: file://plugin_projection_state.lua
-    imports:
-      values: kickside.pim.domain:values
-      failure: kickside.pim.domain:failure
-      threads: kickside.pim.read:threads
-      plugin_feed: kickside.pim.extensions:plugin_feed
-      types: kickside.pim:types
-
   - name: checks
     kind: library.lua
     meta:
@@ -96,7 +40,6 @@ entries:
       shape: kickside.pim.domain:shape
       values: kickside.pim.domain:values
       worker: kickside.core.projections.persist:worker
-      defaults: kickside.pim.read:settings
       types: kickside.pim:types
 
   - name: seams
@@ -139,39 +82,6 @@ entries:
     imports:
       types: kickside.pim:types
 
-  - name: asset_target
-    kind: contract.binding
-    meta: { kind: asset, title: Product media }
-    contracts:
-      - contract: kickside.pim:link_target
-        methods:
-          resolve: kickside.pim.extensions:asset_resolve
-          describe: kickside.pim.extensions:asset_describe
-
-  - name: asset_resolve
-    kind: function.lua
-    source: file://asset_targets.lua
-    method: resolve
-    modules: [uuid]
-    imports:
-      content: kickside.pim.read:content
-      asset_repo: kickside.pim.persist:asset_repo
-      database: kickside.pim.persist:db
-      types: kickside.pim:types
-      persist_types: kickside.pim.persist:types
-
-  - name: asset_describe
-    kind: function.lua
-    source: file://asset_targets.lua
-    method: describe
-    modules: [uuid]
-    imports:
-      content: kickside.pim.read:content
-      asset_repo: kickside.pim.persist:asset_repo
-      database: kickside.pim.persist:db
-      types: kickside.pim:types
-      persist_types: kickside.pim.persist:types
-
   - name: component_target
     kind: contract.binding
     meta: { kind: component, title: Component }
@@ -196,19 +106,3 @@ entries:
     imports:
       component: kickside.component:component
       types: kickside.pim:types
-
-  - name: plugin_feed
-    kind: library.lua
-    source: file://plugin_feed.lua
-    modules: [json]
-    imports:
-      consts: kickside.pim.domain:consts
-      failure: kickside.pim.domain:failure
-      values: kickside.pim.domain:values
-      access: kickside.pim.read:access
-      feeds: kickside.pim.read:feeds
-      database: kickside.pim.persist:db
-      plugins: kickside.pim.extensions:plugins
-      threads: kickside.pim.read:threads
-      types: kickside.pim:types
-      persist_types: kickside.pim.persist:types

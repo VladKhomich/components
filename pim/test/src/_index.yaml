@@ -505,6 +505,7 @@ entries:
     modules: [contract, security, funcs]
     imports:
       conflict_fixture: app:conflict_fixture
+      plugin_lifecycle: kickside.pim.command:plugin_lifecycle
       conflict_product: app:conflict_product_probe
       conflict_proposal: app:conflict_proposal_probe
       merge_fixture: app:merge_fixture
@@ -2173,7 +2174,6 @@ entries:
       threads: kickside.pim.command:threads
       database: kickside.pim.persist:db
       types: kickside.pim:types
-      clock: kickside.pim.persist:clock
       maintenance: kickside.pim.command:maintenance
 
   - name: append_event_bounds
@@ -2191,6 +2191,7 @@ entries:
     method: reap
     modules: [json]
     security:
+      actor: { id: system:kickside.pim.retention }
       policies: [kickside.pim.security:purge_output_publish]
     imports: *event_bounds_imports
 
@@ -2838,7 +2839,6 @@ entries:
       fixture: app:fixture
       scoped: app:scoped
       test: wippy.test:test
-      clock: kickside.pim.persist:clock
       maintenance: kickside.pim.command:maintenance
       trash_fixture: app:trash_fixture
       types: kickside.pim:types
@@ -2850,6 +2850,7 @@ entries:
     method: purge
     modules: [funcs, security]
     security:
+      actor: { id: system:kickside.pim.retention }
       policies: [kickside.pim.security:purge_output_publish]
     imports: *command_order_imports
 

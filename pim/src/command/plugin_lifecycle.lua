@@ -13,6 +13,7 @@ local jobs = require("jobs")
 local values = require("values")
 local json = require("json")
 local consts = require("consts")
+local logger = require("logger"):named("kickside.pim.command.plugin_lifecycle")
 local schema_commands = require("schema_commands")
 local M = {}
 local PREFIX = "kickside.pim.plugin:"
@@ -184,7 +185,7 @@ function M.batch(input: { catalog_id: string }): ({ done: boolean, reconcile: bo
 end
 
 -- run demands convergence of stored intent without changing membership or config.
-function M.run(input: { catalog_id: string }): (boolean?, error?)
+function M.demand(input: { catalog_id: string }): (boolean?, error?)
     local _, aerr = component.validate_access(input.catalog_id, component.ACCESS.WRITE)
     if aerr then return nil, aerr end
     local job_id, err = database.with_tx("plugin demand", function(tx: persist_types.Executor, dialect: string): (string?, error?)
@@ -200,8 +201,11 @@ function M.run(input: { catalog_id: string }): (boolean?, error?)
         return enqueue(tx, dialect, input.catalog_id)
     end)
     if err or not job_id then return nil, err end
-    local _, werr = jobs.wake_job(job_id, { control = true, ensure_due = true })
-    if werr then return nil, werr end
+    local result, wake_err = jobs.wake_job(job_id, { control = true, ensure_due = true })
+    if wake_err or not result then
+        logger:warn("plugin job wake failed", { catalog_id = input.catalog_id, job_id = job_id,
+            error = wake_err and tostring(wake_err) or "missing result" })
+    end
     return true, nil
 end
 return M
