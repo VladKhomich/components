@@ -78,49 +78,48 @@ print(json.dumps([row, indexes]))
   ])
 })
 
-test('Work adds the active plugin attachment index through its published migration', async () => {
-  const index = 'CREATE INDEX kickside_work_plugin_active ON kickside_work_plugin (plugin, board_id) WHERE active = 1'
-  for (const engine of ['sqlite', 'postgres']) {
-    const up = await statements('04_plugin_attachments', 'up', engine)
-    assert.ok(up.includes(index), `Work migration 04 must create the active plugin attachment index on ${engine}`)
-  }
+test('Work registers and targets a single numbered migration', async () => {
+  const [work, migrations] = await parseYamlDocuments(await Promise.all([
+    readFile(resolve(root, 'src/_index.yaml'), 'utf8'),
+    readFile(resolve(root, 'src/migrations/_index.yaml'), 'utf8'),
+  ]))
+  assert.deepEqual(migrations.entries.map(entry => entry.name), ['01_work'])
+  const db = work.entries.find(entry => entry.name === 'target_db')
+  assert.deepEqual(db.targets.filter(target => target.entry.startsWith(migrations.namespace + ':')), [
+    { entry: migrations.namespace + ':01_work', path: '.meta.target_db' },
+  ])
 })
 
-test('Work rollback removes every fixed table including board metadata', async () => {
-  const names = ['01_work', '02_board_ui_app', '03_move_alias_indexes']
-  const up = (await Promise.all(names.map(name => statements(name, 'up')))).flat()
-  const down = (await Promise.all(names.toReversed().map(name => statements(name, 'down')))).flat()
+test('Work creates and drops the final schema with an empty retention position', async () => {
+  for (const engine of ['sqlite', 'postgres']) {
+    const up = await statements('01_work', 'up', engine)
+    assert.doesNotMatch(up.join('\n'), /\b(?:INSERT INTO|ALTER TABLE|IF NOT EXISTS|PRAGMA|snapshot_seq)\b/i)
+    for (const ddl of [
+      "ui_app text NOT NULL DEFAULT ''",
+      "described_digest text NOT NULL DEFAULT ''",
+      'CREATE INDEX kickside_work_key_alias_endpoint ON kickside_work_key_alias (board_id, item_id, key)',
+      'CREATE INDEX kickside_work_key_alias_destination ON kickside_work_key_alias (to_board_id, to_item_id)',
+      'CREATE INDEX kickside_work_plugin_active ON kickside_work_plugin (plugin, board_id) WHERE active = 1',
+    ]) {
+      assert.ok(up.join('\n').toLowerCase().includes(ddl.toLowerCase()), `${engine} DDL must contain ${ddl}`)
+    }
+  }
+  const up = await statements('01_work', 'up')
+  const down = await statements('01_work', 'down')
   const result = await run('python3', ['-c', `
 import json, sqlite3, sys
 up, down = json.load(sys.stdin)
 db = sqlite3.connect(':memory:')
 for sql in up: db.execute(sql)
-db.execute("INSERT INTO kickside_work_board_meta (board_id, title, description, icon, ui_app, applied_seq) VALUES ('board','Title','','','app:tracker_ui',1)")
+assert db.execute("SELECT COUNT(*) FROM kickside_work_retention").fetchone() == (0,)
+db.execute("INSERT INTO kickside_work_board_meta (board_id, title, description, icon, applied_seq) VALUES ('board','Title','','',1)")
+assert db.execute("SELECT ui_app FROM kickside_work_board_meta").fetchone() == ('',)
+db.execute("UPDATE kickside_work_board_meta SET ui_app='fixture:tracker_ui'")
+assert db.execute("SELECT ui_app FROM kickside_work_board_meta").fetchone() == ('fixture:tracker_ui',)
 for sql in down: db.execute(sql)
 print(json.dumps(db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'kickside_work_%'").fetchall()))
 `], {}, JSON.stringify([up, down]))
   assert.deepEqual(JSON.parse(result), [])
-})
-
-test('Work adds the UI binding to existing metadata and preserves existing bindings on replay', async () => {
-  const initial = await statements('01_work', 'up')
-  const migration = await statements('02_board_ui_app', 'up')
-  const replay = await statements('02_board_ui_app', 'up', 'sqlite', 'bound')
-  assert.deepEqual(replay, [])
-  const result = await run('python3', ['-c', `
-import json, sqlite3, sys
-initial,migration,replay=json.load(sys.stdin)
-db=sqlite3.connect(':memory:')
-for sql in initial: db.execute(sql)
-db.execute("INSERT INTO kickside_work_board_meta (board_id,title,description,icon,applied_seq) VALUES ('old','Existing','Description','icon',42)")
-for sql in migration: db.execute(sql)
-old=db.execute("SELECT title,description,icon,applied_seq,ui_app FROM kickside_work_board_meta WHERE board_id='old'").fetchone()
-db.execute("UPDATE kickside_work_board_meta SET ui_app='app:tracker_ui' WHERE board_id='old'")
-for sql in replay: db.execute(sql)
-bound=db.execute("SELECT ui_app FROM kickside_work_board_meta WHERE board_id='old'").fetchone()
-print(json.dumps([old,bound]))
-`], {}, JSON.stringify([initial, migration, replay]))
-  assert.deepEqual(JSON.parse(result), [['Existing', 'Description', 'icon', 42, ''], ['app:tracker_ui']])
 })
 
 test('board retention seeks directly to a deep cursor with a bounded page', async () => {
@@ -753,6 +752,7 @@ for analyzed in (False,True):
  db.set_progress_handler(tick,1);rows=db.execute(operations[2],['board','2026','move','019999']).fetchall();db.set_progress_handler(None,0)
  assert len(rows)==1 and rows[0]['eligible']==0 and ticks[0]<1000,ticks
  metrics.append(['named',analyzed,'019999',ticks[0]])
+ db.execute("INSERT INTO kickside_work_retention (owner_id, orphan_after, board_after, inclusive, board_scan) VALUES ('work', '', '', 0, 'all') ON CONFLICT (owner_id) DO NOTHING")
  for anchor in ('','009999','019998'):
   db.execute("UPDATE kickside_work_retention SET orphan_after=? WHERE owner_id='work'",(anchor,))
   ticks=[0]

@@ -6,6 +6,19 @@ local steps = require("steps")
 
 local function define()
     test.describe("fleet retention", function()
+        test.it("collects an expired receipt and saves a position on the first sweep", function()
+            local board = fixture.board()
+            assert(steps.apply(board, { { op = "create", type = "task" } }, { key = "first-sweep" }))
+            local db = assert(store.open())
+            assert(db:execute("UPDATE kickside_work_receipt SET at='2000-01-01T00:00:00.000000000Z' WHERE board_id=$1 AND command_key='first-sweep'", { board.id }))
+            assert(db:execute("DELETE FROM kickside_work_retention WHERE owner_id = 'work'", {}))
+            steps.retention_sweep()
+            local position = assert(db:query("SELECT owner_id FROM kickside_work_retention WHERE owner_id = 'work'", {}))
+            db:release()
+            test.eq(steps.count_rows("kickside_work_receipt", board.id, " AND command_key = 'first-sweep'"), 0)
+            test.eq(#position, 1)
+        end)
+
         local cleanup: { () -> () } = {}
         test.after_each(function()
             local pending = cleanup
