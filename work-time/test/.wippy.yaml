@@ -45,11 +45,19 @@ profiles:
       - name: kickside.work.planning.api:api_router
         value: app:api
   failing-estimates:
+    workspace:
+      replacements:
+        kickside/work-planning: ../../work-planning
     disable:
       entries: ['app:work_time_sprint_reference_test', 'app:work_time_combined_integration_test', 'app:work_time_combined_stress_test', 'app:work_time_estimate_malformed_test']
       meta:
         type: [test_support]
     override:
+      app:dep.planning:parameters:
+      - name: kickside.work.planning:target_db
+        value: app:db
+      - name: kickside.work.planning.api:api_router
+        value: app:api
       kickside.work.time:estimate_fields_binding:contracts:
       - contract: kickside.work.time:estimate_fields
         default: true
