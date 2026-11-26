@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: '1.0'
+namespace: kickside.work.time.binding
+entries:
+- name: resolve_schema
+  kind: function.lua
+  source: file://schema.lua
+  method: resolve
+  imports:
+    work: kickside.work:types
+    config: kickside.work.time.domain:config
+    estimate: kickside.work.time.domain:estimate

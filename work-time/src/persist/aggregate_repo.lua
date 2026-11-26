@@ -1,0 +1,55 @@
+-- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local sql = require("sql")
+local types = require("types")
+
+type Total = { minutes: integer, entry_count: integer, over_estimate: boolean }
+local M = {}
+
+function M.total(tx: sql.Transaction, attachment: string, item: string): (Total?, error?)
+    local rows, err = tx:query([[SELECT minutes, entry_count, over_estimate FROM kickside_work_time_total
+        WHERE attachment_id = $1 AND item_id = $2]], { attachment, item })
+    if err then return nil, err end
+    local row = rows[1]
+    if not row then return { minutes = 0, entry_count = 0, over_estimate = false }, nil end
+    return { minutes = tonumber(row.minutes) :: integer, entry_count = tonumber(row.entry_count) :: integer,
+        over_estimate = tonumber(row.over_estimate) == 1 }, nil
+end
+
+function M.replace_total(tx: sql.Transaction, position: types.Position, item: string, total: Total): (boolean?, error?)
+    if total.entry_count == 0 then
+        local _, err = tx:execute("DELETE FROM kickside_work_time_total WHERE attachment_id = $1 AND item_id = $2", { position.attachment_id, item })
+        return not err or nil, err
+    end
+    local _, err = tx:execute([[INSERT INTO kickside_work_time_total (attachment_id, board_id, item_id, minutes, entry_count, over_estimate)
+        VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (attachment_id, item_id) DO UPDATE
+        SET minutes = excluded.minutes, entry_count = excluded.entry_count, over_estimate = excluded.over_estimate]],
+        { position.attachment_id, position.board_id, item, total.minutes, total.entry_count, total.over_estimate and 1 or 0 })
+    return not err or nil, err
+end
+
+function M.add_daily(tx: sql.Transaction, attachment: string, entry: types.Entry): (boolean?, error?)
+    local _, err = tx:execute([[INSERT INTO kickside_work_time_daily (attachment_id, item_id, work_date, person_id, sprint_id, minutes, entry_count)
+        VALUES ($1,$2,$3,$4,$5,$6,1) ON CONFLICT (attachment_id, item_id, work_date, person_id, sprint_id) DO UPDATE
+        SET minutes = kickside_work_time_daily.minutes + excluded.minutes, entry_count = kickside_work_time_daily.entry_count + 1]],
+        { attachment, entry.item_id, entry.work_date, entry.person_id, entry.sprint_id or "", entry.minutes })
+    return not err or nil, err
+end
+
+function M.remove_daily(tx: sql.Transaction, attachment: string, entry: types.Entry): (boolean?, error?)
+    local key = { attachment, entry.item_id, entry.work_date, entry.person_id, entry.sprint_id or "" }
+    local where = " WHERE attachment_id = $1 AND item_id = $2 AND work_date = $3 AND person_id = $4 AND sprint_id = $5"
+    local deleted, err = tx:execute("DELETE FROM kickside_work_time_daily" .. where .. " AND entry_count = 1", key)
+    if err then return nil, err end
+    if deleted.rows_affected == 1 then return true, nil end
+    local updated, update_err = tx:execute([[UPDATE kickside_work_time_daily SET minutes = minutes - $1, entry_count = entry_count - 1
+        WHERE attachment_id = $2 AND item_id = $3 AND work_date = $4 AND person_id = $5 AND sprint_id = $6]],
+        { entry.minutes, attachment, entry.item_id, entry.work_date, entry.person_id, entry.sprint_id or "" })
+    if update_err then return nil, update_err end
+    if updated.rows_affected ~= 1 then
+        return nil, errors.new({ kind = errors.INTERNAL, message = "Worklog daily subtotal is missing",
+            details = { code = "worklog_daily_missing" } })
+    end
+    return true, nil
+end
+
+return M

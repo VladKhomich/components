@@ -1,4 +1,4 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
--- Generated from src/contracts/vocabulary.json.
+-- Generated from src/domain/vocabulary.json.
 local json = require("json")
 return assert(json.decode([==[{"create":{"valid":[{"board_id":"board","item":"item","minutes":15,"work_date":"2026-11-21","key":"retry"}],"invalid":[{"board_id":"board","item":"item","minutes":15,"work_date":"2026-11-21","key":"retry","person":"another"},{"board_id":"board","item":"item","minutes":0,"work_date":"2026-11-21","key":"retry"}]},"edit":{"valid":[{"board_id":"board","id":"entry","expected_version":1,"note":""}],"invalid":[{"board_id":"board","id":"entry","expected_version":0,"minutes":30}]},"list":{"valid":[{"board_id":"board","item":"item"},{"board_id":"board","sort":"newest"}],"invalid":[{"board_id":"board","limit":101},{"board_id":"board","sort":"descending"}]},"summary":{"valid":[{"board_id":"board","items":["item"]}],"invalid":[{"board_id":"board","items":[]}]},"totals":{"valid":[{"board_id":"board","from":"2026-11-12","to":"2026-11-21","group_by":"person_week"}],"invalid":[{"board_id":"board","group_by":"user"}]}}]==]))

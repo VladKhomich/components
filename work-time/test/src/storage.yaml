@@ -9,5 +9,5 @@ entries:
   method: run
   modules: [registry, sql]
   imports:
-    estimate: kickside.work.time.projection:comparison
+    estimate: kickside.work.time.domain:estimate
     test: wippy.test:test

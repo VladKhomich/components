@@ -38,6 +38,7 @@ entries:
 - name: writer
   kind: library.lua
   source: file://writer.lua
-  modules: [sql, hash]
+  modules: [hash]
   imports:
+    storage: kickside.work.time.persist:db
     append: kickside.core.threads.persist:append

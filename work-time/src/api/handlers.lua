@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local funcs = require("funcs")
-local sql = require("sql")
+local estimate = require("estimate")
 local shape = require("shape")
 local schemas = require("schemas")
 local types = require("types")
@@ -58,8 +58,8 @@ function M.estimate_fields(input: unknown): ({ original: string, remaining: stri
     local err = M.validate("estimate_fields", input)
     if err then return nil, err end
     local request = input :: { board_id: string }
-    return snapshot.run(request.board_id, function(_: sql.Transaction, _: types.Context)
-        return { original = items.ORIGINAL, remaining = items.REMAINING }, nil
+    return snapshot.run(request.board_id, function()
+        return { original = estimate.ORIGINAL, remaining = estimate.REMAINING }, nil
     end)
 end
 

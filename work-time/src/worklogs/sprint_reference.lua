@@ -1,14 +1,14 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local contract = require("contract")
 local registry = require("registry")
-local sql = require("sql")
+local storage = require("storage")
 local plugin_rows = require("plugin_rows")
 local M = {}
 local CAPABILITY = "kickside.work.planning:sprint_reference"
 
 -- Planning owns validation and may be absent. Its resolver runs as the
 -- request actor and treats a captured sprint as the first date candidate.
-function M.resolve(db: sql.DB, board_id: string, item: string, work_date: string, sprint_id: string?): (string?, error?)
+function M.resolve(db: storage.DB, board_id: string, item: string, work_date: string, sprint_id: string?): (string?, error?)
     local planning, err = plugin_rows.active(db, board_id, "kickside.work.planning:plugin")
     if err or not planning then return nil, err end
     local entry, discovery_err = registry.get(CAPABILITY)

@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: '1.0'
+namespace: kickside.work.time.domain
+entries:
+- name: schemas
+  kind: library.lua
+  source: file://schemas.lua
+  modules: [json]
+- name: config
+  kind: library.lua
+  source: file://config.lua
+  imports: {work: 'kickside.work:types'}
+- name: input
+  kind: library.lua
+  source: file://input.lua
+  imports:
+    dates: kickside.work.time.domain:dates
+    types: kickside.work.time:types
+- name: dates
+  kind: library.lua
+  source: file://dates.lua
+  modules: [time]
+- name: rounding
+  kind: library.lua
+  source: file://rounding.lua
+- name: estimate
+  kind: library.lua
+  source: file://estimate.lua
+- name: windows
+  kind: library.lua
+  source: file://windows.lua
+  modules: [time]
+  imports: {dates: 'kickside.work.time.domain:dates'}

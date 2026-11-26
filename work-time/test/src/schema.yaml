@@ -11,4 +11,4 @@ entries:
     test: wippy.test:test
     scoped: app:scoped
     steps: app:steps
-    storage: kickside.work.time:storage
+    storage: kickside.work.time.persist:db

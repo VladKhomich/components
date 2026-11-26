@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: '1.0'
+namespace: kickside.work.time.persist
+entries:
+- name: db
+  kind: library.lua
+  source: file://db.lua
+  modules: [registry, sql]
+- name: worklog_repo
+  kind: library.lua
+  source: file://worklog_repo.lua
+  modules: [sql]
+  imports:
+    types: kickside.work.time:types
+    input: kickside.work.time.domain:input
+- name: aggregate_repo
+  kind: library.lua
+  source: file://aggregate_repo.lua
+  modules: [sql]
+  imports: {types: 'kickside.work.time:types'}
+- name: attachment_repo
+  kind: library.lua
+  source: file://attachment_repo.lua
+  modules: [sql]
+  imports:
+    types: kickside.work.time:types
+    input: kickside.work.time.domain:input
+- name: item_repo
+  kind: library.lua
+  source: file://item_repo.lua
+  modules: [sql]
+  imports: {input: 'kickside.work.time.domain:input'}
+- name: report_reader
+  kind: library.lua
+  source: file://report_reader.lua
+  modules: [sql]
+  imports:
+    work: kickside.work:types
+    windows: kickside.work.time.domain:windows

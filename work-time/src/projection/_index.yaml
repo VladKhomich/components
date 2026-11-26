@@ -7,26 +7,23 @@ entries:
   meta: {type: projection.worker}
   source: file://worker.lua
   method: run
-  modules: [sql, time]
+  modules: [time]
   imports:
     work: kickside.work:types
     reads: kickside.work.read:types
     projection_feed: kickside.work.extensions:plugin_feed
     work_store: kickside.work.persist:store
     plugin_rows: kickside.work.persist:plugin_rows
-    storage: kickside.work.time:storage
-    rows: kickside.work.time.worklogs:rows
-    types: kickside.work.time.worklogs:types
+    storage: kickside.work.time.persist:db
+    attachment_repo: kickside.work.time.persist:attachment_repo
+    aggregate_repo: kickside.work.time.persist:aggregate_repo
+    item_repo: kickside.work.time.persist:item_repo
+    access: kickside.work.time.access:access
+    types: kickside.work.time:types
     writer: kickside.work.time.events:writer
-    comparison: kickside.work.time.projection:comparison
+    estimate: kickside.work.time.domain:estimate
   security:
-    policies: [kickside.work.time:storage_config_access, kickside.work.time:storage_db_access]
-- name: comparison
-  kind: library.lua
-  source: file://comparison.lua
-  imports:
-    work: kickside.work:types
-    document: kickside.work.domain:document
+    policies: [kickside.work.time.security:db_config_access, kickside.work.time.security:db_access]
 - name: worker_access
   kind: security.policy
   groups: [wippy.security:process]
@@ -38,6 +35,6 @@ entries:
   kind: security.policy
   groups: [wippy.security:process]
   policy:
-    resources: [kickside.work.time:storage_config_access, kickside.work.time:storage_db_access]
+    resources: [kickside.work.time.security:db_config_access, kickside.work.time.security:db_access]
     actions: [registry.get]
     effect: allow

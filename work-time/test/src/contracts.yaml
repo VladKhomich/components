@@ -12,7 +12,7 @@ entries:
     test: wippy.test:test
     scoped: app:scoped
     steps: app:steps
-    schemas: kickside.work.time.contracts:schemas
+    schemas: kickside.work.time.domain:schemas
     values: kickside.work.domain:values
     fixtures: app:work_time_contract_cases
     csv: kickside.work.time.api:csv

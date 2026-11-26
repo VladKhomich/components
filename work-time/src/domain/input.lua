@@ -1,16 +1,15 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
-local time = require("time")
-local hash = require("hash")
-local access = require("access")
-local values = require("values")
+local dates = require("dates")
 local types = require("types")
-
 local M = {}
-local DATE = "2006-01-02"
-local DAY = 24 * time.HOUR
 
 local function invalid(code: string, message: string): error
-    return access.problem(errors.INVALID, code, message)
+    return errors.new({ kind = errors.INVALID, message = message, details = { code = code } })
+end
+
+function M.missing(): error
+    return errors.new({ kind = errors.NOT_FOUND, message = "Work item or worklog is unavailable on this board",
+        details = { code = "worklog_not_found" } })
 end
 
 local function positive(value: unknown): integer?
@@ -19,29 +18,6 @@ end
 
 local function identifier(value: unknown): boolean
     return type(value) == "string" and #value > 0 and #value <= 255 and not value:find("\0", 1, true)
-end
-
-function M.dates(now: time.Time): (string, string)
-    return now:utc():format(DATE), now:utc():add(-364 * DAY):format(DATE)
-end
-
-function M.explicit_delete_deadline(created: string): (string?, error?)
-    local day, err = time.parse(DATE, created)
-    if err or not day then return nil, err end
-    return day:add(30 * DAY):format(DATE), nil
-end
-
-function M.calendar_date(date: unknown): error?
-    if type(date) == "string" and date:match("^%d%d%d%d%-%d%d%-%d%d$") then
-        local parsed, err = time.parse(DATE, date)
-        if not err and parsed and parsed:format(DATE) == date then return nil end
-    end
-    return invalid("worklog_date_invalid", "Work date must be an ISO date")
-end
-
-function M.accept_date(date: string, today: string, cutoff: string): error?
-    if date >= cutoff and date <= today then return nil end
-    return invalid("worklog_date_invalid", "Work date must be an ISO date within the last 365 UTC calendar days")
 end
 
 function M.validate(raw: unknown, operation: string): error?
@@ -60,7 +36,7 @@ function M.validate(raw: unknown, operation: string): error?
         if not positive(input.minutes) then return invalid("worklog_minutes_invalid", "Minutes must be a positive integer") end
     end
     if operation == "create" or input.work_date ~= nil then
-        local err = M.calendar_date(input.work_date)
+        local err = dates.calendar_date(input.work_date)
         if err then return err end
     end
     if input.note ~= nil and (type(input.note) ~= "string" or input.note:find("\0", 1, true) or not utf8.len(input.note)) then
@@ -72,21 +48,8 @@ function M.validate(raw: unknown, operation: string): error?
     return nil
 end
 
-function M.fingerprint(request: types.Create): (string?, error?)
-    local digest, err = hash.sha256(values.canonical({
-        item = request.item, minutes = request.minutes, work_date = request.work_date, note = request.note,
-    }))
-    if err then return nil, err end
-    return tostring(digest), nil
-end
-
-function M.round(minutes: integer, increment: integer): (integer?, error?)
-    local rounded = minutes // increment
-    if minutes % increment * 2 >= increment then rounded = rounded + 1 end
-    if rounded > math.maxinteger // increment then
-        return nil, invalid("worklog_minutes_invalid", "Rounded minutes exceed the supported integer range")
-    end
-    return math.max(1, rounded) * increment, nil
+function M.fingerprint_input(request: types.Create): { [string]: string | integer }
+    return { item = request.item, minutes = request.minutes, work_date = request.work_date, note = request.note }
 end
 
 return M

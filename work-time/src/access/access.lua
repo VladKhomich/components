@@ -1,5 +1,8 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
-local sql = require("sql")
+local storage = require("storage")
+local input = require("input")
+local estimate = require("estimate")
+local document = require("document")
 local security = require("security")
 local identity = require("identity")
 local work = require("work")
@@ -17,15 +20,11 @@ function M.problem(kind: string, code: string, message: string): error
     return errors.new({ kind = kind, message = message, retryable = false, details = { code = code } })
 end
 
-function M.missing(): error
-    return M.problem(errors.NOT_FOUND, "worklog_not_found", "Work item or worklog is unavailable on this board")
-end
-
 local function inactive(): error
     return M.problem(errors.NOT_FOUND, "plugin_inactive", "Work Time is inactive on this board")
 end
 
-function M.admit(db: sql.DB, board_id: string, operation: string): (Admission?, error?)
+function M.admit(db: storage.DB, board_id: string, operation: string): (Admission?, error?)
     local grants, err = work_access.effective(board_id)
     if err or not grants then return nil, err end
     if operation == "create" and not grants.write or operation ~= "read" and not (grants.write or grants.admin) then
@@ -39,7 +38,7 @@ function M.admit(db: sql.DB, board_id: string, operation: string): (Admission?, 
     local active, aerr = plugin_rows.active(db, board_id, M.PLUGIN)
     if aerr or not active then return nil, aerr or inactive() end
     local board, berr = work_store.board(db, board_id)
-    if berr or not board then return nil, berr or M.missing() end
+    if berr or not board then return nil, berr or input.missing() end
     if board.compiled.visibility then
         local caller, cerr = principals.for_board(board_id, board.compiled)
         if cerr or not caller then return nil, cerr end
@@ -51,10 +50,10 @@ end
 
 -- Refresh Work's schema and active attachment on the same transaction that
 -- will select items and change Time rows. Holder authority is bound to its schema.
-function M.current(tx: sql.Transaction, admitted: Admission): (work.Board?, config.Config?, error?)
+function M.current(tx: storage.Transaction, admitted: Admission): (work.Board?, config.Config?, error?)
     local board_id = admitted.board.board_id
     local board, berr = work_store.board(tx, board_id)
-    if berr or not board then return nil, nil, berr or M.missing() end
+    if berr or not board then return nil, nil, berr or input.missing() end
     if board.digest ~= admitted.board.digest then return nil, nil, work_access.changed() end
     board.caller, board.dialect = admitted.board.caller, admitted.board.dialect
     local active, err = plugin_rows.active(tx, board_id, M.PLUGIN)
@@ -64,10 +63,15 @@ function M.current(tx: sql.Transaction, admitted: Admission): (work.Board?, conf
     return board, config.effective(active.config), nil
 end
 
-function M.live_item(tx: sql.DB | sql.Transaction, board: work.Board, item_id: string): (work.Item?, error?)
+function M.live_item(tx: storage.Executor, board: work.Board, item_id: string): (work.Item?, error?)
     local item, err = item_view.find(tx, board, { id = item_id })
-    if err or not item or item.life ~= "live" then return nil, err or M.missing() end
+    if err or not item or item.life ~= "live" then return nil, err or input.missing() end
     return item, nil
+end
+
+function M.original(board: work.Board, item: work.Item): work.Value?
+    local field = board.model.fields[estimate.ORIGINAL]
+    return field and document.value(item.document, field.id)
 end
 
 function M.can_edit(admitted: Admission, person_id: string): boolean

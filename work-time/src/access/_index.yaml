@@ -5,8 +5,12 @@ entries:
 - name: access
   kind: library.lua
   source: file://access.lua
-  modules: [sql, security]
+  modules: [security]
   imports:
+    storage: kickside.work.time.persist:db
+    input: kickside.work.time.domain:input
+    estimate: kickside.work.time.domain:estimate
+    document: kickside.work.domain:document
     work: kickside.work:types
     identity: kickside.execution:execution_identity
     work_access: kickside.work.read:access
@@ -14,4 +18,4 @@ entries:
     item_view: kickside.work.read:item_view
     work_store: kickside.work.persist:store
     plugin_rows: kickside.work.persist:plugin_rows
-    config: kickside.work.time:config
+    config: kickside.work.time.domain:config

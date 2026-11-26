@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: '1.0'
+namespace: kickside.work.time.security
+entries:
+- name: db_config_access
+  kind: security.policy
+  meta: {private: true, service_only: true}
+  groups: []
+  policy: {resources: [kickside.work.time:db_config], actions: [registry.get], effect: allow}
+- name: db_access
+  kind: security.policy
+  meta: {private: true, service_only: true}
+  groups: []
+  policy: {resources: [], actions: [db.get], effect: allow}

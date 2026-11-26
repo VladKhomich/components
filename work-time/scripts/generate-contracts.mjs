@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const { definitions, operations, fixtures } = JSON.parse(
-  await readFile(resolve(root, 'src/contracts/vocabulary.json'), 'utf8'))
+  await readFile(resolve(root, 'src/domain/vocabulary.json'), 'utf8'))
 const namespace = 'kickside.work.time'
 const api = namespace + '.api'
 const quote = value => "'" + value.replaceAll("'", "''") + "'"
@@ -15,7 +15,7 @@ const output = op => expand(definitions[op.output])
 const routes = operations.filter(op => op.http)
 const tools = operations.filter(op => op.tool)
 const methods = operations.filter(op => op.output && op.method !== 'estimate_fields')
-const storagePolicies = [namespace + ':storage_config_access', namespace + ':storage_db_access']
+const storagePolicies = [namespace + '.security:db_config_access', namespace + '.security:db_access']
 
 function handlerPolicies(op) {
   const policies = op.sprint_report
@@ -35,11 +35,6 @@ function expand(value) {
   return Object.fromEntries(Object.entries(value).map(([name, member]) => [name, expand(member)]))
 }
 
-function yaml(ns) {
-  return "# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0\n" +
-    "# Generated from src/contracts/vocabulary.json.\nversion: '1.0'\nnamespace: " + ns + '\nentries:\n'
-}
-
 async function write(path, content) {
   const target = resolve(root, path)
   if (process.argv.includes('--check')) {
@@ -47,6 +42,16 @@ async function write(path, content) {
   } else {
     await writeFile(target, content)
   }
+}
+
+async function writeBlock(path, body) {
+  const source = await readFile(resolve(root, path), 'utf8')
+  const start = '# BEGIN generated from src/domain/vocabulary.json\n'
+  const end = '# END generated\n'
+  const first = source.indexOf(start)
+  const last = source.indexOf(end)
+  if (first < 0 || last < first) throw new Error('Missing generated block in ' + path)
+  await write(path, source.slice(0, first) + start + body + end + source.slice(last + end.length))
 }
 
 function contractMethod(name, op) {
@@ -61,7 +66,7 @@ function contractMethod(name, op) {
 `
 }
 
-let contracts = yaml(namespace) + `- name: time
+let contracts = `- name: time
   kind: contract.definition
   methods:
 `
@@ -83,9 +88,9 @@ contracts += '- name: estimate_fields\n  kind: contract.definition\n  methods:\n
     default: true
     methods: {fields: ${api}:handle_estimate_fields}
 `
-await write('src/contracts/generated.yaml', contracts)
+await writeBlock('src/_index.yaml', contracts)
 
-let transports = yaml(api) + `- name: api_router
+let transports = `- name: api_router
   kind: ns.requirement
   meta: {value_kind: http.router, comment: The authenticated router used by Work.}
   targets:
@@ -132,7 +137,7 @@ for (const op of operations) {
   modules: [http, json]
   imports:
     handlers: ${api}:handlers
-    schemas: ${namespace}.contracts:schemas
+    schemas: ${namespace}.domain:schemas
     access: kickside.work.api:access
     csv: ${api}:csv
   security:
@@ -164,16 +169,16 @@ transports += `- name: transport_access
     actions: [access]
     effect: allow
 `
-await write('src/api/generated.yaml', transports)
+await writeBlock('src/api/_index.yaml', transports)
 
 function lua(data) {
   return 'assert(json.decode([==[' + JSON.stringify(data) + ']==]))'
 }
 const header = '-- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0\n' +
-  '-- Generated from src/contracts/vocabulary.json.\nlocal json = require("json")\n'
+  '-- Generated from src/domain/vocabulary.json.\nlocal json = require("json")\n'
 const schemas = Object.fromEntries(operations.map(op => [op.method, {
   input: input(op), output: op.output ? output(op) : undefined,
   numeric: Object.entries(input(op).properties).filter(([, value]) => value.type === 'integer').map(([name]) => name),
 }]))
-await write('src/contracts/schemas.lua', header + 'return ' + lua(schemas) + '\n')
+await write('src/domain/schemas.lua', header + 'return ' + lua(schemas) + '\n')
 await write('test/src/contracts_fixtures.lua', header + 'return ' + lua(fixtures) + '\n')

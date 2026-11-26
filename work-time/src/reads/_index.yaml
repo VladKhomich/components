@@ -20,37 +20,30 @@ entries:
   imports:
     work: kickside.work:types
     access: kickside.work.time.access:access
-    config: kickside.work.time:config
+    config: kickside.work.time.domain:config
 - name: snapshot
   kind: library.lua
   source: file://snapshot.lua
-  modules: [sql, time, json]
+  modules: [json]
   imports:
     types: kickside.work.time.reads:types
     access: kickside.work.time.access:access
-    storage: kickside.work.time:storage
-    store: kickside.work.persist:store
+    storage: kickside.work.time.persist:db
     job_rows: kickside.work.persist:job_rows
     layout: kickside.work.domain:layout
     values: kickside.work.domain:values
     cursor_codec: kickside.work.read:cursor_codec
     access_rows: kickside.work.persist:access_rows
-- name: windows
-  kind: library.lua
-  source: file://windows.lua
-  modules: [time]
-  imports:
-    types: kickside.work.time.reads:types
-    access: kickside.work.time.access:access
-    input: kickside.work.time.worklogs:input
 - name: items
   kind: library.lua
   source: file://items.lua
-  modules: [sql]
   imports:
     types: kickside.work.time.reads:types
     snapshot: kickside.work.time.reads:snapshot
-    access: kickside.work.time.access:access
+    storage: kickside.work.time.persist:db
+    reader: kickside.work.time.persist:report_reader
+    estimate: kickside.work.time.domain:estimate
+    input: kickside.work.time.domain:input
     store: kickside.work.persist:store
     work: kickside.work:types
     document: kickside.work.domain:document
@@ -59,11 +52,15 @@ entries:
 - name: reports
   kind: library.lua
   source: file://reports.lua
-  modules: [sql, contract, registry]
+  modules: [contract, registry, time]
   imports:
+    storage: kickside.work.time.persist:db
+    reader: kickside.work.time.persist:report_reader
+    estimate: kickside.work.time.domain:estimate
+    dates: kickside.work.time.domain:dates
     types: kickside.work.time.reads:types
     snapshot: kickside.work.time.reads:snapshot
-    windows: kickside.work.time.reads:windows
+    windows: kickside.work.time.domain:windows
     items: kickside.work.time.reads:items
     access: kickside.work.time.access:access
     store: kickside.work.persist:store

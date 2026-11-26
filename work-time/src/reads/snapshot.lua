@@ -1,10 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
-local sql = require("sql")
 local json = require("json")
-local time = require("time")
 local access = require("access")
 local storage = require("storage")
-local store = require("store")
 local job_rows = require("job_rows")
 local layout = require("layout")
 local values = require("values")
@@ -13,8 +10,7 @@ local access_rows = require("access_rows")
 local types = require("types")
 local M = {}
 
-type Executor = sql.DB | sql.Transaction
-type Read<T> = (sql.Transaction, types.Context) -> (T?, error?)
+type Read<T> = (storage.Transaction, types.Context) -> (T?, error?)
 
 function M.invalid(message: string): error
     return access.problem(errors.INVALID, "invalid_time_query", message)
@@ -24,7 +20,7 @@ function M.limit(message: string): error
     return access.problem(errors.INVALID, "time_read_limit", message)
 end
 
-local function read<T>(tx: sql.Transaction, admitted: access.Admission, fn: Read<T>): (T?, error?)
+local function read<T>(tx: storage.Transaction, admitted: access.Admission, fn: Read<T>): (T?, error?)
     local board, settings, err = access.current(tx, admitted)
     if err or not board or not settings then return nil, err end
     local policy = board.compiled.visibility
@@ -43,35 +39,13 @@ local function read<T>(tx: sql.Transaction, admitted: access.Admission, fn: Read
 end
 
 function M.run<T>(board_id: string, fn: Read<T>): (T?, error?)
-    local db, err = storage.open()
-    if err or not db then return nil, err end
-    local admitted, denied = access.admit(db, board_id, "read")
-    if denied or not admitted then db:release(); return nil, denied end
-    local tx, begin_err = db:begin()
-    if begin_err or not tx then db:release(); return nil, begin_err end
-    local failure: error?
-    local result: T?
-    if db:type() == sql.type.POSTGRES then
-        failure = store.read_snapshot(tx, { at = "", ns = (time.now():unix_nano() + 10 * time.SECOND) :: integer })
-    end
-    if not failure then result, failure = read(tx, admitted, fn) end
-    local _, rollback_err = tx:rollback()
-    local _, release_err = db:release()
-    if failure or rollback_err or release_err then return nil, failure or rollback_err or release_err end
-    return result, nil
-end
-
-function M.query(db: Executor, template: string, args: { unknown }): ({ types.Row }?, error?)
-    local count = 0
-    local statement = template:gsub("%?", function(): string
-        count = count + 1
-        return "$" .. count
+    return storage.with_db(function(db: storage.DB): (T?, error?)
+        local admitted, denied = access.admit(db, board_id, "read")
+        if denied or not admitted then return nil, denied end
+        return storage.with_snapshot(db, function(tx: storage.Transaction): (T?, error?)
+            return read(tx, admitted, fn)
+        end)
     end)
-    return db:query(statement, args)
-end
-
-function M.args(dst: { unknown }, src: { unknown })
-    for _, arg in ipairs(src) do dst[#dst + 1] = arg end
 end
 
 function M.matches(context: types.Context, query: types.Request, mode: string): string
