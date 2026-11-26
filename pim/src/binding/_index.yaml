@@ -478,17 +478,16 @@ entries:
     kind: function.lua
     source: file://link_targets.lua
     method: asset_resolve
-    imports:
+    imports: &link_target_imports
       assets: kickside.pim.read:assets
+      component: kickside.component:component
       types: kickside.pim:types
 
   - name: asset_describe
     kind: function.lua
     source: file://link_targets.lua
     method: asset_describe
-    imports:
-      assets: kickside.pim.read:assets
-      types: kickside.pim:types
+    imports: *link_target_imports
 
   - name: component_target
     kind: contract.binding
@@ -503,17 +502,13 @@ entries:
     kind: function.lua
     source: file://link_targets.lua
     method: component_resolve
-    imports:
-      component: kickside.component:component
-      types: kickside.pim:types
+    imports: *link_target_imports
 
   - name: component_describe
     kind: function.lua
     source: file://link_targets.lua
     method: component_describe
-    imports:
-      component: kickside.component:component
-      types: kickside.pim:types
+    imports: *link_target_imports
 
   - name: export
     kind: function.lua
