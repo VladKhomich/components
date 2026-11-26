@@ -27,7 +27,7 @@ local function destination(args: types.PortableArgs): (string?, fs.FS?, error?)
     local _, err = component.validate_access(catalog_id, component.ACCESS.ADMIN)
     if err then return nil, nil, errors.wrap(err, "catalog access denied") end
     local storage, storage_err = fs.get(args.storage_id)
-    if storage_err or not storage then return nil, nil, errors.wrap(storage_err, "storage") end
+    if storage_err then return nil, nil, errors.wrap(storage_err, "storage") end
     return catalog_id, storage, nil
 end
 

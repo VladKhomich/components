@@ -1,1 +1,1 @@
-../../src/read/reader.lua
+../../src/read/schema.lua

@@ -53,34 +53,22 @@ entries:
 
   - name: snapshot_reader
     kind: library.lua
-    modules: [base64, json]
-    meta:
-      comment: Product reads and item queries; every answer reports as_of.
     source: file://snapshot_reader.lua
     imports:
-      derived_repo: kickside.pim.persist:derived_repo
-      index_query: kickside.pim.persist:index_query
-      product_repo: kickside.pim.persist:product_repo
-      term_repo: kickside.pim.persist:term_repo
-      failure: kickside.pim.domain:failure
-      layout: kickside.pim.persist:layout
-      plugin_reads: kickside.pim.read:plugins
-      history: kickside.pim.persist:history_repo
+      access: app:snapshot_access
+      catalog_repo: kickside.pim.persist:catalog_repo
       consts: kickside.pim.domain:consts
       database: app:snapshot_store_fixture
-      codec: kickside.pim.persist:codec
-      catalog_repo: kickside.pim.persist:catalog_repo
-      access: app:snapshot_access
+      defaults: kickside.pim.read:settings
+      failure: kickside.pim.domain:failure
+      links: kickside.pim.extensions:links
+      persist_types: kickside.pim.persist:types
+      plugin_reads: kickside.pim.read:plugins
+      schema: kickside.pim.domain:compile
       scopes: kickside.pim.extensions:scopes
       seams: kickside.pim.extensions:seams
-      links: kickside.pim.extensions:links
-      schema: kickside.pim.domain:compile
-      resolve: kickside.pim.domain:resolve
+      term_repo: kickside.pim.persist:term_repo
       types: kickside.pim:types
-      persist_types: kickside.pim.persist:types
-      proposal_repo: kickside.pim.persist:proposal_repo
-      defaults: kickside.pim.read:settings
-      release_repo: kickside.pim.persist:release_repo
 
   - name: snapshot_access
     kind: library.lua

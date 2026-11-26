@@ -2244,8 +2244,8 @@ counts, generation and rebuild status from committed catalog state.
 
 Portable export requires ADMIN and READ. Its schema, terms and products come
 from one committed catalog snapshot. Portable schema and plugin configuration
-files are bounded to 4 MiB during reading, before JSON decoding. Product chunks additionally allow at most
-1,000 lines, 1 MiB per line, depth 24 and 65,536 structural entries before any
+files are bounded to 4 MiB during reading, before JSON decoding. Product chunks
+additionally allow at most 1,000 lines, 1 MiB per line, depth 24 and 65,536 structural entries before any
 row is decoded. Exports obey those chunk budgets and stream vocabulary terms
 in parent-first order with a depth-bounded stack and indexed sibling seeks.
 Live products seek `(level, product_id)` through a matching partial live index;
