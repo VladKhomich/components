@@ -23,7 +23,7 @@ return { run = test.run_cases(function()
             test.is_nil(requirement.data.default)
             test.eq(assert(registry.get(PLANNING .. ":db_config")).meta.db_id, "app:db")
             local access = assert(registry.get(PLANNING .. ".security:db_access"))
-            test.eq(access.data.policy.resources, { "app:db" })
+            test.eq(access.data.policy.resources, "app:db")
         end)
 
         test.it("owns its capacity foreign key without a dependency on Work items", function()
