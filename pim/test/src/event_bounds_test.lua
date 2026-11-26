@@ -63,10 +63,16 @@ local function define()
                 local seq, err = h.executor:call("app:append_event_bounds", { catalog_id = h.id, events = { event } })
                 assert(seq, tostring(err))
                 local db = assert(database.open())
-                local rows = assert(db:query([[SELECT length(body) AS bytes FROM kickside_event
+                local rows = assert(db:query([[SELECT CAST(body AS TEXT) AS body, type, role, subject,
+                    content_type, external_source, external_id FROM kickside_event
                     WHERE thread_id = $1 AND seq = $2]], { h.id, seq }))
                 assert(db:release())
-                test.eq(tonumber(rows[1].bytes), body_limit)
+                local row = rows[1]
+                local stored = assert(json.decode(row.body :: string))
+                local stored_overhead = #(row.type :: string) + #(row.role :: string) + #(row.subject :: string)
+                    + #(row.content_type :: string) + #(row.external_source :: string) + #(row.external_id :: string)
+                test.eq(#assert(json.encode(stored)), body_limit)
+                test.eq(stored_overhead, overhead)
 
                 body.content = body.content .. "a"
                 event.external.external_id = "oversize"
