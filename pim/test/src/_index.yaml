@@ -3198,8 +3198,9 @@ entries:
     source: file://plugin_discovery_test.lua
     method: run
     modules: [contract, funcs, registry, security, time]
-    imports:
+    imports: &plugin_discovery_imports
       scoped: app:scoped
+      jobs: kickside.core.jobs:jobs
       test: wippy.test:test
       types: kickside.pim:types
 
@@ -3208,10 +3209,16 @@ entries:
     source: file://plugin_discovery_test.lua
     method: open_without_group
     modules: [contract, funcs, registry, security, time]
-    imports:
-      scoped: app:scoped
-      test: wippy.test:test
-      types: kickside.pim:types
+    imports: *plugin_discovery_imports
+
+  - name: plugin_open_job
+    kind: function.lua
+    source: file://plugin_discovery_test.lua
+    method: open_job
+    modules: [contract, funcs, registry, security, time]
+    imports: *plugin_discovery_imports
+    security:
+      policies: [app:plugin_open_probe_authority]
 
   - name: plugin_open_probe_authority
     kind: security.policy

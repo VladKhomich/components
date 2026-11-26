@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local contract = require("contract")
 local funcs = require("funcs")
+local jobs = require("jobs")
 local registry = require("registry")
 local security = require("security")
 local scoped = require("scoped")
@@ -72,11 +73,16 @@ local function find(plugins: { types.PluginView }, id: string): types.PluginView
 end
 
 local function open_without_group(request: { binding: string }): (boolean?, error?)
-    local definition, err = contract.get(CONTRACT)
-    if err then return nil, err end
+    local definition = assert(contract.get(CONTRACT))
     local binding, open_err = definition:open(request.binding)
     if open_err then return nil, open_err end
     return binding ~= nil, nil
+end
+
+local function open_job(input: { payload: { binding: string } }): ({ done: boolean }?, error?)
+    local opened, err = open_without_group(input.payload)
+    if not opened and err and err:kind() == errors.PERMISSION_DENIED then return { done = true }, nil end
+    return nil, errors.new({ kind = errors.INTERNAL, message = "job did not observe plugin admission refusal", cause = err })
 end
 
 local function define()
@@ -149,6 +155,25 @@ local function define()
             test.eq(assert(assert(find(schema.plugins, PLUGIN)).problem).code, "plugin_not_admitted")
         end)
 
+        test.it("refuses an admitted binding from a job without the plugins group", function()
+            install()
+            admit()
+            local h = scoped.catalog(scoped.member(), true)
+            local options = assert(h.call("schema_options", {})) :: types.SchemaOptions
+            test.not_nil(find(options.plugins, PLUGIN))
+            local job = assert(jobs.enqueue({ namespace = "pim", scope = "plugin-admission-test", key = h.id,
+                owner_locator = { kind = "component", id = h.id }, thread_id = h.id,
+                job_type = "app:plugin_open_job", immutable_payload = { binding = PLUGIN }, max_attempts = 1 }))
+            local deadline = time.now():add(30 * time.SECOND)
+            while time.now():before(deadline) do
+                local state = assert(jobs.get_job(job.id))
+                if state.status == "done" then return end
+                assert(state.status ~= "dead", tostring(state.last_error))
+                time.sleep("50ms")
+            end
+            error("plugin admission probe job did not complete")
+        end)
+
         test.it("refuses a custody manifest from another namespace", function()
             install("app:probe_shelf_plugin")
             admit()
@@ -170,4 +195,4 @@ local function define()
     end)
 end
 
-return { run = test.run_cases(define), open_without_group = open_without_group }
+return { run = test.run_cases(define), open_without_group = open_without_group, open_job = open_job }
