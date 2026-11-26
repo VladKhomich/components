@@ -127,12 +127,12 @@ const cases = [
   },
   {
     name: 'explicit-pause', status: 'Background update paused', action: 'Resume background update',
-    state: { projections: { [projection]: cursor({ parked: true, status: 'paused', cursor_id: 'paused-cursor' }) } },
+    state: { projections: { [projection]: cursor({ parked: true, status: 'paused' }) } },
     async verify({ row, requests, button }) {
       await row.getByText(/this update was paused/i).waitFor()
       await button(row, 'Resume background update').click()
       await row.getByText('Enabled', { exact: true }).waitFor()
-      assert.deepEqual(requests.resume, [{ cursor_id: 'paused-cursor' }])
+      assert.deepEqual(requests.resume, [{ kind: projection, projection_key: `kickside.pim.plugin:${manifest}`, cursor_key: 'default' }])
       assert.deepEqual(requests.configure, [])
     },
   },
@@ -329,7 +329,7 @@ try {
         const body = route.request().postDataJSON()
         requests.resume.push(body)
         state.plugin = ready
-        return route.fulfill({ json: { success: true, cursor_id: body.cursor_id, status: 'active' } })
+        return route.fulfill({ json: { success: true, cursor_id: 'resumed-cursor', status: 'active' } })
       })
       await page.route(origin + endpoint + '/**', async route => {
         const path = new URL(route.request().url()).pathname.slice(endpoint.length)

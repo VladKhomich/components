@@ -1009,13 +1009,13 @@ function P(e, t, i) {
   return ae(() => re.post(e, t), i);
 }
 const g = "/api/v1/pim/catalogs", A = /* @__PURE__ */ new Map();
-function si(e, t) {
+function si(e, t, i) {
   return ae(async () => {
-    const { data: i } = await re.put(
+    const { data: r } = await re.put(
       `/api/v1/threads/${encodeURIComponent(e)}/projections/resume`,
-      { cursor_id: t }
+      { kind: i, projection_key: `kickside.pim.plugin:${t}`, cursor_key: "default" }
     );
-    return i?.success !== !0 ? { data: i } : { data: typeof i.status == "string" ? { success: !0, data: i } : void 0 };
+    return r?.success !== !0 ? { data: r } : { data: typeof r.status == "string" ? { success: !0, data: r } : void 0 };
   }, "resume background update");
 }
 const Ri = {

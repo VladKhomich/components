@@ -22,7 +22,7 @@ const props = withDefaults(defineProps<{ draft: Declaration; schema: SchemaView;
 const emit = defineEmits<{
   remove: [kind: keyof RemoveDecl, id: string]
   reset: [plugin: string]
-  resume: [cursorId: string]
+  resume: [plugin: string, kind: string]
   refresh: []
   review: []
   clearShellBinding: [binding: string]
@@ -229,8 +229,8 @@ function reviewRemoval(plugin: PluginView) {
             <p v-else>This update is processing catalog changes.</p>
             <p class="small">Last applied position {{ status.projection[1].last_seq }}.</p>
             <div class="row pim-plugin-action">
-              <Button v-if="canEdit && status.projection[1].status === 'paused' && status.projection[1].cursor_id"
-                label="Resume background update" severity="secondary" outlined size="small" :disabled="stale" @click="emit('resume', status.projection[1].cursor_id)" />
+              <Button v-if="canEdit && status.projection[1].status === 'paused'"
+                label="Resume background update" severity="secondary" outlined size="small" :disabled="stale" @click="emit('resume', plugin.plugin, status.projection[0])" />
               <Button v-else-if="status.kind === 'paused' && canEdit" label="Reset background updates" severity="secondary" outlined size="small" :disabled="stale" @click="emit('reset', plugin.plugin)" />
               <Button v-else label="Check status" severity="secondary" outlined size="small" @click="emit('refresh')" />
             </div>

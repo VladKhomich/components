@@ -108,14 +108,14 @@ export function usePluginOperations({
     } finally { if (resetActions.current(action)) busy.value = false }
   }
 
-  async function resumePluginProjection(cursorId: string) {
+  async function resumePluginProjection(plugin: string, kind: string) {
     const id = catalogId()
     if (busy.value || stale.value || !editable.value) return
     busy.value = true
     clearError()
     saved.value = ''
     try {
-      await pim.resumePluginProjection(id, cursorId)
+      await pim.resumePluginProjection(id, plugin, kind)
       if (catalogId() === id && await refreshPluginStatus(true)) saved.value = 'Background update resumed.'
     } catch (cause) {
       if (catalogId() === id) reportError(cause, 'Could not resume the background update.')

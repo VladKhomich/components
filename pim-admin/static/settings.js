@@ -1,4 +1,4 @@
-import { d as Tl, u as yt, r as Je, e as al, h as Il, b as ht, p as ye, c as He, a as Fe, _ as ft, i as ql, S as Dl, f as Nl, g as Fl, W as zl, s as Bl, P as Ml } from "./styles-CsjeEppB.js";
+import { d as Tl, u as yt, r as Je, e as al, h as Il, b as ht, p as ye, c as He, a as Fe, _ as ft, i as ql, S as Dl, f as Nl, g as Fl, W as zl, s as Bl, P as Ml } from "./styles-BLY6PQn2.js";
 import { defineComponent as pe, computed as z, openBlock as e, createBlock as R, resolveDynamicComponent as sl, normalizeProps as Ll, guardReactiveProps as El, createSlots as $e, withCtx as V, createElementVNode as t, normalizeClass as je, createElementBlock as s, Fragment as Z, renderList as se, toDisplayString as h, createCommentVNode as u, unref as a, renderSlot as he, ref as H, onUnmounted as Ke, createVNode as $, createStaticVNode as Wl, createTextVNode as X, withModifiers as ze, normalizeStyle as Vt, useId as Oe, watch as ge, withKeys as ot, nextTick as qe, provide as il, inject as jt, useModel as At, Transition as nl, withDirectives as Rt, vShow as Pt, mergeModels as gt, onBeforeUnmount as Hl, toRaw as Jl, onMounted as ol, useSlots as Kl, mergeProps as Gl } from "vue";
 import { Icon as oe } from "@iconify/vue";
 import _e from "primevue/tag";
@@ -1471,7 +1471,7 @@ const ha = { class: "pim-table form pim-layout" }, ka = {
       for (const O of N.scope ?? []) T[O] = w(O)[0] ?? "";
       (N.index_contexts ?? (N.index_contexts = [])).push(T);
     }
-    const L = H(), le = z(() => L.value ? W(L.value.namespace) + " settings" : "");
+    const L = H(), ae = z(() => L.value ? W(L.value.namespace) + " settings" : "");
     async function fe(N, T, D, O) {
       const ee = N.currentTarget, te = ee.parentElement;
       mt(T, D, O), await qe(), (ee.isConnected ? ee : te?.querySelector("button"))?.focus({ preventScroll: !0 });
@@ -1959,7 +1959,7 @@ const ha = { class: "pim-table form pim-layout" }, ka = {
       }, 1032, ["count", "show-actions"]))), 128)),
       $(ft, {
         visible: !!L.value,
-        label: le.value,
+        label: ae.value,
         onClose: T[6] || (T[6] = (D) => L.value = void 0)
       }, {
         default: V(() => [
@@ -1969,7 +1969,7 @@ const ha = { class: "pim-table form pim-layout" }, ka = {
             onKeydown: T[5] || (T[5] = ot(ze((D) => L.value = void 0, ["prevent"]), ["esc"]))
           }, [
             t("header", Ni, [
-              t("h2", Fi, h(le.value), 1)
+              t("h2", Fi, h(ae.value), 1)
             ]),
             t("div", zi, [
               t("label", {
@@ -3551,16 +3551,16 @@ function dd({
       G.current(F) && (o.value = !1);
     }
   }
-  async function y(S) {
-    const A = l();
+  async function y(S, A) {
+    const j = l();
     if (!(o.value || d.value || !v.value)) {
       o.value = !0, k(), c.value = "";
       try {
-        await ye.resumePluginProjection(A, S), l() === A && await J(!0) && (c.value = "Background update resumed.");
-      } catch (j) {
-        l() === A && B(j, "Could not resume the background update.");
+        await ye.resumePluginProjection(j, S, A), l() === j && await J(!0) && (c.value = "Background update resumed.");
+      } catch (F) {
+        l() === j && B(F, "Could not resume the background update.");
       } finally {
-        l() === A && (o.value = !1);
+        l() === j && (o.value = !1);
       }
     }
   }
@@ -3662,7 +3662,7 @@ const rd = { class: "pim-stack pim-plugins" }, ud = {
       }
       return r;
     }), j = z(() => n.options.plugins.map((r) => {
-      const b = S.value.get(r.plugin) ?? r, w = nd(b, n.schema.as_of), q = p.value.some((le) => le.use === b.plugin), L = n.refusal?.plugin === b.plugin ? n.refusal : void 0;
+      const b = S.value.get(r.plugin) ?? r, w = nd(b, n.schema.as_of), q = p.value.some((ae) => ae.use === b.plugin), L = n.refusal?.plugin === b.plugin ? n.refusal : void 0;
       return {
         option: r,
         plugin: b,
@@ -3674,7 +3674,7 @@ const rd = { class: "pim-stack pim-plugins" }, ud = {
         severity: L || B.value.has(b.plugin) ? "warn" : w?.severity ?? (q === b.active ? q ? "success" : "secondary" : "info"),
         configurable: q && b.installed && w?.kind !== "failed" && w?.kind !== "uninstalled" && (Object.keys(r.config_schema.properties ?? {}).length > 0 || w?.kind === "config"),
         needs: r.requires.map(I),
-        usedBy: n.options.plugins.filter((le) => le.requires.includes(b.plugin) && p.value.some((fe) => fe.use === le.plugin)).map((le) => I(le.plugin)),
+        usedBy: n.options.plugins.filter((ae) => ae.requires.includes(b.plugin) && p.value.some((fe) => fe.use === ae.plugin)).map((ae) => I(ae.plugin)),
         open: v.value[b.plugin] ?? (q && (!b.active || !!n.pluginConfigs[b.plugin]) || !!(b.active && w && w.kind !== "pending"))
       };
     })), F = z(() => ad(j.value, (r) => r.option.category, (r) => r.plugin.active)), Q = jt(It, void 0);
@@ -3739,7 +3739,7 @@ const rd = { class: "pim-stack pim-plugins" }, ud = {
         count: w.title ? w.rows.length : void 0
       }, {
         default: V(() => [
-          (e(!0), s(Z, null, se(w.rows, ({ option: q, plugin: L, status: le, chosen: fe, title: Se, label: Me, severity: Te, refusal: Ge, configurable: N, needs: T, usedBy: D, open: O }) => (e(), R(tl, {
+          (e(!0), s(Z, null, se(w.rows, ({ option: q, plugin: L, status: ae, chosen: fe, title: Se, label: Me, severity: Te, refusal: Ge, configurable: N, needs: T, usedBy: D, open: O }) => (e(), R(tl, {
             key: L.plugin,
             "data-plugin": L.plugin,
             title: Se,
@@ -3758,14 +3758,14 @@ const rd = { class: "pim-stack pim-plugins" }, ud = {
             ]),
             default: V(() => [
               t("div", fd, [
-                le?.kind === "failed" ? (e(), R(a(Ve), {
+                ae?.kind === "failed" ? (e(), R(a(Ve), {
                   key: 0,
                   severity: "warn",
                   role: "alert"
                 }, {
                   default: V(() => [
                     a(od)(L) ? (e(), s("p", gd, "This package uses a plugin interface this deployment cannot run. Restore a compatible package to use this plugin.")) : (e(), s("p", bd, "The catalog could not set up this plugin. Check the status after resolving the setup problem.")),
-                    L.active && le.projection?.[1].parked ? (e(), s("p", yd, "Background update: Paused")) : u("", !0),
+                    L.active && ae.projection?.[1].parked ? (e(), s("p", yd, "Background update: Paused")) : u("", !0),
                     t("div", hd, [
                       C.value && L.references ? (e(), R(a(Y), {
                         key: 0,
@@ -3785,13 +3785,13 @@ const rd = { class: "pim-stack pim-plugins" }, ud = {
                     ])
                   ]),
                   _: 2
-                }, 1024)) : le?.kind === "reset" ? (e(), R(a(Ve), {
+                }, 1024)) : ae?.kind === "reset" ? (e(), R(a(Ve), {
                   key: 1,
                   severity: "warn"
                 }, {
                   default: V(() => [
                     b[6] || (b[6] = t("p", null, "The event history this background update needs was removed.", -1)),
-                    le.error?.max_pruned_seq !== void 0 ? (e(), s("p", kd, "Earliest retained position " + h(le.error.max_pruned_seq + 1) + ".", 1)) : u("", !0),
+                    ae.error?.max_pruned_seq !== void 0 ? (e(), s("p", kd, "Earliest retained position " + h(ae.error.max_pruned_seq + 1) + ".", 1)) : u("", !0),
                     C.value ? (e(), s("div", _d, [
                       $(a(Y), {
                         label: "Reset background updates",
@@ -3804,23 +3804,23 @@ const rd = { class: "pim-stack pim-plugins" }, ud = {
                     ])) : u("", !0)
                   ]),
                   _: 2
-                }, 1024)) : le?.projection && (le.kind === "paused" || le.kind === "degraded" || le.kind === "catchingUp") ? (e(), R(a(Ve), {
+                }, 1024)) : ae?.projection && (ae.kind === "paused" || ae.kind === "degraded" || ae.kind === "catchingUp") ? (e(), R(a(Ve), {
                   key: 2,
-                  severity: le.kind === "catchingUp" ? "info" : "warn"
+                  severity: ae.kind === "catchingUp" ? "info" : "warn"
                 }, {
                   default: V(() => [
-                    le.projection[1].status === "paused" ? (e(), s("p", wd, "This update was paused.")) : le.kind === "paused" ? (e(), s("p", $d, "The background worker stopped.")) : le.kind === "degraded" ? (e(), s("p", Cd, "The background worker reported an error.")) : (e(), s("p", xd, "This update is processing catalog changes.")),
-                    t("p", Vd, "Last applied position " + h(le.projection[1].last_seq) + ".", 1),
+                    ae.projection[1].status === "paused" ? (e(), s("p", wd, "This update was paused.")) : ae.kind === "paused" ? (e(), s("p", $d, "The background worker stopped.")) : ae.kind === "degraded" ? (e(), s("p", Cd, "The background worker reported an error.")) : (e(), s("p", xd, "This update is processing catalog changes.")),
+                    t("p", Vd, "Last applied position " + h(ae.projection[1].last_seq) + ".", 1),
                     t("div", jd, [
-                      C.value && le.projection[1].status === "paused" && le.projection[1].cursor_id ? (e(), R(a(Y), {
+                      C.value && ae.projection[1].status === "paused" ? (e(), R(a(Y), {
                         key: 0,
                         label: "Resume background update",
                         severity: "secondary",
                         outlined: "",
                         size: "small",
                         disabled: l.stale,
-                        onClick: (ee) => o("resume", le.projection[1].cursor_id)
-                      }, null, 8, ["disabled", "onClick"])) : le.kind === "paused" && C.value ? (e(), R(a(Y), {
+                        onClick: (ee) => o("resume", L.plugin, ae.projection[0])
+                      }, null, 8, ["disabled", "onClick"])) : ae.kind === "paused" && C.value ? (e(), R(a(Y), {
                         key: 1,
                         label: "Reset background updates",
                         severity: "secondary",
@@ -3839,7 +3839,7 @@ const rd = { class: "pim-stack pim-plugins" }, ud = {
                     ])
                   ]),
                   _: 2
-                }, 1032, ["severity"])) : le?.kind === "uninstalled" ? (e(), R(a(Ve), {
+                }, 1032, ["severity"])) : ae?.kind === "uninstalled" ? (e(), R(a(Ve), {
                   key: 3,
                   severity: "warn"
                 }, {
@@ -3867,12 +3867,12 @@ const rd = { class: "pim-stack pim-plugins" }, ud = {
                   disabled: !C.value,
                   schema: q.config_schema,
                   "model-value": l.pluginConfigs[L.plugin] ?? L.config ?? {},
-                  problem: le?.kind === "config" && !Object.hasOwn(l.pluginConfigs, L.plugin) ? le.error : void 0,
-                  "plugin-id": le?.kind === "config" ? L.plugin : void 0,
+                  problem: ae?.kind === "config" && !Object.hasOwn(l.pluginConfigs, L.plugin) ? ae.error : void 0,
+                  "plugin-id": ae?.kind === "config" ? L.plugin : void 0,
                   refusal: Ge,
                   onValidity: (ee, te) => E(L.plugin, ee, te),
                   "onUpdate:modelValue": (ee) => ke(L.plugin, ee)
-                }, null, 8, ["disabled", "schema", "model-value", "problem", "plugin-id", "refusal", "onValidity", "onUpdate:modelValue"])) : !le || le.kind === "pending" ? (e(), s("p", Ud, h(fe ? "This plugin has no settings for this catalog." : "Turn the plugin on to use it in this catalog."), 1)) : u("", !0),
+                }, null, 8, ["disabled", "schema", "model-value", "problem", "plugin-id", "refusal", "onValidity", "onUpdate:modelValue"])) : !ae || ae.kind === "pending" ? (e(), s("p", Ud, h(fe ? "This plugin has no settings for this catalog." : "Turn the plugin on to use it in this catalog."), 1)) : u("", !0),
                 $(Fe, {
                   class: "small pim-ia-disclosure pim-error-code",
                   label: "Technical details"
@@ -3889,27 +3889,27 @@ const rd = { class: "pim-stack pim-plugins" }, ud = {
                         b[9] || (b[9] = t("dt", null, "Interface version", -1)),
                         t("dd", null, h(L.interface_version ?? q.interface_version), 1)
                       ])) : u("", !0),
-                      le?.error?.message ? (e(), s("div", Pd, [
+                      ae?.error?.message ? (e(), s("div", Pd, [
                         b[10] || (b[10] = t("dt", null, "Error", -1)),
-                        t("dd", null, h(le.error.message), 1)
+                        t("dd", null, h(ae.error.message), 1)
                       ])) : u("", !0),
-                      le?.error?.code ? (e(), s("div", Td, [
+                      ae?.error?.code ? (e(), s("div", Td, [
                         b[11] || (b[11] = t("dt", null, "Error code", -1)),
                         t("dd", null, [
-                          t("code", null, h(le.error.code), 1)
+                          t("code", null, h(ae.error.code), 1)
                         ])
                       ])) : u("", !0),
-                      le?.error?.projection ? (e(), s("div", Id, [
+                      ae?.error?.projection ? (e(), s("div", Id, [
                         b[12] || (b[12] = t("dt", null, "Background update", -1)),
                         t("dd", null, [
-                          t("code", null, h(le.error.projection), 1)
+                          t("code", null, h(ae.error.projection), 1)
                         ])
                       ])) : u("", !0),
-                      le?.projection && (le.kind === "paused" || le.kind === "degraded" || le.kind === "catchingUp") ? (e(), s("div", qd, [
+                      ae?.projection && (ae.kind === "paused" || ae.kind === "degraded" || ae.kind === "catchingUp") ? (e(), s("div", qd, [
                         b[13] || (b[13] = t("dt", null, "Background update", -1)),
                         t("dd", null, [
-                          t("code", null, h(le.projection[0]), 1),
-                          le.projection[1].error ? (e(), s("span", Dd, " · " + h(le.projection[1].error), 1)) : u("", !0)
+                          t("code", null, h(ae.projection[0]), 1),
+                          ae.projection[1].error ? (e(), s("span", Dd, " · " + h(ae.projection[1].error), 1)) : u("", !0)
                         ])
                       ])) : u("", !0),
                       L.installed ? (e(), s("div", Nd, [...b[14] || (b[14] = [
@@ -3945,7 +3945,7 @@ const rd = { class: "pim-stack pim-plugins" }, ud = {
               ]),
               key: "0"
             } : void 0,
-            C.value && L.installed && (!le || le.kind === "pending") ? {
+            C.value && L.installed && (!ae || ae.kind === "pending") ? {
               name: "actions",
               fn: V(() => [
                 $(a(dt), {
@@ -4513,8 +4513,8 @@ const fl = {
       g && ve(g.section, g.label);
     }
     function ne(x, g, U = "") {
-      const ae = k.value !== g;
-      c.value = x, k.value = g, v.value = U ? d[g] + "/" + U : "", ae && (C.value = "", y.value && (y.value.scrollTop = 0));
+      const le = k.value !== g;
+      c.value = x, k.value = g, v.value = U ? d[g] + "/" + U : "", le && (C.value = "", y.value && (y.value.scrollTop = 0));
     }
     function Ce(x, g, U = "") {
       ne(x, g, U), i.route !== void 0 && n("navigate", [d[g], ...U ? [encodeURIComponent(U)] : []].join("/"));
@@ -4524,19 +4524,19 @@ const fl = {
     }
     function ke(x, g, U) {
       if (i.route === void 0 || d[k.value] !== x || !U && v.value !== x + "/" + g) return;
-      const ae = w.value;
-      (x === "families" ? ae?.families[g] : x === "fields" ? ae?.declaration.aspects?.some((re) => re.attributes?.some((be) => re.namespace + "." + be.id === g)) : x === "dimensions" ? ae?.dimensions.some((re) => re.name === g) : x === "vocabularies" ? ae?.vocabularies[g] : x === "channels" ? ae?.channels[g] : x === "sources" ? ae?.sources[g] : x === "plugins" && (q.value?.plugins.some((re) => re.plugin === g) || q.value?.scopes.some((re) => "scope:" + re.id === g))) && Ce(c.value, k.value, U ? g : "");
+      const le = w.value;
+      (x === "families" ? le?.families[g] : x === "fields" ? le?.declaration.aspects?.some((re) => re.attributes?.some((be) => re.namespace + "." + be.id === g)) : x === "dimensions" ? le?.dimensions.some((re) => re.name === g) : x === "vocabularies" ? le?.vocabularies[g] : x === "channels" ? le?.channels[g] : x === "sources" ? le?.sources[g] : x === "plugins" && (q.value?.plugins.some((re) => re.plugin === g) || q.value?.scopes.some((re) => "scope:" + re.id === g))) && Ce(c.value, k.value, U ? g : "");
     }
     il(It, { selected: v, choose: ke }), ge(() => i.route, (x) => {
       if (x === void 0) return;
-      const [g, U] = x.split("/"), ae = A.find((re) => d[re.label] === g);
-      ae?.label !== G.value && (E.value = void 0);
+      const [g, U] = x.split("/"), le = A.find((re) => d[re.label] === g);
+      le?.label !== G.value && (E.value = void 0);
       let de = "";
       try {
         U && (de = decodeURIComponent(U));
       } catch {
       }
-      ae?.label === "Fields" && de && v.value !== "fields/" + de && (B.value = ""), ne(ae?.section ?? "General", ae?.label ?? "Overview", de);
+      le?.label === "Fields" && de && v.value !== "fields/" + de && (B.value = ""), ne(le?.section ?? "General", le?.label ?? "Overview", de);
     }, { immediate: !0 });
     function ie(x) {
       J.value = x, M.value = !0;
@@ -4549,7 +4549,7 @@ const fl = {
     }
     function f(x) {
       E.value = { from: "Channels", id: x };
-      const g = Lt.value.find((ae) => ae.id === x)?.families, U = pt.value.filter((ae) => !g?.length || g.includes(ae.code));
+      const g = Lt.value.find((le) => le.id === x)?.families, U = pt.value.filter((le) => !g?.length || g.includes(le.code));
       P("Products", "Families", U.length === 1 ? U[0].code : void 0);
     }
     function _(x) {
@@ -4563,7 +4563,7 @@ const fl = {
     function b(x, g, U = g + "s") {
       return x + " " + (x === 1 ? g : U);
     }
-    const w = H(null), q = H(null), L = H({}), le = H({}), fe = H({}), Se = H(), Me = H(), Te = H(!1), Ge = H(0), N = z(() => Object.fromEntries(Object.entries(fe.value).filter(([x]) => L.value.plugins?.some((g) => g.use === x) && !w.value?.plugins.some((g) => g.plugin === x && g.active)))), T = H(), D = H(!1), O = H(null), ee = H(!1), te = z(() => w.value?.access.admin === !0), ue = H(null), we = H(!1), Ye = H(!1), Dt = H(null), ut = Oe(), gl = {
+    const w = H(null), q = H(null), L = H({}), ae = H({}), fe = H({}), Se = H(), Me = H(), Te = H(!1), Ge = H(0), N = z(() => Object.fromEntries(Object.entries(fe.value).filter(([x]) => L.value.plugins?.some((g) => g.use === x) && !w.value?.plugins.some((g) => g.plugin === x && g.active)))), T = H(), D = H(!1), O = H(null), ee = H(!1), te = z(() => w.value?.access.admin === !0), ue = H(null), we = H(!1), Ye = H(!1), Dt = H(null), ut = Oe(), gl = {
       unchanged: "No changes",
       initial: "First schema",
       cosmetic: "Presentation only",
@@ -4595,18 +4595,18 @@ const fl = {
       width: "Change the width on product forms"
     }, Ze = H(null), De = H(!0), Ie = Je(), Nt = z(() => we.value && Ue.value && (!$t.value.length || Ye.value) && !D.value && De.value && !!ue.value && ue.value.class !== "refused" && !!Ze.value?.matches(Le.value, w.value?.schema_generation ?? -1, fe.value)), Ft = z(() => ue.value ? [...ue.value.refused, ...ue.value.changes.filter((x) => x.class !== "refused")] : []), it = Je(), kt = H(!1);
     let _t = 0;
-    ge([L, le, fe], () => {
+    ge([L, ae, fe], () => {
       _t++, C.value = "", Ae();
     }, { deep: !0, flush: "sync" });
     async function Qe(x = !1, g = !1) {
       if (Ue.value && !x) return;
-      const U = it.begin(), ae = _t, de = i.catalogId, re = g ? Object.entries(fe.value).filter(([be]) => w.value?.plugins.some((Re) => Re.plugin === be && Re.active)) : [];
+      const U = it.begin(), le = _t, de = i.catalogId, re = g ? Object.entries(fe.value).filter(([be]) => w.value?.plugins.some((Re) => Re.plugin === be && Re.active)) : [];
       kt.value = !0, T.value = void 0, Se.value = void 0;
       try {
         const [be, Re] = await Promise.all([ye.schema(de), ye.schemaOptions(de)]);
-        if (!it.current(U) || ae !== _t || de !== i.catalogId) return !1;
+        if (!it.current(U) || le !== _t || de !== i.catalogId) return !1;
         const Ne = C.value;
-        return w.value = be, q.value = Re, L.value = et(be.declaration), le.value = {}, fe.value = Object.fromEntries(re.filter(([Pl]) => be.plugins.some((Yt) => Yt.plugin === Pl && Yt.active))), Ae(), De.value = !0, D.value = !1, C.value = Ne, !0;
+        return w.value = be, q.value = Re, L.value = et(be.declaration), ae.value = {}, fe.value = Object.fromEntries(re.filter(([Pl]) => be.plugins.some((Yt) => Yt.plugin === Pl && Yt.active))), Ae(), De.value = !0, D.value = !1, C.value = Ne, !0;
       } catch (be) {
         return it.current(U) && (T.value = He(be, "Could not load settings.")), !1;
       } finally {
@@ -4643,7 +4643,7 @@ const fl = {
     ge(() => i.catalogId, () => {
       Ie.begin(), ee.value = !1, D.value = !1, w.value = null, q.value = null, xt(), Qe();
     });
-    const wl = z(() => Object.values(Zt(L.value, le.value)).reduce((x, g) => x + (g?.length ?? 0), 0)), zt = z(() => !!w.value && (JSON.stringify(L.value) !== JSON.stringify(w.value.declaration) || wl.value > 0 || Object.keys(N.value).length > 0)), Ue = z(() => Te.value || zt.value || Object.keys(fe.value).length > 0);
+    const wl = z(() => Object.values(Zt(L.value, ae.value)).reduce((x, g) => x + (g?.length ?? 0), 0)), zt = z(() => !!w.value && (JSON.stringify(L.value) !== JSON.stringify(w.value.declaration) || wl.value > 0 || Object.keys(N.value).length > 0)), Ue = z(() => Te.value || zt.value || Object.keys(fe.value).length > 0);
     ge(Ue, (x) => n("dirty-changed", x), { immediate: !0 });
     const pt = z(() => L.value.families?.filter((x) => x.code !== "generic") ?? []), Bt = z(() => L.value.aspects ?? []), Mt = z(() => Bt.value.reduce((x, g) => x + (g.attributes?.length ?? 0), 0)), $l = z(() => {
       const x = new Set(L.value.plugins?.map((g) => g.use));
@@ -4694,10 +4694,10 @@ const fl = {
       Access: o.Access.question,
       Plugins: o.Plugins.question
     }, Le = z(() => {
-      const x = et(L.value), g = Zt(x, le.value);
-      for (const [U, ae] of Object.entries(g)) {
+      const x = et(L.value), g = Zt(x, ae.value);
+      for (const [U, le] of Object.entries(g)) {
         const de = x.remove ??= {};
-        de[U] = [.../* @__PURE__ */ new Set([...de[U] ?? [], ...ae])];
+        de[U] = [.../* @__PURE__ */ new Set([...de[U] ?? [], ...le])];
       }
       return x;
     });
@@ -4707,8 +4707,8 @@ const fl = {
       if (g === "scope" && U) return ce(q.value?.scopes.find((re) => re.id === U)?.title, "Product filter set");
       if (U) return ce(W(U), W(g)) + (g === "aspect" ? " field group" : "");
       if (x.startsWith("kickside.")) return "Catalog setting";
-      const [ae, de] = x.split(".", 2);
-      return de ? `${ce(W(de), "Field")} (${ce(W(ae), "Field group")})` : ce(W(x), "Catalog setting");
+      const [le, de] = x.split(".", 2);
+      return de ? `${ce(W(de), "Field")} (${ce(W(le), "Field group")})` : ce(W(x), "Catalog setting");
     }
     function Sl(x) {
       return x.startsWith("renamed from ") ? "Rename from " + W(x.slice(13)) : x.startsWith("config.") ? "Change " + W(x.slice(7)) : x.endsWith(" owning level") ? "Move a field to another variant level" : bl[x] ?? W(x);
@@ -4724,12 +4724,12 @@ const fl = {
       const x = w.value?.declaration;
       return x ? [
         ...(L.value.channels ?? []).flatMap((g) => {
-          const U = x.channels?.find((ae) => ae.id === g.id);
+          const U = x.channels?.find((le) => le.id === g.id);
           return JSON.stringify(g) === JSON.stringify(U) ? [] : [{ subject: W(g.id), effect: U ? "Change which products can be released here and what they need first" : "Add a release destination" }];
         }),
         ...(Le.value.remove?.channels ?? []).map((g) => ({ subject: W(g), effect: "Remove this release destination" })),
         ...(L.value.sources ?? []).flatMap((g) => {
-          const U = x.sources?.find((ae) => ae.id === g.id);
+          const U = x.sources?.find((le) => le.id === g.id);
           return JSON.stringify(g) === JSON.stringify(U) ? [] : [{ subject: W(g.id), effect: U ? "Update how this source can send product data" : "Let this source send product updates" }];
         }),
         ...(Le.value.remove?.sources ?? []).map((g) => ({ subject: W(g), effect: "Stop accepting updates from this source" }))
@@ -4737,23 +4737,23 @@ const fl = {
     }), Jt = z(() => {
       const x = Ze.value;
       if (!x) return [];
-      const g = x.declaration.plugins?.filter((ae) => !w.value?.plugins.some((de) => de.plugin === ae.use && de.active)) ?? [];
-      return [.../* @__PURE__ */ new Set([...g.map((ae) => ae.use), ...Object.keys(x.activeConfigs)])].flatMap((ae) => {
-        const de = q.value?.plugins.find((Re) => Re.plugin === ae);
+      const g = x.declaration.plugins?.filter((le) => !w.value?.plugins.some((de) => de.plugin === le.use && de.active)) ?? [];
+      return [.../* @__PURE__ */ new Set([...g.map((le) => le.use), ...Object.keys(x.activeConfigs)])].flatMap((le) => {
+        const de = q.value?.plugins.find((Re) => Re.plugin === le);
         if (!de || !Object.keys(de.config_schema.properties ?? {}).length) return [];
-        const re = x.pluginConfigs[ae] ?? {}, be = Object.entries(re).map(([Re, Ne]) => bt(de.config_schema, Re) + " · " + rt(Ne));
-        if (ae in x.activeConfigs) {
-          const Re = w.value?.plugins.find((Ne) => Ne.plugin === ae)?.config ?? {};
+        const re = x.pluginConfigs[le] ?? {}, be = Object.entries(re).map(([Re, Ne]) => bt(de.config_schema, Re) + " · " + rt(Ne));
+        if (le in x.activeConfigs) {
+          const Re = w.value?.plugins.find((Ne) => Ne.plugin === le)?.config ?? {};
           for (const Ne of Object.keys(Re))
             Ne in re || be.push(bt(de.config_schema, Ne) + " · Uses default");
         }
-        return [{ id: ae, title: ce(de.title, "Plugin"), fields: be.length ? be : ["Uses defaults"] }];
+        return [{ id: le, title: ce(de.title, "Plugin"), fields: be.length ? be : ["Uses defaults"] }];
       });
     });
     function Ct(x, g) {
-      const U = He(x, g), ae = U.pluginConfig, de = q.value?.plugins.find((re) => re.installed && re.plugin === ae?.plugin);
-      if (ae && de && L.value.plugins?.some((re) => re.use === ae.plugin)) {
-        Se.value = ae, ve("Plugins");
+      const U = He(x, g), le = U.pluginConfig, de = q.value?.plugins.find((re) => re.installed && re.plugin === le?.plugin);
+      if (le && de && L.value.plugins?.some((re) => re.use === le.plugin)) {
+        Se.value = le, ve("Plugins");
         return;
       }
       T.value = U, U.code === Dl && (D.value = !0, Ae());
@@ -4779,7 +4779,7 @@ const fl = {
         ...pa(Le.value, w.value.schema_generation, fe.value),
         schemaChanges: zt.value,
         initialConfigs: et(N.value),
-        activeConfigs: et(Object.fromEntries(Object.entries(fe.value).filter(([U]) => w.value?.plugins.some((ae) => ae.plugin === U && ae.active) && !Le.value.remove?.plugins?.includes(U))))
+        activeConfigs: et(Object.fromEntries(Object.entries(fe.value).filter(([U]) => w.value?.plugins.some((le) => le.plugin === U && le.active) && !Le.value.remove?.plugins?.includes(U))))
       };
       ee.value = !0, T.value = void 0;
       try {
@@ -4795,28 +4795,28 @@ const fl = {
     }
     async function Al() {
       if (!w.value || !Ue.value || !Nt.value || !Ze.value) return;
-      const x = i.catalogId, g = Ie.begin(), U = Ze.value, ae = () => x === i.catalogId && Ie.current(g);
+      const x = i.catalogId, g = Ie.begin(), U = Ze.value, le = () => x === i.catalogId && Ie.current(g);
       ee.value = !0, T.value = void 0, C.value = "";
       let de = !1;
       try {
         if (U.schemaChanges) {
           const re = await ye.applySchema(x, U.declaration, U.generation, U.initialConfigs);
-          if (!ae()) return;
+          if (!le()) return;
           const be = await Qe(!0, !0);
-          if (!ae() || (n("applied", re.generation), !be)) return;
+          if (!le() || (n("applied", re.generation), !be)) return;
         }
         try {
           for (const [re, be] of Object.entries(U.activeConfigs)) {
-            if (await ye.configurePlugin(x, re, be), !ae()) return;
+            if (await ye.configurePlugin(x, re, be), !le()) return;
             de = !0, delete fe.value[re];
           }
         } finally {
-          de && ae() && await ct(!0);
+          de && le() && await ct(!0);
         }
-        if (!ae() || T.value) return;
+        if (!le() || T.value) return;
         Se.value = void 0, C.value = "Catalog changes applied.";
       } catch (re) {
-        if (!ae()) return;
+        if (!le()) return;
         Ae(), Ct(re, "Could not apply the change."), await qe(), O.value?.$el.focus();
       } finally {
         Ie.current(g) && (ee.value = !1);
@@ -4837,11 +4837,11 @@ const fl = {
       M.value = !1, De.value = !0;
     }
     function xt() {
-      E.value = void 0, fe.value = {}, Te.value = !1, Ge.value++, Se.value = void 0, De.value = !0, w.value && (L.value = et(w.value.declaration)), le.value = {}, Ae(), C.value = "";
+      E.value = void 0, fe.value = {}, Te.value = !1, Ge.value++, Se.value = void 0, De.value = !0, w.value && (L.value = et(w.value.declaration)), ae.value = {}, Ae(), C.value = "";
     }
     function Xe(x, g) {
-      const U = le.value[x] ?? [];
-      U.includes(g) || (le.value = { ...le.value, [x]: [...U, g] });
+      const U = ae.value[x] ?? [];
+      U.includes(g) || (ae.value = { ...ae.value, [x]: [...U, g] });
     }
     return (x, g) => (e(), s("section", {
       class: je(["pim-builder", { embedded: l.embedded }])
@@ -5007,7 +5007,7 @@ const fl = {
                             type: "button",
                             text: "",
                             class: "pim-overview-action",
-                            onClick: (ae) => ve(U.section)
+                            onClick: (le) => ve(U.section)
                           }, {
                             default: V(() => [
                               X(h(U.section === "Products" ? Cl.value ? "Set up products" : "View families" : "View " + U.section.toLowerCase()) + " ", 1),
@@ -5023,7 +5023,7 @@ const fl = {
                             type: "button",
                             text: "",
                             class: "pim-overview-action",
-                            onClick: g[1] || (g[1] = (ae) => ve("Channels", "Sources"))
+                            onClick: g[1] || (g[1] = (le) => ve("Channels", "Sources"))
                           }, {
                             default: V(() => [
                               g[19] || (g[19] = X(" Manage sources ", -1)),
@@ -5258,7 +5258,7 @@ const fl = {
                       })) : u("", !0)
                     ]),
                     Ft.value.length || Ht.value.length ? (e(), s("ul", Er, [
-                      (e(!0), s(Z, null, se(Ft.value, (U, ae) => (e(), s("li", { key: ae }, [
+                      (e(!0), s(Z, null, se(Ft.value, (U, le) => (e(), s("li", { key: le }, [
                         U.class === "refused" ? (e(), R(a(_e), {
                           key: 0,
                           class: "kx-tag-sm small",
@@ -5285,7 +5285,7 @@ const fl = {
                       }, [
                         t("strong", null, h(U.title), 1),
                         t("div", null, [
-                          (e(!0), s(Z, null, se(U.fields, (ae, de) => (e(), s("p", { key: de }, h(ae), 1))), 128))
+                          (e(!0), s(Z, null, se(U.fields, (le, de) => (e(), s("p", { key: de }, h(le), 1))), 128))
                         ])
                       ]))), 128))
                     ])) : u("", !0),

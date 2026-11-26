@@ -62,7 +62,7 @@ export interface PluginIssue {
   code?: string; message: string; field?: string; projection?: string; start_seq?: number; max_pruned_seq?: number
 }
 export interface PluginProjection {
-  cursor_id?: string; last_seq: number; parked: boolean; bootstrapping: boolean; status?: string; error?: string
+  last_seq: number; parked: boolean; bootstrapping: boolean; status?: string; error?: string
 }
 export interface PluginReferences {
   fields: string[]; scopes: string[]; shell_bindings: string[]; checks?: string[]; plugins?: string[]

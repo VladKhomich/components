@@ -9,10 +9,10 @@ const termPages = new Map<string, Promise<ListTermsResult>>()
 
 type ProjectionResume = { success: true; status: string } | AdminFailure
 
-function resumePluginProjection(id: string, cursorId: string): Promise<{ status: string }> {
+function resumePluginProjection(id: string, plugin: string, kind: string): Promise<{ status: string }> {
   return request<{ status: string }>(async () => {
     const { data }: { data: ProjectionResume } = await api.put(
-      `/api/v1/threads/${encodeURIComponent(id)}/projections/resume`, { cursor_id: cursorId },
+      `/api/v1/threads/${encodeURIComponent(id)}/projections/resume`, { kind, projection_key: `kickside.pim.plugin:${plugin}`, cursor_key: 'default' },
     )
     if (data?.success !== true) return { data }
     return { data: typeof data.status === 'string' ? { success: true, data } : undefined }
