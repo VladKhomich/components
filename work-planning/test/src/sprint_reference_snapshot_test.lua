@@ -33,5 +33,17 @@ return { run = test.run_cases(function()
             test.is_nil(result)
             test.eq(assert(err):details().code, "planning_snapshot_stale")
         end)
+
+        test.it("refuses capacity replacement when its admitted sprint stamp is stale", function()
+            local admin, board, sprint = subject()
+            local result, err = funcs.new():with_actor(admin.actor):with_scope(admin.scope)
+                :with_context({ planning_edit_after = "get", sprint_reference_edit_sprint = sprint })
+                :call("kickside.work.planning.api:handle_set_capacity", {
+                    board_id = board.id, sprint_id = sprint, expected_version = 0, unit = "points",
+                    rows = { { person = "alice", amount = 8 } },
+                })
+            test.is_nil(result)
+            test.eq(assert(err):details().code, "planning_snapshot_stale")
+        end)
     end)
 end) }

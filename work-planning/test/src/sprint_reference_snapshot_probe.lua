@@ -31,11 +31,12 @@ end
 -- Interleave precisely after Planning reads the schema and before it reads the item.
 function M.call(method: string, input: work.Row): (unknown, error?)
     local result, err = client.call(method, input)
-    if not result or err or method ~= "get_schema" then return result, err end
+    if not result or err then return result, err end
     local board_id = input.board_id :: string
-    local through = ctx.get("sprint_reference_rebuild_through")
+    local through = method == "get_schema" and ctx.get("sprint_reference_rebuild_through")
     if type(through) == "string" then rebuild(board_id, through) end
-    local sprint = ctx.get("sprint_reference_edit_sprint")
+    local edit_after = ctx.get("planning_edit_after") or "get_schema"
+    local sprint = method == edit_after and ctx.get("sprint_reference_edit_sprint")
     if type(sprint) == "string" then
         local written, write_err = client.call("apply", { board_id = board_id, key = "interleaved-date", mode = "atomic",
             ops = { { op = "set", item = sprint, values = { planning_end = "2026-11-05" } } } })
