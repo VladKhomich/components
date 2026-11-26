@@ -36,6 +36,16 @@ end
 
 local function define()
     test.describe("plugin descriptions", function()
+        test.it("rejects a type id outside the plugin namespace", function()
+            local described, err = plugin_shape.describe("app:foreign_type_probe", {
+                interface_version = 1, title = "Foreign type probe", attachment = "app:attachment",
+                manifest = "app:foreign_type_probe_manifest",
+                types = { { id = "foreign:color", title = "Color", form = "text" } },
+            })
+            test.is_nil(described)
+            test.eq(assert(err):details().code, "plugin_seam_foreign")
+        end)
+
         test.it("loads interface version one", function()
             test.eq(assert(plugins.load("app:probe_bare_plugin")).interface_version, 1)
             test.eq(assert(plugins.load("app:probe_version_one_plugin")).interface_version, 1)

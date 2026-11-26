@@ -6,6 +6,14 @@ local checks = require("checks")
 
 local function define()
     test.describe("seams", function()
+        test.it("lists all built-in types without plugin descriptions", function()
+            local options = assert(seams.find({}))
+            test.eq(#options, 15)
+            for _, entry in ipairs(options) do
+                test.is_true(entry.id:find("^kickside%.pim%.types:") ~= nil, entry.id)
+            end
+        end)
+
         test.it("reads a declared type", function()
             local t = assert((seams.load("app:probe_text_type")))
             test.eq(t.type, "kickside.pim.type")

@@ -18,6 +18,9 @@ local POLICY = "app.discovery:admission"
 local CUSTODY = "app.discovery:custody"
 local DESCRIBE = "app.discovery:describe"
 local VALIDATE = "app.discovery:validate_config"
+local PEER = "app.discovery:peer"
+local CHECK = "app.discovery:check"
+local RUN = "app.discovery:run"
 local SOURCE = [[
 return {
     describe = function()
@@ -25,6 +28,8 @@ return {
             interface_version = 1, title = "Runtime shelf",
             attachment = "app:plugin_attachment", manifest = "app.discovery:manifest",
             config_schema = { type = "object", properties = { bin = { type = "string" } }, additionalProperties = false },
+            types = { { id = "app.discovery:bin", title = "Bin", form = "text" } },
+            checks = { { id = "app.discovery:check", title = "Check bin", revision = 1 } },
         }
     end,
     validate_config = function(request)
@@ -57,11 +62,13 @@ local function install(manifest: string?)
     assert(changes:apply())
 end
 
-local function admit()
+local function admit(additional: string?)
     local changes = assert(registry.snapshot()):changes()
+    local resources = { PLUGIN }
+    if additional then resources[#resources + 1] = additional end
     changes:create({ id = POLICY, kind = "security.policy", meta = { private = true },
         data = { groups = { "kickside.pim.security:plugins" },
-            policy = { resources = { PLUGIN }, actions = { "contract.open" }, effect = "allow" } } })
+            policy = { resources = resources, actions = { "contract.open" }, effect = "allow" } } })
     assert(changes:apply())
 end
 
@@ -104,11 +111,57 @@ local function define()
             local changes = snapshot:changes()
             local installed = registry.get(PLUGIN)
             if installed then
-                for _, id in ipairs({ POLICY, CUSTODY, PLUGIN, MANIFEST, DESCRIBE, VALIDATE, LIFECYCLE }) do
+                for _, id in ipairs({ POLICY, CUSTODY, PEER, CHECK, RUN, PLUGIN, MANIFEST, DESCRIBE, VALIDATE, LIFECYCLE }) do
                     if registry.get(id) then changes:delete(id) end
                 end
                 assert(changes:apply())
             end
+        end)
+
+        test.it("refuses two admitted descriptions claiming the same type", function()
+            install()
+            local changes = assert(registry.snapshot()):changes()
+            changes:create({ id = PEER, kind = "contract.binding", meta = {},
+                data = { contracts = { { contract = CONTRACT,
+                    methods = { describe = DESCRIBE, validate_config = VALIDATE, attached = LIFECYCLE, detached = LIFECYCLE } } } } })
+            assert(changes:apply())
+            admit(PEER)
+            local h = scoped.catalog(scoped.member(), true)
+            local value, err = h.call("plan_schema", { declaration = {
+                plugins = { { use = PLUGIN } },
+                aspects = { { namespace = "labels", attributes = { { code = "bin", type = "app.discovery:bin" } } } },
+            } })
+            test.is_nil(value)
+            test.eq(assert(err):details().code, "plugin_seam_conflict")
+        end)
+
+        test.it("fails a write closed after a check plugin loses admission", function()
+            install()
+            local changes = assert(registry.snapshot()):changes()
+            changes:create({ id = RUN, kind = "function.lua", meta = {},
+                data = { source = "return { run = function() return { findings = {} } end }", method = "run" } })
+            changes:create({ id = CHECK, kind = "contract.binding", meta = {},
+                data = { contracts = { { contract = "kickside.pim:family_check", methods = { run = RUN } } } } })
+            assert(changes:apply())
+            admit(CHECK)
+            local h = scoped.catalog(scoped.member(), true)
+            local _, apply_err = h.call("apply_schema", { declaration = {
+                plugins = { { use = PLUGIN } },
+                aspects = { { namespace = "labels", attributes = { { code = "bin", type = "kickside.pim.types:text" } } } },
+                families = { { code = "stock", aspects = { "labels" }, checks = {
+                    { check = CHECK, reads = { "labels.bin" }, enforce = "write" },
+                } } },
+            } })
+            test.is_nil(apply_err, tostring(apply_err))
+            local function write(sku: string): types.Outcome
+                local result = assert(h.call("apply", { items = { { product = { sku = sku }, create = { family = "stock" } } } })) :: types.ApplyResult
+                return result.outcomes[1]
+            end
+            test.eq(write("admitted").outcome, "created")
+            remove({ POLICY })
+            local refused = write("revoked")
+            test.eq(refused.outcome, "invalid")
+            test.eq(assert(refused.findings)[1].code, "check_unavailable")
         end)
 
         test.it("reads an admitted plugin's description through schema options", function()
