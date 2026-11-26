@@ -67,18 +67,27 @@ export interface PluginProjection {
 export interface PluginReferences {
   fields: string[]; scopes: string[]; shell_bindings: string[]; checks?: string[]; plugins?: string[]
 }
+export interface Placement {
+  slot: 'panel' | 'editor' | 'link' | 'column' | 'action'; tag: string; title: string
+  access: 'read' | 'write' | 'admin'; order?: number; target?: string; type_ref?: string; kind?: string; aspects?: string[]
+}
 export interface PluginView {
   plugin: string; interface_version?: number; title?: string; description?: string; icon?: string; category?: string; installed: boolean; active: boolean
   attachment_id?: string; config?: Record<string, unknown>; requires: string[]; tools: string[]
   lifecycle: { state: 'pending' | 'ready' | 'failed'; error?: PluginIssue & { kind: string } }
-  projections: Record<string, PluginProjection>
+  projections: Record<string, PluginProjection>; placements: Placement[]
   problem?: PluginIssue
   references?: PluginReferences
 }
 export interface PluginOption extends PluginView { config_schema: Record<string, unknown> }
-export interface LinkKindOption { kind: string; binding: string; title?: string }
+export interface LinkKindOption { kind: string; binding: string; title: string }
+export interface UIApp { id: string; title: string; icon: string; page?: string; component?: string }
+export interface Pack { id: string; title: string; ui_app: string }
 export interface CheckOption { id: string; title: string; plugin: string }
-export interface SchemaOptions { types: TypeOption[]; checks: CheckOption[]; scopes: ScopeOption[]; plugins: PluginOption[]; link_kinds: LinkKindOption[] }
+export interface SchemaOptions {
+  types: TypeOption[]; checks: CheckOption[]; scopes: ScopeOption[]; plugins: PluginOption[]; link_kinds: LinkKindOption[]
+  ui_apps: UIApp[]; packs: Pack[]
+}
 export interface SchemaChange { code: string; class: string; what: string }
 export interface SchemaPlan { generation: number; class: string; changes: SchemaChange[]; refused: SchemaChange[]; migration?: string }
 

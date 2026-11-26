@@ -17,7 +17,7 @@ const issue = (code, message, details = {}) => ({ kind: 'INVALID', code, message
 const cursor = overrides => ({ last_seq: 81, parked: false, bootstrapping: false, ...overrides })
 const ready = {
   plugin: manifest, installed: true, active: true, title: 'Supplier compliance',
-  config_schema: configSchema, config: { issuer: 'Northstar' }, requires: [], tools: [],
+  config_schema: configSchema, config: { issuer: 'Northstar' }, requires: [], tools: [], placements: [],
   lifecycle: { state: 'ready' }, projections: {},
 }
 const missingRefs = {
@@ -346,7 +346,7 @@ try {
         }
         if (path === '/schema/options') return reply({
           plugins: [state.plugin], scopes: test.name === 'uninstalled' ? [{ id: missingRefs.scopes[0], title: 'Region', access: 'read', filters: {} }] : [],
-          types: [], link_kinds: [],
+          types: [], link_kinds: [], ui_apps: [], packs: [],
         })
         if (path === '/plugins/configure') {
           const body = route.request().postDataJSON()

@@ -12,7 +12,7 @@ vi.mock('../api', () => ({ pim: { schema: vi.fn(), schemaOptions: vi.fn(), listC
 beforeEach(() => {
   events.clear()
   vi.clearAllMocks()
-  vi.mocked(pim.schemaOptions).mockResolvedValue({ types: [], scopes: [], plugins: [], checks: [], link_kinds: [] })
+  vi.mocked(pim.schemaOptions).mockResolvedValue({ types: [], scopes: [], plugins: [], checks: [], link_kinds: [], ui_apps: [], packs: [] })
   vi.mocked(pim.schema).mockResolvedValue(createSchema())
   vi.mocked(pim.catalogSummary).mockResolvedValue({ catalog_id: 'cat', title: '', access: { read: true, write: true, admin: true } })
   vi.mocked(pim.listCatalogs).mockResolvedValue({ catalogs: [] })

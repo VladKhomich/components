@@ -9,7 +9,7 @@ import BuilderChannels from './BuilderChannels.vue'
 import BuilderVocabularies from './BuilderVocabularies.vue'
 import BuilderPlugins from './BuilderPlugins.vue'
 import { pluginFixture, createSchema } from '../../test/fixtures'
-const options = { types: [], scopes: [], plugins: [], checks: [], link_kinds: [] }
+const options = { types: [], scopes: [], plugins: [], checks: [], link_kinds: [], ui_apps: [], packs: [] }
 const draft = () => ({
   aspects: [{ namespace: 'core', attributes: [{ code: 'name', type: 'kickside.pim.types:text' }, { code: 'title', type: 'kickside.pim.types:text' }] }],
   dimensions: [{ name: 'locale', members: ['en', 'fr'] }], vocabularies: [{ code: 'colors' }],

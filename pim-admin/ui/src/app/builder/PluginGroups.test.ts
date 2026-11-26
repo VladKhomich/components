@@ -4,7 +4,7 @@ import { mount } from '@vue/test-utils'
 import BuilderPlugins from './BuilderPlugins.vue'
 import { createSchema, pluginFixture } from '../../test/fixtures'
 
-const options = { types: [], scopes: [], plugins: [], checks: [], link_kinds: [] }
+const options = { types: [], scopes: [], plugins: [], checks: [], link_kinds: [], ui_apps: [], packs: [] }
 
 it('groups plugins by purpose with enabled plugins first and states what each needs', () => {
   const schema = createSchema()

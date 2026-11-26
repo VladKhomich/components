@@ -16,11 +16,11 @@ export function definitionFixtures() {
       channels: names.map(id => ({ id })), sources: names.map(id => ({ id })),
     },
     options: {
-      types: [{ id: 'text', title: 'Text', form: 'text', indexes: ['none'] }], checks: [], link_kinds: [],
+      types: [{ id: 'text', title: 'Text', form: 'text', indexes: ['none'] }], checks: [], link_kinds: [], ui_apps: [], packs: [],
       plugins: names.map(id => ({ ...pluginFixture(id), title: id })),
       scopes: names.map(id => ({ id, title: id, filters: {}, access: 'read' })),
     },
   }
 }
 
-export function pluginFixture(plugin: string) { return { plugin, installed: true, active: false, requires: [], tools: [], lifecycle: { state: 'ready' as const }, projections: {}, config_schema: {} } }
+export function pluginFixture(plugin: string) { return { plugin, installed: true, active: false, requires: [], tools: [], placements: [], lifecycle: { state: 'ready' as const }, projections: {}, config_schema: {} } }

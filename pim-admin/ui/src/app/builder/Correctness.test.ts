@@ -17,7 +17,7 @@ vi.mock('../../api', () => ({ pim: { termsPage: vi.fn(), apply: vi.fn(), invalid
 const options = { types: [
   { id: 'kickside.pim.types:text', title: 'Text', form: 'text', indexes: ['none'] },
   { id: 'kickside.pim.types:integer', title: 'Integer', form: 'int', indexes: ['none'] },
-], scopes: [], plugins: [], checks: [], link_kinds: [] }
+], scopes: [], plugins: [], checks: [], link_kinds: [], ui_apps: [], packs: [] }
 beforeEach(() => {
   vi.mocked(host.confirm).mockResolvedValue(true)
   vi.clearAllMocks()
