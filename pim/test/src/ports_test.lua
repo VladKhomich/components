@@ -150,15 +150,17 @@ local function define()
             local ports = assert(registry.find({ [".kind"] = "registry.entry", ["meta.type"] = "kickside.automation.port" }))
             local seen = {}
             for _, p in ipairs(ports) do
-                if tostring(p.id):find("^kickside%.pim%.ports:") then
+                if p.data.binding == "kickside.pim.binding:catalog" and outputs[p.data.event] then
+                    local event_name = p.data.event:match(":(.+)$"):gsub("%.", "_")
+                    test.eq(tostring(p.id), "kickside.pim.events:" .. event_name .. "_port")
                     test.eq(p.data.binding, "kickside.pim.binding:catalog", tostring(p.id))
-                    test.is_true(outputs[p.data.event] == true, tostring(p.id))
                     local event = assert(registry.get(p.data.event))
                     test.eq(event.meta.type, "kickside.core.threads.event")
                     seen[p.data.event] = true
                 end
             end
             for t in pairs(outputs) do test.is_true(seen[t] == true, t) end
+            test.is_nil(registry.get("kickside.pim.events:product_checked_port"))
         end)
 
         test.it("emits a schema-valid body for every public catalog event", function()

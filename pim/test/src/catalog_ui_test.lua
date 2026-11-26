@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local test = require("test")
+local registry = require("registry")
 local scoped = require("scoped")
 local scope_fixture = require("scope_fixture")
 
@@ -13,6 +14,14 @@ end
 
 local function define()
     test.describe("catalog UI binding", function()
+        test.it("owns the protected UI metadata key in the catalog binding namespace", function()
+            local key = assert(registry.get("kickside.pim.binding:ui_app_key"))
+            test.eq(key.meta.key, "pim_ui_app")
+            test.eq(key.data.validator, "kickside.pim.binding:authorize_ui_app")
+            test.eq(assert(registry.get(key.data.validator)).kind, "function.lua")
+            test.is_nil(registry.get("kickside.pim.command:ui_app_key"))
+        end)
+
         test.it("filters the caller's readable catalogs by UI before pagination", function()
             local owner, hidden_owner, reader = scoped.member(), scoped.member(), scoped.member()
             local first = create(owner, "Tracker catalog", TRACKER)

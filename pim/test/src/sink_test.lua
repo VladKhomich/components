@@ -135,6 +135,20 @@ local function define()
     end)
 
     test.describe("sink writes", function()
+        test.it("publishes the committed create once under the delivery actor", function()
+            local h = scoped.catalog(scoped.member())
+            local before = #fixture.events(h)
+            local input = { sku = "SINK-EVENT" }
+            local created = write(h.call, "sink-event", input)
+            test.is_true(created.success, json.encode(created))
+            test.eq(write(h.call, "sink-event", input).dest_ref.product_id, created.dest_ref.product_id)
+            local events = fixture.events(h)
+            test.eq(#events, before + 1)
+            local event = events[before + 1]
+            test.eq(event.type, "kickside.pim.events:product.created")
+            test.eq(event.body.product_id, created.dest_ref.product_id)
+        end)
+
         test.it("creates a variant under a parent sku in its family", function()
             local h = fixture.catalog()
             fixture.boot(h)
