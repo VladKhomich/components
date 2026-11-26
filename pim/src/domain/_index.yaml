@@ -3,6 +3,17 @@ version: "1.0"
 namespace: kickside.pim.domain
 
 entries:
+  - name: event_bounds
+    kind: library.lua
+    source: file://event_bounds.lua
+    modules: [json]
+    imports:
+      consts: kickside.pim.domain:consts
+      failure: kickside.pim.domain:failure
+      policy: kickside.pim.domain:policy
+      types: kickside.pim:types
+      values: kickside.pim.domain:values
+
   - name: values
     kind: library.lua
     meta:

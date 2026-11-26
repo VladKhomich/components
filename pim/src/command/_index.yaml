@@ -14,6 +14,7 @@ entries:
       clock: kickside.pim.persist:clock
       read_threads: kickside.pim.read:threads
       types: kickside.pim:types
+      event_bounds: kickside.pim.domain:event_bounds
 
   - name: pipeline
     kind: library.lua
@@ -157,6 +158,7 @@ entries:
       declaration: kickside.pim.domain:merge
       changes: kickside.pim.domain:classify
       values: kickside.pim.domain:values
+      event_bounds: kickside.pim.domain:event_bounds
 
   - name: releases
     kind: library.lua

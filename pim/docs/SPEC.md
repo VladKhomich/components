@@ -1039,7 +1039,15 @@ resolve attribute IDs and context keys while the generation is retained.
 A product's version counts its product events and equals Core's
 `subject_version` of `p:<id>`.
 Apply product events carry the command's source and any supplied provenance.
-Events ≤ 4 MB; a release snapshot ≤ 512 KB.
+PIM measures the complete encoded event after adding attribution and any receipt.
+The row budget is 4,194,304 bytes, including the Threads event type, role, content
+type, subject and external identity. Product events carrying checks have a
+2,457,600-byte body budget, internal check stamps 983,040 bytes and submitted
+proposals 1,638,400 bytes. The release snapshot budget is 524,288 bytes.
+An oversized batch returns INVALID with `event_too_large` before reserving its
+key or appending any event. Schema preview, apply and catalog creation budget
+six times the canonical declaration and compiled snapshot, plus the other
+fields and envelope space. An oversized schema returns `schema_too_large`.
 
 Idempotency: successful commands, including successful no-ops, record receipts
 in `kickside_pim_receipt`. Effectful commands carry the request hash and outcome

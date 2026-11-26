@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local consts = require("consts")
+local event_bounds = require("event_bounds")
 local failure = require("failure")
 local catalog_repo = require("catalog_repo")
 local derived_repo = require("derived_repo")
@@ -30,7 +31,7 @@ function M.require_generation(expected: integer?, generation: integer): error?
 end
 
 type SchemaPlan = { generation: integer, class: string, changes: { types.SchemaChange }, refused: { types.SchemaChange },
-    effective: types.Declaration, compiled: types.Compiled, configs: { [string]: types.JsonObject }, unchanged: boolean }
+    event: types.Event? }
 
 -- Index checks reuse counts after classification rules out representation changes.
 local function incompatible_index(previous: types.Compiled, compiled: types.Compiled,
@@ -118,7 +119,7 @@ local function plan_schema(db: persist_types.Executor, catalog: types.Catalog?, 
     end
     declaration.stamp(effective, compiled)
     if prev and prev_declaration and prev.digest == compiled.digest and values.equal(prev_declaration, effective) then
-        return { generation = generation, class = "unchanged", changes = {}, refused = {}, effective = effective, compiled = compiled, configs = configs, unchanged = true }, nil
+        return { generation = generation, class = "unchanged", changes = {}, refused = {} }, nil
     end
     local usage: { [integer]: types.AttributeUsage } = {}
     if catalog then
@@ -147,26 +148,19 @@ local function plan_schema(db: persist_types.Executor, catalog: types.Catalog?, 
     end
     local refused: { types.SchemaChange } = {}
     for _, c in ipairs(changes) do if c.class == "refused" then refused[#refused + 1] = c end end
-    return { generation = generation + 1, class = #refused > 0 and "refused" or changes_of.classify(prev, compiled, changes),
-        changes = changes, refused = refused, effective = effective, compiled = compiled, configs = configs, unchanged = false }, nil
+    local plan: SchemaPlan = { generation = generation + 1,
+        class = #refused > 0 and "refused" or changes_of.classify(prev, compiled, changes), changes = changes, refused = refused }
+    if #refused == 0 then
+        local body: types.SchemaBody = { generation = plan.generation, declaration = effective, compiled = compiled,
+            class = plan.class, changes = changes, plugin_configs = next(configs) ~= nil and configs or nil }
+        local size_err = event_bounds.schema(body)
+        if size_err then return nil, size_err end
+        plan.event = { type = EV.SCHEMA_APPLIED, subject = "schema", body = body }
+    end
+    return plan, nil
 end
 
 local MIGRATION = "add a new attribute, copy values to it with apply commands, remove the old attribute, then rename the new one by id"
-
-local function schema_command(plan: SchemaPlan): (types.Plan?, error?)
-    if plan.unchanged then
-        return { result = { generation = plan.generation, class = "unchanged", changes = {} }, events = {} }, nil
-    end
-    if #plan.refused > 0 then
-        return nil, invalid("schema change requires migrating stored values", { code = "migration_required",
-            changes = plan.refused :: { types.JsonObject }, migration = MIGRATION })
-    end
-    local body: types.SchemaBody = { generation = plan.generation, declaration = plan.effective, compiled = plan.compiled,
-        class = plan.class, changes = plan.changes, plugin_configs = next(plan.configs) ~= nil and plan.configs or nil }
-    local event: types.Event = { type = EV.SCHEMA_APPLIED, subject = "schema", body = body }
-    local result: types.SchemaResult = { generation = plan.generation, class = plan.class, changes = plan.changes }
-    return { result = result, events = { event } }, nil
-end
 
 function M.preview(db: persist_types.Executor, catalog: types.Catalog, catalog_id: string, request: types.SchemaRequest): (types.SchemaPlanResult?, error?)
     local plan, err = plan_schema(db, catalog, catalog_id, request)
@@ -178,7 +172,12 @@ end
 function M.apply(db: persist_types.Executor, catalog: types.Catalog?, catalog_id: string, request: types.SchemaRequest): (types.Plan?, error?)
     local plan, err = plan_schema(db, catalog, catalog_id, request)
     if err or not plan then return nil, err end
-    return schema_command(plan)
+    if #plan.refused > 0 then
+        return nil, invalid("schema change requires migrating stored values", { code = "migration_required",
+            changes = plan.refused :: { types.JsonObject }, migration = MIGRATION })
+    end
+    local result: types.SchemaResult = { generation = plan.generation, class = plan.class, changes = plan.changes }
+    return { result = result, events = plan.event and { plan.event } or {} }, nil
 end
 
 return M

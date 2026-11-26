@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local clock = require("clock")
+local event_bounds = require("event_bounds")
 local failure = require("failure")
 local narrow = require("narrow")
 local read_threads = require("read_threads")
@@ -19,7 +20,16 @@ function M.catch_up(client: types.ThreadsClient, thread_id: string, kind: string
     return { done = done, last_seq = last_seq }, nil
 end
 
-function M.append(client: types.ThreadsClient, thread_id: string, events: { types.Event }, expect: types.ThreadExpect?): (integer?, error?)
+function M.append(client: types.ThreadsClient, thread_id: string, events: { types.Event }, expect: types.ThreadExpect?,
+    reserve: (() -> (boolean?, error?))?): (integer?, error?)
+    local size_err = event_bounds.check(events)
+    if size_err then return nil, size_err end
+    if reserve then
+        local reserved, err = reserve()
+        if err then return nil, err end
+        if not reserved then return nil, errors.new({ kind = errors.CONFLICT, message = "projection moved",
+            details = { reason = "head_mismatch" } }) end
+    end
     local result, err = client:append_events({ thread_id = thread_id, events = events, expect = expect })
     if err then return nil, err end
     local max_seq = result and narrow.int(result.max_seq)

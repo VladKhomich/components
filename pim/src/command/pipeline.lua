@@ -99,16 +99,17 @@ function M.run(c: Command): (types.JsonObject?, error?)
             if c.trace_context then
                 for _, event in ipairs(events) do event.trace_context = c.trace_context end
             end
-            local reserved, rerr = true, nil :: error?
-            if key and c.reserve then reserved, rerr = c.reserve(key.marker, key.request_hash, position, at) end
-            if rerr then return nil, rerr end
-            local max_seq: integer?
-            local aerr: error?
-            if reserved then
-                max_seq, aerr = threads.append(c.client, c.thread.id, events, attempt.expect)
-            else
-                aerr = errors.new({ kind = errors.CONFLICT, message = "projection moved", details = { reason = "head_mismatch" } })
+            local reserve, reservation_error = c.reserve, nil :: error?
+            local before_append: (() -> (boolean?, error?))? = nil
+            if key and reserve then
+                before_append = function(): (boolean?, error?)
+                    local reserved, err = reserve(key.marker, key.request_hash, position, at)
+                    reservation_error = err
+                    return reserved, err
+                end
             end
+            local max_seq, aerr = threads.append(c.client, c.thread.id, events, attempt.expect, before_append)
+            if reservation_error then return nil, reservation_error end
             if aerr then
                 if key and aerr:kind() == errors.CONFLICT then
                     if not c.receipt_requires_head then
