@@ -38,6 +38,7 @@ entries:
   kind: security.policy
   groups: []
   policy:
+    # Core reads policy declarations when it admits the worker.
     resources:
     - kickside.work.planning.capacity:project
     - kickside.work.planning.security:db_access

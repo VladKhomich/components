@@ -30,7 +30,7 @@ function M.get(ex: planning_db.Executor, board_id: string, attachment: string, s
         FROM sprint i
         JOIN kickside_work_board b ON b.board_id = $1
         JOIN planning p ON p.board_id = b.board_id AND p.plugin = $3 AND p.attachment_id = $4 AND p.active = 1
-        LEFT JOIN kickside_work_planning_capacity_sprint s ON s.attachment_id = p.attachment_id AND s.sprint_id = i.item_id AND s.board_id = b.board_id
+        LEFT JOIN kickside_work_planning_capacity_sprint s ON s.attachment_id = $4 AND s.sprint_id = $2 AND s.board_id = $1
         LEFT JOIN kickside_work_planning_capacity c ON c.attachment_id = s.attachment_id AND c.sprint_id = s.sprint_id
         WHERE i.board_id = b.board_id AND i.item_id = $2 AND i.type = 'sprint' AND i.life = 'live' AND b.applied_seq = $5
         ORDER BY c.person LIMIT $6
@@ -114,7 +114,12 @@ function M.retire_sprint(tx: planning_db.Transaction, board_id: string, attachme
     local _, err = tx:execute([[
         DELETE FROM kickside_work_planning_capacity_sprint
         WHERE attachment_id = $1 AND sprint_id = $2 AND board_id = $3
-          AND NOT EXISTS (SELECT 1 FROM kickside_work_item WHERE board_id = $3 AND item_id = $2 AND life IN ('live', 'trashed'))
+          AND NOT EXISTS (
+              SELECT 1 FROM (
+                  SELECT board_id, item_id, life FROM kickside_work_item
+                  WHERE (board_id, item_id) >= ($3, $2) ORDER BY board_id, item_id LIMIT 1
+              ) i WHERE i.board_id = $3 AND i.item_id = $2 AND i.life IN ('live', 'trashed')
+          )
     ]], { attachment, sprint, board_id })
     if err then return nil, err end
     return true, nil
@@ -132,14 +137,18 @@ function M.page_sprints(ex: planning_db.Executor, attachment: string, after: str
 end
 
 function M.delete_page(tx: planning_db.Transaction, attachment: string, limit: integer): (boolean?, error?)
-    local rows, err = tx:query([[
-        DELETE FROM kickside_work_planning_capacity_sprint WHERE attachment_id = $1 AND sprint_id IN (
-            SELECT sprint_id FROM kickside_work_planning_capacity_sprint
-            WHERE attachment_id = $1 ORDER BY sprint_id LIMIT $2
-        ) RETURNING sprint_id
-    ]], { attachment, limit })
-    if err then return nil, err end
-    return #(rows or {}) == limit, nil
+    local sprints, err = M.page_sprints(tx, attachment, "", limit)
+    if not sprints then return nil, err end
+    if #sprints == 0 then return false, nil end
+    local params: work.SqlParams = { attachment }
+    local marks: { string } = {}
+    for i, sprint in ipairs(sprints) do
+        params[i + 1], marks[i] = sprint, "$" .. (i + 1)
+    end
+    local _, delete_err = tx:execute("DELETE FROM kickside_work_planning_capacity_sprint WHERE attachment_id = $1 AND sprint_id IN ("
+        .. table.concat(marks, ", ") .. ")", params)
+    if delete_err then return nil, delete_err end
+    return #sprints == limit, nil
 end
 
 return M

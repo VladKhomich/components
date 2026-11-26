@@ -27,10 +27,27 @@ entries:
     end }
   method: run
   modules: [contract]
+- name: capacity_budget_report
+  kind: function.lua
+  source: |
+    local reads = require("reads")
+    return { run = reads.check_capacity }
+  method: run
+  imports:
+    reads: kickside.work.planning.capacity:reads
+  security:
+    policies: [app:capacity_budget_config]
+- name: capacity_budget_config
+  kind: security.policy
+  meta: {private: true, service_only: true}
+  policy:
+    resources: [kickside.work.planning:db_config]
+    actions: [registry.get]
+    effect: allow
 - name: capacity_test_call
   kind: security.policy
   groups: []
   policy:
-    resources: [app:capacity_report_call]
+    resources: [app:capacity_report_call, app:capacity_budget_report]
     actions: [funcs.call, funcs.security]
     effect: allow

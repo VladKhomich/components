@@ -114,7 +114,9 @@ local function define()
             local workload = assert(report(member, "workload", request))
             test.eq(workload.total.load, 10)
             test.eq(workload.rows[1].load, 3)
-            local partial = assert(report(member, "check_capacity", {
+            local policy = assert(security.policy("app:capacity_test_call"))
+            local executor = funcs.new():with_actor(member.actor):with_scope(member.scope:with(policy))
+            local partial = assert(executor:call("app:capacity_budget_report", {
                 board_id = h.id, sprint_id = sprint, budget = { rows = 1 },
             }))
             test.is_true(partial.incomplete)
