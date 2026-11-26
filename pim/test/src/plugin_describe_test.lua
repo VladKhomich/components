@@ -46,6 +46,29 @@ local function define()
             test.eq(assert(err):details().code, "plugin_seam_foreign")
         end)
 
+        test.it("rejects malformed type shape and check revisions", function()
+            local raw: types.JsonObject = { interface_version = 1, title = "Shape probe", attachment = "app:attachment",
+                manifest = "app:shape_probe_manifest" }
+            for _, entry in ipairs({
+                { id = "app:sample", title = "Missing form" },
+                { id = "app:sample", title = "Function map", form = "text", functions = { normalize = "app:probe" } },
+                { id = "app:sample", title = "Empty binding", form = "text", functions = "" },
+                { id = "app:sample", title = "Array config", form = "text", config_schema = { type = "array" } },
+            }) do
+                raw.types = { entry }
+                local value, err = plugin_shape.describe("app:shape_probe", raw)
+                test.is_nil(value)
+                test.eq(assert(err):details().field, "types", entry.title)
+            end
+            raw.types = nil
+            for _, revision in ipairs({ 0, 1.5, "1" }) do
+                raw.checks = { { id = "app:sample", title = "Check", revision = revision } }
+                local value, err = plugin_shape.describe("app:shape_probe", raw)
+                test.is_nil(value)
+                test.eq(assert(err):details().field, "checks")
+            end
+        end)
+
         test.it("loads interface version one", function()
             test.eq(assert(plugins.load("app:probe_bare_plugin")).interface_version, 1)
             test.eq(assert(plugins.load("app:probe_version_one_plugin")).interface_version, 1)
@@ -123,7 +146,7 @@ local function define()
         test.it("loads distinct dependency and seam identities and rejects malformed lists", function()
             local plugin = assert(plugins.load("app:probe_owned_plugin"))
             test.eq(plugin.requires[1], "app:probe_bare_plugin")
-            test.eq(plugin.seams[1], "app:probe_type")
+            test.eq(plugin.types[1].id, "app:probe_type")
             for _, suffix in ipairs({ "requires", "seams" }) do
                 local value, err = plugins.load("app:probe_bad_" .. suffix)
                 test.is_nil(value)

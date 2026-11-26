@@ -154,7 +154,7 @@ local function define()
             local h = fixture.catalog()
             local family = footwear()
             family.checks = { { check = "app:weight_check", reads = { "logistics.net_weight" }, config = { max = 2 } } }
-            change(h, { families = { family } })
+            change(h, { plugins = { { use = "app:seam_fixture" } }, families = { family } })
             assert(family.checks)[1].config = { max = 1 }
             local patch = { families = { family }, sources = { { id = "warehouse" } } }
             for _, operation in ipairs({ "plan_schema", "apply_schema" }) do

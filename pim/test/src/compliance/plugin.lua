@@ -7,12 +7,10 @@ local function describe()
         settings = "app.compliance",
         manifest = "app.compliance:plugin_manifest",
         attachment = "app.compliance:attachment",
-        seams = {
-            "app.compliance:certificate",
-            "app.compliance:approved",
-            "app.compliance:check",
-            "compliance.supplier",
-        },
+        seams = { "app.compliance:approved", "compliance.supplier" },
+        types = { { id = "app.compliance:certificate", title = "Supplier certificate", form = "text",
+            indexes = { "none", "key" }, functions = "app.compliance:certificate_functions" } },
+        checks = { { id = "app.compliance:check", title = "Supplier approval", revision = 1 } },
         tools = { { id = "app.compliance:approved_items", access = "read" } },
         config_schema = {
             type = "object",

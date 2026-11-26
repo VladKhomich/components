@@ -167,7 +167,7 @@ local function compile_attribute(ns: string, raw: types.AttributeDecl, dims: { t
         code = code, aspect = ns, type = raw.type, form = meta.form, scope = ordered,
         cardinality = cardinality, index = index, unique = raw.unique == true,
         config = config, status = "served",
-        vocabulary = raw.vocabulary, index_contexts = {}, id = 0, functions = meta.functions, width = width,
+        vocabulary = raw.vocabulary, index_contexts = {}, id = 0, type_binding = meta.functions, width = width,
     }
     if meta.target == "term" and type(raw.vocabulary) ~= "string" then return nil, invalid(code .. ": vocabulary required") end
     local problem = shape_problem(meta.form, config, code, 0, vocabularies)
@@ -362,7 +362,7 @@ local function compile_aspects(declared: { OwnedAspect }, prev: types.Compiled?,
     return { attributes = attributes, aspects = aspects, by_aspect = by_aspect, next_id = next_id }, nil
 end
 
-local function compile_family(f: types.FamilyDecl, set: AspectSet, dimlist: { types.Dimension }, check_lookup: types.CheckDigestLookup?, families: { [string]: types.Family }): error?
+local function compile_family(f: types.FamilyDecl, set: AspectSet, dimlist: { types.Dimension }, check_lookup: types.CheckRevisionLookup?, families: { [string]: types.Family }): error?
     local aspects, by_aspect, attributes = set.aspects, set.by_aspect, set.attributes
     if type(f.code) ~= "string" or not f.code:match(CODE) or families[f.code] then return invalid("invalid family") end
     local members: { [string]: integer } = {}
@@ -431,11 +431,11 @@ local function compile_family(f: types.FamilyDecl, set: AspectSet, dimlist: { ty
     end
     local checks: { types.Check } = {}
     for _, c in ipairs(f.checks or {}) do
-        if type(c.check) ~= "string" then return invalid(f.code .. ": a check names its function") end
-        if not check_lookup then return invalid(f.code .. ": checks need a function registry") end
-        local digest, kerr = check_lookup(c.check)
+        if type(c.check) ~= "string" then return invalid(f.code .. ": a check names its family_check binding") end
+        if not check_lookup then return invalid(f.code .. ": checks need a binding lookup") end
+        local revision, kerr = check_lookup(c.check)
         if kerr then return errors.wrap(kerr, f.code .. ": check lookup failed") end
-        if not digest then return invalid(f.code .. ": " .. c.check .. " is not a kickside.pim.check entry") end
+        if not revision then return invalid(f.code .. ": " .. c.check .. " is not a described family check") end
         local cost = c.cost or "interactive"
         if cost ~= "interactive" and cost ~= "release" then return invalid(f.code .. ": check cost is interactive or release") end
         local reads: { string } = {}
@@ -455,7 +455,7 @@ local function compile_family(f: types.FamilyDecl, set: AspectSet, dimlist: { ty
                 level = owner
             end
         end
-        checks[#checks + 1] = { fn = c.check, digest = digest, reads = reads, cost = cost, config = c.config or {}, enforce = enforce == "write", level = level }
+        checks[#checks + 1] = { binding = c.check, revision = revision, reads = reads, cost = cost, config = c.config or {}, enforce = enforce == "write", level = level }
     end
     families[f.code] = { code = f.code, owner = members, levels = levels, item_level = #levels - 1, requirements = requirements,
         checks = checks }
@@ -463,7 +463,7 @@ local function compile_family(f: types.FamilyDecl, set: AspectSet, dimlist: { ty
 end
 
 local function compile_families(declaration: types.Declaration, set: AspectSet, dimlist: { types.Dimension },
-    check_lookup: types.CheckDigestLookup?): ({ [string]: types.Family }?, error?)
+    check_lookup: types.CheckRevisionLookup?): ({ [string]: types.Family }?, error?)
     local families: { [string]: types.Family } = {}
     local all: { string } = {}
     for ns in pairs(set.aspects) do all[#all + 1] = ns end
@@ -500,7 +500,7 @@ function M.compile(prev: types.Compiled?, declaration: types.Declaration, lookup
     if verr or not vocabularies then return nil, verr end
     local set, aerr = compile_aspects(declared.aspects, prev, dimlist, dimset, vocabularies, lookups)
     if aerr or not set then return nil, aerr end
-    local families, ferr = compile_families(declaration, set, dimlist, lookups.check_digest)
+    local families, ferr = compile_families(declaration, set, dimlist, lookups.check_revision)
     if ferr or not families then return nil, ferr end
     local sources, serr = sections.sources(declaration, set.aspects)
     if serr or not sources then return nil, serr end

@@ -322,21 +322,6 @@ entries:
         - kickside.pim.binding:component_resolve
         - kickside.pim.binding:component_describe
         - kickside.pim.read:plugin_feed
-        - kickside.pim.types:text
-        - kickside.pim.types:rich_text
-        - kickside.pim.types:identifier
-        - kickside.pim.types:integer
-        - kickside.pim.types:number
-        - kickside.pim.types:boolean
-        - kickside.pim.types:date
-        - kickside.pim.types:datetime
-        - kickside.pim.types:select
-        - kickside.pim.types:reference
-        - kickside.pim.types:link
-        - kickside.pim.types:asset
-        - kickside.pim.types:quantity
-        - kickside.pim.types:money
-        - kickside.pim.types:record
         - kickside.pim.events:schema_applied_port
         - kickside.pim.events:product_created_port
         - kickside.pim.events:product_changed_port
@@ -661,6 +646,30 @@ entries:
     policy:
       resources: [kickside.pim:plugin, kickside.pim:schema_provider, kickside.pim:attribute_type, kickside.pim:family_check, kickside.pim:scope, kickside.pim:link_target, kickside.contract:deletable]
       actions: [contract.get, contract.implementations]
+      effect: allow
+
+  - name: types_catalog
+    kind: security.policy
+    meta: { private: true, comment: Reads the built-in attribute type declarations. }
+    groups: [kickside.pim.security:plugins]
+    policy:
+      resources:
+        - kickside.pim.types:text
+        - kickside.pim.types:rich_text
+        - kickside.pim.types:identifier
+        - kickside.pim.types:integer
+        - kickside.pim.types:number
+        - kickside.pim.types:boolean
+        - kickside.pim.types:date
+        - kickside.pim.types:datetime
+        - kickside.pim.types:select
+        - kickside.pim.types:reference
+        - kickside.pim.types:link
+        - kickside.pim.types:asset
+        - kickside.pim.types:quantity
+        - kickside.pim.types:money
+        - kickside.pim.types:record
+      actions: [registry.get, registry.find]
       effect: allow
 
   - name: host_link_targets

@@ -11,6 +11,7 @@ local plugin_reads = require("plugin_reads")
 local schema = require("schema")
 local scopes = require("scopes")
 local type_entries = require("type_entries")
+local plugins = require("plugins")
 local term_repo = require("term_repo")
 local types = require("types")
 
@@ -90,14 +91,27 @@ function M.schema_options(catalog_id: string, _request: types.SchemaOptionsReque
     cerr = database.release(db, cerr)
     if cerr then return nil, cerr end
     if not catalog then return nil, failure.catalog_not_initialized() end
-    local plugin_list, perr = plugin_reads.list(catalog_id, catalog.plugin_state, catalog.compiled)
+    local seams, discovery_err = plugins.seams()
+    if discovery_err or not seams then return nil, discovery_err end
+    local checks: { types.CheckOption } = {}
+    for id, claim in pairs(seams.claims) do
+        local attribute, check = claim.attribute, claim.check
+        if attribute and not claim.conflicting then
+            types_list[#types_list + 1] = { id = id, title = attribute.title, form = attribute.form,
+                indexes = attribute.indexes or { "none" }, target = attribute.target, config_schema = attribute.config_schema }
+        end
+        if check and not claim.conflicting then checks[#checks + 1] = { id = id, title = check.title, plugin = claim.owner } end
+    end
+    table.sort(types_list, function(a: types.TypeOption, b: types.TypeOption): boolean return a.id < b.id end)
+    table.sort(checks, function(a: types.CheckOption, b: types.CheckOption): boolean return a.id < b.id end)
+    local plugin_list, perr = plugin_reads.list(catalog_id, catalog.plugin_state, catalog.compiled, seams.plugins)
     if perr or not plugin_list then return nil, perr end
     local kinds, kerr = links.kinds()
     if kerr or not kinds then return nil, kerr end
     local link_kinds: { types.LinkKindOption } = {}
     for _, t in pairs(kinds) do link_kinds[#link_kinds + 1] = { kind = t.kind, binding = t.binding, title = t.title } end
     table.sort(link_kinds, function(a: types.LinkKindOption, b: types.LinkKindOption): boolean return a.kind < b.kind end)
-    return { types = types_list, scopes = scope_list, plugins = plugin_list, link_kinds = link_kinds }, nil
+    return { types = types_list, checks = checks, scopes = scope_list, plugins = plugin_list, link_kinds = link_kinds }, nil
 end
 
 -- list_terms(catalog_id, { vocabulary, parent?, retired?, limit?, after? }) pages a

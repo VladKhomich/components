@@ -300,7 +300,7 @@ local function define()
         local function with_check(check: string): Map
             local family = json.decode(json.encode(fixture.DECLARATION.families[1])) :: Map
             family.checks = { { check = check, reads = { "logistics.net_weight" }, config = { max = 0.741 } } }
-            return { declaration = { families = { family } } }
+            return { declaration = { plugins = { { use = "app:seam_fixture" } }, families = { family } } }
         end
 
         test.it("run a plugin check under the owner's identity", function()
@@ -324,9 +324,9 @@ local function define()
             test.eq((view.readiness :: Map).web[1].code, owner.id)
         end)
 
-        test.it("refuses a check whose module grants its users nothing", function()
+        test.it("refuses a raw check function as a family check binding", function()
             local h = select(1, owned())
-            local _, err = h.call("apply_schema", with_check("app:raising_check"))
+            local _, err = h.call("apply_schema", with_check("app:raising_check_run"))
             test.not_nil(err)
         end)
 

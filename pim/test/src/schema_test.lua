@@ -77,7 +77,7 @@ local function define()
             local dims: { types.DimensionDecl } = {}
             for _, name in ipairs({ "a", "b", "c", "d" }) do dims[#dims + 1] = { name = name, members = members } end
             local function refused(decl: types.Declaration)
-                test.not_nil(select(2, schema.compile(nil, decl, { type_of = type_of, check_digest = function() return "fixture-digest" end })))
+                test.not_nil(select(2, schema.compile(nil, decl, { type_of = type_of, check_revision = function() return 1 end })))
             end
             refused({ dimensions = dims, aspects = { { namespace = "core", attributes = { { code = "v", type = "text", scope = { "a", "b", "c", "d" } } } } } })
             refused({ dimensions = dims, aspects = { { namespace = "core", attributes = { { code = "v", type = "text", scope = { "a", "b" } } } } } })
@@ -346,9 +346,9 @@ local function define()
             test.eq(#c.channels.web.families, 0)
             local d = json.decode((json.encode(DECL))) :: types.Declaration
             d.families[1].checks = { { check = "app:x", cost = "lazy" } }
-            test.not_nil(select(2, schema.compile(nil, d, { type_of = type_of, check_digest = function() return "fixture-digest", nil end })))
+            test.not_nil(select(2, schema.compile(nil, d, { type_of = type_of, check_revision = function() return 1, nil end })))
             d.families[1].checks = { { check = "app:x", reads = { "core.nope" } } }
-            test.not_nil(select(2, schema.compile(nil, d, { type_of = type_of, check_digest = function() return "fixture-digest", nil end })))
+            test.not_nil(select(2, schema.compile(nil, d, { type_of = type_of, check_revision = function() return 1, nil end })))
             d.families[1].checks = { { check = "app:x" } }
             test.not_nil(select(2, schema.compile(nil, d, { type_of = type_of })))
         end)

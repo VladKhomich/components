@@ -20,7 +20,7 @@ local function setup(): fixture.Handle
     local h = fixture.catalog()
     local family = steps.copy(fixture.DECLARATION.families[1]) :: types.FamilyDecl
     family.checks = { { check = CHECK, reads = { "logistics.net_weight" }, config = { max = 2 } } }
-    assert(h.call("apply_schema", { declaration = { families = { family } } }))
+    assert(h.call("apply_schema", { declaration = { plugins = { { use = "app:seam_fixture" } }, families = { family } } }))
     steps.rebuilt(h)
     fixture.boot(h)
     return h

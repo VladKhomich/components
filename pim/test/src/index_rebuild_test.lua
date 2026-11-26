@@ -3,6 +3,7 @@ local clock = require("clock")
 local consts = require("consts")
 local fixture = require("fixture")
 local funcs = require("funcs")
+local contract = require("contract")
 local catalog_fold = require("catalog_fold")
 local registry = require("registry")
 local schema = require("schema")
@@ -316,29 +317,40 @@ local function define()
             end
         end)
 
-        test.it("re-adopts a revised check under the same registry id and rebuilds readiness", function()
+        test.it("re-adopts the same check binding at its new described revision and rebuilds readiness", function()
             local h = fixture.catalog({ bare = true })
-            local declaration: types.Declaration = { aspects = { { namespace = "core", attributes = { { code = "name", type = TEXT } } } },
+            local declaration: types.Declaration = { plugins = { { use = "app:rebuild_check_plugin" } },
+                aspects = { { namespace = "core", attributes = { { code = "name", type = TEXT } } } },
                 families = { { code = "apparel", aspects = { "core" }, requirements = { { id = "web" } },
                     checks = { { check = CHECK, reads = { "core.name" } } } },
                     { code = "other", aspects = { "core" }, requirements = { { id = "internal" } } } } }
             test.eq(change(h, declaration).generation, 2)
             test.eq(steps.one(h, { product = { sku = "SHIRT" }, create = { family = "apparel" } }).outcome, "created")
             test.eq(steps.one(h, { product = { sku = "OTHER" }, create = { family = "other" } }).outcome, "created")
-            test.eq(#assert(funcs.call(CHECK, {})).findings, 0)
+            local function findings(): { types.Finding }
+                local binding = assert(assert(contract.get("kickside.pim:family_check")):open(CHECK))
+                return assert(binding:run({ config = {}, view = {},
+                    product = { product_id = "p", sku = "SHIRT", family = "apparel", level = 0 } })).findings
+            end
+            test.eq(#findings(), 0)
             test.eq(#steps.query(h, { ready = { set = "web", value = true } }).items, 1)
             local resume = pause_rebuild(h)
 
-            local entry = assert(registry.get(CHECK))
-            local data = {}
-            for key, value in pairs(entry.data) do data[key] = value end
-            data.source = 'return { run = function() return { findings = { { code = "revised", message = "Revised check" } } } end }'
+            local run = assert(registry.get("app:rebuild_readiness_check_run"))
+            local describe = assert(registry.get("app:rebuild_check_describe"))
             local changes = assert(registry.snapshot()):changes()
-            changes:update({ id = CHECK, kind = entry.kind, meta = entry.meta, data = data })
+            local function update(change_set: registry.Changes, entry: registry.Entry, source: string)
+                local data = {}
+                for key, value in pairs(entry.data) do data[key] = value end
+                data.source = source
+                change_set:update({ id = tostring(entry.id), kind = entry.kind, meta = entry.meta, data = data })
+            end
+            update(changes, run, 'return { run = function() return { findings = { { code = "revised", message = "Revised check" } } } end }')
+            update(changes, describe, (describe.data.source :: string):gsub("revision = 1", "revision = 2"))
             assert(not select(2, changes:apply()))
 
             local ok, err = pcall(function()
-                test.eq(assert(funcs.call(CHECK, {})).findings[1].code, "revised")
+                test.eq(findings()[1].code, "revised")
                 local request = { expected_generation = 2, declaration = declaration }
                 local plan = assert(h.call("plan_schema", request))
                 local combined = assert(h.call("plan_schema", { expected_generation = 2,
@@ -360,7 +372,8 @@ local function define()
                 test.eq(change(h, declaration).class, "unchanged")
             end)
             local restore = assert(registry.snapshot()):changes()
-            restore:update({ id = CHECK, kind = entry.kind, meta = entry.meta, data = entry.data })
+            update(restore, run, run.data.source :: string)
+            update(restore, describe, describe.data.source :: string)
             assert(not select(2, restore:apply()))
             assert(ok, tostring(err))
         end)

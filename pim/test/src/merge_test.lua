@@ -154,7 +154,7 @@ local function define()
             fixture.boot(h)
             local family = assert(json.decode(assert(json.encode(fixture.DECLARATION.families[1])))) :: types.FamilyDecl
             family.checks = { { check = "app:actor_check", reads = { "core.category" }, enforce = "write" } }
-            local _, err = h.call("apply_schema", { declaration = { families = { family } } })
+            local _, err = h.call("apply_schema", { declaration = { plugins = { { use = "app:seam_fixture" } }, families = { family } } })
             test.is_nil(err)
             local before = assert(h.call("query", {})).as_of
             local out = assert(merge(h, "categories", "hiking", "footwear"))

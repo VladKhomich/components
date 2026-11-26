@@ -90,7 +90,7 @@ type Declaration = {
 type Attribute = {
     id: integer, code: string, aspect: string, type: string, form: string, scope: { string },
     cardinality: string, index: string, unique: boolean, config: AttributeConfig, default: Value?,
-    status: string, vocabulary: string?, index_contexts: { string }, functions: TypeFunctions?, width: string?,
+    status: string, vocabulary: string?, index_contexts: { string }, type_binding: string?, width: string?,
 }
 -- Refined is what a type's functions made of one requested value: the value
 -- the patch takes, the error that refuses it, or the findings that reject it.
@@ -100,7 +100,7 @@ type Level = { axes: { string } }
 type Requirement = { id: string, contexts: { Ctx }, require: { string }, authored: { string } }
 -- A compiled family check; an enforced check rejects writes of the products at
 -- level, the one level owning everything it reads.
-type Check = { fn: string, digest: string, reads: { string }, cost: string, config: JsonObject, enforce: boolean, level: integer? }
+type Check = { binding: string, revision: integer, reads: { string }, cost: string, config: JsonObject, enforce: boolean, level: integer? }
 type Family = { code: string, owner: { [string]: integer }, levels: { Level }, item_level: integer, requirements: { Requirement }, checks: { Check } }
 type Channel = { id: string, requirements: { string }, families: { string }? }
 -- A compiled aspect; plugin names the plugin whose resolved schema contributes it.
@@ -118,15 +118,19 @@ type PluginSchema = { fragment: JsonObject, version: string?, digest: string }
 -- Contributions declared by a plugin.
 type PluginTool = { id: string, access: "read" | "write" }
 type PluginProjectionDeclaration = { kind: string, worker: string, input: "state" | "events", revision: integer, events: { string }? }
+type PluginType = TypeMeta & { id: string, title: string }
+type PluginCheck = { id: string, title: string, revision: integer }
 type Describe = {
     interface_version: integer, title: string, description: string?, icon: string?, category: string?, settings: string?,
     attachment: string, manifest: string, config_schema: JsonObject?, schema: PluginSchemaSource?, projections: { PluginProjectionDeclaration }?,
     tools: { PluginTool }?, requires: { string }?, seams: { string }?,
+    types: { PluginType }?, checks: { PluginCheck }?,
 }
 type Described = {
     id: string, digest: string, interface_version: integer, title: string, description: string?, icon: string?, category: string?,
     settings: string?, attachment: string, manifest: string, config_schema: JsonObject, schema: PluginSchemaSource?,
     projections: { PluginProjection }, tools: { PluginTool }, requires: { string }, seams: { string },
+    types: { PluginType }, checks: { PluginCheck },
 }
 type PluginBinding = {
     describe: (PluginBinding, JsonObject) -> (unknown, error?),
@@ -460,15 +464,15 @@ type ListTermsResult = ReadStamp & { terms: { TermView }, next: string? }
 type ReleasesRequest = { product: ProductRef, before: integer?, limit: integer? }
 type ReleasesResult = ReadStamp & { releases: { ReleaseRecord }, next: integer? }
 type GetSchemaRequest = { generation: integer? }
--- schema_options answers the registry declarations a catalog may use in its
--- schema: attribute types, product scopes, plugins and bound link kinds.
+-- schema_options lists the declarations a catalog can use.
 type SchemaOptionsRequest = {}
 type TypeOption = { id: string, title: string?, form: string, indexes: { string }, target: string?, config_schema: JsonObject?, problem: string? }
+type CheckOption = { id: string, title: string, plugin: string }
 type ScopeFilterOption = { type: string, ops: { string } }
 type ScopeOption = { id: string, title: string?, access: string, filters: { [string]: ScopeFilterOption }, problem: string? }
 type PluginOption = PluginView & { config_schema: JsonObject }
 type LinkKindOption = { kind: string, binding: string, title: string? }
-type SchemaOptions = { types: { TypeOption }, scopes: { ScopeOption }, plugins: { PluginOption }, link_kinds: { LinkKindOption } }
+type SchemaOptions = { types: { TypeOption }, checks: { CheckOption }, scopes: { ScopeOption }, plugins: { PluginOption }, link_kinds: { LinkKindOption } }
 type ExplainRequest = { product: ProductRef, attr: string, context: Ctx? }
 type ExplainResult = ReadStamp & {
     attribute: string, candidates: { string }, resolution: ResolvedValue, findings: { [string]: { Finding } }?,
@@ -537,17 +541,17 @@ type ThreadsClient = {
     retire_subjects: (ThreadsClient, { thread_id: string, subjects: { string } }) -> ({ thread_id: string, retired: integer }?, error?),
 }
 
--- TypeFunctions are the pure functions a type declares: normalize refines a
--- valid form value, validate answers findings over it.
-type TypeFunctions = { normalize: string?, validate: string? }
--- Type metadata a kickside.pim.type registry entry declares.
-type TypeMeta = { type: string, form: string, indexes: { string }?, target: string?, config_schema: JsonObject?, functions: TypeFunctions? }
-type CheckDigestLookup = (string) -> (string?, error?)
+type TypeMeta = { form: string, indexes: { string }?, target: string?, config_schema: JsonObject?, functions: string? }
+type TypeBinding = {
+    normalize: (TypeBinding, TypeFunctionRequest) -> (unknown, error?),
+    validate: (TypeBinding, TypeFunctionRequest) -> (unknown, error?),
+}
+type CheckRevisionLookup = (string) -> (integer?, error?)
 type ScopeLookup = (string) -> (boolean, error?)
 type PluginLookup = (string) -> error?
 type Lookups = {
     type_of: (string) -> (TypeMeta?, error?),
-    check_digest: CheckDigestLookup?,
+    check_revision: CheckRevisionLookup?,
     scope: ScopeLookup?,
     plugin: PluginLookup?,
     link_kind: ((string) -> (boolean, error?))?,
@@ -587,7 +591,7 @@ return {
     CheckProduct = CheckProduct, CheckInput = CheckInput, CheckResult = CheckResult,
     CheckStamp = CheckStamp, CheckFindings = CheckFindings, CheckedBody = CheckedBody, FindingDetail = FindingDetail, Finding = Finding,
     CodedFinding = CodedFinding, ExtensionFinding = ExtensionFinding,
-    Lookups = Lookups, CheckDigestLookup = CheckDigestLookup, ScopeLookup = ScopeLookup, PluginLookup = PluginLookup,
+    Lookups = Lookups, CheckRevisionLookup = CheckRevisionLookup, ScopeLookup = ScopeLookup, PluginLookup = PluginLookup,
     Outcome = Outcome, OutcomeStatus = OutcomeStatus, ColumnValue = ColumnValue, ProductRef = ProductRef,
     ValueEntry = ValueEntry, CreateSpec = CreateSpec, TermRef = TermRef, ExpectVersion = ExpectVersion,
     ApplyItem = ApplyItem, Idempotency = Idempotency, ApplyRequest = ApplyRequest, ApplyResult = ApplyResult,
@@ -615,7 +619,7 @@ return {
     TermView = TermView, ListTermsRequest = ListTermsRequest, ListTermsResult = ListTermsResult,
     GetReleaseRequest = GetReleaseRequest, GetReleaseResult = GetReleaseResult, ReleasesRequest = ReleasesRequest,
     ModelReleaseRequest = ModelReleaseRequest, ModelReleaseStatus = ModelReleaseStatus, ModelReleaseResult = ModelReleaseResult,
-    ReleasesResult = ReleasesResult, GetSchemaRequest = GetSchemaRequest, SchemaOptionsRequest = SchemaOptionsRequest, TypeOption = TypeOption, ScopeFilterOption = ScopeFilterOption,
+    ReleasesResult = ReleasesResult, GetSchemaRequest = GetSchemaRequest, SchemaOptionsRequest = SchemaOptionsRequest, TypeOption = TypeOption, CheckOption = CheckOption, ScopeFilterOption = ScopeFilterOption,
     ScopeOption = ScopeOption, PluginOption = PluginOption, LinkKindOption = LinkKindOption, SchemaOptions = SchemaOptions, ExplainRequest = ExplainRequest,
     ExplainResult = ExplainResult, CreateRequest = CreateRequest, CreateResult = CreateResult,
     UpdateRequest = UpdateRequest, UpdateResult = UpdateResult, ListRequest = ListRequest,
@@ -628,7 +632,7 @@ return {
     ProjectionAddress = ProjectionAddress, ProjectionCursor = ProjectionCursor, ProjectionPage = ProjectionPage,
     ProjectionRegistration = ProjectionRegistration,
     Reader = Reader, ItemQuery = ItemQuery, Target = Target, Resolver = Resolver,
-    ScopeFilter = ScopeFilter, Scope = Scope, TypeFunctions = TypeFunctions, Normalized = Normalized,
+    ScopeFilter = ScopeFilter, Scope = Scope, TypeBinding = TypeBinding, PluginType = PluginType, PluginCheck = PluginCheck, Normalized = Normalized,
     TypeFinding = TypeFinding, Described = Described, PluginTool = PluginTool, PluginBinding = PluginBinding, PluginDiscovery = PluginDiscovery, PluginProjection = PluginProjection, PluginProjectionState = PluginProjectionState,
     TypeFunctionRequest = TypeFunctionRequest, NormalizeResult = NormalizeResult, ValidateResult = ValidateResult,
     Describe = Describe, PluginProjectionDeclaration = PluginProjectionDeclaration, ProviderRequest = ProviderRequest, ProviderResult = ProviderResult,

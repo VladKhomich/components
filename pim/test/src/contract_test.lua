@@ -54,7 +54,11 @@ local function define()
             for _, t in ipairs(options.types :: { Map }) do type_ids[t.id :: string] = t end
             test.eq(assert(type_ids["kickside.pim.types:text"]).form, "text")
             test.eq(#(assert(type_ids["kickside.pim.types:quantity"]).indexes :: { string }), 3)
-            test.is_true(type(assert(type_ids["app:formless_type"]).problem) == "string", "a refused type declaration is listed with its problem")
+            test.eq(assert(type_ids["app:code_type"]).title, "Code")
+            local checks: { [string]: Map } = {}
+            for _, check in ipairs(options.checks :: { Map }) do checks[check.id :: string] = check end
+            test.eq(assert(checks["app:weight_check"]).title, "Maximum weight")
+            test.eq(checks["app:weight_check"].plugin, "app:seam_fixture")
             local scope_ids: { [string]: boolean } = {}
             for _, s in ipairs(options.scopes :: { Map }) do scope_ids[s.id :: string] = true end
             test.is_true(scope_ids["app:stock_scope"] == true, "harness scope listed")

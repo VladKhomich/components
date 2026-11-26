@@ -1718,11 +1718,11 @@
       }
     },
     "schema_options": {
-      "description": "What a catalog's schema may name from the registry: attribute types, product scopes, plugins and bound link kinds the caller may read.",
+      "description": "What a catalog's schema may name: attribute types, family checks, product scopes, plugins and link kinds the caller may use.",
       "input": {"type": "object", "properties": {"catalog_id": {"$pim_ref": "catalog_id"}}, "additionalProperties": false},
       "output": {
         "type": "object",
-        "required": ["types", "scopes", "plugins", "link_kinds"],
+        "required": ["types", "checks", "scopes", "plugins", "link_kinds"],
         "properties": {
           "types": {
             "type": "array",
@@ -1740,6 +1740,15 @@
               }
             },
             "description": "Installed attribute types and their configuration schemas."
+          },
+          "checks": {
+            "type": "array",
+            "description": "Admitted family check bindings and the plugins that describe them.",
+            "items": {
+              "type": "object",
+              "required": ["id", "title", "plugin"],
+              "properties": {"id": {"type": "string"}, "title": {"type": "string"}, "plugin": {"type": "string"}}
+            }
           },
           "scopes": {
             "type": "array",
@@ -1777,7 +1786,16 @@
                   "required": ["fields", "scopes", "checks", "plugins", "shell_bindings"],
                   "properties": {
                     "fields": {"type": "array", "items": {"type": "string"}},
-                    "scopes": {"type": "array", "items": {"type": "string"}},
+                    "checks": {
+            "type": "array",
+            "description": "Admitted family check bindings and the plugins that describe them.",
+            "items": {
+              "type": "object",
+              "required": ["id", "title", "plugin"],
+              "properties": {"id": {"type": "string"}, "title": {"type": "string"}, "plugin": {"type": "string"}}
+            }
+          },
+          "scopes": {"type": "array", "items": {"type": "string"}},
                     "checks": {"type": "array", "items": {"type": "string"}},
                     "plugins": {"type": "array", "items": {"type": "string"}},
                     "shell_bindings": {"type": "array", "items": {"type": "string"}}

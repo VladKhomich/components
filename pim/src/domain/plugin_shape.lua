@@ -148,6 +148,26 @@ local function tools(plugin: string, raw: unknown): ({ types.PluginTool }?, erro
     return out, nil
 end
 
+local function seam_items(id: string, namespace: string, field: string, raw: unknown): ({ types.JsonObject }?, error?)
+    if raw == nil then return {}, nil end
+    if shape.array_length(raw) == nil then return nil, invalid(id .. " " .. field .. " must be a list", { field = field }) end
+    local seen: { [string]: boolean } = {}
+    local items: { types.JsonObject } = {}
+    for _, value in ipairs(raw :: { unknown }) do
+        local item = type(value) == "table" and value :: types.JsonObject or {}
+        local seam = item.id
+        if type(seam) ~= "string" or type(item.title) ~= "string" or item.title == "" or seen[seam] then
+            return nil, invalid(id .. " " .. field .. " must have distinct ids and titles", { field = field })
+        end
+        if seam:match("^([^:?]+):[^:?]+$") ~= namespace then
+            return nil, invalid("plugin describes a foreign seam", { code = "plugin_seam_foreign", plugin = id, seam = seam, field = field })
+        end
+        seen[seam] = true
+        items[#items + 1] = item
+    end
+    return items, nil
+end
+
 function M.describe(id: string, raw: unknown): (types.Described?, error?)
     if type(raw) ~= "table" or shape.budget(raw, 65536) then
         return nil, invalid("plugin description must be an object of at most 65,536 canonical bytes", { code = "plugin_describe_invalid", plugin = id })
@@ -170,7 +190,7 @@ function M.describe(id: string, raw: unknown): (types.Described?, error?)
     end
     local manifest = m.manifest
     local namespace = id:match("^([^:]+):[^:]+$")
-    if type(manifest) ~= "string" or manifest == id or manifest:match("^([^:]+):[^:]+$") ~= namespace then
+    if not namespace or type(manifest) ~= "string" or manifest == id or manifest:match("^([^:]+):[^:]+$") ~= namespace then
         return nil, invalid("plugin custody manifest must be a distinct id in the plugin binding namespace",
             { field = "manifest", plugin = id })
     end
@@ -178,6 +198,30 @@ function M.describe(id: string, raw: unknown): (types.Described?, error?)
     if rerr or not requires then return nil, rerr end
     local seams, serr = identities(id, "seams", m.seams)
     if serr or not seams then return nil, serr end
+    local type_items, type_err = seam_items(id, namespace, "types", m.types)
+    if type_err or not type_items then return nil, type_err end
+    for _, item in ipairs(type_items) do
+        if type(item.form) ~= "string" or item.form == "" or (item.functions ~= nil and
+            (type(item.functions) ~= "string" or item.functions:match("^([^:?]+):[^:?]+$") ~= namespace)) then
+            return nil, invalid("type requires a form and a same-namespace attribute_type binding when functions are declared",
+                { field = "types", seam = item.id })
+        end
+        local _, indexes_err = identities(id, "indexes", item.indexes)
+        if indexes_err then return nil, indexes_err end
+        if item.target ~= nil and type(item.target) ~= "string" then
+            return nil, invalid("type target must be a string", { field = "types", seam = item.id })
+        end
+        if item.config_schema ~= nil and (type(item.config_schema) ~= "table" or (item.config_schema :: types.JsonObject).type ~= "object") then
+            return nil, invalid("type config_schema must describe an object", { field = "types", seam = item.id })
+        end
+    end
+    local check_items, check_err = seam_items(id, namespace, "checks", m.checks)
+    if check_err or not check_items then return nil, check_err end
+    for _, item in ipairs(check_items) do
+        if type(item.revision) ~= "number" or item.revision < 1 or item.revision % 1 ~= 0 then
+            return nil, invalid("check revision must be a positive integer", { field = "checks", seam = item.id })
+        end
+    end
     local schema: types.JsonObject = EMPTY_SCHEMA
     if m.config_schema ~= nil then
         if type(m.config_schema) ~= "table" or (m.config_schema :: types.JsonObject).type ~= "object" then
@@ -198,7 +242,8 @@ function M.describe(id: string, raw: unknown): (types.Described?, error?)
     return { id = id, digest = digest, interface_version = 1,
         title = m.title :: string, description = m.description :: string?, icon = m.icon :: string?,
         category = m.category :: string?, settings = m.settings :: string?, attachment = m.attachment :: string, manifest = manifest,
-        requires = requires, seams = seams, config_schema = schema, projections = declarations, tools = tool_list }, nil
+        requires = requires, seams = seams, config_schema = schema, projections = declarations, tools = tool_list,
+        types = (type_items :: unknown) :: { types.PluginType }, checks = (check_items :: unknown) :: { types.PluginCheck } }, nil
 end
 
 function M.config(p: types.Described, app: types.JsonObject?, own: types.JsonObject?): (types.JsonObject?, error?)

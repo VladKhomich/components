@@ -34,7 +34,7 @@ function M.refine(st: item_state.State): error?
         if type(item) == "table" then
             for _, e in ipairs(item.set or {}) do
                 local attr = compiled.attributes[e.attr]
-                if attr and attr.functions then
+                if attr and attr.type_binding then
                     local raw = domain_items.coerce(attr, e.value)
                     local key = values.canonical(raw)
                     local batch = batches[attr.id]
@@ -61,7 +61,7 @@ function M.refine(st: item_state.State): error?
     for _, id in ipairs(order) do
         local batch = batches[id]
         local attr = batch.attr
-        local fns = attr.functions :: types.TypeFunctions
+        local binding = attr.type_binding :: string
         local refined = st.refined[id]
         local valid_keys: { string } = {}
         local valid: { unknown } = {}
@@ -73,8 +73,8 @@ function M.refine(st: item_state.State): error?
                 valid[#valid + 1] = value
             end
         end
-        if fns.normalize and #valid > 0 then
-            local answers, err = type_functions.normalize(fns.normalize :: string, (attr.config :: unknown) :: types.JsonObject, valid)
+        if #valid > 0 then
+            local answers, err = type_functions.normalize(binding, (attr.config :: unknown) :: types.JsonObject, valid)
             if err or not answers then return err end
             local kept_keys: { string } = {}
             local kept: { unknown } = {}
@@ -85,7 +85,7 @@ function M.refine(st: item_state.State): error?
                     local value, verr = values.normalize(attr, a.value)
                     if verr then
                         return errors.new({ kind = errors.UNAVAILABLE, retryable = true, details = { code = "contract_unavailable" },
-                            message = "type function " .. tostring(fns.normalize) .. " answered a value the form refuses: " .. tostring(verr) })
+                            message = "type function " .. binding .. " answered a value the form refuses: " .. tostring(verr) })
                     end
                     kept_keys[#kept_keys + 1] = key
                     kept[#kept + 1] = value
@@ -94,8 +94,8 @@ function M.refine(st: item_state.State): error?
             valid_keys, valid = kept_keys, kept
         end
         for i, key in ipairs(valid_keys) do refined[key].value = valid[i] :: types.Value end
-        if fns.validate and #valid > 0 then
-            local answers, err = type_functions.validate(fns.validate :: string, (attr.config :: unknown) :: types.JsonObject, valid)
+        if #valid > 0 then
+            local answers, err = type_functions.validate(binding, (attr.config :: unknown) :: types.JsonObject, valid)
             if err or not answers then return err end
             for i, key in ipairs(valid_keys) do
                 if #answers[i] > 0 then
@@ -113,7 +113,7 @@ end
 -- of it when the type declares any, else the form's normalization.
 local function requested(st: item_state.State, attr: types.Attribute, raw: unknown): (types.Value?, types.Outcome?, error?)
     local value = domain_items.coerce(attr, raw)
-    if attr.functions and not st.import then
+    if attr.type_binding and not st.import then
         local refined = (st.refined[attr.id] or {})[values.canonical(value)]
         if not refined then return nil, nil, errors.new({ details = { code = "internal" }, kind = errors.INTERNAL, message = attr.code .. ": value was not refined before the patch" }) end
         if refined.error then return nil, domain_items.fail("invalid", attr.code .. ": " .. refined.error, { attribute = attr.code }), nil end

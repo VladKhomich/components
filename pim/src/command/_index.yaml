@@ -207,7 +207,6 @@ entries:
       failure: kickside.pim.domain:failure
       plugins: kickside.pim.plugins:catalog
       schemas: kickside.pim.plugins:schemas
-      checks: kickside.pim.plugins:checks
       type_entries: kickside.pim.plugins:types
       plugin_config: kickside.pim.command:plugin_config
       attachments: kickside.pim.command:attachments

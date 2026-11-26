@@ -1,30 +1,35 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
--- Runs family check functions (kickside.pim.check entries).
--- A check receives CheckInput and returns { findings }.
+local contract = require("contract")
 local funcs = require("funcs")
+local failure = require("failure")
 local time = require("time")
 local channel = require("channel")
 local types = require("types")
 local shape = require("shape")
-local hash = require("hash")
-local registry = require("registry")
-local values = require("values")
 local M = {}
 
-local CHECK_ENTRY = "kickside.pim.check"
-
-
+local FAMILY_CHECK = "kickside.pim:family_check"
+type Binding = { run_async: (Binding, types.CheckInput) -> (funcs.Future?, error?) }
 local CHECK_TIMEOUT = "250ms"
 local MAX_FINDINGS_BYTES = 8192
 
--- A check runs under the caller's frame, with its own budget even during fold.
+-- A check runs under the caller's frame with a bounded deadline.
 local function invoke(fn: string, input: types.CheckInput): (unknown, error?)
+    local definition, derr = contract.get(FAMILY_CHECK)
+    if derr then return nil, failure.coded(derr, "check_unavailable") end
+    local opened, oerr = definition:open(fn)
+    if oerr then return nil, failure.coded(oerr, "check_unavailable") end
+    if not opened or not contract.is(opened, FAMILY_CHECK) then
+        return nil, errors.new({ kind = errors.UNAVAILABLE, message = "family check binding is unavailable",
+            details = { code = "check_unavailable", binding = fn } })
+    end
+    local binding = opened :: Binding
     local timer, terr = time.timer(CHECK_TIMEOUT)
     if terr then return nil, terr end
-    local pending, err = funcs.new():async(fn, input)
-    if err then
+    local pending, err = binding:run_async(input)
+    if err or not pending then
         timer:stop()
-        return nil, err
+        return nil, err and failure.coded(err, "check_unavailable") or nil
     end
     local deadline = timer:response()
     local selected = channel.select({ pending:response():case_receive(), deadline:case_receive() })
@@ -58,17 +63,6 @@ function M.run(fn: string, input: types.CheckInput): ({ types.Finding }?, error?
     end
     if not shape.findings(findings) then return nil, invalid(fn, "finding", "returned malformed finding fields") end
     return findings :: { types.Finding }, nil
-end
-
--- check_digest identifies the executable registry entry adopted by a schema.
-function M.digest(id: string): (string?, error?)
-    local entry, err = registry.get(id)
-    if err then
-        if err:kind() == errors.NOT_FOUND then return nil, nil end
-        return nil, errors.wrap(err, "check lookup " .. id)
-    end
-    if not entry or type(entry.meta) ~= "table" or (entry.meta :: { [string]: unknown }).type ~= CHECK_ENTRY then return nil, nil end
-    return hash.sha256(values.canonical({ kind = entry.kind, data = entry.data }))
 end
 
 return M

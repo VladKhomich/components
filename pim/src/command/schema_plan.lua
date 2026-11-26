@@ -11,7 +11,6 @@ local scopes = require("scopes")
 local links = require("links")
 local plugins = require("plugins")
 local schemas = require("schemas")
-local checks = require("checks")
 local type_entries = require("type_entries")
 local plugin_config = require("plugin_config")
 local attachments = require("attachments")
@@ -92,8 +91,28 @@ local function plan_schema(db: persist_types.Executor, catalog: types.Catalog?, 
     if rerr or not incoming then return nil, rerr end
     local effective, merr = declaration.merge(prev_declaration, incoming)
     if merr or not effective then return nil, merr end
+    local discovered: plugins.Seams?
+    local function discover(): (plugins.Seams?, error?)
+        if discovered then return discovered, nil end
+        local err: error?
+        discovered, err = plugins.seams()
+        return discovered, err
+    end
     local next_compiled, cerr = schema.compile(prev, effective, {
-        type_of = type_entries.load, check_digest = checks.digest, link_kind = links.has_kind,
+        type_of = function(id: string): (types.TypeMeta?, error?)
+            if id:find("^kickside%.pim%.types:") then return type_entries.load(id) end
+            local seams, err = discover()
+            if not seams then return nil, err end
+            local claim, conflict = plugins.seam(seams, id)
+            return claim and claim.attribute, conflict
+        end,
+        check_revision = function(id: string): (integer?, error?)
+            local seams, err = discover()
+            if not seams then return nil, err end
+            local claim, conflict = plugins.seam(seams, id)
+            return claim and claim.check and claim.check.revision, conflict
+        end,
+        link_kind = links.has_kind,
         plugin = function(id: string): error?
             local _, err = plugins.load(id)
             return err
@@ -104,7 +123,7 @@ local function plan_schema(db: persist_types.Executor, catalog: types.Catalog?, 
         end,
     })
     if cerr or not next_compiled then return nil, cerr end
-    local aerr = plugins.admit(next_compiled, prev)
+    local aerr = plugins.admit(next_compiled, prev, discovered)
     if aerr then return nil, aerr end
     if catalog then
         for id, intent in pairs(catalog.plugin_state) do

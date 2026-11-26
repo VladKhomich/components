@@ -77,11 +77,6 @@ entries:
         - app:stock_scope
         - app:cost_scope
         - app:ghost_scope
-        - app:weight_check
-        - app:status_check
-        - app:actor_check
-        - app:full_schema_category_check
-        - app:full_schema_code
         - app:location_target
         - app:managed_location_target
         - app:offline_target
@@ -624,8 +619,13 @@ entries:
       types: kickside.pim:types
 
   - name: actor_check
+    kind: contract.binding
+    contracts:
+      - contract: kickside.pim:family_check
+        methods: { run: app:actor_check_run }
+
+  - name: actor_check_run
     kind: function.lua
-    meta: { type: kickside.pim.check, comment: Harness check that reports the actor it ran under. }
     source: file://actor_check.lua
     method: run
     modules: [security]
@@ -633,16 +633,26 @@ entries:
       types: kickside.pim:types
 
   - name: weight_check
+    kind: contract.binding
+    contracts:
+      - contract: kickside.pim:family_check
+        methods: { run: app:weight_check_run }
+
+  - name: weight_check_run
     kind: function.lua
-    meta: { type: kickside.pim.check, comment: Harness check - net weight at most config.max kg. }
     source: file://weight_check.lua
     method: run
     imports:
       types: kickside.pim:types
 
   - name: status_check
+    kind: contract.binding
+    contracts:
+      - contract: kickside.pim:family_check
+        methods: { run: app:status_check_run }
+
+  - name: status_check_run
     kind: function.lua
-    meta: { type: kickside.pim.check, comment: Harness check over native status transitions. }
     source: file://status_check.lua
     method: run
     imports:
@@ -731,14 +741,6 @@ entries:
     kind: function.lua
     source: file://plugin_descriptions.lua
     method: shelf_replacement_plugin
-
-  - name: contributed_text_type
-    kind: registry.entry
-    meta: { type: kickside.pim.type, form: text, title: Plugin-owned text }
-
-  - name: fixed_location_type
-    kind: registry.entry
-    meta: { type: kickside.pim.type, form: ref, target: app.managed_location }
 
   - name: managed_location_target
     kind: contract.binding
@@ -1003,32 +1005,57 @@ entries:
     method: strict_plugin
 
   - name: raising_check
+    kind: contract.binding
+    contracts:
+      - contract: kickside.pim:family_check
+        methods: { run: app:raising_check_run }
+
+  - name: raising_check_run
     kind: function.lua
-    meta: { type: kickside.pim.check, comment: Harness check that raises. }
     source: file://misbehaving_checks.lua
     method: raises
 
   - name: silent_check
+    kind: contract.binding
+    contracts:
+      - contract: kickside.pim:family_check
+        methods: { run: app:silent_check_run }
+
+  - name: silent_check_run
     kind: function.lua
-    meta: { type: kickside.pim.check, comment: Harness check that answers without findings. }
     source: file://misbehaving_checks.lua
     method: silent
 
   - name: scalar_check
+    kind: contract.binding
+    contracts:
+      - contract: kickside.pim:family_check
+        methods: { run: app:scalar_check_run }
+
+  - name: scalar_check_run
     kind: function.lua
-    meta: { type: kickside.pim.check, comment: Harness check that answers a scalar. }
     source: file://misbehaving_checks.lua
     method: scalar
 
   - name: wordless_check
+    kind: contract.binding
+    contracts:
+      - contract: kickside.pim:family_check
+        methods: { run: app:wordless_check_run }
+
+  - name: wordless_check_run
     kind: function.lua
-    meta: { type: kickside.pim.check, comment: Harness check whose finding has no message. }
     source: file://misbehaving_checks.lua
     method: wordless
 
   - name: config_check
+    kind: contract.binding
+    contracts:
+      - contract: kickside.pim:family_check
+        methods: { run: app:config_check_run }
+
+  - name: config_check_run
     kind: function.lua
-    meta: { type: kickside.pim.check, comment: Harness check that reports its config and the keys it received. }
     source: file://misbehaving_checks.lua
     method: reports
 
@@ -1038,23 +1065,17 @@ entries:
     source: file://misbehaving_checks.lua
     method: silent
 
-  - name: code_type
-    kind: registry.entry
-    meta:
-      type: kickside.pim.type
-      comment: Harness type with a config schema and normalize/validate functions.
-      form: text
-      indexes: [none, key]
-      config_schema: { type: object, properties: { length: { type: integer, minimum: 1 } }, additionalProperties: false }
-      functions: { normalize: app:code_normalize, validate: app:code_validate }
+  - name: code_functions
+    kind: contract.binding
+    contracts:
+      - contract: kickside.pim:attribute_type
+        methods: { normalize: app:code_normalize, validate: app:code_validate }
 
-  - name: broken_type
-    kind: registry.entry
-    meta:
-      type: kickside.pim.type
-      comment: Harness type whose normalize answers out of shape.
-      form: text
-      functions: { normalize: app:broken_normalize }
+  - name: broken_functions
+    kind: contract.binding
+    contracts:
+      - contract: kickside.pim:attribute_type
+        methods: { normalize: app:broken_normalize, validate: app:code_validate }
 
   - name: code_normalize
     kind: function.lua
@@ -1094,22 +1115,6 @@ entries:
       fixture: app:fixture
       steps: app:steps
       types: kickside.pim:types
-
-  - name: counter_type
-    kind: registry.entry
-    meta: { type: kickside.pim.type, comment: Harness type with a form only a fold assigns., form: counter, indexes: [none] }
-
-  - name: banana_type
-    kind: registry.entry
-    meta: { type: kickside.pim.type, comment: Harness type with a form the engine does not know., form: banana, indexes: [none] }
-
-  - name: unaimed_type
-    kind: registry.entry
-    meta: { type: kickside.pim.type, comment: Harness reference type without a target., form: ref, indexes: [none] }
-
-  - name: formless_type
-    kind: registry.entry
-    meta: { type: kickside.pim.type, comment: Harness type without a form. }
 
   - name: bad_access_scope
     kind: registry.entry
@@ -1658,46 +1663,69 @@ entries:
     method: run
     imports:
       test: wippy.test:test
-      checks: kickside.pim.plugins:checks
+      plugins: kickside.pim.plugins:catalog
       seams: kickside.pim.plugins:types
 
-  - name: probe_code_type
+  - name: seam_fixture_manifest
     kind: registry.entry
-    meta:
-      type: kickside.pim.type
-      comment: Harness type with a config schema and functions.
-      form: text
-      indexes: [none, key]
-      config_schema: { type: object, properties: { length: { type: integer, minimum: 1 } }, additionalProperties: false }
-      functions: { normalize: app:probe_normalize, validate: app:probe_validate }
+    meta: {type: kickside.pim.plugin, attachment: 'app:empty_plugin_attachment', binding: 'app:seam_fixture'}
 
-  - name: probe_wordy_functions_type
-    kind: registry.entry
-    meta: { type: kickside.pim.type, comment: Harness type whose functions field is not a table., form: text, functions: normalize }
+  - name: seam_fixture
+    kind: contract.binding
+    contracts:
+      - contract: kickside.pim:plugin
+        methods:
+          describe: app:seam_fixture_describe
+          validate_config: app:plugin_fixture_ok
+          attached: app:plugin_fixture_ok
+          detached: app:plugin_fixture_ok
 
-  - name: probe_blank_function_type
-    kind: registry.entry
-    meta: { type: kickside.pim.type, comment: Harness type naming an empty function id., form: text, functions: { normalize: "" } }
+  - name: seam_fixture_describe
+    kind: function.lua
+    source: file://plugin_descriptions.lua
+    method: seam_fixture
 
-  - name: probe_listed_config_type
-    kind: registry.entry
-    meta: { type: kickside.pim.type, comment: Harness type whose config schema is not an object schema., form: text, config_schema: { type: array } }
+  - name: probe_code_functions
+    kind: contract.binding
+    contracts:
+      - contract: kickside.pim:attribute_type
+        methods: { normalize: app:probe_normalize, validate: app:probe_validate }
 
-  - name: probe_text_type
-    kind: registry.entry
-    meta: { type: kickside.pim.type, form: text, indexes: [none, key], comment: Harness attribute type. }
+  - name: probe_broken_functions
+    kind: contract.binding
+    contracts:
+      - contract: kickside.pim:attribute_type
+        methods: { normalize: app:probe_broken, validate: app:probe_validate }
 
-  - name: probe_term_type
-    kind: registry.entry
-    meta: { type: kickside.pim.type, form: ref, target: term, comment: Harness reference type. }
+  - name: probe_raising_functions
+    kind: contract.binding
+    contracts:
+      - contract: kickside.pim:attribute_type
+        methods: { normalize: app:probe_normalize, validate: app:probe_raising }
 
-  - name: probe_formless_type
-    kind: registry.entry
-    meta: { type: kickside.pim.type, comment: Harness type without a form. }
+  - name: probe_denied_functions
+    kind: contract.binding
+    contracts:
+      - contract: kickside.pim:attribute_type
+        methods: { normalize: app:probe_type_denied, validate: app:probe_validate }
+
+  - name: malformed_type_functions
+    kind: contract.binding
+    contracts:
+      - contract: kickside.pim:attribute_type
+        methods: { normalize: app:malformed_answer, validate: app:malformed_answer }
+
+  - name: malformed_check
+    kind: contract.binding
+    contracts:
+      - contract: kickside.pim:family_check
+        methods: { run: app:malformed_answer }
 
   - name: probe_check
-    kind: registry.entry
-    meta: { type: kickside.pim.check, comment: Harness check declaration. }
+    kind: contract.binding
+    contracts:
+      - contract: kickside.pim:family_check
+        methods: { run: app:plain_function }
 
   - name: probe_no_seam
     kind: registry.entry
@@ -2145,21 +2173,11 @@ entries:
   - name: types_failure_probe
     kind: library.lua
     source: file://types_failure_probe.lua
-    modules: [funcs]
+    modules: [contract]
     imports:
       registry: app:registry_failure_fixture
       failure: kickside.pim.domain:failure
       shape: kickside.pim.domain:shape
-      types: kickside.pim:types
-
-  - name: checks_failure_probe
-    kind: library.lua
-    source: file://checks_failure_probe.lua
-    modules: [funcs, time, channel, hash]
-    imports:
-      registry: app:registry_failure_fixture
-      shape: kickside.pim.domain:shape
-      values: kickside.pim.domain:values
       types: kickside.pim:types
 
   - name: extension_errors_test
@@ -2172,7 +2190,6 @@ entries:
       test: wippy.test:test
       registry_fixture: app:registry_failure_fixture
       type_entries: app:types_failure_probe
-      checks: app:checks_failure_probe
       scopes: app:scopes_failure_probe
 
   - name: collection_sources_test
@@ -2479,8 +2496,13 @@ entries:
     imports: *checks_stamp_imports
 
   - name: checks_replay_probe
+    kind: contract.binding
+    contracts:
+      - contract: kickside.pim:family_check
+        methods: { run: app:checks_replay_probe_run }
+
+  - name: checks_replay_probe_run
     kind: function.lua
-    meta: { type: kickside.pim.check }
     source: file://actor_check.lua
     method: run
     modules: [security]
@@ -3312,6 +3334,8 @@ entries:
         - app:scoped_worker_plugin_manifest
         - app:malformed_projection_plugin_manifest
         - app:full_schema_plugin_manifest
+        - app:seam_fixture_manifest
+        - app:rebuild_check_plugin_manifest
       actions: [registry.get]
       effect: allow
 
@@ -3379,5 +3403,29 @@ entries:
         - app:probe_fields_provider
         - app:probe_failing_provider
         - app:probe_malformed_provider
+        - app:actor_check
+        - app:weight_check
+        - app:status_check
+        - app:raising_check
+        - app:silent_check
+        - app:scalar_check
+        - app:wordless_check
+        - app:config_check
+        - app:checks_replay_probe
+        - app:seam_fixture
+        - app:rebuild_check_plugin
+        - app:code_functions
+        - app:broken_functions
+        - app:probe_code_functions
+        - app:probe_broken_functions
+        - app:probe_raising_functions
+        - app:probe_denied_functions
+        - app:malformed_type_functions
+        - app:malformed_check
+        - app:probe_check
+        - app:full_schema_functions
+        - app:full_schema_category_check
+        - app:outdoor_case_pack_check
+        - app:rebuild_readiness_check
       actions: [contract.open]
       effect: allow

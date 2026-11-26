@@ -81,52 +81,70 @@ function M.list(): ({ types.PluginDiscovery }?, error?)
     return out, nil
 end
 
--- admit checks dependencies and ownership after compilation resolves type metadata.
-function M.admit(compiled: types.Compiled, previous: types.Compiled?): error?
+type Claim = { owner: string, conflicting: string?, attribute: types.PluginType?, check: types.PluginCheck? }
+type Seams = { plugins: { types.PluginDiscovery }, claims: { [string]: Claim } }
+M.Seams = Seams
+
+function M.seams(): (Seams?, error?)
+    local installed, err = M.list()
+    if err or not installed then return nil, err end
+    local claims: { [string]: Claim } = {}
+    local function claim(id: string, owner: string, attribute: types.PluginType?, check: types.PluginCheck?)
+        local held = claims[id]
+        if not held then claims[id] = { owner = owner, attribute = attribute, check = check }
+        elseif held.owner ~= owner then held.conflicting = held.conflicting or owner end
+    end
+    for _, entry in ipairs(installed) do
+        local p = entry.described
+        if p then
+            for _, attribute in ipairs(p.types) do claim(attribute.id, p.id, attribute) end
+            for _, check in ipairs(p.checks) do claim(check.id, p.id, nil, check) end
+            for _, id in ipairs(p.seams) do claim(id, p.id) end
+        end
+    end
+    return { plugins = installed, claims = claims }, nil
+end
+
+function M.seam(seams: Seams, id: string): (Claim?, error?)
+    local claim = seams.claims[id]
+    if claim and claim.conflicting then
+        return nil, failure.invalid("schema names a seam claimed by multiple plugins",
+            { code = "plugin_seam_conflict", seam = id, plugin = claim.owner, conflicting_plugin = claim.conflicting })
+    end
+    return claim, nil
+end
+
+function M.admit(compiled: types.Compiled, previous: types.Compiled?, discovered: Seams?): error?
     local active = compiled.plugins
     local was = previous and previous.plugins or {}
     compiled.seam_owners = {}
-    if not next(active) and not next(was) and not next(compiled.scopes) then
+    if not discovered and not next(active) and not next(was) and not next(compiled.scopes) then
         local custom = false
         for _, attr in pairs(compiled.attributes) do
             if not attr.type:find("^kickside%.pim%.types:") or attr.config.target or attr.config.members then custom = true; break end
         end
-        if not custom then
-            for _, family in pairs(compiled.families) do
-                if #family.checks > 0 then custom = true; break end
-            end
-        end
         if not custom then return nil end
     end
-    local owners: { [string]: string } = {}
-    local conflicts: { [string]: string } = {}
-    local installed, err = M.list()
-    if err or not installed then return err end
-    for _, entry in ipairs(installed) do
+    local seams, err = discovered, nil
+    if not seams then seams, err = M.seams() end
+    if err or not seams then return err end
+    for _, entry in ipairs(seams.plugins) do
         local p = entry.described
-        if p then
-            for _, seam in ipairs(p.seams) do
-                if owners[seam] then conflicts[seam] = conflicts[seam] or p.id
-                else owners[seam] = p.id end
-            end
-            if active[p.id] then
-                for _, required in ipairs(p.requires) do
-                    if not active[required] then
-                        return failure.invalid("required plugin is inactive", { code = "plugin_required", plugin = p.id, required = required })
-                    end
+        if p and active[p.id] then
+            for _, required in ipairs(p.requires) do
+                if not active[required] then
+                    return failure.invalid("required plugin is inactive", { code = "plugin_required", plugin = p.id, required = required })
                 end
             end
         end
     end
-    for seam_id, owner in pairs(owners) do
-        if active[owner] and not conflicts[seam_id] then compiled.seam_owners[seam_id] = owner end
+    for id, claim in pairs(seams.claims) do
+        if active[claim.owner] and not claim.conflicting then compiled.seam_owners[id] = claim.owner end
     end
     local function seam(id: string): error?
-        local owner = owners[id] or (previous and previous.seam_owners and previous.seam_owners[id])
-        if conflicts[id] then
-            return failure.invalid("schema names a seam claimed by multiple plugins",
-                { code = "plugin_seam_conflict", seam = id, plugin = owner, conflicting_plugin = conflicts[id] })
-        end
+        local claim, conflict = M.seam(seams :: Seams, id)
+        if conflict then return conflict end
+        local owner = (claim and claim.owner) or (previous and previous.seam_owners and previous.seam_owners[id])
         if owner and not active[owner] then
             return failure.invalid("schema names an inactive plugin's seam", { code = was[owner] and "plugin_seam_in_use" or "plugin_seam_unowned", plugin = owner, seam = id })
         end
@@ -153,7 +171,7 @@ function M.admit(compiled: types.Compiled, previous: types.Compiled?): error?
     end
     for _, family in pairs(compiled.families) do
         for _, check in ipairs(family.checks) do
-            local err = seam(check.fn)
+            local err = seam(check.binding)
             if err then return err end
         end
     end

@@ -21,7 +21,7 @@ local function define()
         test.it("feed readiness and release", function()
             local h = fixture.catalog()
             fixture.boot(h)
-            local _, err = h.call("apply_schema", { declaration = { families = { footwear_with({
+            local _, err = h.call("apply_schema", { declaration = { plugins = { { use = "app:seam_fixture" } }, families = { footwear_with({
                 { check = "app:weight_check", reads = { "logistics.net_weight" }, config = { max = 0.741 } } }) } } })
             test.is_nil(err)
             steps.rebuilt(h)
@@ -36,7 +36,7 @@ local function define()
         test.it("run release-cost checks only at release", function()
             local h = fixture.catalog()
             fixture.boot(h)
-            h.call("apply_schema", { declaration = { families = { footwear_with({
+            h.call("apply_schema", { declaration = { plugins = { { use = "app:seam_fixture" } }, families = { footwear_with({
                 { check = "app:weight_check", reads = { "logistics.net_weight" }, cost = "release", config = { max = 0.741 } } }) } } })
             steps.rebuilt(h)
             test.eq(#h.call("query", { ready = { set = "web", value = true } }).items, 6)
@@ -48,7 +48,7 @@ local function define()
 
         test.it("refuses an unknown check function", function()
             local h = fixture.catalog()
-            local _, err = h.call("apply_schema", { declaration = { families = { footwear_with({ { check = "app:nope" } }) } } })
+            local _, err = h.call("apply_schema", { declaration = { plugins = { { use = "app:seam_fixture" } }, families = { footwear_with({ { check = "app:nope" } }) } } })
             test.not_nil(err)
         end)
     end)

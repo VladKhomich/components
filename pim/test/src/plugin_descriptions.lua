@@ -72,7 +72,8 @@ function M.seam_owner_plugin()
         interface_version = 1,
         title = "Seam owner plugin",
         attachment = "app:empty_plugin_attachment",
-        seams = { "app:contributed_text_type", "app.managed_location" },
+        seams = { "app.managed_location" },
+        types = { { id = "app:contributed_text_type", title = "Plugin-owned text", form = "text" } },
     }
 end
 
@@ -82,7 +83,7 @@ function M.location_contributor_plugin()
         interface_version = 1,
         title = "Location contributor plugin",
         attachment = "app:empty_plugin_attachment",
-        seams = { "app:fixed_location_type" },
+        types = { { id = "app:fixed_location_type", title = "Fixed location", form = "ref", target = "app.managed_location" } },
         schema = {
             template = {
                 aspects = {
@@ -432,7 +433,7 @@ function M.probe_owned_plugin()
         title = "Probe owned plugin",
         attachment = "app:empty_plugin_attachment",
         requires = { "app:probe_bare_plugin" },
-        seams = { "app:probe_type" },
+        types = { { id = "app:probe_type", title = "Probe type", form = "text" } },
     }
 end
 
@@ -635,7 +636,10 @@ function M.full_schema_plugin()
         interface_version = 1,
         title = "Full schema plugin",
         attachment = "app:empty_plugin_attachment",
-        seams = { "app:full_schema_code" },
+        types = { { id = "app:full_schema_code", title = "Quality stamp", form = "text", indexes = { "none", "key" },
+            functions = "app:full_schema_functions", config_schema = { type = "object",
+                properties = { length = { type = "integer", minimum = 1 } }, additionalProperties = false } } },
+        checks = { { id = "app:full_schema_category_check", title = "Category", revision = 1 } },
         schema = {
             template = {
                 aspects = {
@@ -645,6 +649,39 @@ function M.full_schema_plugin()
                     },
                 },
             },
+        },
+    }
+end
+
+function M.seam_fixture()
+    local code_config = { type = "object", properties = { length = { type = "integer", minimum = 1 } }, additionalProperties = false }
+    return {
+        manifest = "app:seam_fixture_manifest", interface_version = 1,
+        title = "Harness types and checks", attachment = "app:empty_plugin_attachment",
+        types = {
+            { id = "app:code_type", title = "Code", form = "text", indexes = { "none", "key" },
+                config_schema = code_config, functions = "app:code_functions" },
+            { id = "app:broken_type", title = "Broken code", form = "text", functions = "app:broken_functions" },
+            { id = "app:counter_type", title = "Counter", form = "counter" },
+            { id = "app:banana_type", title = "Banana", form = "banana" },
+            { id = "app:unaimed_type", title = "Untargeted reference", form = "ref" },
+            { id = "app:probe_code_type", title = "Probe code", form = "text", indexes = { "none", "key" },
+                config_schema = code_config, functions = "app:probe_code_functions" },
+            { id = "app:probe_text_type", title = "Probe text", form = "text", indexes = { "none", "key" } },
+            { id = "app:probe_term_type", title = "Probe term", form = "ref", target = "term" },
+        },
+        checks = {
+            { id = "app:actor_check", title = "Actor", revision = 1 },
+            { id = "app:weight_check", title = "Maximum weight", revision = 1 },
+            { id = "app:status_check", title = "Status transition", revision = 1 },
+            { id = "app:raising_check", title = "Raised error", revision = 1 },
+            { id = "app:silent_check", title = "Missing findings", revision = 1 },
+            { id = "app:scalar_check", title = "Scalar result", revision = 1 },
+            { id = "app:wordless_check", title = "Missing message", revision = 1 },
+            { id = "app:config_check", title = "Received configuration", revision = 1 },
+            { id = "app:checks_replay_probe", title = "Replay probe", revision = 1 },
+            { id = "app:outdoor_case_pack_check", title = "Case pack", revision = 1 },
+            { id = "app:probe_check", title = "Check probe", revision = 1 },
         },
     }
 end

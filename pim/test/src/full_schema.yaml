@@ -104,14 +104,11 @@ entries:
     source: file://plugin_descriptions.lua
     method: full_schema_plugin
 
-  - name: full_schema_code
-    kind: registry.entry
-    meta:
-      type: kickside.pim.type
-      form: text
-      indexes: [none, key]
-      config_schema: { type: object, properties: { length: { type: integer, minimum: 1 } }, additionalProperties: false }
-      functions: { normalize: 'app:full_schema_normalize', validate: 'app:full_schema_validate' }
+  - name: full_schema_functions
+    kind: contract.binding
+    contracts:
+      - contract: kickside.pim:attribute_type
+        methods: { normalize: app:full_schema_normalize, validate: app:full_schema_validate }
 
   - name: full_schema_normalize
     kind: function.lua
@@ -124,8 +121,13 @@ entries:
     method: validate
 
   - name: full_schema_category_check
+    kind: contract.binding
+    contracts:
+      - contract: kickside.pim:family_check
+        methods: { run: app:full_schema_category_check_run }
+
+  - name: full_schema_category_check_run
     kind: function.lua
-    meta: { type: kickside.pim.check }
     source: file://full_schema_category_check.lua
     method: run
     imports:

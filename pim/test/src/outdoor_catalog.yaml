@@ -56,13 +56,19 @@ entries:
           - id: online_de
             context: { market: de, language: de }
             require: [copy.name, merchandise.barcode]
+    plugins: [{ use: 'app:seam_fixture' }]
     channels:
       - { id: online, requirements: [online_us, online_de] }
       - { id: wholesale, families: [hiking_boots], requirements: [wholesale_de] }
 
   - name: outdoor_case_pack_check
+    kind: contract.binding
+    contracts:
+      - contract: kickside.pim:family_check
+        methods: { run: app:outdoor_case_pack_check_run }
+
+  - name: outdoor_case_pack_check_run
     kind: function.lua
-    meta: { type: kickside.pim.check }
     source: file://outdoor_case_pack_check.lua
     method: run
     imports:

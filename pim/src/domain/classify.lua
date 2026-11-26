@@ -51,6 +51,7 @@ function M.attribute_changes(prev: { [string]: types.Attribute }, next: { [strin
                 if not values.equal(a, b) then add(out, attr.code, used and "refused" or "additive", "config." .. f) end
             end
             if not values.equal(before.default, attr.default) then add(out, attr.code, "semantic", "default") end
+            if before.type_binding ~= attr.type_binding then add(out, attr.code, "semantic", "type binding") end
             local reindexed = before.index ~= attr.index
             for _, f in ipairs(INDEX) do
                 if not values.equal(was[f], now[f]) then reindexed = true end
@@ -123,11 +124,11 @@ local function family_changes(out: { types.SchemaChange }, prev: types.Compiled,
             if not values.equal(sections.check_meaning(family, prev.attributes, false), sections.check_meaning(after, next.attributes, false)) then
                 add(out, label, "semantic", "checks")
             end
-            local revisions: { [string]: string } = {}
-            for _, check in ipairs(family.checks) do revisions[check.fn] = check.digest end
+            local revisions: { [string]: integer } = {}
+            for _, check in ipairs(family.checks) do revisions[check.binding] = check.revision end
             for _, check in ipairs(after.checks) do
-                local revision = revisions[check.fn]
-                if revision and revision ~= check.digest then
+                local revision = revisions[check.binding]
+                if revision and revision ~= check.revision then
                     add(out, label, "semantic", "check implementation revised")
                     break
                 end

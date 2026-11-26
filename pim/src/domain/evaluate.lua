@@ -18,18 +18,18 @@ M.Runner = Runner
 local function run_check(compiled: types.Compiled, item: types.Product, lineage: types.Lineage, run: Runner?, check: types.Check,
     findings: { types.Finding }, previous_status: string?, proposed_status: string?)
     if not run then
-        findings[#findings + 1] = { code = "check_unavailable", check = check.fn, message = "check runner unavailable" }
+        findings[#findings + 1] = { code = "check_unavailable", check = check.binding, message = "check runner unavailable" }
         return
     end
-    local out, err = run(check.fn, { config = check.config, view = snapshot.values_for(compiled, item, lineage, check.reads),
+    local out, err = run(check.binding, { config = check.config, view = snapshot.values_for(compiled, item, lineage, check.reads),
         product = { product_id = item.product_id, sku = item.sku, family = item.family, level = item.level },
         previous_status = previous_status, proposed_status = proposed_status })
     if err or not out then
-        findings[#findings + 1] = { code = "check_unavailable", check = check.fn, message = err and tostring(err) or "check returned no findings" }
+        findings[#findings + 1] = { code = "check_unavailable", check = check.binding, message = err and tostring(err) or "check returned no findings" }
         return
     end
     for _, f in ipairs(out) do
-        f.check = check.fn
+        f.check = check.binding
         findings[#findings + 1] = f
     end
 end
@@ -120,9 +120,9 @@ function M.interactive(compiled: types.Compiled, item: types.Product, lineage: t
     local family = compiled.families[item.family]
     for _, check in ipairs(family and family.checks or {}) do
         if check.cost == "interactive" then
-            local list = findings[check.fn] or {}
+            local list = findings[check.binding] or {}
             run_check(compiled, item, lineage, run, check, list)
-            if #list > 0 then findings[check.fn] = list end
+            if #list > 0 then findings[check.binding] = list end
         end
     end
     return findings
@@ -136,9 +136,9 @@ function M.stored(compiled: types.Compiled, item: types.Product, generation: int
     local findings: { types.Finding } = {}
     local seen: { [string]: boolean } = {}
     for _, check in ipairs(family.checks) do
-        if check.cost == "interactive" and not seen[check.fn] then
-            seen[check.fn] = true
-            for _, finding in ipairs(stamp.findings[check.fn] or {}) do findings[#findings + 1] = finding end
+        if check.cost == "interactive" and not seen[check.binding] then
+            seen[check.binding] = true
+            for _, finding in ipairs(stamp.findings[check.binding] or {}) do findings[#findings + 1] = finding end
         end
     end
     return findings

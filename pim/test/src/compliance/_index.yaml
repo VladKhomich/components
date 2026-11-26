@@ -43,14 +43,11 @@ entries:
         context_required: [component_id]
         methods: { delete: 'app.compliance:delete' }
 
-  - name: certificate
-    kind: registry.entry
-    meta:
-      type: kickside.pim.type
-      title: Supplier certificate
-      form: text
-      indexes: [none, key]
-      functions: { normalize: 'app.compliance:normalize', validate: 'app.compliance:validate' }
+  - name: certificate_functions
+    kind: contract.binding
+    contracts:
+      - contract: kickside.pim:attribute_type
+        methods: { normalize: validate: app.compliance:validate }
 
   - name: approved
     kind: registry.entry
@@ -205,8 +202,13 @@ entries:
     source: file://rules.lua
     method: describe
   - name: check
+    kind: contract.binding
+    contracts:
+      - contract: kickside.pim:family_check
+        methods: { run: app.compliance:check_run }
+
+  - name: check_run
     kind: function.lua
-    meta: { type: kickside.pim.check }
     source: file://rules.lua
     method: check
     modules: [time, channel]
@@ -261,7 +263,7 @@ entries:
     meta: { private: true }
     groups: [kickside.pim.security:plugins]
     policy:
-      resources: [app.compliance:plugin, app.compliance:schema]
+      resources: [app.compliance:plugin, app.compliance:schema, app.compliance:certificate_functions, app.compliance:check]
       actions: [contract.open]
       effect: allow
 
@@ -277,7 +279,7 @@ entries:
     kind: security.policy
     groups: [kickside.security.groups:members]
     policy:
-      resources: [app.compliance:approve, app.compliance:approval_port, app.compliance:attachment, app.compliance:certificate, app.compliance:approved, app.compliance:check, app.compliance:normalize, app.compliance:validate, app.compliance:schema, app.compliance:resolve_schema, app.compliance:supplier, app.compliance:resolve_supplier, app.compliance:describe_supplier, app.compliance:catalog_ui, app.compliance:pack, app.compliance:panel, app.compliance:panel_slot, app.compliance:certificate_editor, app.compliance:supplier_link, app.compliance:region_column, app.compliance:audit_action, app.compliance:certificate_component, app.compliance:supplier_component, app.compliance:region_component, app.compliance:audit_component]
+      resources: [app.compliance:approve, app.compliance:approval_port, app.compliance:attachment, app.compliance:approved, app.compliance:schema, app.compliance:resolve_schema, app.compliance:supplier, app.compliance:resolve_supplier, app.compliance:describe_supplier, app.compliance:catalog_ui, app.compliance:pack, app.compliance:panel, app.compliance:panel_slot, app.compliance:certificate_editor, app.compliance:supplier_link, app.compliance:region_column, app.compliance:audit_action, app.compliance:certificate_component, app.compliance:supplier_component, app.compliance:region_component, app.compliance:audit_component]
       actions: [registry.get, registry.find, funcs.call, contract.get, contract.open, contract.call]
       effect: allow
 

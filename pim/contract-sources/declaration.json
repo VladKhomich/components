@@ -252,14 +252,14 @@
           },
           "checks": {
             "type": "array",
-            "description": "Installed check functions used by this family.",
+            "description": "Admitted family check bindings used by this family.",
             "items": {
               "type": "object",
               "description": "One check declaration.",
               "properties": {
                 "check": {
                   "type": "string",
-                  "description": "Registry check function id."
+                  "description": "Family check binding id from PIMSchemaOptions."
                 },
                 "reads": {
                   "type": "array",

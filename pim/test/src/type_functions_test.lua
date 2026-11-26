@@ -34,7 +34,7 @@ local function coded(length: integer?): fixture.Handle
     local h = fixture.catalog()
     local attr: Map = { code = "code", type = CODE, index = "key" }
     if length then attr.config = { length = length } end
-    local _, err = h.call("apply_schema", { declaration = { aspects = { { namespace = "ids", attributes = { attr } } } } })
+    local _, err = h.call("apply_schema", { declaration = { plugins = { { use = "app:seam_fixture" } }, aspects = { { namespace = "ids", attributes = { attr } } } } })
     assert(not err, tostring(err))
     return h
 end
@@ -99,7 +99,7 @@ local function define()
         test.it("checks attribute config against the type's config schema at compile", function()
             local h = fixture.catalog()
             for _, bad in ipairs({ { length = "6" }, { length = 0 }, { size = 6 } } :: { Map }) do
-                local _, err = h.call("plan_schema", { declaration = { aspects = { { namespace = "ids", attributes = { { code = "code", type = CODE, config = bad } } } } } })
+                local _, err = h.call("plan_schema", { declaration = { plugins = { { use = "app:seam_fixture" } }, aspects = { { namespace = "ids", attributes = { { code = "code", type = CODE, config = bad } } } } } })
                 test.not_nil(err, json.encode(bad))
                 test.eq((err :: error):kind(), errors.INVALID)
             end
@@ -146,7 +146,7 @@ local function define()
 
         test.it("answers unavailable and applies nothing when a type function answers out of shape", function()
             local h = fixture.catalog()
-            test.is_nil((select(2, h.call("apply_schema", { declaration = { aspects = { { namespace = "ids", attributes = { { code = "bad", type = "app:broken_type" } } } } } }))))
+            test.is_nil((select(2, h.call("apply_schema", { declaration = { plugins = { { use = "app:seam_fixture" } }, aspects = { { namespace = "ids", attributes = { { code = "bad", type = "app:broken_type" } } } } } }))))
             local _, err = h.call("apply", { items = { { product = { sku = "B-1" }, create = {}, set = { { attr = "ids.bad", value = "x" } } } } })
             test.not_nil(err)
             test.eq((err :: error):kind(), errors.UNAVAILABLE)

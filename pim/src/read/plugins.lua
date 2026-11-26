@@ -43,8 +43,8 @@ local function add_plugin_references(catalog_id: string, views: { types.PluginOp
     end
     for family, definition in pairs(compiled.families) do
         for _, check in ipairs(definition.checks) do
-            local ref = refs[owners[check.fn]]
-            if ref then ref.checks[#ref.checks + 1] = family .. " · " .. check.fn end
+            local ref = refs[owners[check.binding]]
+            if ref then ref.checks[#ref.checks + 1] = family .. " · " .. check.binding end
         end
     end
     for _, plugin in ipairs(views) do
@@ -77,8 +77,10 @@ local function add_plugin_references(catalog_id: string, views: { types.PluginOp
     return nil
 end
 
-function M.list(catalog_id: string, states: { [string]: types.PluginIntent }, compiled: types.Compiled): ({ types.PluginOption }?, error?)
-    local discovered, err = plugins.list()
+function M.list(catalog_id: string, states: { [string]: types.PluginIntent }, compiled: types.Compiled,
+    descriptions: { types.PluginDiscovery }?): ({ types.PluginOption }?, error?)
+    local discovered, err = descriptions, nil
+    if not discovered then discovered, err = plugins.list() end
     if err or not discovered then return nil, err end
     local views: { types.PluginOption } = {}
     local seen: { [string]: boolean } = {}

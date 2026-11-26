@@ -7,7 +7,7 @@ entries:
     meta: { type: test, suite: kickside_pim, timeout: 300s }
     source: file://index_rebuild_test.lua
     method: run
-    modules: [funcs, registry]
+    modules: [contract, funcs, registry]
     imports:
       layout: kickside.pim.persist:layout
       clock: kickside.pim.persist:clock
@@ -22,14 +22,35 @@ entries:
       test: wippy.test:test
       types: kickside.pim:types
   - name: rebuild_readiness_check
+    kind: contract.binding
+    contracts:
+      - contract: kickside.pim:family_check
+        methods: { run: app:rebuild_readiness_check_run }
+
+  - name: rebuild_readiness_check_run
     kind: function.lua
-    meta: { type: kickside.pim.check }
     source: 'return { run = function() return { findings = {} } end }'
     method: run
-  - name: rebuild_readiness_check_access
-    kind: security.policy
-    groups: [kickside.security.groups:members]
-    policy:
-      resources: [app:rebuild_readiness_check]
-      actions: [registry.get, funcs.call]
-      effect: allow
+  - name: rebuild_check_plugin_manifest
+    kind: registry.entry
+    meta: {type: kickside.pim.plugin, attachment: 'app:empty_plugin_attachment', binding: 'app:rebuild_check_plugin'}
+  - name: rebuild_check_plugin
+    kind: contract.binding
+    contracts:
+      - contract: kickside.pim:plugin
+        methods:
+          describe: app:rebuild_check_describe
+          validate_config: app:plugin_fixture_ok
+          attached: app:plugin_fixture_ok
+          detached: app:plugin_fixture_ok
+  - name: rebuild_check_describe
+    kind: function.lua
+    source: |
+      return { describe = function()
+          return {
+              interface_version = 1, title = "Rebuild readiness",
+              manifest = "app:rebuild_check_plugin_manifest", attachment = "app:empty_plugin_attachment",
+              checks = { { id = "app:rebuild_readiness_check", title = "Readiness", revision = 1 } },
+          }
+      end }
+    method: describe

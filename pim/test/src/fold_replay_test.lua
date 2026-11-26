@@ -20,7 +20,7 @@ local function define()
         test.it("replays identical product and readiness rows with the catalog's check uninstalled", function()
             local h = fixture.catalog({ bare = true })
             local check = "app:checks_replay_probe"
-            assert(h.call("apply_schema", { declaration = { families = { { code = "tested",
+            assert(h.call("apply_schema", { declaration = { plugins = { { use = "app:seam_fixture" } }, families = { { code = "tested",
                 requirements = { { id = "web" } }, checks = { { check = check } } } } } }))
             test.eq(steps.one(h, { product = { sku = "TESTED" }, create = { family = "tested" } }).outcome, "created")
             local events = fixture.events(h)

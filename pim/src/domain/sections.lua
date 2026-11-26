@@ -140,7 +140,7 @@ function M.attribute_ids(attributes: { [string]: types.Attribute }, codes: { str
 end
 
 type RequirementRule = { id: string, contexts: { types.Ctx }, require: { integer }, authored: { integer } }
-type CheckRule = { fn: string, digest: string?, reads: { integer }, cost: string, config: types.JsonObject }
+type CheckRule = { binding: string, revision: integer?, reads: { integer }, cost: string, config: types.JsonObject }
 
 function M.requirement_meaning(f: types.Family, attributes: { [string]: types.Attribute }): { RequirementRule }
     local reqs: { RequirementRule } = {}
@@ -151,10 +151,10 @@ function M.requirement_meaning(f: types.Family, attributes: { [string]: types.At
     return reqs
 end
 
-function M.check_meaning(f: types.Family, attributes: { [string]: types.Attribute }, include_digest: boolean): { CheckRule }
+function M.check_meaning(f: types.Family, attributes: { [string]: types.Attribute }, include_revision: boolean): { CheckRule }
     local checks: { CheckRule } = {}
     for i, k in ipairs(f.checks) do
-        checks[i] = { fn = k.fn, digest = include_digest and k.digest or nil,
+        checks[i] = { binding = k.binding, revision = include_revision and k.revision or nil,
             reads = M.attribute_ids(attributes, k.reads), cost = k.cost, config = k.config }
     end
     return checks
@@ -203,7 +203,7 @@ end
 function M.meaning(c: types.Compiled): unknown
     local attrs: { [string]: unknown } = {}
     for _, a in pairs(c.attributes) do
-        attrs[tostring(a.id)] = { form = a.form, type = a.type, scope = a.scope, cardinality = a.cardinality, index = a.index,
+        attrs[tostring(a.id)] = { form = a.form, type = a.type, type_binding = a.type_binding, scope = a.scope, cardinality = a.cardinality, index = a.index,
             unique = a.unique, config = a.config, default = a.default, vocabulary = a.vocabulary, index_contexts = a.index_contexts }
     end
     local fams: { [string]: unknown } = {}
