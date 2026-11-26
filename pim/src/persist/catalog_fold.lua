@@ -127,7 +127,7 @@ function M.fold(tx: persist_types.Transaction, dialect: string, catalog_id: stri
             if apply_err then return apply_err end
             local entry, history_err = fold.history_entry(catalog_id, folded_event)
             if history_err or not entry then return history_err end
-            history.collect(history_rows, entry, entry.changes)
+            history.collect(history_rows, entry.stamp, entry.changes)
             return nil
         end })
     if fold_err then return nil, fold_err end

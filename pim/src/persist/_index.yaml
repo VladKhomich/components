@@ -275,6 +275,7 @@ entries:
     kind: function.lua
     meta:
       type: projection.worker
+      private: true
       post_commit_ref: "func://kickside.pim.binding:projection_committed"
       comment: Catalog projection worker; one transaction per prefetched batch.
     source: file://projection.lua

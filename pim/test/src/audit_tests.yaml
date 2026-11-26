@@ -143,6 +143,10 @@ entries:
     kind: library.lua
     source: file://lifecycle_audit_alias.lua
     imports: {fixture: 'app:projection_audit_fixture'}
+  - name: projection_audit_jobs
+    kind: library.lua
+    source: file://lifecycle_audit_alias.lua
+    imports: {fixture: 'app:projection_audit_fixture'}
   - name: projection_audit_probe
     kind: library.lua
     source: file://projection_audit_probe.lua
@@ -151,7 +155,7 @@ entries:
       catalog_fold: app:projection_audit_catalog_fold
       consts: kickside.pim.domain:consts
       database: app:projection_audit_fixture
-      jobs: app:projection_audit_catalog_fold
+      jobs: app:projection_audit_jobs
       persist_types: kickside.pim.persist:types
       types: kickside.pim:types
   - name: audit_cleanup_test

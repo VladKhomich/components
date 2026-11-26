@@ -11,10 +11,8 @@ local M = {}
 type Step = { seq: integer, type: string, body: unknown }
 type Counters = { products: integer, items: integer, trashed: integer }
 type Change = { kind: string, attribute_id: integer?, ctx: string?, before: unknown, after: unknown, source: string? }
-type HistoryEntry = {
-    catalog_id: string, seq: integer, subject: string, actor: string, at: string, source: string?, origin: types.JsonObject?,
-    changes: { Change },
-}
+type HistoryStamp = { catalog_id: string, seq: integer, subject: string, actor: string, at: string, source: string?, origin: unknown }
+type HistoryEntry = { stamp: HistoryStamp, changes: { Change } }
 type ConfiguredBody = { plugin: string, config: types.JsonObject }
 type RebuildBody = { plugin: string }
 type AssetBody = { asset_id: string, lease_until: string }
@@ -134,8 +132,8 @@ function M.history_entry(catalog_id: string, event: types.FoldEvent): (HistoryEn
             origin = { origin = event.body.origin, provenance = event.body.provenance, approval_item_id = event.body.approval_item_id }
         end
     end
-    return { catalog_id = catalog_id, seq = event.seq, subject = subject, actor = actor, at = at, source = source,
-        origin = origin, changes = changes }, nil
+    return { stamp = { catalog_id = catalog_id, seq = event.seq, subject = subject, actor = actor, at = at, source = source,
+        origin = origin }, changes = changes }, nil
 end
 
 function M.readiness_changed(before: types.Compiled, after: types.Compiled): { [string]: boolean }
