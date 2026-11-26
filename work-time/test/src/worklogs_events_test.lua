@@ -16,17 +16,13 @@ local WORKER = "kickside.work.time.persist:worklog_fold"
 type Row = { [string]: unknown }
 type Event = { seq: integer, type: string, body: Row }
 
-local function seed_attachment(attachment: string, board: string)
-    local db = assert(sql.get("app:db"))
-    local _, err = db:execute([[INSERT INTO kickside_work_time_attachment (attachment_id, board_id) VALUES ($1,$2)
-        ON CONFLICT (attachment_id) DO NOTHING]], { attachment, board })
-    assert(db:release())
-    assert(not err, tostring(err))
-end
-
 local function fixture(): (string, string)
     local attachment, board = uuid.v4(), uuid.v4()
-    seed_attachment(attachment, board)
+    local db = assert(sql.get("app:db"))
+    local _, err = db:execute("INSERT INTO kickside_work_time_attachment (attachment_id, board_id) VALUES ($1,$2)",
+        { attachment, board })
+    assert(db:release())
+    assert(not err, tostring(err))
     return attachment, board
 end
 
@@ -125,19 +121,15 @@ local function define()
         end)
 
         test.it("folds a fact when Core provisions the attachment thread", function()
-            local admin = scoped.admin()
-            local board = scoped.board(admin)
-            local route = "/" .. board.id
-            local reply = admin.http("POST", route .. "/apply_schema", { declaration = { plugins = { { use = PLUGIN } } } })
-            test.eq(reply.status, 200, reply.raw)
-            local schema = admin.http("POST", route .. "/get_schema", {})
-            test.eq(schema.status, 200, schema.raw)
-            local attachment = schema.body.data.plugins[1].attachment_id :: string
-            seed_attachment(attachment, board.id)
-
+            local attachment = fixture()
+            local kind = assert(registry.get(PLUGIN)).meta.attachment :: string
+            local actor = security.new_actor("system:work_time_projection_fixture", {})
             local publisher = assert(security.policy("app:work_time_fact_fixture"))
             local definition = assert(contract.get("kickside.core:threads"))
-            local threads = assert(definition:with_actor(admin.actor):with_scope(admin.scope:with(publisher)):open())
+            local threads = assert(definition:with_actor(actor):with_scope(security.scope():with(publisher)):open())
+            local provisioned, provision_err = threads:create({ id = attachment, impl_id = kind })
+            assert(provisioned, tostring(provision_err))
+            test.eq(provisioned.thread_id, attachment)
             local fact = created(1, "from-thread", 30)
             local emitted, emit_err = threads:emit({ component_id = attachment, type = fact.type, body = fact.body })
             assert(emitted, tostring(emit_err))

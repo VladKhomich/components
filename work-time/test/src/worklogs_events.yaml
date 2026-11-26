@@ -17,3 +17,6 @@ entries:
     resources: [kickside.work.time.events:worklog.created]
     actions: [threads.output.publish]
     effect: allow
+- name: work_time_projection_fixture_actor
+  kind: registry.entry
+  meta: {type: kickside.execution.maintenance_actor, actor_id: 'system:work_time_projection_fixture'}
