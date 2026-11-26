@@ -16,6 +16,34 @@ local count_rows = catalog_fixture.count_rows
 
 local function define()
     test.describe("fold replay", function()
+        test.it("folds plugin configuration from the event body once", function()
+            local h = fixture.catalog()
+            local db = assert(database.open())
+            local tx = assert(db:begin())
+            local current = assert(catalog_repo.get(tx, h.id))
+            local plugin = "app:projection_plugin"
+            local seq = current.applied_seq + 1
+            assert(catalog_repo.set_plugin_state(tx, h.id, { [plugin] = {
+                active = true, generation = current.generation, seq = seq - 1,
+                config = { label = "before" }, lifecycle = { state = "ready" },
+            } }))
+            local batch: { types.RawEvent } = {
+                { seq = seq, type = "kickside.pim.events:plugin.configured", body = '{"plugin":"app:projection_plugin","config":{"label":"after"}}' },
+                { seq = seq + 1, type = "kickside.pim.events:plugin.rebuild", body = { plugin = plugin } },
+            }
+            local first = assert(materializer.fold(tx, db:type(), h.id, batch, seq + 1, 100, 90))
+            local folded = assert(catalog_repo.get(tx, h.id)).plugin_state[plugin]
+            local replay = assert(materializer.fold(tx, db:type(), h.id, batch, seq + 1, 100, 90))
+            assert(tx:rollback())
+            assert(db:release())
+
+            test.eq(folded.config.label, "after")
+            test.eq(folded.seq, seq + 1)
+            test.eq(folded.lifecycle.state, "pending")
+            test.eq(#first.jobs, 1)
+            test.eq(#replay.jobs, 0)
+        end)
+
         test.it("folds whole an event that exceeds the budget by itself", function()
             local h = fixture.catalog()
             fixture.boot(h)
