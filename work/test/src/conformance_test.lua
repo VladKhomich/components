@@ -11,6 +11,11 @@ local component = require("component")
 
 local function define()
     test.describe("module declarations", function()
+        test.it("boots Work without loading the Planning plugin", function()
+            local planning = assert(registry.find({ [".id"] = "kickside.work.planning:plugin" }))
+            test.eq(#planning, 0)
+        end)
+
         test.it("preserves process refusal kinds so temporary failures remain resumable", function()
             local kinds = { unavailable = errors.UNAVAILABLE, conflict = errors.CONFLICT, denied = errors.PERMISSION_DENIED, invalid = errors.INVALID }
             for status, kind in pairs(kinds) do
