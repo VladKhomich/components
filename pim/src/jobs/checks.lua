@@ -109,7 +109,7 @@ function M.batch(input: BatchInput): (Progress?, error?)
     if not caught or not caught.done then return { continue = true }, nil end
     local entries, catalog, load_err = database.with_snapshot(catalog_id, load)
     if load_err or not entries or not catalog then return nil, load_err end
-    local expected = catalog.applied_seq
+    local expected = math.max(catalog.applied_seq, caught.last_seq or 0)
     for _, entry in ipairs(entries) do
         if not budget.enough(deadline, 1000) then return { continue = true }, nil end
         local stamp = checks.interactive(catalog, entry.item, entry.lineage)
