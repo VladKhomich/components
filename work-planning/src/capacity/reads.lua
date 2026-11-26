@@ -20,7 +20,7 @@ type Request = { board_id: string, sprint_id: string?, budget: work_reads.ReadBu
 type Bucket = { load: number, missing_estimates: integer, items: integer }
 type Person = Bucket & { person: string, capacity: number? }
 type Report = {
-    unit: storage.Unit?, version: integer?, rows: { Person },
+    unit: capacity_repo.Unit?, version: integer?, rows: { Person },
     total: Bucket & { capacity: number? }, unassigned: Bucket,
     estimates_available: boolean, caller_visible: boolean, incomplete: boolean, as_of: integer,
 }

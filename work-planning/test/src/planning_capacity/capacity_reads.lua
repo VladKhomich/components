@@ -235,7 +235,7 @@ local function define()
             })
             assert(h.call("pack_apply", { pack = PACK, expected_generation = 1, key = "planning",
                 plugin_configs = { [PLUGIN] = { epic_types = { "epic" }, epic_due_field = "due_date" } } }))
-            local fields = assert(report(admin, "roadmap", h.id))
+            local fields = assert(report(admin, "roadmap", { board_id = h.id })).types
             test.eq(fields.epic.start, "planning_start")
             test.eq(fields.epic.finish, "due_date")
             test.eq(fields.epic.progress_field, "progress")

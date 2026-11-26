@@ -25,6 +25,8 @@ entries:
     projection_feed: kickside.work.extensions:plugin_feed
     capacity_repo: kickside.work.planning.persist:capacity_repo
     planning_db: kickside.work.planning.persist:db
+  security:
+    policies: [kickside.work.planning.security:db_access, kickside.work.planning.security:db_config_read]
 - name: worker_access
   kind: security.policy
   groups: [wippy.security:process]
@@ -36,7 +38,10 @@ entries:
   kind: security.policy
   groups: []
   policy:
-    resources: [kickside.work.planning.capacity:project]
+    resources:
+    - kickside.work.planning.capacity:project
+    - kickside.work.planning.security:db_access
+    - kickside.work.planning.security:db_config_read
     actions: [registry.get]
     effect: allow
 - name: user_security_scope

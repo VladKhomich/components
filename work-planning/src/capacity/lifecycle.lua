@@ -31,7 +31,7 @@ function M.run(input: Projection): (Result?, error?)
         return nil, errors.new({ kind = errors.CONFLICT, message = "Planning attachment changed during the projection." })
     end
     local after = (page.reset or not body.token) and "" or body.capacity_after or nil
-    local next_after, fold_err = planning_db.with_tx(function(tx: planning_db.Transaction): (string | false | nil, error?)
+    local next_after, fold_err = planning_db.with_tx(function(tx: planning_db.Transaction): (string?, error?)
         -- A feed delete may represent trash or lost access.
         for _, change in ipairs(page.changes) do
             if change.op == "delete" then
@@ -39,14 +39,14 @@ function M.run(input: Projection): (Result?, error?)
                 if retire_err then return nil, retire_err end
             end
         end
-        if not after then return false, nil end
+        if not after then return nil, nil end
         local sprints, list_err = capacity_repo.page_sprints(tx, page.attachment_id, after, BATCH)
         if not sprints then return nil, list_err end
         for _, sprint in ipairs(sprints) do
             local _, retire_err = capacity_repo.retire_sprint(tx, input.thread_id, page.attachment_id, sprint)
             if retire_err then return nil, retire_err end
         end
-        return #sprints == BATCH and sprints[BATCH] or false, nil
+        return #sprints == BATCH and sprints[BATCH] or nil, nil
     end)
     if fold_err then return nil, fold_err end
     return { last_seq = page.done and not next_after and input.range.to_seq or input.range.from_seq - 1,
