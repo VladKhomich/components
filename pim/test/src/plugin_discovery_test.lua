@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local component = require("component")
 local contract = require("contract")
+local execution_identity = require("execution_identity")
 local funcs = require("funcs")
 local jobs = require("jobs")
 local registry = require("registry")
@@ -13,6 +15,7 @@ local CONTRACT = "kickside.pim:plugin"
 local PLUGIN = "app.discovery:plugin"
 local MANIFEST = "app.discovery:manifest"
 local POLICY = "app.discovery:admission"
+local CUSTODY = "app.discovery:custody"
 local DESCRIBE = "app.discovery:describe"
 local VALIDATE = "app.discovery:validate_config"
 local SOURCE = [[
@@ -20,7 +23,7 @@ return {
     describe = function()
         return {
             interface_version = 1, title = "Runtime shelf",
-            attachment = "app:empty_plugin_attachment", manifest = "app.discovery:manifest",
+            attachment = "app:plugin_attachment", manifest = "app.discovery:manifest",
             config_schema = { type = "object", properties = { bin = { type = "string" } }, additionalProperties = false },
         }
     end,
@@ -47,7 +50,10 @@ local function install(manifest: string?)
         data = { contracts = { { contract = CONTRACT,
             methods = { describe = DESCRIBE, validate_config = VALIDATE, attached = LIFECYCLE, detached = LIFECYCLE } } } } })
     changes:create({ id = MANIFEST, kind = "registry.entry",
-        meta = { type = "kickside.pim.plugin", attachment = "app:empty_plugin_attachment", binding = PLUGIN } })
+        meta = { type = "kickside.pim.plugin", attachment = "app:plugin_attachment", binding = PLUGIN } })
+    changes:create({ id = CUSTODY, kind = "security.policy", meta = { private = true },
+        data = { groups = { "kickside.pim.security:attachment_custody" },
+            policy = { resources = { MANIFEST }, actions = { "registry.get" }, effect = "allow" } } })
     assert(changes:apply())
 end
 
@@ -75,13 +81,19 @@ end
 local function open_without_group(request: { binding: string }): (boolean?, error?)
     local definition = assert(contract.get(CONTRACT))
     local binding, open_err = definition:open(request.binding)
+    if open_err and open_err:kind() == errors.PERMISSION_DENIED then return false, nil end
     if open_err then return nil, open_err end
     return binding ~= nil, nil
 end
 
-local function open_job(input: { payload: { binding: string } }): ({ done: boolean }?, error?)
-    local opened, err = open_without_group(input.payload)
-    if not opened and err and err:kind() == errors.PERMISSION_DENIED then return { done = true }, nil end
+local function open_job(input: { payload: { binding: string, catalog_id: string } }): ({ done: boolean }?, error?)
+    local payload = input.payload
+    local context, context_err = component.get_private_context(payload.catalog_id)
+    if context_err then return nil, context_err end
+    local identity = assert(context and context[execution_identity.CONTEXT_KEY])
+    local opened, err = execution_identity.run_as(identity, "app:plugin_open_nogroup", { binding = payload.binding },
+        { deferred_owner = "app:plugin_open_job", execution_root = payload.catalog_id })
+    if opened == false and not err then return { done = true }, nil end
     return nil, errors.new({ kind = errors.INTERNAL, message = "job did not observe plugin admission refusal", cause = err })
 end
 
@@ -92,7 +104,7 @@ local function define()
             local changes = snapshot:changes()
             local installed = registry.get(PLUGIN)
             if installed then
-                for _, id in ipairs({ POLICY, PLUGIN, MANIFEST, DESCRIBE, VALIDATE, LIFECYCLE }) do
+                for _, id in ipairs({ POLICY, CUSTODY, PLUGIN, MANIFEST, DESCRIBE, VALIDATE, LIFECYCLE }) do
                     if registry.get(id) then changes:delete(id) end
                 end
                 assert(changes:apply())
@@ -126,9 +138,10 @@ local function define()
             local available = assert(h.call("schema_options", {})) :: types.SchemaOptions
             test.eq(assert(find(available.plugins, PLUGIN)).title, "Runtime shelf")
             local scope = assert(security.new_scope({ assert(security.policy("app:plugin_open_probe_authority")) }))
-            local _, denied = funcs.new():with_actor(session.actor):with_scope(scope)
+            local opened, probe_err = funcs.new():with_actor(session.actor):with_scope(scope)
                 :call("app:plugin_open_nogroup", { binding = PLUGIN })
-            test.eq(assert(denied):kind(), errors.PERMISSION_DENIED)
+            test.is_nil(probe_err, tostring(probe_err))
+            test.is_false(opened)
 
             assert(h.call("apply_schema", { declaration = { plugins = { { use = PLUGIN } } } }))
             local context: types.PluginContext? = nil
@@ -138,7 +151,7 @@ local function define()
                 time.sleep("10ms")
             end
             local current_context = assert(context)
-            test.eq(current_context.lifecycle.state, "ready", tostring(current_context.lifecycle.error and current_context.lifecycle.error.code))
+            test.eq(current_context.lifecycle.state, "ready", current_context.lifecycle.error and current_context.lifecycle.error.message)
             test.not_nil(current_context.attachment_id)
             local _, invalid = h.call("configure_plugin", { plugin = PLUGIN, config = { bin = "closed" } })
             test.eq(assert(invalid):kind(), errors.INVALID)
@@ -163,7 +176,7 @@ local function define()
             test.not_nil(find(options.plugins, PLUGIN))
             local job = assert(jobs.enqueue({ namespace = "pim", scope = "plugin-admission-test", key = h.id,
                 owner_locator = { kind = "component", id = h.id }, thread_id = h.id,
-                job_type = "app:plugin_open_job", immutable_payload = { binding = PLUGIN }, max_attempts = 1 }))
+                job_type = "app:plugin_open_job", immutable_payload = { binding = PLUGIN, catalog_id = h.id }, max_attempts = 1 }))
             local deadline = time.now():add(30 * time.SECOND)
             while time.now():before(deadline) do
                 local state = assert(jobs.get_job(job.id))
@@ -179,7 +192,9 @@ local function define()
             admit()
             local h = scoped.catalog(scoped.member(), true)
             local options = assert(h.call("schema_options", {})) :: types.SchemaOptions
-            test.is_nil(find(options.plugins, PLUGIN))
+            local refused = assert(find(options.plugins, PLUGIN))
+            test.is_nil(refused.title)
+            test.eq(assert(refused.problem).field, "manifest")
             local plan, refusal = h.call("plan_schema", { declaration = { plugins = { { use = PLUGIN } } } })
             test.is_nil(plan)
             test.eq(assert(refusal):details().code, "plugin_invalid")

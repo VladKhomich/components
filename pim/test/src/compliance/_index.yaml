@@ -247,6 +247,15 @@ entries:
     source: file://plugin.lua
     method: ok
 
+  - name: pim_attachment_custody
+    kind: security.policy
+    meta: { private: true }
+    groups: [kickside.pim.security:attachment_custody]
+    policy:
+      resources: [app.compliance:plugin_manifest]
+      actions: [registry.get]
+      effect: allow
+
   - name: pim_plugin
     kind: security.policy
     meta: { private: true }

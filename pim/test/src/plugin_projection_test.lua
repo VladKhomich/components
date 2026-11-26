@@ -143,7 +143,8 @@ local function define()
             local activated, err = h.call("apply_schema", { declaration = { plugins = { { use = "app:state_plugin" } } }, plugin_configs = { ["app:state_plugin"] = { marker = "state" } } })
             test.is_nil(err, tostring(err))
             for _ = 1, 300 do
-                local current = h.call("plugin_context", { plugin = "app:state_plugin" }) :: Map
+                local current = assert(h.call("plugin_context", { plugin = "app:state_plugin" })) :: Map
+                assert(current.lifecycle.state ~= "failed", json.encode(current.lifecycle))
                 if current.lifecycle.state == "ready" then break end
                 time.sleep("10ms")
             end

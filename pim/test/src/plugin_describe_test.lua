@@ -174,7 +174,7 @@ local function define()
 
         test.it("digests a fragment by content, not by key order", function()
             local function described(fragment: types.JsonObject): types.Described
-                local plugin = assert(plugin_shape.describe("app:inline", { title = "Inline", interface_version = 1, attachment = "app:attachment" }))
+                local plugin = assert(plugin_shape.describe("app:inline", { title = "Inline", interface_version = 1, attachment = "app:attachment", manifest = "app:inline_manifest" }))
                 plugin.schema = { template = fragment }
                 return plugin
             end

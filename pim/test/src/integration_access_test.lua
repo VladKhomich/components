@@ -73,8 +73,8 @@ local function define()
                 test.is_true(assert(active).active)
                 test.eq(active.title, "Shelf")
             end
-            local _, denied = reader.call("plugin_context", { plugin = plugin }, h.id)
-            test.eq(denied:kind(), errors.PERMISSION_DENIED)
+            local context = assert(reader.call("plugin_context", { plugin = plugin }, h.id))
+            test.eq(context.config.location, "WH9")
         end)
 
         for _, level in ipairs({

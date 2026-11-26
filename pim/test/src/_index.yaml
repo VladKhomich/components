@@ -3199,6 +3199,8 @@ entries:
     method: run
     modules: [contract, funcs, registry, security, time]
     imports: &plugin_discovery_imports
+      component: kickside.component:component
+      execution_identity: kickside.execution:execution_identity
       scoped: app:scoped
       jobs: kickside.core.jobs:jobs
       test: wippy.test:test
@@ -3210,6 +3212,17 @@ entries:
     method: open_without_group
     modules: [contract, funcs, registry, security, time]
     imports: *plugin_discovery_imports
+    security:
+      policies: [app:plugin_open_probe_authority]
+
+  - name: plugin_open_job_dispatch
+    kind: security.policy
+    meta: { private: true }
+    groups: [kickside.security.groups:members]
+    policy:
+      resources: [app:plugin_open_nogroup]
+      actions: [funcs.call]
+      effect: allow
 
   - name: plugin_open_job
     kind: function.lua
@@ -3218,7 +3231,15 @@ entries:
     modules: [contract, funcs, registry, security, time]
     imports: *plugin_discovery_imports
     security:
-      policies: [app:plugin_open_probe_authority]
+      policies: [app:plugin_open_job_defer]
+
+  - name: plugin_open_job_defer
+    kind: security.policy
+    meta: { private: true }
+    policy:
+      resources: [app:plugin_open_job]
+      actions: [kickside.execution.defer]
+      effect: allow
 
   - name: plugin_open_probe_authority
     kind: security.policy
@@ -3231,6 +3252,68 @@ entries:
     kind: function.lua
     source: file://plugin_descriptions.lua
     method: ok
+
+  - name: pim_attachment_custody
+    kind: security.policy
+    meta: { private: true }
+    groups: [kickside.pim.security:attachment_custody]
+    policy:
+      resources:
+        - app:shelf_plugin_manifest
+        - app:zones_plugin_manifest
+        - app:shelf_replacement_plugin_manifest
+        - app:seam_owner_plugin_manifest
+        - app:location_contributor_plugin_manifest
+        - app:seam_contributor_plugin_manifest
+        - app:dynamic_plugin_manifest
+        - app:offline_plugin_manifest
+        - app:leaky_plugin_manifest
+        - app:bare_plugin_manifest
+        - app:strict_plugin_manifest
+        - app:probe_numeric_category_plugin_manifest
+        - app:probe_shelf_plugin_manifest
+        - app:probe_fields_plugin_manifest
+        - app:probe_failing_plugin_manifest
+        - app:probe_malformed_plugin_manifest
+        - app:probe_two_sources_plugin_manifest
+        - app:probe_string_template_plugin_manifest
+        - app:probe_leaky_plugin_manifest
+        - app:probe_bare_plugin_manifest
+        - app:probe_listed_plugin_manifest
+        - app:probe_version_one_plugin_manifest
+        - app:probe_version_future_plugin_manifest
+        - app:probe_version_string_plugin_manifest
+        - app:probe_version_false_plugin_manifest
+        - app:config_plugin_manifest
+        - app:folding_plugin_manifest
+        - app:missing_worker_plugin_manifest
+        - app:wrong_worker_plugin_manifest
+        - app:unknown_tool_plugin_manifest
+        - app:wrong_tool_plugin_manifest
+        - app:incomplete_tool_plugin_manifest
+        - app:probe_unattached_plugin_manifest
+        - app:probe_public_recursive_manifest
+        - app:probe_owned_plugin_manifest
+        - app:probe_bad_requires_manifest
+        - app:probe_bad_seams_manifest
+        - app:probe_secret_allof_manifest
+        - app:probe_secret_anyof_manifest
+        - app:probe_secret_oneof_manifest
+        - app:probe_secret_defs_manifest
+        - app:probe_secret_definitions_manifest
+        - app:probe_secret_ref_manifest
+        - app:probe_secret_tuple_manifest
+        - app:probe_secret_additional_manifest
+        - app:probe_secret_uri_ref_manifest
+        - app:probe_secret_array_ref_manifest
+        - app:probe_secret_dependencies_manifest
+        - app:probe_secret_content_manifest
+        - app:state_plugin_manifest
+        - app:scoped_worker_plugin_manifest
+        - app:malformed_projection_plugin_manifest
+        - app:full_schema_plugin_manifest
+      actions: [registry.get]
+      effect: allow
 
   - name: pim_plugins
     kind: security.policy
