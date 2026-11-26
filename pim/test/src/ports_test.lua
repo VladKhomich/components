@@ -198,7 +198,10 @@ local function define()
             local write = assert(registry.get(sink_binding.data.contracts[1].methods.write))
             test.eq(#((write.data.security or {}).policies or {}), 0)
             local apply = assert(registry.get("kickside.pim.binding:apply"))
-            test.eq(apply.data.security.policies[1], "kickside.pim.security:item_output_publish")
+            local policies: { [string]: boolean } = {}
+            for _, policy in ipairs(apply.data.security.policies) do policies[policy] = true end
+            test.is_true(policies["kickside.pim.security:item_output_publish"] == true)
+            test.is_true(policies["kickside.pim.security:plugin_calls"] == true)
             local source = assert(registry.get("kickside.pim.sink:publications_port"))
             local source_binding = assert(registry.get(source.data.binding))
             test.eq(source_binding.data.contracts[1].contract, "kickside.data:pullable")
