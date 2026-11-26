@@ -3,19 +3,19 @@
 
 Work Search adds lexical issue search to Work on SQLite and PostgreSQL. It requires
 `kickside/work` 0.1.49 or newer and `kickside/search-index` 0.1.4 or newer. Install
-`kickside/work-search` and bind `kickside.work_search:target_db` to a SQL database
+`kickside/work-search` and bind `kickside.work.search:target_db` to a SQL database
 with SQLite FTS5 or PostgreSQL full-text search support. To search boards that
 restrict item visibility, bind Search and Work to the same database so their join
 can apply Work’s visibility predicate before counting candidates.
 
-The `kickside.work_search:issue_board` pack activates `kickside.work_search:plugin`
-and adopts `kickside.work_search:text`. On an existing board, use Work's schema
+The `kickside.work.search:issue_board` pack activates `kickside.work.search:plugin`
+and adopts `kickside.work.search:text`. On an existing board, use Work's schema
 plan and apply operations to activate the plugin and adopt one scope:
 
-- `kickside.work_search:text` indexes the current issue key and the plain-text
+- `kickside.work.search:text` indexes the current issue key and the plain-text
   `title` and `description` field codes. Both fields must be readable by every
   board reader.
-- `kickside.work_search:key` indexes issue keys for boards with missing or
+- `kickside.work.search:key` indexes issue keys for boards with missing or
   restricted text fields.
 
 Use WorkFindItems or `board.query` with `{ "where": { "match": "search text" } }`.
@@ -25,7 +25,7 @@ verifies up to 1,000 current, visible matches for Work to filter and order.
 An overflow returns `UNAVAILABLE/search_verification_budget`. An exact current issue key can be
 searched in any ASCII letter case. The Work Search trait exposes the read tools
 and the Work Search administration trait exposes schema and pack tools. Enable
-them with the `kickside.work_search:tool_access` policy. Work enforces board
+them with the `kickside.work.search:tool_access` policy. Work enforces board
 administration on schema and pack changes.
 
 Search returns `search_indexing` while the current schema's index is being built.

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 version: '1.0'
-namespace: kickside.work_search
+namespace: kickside.work.search
 entries:
 - name: issue_board
   kind: registry.entry
@@ -18,7 +18,7 @@ entries:
       - { code: description, form: text, index: none }
       item_types:
       - { id: issue, title: Issue, process: issue, fields: [title, description] }
-      scopes: [kickside.work_search:text]
+      scopes: [kickside.work.search:text]
     processes:
     - id: issue
       initial: open
@@ -30,6 +30,6 @@ entries:
       - { id: reopen, from: [closed], to: open }
     views: []
     automations: []
-    traits: [kickside.work_search:search]
-    requires: [kickside.work_search:plugin]
+    traits: [kickside.work.search:search]
+    requires: [kickside.work.search:plugin]
     starter: { items: [], default: false }

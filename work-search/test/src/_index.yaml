@@ -274,7 +274,7 @@ entries:
   component: kickside/work-search
   version: '*'
   parameters:
-  - { name: 'kickside.work_search:target_db', value: 'app:db' }
+  - { name: 'kickside.work.search:target_db', value: 'app:db' }
 - name: search_test
   kind: function.lua
   meta: { type: test, suite: kickside_work_search, timeout: 300s }
@@ -285,7 +285,7 @@ entries:
     test: wippy.test:test
     actors: app:actors
     index: kickside.search_index:index
-    storage: kickside.work_search:storage
+    storage: kickside.work.search:storage
 - name: dep.views
   kind: ns.dependency
   version: '*'

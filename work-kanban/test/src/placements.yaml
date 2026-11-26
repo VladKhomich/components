@@ -9,7 +9,7 @@ entries:
     title: Search fixture
     tag: test-kanban-search
     target: board:search
-    plugin: kickside.work_search:plugin
+    plugin: kickside.work.search:plugin
 - name: discovery
   kind: security.policy
   groups: ['kickside.security.groups:members']

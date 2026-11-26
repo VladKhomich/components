@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 version: '1.0'
-namespace: kickside.work_search
+namespace: kickside.work.search
 entries:
 - name: search
   kind: registry.entry
@@ -26,7 +26,7 @@ entries:
       type: object
       properties: { board_id: { type: string } }
       additionalProperties: false
-  prompt: Use WorkSchemaOptions to inspect the Work Search projection. Activate kickside.work_search:plugin and adopt the text or key scope with WorkPlanSchema and WorkApplySchema. Use the key scope if title or description is absent or subject to a read restriction.
+  prompt: Use WorkSchemaOptions to inspect the Work Search projection. Activate kickside.work.search:plugin and adopt the text or key scope with WorkPlanSchema and WorkApplySchema. Use the key scope if title or description is absent or subject to a read restriction.
   tools:
   - kickside.work.traits:schema_options
   - kickside.work.traits:plan_schema

@@ -12,10 +12,10 @@ local storage = require("storage")
 
 type Map = { [string]: unknown }
 type Call = (string, Map, string?) -> (unknown, error?)
-local PLUGIN = "kickside.work_search:plugin"
-local TEXT = "kickside.work_search:text"
-local KEY = "kickside.work_search:key"
-local PACK = "kickside.work_search:issue_board"
+local PLUGIN = "kickside.work.search:plugin"
+local TEXT = "kickside.work.search:text"
+local KEY = "kickside.work.search:key"
+local PACK = "kickside.work.search:issue_board"
 
 local function session(admin: boolean): (Call, string)
     local id = (uuid.v4())

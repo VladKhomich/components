@@ -5,7 +5,7 @@ const base = '/api/v1/work'
 export const kanbanPack = 'kickside.work.kanban:pack'
 export const kanbanUiApp = 'kickside.work.kanban:board_app'
 export const planningPlugin = 'kickside.work.planning:plugin'
-export const searchPlugin = 'kickside.work_search:plugin'
+export const searchPlugin = 'kickside.work.search:plugin'
 
 type Request = (options: { method: 'get' | 'post', url: string, data?: unknown }) => Promise<{ data: unknown }>
 

@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: '1.0'
+namespace: kickside.work.search.migrations
+entries:
+- name: 01_search
+  kind: function.lua
+  meta:
+    type: migration
+    tags: [work-search]
+    timestamp: '2026-11-19T03:00:00Z'
+  source: file://01_search.lua
+  method: migrate
+  imports:
+    migration: wippy.migration:migration

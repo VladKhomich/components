@@ -7,10 +7,10 @@ local sql = require("sql")
 local types = require("types")
 local uuid = require("uuid")
 
-local PLUGIN = "kickside.work_search:plugin"
-local PROJECTION = "kickside.work_search:items"
-local TEXT = "kickside.work_search:text"
-local KEY = "kickside.work_search:key"
+local PLUGIN = "kickside.work.search:plugin"
+local PROJECTION = "kickside.work.search:items"
+local TEXT = "kickside.work.search:text"
+local KEY = "kickside.work.search:key"
 
 local function pending(code: string, message: string): error
     return errors.new({ kind = errors.UNAVAILABLE, retryable = true, message = message, details = { code = code } })

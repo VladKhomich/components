@@ -16,7 +16,7 @@ local function run(input: { op: string, board_id: string?, request: Map }): (unk
     if input.op == "direct_resolve" then
         local def, err = contract.get("kickside.work:search_resolver")
         if err or not def then return nil, err end
-        local client, cerr = def:open("kickside.work_search:resolver", request.context)
+        local client, cerr = def:open("kickside.work.search:resolver", request.context)
         if cerr or not client then return nil, cerr end
         return client:resolve_ids({ board_id = input.board_id, query = request.query, limit = 10 })
     end

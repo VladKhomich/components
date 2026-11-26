@@ -274,7 +274,7 @@ entries:
   component: kickside/work-search
   version: '*'
   parameters:
-  - { name: 'kickside.work_search:target_db', value: 'app:db' }
+  - { name: 'kickside.work.search:target_db', value: 'app:db' }
 - name: dep.planning
   kind: ns.dependency
   component: kickside/work-planning
@@ -286,6 +286,8 @@ entries:
   kind: ns.dependency
   version: '*'
   component: kickside/work-kanban
+  parameters:
+  - { name: 'kickside.work.kanban:ui_server', value: 'app:gateway' }
 - name: kanban_test
   kind: function.lua
   meta: {type: test, suite: kickside_work_kanban, timeout: 120s}

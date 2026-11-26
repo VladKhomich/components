@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 version: '1.0'
-namespace: kickside.work_search
+namespace: kickside.work.search
 entries:
 - name: definition
   kind: ns.definition
@@ -17,19 +17,18 @@ entries:
   kind: ns.requirement
   meta: { value_kind: db.sql }
   targets:
-  - { entry: 'kickside.work_search:storage_config', path: .meta.db_id }
-  - { entry: 'kickside.work_search:01_search', path: .meta.target_db }
-  - { entry: 'kickside.work_search:02_streaming_matches', path: .meta.target_db }
-  - { entry: 'kickside.work_search:storage_db_access', path: .policy.resources }
+  - { entry: 'kickside.work.search:storage_config', path: .meta.db_id }
+  - { entry: 'kickside.work.search.migrations:01_search', path: .meta.target_db }
+  - { entry: 'kickside.work.search:storage_db_access', path: .policy.resources }
 - name: user_security_scope
   kind: ns.requirement
   meta: { value_kind: security.scope }
   default: kickside.security.groups:members
   targets:
-  - { entry: 'kickside.work_search:worker_discovery', path: '.groups +=' }
-  - { entry: 'kickside.work_search:member_access', path: '.groups +=' }
-  - { entry: 'kickside.work_search:pack_trait_discovery', path: '.groups +=' }
-  - { entry: 'kickside.work_search:resolver_method', path: '.groups +=' }
+  - { entry: 'kickside.work.search:worker_discovery', path: '.groups +=' }
+  - { entry: 'kickside.work.search:member_access', path: '.groups +=' }
+  - { entry: 'kickside.work.search:pack_trait_discovery', path: '.groups +=' }
+  - { entry: 'kickside.work.search:resolver_method', path: '.groups +=' }
 - name: storage_config
   kind: registry.entry
   meta: { private: true }
@@ -42,27 +41,27 @@ entries:
     description: Lets people find items by key, title or description.
     icon: tabler:search
     category: Search
-    attachment: kickside.work_search:attachment
-    seams: [kickside.work_search:text, kickside.work_search:key]
+    attachment: kickside.work.search:attachment
+    seams: [kickside.work.search:text, kickside.work.search:key]
     projections:
-    - kind: kickside.work_search:items
-      worker_ref: func://kickside.work_search:project
+    - kind: kickside.work.search:items
+      worker_ref: func://kickside.work.search:project
       input: state
 - name: text
   kind: registry.entry
   meta:
     type: kickside.work.scope
-    plugin: kickside.work_search:plugin
-    resolve_ids: kickside.work_search:resolver
-    projection: kickside.work_search:items
+    plugin: kickside.work.search:plugin
+    resolve_ids: kickside.work.search:resolver
+    projection: kickside.work.search:items
     reads: [title, description]
 - name: key
   kind: registry.entry
   meta:
     type: kickside.work.scope
-    plugin: kickside.work_search:plugin
-    resolve_ids: kickside.work_search:resolver
-    projection: kickside.work_search:items
+    plugin: kickside.work.search:plugin
+    resolve_ids: kickside.work.search:resolver
+    projection: kickside.work.search:items
     reads: []
 - name: attachment
   kind: contract.binding
@@ -76,12 +75,12 @@ entries:
   - contract: kickside.contract:deletable
     context_required: [component_id]
     methods:
-      delete: kickside.work_search:delete_attachment
+      delete: kickside.work.search:delete_attachment
 - name: resolver
   kind: contract.binding
   contracts:
   - contract: kickside.work:search_resolver
-    methods: { resolve_ids: 'kickside.work_search:resolve_ids' }
+    methods: { resolve_ids: 'kickside.work.search:resolve_ids' }
 - name: resolve_ids
   kind: function.lua
   source: file://resolver.lua
@@ -91,12 +90,12 @@ entries:
     access: kickside.work.read:access
     board_client: kickside.work:client
     reads: kickside.work.read:types
-    storage: kickside.work_search:storage
-    types: kickside.work_search:types
+    storage: kickside.work.search:storage
+    types: kickside.work.search:types
     work: kickside.work:types
     work_store: kickside.work.persist:store
   security:
-    policies: &storage_policies [kickside.work_search:storage_config_access, kickside.work_search:storage_db_access]
+    policies: &storage_policies [kickside.work.search:storage_config_access, kickside.work.search:storage_db_access]
 - name: project
   kind: function.lua
   meta: { type: projection.worker }
@@ -107,8 +106,8 @@ entries:
     board_client: kickside.work:client
     projection_feed: kickside.work.extensions:plugin_feed
     reads: kickside.work.read:types
-    storage: kickside.work_search:storage
-    types: kickside.work_search:types
+    storage: kickside.work.search:storage
+    types: kickside.work.search:types
   security:
     policies: *storage_policies
 - name: delete_attachment
@@ -119,14 +118,14 @@ entries:
   modules: [ctx, sql]
   imports:
     component: kickside.component:component
-    storage: kickside.work_search:storage
+    storage: kickside.work.search:storage
   security:
     policies: *storage_policies
 - name: storage_config_access
   kind: security.policy
   meta: { private: true, service_only: true }
   groups: []
-  policy: { resources: [kickside.work_search:storage_config], actions: [registry.get], effect: allow }
+  policy: { resources: [kickside.work.search:storage_config], actions: [registry.get], effect: allow }
 - name: storage_db_access
   kind: security.policy
   meta: { private: true, service_only: true }
@@ -137,9 +136,9 @@ entries:
   groups: [wippy.security:process]
   policy:
     resources:
-    - kickside.work_search:project
-    - kickside.work_search:storage_config_access
-    - kickside.work_search:storage_db_access
+    - kickside.work.search:project
+    - kickside.work.search:storage_config_access
+    - kickside.work.search:storage_db_access
     - kickside.search_index:index
     actions: [registry.get]
     effect: allow
@@ -147,7 +146,7 @@ entries:
   kind: security.policy
   groups: [wippy.security:process]
   policy:
-    resources: [kickside.work_search:project]
+    resources: [kickside.work.search:project]
     actions: [registry.get, funcs.call]
     effect: allow
 - name: types
@@ -161,46 +160,26 @@ entries:
     index: kickside.search_index:index
     access_rows: kickside.work.persist:access_rows
     work: kickside.work:types
-- name: 01_search
-  kind: function.lua
-  meta:
-    type: migration
-    tags: [work-search]
-    timestamp: '2026-11-19T03:00:00Z'
-  source: file://01_search.lua
-  method: migrate
-  imports:
-    migration: wippy.migration:migration
-- name: 02_streaming_matches
-  kind: function.lua
-  meta:
-    type: migration
-    tags: [work-search]
-    timestamp: '2026-11-21T03:00:00Z'
-  source: file://02_streaming_matches.lua
-  method: migrate
-  imports:
-    migration: wippy.migration:migration
 - name: member_access
   kind: security.policy
   groups: []
-  meta: { title: Work Search, surface: kickside.work_search, intent: module_access }
+  meta: { title: Work Search, surface: kickside.work.search, intent: module_access }
   policy:
     resources:
-    - kickside.work_search:plugin
-    - kickside.work_search:text
-    - kickside.work_search:key
-    - kickside.work_search:attachment
-    - kickside.work_search:issue_board
-    - kickside.work_search:resolver
-    - kickside.work_search:resolve_ids
+    - kickside.work.search:plugin
+    - kickside.work.search:text
+    - kickside.work.search:key
+    - kickside.work.search:attachment
+    - kickside.work.search:issue_board
+    - kickside.work.search:resolver
+    - kickside.work.search:resolve_ids
     actions: [registry.get, contract.get, contract.open, contract.call, funcs.call]
     effect: allow
 - name: pack_trait_discovery
   kind: security.policy
   groups: []
   policy:
-    resources: [kickside.work_search:search]
+    resources: [kickside.work.search:search]
     actions: [registry.get]
     effect: allow
 - name: tool_access
@@ -208,11 +187,11 @@ entries:
   groups: []
   meta:
     title: Work Search tools
-    surface: kickside.work_search
+    surface: kickside.work.search
     intent: tool_access
     includes: [kickside.work.security:work_tools]
   policy:
-    resources: [kickside.work_search:search, kickside.work_search:admin]
+    resources: [kickside.work.search:search, kickside.work.search:admin]
     actions: [registry.get, registry.find]
     effect: allow
 - name: resolver_method

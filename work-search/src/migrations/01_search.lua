@@ -22,7 +22,7 @@ local function create(db, sqlite: boolean)
     if sqlite then
         execute([[CREATE VIRTUAL TABLE kickside_work_search_fts USING fts5(content, scope_token, tokenize='unicode61 remove_diacritics 2')]])
     else
-        execute([[CREATE INDEX kickside_work_search_fts ON kickside_work_search_row USING gin (search_vector)]])
+        execute([[CREATE INDEX kickside_work_search_fts ON kickside_work_search_row USING gist (search_vector)]])
     end
 end
 

@@ -10,10 +10,10 @@ local types = require("types")
 local work = require("work")
 local work_store = require("work_store")
 
-local PLUGIN = "kickside.work_search:plugin"
-local PROJECTION = "kickside.work_search:items"
-local TEXT = "kickside.work_search:text"
-local KEY = "kickside.work_search:key"
+local PLUGIN = "kickside.work.search:plugin"
+local PROJECTION = "kickside.work.search:items"
+local TEXT = "kickside.work.search:text"
+local KEY = "kickside.work.search:key"
 local VERIFICATION_BATCH = 100
 local VERIFICATION_LIMIT = 2000
 

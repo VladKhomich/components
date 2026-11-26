@@ -47,9 +47,10 @@ The PostgreSQL profile expects an empty database. The build materializes
 ui-kit 1.7.8 and emits `static/index.js` and Wippy metadata. Packaging embeds
 `kickside.work.kanban:ui_fs`. The runtime requires Work 0.1.45 or newer for
 consumer extension discovery and the pack catalog's create capability.
-Planning 0.1.5 and Search 0.1.4 are the plugin floors. The deployment can override `ui_server` (default
-`app:gateway`) and `user_security_scope` (default
-`kickside.security.groups:members`).
+Planning 0.1.5 and Search 0.1.4 are the plugin floors. The host supplies
+`kickside.work.kanban:ui_server`. Member access uses
+`kickside.work.kanban.security:user_security_scope` and defaults to
+`kickside.security.groups:members`.
 
 The `ui/src/app` page controller owns the directory, selected schema, URL, and
 navigation. Its board-scoped content receives the selected board, schema, route,

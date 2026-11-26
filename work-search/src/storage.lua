@@ -14,7 +14,7 @@ type Document = Candidate & { content: string }
 local M = { Generation = Generation, State = State, Document = Document, Candidate = Candidate }
 
 function M.db_id(): (string?, error?)
-    local entry, err = registry.get("kickside.work_search:storage_config")
+    local entry, err = registry.get("kickside.work.search:storage_config")
     if err then return nil, err end
     local id = entry and entry.meta.db_id
     if type(id) ~= "string" then
