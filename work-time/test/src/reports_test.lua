@@ -272,7 +272,8 @@ return { run = test.run_cases(function()
             create(admin, board, hidden, "private", 60)
             local visible = create(admin, board, child, "public", 15)
 
-            local list = ok(member.http("GET", path(board, "worklogs?person=" .. admin.id)))
+            local list = ok(member.http("GET", path(board, "worklogs?person=" .. admin.id
+                .. "&from=" .. date() .. "&to=" .. date())))
             test.eq(#list.entries, 1)
             test.eq(list.entries[1].id, visible.id)
             local summary = ok(member.http("POST", path(board, "summary"), { items = { hidden, child } }))
