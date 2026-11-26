@@ -28,7 +28,7 @@ beforeEach(() => {
   vi.mocked(pim.listCatalogs).mockResolvedValue({ catalogs: [row('Apparel'), row('Reader', false)], after: 10 })
   vi.mocked(pim.catalogSummary).mockImplementation(async id => row(id))
   vi.mocked(pim.schema).mockResolvedValue(createSchema())
-  vi.mocked(pim.schemaOptions).mockResolvedValue({ types: [], scopes: [], plugins: [], link_kinds: [] })
+  vi.mocked(pim.schemaOptions).mockResolvedValue({ types: [], scopes: [], plugins: [], checks: [], link_kinds: [] })
 })
 it('selects only administrative catalogs into the embedded settings component', async () => {
   const w = mount(AdminApp); await flushPromises()

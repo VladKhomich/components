@@ -14,7 +14,7 @@ import { pim } from '../../api'
 import type { Declaration } from '../../types'
 
 vi.mock('../../api', () => ({ pim: Object.fromEntries(['schema', 'schemaOptions', 'termsPage'].map(key => [key, vi.fn()])) }))
-const options = { types: [], scopes: [], plugins: [], link_kinds: [] }
+const options = { types: [], scopes: [], plugins: [], checks: [], link_kinds: [] }
 beforeEach(() => {
   vi.mocked(pim.schema).mockResolvedValue(createSchema())
   vi.mocked(pim.schemaOptions).mockResolvedValue(options)

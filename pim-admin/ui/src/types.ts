@@ -77,7 +77,8 @@ export interface PluginView {
 }
 export interface PluginOption extends PluginView { config_schema: Record<string, unknown> }
 export interface LinkKindOption { kind: string; binding: string; title?: string }
-export interface SchemaOptions { types: TypeOption[]; scopes: ScopeOption[]; plugins: PluginOption[]; link_kinds: LinkKindOption[] }
+export interface CheckOption { id: string; title: string; plugin: string }
+export interface SchemaOptions { types: TypeOption[]; checks: CheckOption[]; scopes: ScopeOption[]; plugins: PluginOption[]; link_kinds: LinkKindOption[] }
 export interface SchemaChange { code: string; class: string; what: string }
 export interface SchemaPlan { generation: number; class: string; changes: SchemaChange[]; refused: SchemaChange[]; migration?: string }
 

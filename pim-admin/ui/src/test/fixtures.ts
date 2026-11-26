@@ -16,7 +16,7 @@ export function definitionFixtures() {
       channels: names.map(id => ({ id })), sources: names.map(id => ({ id })),
     },
     options: {
-      types: [{ id: 'text', title: 'Text', form: 'text', indexes: ['none'] }], link_kinds: [],
+      types: [{ id: 'text', title: 'Text', form: 'text', indexes: ['none'] }], checks: [], link_kinds: [],
       plugins: names.map(id => ({ ...pluginFixture(id), title: id })),
       scopes: names.map(id => ({ id, title: id, filters: {}, access: 'read' })),
     },
