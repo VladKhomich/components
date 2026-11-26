@@ -309,6 +309,27 @@ local function define()
             test.eq(#page.changes, 1, "state feed advanced without updating the item's key")
             test.eq(page.changes[1].key, prefix .. "-1")
         end)
+        test.it("distinguishes restorable trash from purged items in the plugin feed", function()
+            local h = fixture.board()
+            assert(h.call("apply_schema", { declaration = { policy = { trash_days = 0, tombstone_days = 30 } } }))
+            local item = steps.create(h, "task", { title = "Capacity owner" })
+            activate(h, true)
+            ready(h, false)
+            local request = { plugin = PLUGIN, kind = "app:item_fold" }
+            local first = assert(h.call("projection_feed_probe", request))
+            test.eq(first.changes[1].life, "live")
+            test.eq(steps.one(h, { op = "delete", item = item }).status, "applied")
+            request.token = first.token
+            local trashed = assert(h.call("projection_feed_probe", request))
+            test.eq(trashed.changes[1].life, "trashed")
+            steps.retention_sweep(function()
+                assert(h.call("settle", {}))
+                return steps.count_rows("kickside_work_item", h.id, " AND life = 'purged'") == 1
+            end)
+            request.token = trashed.token
+            local purged = assert(h.call("projection_feed_probe", request))
+            test.eq(purged.changes[1].life, "purged")
+        end)
 
         test.it("registers state projections without raw board events", function()
             local h = fixture.board()
