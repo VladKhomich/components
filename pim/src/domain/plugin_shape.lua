@@ -170,7 +170,7 @@ end
 
 local SCOPE_OPS = { eq = true, ["in"] = true, lt = true, lte = true, gt = true, gte = true }
 
-function M.scope_params(scope: types.PluginScope, params: types.ScopeParams): error?
+function M.scope_params(scope: types.ScopeOption, params: types.ScopeParams): error?
     for name, ops in pairs(params) do
         local filter = scope.filters[name]
         if not filter then return failure.invalid("scope " .. scope.id .. " has no filter " .. tostring(name)) end
@@ -291,7 +291,7 @@ function M.describe(id: string, raw: unknown): (types.Described?, error?)
         category = m.category :: string?, settings = m.settings :: string?, attachment = m.attachment :: string, manifest = manifest,
         requires = requires, seams = seams, config_schema = schema, projections = declarations, tools = tool_list,
         types = (type_items :: unknown) :: { types.PluginType }, checks = (check_items :: unknown) :: { types.PluginCheck },
-        scopes = (scope_items :: unknown) :: { types.PluginScope } }, nil
+        scopes = (scope_items :: unknown) :: { types.ScopeOption } }, nil
 end
 
 function M.config(p: types.Described, app: types.JsonObject?, own: types.JsonObject?): (types.JsonObject?, error?)

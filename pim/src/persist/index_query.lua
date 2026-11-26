@@ -135,15 +135,17 @@ function M.plan(r: types.Reader, t: persist_types.Table, dialect: string, q: typ
             end
             ids = intersection
         end
-        local encoded, err = json.encode(ids)
+        local product_ids: { string } = {}
+        for id in pairs(ids) do product_ids[#product_ids + 1] = id end
+        local encoded, err = json.encode(product_ids)
         if err or not encoded then return nil, err end
         scope_arg = encoded
         if pg then
-            item_source = "(SELECT item.* FROM json_each(CAST(? AS json)) ids CROSS JOIN LATERAL (SELECT * FROM "
-                .. names.item .. " WHERE product_id = ids.key OFFSET 0) item)"
+            item_source = "(SELECT item.* FROM json_array_elements_text(CAST(? AS json)) ids(product_id) CROSS JOIN LATERAL (SELECT * FROM "
+                .. names.item .. " WHERE product_id = ids.product_id OFFSET 0) item)"
         else
             item_source = "(SELECT item.*, item.rowid AS rowid FROM json_each(?) ids CROSS JOIN "
-                .. names.item .. " item ON item.product_id = ids.key)"
+                .. names.item .. " item ON item.product_id = ids.value)"
         end
     end
     -- A fixed scalar index key leaves product ID as the index's order.

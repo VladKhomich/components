@@ -121,18 +121,18 @@ type PluginProjectionDeclaration = { kind: string, worker: string, input: "state
 type PluginType = { id: string, title: string, form: string, indexes: { string }?, target: string?, config_schema: JsonObject?, functions: string? }
 type PluginCheck = { id: string, title: string, revision: integer }
 type ScopeFilter = { type: "text" | "integer", ops: { string } }
-type PluginScope = { id: string, title: string, access: "read" | "write" | "admin", filters: { [string]: ScopeFilter } }
+type ScopeOption = { id: string, title: string, access: "read" | "write" | "admin", filters: { [string]: ScopeFilter } }
 type Describe = {
     interface_version: integer, title: string, description: string?, icon: string?, category: string?, settings: string?,
     attachment: string, manifest: string, config_schema: JsonObject?, schema: PluginSchemaSource?, projections: { PluginProjectionDeclaration }?,
     tools: { PluginTool }?, requires: { string }?, seams: { string }?,
-    types: { PluginType }?, checks: { PluginCheck }?, scopes: { PluginScope }?,
+    types: { PluginType }?, checks: { PluginCheck }?, scopes: { ScopeOption }?,
 }
 type Described = {
     id: string, digest: string, interface_version: integer, title: string, description: string?, icon: string?, category: string?,
     settings: string?, attachment: string, manifest: string, config_schema: JsonObject, schema: PluginSchemaSource?,
     projections: { PluginProjection }, tools: { PluginTool }, requires: { string }, seams: { string },
-    types: { PluginType }, checks: { PluginCheck }, scopes: { PluginScope },
+    types: { PluginType }, checks: { PluginCheck }, scopes: { ScopeOption },
 }
 type PluginBinding = {
     describe: (PluginBinding, JsonObject) -> (unknown, error?),
@@ -468,7 +468,6 @@ type GetSchemaRequest = { generation: integer? }
 type SchemaOptionsRequest = {}
 type TypeOption = { id: string, title: string?, form: string, indexes: { string }, target: string?, config_schema: JsonObject?, problem: string? }
 type CheckOption = { id: string, title: string, plugin: string }
-type ScopeOption = PluginScope
 type PluginOption = PluginView & { config_schema: JsonObject }
 type LinkKindOption = { kind: string, binding: string, title: string? }
 type SchemaOptions = { types: { TypeOption }, checks: { CheckOption }, scopes: { ScopeOption }, plugins: { PluginOption }, link_kinds: { LinkKindOption } }
@@ -632,7 +631,7 @@ return {
     ProjectionRegistration = ProjectionRegistration,
     Reader = Reader, ItemQuery = ItemQuery, Target = Target, Resolver = Resolver,
     ScopeParams = ScopeParams, ScopeMatchRequest = ScopeMatchRequest, ScopeMatchResult = ScopeMatchResult, ScopeBinding = ScopeBinding,
-    ScopeFilter = ScopeFilter, PluginScope = PluginScope, TypeBinding = TypeBinding, PluginType = PluginType, PluginCheck = PluginCheck, Normalized = Normalized,
+    ScopeFilter = ScopeFilter, TypeBinding = TypeBinding, PluginType = PluginType, PluginCheck = PluginCheck, Normalized = Normalized,
     TypeFinding = TypeFinding, Described = Described, PluginTool = PluginTool, PluginBinding = PluginBinding, PluginDiscovery = PluginDiscovery, PluginProjection = PluginProjection, PluginProjectionState = PluginProjectionState,
     TypeFunctionRequest = TypeFunctionRequest, NormalizeResult = NormalizeResult, ValidateResult = ValidateResult,
     Describe = Describe, PluginProjectionDeclaration = PluginProjectionDeclaration, ProviderRequest = ProviderRequest, ProviderResult = ProviderResult,

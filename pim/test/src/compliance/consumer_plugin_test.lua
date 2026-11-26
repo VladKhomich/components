@@ -603,6 +603,12 @@ local function define()
             test.not_nil(in_use)
             local query = { where = { field = "compliance.certificate", op = "eq", value = "EU-801" },
                 scopes = { { id = SCOPE, where = { region = { eq = "EU" } } } } }
+            test.eq(#call(h, "query", query).items, 1)
+            changed(SCOPE, nil, nil, function()
+                local out, err = h.call("query", query)
+                test.is_nil(out)
+                test.not_nil(err)
+            end)
             changed(PLUGIN, nil, nil, function()
                 local state = plugin(h)
                 test.is_false(state.installed)
@@ -611,24 +617,22 @@ local function define()
                 test.eq(state.references.fields[1], "compliance.certificate")
                 test.eq(state.references.scopes[1], SCOPE)
                 test.eq(call(h, "get", { product = { sku = "PERSISTENT" } }).values["compliance.certificate"].value, "EU-801")
-                test.eq(#call(h, "query", query).items, 1)
+                test.eq(#call(h, "query", { where = query.where }).items, 1)
+                local _, stale = h.call("query", query)
+                test.eq(assert(stale):details().code, "unknown_scope")
                 changed(UI, nil, nil, function()
                     test.eq(call(h, "get_catalog").ui_app, UI)
                     test.eq(plugin(h).references.shell_bindings[1], UI)
                     call(h, "update", { ui_app = "" })
                     test.is_nil(call(h, "get_catalog").ui_app)
                 end)
-                changed(SCOPE, nil, nil, function()
-                    local _, stale = h.call("query", query)
-                    test.eq(stale:details().code, "unknown_scope")
-                    call(h, "apply_schema", { declaration = {
-                        families = { { code = "supplier_item", aspects = { "base" },
-                            requirements = { { id = "web", require = { "base.label" } } } } },
-                        remove = { plugins = { PLUGIN }, scopes = { SCOPE }, sources = { "supplier_compliance" } },
-                    } })
-                    local _, err = h.call("plugin_context", { plugin = PLUGIN })
-                    test.eq(err:details().code, "plugin_inactive")
-                end)
+                call(h, "apply_schema", { declaration = {
+                    families = { { code = "supplier_item", aspects = { "base" },
+                        requirements = { { id = "web", require = { "base.label" } } } } },
+                    remove = { plugins = { PLUGIN }, scopes = { SCOPE }, sources = { "supplier_compliance" } },
+                } })
+                local _, err = h.call("plugin_context", { plugin = PLUGIN })
+                test.eq(err:details().code, "plugin_inactive")
                 await(function() return count(h.id) == 0 and {} end, "disabled attachment did not clean its replica")
             end)
             local _, stale = h.call("query", query)

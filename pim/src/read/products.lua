@@ -188,7 +188,50 @@ function M.query(catalog_id: string, request: types.QueryRequest?): (types.Query
         after = query_position(q.after)
         if not after then return nil, invalid("after must be a PIMQuery continuation") end
     end
+    local candidates: { index_query.Candidates } = {}
+    local stamp: { as_of: integer, generation: integer }? = nil
+    local requested = q.scopes or {}
+    if #requested > 0 then
+        -- Release the host read connection before calling the plugin.
+        type ScopeView = types.ReadStamp & { compiled: types.Compiled }
+        local view, view_err = with_snapshot(caller, function(_tx: persist_types.Executor, catalog: types.Catalog, _dialect: string): (ScopeView?, error?)
+            return { compiled = catalog.compiled }, nil
+        end, q.min_seq)
+        if view_err or not view then return nil, view_err end
+        local compiled = view.compiled
+        local seams, scope_err = plugins.seams()
+        if scope_err or not seams then return nil, scope_err end
+        for _, sq in ipairs(requested) do
+            local claim, conflict = plugins.seam(seams, sq.id)
+            if conflict then return nil, conflict end
+            local scope = claim and claim.scope
+            if not scope then return nil, invalid("unknown scope " .. sq.id, { code = "unknown_scope", entry = sq.id }) end
+            if not compiled.scopes[sq.id] then
+                return nil, invalid("scope " .. sq.id .. " is not adopted by this catalog", { code = "scope_not_adopted" })
+            end
+            if not compiled.plugins[claim.owner] then
+                return nil, invalid("scope " .. sq.id .. " has no active owner", { code = "unknown_scope", entry = sq.id })
+            end
+            if not caller.allows(scope.access) then
+                return nil, errors.new({ kind = errors.PERMISSION_DENIED, message = "scope " .. sq.id .. " needs " .. scope.access .. " access",
+                    details = { code = "scope_access_denied", scope = sq.id } })
+            end
+            local params_err = plugin_shape.scope_params(scope, sq.where or {})
+            if params_err then return nil, params_err end
+        end
+        local observed = { as_of = view.as_of :: integer, generation = view.generation :: integer }
+        stamp = observed
+        for _, sq in ipairs(requested) do
+            local ids, match_err = scopes.candidates(sq.id, { catalog_id = catalog_id, stamp = observed, params = sq.where or {}, limit = 200 }, 5000)
+            if match_err or not ids then return nil, match_err end
+            candidates[#candidates + 1] = { kind = "ids", ids = ids }
+        end
+    end
     return with_snapshot(caller, function(tx: persist_types.Executor, catalog: types.Catalog, dialect: string): (types.QueryResult?, error?)
+        if stamp and (catalog.applied_seq ~= stamp.as_of or catalog.generation ~= stamp.generation) then
+            return nil, errors.new({ kind = errors.UNAVAILABLE, retryable = true, message = "catalog changed during scope matching",
+                details = { code = "scope_snapshot_changed" } })
+        end
         local compiled = catalog.compiled
         local channel = q.published and q.published.channel
         if channel and not compiled.channels[channel] then
@@ -242,36 +285,6 @@ function M.query(catalog_id: string, request: types.QueryRequest?): (types.Query
         end
         local page: types.ItemQuery = { where = q.where, text = q.text, sort = q.sort, after = after,
             count = q.count and consts.LIMITS.count or nil, scan = consts.LIMITS.scan }
-        local candidates: { index_query.Candidates } = {}
-        local requested = q.scopes or {}
-        if #requested > 0 then
-            local seams, scope_err = plugins.seams()
-            if scope_err or not seams then return nil, scope_err end
-            for _, sq in ipairs(requested) do
-                local claim, conflict = plugins.seam(seams, sq.id)
-                if conflict then return nil, conflict end
-                local scope = claim and claim.scope
-                if not scope then return nil, invalid("unknown scope " .. sq.id, { code = "unknown_scope", entry = sq.id }) end
-                if not compiled.scopes[sq.id] then
-                    return nil, invalid("scope " .. sq.id .. " is not adopted by this catalog", { code = "scope_not_adopted" })
-                end
-                if not compiled.plugins[claim.owner] then
-                    return nil, invalid("scope " .. sq.id .. " has no active owner", { code = "unknown_scope", entry = sq.id })
-                end
-                if not caller.allows(scope.access) then
-                    return nil, errors.new({ kind = errors.PERMISSION_DENIED, message = "scope " .. sq.id .. " needs " .. scope.access .. " access",
-                        details = { code = "scope_access_denied", scope = sq.id } })
-                end
-                local params_err = plugin_shape.scope_params(scope, sq.where or {})
-                if params_err then return nil, params_err end
-            end
-            local stamp = { as_of = catalog.applied_seq, generation = catalog.generation }
-            for _, sq in ipairs(requested) do
-                local ids, match_err = scopes.candidates(sq.id, { catalog_id = catalog_id, stamp = stamp, params = sq.where or {}, limit = 200 }, 5000)
-                if match_err or not ids then return nil, match_err end
-                candidates[#candidates + 1] = { kind = "ids", ids = ids }
-            end
-        end
         local plan, berr = index_query.plan(caller, layout.of(catalog.item_table, compiled.layout), dialect, page, resolve_field, candidates,
             conditions, { "version", "status", "family" })
         if berr or not plan then return nil, berr end

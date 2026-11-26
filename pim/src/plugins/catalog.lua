@@ -81,7 +81,7 @@ function M.list(): ({ types.PluginDiscovery }?, error?)
     return out, nil
 end
 
-type Claim = { owner: string, conflicting: string?, attribute: types.PluginType?, check: types.PluginCheck?, scope: types.PluginScope? }
+type Claim = { owner: string, conflicting: string?, attribute: types.PluginType?, check: types.PluginCheck?, scope: types.ScopeOption? }
 type Seams = { plugins: { types.PluginDiscovery }, claims: { [string]: Claim } }
 M.Seams = Seams
 
@@ -89,7 +89,7 @@ function M.seams(): (Seams?, error?)
     local installed, err = M.list()
     if err or not installed then return nil, err end
     local claims: { [string]: Claim } = {}
-    local function claim(id: string, owner: string, attribute: types.PluginType?, check: types.PluginCheck?, scope: types.PluginScope?)
+    local function claim(id: string, owner: string, attribute: types.PluginType?, check: types.PluginCheck?, scope: types.ScopeOption?)
         local held = claims[id]
         if not held then claims[id] = { owner = owner, attribute = attribute, check = check, scope = scope }
         elseif held.owner == owner then
