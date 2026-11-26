@@ -431,17 +431,15 @@ local function define()
                     end
                 end
             end
-            db:release()
             local ok,err=pcall(function()
                 for _=1,2 do
                     test.eq(assert(steps.retention_prune(h.id,policy.DEFAULTS,5)).removed,0)
                     assert(not rows.advance(position))
-                    assert(not lifecycle.advance_orphans(orphan))
+                    assert(lifecycle.advance_orphans(db, orphan))
                     local result=assert(h.call("apply",{key=uuid.v4(),ops={{op="set",item=id,values={title="Unchanged"}}}}))
                     test.eq(result.outcomes[1].status,"unchanged")
                 end
             end)
-            db=assert(store.open())
             local writes=tonumber(assert(db:query("SELECT n FROM app_work_storage_writes",{}))[1].n)
             for _,name in ipairs(names) do
                 if postgres then assert(db:execute("DROP TRIGGER app_work_storage_write ON kickside_work_" .. name,{}))
