@@ -22,12 +22,14 @@ end
 
 local function define()
     test.describe("catalog command order", function()
-        test.it("rejects an empty apply batch before checking catalog write access", function()
+        test.it("rejects an oversized apply batch before checking catalog write access", function()
             local h = fixture.catalog({ bare = true })
             local other = scoped.member()
             local _, denied = other.call("apply", { items = { { product = { sku = "new" }, create = {} } } }, h.id)
-            test.eq(assert(denied):kind(), errors.PERMISSION_DENIED)
-            local _, invalid = other.call("apply", { items = {} }, h.id)
+            test.eq(assert(denied, "the probe expected a native denial"):kind(), errors.PERMISSION_DENIED)
+            local items = {}
+            for i = 1, 501 do items[i] = { product = { sku = "item-" .. i }, create = {} } end
+            local _, invalid = other.call("apply", { items = items }, h.id)
             test.eq(assert(invalid):kind(), errors.INVALID)
             test.eq((invalid:details() or {}).code, "invalid_request")
         end)
@@ -52,11 +54,11 @@ local function define()
             local h = fixture.catalog({ bare = true })
             local applied = assert(h.call("apply", { items = { { product = { sku = "meta" }, create = {} } } }))
             local product_id = applied.outcomes[1].product_id
-            local scope = assert(security.new_scope({ assert(security.policy("app:user")),
-                assert(security.policy("app:deny_proposal_meta")) }))
+            local scope = assert(security.new_scope({ assert(security.policy("app:deny_proposal_meta")),
+                assert(security.policy("app:user")) }))
             local executor = funcs.new():with_actor(h.actor):with_scope(scope)
             local _, denied = executor:call("kickside.pim.binding:publish_meta", { thread_id = h.id })
-            test.eq(assert(denied):kind(), errors.PERMISSION_DENIED)
+            test.eq(assert(denied, "the probe expected a native denial"):kind(), errors.PERMISSION_DENIED)
             local proposal, err = executor:call("app:pim_call", {
                 op = "propose", catalog_id = h.id,
                 request = { items = { { product = { id = product_id }, status = "active" } } },
