@@ -96,10 +96,10 @@ entries:
     source: file://item_patch.lua
     modules: [hash, json]
     imports:
+      domain_items: kickside.pim.domain:items
       derived_repo: kickside.pim.persist:derived_repo
       document: kickside.pim.domain:document
       references: kickside.pim.domain:references
-      shape: kickside.pim.domain:shape
       type_functions: kickside.pim.extensions:type_functions
       links: kickside.pim.extensions:links
       types: kickside.pim:types
@@ -312,6 +312,7 @@ entries:
     meta: { comment: Sequential term edits and validated merge planning. }
     source: file://terms.lua
     imports:
+      domain_items: kickside.pim.domain:items
       term_repo: kickside.pim.persist:term_repo
       term_line: kickside.pim.domain:term_line
       failure: kickside.pim.domain:failure

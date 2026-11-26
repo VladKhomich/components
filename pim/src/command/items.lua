@@ -51,16 +51,6 @@ local function enforce(st: item_state.State, candidate: types.Product, previous_
     return outcome, nil
 end
 
--- as_written is the product as the item leaves it: a copy carrying the patched
--- document and status, for checks to read before the state changes.
-local function as_written(p: types.Product, document: types.Document, status: string?): types.Product
-    local out: { [string]: unknown } = {}
-    for k, v in pairs(p :: { [string]: unknown }) do out[k] = v end
-    out.document = document
-    if status then out.status = status end
-    return out :: types.Product
-end
-
 -- Every product mutation carries the same source ordering and attribution.
 local function stamp<T: types.ProductBody>(st: item_state.State, p: types.Product, body: T, seq: integer?): T
     local source = st.source
@@ -94,31 +84,31 @@ local function plan_create(st: item_state.State, item: types.ApplyItem): (types.
     local c = item.create :: types.CreateSpec
     local compiled = st.compiled
     local sku = item.product and item.product.sku
-    if type(sku) ~= "string" or sku == "" or #sku > consts.LIMITS.sku_bytes then return nil, item_state.fail("invalid", "create needs a sku of 1..128 bytes"), nil end
+    if type(sku) ~= "string" or sku == "" or #sku > consts.LIMITS.sku_bytes then return nil, domain_items.fail("invalid", "create needs a sku of 1..128 bytes"), nil end
     local existing, err = item_state.by_sku(st, sku)
     if err then return nil, nil, err end
-    if existing then return nil, item_state.fail("conflict", "sku already exists", { product_id = existing.product_id }), nil end
+    if existing then return nil, domain_items.fail("conflict", "sku already exists", { product_id = existing.product_id }), nil end
     local family_code = c.family or "generic"
     local family = compiled.families[family_code]
     local parent: types.Product?
     if c.parent then
         parent, err = item_state.address(st, c.parent)
         if err then return nil, nil, err end
-        if not parent then return nil, item_state.fail("invalid", "parent not found", { code = "invalid_reference" }), nil end
-        if c.family and c.family ~= parent.family then return nil, item_state.fail("invalid", "a variant shares its parent's family"), nil end
+        if not parent then return nil, domain_items.fail("invalid", "parent not found", { code = "invalid_reference" }), nil end
+        if c.family and c.family ~= parent.family then return nil, domain_items.fail("invalid", "a variant shares its parent's family"), nil end
         family_code = parent.family
         family = compiled.families[family_code]
-        if parent.is_item == 1 then return nil, item_state.fail("invalid", "items cannot have children"), nil end
+        if parent.is_item == 1 then return nil, domain_items.fail("invalid", "items cannot have children"), nil end
     end
-    if not family then return nil, item_state.fail("invalid", "unknown family " .. tostring(family_code)), nil end
+    if not family then return nil, domain_items.fail("invalid", "unknown family " .. tostring(family_code)), nil end
     local level = parent and parent.level + 1 or 0
     if parent then
         local room, rerr = item_state.has_room(st, parent.root_id)
         if rerr then return nil, nil, rerr end
-        if not room then return nil, item_state.fail("invalid", "too many products under this root"), nil end
+        if not room then return nil, domain_items.fail("invalid", "too many products under this root"), nil end
     end
     local status = item.status or "active"
-    if not consts.STATUSES[status] then return nil, item_state.fail("invalid", "unknown status " .. tostring(status)), nil end
+    if not consts.STATUSES[status] then return nil, domain_items.fail("invalid", "unknown status " .. tostring(status)), nil end
     local p: types.Product = { product_id = uuid.v7() :: string, sku = sku, family = family_code, parent_id = parent and parent.product_id or nil,
         root_id = parent and parent.root_id or "", level = level, is_item = (level == family.item_level) and 1 or 0,
         version = 0, status = status, state = "live", document = {}, source_seq = {} }
@@ -127,21 +117,21 @@ local function plan_create(st: item_state.State, item: types.ApplyItem): (types.
     if berr then return nil, nil, berr end
     if outcome or not patched then return nil, outcome, nil end
     local built: item_patch.Built = patched
-    local key, axis_err = item_patch.axis_key(compiled, family, level, built.document)
-    if axis_err then return nil, item_state.fail("invalid", axis_err), nil end
+    local key, axis_err = domain_items.axis_key(compiled, family, level, built.document)
+    if axis_err then return nil, domain_items.fail("invalid", axis_err), nil end
     if key then
         local axis_fail, aerr = item_state.check_axis(st, p.parent_id :: string, key, p.product_id)
         if aerr then return nil, nil, aerr end
         if axis_fail then return nil, axis_fail, nil end
     end
-    local rejected, eerr = enforce(st, as_written(p, built.document, nil))
+    local rejected, eerr = enforce(st, domain_items.as_written(p, built.document, nil))
     if eerr then return nil, nil, eerr end
     if rejected then return nil, rejected, nil end
     local source = st.source
     local seq: integer? = nil
     if source and source.ordering == "sequence" then
         seq = math.tointeger(item.seq)
-        if seq == nil then return nil, item_state.fail("invalid", "source " .. source.id .. " requires seq"), nil end
+        if seq == nil then return nil, domain_items.fail("invalid", "source " .. source.id .. " requires seq"), nil end
     end
     item_state.take_axis(st, p, p.parent_id, key)
     p.axis_key = key
@@ -162,10 +152,10 @@ end
 local function plan_delete(st: item_state.State, p: types.Product, seq: integer?): (types.Event?, types.Outcome?, error?)
     local has, herr = item_state.has_children(st, p.product_id)
     if herr then return nil, nil, herr end
-    if has then return nil, item_state.fail("invalid", "products with descendants cannot be deleted"), nil end
+    if has then return nil, domain_items.fail("invalid", "products with descendants cannot be deleted"), nil end
     local refs, rerr = item_state.count_refs(st, "product", p.product_id, p.product_id)
     if rerr then return nil, nil, rerr end
-    if (refs :: integer) > 0 then return nil, item_state.fail("invalid", "product is referenced by " .. refs .. " values"), nil end
+    if (refs :: integer) > 0 then return nil, domain_items.fail("invalid", "product is referenced by " .. refs .. " values"), nil end
     p.state = "trashed"
     if p.parent_id then st.descendant_delta[p.root_id] = (st.descendant_delta[p.root_id] or 0) - 1 end
     st.gone[p.product_id] = true
@@ -180,11 +170,11 @@ local function plan_move(st: item_state.State, item: types.ApplyItem, p: types.P
     local compiled = st.compiled
     local has, herr = item_state.has_children(st, p.product_id)
     if herr then return nil, nil, herr end
-    if has or p.level == 0 then return nil, item_state.fail("invalid", "only variants without descendants move"), nil end
+    if has or p.level == 0 then return nil, domain_items.fail("invalid", "only variants without descendants move"), nil end
     local parent, perr = item_state.address(st, (item.move :: { parent: types.ProductRef }).parent)
     if perr then return nil, nil, perr end
     if not parent or parent.level ~= p.level - 1 or parent.root_id ~= p.root_id then
-        return nil, item_state.fail("invalid", "a variant moves to a product one level up under the same root"), nil
+        return nil, domain_items.fail("invalid", "a variant moves to a product one level up under the same root"), nil
     end
     if parent.product_id == p.parent_id then
         if seq == nil then return nil, { outcome = "unchanged", product_id = p.product_id, version = p.version }, nil end
@@ -195,8 +185,8 @@ local function plan_move(st: item_state.State, item: types.ApplyItem, p: types.P
             { outcome = "updated", product_id = p.product_id, version = p.version })
     end
     local family = compiled.families[p.family]
-    local key, axis_err = item_patch.axis_key(compiled, family, p.level, p.document)
-    if axis_err or not key then return nil, item_state.fail("invalid", axis_err or "variant has no axis values"), nil end
+    local key, axis_err = domain_items.axis_key(compiled, family, p.level, p.document)
+    if axis_err or not key then return nil, domain_items.fail("invalid", axis_err or "variant has no axis values"), nil end
     local axis_fail, aerr = item_state.check_axis(st, parent.product_id, key, p.product_id)
     if aerr then return nil, nil, aerr end
     if axis_fail then return nil, axis_fail, nil end
@@ -212,7 +202,7 @@ local function plan_edit(st: item_state.State, item: types.ApplyItem, p: types.P
     local compiled = st.compiled
     if item.delete then return plan_delete(st, p, seq) end
     if item.move then return plan_move(st, item, p, seq) end
-    if item.status ~= nil and not consts.STATUSES[item.status] then return nil, item_state.fail("invalid", "unknown status"), nil end
+    if item.status ~= nil and not consts.STATUSES[item.status] then return nil, domain_items.fail("invalid", "unknown status"), nil end
     local patched, outcome, berr = item_patch.build_patch(st, p, item)
     if berr then return nil, nil, berr end
     if outcome or not patched then return nil, outcome, nil end
@@ -222,14 +212,14 @@ local function plan_edit(st: item_state.State, item: types.ApplyItem, p: types.P
         return nil, { outcome = "unchanged", product_id = p.product_id, version = p.version }, nil
     end
     local family = compiled.families[p.family]
-    local key, axis_err = item_patch.axis_key(compiled, family, p.level, built.document)
-    if axis_err then return nil, item_state.fail("invalid", axis_err), nil end
+    local key, axis_err = domain_items.axis_key(compiled, family, p.level, built.document)
+    if axis_err then return nil, domain_items.fail("invalid", axis_err), nil end
     if key and key ~= p.axis_key then
         local axis_fail, aerr = item_state.check_axis(st, p.parent_id :: string, key, p.product_id)
         if aerr then return nil, nil, aerr end
         if axis_fail then return nil, axis_fail, nil end
     end
-    local rejected, eerr = enforce(st, as_written(p, built.document, item.status), p.status)
+    local rejected, eerr = enforce(st, domain_items.as_written(p, built.document, item.status), p.status)
     if eerr then return nil, nil, eerr end
     if rejected then return nil, rejected, nil end
     if key ~= p.axis_key then item_state.take_axis(st, p, p.parent_id, key) end
@@ -257,16 +247,16 @@ local function check_version(st: item_state.State, item: types.ApplyItem, p: typ
     local seq: integer? = nil
     if source and source.ordering == "sequence" and not st.proposal then
         seq = math.tointeger(item.seq)
-        if seq == nil then return nil, item_state.fail("invalid", "source " .. source.id .. " requires seq") end
+        if seq == nil then return nil, domain_items.fail("invalid", "source " .. source.id .. " requires seq") end
         local stored = math.tointeger(p.source_seq[source.id]) or 0
         if seq <= stored then return nil, { outcome = "unchanged", product_id = p.product_id, version = p.version,
             findings = { { message = "stale_source: seq " .. seq .. " is not after " .. stored } } } end
     elseif item.expect_version ~= "any" then
         local wanted = item.expect_version
         local expected = type(wanted) == "number" and math.tointeger(wanted) or nil
-        if expected == nil then return nil, item_state.fail("invalid", "expect_version is required") end
+        if expected == nil then return nil, domain_items.fail("invalid", "expect_version is required") end
         if expected ~= p.version then
-            return nil, item_state.fail("conflict", "product changed", { code = "version_conflict", version = p.version })
+            return nil, domain_items.fail("conflict", "product changed", { code = "version_conflict", version = p.version })
         end
     end
     return seq, nil
@@ -283,32 +273,32 @@ end
 -- references must still hold (spec 5.7).
 local function plan_restore(st: item_state.State, item: types.ApplyItem): (types.Event?, types.Outcome?, error?)
     local ref = item.product
-    if type(ref) ~= "table" or type(ref.id) ~= "string" then return nil, item_state.fail("invalid", "restore addresses a product by id"), nil end
+    if type(ref) ~= "table" or type(ref.id) ~= "string" then return nil, domain_items.fail("invalid", "restore addresses a product by id"), nil end
     local p, err = item_state.load(st, ref.id)
     if err then return nil, nil, err end
-    if not p then return nil, item_state.fail("invalid", "only trashed products restore"), nil end
+    if not p then return nil, domain_items.fail("invalid", "only trashed products restore"), nil end
     local state = p.state
-    if state ~= "trashed" then return nil, item_state.fail("invalid", "only trashed products restore"), nil end
+    if state ~= "trashed" then return nil, domain_items.fail("invalid", "only trashed products restore"), nil end
     local seq, outcome = check_version(st, item, p)
     if outcome then return nil, outcome, nil end
     local compiled = st.compiled
     local family = compiled.families[p.family]
-    if not family then return nil, item_state.fail("invalid", "family " .. p.family .. " no longer exists"), nil end
+    if not family then return nil, domain_items.fail("invalid", "family " .. p.family .. " no longer exists"), nil end
     local document_error = item_patch.validate_document(st, p)
     if document_error then return nil, document_error, nil end
     if p.parent_id then
         local parent, perr = item_state.load(st, p.parent_id :: string)
         if perr then return nil, nil, perr end
-        if not parent or parent.state ~= "live" then return nil, item_state.fail("invalid", "parent is not in the catalog"), nil end
-        if parent.family ~= p.family or parent.level + 1 ~= p.level or parent.root_id ~= p.root_id then return nil, item_state.fail("invalid", "restored parent hierarchy differs"), nil end
+        if not parent or parent.state ~= "live" then return nil, domain_items.fail("invalid", "parent is not in the catalog"), nil end
+        if parent.family ~= p.family or parent.level + 1 ~= p.level or parent.root_id ~= p.root_id then return nil, domain_items.fail("invalid", "restored parent hierarchy differs"), nil end
         local room, rerr = item_state.has_room(st, parent.root_id)
         if rerr then return nil, nil, rerr end
-        if not room then return nil, item_state.fail("invalid", "too many products under this root"), nil end
+        if not room then return nil, domain_items.fail("invalid", "too many products under this root"), nil end
     end
     local holder, serr = item_state.by_sku(st, p.sku)
     if serr then return nil, nil, serr end
     if holder and holder.product_id ~= p.product_id then
-        return nil, item_state.fail("conflict", "sku is used by another product", { holder = holder.product_id }), nil
+        return nil, domain_items.fail("conflict", "sku is used by another product", { holder = holder.product_id }), nil
     end
     local unique: { [string]: types.Value } = {}
     for code, attr in pairs(compiled.attributes) do
@@ -336,10 +326,10 @@ local function plan_restore(st: item_state.State, item: types.ApplyItem): (types
             held = owner
         end
         if held and held ~= p.product_id and not st.gone[held] then
-            return nil, item_state.fail("conflict", code .. " value is already used by another product", { attribute = code, holder = held }), nil
+            return nil, domain_items.fail("conflict", code .. " value is already used by another product", { attribute = code, holder = held }), nil
         end
     end
-    local axis_key = item_patch.axis_key(compiled, family, p.level, p.document)
+    local axis_key = domain_items.axis_key(compiled, family, p.level, p.document)
     if axis_key and p.parent_id then
         local axis_fail, aerr = item_state.check_axis(st, p.parent_id :: string, axis_key, p.product_id)
         if aerr then return nil, nil, aerr end
@@ -364,33 +354,13 @@ end
 type PlanResult = { outcomes: { types.Outcome }, events: { types.Event }, ok: boolean }
 M.PlanResult = PlanResult
 
--- referenced_skus lists the skus the items address, so the command reads their
--- stored holders in one statement.
-local function referenced_skus(list: { types.ApplyItem }): { string }
-    local out: { string } = {}
-    local function add(ref: unknown)
-        if type(ref) == "table" then
-            local sku = (ref :: { [string]: unknown }).sku
-            if type(sku) == "string" then out[#out + 1] = sku end
-        end
-    end
-    for _, item in ipairs(list) do
-        if type(item) == "table" then
-            add(item.product)
-            if type(item.create) == "table" then add((item.create :: { [string]: unknown }).parent) end
-            if type(item.move) == "table" then add((item.move :: { [string]: unknown }).parent) end
-        end
-    end
-    return out
-end
-
 function M.plan(db: persist_types.Executor, catalog: types.Catalog, request: types.ApplyRequest & { proposal_id: string? }, actor: string, defaults: types.Policy,
     prepared: Prepared?, proposal: boolean?): (PlanResult?, error?)
     local source, access_err = domain_items.authorize_source(catalog, request.source, actor)
     if access_err then return nil, access_err end
     local st = item_state.new_state(db, catalog, actor, source)
     st.items = request.items
-    local perr = item_state.read_skus(st, referenced_skus(request.items))
+    local perr = item_state.read_skus(st, domain_items.referenced_skus(request.items))
     if perr then return nil, perr end
     st.import = request.import == true
     st.proposal = proposal == true
@@ -417,13 +387,13 @@ function M.plan(db: persist_types.Executor, catalog: types.Catalog, request: typ
         local outcome: types.Outcome?
         local err: error?
         if type(item) ~= "table" then
-            outcome = item_state.fail("invalid", "item must be an object")
+            outcome = domain_items.fail("invalid", "item must be an object")
         elseif item.restore and (item.delete or item.move or item.create or item.set or item.clear or item.unset or item.status
             or item.term or item.term_merge) then
-            outcome = item_state.fail("invalid", "restore is a separate item")
+            outcome = domain_items.fail("invalid", "restore is a separate item")
         elseif (item.move or item.delete) and ((item.move and item.delete) or item.create or item.set or item.clear or item.unset
             or item.status or item.term or item.term_merge) then
-            outcome = item_state.fail("invalid", "move and delete are separate items")
+            outcome = domain_items.fail("invalid", "move and delete are separate items")
         elseif item.term_merge then
             -- Ordinary items validate before changing state. A merge can change
             -- several products before a later holder fails validation.
@@ -455,7 +425,7 @@ function M.plan(db: persist_types.Executor, catalog: types.Catalog, request: typ
             local p: types.Product?
             p, err = item_state.address(st, item.product)
             if not err then
-                if not p then outcome = item_state.fail("invalid", "product not found", { code = "invalid_reference" })
+                if not p then outcome = domain_items.fail("invalid", "product not found", { code = "invalid_reference" })
                 else event, outcome, err = plan_existing(st, item, p) end
             end
         end

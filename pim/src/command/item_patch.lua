@@ -1,13 +1,12 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- Item patches: checks each requested value against its attribute, the source's
 -- write rights and the index, and turns it into patch steps.
-local hash = require("hash")
 local json = require("json")
 local documents = require("document")
 local item_state = require("item_state")
+local domain_items = require("domain_items")
 local consts = require("consts")
 local schema = require("schema")
-local shape = require("shape")
 local derived_repo = require("derived_repo")
 local values = require("values")
 local links = require("links")
@@ -20,22 +19,6 @@ local M = {}
 -- released lists unique keys an item gives up; they are free for later items once it is accepted.
 type Built = { patch: { types.PatchStep }, document: types.Document, unique: { [string]: types.Value }, released: { string } }
 M.Built = Built
-
--- coerce turns term codes into term references for term-typed attributes.
-local function coerce(attr: types.Attribute, raw: unknown): unknown
-    if attr.config.target ~= "term" then return raw end
-    local function one(v: unknown): unknown
-        if type(v) == "string" then return { ref = { "term", attr.vocabulary .. ":" .. v } } end
-        return v
-    end
-    if attr.cardinality == "one" then return one(raw) end
-    local length = shape.array_length(raw)
-    if length == nil then return raw end
-    local members = raw :: { unknown }
-    local out: { unknown } = {}
-    for i = 1, length do out[i] = one(members[i]) end
-    return out
-end
 
 -- refine runs the type functions of every attribute the command sets, once per
 -- attribute: the form normalizes each requested value, normalize refines the
@@ -52,7 +35,7 @@ function M.refine(st: item_state.State): error?
             for _, e in ipairs(item.set or {}) do
                 local attr = compiled.attributes[e.attr]
                 if attr and attr.functions then
-                    local raw = coerce(attr, e.value)
+                    local raw = domain_items.coerce(attr, e.value)
                     local key = values.canonical(raw)
                     local batch = batches[attr.id]
                     if not batch then
@@ -129,16 +112,16 @@ end
 -- requested takes the value the command sets: what the type's functions made
 -- of it when the type declares any, else the form's normalization.
 local function requested(st: item_state.State, attr: types.Attribute, raw: unknown): (types.Value?, types.Outcome?, error?)
-    local value = coerce(attr, raw)
+    local value = domain_items.coerce(attr, raw)
     if attr.functions and not st.import then
         local refined = (st.refined[attr.id] or {})[values.canonical(value)]
         if not refined then return nil, nil, errors.new({ details = { code = "internal" }, kind = errors.INTERNAL, message = attr.code .. ": value was not refined before the patch" }) end
-        if refined.error then return nil, item_state.fail("invalid", attr.code .. ": " .. refined.error, { attribute = attr.code }), nil end
+        if refined.error then return nil, domain_items.fail("invalid", attr.code .. ": " .. refined.error, { attribute = attr.code }), nil end
         if refined.findings then return nil, { outcome = "invalid", findings = refined.findings }, nil end
         return refined.value, nil, nil
     end
     local normalized, verr = values.normalize(attr, value)
-    if verr then return nil, item_state.fail("invalid", attr.code .. ": " .. tostring(verr), { attribute = attr.code }), nil end
+    if verr then return nil, domain_items.fail("invalid", attr.code .. ": " .. tostring(verr), { attribute = attr.code }), nil end
     return normalized, nil, nil
 end
 
@@ -252,12 +235,12 @@ function M.check_refs(st: item_state.State, attr: types.Attribute, value: types.
             local target = st.assets[id]
             local media = occurrence.media
             if not target or not target.data or not media then
-                return item_state.fail("invalid", attr.code .. ": unknown catalog asset",
+                return domain_items.fail("invalid", attr.code .. ": unknown catalog asset",
                     {attribute = attr.code, code = "invalid_reference"}), nil
             end
             local size, mime = target.data.size, target.data.content_type
             if type(size) ~= "number" or size < 1 or size > (media.max_bytes or consts.LIMITS.asset_bytes) then
-                return item_state.fail("invalid", attr.code .. ": asset exceeds the field's byte limit",
+                return domain_items.fail("invalid", attr.code .. ": asset exceeds the field's byte limit",
                     {attribute = attr.code, code = "asset_too_large"}), nil
             end
             if media.media_types then
@@ -267,7 +250,7 @@ function M.check_refs(st: item_state.State, attr: types.Attribute, value: types.
                     if pattern == mime or (wildcard and pattern == wildcard .. "*") then allowed = true end
                 end
                 if not allowed then
-                    return item_state.fail("invalid", attr.code .. ": media type is not allowed",
+                    return domain_items.fail("invalid", attr.code .. ": media type is not allowed",
                         {attribute = attr.code, code = "asset_media_type"}), nil
                 end
             end
@@ -276,22 +259,22 @@ function M.check_refs(st: item_state.State, attr: types.Attribute, value: types.
                 local known, err = resolved_links(st, kind)
                 if err or not known then return nil, err end
                 if not known[id] then
-                    return item_state.fail("invalid", attr.code .. ": unknown " .. kind .. " " .. id, { attribute = attr.code, code = "invalid_reference" }), nil
+                    return domain_items.fail("invalid", attr.code .. ": unknown " .. kind .. " " .. id, { attribute = attr.code, code = "invalid_reference" }), nil
                 end
             end
         elseif kind == "term" then
             local vocabulary, code = id:match("^([^:]+):(.+)$")
-            if not vocabulary or not code or vocabulary ~= occurrence.vocabulary then return item_state.fail("invalid",
+            if not vocabulary or not code or vocabulary ~= occurrence.vocabulary then return domain_items.fail("invalid",
                 attr.code .. ": term from the wrong vocabulary"), nil end
             local state, err = item_state.term_state(st, vocabulary, code)
             if err then return nil, err end
-            if not state then return item_state.fail("invalid", attr.code .. ": unknown term " .. id, { attribute = attr.code, code = "invalid_reference" }), nil end
-            if state == "retired" then return item_state.fail("invalid", attr.code .. ": retired term " .. id, { attribute = attr.code }), nil end
+            if not state then return domain_items.fail("invalid", attr.code .. ": unknown term " .. id, { attribute = attr.code, code = "invalid_reference" }), nil end
+            if state == "retired" then return domain_items.fail("invalid", attr.code .. ": retired term " .. id, { attribute = attr.code }), nil end
         elseif kind == "product" and id ~= holder_id then
             local target, err = item_state.load(st, id)
             if err then return nil, err end
             if not target or target.state ~= "live" then
-                return item_state.fail("invalid", attr.code .. ": unknown product " .. id, { attribute = attr.code, code = "invalid_reference" }), nil
+                return domain_items.fail("invalid", attr.code .. ": unknown product " .. id, { attribute = attr.code, code = "invalid_reference" }), nil
             end
         end
     end
@@ -302,44 +285,30 @@ end
 function M.validate_document(st: item_state.State, p: types.Product): types.Outcome?
     local family = st.compiled.families[p.family]
     if not family or not family.levels[p.level + 1] or p.is_item ~= (p.level == family.item_level and 1 or 0) then
-        return item_state.fail("invalid", "restored hierarchy differs from the current family")
+        return domain_items.fail("invalid", "restored hierarchy differs from the current family")
     end
     for id, coords in pairs(p.document) do
         local attr = (st.compiled.by_id or {})[tonumber(id) :: integer]
-        if not attr or family.owner[attr.code] ~= p.level then return item_state.fail("invalid", "restored attribute is not owned at this level") end
+        if not attr or family.owner[attr.code] ~= p.level then return domain_items.fail("invalid", "restored attribute is not owned at this level") end
         for ctx, cell in pairs(coords) do
             local context: { [string]: string } = {}
             for dim, member in ctx:gmatch("([^=;]+)=([^;]+)") do context[dim] = member end
             local key, cerr = schema.ctx_key(st.compiled.dimensions, attr.scope, context)
-            if cerr or key ~= ctx then return item_state.fail("invalid", "restored context is incompatible with " .. attr.code) end
+            if cerr or key ~= ctx then return domain_items.fail("invalid", "restored context is incompatible with " .. attr.code) end
             if (cell.p == nil) == (cell.c == nil) or (cell.c ~= nil and cell.c ~= 1) then
-                return item_state.fail("invalid", "restored cell is malformed")
+                return domain_items.fail("invalid", "restored cell is malformed")
             end
             if cell.p ~= nil then
                 local normalized, err = values.normalize(attr, cell.p)
-                if err or not values.equal(normalized, cell.p) then return item_state.fail("invalid", "restored value is incompatible with " .. attr.code) end
+                if err or not values.equal(normalized, cell.p) then return domain_items.fail("invalid", "restored value is incompatible with " .. attr.code) end
                 local kerr = M.index_error(attr, cell.p, false)
-                if kerr then return item_state.fail("invalid", "restored index is incompatible with " .. attr.code) end
+                if kerr then return domain_items.fail("invalid", "restored index is incompatible with " .. attr.code) end
             end
         end
     end
-    local _, aerr = M.axis_key(st.compiled, family, p.level, p.document)
-    if aerr then return item_state.fail("invalid", aerr) end
+    local _, aerr = domain_items.axis_key(st.compiled, family, p.level, p.document)
+    if aerr then return domain_items.fail("invalid", aerr) end
     return nil
-end
-
-function M.axis_key(compiled: types.Compiled, family: types.Family, level: integer, document: types.Document): (string?, string?)
-    local axes = family.levels[level + 1].axes
-    if #axes == 0 then return nil, nil end
-    local parts: { string } = {}
-    for _, code in ipairs(axes) do
-        local attr = compiled.attributes[code] :: types.Attribute
-        local cell = (document[tostring(attr.id)] or {})[""]
-        if not cell or cell.p == nil then return nil, code .. " is a variation axis and must be provided" end
-        local key = values.key(attr.form, values.scalar(cell.p), attr.config) or ""
-        parts[#parts + 1] = #key .. ":" .. key
-    end
-    return tostring(hash.sha256(table.concat(parts, "|"))), nil
 end
 
 -- write_allowed applies the aspect write rule and the source binding.
@@ -365,7 +334,7 @@ M.index_error = values.index_error
 function M.build_patch(st: item_state.State, p: types.Product, item: types.ApplyItem): (Built?, types.Outcome?, error?)
     local compiled = st.compiled
     local family = compiled.families[p.family]
-    local document: types.Document = item_state.copy_document(p.document)
+    local document: types.Document = domain_items.copy_document(p.document)
     local patch: { types.PatchStep } = {}
     local touched_unique: { [string]: types.Attribute } = {}
     local unique: { [string]: types.Value } = {}
@@ -380,16 +349,16 @@ function M.build_patch(st: item_state.State, p: types.Product, item: types.Apply
     for _, entry in ipairs(entries) do
         local e = entry.e
         local attr = compiled.attributes[e.attr]
-        if not attr then return nil, item_state.fail("invalid", "unknown attribute " .. tostring(e.attr)), nil end
+        if not attr then return nil, domain_items.fail("invalid", "unknown attribute " .. tostring(e.attr)), nil end
         local level = family.owner[attr.code]
-        if level == nil then return nil, item_state.fail("invalid", attr.code .. " is not in family " .. family.code), nil end
+        if level == nil then return nil, domain_items.fail("invalid", attr.code .. " is not in family " .. family.code), nil end
         if level ~= p.level then
-            return nil, item_state.fail("invalid", attr.code .. " is owned by level " .. level, { attribute = attr.code }), nil
+            return nil, domain_items.fail("invalid", attr.code .. " is owned by level " .. level, { attribute = attr.code }), nil
         end
         local denied = M.write_allowed(st, attr)
-        if denied then return nil, item_state.fail("forbidden", denied, { attribute = attr.code }), nil end
+        if denied then return nil, domain_items.fail("forbidden", denied, { attribute = attr.code }), nil end
         local ctx, cerr = schema.ctx_key(compiled.dimensions, attr.scope, e.ctx)
-        if cerr then return nil, item_state.fail("invalid", attr.code .. ": " .. tostring(cerr)), nil end
+        if cerr then return nil, domain_items.fail("invalid", attr.code .. ": " .. tostring(cerr)), nil end
         local coords: types.Coordinates = document[tostring(attr.id)] or {}
         local current = coords[ctx :: string]
         local cell: types.Cell?
@@ -401,11 +370,11 @@ function M.build_patch(st: item_state.State, p: types.Product, item: types.Apply
             if rerr then return nil, nil, rerr end
             if refail then return nil, refail, nil end
             local kerr = M.index_error(attr, value :: types.Value, axes[attr.code] == true)
-            if kerr then return nil, item_state.fail("invalid", attr.code .. ": " .. tostring(kerr), { attribute = attr.code }), nil end
+            if kerr then return nil, domain_items.fail("invalid", attr.code .. ": " .. tostring(kerr), { attribute = attr.code }), nil end
             cell = { p = value }
         else
             for _, axis in ipairs(family.levels[p.level + 1].axes) do
-                if axis == attr.code then return nil, item_state.fail("invalid", attr.code .. " is a variation axis and stays provided"), nil end
+                if axis == attr.code then return nil, domain_items.fail("invalid", attr.code .. " is a variation axis and stays provided"), nil end
             end
             if entry.op == "clear" then cell = { c = 1 } end
         end
@@ -422,7 +391,7 @@ function M.build_patch(st: item_state.State, p: types.Product, item: types.Apply
         end
     end
     local encoded = json.encode(document)
-    if #encoded > consts.LIMITS.document_bytes then return nil, item_state.fail("invalid", "product document exceeds 256 KB"), nil end
+    if #encoded > consts.LIMITS.document_bytes then return nil, domain_items.fail("invalid", "product document exceeds 256 KB"), nil end
     for code, attr in pairs(touched_unique) do
         local id = tostring(attr.id)
         local before = (p.document[id] or {})[""]
@@ -440,7 +409,7 @@ function M.build_patch(st: item_state.State, p: types.Product, item: types.Apply
                     held = owner
                 end
                 if held and held ~= p.product_id and not st.gone[held] then
-                    return nil, item_state.fail("conflict", code .. " value is already used by another product", { attribute = code, holder = held }), nil
+                    return nil, domain_items.fail("conflict", code .. " value is already used by another product", { attribute = code, holder = held }), nil
                 end
                 unique[code] = (after :: types.Cell).p
             end

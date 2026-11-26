@@ -33,25 +33,6 @@ type State = {
 M.State = State
 M.PendingTerm = PendingTerm
 
-function M.fail(outcome: types.OutcomeStatus, message: string, detail: types.FindingDetail?): types.Outcome
-    local d: types.FindingDetail = detail or {}
-    local finding: types.Finding = { message = message, attribute = d.attribute, holder = d.holder, version = d.version,
-        product_id = d.product_id, code = d.code, set = d.set, check = d.check, context = d.context }
-    return { outcome = outcome, findings = { finding } }
-end
-
--- copy_document copies the coordinate maps a patch rewrites; cells and their
--- values stay shared and are replaced whole.
-function M.copy_document(d: types.Document): types.Document
-    local out: types.Document = {}
-    for id, coords in pairs(d) do
-        local c: types.Coordinates = {}
-        for ctx, cell in pairs(coords) do c[ctx] = cell end
-        out[id] = c
-    end
-    return out
-end
-
 -- State gives each item the catalog as left by the items before it.
 function M.new_state(db: persist_types.Executor, catalog: types.Catalog, actor: string, source: types.Source?): State
     return { db = db, catalog = catalog, compiled = catalog.compiled, catalog_id = catalog.catalog_id, actor = actor,

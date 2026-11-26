@@ -241,8 +241,11 @@ entries:
   - name: items
     kind: library.lua
     source: file://items.lua
+    modules: [hash]
     imports:
       failure: kickside.pim.domain:failure
+      shape: kickside.pim.domain:shape
+      values: kickside.pim.domain:values
       types: kickside.pim:types
 
   - name: proposals

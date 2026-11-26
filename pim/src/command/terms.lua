@@ -7,6 +7,7 @@ local types = require("types")
 local persist_types = require("persist_types")
 local references = require("references")
 local item_state = require("item_state")
+local domain_items = require("domain_items")
 local item_patch = require("item_patch")
 local merge_repo = require("merge_repo")
 local clock = require("clock")
@@ -43,27 +44,27 @@ type Edit = (item_state.State, types.ApplyItem, types.Product) -> (types.Event?,
 function M.plan_merge(st: item_state.State, item: types.ApplyItem, edit: Edit): ({ types.Event }?, types.Outcome?, error?)
     local m = item.term_merge :: types.TermMerge
     local exclusive = item.set or item.clear or item.unset or item.status or item.move or item.delete or item.create or item.restore or item.term or item.product
-    if exclusive then return nil, item_state.fail("invalid", "term_merge is a separate item"), nil end
+    if exclusive then return nil, domain_items.fail("invalid", "term_merge is a separate item"), nil end
     local compiled = st.compiled
-    if type(m.vocabulary) ~= "string" or not compiled.vocabularies[m.vocabulary] then return nil, item_state.fail("invalid", "unknown vocabulary " .. tostring(m.vocabulary)), nil end
-    if type(m.from) ~= "string" or type(m.into) ~= "string" or m.from == "" or m.into == "" then return nil, item_state.fail("invalid", "term_merge names from and into"), nil end
-    if m.from == m.into then return nil, item_state.fail("invalid", "a term does not merge into itself"), nil end
+    if type(m.vocabulary) ~= "string" or not compiled.vocabularies[m.vocabulary] then return nil, domain_items.fail("invalid", "unknown vocabulary " .. tostring(m.vocabulary)), nil end
+    if type(m.from) ~= "string" or type(m.into) ~= "string" or m.from == "" or m.into == "" then return nil, domain_items.fail("invalid", "term_merge names from and into"), nil end
+    if m.from == m.into then return nil, domain_items.fail("invalid", "a term does not merge into itself"), nil end
     local from_row, ferr = item_state.term(st, m.vocabulary, m.from)
     if ferr then return nil, nil, ferr end
-    if not from_row then return nil, item_state.fail("invalid", "unknown term " .. m.vocabulary .. ":" .. m.from), nil end
+    if not from_row then return nil, domain_items.fail("invalid", "unknown term " .. m.vocabulary .. ":" .. m.from), nil end
     local into_state, ierr = item_state.term_state(st, m.vocabulary, m.into)
     if ierr then return nil, nil, ierr end
-    if into_state ~= "live" then return nil, item_state.fail("invalid", "unknown or retired term " .. m.vocabulary .. ":" .. m.into), nil end
+    if into_state ~= "live" then return nil, domain_items.fail("invalid", "unknown or retired term " .. m.vocabulary .. ":" .. m.into), nil end
     local pending,perr=merge_repo.get(st.db,st.catalog_id,m.vocabulary,m.from)
     if perr then return nil,nil,perr end
     if (pending and pending.into~=m.into) or (from_row.merged_into and from_row.merged_into~=m.into) then
-        return nil,item_state.fail("conflict","outstanding term merge has another destination",{code="term_merge_conflict"}),nil
+        return nil,domain_items.fail("conflict","outstanding term merge has another destination",{code="term_merge_conflict"}),nil
     end
     local from_key, into_key = m.vocabulary .. ":" .. m.from, m.vocabulary .. ":" .. m.into
     local rows, total, rerr = item_state.merge_references(st, from_key, not from_row.retired)
     if rerr or not rows or total == nil then return nil, nil, rerr end
     if total > consts.LIMITS.merge_holders then
-        return nil, item_state.fail("invalid", "term merge exceeds the 20000-holder validation budget", { code = "term_merge_limit" }), nil
+        return nil, domain_items.fail("invalid", "term merge exceeds the 20000-holder validation budget", { code = "term_merge_limit" }), nil
     end
     local by_id = compiled.by_id or {}
     -- Every referencing attribute must be writable by this command's source,
@@ -76,7 +77,7 @@ function M.plan_merge(st: item_state.State, item: types.ApplyItem, edit: Edit): 
         if not checked[r.attribute_id] then
             checked[r.attribute_id] = true
             local denied = item_patch.write_allowed(st, attr)
-            if denied then return nil, item_state.fail("forbidden", "merge rewrites " .. attr.code .. ": " .. denied, { attribute = attr.code }), nil end
+            if denied then return nil, domain_items.fail("forbidden", "merge rewrites " .. attr.code .. ": " .. denied, { attribute = attr.code }), nil end
         end
         local holder, herr = item_state.load(st, r.product_id)
         if herr then return nil, nil, herr end
@@ -84,7 +85,7 @@ function M.plan_merge(st: item_state.State, item: types.ApplyItem, edit: Edit): 
         if holder and family then
             for _, axis in ipairs(family.levels[holder.level + 1].axes) do
                 if axis == attr.code then
-                    return nil, item_state.fail("invalid", "merge would rewrite variation axis " .. attr.code .. " of " .. holder.sku, { attribute = attr.code }), nil
+                    return nil, domain_items.fail("invalid", "merge would rewrite variation axis " .. attr.code .. " of " .. holder.sku, { attribute = attr.code }), nil
                 end
             end
         end
@@ -165,31 +166,31 @@ end
 function M.plan_term(st: item_state.State, item: types.ApplyItem): (types.Event?, types.Outcome?, error?)
     local t = item.term :: types.TermRef
     local vocab = st.compiled.vocabularies[t.vocabulary]
-    if not vocab then return nil, item_state.fail("invalid", "unknown vocabulary " .. tostring(t.vocabulary)), nil end
+    if not vocab then return nil, domain_items.fail("invalid", "unknown vocabulary " .. tostring(t.vocabulary)), nil end
     if type(t.code) ~= "string" or not t.code:match("^[A-Za-z0-9][A-Za-z0-9_.-]*$") or #t.code > 128 then
-        return nil, item_state.fail("invalid", "invalid term code"), nil
+        return nil, domain_items.fail("invalid", "invalid term code"), nil
     end
     if item.labels ~= nil then
-        if type(item.labels) ~= "table" then return nil, item_state.fail("invalid", "labels must map locales to text"), nil end
+        if type(item.labels) ~= "table" then return nil, domain_items.fail("invalid", "labels must map locales to text"), nil end
         for locale, label in pairs(item.labels) do
-            if type(locale) ~= "string" or type(label) ~= "string" then return nil, item_state.fail("invalid", "labels must map locales to text"), nil end
+            if type(locale) ~= "string" or type(label) ~= "string" then return nil, domain_items.fail("invalid", "labels must map locales to text"), nil end
         end
     end
     local key = t.vocabulary .. ":" .. t.code
     if item.parent ~= nil then
-        if not vocab.hierarchical then return nil, item_state.fail("invalid", "vocabulary is not hierarchical"), nil end
+        if not vocab.hierarchical then return nil, domain_items.fail("invalid", "vocabulary is not hierarchical"), nil end
         local parent_state, err = item_state.term_state(st, t.vocabulary, item.parent)
         if err then return nil, nil, err end
-        if parent_state ~= "live" then return nil, item_state.fail("invalid", "unknown parent term"), nil end
+        if parent_state ~= "live" then return nil, domain_items.fail("invalid", "unknown parent term"), nil end
         local at: string? = item.parent
         local steps = 0
         while at do
-            if at == t.code then return nil, item_state.fail("invalid", "term parents cannot form a cycle"), nil end
+            if at == t.code then return nil, domain_items.fail("invalid", "term parents cannot form a cycle"), nil end
             local row, perr = item_state.term(st, t.vocabulary, at)
             if perr then return nil, nil, perr end
             at = row and row.parent or nil
             steps = steps + 1
-            if steps > consts.LIMITS.term_depth then return nil, item_state.fail("invalid", "term hierarchy is too deep"), nil end
+            if steps > consts.LIMITS.term_depth then return nil, domain_items.fail("invalid", "term hierarchy is too deep"), nil end
         end
     end
     local current, err = item_state.term(st, t.vocabulary, t.code)
@@ -197,10 +198,10 @@ function M.plan_term(st: item_state.State, item: types.ApplyItem): (types.Event?
     if item.retired == true and not (current and current.retired == true) then
         local n, qerr = item_state.count_refs(st, "term", key)
         if qerr then return nil, nil, qerr end
-        if (n :: integer) > 0 then return nil, item_state.fail("invalid", "term is referenced by " .. n .. " values"), nil end
+        if (n :: integer) > 0 then return nil, domain_items.fail("invalid", "term is referenced by " .. n .. " values"), nil end
         local children, cerr = item_state.count_child_terms(st, t.vocabulary, t.code)
         if cerr then return nil, nil, cerr :: error? end
-        if (children :: integer) > 0 then return nil, item_state.fail("invalid", "term has " .. children .. " active children"), nil end
+        if (children :: integer) > 0 then return nil, domain_items.fail("invalid", "term has " .. children .. " active children"), nil end
     end
     -- An omitted retired flag keeps the term's current state.
     local retired = current ~= nil and current.retired == true
@@ -214,7 +215,7 @@ function M.plan_term(st: item_state.State, item: types.ApplyItem): (types.Event?
     local portable, perr = term_line.encode({ vocabulary = t.vocabulary, code = t.code,
         labels = next_term.labels, parent = next_term.parent, retired = retired })
     if perr or not portable then
-        return nil, item_state.fail("invalid", tostring(perr)), nil
+        return nil, domain_items.fail("invalid", tostring(perr)), nil
     end
     st.terms[key] = next_term
     return { type = EV.TERM_CHANGED, subject = "t:" .. key,
