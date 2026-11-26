@@ -310,7 +310,7 @@ entries:
   kind: function.lua
   source: file://work_call.lua
   method: run
-  modules: [contract, funcs, registry, security, uuid]
+  modules: &work_call_modules [contract, funcs, registry, security, uuid]
   imports: &work_call_imports
     component: kickside.component:component
     component_envelope: kickside.component:envelope
@@ -318,7 +318,7 @@ entries:
   kind: function.lua
   source: file://work_call.lua
   method: register_schemaless
-  modules: [contract, security, uuid]
+  modules: *work_call_modules
   imports: *work_call_imports
 - name: operation_steps
   kind: library.lua
