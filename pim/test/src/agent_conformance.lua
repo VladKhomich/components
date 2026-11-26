@@ -212,9 +212,11 @@ function M.check(inventory_states: Map?)
         local expected: Map = {}
         for id in pairs(ids) do expected[id] = true end
         if contract_id == "kickside.pim:catalog" then
-            for _, name in ipairs({ "pim_readonly", "pim_trait", "pim_admin", "build", "build_reads" }) do
+            for _, name in ipairs({ "pim_readonly", "pim_trait", "pim_admin" }) do
                 expected["kickside.pim.traits:" .. name] = true
             end
+            expected["kickside.pim.binding:trait_build"] = true
+            expected["kickside.pim.binding:trait_build_reads"] = true
         end
         equal(expected, resources, contract_id .. " exact tool and trait policy")
         local namespace = contracts[contract_id].policy:match("^(.-):")
