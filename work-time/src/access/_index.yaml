@@ -10,7 +10,6 @@ entries:
     storage: kickside.work.time.persist:db
     input: kickside.work.time.domain:input
     estimate: kickside.work.time.domain:estimate
-    document: kickside.work.domain:document
     work: kickside.work:types
     identity: kickside.execution:execution_identity
     work_access: kickside.work.read:access

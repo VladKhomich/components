@@ -4,8 +4,7 @@ local types = require("types")
 local input = require("input")
 
 type Key = { attachment_id: string, entry_id: string }
-type EntryKey = { entry_id: string }
-local M = { Key = Key }
+local M = {}
 
 function M.get(tx: sql.DB | sql.Transaction, position: types.Position, id: string, cutoff: string?): (types.Entry?, error?)
     local args = { position.attachment_id, id, position.board_id }
@@ -19,9 +18,9 @@ function M.get(tx: sql.DB | sql.Transaction, position: types.Position, id: strin
         if cutoff then return nil, nil end
         return nil, input.missing()
     end
-    return { id = row.entry_id, item_id = row.item_id, person_id = row.person_id,
+    return { id = row.entry_id :: string, item_id = row.item_id :: string, person_id = row.person_id :: string,
         version = tonumber(row.version) :: integer, minutes = tonumber(row.minutes) :: integer,
-        work_date = row.work_date, sprint_id = row.sprint_id, note = row.note }, nil
+        work_date = row.work_date :: string, sprint_id = row.sprint_id :: string?, note = row.note :: string? }, nil
 end
 
 function M.receipt(tx: sql.Transaction, attachment: string, person: string, key: string, today: string): (types.Receipt?, error?)
@@ -30,7 +29,8 @@ function M.receipt(tx: sql.Transaction, attachment: string, person: string, key:
         { attachment, person, key, today })
     if err or not rows[1] then return nil, err end
     local row = rows[1]
-    return { id = row.entry_id, hash = row.request_hash, item_id = row.item_id, version = tonumber(row.creation_version) :: integer }, nil
+    return { id = row.entry_id :: string, hash = row.request_hash :: string,
+        item_id = row.item_id :: string, version = tonumber(row.creation_version) :: integer }, nil
 end
 
 function M.insert(tx: sql.Transaction, position: types.Position, entry: types.Entry, key: string, digest: string, today: string): (boolean?, error?)
@@ -71,7 +71,7 @@ function M.receipt_created(tx: sql.Transaction, attachment: string, id: string):
         return nil, errors.new({ kind = errors.INTERNAL, message = "Worklog creation receipt is missing",
             details = { code = "worklog_receipt_missing" } })
     end
-    return result[1].created_on, nil
+    return result[1].created_on :: string, nil
 end
 
 function M.expire_receipt(tx: sql.Transaction, attachment: string, id: string, deadline: string, today: string): (boolean?, error?)
@@ -95,8 +95,9 @@ end
 function M.expired(ex: sql.DB, cutoff: string, limit: integer, receipts: boolean): ({ Key }?, error?)
     local table_name = receipts and "kickside_work_time_receipt" or "kickside_work_time_worklog"
     local date_column = receipts and "expires_on" or "work_date"
-    return ex:query("SELECT attachment_id, entry_id FROM " .. table_name .. " WHERE " .. date_column
+    local rows, err = ex:query("SELECT attachment_id, entry_id FROM " .. table_name .. " WHERE " .. date_column
         .. " < $1 ORDER BY " .. date_column .. ", attachment_id, entry_id LIMIT $2", { cutoff, limit })
+    return rows :: { Key }?, err
 end
 
 function M.oldest_date(ex: sql.DB, receipts: boolean): (string?, error?)
@@ -104,15 +105,16 @@ function M.oldest_date(ex: sql.DB, receipts: boolean): (string?, error?)
     local date_column = receipts and "expires_on" or "work_date"
     local rows, err = ex:query("SELECT " .. date_column .. " AS day FROM " .. table_name
         .. " WHERE " .. date_column .. " IS NOT NULL ORDER BY " .. date_column .. " LIMIT 1")
-    return rows and rows[1] and rows[1].day, err
+    return (rows and rows[1] and rows[1].day) :: string?, err
 end
 
-function M.page_scope(ex: sql.Transaction, attachment: string, item: string?, limit: integer, receipts: boolean): ({ EntryKey }?, error?)
+function M.page_scope(ex: sql.Transaction, attachment: string, item: string?, limit: integer, receipts: boolean): ({ { entry_id: string } }?, error?)
     local args: { unknown } = item and { attachment, item, limit } or { attachment, limit }
     local where = " WHERE attachment_id = $1" .. (item and " AND item_id = $2" or "")
     local table_name = receipts and "kickside_work_time_receipt" or "kickside_work_time_worklog"
     local order = receipts and "item_id, entry_id" or "work_date, entry_id"
-    return ex:query("SELECT entry_id FROM " .. table_name .. where .. " ORDER BY " .. order .. " LIMIT $" .. #args, args)
+    local rows, err = ex:query("SELECT entry_id FROM " .. table_name .. where .. " ORDER BY " .. order .. " LIMIT $" .. #args, args)
+    return rows :: { { entry_id: string } }?, err
 end
 
 return M

@@ -2,7 +2,6 @@
 local storage = require("storage")
 local input = require("input")
 local estimate = require("estimate")
-local document = require("document")
 local security = require("security")
 local identity = require("identity")
 local work = require("work")
@@ -71,7 +70,8 @@ end
 
 function M.original(board: work.Board, item: work.Item): work.Value?
     local field = board.model.fields[estimate.ORIGINAL]
-    return field and document.value(item.document, field.id)
+    local cell = field and item.document[tostring(field.id)]
+    return cell and cell.p
 end
 
 function M.can_edit(admitted: Admission, person_id: string): boolean

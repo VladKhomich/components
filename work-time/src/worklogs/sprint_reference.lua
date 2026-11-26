@@ -19,7 +19,7 @@ function M.resolve(db: storage.DB, board_id: string, item: string, work_date: st
     local client, cerr = definition:open("kickside.work.planning:sprint_reference_binding")
     if cerr or not client then return nil, cerr end
     local result, rerr = client:resolve({ board_id = board_id, item = item, work_date = work_date, sprint_id = sprint_id })
-    if rerr then return nil, rerr end
+    if rerr then return nil, rerr :: error end
     if type(result) ~= "table" or (result.sprint_id ~= nil and (type(result.sprint_id) ~= "string" or result.sprint_id == "")) then
         return nil, errors.new({ kind = errors.INTERNAL, message = "Planning returned an invalid sprint reference",
             details = { code = "sprint_reference_invalid" } })

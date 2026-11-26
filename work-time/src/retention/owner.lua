@@ -174,8 +174,8 @@ local function pass(db: storage.DB, now: time.Time): Result
     if deadline_err then return { success = false, deleted = deleted, error = deadline_err } end
     local receipt_deadline, next_err = deadline(db, true, 1)
     if next_err then return { success = false, deleted = deleted, error = next_err } end
-    local next_ms = log_deadline and receipt_deadline and math.min(log_deadline, receipt_deadline)
-        or log_deadline or receipt_deadline
+    local next_ms = (log_deadline and receipt_deadline and math.min(log_deadline, receipt_deadline)
+        or log_deadline or receipt_deadline) :: integer?
     local due = next_ms ~= nil and next_ms <= now:unix_nano() // 1000000
     return { success = true, deleted = deleted, needs_continue = due, deadline_ms = not due and next_ms or nil }
 end

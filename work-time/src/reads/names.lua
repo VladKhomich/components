@@ -22,7 +22,7 @@ function M.attach<T>(rows: { T }): error?
     local client, open_err = definition:open()
     if open_err or not client then return open_err end
     local result, resolve_err = client:resolve({ refs = refs })
-    if resolve_err then return resolve_err end
+    if resolve_err then return resolve_err :: error end
     local by_id: { [string]: string } = {}
     for _, principal in ipairs(result.principals) do
         if requested[principal.id] then by_id[principal.id] = principal.label end

@@ -21,7 +21,7 @@ function M.lock(tx: sql.Transaction, attachment: string): (types.Position?, erro
     local rows, err = tx:query([[UPDATE kickside_work_time_attachment SET board_id = board_id
         WHERE attachment_id = $1 RETURNING board_id]], { attachment })
     if err or not rows[1] then return nil, err end
-    return { board_id = rows[1].board_id, attachment_id = attachment }, nil
+    return { board_id = rows[1].board_id :: string, attachment_id = attachment }, nil
 end
 
 function M.retire(tx: sql.Transaction, attachment: string, board: string, now_ms: integer): (boolean?, error?)
@@ -33,8 +33,9 @@ function M.retire(tx: sql.Transaction, attachment: string, board: string, now_ms
 end
 
 function M.retired(ex: sql.DB, limit: integer): ({ { attachment_id: string } }?, error?)
-    return ex:query([[SELECT attachment_id FROM kickside_work_time_attachment
+    local rows, err = ex:query([[SELECT attachment_id FROM kickside_work_time_attachment
         WHERE retired_at_ms IS NOT NULL AND drained = 0 ORDER BY retired_at_ms, attachment_id LIMIT $1]], { limit })
+    return rows :: { { attachment_id: string } }?, err
 end
 
 function M.drain(tx: sql.Transaction, attachment: string): (boolean?, error?)

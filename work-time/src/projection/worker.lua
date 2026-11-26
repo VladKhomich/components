@@ -56,7 +56,7 @@ end
 local function reconcile(tx: storage.Transaction, position: types.Position, board: work.Board, after: string,
     now_ms: integer): (string?, error?)
     local keys, err = item_repo.page_keys(tx, position.attachment_id, after, RECONCILE_BATCH + 1)
-    if err then return nil, err end
+    if err or not keys then return nil, err end
     for i = 1, math.min(#keys, RECONCILE_BATCH) do
         local fold_err = observe(tx, position, board, keys[i].item_id, now_ms)
         if fold_err then return nil, fold_err end

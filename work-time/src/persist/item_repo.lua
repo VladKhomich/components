@@ -27,19 +27,20 @@ function M.retire(tx: sql.Transaction, attachment: string, item: string, now_ms:
 end
 
 function M.page_keys(ex: sql.Transaction, attachment: string, after: string, limit: integer): ({ { item_id: string } }?, error?)
-    return ex:query([[SELECT item_id FROM kickside_work_time_item
+    local rows, err = ex:query([[SELECT item_id FROM kickside_work_time_item
         WHERE attachment_id = $1 AND item_id > $2 ORDER BY item_id LIMIT $3]], { attachment, after, limit })
+    return rows :: { { item_id: string } }?, err
 end
 
 function M.retired(ex: sql.DB, limit: integer): ({ { attachment_id: string, item_id: string } }?, error?)
-    return ex:query([[SELECT attachment_id, item_id FROM kickside_work_time_item
+    local rows, err = ex:query([[SELECT attachment_id, item_id FROM kickside_work_time_item
         WHERE retired_at_ms IS NOT NULL AND drained = 0 ORDER BY retired_at_ms, attachment_id, item_id LIMIT $1]], { limit })
+    return rows :: { { attachment_id: string, item_id: string } }?, err
 end
 
 function M.remove_keys(tx: sql.Transaction, attachment: string, limit: integer): (integer?, error?)
-    local keys, err = tx:query([[SELECT item_id FROM kickside_work_time_item
-        WHERE attachment_id = $1 ORDER BY item_id LIMIT $2]], { attachment, limit })
-    if err then return nil, err end
+    local keys, err = M.page_keys(tx, attachment, "", limit)
+    if err or not keys then return nil, err end
     for _, key in ipairs(keys) do
         local _, remove_err = tx:execute([[DELETE FROM kickside_work_time_item
             WHERE attachment_id = $1 AND item_id = $2]], { attachment, key.item_id })

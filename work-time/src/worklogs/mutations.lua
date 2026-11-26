@@ -38,8 +38,9 @@ local function transact(request: unknown, operation: string, apply: Mutation, at
     local today, cutoff = dates.dates(time.now())
     local invalid = input.validate(request, operation)
     if invalid then return nil, invalid end
+    local board_id = (request :: types.Delete).board_id :: string
     return storage.with_db(function(db: storage.DB): (types.Result?, error?)
-        local admission, aerr = access.admit(db, (request :: types.Delete).board_id, operation)
+        local admission, aerr = access.admit(db, board_id, operation)
         if aerr or not admission then return nil, aerr end
         local position = { attachment_id = admission.attachment_id, board_id = admission.board.board_id }
         -- Planning may open its own snapshot on the SQLite target.
@@ -123,7 +124,7 @@ function M.create(raw: unknown): (types.Result?, error?)
         werr = save_totals(tx, context, item, nil, entry, "create", entry.version)
         if werr then return nil, werr end
         return { id = entry.id, version = entry.version, replayed = false }, nil
-    end, function(db, admission, _, today, cutoff)
+    end, function(db: storage.DB, admission: access.Admission, _: types.Position, today: string, cutoff: string)
         local request = raw :: types.Create
         local date_err = dates.accept_date(request.work_date, today, cutoff)
         if date_err then return nil, date_err end
@@ -180,7 +181,7 @@ function M.edit(raw: unknown): (types.Result?, error?)
         werr = save_totals(tx, context, item, existing, edited, "edit", edited.version)
         if werr then return nil, werr end
         return { id = edited.id, version = edited.version }, nil
-    end, function(db, admission, position, today, cutoff)
+    end, function(db: storage.DB, admission: access.Admission, position: types.Position, today: string, cutoff: string)
         local request = raw :: types.Edit
         if not request.work_date then return nil, nil end
         local entry, err = worklog_repo.get(db, position, request.id)

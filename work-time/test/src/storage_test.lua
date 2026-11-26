@@ -21,7 +21,7 @@ return { run = test.run_cases(function()
 
     test.describe("Time estimate comparison", function()
         test.it("requires both a worklog and an original estimate", function()
-            test.is_false(estimate.over(0, 0, 0))
+            test.is_false(estimate.over(0, 0, -1))
             test.is_false(estimate.over(60, 1, nil))
         end)
 

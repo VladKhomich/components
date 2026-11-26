@@ -167,7 +167,7 @@ local function sprint_context(request: types.Request): (Sprint?, error?)
     local client, open_err = definition:open("kickside.work.planning:sprint_reference_binding")
     if open_err or not client then return nil, open_err end
     local report, report_err = client:report({ board_id = request.board_id, sprint_id = request.sprint, limit = SCAN })
-    if report_err then return nil, report_err end
+    if report_err then return nil, report_err :: error end
     if report.coverage ~= "complete" or #report.items > SCAN then return nil, overflow() end
     return report :: Sprint, nil
 end

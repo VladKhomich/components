@@ -103,12 +103,6 @@ function M.next_date(tx: sql.Transaction, attachment: string, person: string, fi
     return rows and rows[1] and rows[1].work_date :: string?, err
 end
 
-local function marks(ids: { string }): { string }
-    local params: { string } = {}
-    for _ in ipairs(ids) do params[#params + 1] = "?" end
-    return params
-end
-
 local function total_item_key(ctx: Scope): string
     return ctx.board.dialect == sql.type.POSTGRES and 'i.item_id COLLATE "default"' or "i.item_id"
 end
@@ -119,7 +113,7 @@ function M.visible_totals(tx: sql.Transaction, ctx: Scope, ids: { string }): ({ 
     append_args(args, ctx.visibility.args)
     return query(tx, "SELECT i.item_id, t.minutes, t.entry_count FROM " .. ctx.names.item .. [[ i
         LEFT JOIN kickside_work_time_total t ON t.attachment_id = ? AND t.item_id = ]] .. total_item_key(ctx)
-        .. " WHERE i.item_id IN (" .. table.concat(marks(ids), ",") .. ") AND i.life = 'live' AND (" .. ctx.visibility.sql .. ")", args)
+        .. " WHERE i.item_id IN (" .. string.rep("?", #ids, ",") .. ") AND i.life = 'live' AND (" .. ctx.visibility.sql .. ")", args)
 end
 
 function M.subtree_totals(tx: sql.Transaction, ctx: Scope, root: string, after: string, limit: integer): ({ Row }?, error?)
