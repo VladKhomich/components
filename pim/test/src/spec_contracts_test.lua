@@ -13,6 +13,7 @@ local function define()
             local family = assert(registry.get("app:spec_fixture")).data.family
             local h = fixture.catalog({ bare = true })
             local out, err = h.call("apply_schema", { declaration = {
+                plugins = { { use = "app:seam_fixture" } },
                 dimensions = { { name = "locale", members = { "en", "de" } } },
                 vocabularies = { { code = "colors" } },
                 aspects = {
