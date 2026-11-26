@@ -79,10 +79,13 @@ local function define()
         test.after_all(function()
             local snapshot = assert(registry.snapshot())
             local changes = snapshot:changes()
-            for _, id in ipairs({ POLICY, PLUGIN, DESCRIBE, VALIDATE, LIFECYCLE }) do
-                if registry.get(id) then changes:delete(id) end
+            local installed = registry.get(PLUGIN)
+            if installed then
+                for _, id in ipairs({ POLICY, PLUGIN, DESCRIBE, VALIDATE, LIFECYCLE }) do
+                    if registry.get(id) then changes:delete(id) end
+                end
+                assert(changes:apply())
             end
-            assert(changes:apply())
         end)
 
         test.it("reads an admitted plugin's description through schema options", function()

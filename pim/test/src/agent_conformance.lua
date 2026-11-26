@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- Registry conformance forces every contract addition to choose its agent role.
+local plugins = require("plugins")
 local registry = require("registry")
 local security = require("security")
 local json = require("json")
@@ -110,8 +111,10 @@ function M.check(inventory_states: Map?)
             for _, id in ipairs(trait.data.tools or {}) do declared[id] = true end
         end
     end
-    for _, plugin in ipairs(assert(registry.find({ ["meta.type"] = "kickside.pim.plugin" }))) do
-        for _, id in ipairs(plugin.meta.tools or {}) do declared[id] = true end
+    for _, entry in ipairs(assert(plugins.list())) do
+        if entry.described then
+            for _, tool in ipairs(entry.described.tools) do declared[tool.id] = true end
+        end
     end
     local aliases: { [string]: string } = {}
     local tool_text: { string } = {}

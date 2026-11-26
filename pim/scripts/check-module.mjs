@@ -86,6 +86,16 @@ for (const entry of installed) {
   if (!sourceIds.has(entry.id)) report(`${entry.id} is absent from the source registry; run make setup`)
 }
 
+const sourceFiles = await walk(resolve(root, 'src'))
+for (const file of sourceFiles.filter(path => /\.(lua|ya?ml)$/.test(path))) {
+  const content = await readFile(file, 'utf8')
+  const oldManifest = /['"]kickside\.pim\.plugin['"]|\btype:\s*kickside\.pim\.plugin\b|\bmanifest_(?:reader|metadata)\b/
+  const pluginDiscovery = /(?:^|\/)plugins\/(?:catalog|schemas|lifecycle_calls)\.lua$/.test(file)
+  if (oldManifest.test(content) || (pluginDiscovery && /\bregistry\s*\.\s*(?:get|find)\b/.test(content))) {
+    report(`${relative(root, file)} must discover plugins through kickside.pim:plugin`)
+  }
+}
+
 const markdownFiles = [resolve(root, 'README.md')]
 for (const page of markdownFiles) {
   const markdown = await readFile(page, 'utf8')

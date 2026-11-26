@@ -15,7 +15,7 @@ entries:
       fixture: app:fixture
       catalog_fold: kickside.pim.persist:catalog_fold
       schema: kickside.pim.domain:compile
-      seams: kickside.pim.plugins:catalog
+      seams: kickside.pim.plugins:types
       steps: app:steps
       database: kickside.pim.persist:db
       catalog_repo: kickside.pim.persist:catalog_repo

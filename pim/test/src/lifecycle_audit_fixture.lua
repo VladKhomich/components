@@ -3,8 +3,7 @@ local types=require("types")
 local persist_types = require("persist_types")
 local database = require("database")
 local json=require("json")
-local plugins=require("plugins")
-local M={lifecycle_error=plugins.lifecycle_error}
+local M={}
 local mode=""
 local current: types.Catalog
 local removed=0
@@ -35,13 +34,11 @@ end
 function M.with_tx<T>(_what: string,fn: (persist_types.Executor,string)->(T?,error?)): (T?,error?)
     return fn({execute=function() writes=writes+1;return true,nil end} :: persist_types.Executor,"sqlite")
 end
-function M.load(_id: string): (types.Plugin?,error?)
+function M.load(_id: string): (types.Described?,error?)
     if mode=="missing" then return nil,errors.new({kind=errors.INVALID,retryable=false,message="missing",details={code="unknown_plugin"}}) end
-    return {id="a",interface_version=1,attachment="kind",projections={{kind="fold",input="state",revision=2,worker_ref="func://app:worker",events={}}}} :: types.Plugin,nil
+    return {id="a",interface_version=1,attachment="kind",config_schema={type="object"},projections={{kind="fold",input="state",revision=2,worker="app:worker",events={}}}} :: types.Described,nil
 end
-function M.merged(_plugin: types.Plugin, _defaults: types.JsonObject, config: types.JsonObject): (types.JsonObject?, error?)
-    return config, nil
-end
+
 local function client(): unknown
     return {
         release=function()

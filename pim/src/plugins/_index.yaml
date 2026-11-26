@@ -5,15 +5,28 @@ namespace: kickside.pim.plugins
 entries:
   - name: catalog
     kind: library.lua
-    meta:
-      comment: PIM plugins - manifests, app-level values, effective config per catalog and the schema a plugin contributes.
     source: file://catalog.lua
-    modules: [registry, contract, security, hash]
+    modules: [contract, security]
     imports:
       plugin_schema: kickside.contract:plugin_schema
+      plugin_shape: kickside.pim.domain:plugin_shape
       failure: kickside.pim.domain:failure
-      shape: kickside.pim.domain:shape
+      types: kickside.pim:types
+
+  - name: schemas
+    kind: library.lua
+    source: file://schemas.lua
+    imports:
+      plugin_schema: kickside.contract:plugin_schema
       values: kickside.pim.domain:values
+      types: kickside.pim:types
+
+  - name: lifecycle_calls
+    kind: library.lua
+    source: file://lifecycle_calls.lua
+    imports:
+      catalog: kickside.pim.plugins:catalog
+      failure: kickside.pim.domain:failure
       types: kickside.pim:types
 
   - name: checks
@@ -21,8 +34,9 @@ entries:
     meta:
       comment: Runs family check functions through funcs.
     source: file://checks.lua
-    modules: [funcs, time, channel]
+    modules: [funcs, time, channel, hash, registry]
     imports:
+      values: kickside.pim.domain:values
       shape: kickside.pim.domain:shape
       types: kickside.pim:types
 
@@ -31,8 +45,9 @@ entries:
     meta:
       comment: Runs a type's normalize and validate functions, batched per attribute, and checks their answers.
     source: file://types.lua
-    modules: [funcs]
+    modules: [funcs, registry]
     imports:
+      failure: kickside.pim.domain:failure
       shape: kickside.pim.domain:shape
       types: kickside.pim:types
 

@@ -4,6 +4,7 @@ local component = require("component")
 local failure = require("failure")
 local locate = require("locate")
 local plugins = require("plugins")
+local plugin_shape = require("plugin_shape")
 local plugin_projections = require("plugin_projections")
 local registry = require("registry")
 local database = require("database")
@@ -77,10 +78,50 @@ local function add_plugin_references(catalog_id: string, views: { types.PluginOp
 end
 
 function M.list(catalog_id: string, states: { [string]: types.PluginIntent }, compiled: types.Compiled): ({ types.PluginOption }?, error?)
-    local views, err = plugins.list(states, compiled.plugins, function(plugin: types.Plugin, intent: types.PluginIntent?)
-        return plugin_projections.states(catalog_id, plugin, intent)
-    end)
-    if err or not views then return nil, err end
+    local discovered, err = plugins.list()
+    if err or not discovered then return nil, err end
+    local views: { types.PluginOption } = {}
+    local seen: { [string]: boolean } = {}
+    for _, entry in ipairs(discovered) do seen[entry.id] = true end
+    for id in pairs(compiled.plugins) do
+        if not seen[id] then
+            discovered[#discovered + 1] = { id = id, problem = failure.invalid("unknown plugin " .. id, { code = "unknown_plugin" }) }
+        end
+    end
+    for _, entry in ipairs(discovered) do
+        local id, plugin, problem = entry.id, entry.described, entry.problem
+        local active = compiled.plugins[id] ~= nil
+        local state = active and states[id] or nil
+        local details = problem and problem:details() or {}
+        local installed = details.code ~= "plugin_not_admitted" and details.code ~= "unknown_plugin"
+        if installed or active then
+            local view: types.PluginOption = { plugin = id, installed = installed, active = active, requires = {}, tools = {},
+                lifecycle = state and state.lifecycle or { state = active and "pending" or "ready" },
+                attachment_id = state and state.attachment_id, config = state and state.config, projections = {}, config_schema = {} }
+            if plugin then
+                view.interface_version = plugin.interface_version
+                view.title, view.description, view.icon, view.category = plugin.title, plugin.description, plugin.icon, plugin.category
+                view.requires, view.config_schema = plugin.requires, plugin.config_schema
+                for _, tool in ipairs(plugin.tools) do view.tools[#view.tools + 1] = tool.id end
+                if state then
+                    local _, config_err = plugin_shape.config(plugin, nil, state.config)
+                    problem = config_err
+                    if not problem then
+                        local live, perr = plugin_projections.states(catalog_id, plugin, state)
+                        if perr then return nil, perr end
+                        view.projections = live or {}
+                    end
+                end
+            end
+            if problem then
+                details = problem:details() or {}
+                view.problem = { code = details.code :: string, message = tostring(problem), field = details.field :: string? }
+                if active then view.lifecycle = { state = "failed", error = plugin_shape.lifecycle_error(problem) } end
+            end
+            views[#views + 1] = view
+        end
+    end
+    table.sort(views, function(a: types.PluginOption, b: types.PluginOption): boolean return a.plugin < b.plugin end)
     local by_attachment: { [string]: types.PluginOption } = {}
     local attachment_ids: { string } = {}
     for _, view in ipairs(views) do
@@ -121,7 +162,7 @@ function M.context(catalog_id: string, plugin: string): (types.PluginContext?, e
     if err or not state then return nil, err end
     local declaration, derr = plugins.load(plugin)
     if derr or not declaration then return nil, derr end
-    local _, cerr = plugins.merged(declaration, {}, state.config)
+    local _, cerr = plugin_shape.config(declaration, nil, state.config)
     if cerr then return nil, cerr end
     local projections, perr = plugin_projections.states(catalog_id, declaration, state)
     if perr then return nil, perr end
@@ -133,7 +174,7 @@ function M.context(catalog_id: string, plugin: string): (types.PluginContext?, e
 end
 
 function M.tools(catalog_id: string?, read_only: boolean): ({ tools: { { id: string } } }?, error?)
-    local intents: { [string]: types.PluginIntent }? = nil
+    local intents: { [string]: types.PluginIntent } = {}
     local membership: { [string]: types.PluginEntry }? = nil
     if catalog_id ~= nil then
         local id, err = locate.resolve(catalog_id)
@@ -147,18 +188,18 @@ function M.tools(catalog_id: string?, read_only: boolean): ({ tools: { { id: str
             return true, nil
         end)
         if snapshot_err or not catalog then return nil, snapshot_err end
-        intents, membership = catalog.plugin_state, catalog.compiled.plugins
+        membership, intents = catalog.compiled.plugins, catalog.plugin_state
     end
-    local declarations, err = plugins.list(intents, membership)
+    local declarations, err = plugins.list()
     if err or not declarations then return nil, err end
     local ids: { [string]: boolean } = {}
-    for _, plugin in ipairs(declarations) do
-        if catalog_id == nil or (plugin.active and not plugin.problem) then
-            for _, id in ipairs(plugin.tools) do
-                local tool, tool_err = plugins.tool(id)
-                if tool_err or not tool then return nil, tool_err end
-                local scopes = tool.required_scopes
-                if not read_only or (#scopes == 1 and scopes[1] == "state.read") then ids[id] = true end
+    for _, entry in ipairs(declarations) do
+        local plugin = entry.described
+        local intent = intents[entry.id]
+        if plugin and (not membership or membership[entry.id]) and
+            (not intent or plugin_shape.config(plugin, nil, intent.config)) then
+            for _, tool in ipairs(plugin.tools) do
+                if not read_only or tool.access == "read" then ids[tool.id] = true end
             end
         end
     end

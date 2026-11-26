@@ -3,27 +3,19 @@ version: "1.0"
 namespace: app.compliance
 entries:
   - name: plugin
-    kind: registry.entry
-    meta:
-      type: kickside.pim.plugin
-      interface_version: 1
-      title: Supplier compliance
-      description: Tracks supplier certificates and makes approved inventory searchable.
-      settings: app.compliance
-      attachment: app.compliance:attachment
-      seams: [app.compliance:certificate, app.compliance:approved, app.compliance:check, compliance.supplier]
-      tools: [app.compliance:approved_items]
-      config_schema:
-        type: object
-        required: [region]
-        additionalProperties: false
-        properties:
-          region: { type: string, minLength: 2 }
-          crash: { type: boolean }
-      schema: { provider: 'app.compliance:schema' }
-      projections:
-        - { kind: app.compliance:events, input: events, worker_ref: 'func://app.compliance:event_worker', revision: 1, events: [kickside.pim.events:product.created, kickside.pim.events:product.changed] }
-        - { kind: app.compliance:replica, input: state, worker_ref: 'func://app.compliance:state_worker', revision: 1 }
+    kind: contract.binding
+    contracts:
+      - contract: kickside.pim:plugin
+        methods:
+          describe: app.compliance:describe
+          validate_config: app.compliance:plugin_ok
+          attached: app.compliance:plugin_ok
+          detached: app.compliance:plugin_ok
+
+  - name: describe
+    kind: function.lua
+    source: file://plugin.lua
+    method: describe
 
   - name: default_region
     kind: registry.entry
@@ -246,12 +238,18 @@ entries:
       output_schema: '{"type":"object","properties":{"items":{"type":"array","items":{"type":"object"}}},"required":["items"]}'
       mcp: { required_scopes: [state.read] }
 
-  - name: read_metadata
+  - name: plugin_ok
+    kind: function.lua
+    source: file://plugin.lua
+    method: ok
+
+  - name: pim_plugin
     kind: security.policy
-    groups: [kickside.pim.security:manifest_reader]
+    meta: { private: true }
+    groups: [kickside.pim.security:plugins]
     policy:
-      resources: [app.compliance:state_worker, app.compliance:event_worker]
-      actions: [registry.get]
+      resources: [app.compliance:plugin, app.compliance:schema]
+      actions: [contract.open]
       effect: allow
 
   - name: workers
@@ -266,7 +264,7 @@ entries:
     kind: security.policy
     groups: [kickside.security.groups:members]
     policy:
-      resources: [app.compliance:plugin, app.compliance:approve, app.compliance:approval_port, app.compliance:attachment, app.compliance:certificate, app.compliance:approved, app.compliance:check, app.compliance:normalize, app.compliance:validate, app.compliance:schema, app.compliance:resolve_schema, app.compliance:supplier, app.compliance:resolve_supplier, app.compliance:describe_supplier, app.compliance:catalog_ui, app.compliance:pack, app.compliance:panel, app.compliance:panel_slot, app.compliance:certificate_editor, app.compliance:supplier_link, app.compliance:region_column, app.compliance:audit_action, app.compliance:certificate_component, app.compliance:supplier_component, app.compliance:region_component, app.compliance:audit_component]
+      resources: [app.compliance:approve, app.compliance:approval_port, app.compliance:attachment, app.compliance:certificate, app.compliance:approved, app.compliance:check, app.compliance:normalize, app.compliance:validate, app.compliance:schema, app.compliance:resolve_schema, app.compliance:supplier, app.compliance:resolve_supplier, app.compliance:describe_supplier, app.compliance:catalog_ui, app.compliance:pack, app.compliance:panel, app.compliance:panel_slot, app.compliance:certificate_editor, app.compliance:supplier_link, app.compliance:region_column, app.compliance:audit_action, app.compliance:certificate_component, app.compliance:supplier_component, app.compliance:region_component, app.compliance:audit_component]
       actions: [registry.get, registry.find, funcs.call, contract.get, contract.open, contract.call]
       effect: allow
 
@@ -291,7 +289,7 @@ entries:
     source: file://consumer_plugin_test.lua
     method: run
     meta: { type: test, suite: kickside_pim, timeout: 300s }
-    modules: [registry, sql, time, funcs, json, channel, fs]
+    modules: [registry, sql, time, funcs, json, channel, fs, contract]
     imports:
       test: wippy.test:test
       fixture: app:fixture
