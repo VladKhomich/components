@@ -357,28 +357,6 @@ local function define()
             test.eq(#ready.snapshot.members, 1)
         end)
 
-        test.it("filters and counts sprint membership by the reader's visibility", function()
-            local owner, holder = scoped.admin(), scoped.member()
-            local board = create_board(owner)
-            local source = sprint(board, "sprint", true)
-            assert(board.call("apply_schema", { declaration = {
-                fields = { { code = "level", form = "text", index = "key" } },
-                item_types = { { id = "issue", process = "planning_issue", fields = { "title", "current_sprint", "milestone", "level" } } },
-                visibility = { field = "level", levels = { { id = "private", holders = { { user = holder.id } } } } },
-            } }))
-            steps.rebuilt(board.id, "reindex")
-            assert(board.call("grant", { subject_id = holder.id, mask = 3 }))
-            local created = assert(holder.call("apply", { ops = { { op = "create", type = "issue", values = {
-                title = "Restricted sprint member", level = "private", current_sprint = { board = board.id, item = source },
-            } } } }, board.id)).outcomes[1]
-            test.eq(created.status, "applied")
-            local request = { where = { field = "current_sprint", op = "eq", value = { board = board.id, item = source } } }
-            test.eq(assert(holder.call("query", request, board.id)).items[1].id, created.item)
-            test.eq(assert(holder.call("count", request, board.id)).total, 1)
-            test.eq(#assert(board.call("query", request)).items, 0)
-            test.eq(assert(board.call("count", request)).total, 0)
-        end)
-
         test.it("requires write access to the sprint reference on every affected item", function()
             local owner, writer = scoped.admin(), scoped.member()
             local board = create_board(owner)
@@ -407,7 +385,6 @@ local function define()
             local result, err = planning(owner, "plan_close", { board_id = board.id, sprint_id = source })
             test.is_nil(result)
             test.eq(err:details().code, "planning_rollover_limit")
-            operations.gate(board, true)
             local reduced = assert(board.call("bulk", { key = "reduce-sprint", query = {
                 where = { field = "key", op = "eq", value = created.outcomes[1].key },
             }, ops_template = { { op = "set", clear = { "current_sprint" } } } }))
@@ -501,7 +478,6 @@ local function define()
             direct.force = true
             local forced = steps.one(board, direct)
             test.eq(forced.findings[1].code, "transition_command_required")
-            operations.gate(board, true)
             local key = assert(steps.get(board, source)).item.key
             for _, force in ipairs({ false, true }) do
                 local bulk = assert(board.call("bulk", { key = "protected-bulk-" .. tostring(force),
@@ -534,7 +510,7 @@ local function define()
             test.eq(steps.one(board, { op = "transition", item = milestone, transition = "close" }).status, "applied")
         end)
         test.it("exposes sprint operations alongside the Work agent's pack administration tools", function()
-            local board = fixture.board({ bare = true })
+            local board = scoped.bare_board()
             test.eq(assert(board.call("pack_apply", { pack = PACK, expected_generation = 0, key = "planning-trait" })).status, "done")
             local agent, err = board.executor:call("app:compile_work_agent", { board_id = board.id })
             assert(agent, steps.detail(err))

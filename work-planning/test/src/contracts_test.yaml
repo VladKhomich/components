@@ -11,7 +11,7 @@ entries:
   meta: {type: test, suite: kickside_work_planning_contracts, timeout: 120s}
   source: file://contracts_test.lua
   method: run
-  modules: [funcs, json, registry]
+  modules: [funcs, json, registry, security]
   imports:
     fixtures: app:planning_contracts_fixtures
     fixture: app:fixture

@@ -2,6 +2,7 @@
 local funcs = require("funcs")
 local json = require("json")
 local registry = require("registry")
+local security = require("security")
 local fixtures = require("fixtures")
 local fixture = require("fixture")
 local schemas = require("schemas")
@@ -13,8 +14,82 @@ local values = require("values")
 local API = "kickside.work.planning.api:"
 local PLANNING = "kickside.work.planning:"
 
+local PLANNING_ENDPOINTS = {
+    ["kickside.work.planning.api:plan_sprint.endpoint"] = true,
+    ["kickside.work.planning.api:move_dates.endpoint"] = true,
+    ["kickside.work.planning.api:check_capacity.endpoint"] = true,
+    ["kickside.work.planning.api:set_capacity.endpoint"] = true,
+    ["kickside.work.planning.api:workload.endpoint"] = true,
+    ["kickside.work.planning.api:roadmap.endpoint"] = true,
+}
+
+local function exact(policy_id: string, expected: { [string]: boolean })
+    local declaration = assert(registry.get(policy_id))
+    local listed = {}
+    for _, id in ipairs(declaration.data.policy.resources) do
+        listed[id] = true
+        test.eq(assert(registry.get(id)).kind, "http.endpoint", id)
+        test.is_true(expected[id] == true, id)
+    end
+    for id in pairs(expected) do test.is_true(listed[id] == true, id) end
+    local policy = assert(security.policy(policy_id))
+    local actor = security.new_actor("work-member", {})
+    local endpoints = assert(registry.find({ [".kind"] = "http.endpoint" }))
+    local seen = 0
+    for _, entry in ipairs(endpoints) do
+        local id = tostring(entry.id)
+        if id:find("^kickside%.work[.:]") then
+            seen = seen + 1
+            test.eq(policy:evaluate(actor, "access", id), expected[id] and "allow" or "undefined", id)
+        end
+    end
+    test.eq(seen, 50)
+    test.eq(policy:evaluate(actor, "access", "kickside.work.api:get.endpoint.unlisted"), "undefined")
+end
+
 return { run = test.run_cases(function()
     test.describe("Generated Planning transports", function()
+        test.it("declares Planning configuration and mounts its endpoints on the harness router", function()
+            local expected = {
+                ["kickside.work.planning:target_db"] = true,
+                ["kickside.work.planning:user_security_scope"] = true,
+                ["kickside.work.planning.capacity:user_security_scope"] = true,
+                ["kickside.work.planning.api:api_router"] = true,
+                ["kickside.work.planning.api:user_security_scope"] = true,
+            }
+            local literal_types = { boolean = true, number = true, integer = true, string = true, object = true, array = true }
+            for _, requirement in ipairs(assert(registry.find({ [".kind"] = "ns.requirement" }))) do
+                local id = tostring(requirement.id)
+                if id:match("^kickside%.work%.planning[.:]") then
+                    test.is_true(expected[id] == true, id)
+                    test.is_nil(literal_types[(requirement.meta or {}).value_kind], id .. " must declare literal types under meta.value_type")
+                    expected[id] = nil
+                end
+            end
+            test.is_nil(next(expected))
+            local work_router = assert(registry.get("kickside.work.api:get.endpoint")).meta.router
+            test.eq(work_router, "app:api")
+            local planning_router = assert(registry.get("kickside.work.planning.api:api_router"))
+            local planning_targets = {}
+            for _, target in ipairs(planning_router.data.targets) do planning_targets[target.entry] = target.path end
+            for _, method in ipairs({ "plan_sprint", "move_dates", "check_capacity", "set_capacity", "workload", "roadmap" }) do
+                local id = "kickside.work.planning.api:" .. method .. ".endpoint"
+                test.eq(planning_targets[id], ".meta.router", id)
+                test.eq(assert(registry.get(id)).meta.router, work_router, id)
+            end
+            test.eq(#planning_router.data.targets, 6)
+        end)
+
+        test.it("admits members to the declared Planning and sprint endpoints", function()
+            exact("kickside.work.planning:member_endpoints", {
+                ["kickside.work.api.sprints:plan_close.endpoint"] = true,
+                ["kickside.work.api.sprints:close.endpoint"] = true,
+                ["kickside.work.api.sprints:plan_adoption.endpoint"] = true,
+                ["kickside.work.api.sprints:apply_adoption.endpoint"] = true,
+            })
+            exact("kickside.work.planning.api:endpoint_access", PLANNING_ENDPOINTS)
+        end)
+
         test.it("keeps contract inputs and outputs in sync with the same HTTP and tool vocabulary", function()
             for _, id in ipairs({ "planning", "sprint_reference" }) do
                 local definition = assert(registry.get(PLANNING .. id))

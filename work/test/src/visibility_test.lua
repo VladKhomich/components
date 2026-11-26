@@ -71,6 +71,31 @@ local function define()
             test.is_nil(denied.version)
         end)
 
+        test.it("filters and counts indexed item references by the reader's visibility", function()
+            local owner, holder = scoped.admin(), scoped.member()
+            local base = declaration()
+            base.fields[#base.fields + 1] = { code = "period", type = "item", config = { item_type = "task" }, index = "key" }
+            base.item_types[1].fields[#base.item_types[1].fields + 1] = "period"
+            base.visibility = nil
+            local board = scoped.board(owner, base)
+            local source = steps.create(board, "task", { title = "Period" })
+            assert(board.call("apply_schema", { declaration = {
+                fields = { { code = "level", form = "text", index = "key" } },
+                visibility = { field = "level", levels = { { id = "private", holders = { { user = holder.id } } } } },
+            } }))
+            steps.rebuilt(board.id, "reindex")
+            assert(board.call("grant", { subject_id = holder.id, mask = 3 }))
+            local created = assert(holder.call("apply", { ops = { { op = "create", type = "task", values = {
+                title = "Restricted reference", level = "private", period = { board = board.id, item = source },
+            } } } }, board.id)).outcomes[1]
+            test.eq(created.status, "applied")
+            local request = { where = { field = "period", op = "eq", value = { board = board.id, item = source } } }
+            test.eq(assert(holder.call("query", request, board.id)).items[1].id, created.item)
+            test.eq(assert(holder.call("count", request, board.id)).total, 1)
+            test.eq(#assert(board.call("query", request)).items, 0)
+            test.eq(assert(board.call("count", request)).total, 0)
+        end)
+
         test.it("counts only caller-visible item populations in board discovery", function()
             local admin, member = scoped.admin(), scoped.member()
             local h = scoped.board(admin, declaration())

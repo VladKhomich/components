@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
-# The legacy pack data is the stock Work Planning 0.1.2 release.
+# The harness pack models the legacy Work Planning 0.1.2 process.
 version: '1.0'
 namespace: app
 entries:
@@ -95,8 +95,6 @@ entries:
         from:
         - planned
         to: active
-        guards:
-        - kickside.work.planning:date_order
       - id: close
         from:
         - active
@@ -123,7 +121,7 @@ entries:
         - open
         to: canceled
     requires:
-    - kickside.work.planning:plugin
+    - app:bare_plugin
     views: []
     automations: []
     traits: []
@@ -136,18 +134,24 @@ entries:
     type: kickside.work.transition_adoption
   data:
     pack: app:legacy_adoption_pack
-    base_digest: ab038d236b798e211aa66d1657e3dc9d7cede68e29f986faa9b0577b356ba635
-    plugin: kickside.work.planning:plugin
+    base_digest: 2baddbfec4bd13dfe1a21c6c7e0176bad6136c2beb850720e94afa963ecc34ec
+    plugin: app:bare_plugin
     item_type: sprint
     process: planning_period
     transition: close
-    command: kickside.work.planning:prepare_close
+    command: app:legacy_adoption_close
     fields:
     - name
     - planning_start
     - planning_end
     - planning_goal
     - current_sprint
+- name: legacy_adoption_close
+  kind: function.lua
+  meta: {type: kickside.work.transition_command}
+  method: prepare
+  source: |
+    return { prepare = function(input: unknown): unknown return input end }
 - name: transition_adoption_test
   kind: function.lua
   meta:
