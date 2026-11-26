@@ -7,7 +7,7 @@ entries:
   meta: {type: test, suite: work_time_worklogs_events, timeout: 60s}
   source: file://worklogs_events_test.lua
   method: run
-  modules: [registry]
+  modules: [funcs, registry, sql, uuid]
   imports:
     test: wippy.test:test
     scoped: app:scoped
