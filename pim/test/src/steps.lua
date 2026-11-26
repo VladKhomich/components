@@ -3,6 +3,7 @@
 local types = require("types")
 local fixture = require("fixture")
 local time = require("time")
+local database = require("database")
 
 local M = {}
 
@@ -39,7 +40,24 @@ end
 
 -- set writes one value on the current version of sku.
 function M.set(h: fixture.Handle, sku: string, attr: string, value: unknown, ctx: types.Ctx?): types.Outcome
-    return M.one(h, { product = { sku = sku }, expect_version = M.version(h, sku), set = { { attr = attr, ctx = ctx, value = value } } })
+    function M.checked(h: fixture.Handle)
+    for _ = 1, 400 do
+        local pending, err = database.with_db(function(db): (boolean?, error?)
+            local rows, read_err = db:query([[SELECT 1 FROM kickside_pim_catalog c
+                WHERE c.catalog_id = $1 AND (c.checks_rescan_after IS NOT NULL OR EXISTS (
+                    SELECT 1 FROM kickside_pim_product p WHERE p.catalog_id = c.catalog_id AND p.check_due_seq IS NOT NULL))]],
+                { h.id })
+            if read_err then return nil, read_err end
+            return #rows > 0, nil
+        end)
+        assert(not err, tostring(err))
+        if not pending then return end
+        time.after("50ms"):receive()
+    end
+    error("interactive checks did not settle")
+end
+
+return M.one(h, { product = { sku = sku }, expect_version = M.version(h, sku), set = { { attr = attr, ctx = ctx, value = value } } })
 end
 
 function M.query(h: fixture.Handle, request: unknown): types.QueryResult
@@ -61,6 +79,23 @@ function M.rebuilt(h: fixture.Handle)
         time.after("50ms"):receive()
     end
     error("rebuild did not finish")
+end
+
+function M.checked(h: fixture.Handle)
+    for _ = 1, 400 do
+        local pending, err = database.with_db(function(db): (boolean?, error?)
+            local rows, read_err = db:query([[SELECT 1 FROM kickside_pim_catalog c
+                WHERE c.catalog_id = $1 AND (c.checks_rescan_after IS NOT NULL OR EXISTS (
+                    SELECT 1 FROM kickside_pim_product p WHERE p.catalog_id = c.catalog_id AND p.check_due_seq IS NOT NULL))]],
+                { h.id })
+            if read_err then return nil, read_err end
+            return #rows > 0, nil
+        end)
+        assert(not err, tostring(err))
+        if not pending then return end
+        time.after("50ms"):receive()
+    end
+    error("interactive checks did not settle")
 end
 
 return M

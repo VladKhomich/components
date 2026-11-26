@@ -63,6 +63,7 @@ entries:
       narrow: kickside.pim.domain:narrow
       persist_types: kickside.pim.persist:types
       types: kickside.pim:types
+      values: kickside.pim.domain:values
 
   - name: term_repo
     kind: library.lua
@@ -187,6 +188,7 @@ entries:
       driver: kickside.pim.persist:fold_driver
       failure: kickside.pim.domain:failure
       fold: kickside.pim.domain:fold
+      fold_checks: kickside.pim.persist:fold_checks
       fold_products: kickside.pim.persist:fold_products
       fold_releases: kickside.pim.persist:fold_releases
       fold_schema: kickside.pim.persist:fold_schema
@@ -208,6 +210,7 @@ entries:
     source: file://fold_schema.lua
     modules: [json]
     imports:
+      evaluate: kickside.pim.domain:evaluate
       catalog_repo: kickside.pim.persist:catalog_repo
       clock: kickside.pim.persist:clock
       consts: kickside.pim.domain:consts
@@ -220,12 +223,26 @@ entries:
       product_repo: kickside.pim.persist:product_repo
       types: kickside.pim:types
 
+  - name: fold_checks
+    kind: library.lua
+    source: file://fold_checks.lua
+    imports:
+      evaluate: kickside.pim.domain:evaluate
+      failure: kickside.pim.domain:failure
+      jobs: kickside.core.jobs:jobs
+      narrow: kickside.pim.domain:narrow
+      persist_types: kickside.pim.persist:types
+      product_repo: kickside.pim.persist:product_repo
+      types: kickside.pim:types
+
   - name: fold_products
     kind: library.lua
     meta:
       comment: Applies product snapshots and coalesces product writes.
     source: file://fold_products.lua
     imports:
+      evaluate: kickside.pim.domain:evaluate
+      fold_checks: kickside.pim.persist:fold_checks
       consts: kickside.pim.domain:consts
       derived: kickside.pim.domain:derived
       document: kickside.pim.domain:document
@@ -339,7 +356,6 @@ entries:
     imports:
       evaluate: kickside.pim.domain:evaluate
       index_row: kickside.pim.domain:index_row
-      checks: kickside.pim.extensions:checks
       layout: kickside.pim.persist:layout
       product_repo: kickside.pim.persist:product_repo
       types: kickside.pim:types

@@ -285,15 +285,19 @@ Provenance: `{ level: own | inherited, context, fallback, default, source }`.
 
 ### 2.7 Evaluation
 
-`evaluate(item_view, requirement_sets, cost)` over the complete item view:
+Readiness combines the item's stored interactive findings with its resolved
+requirement sets. Required attributes must be present. Authored attributes
+must come from the requested context without fallback or a default. View-wide
+check findings belong to each requirement set of the family.
 
-1. family checks with admitted `cost` (`interactive` for readiness,
-   `interactive + release` for release);
-2. per requirement set: required attributes present; `authored` attributes
-   resolved from the requested context itself (no fallback, no default).
-
-Returns findings per set; view-wide findings belong to every set. A check
-that fails to run yields `check_unavailable`.
+Commands stamp findings into the event when they create, change, move or
+restore a live item, so that item's readiness is current when the command
+returns. A model change updates its descendants' resolved requirements in the
+fold and marks check-backed readiness `check_pending`. A schema rebuild or
+check revision rescan marks affected items pending in bounded pages. Pending
+items are unready in check-backed sets until the check job records current
+findings. Release evaluates interactive and release-cost checks against the
+current view.
 
 ## 3. Extension model
 
@@ -311,10 +315,9 @@ never knows a specific plugin; a plugin never reaches into host internals
 functions): it uses the host contract, the declared seams and its own tables.
 
 **Grant obligation.** PIM calls plugin code as two principals: the command
-caller (types, link resolvers and enforced checks in prepare and validate)
-and the catalog's execution identity (checks in the fold and release; it is
-the identity the catalog projection is registered with — the creator, or a
-service principal set by the catalog ADMIN — resolved live). Both reach plugin
+caller (types, link resolvers, enforced checks and interactive findings for
+written items) and the catalog's execution identity (deferred interactive
+checks). The deferred job resolves that identity against current authority. Both reach plugin
 entries through their groups. A plugin ships a `<plugin>.security:pim_access`
 policy granting `registry.get` and `funcs.call` / `contract.call` on exactly
 its seam entries, targeted by its `user_security_scope` requirement. Without
@@ -327,7 +330,7 @@ is invisible rather than half-visible.
 | Type | `kickside.pim.type` entry | command prepare, as caller | item `invalid` / command `unavailable` |
 | Plugin | `kickside.pim.plugin` entry; explicit schema membership; configuration in its attachment | host validates schema commands and configuration; lifecycle job converges | structured `problem` and per-plugin `lifecycle`; host and other plugins continue |
 | Link kind | binding of contract `kickside.pim:link_target` | command prepare and release, as caller | item `invalid_reference` / command `unavailable` |
-| Check | `kickside.pim.check` entry | fold and release as the catalog identity; enforced writes as caller | `check_unavailable` finding; enforced → item rejected |
+| Check | `kickside.pim.check` entry | writes and direct release as caller; deferred checks as the catalog identity | `check_unavailable` finding; enforced → item rejected |
 | Scope | `kickside.pim.scope` entry (declarative) | query | query `invalid` / `unavailable` |
 | Feeds | consume PIM sources (§12) | plugin's own dataflow | plugin's own retries |
 | Writes | `apply` / sink as a registered source (§6) | PIM command | ordinary outcomes |
@@ -630,12 +633,17 @@ meta: { type: kickside.pim.check, comment: Net weight within the carrier's limit
 Pure: `{ config, view, product: { product_id, sku, family, level } }` →
 `{ findings }`, where `view` holds the attributes the family's check entry
 `reads`, by code and context. Families list checks
-(`{ check, reads, cost, config, enforce }`); the projection evaluates
-`interactive` checks into readiness; release adds `release` checks. Checks
-are the only plugin code in the fold; a failure is a `check_unavailable`
-finding, never a stalled projection.
-Each invocation has 250 ms to return. PIM cancels an overdue call and
-rejects a findings list whose JSON representation exceeds 8 KiB.
+(`{ check, reads, cost, config, enforce }`). The writing command records
+interactive findings grouped by check ID and schema generation. Deferred
+checks read the item's lineage at the catalog head and append an internal
+`product.checked` event for the evaluated product version and generation.
+The writer rejects stale results at append, and the fold applies the event
+only when the product version and schema generation match. Replay reads
+findings from events and PIM rows, so installed plugins do not affect it.
+
+A failed call yields `check_unavailable`. Each invocation has 250 ms to
+return. PIM cancels an overdue call and rejects a findings list whose JSON
+representation exceeds 8 KiB.
 
 `enforce: write` turns the check's findings into item rejections. Compile
 accepts it only for `cost: interactive` checks whose `reads` are owned at

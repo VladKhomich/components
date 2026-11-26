@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local evaluate = require("evaluate")
 local resolve = require("resolve")
 local search = require("search")
 local types = require("types")
@@ -16,7 +17,8 @@ M.ItemRow = ItemRow
 
 -- row computes the generated row of one item from its lineage.
 function M.row(compiled: types.Compiled, item: types.Product, lineage: types.Lineage,
-    readiness: { [string]: { types.Finding } }): (ItemRow?, error?)
+    findings: { types.Finding }): (ItemRow?, error?)
+    local readiness = evaluate.item(compiled, item, lineage, findings)
     local columns = compiled.layout
     local by_id = compiled.by_id or {}
     local row: ItemRow = { id = item.product_id, system = {}, values = {}, sets = {}, flags = {} }

@@ -7,7 +7,6 @@ local catalog_fold = require("catalog_fold")
 local database = require("database")
 local types = require("types")
 local time = require("time")
-local json = require("json")
 
 local CHECK = "app:weight_check"
 local LEAF = "RDG-moss-40"
@@ -32,9 +31,9 @@ end
 local function checked(h: fixture.Handle, id: string, after: integer): unknown
     local until_at = time.now():unix_nano() + 20 * time.SECOND
     repeat
-        local page = assert(h.call("events", { after = after }))
-        for _, event in ipairs(page.events) do
-            if event.type == CHECKED and (type(event.body) == "string" and json.decode(event.body) or event.body).product_id == id then return event.body end
+        for _, event in ipairs(fixture.events(h)) do
+            local body = event.body :: types.JsonObject
+            if event.type == CHECKED and (tonumber(event.seq) or 0) > after and body.product_id == id then return body end
         end
         time.after("50ms"):receive()
     until time.now():unix_nano() >= until_at

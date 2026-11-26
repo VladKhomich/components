@@ -2,7 +2,6 @@
 -- The generated item table: each live item's row, computed from its lineage.
 local evaluate = require("evaluate")
 local index_row = require("index_row")
-local checks = require("checks")
 local layout = require("layout")
 local product_repo = require("product_repo")
 local types = require("types")
@@ -33,8 +32,8 @@ function M.recompute(tx: persist_types.Executor, dialect: string, catalog: types
         if item and item.is_item == 1 and item.state == "live" then
             local path, perr = product_repo.lineage(tx, catalog.catalog_id, item, known)
             if perr or not path then return perr end
-            local readiness = evaluate.item(compiled, item, path, checks.run, "interactive")
-            local row, rerr = index_row.row(compiled, item, path, readiness)
+            local findings = evaluate.stored(compiled, item, catalog.generation)
+            local row, rerr = index_row.row(compiled, item, path, findings)
             if rerr or not row then return rerr end
             rows[#rows + 1] = row
         else

@@ -29,6 +29,7 @@ function M.get(ex: persist_types.Executor, catalog_id: string, lock_dialect: str
         plugin_after = row.plugin_after :: string?, plugin_state = row.plugin_state :: { [string]: types.PluginIntent }, catalog_id = row.catalog_id :: string, generation = row.generation :: integer, applied_seq = row.applied_seq :: integer,
         compiled = schema.with_index(compiled), item_table = row.item_table :: string, digest = row.digest :: string,
         layout_digest = row.layout_digest :: string, rebuild_after = narrow.text(row.rebuild_after), rebuild_seq = narrow.int(row.rebuild_seq),
+        checks_rescan_after = narrow.text(row.checks_rescan_after),
         rebuild_job = narrow.text(row.rebuild_job), rebuild_storage = row.rebuild_storage :: types.RebuildStorage?,
         pending_columns = (row.pending_columns or {}) :: {string},
             product_count = row.product_count :: integer, item_count = row.item_count :: integer,
@@ -110,6 +111,11 @@ function M.set_plugin_state(tx: persist_types.Executor, catalog_id: string,
     state: { [string]: types.PluginIntent }): (boolean?, error?)
     return write(tx, "UPDATE kickside_pim_catalog SET plugin_state = $1 WHERE catalog_id = $2",
         { values.canonical(state), catalog_id }, "plugin state write failed")
+end
+
+function M.set_checks_rescan(tx: persist_types.Executor, catalog_id: string, after: string?): (boolean?, error?)
+    return write(tx, "UPDATE kickside_pim_catalog SET checks_rescan_after = $1 WHERE catalog_id = $2",
+        { after or sql.NULL, catalog_id }, "checks rescan cursor write failed")
 end
 
 function M.set_plugin_after(tx: persist_types.Executor, catalog_id: string, after: string): (boolean?, error?)

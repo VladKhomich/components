@@ -66,6 +66,7 @@ entries:
         - kickside.pim.events:schema.applied
         - kickside.pim.events:product.created
         - kickside.pim.events:product.changed
+        - kickside.pim.events:product.checked
         - kickside.pim.events:product.moved
         - kickside.pim.events:product.deleted
         - kickside.pim.events:product.restored
@@ -219,6 +220,7 @@ entries:
         - kickside.pim.command:threads
         - kickside.pim.command:pipeline
         - kickside.pim.command:items
+        - kickside.pim.command:checks
         - kickside.pim.command:item_state
         - kickside.pim.command:item_patch
         - kickside.pim.command:writer
@@ -245,6 +247,7 @@ entries:
         - kickside.pim.events:schema.applied
         - kickside.pim.events:product.created
         - kickside.pim.events:product.changed
+        - kickside.pim.events:product.checked
         - kickside.pim.events:product.moved
         - kickside.pim.events:product.deleted
         - kickside.pim.events:product.restored
@@ -277,6 +280,7 @@ entries:
         - kickside.pim.persist:catalog_fold
         - kickside.pim.persist:fold_schema
         - kickside.pim.persist:fold_products
+        - kickside.pim.persist:fold_checks
         - kickside.pim.persist:fold_releases
         - kickside.pim.persist:fold_terms
         - kickside.pim.binding:publish_meta
@@ -501,6 +505,36 @@ entries:
       actions: lifecycle.report.publish
       effect: allow
 
+  - name: checks_defer
+    kind: security.policy
+    meta: { private: true, service_only: true }
+    policy:
+      resources: [kickside.pim.jobs:checks]
+      actions: [kickside.execution.defer]
+      effect: allow
+
+  - name: checks_output_publish
+    kind: security.policy
+    meta: { private: true, service_only: true }
+    policy:
+      resources: [kickside.pim.events:product.checked]
+      actions: [threads.output.publish]
+      effect: allow
+
+  - name: plugins
+    kind: security.scope
+    meta: { private: true }
+    policies: []
+
+  - name: plugins_base
+    kind: security.policy
+    meta: { private: true }
+    groups: [kickside.pim.security:plugins]
+    policy:
+      resources: [kickside.pim:family_check]
+      actions: [contract.get, contract.implementations]
+      effect: allow
+
   # kickside.pim.security:rebuild_defer
   - name: rebuild_defer
     kind: security.policy
@@ -601,6 +635,8 @@ entries:
         - kickside.pim.binding:delete_func
         - kickside.pim.migrations:01_catalog
         - kickside.pim.jobs:rebuild
+        - kickside.pim.jobs:checks
+        - kickside.pim.jobs:checks_batch
         - kickside.pim.jobs:import
         - kickside.pim.jobs:import_batch
         - kickside.pim.jobs:plugins
@@ -619,7 +655,7 @@ entries:
     meta: { private: true }
     groups: []
     policy:
-      resources: [kickside.pim.jobs:import, kickside.pim.jobs:plugins, kickside.pim.jobs:rebuild, kickside.pim.jobs:term_merge, kickside.pim.jobs:release_model]
+      resources: [kickside.pim.jobs:import, kickside.pim.jobs:plugins, kickside.pim.jobs:rebuild, kickside.pim.jobs:checks, kickside.pim.jobs:term_merge, kickside.pim.jobs:release_model]
       actions: [registry.get]
       effect: allow
 

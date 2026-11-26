@@ -14,6 +14,7 @@ local item_state = require("item_state")
 local item_patch = require("item_patch")
 local evaluate = require("evaluate")
 local checks = require("checks")
+local check_runner = require("check_runner")
 local terms = require("terms")
 
 local M = {}
@@ -39,7 +40,7 @@ local function enforce(st: item_state.State, candidate: types.Product, previous_
     if not any then return nil, nil end
     local lineage, err = item_state.lineage(st, candidate)
     if err or not lineage then return nil, err end
-    local findings = evaluate.enforced(st.compiled, candidate, lineage, checks.run, previous_status)
+    local findings = evaluate.enforced(st.compiled, candidate, lineage, check_runner.run, previous_status)
     if #findings == 0 then return nil, nil end
     local outcome: types.Outcome = { outcome = "invalid", findings = findings }
     if candidate.version > 0 then
@@ -72,6 +73,20 @@ local function stamp<T: types.ProductBody>(st: item_state.State, p: types.Produc
     body.approval_item_id = st.proposal_id
     body.audit = st.audit
     return body
+end
+
+local function live_event(st: item_state.State, p: types.Product, kind: string, body: types.ProductBody,
+    seq: integer?, outcome: types.Outcome): (types.Event?, types.Outcome?, error?)
+    if p.is_item == 1 and (not st.proposal or st.proposal_id) then
+        if evaluate.has_interactive(st.compiled.families[p.family]) then
+            local lineage, err = item_state.lineage(st, p)
+            if err or not lineage then return nil, nil, err end
+            body.checks = checks.interactive(st.catalog, p, lineage)
+        else
+            body.checks = { generation = st.catalog.generation, findings = {} }
+        end
+    end
+    return { type = kind, subject = "p:" .. p.product_id, body = stamp(st, p, body, seq) }, outcome, nil
 end
 
 local function plan_create(st: item_state.State, item: types.ApplyItem): (types.Event?, types.Outcome?, error?)
@@ -139,8 +154,8 @@ local function plan_create(st: item_state.State, item: types.ApplyItem): (types.
     local body: types.ProductCreatedBody = { product_id = p.product_id, sku = sku, family = family_code,
         parent_id = p.parent_id, level = level, is_item = p.is_item == 1, axis_key = key, status = status,
         generation = st.catalog.generation, patch = built.patch }
-    return { type = EV.PRODUCT_CREATED, subject = "p:" .. p.product_id, body = stamp(st, p, body, seq) },
-        { outcome = "created", product_id = p.product_id, sku = sku, version = 1 }, nil
+    return live_event(st, p, EV.PRODUCT_CREATED, body, seq,
+        { outcome = "created", product_id = p.product_id, sku = sku, version = 1 })
 end
 
 local function plan_delete(st: item_state.State, p: types.Product, seq: integer?): (types.Event?, types.Outcome?, error?)
@@ -175,8 +190,8 @@ local function plan_move(st: item_state.State, item: types.ApplyItem, p: types.P
         -- A newer delivery still advances the sequence when the parent already matches.
         p.version = p.version + 1
         local body: types.ProductPatchBody = { product_id = p.product_id, generation = st.catalog.generation, patch = {} }
-        return { type = EV.PRODUCT_CHANGED, subject = "p:" .. p.product_id, body = stamp(st, p, body, seq) },
-            { outcome = "updated", product_id = p.product_id, version = p.version }, nil
+        return live_event(st, p, EV.PRODUCT_CHANGED, body, seq,
+            { outcome = "updated", product_id = p.product_id, version = p.version })
     end
     local family = compiled.families[p.family]
     local key, axis_err = item_patch.axis_key(compiled, family, p.level, p.document)
@@ -188,9 +203,8 @@ local function plan_move(st: item_state.State, item: types.ApplyItem, p: types.P
     p.parent_id = parent.product_id
     p.axis_key = key
     p.version = p.version + 1
-    return { type = EV.PRODUCT_MOVED, subject = "p:" .. p.product_id,
-        body = stamp(st, p, { product_id = p.product_id, parent_id = parent.product_id, axis_key = key }, seq) },
-        { outcome = "updated", product_id = p.product_id, version = p.version }, nil
+    return live_event(st, p, EV.PRODUCT_MOVED, { product_id = p.product_id, parent_id = parent.product_id, axis_key = key }, seq,
+        { outcome = "updated", product_id = p.product_id, version = p.version })
 end
 
 local function plan_edit(st: item_state.State, item: types.ApplyItem, p: types.Product, seq: integer?): (types.Event?, types.Outcome?, error?)
@@ -233,8 +247,8 @@ local function plan_edit(st: item_state.State, item: types.ApplyItem, p: types.P
         body.axis_key = key
         p.axis_key = key
     end
-    return { type = EV.PRODUCT_CHANGED, subject = "p:" .. p.product_id, body = stamp(st, p, body, seq) },
-        { outcome = "updated", product_id = p.product_id, version = p.version }, nil
+    return live_event(st, p, EV.PRODUCT_CHANGED, body, seq,
+        { outcome = "updated", product_id = p.product_id, version = p.version })
 end
 
 local function check_version(st: item_state.State, item: types.ApplyItem, p: types.Product): (integer?, types.Outcome?)
@@ -339,9 +353,8 @@ local function plan_restore(st: item_state.State, item: types.ApplyItem): (types
     st.skus[p.sku] = p.product_id
     st.gone[p.product_id] = nil
     item_state.claim_uniques(st, p, unique)
-    return { type = EV.PRODUCT_RESTORED, subject = "p:" .. p.product_id,
-        body = stamp(st, p, { product_id = p.product_id, axis_key = axis_key }, seq) },
-        { outcome = "updated", product_id = p.product_id, version = p.version, restored = true }, nil
+    return live_event(st, p, EV.PRODUCT_RESTORED, { product_id = p.product_id, axis_key = axis_key }, seq,
+        { outcome = "updated", product_id = p.product_id, version = p.version, restored = true })
 end
 
 -- plan(db, catalog, request, actor, defaults) -> { outcomes, events, ok }. The

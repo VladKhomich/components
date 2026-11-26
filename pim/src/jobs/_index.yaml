@@ -41,6 +41,8 @@ entries:
       catalog_repo: kickside.pim.persist:catalog_repo
       rebuild_repo: kickside.pim.persist:rebuild_repo
       document: kickside.pim.domain:document
+      evaluate: kickside.pim.domain:evaluate
+      fold_checks: kickside.pim.persist:fold_checks
       item_index: kickside.pim.persist:item_index
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types
@@ -54,6 +56,46 @@ entries:
     method: batch
     modules: [funcs, logger]
     imports: *rebuild_imports
+
+  - name: checks
+    kind: function.lua
+    source: file://checks.lua
+    method: run
+    modules: [json]
+    security:
+      policies: [kickside.pim.security:checks_defer]
+    imports: &checks_imports
+      budget: kickside.pim.jobs:budget
+      catalog_repo: kickside.pim.persist:catalog_repo
+      checks: kickside.pim.command:checks
+      clock: kickside.pim.persist:clock
+      component: kickside.component:component
+      consts: kickside.pim.domain:consts
+      database: kickside.pim.persist:db
+      defaults: kickside.pim.read:settings
+      evaluate: kickside.pim.domain:evaluate
+      execution_identity: kickside.execution:execution_identity
+      failure: kickside.pim.domain:failure
+      item_index: kickside.pim.persist:item_index
+      jobs: kickside.core.jobs:jobs
+      job_types: kickside.pim.jobs:types
+      persist_types: kickside.pim.persist:types
+      product_repo: kickside.pim.persist:product_repo
+      read_threads: kickside.pim.read:threads
+      threads: kickside.pim.command:threads
+      types: kickside.pim:types
+      writer: kickside.pim.command:writer
+
+  - name: checks_batch
+    kind: function.lua
+    meta: { private: true }
+    source: file://checks.lua
+    method: batch
+    modules: [json]
+    security:
+      groups: [kickside.pim.security:plugins]
+      policies: [kickside.pim.security:checks_output_publish]
+    imports: *checks_imports
 
   - name: term_merge
     kind: function.lua

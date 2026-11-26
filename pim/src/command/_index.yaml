@@ -56,7 +56,19 @@ entries:
       item_state: kickside.pim.command:item_state
       item_patch: kickside.pim.command:item_patch
       evaluate: kickside.pim.domain:evaluate
-      checks: kickside.pim.extensions:checks
+      checks: kickside.pim.command:checks
+      check_runner: kickside.pim.extensions:checks
+
+  - name: checks
+    kind: library.lua
+    source: file://checks.lua
+    imports:
+      runner: kickside.pim.extensions:checks
+      consts: kickside.pim.domain:consts
+      evaluate: kickside.pim.domain:evaluate
+      types: kickside.pim:types
+      threads: kickside.pim.command:threads
+      clock: kickside.pim.persist:clock
 
   - name: item_state
     kind: library.lua

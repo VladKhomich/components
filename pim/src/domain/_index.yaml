@@ -221,6 +221,7 @@ entries:
       comment: Computes one item index row from its lineage and findings.
     source: file://index_row.lua
     imports:
+      evaluate: kickside.pim.domain:evaluate
       resolve: kickside.pim.domain:resolve
       search: kickside.pim.domain:search
       types: kickside.pim:types

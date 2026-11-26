@@ -174,14 +174,14 @@ type Compiled = {
 type Catalog = {
     catalog_id: string, generation: integer, applied_seq: integer, compiled: Compiled,
     plugin_state: { [string]: PluginIntent }, plugin_after: string?, item_table: string, digest: string, layout_digest: string, rebuild_after: string?, rebuild_seq: integer?,
-    rebuild_job: string?, rebuild_storage: RebuildStorage?, pending_columns: { string },
+    rebuild_job: string?, rebuild_storage: RebuildStorage?, pending_columns: { string }, checks_rescan_after: string?,
     product_count: integer, item_count: integer, trashed_count: integer, tombstone_floor_seq: integer,
 }
 type Product = {
     product_id: string, sku: string, family: string, parent_id: string?, root_id: string, level: integer,
     is_item: integer, axis_key: string?, version: integer, status: string, state: string, state_at: string?,
     document: Document, source_seq: { [string]: integer }, created_seq: integer?, updated_seq: integer?,
-    release_id: string?,
+    release_id: string?, checks: CheckStamp?, check_due_seq: integer?,
 }
 type Lineage = { [integer]: Product }
 type Resolution = {
@@ -207,6 +207,9 @@ type CheckProduct = { product_id: string, sku: string, family: string, level: in
 type CheckInput = { config: JsonObject, view: { [string]: ContextValues }, product: CheckProduct,
     previous_status: string?, proposed_status: string? }
 type CheckResult = { findings: { Finding } }
+type CheckFindings = { [string]: { Finding } }
+type CheckStamp = { generation: integer, findings: CheckFindings }
+type CheckedBody = CheckStamp & { product_id: string, version: integer }
 
 -- Event bodies, one record per event family (spec 5.2). The writer adds actor,
 -- at and the receipt of an idempotent command. Receipts that need projected
@@ -217,7 +220,7 @@ type SchemaBody = {
     plugin_configs: { [string]: JsonObject }?, actor: string?, at: string?, receipt: Receipt?,
 }
 type ProductBody = {
-    product_id: string, sku: string?, family: string?, parent_id: string?, level: integer?, is_item: boolean?,
+    product_id: string, sku: string?, family: string?, parent_id: string?, level: integer?, is_item: boolean?, checks: CheckStamp?,
     axis_key: string?, status: string?, previous_status: string?, source: string?, source_seq: integer?, patch: { PatchStep }?,
     origin: Origin?, provenance: JsonObject?, approval_item_id: string?, audit: boolean?, actor: string?, at: string?, receipt: Receipt?,
 }
@@ -234,7 +237,7 @@ type WithdrawBody = { product_id: string, channels: { string }?, actor: string?,
 type ModelReleaseBody = { request_id: string, product_id: string, version: integer, root: boolean, identity: JsonObject,
     channels: { string }?, actor: string?, at: string?, receipt: Receipt? }
 type PluginConfiguredBody = { plugin: string, config: JsonObject, actor: string?, at: string?, receipt: Receipt? }
-type PluginRebuildBody = { plugin: string, actor: string?, at: string?, receipt: Receipt? }
+type PluginRebuildBody = { plugin: string, checks: boolean?, actor: string?, at: string?, receipt: Receipt? }
 type ProposalReceipt = { request_hash: string, result: ProposeResult, event_count: integer, marker: string, noop: boolean }
 type ProposalSubmittedBody = { proposal_id: string, generation: integer, base: { [string]: integer }, items: { CapturedProposalItem },
     source: string?, origin: Origin?, provenance: JsonObject?, actor: string?, at: string?, receipt: ProposalReceipt? }
@@ -244,7 +247,7 @@ type ProposalDecidedBody = { proposal_id: string, decision: "accept" | "reject",
     actor: string?, at: string? }
 type AssetReserveBody = { asset_id: string, lease_until: string, actor: string?, at: string?, receipt: Receipt? }
 type AssetReapBody = { ids: {string}, actor: string?, at: string?, receipt: Receipt? }
-type EventBody = AssetReserveBody | AssetReapBody | PluginRebuildBody | PluginConfiguredBody | SchemaBody | ProductBody | TermBody | ReleaseBody | WithdrawBody | ModelReleaseBody
+type EventBody = AssetReserveBody | AssetReapBody | PluginRebuildBody | PluginConfiguredBody | SchemaBody | ProductBody | CheckedBody | TermBody | ReleaseBody | WithdrawBody | ModelReleaseBody
     | ProposalSubmittedBody | ProposalDecidedBody
 -- External identity makes a retried command idempotent.
 type External = { external_source: string, external_id: string }
@@ -493,7 +496,7 @@ type ProjectionBody = { body: unknown }
 type ProjectionInput = { thread_id: string, range: ProjectionRange, events: { RawEvent }?, projection: ProjectionBody? }
 
 type ThreadHead = { event_count: integer }
-type ThreadExpect = { head: integer } | { subject: string, version: integer }
+type ThreadExpect = { head: integer } | { subject: string, version: integer, head: integer? }
 type ThreadCatchUp = { done: boolean, last_seq: integer? }
 type ProjectionAddress = { thread_id: string, kind: string, projection_key: string?, cursor_key: string? }
 type ProjectionCursor = {
@@ -571,7 +574,8 @@ return {
     ReleaseEvent = ReleaseEvent, WithdrawEvent = WithdrawEvent, FoldEvent = FoldEvent, RawEvent = RawEvent,
     ProposalSubmittedBody = ProposalSubmittedBody, ProposalDecidedBody = ProposalDecidedBody,
         SchemaChange = SchemaChange, ContextValues = ContextValues, Snapshot = Snapshot,
-    CheckProduct = CheckProduct, CheckInput = CheckInput, CheckResult = CheckResult, FindingDetail = FindingDetail, Finding = Finding,
+    CheckProduct = CheckProduct, CheckInput = CheckInput, CheckResult = CheckResult,
+    CheckStamp = CheckStamp, CheckFindings = CheckFindings, CheckedBody = CheckedBody, FindingDetail = FindingDetail, Finding = Finding,
     CodedFinding = CodedFinding, ExtensionFinding = ExtensionFinding,
     Lookups = Lookups, CheckDigestLookup = CheckDigestLookup, ScopeLookup = ScopeLookup, PluginLookup = PluginLookup,
     Outcome = Outcome, OutcomeStatus = OutcomeStatus, ColumnValue = ColumnValue, ProductRef = ProductRef,

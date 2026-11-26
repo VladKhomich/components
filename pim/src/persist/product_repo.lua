@@ -7,13 +7,14 @@ local narrow = require("narrow")
 local persist_types = require("persist_types")
 local sql = require("sql")
 local types = require("types")
+local values = require("values")
 
 local M = {}
 
 type Row = persist_types.Row
 
 local function product_row(row: Row): (types.Product?, error?)
-    local decoded, decode_err = codec.decode_row(row, { product_id = "text", sku = "text", family = "text", root_id = "text", level = "int", is_item = "int", version = "int", status = "text", state = "text", document = "json", source_seq = "json" })
+    local decoded, decode_err = codec.decode_row(row, { product_id = "text", sku = "text", family = "text", root_id = "text", level = "int", is_item = "int", version = "int", status = "text", state = "text", document = "json", source_seq = "json", checks = "json?" })
     if decode_err or not decoded then return nil, decode_err end
     row = decoded
     local document = row.document :: types.Document
@@ -22,7 +23,7 @@ local function product_row(row: Row): (types.Product?, error?)
         product_id = row.product_id :: string, sku = row.sku :: string, family = row.family :: string, parent_id = narrow.text(row.parent_id),
         root_id = row.root_id :: string, level = row.level :: integer, is_item = row.is_item :: integer, axis_key = narrow.text(row.axis_key),
         version = row.version :: integer, status = row.status :: string, state = row.state :: string, state_at = narrow.text(row.state_at),
-        document = document, source_seq = source_seq,
+        document = document, source_seq = source_seq, checks = row.checks :: types.CheckStamp?, check_due_seq = narrow.int(row.check_due_seq),
         created_seq = narrow.int(row.created_seq), updated_seq = narrow.int(row.updated_seq), release_id = narrow.text(row.release_id),
     }, nil
 end
@@ -110,7 +111,8 @@ local function product_fields(p: types.Product): persist_types.SqlParams
     local document = next(p.document) == nil and "{}" or json.encode(p.document)
     local source_seq = next(p.source_seq) == nil and "{}" or json.encode(p.source_seq)
     return { p.sku, p.family, p.parent_id or sql.NULL, p.root_id, p.level, p.is_item, p.axis_key or sql.NULL,
-        p.version, p.status, p.state, p.state_at or sql.NULL, document, source_seq, p.release_id or sql.NULL, p.created_seq, p.updated_seq }
+        p.version, p.status, p.state, p.state_at or sql.NULL, document, source_seq, p.release_id or sql.NULL, p.created_seq, p.updated_seq,
+        p.checks and values.canonical(p.checks) or sql.NULL, p.check_due_seq or sql.NULL }
 end
 
 local product_columns: { bulk.Column } = {
@@ -118,7 +120,7 @@ local product_columns: { bulk.Column } = {
     { name = "parent_id" }, { name = "root_id" }, { name = "level" }, { name = "is_item" },
     { name = "axis_key" }, { name = "version" }, { name = "status" }, { name = "state" },
     { name = "state_at" }, { name = "document" }, { name = "source_seq" }, { name = "release_id" },
-    { name = "created_seq" }, { name = "updated_seq" },
+    { name = "created_seq" }, { name = "updated_seq" }, { name = "checks" }, { name = "check_due_seq" },
 }
 
 -- write persists independent creations or leaf edits in one batch.
@@ -132,7 +134,8 @@ function M.write(db: persist_types.Executor, catalog_id: string, products: { typ
     end
     local conflict = not insert and [[ ON CONFLICT (catalog_id, product_id) DO UPDATE SET
         version = excluded.version, status = excluded.status, document = excluded.document,
-        source_seq = excluded.source_seq, updated_seq = excluded.updated_seq]] or nil
+        source_seq = excluded.source_seq, updated_seq = excluded.updated_seq,
+        checks = excluded.checks, check_due_seq = excluded.check_due_seq]] or nil
     local err = bulk.insert(db, "kickside_pim_product", product_columns, rows, conflict)
     if err then return nil, failure.coded(err, "internal") end
     return true, nil
@@ -144,7 +147,8 @@ function M.save(db: persist_types.Executor, catalog_id: string, p: types.Product
     params[#params + 1] = p.product_id
     local statement = [[UPDATE kickside_pim_product SET sku = $1, family = $2, parent_id = $3, root_id = $4, level = $5,
             is_item = $6, axis_key = $7, version = $8, status = $9, state = $10, state_at = $11, document = $12, source_seq = $13,
-            release_id = $14, created_seq = $15, updated_seq = $16 WHERE catalog_id = $17 AND product_id = $18]]
+            release_id = $14, created_seq = $15, updated_seq = $16, checks = $17, check_due_seq = $18
+            WHERE catalog_id = $19 AND product_id = $20]]
     local _, err = db:execute(statement, params)
     if err then return nil, failure.coded(errors.wrap(err, "product write failed"), "internal") end
     return true, nil
@@ -221,6 +225,61 @@ function M.touch_descendants(tx: persist_types.Executor, catalog_id: string, mod
         { seq, catalog_id, model.product_id, model.product_id })
     if err then return nil, failure.coded(errors.wrap(err, "descendant update failed"), "internal") end
     return true, nil
+end
+
+function M.set_checks(tx: persist_types.Executor, catalog_id: string, product_id: string, version: integer,
+    generation: integer, findings: types.CheckFindings): (boolean?, error?)
+    local _, err = tx:execute([[UPDATE kickside_pim_product SET checks = $1, check_due_seq = NULL
+        WHERE catalog_id = $2 AND product_id = $3 AND version = $4]], {
+        values.canonical({ generation = generation, findings = findings }), catalog_id, product_id, version })
+    if err then return nil, failure.coded(errors.wrap(err, "product checks write failed"), "internal") end
+    return true, nil
+end
+
+function M.mark_due(tx: persist_types.Executor, catalog_id: string, ids: { string }, seq: integer): (boolean?, error?)
+    if #ids == 0 then return true, nil end
+    local params: persist_types.SqlParams = { seq, catalog_id }
+    local marks: { string } = {}
+    for _, id in ipairs(ids) do
+        params[#params + 1] = id
+        marks[#marks + 1] = "$" .. #params
+    end
+    local _, err = tx:execute("UPDATE kickside_pim_product SET check_due_seq = $1 WHERE catalog_id = $2"
+        .. " AND state = 'live' AND is_item = 1 AND product_id IN (" .. table.concat(marks, ", ") .. ")", params)
+    if err then return nil, failure.coded(errors.wrap(err, "due checks write failed"), "internal") end
+    return true, nil
+end
+
+type DueCursor = { seq: integer, product_id: string }
+M.DueCursor = DueCursor
+
+function M.check_due(ex: persist_types.Executor, catalog_id: string, after: DueCursor, limit: integer): ({ types.Product }?, error?)
+    local rows, err = ex:query([[SELECT * FROM kickside_pim_product
+        WHERE catalog_id = $1 AND check_due_seq IS NOT NULL AND (check_due_seq, product_id) > ($2, $3)
+        ORDER BY check_due_seq, product_id LIMIT $4]], { catalog_id, after.seq, after.product_id, limit })
+    if err then return nil, failure.coded(errors.wrap(err, "due checks read failed"), "internal") end
+    local products: { types.Product } = {}
+    for _, row in ipairs(rows or {}) do
+        local product, decode_err = product_row(row)
+        if decode_err or not product then return nil, decode_err end
+        products[#products + 1] = product
+    end
+    return products, nil
+end
+
+function M.page_by_family(ex: persist_types.Executor, catalog_id: string, family: string, after: string,
+    limit: integer): ({ string }?, error?)
+    local rows, err = ex:query([[SELECT product_id FROM kickside_pim_product
+        WHERE catalog_id = $1 AND family = $2 AND state = 'live' AND is_item = 1 AND product_id > $3
+        ORDER BY product_id LIMIT $4]], { catalog_id, family, after, limit })
+    if err then return nil, failure.coded(errors.wrap(err, "checks rescan read failed"), "internal") end
+    local ids: { string } = {}
+    for _, row in ipairs(rows or {}) do
+        local id, decode_err = codec.need(row, "product_id")
+        if decode_err or not id then return nil, decode_err end
+        ids[#ids + 1] = id
+    end
+    return ids, nil
 end
 
 function M.set_release(tx: persist_types.Executor, catalog_id: string, product_id: string, release_id: string): (boolean?, error?)

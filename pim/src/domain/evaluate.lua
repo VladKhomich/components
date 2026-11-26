@@ -108,12 +108,45 @@ function M.locale_complete(compiled: types.Compiled, item: types.Product, lineag
     return applicable
 end
 
+function M.has_interactive(family: types.Family?): boolean
+    for _, check in ipairs(family and family.checks or {}) do
+        if check.cost == "interactive" then return true end
+    end
+    return false
+end
+
+function M.interactive(compiled: types.Compiled, item: types.Product, lineage: types.Lineage, run: Runner): types.CheckFindings
+    local findings: types.CheckFindings = {}
+    local family = compiled.families[item.family]
+    for _, check in ipairs(family and family.checks or {}) do
+        if check.cost == "interactive" then
+            local list = findings[check.fn] or {}
+            run_check(compiled, item, lineage, run, check, list)
+            if #list > 0 then findings[check.fn] = list end
+        end
+    end
+    return findings
+end
+
+function M.stored(compiled: types.Compiled, item: types.Product, generation: integer): { types.Finding }
+    local family = compiled.families[item.family]
+    if not M.has_interactive(family) then return {} end
+    local stamp = item.checks
+    if item.check_due_seq or not stamp or stamp.generation ~= generation then return { { code = "check_pending" } } end
+    local findings: { types.Finding } = {}
+    for _, check in ipairs(family.checks) do
+        if check.cost == "interactive" then
+            for _, finding in ipairs(stamp.findings[check.fn] or {}) do findings[#findings + 1] = finding end
+        end
+    end
+    return findings
+end
+
 -- item returns findings per requirement set of the item's family; view-wide
 -- check findings belong to every set.
-function M.item(compiled: types.Compiled, item: types.Product, lineage: types.Lineage, run: Runner?, cost: string): Readiness
+function M.item(compiled: types.Compiled, item: types.Product, lineage: types.Lineage, view_wide: { types.Finding }): Readiness
     local out: Readiness = {}
     local family = compiled.families[item.family]
-    local view_wide = M.checks(compiled, item, lineage, run, cost)
     for _, req in ipairs(family and family.requirements or {}) do
         local findings = M.requirement(compiled, item, lineage, req)
         for _, f in ipairs(view_wide) do findings[#findings + 1] = f end

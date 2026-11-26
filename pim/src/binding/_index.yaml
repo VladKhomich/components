@@ -70,6 +70,7 @@ entries:
           - { type: kickside.pim.events:schema.applied, system_only: true }
           - { type: kickside.pim.events:product.created, system_only: true }
           - { type: kickside.pim.events:product.changed, system_only: true }
+          - { type: kickside.pim.events:product.checked, system_only: true }
           - { type: kickside.pim.events:product.moved, system_only: true }
           - { type: kickside.pim.events:product.deleted, system_only: true }
           - { type: kickside.pim.events:product.restored, system_only: true }
@@ -93,6 +94,7 @@ entries:
               - { type: kickside.pim.events:schema.applied }
               - { type: kickside.pim.events:product.created }
               - { type: kickside.pim.events:product.changed }
+              - { type: kickside.pim.events:product.checked }
               - { type: kickside.pim.events:product.moved }
               - { type: kickside.pim.events:product.deleted }
               - { type: kickside.pim.events:product.restored }

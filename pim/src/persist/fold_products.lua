@@ -5,6 +5,8 @@ local document = require("document")
 local driver = require("driver")
 local failure = require("failure")
 local fold = require("fold")
+local fold_checks = require("fold_checks")
+local evaluate = require("evaluate")
 local narrow = require("narrow")
 local persist_types = require("persist_types")
 local product_repo = require("product_repo")
@@ -17,28 +19,39 @@ type IdSet = { [string]: boolean }
 type Batch = {
     cache: { [string]: types.Product }, ids: IdSet, rows: integer, derived: IdSet, usage: derived.Usage,
     products: integer, items: integer, trashed: integer,
-    product_writes: { [string]: types.Product }, product_inserts: boolean,
+    product_writes: { [string]: types.Product }, product_inserts: boolean, checks_work: boolean,
     prefetched: { [string]: types.Product }, prefetched_through: integer,
 }
 M.Batch = Batch
 
 local EV = consts.EVENTS
 
-local function mark(batch: Batch, product_id: string)
+function M.mark(batch: Batch, product_id: string)
     if not batch.ids[product_id] then
         batch.ids[product_id] = true
         batch.rows = batch.rows + 1
     end
 end
 
-local function mark_affected(tx: persist_types.Executor, catalog_id: string, product: types.Product, batch: Batch): error?
-    if product.is_item == 1 then
-        mark(batch, product.product_id)
-        return nil
-    end
+local function mark_descendants(tx: persist_types.Executor, catalog: types.Catalog, product: types.Product, batch: Batch,
+    seq: integer): error?
+    local catalog_id = catalog.catalog_id
     local ids, err = product_repo.descendant_items(tx, catalog_id, product)
     if err or not ids then return err end
-    for _, id in ipairs(ids) do mark(batch, id) end
+    local checked = evaluate.has_interactive(catalog.compiled.families[product.family])
+    for _, id in ipairs(ids) do
+        M.mark(batch, id)
+        local cached = batch.cache[id]
+        if cached then
+            cached.updated_seq = seq
+            if checked and cached.state == "live" then cached.check_due_seq = seq end
+        end
+    end
+    if checked and #ids > 0 then
+        local _, due_err = product_repo.mark_due(tx, catalog_id, ids, seq)
+        if due_err then return due_err end
+        batch.checks_work = true
+    end
     return nil
 end
 
@@ -136,6 +149,7 @@ function M.apply(tx: persist_types.Executor, catalog: types.Catalog, event: type
     end
     p.version = p.version + 1
     p.updated_seq = seq
+    batch.checks_work = fold_checks.product(catalog, p, body.checks, seq) or batch.checks_work
     if buffered then
         batch.product_inserts = insert
         batch.product_writes[p.product_id] = p
@@ -154,13 +168,15 @@ function M.apply(tx: persist_types.Executor, catalog: types.Catalog, event: type
         if err then return err end
     end
     fold.count(batch, p, state_before, p.state)
-    if p.is_item == 0 and #(body.patch or {}) > 0 then
-        -- A model's values resolve into every descendant, so their views change too.
+    if p.is_item == 1 then
+        M.mark(batch, p.product_id)
+    elseif #(body.patch or {}) > 0 or body.status or event.type == EV.PRODUCT_MOVED then
         _, err = product_repo.touch_descendants(tx, catalog_id, p, seq)
         if err then return err end
         batch.prefetched = {}
+        return mark_descendants(tx, catalog, p, batch, seq)
     end
-    return mark_affected(tx, catalog_id, p, batch)
+    return nil
 end
 
 return M

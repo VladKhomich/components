@@ -22,6 +22,8 @@ local catalog_repo = require("catalog_repo")
 local product_repo = require("product_repo")
 local rebuild_repo = require("rebuild_repo")
 local document = require("document")
+local evaluate = require("evaluate")
+local fold_checks = require("fold_checks")
 local item_index = require("item_index")
 local types = require("types")
 local persist_types = require("persist_types")
@@ -33,7 +35,7 @@ type Input = job_types.Input<{ catalog_id: string? }>
 
 
 type BatchInput = { catalog_id: string, deadline: string? }
-type Progress = { done: boolean, published: boolean? }
+type Progress = { done: boolean, published: boolean?, checks_job: string? }
 type RunResult = job_types.SelfCompleted | { rebuilt: boolean }
 
 
@@ -45,7 +47,7 @@ local function rewrite(catalog_id: string): (Progress?, error?)
     end)
     if oerr or not operating then return nil,oerr end
     local BATCH=operating.rebuild_rows
-    return database.with_tx("rebuild batch", function(tx: persist_types.Executor, dialect: string): (Progress?, error?)
+    return database.with_tx("rebuild batch", function(tx: persist_types.Transaction, dialect: string): (Progress?, error?)
         local current, cerr = catalog_repo.get(tx, catalog_id, dialect)
         if cerr then return nil, cerr end
         if not current then return { done = true }, nil end
@@ -60,12 +62,19 @@ local function rewrite(catalog_id: string): (Progress?, error?)
         local ids: { [string]: boolean } = {}
         local cache: { [string]: types.Product } = {}
         local products: { types.Product } = {}
+        local checks_work = false
         for _, r in ipairs(rows) do
             if r.state ~= "purged" then
                 local p, perr = product_repo.from_row(r)
                 if perr or not p then return nil, perr end
                 document.compact(current.compiled, p.document :: types.Document)
                 if (p.updated_seq or 0) < rebuild_seq then p.updated_seq = rebuild_seq end
+                if p.state == "live" and p.is_item == 1 and not p.check_due_seq
+                    and evaluate.has_interactive(current.compiled.families[p.family])
+                    and (not p.checks or p.checks.generation ~= current.generation) then
+                    p.check_due_seq = rebuild_seq
+                    checks_work = true
+                end
                 products[#products + 1] = p
                 cache[p.product_id] = p
                 ids[p.product_id] = true
@@ -74,14 +83,19 @@ local function rewrite(catalog_id: string): (Progress?, error?)
         local _, err = product_repo.write(tx, catalog_id, products, false)
         if not err then err = item_index.recompute(tx, dialect, current, ids, cache) end
         if err then return nil, err end
+        local checks_job: string?
+        if checks_work then
+            checks_job, err = fold_checks.demand(tx, dialect, catalog_id)
+            if err then return nil, err end
+        end
         if #rows == BATCH then
             local _, aerr = rebuild_repo.advance(tx, catalog_id, rows[#rows].product_id :: string)
             if aerr then return nil, aerr end
-            return { done = false }, nil
+            return { done = false, checks_job = checks_job }, nil
         end
         local done, ferr = rebuild_repo.finish(tx, current)
         if ferr or done == nil then return nil, ferr end
-        return { done = done, published = true }, nil
+        return { done = done, published = true, checks_job = checks_job }, nil
     end)
 end
 
@@ -98,8 +112,7 @@ end
 
 
 
--- batch runs one rebuild batch. The job calls it as the catalog's execution
--- identity, so plugin checks run under the owner's authority, as in the fold.
+-- The job runs each rebuild batch as the catalog's execution identity.
 function M.batch(input: BatchInput): (job_types.BatchResult?, error?)
     local _, access_err = component.validate_access(input.catalog_id, component.ACCESS.ADMIN)
     if access_err then return nil, failure.coded(errors.wrap(access_err, "rebuild catalog access"), "component_access_denied") end
@@ -112,6 +125,10 @@ function M.batch(input: BatchInput): (job_types.BatchResult?, error?)
     if not budget.enough(deadline, operating.command_deadline_ms) then return { done = false }, nil end
     local progress, berr = rewrite(input.catalog_id)
     if berr or not progress then return nil, berr end
+    if progress.checks_job then
+        local _, wake_err = jobs.wake_job(progress.checks_job, { control = true, ensure_due = true })
+        if wake_err then logger:warn("catalog checks wake failed", { catalog_id = input.catalog_id, error = tostring(wake_err) }) end
+    end
     if progress.done or progress.published then
         local _, merr = funcs.call("kickside.pim.binding:publish_meta", { thread_id = input.catalog_id,projection_only=true })
         if merr then logger:warn("catalog rebuild metadata refresh failed", { catalog_id = input.catalog_id, error = tostring(merr) }) end

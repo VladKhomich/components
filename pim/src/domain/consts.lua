@@ -23,6 +23,7 @@ M.EVENTS = {
     SCHEMA_APPLIED = NS .. "schema.applied",
     PRODUCT_CREATED = NS .. "product.created",
     PRODUCT_CHANGED = NS .. "product.changed",
+    PRODUCT_CHECKED = NS .. "product.checked",
     PRODUCT_MOVED = NS .. "product.moved",
     PRODUCT_DELETED = NS .. "product.deleted",
     PRODUCT_RESTORED = NS .. "product.restored",

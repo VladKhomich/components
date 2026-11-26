@@ -3,6 +3,7 @@ local catalog_repo = require("catalog_repo")
 local clock = require("clock")
 local consts = require("consts")
 local failure = require("failure")
+local evaluate = require("evaluate")
 local fold = require("fold")
 local jobs = require("jobs")
 local json = require("json")
@@ -71,7 +72,12 @@ function M.apply(tx: persist_types.Transaction, dialect: string, catalog: types.
         _, err = catalog_repo.update_generation(tx, catalog_id, { generation = body.generation, compiled = encoded,
             digest = compiled.digest, layout_digest = compiled.layout_digest, at = stamp }, storage)
         if not err and prev.digest ~= compiled.digest and (populated or storage) then
-            local changed = fold.readiness_changed(prev, compiled)
+            local changed: { [string]: boolean } = fold.readiness_changed(prev, compiled)
+            for _, family in pairs(compiled.families) do
+                if evaluate.has_interactive(family) then
+                    for _, requirement in ipairs(family.requirements) do changed[requirement.id :: string] = true end
+                end
+            end
             local pending = layout.pending_columns(prev.layout, compiled.layout, catalog.pending_columns, changed)
             job, err = M.schedule_rebuild(tx, dialect, catalog_id, event.seq, pending)
         end

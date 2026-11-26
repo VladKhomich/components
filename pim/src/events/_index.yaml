@@ -30,6 +30,32 @@ entries:
       additionalProperties: false
       properties:
         product_id: { type: string }
+        checks: &check_stamp
+          type: object
+          additionalProperties: false
+          required: [generation, findings]
+          properties:
+            generation: { type: integer, minimum: 1 }
+            findings: &check_findings
+              anyOf:
+                - type: object
+                  additionalProperties:
+                    type: array
+                    items:
+                      type: object
+                      anyOf: [{ required: [code] }, { required: [message] }]
+                      properties:
+                        code: { type: string }
+                        message: { type: string }
+                        attribute: { type: string }
+                        context: { type: string }
+                        check: { type: string }
+                        holder: { type: string }
+                        product_id: { type: string }
+                        set: { type: string }
+                        channel: { type: string }
+                        version: { type: integer }
+                - { type: array, maxItems: 0 }
         sku: { type: string }
         family: { type: string }
         parent_id: { type: string }
@@ -58,6 +84,7 @@ entries:
       additionalProperties: false
       properties:
         product_id: { type: string }
+        checks: *check_stamp
         generation: *patch_generation
         patch: { type: array, items: { type: object, required: [a, c], properties: { a: { type: integer }, c: { type: string }, v: { description: Canonical value written. }, before: { description: Canonical value replaced. }, clear: { type: boolean }, unset: { type: boolean }, s: { type: string } } } }
         status: { type: string }
@@ -82,6 +109,7 @@ entries:
       additionalProperties: false
       properties:
         product_id: { type: string }
+        checks: *check_stamp
         parent_id: { type: string }
         axis_key: { type: string }
         source: { type: string }
@@ -94,6 +122,19 @@ entries:
         at: { type: string, description: "Command time, RFC3339 UTC." }
         receipt: { type: object, description: Command receipt carried by the first event of an idempotent command. }
       required: [product_id, parent_id, axis_key]
+
+  - name: product.checked
+    kind: registry.entry
+    meta: { type: kickside.core.threads.event, internal: true, comment: "Interactive findings for one product version and schema generation." }
+    schema:
+      type: object
+      additionalProperties: false
+      required: [product_id, version, generation, findings]
+      properties:
+        product_id: { type: string }
+        version: { type: integer, minimum: 1 }
+        generation: { type: integer, minimum: 1 }
+        findings: *check_findings
 
   - name: product.deleted
     kind: registry.entry
@@ -122,6 +163,7 @@ entries:
       additionalProperties: false
       properties:
         product_id: { type: string }
+        checks: *check_stamp
         axis_key: { type: string }
         source: { type: string }
         source_seq: { type: integer }
@@ -262,6 +304,7 @@ entries:
       required: [plugin]
       properties:
         plugin: { type: string }
+        checks: { type: boolean }
         actor: { type: string }
         at: { type: string }
         receipt: { type: object }

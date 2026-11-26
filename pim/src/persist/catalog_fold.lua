@@ -6,6 +6,7 @@ local derived_repo = require("derived_repo")
 local driver = require("driver")
 local failure = require("failure")
 local fold = require("fold")
+local fold_checks = require("fold_checks")
 local fold_products = require("fold_products")
 local fold_releases = require("fold_releases")
 local fold_schema = require("fold_schema")
@@ -47,7 +48,7 @@ function M.fold(tx: persist_types.Transaction, dialect: string, catalog_id: stri
     local receipts: { FoldReceipt } = {}
     local history_rows: { persist_types.SqlParams } = {}
     local batch: fold_products.Batch = { cache = {}, ids = {}, rows = 0, derived = {}, usage = {}, products = 0, items = 0, trashed = 0,
-        product_writes = {}, product_inserts = false, prefetched = {}, prefetched_through = 0 }
+        product_writes = {}, product_inserts = false, checks_work = false, prefetched = {}, prefetched_through = 0 }
     local pending = false
     local plugin_work = false
     local stopped, fold_err = driver.run(events, { applied = applied, budget = row_budget, accepts = fold.FOLDED,
@@ -64,6 +65,11 @@ function M.fold(tx: persist_types.Transaction, dialect: string, catalog_id: stri
             if event.kind ~= "schema" and not catalog then return failure.corrupt("catalog event before its schema") end
             if event.kind == "plugin_configured" or event.kind == "plugin_rebuild" then
                 plugin_work = true
+                if event.kind == "plugin_rebuild" and event.body.checks then
+                    local _, rescan_err = catalog_repo.set_checks_rescan(tx, catalog_id, "")
+                    if rescan_err then return rescan_err end
+                    batch.checks_work = true
+                end
                 return configure_plugin(tx, catalog :: types.Catalog, event)
             elseif event.kind == "proposal_submitted" then
                 local _, submit_err = proposal_repo.submit(tx, catalog_id, event.body)
@@ -77,6 +83,14 @@ function M.fold(tx: persist_types.Transaction, dialect: string, catalog_id: stri
             elseif event.kind == "assets_reaping" then
                 local _, fence_err = asset_repo.fence(tx, catalog_id, event.body.ids)
                 return fence_err
+            end
+
+            if event.kind == "checked" then
+                local flush_err = fold_products.flush(tx, catalog_id, batch)
+                if flush_err then return flush_err end
+                local applied_check, check_err = fold_checks.apply(tx, catalog :: types.Catalog, event.body, batch.cache)
+                if applied_check then fold_products.mark(batch, event.body.product_id) end
+                return check_err
             end
 
             local folded_event = event :: types.FoldEvent
@@ -161,6 +175,11 @@ function M.fold(tx: persist_types.Transaction, dialect: string, catalog_id: stri
         end
         _, err = receipt_repo.record(tx, catalog_id, receipt, first_seq, entry.at, receipt_days)
         if err then return nil, err end
+    end
+    if batch.checks_work then
+        local job, check_err = fold_checks.demand(tx, dialect, catalog_id)
+        if check_err or not job then return nil, check_err end
+        result.jobs[#result.jobs + 1] = job
     end
     if plugin_work then
         local job, job_err = jobs.enqueue_tx(tx, dialect, { namespace = "pim", scope = "plugins", key = catalog_id,

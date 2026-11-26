@@ -323,6 +323,7 @@ entries:
     source: file://steps.lua
     modules: [time]
     imports:
+      database: kickside.pim.persist:db
       types: kickside.pim:types
       fixture: app:fixture
 
@@ -2164,7 +2165,7 @@ entries:
     meta: { type: test, suite: kickside_pim, timeout: 120s }
     source: file://checks_stamp_test.lua
     method: run
-    modules: [time, json]
+    modules: [time]
     imports:
       test: wippy.test:test
       fixture: app:fixture

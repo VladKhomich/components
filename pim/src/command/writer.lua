@@ -121,6 +121,23 @@ local function run(catalog_id: string, idempotency: types.Idempotency?, fingerpr
     return out :: types.CommandResult, nil
 end
 
+function M.system(catalog_id: string, events: { types.Event }, expect: types.ThreadExpect,
+    deadline: clock.Deadline): (integer?, error?)
+    local access_err = require_access(catalog_id, component.ACCESS.WRITE)
+    if access_err then return nil, access_err end
+    local client, open_err = threads.open()
+    if open_err or not client then return nil, open_err end
+    local seq, err = threads.append(client, catalog_id, events, expect)
+    if err or not seq then return nil, err end
+    local caught, catch_err = threads.catch_up(client, catalog_id, consts.PROJECTION_KIND, deadline, seq)
+    if catch_err then return nil, failure.coded(catch_err, "projection_behind") end
+    if not caught or not caught.done then
+        return nil, errors.new({ kind = errors.UNAVAILABLE, retryable = true, details = { code = "projection_behind" },
+            message = "the projection did not reach the system event" })
+    end
+    return seq, nil
+end
+
 function M.reserve_asset(catalog_id: string, version_id: string, lease: string): (types.CommandResult?, error?)
     return run(catalog_id, nil, {asset_id = version_id}, nil, function(db: persist_types.Executor): (types.Plan?, error?)
         local deleting, err = maintenance_repo.cleanup_pending(db, catalog_id)
@@ -206,7 +223,7 @@ function M.rebuild_plugin(catalog_id: string, plugin: string): (types.CommandRes
     if aerr then return nil, aerr end
     return run(catalog_id, nil, { plugin = plugin }, nil, function(_db: persist_types.Executor, catalog: types.Catalog, _head: integer): (types.Plan?, error?)
         if not catalog.compiled.plugins[plugin] then return nil, errors.new({ kind = errors.NOT_FOUND, message = "plugin is inactive", details = { code = "plugin_inactive" } }) end
-        return { result = {}, events = { { type = EV.PLUGIN_REBUILD, subject = "plugin:" .. plugin, body = { plugin = plugin } } } }, nil
+        return { result = {}, events = { { type = EV.PLUGIN_REBUILD, subject = "plugin:" .. plugin, body = { plugin = plugin, checks = true } } } }, nil
     end)
 end
 

@@ -14,7 +14,8 @@ type Change = { kind: string, attribute_id: integer?, ctx: string?, before: unkn
 type HistoryStamp = { catalog_id: string, seq: integer, subject: string, actor: string, at: string, source: string?, origin: unknown }
 type HistoryEntry = { stamp: HistoryStamp, changes: { Change } }
 type ConfiguredBody = { plugin: string, config: types.JsonObject }
-type RebuildBody = { plugin: string }
+type RebuildBody = { plugin: string, checks: boolean? }
+type CheckedEvent = { kind: "checked", seq: integer, type: string, body: types.CheckedBody }
 type AssetBody = { asset_id: string, lease_until: string }
 type ReapBody = { ids: { string } }
 type ConfiguredEvent = { kind: "plugin_configured", seq: integer, type: string, body: ConfiguredBody }
@@ -23,7 +24,7 @@ type SubmittedEvent = { kind: "proposal_submitted", seq: integer, type: string, 
 type DecidedEvent = { kind: "proposal_decided", seq: integer, type: string, body: types.ProposalDecidedBody }
 type AssetEvent = { kind: "asset_reserved", seq: integer, type: string, body: AssetBody }
 type ReapEvent = { kind: "assets_reaping", seq: integer, type: string, body: ReapBody }
-type Event = types.FoldEvent | ConfiguredEvent | RebuildEvent | SubmittedEvent | DecidedEvent | AssetEvent | ReapEvent
+type Event = types.FoldEvent | CheckedEvent | ConfiguredEvent | RebuildEvent | SubmittedEvent | DecidedEvent | AssetEvent | ReapEvent
 
 M.ConfiguredEvent = ConfiguredEvent
 M.RebuildEvent = RebuildEvent
@@ -38,7 +39,7 @@ M.PRODUCT_EVENTS = {
 M.FOLDED = {
     [EV.MODEL_RELEASE_REQUESTED] = true, [EV.SCHEMA_APPLIED] = true, [EV.TERM_CHANGED] = true, [EV.PRODUCT_RELEASED] = true, [EV.PRODUCT_WITHDRAWN] = true,
     [EV.PROPOSAL_SUBMITTED] = true, [EV.PROPOSAL_DECIDED] = true, [EV.ASSETS_REAPING] = true, [EV.ASSET_RESERVED] = true,
-    [EV.PLUGIN_CONFIGURED] = true, [EV.PLUGIN_REBUILD] = true,
+    [EV.PLUGIN_CONFIGURED] = true, [EV.PLUGIN_REBUILD] = true, [EV.PRODUCT_CHECKED] = true,
 }
 for t in pairs(M.PRODUCT_EVENTS) do M.FOLDED[t] = true end
 
@@ -51,6 +52,7 @@ function M.typed(step: Step): Event?
     if t == EV.TERM_CHANGED then return { kind = "term", seq = seq, type = t, body = step.body :: types.TermBody } end
     if t == EV.PRODUCT_RELEASED then return { kind = "release", seq = seq, type = t, body = step.body :: types.ReleaseBody } end
     if t == EV.PRODUCT_WITHDRAWN then return { kind = "withdraw", seq = seq, type = t, body = step.body :: types.WithdrawBody } end
+    if t == EV.PRODUCT_CHECKED then return { kind = "checked", seq = seq, type = t, body = step.body :: types.CheckedBody } end
     if t == EV.PRODUCT_CREATED then return { kind = "created", seq = seq, type = t, body = step.body :: types.ProductCreatedBody } end
     if t == EV.PLUGIN_CONFIGURED then return { kind = "plugin_configured", seq = seq, type = t, body = step.body :: ConfiguredBody } end
     if t == EV.PLUGIN_REBUILD then return { kind = "plugin_rebuild", seq = seq, type = t, body = step.body :: RebuildBody } end
