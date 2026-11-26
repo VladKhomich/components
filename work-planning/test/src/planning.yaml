@@ -24,10 +24,11 @@ entries:
     fixture: app:fixture
     operations: app:operation_steps
     steps: app:steps
+    reindex: app:sprint_reference_snapshot_probe
 - name: planning_test
   kind: function.lua
   meta: {type: test, suite: kickside_work_planning, timeout: 300s}
   source: file://planning_test.lua
   method: run
-  modules: [uuid]
+  modules: [uuid, funcs, security]
   imports: *planning_imports

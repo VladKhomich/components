@@ -10,6 +10,7 @@ local store = require("store")
 local tables = require("tables")
 local materializer = require("materializer")
 local rollup_fixture = require("rollup_fixture")
+local lifecycle = require("lifecycle")
 
 local function define()
     test.describe("query indexes", function()
@@ -193,23 +194,42 @@ local function define()
                 for _ = 1, (batch == 3 and 151 or 200) do ops[#ops + 1] = { op = "create", type = "task", values = { title = "backfill" } } end
                 assert(steps.apply(h, ops))
             end
-            assert(h.call("apply_schema", { declaration = { fields = { { code = "title", form = "text", index = "key", track = true } } } }))
+            local schema = steps.call(h, "apply_schema", { declaration = { fields = { { code = "title", form = "text", index = "key", track = true } } } })
             steps.wait_for("all index batches", function(): boolean
                 return not assert(h.call("count", { where = { field = "title", op = "eq", value = "backfill" } })).reindexing
             end)
             test.eq(assert(h.call("count", { where = { field = "title", op = "eq", value = "backfill" } })).total, 551)
-            local page = assert(h.call("events", {}))
-            local n = 0
-            for _, event in ipairs(page.events) do
-                if event.type == "kickside.work.events:index.rebuilt" then
-                    local body = type(event.body) == "string" and json.decode(event.body) or event.body
-                    test.eq(body.actor, admin.id)
-                    test.is_nil(body.execution_identity)
-                    test.is_nil(body.groups)
-                    n = n + 1
-                end
+            local events = steps.events(h)
+            test.eq(events[#events].seq, schema.seq, "backfill leaves the board head unchanged")
+            test.eq(steps.call(h, "get_schema", {}).as_of, schema.seq, "backfill leaves as_of unchanged")
+        end)
+
+        test.it("restores every generated index row by replaying the board's facts", function()
+            local h = fixture.board()
+            local first = steps.create(h, "task", { estimate = 3 })
+            local second = steps.create(h, "task", { estimate = 7 })
+            local third = steps.create(h, "task", { estimate = 9 })
+            steps.one(h, { op = "set", item = first, values = { estimate = 11 } })
+            local events = steps.events(h)
+            local removed = assert(lifecycle.delete(h.id))
+            test.is_true(removed.success)
+
+            local db = assert(store.open())
+            local names = tables.names(h.id)
+            local _, missing = db:query("SELECT * FROM " .. names.item, {})
+            test.not_nil(missing)
+            for _, event in ipairs(events) do
+                local tx = assert(db:begin())
+                assert(materializer.fold(tx, db:type(), h.id, { event }, event.seq, 5000))
+                assert(tx:commit())
             end
-            test.eq(n, 2)
+            test.eq(assert(store.count(db, "SELECT COUNT(*) AS n FROM " .. names.item, {})), 3)
+            db:release()
+            for _, expected in ipairs({ { first, 11 }, { second, 7 }, { third, 9 } }) do
+                local page = steps.call(h, "query", { where = { field = "estimate", op = "eq", value = expected[2] } })
+                test.eq(#page.items, 1)
+                test.eq(page.items[1].id, expected[1])
+            end
         end)
 
         test.it("refuses schemas beyond index capabilities and limits", function()

@@ -34,6 +34,7 @@ entries:
     tables: kickside.work.domain:layout
     materializer: kickside.work.persist:materializer
     rollup_fixture: app:rollup_fixture
+    lifecycle: kickside.work.persist:lifecycle
     scoped: app:scoped
 - name: query_benchmark_test
   kind: function.lua

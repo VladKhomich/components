@@ -100,18 +100,22 @@ local function define()
             local rebuilding = admin.http("POST", "/" .. h.id .. "/query", { order = { field = "dynamic" } })
             test.eq(rebuilding.status, 200); test.is_true(rebuilding.body.data.reindexing)
             test.eq(#rebuilding.body.data.items, 0)
+            test.eq(steps.one(h, { op = "set", item = item, values = { dynamic = 8 } }).status, "applied")
+            local edit_as_of = steps.call(h, "get_schema", {}).as_of
             reindex.release()
             steps.wait_for("plugin index backfill", function(): boolean
-                local page = admin.http("POST", "/" .. h.id .. "/query", { where = { field = "dynamic", op = "eq", value = 4 } })
+                local page = admin.http("POST", "/" .. h.id .. "/query", { where = { field = "dynamic", op = "eq", value = 8 } })
                 test.eq(page.status, 200)
                 if page.body.data.reindexing then test.eq(#page.body.data.items, 0); return false end
                 test.eq(page.body.data.items[1].id, item)
                 return true
             end)
+            test.eq(#steps.call(h, "query", { where = { field = "dynamic", op = "eq", value = 4 } }).items, 0)
+            test.eq(steps.call(h, "get_schema", {}).as_of, edit_as_of)
             local db = assert(store.open())
             local board = assert(store.board(db, h.id))
             test.not_nil(board.model.fields.added)
-            test.eq(tonumber(assert(db:query("SELECT f" .. f.id .. "_number AS v FROM " .. tables.names(h.id).item, {}))[1].v), 4)
+            test.eq(tonumber(assert(db:query("SELECT f" .. f.id .. "_number AS v FROM " .. tables.names(h.id).item, {}))[1].v), 8)
             db:release()
             local calls_before_config = provider.observe(h.id).calls
             local configured = admin.http("POST", "/" .. h.id .. "/configure_plugin", { plugin = "app:schema_provider", config = { extra = true } })

@@ -8,6 +8,14 @@ local store = require("store")
 local work = require("work")
 local M = {}
 
+function M.enqueue(board_id: string, generation: integer)
+    local db = assert(store.open())
+    assert(db:execute([[INSERT INTO kickside_work_job (board_id, job_id, job_type, key, status)
+        VALUES ($1, 'sprint-close-rebuild', 'reindex', $2, 'pending')]],
+        { board_id, json.encode({ generation = generation, after = "", fields = { "title" } }) }))
+    db:release()
+end
+
 local function rebuild(board_id: string, through: string)
     local db = assert(store.open())
     local tx = assert(db:begin())
