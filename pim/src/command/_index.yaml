@@ -409,7 +409,7 @@ entries:
   - name: attachments
     kind: library.lua
     source: file://attachments.lua
-    modules: [registry, uuid]
+    modules: [contract, uuid]
     imports:
       identity: kickside.pim.domain:identity
       database: kickside.pim.persist:db
