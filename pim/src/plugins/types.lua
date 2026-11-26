@@ -70,11 +70,8 @@ function M.validate(fn: string, config: types.JsonObject, values: { unknown }): 
     for i, r in ipairs(list) do
         if not shape.findings(r.findings) then return nil, unavailable(fn, "answered a result without a findings list") end
         local findings: { types.TypeFinding } = {}
-        for _, f in ipairs(r.findings :: { unknown }) do
-            if type(f) ~= "table" or type((f :: { [string]: unknown }).message) ~= "string" then return nil, unavailable(fn, "answered a finding without a message") end
-            local t = f :: { [string]: unknown }
-            if t.code ~= nil and type(t.code) ~= "string" then return nil, unavailable(fn, "answered a finding code that is not a string") end
-            findings[#findings + 1] = { code = t.code :: string?, message = t.message :: string }
+        for _, finding in ipairs(r.findings :: { types.TypeFinding }) do
+            findings[#findings + 1] = { code = finding.code, message = finding.message }
         end
         out[i] = findings
     end
@@ -103,7 +100,6 @@ function M.find(): ({ types.TypeOption }?, error?)
         out[#out + 1] = { id = tostring(entry.id), title = entry.meta.title :: string, form = meta.form,
             indexes = meta.indexes or { "none" }, target = meta.target, config_schema = meta.config_schema }
     end
-    table.sort(out, function(a: types.TypeOption, b: types.TypeOption): boolean return a.id < b.id end)
     return out, nil
 end
 

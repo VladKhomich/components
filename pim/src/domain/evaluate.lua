@@ -8,7 +8,7 @@ local types = require("types")
 local M = {}
 
 type Readiness = { [string]: { types.Finding } }
--- Runner calls one check function; an error makes the check fail closed.
+-- Runner calls one check binding. Errors fail closed.
 type Runner = (string, types.CheckInput) -> ({ types.Finding }?, error?)
 M.Readiness = Readiness
 M.Runner = Runner

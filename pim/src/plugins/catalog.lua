@@ -92,7 +92,9 @@ function M.seams(): (Seams?, error?)
     local function claim(id: string, owner: string, attribute: types.PluginType?, check: types.PluginCheck?)
         local held = claims[id]
         if not held then claims[id] = { owner = owner, attribute = attribute, check = check }
-        elseif held.owner ~= owner then held.conflicting = held.conflicting or owner end
+        elseif held.owner == owner then
+            held.attribute, held.check = attribute or held.attribute, check or held.check
+        else held.conflicting = held.conflicting or owner end
     end
     for _, entry in ipairs(installed) do
         local p = entry.described
