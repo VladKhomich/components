@@ -51,7 +51,7 @@ local function observe(tx: storage.Transaction, position: types.Position, board:
     total.over_estimate = over
     local _, save_err = aggregate_repo.replace_total(tx, position, item_id, total)
     if save_err then return save_err end
-    if over and board.compiled.visibility == nil then
+    if board.compiled.visibility == nil then
         signals[#signals + 1] = {
             type = "kickside.work.time.events:time.over_estimate", role = "system",
             body = { board_id = position.board_id, change_kind = "estimate" },

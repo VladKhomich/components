@@ -43,8 +43,11 @@ function M.validate(raw: unknown, operation: string): error?
         local err = dates.calendar_date(input.work_date)
         if err then return err end
     end
-    if input.note ~= nil and (type(input.note) ~= "string" or input.note:find("\0", 1, true) or not utf8.len(input.note)) then
-        return invalid("worklog_note_invalid", "Note must be plain UTF-8 text")
+    if input.note ~= nil then
+        local length = type(input.note) == "string" and not input.note:find("\0", 1, true) and utf8.len(input.note)
+        if not length or length > 8192 then
+            return invalid("worklog_note_invalid", "Note must be plain UTF-8 text of at most 8192 characters")
+        end
     end
     if operation == "edit" and input.minutes == nil and input.work_date == nil and input.note == nil then
         return invalid("worklog_request_invalid", "An edit needs minutes, a work date or a note")

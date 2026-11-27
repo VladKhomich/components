@@ -21,7 +21,6 @@ entries:
     work: kickside.work:types
     access: kickside.work.time.access:access
     config: kickside.work.time.domain:config
-    time_types: kickside.work.time:types
 - name: snapshot
   kind: library.lua
   source: file://snapshot.lua
@@ -50,6 +49,7 @@ entries:
     document: kickside.work.domain:document
     rules: kickside.work.domain:access_rules
     values: kickside.work.domain:values
+    time_types: kickside.work.time:types
 - name: reports
   kind: library.lua
   source: file://reports.lua
@@ -67,6 +67,7 @@ entries:
     store: kickside.work.persist:store
     plugin_rows: kickside.work.persist:plugin_rows
     work: kickside.work:types
+    time_types: kickside.work.time:types
 - name: names
   kind: library.lua
   source: file://names.lua

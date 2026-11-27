@@ -2,7 +2,6 @@
 local access = require("access")
 local config = require("config")
 local work = require("work")
-local time_types = require("time_types")
 
 type Context = {
     admission: access.Admission, settings: config.Config, board: work.Board, names: work.GeneratedNames,
@@ -21,4 +20,4 @@ type Worklog = { id: string, item: string, person: string, person_name: string?,
     minutes: integer, version: integer, sprint: string?, note: string?, can_edit: boolean }
 type Listing = { entries: { Worklog }, cursor: string? }
 return { Context = Context, Request = Request, Row = Row, Summary = Summary,
-    Group = time_types.Group, Report = time_types.Report, Worklog = Worklog, Listing = Listing }
+    Worklog = Worklog, Listing = Listing }

@@ -36,7 +36,7 @@ local function run(method: string, query: boolean?, entry: boolean?)
     if not res or not req then return end
     local input = request(req, query == true, entry)
     if not input then
-        return reject(res, errors.new({ kind = errors.INVALID, message = "invalid json", details = { code = "invalid_json" } }))
+        return reject(res, errors.new({ kind = errors.INVALID, message = "invalid json", details = { code = "invalid_json" } }) :: error)
     end
     local result, err = client.call(method, input)
     if err then return reject(res, err) end

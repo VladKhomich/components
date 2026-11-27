@@ -7,6 +7,7 @@ local time = require("time")
 local contract = require("contract")
 local registry = require("registry")
 local types = require("types")
+local time_types = require("time_types")
 local snapshot = require("snapshot")
 local windows = require("windows")
 local items = require("items")
@@ -70,7 +71,7 @@ function M.list(request: types.Request): (types.Listing?, error?)
     end)
 end
 
-local function add(group: types.Group, row: types.Row): error?
+local function add(group: time_types.Group, row: types.Row): error?
     local minutes, err = estimate.add(group.minutes, tonumber(row.minutes) :: integer)
     if err or not minutes then return err end
     local count, count_err = estimate.add(group.entry_count, tonumber(row.entry_count) :: integer)
@@ -83,12 +84,12 @@ local function overflow(): error
     return snapshot.limit("Time report exceeds its read budget. Select a narrower date range or one person.")
 end
 
-local function week_report(tx: storage.Transaction, ctx: types.Context, request: types.Request, range: windows.Window, only_person: string?): (types.Report?, error?)
+local function week_report(tx: storage.Transaction, ctx: types.Context, request: types.Request, range: windows.Window, only_person: string?): (time_types.Report?, error?)
     local matches = snapshot.matches(ctx, request, "report")
     local after, after_err = snapshot.open(request.cursor, matches)
     if after_err or not after then return nil, after_err end
-    local report: types.Report = { coverage = "complete", groups = {} }
-    local groups = report.groups :: { types.Group }
+    local report: time_types.Report = { coverage = "complete", groups = {} }
+    local groups = report.groups :: { time_types.Group }
     local first = (after.day :: string?) or range.from
     local person = (after.person :: string?) or only_person
     if not person then
@@ -120,7 +121,7 @@ local function week_report(tx: storage.Transaction, ctx: types.Context, request:
                 break
             end
             remaining = remaining - #rows
-            local group: types.Group = {
+            local group: time_types.Group = {
                 board_id = ctx.board.board_id, person = person, week = week, sprint = request.sprint, entry_count = 0, minutes = 0,
             }
             for _, row in ipairs(rows) do
@@ -173,7 +174,7 @@ local function sprint_context(request: types.Request): (Sprint?, error?)
 end
 
 local function compare(tx: storage.Transaction, ctx: types.Context, sprint: Sprint, attributed: { [string]: boolean },
-    group: types.Group): error?
+    group: time_types.Group): error?
     if sprint.as_of ~= ctx.board.applied_seq then
         return errors.new({ kind = errors.UNAVAILABLE, retryable = true, message = "Sprint membership changed during the report",
             details = { code = "planning_snapshot_changed" } })
@@ -211,7 +212,7 @@ local function compare(tx: storage.Transaction, ctx: types.Context, sprint: Spri
     return nil
 end
 
-function M.totals(request: types.Request): (types.Report?, error?)
+function M.totals(request: types.Request): (time_types.Report?, error?)
     if request.item and not (request.from or request.to or request.person or request.sprint or request.group_by) then
         return snapshot.run(request.board_id, function(tx: storage.Transaction, ctx: types.Context)
             return items.subtree(tx, ctx, request)
@@ -232,7 +233,7 @@ function M.totals(request: types.Request): (types.Report?, error?)
         sprint, err = sprint_context(request)
         if err then return nil, err end
     end
-    return snapshot.run(request.board_id, function(tx: storage.Transaction, ctx: types.Context): (types.Report?, error?)
+    return snapshot.run(request.board_id, function(tx: storage.Transaction, ctx: types.Context): (time_types.Report?, error?)
         local denied = admit_item(tx, ctx, request.item)
         if denied then return nil, denied end
         if request.sprint then
@@ -246,7 +247,7 @@ function M.totals(request: types.Request): (types.Report?, error?)
         local rows, err = reader.daily_window(tx, ctx, range, person, request.sprint, request.item, SCAN + 1)
         if err or not rows then return nil, err end
         if #rows > SCAN then return nil, overflow() end
-        local group: types.Group = { board_id = request.board_id, sprint = request.sprint, person = person, entry_count = 0, minutes = 0 }
+        local group: time_types.Group = { board_id = request.board_id, sprint = request.sprint, person = person, entry_count = 0, minutes = 0 }
         local attributed: { [string]: boolean } = {}
         for _, row in ipairs(rows) do
             if tonumber(row.visible) == 1 then

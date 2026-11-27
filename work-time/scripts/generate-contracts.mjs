@@ -105,14 +105,15 @@ for (const op of operations) {
   source: file://contracts.lua
   method: ${op.method}
   modules: [funcs, json]
-  imports:
+  ${handlers ? 'imports: *handler_imports' : `imports: &handler_imports
     estimate: ${namespace}.domain:estimate
     schemas: ${namespace}.domain:schemas
     items: ${namespace}.reads:items
     reports: ${namespace}.reads:reports
     snapshot: ${namespace}.reads:snapshot
     types: ${namespace}.reads:types
-    names: ${namespace}.reads:names
+    time_types: ${namespace}:types
+    names: ${namespace}.reads:names`}
   security:
     policies: [${handlerPolicies(op)}]
 `

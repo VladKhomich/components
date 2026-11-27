@@ -10,6 +10,7 @@ local rules = require("rules")
 local values = require("values")
 local work = require("work")
 local types = require("types")
+local time_types = require("time_types")
 local M = {}
 
 local SUBTREE_PAGE = 512
@@ -72,7 +73,7 @@ function M.summary(board_id: string, ids: { string }): ({ items: { types.Summary
     end)
 end
 
-function M.subtree(tx: storage.Transaction, ctx: types.Context, request: types.Request): (types.Report?, error?)
+function M.subtree(tx: storage.Transaction, ctx: types.Context, request: types.Request): (time_types.Report?, error?)
     local root_id = request.item :: string
     local items, err = M.visible(tx, ctx, { root_id })
     if err or not items then return nil, err end

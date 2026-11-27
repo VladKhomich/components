@@ -66,7 +66,7 @@ local function run(raw: unknown, operation: string): (types.Result?, error?)
     if not principal or principal.kind ~= "user" then
         return nil, problem(errors.PERMISSION_DENIED, "person_required", "Work Time requires an authenticated person")
     end
-    local person = principal.id
+    local person = principal.id :: string
     local selected, select_err = board.call("plugin_context", { board_id = request.board_id, plugin = PLUGIN })
     if select_err or not selected then return nil, select_err end
     local context = selected :: work.PluginContext
@@ -223,7 +223,7 @@ local function run(raw: unknown, operation: string): (types.Result?, error?)
         local existing, receipt_err = replay(attachment, key, digest)
         if receipt_err or existing then return existing, receipt_err end
     end
-    if append_err and append_err:kind() == errors.CONFLICT and append_err:details().reason == "version_mismatch" then
+    if append_err and append_err:kind() == errors.CONFLICT and (append_err:details() or {}).reason == "version_mismatch" then
         return nil, item_changed()
     end
     if append_err or not result then return nil, append_err end

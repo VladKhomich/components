@@ -6,7 +6,7 @@ local time = require("time")
 local KIND = "kickside.work.time:worklogs"
 
 type Request = { attachment: string, method: string, subject: string?, version: integer?, target: integer?,
-    external_id: string?, events: { unknown }? }
+    external_id: string?, events: { { type: string } }? }
 
 local function run(input: Request): (unknown, error?)
     local definition, err = contract.get("kickside.core:threads")
@@ -16,7 +16,7 @@ local function run(input: Request): (unknown, error?)
     local attachment = input.attachment
     if input.method == "find" then
         local found, find_err = threads:find({ thread_id = attachment, subject = input.subject })
-        if find_err then return nil, find_err end
+        if find_err then return nil, find_err :: error end
         if found then return found, nil end
         return nil, errors.new({ kind = errors.NOT_FOUND, message = "Time's attachment thread is unavailable",
             details = { code = "time_thread_unavailable" } })
@@ -26,12 +26,18 @@ local function run(input: Request): (unknown, error?)
         return threads:find_event_by_external({ thread_id = attachment, event_type = "kickside.work.time.events:worklog.created",
             external_source = "kickside.work.time", external_id = input.external_id })
     elseif input.method == "append" then
+        for _, event in ipairs(input.events or {}) do
+            if security.can("threads.output.publish", event.type) ~= true then
+                return nil, errors.new({ kind = errors.PERMISSION_DENIED, message = "Time cannot publish this event",
+                    details = { code = "time_event_denied" } })
+            end
+        end
         return threads:append_events({ thread_id = attachment, events = input.events,
             expect = input.subject and { subject = input.subject, version = input.version } or nil })
     elseif input.method == "catch_up" then
         local caught, catch_err = threads:catch_up_projection({ thread_id = attachment, kind = KIND, target_seq = input.target,
             deadline = time.now():add(5 * time.SECOND):format(time.RFC3339) })
-        if catch_err then return nil, catch_err end
+        if catch_err then return nil, catch_err :: error end
         if caught and caught.done then return true, nil end
         return nil, errors.new({ kind = errors.UNAVAILABLE, retryable = true, message = "Time's worklog projection is pending",
             details = { code = "time_projection_pending" } })

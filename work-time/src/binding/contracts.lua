@@ -4,6 +4,7 @@ local estimate = require("estimate")
 local json = require("json")
 local schemas = require("schemas")
 local types = require("types")
+local time_types = require("time_types")
 local items = require("items")
 local reports = require("reports")
 local snapshot = require("snapshot")
@@ -37,7 +38,7 @@ function M.list(input: unknown): (types.Listing?, error?)
     return result, nil
 end
 
-function M.totals(input: unknown): (types.Report?, error?)
+function M.totals(input: unknown): (time_types.Report?, error?)
     local err = M.validate("totals", input)
     if err then return nil, err end
     local result, failure = reports.totals(input :: types.Request)
