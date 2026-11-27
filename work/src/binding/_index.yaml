@@ -238,6 +238,7 @@ entries:
   method: write
   modules: [hash, security]
   imports:
+    board_repo: kickside.work.persist:board_repo
     values: kickside.work.domain:values
     identifiers: kickside.work.domain:identifiers
     identity: kickside.execution:execution_identity
@@ -245,7 +246,6 @@ entries:
     writable_sink: kickside.data:writable_sink
     workflow_sink: kickside.work.command:stages
     completion: kickside.work.service:stage_completion
-    store: kickside.work.persist:store
     database: kickside.work.persist:db
     principals: kickside.work.read:principals
     prepare: kickside.work.command:prepare_context

@@ -1,10 +1,11 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local board_repo = require("board_repo")
+local item_repo = require("item_repo")
 -- Subtree validation and set-based descendant path rewrites.
 local test = require("test")
 local fixture = require("fixture")
 local steps = require("steps")
 local rows = require("rows")
-local store = require("store")
 local database = require("database")
 local materializer = require("materializer")
 local domain = require("domain")
@@ -178,7 +179,7 @@ local function define()
             local child = steps.create(h, "task", nil, root)
             steps.create(h, "task", nil, child)
             local db = assert(database.open())
-            local board = assert(store.board(db, h.id))
+            local board = assert(board_repo.get(db, h.id))
             local first = board.applied_seq + 1
             local events: { domain.RawEvent } = {
                 { seq = first, type = "kickside.work.events:item.parented", body = { item = root, parent = target } },
@@ -197,7 +198,7 @@ local function define()
             local chain = a
             for _ = 1, 3 do chain = steps.create(h, "task", nil, chain) end
             local db = assert(database.open())
-            local board = assert(store.board(db, h.id))
+            local board = assert(board_repo.get(db, h.id))
             local first = board.applied_seq + 1
             local events: { domain.RawEvent } = {
                 { seq = first, type = "kickside.work.events:item.parented", body = { item = b, parent = chain } },
@@ -205,7 +206,7 @@ local function define()
             }
             local tx = assert(db:begin())
             assert(materializer.fold(tx, db:type(), 100, h.id, events, first + 1, 5000))
-            local loaded = assert(store.item(tx, h.id, a))
+            local loaded = assert(item_repo.get(tx, h.id, a))
             test.is_nil(loaded.parent_id)
             tx:rollback()
             db:release()

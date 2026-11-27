@@ -1,10 +1,12 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local board_repo = require("board_repo")
+local database = require("database")
+local storage = require("storage")
 local requests = require("requests")
 local catalog = require("catalog")
 local planner = require("planner")
 local packs = require("packs")
 local component = require("component")
-local board_meta = require("board_meta")
 local consts = require("consts")
 local types = require("types")
 local M = {}
@@ -38,7 +40,10 @@ function M.fleet(input: unknown): (types.PackFleet?, error?)
     for i = 1, math.min(#(boards or {}), limit) do
         ids[i] = boards[i].component_id
     end
-    local rows, rerr = board_meta.packs(ids, request.pack)
+    if #ids == 0 then return { boards = {} }, nil end
+    local rows, rerr = database.with_db(function(db: storage.Database): ({ storage.PackRow }?, error?)
+        return board_repo.packs(db, ids, request.pack)
+    end)
     if rerr or not rows then return nil, rerr end
     local result: { types.FleetRow } = {}
     local revisions: { [string]: types.PackRevision | false } = {}

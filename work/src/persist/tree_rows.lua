@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local item_repo = require("item_repo")
 -- Hierarchy paths and relation populations under a command snapshot.
 local sql = require("sql")
-local store = require("store")
 local codec = require("codec")
 local tables = require("tables")
 local domain = require("domain")
@@ -92,7 +92,7 @@ function M.descendants(db: sql.DB | sql.Transaction, board_id: string, moves: { 
         local decoded_1 = decoded_1 :: string
         ids[#ids + 1] = decoded_1
     end
-    return store.items(db, board_id, ids, per)
+    return item_repo.many(db, board_id, ids, per)
 end
 
 function M.link(db: sql.DB | sql.Transaction, board_id: string, from: string, type_id: string, to_board: string, to_id: string): ({ domain.Row }?, error?)
@@ -117,13 +117,11 @@ function M.outgoing_count(db: sql.DB | sql.Transaction, board_id: string, item_i
     return db:query("SELECT COUNT(*) AS n FROM kickside_work_link WHERE board_id = $1 AND from_id = $2 AND type = $3", { board_id, item_id, type_id })
 end
 
-function M.children(db: sql.DB | sql.Transaction, board_id: string, parent_id: string): (integer?, error?)
-    return store.count(db, "SELECT COUNT(*) AS n FROM kickside_work_item WHERE board_id = $1 AND parent_id = $2", { board_id, parent_id })
-end
-
 function M.incident(db: sql.DB | sql.Transaction, board_id: string, type_id: string, holder: string): (integer?, error?)
-    return store.count(db, [[SELECT COUNT(*) AS n FROM kickside_work_link WHERE board_id = $1 AND type = $2
+    local rows, err = db:query([[SELECT COUNT(*) AS n FROM kickside_work_link WHERE board_id = $1 AND type = $2
         AND (from_id = $3 OR (to_board_id = $1 AND to_id = $3))]], { board_id, type_id, holder })
+    if err then return nil, err end
+    return codec.need_int(rows and rows[1] or {}, "n")
 end
 
 return M

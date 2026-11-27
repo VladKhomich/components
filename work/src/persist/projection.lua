@@ -1,10 +1,10 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local board_repo = require("board_repo")
 local storage = require("storage")
 -- Board projection worker: folds each prefetched batch in one transaction.
 -- Batches can be delivered again before the cursor advances; the fold skips events
 -- at or below board.applied_seq, which commits with the folded rows.
 local jobs = require("jobs")
-local store = require("store")
 local database = require("database")
 local materializer = require("materializer")
 local types = require("types")
@@ -31,7 +31,7 @@ function M.run(raw: unknown): (storage.ProjectionOutput?, error?)
     if settings_err or not settings then return nil, settings_err end
     local db, err = database.open()
     if not db then return nil, err end
-    local previous, previous_err = store.board(db, board_id)
+    local previous, previous_err = board_repo.get(db, board_id)
     if previous_err then db:release(); return nil, previous_err end
     local compiled = previous and previous.compiled
     for _, event in ipairs(input.events or {}) do

@@ -852,7 +852,6 @@ entries:
     - kickside.work.jobs:types
     - kickside.work.migrations:01_work
     - kickside.work.command:threads
-    - kickside.work.persist:board_meta
     - kickside.work.persist:bulk
     - kickside.work.persist:config
     - kickside.work.persist:fold_batch
@@ -917,7 +916,6 @@ entries:
     - kickside.work.events:stage_reported_port
     - kickside.work.events:timer_fired_port
     - kickside.work.read:access
-    - kickside.work.read:awaiting
     - kickside.work.read:budget
     - kickside.work.read:consumer_board
     - kickside.work.read:consumer_extensions

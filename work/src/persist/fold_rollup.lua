@@ -1,4 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local item_repo = require("item_repo")
+local schema_repo = require("schema_repo")
 local storage_types = require("storage_types")
 local values = require("values")
 local seams = require("seams")
@@ -7,7 +9,6 @@ local formula = require("formula")
 local sql = require("sql")
 local types = require("types")
 local consts = require("consts")
-local store = require("store")
 local codec = require("codec")
 local fold_batch = require("fold_batch")
 local rollup = require("rollup")
@@ -35,7 +36,7 @@ end
 
 local function checks(tx: sql.DB | sql.Transaction, board: types.Board, item: types.Item): ({ string }?, error?)
     if item.life == "purged" then return {}, nil end
-    local definition, err = store.process(tx, board, item)
+    local definition, err = schema_repo.process(tx, board, item)
     if err or not definition then return nil, err end
     local state = process.state_of(definition, item.state)
     local ids: { string } = {}
@@ -60,7 +61,7 @@ end
 
 function M.mark(tx: sql.DB | sql.Transaction, board: types.Board, batch: storage_types.FoldBatch, id: string?, seq: integer): error?
     if not id then return nil end
-    local item, err = store.load(tx, board.board_id, batch.cache, id)
+    local item, err = item_repo.load(tx, board.board_id, batch.cache, id)
     if err then return err end
     local invariants: { string } = {}
     if item and item.life ~= "purged" then
@@ -79,7 +80,7 @@ end
 function M.observe(tx: sql.Transaction, board: types.Board, batch: storage_types.FoldBatch, event: storage_types.FoldEvent): error?
     local id = event.body.item
     if not id then return nil end
-    local item, err = store.load(tx, board.board_id, batch.cache, id)
+    local item, err = item_repo.load(tx, board.board_id, batch.cache, id)
     if err or not item then return err end
     if not M.active(board) then
         local ids, ierr = checks(tx, board, item)
@@ -130,7 +131,7 @@ local function sources(tx: sql.Transaction, board: types.Board, item: types.Item
         local decoded_3 = decoded_3 :: string
         ids[#ids + 1] = decoded_3
     end
-    return store.items(tx, board.board_id, ids, per)
+    return item_repo.many(tx, board.board_id, ids, per)
 end
 
 function M.finish(tx: sql.Transaction, board: types.Board, batch: storage_types.FoldBatch, dialect: string): error?
@@ -141,7 +142,7 @@ function M.finish(tx: sql.Transaction, board: types.Board, batch: storage_types.
         if eerr or not expanded then return eerr end
         local ids: { string } = {}
         for id in pairs(expanded) do ids[#ids + 1] = id end
-        local items, ierr = store.items(tx, board.board_id, ids, batch.per)
+        local items, ierr = item_repo.many(tx, board.board_id, ids, batch.per)
         if ierr then return ierr end
         for _, item in ipairs(items or {}) do
             batch.cache[item.item_id] = item

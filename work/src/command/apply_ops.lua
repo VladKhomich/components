@@ -1,4 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local board_repo = require("board_repo")
+local item_repo = require("item_repo")
 local plan_rules = require("plan_rules")
 local identifiers = require("identifiers")
 -- The item command path. Item commands validate against the projection and append with one expectation per
@@ -7,7 +9,6 @@ local identifiers = require("identifiers")
 local consts = require("consts")
 local uuid = require("uuid")
 local clock = require("clock")
-local store = require("store")
 local database = require("database")
 local read_threads = require("read_threads")
 local threads = require("threads")
@@ -52,9 +53,9 @@ local function fill_keys(board_id: string, outcomes: { domain.Outcome }, replaye
     if #ids == 0 then return nil end
     local db, err = database.open()
     if not db then return err end
-    local board, berr = store.board(db, board_id)
+    local board, berr = board_repo.get(db, board_id)
     local rows, rerr
-    if board then rows, rerr = store.items(db, board_id, ids, settings.storage_batch) end
+    if board then rows, rerr = item_repo.many(db, board_id, ids, settings.storage_batch) end
     db:release()
     if board and not berr and not rerr then berr = principals.resolve(board) end
     if berr or not board then return berr end

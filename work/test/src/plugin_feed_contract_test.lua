@@ -38,7 +38,7 @@ function M.project(input: WorkerInput): { [string]: unknown }
         actor = assert(security.actor()):id(),
         mode = input.worker_input_mode,
         received_events = input.events ~= nil,
-        work_store_access = security.can("registry.get", "kickside.work.persist:store"),
+        work_store_access = security.can("registry.get", "kickside.work.persist:board_repo"),
     }
     if input.worker_input_mode == "cursor_only" then
         local request = { board_id = input.thread_id, plugin = config.plugin, attachment_id = config.attachment_id,

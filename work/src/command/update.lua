@@ -1,8 +1,8 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local board_repo = require("board_repo")
 local funcs = require("funcs")
 local logger = require("logger")
 local database = require("database")
-local board_meta = require("board_meta")
 local failure = require("failure")
 local writer = require("writer")
 local locate = require("locate")
@@ -34,7 +34,7 @@ function M.update(request: domain.UpdateRequest): (domain.UpdateResult?, error?)
     if herr or not head then return nil, herr end
     local db, derr = database.open()
     if derr or not db then return nil, derr end
-    local previous, perr = board_meta.get(db, request.board_id)
+    local previous, perr = board_repo.get_meta(db, request.board_id)
     db:release()
     if perr then return nil, perr end
     if not previous then previous, perr = locate.metadata(request.board_id, writer.admin_access()) end

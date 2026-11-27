@@ -63,6 +63,7 @@ entries:
   method: list
   modules: [uuid, hash]
   imports: &template_imports
+    item_repo: kickside.work.persist:item_repo
     component: kickside.component:component
     types: kickside.work.templates:types
     domain: kickside.work:types
@@ -73,7 +74,6 @@ entries:
     requests: kickside.work.service:requests
     catalog: kickside.work.templates:catalog
     presets: kickside.work.templates:presets
-    store: kickside.work.persist:store
     database: kickside.work.persist:db
     policy: kickside.work.domain:policy
     apply: kickside.work.command:apply_ops

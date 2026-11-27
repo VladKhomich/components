@@ -10,12 +10,13 @@ local command_types = require("command_types")
 
 local database = require("database")
 local codec = require("codec")
-local tables = require("tables")
 local access_rows = require("access_rows")
 local principals = require("principals")
 local reads = require("reads")
 local job_rows = require("job_rows")
-local sql = require("sql")
+local storage = require("storage")
+local board_repo = require("board_repo")
+local item_index = require("item_index")
 local trim = require("text").trim
 local M = {}
 
@@ -23,46 +24,27 @@ local M = {}
 function M.counts(out: { domain.BoardSummary }): error?
     if #out == 0 then return nil end
     local ids: { unknown } = {}
-    local marks: { string } = {}
-    for i, board in ipairs(out) do ids[i] = board.board_id; marks[i] = "$" .. i end
+    for i, board in ipairs(out) do ids[i] = board.board_id end
     local db, err = database.open()
     if not db then return err end
     local dialect = db:type()
-    local rows, rerr = db:query("SELECT * FROM kickside_work_board WHERE board_id IN (" .. table.concat(marks, ",") .. ")", ids)
+    local boards, read_err = board_repo.many(db, ids)
     db:release()
-    if rerr then return rerr end
-    local boards: { [string]: domain.Board } = {}
-    local statements: { string } = {}
-    local args: { unknown } = {}
-    local summaries: { [string]: domain.BoardSummary } = {}
-    for _, summary in ipairs(out) do summaries[summary.board_id] = summary end
+    if read_err or not boards then return read_err end
+    local filters: { { board_id: string, condition: domain.Condition } } = {}
+    local digests: { [string]: string } = {}
     local context: reads.ReadContext = { admitted = {}, holders = {} }
-    for _, row in ipairs(rows or {}) do
-        local board, berr = codec.board(row)
-        if berr or not board then return berr end
+    for _, board in ipairs(boards) do
         local perr = principals.resolve(board, context)
         if perr then return perr end
-        boards[board.board_id] = board
         local condition, cerr = access_rows.condition(board, dialect)
         if cerr or not condition then return cerr end
-        statements[#statements + 1] = [[SELECT ? AS board_id,
-            (SELECT digest FROM kickside_work_board WHERE board_id = ?) AS digest,
-            COUNT(CASE WHEN i.life = 'live' THEN 1 END) AS item_count,
-            COUNT(CASE WHEN i.life = 'live' AND i.category NOT IN ('completed','canceled') THEN 1 END) AS open_count,
-            COUNT(CASE WHEN i.life = 'live' AND i.category = 'completed' THEN 1 END) AS completed_count,
-            COUNT(CASE WHEN i.life = 'trashed' THEN 1 END) AS trashed_count
-            FROM ]] .. tables.names(board.board_id).item .. [[ i JOIN kickside_work_item r ON r.board_id = ? AND r.item_id = i.item_id
-            WHERE (]] .. condition.sql .. ")"
-        args[#args + 1] = board.board_id
-        args[#args + 1] = board.board_id
-        args[#args + 1] = board.board_id
-        for _, value in ipairs(condition.args) do args[#args + 1] = value end
+        filters[#filters + 1] = { board_id = board.board_id, condition = condition }
+        digests[board.board_id] = board.digest
     end
-    if #statements == 0 then return nil end
-    local n = 0
-    local statement = table.concat(statements, " UNION ALL "):gsub("%?", function(): string n = n + 1; return "$" .. n end)
-    local counted, cerr = database.with_snapshot(nil, function(tx: sql.Transaction): ({ domain.Row }?, error?)
-        for _, board in pairs(boards) do
+    if #filters == 0 then return nil end
+    local counted, cerr = database.with_snapshot(nil, function(tx: storage.Transaction): ({ domain.Row }?, error?)
+        for _, board in ipairs(boards) do
             local used: { [string]: boolean } = {}
             if board.compiled.visibility then used[board.compiled.visibility.field] = true end
             local rebuilding, rebuild_err = job_rows.rebuilding(tx, board, used)
@@ -70,13 +52,15 @@ function M.counts(out: { domain.BoardSummary }): error?
             if rebuilding then return nil, errors.new({ kind = errors.UNAVAILABLE, retryable = true,
                 message = "discovery counts await visibility indexes", details = { code = "projection_pending" } }) end
         end
-        return tx:query(statement, args)
+        return item_index.board_counts(tx, filters)
     end)
     if cerr then return cerr end
+    local summaries: { [string]: domain.BoardSummary } = {}
+    for _, summary in ipairs(out) do summaries[summary.board_id] = summary end
     for _, row in ipairs(counted or {}) do
         local id, ierr = codec.need(row, "board_id")
         if ierr or not id then return ierr end
-        if row.digest ~= boards[id].digest then
+        if row.digest ~= digests[id] then
             return errors.new({ kind = errors.UNAVAILABLE, retryable = false, message = "board access rules changed during discovery", details = { code = "access_projection_changed" } })
         end
         for _, key in ipairs({ "item_count", "open_count", "completed_count", "trashed_count" }) do

@@ -1,4 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local board_repo = require("board_repo")
+local item_repo = require("item_repo")
 -- Rank through apply, ordered children and the projection transaction.
 local test = require("test")
 local time = require("time")
@@ -7,7 +9,6 @@ local fixture = require("fixture")
 local scoped = require("scoped")
 local steps = require("steps")
 local rows = require("rows")
-local store = require("store")
 local database = require("database")
 local materializer = require("materializer")
 local domain = require("domain")
@@ -96,7 +97,7 @@ local function define()
             local h = fixture.board()
             local a, b = steps.create(h, "task"), steps.create(h, "task")
             local db = assert(database.open())
-            local board = assert(store.board(db, h.id))
+            local board = assert(board_repo.get(db, h.id))
             local tx = assert(db:begin())
             local bound = string.rep("z", 65)
             assert(tx:execute("UPDATE kickside_work_item SET rank = $1 WHERE board_id = $2 AND item_id = $3", { bound, h.id, b }))
@@ -104,7 +105,7 @@ local function define()
             local folded = assert(materializer.fold(tx, db:type(), 100, h.id, {
                 { seq = seq, type = "kickside.work.events:item.ranked", body = { item = a, after = b } },
             }, seq, 5000))
-            local key = assert(store.item(tx, h.id, a)).rank :: string
+            local key = assert(item_repo.get(tx, h.id, a)).rank :: string
             tx:rollback()
             db:release()
             test.is_true(key > bound)
@@ -182,7 +183,7 @@ local function define()
             local h = fixture.board()
             local a, b, c = steps.create(h, "task"), steps.create(h, "task"), steps.create(h, "task")
             local db = assert(database.open())
-            local board = assert(store.board(db, h.id))
+            local board = assert(board_repo.get(db, h.id))
             local first = board.applied_seq + 1
             local events: { domain.RawEvent } = {
                 { seq = first, type = "kickside.work.events:item.deleted", body = { item = b, at = "2026-11-04T00:00:00Z" } },
@@ -193,7 +194,7 @@ local function define()
             for i = 1, 2 do
                 local tx = assert(db:begin())
                 assert(materializer.fold(tx, db:type(), 100, h.id, events, first + 2, 5000))
-                keys[i] = assert(store.item(tx, h.id, a)).rank :: string
+                keys[i] = assert(item_repo.get(tx, h.id, a)).rank :: string
                 tx:rollback()
             end
             db:release()
@@ -237,7 +238,7 @@ local function define()
             local h = fixture.board()
             local a, b = steps.create(h, "task"), steps.create(h, "task")
             local db = assert(database.open())
-            local board = assert(store.board(db, h.id))
+            local board = assert(board_repo.get(db, h.id))
             local events: { domain.RawEvent } = {}
             for i = 1, 1000 do
                 events[i] = { seq = board.applied_seq + i, type = "kickside.work.events:item.ranked",

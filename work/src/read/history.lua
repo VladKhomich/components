@@ -1,4 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local item_repo = require("item_repo")
+local interval_repo = require("interval_repo")
 local storage_types = require("storage_types")
 local access = require("access")
 local access_rows = require("access_rows")
@@ -11,7 +13,6 @@ local item_view = require("item_view")
 local peers = require("peers")
 local read_rows = require("read_rows")
 local rules = require("rules")
-local store = require("store")
 local codec = require("codec")
 local types = require("types")
 
@@ -79,7 +80,7 @@ local function list_history(request: domain.HistoryRequest, context: types.ReadC
             local held: domain.Item? = nil
             if item_id then
                 local herr: error?
-                held, herr = store.item(tx, board.board_id, item_id)
+                held, herr = item_repo.get(tx, board.board_id, item_id)
                 if herr then return nil, herr end
                 visible = held ~= nil
                 if held then
@@ -99,7 +100,7 @@ local function list_history(request: domain.HistoryRequest, context: types.ReadC
                     if type(target) == "table" then
                         local ref = target :: { board: string?, item: string? }
                         if ref.board == board.board_id and ref.item then
-                            local peer, perr = store.item(tx, board.board_id, ref.item)
+                            local peer, perr = item_repo.get(tx, board.board_id, ref.item)
                             if perr then return nil, perr end
                             if not peer or not rules.visible(board, peer.document) then after = nil end
                         end
@@ -108,7 +109,7 @@ local function list_history(request: domain.HistoryRequest, context: types.ReadC
                     for _, side in ipairs({ "before", "after" }) do
                         local raw = side == "before" and before or after
                         if type(raw) == "string" then
-                            local parent, perr = store.item(tx, board.board_id, raw)
+                            local parent, perr = item_repo.get(tx, board.board_id, raw)
                             if perr then return nil, perr end
                             if not parent or not rules.visible(board, parent.document) then
                                 if side == "before" then before = nil else after = nil end
@@ -118,12 +119,12 @@ local function list_history(request: domain.HistoryRequest, context: types.ReadC
                 elseif (kind == "created" or kind == "parent_refused") and type(after) == "table" then
                     local meta = after :: domain.JsonObject
                     if kind == "parent_refused" and type(before) == "string" then
-                        local parent, perr = store.item(tx, board.board_id, before)
+                        local parent, perr = item_repo.get(tx, board.board_id, before)
                         if perr then return nil, perr end
                         if not parent or not rules.visible(board, parent.document) then before = nil end
                     end
                     if type(meta.parent) == "string" then
-                        local parent, perr = store.item(tx, board.board_id, meta.parent)
+                        local parent, perr = item_repo.get(tx, board.board_id, meta.parent)
                         if perr then return nil, perr end
                         if not parent or not rules.visible(board, parent.document) then meta.parent = nil end
                     end
@@ -167,7 +168,7 @@ local function list_history(request: domain.HistoryRequest, context: types.ReadC
         if request.item and not request.before and has(request.include, "intervals") then
             local item, err = item_view.find(tx, board, request.item)
             if err or not item then return nil, err end
-            local held, ierr = store.intervals(tx, board.board_id, item.item_id, nil, consts.LIMITS.page)
+            local held, ierr = interval_repo.list(tx, board.board_id, item.item_id, nil, consts.LIMITS.page)
             if ierr or not held then return nil, ierr end
             local views, verr = interval_views.render(board, held, item.document)
             if verr or not views then return nil, verr end

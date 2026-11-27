@@ -11,11 +11,12 @@ entries:
   source: file://../rollup_test.lua
   method: run
   imports:
+    schema_repo: kickside.work.persist:schema_repo
+    board_repo: kickside.work.persist:board_repo
     rollup_fixture: app:rollup_fixture
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps
-    store: kickside.work.persist:store
     database: kickside.work.persist:db
 - name: rollup_schema_test
   kind: function.lua
@@ -28,11 +29,12 @@ entries:
   modules:
   - json
   imports:
+    schema_repo: kickside.work.persist:schema_repo
+    board_repo: kickside.work.persist:board_repo
     test: wippy.test:test
     fixture: app:fixture
     rollup_fixture: app:rollup_fixture
     steps: app:steps
-    store: kickside.work.persist:store
     database: kickside.work.persist:db
     scoped: app:scoped
 - name: rollup_fold_test
@@ -46,10 +48,12 @@ entries:
   modules:
   - time
   imports:
+    schema_repo: kickside.work.persist:schema_repo
+    item_repo: kickside.work.persist:item_repo
+    board_repo: kickside.work.persist:board_repo
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps
-    store: kickside.work.persist:store
     database: kickside.work.persist:db
     codec: kickside.work.persist:codec
     materializer: kickside.work.persist:materializer
@@ -190,8 +194,8 @@ entries:
   - json
   - uuid
   imports:
+    item_repo: kickside.work.persist:item_repo
     test: wippy.test:test
-    store: kickside.work.persist:store
     codec: kickside.work.persist:codec
     clock: kickside.work.domain:clock
     bulk: kickside.work.persist:bulk
@@ -312,13 +316,14 @@ entries:
   method: run
   modules: [uuid, funcs]
   imports:
+    item_repo: kickside.work.persist:item_repo
+    board_repo: kickside.work.persist:board_repo
     operations: app:operation_steps
     clock: kickside.work.domain:clock
     race: app:retention_append
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps
-    store: kickside.work.persist:store
     database: kickside.work.persist:db
     lifecycle: kickside.work.persist:lifecycle
     rows: kickside.work.retention:rows
@@ -348,13 +353,13 @@ entries:
   method: run
   modules: [process, channel, time]
   imports:
+    item_repo: kickside.work.persist:item_repo
     append_probe: app:retention_append
     runner: kickside.core.retention.service:runner
     clock: kickside.work.domain:clock
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps
-    store: kickside.work.persist:store
     database: kickside.work.persist:db
     codec: kickside.work.persist:codec
 - name: retention_clock

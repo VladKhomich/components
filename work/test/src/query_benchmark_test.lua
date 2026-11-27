@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local board_repo = require("board_repo")
 -- Postgres exercises query pages and indexed folds over a 100000-item board.
 local storage_types = require("storage_types")
 local test = require("test")
@@ -6,7 +7,6 @@ local time = require("time")
 local uuid = require("uuid")
 local fixture = require("fixture")
 local scoped = require("scoped")
-local store = require("store")
 local database = require("database")
 local materializer = require("materializer")
 local domain = require("domain")
@@ -27,7 +27,7 @@ local function define()
             for i, code in ipairs(codes) do d.fields[i] = { code = code, form = "int", index = "number" } end
             d.item_types = { { id = "task", process = "delivery", fields = codes } }
             local h = scoped.board(session, d)
-            local board = assert(store.board(db, h.id))
+            local board = assert(board_repo.get(db, h.id))
             local seq = board.applied_seq
             local ids: { string } = {}
             local start = time.now():unix_nano()

@@ -1,9 +1,11 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local item_repo = require("item_repo")
+local schema_repo = require("schema_repo")
+local item_index = require("item_index")
 local plan_rules = require("plan_rules")
 local limits = require("limits")
 local consts = require("consts")
 local rollup_rows = require("rollup_rows")
-local store = require("store")
 local types = require("types")
 local domain = require("domain")
 local flow = require("flow")
@@ -88,7 +90,7 @@ local function plan_op(ctx: types.PrepareContext, op: domain.Op): domain.OpPlan
     if plan.status == "applied" and plan.item and (op.op == "parent" or op.op == "link" or op.op == "unlink" or op.op == "restore" or op.op == "rank") then
         local item = ctx.items[plan.item]
         if item and item.life == "live" then
-            local definition, perr, model = store.process(ctx.db, ctx.board, item)
+            local definition, perr, model = schema_repo.process(ctx.db, ctx.board, item)
             if perr or not definition or not model then return plan_rules.failed(perr :: error) end
             local settled, ferr, err = flow.settle(ctx.board, item, definition, model, when.run(ctx, model))
             if err then return plan_rules.failed(err) end
@@ -129,7 +131,7 @@ local function wip(ctx: types.PrepareContext, before: types.PrepareContext, plan
     for state, rule in pairs(policies or {}) do
         local delta, previous = 0, 0
         for id, item in pairs(ctx.items) do
-            local old, err = store.item(ctx.db, ctx.board.board_id, id)
+            local old, err = item_repo.get(ctx.db, ctx.board.board_id, id)
             if err then return plan_rules.failed(err) end
             local held = old and old.life == "live" and process.holds_state(old, state) and 1 or 0
             delta = delta + (item.life == "live" and process.holds_state(item, state) and 1 or 0) - held
@@ -137,7 +139,7 @@ local function wip(ctx: types.PrepareContext, before: types.PrepareContext, plan
             previous = previous + (prior and prior.life == "live" and process.holds_state(prior, state) and 1 or 0) - held
         end
         if delta > previous then
-            local exceeds, err = store.exceeds_wip(ctx.db, ctx.board.board_id, state, rule.limit, delta)
+            local exceeds, err = item_index.exceeds_wip(ctx.db, ctx.board.board_id, state, rule.limit, delta)
             if err then return plan_rules.failed(err) end
             if rule.hard then plan.head = ctx.board.applied_seq end
             if exceeds then

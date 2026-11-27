@@ -238,13 +238,14 @@ entries:
   method: run
   modules: [json, uuid, time]
   imports:
+    schema_repo: kickside.work.persist:schema_repo
+    board_repo: kickside.work.persist:board_repo
     test: wippy.test:test
     scoped: app:scoped
     fixture: app:fixture
     steps: app:steps
     provider: app:plugin_provider
     reindex: app:reindex_threads
-    store: kickside.work.persist:store
     database: kickside.work.persist:db
     tables: kickside.work.domain:layout
     materializer: kickside.work.persist:materializer

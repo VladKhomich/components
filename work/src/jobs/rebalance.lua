@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local item_repo = require("item_repo")
 -- The rebalance slot resolves the board identity live and appends bounded range events.
 local storage_types = require("storage_types")
 local security = require("security")
@@ -38,8 +39,8 @@ function M.batch(request: types.RebalanceRequest): (types.RebalanceResult?, erro
     local db, derr = database.open()
     if not db then return nil, derr end
     local rows, rerr = job_rows.demand(db, board_id, "rebalance")
-    local total, terr = job_rows.population(db, board_id)
-    local long, lerr = job_rows.long_ranks(db, board_id, consts.LIMITS.rank_length)
+    local total, terr = item_repo.count(db, board_id)
+    local long, lerr = item_repo.count_long_ranks(db, board_id, consts.LIMITS.rank_length)
     db:release()
     if rerr or terr or lerr or not total or not long then return nil, rerr or terr or lerr end
     if not rows or not rows[1] then return nil, errors.new({ details = { code = "resource_not_found" },  kind = errors.NOT_FOUND, message = "rebalance demand is missing" }) end

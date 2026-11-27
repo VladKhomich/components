@@ -1,0 +1,54 @@
+-- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local domain = require("domain")
+local codec = require("codec")
+local storage_types = require("storage_types")
+
+local M = {}
+
+local function decode_comments(rows: { domain.Row }): ({ domain.CommentRow }?, error?)
+    local out: { domain.CommentRow } = {}
+    for _, row in ipairs(rows) do
+        local comment, err = codec.comment(row)
+        if err or not comment then return nil, err end
+        out[#out + 1] = comment
+    end
+    return out, nil
+end
+
+function M.get(db: storage_types.Executor, board_id: string, comment_id: string): (domain.CommentRow?, error?)
+    local rows, err = db:query("SELECT * FROM kickside_work_comment WHERE board_id = $1 AND comment_id = $2", { board_id, comment_id })
+    if err then return nil, errors.wrap(err, "comment read failed") end
+    local row = rows and rows[1]
+    if not row then return nil, nil end
+    return codec.comment(row)
+end
+
+-- comments lists an item's live comments, oldest first.
+function M.list(db: storage_types.Executor, board_id: string, item_id: string, limit: integer, after: storage_types.CommentPosition?): ({ domain.CommentRow }?, error?)
+    local params: storage_types.SqlParams = { board_id, item_id }
+    local seek = ""
+    if after then
+        params[3], params[4] = after.created_at, after.comment_id
+        seek = " AND (created_at, comment_id) > ($3, $4)"
+    end
+    params[#params + 1] = limit
+    local rows, err = db:query("SELECT * FROM kickside_work_comment WHERE board_id = $1 AND item_id = $2 AND deleted = 0"
+        .. seek .. " ORDER BY created_at, comment_id LIMIT $" .. #params, params)
+    if err then return nil, errors.wrap(err, "comment read failed") end
+    return decode_comments(rows or {})
+end
+
+function M.page(db: storage_types.Executor, board_id: string, item_id: string, after: string, limit: integer): ({ domain.CommentRow }?, error?)
+    local rows, err = db:query([[SELECT * FROM kickside_work_comment WHERE board_id=$1 AND item_id=$2
+        AND deleted=0 AND comment_id > $3 ORDER BY comment_id LIMIT $4]], { board_id,item_id,after,limit })
+    if err then return nil, err end
+    return decode_comments(rows or {})
+end
+
+function M.count_live(db: storage_types.Executor, board_id: string, item_id: string): (integer?, error?)
+    local rows, err = db:query("SELECT COUNT(*) AS n FROM kickside_work_comment WHERE board_id=$1 AND item_id=$2 AND deleted=0", { board_id, item_id })
+    if err then return nil, err end
+    return codec.need_int(rows and rows[1] or {}, "n")
+end
+
+return M

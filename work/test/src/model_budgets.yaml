@@ -8,10 +8,10 @@ entries:
   source: file://model_budgets_test.lua
   method: run
   imports:
+    board_repo: kickside.work.persist:board_repo
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps
-    store: kickside.work.persist:store
     database: kickside.work.persist:db
     limits: kickside.work.settings:limits
 - name: read_budget_probe

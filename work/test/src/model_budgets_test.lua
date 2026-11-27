@@ -1,8 +1,8 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local board_repo = require("board_repo")
 local test = require("test")
 local fixture = require("fixture")
 local steps = require("steps")
-local store = require("store")
 local database = require("database")
 local limits = require("limits")
 
@@ -24,8 +24,8 @@ local function define()
             assert(db:execute([[INSERT INTO kickside_work_link (board_id,from_id,type,to_board_id,to_id,seq,at)
                 SELECT $1,item_id,'blocks',board_id,$2,updated_seq,updated_at FROM kickside_work_item
                 WHERE board_id = $1 AND item_id LIKE 'fanout-%']], { h.id, source }))
-            test.eq(assert(store.count(db, "SELECT COUNT(*) AS n FROM kickside_work_link WHERE board_id = $1", { h.id })), 5000)
-            local board = assert(store.board(db, h.id))
+            test.eq(assert(fixture.count(db, "SELECT COUNT(*) AS n FROM kickside_work_link WHERE board_id = $1", { h.id })), 5000)
+            local board = assert(board_repo.get(db, h.id))
             local before = board.applied_seq
             db:release()
             local result = steps.one(h, { op = "set", item = source, values = { estimate = 2 } })

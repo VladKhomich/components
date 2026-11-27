@@ -1,9 +1,9 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local item_repo = require("item_repo")
 local rebuild_rules = require("rebuild_rules")
 local storage = require("storage")
 -- Job demand, population scans and progress updates.
 local sql = require("sql")
-local store = require("store")
 local database = require("database")
 local codec = require("codec")
 local domain = require("domain")
@@ -53,7 +53,7 @@ function M.stale(db: storage.Executor, board: domain.Board, p: domain.Process, l
         local decoded_1 = decoded_1 :: string
         ids[#ids + 1] = decoded_1
     end
-    return store.items(db, board.board_id, ids, per)
+    return item_repo.many(db, board.board_id, ids, per)
 end
 
 function M.pending(db: storage.Executor, board_id: string, recompute: boolean?): ({ domain.Row }?, error?)
@@ -66,19 +66,6 @@ function M.demand(db: storage.Executor, board_id: string, kind: string): ({ doma
 end
 
 -- Board-wide rank facts address the retained row order.
-function M.population(db: storage.Executor, board_id: string): (integer?, error?)
-    return store.count(db, "SELECT COUNT(*) AS n FROM kickside_work_item WHERE board_id = $1", { board_id })
-end
-
-function M.long_ranks(db: storage.Executor, board_id: string, limit: integer): (integer?, error?)
-    return store.count(db, "SELECT COUNT(*) AS n FROM kickside_work_item WHERE board_id = $1 AND life <> 'purged' AND length(rank) > $2", { board_id, limit })
-end
-
-function M.range(db: storage.Executor, board_id: string, after: string, limit: integer): ({ domain.Row }?, error?)
-    return db:query([[SELECT item_id FROM kickside_work_item WHERE board_id = $1 AND item_id > $2 AND life <> 'purged'
-        ORDER BY item_id LIMIT $3]], { board_id, after, limit })
-end
-
 function M.finish_rebuild(db: storage.Executor, board_id: string, job_id: string, kind: string, key: unknown): (boolean, error?)
     local rows, err = db:query("UPDATE kickside_work_job SET status = 'done', error = NULL, failed_at = NULL WHERE board_id = $1 AND job_id = $2 AND job_type = $3 AND key = $4 AND status <> 'done' RETURNING job_id", { board_id, job_id, kind, key })
     if err then return false, err end
@@ -136,6 +123,18 @@ function M.rebuilding(tx: storage.Executor, board: domain.Board, used: { [string
         end
     end
     return false, nil
+end
+
+-- parked_migration answers the job id and error of the board's migration job that failed and waits to be woken.
+function M.parked_migration(db: storage.Executor, board_id: string): ({ job_id: string, error: string }?, error?)
+    local rows, err = db:query("SELECT job_id, error FROM kickside_work_job WHERE board_id = $1 AND job_type = 'migration' AND status = 'failed' ORDER BY job_id LIMIT 1", { board_id })
+    if err then return nil, errors.wrap(err, "migration job read failed") end
+    local row: types.Row? = rows and rows[1]
+    if not row then return nil, nil end
+    local job_id, decode_err = codec.need(row, "job_id")
+    if decode_err or job_id == nil then return nil, decode_err end
+
+    return { job_id = job_id, error = codec.text(row.error) or "" }, nil
 end
 
 return M

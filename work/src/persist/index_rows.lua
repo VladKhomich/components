@@ -1,9 +1,10 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local board_repo = require("board_repo")
+local item_repo = require("item_repo")
 local sql = require("sql")
 local generated = require("generated")
 local bulk = require("bulk")
 local tables = require("tables")
-local store = require("store")
 local codec = require("codec")
 local types = require("types")
 local json = require("json")
@@ -19,7 +20,7 @@ local M = {}
 -- Generated rows follow every item row changed by a fold, including subtree writes.
 
 local function write_batch(tx: sql.Transaction, board: types.Board, ids: { string }, per: integer): error?
-    local items, err = store.items(tx, board.board_id, ids, per)
+    local items, err = item_repo.many(tx, board.board_id, ids, per)
     if err or not items then return err end
     local l = tables.layout(board.compiled)
     local rows: { types.IndexRow } = {}
@@ -87,7 +88,7 @@ end
 function M.backfill(tx: sql.Transaction, dialect: string, board_id: string, limit: integer, per: integer): (storage.ReindexBatch?, error?)
     -- The fold takes the same write lock. Both paths read current items and
     -- upsert the same derived rows, so a range never overwrites a newer edit.
-    local board, board_err = store.board(tx, board_id, dialect)
+    local board, board_err = board_repo.get(tx, board_id, dialect)
     if board_err then return nil, board_err end
     local demand, demand_err = job_rows.demand(tx, board_id, "reindex")
     if demand_err then return nil, demand_err end
@@ -104,7 +105,7 @@ function M.backfill(tx: sql.Transaction, dialect: string, board_id: string, limi
     end
     local job_id, id_err = codec.need(job, "job_id")
     if id_err or not job_id then return nil, id_err end
-    local rows, range_err = job_rows.range(tx, board_id, state.after :: string, limit)
+    local rows, range_err = item_repo.page_ids(tx, board_id, state.after :: string, limit)
     if range_err then return nil, range_err end
     local ids: { string } = {}
     for _, row in ipairs(rows or {}) do

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local item_repo = require("item_repo")
 local component = require("component")
 local uuid = require("uuid")
 local hash = require("hash")
@@ -11,7 +12,6 @@ local rules = require("rules")
 local requests = require("requests")
 local catalog = require("catalog")
 local presets = require("presets")
-local store = require("store")
 local database = require("database")
 local policy = require("policy")
 local apply = require("apply")
@@ -64,7 +64,7 @@ local function redact(db: reads.Executor, board: domain.Board, version: types.Ve
     end
     local parent: string? = nil
     if preset.parent then
-        local item, err = store.item(db, board.board_id, preset.parent)
+        local item, err = item_repo.get(db, board.board_id, preset.parent)
         if err then return nil, err end
         if item and item.life == "live" and rules.visible(board, item.document) then parent = preset.parent end
     end

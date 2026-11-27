@@ -1,8 +1,9 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local board_repo = require("board_repo")
+local schema_repo = require("schema_repo")
 local test = require("test")
 local fixture = require("fixture")
 local steps = require("steps")
-local store = require("store")
 local database = require("database")
 type Map = { [string]: unknown }
 
@@ -37,8 +38,8 @@ local function define()
             steps.one(h, { op = "set", item = a, values = { points = 9 } })
             test.eq(values(h, p).total, 14)
             local db = assert(database.open())
-            local board = assert(store.board(db, h.id))
-            local usage = assert(store.field_usage(db, h.id))
+            local board = assert(board_repo.get(db, h.id))
+            local usage = assert(schema_repo.field_usage(db, h.id))
             test.eq(usage[board.model.fields.total.id], 1)
             db:release()
         end)

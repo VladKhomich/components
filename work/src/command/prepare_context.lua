@@ -1,10 +1,10 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local item_repo = require("item_repo")
 local plan_rules = require("plan_rules")
 local storage_types = require("storage_types")
 local component = require("component")
 local consts = require("consts")
 local domain = require("domain")
-local store = require("store")
 local tree_rows = require("tree_rows")
 local types = require("types")
 local flow = require("flow")
@@ -28,7 +28,7 @@ function M.read(ctx: types.PrepareContext, item_id: string): (domain.Item?, erro
     if not item then
         local allowed, aerr = access_rows.permits(ctx.db, ctx.board, item_id)
         if aerr or not allowed then return nil, aerr end
-        local loaded, err = store.item(ctx.db, ctx.board.board_id, item_id)
+        local loaded, err = item_repo.get(ctx.db, ctx.board.board_id, item_id)
         if err or not loaded then return nil, err end
         item = loaded
         for _, move in ipairs(ctx.moves) do
@@ -77,7 +77,7 @@ function M.child_limit(ctx: types.PrepareContext, parent: domain.Item): domain.O
     end
     if not carries then return nil end
     ctx.head_guard = ctx.board.applied_seq
-    local count, err = tree_rows.children(ctx.db, ctx.board.board_id, parent.item_id)
+    local count, err = item_repo.child_count(ctx.db, ctx.board.board_id, parent.item_id)
     if err then return plan_rules.failed(err) end
     if (count or 0) + (ctx.child_delta[parent.item_id] or 0) >= consts.LIMITS.rollup_children then
         return plan_rules.invalid("children_limit", "parent holds at most " .. consts.LIMITS.rollup_children .. " children", "parent")

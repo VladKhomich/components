@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local alias_repo = require("alias_repo")
 local plan_rules = require("plan_rules")
 local limits = require("limits")
 local identifiers = require("identifiers")
@@ -7,7 +8,6 @@ local references = require("references")
 local component = require("component")
 local consts = require("consts")
 local domain = require("domain")
-local store = require("store")
 local codec = require("codec")
 local tree_rows = require("tree_rows")
 local types = require("types")
@@ -103,7 +103,7 @@ local function plan_link(ctx: types.PrepareContext, op: domain.Op, linking: bool
         plan.group=group
         return plan
     end
-    local target, alias_err = store.endpoint(ctx.db, ref)
+    local target, alias_err = alias_repo.endpoint(ctx.db, ref)
     if alias_err or not target then return plan_rules.failed(alias_err :: error) end
     if target.board == ctx.board.board_id and target.item == item.item_id then
         return plan_rules.result("invalid", group, "invalid_target", "an item cannot relate to itself", "target")

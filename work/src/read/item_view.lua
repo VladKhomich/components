@@ -1,10 +1,11 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local item_repo = require("item_repo")
+local alias_repo = require("alias_repo")
 local identifiers = require("identifiers")
 local storage_types = require("storage_types")
 local gate = require("gate")
 local access = require("access")
 local fields = require("fields")
-local store = require("store")
 local rules = require("rules")
 local access_rows = require("access_rows")
 local domain = require("domain")
@@ -57,12 +58,12 @@ local function find(tx: storage_types.Executor, board: domain.Board, ref: domain
     if ref.id ~= nil and ref.id ~= "" then
         local allowed, aerr = access_rows.permits(tx, board, ref.id)
         if aerr or not allowed then return nil, aerr end
-        local item, err = store.item(tx, board.board_id, ref.id)
+        local item, err = item_repo.get(tx, board.board_id, ref.id)
         if item and not rules.visible(board, item.document) then return nil, nil end
         return item, err
     end
     if ref.key ~= nil and ref.key ~= "" then
-        local item, err = store.item_by_key(tx, ref.key, board.board_id)
+        local item, err = alias_repo.resolve_key(tx, ref.key, board.board_id)
         if err or not item then return nil, err end
         if item.board_id ~= board.board_id then return nil, nil end
         local allowed, aerr = access_rows.permits(tx, board, item.item_id)

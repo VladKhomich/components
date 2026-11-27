@@ -1,8 +1,8 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local schema_repo = require("schema_repo")
 -- Memberships resolve before a snapshot opens; predicate compilation uses the same live set on every path.
 local funcs = require("funcs")
 local security = require("security")
-local store = require("store")
 local codec = require("codec")
 local tables = require("tables")
 local domain = require("domain")
@@ -50,7 +50,7 @@ function M.prepare(db: storage.Executor, board: domain.Board, where: unknown, pr
             local generation, derr = codec.need_int(row, "process_generation")
             if derr then return derr end
             if generation ~= board.generation then
-                local held, herr = store.generation(db, board.board_id, generation :: integer)
+                local held, herr = schema_repo.generation(db, board.board_id, generation :: integer)
                 if herr then return herr end
                 if held then inspect(held.compiled.processes, 1) end
             end

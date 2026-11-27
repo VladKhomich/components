@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local board_repo = require("board_repo")
 -- Cross-board pages merge at most one bounded keyset page from each board.
 local component = require("component")
 local security = require("security")
@@ -6,7 +7,6 @@ local hash = require("hash")
 local access = require("access")
 local access_rows = require("access_rows")
 local principals = require("principals")
-local store = require("store")
 local database = require("database")
 local consts = require("consts")
 local locate = require("locate")
@@ -100,7 +100,7 @@ local function admit(request: domain.QueryRequest, context: types.ReadContext, c
     local db, db_err = database.open()
     if db_err or not db then return nil, db_err end
     local function admit_board(id: string): error?
-        local board, err = store.board(db, id)
+        local board, err = board_repo.get(db, id)
         if err then return err end
         if not board then
             return errors.new({ kind = errors.NOT_FOUND, message = "board has no schema", details = { code = "board_schema_missing" } })

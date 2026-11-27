@@ -1,7 +1,8 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local schema_repo = require("schema_repo")
+local item_index = require("item_index")
 -- Point reads and pages share one transition catalogue and batched predicate evaluation.
 local storage_types = require("storage_types")
-local store = require("store")
 local process = require("process")
 local transition_rules = require("transition_rules")
 local seams = require("seams")
@@ -28,7 +29,7 @@ function M.list(tx: storage_types.Executor, board: domain.Board, items: { domain
             local identity = item.type .. ":" .. item.process_generation
             local recorded = definitions[identity]
             if not recorded then
-                local definition, err, model = store.process(tx, board, item)
+                local definition, err, model = schema_repo.process(tx, board, item)
                 if err or not definition or not model then return nil, err end
                 recorded = { process = definition, model = model }
                 definitions[identity] = recorded
@@ -71,7 +72,7 @@ function M.list(tx: storage_types.Executor, board: domain.Board, items: { domain
     if #groups > 0 then
         for state, rule in pairs(board.compiled.policy.wip or {}) do
             if rule.hard then
-                local exceeds, err = store.exceeds_wip(tx, board.board_id, state, rule.limit, 1)
+                local exceeds, err = item_index.exceeds_wip(tx, board.board_id, state, rule.limit, 1)
                 if err then return nil, err end
                 if exceeds then full[#full + 1] = state end
             end

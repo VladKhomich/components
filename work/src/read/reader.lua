@@ -1,4 +1,10 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local item_repo = require("item_repo")
+local alias_repo = require("alias_repo")
+local schema_repo = require("schema_repo")
+local job_rows = require("job_rows")
+local comment_repo = require("comment_repo")
+local interval_repo = require("interval_repo")
 local storage_types = require("storage_types")
 local pack_catalog = require("pack_catalog")
 local budget = require("budget")
@@ -12,7 +18,6 @@ local time = require("time")
 local access = require("access")
 local consts = require("consts")
 local fields = require("fields")
-local store = require("store")
 local database = require("database")
 local codec = require("codec")
 local read_rows = require("read_rows")
@@ -50,7 +55,7 @@ local function get_schema(request: domain.SchemaGetRequest, context: types.ReadC
     if serr or not settings then return nil, serr end
     local result, err = access.with_snapshot(request.board_id, nil, function(tx: storage_types.Executor, board: domain.Board, _dialect: string): (domain.SchemaView?, error?)
         local generation = request.generation or board.generation
-        local row, err = store.generation(tx, board.board_id, generation)
+        local row, err = schema_repo.generation(tx, board.board_id, generation)
         if err then return nil, err end
         if not row then return nil, errors.new({ details = { code = "generation_not_found" }, kind = errors.NOT_FOUND, message = "board has no generation " .. generation }) end
         local compiled: domain.JsonObject = json.decode(json.encode(row.compiled)) :: domain.JsonObject
@@ -69,7 +74,7 @@ local function get_schema(request: domain.SchemaGetRequest, context: types.ReadC
             if lerr then return nil, lerr end
             extensions = listed
         end
-        local parked, perr = store.parked_migration(tx, board.board_id)
+        local parked, perr = job_rows.parked_migration(tx, board.board_id)
         if perr then return nil, perr end
         return { pack = row.pack, plugins = selected, extensions = extensions, declaration = row.declaration, compiled = compiled, digest = row.digest, key_prefix = row.compiled.key_prefix,
             migration_error = parked and parked.error or nil }, nil
@@ -173,7 +178,7 @@ local function get(request: domain.GetRequest, board_id: string, ref: domain.Ite
             out.transitions = listed[item.item_id]
         end
         if has(request.include, "children") then
-            local rows, cerr = store.children(tx, board.board_id, item.item_id, consts.LIMITS.children)
+            local rows, cerr = item_repo.children(tx, board.board_id, item.item_id, consts.LIMITS.children)
             if cerr or not rows then return nil, cerr end
             local children: { domain.ItemView } = {}
             for _, row in ipairs(rows) do
@@ -193,7 +198,7 @@ local function get(request: domain.GetRequest, board_id: string, ref: domain.Ite
             out.stage_runs = page.stage_runs
         end
         if has(request.include, "comments") then
-            local rows, cerr = store.comments(tx, board.board_id, item.item_id, consts.LIMITS.comments)
+            local rows, cerr = comment_repo.list(tx, board.board_id, item.item_id, consts.LIMITS.comments)
             if cerr or not rows then return nil, cerr end
             local comments: { domain.CommentView } = {}
             for _, row in ipairs(rows) do
@@ -236,7 +241,7 @@ local function get_by_key(request: domain.GetRequest, context: types.ReadContext
     if key == nil or key == "" then return nil, access.invalid("item needs an id or a key") end
     local db, err = database.open()
     if not db then return nil, err end
-    local item, ierr = store.item_by_key(db, key, origin)
+    local item, ierr = alias_repo.resolve_key(db, key, origin)
     db:release()
     if ierr then return nil, ierr end
     if not item then return nil, not_found() end
@@ -265,7 +270,7 @@ local function get_time_in_state(request: domain.TimeInStateRequest, context: ty
             if not rules.field(board, field, "read", item.document) then return nil, rules.denied(name) end
             interval = tostring(field.id)
         end
-        local held, ierr = store.intervals(tx, board.board_id, item.item_id, interval, consts.LIMITS.page + 1, request.after)
+        local held, ierr = interval_repo.list(tx, board.board_id, item.item_id, interval, consts.LIMITS.page + 1, request.after)
         if ierr or not held then return nil, ierr end
         local after: integer? = nil
         if #held > consts.LIMITS.page then
@@ -274,7 +279,7 @@ local function get_time_in_state(request: domain.TimeInStateRequest, context: ty
         end
         local periods, verr = interval_views.render(board, held, item.document)
         if verr or not periods then return nil, verr end
-        local raw, terr = store.interval_totals(tx, board.board_id, item.item_id, interval, time.now():utc():format("2006-01-02T15:04:05.000000000Z"), _dialect)
+        local raw, terr = interval_repo.totals(tx, board.board_id, item.item_id, interval, time.now():utc():format("2006-01-02T15:04:05.000000000Z"), _dialect)
         if terr or not raw then return nil, terr end
         local totals: { [string]: integer } = table.create(0, 1)
         for key, duration in pairs(raw) do

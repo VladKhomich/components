@@ -1,8 +1,8 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local schema_repo = require("schema_repo")
 local plan_rules = require("plan_rules")
 local consts = require("consts")
 local domain = require("domain")
-local store = require("store")
 local types = require("types")
 local flow = require("flow")
 local uuid = require("uuid")
@@ -170,7 +170,7 @@ local function plan_set(ctx: types.PrepareContext, op: domain.Op): domain.OpPlan
         local body: domain.PatchEventBody = { item = item.item_id, patch = steps, schema_generation = ctx.board.generation }
         events[#events + 1] = plan_rules.event(EV.ITEM_CHANGED, group, body)
     end
-    local p, process_err, model = store.process(ctx.db, ctx.board, item)
+    local p, process_err, model = schema_repo.process(ctx.db, ctx.board, item)
     if process_err or not p or not model then return plan_rules.failed(process_err :: error) end
     local settled, ferr, werr = flow.settle(ctx.board, work, p, model, when.run(ctx, model))
     if werr then return plan_rules.failed(werr) end
@@ -192,7 +192,7 @@ local function plan_transition(ctx: types.PrepareContext, op: domain.Op): domain
     if item.life ~= "live" then return plan_rules.result("invalid", group, "item_trashed", "item " .. item.item_id .. " is in the trash", "item") end
     local item_type = ctx.board.model.item_types[item.type]
     if not item_type then return plan_rules.result("invalid", group, "unknown_type", "item type " .. item.type .. " is no longer declared", "item") end
-    local p, process_err, model = store.process(ctx.db, ctx.board, item)
+    local p, process_err, model = schema_repo.process(ctx.db, ctx.board, item)
     if process_err or not p or not model then return plan_rules.failed(process_err :: error) end
     local t: domain.Transition? = nil
     for _, candidate in ipairs(p.transitions) do

@@ -1,10 +1,11 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local board_repo = require("board_repo")
+local item_repo = require("item_repo")
 local plan_rules = require("plan_rules")
 local identifiers = require("identifiers")
-local sql = require("sql")
+local storage = require("storage")
 local uuid = require("uuid")
 local component = require("component")
-local store = require("store")
 local database = require("database")
 local tree_rows = require("tree_rows")
 local principals = require("principals")
@@ -46,7 +47,7 @@ function M.access(request: domain.MoveRequest): error?
     return writer.require_access(request.to_board, component.ACCESS.WRITE :: integer)
 end
 
-local function build(tx: sql.Transaction, source: domain.Board, target: domain.Board, request: domain.MoveRequest, dialect: string, source_seq: integer): (domain.MovePlan?, error?)
+local function build(tx: storage.Transaction, source: domain.Board, target: domain.Board, request: domain.MoveRequest, dialect: string, source_seq: integer): (domain.MovePlan?, error?)
     local plan: domain.MovePlan = { allowed = true, findings = {}, items = {}, links = {}, to_board = target.board_id,
         from_board = source.board_id, source_seq = math.max(source.applied_seq, source_seq), target_seq = target.applied_seq, target_digest = target.digest }
     local ctx = items.context(tx, source, writer.actor_id(), writer.stamp_now(), dialect)
@@ -192,8 +193,8 @@ function M.plan(request: domain.MoveRequest): (domain.MovePlan?, error?)
     if cerr or not covered then return nil, cerr end
     local db, err = database.open()
     if not db then return nil, err end
-    local source, serr = store.board(db, request.board_id)
-    local target, terr = store.board(db, request.to_board)
+    local source, serr = board_repo.get(db, request.board_id)
+    local target, terr = board_repo.get(db, request.to_board)
     if serr or terr then db:release(); return nil, serr or terr end
     if not source or not target then db:release(); return nil, errors.new({ kind = errors.NOT_FOUND, message = "move board is absent", details = { code = "move_board_not_found" } }) end
     local perr = principals.resolve(source)
@@ -202,7 +203,7 @@ function M.plan(request: domain.MoveRequest): (domain.MovePlan?, error?)
     local settings, settings_err = defaults.read()
     if settings_err or not settings then db:release(); return nil, settings_err end
     db:release()
-    local plan, err = database.with_snapshot(deadline, function(tx: sql.Transaction, dialect: string): (domain.MovePlan?, error?)
+    local plan, err = database.with_snapshot(deadline, function(tx: storage.Transaction, dialect: string): (domain.MovePlan?, error?)
         local source_snapshot, source_err = snapshot.board(tx, request.board_id, source, settings, dialect)
         if source_err or not source_snapshot then return nil, source_err end
         local target_snapshot, target_err = snapshot.board(tx, request.to_board, target, settings, dialect)
@@ -218,12 +219,12 @@ end
 function M.source(plan: domain.MovePlan, mapping: domain.MoveMap): error?
     local db, err = database.open()
     if not db then return err end
-    local board, berr = store.board(db, plan.from_board :: string)
+    local board, berr = board_repo.get(db, plan.from_board :: string)
     if berr or not board then db:release(); return berr or failure.invalid("move source is absent") end
     local perr = principals.resolve(board)
     if perr then db:release(); return perr end
     for _, moved in ipairs(plan.items) do
-        local item, ierr = store.item(db, board.board_id, moved.from)
+        local item, ierr = item_repo.get(db, board.board_id, moved.from)
         if ierr then db:release(); return ierr end
         if not item or not rules.visible(board, item.document) then
             db:release()
@@ -262,7 +263,7 @@ function M.redact(plan: domain.MovePlan): error?
     end
     local db, err = database.open()
     if not db then return err end
-    local board, berr = store.board(db, plan.to_board)
+    local board, berr = board_repo.get(db, plan.to_board)
     db:release()
     if berr or not board then return berr end
     for _, item in ipairs(plan.items) do

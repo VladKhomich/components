@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local item_repo = require("item_repo")
 local storage_types = require("storage_types")
 local limits = require("limits")
 local peers = require("peers")
@@ -12,7 +13,6 @@ local transitions = require("transitions")
 local security = require("security")
 local access = require("access")
 local tables = require("tables")
-local store = require("store")
 local database = require("database")
 local codec = require("codec")
 local read_rows = require("read_rows")
@@ -31,7 +31,7 @@ local component = require("component")
 local access_rows = require("access_rows")
 local failure = require("failure")
 local rules = require("rules")
-local awaiting = require("awaiting")
+local query_sql = require("query_sql")
 local principals = require("principals")
 local M = {}
 local function includes(list: { string }?, name: string): boolean
@@ -179,7 +179,7 @@ local function compile(tx: storage_types.Executor, dialect: string, board: domai
     end
     caller.awaiting = function(alias: string): (domain.Condition?, error?)
         if definition_only then return { sql = "1=0", args = {} }, nil end
-        return awaiting.condition(tx, board, actor:id(), alias)
+        return query_sql.awaiting_condition(tx, board, actor:id(), alias)
     end
     for _, scope in ipairs(request.scopes or {}) do
         local err = plugins.seam(scope.id, board.compiled.plugins, false, "scope")
@@ -261,7 +261,7 @@ local function read_page(tx: storage_types.Executor, board: domain.Board, plan: 
     for first = 1, #ids, 200 do
         local batch: { string } = {}
         for i = first, math.min(first + 199, #ids) do batch[#batch + 1] = ids[i] end
-        local loaded, lerr = store.items(tx, board.board_id, batch, settings.storage_batch)
+        local loaded, lerr = item_repo.many(tx, board.board_id, batch, settings.storage_batch)
         if lerr or not loaded then return nil, lerr end
         for _, item in ipairs(loaded) do
             local view, verr = item_view.render(tx, board, item, include_gate, include_awaiting)
@@ -439,7 +439,7 @@ function M.select_for_edit(request: domain.QueryRequest, scope: domain.Where, fi
         for _, row in ipairs(rows) do ids[#ids + 1] = row.item_id :: string end
         local settings, settings_err = limits.read()
         if settings_err or not settings then return nil, settings_err end
-        local items, items_err = store.items(tx, board.board_id, ids, settings.storage_batch)
+        local items, items_err = item_repo.many(tx, board.board_id, ids, settings.storage_batch)
         if items_err or not items then return nil, items_err end
         if #items ~= #ids then
             return nil, errors.new({ kind = errors.INTERNAL, message = "Selection index names a missing item.", details = { code = "row_corrupt" } })

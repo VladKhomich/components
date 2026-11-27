@@ -1,9 +1,9 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local item_repo = require("item_repo")
 -- Edge cases of the small mechanisms: row narrowing, clock, bulk, shape, declaration
 -- merge and the thread client's error paths.
 local test = require("test")
 local sql = require("sql")
-local store = require("store")
 local codec = require("codec")
 local clock = require("clock")
 local time = require("time")
@@ -39,7 +39,7 @@ local function define()
     test.describe("checked persistence boundaries", function()
         test.it("returns a corrupt required column as a native result error", function()
             local fake: unknown = { query = function(_self: unknown, _query: string, _args: unknown): (unknown, error?) return { { item_id = "i" } }, nil end }
-            local value, err = store.item(fake :: sql.DB, "b", "i")
+            local value, err = item_repo.get(fake :: sql.DB, "b", "i")
             test.is_nil(value)
             test.not_nil(err)
             test.eq(err:kind(), errors.INTERNAL)

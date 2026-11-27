@@ -1,8 +1,8 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local board_repo = require("board_repo")
 local test=require("test")
 local fixture=require("fixture")
 local steps=require("steps")
-local store = require("store")
 local database = require("database")
 local operations=require("operations")
 local durations=require("durations")
@@ -78,7 +78,7 @@ local function define()
             test.is_true(first.cursor~=second.cursor,"keyset advances through surviving baselines")
             test.is_true(first.spent<=100);test.is_true(second.spent<=100)
             db=assert(database.open())
-            local snapshot=assert(store.board(db,h.id))
+            local snapshot=assert(board_repo.get(db,h.id))
             steps.ensure_retention_position(db)
             db:release()
             local position = { board_after = h.id, inclusive = 1, board_scan = "all", discovery_turn = 0, pending_page_budget = 0 }
@@ -93,7 +93,7 @@ local function define()
             test.is_true(type(saved.retention_after) == "string")
             test.is_true(saved.retention_after~=second.cursor,"the owner persists inspection continuation")
             db=assert(database.open())
-            test.eq(assert(store.count(db,"SELECT COUNT(*) AS n FROM kickside_work_visibility WHERE board_id=$1 AND item_id LIKE 'baseline-%'",{h.id})),20000)
+            test.eq(assert(fixture.count(db,"SELECT COUNT(*) AS n FROM kickside_work_visibility WHERE board_id=$1 AND item_id LIKE 'baseline-%'",{h.id})),20000)
             -- Release the large synthetic population before unrelated harness cases.
             assert(db:execute("DELETE FROM kickside_work_visibility WHERE board_id=$1 AND item_id LIKE 'baseline-%'",{h.id}))
             assert(db:execute("DELETE FROM kickside_work_item WHERE board_id=$1 AND item_id LIKE 'baseline-%'",{h.id}))
@@ -120,7 +120,7 @@ local function define()
             end
             test.is_true(scanned>=600,"candidate work is accounted")
             db=assert(database.open())
-            test.eq(assert(store.count(db,"SELECT COUNT(*) AS n FROM kickside_work_visibility WHERE board_id=$1 AND seq<=2000",{h.id})),1)
+            test.eq(assert(fixture.count(db,"SELECT COUNT(*) AS n FROM kickside_work_visibility WHERE board_id=$1 AND seq<=2000",{h.id})),1)
             db:release()
         end)
         test.it("executes rebuild and follow migration in configured one-item batches",function()
@@ -139,7 +139,7 @@ local function define()
             for _,event in ipairs(steps.events(h)) do
                 if event.type=="kickside.work.events:rollups.recomputed" then
                     local span=event.body.recompute
-                    test.eq(assert(store.count(db,"SELECT COUNT(*) AS n FROM kickside_work_item WHERE board_id=$1 AND item_id>$2 AND item_id<=$3",{h.id,span.after,span.through})),1)
+                    test.eq(assert(fixture.count(db,"SELECT COUNT(*) AS n FROM kickside_work_item WHERE board_id=$1 AND item_id>$2 AND item_id<=$3",{h.id,span.after,span.through})),1)
                     ranges=ranges+1
                 end
             end
@@ -147,7 +147,7 @@ local function define()
             assert(h.call("apply_schema",{declaration={processes={{id="delivery",initial="backlog",migration="follow",map={open="backlog"},states={{id="backlog",category="started"}}}}}}))
             steps.wait_for("five migrated items",function(): boolean
                 local db=assert(database.open())
-                local n=assert(store.count(db,"SELECT COUNT(*) AS n FROM kickside_work_item WHERE board_id=$1 AND state='backlog'",{h.id}))
+                local n=assert(fixture.count(db,"SELECT COUNT(*) AS n FROM kickside_work_item WHERE board_id=$1 AND state='backlog'",{h.id}))
                 db:release();return n==5
             end)
             local times: {[string]:integer}={}

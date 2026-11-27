@@ -1,11 +1,12 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local board_repo = require("board_repo")
+local item_repo = require("item_repo")
 local component = require("component")
 local execution_identity = require("execution_identity")
 local apply_ops = require("apply_ops")
-local store = require("store")
 local database = require("database")
 local jobs = require("jobs")
-local sql = require("sql")
+local storage = require("storage")
 local process = require("process")
 local deadline = require("deadline")
 local clock = require("clock")
@@ -28,7 +29,7 @@ local function batch(input: types.ProcessRequest, timer: boolean): (types.Proces
         timer = input.timer, attempt = input.attempt, scheduled_at = input.scheduled_at }
     local db, err = database.open()
     if not db then return nil, err end
-    local current, ierr = store.item(db, input.board_id, input.item)
+    local current, ierr = item_repo.get(db, input.board_id, input.item)
     db:release()
     if ierr then return nil, ierr end
     if not current or current.life=="purged" then return {record={status="completed"}},nil end
@@ -46,7 +47,7 @@ local function batch(input: types.ProcessRequest, timer: boolean): (types.Proces
     end
     local db, err = database.open()
     if not db then return nil, err end
-    local item, ierr = store.item(db, input.board_id, input.item)
+    local item, ierr = item_repo.get(db, input.board_id, input.item)
     db:release()
     if ierr then return nil, ierr end
     return { rearm = timer and current_deadline(item, input) or nil, settle = timer and item ~= nil and item.life == "trashed",
@@ -73,10 +74,10 @@ function M.process(input: types.ProcessInput): (types.ProcessResult?, error?)
     local payload, job = input.payload, input.job
     -- Share the projection lock with restore. Restore either sees a settled job
     -- and enrolls a new one, or commits first and provides the deadline to rearm.
-    return database.with_tx(function(tx: sql.Transaction, dialect: string): (types.ProcessResult?, error?)
-        local _, lock_err = store.board(tx, payload.board_id, dialect)
+    return database.with_tx(function(tx: storage.Transaction, dialect: string): (types.ProcessResult?, error?)
+        local _, lock_err = board_repo.get(tx, payload.board_id, dialect)
         if lock_err then return nil, lock_err end
-        local item, read_err = store.item(tx, payload.board_id, payload.item)
+        local item, read_err = item_repo.get(tx, payload.board_id, payload.item)
         if read_err then return nil, read_err end
         local completion, complete_err = jobs.complete_tx(tx, job.id,
             { token = job.lease_token, execution_seq = job.execution_seq }, { rearm = current_deadline(item, payload) })

@@ -31,10 +31,12 @@ entries:
   source: file://migrate.lua
   method: batch
   modules:
-  - sql
   - time
   - security
   imports:
+    storage: kickside.work.persist:types
+    schema_repo: kickside.work.persist:schema_repo
+    board_repo: kickside.work.persist:board_repo
     read_threads: kickside.work.read:threads
     threads: kickside.work.command:threads
     limits: kickside.work.settings:limits
@@ -45,7 +47,6 @@ entries:
     principals: kickside.work.read:principals
     component: kickside.component:component
     consts: kickside.work.domain:consts
-    store: kickside.work.persist:store
     database: kickside.work.persist:db
     types: kickside.work.jobs:types
     domain: kickside.work:types
@@ -90,6 +91,7 @@ entries:
   - time
   - security
   imports:
+    item_repo: kickside.work.persist:item_repo
     read_threads: kickside.work.read:threads
     threads: kickside.work.command:threads
     storage_types: kickside.work.persist:types
@@ -139,6 +141,7 @@ entries:
   - time
   - security
   imports:
+    item_repo: kickside.work.persist:item_repo
     read_threads: kickside.work.read:threads
     threads: kickside.work.command:threads
     limits: kickside.work.settings:limits
@@ -224,16 +227,17 @@ entries:
   meta:
     private: true
   source: file://process.lua
-  modules: [sql]
   method: process
   imports:
+    storage: kickside.work.persist:types
+    item_repo: kickside.work.persist:item_repo
+    board_repo: kickside.work.persist:board_repo
     outcomes: kickside.work.domain:outcomes
     domain: kickside.work:types
     component: kickside.component:component
     execution_identity: kickside.execution:execution_identity
     process: kickside.work.domain:process
     apply_ops: kickside.work.command:apply_ops
-    store: kickside.work.persist:store
     database: kickside.work.persist:db
     jobs: kickside.core.jobs:jobs
     deadline: kickside.work.jobs:deadline
@@ -247,16 +251,17 @@ entries:
   meta:
     private: true
   source: file://process.lua
-  modules: [sql]
   method: advance
   imports:
+    storage: kickside.work.persist:types
+    item_repo: kickside.work.persist:item_repo
+    board_repo: kickside.work.persist:board_repo
     outcomes: kickside.work.domain:outcomes
     domain: kickside.work:types
     component: kickside.component:component
     execution_identity: kickside.execution:execution_identity
     process: kickside.work.domain:process
     apply_ops: kickside.work.command:apply_ops
-    store: kickside.work.persist:store
     database: kickside.work.persist:db
     jobs: kickside.core.jobs:jobs
     deadline: kickside.work.jobs:deadline
@@ -270,16 +275,17 @@ entries:
   meta:
     private: true
   source: file://process.lua
-  modules: [sql]
   method: process_batch
   imports:
+    storage: kickside.work.persist:types
+    item_repo: kickside.work.persist:item_repo
+    board_repo: kickside.work.persist:board_repo
     outcomes: kickside.work.domain:outcomes
     domain: kickside.work:types
     component: kickside.component:component
     execution_identity: kickside.execution:execution_identity
     process: kickside.work.domain:process
     apply_ops: kickside.work.command:apply_ops
-    store: kickside.work.persist:store
     database: kickside.work.persist:db
     jobs: kickside.core.jobs:jobs
     deadline: kickside.work.jobs:deadline
@@ -294,16 +300,17 @@ entries:
   meta:
     private: true
   source: file://process.lua
-  modules: [sql]
   method: advance_batch
   imports:
+    storage: kickside.work.persist:types
+    item_repo: kickside.work.persist:item_repo
+    board_repo: kickside.work.persist:board_repo
     outcomes: kickside.work.domain:outcomes
     domain: kickside.work:types
     component: kickside.component:component
     execution_identity: kickside.execution:execution_identity
     process: kickside.work.domain:process
     apply_ops: kickside.work.command:apply_ops
-    store: kickside.work.persist:store
     database: kickside.work.persist:db
     jobs: kickside.core.jobs:jobs
     deadline: kickside.work.jobs:deadline
@@ -386,10 +393,12 @@ entries:
   kind: library.lua
   source: file://migrate.lua
   modules:
-  - sql
   - time
   - security
   imports:
+    storage: kickside.work.persist:types
+    schema_repo: kickside.work.persist:schema_repo
+    board_repo: kickside.work.persist:board_repo
     read_threads: kickside.work.read:threads
     threads: kickside.work.command:threads
     limits: kickside.work.settings:limits
@@ -400,7 +409,6 @@ entries:
     principals: kickside.work.read:principals
     component: kickside.component:component
     consts: kickside.work.domain:consts
-    store: kickside.work.persist:store
     database: kickside.work.persist:db
     types: kickside.work.jobs:types
     domain: kickside.work:types
@@ -415,6 +423,7 @@ entries:
   - time
   - security
   imports:
+    item_repo: kickside.work.persist:item_repo
     read_threads: kickside.work.read:threads
     threads: kickside.work.command:threads
     storage_types: kickside.work.persist:types

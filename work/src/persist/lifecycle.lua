@@ -1,8 +1,8 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local board_repo = require("board_repo")
 local local_types = require("local_types")
 -- Board cleanup uses one shared row budget and removes the board shell last.
 local sql = require("sql")
-local store = require("store")
 local database = require("database")
 local codec = require("codec")
 local generated = require("generated")
@@ -49,7 +49,7 @@ end
 
 function M.delete(board_id: string, bound: integer): (local_types.Cleanup?, error?)
     return database.with_tx(function(tx: sql.Transaction, dialect: string): (local_types.Cleanup?, error?)
-        local board, berr = store.board(tx, board_id, dialect)
+        local board, berr = board_repo.get(tx, board_id, dialect)
         if berr then return nil, berr end
         local incoming, incoming_more, incoming_err = M.page(tx, "kickside_work_link",
             "board_id, from_id, type, to_board_id, to_id", "to_board_id = $1", { board_id }, bound,

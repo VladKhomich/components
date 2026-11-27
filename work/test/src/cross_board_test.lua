@@ -1,9 +1,9 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local item_repo = require("item_repo")
 local test = require("test")
 local scoped = require("scoped")
 local fixture = require("fixture")
 local steps = require("steps")
-local store = require("store")
 local database = require("database")
 local directory_probe = require("directory_probe")
 local component = require("component")
@@ -73,7 +73,7 @@ local function define()
             local original = { steps.create(board, "task", { estimate = 1 }), steps.create(board, "task", { estimate = 1 }) }
             local db = assert(database.open())
             local tx = assert(db:begin())
-            local row = assert(store.item(tx, board.id, original[2]))
+            local row = assert(item_repo.get(tx, board.id, original[2]))
             for n, id in ipairs(ids) do
                 assert(tx:execute([[UPDATE kickside_work_item SET item_id = $1, updated_seq = $2
                     WHERE board_id = $3 AND item_id = $4]], { id, row.updated_seq, board.id, original[n] }))

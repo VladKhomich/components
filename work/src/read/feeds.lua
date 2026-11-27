@@ -1,4 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local item_repo = require("item_repo")
+local comment_repo = require("comment_repo")
 local identifiers = require("identifiers")
 local storage_types = require("storage_types")
 local budget = require("budget")
@@ -8,7 +10,6 @@ local peers = require("peers")
 -- build its read model from cursor zero at any time and follow it.
 local access = require("access")
 local consts = require("consts")
-local store = require("store")
 local codec = require("codec")
 local read_rows = require("read_rows")
 local thread_reader = require("thread_reader")
@@ -97,7 +98,7 @@ local function page(tx: storage_types.Executor, board: domain.Board, dialect: st
         local decoded_3, decode_err = codec.need(r, "item_id")
         if decode_err then return nil, decode_err end
         local decoded_3 = decoded_3 :: string
-        local held, herr = store.item(tx, board.board_id, decoded_3)
+        local held, herr = item_repo.get(tx, board.board_id, decoded_3)
         if herr or not held then return nil, herr end
         local visible, previous = true, false
         if not projection then
@@ -122,7 +123,7 @@ local function page(tx: storage_types.Executor, board: domain.Board, dialect: st
                 item.rank = view.rank
                 item.visit, item.process_generation = view.visit, view.process_generation
                 item.value_states, item.gate, item.awaiting = view.value_states, view.gate, view.awaiting
-                local comments, cerr = read_rows.comment_page(tx, board.board_id, held.item_id, "", 10001)
+                local comments, cerr = comment_repo.page(tx, board.board_id, held.item_id, "", 10001)
                 if cerr then return nil, cerr end
                 if #(comments or {}) > 10000 then
                     table.remove(comments :: { domain.CommentRow })

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local comment_repo = require("comment_repo")
 local storage_types = require("storage_types")
 local budget = require("budget")
 local json = require("json")
@@ -121,7 +122,7 @@ local function list_comments(request: domain.CommentsRequest, context: types.Rea
         local item, ierr = reader.find(tx, board, request.item)
         if ierr then return nil, ierr end
         if not item then return nil, errors.new({ kind = errors.NOT_FOUND, message = "item not found", details = { code = "item_not_found" } }) end
-        local rows, rerr = read_rows.comments(tx, board.board_id, item.item_id, limit + 1, after)
+        local rows, rerr = comment_repo.list(tx, board.board_id, item.item_id, limit + 1, after)
         if rerr or not rows then return nil, rerr end
         local comments: { domain.CommentView } = {}
         for i = 1, math.min(#rows, limit) do

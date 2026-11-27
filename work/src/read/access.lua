@@ -1,11 +1,11 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local board_repo = require("board_repo")
 -- Reads use one committed snapshot and report its projection position.
 local component = require("component")
 local component_types = require("component_types")
 local envelope = require("envelope")
 local consts = require("consts")
-local sql = require("sql")
-local store = require("store")
+local storage = require("storage")
 local database = require("database")
 local types = require("types")
 local principals = require("principals")
@@ -66,8 +66,8 @@ end
 
 local function snapshot<T: domain.ReadStamp>(board_id: string, min_seq: integer?, fn: types.Snapshot<T>,
     allowance: types.ReadAllowance, partial: boolean?, admitted: domain.Board?): (T?, error?)
-    return database.with_snapshot(allowance.deadline, function(tx: sql.Transaction, dialect: string): (T?, error?)
-        local board, err = store.board(tx, board_id)
+    return database.with_snapshot(allowance.deadline, function(tx: storage.Transaction, dialect: string): (T?, error?)
+        local board, err = board_repo.get(tx, board_id)
         if err then return nil, err end
         if not board then
             return nil, errors.new({ details = { code = "board_schema_missing" }, kind = errors.NOT_FOUND, message = "board has no schema" })
@@ -111,7 +111,7 @@ function M.with_snapshot<T: domain.ReadStamp>(board_id: string, min_seq: integer
     if deadline_err then return nil, deadline_err end
     local db, err = database.open()
     if not db then return nil, err end
-    local admitted, perr = store.board(db, board_id)
+    local admitted, perr = board_repo.get(db, board_id)
     if admitted and not perr and not (context and context.partial and budget.expired(allowance)) then
         perr = memberships.prepare(db, admitted, where, nil, allowance.deadline, allowance.remaining)
     end

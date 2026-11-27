@@ -1,10 +1,10 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local item_repo = require("item_repo")
 local storage_types = require("storage_types")
 local sql = require("sql")
 local jobs = require("jobs")
 local consts = require("consts")
 local rank = require("rank")
-local store = require("store")
 local codec = require("codec")
 local types = require("types")
 local fold_batch = require("fold_batch")
@@ -43,7 +43,7 @@ end
 
 local function neighbor(tx: sql.Transaction, board_id: string, batch: storage_types.FoldBatch, id: string?): (string?, error?)
     if not id then return nil, nil end
-    local item, err = store.load(tx, board_id, batch.cache, id)
+    local item, err = item_repo.load(tx, board_id, batch.cache, id)
     if err then return nil, err end
     if not item or item.life ~= "live" then return nil, nil end
     return item.rank, nil
@@ -107,7 +107,7 @@ function M.apply_rebalanced(tx: sql.Transaction, board: types.Board, event: stor
         or (range.direction ~= "left" and range.direction ~= "right") then return codec.corrupt("rank.rebalanced range is malformed") end
     local err = fold_batch.flush(tx, batch)
     if err then return err end
-    local total, cerr = store.count(tx, "SELECT COUNT(*) AS n FROM kickside_work_item WHERE board_id = $1", { board.board_id })
+    local total, cerr = item_repo.count(tx, board.board_id)
     if cerr then return cerr end
     if total ~= range.total then
         return fold_batch.exec(tx, "UPDATE kickside_work_job SET key = board_id WHERE board_id = $1 AND job_type = 'rebalance'", { board.board_id })

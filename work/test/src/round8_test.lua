@@ -1,8 +1,8 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local item_repo = require("item_repo")
 local test=require("test")
 local fixture=require("fixture")
 local steps=require("steps")
-local store = require("store")
 local database = require("database")
 local limits=require("limits")
 local threads=require("threads")
@@ -43,7 +43,7 @@ local function define()
             for _,event in ipairs(steps.events(h)) do
                 if event.type=="kickside.work.events:rollups.recomputed" then
                     local span=event.body.recompute
-                    test.eq(assert(store.count(db,"SELECT COUNT(*) AS n FROM kickside_work_item WHERE board_id=$1 AND life<>'purged' AND item_id>$2 AND item_id<=$3",{h.id,span.after,span.through})),1)
+                    test.eq(assert(fixture.count(db,"SELECT COUNT(*) AS n FROM kickside_work_item WHERE board_id=$1 AND life<>'purged' AND item_id>$2 AND item_id<=$3",{h.id,span.after,span.through})),1)
                     ranges=ranges+1
                 end
             end
@@ -51,7 +51,7 @@ local function define()
             assert(h.call("apply_schema",{declaration={processes={{id="delivery",initial="backlog",migration="follow",map={open="backlog"},states={{id="backlog",category="started"}}}}}}))
             steps.wait_for("five migrated items",function(): boolean
                 local db=assert(database.open())
-                local n=assert(store.count(db,"SELECT COUNT(*) AS n FROM kickside_work_item WHERE board_id=$1 AND state='backlog'",{h.id}))
+                local n=assert(fixture.count(db,"SELECT COUNT(*) AS n FROM kickside_work_item WHERE board_id=$1 AND state='backlog'",{h.id}))
                 db:release();return n==5
             end)
             local times: {[string]:integer}={}
@@ -104,8 +104,8 @@ local function define()
             end
             test.is_true(seen)
             db=assert(database.open())
-            test.eq(assert(store.count(db,"SELECT COUNT(*) AS n FROM kickside_work_generation WHERE board_id=$1 AND generation>1",{h.id})),20000)
-            test.eq(assert(store.count(db,"SELECT COUNT(*) AS n FROM kickside_work_approval WHERE board_id=$1",{h.id})),20000)
+            test.eq(assert(fixture.count(db,"SELECT COUNT(*) AS n FROM kickside_work_generation WHERE board_id=$1 AND generation>1",{h.id})),20000)
+            test.eq(assert(fixture.count(db,"SELECT COUNT(*) AS n FROM kickside_work_approval WHERE board_id=$1",{h.id})),20000)
             assert(db:execute("DELETE FROM kickside_work_generation WHERE board_id=$1 AND generation>1",{h.id}))
             assert(db:execute("DELETE FROM kickside_work_approval WHERE board_id=$1",{h.id}))
             assert(db:execute("UPDATE kickside_work_board SET generation=1 WHERE board_id=$1",{h.id}));db:release()
@@ -147,7 +147,7 @@ local function define()
                 test.is_true(#params<=2,"one board binding and one item per statement")
                 return {},nil
             end}
-            local items,err=store.items(db :: any,h.id,{"a","b","c"},assert(limits.read()).storage_batch)
+            local items,err=item_repo.many(db :: any,h.id,{"a","b","c"},assert(limits.read()).storage_batch)
             test.is_nil(err,tostring(err));test.eq(#items,0);test.eq(calls,3)
         end)
         test.it("uses settings for projection registration discovery and removal pages",function()

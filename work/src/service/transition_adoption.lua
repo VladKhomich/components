@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
-local board_store = require("board_store")
+local board_repo = require("board_repo")
+local item_repo = require("item_repo")
+local schema_repo = require("schema_repo")
 local database = require("database")
 local codec = require("codec")
 local clock = require("clock")
@@ -21,7 +23,7 @@ local schema = require("schema")
 local plugins = require("plugins")
 local defaults = require("defaults")
 local schema_commands = require("schema_commands")
-local sql = require("sql")
+local storage = require("storage")
 local M = {}
 
 local function stale(): error
@@ -72,11 +74,9 @@ local function refusing(path: string, generation: integer?): domain.TransitionAd
     return { status = "ineligible", conflict = { path = path, generation = generation } }
 end
 
-local function cohorts(db: sql.Transaction, board: domain.Board, spec: domain.TransitionAdoptionSpec,
+local function cohorts(db: storage.Transaction, board: domain.Board, spec: domain.TransitionAdoptionSpec,
     deadline: domain.Deadline): ({ domain.TransitionAdoptionCohort }?, domain.TransitionAdoptionResult?, error?)
-    local rows, err = db:query([[SELECT process_generation, life, state, COUNT(*) AS count
-        FROM kickside_work_item WHERE board_id=$1 AND type=$2 AND life IN ('live','trashed')
-        GROUP BY process_generation, life, state ORDER BY process_generation, life, state]], { board.board_id, spec.item_type })
+    local rows, err = item_repo.adoption_cohorts(db, board.board_id, spec.item_type)
     if err then return nil, nil, err end
     if not rows then
         return nil, nil, errors.new({ kind = errors.INTERNAL, message = "transition adoption cohort query returned no rows proof",
@@ -91,7 +91,7 @@ local function cohorts(db: sql.Transaction, board: domain.Board, spec: domain.Tr
         local generation = record.process_generation :: integer
         local states = checked[generation]
         if not states then
-            local stored, err = board_store.generation(db, board.board_id, generation)
+            local stored, err = schema_repo.generation(db, board.board_id, generation)
             if err then return nil, nil, err end
             if not stored then return nil, refusing("process_generation", generation), nil end
             local path = rules.diff(board.compiled, stored.compiled, spec, true)
@@ -115,7 +115,7 @@ local function context(board_id: string): string
     return "work/transition-adoption/" .. board_id .. "/" .. writer.actor_id()
 end
 
-local function inspect(db: sql.Transaction, board: domain.Board, id: string, spec: domain.TransitionAdoptionSpec,
+local function inspect(db: storage.Transaction, board: domain.Board, id: string, spec: domain.TransitionAdoptionSpec,
     installed: string, head: integer, deadline: domain.Deadline): (domain.TransitionAdoptionResult?, error?)
     local key = rules.key(spec.item_type, spec.transition)
     local rule = board.compiled.transition_rules and board.compiled.transition_rules[key]
@@ -165,8 +165,8 @@ function M.plan(request: unknown): (domain.TransitionAdoptionResult?, error?)
     if err or not deadline then return nil, err end
     local head, err = receipts.covered(board_id, deadline)
     if err or not head then return nil, err end
-    local result, err = database.with_snapshot(deadline, function(tx: sql.Transaction): (domain.TransitionAdoptionResult?, error?)
-        local board, err = board_store.board(tx, board_id)
+    local result, err = database.with_snapshot(deadline, function(tx: storage.Transaction): (domain.TransitionAdoptionResult?, error?)
+        local board, err = board_repo.get(tx, board_id)
         if err or not board then return nil, err or invalid() end
         return inspect(tx, board, id, spec, pack.digest, head, deadline)
     end)
@@ -196,7 +196,7 @@ function M.apply(request: unknown): (domain.SchemaResult?, error?)
     if held ~= fingerprint then return nil, invalid() end
     local key = "transition-adoption/" .. receipts.request_hash({ actor = writer.actor_id(), key = request.key })
     local reviewed: commands.ReviewedSchema = { head = review.head, fingerprint = fingerprint,
-        plan = function(db: sql.DB, snapshot: commands.SchemaSnapshot): (commands.SchemaPlan?, error?)
+        plan = function(db: storage.Database, snapshot: commands.SchemaSnapshot): (commands.SchemaPlan?, error?)
             local board, declared = snapshot.board, snapshot.declaration
             if not board or not declared or board.generation ~= review.generation then return nil, stale() end
             local spec, err = load(review.selector)

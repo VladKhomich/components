@@ -1,11 +1,11 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local item_repo = require("item_repo")
 local test = require("test")
 local process = require("process")
 local channel = require("channel")
 local time = require("time")
 local runner = require("runner")
 local fixture = require("fixture")
-local store = require("store")
 local database = require("database")
 local codec = require("codec")
 local steps = require("steps")
@@ -40,7 +40,7 @@ end
 local function life(board: fixture.Handle, item: string): string
     assert(board.call("settle", {}))
     local db = assert(database.open())
-    local row = assert(store.item(db, board.id, item))
+    local row = assert(item_repo.get(db, board.id, item))
     db:release()
     return row.life
 end
@@ -94,7 +94,7 @@ local function define()
             steps.retention_sweep(function(): boolean
                 assert(h.call("settle",{}))
                 local db=assert(database.open())
-                local item=assert(store.item(db,h.id,id))
+                local item=assert(item_repo.get(db,h.id,id))
                 db:release()
                 return item.life=="purged"
             end)
@@ -224,12 +224,12 @@ local function define()
                 body={item=id,actor=h.actor:id(),at=future.at,source="retention_schedule_test"}}}}))
             assert(h.call("settle",{}))
             local db=assert(database.open())
-            test.eq(assert(store.item(db,h.id,id)).life,"trashed")
+            test.eq(assert(item_repo.get(db,h.id,id)).life,"trashed")
             db:release()
             steps.wait_for("future scheduled purge",function(): boolean
                 assert(h.call("settle",{}))
                 local db=assert(database.open())
-                local item=assert(store.item(db,h.id,id))
+                local item=assert(item_repo.get(db,h.id,id))
                 db:release()
                 return item.life=="purged"
             end)

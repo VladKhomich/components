@@ -1,8 +1,8 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local item_repo = require("item_repo")
 local test = require("test")
 local fixture = require("fixture")
 local steps = require("steps")
-local store = require("store")
 local database = require("database")
 local function define()
     test.describe("Work bounded reads", function()
@@ -196,7 +196,7 @@ local function define()
             local b = steps.create(board, "task")
             steps.create(board, "task")
             local db = assert(database.open())
-            local row = assert(store.item(db, board.id, a))
+            local row = assert(item_repo.get(db, board.id, a))
             assert(db:execute("UPDATE kickside_work_item SET updated_seq = $1 WHERE board_id = $2 AND item_id = $3",
                 { row.updated_seq, board.id, b }))
             local page = assert(board.call("list_changes", { budget = { rows = 1 } }))

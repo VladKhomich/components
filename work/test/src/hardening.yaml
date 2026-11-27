@@ -9,6 +9,8 @@ entries:
   method: run
   modules: [sql, json, registry, security, uuid]
   imports:
+    item_repo: kickside.work.persist:item_repo
+    board_repo: kickside.work.persist:board_repo
     policy: kickside.work.domain:policy
     tables: kickside.work.domain:layout
     identifiers: kickside.work.domain:identifiers
@@ -19,7 +21,6 @@ entries:
     operations: app:operation_steps
     plans: kickside.work.domain:plans
     outcomes: kickside.work.domain:outcomes
-    store: kickside.work.persist:store
     database: kickside.work.persist:db
 
 - name: hardening_probe

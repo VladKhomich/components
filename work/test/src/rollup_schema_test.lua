@@ -1,10 +1,11 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local board_repo = require("board_repo")
+local schema_repo = require("schema_repo")
 local test = require("test")
 local fixture = require("fixture")
 local scoped = require("scoped")
 local rollup_fixture = require("rollup_fixture")
 local steps = require("steps")
-local store = require("store")
 local database = require("database")
 type Map = { [string]: unknown }
 
@@ -88,8 +89,8 @@ local function define()
             } }))
             steps.wait_for("600 rollup values", function()
                 local db = assert(database.open())
-                local board = assert(store.board(db, h.id))
-                local usage = assert(store.field_usage(db, h.id))
+                local board = assert(board_repo.get(db, h.id))
+                local usage = assert(schema_repo.field_usage(db, h.id))
                 db:release()
                 return usage[board.model.fields.count.id] == 600
             end)
@@ -101,14 +102,14 @@ local function define()
                     local body = event.body
                     if type(body) == "string" then body = require("json").decode(body) end
                     local range = (body :: Map).recompute :: Map
-                    local n = assert(store.count(db, "SELECT COUNT(*) AS n FROM kickside_work_item WHERE board_id = $1 AND item_id > $2 AND item_id <= $3",
+                    local n = assert(fixture.count(db, "SELECT COUNT(*) AS n FROM kickside_work_item WHERE board_id = $1 AND item_id > $2 AND item_id <= $3",
                         { h.id, range.after, range.through }))
                     test.is_true(n <= 500)
                     ranges = ranges + 1
                 end
             end
             test.eq(ranges, 2)
-            test.eq(assert(store.count(db, "SELECT COUNT(*) AS n FROM kickside_work_item WHERE board_id = $1 AND version <> 1", { h.id })), 0)
+            test.eq(assert(fixture.count(db, "SELECT COUNT(*) AS n FROM kickside_work_item WHERE board_id = $1 AND version <> 1", { h.id })), 0)
             local _, identity_err = db:query("SELECT identity FROM kickside_work_job", {})
             test.not_nil(identity_err)
             db:release()

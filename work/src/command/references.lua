@@ -1,9 +1,10 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local board_repo = require("board_repo")
+local item_repo = require("item_repo")
 local plan_rules = require("plan_rules")
 local component = require("component")
 local fields = require("fields")
 local values = require("values")
-local store = require("store")
 local access_rows = require("access_rows")
 local domain = require("domain")
 local types = require("types")
@@ -42,11 +43,11 @@ function R.resolve(ctx: types.PrepareContext, target: domain.Target): (domain.It
     end
     local peer: domain.Item?, err: error?
     if target.board == ctx.board.board_id then peer, err = M.read(ctx, target.item)
-    else peer, err = store.item(ctx.db, target.board, target.item) end
+    else peer, err = item_repo.get(ctx.db, target.board, target.item) end
     if err then return nil, plan_rules.failed(err) end
     local board = ctx.board
     if target.board ~= board.board_id then
-        local loaded, lerr = store.board(ctx.db, target.board)
+        local loaded, lerr = board_repo.get(ctx.db, target.board)
         if lerr then return nil, plan_rules.failed(lerr) end
         if not loaded then return nil, plan_rules.invalid("invalid_reference", "target board is unavailable", "target") end
         local admitted = ctx.peer_boards and ctx.peer_boards[target.board]

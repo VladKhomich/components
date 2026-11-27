@@ -1,4 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local item_repo = require("item_repo")
+local schema_repo = require("schema_repo")
 local identifiers = require("identifiers")
 local storage = require("storage")
 local sql = require("sql")
@@ -6,7 +8,6 @@ local json = require("json")
 local consts = require("consts")
 local rules = require("rules")
 local rank = require("rank")
-local store = require("store")
 local codec = require("codec")
 local tree_rows = require("tree_rows")
 local types = require("types")
@@ -91,7 +92,7 @@ end
 
 -- enter moves an item to its recorded process state and updates counts, visits and intervals.
 local function enter(tx: storage.Executor, board: types.Board, event: storage.FoldEvent, batch: storage.FoldBatch, item: types.Item, state_id: string, visit: integer): error?
-    local proc, perr = store.process(tx, board, item)
+    local proc, perr = schema_repo.process(tx, board, item)
     if perr or not proc then return perr end
     local target = process.state_of(proc, state_id)
     if not target then return codec.corrupt("entered state is absent from recorded process") end
@@ -120,7 +121,7 @@ local function apply_transitioned(tx: sql.Transaction, board: types.Board, event
     fold_batch.patch(batch, item.document, body.patch)
     if body.region then
         if not item.work or not item.work.regions or item.work.regions[body.region] ~= body.from then return codec.corrupt("transition names an inactive region state") end
-        local p, perr = store.process(tx, board, item)
+        local p, perr = schema_repo.process(tx, board, item)
         if perr or not p then return perr end
         local previous = item.category
         item.work.regions[body.region] = body.to
@@ -153,7 +154,7 @@ local function apply_migrated(tx: sql.Transaction, board: types.Board, event: st
     item.process_generation = body.to_generation
     local from_state = item.state
     local to_state = body.state_map[from_state] or from_state
-    local definition, perr = store.process(tx, board, item)
+    local definition, perr = schema_repo.process(tx, board, item)
     if perr or not definition then return perr end
     local target = process.state_of(definition, to_state) :: types.State
     local entered: { string } = {}
@@ -219,7 +220,7 @@ local function apply_parented(tx: storage.Executor, board: types.Board, event: s
     if size > consts.LIMITS.subtree_rows then reason = "subtree_too_large" end
     local item_type = board.model.item_types[item.type]
     if body.parent then
-        local parent, perr = store.item(tx, board.board_id, body.parent)
+        local parent, perr = item_repo.get(tx, board.board_id, body.parent)
         if perr then return perr end
         if not parent or parent.life ~= "live" then reason = "parent_trashed"
         else

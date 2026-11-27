@@ -1,15 +1,18 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local board_repo = require("board_repo")
+local item_repo = require("item_repo")
+local schema_repo = require("schema_repo")
+local item_index = require("item_index")
+local job_rows = require("job_rows")
 local attachment_identity = require("attachment_identity")
 -- Schema commands: plan a declaration against the board, apply it as the next generation (claiming key prefixes
 -- on the registry) and wake a parked follow migration. All need ADMIN on the board.
 local funcs = require("funcs")
 local jobs = require("jobs")
-local sql = require("sql")
+local storage = require("storage")
 local consts = require("consts")
 local clock = require("clock")
-local store = require("store")
 local database = require("database")
-local codec = require("codec")
 local read_threads = require("read_threads")
 local threads = require("threads")
 local registry = require("registry")
@@ -38,9 +41,9 @@ local M = {}
 local EV = consts.EVENTS
 
 -- Initial pack admission uses the same snapshot as its schema head expectation.
-function M.check_pack_install(db: sql.DB, board_id: string, board: domain.Board?): error?
+function M.check_pack_install(db: storage.Database, board_id: string, board: domain.Board?): error?
     if not board or board.pack then return nil end
-    local occupied, err = store.has_items(db, board_id)
+    local occupied, err = item_index.has_items(db, board_id)
     if err then return err end
     if occupied then
         return errors.new({ kind = errors.INVALID, message = "pack installation requires an empty unprovenanced board",
@@ -59,8 +62,8 @@ local function migrating(board: domain.Board?, compiled: domain.Compiled, genera
 end
 
 -- current_schema reads the generation and declaration from one planning snapshot.
-function M.current_schema(db: sql.DB, board_id: string, expected_generation: integer?): (types.SchemaSnapshot?, error?)
-    local board, err = store.board(db, board_id)
+function M.current_schema(db: storage.Database, board_id: string, expected_generation: integer?): (types.SchemaSnapshot?, error?)
+    local board, err = board_repo.get(db, board_id)
     if err then return nil, err end
     local generation = board and board.generation or 0
     if expected_generation ~= nil and expected_generation ~= generation then
@@ -68,7 +71,7 @@ function M.current_schema(db: sql.DB, board_id: string, expected_generation: int
     end
     local previous: domain.Declaration? = nil
     if board then
-        local row, rerr = store.generation(db, board_id, generation)
+        local row, rerr = schema_repo.generation(db, board_id, generation)
         if rerr then return nil, rerr end
         if not row then return nil, errors.new({ kind = errors.INTERNAL, message = "board has no current declaration", details = { code = "row_corrupt" } }) end
         previous = row.declaration
@@ -102,7 +105,7 @@ local function references_match(field: domain.Field, target_type: string, item: 
     return true, nil
 end
 
-local function compile_schema(db: sql.DB, board_id: string, generation: integer, snapshot: types.SchemaSnapshot,
+local function compile_schema(db: storage.Database, board_id: string, generation: integer, snapshot: types.SchemaSnapshot,
     effective: domain.Declaration, request: domain.SchemaRequest): ({ compiled: domain.Compiled, config_changes: { domain.SchemaChange } }?, error?)
     local current = snapshot.board and snapshot.board.compiled
     local configured, config_err = plugin_rows.list(db, board_id)
@@ -151,7 +154,7 @@ end
 
 -- plan_schema compiles and classifies a declaration against the board state at
 -- the command head; plan_schema returns it, apply_schema appends it.
-local function plan_schema(db: sql.DB, snapshot: types.SchemaSnapshot, board_id: string, request: domain.SchemaRequest, frozen: types.SchemaPlan?, creating: boolean?): (types.SchemaPlan?, error?)
+local function plan_schema(db: storage.Database, snapshot: types.SchemaSnapshot, board_id: string, request: domain.SchemaRequest, frozen: types.SchemaPlan?, creating: boolean?): (types.SchemaPlan?, error?)
     local board, previous = snapshot.board, snapshot.declaration
     local generation = board and board.generation or 0
     local pack_base = request.pack and request.pack.base :: { additive: boolean? }?
@@ -188,7 +191,7 @@ local function plan_schema(db: sql.DB, snapshot: types.SchemaSnapshot, board_id:
     local usage: domain.Usage = { fields = {}, items = 0, types = {}, links = {}, states = {} }
     local next_model = schema.model(compiled)
     if board then
-        local loaded, uerr = store.usage(db, board_id, changes.usage_targets(board.model, next_model))
+        local loaded, uerr = schema_repo.usage(db, board_id, changes.usage_targets(board.model, next_model))
         if uerr or not loaded then return nil, uerr end
         usage = loaded
     end
@@ -207,7 +210,7 @@ local function plan_schema(db: sql.DB, snapshot: types.SchemaSnapshot, board_id:
     end
     local claim: boolean = false
     if not board or board.key_prefix ~= compiled.key_prefix then
-        local held, herr = store.prefixes(db, board_id)
+        local held, herr = board_repo.prefixes(db, board_id)
         if herr or not held then return nil, herr end
         claim = true
         for _, prefix in ipairs(held) do
@@ -258,17 +261,10 @@ local function plan_schema(db: sql.DB, snapshot: types.SchemaSnapshot, board_id:
         local after = ""
         while true do
             if clock.passed(until_at) then return nil, errors.new({ kind = errors.TIMEOUT, message = "schema validation deadline passed", details = { code = "schema_validation_deadline" } }) end
-            local rows, err = db:query("SELECT item_id FROM kickside_work_item WHERE board_id = $1 AND item_id > $2 AND life <> 'purged' ORDER BY item_id LIMIT $3", { board_id, after, settings.rebuild_batch })
+            local ids, err = item_repo.page_live_ids(db, board_id, after, settings.rebuild_batch)
             if err then return nil, err end
-            if not rows or #rows == 0 then break end
-            local ids: { string } = {}
-            for _, row in ipairs(rows) do
-                local decoded_1, decode_err = codec.need(row, "item_id")
-                if decode_err then return nil, decode_err end
-                local decoded_1 = decoded_1 :: string
-                ids[#ids + 1] = decoded_1
-            end
-            local items, ierr = store.items(db, board_id, ids, settings.storage_batch)
+            if not ids or #ids == 0 then break end
+            local items, ierr = item_repo.many(db, board_id, ids, settings.storage_batch)
             if ierr then return nil, ierr end
             local matches: { [string]: boolean } = {}
             for _, item in ipairs(items or {}) do
@@ -493,7 +489,7 @@ function M.resume_migration(request: domain.ResumeMigrationRequest): (domain.Res
     if access_err then return nil, access_err end
     local db, derr = database.open()
     if not db then return nil, derr end
-    local parked, perr = store.parked_migration(db, board_id)
+    local parked, perr = job_rows.parked_migration(db, board_id)
     db:release()
     if perr then return nil, perr end
     if not parked then return nil, failure.invalid("board has no parked migration", { code = "no_parked_migration" }) end

@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local schema_repo = require("schema_repo")
 local plan_rules = require("plan_rules")
-local store = require("store")
 local process = require("process")
 local flow = require("flow")
 local when = require("when")
@@ -66,7 +66,7 @@ function C.locate(ctx: types.PrepareContext, op: domain.Op, retained: boolean?):
     if found.life ~= "live" and not retained then return nil, plan_rules.invalid("item_trashed", "process commands require a live item") end
     local conflict = plan_rules.stale(op, found)
     if conflict then return nil, conflict end
-    local model, err = store.process_model(ctx.db, ctx.board, found)
+    local model, err = schema_repo.process_model(ctx.db, ctx.board, found)
     if err or not model then return nil, plan_rules.failed(err :: error) end
     local p = model.processes[model.item_types[found.type].process]
     local item: domain.StateItem = found

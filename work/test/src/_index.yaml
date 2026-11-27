@@ -243,6 +243,7 @@ entries:
   - funcs
   - json
   imports:
+    storage: kickside.work.persist:types
     actors: app:actors
 - name: scoped
   kind: library.lua
@@ -485,6 +486,9 @@ entries:
   modules: [sql]
   method: advance_batch
   imports:
+    storage: kickside.work.persist:types
+    item_repo: kickside.work.persist:item_repo
+    board_repo: kickside.work.persist:board_repo
     database: kickside.work.persist:db
     outcomes: kickside.work.domain:outcomes
     component: kickside.component:component

@@ -1,8 +1,8 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local comment_repo = require("comment_repo")
 local plan_rules = require("plan_rules")
 local consts = require("consts")
 local domain = require("domain")
-local store = require("store")
 local types = require("types")
 local uuid = require("uuid")
 
@@ -50,7 +50,7 @@ local function plan_comment(ctx: types.PrepareContext, op: domain.Op): domain.Op
         if op.expect_comment_version ~= nil then
             return plan_rules.invalid("comment_required", "expect_comment_version requires a comment to edit or delete", "comment")
         end
-        local count, count_err = store.count(ctx.db, "SELECT COUNT(*) AS n FROM kickside_work_comment WHERE board_id=$1 AND item_id=$2 AND deleted=0", { ctx.board.board_id, item.item_id })
+        local count, count_err = comment_repo.count_live(ctx.db, ctx.board.board_id, item.item_id)
         if count_err then return plan_rules.failed(count_err) end
         local slot = "comments:" .. item.item_id
         if (count :: integer) + (ctx.child_delta[slot] or 0) >= (ctx.board.compiled.policy.comments_per_item :: integer) then
@@ -70,7 +70,7 @@ local function plan_comment(ctx: types.PrepareContext, op: domain.Op): domain.Op
     local group = "c:" .. id
     local comment = ctx.comments[id]
     if not comment then
-        local found, err = store.comment(ctx.db, ctx.board.board_id, id)
+        local found, err = comment_repo.get(ctx.db, ctx.board.board_id, id)
         if err then return plan_rules.failed(err) end
         if not found or found.item_id ~= item.item_id then
             return plan_rules.result("invalid", group, "unknown_comment", "unknown comment " .. id, "comment")

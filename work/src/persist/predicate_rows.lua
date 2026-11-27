@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local alias_repo = require("alias_repo")
 local storage_types = require("storage_types")
-local store = require("store")
 local codec = require("codec")
 local sql = require("sql")
 local domain = require("domain")
@@ -19,7 +19,7 @@ local M = {}
 function M.resolver(tx: sql.DB | sql.Transaction, board: domain.Board, bound: boolean?): domain.Resolver
     return predicates.targets(board.compiled, function(raw: unknown): (unknown, error?)
         if type(raw) ~= "string" then return {} end
-        local item, err = store.item_by_key(tx, raw)
+        local item, err = alias_repo.resolve_key(tx, raw)
         if err then return nil, err end
         return item and item.board_id == board.board_id and item.number or -1
     end, board.memberships, bound)

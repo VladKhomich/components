@@ -1,8 +1,9 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local board_repo = require("board_repo")
+local item_repo = require("item_repo")
 local test = require("test")
 local fixture = require("fixture")
 local steps = require("steps")
-local store = require("store")
 local database = require("database")
 local codec = require("codec")
 local funcs = require("funcs")
@@ -57,7 +58,7 @@ local function define()
             end
             local db = assert(database.open())
             local tx = assert(db:begin())
-            local board = assert(store.board(tx, h.id))
+            local board = assert(board_repo.get(tx, h.id))
             local events = {}
             local function report_fact(id, kind, progress, outcome)
                 events[#events + 1] = { seq = board.applied_seq + #events + 1,
@@ -86,7 +87,7 @@ local function define()
             for i, id in ipairs(ids) do
                 attempts[i] = assert(tx:query([[SELECT progress, outcome FROM kickside_work_stage_run
                     WHERE board_id=$1 AND item_id=$2 AND visit=1 AND attempt=1]], { h.id, id }))[1]
-                items[i] = assert(store.item(tx, h.id, id))
+                items[i] = assert(item_repo.get(tx, h.id, id))
             end
             local history = assert(tx:query("SELECT count(*) AS n FROM kickside_work_change WHERE board_id=$1 AND seq>$2",
                 { h.id, board.applied_seq }))[1].n
@@ -330,7 +331,7 @@ local function define()
             local h = fixture.board({ declaration = transition_process() })
             local id = steps.create(h, "task")
             local db = assert(database.open())
-            local item = assert(store.item(db, h.id, id)); db:release()
+            local item = assert(item_repo.get(db, h.id, id)); db:release()
             local deadlines = 0
             for _, at in pairs(item.work.timer_due or {}) do
                 test.is_true(at > item.work.entered_at); deadlines = deadlines + 1
@@ -533,7 +534,7 @@ local function define()
             local h = fixture.board({ declaration = d })
             local id = steps.create(h, "task")
             local db = assert(database.open())
-            local before = assert(store.item(db, h.id, id))
+            local before = assert(item_repo.get(db, h.id, id))
             db:release()
             local work = assert(before.work)
             local timer, scheduled_at = next(assert(work.timer_due))
@@ -626,7 +627,7 @@ local function define()
             steps.retention_sweep(function(): boolean
                 assert(h.call("settle", {}))
                 db = assert(database.open())
-                local item = assert(store.item(db, h.id, id))
+                local item = assert(item_repo.get(db, h.id, id))
                 local rows = assert(db:query("SELECT COUNT(*) AS n FROM kickside_work_stage_run WHERE board_id = $1 AND item_id = $2", { h.id, id }))
                 db:release()
                 return item.life == "purged" and tonumber(rows[1].n) == 0

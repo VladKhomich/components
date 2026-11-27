@@ -64,10 +64,11 @@ entries:
   - sql
   - json
   imports:
+    item_repo: kickside.work.persist:item_repo
+    board_repo: kickside.work.persist:board_repo
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps
-    store: kickside.work.persist:store
     database: kickside.work.persist:db
     items: kickside.work.command:items
     operation_batch: kickside.work.domain:operation_batch
@@ -188,11 +189,11 @@ entries:
   - json
   - uuid
   imports:
+    board_repo: kickside.work.persist:board_repo
     row_checks: app:rows
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps
-    store: kickside.work.persist:store
     database: kickside.work.persist:db
     codec: kickside.work.persist:codec
     clock: kickside.work.domain:clock
@@ -308,7 +309,6 @@ entries:
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps
-    store: kickside.work.persist:store
     database: kickside.work.persist:db
     codec: kickside.work.persist:codec
     autoinit: kickside.component:autoinit
@@ -365,12 +365,13 @@ entries:
   - json
   - time
   imports:
+    item_repo: kickside.work.persist:item_repo
+    board_repo: kickside.work.persist:board_repo
     test: wippy.test:test
     fixture: app:fixture
     scoped: app:scoped
     steps: app:steps
     rows: app:rows
-    store: kickside.work.persist:store
     database: kickside.work.persist:db
     materializer: kickside.work.persist:materializer
     domain: kickside.work.persist:types
@@ -396,11 +397,12 @@ entries:
   source: file://../hierarchy_test.lua
   method: run
   imports:
+    item_repo: kickside.work.persist:item_repo
+    board_repo: kickside.work.persist:board_repo
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps
     rows: app:rows
-    store: kickside.work.persist:store
     database: kickside.work.persist:db
     materializer: kickside.work.persist:materializer
     domain: kickside.work.persist:types
@@ -472,10 +474,10 @@ entries:
   source: file://../model_values_test.lua
   method: run
   imports:
+    item_repo: kickside.work.persist:item_repo
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps
-    store: kickside.work.persist:store
     database: kickside.work.persist:db
 - name: model_flow_test
   kind: function.lua
@@ -504,10 +506,10 @@ entries:
   - json
   - registry
   imports:
+    board_repo: kickside.work.persist:board_repo
     test: wippy.test:test
     scoped: app:scoped
     fixture: app:fixture
-    store: kickside.work.persist:store
     database: kickside.work.persist:db
     steps: app:steps
     component: kickside.component:component
@@ -554,11 +556,12 @@ entries:
   - json
   - time
   imports:
+    item_repo: kickside.work.persist:item_repo
+    board_repo: kickside.work.persist:board_repo
     test: wippy.test:test
     scoped: app:scoped
     fixture: app:fixture
     steps: app:steps
-    store: kickside.work.persist:store
     database: kickside.work.persist:db
     codec: kickside.work.persist:codec
     materializer: kickside.work.persist:materializer

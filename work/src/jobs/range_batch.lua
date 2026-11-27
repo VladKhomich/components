@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local item_repo = require("item_repo")
 -- Rollup recompute records one bounded range under the board identity.
 local security = require("security")
 local time = require("time")
@@ -51,7 +52,7 @@ function M.batch(request: types.RecomputeRequest): (types.RecomputeResult?, erro
     if decode_err then db:release(); return nil, decode_err end
 
     local after = state.after :: string
-    local items, ierr = job_rows.range(db, board_id, after, settings.rebuild_batch)
+    local items, ierr = item_repo.page_ids(db, board_id, after, settings.rebuild_batch)
     db:release()
     if ierr then return nil, ierr end
     if not items or #items == 0 then

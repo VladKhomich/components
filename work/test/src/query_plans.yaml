@@ -8,10 +8,10 @@ entries:
   source: file://bounded_reads_test.lua
   method: run
   imports:
+    item_repo: kickside.work.persist:item_repo
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps
-    store: kickside.work.persist:store
     database: kickside.work.persist:db
 - name: query_plans_test
   kind: function.lua
@@ -19,10 +19,12 @@ entries:
   source: file://query_plans_test.lua
   method: run
   imports:
+    item_repo: kickside.work.persist:item_repo
+    board_repo: kickside.work.persist:board_repo
+    alias_repo: kickside.work.persist:alias_repo
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps
-    store: kickside.work.persist:store
     database: kickside.work.persist:db
     tables: kickside.work.domain:layout
     read_rows: kickside.work.persist:read_rows

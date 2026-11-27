@@ -1,10 +1,10 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local schema_repo = require("schema_repo")
 local storage_types = require("storage_types")
 local sql = require("sql")
 local canonical_json = require("canonical_json")
 local jobs = require("jobs")
 local consts = require("consts")
-local store = require("store")
 local codec = require("codec")
 local process = require("process")
 local durations = require("durations")
@@ -50,7 +50,7 @@ local function arm_state(tx: sql.Transaction, dialect: string, board: types.Boar
 end
 
 function M.arm(tx: sql.Transaction, dialect: string, board: types.Board, item: types.Item, region: string?, trace_context: types.TraceContext?): error?
-    local p, err, model = store.process(tx, board, item)
+    local p, err, model = schema_repo.process(tx, board, item)
     if err or not p or not model then return err end
     if region then return arm_state(tx, dialect, board, process.region(item, region, p), p, model, trace_context) end
     local aerr = arm_state(tx, dialect, board, item, p, model, trace_context)
@@ -134,7 +134,7 @@ function M.apply(tx: sql.Transaction, dialect: string, board: types.Board, event
     if event.type == consts.EVENTS.STAGE_ENTERED then
         work.attempt, work.waiting = body.attempt, nil
         work.stage_delivery = body.flow_ref and { state = body.state :: string, flow_ref = body.flow_ref } or nil
-        local p, perr = store.process(tx, board, item)
+        local p, perr = schema_repo.process(tx, board, item)
         if perr or not p then return perr end
         local state = process.state_of(p, item.state) :: types.State
         local deadline, derr = durations.after(body.at :: string, state.run.timeout or board.compiled.policy.stage_timeout :: string)
@@ -168,7 +168,7 @@ function M.apply(tx: sql.Transaction, dialect: string, board: types.Board, event
                 codec.encode(body.outputs), progress, event.trace_context and event.trace_context.run_id or sql.NULL })
         work.waiting = true
         if work.timer_due then work.timer_due[consts.STAGE_TIMER_PREFIX .. body.attempt] = nil end
-        local p, perr = store.process(tx, board, item)
+        local p, perr = schema_repo.process(tx, board, item)
         if perr then return perr end
         local state = process.state_of(p :: types.Process, item.state) :: types.State
         local attempt = body.attempt :: integer
@@ -191,7 +191,7 @@ function M.apply(tx: sql.Transaction, dialect: string, board: types.Board, event
     elseif event.type == consts.EVENTS.TIMER_FIRED then
         if body.timer == consts.WAIT_TIMER then work.wait_done = true end
         if work.timer_due then work.timer_due[body.timer :: string] = nil end
-        local p, perr = store.process(tx, board, item)
+        local p, perr = schema_repo.process(tx, board, item)
         if perr or not p then return perr end
         local state = process.state_of(p, item.state) :: types.State
         for _, timer in ipairs(state.timers or {}) do

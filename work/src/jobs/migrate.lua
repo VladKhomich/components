@@ -1,14 +1,15 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local board_repo = require("board_repo")
+local schema_repo = require("schema_repo")
 -- Follow migration (spec 4.7). A schema apply that changes the definition of a follow process starts a board
 -- job under the execution identity the board component holds. Each configured batch moves items that run an older
 -- definition: one item.migrated event per item, appended with the item's version as the expectation, which
 -- stamps the item's process generation in the fold. An item that changed meanwhile is read again by the next batch.
 local security = require("security")
-local sql = require("sql")
+local storage = require("storage")
 local time = require("time")
 local component = require("component")
 local consts = require("consts")
-local store = require("store")
 local database = require("database")
 local job_rows = require("job_rows")
 local deadline = require("deadline")
@@ -29,12 +30,12 @@ local M = {}
 local STAMP = "2006-01-02T15:04:05.000000000Z"
 
 -- route composes each intervening generation from the item's recorded definition.
-local function route_state(db: sql.DB | sql.Transaction, board: domain.Board, item: domain.Item, p: domain.Process, state: string,
+local function route_state(db: storage.Executor, board: domain.Board, item: domain.Item, p: domain.Process, state: string,
     generations: { [integer]: { compiled: domain.Compiled, maps: domain.StateMaps } }): (string?, error?)
     for generation = item.process_generation + 1, p.generation do
         local row = generations[generation]
         if not row then
-            local found, err = store.generation(db, board.board_id, generation)
+            local found, err = schema_repo.generation(db, board.board_id, generation)
             if err then return nil, err end
             if not found then return nil, errors.new({ kind = errors.INTERNAL, message = "migration generation is absent", details = { code = "process_generation_missing" } }) end
             row = found
@@ -54,7 +55,7 @@ local function route_state(db: sql.DB | sql.Transaction, board: domain.Board, it
     return state, nil
 end
 
-local function route(db: sql.DB, board: domain.Board, item: domain.Item, p: domain.Process,
+local function route(db: storage.Database, board: domain.Board, item: domain.Item, p: domain.Process,
     generations: { [integer]: { compiled: domain.Compiled, maps: domain.StateMaps } }): ({ [string]: string }?, error?)
     local state_map: { [string]: string } = {}
     local state, err = route_state(db, board, item, p, item.state, generations)
@@ -81,7 +82,7 @@ local function close_departed(item: domain.Item, target: domain.State, state_map
     for _, region in ipairs(departed) do flow.cancel_attempt(process.region(item, region), actor, "migration", events) end
 end
 
-local function migration_events(db: sql.DB, board: domain.Board, item: domain.Item, p: domain.Process, state_map: { [string]: string },
+local function migration_events(db: storage.Database, board: domain.Board, item: domain.Item, p: domain.Process, state_map: { [string]: string },
     actor: string, at: string, trace_context: domain.TraceContext?): ({ domain.Event }?, error?)
     local events: { domain.Event } = {}
     local work = flow.copy(item)
@@ -135,7 +136,7 @@ function M.batch(request: types.BatchRequest): (types.BatchResult?, error?)
     end
     local db, derr = database.open()
     if not db then return nil, derr end
-    local board, berr = store.board(db, board_id)
+    local board, berr = board_repo.get(db, board_id)
     if berr or not board then
         db:release()
         return nil, berr or errors.new({ kind = errors.NOT_FOUND, message = "board has no schema", details = { code = "resource_not_found" } })

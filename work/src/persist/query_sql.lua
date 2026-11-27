@@ -1,15 +1,16 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
--- Awaited populations compile against the process generation held by each item.
-local approvals = require("approvals")
 local access_rows = require("access_rows")
-local store = require("store")
+local approvals = require("approvals")
 local codec = require("codec")
-local domain = require("domain")
+local item_repo = require("item_repo")
+local schema_repo = require("schema_repo")
+local storage = require("storage")
 local types = require("types")
+
 local M = {}
 
-function M.condition(tx: types.Executor, board: domain.Board, actor: string, alias: string): (domain.Condition?, error?)
-    local rows, err = tx:query("SELECT DISTINCT type,process_generation FROM kickside_work_item WHERE board_id=$1 AND life='live'", { board.board_id })
+function M.awaiting_condition(tx: storage.Executor, board: types.Board, actor: string, alias: string): (types.Condition?, error?)
+    local rows, err = item_repo.live_process_generations(tx, board.board_id)
     if err then return nil, errors.wrap(err, "awaited processes read failed") end
     local parts: { string } = {}
     local args: { unknown } = { board.board_id }
@@ -18,7 +19,7 @@ function M.condition(tx: types.Executor, board: domain.Board, actor: string, ali
         if terr then return nil, terr end
         local generation, gerr = codec.need_int(row, "process_generation")
         if gerr then return nil, gerr end
-        local model, merr = store.process_model(tx, board, { type = item_type :: string, process_generation = generation :: integer })
+        local model, merr = schema_repo.process_model(tx, board, { type = item_type :: string, process_generation = generation :: integer })
         if merr or not model then return nil, merr end
         local process = model.processes[model.item_types[item_type :: string].process]
         for _, state in ipairs(process.states) do
@@ -43,4 +44,5 @@ function M.condition(tx: types.Executor, board: domain.Board, actor: string, ali
     if #parts == 0 then return { sql = "1=0", args = {} }, nil end
     return { sql = "EXISTS (SELECT 1 FROM kickside_work_item aw WHERE aw.board_id=? AND aw.item_id=" .. alias .. ".item_id AND aw.life='live' AND (" .. table.concat(parts, " OR ") .. "))", args = args }, nil
 end
+
 return M

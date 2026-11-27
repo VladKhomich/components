@@ -8,10 +8,10 @@ entries:
   source: file://../round7_test.lua
   method: run
   imports:
+    board_repo: kickside.work.persist:board_repo
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps
-    store: kickside.work.persist:store
     database: kickside.work.persist:db
     operations: app:operation_steps
     durations: kickside.work.domain:process_time

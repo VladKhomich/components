@@ -1,4 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local board_repo = require("board_repo")
+local item_repo = require("item_repo")
 -- Folds board events into the work tables. Runs inside the projection
 -- transaction; board.applied_seq covers every event at or below it.
 local json = require("json")
@@ -7,7 +9,6 @@ local sql = require("sql")
 local consts = require("consts")
 local bulk = require("bulk")
 local storage = require("storage")
-local store = require("store")
 local codec = require("codec")
 local types = require("types")
 local fold_batch = require("fold_batch")
@@ -20,7 +21,6 @@ local fold_moves = require("fold_moves")
 local index_rows = require("index_rows")
 
 local plugin_rows = require("plugin_rows")
-local board_meta = require("board_meta")
 local M = {}
 
 local EV = consts.EVENTS
@@ -56,12 +56,12 @@ M.decode = decode
 -- batch. It stops after the event that brings the batch to row_budget rows and
 -- reports that event as last_seq; the rest of the batch is delivered again.
 function M.fold(tx: sql.Transaction, dialect: string, per: integer, board_id: string, events: { storage.RawEvent }, to_seq: integer, row_budget: integer, caller: types.AccessCaller?, caller_error: error?): (storage.FoldResult?, error?)
-    local loaded, err = store.board(tx, board_id, dialect)
+    local loaded, err = board_repo.get(tx, board_id, dialect)
     local board: types.Board? = loaded
     if err then return nil, err end
     if board then board.caller, board.caller_error = caller, caller_error end
     local result: storage.FoldResult = { last_seq = to_seq }
-    local metadata, meta_err = board_meta.get(tx, board_id)
+    local metadata, meta_err = board_repo.get_meta(tx, board_id)
     if meta_err then return nil, meta_err end
     local applied = math.max(board and board.applied_seq or 0, metadata and metadata.applied_seq or 0)
     local batch: storage.FoldBatch = { per = per, cache = {}, dirty = {}, history = {}, rows = 0, written = {}, board_id = board_id, usage = {} }
@@ -77,7 +77,7 @@ function M.fold(tx: sql.Transaction, dialect: string, per: integer, board_id: st
             if id and not seen[id] then ids[#ids + 1] = id; seen[id] = true end
         end
     end
-    local held, load_err = store.items(tx, board_id, ids, per)
+    local held, load_err = item_repo.many(tx, board_id, ids, per)
     if load_err then return nil, load_err end
     for _, item in ipairs(held or {}) do batch.cache[item.item_id] = item end
     for _, event in ipairs(parsed) do
@@ -97,7 +97,8 @@ function M.fold(tx: sql.Transaction, dialect: string, per: integer, board_id: st
                 if err then return nil, err end
             end
             if event.type == EV.BOARD_UPDATED then
-                err = board_meta.fold(tx, board_id, event)
+                local _, meta_err = board_repo.fold_meta(tx, board_id, event)
+                err = meta_err
                 batch.rows = batch.rows + 1
             elseif event.type == EV.COMMAND_RECORDED then
                 if not event.body.receipt or not event.body.command_key then return nil, codec.corrupt("command receipt is incomplete") end

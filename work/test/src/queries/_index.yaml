@@ -27,10 +27,10 @@ entries:
   - json
   - funcs
   imports:
+    board_repo: kickside.work.persist:board_repo
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps
-    store: kickside.work.persist:store
     database: kickside.work.persist:db
     tables: kickside.work.domain:layout
     materializer: kickside.work.persist:materializer
@@ -50,11 +50,11 @@ entries:
   - time
   - uuid
   imports:
+    board_repo: kickside.work.persist:board_repo
     storage_types: kickside.work.persist:types
     test: wippy.test:test
     fixture: app:fixture
     scoped: app:scoped
-    store: kickside.work.persist:store
     database: kickside.work.persist:db
     materializer: kickside.work.persist:materializer
     domain: kickside.work:types
@@ -92,10 +92,12 @@ entries:
   source: file://../rollup_where_test.lua
   method: run
   imports:
+    schema_repo: kickside.work.persist:schema_repo
+    item_repo: kickside.work.persist:item_repo
+    board_repo: kickside.work.persist:board_repo
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps
-    store: kickside.work.persist:store
     database: kickside.work.persist:db
     materializer: kickside.work.persist:materializer
     domain: kickside.work.persist:types
@@ -122,9 +124,9 @@ entries:
   source: file://../cross_board_test.lua
   method: run
   imports:
+    item_repo: kickside.work.persist:item_repo
     component: kickside.component:component
     directory_probe: app:directory_probe
-    store: kickside.work.persist:store
     database: kickside.work.persist:db
     tables: kickside.work.domain:layout
     test: wippy.test:test

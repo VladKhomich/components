@@ -6,6 +6,7 @@ local uuid = require("uuid")
 local json = require("json")
 local actors = require("actors")
 
+local storage = require("storage")
 local M = {}
 
 M.DECLARATION = {
@@ -171,6 +172,11 @@ function M.user(h: Handle?, policies: { string }?, member_only: boolean?): (Call
         return executor:call("app:work_call", { op = op, board_id = h and h.id or nil, request = request })
     end
     return call, id
+end
+
+function M.count(db: storage.Executor, statement: string, params: { unknown }): integer
+    local rows = assert(db:query(statement, params))
+    return assert(math.tointeger(rows[1].n))
 end
 
 return M

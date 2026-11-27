@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local board_repo = require("board_repo")
 local codec = require("codec")
 local identifiers = require("identifiers")
 local storage_types = require("storage_types")
@@ -6,7 +7,6 @@ local consts = require("consts")
 local rules = require("rules")
 local sql = require("sql")
 local jobs = require("jobs")
-local store = require("store")
 local batch_rows = require("batch_rows")
 local items = require("items")
 local intervals = require("intervals")
@@ -46,7 +46,7 @@ function M.apply(tx: sql.Transaction, dialect: string, board: types.Board, event
     local _, redirect_err = tx:execute([[UPDATE kickside_work_key_alias SET to_board_id = $1, to_item_id = $2
         WHERE to_board_id = $3 AND to_item_id = $4]], { body.moved_to.board, body.moved_to.item, board.board_id, item.item_id })
     if redirect_err then return redirect_err end
-    local prefixes, perr = store.prefixes(tx, board.board_id)
+    local prefixes, perr = board_repo.prefixes(tx, board.board_id)
     if perr then return perr end
     for _, prefix in ipairs(prefixes or {}) do
         local _, aerr = tx:execute([[INSERT INTO kickside_work_key_alias (board_id,key,item_id,to_board_id,to_item_id,at)

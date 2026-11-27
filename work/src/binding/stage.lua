@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local board_repo = require("board_repo")
 local hash = require("hash")
 local security = require("security")
 local values = require("values")
@@ -8,7 +9,6 @@ local automations = require("automations")
 local writable_sink = require("writable_sink")
 local workflow_sink = require("workflow_sink")
 local completion = require("completion")
-local store = require("store")
 local database = require("database")
 local principals = require("principals")
 local prepare = require("prepare")
@@ -62,7 +62,7 @@ function M.write(req: types.LaunchRequest): types.WorkflowResult
     if terr or not token then return data_error.failure(terr :: error) :: types.WorkflowResult end
     local db, derr = database.open()
     if derr or not db then return data_error.failure(derr :: error) :: types.WorkflowResult end
-    local board, berr = store.board(db, board_id)
+    local board, berr = board_repo.get(db, board_id)
     if board and not berr then berr = principals.resolve(board) end
     local target: types.ProcessTarget? = nil
     local refusal: domain.OpPlan? = nil

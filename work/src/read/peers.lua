@@ -1,8 +1,8 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local item_repo = require("item_repo")
 -- Peer references expose identifiers after board and item access resolve.
 local storage_types = require("storage_types")
 local component = require("component")
-local store = require("store")
 local access = require("access")
 local access_rows = require("access_rows")
 local failure = require("failure")
@@ -103,7 +103,7 @@ function M.visible(board_id: string, item_id: string?, required_type: string?): 
         local allowed, aerr = access_rows.permits(tx, board, item_id)
         if aerr then return nil, aerr end
         local item, ierr
-        if allowed then item, ierr = store.item(tx, board_id, item_id) end
+        if allowed then item, ierr = item_repo.get(tx, board_id, item_id) end
         if ierr then return nil, ierr end
         return { visible = allowed and item ~= nil and (not required_type or (item.life == "live" and item.type == required_type)) }, nil
     end, { admitted = { [board_id] = true }, holders = {} })

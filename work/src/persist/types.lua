@@ -12,6 +12,7 @@ type InboundLink = { board_id: string, from_id: string, type: string, at: string
 type RebalanceState = { offset: integer, total: integer, direction: string }
 type CommentPosition = { created_at: string, comment_id: string }
 type LinkPosition = { seq: integer, board_id: string, from_id: string, type: string, to_board_id: string, to_id: string }
+type PackRow = { board_id: string, pack: string, version: string, digest: string }
 type IntervalRow = { field_id: string, start_seq: integer, value_key: string, started_at: string, ended_at: string? }
 type ChangeRow = {
     seq: integer, n: integer, subject: string, kind: string, field_id: integer?, before: domain.Json, after: domain.Json, actor: string,
@@ -33,7 +34,8 @@ type ProjectionInput = {
 }
 type PathMove = { previous: string, path: string }
 type SubtreeStats = { size: integer, depth: integer }
-type Executor = Database | sql.Transaction
+type Transaction = sql.Transaction
+type Executor = Database | Transaction
 -- Column names an inserted column; expr wraps its placeholder (the "%s").
 type Column = { name: string, expr: string? }
 type ProjectionOutput = { body: unknown, last_seq: integer }
@@ -64,7 +66,7 @@ return {
     ItemQuery = ItemQuery,
     SqlParams = SqlParams, WorkingState = WorkingState, OperationPosition = OperationPosition, LinkRow = LinkRow,
     InboundLink = InboundLink, RebalanceState = RebalanceState,
-    CommentPosition = CommentPosition, LinkPosition = LinkPosition, IntervalRow = IntervalRow, ChangeRow = ChangeRow,
+    CommentPosition = CommentPosition, LinkPosition = LinkPosition, PackRow = PackRow, IntervalRow = IntervalRow, ChangeRow = ChangeRow,
     RawEvent = RawEvent, FoldEvent = FoldEvent, FoldResult = FoldResult, StageCheckpoint = StageCheckpoint,
     FoldBatch = FoldBatch, ProjectionRange = ProjectionRange, ProjectionBody = ProjectionBody,
     ProjectionInput = ProjectionInput, PathMove = PathMove, SubtreeStats = SubtreeStats,
@@ -72,5 +74,5 @@ return {
     ProjectionOutput = ProjectionOutput, MetaInput = MetaInput, Published = Published, OwnedTable = OwnedTable,
     Cleanup = Cleanup, ReindexBatch = ReindexBatch, StageRun = StageRun, SubtreeMember = SubtreeMember, Seed = Seed,
     Count = Count, RowResult = RowResult, BoundedPlan = BoundedPlan, MeasureColumn = MeasureColumn,
-    GroupSeek = GroupSeek, Plan = Plan, GroupKey = GroupKey, Database = Database,
+    GroupSeek = GroupSeek, Plan = Plan, GroupKey = GroupKey, Database = Database, Transaction = Transaction,
 }

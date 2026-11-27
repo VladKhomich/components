@@ -1,14 +1,16 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local board_repo = require("board_repo")
+local item_repo = require("item_repo")
+local alias_repo = require("alias_repo")
+local schema_repo = require("schema_repo")
 local storage_types = require("storage_types")
 local process = require("process")
 local approval_rules = require("approval_rules")
 local values = require("values")
 local fields = require("fields")
 -- Prepare reads one projection position before subject CAS appends the plan.
-local sql = require("sql")
 local component = require("component")
 local items = require("items")
-local store = require("store")
 local database = require("database")
 local domain = require("domain")
 local types = require("types")
@@ -20,7 +22,7 @@ local references = require("references")
 local M = {}
 
 function M.board(tx: storage_types.Executor, board_id: string, admitted: domain.Board?, settings: domain.Policy, dialect: string): (domain.Board?, error?)
-    local board, err = store.board(tx, board_id)
+    local board, err = board_repo.get(tx, board_id)
     if err or not board then return nil, err end
     if not admitted or admitted.digest ~= board.digest then
         return nil, errors.new({ kind = errors.UNAVAILABLE, retryable = false, message = "board access rules changed during prepare", details = { code = "access_projection_changed" } })
@@ -32,7 +34,7 @@ function M.board(tx: storage_types.Executor, board_id: string, admitted: domain.
     return board, nil
 end
 
-function M.read(db: sql.DB, board_id: string, ops: { domain.Op }, indices: { integer }, actor: string, at: string, settings: domain.Policy, deadline: domain.Deadline?, keyed: boolean?, authority: types.TransitionAuthority?): (domain.Board?, { domain.OpPlan }, error?)
+function M.read(db: storage_types.Database, board_id: string, ops: { domain.Op }, indices: { integer }, actor: string, at: string, settings: domain.Policy, deadline: domain.Deadline?, keyed: boolean?, authority: types.TransitionAuthority?): (domain.Board?, { domain.OpPlan }, error?)
     local access: { [string]: boolean } = {}
     local function cache(id: string, mask: integer): error?
         local key = id .. ":" .. mask
@@ -43,7 +45,7 @@ function M.read(db: sql.DB, board_id: string, ops: { domain.Op }, indices: { int
         access[key] = allowed
         return nil
     end
-    local admitted, perr = store.board(db, board_id)
+    local admitted, perr = board_repo.get(db, board_id)
     if perr then return nil, {}, perr end
     local targets: { [string]: boolean } = {}
     local approval_groups: { string } = {}
@@ -77,7 +79,7 @@ function M.read(db: sql.DB, board_id: string, ops: { domain.Op }, indices: { int
             if op.item then referenced[#referenced + 1] = op.item end
             if type(op.parent) == "string" then referenced[#referenced + 1] = op.parent end
             for _, id in ipairs(referenced) do
-                local item, err = store.item(db, board_id, id :: string)
+                local item, err = item_repo.get(db, board_id, id :: string)
                 if err then return nil, {}, err end
                 if item then
                     proposed[#proposed + 1] = item.document
@@ -88,7 +90,7 @@ function M.read(db: sql.DB, board_id: string, ops: { domain.Op }, indices: { int
                         local recorded = models[item.process_generation] or {}
                         models[item.process_generation] = recorded
                         if not recorded[item.type] then
-                            local loaded, lerr = store.process_model(db, admitted, item)
+                            local loaded, lerr = schema_repo.process_model(db, admitted, item)
                             if lerr or not loaded then return nil, {}, lerr end
                             recorded[item.type] = loaded
                             route_peers(loaded.processes[loaded.item_types[item.type].process] :: domain.Process, loaded)
@@ -124,7 +126,7 @@ function M.read(db: sql.DB, board_id: string, ops: { domain.Op }, indices: { int
         if op.op == "link" or op.op == "unlink" then
             local ref=references.target(op.target,board_id)
             if ref then
-                local target, err = store.endpoint(db, ref)
+                local target, err = alias_repo.endpoint(db, ref)
                 if err or not target then return nil, {}, err end
                 op.target = target
                 if target.board ~= board_id then targets[target.board] = true end
@@ -138,7 +140,7 @@ function M.read(db: sql.DB, board_id: string, ops: { domain.Op }, indices: { int
             local err = cache(id, component.ACCESS.READ :: integer)
             if err then peer_errors[id] = err
             elseif access[id .. ":" .. (component.ACCESS.READ :: integer)] then
-                local peer, perr = store.board(db, id)
+                local peer, perr = board_repo.get(db, id)
                 if perr then peer_errors[id] = perr
                 elseif peer then
                     local aerr = principals.resolve(peer)

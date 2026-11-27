@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local item_repo = require("item_repo")
 local storage = require("storage")
 -- Shared state and row helpers of the fold: the batch a fold accumulates, change rows, item writes and tracked
 -- field values. Every event family folds through them.
@@ -8,7 +9,6 @@ local bulk = require("bulk")
 local document = require("document")
 local consts = require("consts")
 local intervals = require("intervals")
-local store = require("store")
 local codec = require("codec")
 local types = require("types")
 
@@ -105,7 +105,7 @@ end
 
 function M.load(tx: storage.Executor, board_id: string, batch: storage.FoldBatch, item_id: string?): (types.Item?, error?)
     if not item_id then return nil, codec.corrupt("event names no item") end
-    local item, err = store.load(tx, board_id, batch.cache, item_id)
+    local item, err = item_repo.load(tx, board_id, batch.cache, item_id)
     if err then return nil, err end
     if not item then return nil, codec.corrupt("event names unknown item " .. item_id) end
     return item, nil

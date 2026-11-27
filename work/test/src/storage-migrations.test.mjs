@@ -888,10 +888,13 @@ io.write('bounded')
 
 test('rank replay retains permanent identities in its population', async () => {
   const {readFile}=await import('node:fs/promises')
-  const jobs=await readFile(resolve(root,'src/persist/job_rows.lua'),'utf8')
-  const admission=jobs.split('function M.population(')[1].match(/"(SELECT COUNT\(\*\)[^"]+)"/)[1]
+  const items=await readFile(resolve(root,'src/persist/item_repo.lua'),'utf8')
+  const admission=items.split('function M.count(')[1].match(/"(SELECT COUNT\(\*\)[^"]+)"/)[1]
   const folding=(await readFile(resolve(root,'src/persist/fold_rank.lua'),'utf8')).split('function M.apply_rebalanced(')[1]
-  const total=folding.match(/"(SELECT COUNT\(\*\)[^"]+)"/)[1]
+  const rebalance=await readFile(resolve(root,'src/jobs/rebalance.lua'),'utf8')
+  assert.match(rebalance,/item_repo\.count\(db, board_id\)/)
+  assert.match(folding,/item_repo\.count\(tx, board\.board_id\)/)
+  const total=admission
   const selected=folding.match(/"(SELECT item_id, rank[^"]+)"/)[1]
   const result=await run('python3',['-c',`
 import json,sqlite3,sys

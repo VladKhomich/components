@@ -8,7 +8,7 @@ local jobs = require("jobs")
 local rollup = require("rollup")
 local fold_rollup = require("fold_rollup")
 local schema = require("schema")
-local store = require("store")
+local item_repo = require("item_repo")
 local codec = require("codec")
 local types = require("types")
 local fold_batch = require("fold_batch")
@@ -89,7 +89,7 @@ local function apply_schema(tx: sql.Transaction, dialect: string, board: types.B
     if needs_reindex or #(pending or {}) > 0 then
         err = fold_batch.flush(tx, batch)
         if err then return nil, err end
-        local count, cerr = store.count(tx, "SELECT COUNT(*) AS n FROM kickside_work_item WHERE board_id = $1", { board_id })
+        local count, cerr = item_repo.count(tx, board_id)
         if cerr then return nil, cerr end
         if count and count > 0 then
             local fields = tables.unbuilt(previous, compiled)
@@ -131,7 +131,7 @@ local function apply_schema(tx: sql.Transaction, dialect: string, board: types.B
     if needs_recompute then
         err = fold_batch.flush(tx, batch)
         if err then return nil, err end
-        local count, cerr = store.count(tx, "SELECT COUNT(*) AS n FROM kickside_work_item WHERE board_id = $1", { board_id })
+        local count, cerr = item_repo.count(tx, board_id)
         if cerr then return nil, cerr end
         if count and count > 0 then
             err = fold_rollup.demand(tx, dialect, board, result, batch.trace_context)

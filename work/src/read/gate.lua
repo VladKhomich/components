@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local schema_repo = require("schema_repo")
+local process_repo = require("process_repo")
 local storage_types = require("storage_types")
-local store = require("store")
 local codec = require("codec")
 local process = require("process")
 local approvals = require("approvals")
@@ -27,7 +28,7 @@ local function principals(source: domain.PrincipalSource, board: domain.Board, i
 end
 
 function M.read(tx: storage_types.Executor, board: domain.Board, item: domain.Item, include_gate: boolean?, include_awaiting: boolean?): (domain.GateView?, domain.AwaitingView?, error?)
-    local model, err = store.process_model(tx, board, item)
+    local model, err = schema_repo.process_model(tx, board, item)
     if err or not model then return nil, nil, err end
     local definition = model.processes[model.item_types[item.type].process]
     local state = process.state_of(definition, item.state)
@@ -56,8 +57,7 @@ function M.read(tx: storage_types.Executor, board: domain.Board, item: domain.It
     local entrant, eerr = identity.principal_of_key(work.entered_by :: string)
     if eerr or not entrant then return nil, nil, eerr :: error? end
     local out: domain.GateView = { entered_by = entrant :: domain.PrincipalDecl, entered_at = work.entered_at :: string, approvals = {}, can_approve = can_act }
-    local rows, rerr = tx:query([[SELECT actor,decision,at FROM kickside_work_approval
-        WHERE board_id=$1 AND item_id=$2 AND visit=$3 ORDER BY at,actor]], { board.board_id, item.item_id, item.visit })
+    local rows, rerr = process_repo.approvals(tx, board.board_id, item.item_id, item.visit)
     if rerr then return nil, nil, errors.wrap(rerr, "current approvals read failed") end
     for _, row in ipairs(rows or {}) do
         local actor, aerr = codec.need(row, "actor")

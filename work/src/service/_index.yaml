@@ -115,8 +115,12 @@ entries:
   meta: { private: true }
   source: file://transition_adoption.lua
   method: plan
-  modules: [registry, sql]
+  modules: [registry]
   imports: &transition_adoption_imports
+    storage: kickside.work.persist:types
+    schema_repo: kickside.work.persist:schema_repo
+    item_repo: kickside.work.persist:item_repo
+    board_repo: kickside.work.persist:board_repo
     defaults: kickside.work.settings:defaults
     plugins: kickside.work.domain:plugins
     codec: kickside.work.read:cursor_codec
@@ -136,7 +140,6 @@ entries:
     rules: kickside.work.domain:transition_rules
     schema: kickside.work.domain:schema
     schema_commands: kickside.work.command:schema_commands
-    board_store: kickside.work.persist:store
     database: kickside.work.persist:db
   security:
     policies: [kickside.work.security:sync_call]
@@ -145,7 +148,7 @@ entries:
   meta: { private: true }
   source: file://transition_adoption.lua
   method: apply
-  modules: [registry, sql]
+  modules: [registry]
   imports: *transition_adoption_imports
   security:
     policies: [kickside.work.security:sync_call, kickside.work.security:schema_output_publish]
@@ -452,12 +455,14 @@ entries:
   source: file://packs.lua
   method: list_packs
   imports: &id004
+    storage: kickside.work.persist:types
+    database: kickside.work.persist:db
+    board_repo: kickside.work.persist:board_repo
     requests: kickside.work.service:requests
     catalog: kickside.work.domain:pack_catalog
     planner: kickside.work.command:pack_plan
     packs: kickside.work.command:packs
     component: kickside.component:component
-    board_meta: kickside.work.persist:board_meta
     consts: kickside.work.domain:consts
     types: kickside.work:types
 - name: pack_plan

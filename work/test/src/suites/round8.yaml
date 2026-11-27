@@ -16,10 +16,10 @@ entries:
     policies:
     - kickside.work.security:subject_retirement
   imports:
+    item_repo: kickside.work.persist:item_repo
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps
-    store: kickside.work.persist:store
     database: kickside.work.persist:db
     limits: kickside.work.settings:limits
     threads: kickside.work.command:threads
