@@ -20,18 +20,26 @@ entries:
   modules: [contract, security]
   security:
     actor: {id: 'system:work_time_command_probe'}
-    policies: [app:work_time_writer_threads_policy]
-- name: work_time_writer_threads_policy
+    policies: [app:work_time_writer_contract, app:work_time_writer_methods, app:work_time_writer_frame]
+- name: work_time_writer_contract
   kind: security.policy
-  meta: {private: true, service_only: true}
+  meta: &private {private: true, service_only: true}
   policy:
-  - resources: [kickside.core:threads, kickside.core:threads_binding]
+    resources: [kickside.core:threads, kickside.core:threads_binding]
     actions: [contract.get, contract.open]
     effect: allow
-  - resources: [find_event_by_external, append_events, catch_up_projection]
+- name: work_time_writer_methods
+  kind: security.policy
+  meta: *private
+  policy:
+    resources: [find_event_by_external, append_events, catch_up_projection]
     actions: [contract.call]
     effect: allow
-  - resources: [security]
+- name: work_time_writer_frame
+  kind: security.policy
+  meta: *private
+  policy:
+    resources: [security]
     actions: [contract.security]
     effect: allow
 - name: work_time_command_probe_actor
