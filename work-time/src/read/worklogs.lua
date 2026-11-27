@@ -31,14 +31,14 @@ function M.list(request: types.Request): (types.Listing?, error?)
     local scanned = math.min(limit, #rows)
     local ids: { [string]: boolean } = {}
     for i = 1, scanned do
-        if rows[i].selected ~= 0 then ids[rows[i].item_id :: string] = true end
+        if tonumber(rows[i].selected) ~= 0 then ids[rows[i].item_id :: string] = true end
     end
     local visible, visible_err = board.items(ctx, ids)
     if not visible then return nil, visible_err end
     local entries: { types.Worklog } = {}
     for i = 1, scanned do
         local row = rows[i]
-        if row.selected ~= 0 and visible[row.item_id :: string] then
+        if tonumber(row.selected) ~= 0 and visible[row.item_id :: string] then
             local author = row.person_id :: string
             entries[#entries + 1] = {
                 id = row.entry_id :: string, item = row.item_id :: string, person = author,

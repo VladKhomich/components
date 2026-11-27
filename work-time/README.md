@@ -9,12 +9,14 @@ authenticated HTTP router. Work Time can be enabled on a board without Planning
 or Search.
 
 The item summary returns direct minutes and estimate fields in one batch.
-Item totals also include readable live descendants. Timesheet reports support
-board, person by week and sprint selectors. CSV uses the same authorization
-and pagination as the report.
+Item totals include live descendants when Work gives the caller hierarchy
+access. For other callers, Time returns direct minutes with
+`subtree: "unavailable"`. Timesheet reports support board, person by week and
+sprint selectors. CSV uses the same authorization and pagination as the report.
 Sprint totals can use Planning membership across an index rebuild and require
 a fresh report after a Work content change.
 Worklog lists default to oldest first. Set `sort=newest` to reverse the order.
+Report continuation tokens are encrypted and each page checks current access.
 
 In Work Admin, enable `kickside.work.time:plugin` and select the existing item
 types that accept time. Work reviews and applies the schema change. Time adds

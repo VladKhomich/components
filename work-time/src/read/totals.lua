@@ -27,26 +27,23 @@ local function invalid(message: string): error
     return errors.new({ kind = errors.INVALID, message = message, details = { code = "invalid_time_query" } })
 end
 
-local function sum(ctx: board.Context, group: types.Group, rows: { types.Row }): ({ [string]: boolean }?, error?)
-    local ids: { [string]: boolean } = {}
+local function select_items(rows: { types.Row }, ids: { [string]: boolean })
     for _, row in ipairs(rows) do
         if tonumber(row.selected) ~= 0 then ids[row.item_id :: string] = true end
     end
-    local visible, err = board.items(ctx, ids)
-    if not visible then return nil, err end
-    local attributed: { [string]: boolean } = {}
+end
+
+local function sum(group: types.Group, rows: { types.Row }, visible: { [string]: work.ItemView }): error?
     for _, row in ipairs(rows) do
-        local id = row.item_id :: string
-        if tonumber(row.selected) ~= 0 and visible[id] then
+        if tonumber(row.selected) ~= 0 and visible[row.item_id :: string] then
             local minutes, sum_err = estimate.add(group.minutes, tonumber(row.minutes) :: integer)
-            if not minutes then return nil, sum_err end
+            if not minutes then return sum_err end
             local count, count_err = estimate.add(group.entry_count, tonumber(row.entry_count) :: integer)
-            if not count then return nil, count_err end
+            if not count then return count_err end
             group.minutes, group.entry_count = minutes, count
-            attributed[id] = true
         end
     end
-    return attributed, nil
+    return nil
 end
 
 local function subtree(ctx: board.Context, request: types.Request): (types.Report?, error?)
@@ -64,7 +61,7 @@ local function subtree(ctx: board.Context, request: types.Request): (types.Repor
     if query_err and not (errors.is(query_err, errors.PERMISSION_DENIED) and (query_err:details() or {}).code == "field_denied") then
         return nil, query_err
     end
-    local ids = { root_id }
+    local ids: { string } = { root_id }
     for _, item in ipairs(page and page.items or {}) do ids[#ids + 1] = item.id end
     local totals, total_err = db.with_db(function(ex: db.DB)
         return aggregate_repo.items(ex, ctx.attachment_id, ids)
@@ -96,59 +93,85 @@ local function subtree(ctx: board.Context, request: types.Request): (types.Repor
     return report, nil
 end
 
-local function week_report(tx: db.Transaction, ctx: board.Context, request: types.Request, range: windows.Window, only_person: string?): (types.Report?, error?)
-    local matches, match_err = cursor.context(ctx, request, "report")
-    if not matches then return nil, match_err end
-    local after, after_err = cursor.open(request.cursor, matches)
-    if not after then return nil, after_err end
-    local report: types.Report = { coverage = "complete", groups = {} }
-    local groups = report.groups :: { types.Group }
-    local first = (after.day :: string?) or range.from
-    local person = (after.person :: string?) or only_person
-    if not person then
-        person, after_err = reader.next_person(tx, ctx.attachment_id, "")
-        if after_err then return nil, after_err end
+type Week = { person: string, day: string, week: string, rows: { types.Row } }
+type WeekPage = { weeks: { Week }, person: string?, day: string? }
+
+local function week_page(tx: db.Transaction, attachment: string, request: types.Request, range: windows.Window,
+    only_person: string?, after: types.Row): (WeekPage?, error?)
+    local page: WeekPage = { weeks = {}, person = (after.person :: string?) or only_person, day = (after.day :: string?) or range.from }
+    local err: error?
+    if not page.person then
+        page.person, err = reader.next_person(tx, attachment, "")
+        if err then return nil, err end
     end
     local remaining = SCAN
-    local limit = request.limit or PAGE
     for _ = 1, WEEK_PROBES do
-        if not person then return report, nil end
-        local day, err = reader.next_date(tx, ctx.attachment_id, person, first, range.to)
-        if err then return nil, err end
+        local person, first = page.person, page.day :: string
+        if not person then break end
+        local day, read_err = reader.next_date(tx, attachment, person, first, range.to)
+        if read_err then return nil, read_err end
         if not day then
-            if only_person then return report, nil end
-            person, err = reader.next_person(tx, ctx.attachment_id, person)
+            page.person = nil
+            if only_person then break end
+            page.person, err = reader.next_person(tx, attachment, person)
             if err then return nil, err end
-            first = range.from
+            page.day = range.from
         else
-            first = day
-            if #groups == limit or remaining == 0 then break end
+            page.day = day
+            if remaining == 0 then break end
             local week = windows.monday(day)
             local last = windows.shift(week, 6)
-            local rows, read_err = reader.daily_window(tx, ctx.attachment_id, {
+            local rows, window_err = reader.daily_window(tx, attachment, {
                 from = day, to = range.to < last and range.to or last,
             }, person, request.sprint, request.item, remaining + 1)
-            if read_err or not rows then return nil, read_err end
+            if not rows then return nil, window_err end
             if #rows > remaining then
                 if remaining == SCAN then return nil, overflow() end
                 break
             end
             remaining = remaining - #rows
-            local group: types.Group = {
-                board_id = ctx.board_id, person = person, week = week, sprint = request.sprint, entry_count = 0, minutes = 0,
-            }
-            local _, sum_err = sum(ctx, group, rows)
-            if sum_err then return nil, sum_err end
-            if group.entry_count > 0 then groups[#groups + 1] = group end
-            first = windows.shift(last, 1)
+            page.weeks[#page.weeks + 1] = { person = person, day = day, week = week, rows = rows }
+            page.day = windows.shift(last, 1)
         end
     end
-    if person then
-        local next_cursor, cursor_err = cursor.seal({ person = person, day = first }, matches)
-        if cursor_err then return nil, cursor_err end
-        report.cursor = next_cursor
+    return page, nil
+end
+
+local function week_report(ctx: board.Context, request: types.Request, range: windows.Window, person: string?): (types.Report?, error?)
+    local matches, match_err = cursor.context(ctx, request, "report")
+    if not matches then return nil, match_err end
+    local after, after_err = cursor.open(request.cursor, matches)
+    if not after then return nil, after_err end
+    local page, err = db.with_db(function(ex: db.DB): (WeekPage?, error?)
+        return db.with_snapshot(ex, function(tx: db.Transaction): (WeekPage?, error?)
+            return week_page(tx, ctx.attachment_id, request, range, person, after)
+        end)
+    end)
+    if not page then return nil, err end
+    local ids: { [string]: boolean } = {}
+    for _, week in ipairs(page.weeks) do select_items(week.rows, ids) end
+    local visible, read_err = board.items(ctx, ids)
+    if not visible then return nil, read_err end
+
+    local groups: { types.Group } = {}
+    local limit = request.limit or 50
+    for _, week in ipairs(page.weeks) do
+        if #groups == limit then
+            page.person, page.day = week.person, week.day
+            break
+        end
+        local group: types.Group = { board_id = ctx.board_id, person = week.person, week = week.week,
+            sprint = request.sprint, entry_count = 0, minutes = 0 }
+        local sum_err = sum(group, week.rows, visible)
+        if sum_err then return nil, sum_err end
+        if group.entry_count > 0 then groups[#groups + 1] = group end
     end
-    return report, nil
+    local next_cursor: string?
+    if page.person then
+        next_cursor, err = cursor.seal({ person = page.person, day = page.day }, matches)
+        if err then return nil, err end
+    end
+    return { coverage = "complete", groups = groups, cursor = next_cursor }, nil
 end
 
 local function compare(ctx: board.Context, sprint: sprint_reference.Sprint, attributed: { [string]: boolean },
@@ -208,21 +231,23 @@ function M.totals(request: types.Request): (types.Report?, error?)
     end
     local denied = board.admit_item(ctx, request.item)
     if denied then return nil, denied end
-    if request.group_by == "person_week" then
-        return db.with_snapshot(function(tx: db.Transaction): (types.Report?, error?)
-            return week_report(tx, ctx, request, range, person)
-        end)
-    end
+    if request.group_by == "person_week" then return week_report(ctx, request, range, person) end
 
     local rows, read_err = db.with_db(function(ex: db.DB)
         return reader.daily_window(ex, ctx.attachment_id, range, person, request.sprint, request.item, SCAN + 1)
     end)
     if not rows then return nil, read_err end
     if #rows > SCAN then return nil, overflow() end
+    local ids: { [string]: boolean } = {}
+    select_items(rows, ids)
+    local visible, visible_err = board.items(ctx, ids)
+    if not visible then return nil, visible_err end
     local group: types.Group = { board_id = ctx.board_id, sprint = request.sprint, person = person, entry_count = 0, minutes = 0 }
-    local attributed, sum_err = sum(ctx, group, rows)
-    if not attributed then return nil, sum_err end
+    local sum_err = sum(group, rows, visible)
+    if sum_err then return nil, sum_err end
     if sprint and estimates then
+        local attributed: { [string]: boolean } = {}
+        for id in pairs(visible) do attributed[id] = true end
         local compare_err = compare(ctx, sprint, attributed, group)
         if compare_err then return nil, compare_err end
     end
