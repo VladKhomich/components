@@ -104,6 +104,23 @@ local function define()
             test.is_nil(cursor)
         end)
 
+        test.it("resumes board query pages within equal sort keys", function()
+            local board = fixture.board()
+            local ids = tied_ids(board)
+            for _, direction in ipairs({ "asc", "desc" }) do
+                local after = nil
+                for _, id in ipairs(ids) do
+                    local page = assert(board.call("query", {
+                        order = { field = "estimate", dir = direction }, limit = 1, after = after,
+                    }))
+                    test.eq(#page.items, 1)
+                    test.eq(page.items[1].id, id)
+                    after = page.after
+                end
+                test.is_nil(after)
+            end
+        end)
+
         test.it("resumes change feed ties in byte order", function()
             local board = fixture.board()
             local ids = tied_ids(board)

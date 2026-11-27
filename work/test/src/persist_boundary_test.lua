@@ -38,6 +38,21 @@ local function define()
             test.eq(err:details().code, "read_deadline")
             test.is_false(called)
         end)
+
+        test.it("reads pack metadata from the supplied transaction", function()
+            local board = fixture.board()
+            local connection = assert(db.open())
+            local tx = assert(connection:begin())
+            assert(tx:execute([[UPDATE kickside_work_board SET pack = 'probe', pack_version = '1', pack_digest = 'probe-digest'
+                WHERE board_id = $1]], {board.id}))
+            local packs, err = meta.packs({board.id}, "probe")
+            assert(tx:rollback())
+            connection:release()
+            test.is_nil(err)
+            test.eq(#assert(packs), 1)
+            test.eq(packs[1].board_id, board.id)
+            test.eq(packs[1].digest, "probe-digest")
+        end)
     end)
 end
 
