@@ -41,13 +41,14 @@ function M.write(req: local_types.ItemWriteRequest): local_types.ItemWriteResult
     if req.sink_op ~= "upsert" then return invalid("sink_op must be upsert", "unsupported_operation") end
     local opened, err = board_client.open()
     if err or not opened then return data_error.failure(err :: error) end
+    local client = opened :: local_types.ItemWriteBoard
     local prefix = identifiers.parse_key(identity)
     local ref: domain.ItemRef = prefix and { key = identity } or { id = identity }
-    local held, get_err = opened:get({ board_id = board_id, item = ref })
+    local held, get_err = client:get({ board_id = board_id, item = ref })
     if get_err then return data_error.failure(get_err) end
     local item = (held :: domain.GetResult).item
     local input = req.input or {}
-    local result, apply_err = opened:apply({ board_id = board_id, source = source, origin = { type = "automation", id = origin },
+    local result, apply_err = client:apply({ board_id = board_id, source = source, origin = { type = "automation", id = origin },
         trace_context = req.trace_context,
         key = "sink/" .. tostring(hash.sha256(values.canonical({ origin, "upsert", key }))),
         ops = { { op = "set", item = item.id, values = input.values, clear = input.clear, unset = input.unset } } })

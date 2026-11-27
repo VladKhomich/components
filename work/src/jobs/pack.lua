@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
-local storage_types = require("storage_types")
 local work_types = require("work_types")
 local schema_commands = require("schema_commands")
 local apply_ops = require("apply_ops")
@@ -15,7 +14,7 @@ local clock = require("clock")
 local writer = require("writer")
 local limits = require("limits")
 local M = {}
-function M.batch(owner: storage_types.OperationRow): (boolean?, error?)
+function M.batch(owner: work_types.OperationRow): (boolean?, error?)
     if owner.status == "done" then return true, nil end
     local settings, settings_err = limits.read()
     if settings_err or not settings then return nil, settings_err end

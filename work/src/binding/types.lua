@@ -12,8 +12,10 @@ type ItemWriteInput = { values: { [string]: unknown }?, clear: { string }?, unse
 type ItemWriteRequest = { config: ItemWriteConfig?, input: ItemWriteInput?, identity_key: string?, idempotency_key: string?, origin: string?,
     automation_ref: unknown, sink_op: string?, trace_context: domain.TraceContext? }
 type ItemWriteResult = { success: true, result: string, dest_ref: { item_id: string? } } | domain.Failure
+type ItemWriteBoard = { get: (ItemWriteBoard, domain.GetRequest) -> (domain.GetResult?, error?),
+    apply: (ItemWriteBoard, domain.ApplyRequest) -> (domain.ApplyResult?, error?) }
 
 return {
-    ItemWriteRequest = ItemWriteRequest, ItemWriteResult = ItemWriteResult,
+    ItemWriteRequest = ItemWriteRequest, ItemWriteResult = ItemWriteResult, ItemWriteBoard = ItemWriteBoard,
     Config = Config, Request = Request, Item = Item, Result = Result, Board = Board,
 }

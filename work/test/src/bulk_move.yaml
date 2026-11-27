@@ -54,7 +54,7 @@ entries:
   - security
   imports:
     rows: kickside.work.persist:operation_rows
-    types: kickside.work.persist:types
+    types: kickside.work:types
 - name: operation_steps
   kind: library.lua
   source: file://operation_steps.lua

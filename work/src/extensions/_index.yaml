@@ -26,7 +26,8 @@ entries:
     attachments: kickside.work.service:attachments
     store: kickside.work.persist:store
     plugin_rows: kickside.work.persist:plugin_rows
-    plugins: kickside.work.domain:plugins
+    plugins: kickside.work.read:plugins
+    declarations: kickside.work.domain:plugins
     jobs: kickside.core.jobs:jobs
     consts: kickside.work.domain:consts
     types: kickside.work:types
@@ -57,7 +58,8 @@ entries:
     attachments: kickside.work.service:attachments
     store: kickside.work.persist:store
     plugin_rows: kickside.work.persist:plugin_rows
-    plugins: kickside.work.domain:plugins
+    plugins: kickside.work.read:plugins
+    declarations: kickside.work.domain:plugins
     jobs: kickside.core.jobs:jobs
     consts: kickside.work.domain:consts
     types: kickside.work:types

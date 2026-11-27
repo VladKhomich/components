@@ -2,7 +2,7 @@
 local types = require("types")
 local M = {}
 
-function M.status(owner: types.OperationProgress): types.OperationStatus
+function M.status(owner: types.OperationRow): types.OperationStatus
     local ids: { string } = {}
     if owner.kind == "move" then
         for _, item in ipairs((owner.data.plan :: types.MovePlan).items) do ids[#ids + 1] = item.item end

@@ -137,7 +137,8 @@ local function compile_schema(db: sql.DB, board_id: string, generation: integer,
     local built, cerr = schema.compile(current, composed, generation, chosen, settings :: domain.JsonObject)
     if cerr or not built then return nil, cerr end
     plugin_schema.stamp(built, owners)
-    for _, plugin in ipairs(built.plugins or {}) do
+    local activations: { domain.PluginDecl } = built.plugins or {}
+    for _, plugin in ipairs(activations) do
         local previous_plugin: domain.PluginDecl? = nil
         for _, old in ipairs(current and current.plugins or {}) do if old.use == plugin.use then previous_plugin = old end end
         if previous_plugin then plugin.attachment_id = previous_plugin.attachment_id

@@ -110,7 +110,9 @@ end
 -- context starts a prepare run for the actor and the command time.
 function M.context(db: storage_types.Executor, board: domain.Board, actor: string, now: string, dialect: string): types.PrepareContext
     local principal, principal_err = identity.principal_of_key(actor)
-    return { principal = principal, principal_error = principal_err, auto = { steps = 0, chain = {} }, db = db, dialect = dialect, board = board, items = {}, base = {}, child_delta = {}, comments = {}, comment_base = {}, links = {}, moves = {}, access = {}, actor = actor, now = now }
+    return { principal = principal :: domain.PrincipalDecl?, principal_error = principal_err :: error?,
+        auto = { steps = 0, chain = {} }, db = db, dialect = dialect, board = board, items = {}, base = {}, child_delta = {},
+        comments = {}, comment_base = {}, links = {}, moves = {}, access = {}, actor = actor, now = now }
 end
 
 

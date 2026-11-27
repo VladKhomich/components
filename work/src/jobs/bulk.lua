@@ -1,12 +1,11 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
-local storage_types = require("storage_types")
 local work_types = require("work_types")
 local apply_ops = require("apply_ops")
 local rows = require("rows")
 local events = require("events")
 local limits = require("limits")
 local M = {}
-local function publish(owner: storage_types.OperationRow, total: integer): (boolean?, error?)
+local function publish(owner: work_types.OperationRow, total: integer): (boolean?, error?)
     local status = owner.status == "finishing" and "done" or owner.status
     if owner.status == "finishing" or (owner.counts.applied or 0) > 0 then
         local err = events.progress(owner.board_id, owner.operation_id, "bulk", owner.processed, total, status, owner.counts, owner.deadline)
@@ -18,7 +17,7 @@ local function publish(owner: storage_types.OperationRow, total: integer): (bool
     end
     return owner.status == "done" or owner.status == "cancelled", nil
 end
-function M.batch(owner: storage_types.OperationRow): (boolean?, error?)
+function M.batch(owner: work_types.OperationRow): (boolean?, error?)
     local ids = owner.data.ids :: { string }
     if owner.status == "done" then return true,nil end
     if owner.status == "cancelled" then return publish(owner, #ids) end

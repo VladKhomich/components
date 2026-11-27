@@ -7,6 +7,7 @@ local rows = require("rows")
 local manifests = require("manifests")
 local plugins = require("plugins")
 local declarations = require("declarations")
+local defaults = require("defaults")
 local states = require("states")
 local component = require("component")
 local types = require("types")
@@ -28,7 +29,7 @@ function M.context(request: domain.PluginContextRequest): (domain.PluginContext?
         local manifest, merr = manifests.load(request.plugin)
         if merr or not manifest then return nil, merr end
         local state = selected.state
-        local config, cerr = declarations.effective(manifest, state.config)
+        local config, cerr = declarations.effective(manifest, defaults.namespace, state.config)
         if cerr or not config then return nil, cerr end
         return { as_of = selected.as_of, generation = selected.generation, access = grants,
             attachment_id = state.attachment_id, interface_version = manifest.interface_version, config = config, lifecycle = state.lifecycle,

@@ -34,9 +34,6 @@ type ProjectionInput = {
 type PathMove = { previous: string, path: string }
 type SubtreeStats = { size: integer, depth: integer }
 type Executor = Database | sql.Transaction
-type OperationRow = domain.OperationProgress & {
-    deadline: domain.Deadline?, board_id: string, request_hash: string, actor_id: string, actor_context: string,
-}
 -- Column names an inserted column; expr wraps its placeholder (the "%s").
 type Column = { name: string, expr: string? }
 type Finder = { find: (self: Finder, request: { [string]: unknown }) -> (unknown, error?) }
@@ -72,7 +69,7 @@ return {
     RawEvent = RawEvent, FoldEvent = FoldEvent, FoldResult = FoldResult, StageCheckpoint = StageCheckpoint,
     FoldBatch = FoldBatch, ProjectionRange = ProjectionRange, ProjectionBody = ProjectionBody,
     ProjectionInput = ProjectionInput, PathMove = PathMove, SubtreeStats = SubtreeStats,
-    Executor = Executor, OperationRow = OperationRow, Column = Column, Finder = Finder,
+    Executor = Executor, Column = Column, Finder = Finder,
     ProjectionOutput = ProjectionOutput, MetaInput = MetaInput, Published = Published, OwnedTable = OwnedTable,
     Cleanup = Cleanup, ReindexBatch = ReindexBatch, StageRun = StageRun, SubtreeMember = SubtreeMember, Seed = Seed,
     Count = Count, RowResult = RowResult, BoundedPlan = BoundedPlan, MeasureColumn = MeasureColumn,

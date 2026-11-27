@@ -482,15 +482,16 @@ type Write = {
     expect_schema_version: integer?, guards: { [string]: integer }?, caller_expect: boolean,
 }
 
-type OperationProgress = { operation_id: string, kind: string, data: Row, status: string,
-    processed: integer, counts: { [string]: integer }, error_code: string?, job_id: string }
+type OperationRow = { deadline: Deadline?, board_id: string, operation_id: string, kind: string,
+    request_hash: string, actor_id: string, actor_context: string, data: Row, status: string, processed: integer,
+    counts: { [string]: integer }, error_code: string?, job_id: string }
 
 type RetentionCutoffs = { trash: string, tombstone: string, audit: string, interval: string, event: string? }
 type RetentionVisit = { board_id: string, floor: integer, boundary: integer, after: string?, cutoffs: RetentionCutoffs, windows: { [string]: integer } }
 
 return {
     RetentionCutoffs = RetentionCutoffs, RetentionVisit = RetentionVisit,
-    OperationProgress = OperationProgress,
+    OperationRow = OperationRow,
     OpPlan = OpPlan, Write = Write,
     Run = Run, AutoBudget = AutoBudget, WhenCheck = WhenCheck,
     Json = Json, JsonObject = JsonObject, CommandError = CommandError, Row = Row, Dec = Dec, Quantity = Quantity,

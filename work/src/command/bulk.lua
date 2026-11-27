@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local operation_status = require("operation_status")
-local storage_types = require("storage_types")
 local work_types = require("work_types")
 local writer = require("writer")
 local receipts = require("receipts")
@@ -10,7 +9,7 @@ local rows = require("rows")
 local limits = require("limits")
 local M = {}
 
-function M.owner(request: work_types.OperationLocator, kind: string): (storage_types.OperationRow?, error?)
+function M.owner(request: work_types.OperationLocator, kind: string): (work_types.OperationRow?, error?)
     local err = writer.require_access(request.board_id, writer.write_access())
     if err then return nil, err end
     local db, derr = store.open()

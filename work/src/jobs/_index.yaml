@@ -313,7 +313,6 @@ entries:
   kind: library.lua
   source: file://bulk.lua
   imports:
-    storage_types: kickside.work.persist:types
     work_types: kickside.work:types
     limits: kickside.work.settings:limits
     apply_ops: kickside.work.command:apply_ops
@@ -324,7 +323,6 @@ entries:
   kind: library.lua
   source: file://move.lua
   imports:
-    storage_types: kickside.work.persist:types
     planner: kickside.work.command:move_plan
     rows: kickside.work.persist:operation_rows
     events: kickside.work.command:operation_events
@@ -339,7 +337,6 @@ entries:
   meta:
     private: true
   imports: &id001
-    storage_types: kickside.work.persist:types
     work_types: kickside.work:types
     limits: kickside.work.settings:limits
     jobs: kickside.core.jobs:jobs
@@ -451,7 +448,6 @@ entries:
   modules:
   - registry
   imports:
-    storage_types: kickside.work.persist:types
     work_types: kickside.work:types
     limits: kickside.work.settings:limits
     clock: kickside.work.domain:clock

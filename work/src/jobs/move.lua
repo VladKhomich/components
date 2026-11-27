@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
-local storage_types = require("storage_types")
 local consts = require("consts")
 local planner = require("planner")
 local rows = require("rows")
@@ -8,7 +7,7 @@ local receipts = require("receipts")
 local domain = require("domain")
 local M = {}
 
-local function incoming(owner: storage_types.OperationRow, plan: domain.MovePlan): error?
+local function incoming(owner: domain.OperationRow, plan: domain.MovePlan): error?
     local key = "move/" .. owner.operation_id .. "/in"
     local hit, herr = receipts.command(plan.to_board, key)
     if herr then return herr end
@@ -23,7 +22,7 @@ local function incoming(owner: storage_types.OperationRow, plan: domain.MovePlan
     return aerr
 end
 
-function M.batch(owner: storage_types.OperationRow): (boolean?, error?)
+function M.batch(owner: domain.OperationRow): (boolean?, error?)
     if owner.status == "done" then return true, nil end
     local plan = owner.data.plan :: domain.MovePlan
     local request = owner.data.request :: domain.MoveRequest

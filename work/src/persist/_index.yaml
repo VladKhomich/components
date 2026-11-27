@@ -433,7 +433,6 @@ entries:
   kind: library.lua
   source: file://operation_rows.lua
   imports:
-    storage_types: kickside.work.persist:types
     work_types: kickside.work:types
     store: kickside.work.persist:store
     identity: kickside.execution:execution_identity

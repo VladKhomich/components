@@ -378,7 +378,6 @@ entries:
   source: file://bulk.lua
   imports:
     operation_status: kickside.work.domain:operations
-    storage_types: kickside.work.persist:types
     work_types: kickside.work:types
     limits: kickside.work.settings:limits
     writer: kickside.work.command:writer
@@ -391,7 +390,6 @@ entries:
   source: file://operation_events.lua
   imports:
     limits: kickside.work.settings:limits
-    commands: kickside.work.persist:types
     domain: kickside.work:types
     threads: kickside.work.persist:threads
     append: kickside.work.persist:append
@@ -431,7 +429,6 @@ entries:
   source: file://move.lua
   imports:
     operation_status: kickside.work.domain:operations
-    storage_types: kickside.work.persist:types
     peers: kickside.work.read:peers
     threads: kickside.work.persist:threads
     domain: kickside.work:types

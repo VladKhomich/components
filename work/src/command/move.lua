@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local operation_status = require("operation_status")
-local storage_types = require("storage_types")
 local consts = require("consts")
 local planner = require("planner")
 local writer = require("writer")
@@ -21,7 +20,7 @@ function M.plan(request: domain.MoveRequest): (domain.MovePlan?, error?)
     if rerr then return nil, rerr end
     return plan, nil
 end
-local function surface(owner: storage_types.OperationRow): (domain.OperationStatus?, error?)
+local function surface(owner: domain.OperationRow): (domain.OperationStatus?, error?)
     local status = operation_status.status(owner)
     local plan = owner.data.plan :: domain.MovePlan
     local ids: { string } = {}
