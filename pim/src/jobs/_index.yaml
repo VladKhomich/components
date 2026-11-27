@@ -13,7 +13,7 @@ entries:
     modules: [json]
     security:
       actor: { id: system:kickside.pim.retention }
-      policies: [kickside.pim.security:module_runtime, kickside.pim.security:retention_db_access, kickside.pim.security:purge_output_publish, kickside.pim.security:catalog_delete_report, kickside.pim.security:subject_retirement, kickside.pim.security:upload_reap_call, kickside.pim.security:upload_reap]
+      policies: [kickside.pim.security:catalog_registry, kickside.pim.security:module_runtime, kickside.pim.security:retention_db_access, kickside.pim.security:purge_output_publish, kickside.pim.security:catalog_delete_report, kickside.pim.security:subject_retirement, kickside.pim.security:upload_reap_call, kickside.pim.security:upload_reap]
     imports:
       assets: kickside.pim.jobs:assets
       references: kickside.pim.domain:references
@@ -50,6 +50,7 @@ entries:
     modules: [funcs, logger]
     security:
       policies:
+        - kickside.pim.security:catalog_registry
         - kickside.pim.security:rebuild_defer
     imports: &rebuild_imports
       product_repo: kickside.pim.persist:product_repo
@@ -80,6 +81,8 @@ entries:
     source: file://rebuild.lua
     method: batch
     modules: [funcs, logger]
+    security:
+      policies: [kickside.pim.security:publish_meta_call, kickside.pim.security:catalog_registry]
     imports: *rebuild_imports
 
   - name: checks
@@ -88,7 +91,7 @@ entries:
     method: run
     modules: [json]
     security:
-      policies: [kickside.pim.security:checks_defer]
+      policies: [kickside.pim.security:catalog_registry, kickside.pim.security:checks_defer]
     imports: &checks_imports
       budget: kickside.pim.jobs:budget
       catalog_repo: kickside.pim.persist:catalog_repo
@@ -118,7 +121,7 @@ entries:
     modules: [json]
     security:
       groups: [kickside.pim.security:plugins]
-      policies: [kickside.pim.security:plugin_calls, kickside.pim.security:checks_output_publish]
+      policies: [kickside.pim.security:catalog_registry, kickside.pim.security:plugin_calls, kickside.pim.security:checks_output_publish]
     imports: *checks_imports
 
   - name: term_merge
@@ -129,6 +132,7 @@ entries:
     method: run
     security:
       policies:
+        - kickside.pim.security:catalog_registry
         - kickside.pim.security:merge_defer
     imports: &merge_imports
       job_types: kickside.pim.jobs:types
@@ -153,7 +157,7 @@ entries:
     method: batch
     security:
       groups: [kickside.pim.security:plugins]
-      policies: [kickside.pim.security:plugin_calls, kickside.pim.security:item_output_publish]
+      policies: [kickside.pim.security:catalog_registry, kickside.pim.security:plugin_calls, kickside.pim.security:item_output_publish]
     imports: *merge_imports
 
   - name: budget
@@ -169,7 +173,7 @@ entries:
     source: file://release_model.lua
     method: run
     security:
-      policies: [kickside.pim.security:release_defer]
+      policies: [kickside.pim.security:catalog_registry, kickside.pim.security:release_defer]
     imports: &release_imports
       job_types: kickside.pim.jobs:types
       defaults: kickside.pim.read:settings
@@ -195,7 +199,7 @@ entries:
     method: batch
     security:
       groups: [kickside.pim.security:plugins]
-      policies: [kickside.pim.security:plugin_calls, kickside.pim.security:tools_catalog, kickside.pim.security:release_output_publish]
+      policies: [kickside.pim.security:catalog_registry, kickside.pim.security:plugin_calls, kickside.pim.security:tools_catalog, kickside.pim.security:release_output_publish]
     imports: *release_imports
 
   - name: plugins
@@ -204,7 +208,7 @@ entries:
     method: run
     modules: &plugin_job_modules [uuid]
     security:
-      policies: [kickside.pim.security:plugin_defer]
+      policies: [kickside.pim.security:catalog_registry, kickside.pim.security:plugin_defer]
     imports: &plugin_job_imports
       plugin_lifecycle: kickside.pim.command:plugin_lifecycle
       job_types: kickside.pim.jobs:types
@@ -238,7 +242,7 @@ entries:
     modules: *plugin_job_modules
     security:
       groups: [kickside.pim.security:plugins]
-      policies: [kickside.pim.security:plugin_calls, kickside.pim.security:plugin_defer, kickside.pim.security:retention_db_access]
+      policies: [kickside.pim.security:catalog_registry, kickside.pim.security:plugin_calls, kickside.pim.security:plugin_defer, kickside.pim.security:retention_db_access]
     imports: *plugin_job_imports
 
   - name: import
@@ -246,7 +250,7 @@ entries:
     source: file://import.lua
     method: run
     security:
-      policies: [kickside.pim.security:import_defer]
+      policies: [kickside.pim.security:catalog_registry, kickside.pim.security:import_defer]
     imports: &import_imports
       job_types: kickside.pim.jobs:types
       defaults: kickside.pim.read:settings
@@ -265,7 +269,7 @@ entries:
     method: batch
     security:
       groups: [kickside.pim.security:plugins]
-      policies: [kickside.pim.security:plugin_calls, kickside.pim.security:tools_catalog, kickside.pim.security:item_output_publish, kickside.pim.security:schema_output_publish]
+      policies: [kickside.pim.security:catalog_registry, kickside.pim.security:plugin_calls, kickside.pim.security:tools_catalog, kickside.pim.security:item_output_publish, kickside.pim.security:schema_output_publish]
     imports: *import_imports
 
   - name: cleanup
@@ -295,7 +299,7 @@ entries:
     meta: { private: true }
     security:
       groups: [kickside.pim.security:plugins, kickside.pim.security:attachment_custody]
-      policies: [kickside.pim.security:plugin_calls, kickside.pim.security:tools_catalog, kickside.pim.security:lifecycle_output_publish, kickside.pim.security:lifecycle_prune_boundary, kickside.component:attachment_seal_access]
+      policies: [kickside.pim.security:catalog_registry, kickside.pim.security:plugin_calls, kickside.pim.security:tools_catalog, kickside.pim.security:lifecycle_output_publish, kickside.pim.security:lifecycle_prune_boundary, kickside.component:attachment_seal_access]
     source: file://plugins.lua
     method: batch
     modules: *plugin_job_modules

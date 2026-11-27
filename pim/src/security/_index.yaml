@@ -224,6 +224,22 @@ entries:
       - entry: kickside.pim.security:member_endpoints
         path: ".groups +="
 
+  - name: catalog_registry
+    kind: security.policy
+    meta: { private: true, service_only: true }
+    policy:
+      resources: [kickside.pim.persist:config, kickside.pim.binding:catalog]
+      actions: [registry.get]
+      effect: allow
+
+  - name: publish_meta_call
+    kind: security.policy
+    meta: { private: true, service_only: true }
+    policy:
+      resources: [kickside.pim.binding:publish_meta]
+      actions: [funcs.call]
+      effect: allow
+
   # kickside.pim.security:catalog_public_meta
   - name: catalog_public_meta
     kind: security.policy
@@ -265,7 +281,7 @@ entries:
     meta: { private: true, service_only: true }
     policy:
       resources: [kickside.pim.events:product.checked]
-      actions: threads.output.publish
+      actions: [registry.get, threads.output.publish]
       effect: allow
 
   # kickside.pim.security:rebuild_defer
@@ -491,7 +507,7 @@ entries:
     meta: { private: true, service_only: true, comment: Catalog creation and schema apply publish schema generations. }
     policy:
       resources: [kickside.pim.events:schema.applied, kickside.pim.events:plugin.configured, kickside.pim.events:plugin.rebuild]
-      actions: threads.output.publish
+      actions: [registry.get, threads.output.publish]
       effect: allow
 
   - name: item_output_publish
@@ -505,7 +521,7 @@ entries:
         - kickside.pim.events:product.deleted
         - kickside.pim.events:product.restored
         - kickside.pim.events:term.changed
-      actions: threads.output.publish
+      actions: [registry.get, threads.output.publish]
       effect: allow
 
   - name: release_output_publish
@@ -513,7 +529,7 @@ entries:
     meta: { private: true, service_only: true, comment: The release command publishes releases. }
     policy:
       resources: [kickside.pim.events:product.released, kickside.pim.events:model.release_requested]
-      actions: threads.output.publish
+      actions: [registry.get, threads.output.publish]
       effect: allow
 
   - name: proposal_submit_publish
@@ -521,7 +537,7 @@ entries:
     meta: { private: true, service_only: true }
     policy:
       resources: [kickside.pim.events:proposal.submitted]
-      actions: threads.output.publish
+      actions: [registry.get, threads.output.publish]
       effect: allow
 
   - name: proposal_decide_publish
@@ -529,7 +545,7 @@ entries:
     meta: { private: true, service_only: true }
     policy:
       resources: [kickside.pim.events:proposal.decided]
-      actions: threads.output.publish
+      actions: [registry.get, threads.output.publish]
       effect: allow
 
   - name: withdraw_output_publish
@@ -537,7 +553,7 @@ entries:
     meta: { private: true, service_only: true, comment: The withdraw command publishes withdrawals. }
     policy:
       resources: [kickside.pim.events:product.withdrawn]
-      actions: threads.output.publish
+      actions: [registry.get, threads.output.publish]
       effect: allow
 
   - name: asset_reserve_publish
@@ -545,7 +561,7 @@ entries:
     meta: {private: true, service_only: true}
     policy:
       resources: kickside.pim.events:asset.reserved
-      actions: threads.output.publish
+      actions: [registry.get, threads.output.publish]
       effect: allow
 
   - name: purge_output_publish
@@ -553,7 +569,7 @@ entries:
     meta: { private: true, service_only: true, comment: The retention owner publishes purges. }
     policy:
       resources: [kickside.pim.events:product.purged, kickside.pim.events:assets.reaping]
-      actions: threads.output.publish
+      actions: [registry.get, threads.output.publish]
       effect: allow
 
   - name: lifecycle_output_publish
@@ -561,7 +577,7 @@ entries:
     meta: {private: true, service_only: true}
     policy:
       resources: [kickside.pim.events:plugin.rebuild]
-      actions: threads.output.publish
+      actions: [registry.get, threads.output.publish]
       effect: allow
 
   - name: lifecycle_prune_boundary

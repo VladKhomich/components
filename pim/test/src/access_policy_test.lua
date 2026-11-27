@@ -126,8 +126,8 @@ local function define()
             test.eq(scope.meta.value_kind, "security.scope")
             test.eq(scope.data.default, "kickside.security.groups:members")
             local bundle = assert(registry.get(SECURITY .. "module_access"))
-            test.eq(bundle.meta.includes, { SECURITY .. "module_runtime", SECURITY .. "job_declarations",
-                SECURITY .. "member_endpoints" })
+            test.eq(table.concat(bundle.meta.includes, ","), SECURITY .. "module_runtime," ..
+                SECURITY .. "job_declarations," .. SECURITY .. "member_endpoints")
             local expected_targets = { module_access = true, module_runtime = true, job_declarations = true,
                 member_endpoints = true }
             for _, target in ipairs(scope.data.targets) do
@@ -164,7 +164,7 @@ local function define()
                 test.is_true(entry.meta.service_only == true, name)
                 test.is_nil(entry.data.groups, name)
                 test.is_false(members:contains(id), name)
-                test.eq(entry.data.policy.actions, "threads.output.publish", name)
+                test.eq(table.concat(entry.data.policy.actions, ","), "registry.get,threads.output.publish", name)
                 local resources = entry.data.policy.resources
                 if type(resources) == "string" then resources = { resources } end
                 for _, event in ipairs(resources) do holders[event] = (holders[event] or 0) + 1 end

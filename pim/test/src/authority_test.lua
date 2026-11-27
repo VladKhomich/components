@@ -51,7 +51,7 @@ local function define()
                 end
             end
             local plain = assert(registry.get("kickside.pim.binding:list_history")).data.security
-            test.is_nil(plain)
+            test.is_nil(plain.groups)
         end)
 
         test.it("grants catalog metadata authority through an exact platform entry", function()
@@ -73,6 +73,15 @@ local function define()
                 test.eq(err:kind(), errors.PERMISSION_DENIED)
             end)
         end
+        test.it("reserves direct catalog metadata publication for its callers", function()
+            local member = scoped.member()
+            local id = "kickside.pim.binding:publish_meta"
+            test.eq(member.scope:evaluate(member.actor, "funcs.call", id), "undefined")
+            local policy = assert(security.policy("kickside.pim.security:publish_meta_call"))
+            test.eq(policy:evaluate(member.actor, "funcs.call", id), "allow")
+            test.eq(policy:evaluate(member.actor, "funcs.call", "kickside.pim.binding:apply"), "undefined")
+        end)
+        local publish = assert(security.policy("kickside.pim.security:publish_meta_call"))
         for _, helper in ipairs({
             { id = "kickside.pim.binding:publish_meta", input_key = "thread_id" },
             { id = "plugin lifecycle demand", input_key = "catalog_id", operation = "plugin_sync" },
@@ -80,7 +89,7 @@ local function define()
             test.it("refuses " .. helper.id .. " without catalog access and preserves stored state", function()
                 local owner, stranger = scoped.member(), scoped.member()
                 local h = scoped.catalog(owner)
-                assert(call(owner, owner.scope, "kickside.pim.binding:publish_meta", { thread_id = h.id }))
+                assert(call(owner, owner.scope:with(publish), "kickside.pim.binding:publish_meta", { thread_id = h.id }))
                 local db = assert(database.open())
                 local before = assert(catalog_repo.get(db, h.id))
                 db:release()
@@ -88,7 +97,7 @@ local function define()
                 local projections = assert(h.call("plugin_projections", {}))
                 local out, err
                 if helper.operation then out, err = stranger.call(helper.operation, {}, h.id)
-                else out, err = call(stranger, stranger.scope, helper.id, { [helper.input_key] = h.id }) end
+                else out, err = call(stranger, stranger.scope:with(publish), helper.id, { [helper.input_key] = h.id }) end
                 test.is_nil(out)
                 test.not_nil(err)
                 test.eq(err:kind(), errors.PERMISSION_DENIED)
@@ -103,7 +112,7 @@ local function define()
                 local h = scoped.catalog(member)
                 assert(h.call("apply", { items = { { product = { sku = "COUNTS" }, create = { family = "footwear" } } } }))
                 assert(h.call("settle", {}))
-                assert(call(member, member.scope, "kickside.pim.binding:publish_meta", { thread_id = h.id }))
+                assert(call(member, member.scope:with(publish), "kickside.pim.binding:publish_meta", { thread_id = h.id }))
                 local db = assert(database.open())
                 local before = assert(catalog_repo.get(db, h.id))
                 db:release()
@@ -119,7 +128,7 @@ local function define()
                 local payload = { [helper.input_key] = h.id, product_count = 999, plugins = { fabricated = { enabled = true } } }
                 local out, err
                 if helper.operation then out, err = member.call(helper.operation, payload, h.id)
-                else out, err = call(member, member.scope, helper.id, payload) end
+                else out, err = call(member, member.scope:with(publish), helper.id, payload) end
                 test.is_nil(err, tostring(err))
                 test.not_nil(out)
                 db = assert(database.open())

@@ -237,7 +237,10 @@ function M.check(inventory_states: Map?)
         local permitted = scope:with(assert(security.policy(contracts[contract_id].policy)))
         for id in pairs(expected) do
             for _, action in ipairs({ "registry.get", "registry.find", "funcs.call" }) do
-                test.is_true(scope:evaluate(security.actor(), action, id) ~= "allow", id .. " requires tool_access for " .. action)
+                local discoverable = contract_id == "kickside.pim:catalog" and action ~= "funcs.call" and
+                    id:match("^kickside%.pim%.traits:")
+                test.eq(scope:evaluate(security.actor(), action, id), discoverable and "allow" or "undefined",
+                    id .. " " .. action)
                 test.eq(permitted:evaluate(security.actor(), action, id), "allow", id .. " admits tool_access for " .. action)
             end
         end
