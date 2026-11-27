@@ -20,15 +20,6 @@ entries:
       actions: [registry.get]
       effect: allow
 
-  - name: workers
-    kind: security.policy
-    meta: { private: true }
-    groups: [wippy.security:process]
-    policy:
-      resources: [example.shelf.binding:stock_worker, example.shelf.binding:delete, example.shelf.migrations:01_shelf]
-      actions: [registry.get, funcs.call]
-      effect: allow
-
   - name: storage
     kind: security.policy
     meta: { private: true, service_only: true }

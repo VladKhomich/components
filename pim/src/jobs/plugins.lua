@@ -12,6 +12,7 @@ local catalog_repo = require("catalog_repo")
 local maintenance_repo = require("maintenance_repo")
 local schema_commands = require("schema_commands")
 local uuid = require("uuid")
+local logger = require("logger"):named("kickside.pim.jobs.plugins")
 local M = {}
 type CatalogInput = { catalog_id: string, reconcile: boolean? }
 type SweepInput = { sweep: string, after: string }
@@ -100,6 +101,9 @@ function M.reconcile(input: types.JobInput<SweepInput>): (types.JobBatchResult?,
             err = run_err :: error?
         end
         if err and err:kind() ~= errors.PERMISSION_DENIED and err:kind() ~= errors.NOT_FOUND then return nil, err end
+        if err or not identity then
+            logger:warn("plugin reconcile skipped catalog", { catalog_id = id, reason = err and tostring(err) or "execution identity missing" })
+        end
         after = id
     end
     if #ids > 0 and after ~= ids[#ids] then

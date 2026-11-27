@@ -474,21 +474,19 @@ local function define()
             test.eq(m.status, "ready")
         end)
 
-        test.it("notifies every catalog reader of each committed change on the catalog topic", function()
+        test.it("notifies catalog readers of committed public counts on the catalog topic", function()
             local h = fixture.catalog()
             fixture.boot(h)
-            local root = h.call("get", { product = { sku = "RDG" } })
-            local out = h.call("apply", { items = { { product = { sku = "RDG" }, expect_version = root.product.version,
-                set = { { attr = "core.name", ctx = { locale = "en" }, value = "Live" } } } } })
-            local seq = out.seq
+            local out = assert(h.call("apply", { items = { { product = { sku = "LIVE" }, create = { family = "footwear" } } } }))
+            test.eq(out.outcomes[1].outcome, "created")
             local found = false
             for _ = 1, 100 do
                 local db = assert(sql.get("app:db"))
-                local rows = db:query([[SELECT event, last_event_seq FROM pim_realtime_notices WHERE user_id = $1 AND topic = $2]],
+                local rows = db:query([[SELECT event, product_count FROM pim_realtime_notices WHERE user_id = $1 AND topic = $2]],
                     { h.actor:id(), "component." .. h.id })
                 db:release()
                 for _, r in ipairs(rows or {}) do
-                    if r.event == "component.meta.changed" and math.tointeger(tonumber(r.last_event_seq)) == seq then found = true end
+                    if r.event == "component.meta.changed" and tonumber(r.product_count) == 10 then found = true end
                 end
                 if found then break end
                 time.after("50ms"):receive()

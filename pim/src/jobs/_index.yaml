@@ -6,6 +6,7 @@ entries:
   - name: owner
     kind: function.lua
     meta:
+      private: true
       type: kickside.retention.owner
       comment: Purges trash past its window, prunes change history and tombstones past theirs, and advances each catalog's tombstone floor.
     source: file://owner.lua
@@ -40,6 +41,8 @@ entries:
   - name: rebuild
     kind: function.lua
     meta:
+      private: true
+      type: kickside.core.jobs.worker
       comment: Rebuild job - runs rewrite batches as the catalog's execution identity until the rebuild ends.
     source: file://rebuild.lua
     method: run
@@ -82,6 +85,7 @@ entries:
 
   - name: checks
     kind: function.lua
+    meta: { private: true, type: kickside.core.jobs.worker }
     source: file://checks.lua
     method: run
     modules: [json]
@@ -121,6 +125,8 @@ entries:
   - name: term_merge
     kind: function.lua
     meta:
+      private: true
+      type: kickside.core.jobs.worker
       comment: Term merge job - repeats the merge command as the asking actor until no value references the retired term.
     source: file://term_merge.lua
     method: run
@@ -163,6 +169,7 @@ entries:
 
   - name: release_model
     kind: function.lua
+    meta: { private: true, type: kickside.core.jobs.worker }
     source: file://release_model.lua
     method: run
     security:
@@ -196,9 +203,10 @@ entries:
 
   - name: plugins
     kind: function.lua
+    meta: { private: true, type: kickside.core.jobs.worker }
     source: file://plugins.lua
     method: run
-    modules: &plugin_job_modules [uuid]
+    modules: &plugin_job_modules [uuid, logger]
     security:
       policies: [kickside.pim.security:catalog_registry, kickside.pim.security:plugin_defer]
     imports: &plugin_job_imports
@@ -227,7 +235,7 @@ entries:
 
   - name: plugins_reconcile
     kind: function.lua
-    meta: { private: true }
+    meta: { private: true, type: kickside.core.jobs.worker }
     source: file://plugins.lua
     method: reconcile
     modules: *plugin_job_modules
@@ -238,6 +246,7 @@ entries:
 
   - name: import
     kind: function.lua
+    meta: { private: true, type: kickside.core.jobs.worker }
     source: file://import.lua
     method: run
     security:

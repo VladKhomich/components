@@ -44,7 +44,7 @@ local function existing(catalog_id: string, request: types.JsonObject): (boolean
     local first: unknown = type(rows) == "table" and (rows :: { unknown })[1] or nil
     if first == nil then return false, nil end
     if type(first) ~= "table" then return nil, failure.corrupt("catalog component row is malformed") end
-    local context,cerr=component.get_private_context(catalog_id)
+    local context,cerr=component.get_context(catalog_id, component.ACCESS.ADMIN)
     if cerr then return nil,cerr end
     context=context or {}
     local proven, perr = database.with_db(function(ex)

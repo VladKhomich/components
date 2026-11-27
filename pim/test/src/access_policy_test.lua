@@ -2,6 +2,7 @@
 local test = require("test")
 local registry = require("registry")
 local security = require("security")
+local funcs = require("funcs")
 local http_client = require("http_client")
 local gateway = require("gateway")
 
@@ -132,14 +133,20 @@ local function define()
                 "example.shelf.binding:stock_worker", "example.shelf.binding:delete", "example.shelf.migrations:01_shelf",
                 "example.third.binding:sample_worker", "example.third.binding:feed_worker",
                 "example.third.binding:delete", "example.third.migrations:01_inspection",
+                "app.compliance:state_worker", "app.compliance:event_worker", "app.compliance:delete",
+                "app:plugin_state_worker", "app:plugin_projection_worker",
             }
             for _, name in ipairs({ "rebuild", "term_merge", "release_model", "plugins", "checks", "import" }) do
                 local id = "kickside.pim.jobs:" .. name
                 callbacks[#callbacks + 1] = id
                 callbacks[#callbacks + 1] = id .. "_batch"
             end
+            local executor = funcs.new():with_actor(actor):with_scope(process)
             for _, id in ipairs(callbacks) do
                 test.is_false(process:evaluate(actor, "funcs.call", id) == "allow", id)
+                local result, err = executor:call(id)
+                test.is_nil(result, id)
+                test.eq(assert(err):kind(), errors.PERMISSION_DENIED, id)
             end
         end)
 

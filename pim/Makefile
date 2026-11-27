@@ -8,13 +8,11 @@ WIPPY_ARGS ?=
 
 .PHONY: setup lockrefresh lint typecheck strict check check-module structure plugin-structure test test-bare test-pg pack verify release-check
 setup:
-	$(WIPPY) install
 	cd test && $(WIPPY) install
 lockrefresh:
-	$(WIPPY) update
 	cd test && $(WIPPY) update
 lint:
-	$(WIPPY) lint
+	cd test && $(WIPPY) lint $(WIPPY_ARGS)
 strict: typecheck
 typecheck:
 	cd test && $(WIPPY) lint --strict-any --level warning --ns 'kickside.pim.*' --ns kickside.pim

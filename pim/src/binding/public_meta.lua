@@ -44,7 +44,7 @@ function M.publish(input: Input): (Published?, error?)
     end
     local fields: {[string]:unknown}={ product_count = catalog.product_count, item_count = catalog.item_count,
         trashed_count = catalog.trashed_count, pending_proposal_count = pending, generation = catalog.generation,
-        last_event_seq = catalog.applied_seq, status = catalog.rebuild_after ~= nil and "rebuilding" or "ready",
+        status = catalog.rebuild_after ~= nil and "rebuilding" or "ready",
         rebuild_error = rebuild_error }
     if input.proposal_only then fields={pending_proposal_count=pending} end
     local ok,serr=component.set_meta(catalog_id,fields,{trusted_runtime=true})

@@ -150,6 +150,7 @@ entries:
     kind: ns.requirement
     default: 90
     meta:
+      value_type: integer
       comment: Catalog event retention window in days; change history and projected state outlive it.
     targets:
       - entry: kickside.pim.binding:catalog

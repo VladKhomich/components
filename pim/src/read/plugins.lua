@@ -141,7 +141,7 @@ function M.list(catalog_id: string, states: { [string]: types.PluginIntent }, co
     for start = 1, #attachment_ids, 100 do
         local ids: { string } = {}
         for i = start, math.min(start + 99, #attachment_ids) do ids[#ids + 1] = attachment_ids[i] end
-        local rows, title_err = component.list_system({ component_ids = ids, include = { meta = true }, limit = #ids })
+        local rows, title_err = component.query({ component_ids = ids, access_mask = component.ACCESS.READ, include = { meta = true }, limit = #ids })
         if title_err then return nil, title_err end
         for _, row in ipairs(rows or {}) do
             local title = row.meta and row.meta.title

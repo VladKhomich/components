@@ -418,14 +418,6 @@ entries:
     security:
       policies: [app:user]
 
-  - name: plugin_worker_callbacks
-    kind: security.policy
-    groups: [wippy.security:process]
-    policy:
-      resources: [app:plugin_state_worker, app:plugin_projection_worker]
-      actions: [registry.get, funcs.call]
-      effect: allow
-
   - name: state_plugin_access
     kind: security.policy
     groups: [kickside.security.groups:members]

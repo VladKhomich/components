@@ -38,6 +38,7 @@ entries:
   - name: delete_func
     kind: function.lua
     meta:
+      private: true
       comment: Removes a catalog's generated tables and rows.
     source: file://teardown.lua
     method: delete
@@ -65,8 +66,6 @@ entries:
       icon: tabler:packages
       thread_class: pim.catalog
       comment: One catalog per component; its thread is the command log and its projection owns the catalog tables.
-      retention:
-        event_days: 90
       events:
         input: []
         output:

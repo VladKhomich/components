@@ -475,34 +475,6 @@ entries:
       actions: [registry.get, registry.find, funcs.call]
       effect: allow
 
-  - name: platform_callbacks
-    kind: security.policy
-    meta: { private: true }
-    groups: [wippy.security:process]
-    policy:
-      resources:
-        - kickside.pim.persist:projection
-        - kickside.pim.binding:projection_committed
-        - kickside.pim.binding:delete_func
-        - kickside.pim.migrations:01_catalog
-        - kickside.pim.jobs:rebuild
-        - kickside.pim.jobs:checks
-        - kickside.pim.jobs:checks_batch
-        - kickside.pim.jobs:import
-        - kickside.pim.jobs:import_batch
-        - kickside.pim.jobs:plugins
-        - kickside.pim.jobs:plugins_boot
-        - kickside.pim.jobs:plugins_reconcile
-        - kickside.pim.jobs:release_model
-        - kickside.pim.jobs:term_merge
-        - kickside.pim.jobs:plugins_batch
-        - kickside.pim.jobs:rebuild_batch
-        - kickside.pim.jobs:term_merge_batch
-        - kickside.pim.jobs:release_model_batch
-        - kickside.pim.jobs:owner
-      actions: [registry.get, funcs.call]
-      effect: allow
-
   - name: job_declarations
     kind: security.policy
     meta: { private: true }
