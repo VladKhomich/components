@@ -65,7 +65,10 @@ type Plan = { group_seek: GroupSeek?, bounded: BoundedPlan?, query: sql.SelectBu
 type GroupKey = string | integer
 type Database = sql.DB
 
+type ItemQuery = { scan: integer?, live_only: boolean?, groups: { string }?, measures: { domain.Measure }?, sorts: { domain.Sort }?, where: domain.Where?, after: domain.Cursor?, count: integer?, peer_visibility: domain.VisibilityCondition? }
+
 return {
+    ItemQuery = ItemQuery,
     SqlParams = SqlParams, WorkingState = WorkingState, OperationPosition = OperationPosition, LinkRow = LinkRow,
     InboundLink = InboundLink, RebalanceState = RebalanceState,
     CommentPosition = CommentPosition, LinkPosition = LinkPosition, IntervalRow = IntervalRow, ChangeRow = ChangeRow,

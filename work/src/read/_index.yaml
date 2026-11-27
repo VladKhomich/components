@@ -10,6 +10,7 @@ entries:
   source: file://scopes.lua
   modules: [registry, sql]
   imports:
+    read_types: kickside.work.read:types
     search_text: kickside.work.domain:search_text
     registry_values: kickside.work.domain:registry_values
     types: kickside.work:types

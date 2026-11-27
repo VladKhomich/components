@@ -10,6 +10,8 @@ local scopes = require("scopes")
 local tables = require("tables")
 local fixtures = require("filter_fixture")
 local types = require("types")
+local read_types = require("read_types")
+local storage_types = require("storage_types")
 
 type Map = { [string]: unknown }
 
@@ -75,10 +77,10 @@ local function fixture(h: sql.DB): types.GeneratedTable
     return t
 end
 
-local function run(h: sql.DB, t: types.GeneratedTable, q: types.ItemQuery, opts: Map?): ({ string }?, types.Cursor?, error?)
+local function run(h: sql.DB, t: types.GeneratedTable, q: storage_types.ItemQuery, opts: Map?): ({ string }?, types.Cursor?, error?)
     local o: Map = opts or {}
     local plan, err = select.items(reader(o.level :: string? or "read"), t, h:type(), q, resolve,
-        (o.admitted :: { types.AdmittedScope }?) or {}, (o.conditions :: { types.Condition }?) or {}, (o.limit :: integer?) or 50)
+        (o.admitted :: { read_types.AdmittedScope }?) or {}, (o.conditions :: { types.Condition }?) or {}, (o.limit :: integer?) or 50)
     if err or not plan then return nil, nil, err end
     local page, err = select.rows(h, plan)
     local rows = assert(page, tostring(err)).rows
@@ -96,17 +98,17 @@ local function run(h: sql.DB, t: types.GeneratedTable, q: types.ItemQuery, opts:
     return out, after, nil
 end
 
-local function ids(h: sql.DB, t: types.GeneratedTable, q: types.ItemQuery, opts: Map?): { string }
+local function ids(h: sql.DB, t: types.GeneratedTable, q: storage_types.ItemQuery, opts: Map?): { string }
     local out, _, err = run(h, t, q, opts)
     assert(out, tostring(err))
     return out
 end
 
-local function drain(h: sql.DB, t: types.GeneratedTable, q: types.ItemQuery, limit: integer): { string }
+local function drain(h: sql.DB, t: types.GeneratedTable, q: storage_types.ItemQuery, limit: integer): { string }
     local out: { string } = {}
     local after: types.Cursor? = nil
     for _ = 1, 30 do
-        local page_q: types.ItemQuery = { where = q.where, sorts = q.sorts, after = after }
+        local page_q: storage_types.ItemQuery = { where = q.where, sorts = q.sorts, after = after }
         local page, next_after, err = run(h, t, page_q, { limit = limit })
         assert(page, tostring(err))
         for _, id in ipairs(page) do out[#out + 1] = id end
@@ -147,7 +149,7 @@ local function define()
                 { where = { field = "size", op = "in", value = {} } },
                 { where = { field = "tags", op = "lt", value = "a" } },
                 { sorts = { { field = "tags" } } },
-            } :: { types.ItemQuery }) do
+            } :: { storage_types.ItemQuery }) do
                 local _, _, err = run(h, t, bad)
                 test.not_nil(err)
             end
@@ -331,8 +333,8 @@ local function define()
         end)
 
         test.it("reads scope values strictly by declared type", function()
-            local int: types.ScopeFilter = { column = "c", type = "integer", ops = {} }
-            local text: types.ScopeFilter = { column = "c", type = "text", ops = {} }
+            local int: read_types.ScopeFilter = { column = "c", type = "integer", ops = {} }
+            local text: read_types.ScopeFilter = { column = "c", type = "text", ops = {} }
             test.eq(scopes.value(int, 5), 5)
             test.is_nil(scopes.value(int, 5.5))
             test.is_nil(scopes.value(int, "5"))

@@ -12,6 +12,8 @@ local versions = require("versions")
 local schema_validate = require("schema_validate")
 local guard = require("guard")
 local types = require("types")
+type StageBindingRequest = { board_id: string, compiled: types.Compiled, install: boolean? }
+
 local M = {}
 
 local function bound(compiled: types.Compiled): boolean
@@ -21,7 +23,7 @@ local function bound(compiled: types.Compiled): boolean
     return false
 end
 
-local function validate(request: types.StageBindingRequest): error?
+local function validate(request: StageBindingRequest): error?
     for _, p in ipairs(request.compiled.processes) do
         for _, state in ipairs(p.states) do
             local ref = state.run and state.run.flow_ref
@@ -54,13 +56,13 @@ end
 
 -- Creation has no stored execution identity yet. Validate the target under
 -- the creator's authority; schema admission checks the registered identity.
-function M.preflight(request: types.StageBindingRequest): (boolean?, error?)
+function M.preflight(request: StageBindingRequest): (boolean?, error?)
     local err = validate(request)
     if err then return nil, err end
     return true, nil
 end
 
-function M.selected(request: types.StageBindingRequest): (boolean?, error?)
+function M.selected(request: StageBindingRequest): (boolean?, error?)
     local aerr = guard.require_access(request.board_id, guard.admin_access())
     if aerr then return nil, aerr end
     local context, cerr = component.get_private_context(request.board_id)
@@ -99,7 +101,7 @@ function M.selected(request: types.StageBindingRequest): (boolean?, error?)
     return true, nil
 end
 
-function M.admit(request: types.StageBindingRequest): (boolean?, error?)
+function M.admit(request: StageBindingRequest): (boolean?, error?)
     local aerr = guard.require_access(request.board_id, guard.admin_access())
     if aerr then return nil, aerr end
     if not bound(request.compiled) then return true, nil end

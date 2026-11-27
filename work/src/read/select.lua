@@ -29,7 +29,7 @@ end
 -- Probe the plugin's item index while walking the ordered Work page.
 -- OFFSET 0 keeps PostgreSQL from flattening EXISTS into a join that can
 -- scan the whole plugin scope. SQLite requires LIMIT when using OFFSET.
-local function scope_predicate(r: domain.Reader, dialect: string, sq: domain.AdmittedScope): (string?, { unknown }?, error?)
+local function scope_predicate(r: domain.Reader, dialect: string, sq: types.AdmittedScope): (string?, { unknown }?, error?)
     local scope = sq.scope
     local item = dialect == sql.type.POSTGRES and 'i.item_id COLLATE "default"' or "i.item_id"
     local parts: { string } = { "s." .. scope.board_column .. " = ?", "s." .. scope.item_column .. " = " .. item }
@@ -127,8 +127,8 @@ end
 -- items builds the page query of q over t for reader r; the query fetches limit + 1
 -- rows so the caller knows whether another page follows. q.count, when set, is the
 -- cap of the count the plan also carries.
-function M.items(r: domain.Reader, t: domain.GeneratedTable, dialect: string, q: domain.ItemQuery, resolve: domain.Resolver,
-    admitted: { domain.AdmittedScope }, conditions: { domain.Condition }, limit: integer): (storage_types.Plan?, error?)
+function M.items(r: domain.Reader, t: domain.GeneratedTable, dialect: string, q: storage_types.ItemQuery, resolve: domain.Resolver,
+    admitted: { types.AdmittedScope }, conditions: { domain.Condition }, limit: integer): (storage_types.Plan?, error?)
     local names = t.names
     local clauses: { domain.Condition } = {}
     local format = dialect == sql.type.POSTGRES and sql.builder.dollar or sql.builder.question

@@ -57,7 +57,11 @@ type PackExecution = { plan: domain.PackPlan, prepared: SchemaPlan?, plugin_conf
 type StoredPackPlan = domain.PackPlan & { prepared: SchemaPlan?, plugin_configs: { [string]: domain.JsonObject }? }
 type SyncRequest = { board_id: string, deadline: domain.Deadline, command_key: string?, target_seq: integer? }
 
+type ComponentMeta = { [string]: unknown }
+type ComponentRow = { component_id: string?, impl_id: string?, parent_id: string?, meta: ComponentMeta?, access_level: integer? }
+
 return {
+    ComponentMeta = ComponentMeta, ComponentRow = ComponentRow,
     WhenCheck = WhenCheck, AutoBudget = AutoBudget, AtomicPreparation = AtomicPreparation,
     AtomicProvider = AtomicProvider, SchemaSnapshot = SchemaSnapshot, ReferenceNarrowing = ReferenceNarrowing,
     FieldDrop = FieldDrop, FieldRemovalScan = FieldRemovalScan, SchemaPlan = SchemaPlan,

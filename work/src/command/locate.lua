@@ -5,6 +5,7 @@ local component = require("component")
 local access = require("access")
 local consts = require("consts")
 local domain = require("domain")
+local command_types = require("command_types")
 
 local store = require("store")
 local tables = require("tables")
@@ -95,7 +96,7 @@ function M.counts(out: { domain.BoardSummary }): error?
     return nil
 end
 
-local function display(meta: domain.ComponentMeta): domain.BoardMeta
+local function display(meta: command_types.ComponentMeta): domain.BoardMeta
     local title = trim(meta.title)
     return { title = title ~= "" and title or "Board",
         description = type(meta.description) == "string" and meta.description or "",
@@ -112,7 +113,7 @@ function M.readable(limit: integer?, offset: integer?, ui_app: string?): ({ doma
     local out: { domain.BoardSummary } = {}
     for _, raw in ipairs(type(rows) == "table" and (rows :: { unknown }) or {}) do
         if type(raw) ~= "table" then return nil, errors.new({ details = { code = "row_corrupt" }, kind = errors.INTERNAL, message = "board component row is malformed" }) end
-        local row = raw :: domain.ComponentRow
+        local row = raw :: command_types.ComponentRow
         local id = trim(row.component_id)
         if id ~= "" then
             local grants, gerr = access.describe(row.access_level)
@@ -134,7 +135,7 @@ function M.metadata(board_id: string, mask: integer): (domain.BoardMeta?, error?
     local rows, err = component.query({ component_ids = { board_id }, impl_ids = { consts.BOARD_IMPL }, access_mask = mask,
         include = { meta = true }, limit = 1 })
     if err then return nil, err :: error end
-    local row = rows and (rows :: { domain.ComponentRow })[1]
+    local row = rows and (rows :: { command_types.ComponentRow })[1]
     if not row then return nil, errors.new({ kind = errors.PERMISSION_DENIED, message = "board metadata access denied", details = { code = "board_access_denied" } }) end
     return display(row.meta or {}), nil
 end

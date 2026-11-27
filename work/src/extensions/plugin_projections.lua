@@ -18,7 +18,7 @@ local append = require("append")
 local M = {}
 local PREFIX = "kickside.work.plugin:"
 
-local function converge(board_id: string, row: types.PluginState, settings: types.OperationalLimits): (boolean?, error?)
+local function converge(board_id: string, row: types.PluginState, settings: limits.OperationalLimits): (boolean?, error?)
     local projections: { types.PluginProjection } = {}
     local config: types.JsonObject? = nil
     local manifest: string?

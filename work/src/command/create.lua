@@ -11,6 +11,7 @@ local consts = require("consts")
 local schema_commands = require("schema_commands")
 local locate = require("locate")
 local domain = require("domain")
+local command_types = require("command_types")
 local catalog = require("catalog")
 local planner = require("planner")
 local receipts = require("receipts")
@@ -43,7 +44,7 @@ local function existing(board_id: string): (boolean?, error?)
     local first: unknown = type(rows) == "table" and (rows :: { unknown })[1] or nil
     if first == nil then return false, nil end
     if type(first) ~= "table" then return nil, errors.new({ details = { code = "row_corrupt" }, kind = errors.INTERNAL, message = "board component row is malformed" }) end
-    local row = first :: domain.ComponentRow
+    local row = first :: command_types.ComponentRow
     if row.impl_id ~= consts.BOARD_IMPL then
         return nil, errors.new({ details = { code = "idempotency_conflict" }, kind = errors.CONFLICT, message = "board idempotency key collides with another component" })
     end

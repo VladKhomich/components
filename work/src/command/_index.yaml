@@ -164,6 +164,7 @@ entries:
     comment: The boards a caller can read and the rule that picks one.
   source: file://locate.lua
   imports:
+    command_types: kickside.work.command:types
     text: kickside.work.domain:text
     job_rows: kickside.work.persist:job_rows
     reads: kickside.work.read:types
@@ -188,6 +189,7 @@ entries:
   - hash
   - security
   imports:
+    command_types: kickside.work.command:types
     receipts: kickside.work.command:receipts
     threads: kickside.work.persist:threads
     envelope: kickside.component:envelope

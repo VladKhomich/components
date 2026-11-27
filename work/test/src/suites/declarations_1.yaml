@@ -289,6 +289,8 @@ entries:
   modules:
   - sql
   imports:
+    read_types: kickside.work.read:types
+    storage_types: kickside.work.persist:types
     test: wippy.test:test
     generated: kickside.work.persist:generated
     select: kickside.work.read:select

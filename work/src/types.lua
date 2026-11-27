@@ -71,7 +71,6 @@ type Where = { [string]: unknown }
 type Sort = { field: string, ctx: { [string]: string }?, dir: string? }
 type Cursor = { id: string, phase: string?, position: string?, v: ColumnValue?, keys: { { v: ColumnValue? } }? }
 type Measure = { id: string, op: "sum", field: string }
-type ItemQuery = { scan: integer?, live_only: boolean?, groups: { string }?, measures: { Measure }?, sorts: { Sort }?, where: Where?, after: Cursor?, count: integer?, peer_visibility: VisibilityCondition? }
 -- ColumnTarget is the generated column a filter or sort names: the value shape normalizes
 -- request values, coerce maps a request shorthand onto the canonical form first, and
 -- field_id names the field in the change table.
@@ -96,13 +95,8 @@ type RelationScope = { reader: Reader, alias: string, hop: integer, item_table: 
 -- HistoryAsked is a history condition as parsed: the field and what is asked of it.
 type HistoryAsked = { target: ColumnTarget, by: string?, from: string?, to: string?, held: string?, before: string?, after: string? }
 
--- Scopes: declarative filters over plugin tables in the board database.
-type ScopeFilter = { column: string, type: string, ops: { [string]: boolean } }
 type ScopeProjection = { plugin: string, kind: string }
-type Scope = { id: string, table: string, board_column: string, item_column: string, filters: { [string]: ScopeFilter }, access: string, match: { string }, projection: ScopeProjection? }
 type ScopeQuery = { id: string, where: { [string]: { [string]: unknown } } }
--- AdmittedScope is a scope query whose scope the reader's access allows.
-type AdmittedScope = { scope: Scope, where: { [string]: { [string]: unknown } } }
 
 -- Where a plugin's schema fragment comes from: a static template in the manifest or a
 -- kickside.work:schema_provider binding.
@@ -155,7 +149,6 @@ type Timer = { id: string, after: string?, at_field: string?, by: string?, table
 type PrincipalSource = { PrincipalDecl } | { group: string } | { field: string }
 type Approvals = { min: integer, from: PrincipalSource, prevent_self: boolean? }
 type Release = { approvals: Approvals?, wait: string?, when: unknown }
-type StageBindingRequest = { board_id: string, compiled: Compiled, install: boolean? }
 type FlowRef = { kind: string, id: string, version: integer }
 type Stage = { flow_ref: FlowRef?, stage: string, timeout: string?, max_visits: integer?, on_exhausted: string?, retry: { max: integer, backoff: string }?, on_fail: string?, on_pass: string?, on_cancel: string? }
 type Region = { id: string, initial: string }
@@ -172,8 +165,6 @@ type ProcessDecl = {
     id: string, name: string?, states: { StateDecl }, initial: string?, transitions: { TransitionDecl }?, migration: string?,
     map: { [string]: string }?,
 }
-type OperationalLimits = { storage_batch: integer, plugin_projection_batch: integer, plugin_discovery_batch: integer, projection_catchup_ticks: integer, cleanup_batch: integer,  rebuild_batch: integer, rebuild_batches_per_run: integer, migration_batch: integer, migration_batches_per_run: integer, rebalance_batch: integer, rebalance_batches_per_run: integer, pack_steps_per_run: integer, operation_batches_per_run: integer, plugin_batch: integer, plugin_batches_per_run: integer, command_deadline_ms: integer, read_deadline_ms: integer, retention_batch: integer, bulk_batch_items: integer, bulk_batch_ops: integer }
-type SettingRule = { default: integer, min: integer, max: integer }
 type PolicyDecl = { stage_timeout: string?, stage_max_visits: integer?, comments_per_item: integer?, wip: Wip?, audit: string?, audit_days: integer?, trash_days: integer?, tombstone_days: integer?, interval_days: integer? }
 type PluginOwners = { [string]: { [string]: string } }
 type PluginDecl = { schema: PluginSchema?, use: string, attachment_kind: string?, attachment_id: string? }
@@ -310,8 +301,6 @@ type Event = { trace_context: TraceContext?, type: string, subject: string, body
 type BoardAccess = { read: boolean, write: boolean, delete: boolean, admin: boolean }
 
 type BoardMeta = { title: string, description: string, icon: string, ui_app: string, applied_seq: integer? }
-type ComponentMeta = { [string]: unknown }
-type ComponentRow = { component_id: string?, impl_id: string?, parent_id: string?, meta: ComponentMeta?, access_level: integer? }
 
 type DeleteResult = { success: boolean }
 
@@ -477,11 +466,11 @@ return {
     CatchUp = CatchUp, ThreadExpect = ThreadExpect, ColumnValue = ColumnValue, LayoutColumn = LayoutColumn,
     Layout = Layout, SystemColumn = SystemColumn, GeneratedNames = GeneratedNames, GeneratedTable = GeneratedTable,
     IndexRow = IndexRow, SearchMatch = SearchMatch, SearchResults = SearchResults, Reader = Reader, Where = Where,
-    Sort = Sort, Cursor = Cursor, Measure = Measure, ItemQuery = ItemQuery, Memberships = Memberships,
+    Sort = Sort, Cursor = Cursor, Measure = Measure, Memberships = Memberships,
     ColumnTarget = ColumnTarget, Resolver = Resolver, Condition = Condition, VisibilityCondition = VisibilityCondition,
     FilterOptions = FilterOptions, FilterEnvironment = FilterEnvironment, FilterCompilation = FilterCompilation,
-    RelationScope = RelationScope, HistoryAsked = HistoryAsked, ScopeFilter = ScopeFilter,
-    ScopeProjection = ScopeProjection, Scope = Scope, ScopeQuery = ScopeQuery, AdmittedScope = AdmittedScope,
+    RelationScope = RelationScope, HistoryAsked = HistoryAsked,
+    ScopeProjection = ScopeProjection, ScopeQuery = ScopeQuery,
     PluginSchemaSource = PluginSchemaSource, PluginSchema = PluginSchema, ResolveContext = ResolveContext,
     PluginProjection = PluginProjection, PluginError = PluginError, PluginProblem = PluginProblem,
     PluginLifecycle = PluginLifecycle, PluginProjectionState = PluginProjectionState, PluginView = PluginView,
@@ -490,9 +479,9 @@ return {
     FieldAccess = FieldAccess, FieldEdit = FieldEdit, Visibility = Visibility, AccessCaller = AccessCaller,
     FieldDecl = FieldDecl, ItemTypeDecl = ItemTypeDecl, RelationDecl = RelationDecl, PrincipalDecl = PrincipalDecl,
     TimerEffect = TimerEffect, Timer = Timer, PrincipalSource = PrincipalSource, Approvals = Approvals,
-    Release = Release, StageBindingRequest = StageBindingRequest, FlowRef = FlowRef, Stage = Stage, Region = Region,
+    Release = Release, FlowRef = FlowRef, Stage = Stage, Region = Region,
     Wip = Wip, StateDecl = StateDecl, EffectDecl = EffectDecl, TransitionDecl = TransitionDecl,
-    ProcessDecl = ProcessDecl, OperationalLimits = OperationalLimits, SettingRule = SettingRule,
+    ProcessDecl = ProcessDecl,
     PolicyDecl = PolicyDecl, PluginOwners = PluginOwners, PluginDecl = PluginDecl, PluginProgress = PluginProgress,
     PluginAttachment = PluginAttachment, PluginState = PluginState, StateMaps = StateMaps, RemoveDecl = RemoveDecl,
     Declaration = Declaration, Option = Option, Rollup = Rollup, RecomputeRange = RecomputeRange, Field = Field,
@@ -508,7 +497,7 @@ return {
     ProcessData = ProcessData, Item = Item, StateItem = StateItem, RankRange = RankRange, PatchStep = PatchStep,
     Target = Target, Receipt = Receipt, EventBody = EventBody, PatchEventBody = PatchEventBody, External = External,
     TraceContext = TraceContext, Event = Event, BoardAccess = BoardAccess, BoardMeta = BoardMeta,
-    ComponentMeta = ComponentMeta, ComponentRow = ComponentRow, DeleteResult = DeleteResult, ReadStamp = ReadStamp,
+    DeleteResult = DeleteResult, ReadStamp = ReadStamp,
     PluginContext = PluginContext, ChangeLife = ChangeLife, ChangeItem = ChangeItem,
     PluginFeedRequest = PluginFeedRequest, PluginFeed = PluginFeed, ConsumerPlacement = ConsumerPlacement,
     SchemaView = SchemaView, ApprovalView = ApprovalView, GateView = GateView, AwaitingView = AwaitingView,

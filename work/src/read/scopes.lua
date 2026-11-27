@@ -7,6 +7,7 @@ local registry = require("registry")
 local sql = require("sql")
 local search_text = require("search_text")
 local types = require("types")
+local read_types = require("read_types")
 local cursor_reader = require("cursor_reader")
 
 local M = {}
@@ -51,7 +52,7 @@ function M.fence(tx: sql.DB | sql.Transaction, board_id: string, projection: typ
 end
 
 -- load reads and checks the scope entry id.
-function M.load(id: string): (types.Scope?, error?)
+function M.load(id: string): (read_types.Scope?, error?)
     local entry, err = registry.get(id)
     if err and err:kind() ~= errors.NOT_FOUND then return nil, err end
     if not entry then return nil, invalid("unknown scope " .. id) end
@@ -68,7 +69,7 @@ function M.load(id: string): (types.Scope?, error?)
     local access = m.access == nil and "read" or m.access
     if type(access) ~= "string" or not ACCESS[access] then return nil, invalid(id .. " access is read, write or admin") end
     if type(m.filters) ~= "table" then return nil, invalid(id .. " declares no filters") end
-    local filters: { [string]: types.ScopeFilter } = {}
+    local filters: { [string]: read_types.ScopeFilter } = {}
     for name, raw in pairs(m.filters :: { [unknown]: unknown }) do
         local key = identifier(name)
         if not key or type(raw) ~= "table" then return nil, invalid(id .. " filter " .. tostring(name) .. " is malformed") end
@@ -130,8 +131,8 @@ end
 -- admit loads every scope a query names and checks the reader's access to
 -- each. Callers admit before opening a read transaction, keeping security calls
 -- outside it.
-function M.admit(r: types.Reader, queries: { types.ScopeQuery }?): ({ types.AdmittedScope }?, error?)
-    local out: { types.AdmittedScope } = {}
+function M.admit(r: types.Reader, queries: { types.ScopeQuery }?): ({ read_types.AdmittedScope }?, error?)
+    local out: { read_types.AdmittedScope } = {}
     for _, sq in ipairs(queries or {}) do
         if type(sq) ~= "table" or type(sq.id) ~= "string" then return nil, invalid("a scope query names its scope id") end
         local scope, err = M.load(sq.id)
@@ -149,7 +150,7 @@ function M.admit(r: types.Reader, queries: { types.ScopeQuery }?): ({ types.Admi
 end
 
 -- value checks one filter value against the column's declared type.
-function M.value(f: types.ScopeFilter, raw: unknown): types.ColumnValue?
+function M.value(f: read_types.ScopeFilter, raw: unknown): types.ColumnValue?
     if f.type == "integer" then
         if type(raw) == "number" then return math.tointeger(raw) end
         return nil
