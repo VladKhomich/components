@@ -145,7 +145,7 @@ local function define()
             local executor = funcs.new():with_actor(actor):with_scope(process)
             for _, id in ipairs(callbacks) do
                 test.is_false(process:evaluate(actor, "funcs.call", id) == "allow", id)
-                local result, err = executor:call(id)
+                local result, err = executor:call("app:direct_call", { id = id })
                 test.is_nil(result, id)
                 test.eq(assert(err):kind(), errors.PERMISSION_DENIED, id)
             end

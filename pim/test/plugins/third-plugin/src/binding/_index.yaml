@@ -101,9 +101,9 @@ entries:
 
   - name: attached
     kind: function.lua
-    source: file://attachment.lua
-    method: attached
-    modules: [ctx, contract]
+    source: file://attach.lua
+    method: run
+    modules: [contract]
     imports: { store: 'example.third.persist:store' }
     security:
       policies: [example.third.security:storage, example.third.security:storage_config, example.third.security:thread_init]
