@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: '1.0'
+namespace: kickside.work.plugins
+entries:
+- name: catalog
+  kind: function.lua
+  meta: {private: true}
+  source: file://catalog.lua
+  method: run
+  modules: [contract]
+  security:
+    groups: [kickside.work.security:plugins]
+    policies: [kickside.work.security:plugin_catalog]

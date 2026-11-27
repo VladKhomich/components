@@ -21,12 +21,14 @@ local PREFIX = "kickside.work.plugin:"
 local function converge(board_id: string, row: types.PluginState, settings: types.OperationalLimits): (boolean?, error?)
     local projections: { types.PluginProjection } = {}
     local config: types.JsonObject? = nil
+    local manifest, actor: string?, string?
     if row.active then
         local plugin, err = manifests.load(row.plugin)
         if err or not plugin then return nil, err end
         local effective, cerr = plugins.effective(plugin, row.config)
         if cerr or not effective then return nil, cerr end
         config, projections = effective, plugin.projections
+        manifest, actor = plugin.manifest, plugin.attachment_actor
     end
     local client, err = threads.open()
     if err or not client then return nil, err end
@@ -51,7 +53,7 @@ local function converge(board_id: string, row: types.PluginState, settings: type
         local rerr = attachments.remove(board_id, row)
         return rerr == nil, rerr
     end
-    local aerr = attachments.ensure(board_id, row)
+    local aerr = attachments.ensure(board_id, row, manifest, actor)
     if aerr then return nil, aerr end
     local first = (progress.registered or 0) + 1
     for index = first, math.min(#projections, first + settings.plugin_projection_batch - 1) do

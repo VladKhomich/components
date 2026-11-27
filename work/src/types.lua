@@ -126,7 +126,7 @@ type PluginView = { plugin: string, interface_version: integer?, title: string?,
     attachment_id: string?, config: JsonObject?, config_schema: JsonObject?, requires: { string }, tools: { string },
     lifecycle: PluginLifecycle, projections: { [string]: PluginProjectionState }, problem: PluginProblem?,
     version: string?, digest: string?, outdated: boolean? }
-type Plugin = { interface_version: integer, tools: { string }, projections: { PluginProjection }, id: string, title: string?, description: string?, icon: string?, category: string?, settings: string?, attachment: string?, config_schema: JsonObject, schema: PluginSchemaSource?, requires: { string }, seams: { string } }
+type Plugin = { manifest: string?, attachment_actor: string?, interface_version: integer, tools: { string }, projections: { PluginProjection }, id: string, title: string?, description: string?, icon: string?, category: string?, settings: string?, attachment: string?, config_schema: JsonObject, schema: PluginSchemaSource?, requires: { string }, seams: { string } }
 -- ProviderResult is what a schema_provider binding answers.
 type ProviderResult = { fragment: JsonObject, version: string? }
 type Provider = { resolve: (self: Provider, request: JsonObject) -> (unknown, error?) }

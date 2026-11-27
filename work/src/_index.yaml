@@ -209,3 +209,14 @@ entries:
   kind: ns.dependency
   version: '*'
   component: kickside/sync
+- name: plugin
+  kind: contract.definition
+  methods:
+  - name: describe
+    description: Describe the installed Work plugin and its attachment.
+    input_schemas:
+    - format: application/schema+json
+      definition: '{"type":"object","additionalProperties":false}'
+    output_schemas:
+    - format: application/schema+json
+      definition: '{"type":"object","required":["manifest","attachment"],"properties":{"manifest":{"type":"string"},"attachment":{"type":"string"},"attachment_actor":{"type":"string"}},"additionalProperties":true}'

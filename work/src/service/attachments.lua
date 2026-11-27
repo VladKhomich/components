@@ -29,7 +29,7 @@ function M.remove(board_id: string, row: domain.PluginAttachment): error?
     return nil
 end
 
-function M.ensure(board_id: string, row: domain.PluginAttachment): error?
+function M.ensure(board_id: string, row: domain.PluginAttachment, manifest: string?, actor: string?): error?
     local existing, aerr = association(board_id, row)
     if aerr then return aerr end
     if not existing then
@@ -38,7 +38,9 @@ function M.ensure(board_id: string, row: domain.PluginAttachment): error?
             impl_id = row.impl_id,
             private_context = { board_id = board_id, plugin = row.plugin, config = row.config },
             meta = { title = row.plugin },
-        }, board_id, row.plugin)
+            additional_access = actor and { { subject_id = actor, subject_type = "user",
+                access_mask = component.ACCESS.ADMIN | component.ACCESS.READ } } or nil,
+        }, board_id, manifest or row.plugin)
         return component_envelope.error_of(registered :: component_types.ServiceEnvelope, "register")
     end
     local _, uerr = component.update(row.attachment_id, { { type = "PATCH_CONTEXT", payload = { patch = { config = row.config } } } })

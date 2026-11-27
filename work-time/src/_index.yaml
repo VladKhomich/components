@@ -44,52 +44,13 @@ entries:
   - {entry: 'kickside.work.time.api:transport_access', path: '.groups +='}
   - {entry: 'kickside.work.time.api:endpoint_access', path: '.groups +='}
 - name: plugin
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:plugin
+    methods: {describe: 'kickside.work.time.binding:plugin_describe'}
+- name: attachment_manifest
   kind: registry.entry
-  meta:
-    type: kickside.work.plugin
-    interface_version: 1
-    title: Work Time
-    description: Log time and track original and remaining estimates on Work items.
-    icon: tabler:clock
-    category: Time tracking
-    attachment: kickside.work.time:attachment
-    projections:
-    - kind: kickside.work.time:items
-      input: state
-      worker_ref: func://kickside.work.time.projection:worker
-    seams: ['kickside.work.time.reads:logged_time']
-    tools:
-    - kickside.work.time.api:log_time
-    - kickside.work.time.api:edit_worklog
-    - kickside.work.time.api:delete_worklog
-    - kickside.work.time.api:list_worklogs
-    - kickside.work.time.api:time_totals
-    schema:
-      provider: kickside.work.time:schema_provider
-    config_schema:
-      type: object
-      additionalProperties: false
-      properties:
-        rounding_minutes:
-          title: Rounding increment in minutes
-          description: Round new durations to the nearest increment, with ties rounded up and a minimum of one increment.
-          type: integer
-          enum: [1, 5, 15, 30]
-          default: 1
-        entry_visibility:
-          title: Worklog visibility
-          description: All shows entries on items you can read. Self limits timesheets and CSV to your own entries unless you are a board administrator. Item totals, badges and filters are shared with everyone who can read the item.
-          type: string
-          enum: [all, self]
-          default: all
-        item_types:
-          title: Allowed item types
-          description: IDs of existing board item types that accept worklogs and estimates.
-          type: array
-          items: {type: string, pattern: '^[a-z][a-z0-9_]{0,39}$'}
-          maxItems: 50
-          uniqueItems: true
-          default: []
+  meta: {type: kickside.work.plugin, attachment: 'kickside.work.time:attachment', binding: 'kickside.work.time:plugin'}
 - name: attachment
   kind: contract.binding
   meta:
@@ -131,6 +92,7 @@ entries:
     resources:
     - kickside.work.time:plugin
     - kickside.work.time:attachment
+    - kickside.work.time:attachment_manifest
     - kickside.work.time:schema_provider
     - kickside.work.time.projection:worker
     - kickside.work.time.reads:logged_time

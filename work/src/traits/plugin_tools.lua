@@ -18,6 +18,9 @@ local function build(context: types.Map, reads_only: boolean): (types.Contributi
     else
         local entries, err = registry.find({ [".kind"] = "registry.entry", ["meta.type"] = "kickside.work.plugin" })
         if err then return nil, err end
+        local described, derr = manifests.implementations()
+        if derr then return nil, derr end
+        for _, id in ipairs(described or {}) do plugins[#plugins + 1] = id end
         for _, entry in ipairs(entries or {}) do
             if entry.meta.tools ~= nil then plugins[#plugins + 1] = tostring(entry.id) end
         end

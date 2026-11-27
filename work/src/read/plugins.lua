@@ -19,18 +19,24 @@ M.effective = declarations.effective
 function M.list(board_id: string, desired: { types.PluginState }, activations: { types.PluginDecl }, historical: boolean?, options: boolean?): ({ types.PluginView }?, error?)
     local entries, err = registry.find({ [".kind"] = "registry.entry", ["meta.type"] = manifests.TYPE })
     if err then return nil, err end
+    local implementations, impl_err = manifests.implementations()
+    if impl_err then return nil, impl_err end
     local installed: { [string]: registry.Entry } = {}
     local ids: { [string]: boolean } = {}
     local owned: { [string]: types.PluginState } = {}
     local active: { [string]: types.PluginDecl } = {}
-    for _, entry in ipairs(entries or {}) do installed[tostring(entry.id)] = entry; ids[tostring(entry.id)] = true end
+    for _, entry in ipairs(entries or {}) do
+        if entry.meta.binding == nil then installed[tostring(entry.id)] = entry; ids[tostring(entry.id)] = true end
+    end
+    local described: { [string]: boolean } = {}
+    for _, id in ipairs(implementations or {}) do described[id] = true; ids[id] = true end
     for _, row in ipairs(desired) do owned[row.plugin] = row end
     for _, entry in ipairs(activations) do active[entry.use] = entry; ids[entry.use] = true end
     local out: { types.PluginView } = {}
     for id in pairs(ids) do
         local entry, activation, row = installed[id], active[id], owned[id]
         local meta = entry and entry.meta or {}
-        local view: types.PluginView = { plugin = id, installed = entry ~= nil, active = activation ~= nil,
+        local view: types.PluginView = { plugin = id, installed = entry ~= nil or described[id] == true, active = activation ~= nil,
             title = type(meta.title) == "string" and meta.title or nil,
             description = type(meta.description) == "string" and meta.description or nil,
             icon = type(meta.icon) == "string" and meta.icon or nil,

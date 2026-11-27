@@ -30,7 +30,7 @@ local function catalog(): (types.Catalog, types.Migrations)
     for _, entry in ipairs(state.entries) do
         local owner = entry.registry.owner
         if entry.kind == "registry.entry" and entry.meta.type == manifests.TYPE then
-            current[entry.id] = { meta = entry.meta, data = entry.data, owner = owner, version = versions[owner] }
+            current[entry.meta.binding or entry.id] = { meta = entry.meta, data = entry.data, owner = owner, version = versions[owner] }
         elseif owner ~= "" and entry.meta.type == "migration" and type(entry.meta.target_db) == "string" then
             local target = entry.meta.target_db :: string
             migrations[owner] = migrations[owner] or {}

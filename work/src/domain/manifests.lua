@@ -164,13 +164,33 @@ end
 function M.load(id: string): (types.Plugin?, error?)
     local entry, err = registry.get(id)
     if err and err:kind() ~= errors.NOT_FOUND then return nil, err end
-    if not entry or entry.kind ~= "registry.entry" or (entry.meta or {}).type ~= M.TYPE then
+    local meta: unknown
+    local manifest, actor: string?, string?
+    if entry and entry.kind == "contract.binding" then
+        local described, describe_err = funcs.call("kickside.work.plugins:catalog", { id = id })
+        if describe_err then return nil, describe_err end
+        meta = described
+        if type(meta) ~= "table" then return nil, invalid(id .. " must describe an object") end
+        local info = meta :: { [string]: unknown }
+        local namespace = id:match("^([^:]+):")
+        if type(info.manifest) ~= "string" or info.manifest == id or info.manifest:match("^([^:]+):") ~= namespace then
+            return nil, invalid(id .. " custody manifest must be in its own namespace")
+        end
+        manifest = info.manifest
+        if info.attachment_actor ~= nil then
+            if type(info.attachment_actor) ~= "string" or not namespace
+                or info.attachment_actor:sub(1, #namespace + 8) ~= "system:" .. namespace .. "." then
+                return nil, invalid(id .. " attachment actor must be owned by the plugin")
+            end
+            actor = info.attachment_actor
+        end
+    elseif entry and entry.kind == "registry.entry" and entry.meta.type == M.TYPE and entry.meta.binding == nil then
+        meta = registry_values.canonical(entry.meta)
+    else
         return nil, errors.new({ kind = errors.INVALID, message = "unknown plugin " .. id, details = { code = "unknown_plugin", plugin = id } })
     end
-    local meta = registry_values.canonical(entry.meta)
     if type(meta) ~= "table" then return nil, invalid(id .. " is not a plugin") end
     local m = meta :: { [string]: unknown }
-    if m.type ~= M.TYPE then return nil, invalid(id .. " is not a plugin") end
     if m.interface_version ~= M.INTERFACE_VERSION then
         return nil, errors.new({ kind = errors.INVALID, message = id .. " requires an unsupported plugin interface version",
             details = { code = "plugin_interface_version_unsupported", plugin = id } })
@@ -211,8 +231,13 @@ function M.load(id: string): (types.Plugin?, error?)
     if serr then return nil, serr end
     local declared, perr = projections(id, m.projections)
     if perr then return nil, perr end
-    return { interface_version = M.INTERFACE_VERSION, tools = declared_tools :: { string }, projections = declared :: { types.PluginProjection }, id = id, title = m.title :: string?, description = m.description :: string?, icon = m.icon :: string?, category = m.category :: string?, settings = m.settings :: string?,
+    return { manifest = manifest, attachment_actor = actor, interface_version = M.INTERFACE_VERSION, tools = declared_tools :: { string }, projections = declared :: { types.PluginProjection }, id = id, title = m.title :: string?, description = m.description :: string?, icon = m.icon :: string?, category = m.category :: string?, settings = m.settings :: string?,
         attachment = m.attachment :: string?, config_schema = schema, schema = source, requires = lists.requires :: { string }, seams = lists.seams :: { string } }, nil
+end
+
+function M.implementations(): ({ string }?, error?)
+    local ids, err = funcs.call("kickside.work.plugins:catalog", table.create(0, 1))
+    return ids :: { string }?, err
 end
 
 -- Resolve the schema for this board in the caller's context.

@@ -10,3 +10,8 @@ entries:
     work: kickside.work:types
     config: kickside.work.time.domain:config
     estimate: kickside.work.time.domain:estimate
+- name: plugin_describe
+  kind: function.lua
+  source: file://plugin.lua
+  method: describe
+  modules: [json]

@@ -54,6 +54,7 @@ entries:
     - kickside.work.domain:validate_tool
     - kickside.work.extensions:plugin_projections
     - kickside.work.persist:publish_meta
+    - kickside.work.plugins:catalog
     - kickside.work.read:consumer_board
     - kickside.work.read:consumer_schema
     - kickside.work.read:resolve_memberships
@@ -417,4 +418,19 @@ entries:
   policy:
     resources: [kickside.work:search_resolver]
     actions: [kickside.work.search.resolve]
+    effect: allow
+- name: plugin_catalog
+  kind: security.policy
+  meta: {private: true, service_only: true}
+  policy:
+    resources: [kickside.work:plugin, describe]
+    actions: [contract.get, contract.implementations, contract.call]
+    effect: allow
+- name: plugin_admission
+  kind: security.policy
+  meta: {private: true}
+  groups: [kickside.work.security:plugins]
+  policy:
+    resources: [kickside.work:plugin]
+    actions: [contract.get, contract.implementations]
     effect: allow
