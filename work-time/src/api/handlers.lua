@@ -18,7 +18,7 @@ end
 local function mutation(method: string, input: unknown): (unknown, error?)
     local err = M.validate(method, input)
     if err then return nil, err end
-    return funcs.call("kickside.work.time.worklogs:" .. method, input)
+    return funcs.call("kickside.work.time.command:" .. method, input)
 end
 
 function M.create(input: unknown): (unknown, error?) return mutation("create", input) end

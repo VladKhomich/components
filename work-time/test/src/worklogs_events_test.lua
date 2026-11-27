@@ -80,7 +80,7 @@ local function define()
             test.is_true(active.active)
             test.not_nil(active.attachment_id)
 
-            local manifest = assert(registry.get(PLUGIN))
+            local manifest = assert(registry.get("kickside.work.time:attachment_manifest"))
             local binding = assert(registry.get(manifest.meta.attachment :: string))
             test.eq(binding.kind, "contract.binding")
             local events = binding.meta.events
@@ -122,7 +122,7 @@ local function define()
 
         test.it("folds a fact when Core provisions the attachment thread", function()
             local attachment = fixture()
-            local kind = assert(registry.get(PLUGIN)).meta.attachment :: string
+            local kind = assert(registry.get("kickside.work.time:attachment_manifest")).meta.attachment :: string
             local actor = security.new_actor("system:work_time_projection_fixture", {})
             local publisher = assert(security.policy("app:work_time_fact_fixture"))
             local definition = assert(contract.get("kickside.core:threads"))
@@ -146,7 +146,7 @@ local function define()
 
         test.it("keeps the projection foldable when concurrent creates share an item total", function()
             local attachment = fixture()
-            local kind = assert(registry.get(PLUGIN)).meta.attachment :: string
+            local kind = assert(registry.get("kickside.work.time:attachment_manifest")).meta.attachment :: string
             local actor = security.new_actor("system:work_time_projection_fixture", {})
             local publisher = assert(security.policy("app:work_time_fact_fixture"))
             local definition = assert(contract.get("kickside.core:threads"))
@@ -154,29 +154,29 @@ local function define()
             local provisioned, provision_err = threads:create({ id = attachment, impl_id = kind })
             assert(provisioned, tostring(provision_err))
 
-            local amount = 4611686018427387904
-            local first = created(1, "first", amount)
-            local second = created(2, "second", amount)
-            -- Both commands have read the empty projection before either appends.
+            -- Both writers validate against the empty item ledger.
             test.eq(#rows("SELECT minutes FROM kickside_work_time_total WHERE attachment_id = $1", attachment), 0)
-            local function append(fact: Event): (any?, error?)
-                local subject = "worklog/" .. (fact.body.entry_id :: string)
-                return threads:append_events({ thread_id = attachment, expect = { subject = subject, version = 0 },
+            local function append(fact: Event, version: integer): (any?, error?)
+                local subject = "item/" .. (fact.body.item_id :: string)
+                return threads:append_events({ thread_id = attachment, expect = { subject = subject, version = version },
                     events = { { type = fact.type, role = "system", body = fact.body, subject = subject,
-                        external = { external_source = "kickside.work.time", external_id = subject } } } })
+                        external = { external_source = "kickside.work.time", external_id = fact.body.entry_id } } } })
             end
-            local committed, append_err = append(first)
+            local first = created(1, "first", 40)
+            local committed, append_err = append(first, 0)
             assert(committed, tostring(append_err))
-            local competing, conflict = append(second)
-            if competing then
-                local facts = rows([[SELECT seq FROM kickside_event WHERE thread_id = $1
-                    AND type = 'kickside.work.time.events:worklog.created' ORDER BY seq]], attachment)
-                test.eq(#facts, 2)
-                local _, fold_err = fold(attachment, first.seq, second.seq, { first, second })
-                local code = fold_err and fold_err:details().code
-                error("both subject-guarded facts committed; fold error: " .. tostring(code), 0)
-            end
+            local second = created(2, "second", 40)
+            local competing, conflict = append(second, 0)
+            test.is_nil(competing)
             test.eq(assert(conflict):kind(), errors.CONFLICT)
+            test.eq(conflict:details().reason, "version_mismatch")
+            local unrelated = created(2, "other", 40)
+            unrelated.body.item_id = "other-item"
+            local independent, independent_err = append(unrelated, 0)
+            assert(independent, tostring(independent_err))
+            apply(attachment, 1, 2, { first, unrelated })
+            test.eq(#rows("SELECT minutes FROM kickside_work_time_total WHERE attachment_id = $1", attachment), 2)
+
         end)
 
         test.it("replays create, edit and delete using only facts and Time rows", function()

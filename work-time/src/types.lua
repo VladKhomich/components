@@ -7,6 +7,5 @@ type Entry = {
     id: string, item_id: string, person_id: string, version: integer, minutes: integer,
     work_date: string, sprint_id: string?, note: string?,
 }
-type Receipt = { id: string, version: integer, hash: string, item_id: string }
 type Position = { board_id: string, attachment_id: string }
-return { Create = Create, Edit = Edit, Delete = Delete, Result = Result, Entry = Entry, Receipt = Receipt, Position = Position }
+return { Create = Create, Edit = Edit, Delete = Delete, Result = Result, Entry = Entry, Position = Position }

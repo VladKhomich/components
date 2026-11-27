@@ -35,7 +35,7 @@ local function define()
         end)
 
         test.it("declares teardown on the attachment binding used by Work", function()
-            local manifest = assert(registry.get(PLUGIN))
+            local manifest = assert(registry.get("kickside.work.time:attachment_manifest"))
             local binding = assert(registry.get(manifest.meta.attachment :: string))
             local found = false
             for _, method in ipairs(binding.data.contracts) do

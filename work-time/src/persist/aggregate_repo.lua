@@ -3,9 +3,9 @@ local sql = require("sql")
 local types = require("types")
 
 type Total = { minutes: integer, entry_count: integer, over_estimate: boolean }
-local M = {}
+local M = { Total = Total }
 
-function M.total(tx: sql.Transaction, attachment: string, item: string): (Total?, error?)
+function M.total(tx: sql.DB | sql.Transaction, attachment: string, item: string): (Total?, error?)
     local rows, err = tx:query([[SELECT minutes, entry_count, over_estimate FROM kickside_work_time_total
         WHERE attachment_id = $1 AND item_id = $2]], { attachment, item })
     if err then return nil, err end

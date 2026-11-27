@@ -208,7 +208,7 @@ local function drain(admin, db, subjects, now)
     local removed, writes = 0, 0
     for i = 1, expected // BATCH do
         local subject = subjects[(i - 1) % #subjects + 1]
-        local pending = assert(actor:async("kickside.work.time.worklogs:create", {
+        local pending = assert(actor:async("kickside.work.time.command:create", {
             board_id = subject.board.id, item = subject.items[1], key = "concurrent-" .. i,
             minutes = 5, work_date = today,
         }))

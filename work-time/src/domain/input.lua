@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local dates = require("dates")
+local rounding = require("rounding")
 local types = require("types")
 local M = {}
 
@@ -33,7 +34,10 @@ function M.validate(raw: unknown, operation: string): error?
     end
     if operation == "delete" then return nil end
     if operation == "create" or input.minutes ~= nil then
-        if not positive(input.minutes) then return invalid("worklog_minutes_invalid", "Minutes must be a positive integer") end
+        local minutes = positive(input.minutes)
+        if not minutes or minutes > rounding.MAX_MINUTES then
+            return invalid("worklog_minutes_invalid", "Minutes must be a positive integer of at most 525600")
+        end
     end
     if operation == "create" or input.work_date ~= nil then
         local err = dates.calendar_date(input.work_date)

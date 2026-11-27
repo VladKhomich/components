@@ -136,6 +136,8 @@ M.run = test.run_cases(function()
             local admin, board, sprint, now = setup("self")
             local member = scoped.member()
             assert(board.call("grant", { subject_id = member.id, mask = 3 }))
+            local attachment = steps.call(board, "plugin_context", { plugin = "kickside.work.time:plugin" }).attachment_id
+            assert(admin.call("grant", { subject_id = member.id, mask = 3 }, attachment))
             local item = steps.create(board, "issue", { current_sprint = { board = board.id, item = sprint },
                 time_original_minutes = 60 })
             local day = now:format("2006-01-02")

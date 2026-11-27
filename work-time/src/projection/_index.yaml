@@ -7,7 +7,7 @@ entries:
   meta: {type: projection.worker}
   source: file://worker.lua
   method: run
-  modules: [time]
+  modules: [time, funcs]
   imports:
     work: kickside.work:types
     reads: kickside.work.read:types
@@ -20,10 +20,9 @@ entries:
     item_repo: kickside.work.time.persist:item_repo
     access: kickside.work.time.access:access
     types: kickside.work.time:types
-    writer: kickside.work.time.events:writer
     estimate: kickside.work.time.domain:estimate
   security:
-    policies: [kickside.work.time.security:db_config_access, kickside.work.time.security:db_access]
+    policies: [kickside.work.time.security:db_config_access, kickside.work.time.security:db_access, kickside.work.time.security:worklog_threads_call]
 - name: worker_access
   kind: security.policy
   groups: [wippy.security:process]
@@ -35,6 +34,6 @@ entries:
   kind: security.policy
   groups: [wippy.security:process]
   policy:
-    resources: [kickside.work.time.security:db_config_access, kickside.work.time.security:db_access]
+    resources: [kickside.work.time.security:db_config_access, kickside.work.time.security:db_access, kickside.work.time.security:worklog_threads_call]
     actions: [registry.get]
     effect: allow

@@ -53,7 +53,7 @@ local function executor(session: scoped.Session): funcs.Executor
 end
 
 local function invoke(actor: scoped.Session, op: string, input: Map): (Map?, error?)
-    local result, err = executor(actor):call("kickside.work.time.worklogs:" .. op, input)
+    local result, err = executor(actor):call("kickside.work.time.command:" .. op, input)
     return result :: Map?, err
 end
 
@@ -178,9 +178,6 @@ local function define()
             test.eq(#daily(attachment), 0)
             test.eq(#totals(attachment), 0)
             test.eq(run(admin, "create", input).id, log.id)
-            local receipt = query("SELECT created_on, expires_on FROM kickside_work_time_receipt WHERE attachment_id = $1", { attachment })[1]
-            test.eq(receipt.created_on, today())
-            test.eq(receipt.expires_on, today(30))
             test.eq(#facts(attachment), 4)
         end)
 
@@ -203,10 +200,10 @@ local function define()
             local admin, board, attachment = setup()
             local item = steps.create(board, "task")
             local input = request(board, item, "blocked", 15)
+            assert(admin.call("ensure_thread", { component_id = attachment, impl_id = "kickside.work.time:attachment" }))
             execute("UPDATE kickside_thread SET deleting_at = CURRENT_TIMESTAMP WHERE id = $1", { attachment })
             refused(admin, "create", input, errors.CONFLICT)
             test.eq(#query("SELECT entry_id FROM kickside_work_time_worklog WHERE attachment_id = $1", { attachment }), 0)
-            test.eq(#query("SELECT entry_id FROM kickside_work_time_receipt WHERE attachment_id = $1", { attachment }), 0)
             test.eq(#daily(attachment), 0)
             test.eq(#totals(attachment), 0)
             test.eq(#facts(attachment), 0)
@@ -222,7 +219,7 @@ local function define()
             run(admin, "create", request(board, item, "event", 15))
             local page, err = admin.call("events", {}, attachment)
             assert(not err and page, steps.detail(err))
-            test.eq(page.events[1].type, "kickside.work.time.events:worklog.changed")
+            test.eq(page.events[1].type, "kickside.work.time.events:worklog.created")
             local denied, read_err = writer.call("events", {}, attachment)
             test.is_nil(denied)
             test.eq(assert(read_err):kind(), errors.PERMISSION_DENIED)
@@ -294,6 +291,7 @@ local function define()
             local author, writer, reader = scoped.member(), scoped.member(), scoped.member()
             for _, session in ipairs({ author, writer }) do
                 assert(board.call("grant", { subject_id = session.id, mask = 3 }))
+                assert(admin.call("grant", { subject_id = session.id, mask = 3 }, attachment))
             end
             assert(board.call("grant", { subject_id = reader.id, mask = 1 }))
             local item = steps.create(board, "task", { title = "Visible" })
@@ -349,14 +347,14 @@ local function define()
             local item = steps.create(board, "task")
             local client = executor(admin)
             local input = request(board, item, "race", 10)
-            local first = assert(client:async("kickside.work.time.worklogs:create", input))
-            local second = assert(client:async("kickside.work.time.worklogs:create", input))
+            local first = assert(client:async("kickside.work.time.command:create", input))
+            local second = assert(client:async("kickside.work.time.command:create", input))
             local one, two = assert(complete(first)), assert(complete(second))
             test.eq(one.id, two.id)
             test.is_true(one.replayed ~= two.replayed)
             test.eq(tonumber(totals(attachment)[1].minutes), 10)
             local function edit(minutes: integer): funcs.Future
-                return assert(client:async("kickside.work.time.worklogs:edit", {
+                return assert(client:async("kickside.work.time.command:edit", {
                     board_id = board.id, id = one.id, expected_version = 1, minutes = minutes,
                 }))
             end
@@ -366,7 +364,7 @@ local function define()
             test.is_true((updated == nil) ~= (competing == nil))
             local err = assert(uerr or cerr)
             test.eq(err:kind(), errors.CONFLICT)
-            test.eq(err:details().code, "worklog_version_conflict")
+            test.is_true(err:details().code == "time_item_changed" or err:details().code == "worklog_version_conflict")
             local expected = updated and 15 or 20
             test.eq(tonumber(totals(attachment)[1].minutes), expected)
             test.eq(tonumber(daily(attachment)[1].minutes), expected)

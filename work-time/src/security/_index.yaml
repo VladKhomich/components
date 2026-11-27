@@ -12,6 +12,49 @@ entries:
   meta: {private: true, service_only: true}
   groups: []
   policy: {resources: [], actions: [db.get], effect: allow}
+- name: writer_actor
+  kind: registry.entry
+  meta: {type: kickside.execution.maintenance_actor, actor_id: 'system:kickside.work.time.writer'}
+- name: worklog_threads_call
+  kind: security.policy
+  meta: {private: true, service_only: true}
+  policy:
+    resources: [kickside.work.time.command:threads]
+    actions: [funcs.call]
+    effect: allow
+- name: threads_contract
+  kind: security.policy
+  meta: {private: true, service_only: true}
+  policy:
+    resources: [kickside.core:threads, kickside.core:threads_binding]
+    actions: [contract.get, contract.open]
+    effect: allow
+- name: threads_frame
+  kind: security.policy
+  meta: {private: true, service_only: true}
+  policy:
+    resources: [security]
+    actions: [contract.security]
+    effect: allow
+- name: threads_write
+  kind: security.policy
+  meta: {private: true, service_only: true}
+  policy:
+    resources: [find, ensure_thread, find_event_by_external, catch_up_projection, append_events]
+    actions: [contract.call]
+    effect: allow
+- name: publish_worklog
+  kind: security.policy
+  meta: {private: true, service_only: true}
+  policy:
+    resources:
+    - kickside.work.time.events:worklog.created
+    - kickside.work.time.events:worklog.edited
+    - kickside.work.time.events:worklog.deleted
+    - kickside.work.time.events:worklog.changed
+    - kickside.work.time.events:time.over_estimate
+    actions: [threads.output.publish]
+    effect: allow
 - name: work_plugin
   kind: security.policy
   meta: {private: true}

@@ -110,7 +110,7 @@ local function count(kind: string, attachment: string, item: string?): integer
 end
 
 local function assert_empty(attachment: string, item: string?)
-    for _, kind in ipairs({ "worklog", "receipt", "total", "daily" }) do
+    for _, kind in ipairs({ "worklog", "total", "daily" }) do
         test.eq(count(kind, attachment, item), 0, kind)
     end
 end
@@ -235,7 +235,7 @@ local function define()
             assert_empty(attachment, item)
         end)
 
-        test.it("retires a purged item's rows and receipts while keeping a live peer", function()
+        test.it("retires a purged item's projection rows while keeping a live peer", function()
             local admin = scoped.admin()
             local board, attachment = setup(admin)
             local purged = steps.create(board, "task")
@@ -255,7 +255,6 @@ local function define()
             sweep()
             assert_empty(attachment, purged)
             test.eq(count("worklog", attachment, live), 1)
-            test.eq(count("receipt", attachment, live), 1)
         end)
 
         test.it("drains an exact attachment on deactivation and board deletion", function()
@@ -285,8 +284,6 @@ local function define()
             for i = 1, 51 do log(admin, board, item, "expired-" .. i, 5, -363) end
             local deleted = log(admin, board, item, "explicit")
             assert(mutation(admin, board, "delete", { id = deleted.id, expected_version = deleted.version }))
-            execute("UPDATE kickside_work_time_receipt SET expires_on = $1 WHERE attachment_id = $2 AND entry_id = $3",
-                { date(-1), attachment, deleted.id })
             execute("UPDATE kickside_work_time_worklog SET work_date = $1 WHERE attachment_id = $2 AND work_date = $3",
                 { date(-365), attachment, date(-363) })
             execute("UPDATE kickside_work_time_daily SET work_date = $1 WHERE attachment_id = $2 AND work_date = $3",
@@ -296,7 +293,6 @@ local function define()
             test.is_true(count("worklog", attachment) > 1)
             repeat report = sweep() until not report.needs_continue
             test.eq(count("worklog", attachment), 1)
-            test.eq(count("receipt", attachment), 1)
             test.eq(count("daily", attachment), 1)
             local total = query("SELECT minutes, entry_count, over_estimate FROM kickside_work_time_total WHERE attachment_id = $1",
                 { attachment })[1]

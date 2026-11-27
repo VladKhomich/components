@@ -14,6 +14,20 @@ function M.fence(tx: sql.Transaction, attachment: string, item: string): (Fence?
     return { original_minutes = tonumber(rows[1].original_minutes) :: integer? }, nil
 end
 
+function M.set_estimate(tx: sql.Transaction, attachment: string, item: string, original: unknown, seq: integer): (boolean?, error?)
+    local _, err = tx:execute([[INSERT INTO kickside_work_time_item (attachment_id, item_id, original_minutes, estimate_seq)
+        VALUES ($1,$2,$3,$4) ON CONFLICT (attachment_id, item_id) DO UPDATE
+        SET original_minutes = excluded.original_minutes, estimate_seq = excluded.estimate_seq
+        WHERE kickside_work_time_item.retired_at_ms IS NULL
+          AND (kickside_work_time_item.estimate_seq IS NULL OR kickside_work_time_item.estimate_seq <= excluded.estimate_seq)]],
+        { attachment, item, original or sql.NULL, seq })
+    if err then return nil, err end
+    local active, read_err = M.active(tx, attachment, item)
+    if read_err then return nil, read_err end
+    if not active then return nil, input.missing() end
+    return true, nil
+end
+
 function M.active(ex: sql.DB | sql.Transaction, attachment: string, item: string): (boolean?, error?)
     local rows, err = ex:query([[SELECT retired_at_ms FROM kickside_work_time_item
         WHERE attachment_id = $1 AND item_id = $2]], { attachment, item })

@@ -16,6 +16,7 @@ entries:
   imports:
     dates: kickside.work.time.domain:dates
     types: kickside.work.time:types
+    rounding: kickside.work.time.domain:rounding
 - name: dates
   kind: library.lua
   source: file://dates.lua

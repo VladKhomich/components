@@ -13,8 +13,8 @@ local M = {
     DELETED = "kickside.work.time.events:worklog.deleted",
 }
 
-function M.subject(entry_id: string): string
-    return "worklog/" .. entry_id
+function M.subject(item_id: string): string
+    return "item/" .. item_id
 end
 
 function M.created(entry: types.Entry, request_hash: string, created_on: string): Created

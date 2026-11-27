@@ -9,52 +9,6 @@ entries:
   imports:
     storage: kickside.work.time.persist:db
     plugin_rows: kickside.work.persist:plugin_rows
-- name: create
-  kind: function.lua
-  source: file://mutations.lua
-  method: create
-  modules: &modules [time, uuid]
-  imports: &imports
-    types: kickside.work.time:types
-    input: kickside.work.time.domain:input
-    worklog_repo: kickside.work.time.persist:worklog_repo
-    aggregate_repo: kickside.work.time.persist:aggregate_repo
-    item_repo: kickside.work.time.persist:item_repo
-    attachment_repo: kickside.work.time.persist:attachment_repo
-    estimate: kickside.work.time.domain:estimate
-    dates: kickside.work.time.domain:dates
-    rounding: kickside.work.time.domain:rounding
-    canonical_json: kickside.contract:canonical_json
-    access: kickside.work.time.access:access
-    storage: kickside.work.time.persist:db
-    config: kickside.work.time.domain:config
-    work: kickside.work:types
-    writer: kickside.work.time.events:writer
-    sprint_reference: kickside.work.time.worklogs:sprint_reference
-  security: &policies
-    policies: [kickside.work.time.security:db_config_access, kickside.work.time.security:db_access, kickside.work.time.worklogs:sprint_discovery]
-- name: edit
-  kind: function.lua
-  source: file://mutations.lua
-  method: edit
-  modules: *modules
-  imports: *imports
-  security: *policies
-- name: delete
-  kind: function.lua
-  source: file://mutations.lua
-  method: delete
-  modules: *modules
-  imports: *imports
-  security: *policies
-- name: mutation_access
-  kind: security.policy
-  meta: {private: true}
-  groups: []
-  policy:
-    resources: [kickside.work.time.worklogs:create, kickside.work.time.worklogs:edit, kickside.work.time.worklogs:delete]
-    actions: [funcs.call]
-    effect: allow
 - name: sprint_discovery
   kind: security.policy
   meta: {private: true, service_only: true}

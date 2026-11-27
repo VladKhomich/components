@@ -13,12 +13,6 @@ function M.dates(now: time.Time): (string, string)
     return now:utc():format(DATE), now:utc():add(-364 * DAY):format(DATE)
 end
 
-function M.explicit_delete_deadline(created: string): (string?, error?)
-    local day, err = time.parse(DATE, created)
-    if err or not day then return nil, err end
-    return day:add(30 * DAY):format(DATE), nil
-end
-
 function M.calendar_date(date: unknown): error?
     if type(date) == "string" and date:match("^%d%d%d%d%-%d%d%-%d%d$") then
         local parsed, err = time.parse(DATE, date)

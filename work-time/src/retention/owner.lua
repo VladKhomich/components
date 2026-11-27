@@ -51,13 +51,11 @@ local function remove_log(tx: storage.Transaction, position: types.Position, ent
     if daily_err then return nil, daily_err end
     local _, save_err = aggregate_repo.replace_total(tx, position, entry.item_id, total)
     if save_err then return nil, save_err end
-    local receipts, receipt_err = worklog_repo.delete_receipt(tx, attachment, entry.id)
-    if receipt_err or receipts == nil then return nil, receipt_err end
-    return 1 + receipts, nil
+    return 1, nil
 end
 
-local function expire(db: storage.DB, cutoff: string, receipts: boolean): (integer?, error?)
-    local eligible, err = worklog_repo.expired(db, cutoff, BATCH, receipts)
+local function expire(db: storage.DB, cutoff: string): (integer?, error?)
+    local eligible, err = worklog_repo.expired(db, cutoff, BATCH)
     if err or not eligible then return nil, err end
     local grouped: { [string]: { string } } = {}
     for _, key in ipairs(eligible) do
@@ -70,14 +68,10 @@ local function expire(db: storage.DB, cutoff: string, receipts: boolean): (integ
             local removed = 0
             for _, key in ipairs(keys) do
                 local n, remove_err
-                if receipts then
-                    n, remove_err = worklog_repo.delete_receipt(tx, attachment, key, cutoff)
-                else
-                    local entry, err = worklog_repo.get(tx, position, key, cutoff)
-                    if err then return nil, err end
-                    n = 0
-                    if entry then n, remove_err = remove_log(tx, position, entry, true) end
-                end
+                local entry, err = worklog_repo.get(tx, position, key, cutoff)
+                if err then return nil, err end
+                n = 0
+                if entry then n, remove_err = remove_log(tx, position, entry, true) end
                 if remove_err or n == nil then return nil, remove_err end
                 removed = removed + n
             end
@@ -91,7 +85,7 @@ end
 
 local function drain_scope(tx: storage.Transaction, position: types.Position, item: string?): (integer?, error?)
     local attachment = position.attachment_id
-    local logs, err = worklog_repo.page_scope(tx, attachment, item, BATCH, false)
+    local logs, err = worklog_repo.page_scope(tx, attachment, item, BATCH)
     if err or not logs then return nil, err end
     local deleted = 0
     for _, log in ipairs(logs) do
@@ -103,16 +97,7 @@ local function drain_scope(tx: storage.Transaction, position: types.Position, it
     end
     if #logs == BATCH then return deleted, nil end
 
-    local receipts, receipt_err = worklog_repo.page_scope(tx, attachment, item, BATCH, true)
-    if receipt_err or not receipts then return nil, receipt_err end
-    for _, receipt in ipairs(receipts) do
-        local _, remove_err = worklog_repo.delete_receipt(tx, attachment, receipt.entry_id)
-        if remove_err then return nil, remove_err end
-    end
-    deleted = deleted + #receipts
-    if #receipts == BATCH then return deleted, nil end
 
-    local _, finish_err
     if item then
         _, finish_err = item_repo.drain(tx, attachment, item)
     else
@@ -140,16 +125,16 @@ local function retire(db: storage.DB, scopes: { Scope }): (integer?, error?)
     return deleted, nil
 end
 
-local function deadline(db: storage.DB, receipts: boolean, days: integer): (integer?, error?)
-    local date, err = worklog_repo.oldest_date(db, receipts)
+local function deadline(db: storage.DB): (integer?, error?)
+    local date, err = worklog_repo.oldest_date(db)
     if err or not date then return nil, err end
     local day, parse_err = time.parse(DATE, date)
     if parse_err or not day then return nil, parse_err end
-    return day:add(days * DAY):unix_nano() // 1000000, nil
+    return day:add(365 * DAY):unix_nano() // 1000000, nil
 end
 
 local function pass(db: storage.DB, now: time.Time): Result
-    local today, cutoff = dates.dates(now)
+    local _, cutoff = dates.dates(now)
     local attachments, attachment_err = attachment_repo.retired(db, SCOPE_BATCH)
     if attachment_err or not attachments then return { success = false, deleted = 0, error = attachment_err } end
     local retired, err = retire(db, attachments)
@@ -158,13 +143,10 @@ local function pass(db: storage.DB, now: time.Time): Result
     if scope_err or not item_scopes then return { success = false, deleted = retired, error = scope_err } end
     local items, item_err = retire(db, item_scopes)
     if item_err or items == nil then return { success = false, deleted = retired, error = item_err } end
-    local expired, log_err = expire(db, cutoff, false)
+    local expired, log_err = expire(db, cutoff)
     local deleted = retired + items
     if log_err or expired == nil then return { success = false, deleted = deleted, error = log_err } end
-    local receipts, receipt_err = expire(db, today, true)
     deleted = deleted + expired
-    if receipt_err or receipts == nil then return { success = false, deleted = deleted, error = receipt_err } end
-    deleted = deleted + receipts
 
     local left, left_err = attachment_repo.retired(db, 1)
     if left_err or not left then return { success = false, deleted = deleted, error = left_err } end
@@ -173,12 +155,8 @@ local function pass(db: storage.DB, now: time.Time): Result
     if left_item_err or not left_items then return { success = false, deleted = deleted, error = left_item_err } end
     if left_items[1] then return { success = true, deleted = deleted, needs_continue = true } end
 
-    local log_deadline, deadline_err = deadline(db, false, 365)
+    local next_ms, deadline_err = deadline(db)
     if deadline_err then return { success = false, deleted = deleted, error = deadline_err } end
-    local receipt_deadline, next_err = deadline(db, true, 1)
-    if next_err then return { success = false, deleted = deleted, error = next_err } end
-    local next_ms = (log_deadline and receipt_deadline and math.min(log_deadline, receipt_deadline)
-        or log_deadline or receipt_deadline) :: integer?
     local due = next_ms ~= nil and next_ms <= now:unix_nano() // 1000000
     return { success = true, deleted = deleted, needs_continue = due, deadline_ms = not due and next_ms or nil }
 end

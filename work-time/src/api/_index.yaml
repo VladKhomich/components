@@ -49,7 +49,7 @@ entries:
     llm_alias: WorkLogTime
     llm_description: 'Log time on a Work item'
     mcp: {required_scopes: [state.write]}
-    input_schema: '{"type":"object","properties":{"board_id":{"type":"string","minLength":1,"maxLength":255},"item":{"type":"string","minLength":1,"maxLength":255},"minutes":{"type":"integer","minimum":1},"work_date":{"type":"string","pattern":"^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},"note":{"type":"string","maxLength":8192},"key":{"type":"string","minLength":1,"maxLength":255}},"required":["board_id","item","minutes","work_date","key"],"additionalProperties":false}'
+    input_schema: '{"type":"object","properties":{"board_id":{"type":"string","minLength":1,"maxLength":255},"item":{"type":"string","minLength":1,"maxLength":255},"minutes":{"type":"integer","minimum":1,"maximum":525600},"work_date":{"type":"string","pattern":"^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},"note":{"type":"string","maxLength":8192},"key":{"type":"string","minLength":1,"maxLength":255}},"required":["board_id","item","minutes","work_date","key"],"additionalProperties":false}'
     output_schema: '{"type":"object","properties":{"id":{"type":"string","minLength":1,"maxLength":255},"version":{"type":"integer","minimum":1},"replayed":{"type":"boolean"},"success":{"type":"boolean","const":true}},"required":["id","version","replayed","success"],"additionalProperties":false}'
   source: file://tools.lua
   method: create
@@ -89,7 +89,7 @@ entries:
     llm_alias: WorkEditWorklog
     llm_description: 'Edit a versioned worklog'
     mcp: {required_scopes: [state.write]}
-    input_schema: '{"type":"object","properties":{"board_id":{"type":"string","minLength":1,"maxLength":255},"id":{"type":"string","minLength":1,"maxLength":255},"expected_version":{"type":"integer","minimum":1},"minutes":{"type":"integer","minimum":1},"work_date":{"type":"string","pattern":"^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},"note":{"type":"string","maxLength":8192}},"required":["board_id","id","expected_version"],"additionalProperties":false}'
+    input_schema: '{"type":"object","properties":{"board_id":{"type":"string","minLength":1,"maxLength":255},"id":{"type":"string","minLength":1,"maxLength":255},"expected_version":{"type":"integer","minimum":1},"minutes":{"type":"integer","minimum":1,"maximum":525600},"work_date":{"type":"string","pattern":"^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},"note":{"type":"string","maxLength":8192}},"required":["board_id","id","expected_version"],"additionalProperties":false}'
     output_schema: '{"type":"object","properties":{"id":{"type":"string","minLength":1,"maxLength":255},"version":{"type":"integer","minimum":1},"success":{"type":"boolean","const":true}},"required":["id","version","success"],"additionalProperties":false}'
   source: file://tools.lua
   method: edit

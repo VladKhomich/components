@@ -1,0 +1,43 @@
+-- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local contract = require("contract")
+local security = require("security")
+local time = require("time")
+
+local KIND = "kickside.work.time:worklogs"
+
+type Request = { attachment: string, method: string, subject: string?, version: integer?, target: integer?,
+    external_id: string?, events: { unknown }? }
+
+local function run(input: Request): (unknown, error?)
+    local definition, err = contract.get("kickside.core:threads")
+    if err then return nil, err end
+    local threads, open_err = definition:with_actor(security.actor()):with_scope(security.scope()):open()
+    if open_err or not threads then return nil, open_err end
+    local attachment = input.attachment
+    if input.method == "find" then
+        local found, find_err = threads:find({ thread_id = attachment, subject = input.subject })
+        if find_err then return nil, find_err end
+        if found then return found, nil end
+        return nil, errors.new({ kind = errors.NOT_FOUND, message = "Time's attachment thread is unavailable",
+            details = { code = "time_thread_unavailable" } })
+    elseif input.method == "ensure" then
+        return threads:ensure_thread({ component_id = attachment, impl_id = "kickside.work.time:attachment" })
+    elseif input.method == "receipt" then
+        return threads:find_event_by_external({ thread_id = attachment, event_type = "kickside.work.time.events:worklog.created",
+            external_source = "kickside.work.time", external_id = input.external_id })
+    elseif input.method == "append" then
+        return threads:append_events({ thread_id = attachment, events = input.events,
+            expect = input.subject and { subject = input.subject, version = input.version } or nil })
+    elseif input.method == "catch_up" then
+        local caught, catch_err = threads:catch_up_projection({ thread_id = attachment, kind = KIND, target_seq = input.target,
+            deadline = time.now():add(5 * time.SECOND):format(time.RFC3339) })
+        if catch_err then return nil, catch_err end
+        if caught and caught.done then return true, nil end
+        return nil, errors.new({ kind = errors.UNAVAILABLE, retryable = true, message = "Time's worklog projection is pending",
+            details = { code = "time_projection_pending" } })
+    end
+    return nil, errors.new({ kind = errors.INVALID, message = "Unknown Time Threads operation",
+        details = { code = "time_thread_operation" } })
+end
+
+return { run = run }

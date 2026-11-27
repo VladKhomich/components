@@ -11,7 +11,7 @@ local aggregate_repo = require("aggregate_repo")
 local item_repo = require("item_repo")
 local access = require("access")
 local types = require("types")
-local writer = require("writer")
+local funcs = require("funcs")
 local estimate = require("estimate")
 
 local PLUGIN = "kickside.work.time:plugin"
@@ -25,9 +25,10 @@ type Request = {
     projection: { id: string, kind: string, body: Body },
     range: { from_seq: integer, to_seq: integer },
 }
+type Signal = { type: string, role: string, body: {board_id: string, change_kind: string}, external: {external_source: string, external_id: string} }
 type Result = { last_seq: integer, patch: { token: string, reconcile_after: string }? }
 
-local function observe(tx: storage.Transaction, position: types.Position, board: work.Board, item_id: string, now_ms: integer): error?
+local function observe(tx: storage.Transaction, position: types.Position, board: work.Board, item_id: string, now_ms: integer, signals: { Signal }): error?
     local active, err = item_repo.active(tx, position.attachment_id, item_id)
     if err or not active then return err end
     local item, read_err = work_store.item(tx, position.board_id, item_id)
@@ -40,25 +41,32 @@ local function observe(tx: storage.Transaction, position: types.Position, board:
     end
     if item.life ~= "live" then return nil end
 
+    local original = access.original(board, item)
+    local _, estimate_err = item_repo.set_estimate(tx, position.attachment_id, item_id, original, item.updated_seq)
+    if estimate_err then return estimate_err end
     local total, total_err = aggregate_repo.total(tx, position.attachment_id, item_id)
     if total_err or not total or total.entry_count == 0 then return total_err end
-    local over = estimate.over(total.minutes, total.entry_count, access.original(board, item))
+    local over = estimate.over(total.minutes, total.entry_count, original)
     if over == total.over_estimate then return nil end
     total.over_estimate = over
     local _, save_err = aggregate_repo.replace_total(tx, position, item_id, total)
     if save_err then return save_err end
-    if board.compiled.visibility == nil then
-        return writer.estimate(tx, position.attachment_id, position.board_id, item_id, item.updated_seq)
+    if over and board.compiled.visibility == nil then
+        signals[#signals + 1] = {
+            type = "kickside.work.time.events:time.over_estimate", role = "system",
+            body = { board_id = position.board_id, change_kind = "estimate" },
+            external = { external_source = "kickside.work.time", external_id = "estimate/" .. item_id .. "/" .. item.updated_seq },
+        }
     end
     return nil
 end
 
 local function reconcile(tx: storage.Transaction, position: types.Position, board: work.Board, after: string,
-    now_ms: integer): (string?, error?)
+    now_ms: integer, signals: { Signal }): (string?, error?)
     local keys, err = item_repo.page_keys(tx, position.attachment_id, after, RECONCILE_BATCH + 1)
     if err or not keys then return nil, err end
     for i = 1, math.min(#keys, RECONCILE_BATCH) do
-        local fold_err = observe(tx, position, board, keys[i].item_id, now_ms)
+        local fold_err = observe(tx, position, board, keys[i].item_id, now_ms, signals)
         if fold_err then return nil, fold_err end
     end
     return #keys > RECONCILE_BATCH and keys[RECONCILE_BATCH].item_id or "", nil
@@ -67,7 +75,8 @@ end
 local function apply_page(input: Request, position: types.Position, page: reads.PluginFeed): (Result?, error?)
     local body = input.projection.body
     local now_ms = time.now():unix_nano() // 1000000
-    return storage.with_db(function(db: storage.DB): (Result?, error?)
+    local signals: { Signal } = {}
+    local result, err = storage.with_db(function(db: storage.DB): (Result?, error?)
         return storage.with_tx(db, function(tx: storage.Transaction): (Result?, error?)
             local _, lock_err = attachment_repo.fence(tx, position)
             if lock_err then
@@ -80,13 +89,13 @@ local function apply_page(input: Request, position: types.Position, page: reads.
             local board, board_err = work_store.board(tx, position.board_id)
             if board_err or not board then return nil, board_err end
             for _, change in ipairs(page.changes) do
-                local change_err = observe(tx, position, board, change.item_id, now_ms)
+                local change_err = observe(tx, position, board, change.item_id, now_ms, signals)
                 if change_err then return nil, change_err end
             end
             local after = body.reconcile_after or ""
             if body.token == nil or page.reset or after ~= "" then
                 if page.reset then after = "" end
-                local next_after, reconcile_err = reconcile(tx, position, board, after, now_ms)
+                local next_after, reconcile_err = reconcile(tx, position, board, after, now_ms, signals)
                 if reconcile_err or next_after == nil then return nil, reconcile_err end
                 after = next_after
             end
@@ -96,6 +105,14 @@ local function apply_page(input: Request, position: types.Position, page: reads.
             }, nil
         end)
     end)
+    if err or not result then return nil, err end
+    if #signals > 0 then
+        local _, signal_err = funcs.call("kickside.work.time.command:threads", {
+            method = "append", attachment = position.attachment_id, events = signals,
+        })
+        if signal_err then return nil, signal_err end
+    end
+    return result, nil
 end
 
 local function run(input: Request): (Result?, error?)

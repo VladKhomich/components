@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local json = require("json")
 local registry = require("registry")
+local contract = require("contract")
 local funcs = require("funcs")
 local time = require("time")
 local scoped = require("scoped")
@@ -31,9 +32,11 @@ return { run = test.run_cases(function()
                 list_worklogs = { "list", "WorkListWorklogs", "state.read" },
                 time_totals = { "totals", "WorkTimeTotals", "state.read" },
             }
-            local plugin = assert(registry.get(PLUGIN))
-            test.eq(#plugin.meta.tools, 5)
-            for _, id in ipairs(plugin.meta.tools) do
+            local definition = assert(contract.get("kickside.work:plugin"))
+            local binding = assert(definition:open(PLUGIN))
+            local plugin = assert(binding:describe(table.create(0, 1)))
+            test.eq(#plugin.tools, 5)
+            for _, id in ipairs(plugin.tools) do
                 local entry = assert(registry.get(id))
                 local spec = assert(aliases[entry.name or id:match(":(.*)$")])
                 test.eq(entry.meta.llm_alias, spec[2])
@@ -60,6 +63,8 @@ return { run = test.run_cases(function()
             local item = steps.create(board, "task")
             local caller = scoped.member()
             assert(board.call("grant", { subject_id = caller.id, mask = 3 }))
+            local attachment = steps.call(board, "plugin_context", { plugin = PLUGIN }).attachment_id
+            assert(owner.call("grant", { subject_id = caller.id, mask = 3 }, attachment))
             local exec = funcs.new():with_actor(caller.actor):with_scope(caller.scope)
             local input = { board_id = board.id, item = item, minutes = 10, key = "tool",
                 work_date = time.now():utc():format("2006-01-02") }
