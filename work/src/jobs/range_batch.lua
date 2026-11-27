@@ -52,7 +52,7 @@ function M.batch(request: types.RecomputeRequest): (types.RecomputeResult?, erro
     if decode_err then db:release(); return nil, decode_err end
 
     local after = state.after :: string
-    local items, ierr = item_repo.page_ids(db, board_id, after, settings.rebuild_batch)
+    local items, ierr = item_repo.page_live_ids(db, board_id, after, settings.rebuild_batch)
     db:release()
     if ierr then return nil, ierr end
     if not items or #items == 0 then
@@ -62,11 +62,8 @@ function M.batch(request: types.RecomputeRequest): (types.RecomputeResult?, erro
         local done, err = job_rows.complete(board_id, job_id, config.kind, rows[1].key)
         return { done = done }, err
     end
-    local item_id, decode_err = codec.need(items[#items], "item_id")
-    if decode_err or item_id == nil then return nil, decode_err end
-
     local event: domain.Event = { trace_context = trace_context, type = config.event, subject = config.kind, body = {
-        recompute = { after = after, through = item_id, generation = state.generation :: integer },
+        recompute = { after = after, through = items[#items], generation = state.generation :: integer },
         actor = (security.actor() :: security.Actor):id(), at = time.now():utc():format("2006-01-02T15:04:05.000000000Z"), source = config.kind,
     } }
     local _, aerr = threads.append(c, board_id, { { group = config.kind, events = { event }, ops = {}, caller_expect = false } })

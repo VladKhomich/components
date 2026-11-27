@@ -33,7 +33,7 @@ entries:
   modules:
   - time
   - security
-  imports:
+  imports: &migrate_imports
     storage: kickside.work.persist:types
     schema_repo: kickside.work.persist:schema_repo
     board_repo: kickside.work.persist:board_repo
@@ -90,7 +90,7 @@ entries:
   - json
   - time
   - security
-  imports:
+  imports: &rebalance_imports
     item_repo: kickside.work.persist:item_repo
     read_threads: kickside.work.read:threads
     threads: kickside.work.command:threads
@@ -228,7 +228,7 @@ entries:
     private: true
   source: file://process.lua
   method: process
-  imports:
+  imports: &process_imports
     storage: kickside.work.persist:types
     item_repo: kickside.work.persist:item_repo
     board_repo: kickside.work.persist:board_repo
@@ -252,21 +252,7 @@ entries:
     private: true
   source: file://process.lua
   method: advance
-  imports:
-    storage: kickside.work.persist:types
-    item_repo: kickside.work.persist:item_repo
-    board_repo: kickside.work.persist:board_repo
-    outcomes: kickside.work.domain:outcomes
-    domain: kickside.work:types
-    component: kickside.component:component
-    execution_identity: kickside.execution:execution_identity
-    process: kickside.work.domain:process
-    apply_ops: kickside.work.command:apply_ops
-    database: kickside.work.persist:db
-    jobs: kickside.core.jobs:jobs
-    deadline: kickside.work.jobs:deadline
-    clock: kickside.work.domain:clock
-    types: kickside.work.jobs:types
+  imports: *process_imports
   security:
     policies:
     - kickside.work.security:advance_defer
@@ -276,21 +262,7 @@ entries:
     private: true
   source: file://process.lua
   method: process_batch
-  imports:
-    storage: kickside.work.persist:types
-    item_repo: kickside.work.persist:item_repo
-    board_repo: kickside.work.persist:board_repo
-    outcomes: kickside.work.domain:outcomes
-    domain: kickside.work:types
-    component: kickside.component:component
-    execution_identity: kickside.execution:execution_identity
-    process: kickside.work.domain:process
-    apply_ops: kickside.work.command:apply_ops
-    database: kickside.work.persist:db
-    jobs: kickside.core.jobs:jobs
-    deadline: kickside.work.jobs:deadline
-    clock: kickside.work.domain:clock
-    types: kickside.work.jobs:types
+  imports: *process_imports
   security:
     policies:
     - kickside.work.security:sync_call
@@ -301,21 +273,7 @@ entries:
     private: true
   source: file://process.lua
   method: advance_batch
-  imports:
-    storage: kickside.work.persist:types
-    item_repo: kickside.work.persist:item_repo
-    board_repo: kickside.work.persist:board_repo
-    outcomes: kickside.work.domain:outcomes
-    domain: kickside.work:types
-    component: kickside.component:component
-    execution_identity: kickside.execution:execution_identity
-    process: kickside.work.domain:process
-    apply_ops: kickside.work.command:apply_ops
-    database: kickside.work.persist:db
-    jobs: kickside.core.jobs:jobs
-    deadline: kickside.work.jobs:deadline
-    clock: kickside.work.domain:clock
-    types: kickside.work.jobs:types
+  imports: *process_imports
   security:
     policies:
     - kickside.work.security:sync_call
@@ -395,26 +353,7 @@ entries:
   modules:
   - time
   - security
-  imports:
-    storage: kickside.work.persist:types
-    schema_repo: kickside.work.persist:schema_repo
-    board_repo: kickside.work.persist:board_repo
-    read_threads: kickside.work.read:threads
-    threads: kickside.work.command:threads
-    limits: kickside.work.settings:limits
-    process: kickside.work.domain:process
-    flow: kickside.work.domain:flow
-    prepare_context: kickside.work.command:prepare_context
-    when: kickside.work.command:when
-    principals: kickside.work.read:principals
-    component: kickside.component:component
-    consts: kickside.work.domain:consts
-    database: kickside.work.persist:db
-    types: kickside.work.jobs:types
-    domain: kickside.work:types
-    job_rows: kickside.work.persist:job_rows
-    deadline: kickside.work.jobs:deadline
-    receipts: kickside.work.command:receipts
+  imports: *migrate_imports
 - name: rebalance_config
   kind: library.lua
   source: file://rebalance.lua
@@ -422,21 +361,7 @@ entries:
   - json
   - time
   - security
-  imports:
-    item_repo: kickside.work.persist:item_repo
-    read_threads: kickside.work.read:threads
-    threads: kickside.work.command:threads
-    storage_types: kickside.work.persist:types
-    limits: kickside.work.settings:limits
-    component: kickside.component:component
-    consts: kickside.work.domain:consts
-    database: kickside.work.persist:db
-    codec: kickside.work.persist:codec
-    types: kickside.work.jobs:types
-    domain: kickside.work:types
-    job_rows: kickside.work.persist:job_rows
-    deadline: kickside.work.jobs:deadline
-    receipts: kickside.work.command:receipts
+  imports: *rebalance_imports
 - name: recompute_config
   kind: library.lua
   source: file://recompute.lua

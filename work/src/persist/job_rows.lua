@@ -65,7 +65,6 @@ function M.demand(db: storage.Executor, board_id: string, kind: string): ({ doma
     return db:query("SELECT key, status, job_id FROM kickside_work_job WHERE board_id = $1 AND job_type = $2", { board_id, kind })
 end
 
--- Board-wide rank facts address the retained row order.
 function M.finish_rebuild(db: storage.Executor, board_id: string, job_id: string, kind: string, key: unknown): (boolean, error?)
     local rows, err = db:query("UPDATE kickside_work_job SET status = 'done', error = NULL, failed_at = NULL WHERE board_id = $1 AND job_id = $2 AND job_type = $3 AND key = $4 AND status <> 'done' RETURNING job_id", { board_id, job_id, kind, key })
     if err then return false, err end
@@ -125,11 +124,11 @@ function M.rebuilding(tx: storage.Executor, board: domain.Board, used: { [string
     return false, nil
 end
 
--- parked_migration answers the job id and error of the board's migration job that failed and waits to be woken.
+-- Finds a failed migration awaiting a wake.
 function M.parked_migration(db: storage.Executor, board_id: string): ({ job_id: string, error: string }?, error?)
     local rows, err = db:query("SELECT job_id, error FROM kickside_work_job WHERE board_id = $1 AND job_type = 'migration' AND status = 'failed' ORDER BY job_id LIMIT 1", { board_id })
     if err then return nil, errors.wrap(err, "migration job read failed") end
-    local row: types.Row? = rows and rows[1]
+    local row: domain.Row? = rows and rows[1]
     if not row then return nil, nil end
     local job_id, decode_err = codec.need(row, "job_id")
     if decode_err or job_id == nil then return nil, decode_err end

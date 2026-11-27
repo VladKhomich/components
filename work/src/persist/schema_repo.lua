@@ -5,7 +5,7 @@ local schema = require("schema")
 local storage = require("storage")
 local types = require("types")
 
-local need, need_int, stored = codec.need, codec.need_int, codec.stored
+local need_int, stored = codec.need_int, codec.stored
 
 local M = {}
 
@@ -18,14 +18,8 @@ function M.generation(db: storage.Executor, board_id: string, generation: intege
     local maps, decode_err = stored(row.maps, {} :: types.StateMaps)
     if decode_err then return nil, decode_err end
 
-    local applied_seq, decode_err = need_int(row, "applied_seq")
-    if decode_err or applied_seq == nil then return nil, decode_err end
-
-    local class, decode_err = need(row, "class")
-    if decode_err or class == nil then return nil, decode_err end
-
-    local digest, decode_err = need(row, "digest")
-    if decode_err or digest == nil then return nil, decode_err end
+    local record, decode_err = codec.object(row, { "class", "digest" }, { "applied_seq" }, {})
+    if decode_err or not record then return nil, decode_err end
 
     local declaration, decode_err = stored(row.declaration, {} :: types.Declaration)
     if decode_err then return nil, decode_err end
@@ -35,8 +29,8 @@ function M.generation(db: storage.Executor, board_id: string, generation: intege
 
     local pack, pack_err = stored(row.pack, nil :: types.JsonObject?)
     if pack_err then return nil, pack_err end
-    return { pack = pack, compiled = compiled :: types.Compiled, declaration = declaration :: types.Declaration, digest = digest,
-        class = class, applied_seq = applied_seq, maps = maps :: types.StateMaps }, nil
+    return { pack = pack, compiled = compiled :: types.Compiled, declaration = declaration :: types.Declaration, digest = record.digest :: string,
+        class = record.class :: string, applied_seq = record.applied_seq :: integer, maps = maps :: types.StateMaps }, nil
 end
 
 function M.process_model(db: storage.Executor, board: types.Board, item: { type: string, process_generation: integer }): (types.Model?, error?)
@@ -70,6 +64,28 @@ function M.field_usage(db: storage.Executor, board_id: string): ({ [integer]: in
         if ferr or field_id == nil then return nil, ferr end
         usage[field_id] = items
     end
+    return usage, nil
+end
+
+function M.usage(db: storage.Executor, board_id: string, targets: types.UsageTargets): (types.Usage?, error?)
+    local fields, field_err = M.field_usage(db, board_id)
+    if field_err or not fields then return nil, field_err end
+    local occupied, item_err = item_index.has_items(db, board_id)
+    if item_err then return nil, item_err end
+    local usage: types.Usage = { fields = fields, items = occupied and 1 or 0, types = {}, links = {}, states = {} }
+    for _, id in ipairs(targets.item_types) do
+        local present, err = item_index.type_used(db, board_id, id)
+        if err then return nil, err end
+        if present then usage.types[id] = 1 end
+    end
+    for _, id in ipairs(targets.links) do
+        local rows, err = db:query([[SELECT 1 FROM kickside_work_link WHERE board_id = $1 AND type = $2 ORDER BY from_id LIMIT 1]], { board_id, id })
+        if err then return nil, err end
+        if rows and #rows > 0 then usage.links[id] = 1 end
+    end
+    local states, err = item_index.state_usage(db, board_id, targets.states)
+    if err or not states then return nil, err end
+    usage.states = states
     return usage, nil
 end
 

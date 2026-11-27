@@ -25,20 +25,10 @@ function M.list(db: storage.Executor, board_id: string, item_id: string, interva
     if err then return nil, errors.wrap(err, "interval read failed") end
     local out: { storage.IntervalRow } = {}
     for _, r in ipairs(rows or {}) do
-        local started_at, decode_err = need(r, "started_at")
-        if decode_err or started_at == nil then return nil, decode_err end
-
-        local value_key, decode_err = need(r, "value_key")
-        if decode_err or value_key == nil then return nil, decode_err end
-
-        local start_seq, decode_err = need_int(r, "start_seq")
-        if decode_err or start_seq == nil then return nil, decode_err end
-
-        local field_id, decode_err = need(r, "field_id")
-        if decode_err or field_id == nil then return nil, decode_err end
-
-        out[#out + 1] = { field_id = field_id, start_seq = start_seq, value_key = value_key,
-            started_at = started_at, ended_at = text(r.ended_at) }
+        local row, decode_err = codec.object(r, { "started_at", "value_key", "field_id" }, { "start_seq" }, {})
+        if decode_err or not row then return nil, decode_err end
+        out[#out + 1] = { field_id = row.field_id :: string, start_seq = row.start_seq :: integer, value_key = row.value_key :: string,
+            started_at = row.started_at :: string, ended_at = text(row.ended_at) }
     end
     return out, nil
 end

@@ -105,14 +105,8 @@ function M.backfill(tx: sql.Transaction, dialect: string, board_id: string, limi
     end
     local job_id, id_err = codec.need(job, "job_id")
     if id_err or not job_id then return nil, id_err end
-    local rows, range_err = item_repo.page_ids(tx, board_id, state.after :: string, limit)
-    if range_err then return nil, range_err end
-    local ids: { string } = {}
-    for _, row in ipairs(rows or {}) do
-        local id, item_err = codec.need(row, "item_id")
-        if item_err or not id then return nil, item_err end
-        ids[#ids + 1] = id
-    end
+    local ids, range_err = item_repo.page_live_ids(tx, board_id, state.after :: string, limit)
+    if range_err or not ids then return nil, range_err end
     if #ids == 0 then
         local done, finish_err = job_rows.finish_rebuild(tx, board_id, job_id, "reindex", job.key)
         if finish_err then return nil, finish_err end

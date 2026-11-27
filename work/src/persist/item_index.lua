@@ -8,21 +8,18 @@ local need, need_int = codec.need, codec.need_int
 
 local M = {}
 
-local function state_count(db: storage.Executor, board_id: string, state: string, maximum: integer): (integer?, error?)
-    if maximum <= 0 then return 0, nil end
+function M.exceeds_wip(db: storage.Executor, board_id: string, state: string, limit: integer, delta: integer): (boolean, error?)
+    local maximum = limit - delta + 1
+    if maximum <= 0 then return delta > limit, nil end
     local names = tables.names(board_id)
     local rows, err = db:query("SELECT (SELECT COUNT(*) FROM (SELECT 1 FROM " .. names.item
         .. " WHERE life = 'live' AND state = $1 ORDER BY item_id LIMIT $2) root)"
         .. " + (SELECT COUNT(*) FROM (SELECT 1 FROM " .. names.set
         .. " WHERE col = $3 ORDER BY value_key, item_id LIMIT $2) regional) AS n",
         { state, maximum, tables.region_column("live", state) })
-    if err then return nil, err end
-    return codec.need_int(rows and rows[1] or {}, "n")
-end
-
-function M.exceeds_wip(db: storage.Executor, board_id: string, state: string, limit: integer, delta: integer): (boolean, error?)
-    local count, err = state_count(db, board_id, state, limit - delta + 1)
-    if err or count == nil then return false, err end
+    if err then return false, err end
+    local count, decode_err = codec.need_int(rows and rows[1], "n")
+    if decode_err or not count then return false, decode_err end
     return count + delta > limit, nil
 end
 

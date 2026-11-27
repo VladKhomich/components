@@ -48,7 +48,7 @@ end
 function M.count_live(db: storage_types.Executor, board_id: string, item_id: string): (integer?, error?)
     local rows, err = db:query("SELECT COUNT(*) AS n FROM kickside_work_comment WHERE board_id=$1 AND item_id=$2 AND deleted=0", { board_id, item_id })
     if err then return nil, err end
-    return codec.need_int(rows and rows[1] or {}, "n")
+    return codec.need_int(rows and rows[1], "n")
 end
 
 return M

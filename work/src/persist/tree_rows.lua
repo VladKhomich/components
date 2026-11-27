@@ -121,7 +121,7 @@ function M.incident(db: sql.DB | sql.Transaction, board_id: string, type_id: str
     local rows, err = db:query([[SELECT COUNT(*) AS n FROM kickside_work_link WHERE board_id = $1 AND type = $2
         AND (from_id = $3 OR (to_board_id = $1 AND to_id = $3))]], { board_id, type_id, holder })
     if err then return nil, err end
-    return codec.need_int(rows and rows[1] or {}, "n")
+    return codec.need_int(rows and rows[1], "n")
 end
 
 return M
