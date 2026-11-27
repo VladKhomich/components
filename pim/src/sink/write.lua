@@ -62,6 +62,10 @@ function M.write(req: Request): Result
     for field in pairs(input) do
         if not INPUT_FIELDS[field] then return fail("unsupported sink input field " .. tostring(field)) end
     end
+    if input.seq ~= nil and (type(input.seq) ~= "number" or not math.tointeger(input.seq)) then
+        return fail("input.seq must be an integer")
+    end
+    if input.family ~= nil and type(input.family) ~= "string" then return fail("input.family must be a string") end
     local sku = writable_sink.trim(input.sku)
     if sku == "" then return fail("input.sku is required") end
     local key = writable_sink.trim(req.idempotency_key)

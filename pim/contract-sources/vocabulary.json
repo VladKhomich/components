@@ -909,7 +909,7 @@
                 "create": {
                   "type": "object",
                   "properties": {
-                    "family": {"type": "string", "description": "Family code declared by PIMSchemaGet; omit on creation for generic or the parent family."},
+                    "family": {"description": "Family code declared by PIMSchemaGet; omit on creation for generic or the parent family."},
                     "parent": {
                       "$pim_ref": "product_ref",
                       "description": "Product reference {id} or {sku}; id takes precedence, and PIMGet resolves a sku to its product_id. Omit to create a root product."
@@ -923,7 +923,7 @@
                   "description": "Create a missing sku or edit its live product without a version check when seq is absent; omit for normal create or edit semantics."
                 },
                 "expect_version": {"description": "Product version from PIMGet, or \"any\" to bypass the check; required for existing products unless a sequenced source supplies seq."},
-                "seq": {"type": "integer", "description": "Source sequence integer, required for sequence-ordered sources from PIMSchemaGet; stale sequences leave the product unchanged."},
+                "seq": {"description": "Source sequence integer, required for sequence-ordered sources from PIMSchemaGet; stale sequences leave the product unchanged."},
                 "set": {
                   "type": "array",
                   "items": {
