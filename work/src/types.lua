@@ -369,7 +369,8 @@ type DeleteResult = { success: boolean }
 -- Public board read requests and results.
 type ReadStamp = { as_of: integer?, generation: integer? }
 type PluginContext = ReadStamp & { access: BoardAccess, attachment_id: string?, interface_version: integer, config: JsonObject?, lifecycle: PluginLifecycle, projections: { [string]: PluginProjectionState } }
-type ChangeItem = { awaiting: AwaitingView?, gate: GateView?, rank: string?, life: ("live" | "trashed" | "purged" | "moved")?,
+type ChangeLife = "live" | "trashed" | "purged" | "moved"
+type ChangeItem = { awaiting: AwaitingView?, gate: GateView?, rank: string?, life: ChangeLife?,
     item_id: string, op: string, updated_seq: integer, key: string?, type: string?, visit: integer?, process_generation: integer?, state: string | { [string]: string } | nil, category: string?, parent: string?,
     comments_truncated: boolean?, comments: { CommentRow }?, version: integer?, value_states: { [string]: string }?, values: { [string]: unknown }?,
 }
