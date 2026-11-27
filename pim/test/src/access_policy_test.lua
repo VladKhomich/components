@@ -125,6 +125,7 @@ local function define()
 
         test.it("denies private callbacks to an unrelated process", function()
             local process = assert(security.named_scope("wippy.security:process"))
+                :without(assert(security.policy("wippy.security:general")))
             local actor = security.new_actor("unrelated-process", {})
             local callbacks = {
                 "kickside.pim.persist:projection", "kickside.pim.binding:projection_committed",

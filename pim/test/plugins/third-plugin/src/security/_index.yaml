@@ -50,11 +50,19 @@ entries:
       actions: [threads.output.publish]
       effect: allow
 
+  - name: thread_init
+    kind: security.policy
+    meta: { private: true, service_only: true }
+    policy:
+      resources: [kickside.core:threads, kickside.core:threads_binding, ensure_thread]
+      actions: [contract.get, contract.open, contract.call]
+      effect: allow
+
   - name: append
     kind: security.policy
     meta: { private: true, service_only: true }
     policy:
-      resources: [kickside.core:threads, kickside.core:threads_binding, emit]
+      resources: [kickside.core:threads, kickside.core:threads_binding, append_event]
       actions: [contract.get, contract.open, contract.call]
       effect: allow
 

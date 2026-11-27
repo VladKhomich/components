@@ -30,10 +30,10 @@ local function run(request: { catalog_id: string, sku: string })
     if err or not definition then return nil, err end
     local threads, open_err = definition:open()
     if open_err or not threads then return nil, open_err end
-    local _, publish_err = threads:emit({ component_id = attachment,
+    local _, publish_err = threads:append_event({ thread_id = attachment, event = {
         type = "example.third.events:sample.recorded", role = "system", body = { product_id = product.product_id },
         external = { external_source = PLUGIN, external_id = attachment .. ":" .. product.product_id },
-    })
+    } })
     if publish_err then return nil, publish_err end
     return { recorded = true }, nil
 end

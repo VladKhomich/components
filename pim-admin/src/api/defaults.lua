@@ -4,7 +4,6 @@ local http_request = require("http_request")
 local fail = http_request.fail
 local M = {}
 
-
 function M.get()
     local _, res, id, err = http_request.open()
     if err then return nil, err end

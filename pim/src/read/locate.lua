@@ -49,6 +49,7 @@ function M.readable(maximum: integer?, offset: integer?, exact: string?, filters
         local meta = row.meta or {}
         local title = trim(meta.title)
         out[i] = { catalog_id = id, access = granted, title = title ~= "" and title or "Catalog", ui_app = meta.pim_ui_app,
+            last_event_seq = exact and (state.applied_seq :: integer) or nil,
             generation = state.generation :: integer, product_count = state.product_count :: integer,
             item_count = state.item_count :: integer, status = type(state.rebuild_after) == "string" and "rebuilding" or "ready" }
     end

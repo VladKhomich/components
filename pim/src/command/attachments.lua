@@ -61,8 +61,9 @@ function M.ensure(catalog_id: string, plugin_id: string, manifest: string, gener
 end
 
 -- An uninstalled component kind cannot run its deletion hook.
-function M.cleanup_ready(id: string): (boolean?, error?)
-    local rows, lookup_err = component.list_system({ component_ids = { id }, limit = 1 })
+function M.cleanup_ready(id: string, member_read: boolean?): (boolean?, error?)
+    local query = member_read and component.query or component.list_system
+    local rows, lookup_err = query({ component_ids = { id }, limit = 1 })
     if lookup_err then return nil, lookup_err end
     local row = rows and rows[1]
     if not row then return false, nil end

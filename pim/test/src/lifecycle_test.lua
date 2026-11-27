@@ -123,7 +123,7 @@ local function define()
                 time.after("50ms"):receive()
             end
             test.is_nil(meta.last_event_seq)
-            test.eq(h.call("get_schema", {}).as_of, out.as_of)
+            test.eq(h.call("get_catalog", {}).last_event_seq, out.as_of)
             test.eq(tonumber(meta.product_count), 9)
             test.eq(tonumber(meta.item_count), 6)
             test.eq(tonumber(meta.trashed_count), 0)

@@ -494,7 +494,7 @@ type CreateRequest = { idempotency_key: string, title: string?, parent_id: strin
 type CreateResult = { catalog_id: string, title: string, generation: integer, replayed: boolean }
 type UpdateRequest = { catalog_id: string?, ui_app: string }
 type UpdateResult = { catalog_id: string, ui_app: string? }
-type CatalogSummary = { access: CatalogAccess, catalog_id: string, title: string, ui_app: string?, product_count: integer?, item_count: integer?, generation: integer?, status: string? }
+type CatalogSummary = { access: CatalogAccess, catalog_id: string, title: string, ui_app: string?, product_count: integer?, item_count: integer?, generation: integer?, status: string?, last_event_seq: integer? }
 type ListRequest = { limit: integer?, after: integer?, text: string?, admin_only: boolean?, ui_app: string? }
 type ListResult = { catalogs: { CatalogSummary },after:integer? }
 

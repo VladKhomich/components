@@ -103,10 +103,10 @@ entries:
     kind: function.lua
     source: file://attachment.lua
     method: attached
-    modules: [ctx]
+    modules: [ctx, contract]
     imports: { store: 'example.third.persist:store' }
-    security: &storage
-      policies: [example.third.security:storage, example.third.security:storage_config]
+    security:
+      policies: [example.third.security:storage, example.third.security:storage_config, example.third.security:thread_init]
 
   - name: detached
     kind: function.lua
@@ -114,7 +114,8 @@ entries:
     method: detached
     modules: [ctx]
     imports: { store: 'example.third.persist:store' }
-    security: *storage
+    security: &storage
+      policies: [example.third.security:storage, example.third.security:storage_config]
 
   - name: delete
     kind: function.lua

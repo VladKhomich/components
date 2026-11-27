@@ -42,13 +42,13 @@ function M.committed(ex: persist_types.Executor, ids: { string }): ({ [string]: 
     if #ids == 0 then return {}, nil end
     local params: { string } = {}
     for i = 1, #ids do params[i] = "$" .. tostring(i) end
-    local rows, err = ex:query("SELECT catalog_id, generation, product_count, item_count, rebuild_after"
+    local rows, err = ex:query("SELECT catalog_id, generation, product_count, item_count, rebuild_after, applied_seq"
         .. " FROM kickside_pim_catalog WHERE catalog_id IN (" .. table.concat(params, ",") .. ")", ids)
     if err then return nil, failure.coded(errors.wrap(err, "catalog discovery failed"), "internal") end
     local by_id: { [string]: persist_types.Row } = {}
     for _, row in ipairs(rows or {}) do
         local decoded, derr = codec.decode_row(row, { catalog_id = "text", generation = "int",
-            product_count = "int", item_count = "int" })
+            product_count = "int", item_count = "int", applied_seq = "int" })
         if derr or not decoded then return nil, derr end
         by_id[decoded.catalog_id :: string] = decoded
     end

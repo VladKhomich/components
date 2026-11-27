@@ -37,7 +37,7 @@ function M.stale(catalog: types.CatalogState): error?
             local removing = intent.removing or {}
             local attachment_id = removing[#removing] or (not intent.active and intent.attachment_id or nil)
             if attachment_id then
-                local present, err = attachments.cleanup_ready(attachment_id)
+                local present, err = attachments.cleanup_ready(attachment_id, true)
                 if err and (err:details() or {}).code ~= CLEANUP_UNAVAILABLE then return err end
                 if not err then
                     local binding, open_err = plugins.open(id)
