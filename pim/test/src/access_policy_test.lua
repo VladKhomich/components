@@ -158,6 +158,8 @@ local function define()
             local actor = security.new_actor("transport-probe", {})
             test.eq(component:evaluate(actor, "registry.get", "kickside.pim.binding:catalog"), "allow")
             test.eq(component:evaluate(actor, "contract.open", "kickside.pim.binding:catalog"), "allow")
+            test.eq(component:evaluate(actor, "registry.find", "kickside.pim.binding:ui_app_key"), "allow")
+            test.eq(component:evaluate(actor, "funcs.call", "kickside.pim.binding:authorize_ui_app"), "undefined")
             test.eq(component:evaluate(actor, "funcs.call", "kickside.pim.binding:delete_func"), "undefined")
             for _, name in ipairs({ "products", "publications", "products_feed", "proposals" }) do
                 test.eq(integration:evaluate(actor, "contract.open", "kickside.pim.sink:" .. name), "allow")

@@ -176,8 +176,8 @@ entries:
     meta: { private: true }
     groups: []
     policy:
-      resources: [kickside.pim.binding:catalog]
-      actions: [registry.get, contract.open]
+      resources: [kickside.pim.binding:catalog, kickside.pim.binding:ui_app_key]
+      actions: [registry.get, registry.find, contract.open]
       effect: allow
 
   - name: integration_runtime
@@ -304,6 +304,14 @@ entries:
     meta: { private: true, service_only: true }
     policy:
       resources: [kickside.pim.binding:publish_meta]
+      actions: [funcs.call]
+      effect: allow
+
+  - name: validate_ui_app_call
+    kind: security.policy
+    meta: { private: true, service_only: true }
+    policy:
+      resources: [kickside.pim.binding:authorize_ui_app]
       actions: [funcs.call]
       effect: allow
 

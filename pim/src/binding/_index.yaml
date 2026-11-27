@@ -231,6 +231,7 @@ entries:
         - kickside.pim.security:tools_catalog
         - kickside.pim.security:schema_output_publish
         - kickside.pim.security:catalog_public_meta
+        - kickside.pim.security:validate_ui_app_call
     imports: *catalog_imports
 
   - name: update
@@ -245,6 +246,7 @@ entries:
         - kickside.pim.security:plugin_calls
         - kickside.pim.security:tools_catalog
         - kickside.pim.security:catalog_public_meta
+        - kickside.pim.security:validate_ui_app_call
     imports: *catalog_imports
 
   - name: list

@@ -86,6 +86,7 @@ local function define()
             test.eq(policy:evaluate(member.actor, "funcs.call", "kickside.pim.binding:apply"), "undefined")
         end)
         local publish = assert(security.policy("kickside.pim.security:publish_meta_call"))
+        local storage = assert(security.policy("kickside.pim.security:catalog_registry"))
         for _, helper in ipairs({
             { id = "kickside.pim.binding:publish_meta", input_key = "thread_id" },
             { id = "plugin lifecycle demand", input_key = "catalog_id", operation = "plugin_sync" },
@@ -100,7 +101,9 @@ local function define()
                 local meta = assert(h.call("component_meta", {}))
                 local projections = assert(h.call("plugin_projections", {}))
                 local out, err
-                if helper.operation then out, err = stranger.call(helper.operation, {}, h.id)
+                if helper.operation then
+                    out, err = call(stranger, stranger.scope:with(storage), "app:pim_call",
+                        { op = helper.operation, catalog_id = h.id })
                 else out, err = call(stranger, stranger.scope:with(publish), helper.id, { [helper.input_key] = h.id }) end
                 test.is_nil(out)
                 test.not_nil(err)
@@ -131,7 +134,9 @@ local function define()
                 test.eq(next(before.compiled.plugins), nil)
                 local payload = { [helper.input_key] = h.id, product_count = 999, plugins = { fabricated = { enabled = true } } }
                 local out, err
-                if helper.operation then out, err = member.call(helper.operation, payload, h.id)
+                if helper.operation then
+                    out, err = call(member, member.scope:with(storage), "app:pim_call",
+                        { op = helper.operation, catalog_id = h.id, request = payload })
                 else out, err = call(member, member.scope:with(publish), helper.id, payload) end
                 test.is_nil(err, tostring(err))
                 test.not_nil(out)
