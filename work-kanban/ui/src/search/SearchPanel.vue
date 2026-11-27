@@ -10,7 +10,7 @@ import IssueResults from '../issue/IssueResults.vue'
 import { useCursorPage, workRows } from '../issue/cursor'
 import { compiledSchema } from '../issue/model'
 import type { ItemPage, QueryCursor } from '../issue/types'
-import { completeItemPage, queryIssues } from '../issue/work'
+import { completeItemPage } from '../issue/work'
 import { type WorkClient } from '../work/client'
 import type { BoardOption, BoardSchema } from '../work/types'
 import { searchProblem, searchRequest, type SavedSearch } from './model'
@@ -32,11 +32,12 @@ const results = useCursorPage(async (after?: QueryCursor) => {
   const request = searchRequest(text.value, selection.value, after)
   if (!request) return { rows: [] }
   const body = { ...request.body, min_seq: props.sequence }
-  return request.view
-    ? completeItemPage(await props.work.runView<ItemPage>(request.view, body))
-    : queryIssues(props.work, props.board.board_id, body)
+  const page = request.view
+    ? await props.work.runView<ItemPage>(request.view, body)
+    : await props.work.boardRead<ItemPage>(props.board.board_id, 'query', body)
+  return completeItemPage(page, true)
 }, row => row.id, denied)
-const { rows, after, error, loaded, pending } = results
+const { rows, after, error, loaded, pending, incomplete } = results
 
 function setText(value?: string) {
   text.value = value ?? ''
@@ -92,6 +93,7 @@ watch(() => props.sequence, () => { if (criteria.value && loaded.value) void res
         <Button type="button" label="Retry search" text size="small" @click="results.retry()" />
       </div>
       <KanbanSkeleton v-else-if="!loaded" variant="rows" label="Searching issues…" />
+      <p v-else-if="incomplete" class="kx-notice" role="status">Search returned partial results. Try a narrower search.</p>
       <EmptyState v-else-if="!rows.length" icon="tabler:search" title="No matching issues." role="status" />
       <IssueResults v-if="rows.length" :rows="rows" :schema="schema" details="search" label="Search results" @open="emit('open', $event)" />
       <Button v-if="after" type="button" severity="secondary" outlined size="small" label="Load more"

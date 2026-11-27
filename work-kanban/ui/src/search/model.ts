@@ -21,7 +21,6 @@ export function searchProblem(error: unknown) {
   const problem = workFailure(error)
   const messages: Record<string, string> = {
     search_indexing: 'Search is indexing this board. Try again when the index is ready.',
-    search_verification_budget: 'Refine your search to narrow the number of matching issues.',
     search_unavailable: 'Search is unavailable on this board.',
     search_candidates_limit: 'Refine your search to narrow the number of matching issues.',
     stale_view: 'This saved view changed. Select it again to refresh the results.',

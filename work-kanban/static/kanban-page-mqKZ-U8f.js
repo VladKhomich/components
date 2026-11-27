@@ -538,18 +538,18 @@ var $i = class {
           return;
         t.inlineCss && Ci(a, t.inlineCss);
         try {
-          const l = ln?.theming, y = ki(
+          const l = ln?.theming, k = ki(
             l?.global?.cssVariables,
             l?.children?.cssVariables
           );
-          xi(a, y);
+          xi(a, k);
         } catch {
         }
         if (t.customCss !== !1)
           try {
-            const l = ln?.theming, y = [l?.global?.customCSS, l?.children?.customCSS].filter(Boolean).join(`
+            const l = ln?.theming, k = [l?.global?.customCSS, l?.children?.customCSS].filter(Boolean).join(`
 `);
-            y && Si(a, y);
+            k && Si(a, k);
           } catch {
           }
         (t.hostCssKeys === void 0 || t.hostCssKeys.length > 0) && _i(a, t.hostCssKeys), o = document.createElement("div"), o.setAttribute("data-wippy-theme-root", "");
@@ -752,43 +752,43 @@ var Ps = class extends Ti {
     this._bridgeAbort = u;
     const f = () => !u.signal.aborted && this._bridgeAbort === u;
     this._mountState = "mounting", this._propsRef.value = n, this._errorsRef.value = a, this._contentRef.value = o ?? null, this._hostVisibilityRef.value = this.hostVisible;
-    for (const y of a)
-      if (this.emitEvent("invalid", { message: y }), !f())
+    for (const k of a)
+      if (this.emitEvent("invalid", { message: k }), !f())
         return;
-    this.reactive.props.subscribe((y, C) => {
-      this._propsRef.value = y, this._errorsRef.value = [...C];
+    this.reactive.props.subscribe((k, C) => {
+      this._propsRef.value = k, this._errorsRef.value = [...C];
       for (const P of C)
         this.emitEvent("invalid", { message: P });
-    }, { signal: u.signal }), this.reactive.content && this.reactive.content.subscribe((y) => {
-      this._contentRef.value = y;
-    }, { signal: u.signal }), this.reactive.hostVisibility.subscribe((y) => {
-      this._hostVisibilityRef.value = y;
+    }, { signal: u.signal }), this.reactive.content && this.reactive.content.subscribe((k) => {
+      this._contentRef.value = k;
+    }, { signal: u.signal }), this.reactive.hostVisibility.subscribe((k) => {
+      this._hostVisibilityRef.value = k;
     }, { signal: u.signal });
-    const l = (y) => {
+    const l = (k) => {
       if (!f())
         return;
-      const C = Ja(), P = Oa(y.rootComponent);
-      let I = !1, M = !1, k, p;
+      const C = Ja(), P = Oa(k.rootComponent);
+      let A = !1, $ = !1, y, p;
       this._mountingApp = !0;
       try {
-        const O = Ya();
-        if (y.piniaPlugins)
-          for (const F of y.piniaPlugins)
-            O.use(F);
-        P.use(O);
-        for (const F of y.plugins ?? [])
+        const z = Ya();
+        if (k.piniaPlugins)
+          for (const F of k.piniaPlugins)
+            z.use(F);
+        P.use(z);
+        for (const F of k.plugins ?? [])
           P.use(F);
-        if (P.provide(oa, this._propsRef), P.provide(Ai, this._errorsRef), P.provide(ia, this.emitEvent.bind(this)), P.provide(Oi, this._contentRef), P.provide(ra, this._hostVisibilityRef), P.provide(Li, zi(this)), P.provide(Vi, Ei(this)), P.provide(qi, aa(this)), y.providers?.(P, this), !f())
+        if (P.provide(oa, this._propsRef), P.provide(Ai, this._errorsRef), P.provide(ia, this.emitEvent.bind(this)), P.provide(Oi, this._contentRef), P.provide(ra, this._hostVisibilityRef), P.provide(Li, zi(this)), P.provide(Vi, Ei(this)), P.provide(qi, aa(this)), k.providers?.(P, this), !f())
           return;
         if (p = P.config.errorHandler, r.mountLifecycle && (P.config.errorHandler = (F, fe, X) => {
-          M || (k = F), M = !0, p?.(F, fe, X);
-        }), P.mount(t), I = !0, M)
-          throw k;
+          $ || (y = F), $ = !0, p?.(F, fe, X);
+        }), P.mount(t), A = !0, $)
+          throw y;
         f() && (this._vueApp = P);
       } finally {
-        r.mountLifecycle && I && (P.config.errorHandler = p);
+        r.mountLifecycle && A && (P.config.errorHandler = p);
         try {
-          I && (M || !f()) && P.unmount();
+          A && ($ || !f()) && P.unmount();
         } finally {
           Ga(C), this._mountingApp = !1;
         }
@@ -802,43 +802,43 @@ var Ps = class extends Ti {
         queueMicrotask(() => {
           try {
             l(r);
-          } catch (y) {
-            f() && (this._mountState = "failed", this.emitEvent("error", { message: y instanceof Error ? y.message : String(y), error: y }));
+          } catch (k) {
+            f() && (this._mountState = "failed", this.emitEvent("error", { message: k instanceof Error ? k.message : String(k), error: k }));
           }
         });
         return;
       }
       try {
         l(r);
-      } catch (y) {
+      } catch (k) {
         if (f())
-          throw this._mountState = "failed", y;
+          throw this._mountState = "failed", k;
       }
     } else if (r.lazyConfig) {
-      const y = t.ownerDocument, C = r.lazyUi;
+      const k = t.ownerDocument, C = r.lazyUi;
       C?.surface === "page" && (t.style.blockSize = "100%", t.style.minBlockSize = "0");
-      let P = !1, I, M;
-      const k = () => {
-        clearTimeout(I), clearTimeout(M), this._feedback?.remove(), this._feedback = null;
+      let P = !1, A, $;
+      const y = () => {
+        clearTimeout(A), clearTimeout($), this._feedback?.remove(), this._feedback = null;
       };
-      u.signal.addEventListener("abort", k, { once: !0 });
+      u.signal.addEventListener("abort", y, { once: !0 });
       const p = () => {
         if (!f() || P)
           return;
-        const X = C ? kn(y, C, !1) : y.createElement("wippy-loading");
+        const X = C ? kn(k, C, !1) : k.createElement("wippy-loading");
         X.setAttribute("no-bg", ""), this._feedback = X, t.appendChild(X);
-      }, O = (X) => {
+      }, z = (X) => {
         if (!f())
           return;
-        P = !0, k(), this._mountState = "failed";
-        const te = C?.failed ?? (X instanceof Error ? X.message : String(X)), ee = C ? kn(y, C, !0) : y.createElement("wippy-error");
+        P = !0, y(), this._mountState = "failed";
+        const te = C?.failed ?? (X instanceof Error ? X.message : String(X)), ee = C ? kn(k, C, !0) : k.createElement("wippy-error");
         C || (ee.setAttribute("title", "Failed to load"), ee.setAttribute("message", te)), this._feedback = ee, t.appendChild(ee), this.emitEvent("error", C ? { message: te, error: X } : { message: te });
       }, F = C?.delay ?? (C?.surface === "compact" ? 200 : 0);
-      F > 0 ? I = setTimeout(p, F) : p(), C && (M = setTimeout(() => O(new Error("The component did not load in time.")), C.timeout ?? 3e4)), (r.mountLifecycle ? wn(s, r.lazyConfig) : r.lazyConfig()).then((X) => {
-        !f() || P || (P = !0, k(), l(X));
+      F > 0 ? A = setTimeout(p, F) : p(), C && ($ = setTimeout(() => z(new Error("The component did not load in time.")), C.timeout ?? 3e4)), (r.mountLifecycle ? wn(s, r.lazyConfig) : r.lazyConfig()).then((X) => {
+        !f() || P || (P = !0, y(), l(X));
       }, (X) => {
-        P || O(X);
-      }).catch(O);
+        P || z(X);
+      }).catch(z);
     } else
       throw this._mountState = "failed", new Error("WippyVueElement vueConfig must provide rootComponent or lazyConfig");
   }
@@ -1427,8 +1427,8 @@ const go = {
       "data-card-id": e.item.id,
       "data-compact": e.compact || void 0,
       "aria-busy": e.pending || void 0,
-      onPointerenter: l[6] || (l[6] = (y) => a("prefetch")),
-      onPointerleave: l[7] || (l[7] = (y) => a("cancelPrefetch"))
+      onPointerenter: l[6] || (l[6] = (k) => a("prefetch")),
+      onPointerleave: l[7] || (l[7] = (k) => a("cancelPrefetch"))
     }, [
       Q("button", {
         type: "button",
@@ -1436,11 +1436,11 @@ const go = {
         tabindex: e.tabIndex,
         "aria-label": e.item.key + " " + o.value,
         title: o.value,
-        onFocus: l[0] || (l[0] = (y) => {
+        onFocus: l[0] || (l[0] = (k) => {
           a("focus"), a("prefetch");
         }),
-        onBlur: l[1] || (l[1] = (y) => a("cancelPrefetch")),
-        onClick: l[2] || (l[2] = (y) => a("open"))
+        onBlur: l[1] || (l[1] = (k) => a("cancelPrefetch")),
+        onClick: l[2] || (l[2] = (k) => a("open"))
       }, [
         Q("span", To, me(o.value), 1)
       ], 40, $o),
@@ -1471,9 +1471,9 @@ const go = {
             Q("span", null, me(u.value[0]), 1),
             u.value.length > 1 ? (b(), E("b", Oo, "+" + me(u.value.length - 1), 1)) : U("", !0)
           ], 8, Ao)) : U("", !0),
-          (b(!0), E(Me, null, Fe(i.value, (y) => (b(), Y($t, {
-            key: y.id,
-            placement: y,
+          (b(!0), E(Me, null, Fe(i.value, (k) => (b(), Y($t, {
+            key: k.id,
+            placement: k,
             input: { item: c(ya)(e.item) }
           }, null, 8, ["placement", "input"]))), 128))
         ])) : U("", !0),
@@ -1499,9 +1499,9 @@ const go = {
         "aria-haspopup": "menu",
         disabled: e.pending,
         title: "Drag to move, or click for move options",
-        onPointerdown: l[3] || (l[3] = (y) => a("pointer", y)),
-        onKeydown: l[4] || (l[4] = (y) => a("pickup", y)),
-        onClick: l[5] || (l[5] = (y) => a("menu", y))
+        onPointerdown: l[3] || (l[3] = (k) => a("pointer", k)),
+        onKeydown: l[4] || (l[4] = (k) => a("pickup", k)),
+        onClick: l[5] || (l[5] = (k) => a("menu", k))
       }, [
         K(c(it), { name: "tabler:grip-vertical" })
       ], 40, Vo)) : U("", !0)
@@ -1520,7 +1520,7 @@ function Bo(e, t, n, a, o) {
 }
 function Fo(e, t, n, a, o, i = "after") {
   if (e === o) return;
-  const s = a.filter((y) => y !== e), r = o === void 0 ? -1 : s.indexOf(o);
+  const s = a.filter((k) => k !== e), r = o === void 0 ? -1 : s.indexOf(o);
   if (o !== void 0 && r < 0) return;
   const u = r < 0 ? s.length : r + (i === "after" ? 1 : 0), f = s[u], l = s[u - 1];
   if (!(t === n && (a.indexOf(e) === u || !f && !l)))
@@ -1533,9 +1533,9 @@ function zn(e, t, n) {
 }
 function jo(e) {
   const t = ve(), n = j(), a = ve(), o = ve(), i = j(!1), s = j(""), r = j(!1);
-  let u, f = 0, l, y, C, P, I = !1;
-  const M = (d) => e.columns().find((h) => h.id === d), k = (d) => e.columns().findIndex((h) => h.id === d), p = (d) => e.columnElement(k(d))?.querySelector(".kanban-column-body");
-  function O(d) {
+  let u, f = 0, l, k, C, P, A = !1;
+  const $ = (d) => e.columns().find((h) => h.id === d), y = (d) => e.columns().findIndex((h) => h.id === d), p = (d) => e.columnElement(y(d))?.querySelector(".kanban-column-body");
+  function z(d) {
     C = d, n.value ? n.value.style.transform = ft(d) : o.value && (o.value = { ...o.value, transform: ft(d) });
   }
   function F(d) {
@@ -1543,23 +1543,23 @@ function jo(e) {
   }
   function fe(d) {
     const h = t.value;
-    !h || h.target.column === d.column && h.target.row === d.row || (t.value = { ...h, target: d }, h.target.column !== d.column && e.hold([.../* @__PURE__ */ new Set([h.source.column, d.column])]), s.value = M(d.column)?.title + ", position " + (d.row + 1) + ".");
+    !h || h.target.column === d.column && h.target.row === d.row || (t.value = { ...h, target: d }, h.target.column !== d.column && e.hold([.../* @__PURE__ */ new Set([h.source.column, d.column])]), s.value = $(d.column)?.title + ", position " + (d.row + 1) + ".");
   }
   function X(d, h, x, H) {
-    t.value = { item: d, source: h, target: h, keyboard: H }, a.value = d, F(x), e.hold([h.column]), s.value = "Picked up " + d.key + ". " + M(h.column)?.title + ", position " + (h.row + 1) + ".", H && e.viewport.value?.focus({ preventScroll: !0 });
+    t.value = { item: d, source: h, target: h, keyboard: H }, a.value = d, F(x), e.hold([h.column]), s.value = "Picked up " + d.key + ". " + $(h.column)?.title + ", position " + (h.row + 1) + ".", H && e.viewport.value?.focus({ preventScroll: !0 });
   }
   function te(d, h, x) {
     if (d.button !== 0 || !d.isPrimary || u || t.value || r.value || !e.canMove(x.id)) return;
     const H = d.currentTarget.closest("[data-card-id]");
     if (!H) return;
-    const A = Lt(d);
+    const O = Lt(d);
     u = {
       id: d.pointerId,
       source: h,
       item: x,
       rect: H.getBoundingClientRect(),
-      start: A,
-      point: A,
+      start: O,
+      point: O,
       overBoard: !0,
       rtl: getComputedStyle(H).direction === "rtl"
     };
@@ -1577,15 +1577,15 @@ function jo(e) {
   function $e(d, h) {
     const x = e.viewport.value;
     if (!x) return;
-    const { x: H, y: A } = d.point, D = x.getBoundingClientRect();
-    if (d.overBoard = H >= D.left && H <= D.right && A >= D.top && A <= D.bottom, !d.overBoard) return;
+    const { x: H, y: O } = d.point, D = x.getBoundingClientRect();
+    if (d.overBoard = H >= D.left && H <= D.right && O >= D.top && O <= D.bottom, !d.overBoard) return;
     const be = x.scrollLeft, ae = d.rtl ? D.right - H - be : H - D.left + be, ge = Xe(Math.floor(ae / e.columnStride()), 0, e.columns().length - 1), ie = e.columns()[ge], we = e.columnElement(ge)?.querySelector(".kanban-column-body");
     if (!ie || !we) return;
     const xe = we.getBoundingClientRect(), Ae = we.scrollTop, _e = e.rowStride(), Ne = ie.items.length - +(ie.id === h.source.column);
-    let w = A - xe.top - e.rowGap() + Ae;
-    const $ = h.target.column === ie.id ? h.target.row : void 0;
-    $ !== void 0 && w >= $ * _e && (w = Math.max($ * _e, w - _e)), fe({ column: ie.id, row: Xe(Math.floor(w / _e + 0.5), 0, Ne) });
-    const L = zn(H, D.left, D.right), G = zn(A, xe.top, D.bottom), ye = L ? x.scrollWidth - x.clientWidth : 0, Ee = L ? Xe(be + L, d.rtl ? -ye : 0, d.rtl ? 0 : ye) : be, De = G ? Xe(Ae + G, 0, we.scrollHeight - we.clientHeight) : Ae;
+    let w = O - xe.top - e.rowGap() + Ae;
+    const M = h.target.column === ie.id ? h.target.row : void 0;
+    M !== void 0 && w >= M * _e && (w = Math.max(M * _e, w - _e)), fe({ column: ie.id, row: Xe(Math.floor(w / _e + 0.5), 0, Ne) });
+    const L = zn(H, D.left, D.right), G = zn(O, xe.top, D.bottom), ye = L ? x.scrollWidth - x.clientWidth : 0, Ee = L ? Xe(be + L, d.rtl ? -ye : 0, d.rtl ? 0 : ye) : be, De = G ? Xe(Ae + G, 0, we.scrollHeight - we.clientHeight) : Ae;
     return { viewport: x, scroll: we, oldX: be, oldY: Ae, nextX: Ee, nextY: De };
   }
   function Se() {
@@ -1594,11 +1594,11 @@ function jo(e) {
     if (!d || !h) return;
     const x = $e(d, h);
     if (Re(d), !x) return;
-    const { oldX: H, oldY: A, nextX: D, nextY: be } = x;
-    H !== D && (x.viewport.scrollLeft = D), A !== be && (x.scroll.scrollTop = be), (H !== D || A !== be) && (f = requestAnimationFrame(Se));
+    const { oldX: H, oldY: O, nextX: D, nextY: be } = x;
+    H !== D && (x.viewport.scrollLeft = D), O !== be && (x.scroll.scrollTop = be), (H !== D || O !== be) && (f = requestAnimationFrame(Se));
   }
   function Re(d) {
-    O({
+    z({
       x: d.rect.left + d.point.x - d.start.x,
       y: d.rect.top + d.point.y - d.start.y
     });
@@ -1617,30 +1617,30 @@ function jo(e) {
     if (!h) return;
     const x = h.querySelector(".kanban-row-track")?.getBoundingClientRect();
     if (!x) return;
-    const H = x.top + d.row * e.rowStride(), A = h.getBoundingClientRect(), D = e.viewport.value?.getBoundingClientRect();
-    if (!(!D || H + e.rowStride() < A.top || H > A.bottom || x.right < D.left || x.left > D.right))
+    const H = x.top + d.row * e.rowStride(), O = h.getBoundingClientRect(), D = e.viewport.value?.getBoundingClientRect();
+    if (!(!D || H + e.rowStride() < O.top || H > O.bottom || x.right < D.left || x.left > D.right))
       return { x: x.left, y: H };
   }
   async function Te(d) {
     const h = n.value;
     if (!h || l?.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const x = d ? { transform: ft(d) } : { opacity: 0 };
-    y?.cancel(), y = h.animate([{ transform: ft(C) }, x], {
+    k?.cancel(), k = h.animate([{ transform: ft(C) }, x], {
       duration: 150,
       easing: "cubic-bezier(.2,.75,.25,1)",
       fill: "forwards"
-    }), await y.finished.catch(() => {
-    }), d && O(d), y?.cancel();
+    }), await k.finished.catch(() => {
+    }), d && z(d), k?.cancel();
   }
   function le(d, h, x) {
-    const A = x.items.filter((D) => D.id !== d.item.id)[d.target.row];
+    const O = x.items.filter((D) => D.id !== d.item.id)[d.target.row];
     return Fo(
       d.item.id,
       h.state,
       x.state,
       x.items.map((D) => D.id),
-      A?.id,
-      A ? "before" : "after"
+      O?.id,
+      O ? "before" : "after"
     );
   }
   function q() {
@@ -1650,31 +1650,31 @@ function jo(e) {
     const h = t.value;
     if (!h || r.value) return;
     Oe(), r.value = !0, t.value = void 0, e.hold([]), await Je(), await Te(Pe(h.source)), q(), s.value = "Move cancelled.", r.value = !1;
-    const x = M(h.source.column);
+    const x = $(h.source.column);
     d && h.keyboard && x && await e.focus(h.item.id, x.state);
   }
   function B() {
     const d = t.value;
     if (!P || !d) return;
-    const h = M(d.source.column), x = M(d.target.column);
+    const h = $(d.source.column), x = $(d.target.column);
     (!h || !x || (P.sequence === void 0 ? h !== P.source && x !== P.target : (h.asOf ?? -1) >= P.sequence && (x.asOf ?? -1) >= P.sequence)) && (t.value = void 0, P = void 0, r.value = !1);
   }
   se(e.columns, B);
   async function ue() {
     const d = t.value;
     if (!d || r.value) return;
-    const h = M(d.source.column), x = M(d.target.column), H = h && x && le(d, h, x);
+    const h = $(d.source.column), x = $(d.target.column), H = h && x && le(d, h, x);
     if (!h || !x || !H || !e.canMove(d.item.id)) {
       await ce();
       return;
     }
     r.value = !0;
-    const A = Pe(d.target);
+    const O = Pe(d.target);
     t.value = { ...d, placed: !0 }, e.hold([]);
     const D = e.move(H);
-    await Je(), await Te(A), i.value = !0;
+    await Je(), await Te(O), i.value = !0;
     const be = await D;
-    if (!I) {
+    if (!A) {
       if (be.status === "applied") {
         q(), s.value = "Moved " + d.item.key + " to " + x.title + ".", P = { sequence: be.sequence, source: h, target: x }, B(), d.keyboard && await e.focus(d.item.id, x.state);
         return;
@@ -1682,7 +1682,7 @@ function jo(e) {
       i.value = !1, t.value = void 0, await Je(), await Te(Pe(d.source)), q(), s.value = be.status === "fields" ? "Complete the required fields to move " + d.item.key + "." : "Move refused. " + d.item.key + " returned to " + h.title + ".", r.value = !1, d.keyboard && be.status !== "fields" && await e.focus(d.item.id, h.state);
     }
   }
-  function z(d, h, x) {
+  function I(d, h, x) {
     if (d.key !== " " || t.value || r.value || !e.canMove(x.id)) return;
     const H = d.currentTarget.closest("[data-card-id]");
     H && (d.preventDefault(), d.stopPropagation(), X(x, h, H.getBoundingClientRect(), !0));
@@ -1700,12 +1700,12 @@ function jo(e) {
       await ue();
       return;
     }
-    const H = x === "ArrowLeft" || x === "ArrowRight", A = x === "ArrowLeft" || x === "ArrowUp" ? -1 : 1, D = e.viewport.value && getComputedStyle(e.viewport.value).direction === "rtl", be = k(h.target.column), ae = e.columns()[Xe(be + (H ? A * (D ? -1 : 1) : 0), 0, e.columns().length - 1)];
+    const H = x === "ArrowLeft" || x === "ArrowRight", O = x === "ArrowLeft" || x === "ArrowUp" ? -1 : 1, D = e.viewport.value && getComputedStyle(e.viewport.value).direction === "rtl", be = y(h.target.column), ae = e.columns()[Xe(be + (H ? O * (D ? -1 : 1) : 0), 0, e.columns().length - 1)];
     if (!ae) return;
-    const ge = Xe(h.target.row + (H ? 0 : A), 0, ae.items.length - +(ae.id === h.source.column));
+    const ge = Xe(h.target.row + (H ? 0 : O), 0, ae.items.length - +(ae.id === h.source.column));
     fe({ column: ae.id, row: ge }), await e.reveal(ae.id, ge);
     const ie = Pe({ column: ae.id, row: ge });
-    ie && t.value?.target.column === ae.id && t.value.target.row === ge && O(ie);
+    ie && t.value?.target.column === ae.id && t.value.target.row === ge && z(ie);
   }
   function Z(d) {
     d.key !== "Escape" || !t.value || r.value || (d.preventDefault(), d.stopPropagation(), ce());
@@ -1714,13 +1714,13 @@ function jo(e) {
     t.value && !r.value ? ce(!1) : u && Oe();
   }
   return se([e.viewport, e.active], ([d, h], x, H) => {
-    const A = d?.ownerDocument.defaultView;
-    !h || !A || (l = A, A.addEventListener("pointermove", ee, { passive: !0 }), A.addEventListener("pointerup", ke), A.addEventListener("pointercancel", ke), A.addEventListener("keydown", Z, !0), A.addEventListener("blur", he), H(() => {
-      A.removeEventListener("pointermove", ee), A.removeEventListener("pointerup", ke), A.removeEventListener("pointercancel", ke), A.removeEventListener("keydown", Z, !0), A.removeEventListener("blur", he), Oe(), t.value && !r.value && ce(!1);
+    const O = d?.ownerDocument.defaultView;
+    !h || !O || (l = O, O.addEventListener("pointermove", ee, { passive: !0 }), O.addEventListener("pointerup", ke), O.addEventListener("pointercancel", ke), O.addEventListener("keydown", Z, !0), O.addEventListener("blur", he), H(() => {
+      O.removeEventListener("pointermove", ee), O.removeEventListener("pointerup", ke), O.removeEventListener("pointercancel", ke), O.removeEventListener("keydown", Z, !0), O.removeEventListener("blur", he), Oe(), t.value && !r.value && ce(!1);
     }));
   }, { flush: "post" }), ot(() => {
-    I = !0, Oe(), y?.cancel(), e.hold([]);
-  }), { pick: t, moving: r, lift: n, liftItem: a, liftBox: o, landing: i, announcement: s, begin: te, pickup: z, keyboard: W, finish: ue, start: X, setTarget: fe };
+    A = !0, Oe(), k?.cancel(), e.hold([]);
+  }), { pick: t, moving: r, lift: n, liftItem: a, liftBox: o, landing: i, announcement: s, begin: te, pickup: I, keyboard: W, finish: ue, start: X, setTarget: fe };
 }
 const Wo = {
   key: 0,
@@ -1765,14 +1765,14 @@ const Wo = {
   },
   emits: ["open", "more", "prefetch", "cancelPrefetch", "visible", "hold", "window"],
   setup(e, { expose: t, emit: n }) {
-    const a = e, o = n, i = j(), s = j(), r = ve([]), u = j(0), f = j(0), l = j(0), y = j(), C = ve(/* @__PURE__ */ new Map()), P = en(), I = j(0), M = j(0), k = J(() => (a.compact ? 60 : 80) + M.value), p = J(() => u.value <= 520), O = j(0);
+    const a = e, o = n, i = j(), s = j(), r = ve([]), u = j(0), f = j(0), l = j(0), k = j(), C = ve(/* @__PURE__ */ new Map()), P = en(), A = j(0), $ = j(0), y = J(() => (a.compact ? 60 : 80) + $.value), p = J(() => u.value <= 520), z = j(0);
     se(u, (v) => {
-      (!a.frozen || !O.value) && (O.value = v);
+      (!a.frozen || !z.value) && (z.value = v);
     }, { immediate: !0 });
     const F = J(() => Math.max(
-      (p.value ? 260 : 216) + I.value,
-      (O.value + I.value) / Math.min(5, a.columns.length || 1)
-    )), fe = J(() => Math.max(u.value, F.value * a.columns.length - I.value)), X = J(() => {
+      (p.value ? 260 : 216) + A.value,
+      (z.value + A.value) / Math.min(5, a.columns.length || 1)
+    )), fe = J(() => Math.max(u.value, F.value * a.columns.length - A.value)), X = J(() => {
       const v = a.openIssueState;
       if (!v) return -1;
       const g = typeof v == "string" ? [v] : Object.values(v);
@@ -1787,8 +1787,8 @@ const Wo = {
       columns: () => a.columns,
       columnElement: L,
       columnStride: () => F.value,
-      rowStride: () => k.value,
-      rowGap: () => M.value,
+      rowStride: () => y.value,
+      rowGap: () => $.value,
       canMove: ie,
       hold: (v) => o("hold", v),
       move: (v) => a.move(v),
@@ -1816,17 +1816,17 @@ const Wo = {
     se(Te, (v) => {
       cancelAnimationFrame(q), q = 0, v.filter((m) => !le.value.includes(m)).length <= In || !le.value.length || ee.value ? le.value = v : ce();
     }, { immediate: !0 });
-    const B = J(() => l.value === 0 ? a.columns[0]?.id : l.value >= fe.value - u.value - 1 ? a.columns.at(-1)?.id : a.columns[Math.round(l.value / F.value)]?.id), ue = J(() => a.columns.map((v) => ({ id: v.id, title: v.title + " (" + v.count + ")" }))), z = J(() => new Map(a.columns.flatMap((v) => v.items.map((g) => [g.id, g]))));
+    const B = J(() => l.value === 0 ? a.columns[0]?.id : l.value >= fe.value - u.value - 1 ? a.columns.at(-1)?.id : a.columns[Math.round(l.value / F.value)]?.id), ue = J(() => a.columns.map((v) => ({ id: v.id, title: v.title + " (" + v.count + ")" }))), I = J(() => new Map(a.columns.flatMap((v) => v.items.map((g) => [g.id, g]))));
     function W(v) {
-      return v.parent ? z.value.get(v.parent) : void 0;
+      return v.parent ? I.value.get(v.parent) : void 0;
     }
     const Z = J(() => Object.fromEntries(a.context.statuses.map((v) => [v.id, ba(v)]))), he = J(() => le.value.find((v) => a.columns[v].items.length > 0));
     let d, h = 0, x = 0, H;
-    const A = /* @__PURE__ */ new Map();
+    const O = /* @__PURE__ */ new Map();
     se(() => le.value.map((v) => a.columns[v].id).join("\0"), () => {
       o("visible", le.value.map((v) => a.columns[v].id));
     }, { immediate: !0 }), se(() => a.columns, async (v, g) => {
-      const m = new Map(C.value), T = k.value;
+      const m = new Map(C.value), T = y.value;
       for (const V of le.value) {
         const N = v[V], de = g.find((ne) => ne.id === N.id), oe = L(V)?.querySelector(".kanban-column-body");
         if (!de || !oe || de === N || !oe.scrollTop || ee.value?.source.column === N.id || ee.value?.target.column === N.id) continue;
@@ -1834,9 +1834,9 @@ const Wo = {
         R !== void 0 && R >= 0 && _ !== R && m.set(N.id, oe.scrollTop + (R - _) * T);
       }
       [...m].every(([V, N]) => C.value.get(V) === N) || await D(m);
-    }), se(k, (v, g) => {
-      const m = new Map([...C.value, ...A]);
-      A.clear();
+    }), se(y, (v, g) => {
+      const m = new Map([...C.value, ...O]);
+      O.clear();
       for (const [T, V] of m) m.set(T, V * v / g);
       D(m);
     }), Hn(() => {
@@ -1844,13 +1844,13 @@ const Wo = {
       if (!v) return;
       const g = () => {
         const m = getComputedStyle(v);
-        M.value = parseFloat(m.rowGap) || 0, I.value = parseFloat(m.columnGap) || 0, u.value = v.clientWidth, f.value = v.clientHeight;
+        $.value = parseFloat(m.rowGap) || 0, A.value = parseFloat(m.columnGap) || 0, u.value = v.clientWidth, f.value = v.clientHeight;
       };
       g(), d = new ResizeObserver(([m]) => {
         !m || m.contentRect.width <= 0 || g();
       }), d.observe(v);
     }), se(() => a.active, (v) => {
-      v || (cancelAnimationFrame(x), x = 0, A.clear(), H = void 0, h++, s.value?.hide());
+      v || (cancelAnimationFrame(x), x = 0, O.clear(), H = void 0, h++, s.value?.hide());
     }), ot(() => {
       d?.disconnect(), cancelAnimationFrame(x), cancelAnimationFrame(q), h++;
     });
@@ -1871,7 +1871,7 @@ const Wo = {
           const Ue = N.source.row;
           _ = V.items[Ue]?.id === N.item.id ? Ue : V.items.findIndex((kt) => kt.id === N.item.id);
         }
-        const S = V.items.length - +(_ >= 0), R = N && oe ? Math.min(N.target.row, S) : -1, ne = S + +(R >= 0), re = Bo(C.value.get(V.id) ?? 0, Math.max(0, f.value - 40), k.value, ne), pe = de || oe ? N : void 0, et = N?.placed ? Number(oe && _ < 0) - Number(de && !oe && _ >= 0) : 0, Ve = V.count + et, ze = v?.find((Ue) => Ue.index === T);
+        const S = V.items.length - +(_ >= 0), R = N && oe ? Math.min(N.target.row, S) : -1, ne = S + +(R >= 0), re = Bo(C.value.get(V.id) ?? 0, Math.max(0, f.value - 40), y.value, ne), pe = de || oe ? N : void 0, et = N?.placed ? Number(oe && _ < 0) - Number(de && !oe && _ >= 0) : 0, Ve = V.count + et, ze = v?.find((Ue) => Ue.index === T);
         if (ze?.column.items === V.items && ze.preview === pe && re.length === ze.window.length && re[0] === ze.window[0] && ze.slots === ne)
           return ze.column === V ? ze : { ...ze, column: V, count: Ve };
         const Ea = re.map((Ue) => {
@@ -1883,10 +1883,10 @@ const Wo = {
       }
     });
     function ae(v, g) {
-      return y.value ? g.some(({ item: m }) => m?.id === y.value) ? y.value : "" : v === he.value ? "first" : "";
+      return k.value ? g.some(({ item: m }) => m?.id === k.value) ? k.value : "" : v === he.value ? "first" : "";
     }
     function ge(v, g, m) {
-      return y.value === v.id || !y.value && g === he.value && m === 0 ? 0 : -1;
+      return k.value === v.id || !k.value && g === he.value && m === 0 ? 0 : -1;
     }
     function ie(v) {
       return a.writable && !a.pendingIds.has(v);
@@ -1895,17 +1895,17 @@ const Wo = {
       return i.value && getComputedStyle(i.value).direction === "rtl";
     }
     function xe(v, g) {
-      A.set(v, g.currentTarget.scrollTop), _e();
+      O.set(v, g.currentTarget.scrollTop), _e();
     }
     function Ae(v) {
       H = Math.abs(v.currentTarget.scrollLeft), _e();
     }
     function _e() {
       x || (x = requestAnimationFrame(() => {
-        if (x = 0, H !== void 0 && (l.value = H, H = void 0), A.size) {
-          C.value = new Map([...C.value, ...A]);
-          for (const [v, g] of A) o("window", v, Math.floor(g / k.value));
-          A.clear();
+        if (x = 0, H !== void 0 && (l.value = H, H = void 0), O.size) {
+          C.value = new Map([...C.value, ...O]);
+          for (const [v, g] of O) o("window", v, Math.floor(g / y.value));
+          O.clear();
         }
       }));
     }
@@ -1919,7 +1919,7 @@ const Wo = {
       const g = i.value;
       v < 0 || !g || (l.value = Math.min(v * F.value, g.scrollWidth - g.clientWidth), await Je(), g.scrollLeft = we() ? -l.value : l.value);
     }
-    function $(v) {
+    function M(v) {
       return w(a.columns.findIndex((g) => g.id === v));
     }
     function L(v) {
@@ -1927,15 +1927,15 @@ const Wo = {
     }
     function G(v) {
       const g = v * F.value, m = Math.abs(i.value?.scrollLeft ?? 0);
-      if (g < m || g + F.value - I.value > m + u.value) return w(v);
+      if (g < m || g + F.value - A.value > m + u.value) return w(v);
     }
     async function ye(v, g) {
       const m = a.columns.findIndex((N) => N.id === v);
       await G(m), await Je();
       const T = L(m)?.querySelector(".kanban-column-body");
       if (!T || g < 0) return;
-      const V = g * k.value;
-      V < T.scrollTop ? T.scrollTop = V : V + k.value > T.scrollTop + T.clientHeight && (T.scrollTop = V + k.value - T.clientHeight), C.value = new Map(C.value).set(v, T.scrollTop), await Je();
+      const V = g * y.value;
+      V < T.scrollTop ? T.scrollTop = V : V + y.value > T.scrollTop + T.clientHeight && (T.scrollTop = V + y.value - T.clientHeight), C.value = new Map(C.value).set(v, T.scrollTop), await Je();
     }
     async function Ee(v, g, m = !1) {
       const T = ee.value, V = T?.placed && T.item.id === v ? a.columns.find((S) => S.id === T.target.column) : a.columns.find((S) => S.items.some((R) => R.id === v)) ?? a.columns.find((S) => S.state === g);
@@ -1950,7 +1950,7 @@ const Wo = {
         de?.focus({ preventScroll: !0 });
         return;
       }
-      y.value = v, _.focus({ preventScroll: !0 });
+      k.value = v, _.focus({ preventScroll: !0 });
     }
     t({ restore: Ee });
     function De(v, g, m) {
@@ -2011,7 +2011,7 @@ const Wo = {
             "option-label": "title",
             "aria-label": "Jump to status",
             size: "small",
-            "onUpdate:modelValue": $
+            "onUpdate:modelValue": M
           }, null, 8, ["model-value", "options"])
         ])) : e.active && p.value && e.columns.length > 1 ? (b(), E("nav", Do, [
           (b(!0), E(Me, null, Fe(e.columns, (m) => (b(), Y(c(Le), {
@@ -2021,7 +2021,7 @@ const Wo = {
             size: "small",
             outlined: "",
             severity: "secondary",
-            onClick: (T) => $(m.id)
+            onClick: (T) => M(m.id)
           }, null, 8, ["label", "aria-current", "onClick"]))), 128))
         ])) : U("", !0)
       ], 8, ["to", "disabled"])),
@@ -2050,7 +2050,7 @@ const Wo = {
               de,
               oe,
               F.value,
-              k.value,
+              y.value,
               e.context,
               e.placements,
               e.compact,
@@ -2065,7 +2065,7 @@ const Wo = {
             const re = (b(), E("section", {
               key: m.id,
               class: "kanban-column kx-focus-outline",
-              style: ut({ width: F.value - I.value + "px", insetInlineStart: T * F.value + "px" }),
+              style: ut({ width: F.value - A.value + "px", insetInlineStart: T * F.value + "px" }),
               "data-state": m.state,
               "data-column-index": T,
               "data-drop-target": oe || void 0,
@@ -2092,15 +2092,15 @@ const Wo = {
               }, [
                 Q("div", {
                   class: "kanban-row-track",
-                  style: ut({ height: N * k.value + "px" })
+                  style: ut({ height: N * y.value + "px" })
                 }, [
                   (b(!0), E(Me, null, Fe(V, ({ row: pe, base: et, item: Ve }) => (b(), E("div", {
                     key: Ve?.id ?? "drop-slot",
                     class: "kanban-row",
                     style: ut({
-                      insetBlockStart: et * k.value + "px",
-                      height: k.value - M.value + "px",
-                      transform: pe === et ? void 0 : "translateY(" + (pe - et) * k.value + "px)"
+                      insetBlockStart: et * y.value + "px",
+                      height: y.value - $.value + "px",
+                      transform: pe === et ? void 0 : "translateY(" + (pe - et) * y.value + "px)"
                     }),
                     onKeydown: (ze) => Ve && De(ze, T, pe)
                   }, [
@@ -2117,7 +2117,7 @@ const Wo = {
                       "move-help": c(P),
                       "tab-index": ge(Ve, T, pe),
                       onOpen: (ze) => o("open", Ve),
-                      onFocus: (ze) => y.value = Ve.id,
+                      onFocus: (ze) => k.value = Ve.id,
                       onPrefetch: (ze) => o("prefetch", Ve.id),
                       onCancelPrefetch: g[0] || (g[0] = (ze) => o("cancelPrefetch")),
                       onMenu: (ze) => He(ze, m, Ve, pe),
@@ -2213,17 +2213,17 @@ function Ca(e) {
   function u() {
     i || o || !a || r !== void 0 || (r = setTimeout(async () => {
       r = void 0, a = !1, o = !0, s = Date.now();
-      const y = { minSeq: t, revalidate: n };
+      const k = { minSeq: t, revalidate: n };
       n = !1;
       try {
-        await e(y);
+        await e(k);
       } finally {
         o = !1, u();
       }
     }, Math.max(0, 1e3 - (Date.now() - s))));
   }
-  function f(y, C = !1) {
-    y !== void 0 && (!Number.isSafeInteger(y) || y < 0) || !C && y !== void 0 && t !== void 0 && y <= t || (n ||= C, y !== void 0 && (t = Math.max(t ?? 0, y)), a = !0, u());
+  function f(k, C = !1) {
+    k !== void 0 && (!Number.isSafeInteger(k) || k < 0) || !C && k !== void 0 && t !== void 0 && k <= t || (n ||= C, k !== void 0 && (t = Math.max(t ?? 0, k)), a = !0, u());
   }
   function l() {
     i = !0, clearTimeout(r);
@@ -2299,7 +2299,7 @@ function Sa(e, t, n) {
       t.invalidate(void 0, !0);
       return;
     }
-    const { last_event_seq: r, generation: u, ui_app: f, title: l, status: y } = s.meta, C = n(), P = typeof r != "number" || !!C && typeof u == "number" && u !== C.generation || typeof f == "string" && f !== pa || !!C && typeof l == "string" && l !== C.title || typeof y == "string" && y !== "ready" || s.deleted.includes("ui_app");
+    const { last_event_seq: r, generation: u, ui_app: f, title: l, status: k } = s.meta, C = n(), P = typeof r != "number" || !!C && typeof u == "number" && u !== C.generation || typeof f == "string" && f !== pa || !!C && typeof l == "string" && l !== C.title || typeof k == "string" && k !== "ready" || s.deleted.includes("ui_app");
     t.invalidate(typeof r == "number" ? r : void 0, P);
   }), o = jt("@reconnect", () => t.invalidate(void 0, !0));
   return () => {
@@ -2323,45 +2323,45 @@ const lr = { class: "kanban-filter-fields" }, cr = ["for"], ur = {
   emits: ["apply"],
   setup(e, { emit: t }) {
     const n = e, a = t, o = j(), i = j(), s = j(!1), r = en(), u = J(() => {
-      const M = n.context.fields.filter(oo), k = [
+      const $ = n.context.fields.filter(oo), y = [
         { id: "type", title: "Type", options: n.context.itemTypes.map((p) => ({ id: p.id, label: p.title })) },
         { id: "state", title: "Status", options: n.context.statuses.map((p) => ({ id: p.id, label: p.name })) },
-        ...M.filter((p) => p.code === "priority" && p.options?.length).map((p) => ({ id: p.code, title: p.title ?? p.code, options: p.options ?? [] }))
+        ...$.filter((p) => p.code === "priority" && p.options?.length).map((p) => ({ id: p.code, title: p.title ?? p.code, options: p.options ?? [] }))
       ];
       for (const p of n.placements) {
         if (p.slot !== "filter" || p.tag || !p.target.startsWith("field:")) continue;
-        const O = p.target.slice(6);
-        if (k.some((fe) => fe.id === O)) continue;
-        const F = n.context.fields.find((fe) => fe.code === O)?.options;
-        F?.length && k.push({ id: O, title: p.title, options: F });
+        const z = p.target.slice(6);
+        if (y.some((fe) => fe.id === z)) continue;
+        const F = n.context.fields.find((fe) => fe.code === z)?.options;
+        F?.length && y.push({ id: z, title: p.title, options: F });
       }
-      return k;
-    }), f = J(() => n.placements.filter((M) => M.slot === "filter" && M.tag));
-    function l(M, k) {
-      const p = n.selection.filter((O) => O.id !== M);
-      k && p.push(k), a("apply", p);
+      return y;
+    }), f = J(() => n.placements.filter(($) => $.slot === "filter" && $.tag));
+    function l($, y) {
+      const p = n.selection.filter((z) => z.id !== $);
+      y && p.push(y), a("apply", p);
     }
-    function y(M) {
-      const k = n.selection.find((p) => p.id === M)?.selection.where;
-      return k && "value" in k ? k.value : void 0;
+    function k($) {
+      const y = n.selection.find((p) => p.id === $)?.selection.where;
+      return y && "value" in y ? y.value : void 0;
     }
-    function C(M, k) {
-      const p = M.options.find((O) => O.id === k);
-      l(M.id, p ? {
-        id: M.id,
-        label: M.title + ": " + (p.label ?? p.id),
-        selection: { where: { field: M.id, op: "eq", value: p.id } }
+    function C($, y) {
+      const p = $.options.find((z) => z.id === y);
+      l($.id, p ? {
+        id: $.id,
+        label: $.title + ": " + (p.label ?? p.id),
+        selection: { where: { field: $.id, op: "eq", value: p.id } }
       } : void 0);
     }
-    function P(M, k) {
-      if (k === null) return l(M.id);
-      const p = vo(M, k);
-      p && l(M.id, { id: M.id, label: M.title, selection: p });
+    function P($, y) {
+      if (y === null) return l($.id);
+      const p = vo($, y);
+      p && l($.id, { id: $.id, label: $.title, selection: p });
     }
-    function I() {
+    function A() {
       s.value = !0, i.value?.querySelector('[role="combobox"]')?.focus({ preventScroll: !0 });
     }
-    return (M, k) => (b(), E(Me, null, [
+    return ($, y) => (b(), E(Me, null, [
       (b(), Y(Tt, {
         to: e.control,
         disabled: !e.control
@@ -2382,7 +2382,7 @@ const lr = { class: "kanban-filter-fields" }, cr = ["for"], ur = {
             type: "button",
             severity: "secondary",
             outlined: "",
-            onClick: k[0] || (k[0] = vt((p) => o.value?.toggle(p), ["stop"]))
+            onClick: y[0] || (y[0] = vt((p) => o.value?.toggle(p), ["stop"]))
           }, {
             icon: Ie(({ class: p }) => [
               K(c(qe), {
@@ -2399,8 +2399,8 @@ const lr = { class: "kanban-filter-fields" }, cr = ["for"], ur = {
             "append-to": "self",
             pt: { root: { class: "kanban-filter-popover" } },
             "aria-label": "Issue filters",
-            onShow: I,
-            onHide: k[1] || (k[1] = (p) => s.value = !1)
+            onShow: A,
+            onHide: y[1] || (y[1] = (p) => s.value = !1)
           }, {
             default: Ie(() => [
               Q("div", lr, [
@@ -2413,7 +2413,7 @@ const lr = { class: "kanban-filter-fields" }, cr = ["for"], ur = {
                   }, me(p.title), 9, cr),
                   K(c(zt), {
                     "input-id": c(r) + "-" + p.id,
-                    "model-value": y(p.id),
+                    "model-value": k(p.id),
                     options: p.options,
                     "option-label": "label",
                     "option-value": "id",
@@ -2423,14 +2423,14 @@ const lr = { class: "kanban-filter-fields" }, cr = ["for"], ur = {
                     fluid: "",
                     "show-clear": "",
                     "append-to": "self",
-                    "onUpdate:modelValue": (O) => C(p, O)
+                    "onUpdate:modelValue": (z) => C(p, z)
                   }, null, 8, ["input-id", "model-value", "options", "aria-label", "onUpdate:modelValue"])
                 ]))), 128)),
                 (b(!0), E(Me, null, Fe(f.value, (p) => (b(), Y($t, {
                   key: p.id,
                   placement: p,
-                  input: { board: e.board, target: p.target, selection: e.selection.find((O) => O.id === p.id)?.selection },
-                  onFilter: (O) => P(p, O)
+                  input: { board: e.board, target: p.target, selection: e.selection.find((z) => z.id === p.id)?.selection },
+                  onFilter: (z) => P(p, z)
                 }, null, 8, ["placement", "input", "onFilter"]))), 128))
               ])
             ]),
@@ -2448,7 +2448,7 @@ const lr = { class: "kanban-filter-fields" }, cr = ["for"], ur = {
           severity: "secondary",
           outlined: "",
           rounded: "",
-          onClick: (O) => l(p.id)
+          onClick: (z) => l(p.id)
         }, {
           icon: Ie(() => [
             K(c(qe), {
@@ -2464,7 +2464,7 @@ const lr = { class: "kanban-filter-fields" }, cr = ["for"], ur = {
           size: "small",
           text: "",
           severity: "secondary",
-          onClick: k[2] || (k[2] = (p) => a("apply", []))
+          onClick: y[2] || (y[2] = (p) => a("apply", []))
         })) : U("", !0)
       ])) : U("", !0)
     ], 64));
@@ -2543,8 +2543,8 @@ function mr(e, t, n) {
   }) : [{ id: "", columns: Vt(e, [], t.as_of) }];
 }
 function hr(e) {
-  const t = /* @__PURE__ */ new Map(), n = ve([]), a = ve(), o = ve([]), i = ve(), s = ve([void 0]), r = j(0), u = ve(), f = j(!1), l = j(!1), y = ve(/* @__PURE__ */ new Map()), C = J(() => Mn(e.schema(), a.value)), P = rn(), I = ve([]), M = ve(/* @__PURE__ */ new Set());
-  let k = /* @__PURE__ */ new Map(), p = /* @__PURE__ */ new Map(), O = 0, F = 0, fe = 0;
+  const t = /* @__PURE__ */ new Map(), n = ve([]), a = ve(), o = ve([]), i = ve(), s = ve([void 0]), r = j(0), u = ve(), f = j(!1), l = j(!1), k = ve(/* @__PURE__ */ new Map()), C = J(() => Mn(e.schema(), a.value)), P = rn(), A = ve([]), $ = ve(/* @__PURE__ */ new Set());
+  let y = /* @__PURE__ */ new Map(), p = /* @__PURE__ */ new Map(), z = 0, F = 0, fe = 0;
   const X = () => ({
     filters: n.value,
     saved: a.value,
@@ -2552,43 +2552,43 @@ function hr(e) {
     backlog: i.value,
     anchors: s.value,
     backlogIndex: r.value,
-    visible: I.value,
+    visible: A.value,
     subgroupLimited: l.value,
-    columnEdges: k,
+    columnEdges: y,
     rowOffsets: p,
     sequence: F
   }), te = /* @__PURE__ */ new Map();
   let ee = e.firstView;
-  function $e(z, W = !1) {
-    lt(z) && (te.clear(), t.clear(), Se(), W || e.accessLost()), u.value = z;
+  function $e(I, W = !1) {
+    lt(I) && (te.clear(), t.clear(), Se(), W || e.accessLost()), u.value = I;
   }
   function Se() {
-    O++, P(), F = 0, a.value = void 0, I.value = [], M.value = /* @__PURE__ */ new Set(), k = /* @__PURE__ */ new Map(), p = /* @__PURE__ */ new Map(), o.value = [], i.value = void 0, s.value = [void 0], r.value = 0, u.value = void 0, l.value = !1, f.value = !1, y.value = /* @__PURE__ */ new Map();
+    z++, P(), F = 0, a.value = void 0, A.value = [], $.value = /* @__PURE__ */ new Set(), y = /* @__PURE__ */ new Map(), p = /* @__PURE__ */ new Map(), o.value = [], i.value = void 0, s.value = [void 0], r.value = 0, u.value = void 0, l.value = !1, f.value = !1, k.value = /* @__PURE__ */ new Map();
   }
   const Re = () => JSON.stringify([e.board().board_id, e.schema().generation, e.tab()]);
-  se([() => e.board().board_id, () => e.schema().generation, e.tab], ([z, W, Z], [he, d, h]) => {
-    z !== he && (fe = 0), z !== he || W !== d ? (te.clear(), t.clear()) : te.set(h, X()), n.value = [], Se();
+  se([() => e.board().board_id, () => e.schema().generation, e.tab], ([I, W, Z], [he, d, h]) => {
+    I !== he && (fe = 0), I !== he || W !== d ? (te.clear(), t.clear()) : te.set(h, X()), n.value = [], Se();
     const x = te.get(Z);
-    x && (n.value = x.filters, a.value = x.saved, o.value = x.lanes, i.value = x.backlog, s.value = x.anchors, r.value = x.backlogIndex, I.value = x.visible, l.value = x.subgroupLimited, k = x.columnEdges, p = x.rowOffsets, F = x.sequence);
-  }, { flush: "sync" }), se(() => e.board().access.read, (z) => {
-    z || (te.clear(), Se());
+    x && (n.value = x.filters, a.value = x.saved, o.value = x.lanes, i.value = x.backlog, s.value = x.anchors, r.value = x.backlogIndex, A.value = x.visible, l.value = x.subgroupLimited, y = x.columnEdges, p = x.rowOffsets, F = x.sequence);
+  }, { flush: "sync" }), se(() => e.board().access.read, (I) => {
+    I || (te.clear(), Se());
   }, { flush: "sync" }), ot(() => {
-    O++, P();
+    z++, P();
   });
-  function Oe(z) {
-    n.value = z, Se();
+  function Oe(I) {
+    n.value = I, Se();
   }
-  function ke(z) {
-    return Math.max(F, fe, z ?? 0) || void 0;
+  function ke(I) {
+    return Math.max(F, fe, I ?? 0) || void 0;
   }
-  function Pe(z) {
+  function Pe(I) {
     const W = e.tab();
     if (W !== "board" && W !== "backlog" || f.value) return;
-    const Z = Math.max(fe, z ?? 0), he = W === "backlog" ? !!i.value && i.value.as_of >= Z : !!o.value.length && o.value.every((d) => d.columns.every((h) => !I.value.length || I.value.includes(h.id) ? (h.asOf ?? 0) >= Z : !0));
-    !u.value && he || Te({ minSeq: z, revalidate: !1 });
+    const Z = Math.max(fe, I ?? 0), he = W === "backlog" ? !!i.value && i.value.as_of >= Z : !!o.value.length && o.value.every((d) => d.columns.every((h) => !A.value.length || A.value.includes(h.id) ? (h.asOf ?? 0) >= Z : !0));
+    !u.value && he || Te({ minSeq: I, revalidate: !1 });
   }
-  async function Te({ minSeq: z, revalidate: W } = { revalidate: !1 }, Z) {
-    fe = Math.max(fe, z ?? 0), W && (te.clear(), t.clear());
+  async function Te({ minSeq: I, revalidate: W } = { revalidate: !1 }, Z) {
+    fe = Math.max(fe, I ?? 0), W && (te.clear(), t.clear());
     const he = e.tab();
     if (he !== "board" && he !== "backlog") return;
     const d = e.board();
@@ -2596,24 +2596,24 @@ function hr(e) {
       Se();
       return;
     }
-    const h = Re(), x = P(), H = a.value, A = n.value, D = !W && ee?.board === d.board_id && ee.tab === he ? ee : void 0;
+    const h = Re(), x = P(), H = a.value, O = n.value, D = !W && ee?.board === d.board_id && ee.tab === he ? ee : void 0;
     ee = void 0, f.value = !0, u.value = void 0;
     try {
       const be = e.readView?.() ?? Jt(e.work, d.board_id), ae = !W && t.get(h) || await (D?.view ?? be(da(he)));
       if (!x()) return;
-      H && _n(d.board_id, e.schema().generation, H, A) !== _n(d.board_id, e.schema().generation, ae, A) && (o.value = [], i.value = void 0, s.value = [void 0], r.value = 0, k.clear(), p.clear()), t.set(h, ae);
-      const ge = xn(ae, A), ie = ke(z), we = D && !A.length ? await D.page : void 0;
+      H && _n(d.board_id, e.schema().generation, H, O) !== _n(d.board_id, e.schema().generation, ae, O) && (o.value = [], i.value = void 0, s.value = [void 0], r.value = 0, y.clear(), p.clear()), t.set(h, ae);
+      const ge = xn(ae, O), ie = ke(I), we = D && !O.length ? await D.page : void 0;
       if (!x()) return;
       const xe = we && we.as_of >= (ie ?? 0) ? we : void 0;
       if (he === "backlog") {
-        const Ae = Z ?? r.value, _e = s.value[Ae], Ne = ua, w = bt(xe ?? (A.length || ae.view.group_by ? await e.work.boardRead(d.board_id, "query", { ...ge, limit: Ne, after: _e, min_seq: ie }) : await e.work.runView(ae.view_id, { limit: Ne, after: _e, min_seq: ie })));
+        const Ae = Z ?? r.value, _e = s.value[Ae], Ne = ua, w = bt(xe ?? (O.length || ae.view.group_by ? await e.work.boardRead(d.board_id, "query", { ...ge, limit: Ne, after: _e, min_seq: ie }) : await e.work.runView(ae.view_id, { limit: Ne, after: _e, min_seq: ie })));
         if (!x()) return;
         i.value = w, r.value = Ae, F = Math.max(F, w.as_of);
       } else {
-        const Ae = o.value.flatMap((g) => g.columns), _e = Ae.filter((g) => I.value.includes(g.id) && !M.value.has(g.id)), Ne = ae.view.sub_group_by, w = !!Ae.length && !W && !Ne;
+        const Ae = o.value.flatMap((g) => g.columns), _e = Ae.filter((g) => A.value.includes(g.id) && !$.value.has(g.id)), Ne = ae.view.sub_group_by, w = !!Ae.length && !W && !Ne;
         if (w && !_e.length) return;
-        const $ = w ? an(ge.where, { field: "state", op: "in", value: _e.map((g) => g.state) }) : ge.where, L = Math.min(Zt, Math.max(ca, ..._e.map((g) => g.items.length))), G = { ...ge, where: $, group_by: "state", sub_group_by: Ne, limit: L, min_seq: ie };
-        let ye = xe ?? (w || A.length ? await e.work.boardRead(d.board_id, "query", G) : await e.work.runView(ae.view_id, { limit: L, min_seq: ie }));
+        const M = w ? an(ge.where, { field: "state", op: "in", value: _e.map((g) => g.state) }) : ge.where, L = Math.min(Zt, Math.max(ca, ..._e.map((g) => g.items.length))), G = { ...ge, where: M, group_by: "state", sub_group_by: Ne, limit: L, min_seq: ie };
+        let ye = xe ?? (w || O.length ? await e.work.boardRead(d.board_id, "query", G) : await e.work.runView(ae.view_id, { limit: L, min_seq: ie }));
         if (!x()) return;
         const Ee = !!Ne && (ye.group_limited === !0 || !!ye.group_after);
         if (Ee && (ye = await e.work.boardRead(d.board_id, "query", { ...G, sub_group_by: void 0 }), !x()))
@@ -2624,9 +2624,9 @@ function hr(e) {
           columns: await Promise.all(g.columns.map(async (m) => {
             const T = We.get(m.id);
             if (!T) return m;
-            if (M.value.has(m.id) || w && !He.has(m.id)) return T;
+            if ($.value.has(m.id) || w && !He.has(m.id)) return T;
             if (W || (m.items = vr(m, T)), T.items.length <= Zt || m.count <= m.items.length) return m;
-            const V = p.get(m.id) ?? 0, N = He.has(m.id) && V >= On ? pr(k.get(m.id), V, T.items.length) : void 0, de = T.items.findIndex((pe) => pe.id === m.items.at(-1)?.id) + 1, oe = Ln(m.items, T.items.slice(de || m.items.length), m.count);
+            const V = p.get(m.id) ?? 0, N = He.has(m.id) && V >= On ? pr(y.get(m.id), V, T.items.length) : void 0, de = T.items.findIndex((pe) => pe.id === m.items.at(-1)?.id) + 1, oe = Ln(m.items, T.items.slice(de || m.items.length), m.count);
             if (!N) return { ...m, items: oe, after: oe.length < m.count ? T.after : void 0 };
             const _ = oe.findIndex((pe) => pe.id === N.cursor.id) + 1 || N.row, S = Math.min(2 * ht, T.items.length - N.row), R = bt(await e.work.boardRead(
               d.board_id,
@@ -2641,8 +2641,8 @@ function hr(e) {
         o.value = je.map((g) => ({
           ...g,
           columns: g.columns.map((m) => {
-            const T = v.get(m.id), V = T !== We.get(m.id) || y.value.get(m.id) === !0;
-            return T && (V || M.value.has(m.id)) ? T : m;
+            const T = v.get(m.id), V = T !== We.get(m.id) || k.value.get(m.id) === !0;
+            return T && (V || $.value.has(m.id)) ? T : m;
           })
         })), l.value = Ee, F = Math.max(F, ye.as_of);
       }
@@ -2653,46 +2653,46 @@ function hr(e) {
       x() && (f.value = !1);
     }
   }
-  function le(z, W) {
-    const Z = new Map(y.value);
-    W === void 0 ? Z.delete(z) : Z.set(z, W), y.value = Z;
+  function le(I, W) {
+    const Z = new Map(k.value);
+    W === void 0 ? Z.delete(I) : Z.set(I, W), k.value = Z;
   }
-  async function q(z) {
-    if (y.value.get(z.id) === !0 || !z.after || !a.value) return;
-    const W = O, Z = e.board().board_id, he = z.after, d = Cn(xn(a.value, n.value), z, ke());
-    le(z.id, !0);
+  async function q(I) {
+    if (k.value.get(I.id) === !0 || !I.after || !a.value) return;
+    const W = z, Z = e.board().board_id, he = I.after, d = Cn(xn(a.value, n.value), I, ke());
+    le(I.id, !0);
     try {
       const h = bt(await e.work.boardRead(Z, "query", d));
-      if (W !== O) return;
-      const x = new Set(z.items.map((A) => A.id)), H = (h.items ?? []).filter((A) => !x.has(A.id));
-      H.length && o.value.some((A) => A.columns.includes(z)) && k.set(z.id, [...k.get(z.id) ?? [], { row: z.items.length, cursor: he }]), o.value = o.value.map((A) => ({
-        ...A,
-        columns: A.columns.map((D) => D === z ? {
+      if (W !== z) return;
+      const x = new Set(I.items.map((O) => O.id)), H = (h.items ?? []).filter((O) => !x.has(O.id));
+      H.length && o.value.some((O) => O.columns.includes(I)) && y.set(I.id, [...y.get(I.id) ?? [], { row: I.items.length, cursor: he }]), o.value = o.value.map((O) => ({
+        ...O,
+        columns: O.columns.map((D) => D === I ? {
           ...D,
           after: h.after,
           items: [...D.items, ...H]
         } : D)
-      })), F = Math.max(F, h.as_of), le(z.id);
+      })), F = Math.max(F, h.as_of), le(I.id);
     } catch (h) {
-      if (W !== O) return;
-      le(z.id, h), lt(h) && $e(h);
+      if (W !== z) return;
+      le(I.id, h), lt(h) && $e(h);
     }
   }
-  function ce(z, W) {
-    const Z = p.get(z) ?? 0;
-    return p.set(z, W), W >= On && Math.floor(W / ht) !== Math.floor(Z / ht);
+  function ce(I, W) {
+    const Z = p.get(I) ?? 0;
+    return p.set(I, W), W >= On && Math.floor(W / ht) !== Math.floor(Z / ht);
   }
-  function B(z) {
-    return z.length ? f.value ? !0 : o.value.some((W) => W.columns.some((Z) => z.includes(Z.id) && (Z.asOf ?? 0) < fe)) : !1;
+  function B(I) {
+    return I.length ? f.value ? !0 : o.value.some((W) => W.columns.some((Z) => I.includes(Z.id) && (Z.asOf ?? 0) < fe)) : !1;
   }
-  async function ue(z) {
+  async function ue(I) {
     const W = i.value;
     if (!(f.value || !W)) {
-      if (z === 1) {
+      if (I === 1) {
         if (!W.after) return;
         s.value = [...s.value.slice(0, r.value + 1), W.after];
       } else if (!r.value) return;
-      await Te(void 0, r.value + z);
+      await Te(void 0, r.value + I);
     }
   }
   return {
@@ -2702,10 +2702,10 @@ function hr(e) {
     backlogIndex: r,
     error: u,
     fetching: f,
-    paging: y,
+    paging: k,
     subgroupLimited: l,
-    visible: I,
-    held: M,
+    visible: A,
+    held: $,
     select: Oe,
     activate: Pe,
     refresh: Te,
@@ -2742,7 +2742,7 @@ const gr = ["aria-label"], yr = {
   },
   emits: ["openIssue", "prefetchIssue", "cancelPrefetch", "moveForm", "accessLost"],
   setup(e, { expose: t, emit: n }) {
-    const a = Ze(() => import("./BacklogEditor-Buc_PLsH.js")), o = Ze(() => import("./BacklogTable-Bl2k1xvJ.js")), i = e, s = n, r = ve([]), u = /* @__PURE__ */ new Map(), f = j(""), l = j(), y = j(), C = j(), P = ve(), I = ve(/* @__PURE__ */ new Set()), M = ve(), k = ve(), p = ve(), O = J(() => i.board.access.read && i.board.access.write), F = J(() => on(i.schema.extensions, i.board.access)), fe = J(() => i.schema.plugins?.some((w) => w.plugin === It && w.active) === !0), X = hr({
+    const a = Ze(() => import("./BacklogEditor-BeT8HbKo.js")), o = Ze(() => import("./BacklogTable-C0lMF9T0.js")), i = e, s = n, r = ve([]), u = /* @__PURE__ */ new Map(), f = j(""), l = j(), k = j(), C = j(), P = ve(), A = ve(/* @__PURE__ */ new Set()), $ = ve(), y = ve(), p = ve(), z = J(() => i.board.access.read && i.board.access.write), F = J(() => on(i.schema.extensions, i.board.access)), fe = J(() => i.schema.plugins?.some((w) => w.plugin === It && w.active) === !0), X = hr({
       board: () => i.board,
       schema: () => i.schema,
       tab: () => i.route.tab,
@@ -2750,41 +2750,41 @@ const gr = ["aria-label"], yr = {
       firstView: i.firstView,
       readView: () => i.readView,
       accessLost: () => {
-        p.value = void 0, k.value = void 0, s("accessLost"), W(void 0, !0);
+        p.value = void 0, y.value = void 0, s("accessLost"), W(void 0, !0);
       }
     }), { context: te, lanes: ee, backlog: $e, backlogIndex: Se, error: Re, fetching: Oe, paging: ke, subgroupLimited: Pe } = X, Te = J(() => ee.value.find((w) => w.id === f.value) ?? ee.value[0]), le = J((w) => {
       if (!i.board.access.read) return;
-      const $ = i.schema.generation;
-      if (i.route.tab !== "board") return w?.generation === $ ? w : void 0;
-      if (Te.value) return { generation: $, lane: Te.value, context: te.value, paging: ke.value };
-    }), q = J(() => ee.value.some((w) => w.columns.some(($) => $.count > 0))), ce = J((w) => {
+      const M = i.schema.generation;
+      if (i.route.tab !== "board") return w?.generation === M ? w : void 0;
+      if (Te.value) return { generation: M, lane: Te.value, context: te.value, paging: ke.value };
+    }), q = J(() => ee.value.some((w) => w.columns.some((M) => M.count > 0))), ce = J((w) => {
       if (i.route.tab !== "board" || !ee.value.length || r.value.length) return w;
-      const $ = new Map(te.value.statuses.map((Ee) => [Ee.id, ba(Ee)]));
+      const M = new Map(te.value.statuses.map((Ee) => [Ee.id, ba(Ee)]));
       let L = 0, G = 0, ye = 0;
       for (const { columns: Ee } of ee.value)
         for (const { count: De, state: We } of Ee) {
-          const He = $.get(We);
+          const He = M.get(We);
           He !== "success" && (L += De), He === "info" && (G += De), He === "danger" && (ye += De);
         }
       return `${L.toLocaleString()} open · ${G.toLocaleString()} in progress · ${ye.toLocaleString()} blocked`;
-    }), B = i.usePrincipalNames?.(() => ((i.route.tab === "backlog" ? $e.value?.items : Te.value?.columns.filter(($) => X.visible.value.includes($.id)).flatMap(($) => $.items)) ?? []).map(($) => Gt($.values.assignee)));
+    }), B = i.usePrincipalNames?.(() => ((i.route.tab === "backlog" ? $e.value?.items : Te.value?.columns.filter((M) => X.visible.value.includes(M.id)).flatMap((M) => M.items)) ?? []).map((M) => Gt(M.values.assignee)));
     let ue = !0;
     ot(() => {
       ue = !1;
     });
-    let z;
-    function W(w, $ = !1) {
-      (i.invalidate ?? z?.invalidate)?.(w, $);
+    let I;
+    function W(w, M = !1) {
+      (i.invalidate ?? I?.invalidate)?.(w, M);
     }
-    t({ refresh: X.refresh, boardSummary: ce }), se(() => i.board.board_id, (w, $, L) => {
+    t({ refresh: X.refresh, boardSummary: ce }), se(() => i.board.board_id, (w, M, L) => {
       if (i.invalidate) return;
       const G = Ca(async (Ee) => {
         Ee.revalidate && await i.revalidate?.(), ue && i.board.board_id === w && await X.refresh(Ee);
       });
-      z = G;
+      I = G;
       const ye = Sa(w, G, () => ({ generation: i.schema.generation, title: i.board.title }));
       G.invalidate(), L(() => {
-        ye(), G.stop(), z === G && (z = void 0);
+        ye(), G.stop(), I === G && (I = void 0);
       });
     }, { immediate: !0, flush: "sync" });
     let Z = !1;
@@ -2799,36 +2799,36 @@ const gr = ["aria-label"], yr = {
     }), se([() => i.board.board_id, () => i.schema.generation], () => {
       u.clear(), r.value = [], f.value = "";
     }), se(() => i.route.tab, (w) => {
-      r.value = u.get(w) ?? [], p.value = void 0, M.value = void 0, k.value = void 0, X.activate(i.sequence);
+      r.value = u.get(w) ?? [], p.value = void 0, $.value = void 0, y.value = void 0, X.activate(i.sequence);
     }, { immediate: !0 }), se(() => i.schema.generation, () => W()), se(() => i.board.access.write, (w) => {
-      w || (p.value = void 0, k.value = void 0);
+      w || (p.value = void 0, y.value = void 0);
     }), se(F, (w) => {
-      const $ = new Set(w.map((G) => G.id)), L = r.value.filter((G) => !G.id.includes(":") || $.has(G.id));
+      const M = new Set(w.map((G) => G.id)), L = r.value.filter((G) => !G.id.includes(":") || M.has(G.id));
       L.length !== r.value.length && d(L);
     });
     function d(w) {
-      u.set(i.route.tab, w), r.value = w, X.select(w.map(($) => $.selection)), X.activate(i.sequence);
+      u.set(i.route.tab, w), r.value = w, X.select(w.map((M) => M.selection)), X.activate(i.sequence);
     }
     function h(w) {
-      const $ = typeof w.state == "string" ? w.state : void 0;
-      P.value = { item: w.id, status: $ }, s("openIssue", w, D(w));
+      const M = typeof w.state == "string" ? w.state : void 0;
+      P.value = { item: w.id, status: M }, s("openIssue", w, D(w));
     }
     function x(w) {
       if (i.route.tab !== "board") return;
-      const $ = X.visible.value;
-      X.visible.value = w, $.length && X.visibleNeedsRefresh(w.filter((L) => !$.includes(L))) && W();
+      const M = X.visible.value;
+      X.visible.value = w, M.length && X.visibleNeedsRefresh(w.filter((L) => !M.includes(L))) && W();
     }
     function H(w) {
-      const $ = X.held.value;
-      $.size === w.length && w.every((L) => $.has(L)) || (X.held.value = new Set(w), $.size && !w.length && W());
+      const M = X.held.value;
+      M.size === w.length && w.every((L) => M.has(L)) || (X.held.value = new Set(w), M.size && !w.length && W());
     }
-    function A(w, $) {
-      i.route.tab === "board" && X.visibleRow(w, $) && W();
+    function O(w, M) {
+      i.route.tab === "board" && X.visibleRow(w, M) && W();
     }
-    se(() => i.route.issue, async (w, $) => {
-      if (w || !$) return;
-      const L = P.value ?? { item: $ };
-      await Je(), i.route.tab === "board" && y.value?.restore(L.item, L.status), i.route.tab === "backlog" && C.value?.restore(L.item);
+    se(() => i.route.issue, async (w, M) => {
+      if (w || !M) return;
+      const L = P.value ?? { item: M };
+      await Je(), i.route.tab === "board" && k.value?.restore(L.item, L.status), i.route.tab === "backlog" && C.value?.restore(L.item);
     });
     function D(w) {
       return B?.(Gt(w.values.assignee));
@@ -2836,30 +2836,30 @@ const gr = ["aria-label"], yr = {
     function be(w) {
       return fa(i.work, i.board.board_id, w, ["transitions"]);
     }
-    function ae(w, $) {
+    function ae(w, M) {
       const L = te.value.itemTypes.find((G) => G.id === w.type)?.process;
-      return te.value.definitions.find((G) => G.id === L)?.states.find((G) => G.id === $)?.require;
+      return te.value.definitions.find((G) => G.id === L)?.states.find((G) => G.id === M)?.require;
     }
     async function ge(w) {
-      if (!O.value) return [];
-      const $ = await be(w.id);
-      return !$.access.write || $.item.state !== w.state ? [] : [...new Set(($.transitions ?? []).filter((L) => Rn(
-        $,
-        { item: w.id, source: String($.item.state), target: L.to },
+      if (!z.value) return [];
+      const M = await be(w.id);
+      return !M.access.write || M.item.state !== w.state ? [] : [...new Set((M.transitions ?? []).filter((L) => Rn(
+        M,
+        { item: w.id, source: String(M.item.state), target: L.to },
         ae(w, L.to)
       )).map((L) => L.to))];
     }
-    function ie(w, $) {
-      const L = new Set(I.value);
-      $ ? L.add(w) : L.delete(w), I.value = L;
+    function ie(w, M) {
+      const L = new Set(A.value);
+      M ? L.add(w) : L.delete(w), A.value = L;
     }
     async function we(w) {
-      if (!O.value || I.value.has(w.item) || k.value) return { status: "rejected" };
-      const $ = i.board.board_id;
-      ie(w.item, !0), M.value = void 0;
+      if (!z.value || A.value.has(w.item) || y.value) return { status: "rejected" };
+      const M = i.board.board_id;
+      ie(w.item, !0), $.value = void 0;
       try {
         const L = await be(w.item);
-        if (!ue || i.board.board_id !== $ || !O.value) return { status: "rejected" };
+        if (!ue || i.board.board_id !== M || !z.value) return { status: "rejected" };
         const G = Rn(L, w, ae(L.item, w.target));
         if (!G) throw new Error("Work does not currently allow this move. Check the issue’s status and required fields.");
         if (G.required.length)
@@ -2867,36 +2867,36 @@ const gr = ["aria-label"], yr = {
         const ye = await xe(An(G.operations));
         if (ye) return { status: "applied", sequence: ye.seq ?? ye.as_of };
       } catch (L) {
-        i.board.board_id === $ && (M.value = L);
+        i.board.board_id === M && ($.value = L);
       } finally {
         ie(w.item, !1);
       }
       return { status: "rejected" };
     }
     async function xe(w) {
-      if (!O.value || k.value && k.value !== w) return;
-      const $ = w.ops[0].item, L = i.board.board_id;
-      M.value = void 0, ie($, !0);
+      if (!z.value || y.value && y.value !== w) return;
+      const M = w.ops[0].item, L = i.board.board_id;
+      $.value = void 0, ie(M, !0);
       try {
         const G = await fr(i.work, L, w);
-        return !ue || i.board.board_id !== L ? void 0 : (k.value = void 0, p.value = void 0, W(G.seq ?? G.as_of), G);
+        return !ue || i.board.board_id !== L ? void 0 : (y.value = void 0, p.value = void 0, W(G.seq ?? G.as_of), G);
       } catch (G) {
         if (!ue || i.board.board_id !== L) return;
-        G instanceof Ke && G.retryable ? (k.value = w, await X.refresh()) : (k.value = void 0, lt(G) && W(void 0, !0)), M.value = G;
+        G instanceof Ke && G.retryable ? (y.value = w, await X.refresh()) : (y.value = void 0, lt(G) && W(void 0, !0)), $.value = G;
       } finally {
-        ie($, !1);
+        ie(M, !1);
       }
     }
     function Ae(w) {
-      !O.value || k.value || (M.value = void 0, p.value = w);
+      !z.value || y.value || ($.value = void 0, p.value = w);
     }
-    function _e(w, $) {
-      return to(i.work, i.board.board_id, w, $);
+    function _e(w, M) {
+      return to(i.work, i.board.board_id, w, M);
     }
     function Ne(w) {
       w.length && xe(An(w));
     }
-    return (w, $) => e.board.access.read ? mt((b(), E("section", {
+    return (w, M) => e.board.access.read ? mt((b(), E("section", {
       key: 0,
       class: "kanban-views",
       "aria-label": e.route.tab === "board" ? "Board" : "Backlog view"
@@ -2917,7 +2917,7 @@ const gr = ["aria-label"], yr = {
         control: e.filterHost,
         onApply: d
       }, null, 8, ["board", "context", "placements", "selection", "control"])) : U("", !0),
-      c(Re) || M.value && !p.value ? (b(), E("div", {
+      c(Re) || $.value && !p.value ? (b(), E("div", {
         key: 1,
         class: Qe(["kx-notice error kanban-view-notice", { "kanban-move-notice": e.route.tab === "board" && !c(Re) }]),
         role: "alert"
@@ -2926,30 +2926,30 @@ const gr = ["aria-label"], yr = {
           icon: "tabler:alert-circle",
           "aria-hidden": "true"
         }),
-        Q("span", null, me(c(ct)(c(Re) || M.value).message), 1),
+        Q("span", null, me(c(ct)(c(Re) || $.value).message), 1),
         c(Re) ? (b(), Y(c(Le), {
           key: 0,
           label: "Retry",
           text: "",
           size: "small",
-          onClick: $[0] || ($[0] = (L) => W(void 0, !0))
+          onClick: M[0] || (M[0] = (L) => W(void 0, !0))
         })) : U("", !0),
-        k.value ? (b(), Y(c(Le), {
+        y.value ? (b(), Y(c(Le), {
           key: 1,
           label: "Retry write",
           text: "",
           size: "small",
-          disabled: I.value.size > 0,
-          onClick: $[1] || ($[1] = (L) => xe(k.value))
+          disabled: A.value.size > 0,
+          onClick: M[1] || (M[1] = (L) => xe(y.value))
         }, null, 8, ["disabled"])) : U("", !0),
-        !c(Re) && !k.value ? (b(), Y(c(Le), {
+        !c(Re) && !y.value ? (b(), Y(c(Le), {
           key: 2,
           text: "",
           rounded: "",
           size: "small",
           severity: "secondary",
           "aria-label": "Dismiss move message",
-          onClick: $[2] || ($[2] = (L) => M.value = void 0)
+          onClick: M[2] || (M[2] = (L) => $.value = void 0)
         }, {
           icon: Ie(() => [
             K(c(qe), {
@@ -2986,22 +2986,22 @@ const gr = ["aria-label"], yr = {
             "option-label": "title",
             "aria-label": "Swimlane",
             size: "small",
-            "onUpdate:modelValue": $[3] || ($[3] = (L) => f.value = L)
+            "onUpdate:modelValue": M[3] || (M[3] = (L) => f.value = L)
           }, null, 8, ["model-value", "options"])
         ], 8, ["to", "disabled"])) : U("", !0)
       ], 64)) : U("", !0),
       le.value ? mt((b(), E("div", kr, [
         (b(), Y(ir, {
           ref_key: "boardViewport",
-          ref: y,
+          ref: k,
           key: le.value.lane.id,
           active: e.route.tab === "board",
           columns: le.value.lane.columns,
           context: le.value.context,
           placements: F.value,
-          writable: O.value,
+          writable: z.value,
           compact: e.compact,
-          "pending-ids": I.value,
+          "pending-ids": A.value,
           paging: le.value.paging,
           destinations: ge,
           person: D,
@@ -3011,11 +3011,11 @@ const gr = ["aria-label"], yr = {
           frozen: !!e.route.issue,
           onVisible: x,
           onHold: H,
-          onWindow: A,
+          onWindow: O,
           onOpen: h,
           onMore: c(X).more,
-          onPrefetch: $[4] || ($[4] = (L) => s("prefetchIssue", L)),
-          onCancelPrefetch: $[5] || ($[5] = (L) => s("cancelPrefetch"))
+          onPrefetch: M[4] || (M[4] = (L) => s("prefetchIssue", L)),
+          onCancelPrefetch: M[5] || (M[5] = (L) => s("cancelPrefetch"))
         }, null, 8, ["active", "columns", "context", "placements", "writable", "compact", "pending-ids", "paging", "open-issue-state", "status-host", "frozen", "onMore"]))
       ], 512)), [
         [Ct, e.route.tab === "board"]
@@ -3028,12 +3028,12 @@ const gr = ["aria-label"], yr = {
           page: c($e),
           "page-index": c(Se),
           context: c(te),
-          writable: O.value,
+          writable: z.value,
           "can-edit": !!e.fieldControl,
           planning: fe.value,
           fetching: c(Oe),
           person: D,
-          "pending-ids": I.value,
+          "pending-ids": A.value,
           sprints: _e,
           onOpen: h,
           onPage: c(X).pageBacklog,
@@ -3050,19 +3050,19 @@ const gr = ["aria-label"], yr = {
           _: 1
         }, 8, ["page", "page-index", "context", "writable", "can-edit", "planning", "fetching", "pending-ids", "onPage"])) : U("", !0)
       ], 1024)),
-      p.value && O.value && e.fieldControl ? (b(), Y(c(a), {
+      p.value && z.value && e.fieldControl ? (b(), Y(c(a), {
         key: p.value.id,
         board: e.board.board_id,
         work: e.work,
         item: p.value,
         fields: c(te).fields,
         "field-control": e.fieldControl,
-        pending: I.value.has(p.value.id),
-        locked: !!k.value,
-        "mutation-error": M.value,
-        onClose: $[6] || ($[6] = (L) => p.value = void 0),
+        pending: A.value.has(p.value.id),
+        locked: !!y.value,
+        "mutation-error": $.value,
+        onClose: M[6] || (M[6] = (L) => p.value = void 0),
         onApply: Ne,
-        onRetry: $[7] || ($[7] = (L) => k.value && xe(k.value))
+        onRetry: M[7] || (M[7] = (L) => y.value && xe(y.value))
       }, null, 8, ["board", "work", "item", "fields", "field-control", "pending", "locked", "mutation-error"])) : U("", !0)
     ], 8, gr)), [
       [Ct, e.route.tab === "board" || e.route.tab === "backlog"]
@@ -3097,30 +3097,30 @@ function st(e) {
   throw new Error("Work returned an invalid collection.");
 }
 function Ts(e, t, n) {
-  const a = ve([]), o = ve(), i = ve(), s = j(!1), r = j(!1), u = rn();
-  let f = !1;
-  function l() {
-    u(), a.value = [], o.value = void 0, i.value = void 0, s.value = !1, r.value = !1;
+  const a = ve([]), o = ve(), i = ve(), s = j(!1), r = j(!1), u = j(!1), f = rn();
+  let l = !1;
+  function k() {
+    f(), a.value = [], o.value = void 0, i.value = void 0, s.value = !1, r.value = !1, u.value = !1;
   }
-  async function y(C = !1) {
-    const P = C ? o.value : void 0;
-    if (C && (r.value || P === void 0)) return;
-    const I = u();
-    f = C, r.value = !0, i.value = void 0;
+  async function C(P = !1) {
+    const A = P ? o.value : void 0;
+    if (P && (u.value || A === void 0)) return;
+    const $ = f();
+    l = P, u.value = !0, i.value = void 0;
     try {
-      const M = await e(P);
-      if (!I()) return;
-      const k = new Map((C ? a.value : []).map((p) => [t(p), p]));
-      for (const p of st(M.rows)) k.set(t(p), p);
-      a.value = Array.from(k.values()), o.value = M.after, s.value = !0;
-    } catch (M) {
-      if (!I()) return;
-      lt(M) && (a.value = [], o.value = void 0, s.value = !1, n?.(M)), i.value = M;
+      const y = await e(A);
+      if (!$()) return;
+      const p = new Map((P ? a.value : []).map((z) => [t(z), z]));
+      for (const z of st(y.rows)) p.set(t(z), z);
+      a.value = Array.from(p.values()), o.value = y.after, r.value = y.incomplete === !0, s.value = !0;
+    } catch (y) {
+      if (!$()) return;
+      lt(y) && (a.value = [], o.value = void 0, s.value = !1, r.value = !1, n?.(y)), i.value = y;
     } finally {
-      I() && (r.value = !1);
+      $() && (u.value = !1);
     }
   }
-  return ot(l), { rows: a, after: o, error: i, pending: r, loaded: s, reset: l, load: y, retry: () => y(f) };
+  return ot(k), { rows: a, after: o, error: i, pending: u, loaded: s, incomplete: r, reset: k, load: C, retry: () => C(l) };
 }
 const Es = 20, zs = ["description", "acceptance_criteria", "planning_goal"], Pa = ["title", "name", "description", "assignee", "priority", "story_points", "current_sprint", "due_date"];
 function Is(e) {
@@ -3173,9 +3173,9 @@ function Vs(e, t) {
   if (!o) return s;
   const r = new Set(o.states.flatMap(({ run: f }) => [f?.on_pass, f?.on_fail, f?.on_cancel, f?.on_exhausted])), u = typeof a == "string" ? [[void 0, a]] : Object.entries(a);
   for (const [f, l] of u) {
-    const y = o.states.find((C) => C.id === l)?.kind;
+    const k = o.states.find((C) => C.id === l)?.kind;
     for (const C of st(o.transitions))
-      C.command || C.prepare_command || C.people === !1 || C.people !== !0 && (C.auto || r.has(C.id)) || !C.any && !st(C.from).includes(l) || i.some((I) => I.id === C.id && I.region === f) || s.push({ edge: { ...C, region: f }, reason: Sr(C, y) });
+      C.command || C.prepare_command || C.people === !1 || C.people !== !0 && (C.auto || r.has(C.id)) || !C.any && !st(C.from).includes(l) || i.some((A) => A.id === C.id && A.region === f) || s.push({ edge: { ...C, region: f }, reason: Sr(C, k) });
   }
   return s;
 }
@@ -3289,9 +3289,9 @@ function Er(e, t, n, a = !1, o) {
 async function js(e, t, n) {
   return zr(await e.boardRead(t, "query", n));
 }
-function zr(e) {
-  if (e.incomplete || e.reindexing) throw new Ke({ code: "work_read_incomplete" }, 503);
-  return { rows: e.items, after: e.after };
+function zr(e, t = !1) {
+  if (e.reindexing || e.incomplete && !t) throw new Ke({ code: "work_read_incomplete" }, 503);
+  return { rows: e.items, after: e.after, incomplete: e.incomplete };
 }
 function Ws(e, t, n) {
   return e.boardRead(t, "apply", { ...n, mode: "atomic" }).then(Pr);
@@ -3316,40 +3316,40 @@ const Ir = {
   },
   emits: ["open", "changed", "denied"],
   setup(e, { expose: t, emit: n }) {
-    const a = Ze(() => import("./SprintsPanel-CCUAZYGm.js")), o = Ze(() => import("./SearchPanel-C-4PxWjf.js")), i = e, s = n, r = j(), u = j(!1), f = j(!1), l = j(), y = J(() => i.role === "sprints" ? "Sprints" : "Search"), C = J(() => i.schema.plugins?.some((k) => k.active && k.plugin === (i.role === "sprints" ? It : va)));
+    const a = Ze(() => import("./SprintsPanel-CayiPUYv.js")), o = Ze(() => import("./SearchPanel-Caf9a5eC.js")), i = e, s = n, r = j(), u = j(!1), f = j(!1), l = j(), k = J(() => i.role === "sprints" ? "Sprints" : "Search"), C = J(() => i.schema.plugins?.some((y) => y.active && y.plugin === (i.role === "sprints" ? It : va)));
     t({ refresh: () => l.value?.refresh() });
     const P = J(() => {
-      const k = i.placement;
-      if (k?.slot === "board_panel" && k.target === "board:" + i.role && i.board.access[k.access] && i.schema.plugins?.some((p) => p.active && p.plugin === k.plugin)) return k.tag;
+      const y = i.placement;
+      if (y?.slot === "board_panel" && y.target === "board:" + i.role && i.board.access[y.access] && i.schema.plugins?.some((p) => p.active && p.plugin === y.plugin)) return y.tag;
     });
-    se(P, async (k, p, O) => {
+    se(P, async (y, p, z) => {
       let F = !0;
-      if (O(() => {
+      if (z(() => {
         F = !1;
-      }), r.value = void 0, f.value = !1, u.value = !!k, !!k)
+      }), r.value = void 0, f.value = !1, u.value = !!y, !!y)
         try {
-          await Yn(k), F && (r.value = k);
+          await Yn(y), F && (r.value = y);
         } catch {
           F && (f.value = !0);
         } finally {
           F && (u.value = !1);
         }
     }, { immediate: !0 });
-    function I(k) {
-      typeof k.detail?.itemId == "string" && k.detail.itemId && s("open", k.detail.itemId);
+    function A(y) {
+      typeof y.detail?.itemId == "string" && y.detail.itemId && s("open", y.detail.itemId);
     }
-    function M(k) {
-      const p = k.detail?.seq;
+    function $(y) {
+      const p = y.detail?.seq;
       s("changed", typeof p == "number" && Number.isSafeInteger(p) && p >= 0 ? p : void 0);
     }
-    return (k, p) => r.value && !f.value ? (b(), Y(Kn(r.value), {
+    return (y, p) => r.value && !f.value ? (b(), Y(Kn(r.value), {
       key: 0,
       "^board-id": e.board.board_id,
       "^can-write": String(e.board.access.write),
-      onIssueOpen: I,
-      onBoardChanged: M,
-      onError: p[0] || (p[0] = (O) => f.value = !0)
-    }, null, 40, ["^board-id", "^can-write"])) : u.value ? (b(), E("p", Ir, "Loading " + me(y.value) + "…", 1)) : C.value && e.role === "sprints" ? (b(), Y(c(a), {
+      onIssueOpen: A,
+      onBoardChanged: $,
+      onError: p[0] || (p[0] = (z) => f.value = !0)
+    }, null, 40, ["^board-id", "^can-write"])) : u.value ? (b(), E("p", Ir, "Loading " + me(k.value) + "…", 1)) : C.value && e.role === "sprints" ? (b(), Y(c(a), {
       key: 2,
       ref_key: "panel",
       ref: l,
@@ -3357,9 +3357,9 @@ const Ir = {
       schema: e.schema,
       work: e.work,
       sequence: e.sequence,
-      onOpen: p[1] || (p[1] = (O) => s("open", O)),
-      onChanged: p[2] || (p[2] = (O) => s("changed", O)),
-      onDenied: p[3] || (p[3] = (O) => s("denied", O))
+      onOpen: p[1] || (p[1] = (z) => s("open", z)),
+      onChanged: p[2] || (p[2] = (z) => s("changed", z)),
+      onDenied: p[3] || (p[3] = (z) => s("denied", z))
     }, null, 8, ["board", "schema", "work", "sequence"])) : C.value ? (b(), Y(c(o), {
       key: 3,
       ref_key: "panel",
@@ -3368,9 +3368,9 @@ const Ir = {
       schema: e.schema,
       work: e.work,
       sequence: e.sequence,
-      onOpen: p[4] || (p[4] = (O) => s("open", O)),
-      onDenied: p[5] || (p[5] = (O) => s("denied", O))
-    }, null, 8, ["board", "schema", "work", "sequence"])) : (b(), E("p", Rr, me(y.value) + " " + me(f.value ? "is temporarily unavailable." : "is not enabled for this board."), 1));
+      onOpen: p[4] || (p[4] = (z) => s("open", z)),
+      onDenied: p[5] || (p[5] = (z) => s("denied", z))
+    }, null, 8, ["board", "schema", "work", "sequence"])) : (b(), E("p", Rr, me(k.value) + " " + me(f.value ? "is temporarily unavailable." : "is not enabled for this board."), 1));
   }
 }), Nn = "/work-kanban", Ta = ["board", "backlog", "sprints", "search"];
 function Bn(e) {
@@ -3493,12 +3493,12 @@ const Vr = {
   emits: ["select", "loadMore", "create", "copy", "tab", "density", "refresh"],
   setup(e, { emit: t }) {
     const n = e, a = t, o = j(), i = j(!1);
-    se(() => n.refreshing, (C, P, I) => {
+    se(() => n.refreshing, (C, P, A) => {
       if (i.value = !1, !C) return;
-      const M = setTimeout(() => {
+      const $ = setTimeout(() => {
         i.value = !0;
       }, 200);
-      I(() => clearTimeout(M));
+      A(() => clearTimeout($));
     }, { immediate: !0 });
     const s = J(() => n.summary ?? "Track issues and plan sprints."), r = { board: "Board", backlog: "Backlog", sprints: "Sprints", search: "Search" }, u = {
       label: { class: "kanban-picker-title" },
@@ -3512,8 +3512,8 @@ const Vr = {
     function l(C) {
       o.value?.hide(), a("copy", C);
     }
-    function y(C) {
-      const P = Ta.find((I) => I === C);
+    function k(C) {
+      const P = Ta.find((A) => A === C);
       P && a("tab", P);
     }
     return (C, P) => (b(), E("div", jr, [
@@ -3543,7 +3543,7 @@ const Vr = {
             title: e.active?.title,
             "empty-message": "No boards",
             "empty-filter-message": "No matching boards on loaded pages",
-            "onUpdate:modelValue": P[3] || (P[3] = (I) => typeof I == "string" && a("select", I))
+            "onUpdate:modelValue": P[3] || (P[3] = (A) => typeof A == "string" && a("select", A))
           }, {
             dropdownicon: Ie(() => [
               K(c(qe), {
@@ -3561,7 +3561,7 @@ const Vr = {
                   text: "",
                   loading: e.paging,
                   label: e.pageError ? "Retry loading boards" : "Load more boards",
-                  onClick: P[0] || (P[0] = vt((I) => a("loadMore"), ["stop"]))
+                  onClick: P[0] || (P[0] = vt((A) => a("loadMore"), ["stop"]))
                 }, null, 8, ["loading", "label"])) : U("", !0),
                 K(c(Le), {
                   type: "button",
@@ -3585,7 +3585,7 @@ const Vr = {
                   text: "",
                   severity: "secondary",
                   label: "Copy board link",
-                  onClick: P[1] || (P[1] = vt((I) => l("board"), ["stop"]))
+                  onClick: P[1] || (P[1] = vt((A) => l("board"), ["stop"]))
                 }, {
                   icon: Ie(() => [
                     K(c(qe), {
@@ -3602,7 +3602,7 @@ const Vr = {
                   text: "",
                   severity: "secondary",
                   label: "Copy issue link",
-                  onClick: P[2] || (P[2] = vt((I) => l("issue"), ["stop"]))
+                  onClick: P[2] || (P[2] = vt((A) => l("issue"), ["stop"]))
                 }, {
                   icon: Ie(() => [
                     K(c(qe), {
@@ -3631,12 +3631,12 @@ const Vr = {
             "aria-label": "Compact card density",
             "aria-pressed": e.compact,
             title: e.compact ? "Show standard cards" : "Show compact cards",
-            onClick: P[4] || (P[4] = (I) => a("density"))
+            onClick: P[4] || (P[4] = (A) => a("density"))
           }, {
-            icon: Ie(({ class: I }) => [
+            icon: Ie(({ class: A }) => [
               K(c(qe), {
                 icon: e.compact ? "tabler:layout-list" : "tabler:layout-rows",
-                class: Qe(I),
+                class: Qe(A),
                 "aria-hidden": "true"
               }, null, 8, ["icon", "class"])
             ]),
@@ -3653,12 +3653,12 @@ const Vr = {
             title: "Refresh issues",
             loading: i.value,
             disabled: e.refreshing,
-            onClick: P[5] || (P[5] = (I) => a("refresh"))
+            onClick: P[5] || (P[5] = (A) => a("refresh"))
           }, {
-            icon: Ie(({ class: I }) => [
+            icon: Ie(({ class: A }) => [
               K(c(qe), {
                 icon: "tabler:refresh",
-                class: Qe(I),
+                class: Qe(A),
                 "aria-hidden": "true"
               }, null, 8, ["class"])
             ]),
@@ -3671,8 +3671,8 @@ const Vr = {
         class: "kanban-tabs",
         value: e.tab ?? "",
         label: "Work views",
-        items: n.tabs.map((I) => ({ value: I, label: r[I], controls: e.panel })),
-        "onUpdate:value": y
+        items: n.tabs.map((A) => ({ value: A, label: r[A], controls: e.panel })),
+        "onUpdate:value": k
       }, null, 8, ["value", "items"])
     ]));
   }
@@ -3720,20 +3720,20 @@ function Nt(e, t) {
 const Xr = 3;
 function Zr(e, t, n, a) {
   let o = new qt(t.boards), i, s;
-  const r = rn(), u = ve([]), f = ve(), l = ve(), y = ve(), C = ve(), P = j(!1), I = ve(), M = j(!1), k = j(!1), p = ve(), O = j(!0), F = J(() => Nt(l.value, f.value?.access)), fe = /* @__PURE__ */ new Map();
+  const r = rn(), u = ve([]), f = ve(), l = ve(), k = ve(), C = ve(), P = j(!1), A = ve(), $ = j(!1), y = j(!1), p = ve(), z = j(!0), F = J(() => Nt(l.value, f.value?.access)), fe = /* @__PURE__ */ new Map();
   function X() {
     const q = f.value?.board_id;
     if (!(!q || !l.value))
-      for (fe.delete(q), fe.set(q, { board: f.value, schema: l.value, readView: y.value }); fe.size > Xr; ) fe.delete(fe.keys().next().value);
+      for (fe.delete(q), fe.set(q, { board: f.value, schema: l.value, readView: k.value }); fe.size > Xr; ) fe.delete(fe.keys().next().value);
   }
   function te() {
-    u.value = o.boards, O.value = o.hasMore;
+    u.value = o.boards, z.value = o.hasMore;
   }
   function ee(q) {
     s !== q && (i?.(), s = q, i = q ? a(q, () => Se(!0, q)) : void 0);
   }
   function $e() {
-    f.value = void 0, l.value = void 0, y.value = void 0, C.value = void 0, ee();
+    f.value = void 0, l.value = void 0, k.value = void 0, C.value = void 0, ee();
   }
   async function Se(q = !1, ce) {
     const B = e.value, ue = r();
@@ -3741,11 +3741,11 @@ function Zr(e, t, n, a) {
       $e();
       return;
     }
-    const z = ce ?? B.board, W = z !== f.value?.board_id || !f.value, Z = W && !q && z ? fe.get(z) : void 0;
-    W && (X(), $e()), Z && (f.value = Z.board, l.value = Z.schema, y.value = Z.readView, ee(Z.board.board_id), B.board !== Z.board.board_id && n({ path: nt(Wn(B, Z.board.board_id, Nt(Z.schema, Z.board.access))) })), M.value = !1, I.value = void 0, P.value = !0;
+    const I = ce ?? B.board, W = I !== f.value?.board_id || !f.value, Z = W && !q && I ? fe.get(I) : void 0;
+    W && (X(), $e()), Z && (f.value = Z.board, l.value = Z.schema, k.value = Z.readView, ee(Z.board.board_id), B.board !== Z.board.board_id && n({ path: nt(Wn(B, Z.board.board_id, Nt(Z.schema, Z.board.access))) })), $.value = !1, A.value = void 0, P.value = !0;
     const he = q ? new qt(t.boards) : o;
     let d;
-    const h = B.tab === "board" || B.tab === "backlog" ? B.tab : void 0, x = he.resolve(z);
+    const h = B.tab === "board" || B.tab === "backlog" ? B.tab : void 0, x = he.resolve(I);
     function H(ae, ge) {
       if (!W || Z || !h) return;
       const ie = ge(da(h)), we = ie.then((xe) => {
@@ -3755,44 +3755,44 @@ function Zr(e, t, n, a) {
       }), we.catch(() => {
       }), { board: ae, tab: h, view: ie, page: we };
     }
-    const A = z ? t.schema(z) : void 0, D = z && (W && !Z || q) ? Jt(t, z) : void 0, be = z && D ? H(z, D) : void 0;
-    A?.catch(() => {
+    const O = I ? t.schema(I) : void 0, D = I && (W && !Z || q) ? Jt(t, I) : void 0, be = I && D ? H(I, D) : void 0;
+    O?.catch(() => {
     });
     try {
       if (d = await x, !ue()) return;
       if (o = he, te(), !d) {
-        z && fe.delete(z), $e(), M.value = !!z;
+        I && fe.delete(I), $e(), $.value = !!I;
         return;
       }
       if (d.status && d.status !== "ready") {
-        ee(), f.value = d, l.value = void 0, y.value = void 0;
+        ee(), f.value = d, l.value = void 0, k.value = void 0;
         return;
       }
-      const ae = A ?? t.schema(d.board_id), ge = D ?? (W && !Z || q ? Jt(t, d.board_id) : y.value);
+      const ae = O ?? t.schema(d.board_id), ge = D ?? (W && !Z || q ? Jt(t, d.board_id) : k.value);
       C.value = be ?? (ge && H(d.board_id, ge)), ee(d.board_id);
       const ie = await ae;
       if (!ue()) return;
-      if (y.value = ge, f.value = d, l.value = ie, !Z && (!B.board || ce && B.board !== d.board_id)) {
+      if (k.value = ge, f.value = d, l.value = ie, !Z && (!B.board || ce && B.board !== d.board_id)) {
         const we = Wn(B, d.board_id, Nt(ie, d.access));
         n({ path: nt(we) });
       }
     } catch (ae) {
       if (!ue()) return;
-      lt(ae) ? (z && fe.delete(z), $e(), d && ae instanceof Ke && ae.status !== 401 ? o.remove(d.board_id) : o = new qt(t.boards), te(), M.value = !0) : I.value = ae;
+      lt(ae) ? (I && fe.delete(I), $e(), d && ae instanceof Ke && ae.status !== 401 ? o.remove(d.board_id) : o = new qt(t.boards), te(), $.value = !0) : A.value = ae;
     } finally {
       ue() && (P.value = !1);
     }
   }
   async function Re() {
-    if (k.value) return;
+    if (y.value) return;
     const q = o;
-    k.value = !0, p.value = void 0;
+    y.value = !0, p.value = void 0;
     try {
       await q.loadMore(), o === q && te();
     } catch (ce) {
       o === q && (p.value = ce);
     } finally {
-      k.value = !1;
+      y.value = !1;
     }
   }
   se([() => e.value?.board, () => !!e.value], ([q, ce]) => {
@@ -3830,14 +3830,14 @@ function Zr(e, t, n, a) {
     board: f,
     schema: l,
     firstView: C,
-    readView: y,
+    readView: k,
     allowedTabs: F,
     loading: P,
-    error: I,
-    missing: M,
-    paging: k,
+    error: A,
+    missing: $,
+    paging: y,
     pagingError: p,
-    hasMore: O,
+    hasMore: z,
     refresh: Se,
     loadMore: Re,
     openTab: Oe,
@@ -3882,23 +3882,23 @@ const Qr = ["data-issue-full", "data-issue-open"], es = ["inert"], ts = ["id", "
 }, Ds = /* @__PURE__ */ Be({
   __name: "KanbanPage",
   setup(e) {
-    const t = Ze(() => import("./CreateIssue-BD6twPip.js")), n = Ze(() => import("./FieldControl-CJR9DJdT.js")), a = () => import("./IssueDrawer-Dg3OF1WF.js"), o = Ze(a), i = Ze(() => import("./NewBoardDialog-CFIZjo6u.js")), s = Ni(), r = en(), u = Bi(), f = j(), l = J((_) => {
+    const t = Ze(() => import("./CreateIssue-BMIIpke3.js")), n = Ze(() => import("./FieldControl-BtqbBHde.js")), a = () => import("./IssueDrawer-IN0tbL9V.js"), o = Ze(a), i = Ze(() => import("./NewBoardDialog-C0NNcmoR.js")), s = Ni(), r = en(), u = Bi(), f = j(), l = J((_) => {
       const S = jn(f.value ?? s.value.route, _);
       return S?.board === _?.board && S?.tab === _?.tab && S?.issue === _?.issue ? _ : S;
     });
     se(() => s.value.route, () => {
       f.value = void 0;
     }, { flush: "sync" });
-    function y(_) {
+    function k(_) {
       const S = jn(_.path, l.value);
       S?.board && (S.board === l.value?.board || S.board === B.value?.board_id) && (f.value = _.path), u("navigate", _);
     }
-    const C = ao((_) => Gn.request(_)), P = j(!1), I = j(!1), M = j(!1), k = j(), p = j(""), O = j(!1), F = j(!1), fe = j(), X = j(), te = j(), ee = j(), $e = j(), Se = j(), Re = J(() => {
+    const C = ao((_) => Gn.request(_)), P = j(!1), A = j(!1), $ = j(!1), y = j(), p = j(""), z = j(!1), F = j(!1), fe = j(), X = j(), te = j(), ee = j(), $e = j(), Se = j(), Re = J(() => {
       const _ = Se.value?.openedItem;
       return _?.id === l.value?.issue ? _?.state : void 0;
     }), Oe = j(), ke = j(), Pe = ve(), Te = J(() => Pe.value?.item === l.value?.issue ? Pe.value?.plan : void 0);
     let le;
-    const q = Zr(l, C, y, (_, S) => {
+    const q = Zr(l, C, k, (_, S) => {
       const R = Ca(async (re) => {
         if (re.revalidate && (await S(), await Je()), le !== R || !D.value) return;
         const pe = Math.max(
@@ -3913,7 +3913,7 @@ const Qr = ["data-issue-full", "data-issue-open"], es = ["inert"], ts = ["id", "
       return () => {
         ne(), R.stop(), le === R && (le = void 0, ke.value = void 0, Pe.value = void 0);
       };
-    }), { boards: ce, board: B, schema: ue, firstView: z, readView: W, allowedTabs: Z, loading: he, error: d, missing: h, hasMore: x, paging: H, pagingError: A } = q, D = J(() => !!l.value && B.value?.board_id === l.value.board && !!ue.value), be = J(() => l.value && !Z.value.includes(l.value.tab) ? l.value.tab : void 0), ae = j(), ge = J(() => D.value && (l.value?.issue || ae.value === B.value?.board_id) ? B.value?.board_id : void 0), ie = ve(), we = J(() => ie.value?.board === l.value?.board && ie.value?.item.id === l.value?.issue ? ie.value : void 0);
+    }), { boards: ce, board: B, schema: ue, firstView: I, readView: W, allowedTabs: Z, loading: he, error: d, missing: h, hasMore: x, paging: H, pagingError: O } = q, D = J(() => !!l.value && B.value?.board_id === l.value.board && !!ue.value), be = J(() => l.value && !Z.value.includes(l.value.tab) ? l.value.tab : void 0), ae = j(), ge = J(() => D.value && (l.value?.issue || ae.value === B.value?.board_id) ? B.value?.board_id : void 0), ie = ve(), we = J(() => ie.value?.board === l.value?.board && ie.value?.item.id === l.value?.issue ? ie.value : void 0);
     let xe, Ae;
     function _e() {
       clearTimeout(Ae), Ae = void 0;
@@ -3934,7 +3934,7 @@ const Qr = ["data-issue-full", "data-issue-open"], es = ["inert"], ts = ["id", "
         xe === re && (xe = void 0);
       });
     }
-    function $(_, S, R, ne) {
+    function M(_, S, R, ne) {
       const re = xe;
       if (re?.board === _ && re.issue === S && re.writable === R && re.sequence === ne)
         return re.result;
@@ -3995,7 +3995,7 @@ const Qr = ["data-issue-full", "data-issue-open"], es = ["inert"], ts = ["id", "
         });
       }
     }, { flush: "sync" }), se(() => B.value?.board_id, () => {
-      M.value = !1, k.value = void 0;
+      $.value = !1, y.value = void 0;
     });
     let He = !1;
     sa(() => {
@@ -4021,10 +4021,10 @@ const Qr = ["data-issue-full", "data-issue-open"], es = ["inert"], ts = ["id", "
       je(S), L(_);
     }
     function N() {
-      k.value = B.value?.board_id, M.value = !0;
+      y.value = B.value?.board_id, $.value = !0;
     }
     function de() {
-      I.value = !0, P.value = !0;
+      A.value = !0, P.value = !0;
     }
     async function oe(_) {
       const S = q.links()?.[_];
@@ -4052,16 +4052,16 @@ const Qr = ["data-issue-full", "data-issue-open"], es = ["inert"], ts = ["id", "
         panel: c(r),
         "has-more": c(x),
         paging: c(H),
-        "page-error": c(A) ? c(ct)(c(A)).message : void 0,
+        "page-error": c(O) ? c(ct)(c(O)).message : void 0,
         "issue-open": !!l.value?.issue,
-        compact: O.value,
+        compact: z.value,
         refreshing: c(he),
         onSelect: c(q).select,
         onLoadMore: c(q).loadMore,
         onCreate: de,
         onCopy: oe,
         onTab: c(q).openTab,
-        onDensity: S[1] || (S[1] = (R) => O.value = !O.value),
+        onDensity: S[1] || (S[1] = (R) => z.value = !z.value),
         onRefresh: v
       }, Un({ _: 2 }, [
         D.value && (l.value?.tab === "board" || l.value?.tab === "backlog") ? {
@@ -4092,9 +4092,9 @@ const Qr = ["data-issue-full", "data-issue-open"], es = ["inert"], ts = ["id", "
               ]),
               _: 1
             }),
-            k.value === c(B).board_id ? (b(), Y(c(t), {
-              visible: M.value,
-              "onUpdate:visible": S[0] || (S[0] = (R) => M.value = R),
+            y.value === c(B).board_id ? (b(), Y(c(t), {
+              visible: $.value,
+              "onUpdate:visible": S[0] || (S[0] = (R) => $.value = R),
               key: c(B).board_id,
               board: c(B),
               schema: c(ue),
@@ -4141,7 +4141,7 @@ const Qr = ["data-issue-full", "data-issue-open"], es = ["inert"], ts = ["id", "
               K(la, {
                 variant: l.value.tab === "board" ? "board" : "rows",
                 label: "Loading boards…",
-                compact: O.value
+                compact: z.value
               }, null, 8, ["variant", "compact"])
             ])) : c(B) && !c(ue) && !c(d) ? (b(), E("div", ss, [
               S[8] || (S[8] = at(" Work has not finished setting up this board. ", -1)),
@@ -4169,13 +4169,13 @@ const Qr = ["data-issue-full", "data-issue-open"], es = ["inert"], ts = ["id", "
                   schema: c(ue),
                   route: l.value,
                   work: c(C),
-                  "first-view": c(z),
+                  "first-view": c(I),
                   "read-view": c(W),
                   sequence: ke.value,
                   "field-control": c(n),
                   "use-principal-names": c($r),
                   invalidate: je,
-                  compact: O.value,
+                  compact: z.value,
                   "filter-host": ee.value,
                   "open-issue-state": Re.value,
                   onOpenIssue: G,
@@ -4216,7 +4216,7 @@ const Qr = ["data-issue-full", "data-issue-open"], es = ["inert"], ts = ["id", "
             schema: c(ue),
             work: c(C),
             surface: X.value,
-            "initial-issue": $,
+            "initial-issue": M,
             issue: l.value.issue,
             "summary-item": we.value?.item,
             "summary-assignee": we.value?.assignee,
@@ -4244,7 +4244,7 @@ const Qr = ["data-issue-full", "data-issue-open"], es = ["inert"], ts = ["id", "
         ], 64)) : U("", !0)
       ], 512),
       K(Nr),
-      I.value ? (b(), Y(c(i), {
+      A.value ? (b(), Y(c(i), {
         key: 0,
         visible: P.value,
         "onUpdate:visible": S[7] || (S[7] = (R) => P.value = R),

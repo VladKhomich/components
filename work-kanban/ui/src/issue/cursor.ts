@@ -10,7 +10,7 @@ export function workRows<Row>(value: Row[] | Record<string, never> | undefined):
 }
 
 export function useCursorPage<Row, Cursor>(
-  read: (after?: Cursor) => Promise<{ rows: Row[]; after?: Cursor }>,
+  read: (after?: Cursor) => Promise<{ rows: Row[]; after?: Cursor; incomplete?: boolean }>,
   identity: (row: Row) => string,
   denied?: (error: unknown) => void,
 ) {
@@ -18,6 +18,7 @@ export function useCursorPage<Row, Cursor>(
   const after = shallowRef<Cursor>()
   const error = shallowRef<unknown>()
   const loaded = ref(false)
+  const incomplete = ref(false)
   const pending = ref(false)
   const begin = latestRequest()
   let wasAppend = false
@@ -28,6 +29,7 @@ export function useCursorPage<Row, Cursor>(
     after.value = undefined
     error.value = undefined
     loaded.value = false
+    incomplete.value = false
     pending.value = false
   }
 
@@ -45,6 +47,7 @@ export function useCursorPage<Row, Cursor>(
       for (const row of workRows(page.rows)) merged.set(identity(row), row)
       rows.value = Array.from(merged.values())
       after.value = page.after
+      incomplete.value = page.incomplete === true
       loaded.value = true
     } catch (problem) {
       if (!current()) return
@@ -52,6 +55,7 @@ export function useCursorPage<Row, Cursor>(
         rows.value = []
         after.value = undefined
         loaded.value = false
+        incomplete.value = false
         denied?.(problem)
       }
       error.value = problem
@@ -61,5 +65,5 @@ export function useCursorPage<Row, Cursor>(
   }
 
   onScopeDispose(reset)
-  return { rows, after, error, pending, loaded, reset, load, retry: () => load(wasAppend) }
+  return { rows, after, error, pending, loaded, incomplete, reset, load, retry: () => load(wasAppend) }
 }
