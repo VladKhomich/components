@@ -536,3 +536,19 @@ entries:
   imports:
     test: wippy.test:test
     trim_text: kickside.work.domain:text
+- name: filter_sql_test
+  kind: function.lua
+  meta: {type: test, suite: kickside_work, timeout: 60s}
+  source: file://filter_sql_test.lua
+  method: run
+  modules: [json]
+  imports:
+    test: wippy.test:test
+    filter_fixture: app:filter_fixture
+    filter: kickside.work.domain:filter
+    query_sql: kickside.work.persist:query_sql
+    types: kickside.work:types
+    golden: app:filter_sql_golden
+- name: filter_sql_golden
+  kind: library.lua
+  source: file://filter_sql_golden.lua
