@@ -28,7 +28,7 @@ function M.collect(catalog: string, limit: integer, teardown: boolean?): (Collec
             local id = row.asset_id :: string
             local reply, reap_err = funcs.call("kickside.uploads:reap_component_upload",
                 { component_id = catalog, version_id = id, owner_impl = consts.CATALOG_IMPL })
-            if not reap_err and type((reply or {}).deleted) ~= "boolean" then
+            if not reap_err and (type(reply) ~= "table" or type(reply.deleted) ~= "boolean") then
                 reap_err = failure.corrupt("asset collection returned no result")
             end
             out.spent = out.spent + 1

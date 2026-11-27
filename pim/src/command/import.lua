@@ -30,7 +30,7 @@ local M={}
 
 function M.start(catalog_id: string, storage: fs.FS, args: types.PortableArgs): (types.IdMap?, error?)
     local client, open_err = threads.open()
-    if open_err or not client then return nil, errors.wrap(open_err, "threads open failed") end
+    if open_err or not client then return nil, open_err end
     local _, thread_err = threads.ensure(client, { component_id = catalog_id, impl_id = consts.CATALOG_IMPL,
         thread_class = consts.THREAD_CLASS })
     if thread_err then return nil, errors.wrap(thread_err, "thread") end

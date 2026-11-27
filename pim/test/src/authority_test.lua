@@ -122,7 +122,7 @@ local function define()
                 test.eq(values.canonical(assert(h.call("component_meta", {}))), values.canonical(meta))
                 test.eq(values.canonical(assert(h.call("plugin_projections", {}))), values.canonical(projections))
             end)
-            test.it("converges " .. helper.id .. " only to the stored catalog state", function()
+            test.it("keeps stored catalog state authoritative through " .. helper.id, function()
                 local member = scoped.member()
                 local h = scoped.catalog(member)
                 assert(h.call("apply", { items = { { product = { sku = "COUNTS" }, create = { family = "footwear" } } } }))
@@ -145,9 +145,14 @@ local function define()
                 if helper.operation then
                     out, err = call(member, member.scope:with(storage), "app:pim_call",
                         { op = helper.operation, catalog_id = h.id, request = payload })
-                else out, err = call(member, member.scope:with(publish), helper.id, payload) end
-                test.is_nil(err, tostring(err))
-                test.not_nil(out)
+                    test.is_nil(out)
+                    test.eq(assert(err):kind(), errors.INVALID)
+                    test.eq(err:details().code, "invalid_request")
+                else
+                    out, err = call(member, member.scope:with(publish), helper.id, payload)
+                    test.is_nil(err, tostring(err))
+                    test.is_true(assert(out).published)
+                end
                 db = assert(database.open())
                 test.eq(values.canonical(assert(catalog_repo.get(db, h.id))), values.canonical(before))
                 db:release()
