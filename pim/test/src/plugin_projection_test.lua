@@ -10,6 +10,7 @@ local component = require("component")
 local types = require("types")
 local identity = require("identity")
 local json = require("json")
+local jobs = require("jobs")
 
 type Map = { [string]: unknown }
 local PLUGIN = "app:folding_plugin"
@@ -42,14 +43,15 @@ local function wait_removed(h: fixture.Handle)
     error("plugin attachment cleanup did not converge: " .. json.encode(view(h)))
 end
 
-local function wait_for(h: fixture.Handle, parked: boolean): Map
+local function wait_for(h: fixture.Handle, parked: boolean, job_id: string?): Map
     local lifecycle
     for _ = 1, 300 do
         local plugin = view(h)
         lifecycle = plugin.lifecycle
         assert(lifecycle.state ~= "failed", json.encode(lifecycle))
         local state = plugin.projections[KIND]
-        if lifecycle.state == "ready" and type(state) == "table" then
+        if lifecycle.state == "ready" and type(state) == "table"
+            and (not job_id or assert(jobs.get_job(job_id)).status == "done") then
             local p = state :: Map
             if p.parked ~= true then
                 -- Ask Core to dispatch this cursor and observe its committed result.
@@ -452,8 +454,8 @@ local function define()
             }))
             test.is_true(deleted.success)
             wait_removed(h)
-            assert(h.call("demand_plugin_job", {}))
-            wait_for(h, false)
+            local job = assert(h.call("demand_plugin_job", {}))
+            wait_for(h, false, assert(job.id))
             local after = assert(attachment(h))
             local replacement = registration(after.component_id)
             test.is_true(type(replacement.secrets_incarnation) == "string" and replacement.secrets_incarnation ~= "")
