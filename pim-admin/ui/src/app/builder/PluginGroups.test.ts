@@ -6,6 +6,24 @@ import { createSchema, pluginFixture } from '../../test/fixtures'
 
 const options = { types: [], scopes: [], plugins: [], checks: [], link_kinds: [], ui_apps: [], packs: [] }
 
+it('shows a plugin admission problem without a configure action', () => {
+  const schema = createSchema()
+  const plugin = {
+    ...pluginFixture('app:stock'), active: true, installed: false,
+    problem: { code: 'plugin_not_admitted', message: 'The deployment has not admitted this plugin.' },
+  }
+  schema.plugins = [plugin]
+  const w = mount(BuilderPlugins, { props: { draft: { plugins: [{ use: plugin.plugin }] }, schema,
+    options: { ...options, plugins: [plugin] } } })
+  try {
+    expect(w.get('.pim-plugin-state').text()).toBe('Not admitted')
+    expect(w.get('.pim-plugin-recovery').text()).toContain(plugin.problem.message)
+    expect(w.get('.pim-plugin-recovery').text()).toContain('plugin_not_admitted')
+    expect(w.findAll('button').some(button => button.text() === 'Configure')).toBe(false)
+    expect(w.find('[role="switch"]').exists()).toBe(false)
+  } finally { w.unmount() }
+})
+
 it('shows when an enabled plugin has a newer description', () => {
   const schema = createSchema()
   const plugin = { ...pluginFixture('app:stock'), title: 'Stock', active: true, lifecycle: { state: 'stale' as const } }

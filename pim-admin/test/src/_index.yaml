@@ -43,6 +43,18 @@ entries:
     actions:
     - funcs.call
     effect: allow
+- name: without_schema
+  kind: security.policy
+  policy:
+    resources: [kickside.pim.api:apply_schema.endpoint, get_schema]
+    actions: [access, contract.call]
+    effect: deny
+- name: without_admin_view
+  kind: security.policy
+  policy:
+    resources: [kickside.pim.admin:admin]
+    actions: [access]
+    effect: deny
 - name: actors
   kind: library.lua
   meta:

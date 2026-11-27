@@ -86,9 +86,11 @@ function M.admin(): Session
     return open(actor, members(actor))
 end
 
-function M.member(): Session
+function M.member(without: string?): Session
     local actor = actors.member((uuid.v4()))
-    return open(actor, members(actor))
+    local scope = members(actor)
+    if without then scope = scope:with(assert(security.policy(without))) end
+    return open(actor, scope)
 end
 
 -- outsider is a user outside every module group.
