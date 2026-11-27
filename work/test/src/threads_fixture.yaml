@@ -1,0 +1,53 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: '1.0'
+namespace: app
+entries:
+- name: fixture_append_events
+  kind: function.lua
+  source: file://keyed_append.lua
+  method: append_events
+  modules: [sql, contract]
+  imports: &threads_fixture_imports
+    delivery_probe: app:stage_delivery_probe
+    apply_ack_probe: app:apply_ack_probe
+    schema_guard_probe: app:schema_guard_probe
+    binding_probe: app:binding_probe
+    retention_probe: app:retention_append
+    reindex_probe: app:reindex_threads
+    domain: kickside.work:types
+- name: fixture_catch_up_projection
+  kind: function.lua
+  source: file://keyed_append.lua
+  method: catch_up_projection
+  modules: [sql, contract]
+  imports: *threads_fixture_imports
+- name: real_threads
+  kind: contract.binding
+  contracts:
+  - contract: kickside.core:threads
+    methods:
+      create: kickside.core.threads:create_method
+      ensure_thread: kickside.core.threads:ensure_thread_method
+      emit: kickside.core.threads:emit_method
+      purge: kickside.core.threads:purge_method
+      find: kickside.core.threads:find_method
+      upsert: kickside.core.threads:upsert_method
+      update: kickside.core.threads:update_method
+      delete: kickside.core.threads:delete_method
+      list: kickside.core.threads:list_method
+      list_events: kickside.core.threads:list_events_method
+      retire_subjects: kickside.core.threads:retire_subjects_method
+      prune_boundary: kickside.core.threads:prune_boundary_method
+      find_event_by_external: kickside.core.threads:find_event_by_external_method
+      append_events: kickside.core.threads:append_events_method
+      append_event: kickside.core.threads:append_event_method
+      list_children: kickside.core.threads:list_children_method
+      list_edges: kickside.core.threads:list_edges_method
+      list_classes: kickside.core.threads:list_classes_method
+      register_projection: kickside.core.threads:register_projection_method
+      list_projections: kickside.core.threads:list_projections_method
+      get_projection_cursor: kickside.core.threads:get_projection_cursor_method
+      catch_up_projection: kickside.core.threads:catch_up_projection_method
+      pause_projection: kickside.core.threads:pause_projection_method
+      resume_projection: kickside.core.threads:resume_projection_method
+      remove_projection: kickside.core.threads:remove_projection_method

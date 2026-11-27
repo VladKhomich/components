@@ -7,7 +7,7 @@ local types = require("types")
 local M = { decode = materializer.decode }
 local source = "w02-later-writer"
 
-function M.after_append(client: types.ThreadClient, board_id: string, writes: {types.Write}, seq: integer)
+function M.after_append(client: types.ThreadClient, board_id: string, writes: {{events: {types.Event}}}, seq: integer)
     for _, write in ipairs(writes) do
         for _, event in ipairs(write.events) do
             local key = event.body.command_key

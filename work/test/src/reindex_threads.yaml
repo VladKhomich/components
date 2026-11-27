@@ -5,7 +5,4 @@ entries:
 - name: reindex_threads
   kind: library.lua
   source: file://reindex_threads.lua
-  modules: [sql, time]
-  imports:
-    threads: kickside.work.command:threads
-    domain: kickside.work:types
+  modules: [sql, time, ctx]

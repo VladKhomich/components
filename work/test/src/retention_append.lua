@@ -3,10 +3,9 @@
 local sql = require("sql")
 local funcs = require("funcs")
 local time = require("time")
-local append = require("append")
 local domain = require("domain")
 local clock = require("clock")
-local M = { mismatch = append.mismatch, retire = append.retire }
+local M = {}
 local function open(): sql.DB
     local db = assert(sql.get("app:db"))
     assert(db:execute("CREATE TABLE IF NOT EXISTS app_work_retention_restore (board_id TEXT NOT NULL, item_id TEXT NOT NULL, fired INTEGER NOT NULL, wait_until TEXT, PRIMARY KEY (board_id,item_id))", {}))
@@ -28,7 +27,7 @@ function M.fired(board_id: string): boolean
     db:release()
     return rows[1] ~= nil and tonumber(rows[1].fired) == 1
 end
-function M.append(client: domain.ThreadClient, board_id: string, writes: { domain.Write }): (integer?, error?)
+function M.before_append(board_id: string, writes: { {events: {domain.Event}, expect: {version: integer?}?} }): error?
     for _, write in ipairs(writes) do
         for _, event in ipairs(write.events) do
             if event.type == "kickside.work.events:item.purged" then
@@ -39,10 +38,10 @@ function M.append(client: domain.ThreadClient, board_id: string, writes: { domai
                     while clock.now() <= rows[1].wait_until do time.sleep("20ms") end
                 elseif rows[1] and tonumber(rows[1].fired) == 0 then
                     local _, err = funcs.call("app:trusted_append", { thread_id = board_id,
-                        expect = { subject = event.subject, version = write.expect_version },
+                        expect = { subject = event.subject, version = write.expect and write.expect.version },
                         events = { { type = "kickside.work.events:item.restored", subject = event.subject,
                             body = { item = event.body.item, actor = "harness-restore", at = clock.now(), source = "api" } } } })
-                    if err then return nil, err end
+                    if err then return err end
                     db = open()
                     assert(db:execute("UPDATE app_work_retention_restore SET fired=1 WHERE board_id=$1 AND item_id=$2", { board_id, event.body.item }))
                     db:release()
@@ -50,6 +49,6 @@ function M.append(client: domain.ThreadClient, board_id: string, writes: { domai
             end
         end
     end
-    return append.append(client, board_id, writes)
+    return nil
 end
 return M

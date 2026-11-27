@@ -1,8 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local sql = require("sql")
 local time = require("time")
-local threads = require("threads")
-local domain = require("domain")
+local ctx = require("ctx")
 local M = {}
 
 local function open(): sql.DB
@@ -23,18 +22,16 @@ function M.release()
     db:release()
 end
 
-function M.catch_up(client: domain.ThreadClient, board_id: string, kind: string, deadline: domain.Deadline, max_ticks: integer): (domain.CatchUp?, error?)
-    local caught, catch_err = threads.catch_up(client, board_id, kind, deadline, max_ticks)
-    if catch_err or not caught or not caught.done then return caught, catch_err end
+function M.wait(board_id: string): error?
+    if type(ctx.get("job_id")) ~= "string" then return nil end
     while true do
         local db = open()
         local rows, err = db:query("SELECT board_id FROM work_test_reindex_gate WHERE board_id=$1", { board_id })
         db:release()
-        if err then return nil, err end
-        if not rows or not rows[1] then break end
+        if err then return err end
+        if not rows or not rows[1] then return nil end
         time.sleep("10ms")
     end
-    return caught, nil
 end
 
 return M

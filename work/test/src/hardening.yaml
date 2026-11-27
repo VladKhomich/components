@@ -30,15 +30,6 @@ entries:
     receipts: kickside.work.command:receipts
     move: kickside.work.jobs:move_commands
 
-- name: keyed_append
-  kind: library.lua
-  source: file://keyed_append.lua
-  modules: [sql]
-  imports:
-    delivery_probe: app:stage_delivery_probe
-    append: kickside.work.command:threads
-    apply_ack_probe: app:apply_ack_probe
-    schema_guard_probe: app:schema_guard_probe
 - name: apply_ack_probe
   kind: library.lua
   source: file://apply_ack_probe.lua
