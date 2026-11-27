@@ -12,6 +12,12 @@ registry:
 disable:
   entries: ['app:work_time_combined_integration_test', 'app:work_time_combined_stress_test', 'app:work_time_estimate_failure_test', 'app:work_time_estimate_malformed_test']
 override:
+  kickside.work.planning:sprint_reference_binding:contracts:
+  - contract: kickside.work.planning:sprint_reference
+    default: true
+    methods:
+      resolve: kickside.work.planning:time_test_sprint_reference
+      report: kickside.work.planning:time_test_sprint_report
   kickside.work.time.api:http_export:imports.client: app:work_time_export_fixture
   kickside.work.settings:read_deadline_ms:default: 10000
   kickside.work.settings:command_deadline_ms:default: 10000
@@ -19,6 +25,7 @@ override:
 workspace:
   replacements:
     kickside/work: ../../work
+    kickside/work-planning: ../../work-planning
     kickside/work-time: ..
     kickside/agent-onboarding: ../../agent-onboarding
     kickside/sso: ../../sso
@@ -35,68 +42,47 @@ profiles:
       entries:
       - app:dep.planning
       - kickside.work.planning:sprint_reference
-      - 'kickside.work.planning:time_test_sprint_reference_binding'
   combined:
-    workspace:
-      replacements:
-        kickside/work-planning: ../../work-planning
     disable:
       entries:
       - 'app:work_time_sprint_reference_test'
       - 'app:work_time_estimate_failure_test'
       - 'app:work_time_estimate_malformed_test'
-      - 'kickside.work.planning:time_test_sprint_reference_binding'
       meta:
         type: [test_support] # Omit the simulated Planning capability from the dependency harness.
     override:
-      app:dep.planning:parameters:
-      - name: kickside.work.planning:target_db
-        value: app:db
-      - name: kickside.work.planning.api:api_router
-        value: app:api
+      kickside.work.planning:sprint_reference_binding:contracts: &planning_reference
+      - contract: kickside.work.planning:sprint_reference
+        default: true
+        methods:
+          resolve: kickside.work.planning.binding:handle_resolve
+          report: kickside.work.planning.binding:handle_report
   failing-estimates:
-    workspace:
-      replacements:
-        kickside/work-planning: ../../work-planning
     disable:
       entries:
       - 'app:work_time_sprint_reference_test'
       - 'app:work_time_combined_integration_test'
       - 'app:work_time_combined_stress_test'
       - 'app:work_time_estimate_malformed_test'
-      - 'kickside.work.planning:time_test_sprint_reference_binding'
       meta:
         type: [test_support]
     override:
-      app:dep.planning:parameters:
-      - name: kickside.work.planning:target_db
-        value: app:db
-      - name: kickside.work.planning.api:api_router
-        value: app:api
+      kickside.work.planning:sprint_reference_binding:contracts: *planning_reference
       kickside.work.time:estimate_fields_binding:contracts:
       - contract: kickside.work.time:estimate_fields
         default: true
         methods: {fields: 'app:fail_estimate_fields'}
   malformed-estimates:
-    workspace:
-      replacements:
-        kickside/work: ../../work
-        kickside/work-planning: ../../work-planning
     disable:
       entries:
       - 'app:work_time_sprint_reference_test'
       - 'app:work_time_combined_integration_test'
       - 'app:work_time_combined_stress_test'
       - 'app:work_time_estimate_failure_test'
-      - 'kickside.work.planning:time_test_sprint_reference_binding'
       meta:
         type: [test_support]
     override:
-      app:dep.planning:parameters:
-      - name: kickside.work.planning:target_db
-        value: app:db
-      - name: kickside.work.planning.api:api_router
-        value: app:api
+      kickside.work.planning:sprint_reference_binding:contracts: *planning_reference
       kickside.work.time:estimate_fields_binding:contracts:
       - contract: kickside.work.time:estimate_fields
         default: true

@@ -2,19 +2,6 @@
 version: '1.0'
 namespace: kickside.work.planning
 entries:
-- name: sprint_reference
-  kind: contract.definition
-  meta: {type: test_support}
-  methods:
-  - name: resolve
-  - name: report
-- name: time_test_sprint_reference_binding
-  kind: contract.binding
-  meta: {type: test_support}
-  contracts:
-  - contract: kickside.work.planning:sprint_reference
-    default: true
-    methods: {resolve: 'kickside.work.planning:time_test_sprint_reference', report: 'kickside.work.planning:time_test_sprint_report'}
 - name: time_test_sprint_reference
   kind: function.lua
   meta: {type: test_support}
@@ -45,6 +32,6 @@ entries:
   kind: security.policy
   groups: [kickside.security.groups:members]
   policy:
-    resources: [kickside.work.planning:sprint_reference, kickside.work.planning:time_test_sprint_reference_binding, kickside.work.planning:time_test_sprint_reference, kickside.work.planning:time_test_sprint_report]
+    resources: [kickside.work.planning:sprint_reference, kickside.work.planning:sprint_reference_binding, kickside.work.planning:time_test_sprint_reference, kickside.work.planning:time_test_sprint_report]
     actions: [registry.get, contract.get, contract.open, contract.call, funcs.call]
     effect: allow
