@@ -79,9 +79,9 @@ end
 
 function M.load(id: string): (types.TypeMeta?, error?)
     if id:match("^([^:]+):[^:?]+$") == BUILTINS then
-        local entry, err = registry.get(id)
-        if err and err:kind() ~= errors.NOT_FOUND then return nil, failure.coded(err, "contract_unavailable") end
-        if entry and entry.meta and entry.meta.type == TYPE_ENTRY then return builtin(entry), nil end
+        local entries, err = registry.find({ [".id"] = id, [".kind"] = "registry.entry", ["meta.type"] = TYPE_ENTRY })
+        if err then return nil, failure.coded(err, "contract_unavailable") end
+        if entries and entries[1] then return builtin(entries[1]), nil end
     end
     return nil, failure.invalid("unknown type " .. id, { code = "unknown_type", entry = id })
 end
