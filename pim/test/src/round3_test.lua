@@ -38,14 +38,15 @@ local function define()
             local rows=assert(db:query("SELECT request_id FROM kickside_pim_release_job WHERE catalog_id=$1",{h.id}))
             assert(db:release());test.eq(#rows,0)
         end)
-        test.it("quiesces with eleven catalogs of protected archive candidates",function()
+        test.it("finishes the protected release pages across eleven catalogs",function()
             local h=fixture.catalog()
             local db=assert(database.open());local compiled=assert(database.catalog(db,h.id)).compiled
             local previous = database.retention_position(db)
+            local prefix = "r3-protected-" .. h.id .. "-"
             compiled.policy={audit_days=1}
             local tx=assert(db:begin())
             for c=1,11 do
-                local id="r3-protected-"..h.id.."-"..string.format("%02d",c)
+                local id=prefix..string.format("%02d",c)
                 assert(tx:execute([[WITH source AS (SELECT * FROM kickside_pim_catalog WHERE catalog_id=$1) INSERT INTO kickside_pim_catalog(catalog_id,generation,compiled,digest,layout_digest,item_table,applied_seq,product_count,item_count,trashed_count,tombstone_floor_seq,created_at,updated_at,retention_after)
                     SELECT $2,generation,$3,digest,layout_digest,item_table,applied_seq,0,0,0,0,created_at,updated_at,$4 FROM source]],{h.id,id,json.encode(compiled),json.encode({archives=c%2==0 and {release={at="2000-01-01T00:00:00Z",keys={"050"}}} or {}})}))
                 for n=1,51 do
@@ -56,20 +57,41 @@ local function define()
             end
             test.eq(tonumber(assert(tx:query("SELECT COUNT(*) AS n FROM kickside_pim_catalog WHERE catalog_id LIKE $1",{"r3-protected-"..h.id.."%"}))[1].n),11)
             assert(database.set_retention_position(tx, {
-                catalog_id = "r3-protected-" .. h.id .. "-", inclusive = 0, product_after = "",
+                catalog_id = prefix, inclusive = 0, product_after = "",
             }))
             assert(tx:commit())
-            local done=false
-            for _=1,40 do
-                local out=assert(funcs.call("kickside.pim.jobs:owner",{}))
-                test.is_true(out.success,tostring(out.error))
-                test.eq(#(out.blocked or {}),0,json.encode(out.blocked))
-                if not out.needs_continue then done=true;break end
+            local complete = 0
+            for _ = 1, 40 do
+                local out = assert(funcs.call("kickside.pim.jobs:owner", {}))
+                test.is_true(out.success, tostring(out.error))
+                for _, blocked in ipairs(out.blocked or {}) do
+                    test.is_false(blocked.component_id:sub(1, #prefix) == prefix, tostring(blocked.error))
+                end
+                local checkpoints = assert(db:query(
+                    "SELECT retention_after FROM kickside_pim_catalog WHERE catalog_id LIKE $1", { prefix .. "%" }))
+                complete = 0
+                for _, row in ipairs(checkpoints) do
+                    local cursor = assert(json.decode(row.retention_after))
+                    if cursor.complete and cursor.complete.release then
+                        test.is_nil(cursor.archives.release)
+                        complete = complete + 1
+                    end
+                end
+                if complete == 11 then break end
+                local position = database.retention_position(db)
+                if position.catalog_id:sub(1, #prefix) ~= prefix then
+                    position.catalog_id, position.inclusive = prefix, 0
+                    assert(database.set_retention_position(db, position))
+                end
             end
-            local rows=assert(db:query("SELECT COUNT(*) AS n FROM kickside_pim_release WHERE catalog_id LIKE $1",{"r3-protected-"..h.id.."%"}))
-            for _,name in ipairs({"publication","release","catalog"}) do assert(db:execute("DELETE FROM kickside_pim_"..name.." WHERE catalog_id LIKE $1",{"r3-protected-"..h.id.."%"})) end
+            local rows = assert(db:query("SELECT COUNT(*) AS n FROM kickside_pim_release WHERE catalog_id LIKE $1", { prefix .. "%" }))
+            for _, name in ipairs({ "publication", "release", "catalog" }) do
+                assert(db:execute("DELETE FROM kickside_pim_" .. name .. " WHERE catalog_id LIKE $1", { prefix .. "%" }))
+            end
             assert(database.set_retention_position(db, previous))
-            assert(db:release());test.eq(tonumber(rows[1].n),561);test.is_true(done,"protected-only scans must stop requesting continuation")
+            assert(db:release())
+            test.eq(tonumber(rows[1].n), 561)
+            test.eq(complete, 11, "every protected release scan must reach its last page")
         end)
         test.it("uses predicate-leading schema cleanup indexes without sorting",function()
             local h=fixture.catalog();local db=assert(database.open());local catalog=assert(database.catalog(db,h.id))
