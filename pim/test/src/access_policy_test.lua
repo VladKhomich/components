@@ -126,10 +126,16 @@ local function define()
             test.eq(scope.meta.value_kind, "security.scope")
             test.eq(scope.data.default, "kickside.security.groups:members")
             local bundle = assert(registry.get(SECURITY .. "module_access"))
-            test.eq(table.concat(bundle.meta.includes, ","), SECURITY .. "module_runtime," ..
-                SECURITY .. "job_declarations," .. SECURITY .. "member_endpoints")
-            local expected_targets = { module_access = true, module_runtime = true, job_declarations = true,
-                member_endpoints = true }
+            local expected_targets = { module_access = true }
+            for _, name in ipairs({ "module_runtime", "job_declarations", "member_endpoints", "component_runtime",
+                "integration_runtime", "block_runtime" }) do
+                expected_targets[name] = true
+            end
+            test.eq(#bundle.meta.includes, 6)
+            for _, id in ipairs(bundle.meta.includes) do
+                test.is_true(expected_targets[id:match("^kickside%.pim%.security:(.+)$")], id)
+                test.is_true(assert(registry.get(id)).meta.private, id)
+            end
             for _, target in ipairs(scope.data.targets) do
                 local name = target.entry:match("^kickside%.pim%.security:(.+)$")
                 test.is_true(expected_targets[name], target.entry)
@@ -143,6 +149,24 @@ local function define()
                 test.eq(requirement.meta.value_kind, kind, id)
                 test.is_nil(requirement.data.default, id)
             end
+        end)
+
+        test.it("authorizes the exact Component, integration, and Block dispatch targets", function()
+            local component = assert(security.policy(SECURITY .. "component_runtime"))
+            local integration = assert(security.policy(SECURITY .. "integration_runtime"))
+            local blocks = assert(security.policy(SECURITY .. "block_runtime"))
+            local actor = security.new_actor("transport-probe", {})
+            test.eq(component:evaluate(actor, "registry.get", "kickside.pim.binding:catalog"), "allow")
+            test.eq(component:evaluate(actor, "contract.open", "kickside.pim.binding:catalog"), "allow")
+            test.eq(component:evaluate(actor, "funcs.call", "kickside.pim.binding:delete_func"), "undefined")
+            for _, name in ipairs({ "products", "publications", "products_feed", "proposals" }) do
+                test.eq(integration:evaluate(actor, "contract.open", "kickside.pim.sink:" .. name), "allow")
+            end
+            test.eq(integration:evaluate(actor, "funcs.call", "kickside.pim.sink:write"), "undefined")
+            for _, name in ipairs({ "get_product", "query_products", "apply", "release", "wait_for_product" }) do
+                test.eq(blocks:evaluate(actor, "funcs.call", "kickside.pim.blocks:" .. name .. ".run"), "allow")
+            end
+            test.eq(blocks:evaluate(actor, "funcs.call", "kickside.pim.binding:apply"), "undefined")
         end)
 
         test.it("binds retention database access to the exact configured database", function()

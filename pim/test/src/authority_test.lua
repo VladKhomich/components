@@ -8,7 +8,6 @@ local catalog_repo = require("catalog_repo")
 local security = require("security")
 local registry = require("registry")
 local values = require("values")
-local contract = require("contract")
 local M = {}
 local callbacks = {
     "kickside.pim.persist:projection", "kickside.pim.binding:projection_committed",
@@ -33,6 +32,7 @@ local function define()
                     "release_model_batch", "import_batch" },
             }
             local session = scoped.member()
+            local probe = assert(security.policy("app:plugin_open_probe_authority"))
             for namespace, names in pairs(frames) do
                 for _, name in ipairs(names) do
                     local id = "kickside.pim." .. namespace .. ":" .. name
@@ -43,15 +43,19 @@ local function define()
                     test.is_true(groups["kickside.pim.security:plugins"] == true, id)
                     test.is_true(policies["kickside.pim.security:plugin_calls"] == true, id)
                     local scope = assert(security.named_scope("kickside.pim.security:plugins"))
-                        :with(assert(security.policy("kickside.pim.security:plugin_calls")))
-                    local plugin = assert(contract.get("kickside.pim:plugin"))
-                    local binding, err = plugin:with_actor(session.actor):with_scope(scope):open("app:shelf_plugin")
+                        :with(assert(security.policy("kickside.pim.security:plugin_calls"))):with(probe)
+                    local binding, err = funcs.new():with_actor(session.actor):with_scope(scope)
+                        :call("app:plugin_open_nogroup", { binding = "app:shelf_plugin" })
                     test.is_nil(err, id .. " " .. tostring(err))
-                    test.not_nil(binding, id)
+                    test.is_true(binding == true, id)
                 end
             end
             local plain = assert(registry.get("kickside.pim.binding:list_history")).data.security
             test.is_nil(plain.groups)
+            local binding, err = funcs.new():with_actor(session.actor):with_scope(session.scope:with(probe))
+                :call("app:plugin_open_nogroup", { binding = "app:shelf_plugin" })
+            test.is_nil(err, tostring(err))
+            test.is_true(binding == false)
         end)
 
         test.it("grants catalog metadata authority through an exact platform entry", function()

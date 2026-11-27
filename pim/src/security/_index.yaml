@@ -55,6 +55,9 @@ entries:
         - kickside.pim.security:module_runtime
         - kickside.pim.security:job_declarations
         - kickside.pim.security:member_endpoints
+        - kickside.pim.security:component_runtime
+        - kickside.pim.security:integration_runtime
+        - kickside.pim.security:block_runtime
     groups: []
     policy:
       resources:
@@ -168,6 +171,38 @@ entries:
       actions: [contract.get, contract.open, contract.call]
       effect: allow
 
+  - name: component_runtime
+    kind: security.policy
+    meta: { private: true }
+    groups: []
+    policy:
+      resources: [kickside.pim.binding:catalog]
+      actions: [registry.get, contract.open]
+      effect: allow
+
+  - name: integration_runtime
+    kind: security.policy
+    meta: { private: true }
+    groups: []
+    policy:
+      resources: [kickside.pim.sink:products, kickside.pim.sink:publications, kickside.pim.sink:products_feed, kickside.pim.sink:proposals, write, pull]
+      actions: [contract.open, contract.call]
+      effect: allow
+
+  - name: block_runtime
+    kind: security.policy
+    meta: { private: true }
+    groups: []
+    policy:
+      resources:
+        - kickside.pim.blocks:get_product.run
+        - kickside.pim.blocks:query_products.run
+        - kickside.pim.blocks:apply.run
+        - kickside.pim.blocks:release.run
+        - kickside.pim.blocks:wait_for_product.run
+      actions: [funcs.call]
+      effect: allow
+
   # kickside.pim.security:member_endpoints
   - name: member_endpoints
     kind: security.policy
@@ -222,6 +257,12 @@ entries:
       - entry: kickside.pim.security:job_declarations
         path: ".groups +="
       - entry: kickside.pim.security:member_endpoints
+        path: ".groups +="
+      - entry: kickside.pim.security:component_runtime
+        path: ".groups +="
+      - entry: kickside.pim.security:integration_runtime
+        path: ".groups +="
+      - entry: kickside.pim.security:block_runtime
         path: ".groups +="
 
   - name: catalog_registry
@@ -515,6 +556,14 @@ entries:
     policy:
       resources: [kickside.agents:tools, kickside.agents.registry:tools_registry, kickside.agents.registry:t_find, find]
       actions: [registry.get, registry.find, contract.get, contract.open, contract.call, contract.implementations, contract.security, funcs.call, funcs.security]
+      effect: allow
+
+  - name: uploads_content
+    kind: security.policy
+    meta: { private: true, service_only: true }
+    policy:
+      resources: [kickside.contract:content_provider, kickside.uploads:content_provider, kickside.uploads.binding:get_info_func, get_info]
+      actions: [contract.get, contract.open, contract.call, registry.get]
       effect: allow
 
   - name: subject_retirement

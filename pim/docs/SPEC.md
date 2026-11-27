@@ -1907,12 +1907,14 @@ withdraw, delete, restore; ADMIN — schema, plugin configuration, policy,
 sources, channels, restore mode, export, rebuild. Aspect write rules and source
 bindings narrow WRITE. Seams declare
 `access` (panels, settings tabs) and PIM resolves it server-side per catalog;
-the UI never infers capability. Security: `module_access` bundle (catalog
-endpoints, views, inbox type), `kickside.pim.security:module_runtime` for
-internal namespaces, exact endpoint ids, explicit `registry.get` grants for
-announced views shipped by the module that owns the views (`pim-ui`, plugin UI
-modules). Plugin seam grants: §3. Agents and automations act under their `kickside.execution`
-identity bound to a source.
+the UI never infers capability. The `module_access` bundle exposes the catalog
+service, traits, tools, Blocks, and integration bindings and ports for registry
+discovery. Its private policies authorize the catalog contract, authenticated
+endpoints, job declarations, and Component, integration and Block dispatch.
+`tool_access` authorizes tool and trait builder invocation. The modules that
+own announced views grant their own registry access. Plugin seam grants
+follow §3. Agents and automations act under their `kickside.execution` identity
+bound to a source.
 
 Core's thread routes retain their platform access rules: updating thread
 attributes and retention requires WRITE; deleting the catalog thread requires
