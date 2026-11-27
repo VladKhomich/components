@@ -255,13 +255,18 @@ local function define()
                 { method = "list_changes", request = {} }, { method = "list_history", request = {} },
                 { method = "explain", request = {} }, { method = "run_view", request = { view_id = view } },
             }
-            local covered = { list = true, get_schema = true, plugin_context = true, schema_options = true }
+            local covered = { list = true, get_schema = true, plugin_context = true, plugin_feed = true, schema_options = true }
             for _, session in ipairs({ outside, holder, inside, admin, outsider }) do
                 local value = { board_id = h.id, plugin = "app:work_plugin" }
                 local context, err = session.call("contract_request", { contract = "kickside.work:board", method = "plugin_context", value = value })
                 test.is_nil(context)
                 test.not_nil(err)
                 test.eq(err:kind(), session == outsider and errors.PERMISSION_DENIED or errors.NOT_FOUND)
+                local feed, ferr = session.call("contract_request", { contract = "kickside.work:board", method = "plugin_feed",
+                    value = { board_id = h.id, plugin = value.plugin, attachment_id = "attachment", projection_id = "projection", kind = "app:item_fold" } })
+                test.is_nil(feed)
+                test.eq(assert(ferr):kind(), errors.PERMISSION_DENIED)
+                if session ~= outsider then test.eq(ferr:details().code, "plugin_projection_binding") end
                 local options, oerr = session.call("contract_request", { contract = "kickside.work:board", method = "schema_options", value = { board_id = h.id } })
                 if session == admin then test.is_nil(oerr); test.not_nil(options.plugins)
                 else test.is_nil(options); test.eq(oerr:kind(), errors.PERMISSION_DENIED) end
