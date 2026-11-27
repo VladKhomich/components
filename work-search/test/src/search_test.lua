@@ -394,8 +394,8 @@ local function define()
                 SELECT $1,'stale-'||n,'STALE-'||n,1,'commonword many unrelated words in this document' FROM counter]], { active }))
             if sqlite then
                 assert(tx:execute([[INSERT INTO kickside_work_search_fts (rowid,content,scope_token)
-                    SELECT row_id,content,$1 FROM kickside_work_search_row WHERE generation_id=$2 AND item_id <> $3]],
-                    { index.lexical_scope_token(active), active, item }))
+                    SELECT row_id,content,$1 FROM kickside_work_search_row WHERE generation_id=$2 AND item_id LIKE 'stale-%']],
+                    { index.lexical_scope_token(active), active }))
                 local matches = assert(tx:query([[SELECT count(*) AS n FROM kickside_work_search_fts
                     WHERE kickside_work_search_fts MATCH $1]], {
                     'scope_token : "' .. index.lexical_scope_token(active) .. '" AND content : commonword',
