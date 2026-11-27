@@ -91,7 +91,7 @@ function M.selected(request: types.StageBindingRequest): (boolean?, error?)
     end
     local installed, install_err = automations.install_type_selected("kickside.sync:sync", {
         title = "Work stage launcher", enabled = true,
-        trigger = { v = 2, source = "kickside.work.ports:stage_entered", config = { thread_id = request.board_id }, backfill = "none" },
+        trigger = { v = 2, source = "kickside.work.events:stage_entered_port", config = { thread_id = request.board_id }, backfill = "none" },
         sink_port = "kickside.work.sink:stage_launch_port", sink_config = { board_id = request.board_id }, transform = { kind = "none" },
     }, { component_id = id, parent_id = request.board_id, request_id = "work/stage-launcher/v1", principal = principal })
     if install_err then return nil, install_err :: error end

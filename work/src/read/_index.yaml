@@ -50,7 +50,7 @@ entries:
     component: kickside.component:component
     component_types: kickside.component:types
     envelope: kickside.component:envelope
-    consts: kickside.work:consts
+    consts: kickside.work.domain:consts
     store: kickside.work.persist:store
     types: kickside.work.read:types
     principals: kickside.work.read:principals
@@ -100,7 +100,7 @@ entries:
     item_view: kickside.work.read:item_view
     access_rows: kickside.work.persist:access_rows
     access: kickside.work.read:access
-    consts: kickside.work:consts
+    consts: kickside.work.domain:consts
     fields: kickside.work.domain:fields
     conditions: kickside.work.persist:predicate_rows
     store: kickside.work.persist:store
@@ -125,7 +125,7 @@ entries:
     access: kickside.work.read:access
     access_rows: kickside.work.persist:access_rows
     budget: kickside.work.read:budget
-    consts: kickside.work:consts
+    consts: kickside.work.domain:consts
     domain: kickside.work:types
     fields: kickside.work.domain:fields
     interval_views: kickside.work.read:interval_views
@@ -155,7 +155,7 @@ entries:
     query: kickside.work.read:query
     values: kickside.work.domain:values
     access: kickside.work.read:access
-    consts: kickside.work:consts
+    consts: kickside.work.domain:consts
     store: kickside.work.persist:store
     domain: kickside.work:types
     types: kickside.work.read:types
@@ -290,7 +290,7 @@ entries:
     budget: kickside.work.read:budget
     values: kickside.work.domain:values
     component: kickside.component:component
-    consts: kickside.work:consts
+    consts: kickside.work.domain:consts
     locate: kickside.work.command:locate
     query: kickside.work.read:query
     predicates: kickside.work.domain:predicates
@@ -373,7 +373,7 @@ entries:
   imports:
     limits: kickside.work.settings:limits
     clock: kickside.work.domain:clock
-    consts: kickside.work:consts
+    consts: kickside.work.domain:consts
     types: kickside.work.read:types
 - name: planner
   kind: library.lua
@@ -411,7 +411,7 @@ entries:
   kind: library.lua
   source: file://stage_runs.lua
   imports:
-    consts: kickside.work:consts
+    consts: kickside.work.domain:consts
     access: kickside.work.read:access
     budget: kickside.work.read:budget
     item_view: kickside.work.read:item_view

@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- Each contract method declares the request shape checked before the method acts.
-local trim = require("trim_text").trim
+local trim = require("text").trim
 local contract = require("contract")
 local json = require("json")
 local registry = require("registry")

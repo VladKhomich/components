@@ -254,7 +254,7 @@ entries:
   - json
   - registry
   imports:
-    trim_text: kickside.work:text
+    text: kickside.work.domain:text
     shape: kickside.work.domain:shape
     types: kickside.work:types
 - name: list_links
@@ -427,7 +427,7 @@ entries:
     execution_identity: kickside.execution:execution_identity
     guard: kickside.work.command:guard
     threads: kickside.work.persist:threads
-    consts: kickside.work:consts
+    consts: kickside.work.domain:consts
     receipts: kickside.work.command:receipts
     domain: kickside.work:types
 - name: sync_position
@@ -442,7 +442,7 @@ entries:
     execution_identity: kickside.execution:execution_identity
     guard: kickside.work.command:guard
     threads: kickside.work.persist:threads
-    consts: kickside.work:consts
+    consts: kickside.work.domain:consts
     receipts: kickside.work.command:receipts
     domain: kickside.work:types
 - name: pack_views
@@ -461,7 +461,7 @@ entries:
     packs: kickside.work.command:packs
     component: kickside.component:component
     board_meta: kickside.work.persist:board_meta
-    consts: kickside.work:consts
+    consts: kickside.work.domain:consts
     types: kickside.work.domain:types
 - name: pack_plan
   kind: function.lua

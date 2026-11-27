@@ -18,7 +18,7 @@ entries:
     test: wippy.test:test
     fixture: app:fixture
     compiler: wippy.agent.compiler:compiler
-    consts: kickside.work:consts
+    consts: kickside.work.domain:consts
     values: kickside.work.domain:values
 - name: compile_work_agent
   kind: function.lua

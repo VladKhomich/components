@@ -535,4 +535,4 @@ entries:
   modules: [registry]
   imports:
     test: wippy.test:test
-    trim_text: kickside.work:text
+    trim_text: kickside.work.domain:text

@@ -2,7 +2,6 @@
 local board_client = require("board_client")
 local codec = require("codec")
 local commands = require("commands")
-local consts = require("consts")
 local funcs = require("funcs")
 local hash = require("hash")
 local query = require("query")
@@ -21,6 +20,7 @@ local PLUGIN = "kickside.work.planning:plugin"
 local CLOSE = "kickside.work.planning:prepare_close"
 local FIELD = "current_sprint"
 local ADOPTION = "kickside.work.planning:legacy_sprint_close_adoption"
+local MAX_CLOSE_MEMBERS = 199
 
 local function problem(kind: string, code: string, message: string): error
     return errors.new({ kind = kind, message = message, details = { code = code } })
@@ -54,7 +54,7 @@ end
 
 local function members(request: types.PreviewRequest): (reads.EditSelection?, error?)
     local membership: work.Where = { field = FIELD, op = "eq", value = { board = request.board_id, item = request.sprint_id } }
-    return query.select_for_edit({ board_id = request.board_id, limit = consts.LIMITS.ops - 1, order = { field = FIELD },
+    return query.select_for_edit({ board_id = request.board_id, limit = MAX_CLOSE_MEMBERS, order = { field = FIELD },
         where = { ["and"] = { membership, { field = "category", op = "in", value = { "triage", "backlog", "unstarted", "started" } } } } },
         membership, FIELD)
 end

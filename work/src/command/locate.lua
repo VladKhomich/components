@@ -14,6 +14,7 @@ local principals = require("principals")
 local reads = require("reads")
 local job_rows = require("job_rows")
 local sql = require("sql")
+local trim = require("text").trim
 local M = {}
 
 -- counts reads one aggregate statement for the caller's bounded board page.
@@ -95,11 +96,9 @@ function M.counts(out: { types.BoardSummary }): error?
     return nil
 end
 
--- trim returns the text of v without surrounding space; non-text is empty.
-local trim = require("trim_text").trim
-
 local function display(meta: domain.ComponentMeta): domain.BoardMeta
-    return { title = trim(meta.title) ~= "" and trim(meta.title) or "Board",
+    local title = trim(meta.title)
+    return { title = title ~= "" and title or "Board",
         description = type(meta.description) == "string" and meta.description or "",
         icon = type(meta.icon) == "string" and meta.icon or "",
         ui_app = type(meta.ui_app) == "string" and meta.ui_app or "" }

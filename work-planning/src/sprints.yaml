@@ -137,7 +137,6 @@ entries:
     board_client: kickside.work:client
     codec: kickside.work.read:cursor_codec
     commands: kickside.work.command:types
-    consts: kickside.work:consts
     query: kickside.work.read:query
     reads: kickside.work.read:types
     requests: kickside.work.service:requests

@@ -92,7 +92,7 @@ entries:
   - json
   imports:
     document: kickside.work.domain:document
-    consts: kickside.work:consts
+    consts: kickside.work.domain:consts
     values: kickside.work.domain:values
     types: kickside.work:types
 - name: document
@@ -111,7 +111,7 @@ entries:
   imports:
     transitions: kickside.work.domain:process_transitions
     state_compile: kickside.work.domain:process_state
-    consts: kickside.work:consts
+    consts: kickside.work.domain:consts
     fields: kickside.work.domain:fields
     values: kickside.work.domain:values
     types: kickside.work:types
@@ -135,7 +135,7 @@ entries:
     transition_rules: kickside.work.domain:transition_rules
     seams: kickside.work.domain:seams
     formula: kickside.work.domain:formula
-    consts: kickside.work:consts
+    consts: kickside.work.domain:consts
     process: kickside.work.domain:process
     predicates: kickside.work.domain:predicates
     values: kickside.work.domain:values
@@ -181,7 +181,7 @@ entries:
     types: kickside.work:types
     values: kickside.work.domain:values
     predicates: kickside.work.domain:predicates
-    consts: kickside.work:consts
+    consts: kickside.work.domain:consts
 - name: predicates
   kind: library.lua
   source: file://predicates.lua
@@ -205,7 +205,7 @@ entries:
   modules: [sql]
   imports:
     durations: kickside.work.domain:process_time
-    consts: kickside.work:consts
+    consts: kickside.work.domain:consts
     types: kickside.work:types
     core_policy: kickside.core:policy_config
     clock: kickside.work.domain:clock
@@ -235,7 +235,7 @@ entries:
   imports:
     declaration: kickside.work.domain:declaration
     values: kickside.work.domain:values
-    consts: kickside.work:consts
+    consts: kickside.work.domain:consts
     types: kickside.work:types
 - name: process_state
   kind: library.lua
@@ -243,7 +243,7 @@ entries:
   imports:
     flow_ref: kickside.workflows.execution:flow_ref
     approvals: kickside.work.domain:approvals
-    consts: kickside.work:consts
+    consts: kickside.work.domain:consts
     durations: kickside.work.domain:process_time
     types: kickside.work:types
 - name: process_time
@@ -252,7 +252,7 @@ entries:
   modules:
   - time
   imports:
-    consts: kickside.work:consts
+    consts: kickside.work.domain:consts
     document: kickside.work.domain:document
     types: kickside.work:types
 - name: formula
@@ -356,7 +356,7 @@ entries:
   kind: library.lua
   source: file://approvals.lua
   imports:
-    consts: kickside.work:consts
+    consts: kickside.work.domain:consts
     rules: kickside.work.domain:access_rules
     types: kickside.work:types
 - name: outcomes
@@ -375,3 +375,16 @@ entries:
   modules: [json]
   imports:
     types: kickside.work:types
+- name: consts
+  kind: library.lua
+  meta:
+    comment: Stable work identifiers, event types and limits.
+  source: file://consts.lua
+  imports:
+    operation_batch: kickside.work.domain:operation_batch
+- name: operation_batch
+  kind: library.lua
+  source: file://operation_batch.lua
+- name: text
+  kind: library.lua
+  source: file://text.lua

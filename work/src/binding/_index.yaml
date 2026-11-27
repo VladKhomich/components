@@ -68,7 +68,7 @@ entries:
       read: admin
       input: []
       output:
-      - type: kickside.work.command:command.recorded
+      - type: kickside.work.events:command.recorded
         system_only: true
       - type: kickside.work.events:schema.applied
         system_only: true
@@ -134,7 +134,7 @@ entries:
       input_mode: prefetch_events
       events:
         input:
-        - type: kickside.work.command:command.recorded
+        - type: kickside.work.events:command.recorded
         - type: kickside.work.events:schema.applied
         - type: kickside.work.events:item.created
         - type: kickside.work.events:item.changed

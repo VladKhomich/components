@@ -30,7 +30,7 @@ entries:
   imports:
     access: kickside.work.read:access
     clock: kickside.work.domain:clock
-    consts: kickside.work:consts
+    consts: kickside.work.domain:consts
     domain: kickside.work:types
     feeds: kickside.work.read:feeds
     item_view: kickside.work.read:item_view

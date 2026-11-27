@@ -27,7 +27,7 @@ entries:
     plugin_rows: kickside.work.persist:plugin_rows
     plugins: kickside.work.read:plugins
     jobs: kickside.core.jobs:jobs
-    consts: kickside.work:consts
+    consts: kickside.work.domain:consts
     types: kickside.work:types
     component: kickside.component:component
     values: kickside.work.domain:values
@@ -57,7 +57,7 @@ entries:
     plugin_rows: kickside.work.persist:plugin_rows
     plugins: kickside.work.read:plugins
     jobs: kickside.core.jobs:jobs
-    consts: kickside.work:consts
+    consts: kickside.work.domain:consts
     types: kickside.work:types
     component: kickside.component:component
     values: kickside.work.domain:values

@@ -4,7 +4,6 @@ local storage = require("storage")
 local registry = require("registry")
 local sql = require("sql")
 local time = require("time")
-local consts = require("consts")
 local schema = require("schema")
 local tables = require("tables")
 local types = require("types")
@@ -18,7 +17,7 @@ local function unconfigured(): error
 end
 
 function M.db_id(): (string?, error?)
-    local entry, err = registry.get(consts.DB_CONFIG)
+    local entry, err = registry.get("kickside.work.persist:config")
     if err then return nil, err end
     if not entry then return nil, unconfigured() end
     local db_id = (entry.meta or {}).db_id

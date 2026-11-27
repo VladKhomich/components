@@ -4,7 +4,8 @@ import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
-const vocabulary = JSON.parse(await readFile(resolve(root, 'src/contracts/vocabulary.json'), 'utf8'))
+const vocabularyPath = 'contract-sources/vocabulary.json'
+const vocabulary = JSON.parse(await readFile(resolve(root, vocabularyPath), 'utf8'))
 const check = process.argv.includes('--check')
 
 function expand(value) {
@@ -67,6 +68,17 @@ async function output(path, value) {
   await writeFile(filename, value)
 }
 
+async function updateBlock(path, label, render) {
+  const source = await readFile(resolve(root, path), 'utf8')
+  const begin = `# BEGIN generated ${label}\n`
+  const end = `# END generated ${label}\n`
+  const start = source.indexOf(begin)
+  const from = start + begin.length
+  const to = source.indexOf(end, from)
+  if (start < 0 || to < 0) throw new Error(`Missing generated ${label} block: ${path}`)
+  await output(path, source.slice(0, from) + render(source.slice(from, to)) + source.slice(to))
+}
+
 function adapterSchema(source) {
   const { optional_board_id, tool_output, ...reference } = source
   const schema = expand(reference)
@@ -97,13 +109,21 @@ for (const [path, template] of Object.entries(vocabulary.contracts)) {
     const parsed = JSON.parse(raw.replaceAll("''", "'"))
     return "'" + JSON.stringify(expand(parsed)).replaceAll("'", "''") + "'"
   })
-  await output(path, text)
+  if (path === 'src/_index.yaml') {
+    await updateBlock(path, 'contracts', () => text)
+  } else {
+    await output(path, text)
+  }
 }
 for (const [path, replacements] of Object.entries(vocabulary.adapters)) {
-  await output(path, schemas(await readFile(resolve(root, path), 'utf8'), replacements))
+  if (path === 'src/traits/_index.yaml') {
+    await updateBlock(path, 'tools', text => schemas(text, replacements))
+  } else {
+    await output(path, schemas(await readFile(resolve(root, path), 'utf8'), replacements))
+  }
 }
 
-await output('src/operation_batch.lua', `-- Generated from src/contracts/vocabulary.json.
+await output('src/domain/operation_batch.lua', `-- Generated from ${vocabularyPath}.
 return {
     operations = { ${operations.map(op => JSON.stringify(op)).join(', ')} },
     max_ops = ${maxOps},

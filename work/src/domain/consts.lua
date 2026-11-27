@@ -4,7 +4,6 @@
 local operation_batch = require("operation_batch")
 local M = {}
 
-M.DB_CONFIG = "kickside.work.persist:config"
 M.PROJECTION_KIND = "kickside.work:board_model"
 M.BOARD_IMPL = "kickside.work.binding:board"
 M.BOARD_CONTRACT = "kickside.work:board"
@@ -36,7 +35,7 @@ M.EVENTS = {
     MOVE_PREPARED = NS .. "item.move_prepared",
     ITEM_MOVED_IN = NS .. "item.moved_in",
     ITEM_MOVED_OUT = NS .. "item.moved_out",
-    COMMAND_RECORDED = "kickside.work.command:command.recorded",
+    COMMAND_RECORDED = "kickside.work.events:command.recorded",
     PLUGIN_REBUILD = NS .. "plugin.rebuild",
     PLUGIN_CONFIGURED = NS .. "plugin.configured",
     SCHEMA_APPLIED = NS .. "schema.applied",

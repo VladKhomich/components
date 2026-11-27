@@ -47,7 +47,7 @@ entries:
     plugin_rows: app:round8_plugin_rows
     plugins: app:round8_plugins
     jobs: kickside.core.jobs:jobs
-    consts: kickside.work:consts
+    consts: kickside.work.domain:consts
     types: kickside.work:types
     component: app:round8_component
     values: kickside.work.domain:values

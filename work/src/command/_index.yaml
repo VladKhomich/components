@@ -27,7 +27,7 @@ entries:
     report: kickside.work.command:process_report
     timer: kickside.work.command:process_timer
     flow: kickside.work.command:flow
-    consts: kickside.work:consts
+    consts: kickside.work.domain:consts
     store: kickside.work.persist:store
     types: kickside.work.command:types
     fields: kickside.work.domain:fields
@@ -46,7 +46,7 @@ entries:
     durations: kickside.work.domain:process_time
     declaration: kickside.work.domain:declaration
     identity: kickside.execution:execution_identity
-    consts: kickside.work:consts
+    consts: kickside.work.domain:consts
     document: kickside.work.domain:document
     fields: kickside.work.domain:fields
     process: kickside.work.domain:process
@@ -75,7 +75,7 @@ entries:
     expiry: kickside.work.persist:operation_expiry
     guard: kickside.work.command:guard
     policy: kickside.work.domain:policy
-    consts: kickside.work:consts
+    consts: kickside.work.domain:consts
     values: kickside.work.domain:values
     domain: kickside.work:types
     types: kickside.work.command:types
@@ -94,7 +94,7 @@ entries:
     limits: kickside.work.settings:limits
     layout: kickside.work.domain:layout
     jobs: kickside.core.jobs:jobs
-    consts: kickside.work:consts
+    consts: kickside.work.domain:consts
     clock: kickside.work.domain:clock
     store: kickside.work.persist:store
     threads: kickside.work.persist:threads
@@ -124,7 +124,7 @@ entries:
   imports:
     changes: kickside.work.domain:changes
     clock: kickside.work.domain:clock
-    consts: kickside.work:consts
+    consts: kickside.work.domain:consts
     document: kickside.work.domain:document
     guard: kickside.work.command:guard
     layout: kickside.work.domain:layout
@@ -142,7 +142,7 @@ entries:
     limits: kickside.work.settings:limits
     principals: kickside.work.read:principals
     rules: kickside.work.domain:access_rules
-    consts: kickside.work:consts
+    consts: kickside.work.domain:consts
     clock: kickside.work.domain:clock
     store: kickside.work.persist:store
     threads: kickside.work.persist:threads
@@ -161,7 +161,7 @@ entries:
     comment: The boards a caller can read and the rule that picks one.
   source: file://locate.lua
   imports:
-    trim_text: kickside.work:text
+    text: kickside.work.domain:text
     job_rows: kickside.work.persist:job_rows
     reads: kickside.work.read:types
     store: kickside.work.persist:store
@@ -170,7 +170,7 @@ entries:
     principals: kickside.work.read:principals
     access: kickside.work.read:access
     component: kickside.component:component
-    consts: kickside.work:consts
+    consts: kickside.work.domain:consts
     domain: kickside.work:types
     types: kickside.work.command:types
 - name: ui_app
@@ -191,7 +191,7 @@ entries:
     envelope: kickside.component:envelope
     component_types: kickside.component:types
     component: kickside.component:component
-    consts: kickside.work:consts
+    consts: kickside.work.domain:consts
     schema_commands: kickside.work.command:schema_commands
     locate: kickside.work.command:locate
     types: kickside.work.command:types
@@ -243,7 +243,7 @@ entries:
     append: kickside.work.persist:append
     receipts: kickside.work.command:receipts
     guard: kickside.work.command:guard
-    consts: kickside.work:consts
+    consts: kickside.work.domain:consts
     domain: kickside.work:types
     types: kickside.work.command:types
     access: kickside.work.read:access
@@ -257,7 +257,7 @@ entries:
     rules: kickside.work.domain:access_rules
     flow: kickside.work.command:flow
     component: kickside.component:component
-    consts: kickside.work:consts
+    consts: kickside.work.domain:consts
     domain: kickside.work:types
     store: kickside.work.persist:store
     types: kickside.work.command:types
@@ -273,7 +273,7 @@ entries:
     seams: kickside.work.domain:seams
     rules: kickside.work.domain:access_rules
     flow: kickside.work.command:flow
-    consts: kickside.work:consts
+    consts: kickside.work.domain:consts
     domain: kickside.work:types
     store: kickside.work.persist:store
     types: kickside.work.command:types
@@ -289,7 +289,7 @@ entries:
     rules: kickside.work.domain:access_rules
     references: kickside.work.command:references
     component: kickside.component:component
-    consts: kickside.work:consts
+    consts: kickside.work.domain:consts
     domain: kickside.work:types
     store: kickside.work.persist:store
     types: kickside.work.command:types
@@ -301,26 +301,11 @@ entries:
   modules:
   - uuid
   imports:
-    consts: kickside.work:consts
+    consts: kickside.work.domain:consts
     domain: kickside.work:types
     store: kickside.work.persist:store
     types: kickside.work.command:types
     prepare_context: kickside.work.command:prepare_context
-- name: command.recorded
-  kind: registry.entry
-  meta:
-    type: kickside.core.threads.event
-    comment: A command records its identity and receipt.
-  schema:
-    type: object
-    required:
-    - command_key
-    - receipt
-    properties:
-      command_key:
-        type: string
-      receipt:
-        type: object
 - name: process_context
   kind: library.lua
   source: file://process_context.lua
@@ -339,7 +324,7 @@ entries:
   modules:
   - funcs
   imports:
-    consts: kickside.work:consts
+    consts: kickside.work.domain:consts
     process: kickside.work.domain:process
     approvals: kickside.work.domain:approvals
     prepare_context: kickside.work.command:prepare_context
@@ -354,7 +339,7 @@ entries:
     process: kickside.work.domain:process
     flow: kickside.work.command:flow
     read_rows: kickside.work.persist:read_rows
-    consts: kickside.work:consts
+    consts: kickside.work.domain:consts
     values: kickside.work.domain:values
     prepare_context: kickside.work.command:prepare_context
     process_context: kickside.work.command:process_context
@@ -366,7 +351,7 @@ entries:
   imports:
     flow: kickside.work.command:flow
     report: kickside.work.command:process_report
-    consts: kickside.work:consts
+    consts: kickside.work.domain:consts
     prepare_context: kickside.work.command:prepare_context
     process_context: kickside.work.command:process_context
     types: kickside.work.command:types
@@ -406,7 +391,7 @@ entries:
     receipts: kickside.work.command:receipts
     guard: kickside.work.command:guard
     clock: kickside.work.domain:clock
-    consts: kickside.work:consts
+    consts: kickside.work.domain:consts
 - name: move_plan
   kind: library.lua
   source: file://move_plan.lua
@@ -427,7 +412,7 @@ entries:
     snapshot: kickside.work.command:prepare_snapshot
     receipts: kickside.work.command:receipts
     clock: kickside.work.domain:clock
-    consts: kickside.work:consts
+    consts: kickside.work.domain:consts
   modules:
   - sql
   - uuid
@@ -445,7 +430,7 @@ entries:
     receipts: kickside.work.command:receipts
     store: kickside.work.persist:store
     types: kickside.work.command:types
-    consts: kickside.work:consts
+    consts: kickside.work.domain:consts
     guard: kickside.work.command:guard
   modules:
   - uuid
@@ -460,7 +445,7 @@ entries:
     threads: kickside.work.persist:threads
     append: kickside.work.persist:append
     clock: kickside.work.domain:clock
-    consts: kickside.work:consts
+    consts: kickside.work.domain:consts
     domain: kickside.work:types
     types: kickside.work.command:types
     store: kickside.work.persist:store
