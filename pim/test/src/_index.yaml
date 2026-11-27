@@ -6,6 +6,17 @@ namespace: app
 # projections and jobs, on SQLite by default and PostgreSQL with --profile postgres.
 
 entries:
+  - name: example_shelf_test
+    kind: function.lua
+    source: file://example_shelf_test.lua
+    method: run
+    meta: { type: test, suite: kickside_pim }
+    modules: [registry, sql, time]
+    imports:
+      test: wippy.test:test
+      fixture: app:fixture
+      agent_cases: app:agent_plugin_cases
+
   - name: clock_precision_test
     kind: function.lua
     meta: { type: test, suite: kickside_pim }

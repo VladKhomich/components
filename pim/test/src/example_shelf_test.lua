@@ -1,0 +1,124 @@
+-- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local test = require("test")
+local fixture = require("fixture")
+local agent_cases = require("agent_cases")
+local registry = require("registry")
+local sql = require("sql")
+local time = require("time")
+
+local PLUGIN = "example.shelf:plugin"
+local SCOPE = "example.shelf:stocked"
+local TOOL = "example.shelf.traits:stocked_products"
+local KIND = "example.shelf:stock"
+type Map = { [string]: unknown }
+
+local function call(h: fixture.Handle, method: string, request: Map?): Map
+    local result, err = h.call(method, request or {})
+    assert(result, tostring(err))
+    return result :: Map
+end
+
+local function shelf(h: fixture.Handle, method: string): Map
+    for _, plugin in ipairs(call(h, method).plugins) do
+        if plugin.plugin == PLUGIN then return plugin end
+    end
+    error(PLUGIN .. " is absent from " .. method)
+end
+
+local function await(check: () -> boolean, message: string)
+    for _ = 1, 250 do
+        if check() then return end
+        time.sleep("20ms")
+    end
+    error(message)
+end
+
+local function rows(catalog_id: string): (integer, integer)
+    local db = assert(sql.get("app:db"))
+    local result, err = db:query([[SELECT
+        (SELECT COUNT(*) FROM example_shelf_attachments WHERE catalog_id=$1) AS attachments,
+        (SELECT COUNT(*) FROM example_shelf_stock WHERE catalog_id=$1) AS stock]], { catalog_id })
+    assert(db:release())
+    local row = assert(result, tostring(err))[1]
+    return assert(math.tointeger(row.attachments)), assert(math.tointeger(row.stock))
+end
+
+local function cases()
+    test.describe("Documented shelf plugin", function()
+        test.it("installs, activates, projects and detaches the documented shelf plugin", function()
+            local h = fixture.catalog({ bare = true })
+            local installed = shelf(h, "schema_options")
+            test.is_true(installed.installed)
+            test.is_false(installed.active)
+
+            call(h, "apply_schema", { declaration = {
+                plugins = { { use = PLUGIN } },
+                aspects = { { namespace = "base", attributes = { { code = "label", type = "kickside.pim.types:text" } } } },
+                families = { { code = "item", aspects = { "base", "shelf" },
+                    requirements = { { id = "web", require = { "base.label" } } },
+                    checks = { { check = "example.shelf:bin_check", reads = { "shelf.bin" } } } } },
+                scopes = { SCOPE },
+            } })
+            local placement = shelf(h, "get_schema").placements[1]
+            test.eq(placement.slot, "panel")
+            test.eq(placement.target, "product")
+            test.eq(placement.tag, "example-shelf-panel")
+            test.eq(assert(registry.get("example.shelf:panel")).meta.tag_name, placement.tag)
+
+            local applied = call(h, "apply", { items = {
+                { product = { sku = "SHELVED" }, create = { family = "item" }, set = {
+                    { attr = "base.label", value = "Shelved" },
+                    { attr = "shelf.bin", value = " a-12 " },
+                    { attr = "shelf.location", value = { ref = { "shelf.location", "main" } } },
+                } },
+                { product = { sku = "UNPLACED" }, create = { family = "item" }, set = {
+                    { attr = "base.label", value = "Unplaced" },
+                } },
+                { product = { sku = "UNKNOWN" }, create = { family = "item" }, set = {
+                    { attr = "shelf.location", value = { ref = { "shelf.location", "missing" } } },
+                } },
+            } })
+            test.eq(applied.outcomes[1].outcome, "created")
+            test.eq(applied.outcomes[2].outcome, "created")
+            test.eq(applied.outcomes[3].outcome, "invalid")
+            local shelved = call(h, "get", { product = { sku = "SHELVED" } })
+            test.eq(shelved.values["shelf.bin"].value, "A-12")
+            test.eq(shelved.values["shelf.location"].value.ref[2], "main")
+            local unplaced = call(h, "get", { product = { sku = "UNPLACED" } })
+            test.eq(unplaced.readiness.web[1].code, "shelf_bin_missing")
+            test.eq(unplaced.readiness.web[1].check, "example.shelf:bin_check")
+
+            await(function()
+                local lifecycle = shelf(h, "get_schema").lifecycle
+                assert(lifecycle.state ~= "failed", tostring(lifecycle.error and lifecycle.error.message))
+                return lifecycle.state == "ready"
+            end, "shelf projection was not registered")
+            local projection = call(h, "settle", { kind = KIND, projection_key = "kickside.pim.plugin:" .. PLUGIN })
+            test.is_true(projection.done)
+            test.eq(#call(h, "query").items, 2)
+            local stock = call(h, "query", { scopes = { { id = SCOPE, where = { bin = { eq = "A-12" } } } } })
+            test.eq(#stock.items, 1)
+            test.eq(stock.items[1].sku, "SHELVED")
+            local attachments, stock_rows = rows(h.id)
+            test.eq(attachments, 1)
+            test.eq(stock_rows, 1)
+
+            agent_cases.check(h, fixture.catalog({ bare = true }), PLUGIN, { TOOL }, {})
+            local tool = assert(h.executor:call(TOOL, { catalog_id = h.id, bin = "A-12" }))
+            test.eq(#tool.items, 1)
+            test.eq(tool.items[1].sku, "SHELVED")
+
+            call(h, "apply_schema", { declaration = {
+                families = { { code = "item", aspects = { "base" }, requirements = { { id = "web", require = { "base.label" } } } } },
+                remove = { plugins = { PLUGIN }, scopes = { SCOPE } },
+            } })
+            test.is_false(shelf(h, "get_schema").active)
+            await(function()
+                local attached, projected = rows(h.id)
+                return attached == 0 and projected == 0
+            end, "detached must delete stock and deletable must delete the attachment row")
+        end)
+    end)
+end
+
+return { run = function(options) return test.run_cases(cases)(options) end }
