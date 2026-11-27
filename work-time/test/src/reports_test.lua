@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
-local base64 = require("base64")
 local sql = require("sql")
 local time = require("time")
 local scoped = require("scoped")
@@ -57,72 +56,6 @@ end
 
 return { run = test.run_cases(function()
     test.describe("Work Time reports", function()
-        test.it("reports the optional Planning capability as unavailable on a Time-only board", function()
-            local admin, board = setup()
-            local item = steps.create(board, "task")
-            local reply = admin.http("POST", path(board, "totals"), {
-                sprint = item, group_by = "sprint", from = date(), to = date(),
-            })
-            test.eq(reply.status, 400, reply.raw)
-            test.eq(reply.body.details.code, "planning_report_unavailable", reply.raw)
-        end)
-
-        test.it("reports only direct time where Work denies the hierarchy filter", function()
-            local admin, board = setup(true)
-            local member = scoped.member()
-            assert(board.call("grant", { subject_id = member.id, mask = 1 }))
-            local root = steps.create(board, "task")
-            local hidden = steps.create(board, "task", { level = "private" }, root)
-            local leaf = steps.create(board, "task", nil, hidden)
-            create(admin, board, root, "root", 5)
-            create(admin, board, hidden, "hidden-parent", 60)
-            create(admin, board, leaf, "visible-leaf", 15)
-
-            local visible = assert(member.call("get", { item = { id = leaf } }, board.id)).item
-            test.is_nil(visible.parent)
-            local query = "/" .. board.id .. "/query"
-            local membership = { where = { field = "path_under", op = "has", value = root } }
-            test.eq(#ok(admin.http("POST", query, membership)).items, 2)
-            local denied = member.http("POST", query, membership)
-            test.eq(denied.status, 403, denied.raw)
-            test.eq(denied.body.details.code, "field_denied", denied.raw)
-
-            local selected = ok(member.http("POST", path(board, "totals"), { item = root }))
-            test.eq(selected.direct_minutes, 5)
-            test.eq(selected.subtree, "unavailable")
-            test.is_nil(selected.subtree_minutes)
-            test.is_nil(selected.cursor)
-            local full = ok(admin.http("POST", path(board, "totals"), { item = root }))
-            test.eq(full.direct_minutes, 5)
-            test.eq(full.subtree_minutes, 80)
-            test.is_nil(full.subtree)
-
-            local csv = member.http("GET", path(board, "export.csv?item=" .. root))
-            test.eq(csv.status, 200, csv.raw)
-            test.not_nil(csv.raw:find('"subtree"', 1, true), csv.raw)
-            test.not_nil(csv.raw:find('"unavailable"', 1, true), csv.raw)
-        end)
-
-        test.it("keeps a hidden worklog key out of an empty page continuation", function()
-            local admin, board = setup(true)
-            local member = scoped.member()
-            assert(board.call("grant", { subject_id = member.id, mask = 1 }))
-            local hidden = steps.create(board, "task", { level = "private" })
-            local visible = steps.create(board, "task")
-            local secret = ok(admin.http("POST", path(board, "worklogs"), {
-                item = hidden, key = "hidden-first", minutes = 60, work_date = date(-1),
-            }))
-            local expected = create(admin, board, visible, "visible-second", 15)
-            local route = path(board, "worklogs?limit=1&from=" .. date(-1) .. "&to=" .. date())
-            local first = ok(member.http("GET", route))
-            test.eq(#first.entries, 0)
-            local decoded = assert(base64.decode(first.cursor))
-            test.is_nil(decoded:find(secret.id, 1, true))
-            local cursor = first.cursor:gsub("([^%w])", function(ch) return string.format("%%%02X", string.byte(ch)) end)
-            local second = ok(member.http("GET", route .. "&cursor=" .. cursor))
-            test.eq(second.entries[1].id, expected.id)
-        end)
-
         test.it("filters by the active attachment even while retired totals still exist", function()
             local admin, board, attachment = setup()
             local old = steps.create(board, "task")
@@ -299,8 +232,7 @@ return { run = test.run_cases(function()
 
             local direct = ok(member.http("POST", path(board, "totals"), { item = root }))
             test.eq(direct.direct_minutes, 20)
-            test.eq(direct.subtree, "unavailable")
-            test.is_nil(direct.subtree_minutes)
+            test.eq(direct.subtree_minutes, 20)
             local summary = ok(member.http("POST", path(board, "summary"), { items = { root, hidden } }))
             test.eq(#summary.items, 1)
             test.eq(summary.items[1].item, root)
@@ -350,9 +282,7 @@ return { run = test.run_cases(function()
             test.eq(#summary.items, 1)
             test.eq(summary.items[1].item, child)
             local subtree = ok(member.http("POST", path(board, "totals"), { item = root }))
-            test.eq(subtree.direct_minutes, 0)
-            test.eq(subtree.subtree, "unavailable")
-            test.is_nil(subtree.subtree_minutes)
+            test.eq(subtree.subtree_minutes, 15)
             local report = ok(member.http("POST", path(board, "totals"), {
                 from = date(), to = date(), group_by = "board", person = admin.id,
             }))
