@@ -85,7 +85,7 @@ local reader: types.Reader = { board_id = "gold-board", actor = "u1", allows = f
     awaiting = awaiting, search = { ids_scope, text_scope }, plugins = { { use = "app:model_plugin" } },
     search_ids = { scopes = { [ids_scope] = {
         MOSS = { ids = { "r1", "r2" } }, empty = { ids = {} }, partial = { ids = { "r1" }, incomplete = true },
-    } } } }
+    } } :: { [string]: { [string]: types.SearchMatch } } } }
 local relations: { [string]: types.Relation } = {
     depends = { id = "depends", outward = "depends on", inward = "dependency of", cardinality = "many", symmetric = false },
     relates = { id = "relates", outward = "relates to", inward = "relates to", cardinality = "many", symmetric = true },
