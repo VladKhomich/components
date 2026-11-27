@@ -63,7 +63,7 @@ end
 function M.checkpoint_runs(tx: storage.Executor, board_id: string, rows: { storage.StageCheckpoint }, per: integer): (boolean, error?)
     local size = math.min(per, 100)
     for first = 1, #rows, size do
-        local params: storage_types.SqlParams = {}
+        local params: storage.SqlParams = {}
         local tuples: { string } = {}
         for i = first, math.min(first + size - 1, #rows) do
             local row, n = rows[i], #params

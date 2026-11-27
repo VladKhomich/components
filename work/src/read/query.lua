@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local item_repo = require("item_repo")
+local item_index = require("item_index")
 local storage_types = require("storage_types")
 local limits = require("limits")
 local peers = require("peers")

@@ -231,6 +231,7 @@ entries:
   - security
   imports:
     query_sql: kickside.work.persist:query_sql
+    item_index: kickside.work.persist:item_index
     item_repo: kickside.work.persist:item_repo
     limits: kickside.work.settings:limits
     storage_types: kickside.work.persist:types
