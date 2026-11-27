@@ -25,8 +25,8 @@ function M.delete(input: unknown): (unknown, error?)
     if ferr then return nil, ferr :: error end
     local child = found and found[1]
     if child then
-        local owned, oerr = automation_db.with_db(function(db: sql.DB): (unknown, error?)
-            return command.read_op(db, id, "work/stage-launcher/v1")
+        local owned, oerr = automation_db.with_db(function(db)
+            return command.read_op(db :: sql.DB, id, "work/stage-launcher/v1")
         end)
         if oerr then return nil, oerr :: error end
         local context = child.private_context or {}

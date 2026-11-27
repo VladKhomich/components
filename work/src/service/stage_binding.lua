@@ -80,8 +80,8 @@ function M.selected(request: types.StageBindingRequest): (boolean?, error?)
     local existing, eerr = component.list_system({ component_ids = { id }, limit = 1 })
     if eerr then return nil, eerr :: error end
     if existing and existing[1] then
-        local owned, oerr = automation_db.with_db(function(db: sql.DB): (unknown, error?)
-            return command.read_op(db, id, "work/stage-launcher/v1")
+        local owned, oerr = automation_db.with_db(function(db)
+            return command.read_op(db :: sql.DB, id, "work/stage-launcher/v1")
         end)
         if oerr then return nil, oerr :: error end
         if not owned or existing[1].impl_id ~= "kickside.sync:sync" then
