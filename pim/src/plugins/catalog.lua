@@ -2,6 +2,7 @@
 local contract = require("contract")
 local registry = require("registry")
 local store = require("store")
+local json = require("json")
 local logger = require("logger"):named("kickside.pim.plugins.catalog")
 local failure = require("failure")
 local plugin_schema = require("plugin_schema")
@@ -68,8 +69,12 @@ function M.load(id: string): (types.Described?, error?)
     local known, lookup_err = cache:get(id)
     cache:release()
     if lookup_err and lookup_err:kind() ~= errors.NOT_FOUND then return nil, failure.coded(lookup_err, "plugin_cache_unavailable") end
-    local entry = known :: { revision: integer, description: types.Described }?
-    if entry and entry.revision == revision then return entry.description, nil end
+    local entry = known :: { revision: integer, description: string }?
+    if entry and entry.revision == revision then
+        local decoded, decode_err = json.decode(entry.description)
+        if decode_err then return nil, failure.coded(decode_err, "plugin_cache_invalid") end
+        return decoded :: types.Described, nil
+    end
     local raw, derr = binding:describe(table.create(0, 1))
     if derr then return nil, failure.coded(derr, "plugin_describe_invalid") end
     local described, serr = plugin_shape.describe(id, raw)
@@ -81,7 +86,13 @@ function M.load(id: string): (types.Described?, error?)
     if terr then return nil, terr end
     local cache, cache_err = store.get(CACHE)
     if cache_err then return nil, failure.coded(cache_err, "plugin_cache_unavailable") end
-    local _, save_err = cache:set(id, { revision = revision, description = described }, 3600)
+    -- JSON retains the empty arrays in a description across store reads.
+    local encoded, encode_err = json.encode(described)
+    local save_err = encode_err
+    if encoded then
+        local _, err = cache:set(id, { revision = revision, description = encoded }, 3600)
+        save_err = err
+    end
     cache:release()
     if save_err then
         logger:warn("plugin description cache write failed", { plugin = id, error = tostring(save_err) })

@@ -288,6 +288,7 @@ local function define()
                 { code = "name", type = "kickside.pim.types:text" },
             } } } } }))
             assert(h.call("apply", { items = { { product = { sku = "EMPTY" }, create = {} } } }))
+            assert(h.call("get_schema", {}))
             for _, case in ipairs({
                 { name = "get_schema", request = {} },
                 { name = "schema_options", request = {} },
