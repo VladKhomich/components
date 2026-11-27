@@ -56,6 +56,16 @@ end
 
 return { run = test.run_cases(function()
     test.describe("Work Time reports", function()
+        test.it("reports the optional Planning capability as unavailable on a Time-only board", function()
+            local admin, board = setup()
+            local item = steps.create(board, "task")
+            local reply = admin.http("POST", path(board, "totals"), {
+                sprint = item, group_by = "sprint", from = date(), to = date(),
+            })
+            test.eq(reply.status, 400, reply.raw)
+            test.eq(reply.body.details.code, "planning_report_unavailable", reply.raw)
+        end)
+
         test.it("filters by the active attachment even while retired totals still exist", function()
             local admin, board, attachment = setup()
             local old = steps.create(board, "task")
