@@ -14,6 +14,7 @@ local summary_component = require("summary_component")
 local summary_locate = require("summary_locate")
 local client_probe = require("client_probe")
 local contract_fixture = require("contract_fixture")
+local catalog_client = require("catalog_client")
 
 type Map = { [string]: unknown }
 
@@ -24,6 +25,12 @@ local METHODS = { "create", "list", "update", "get_schema", "plan_schema", "appl
 
 local function define()
     test.describe("request parsing", function()
+        test.it("exports a single catalog handle opener", function()
+            local names = {}
+            for name in pairs(catalog_client) do names[#names + 1] = name end
+            table.sort(names)
+            test.eq(table.concat(names, ","), "open")
+        end)
         test.it("answers every method in the shape its contract declares", function()
             local h = fixture.catalog()
             fixture.boot(h)

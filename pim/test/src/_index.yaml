@@ -1410,6 +1410,7 @@ entries:
     modules: [registry, time, sql, json]
     imports:
       client_probe: app:client_error_probe
+      catalog_client: kickside.pim:client
       contract_fixture: app:contract_failure_fixture
       consts: kickside.pim.domain:consts
       types: kickside.pim:types
