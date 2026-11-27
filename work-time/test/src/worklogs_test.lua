@@ -118,7 +118,7 @@ local function define()
             test.eq(run(admin, "create", input).id, created.id)
             run(admin, "edit", { board_id = board.id, id = created.id, expected_version = 1, minutes = 25 })
             run(admin, "delete", { board_id = board.id, id = created.id, expected_version = 2 })
-            local events = query([[SELECT type, subject, body FROM kickside_event WHERE thread_id = $1
+            local events = query([[SELECT type, subject, subject_version, body FROM kickside_event WHERE thread_id = $1
                 AND type IN ('kickside.work.time.events:worklog.created', 'kickside.work.time.events:worklog.edited',
                     'kickside.work.time.events:worklog.deleted') ORDER BY seq]], { attachment })
             test.eq(#events, 3)
@@ -126,6 +126,7 @@ local function define()
                 local event = events[i]
                 test.eq(event.type, "kickside.work.time.events:worklog." .. kind)
                 test.eq(event.subject, "item/" .. item)
+                test.eq(tonumber(event.subject_version), i)
                 test.eq(assert(json.decode(event.body)).entry_id, created.id)
             end
             test.eq(#daily(attachment), 0)
@@ -154,7 +155,7 @@ local function define()
                 local fields = 0
                 for _ in pairs(payload) do fields = fields + 1 end
                 test.eq(fields, 2)
-                test.not_nil(event.external_id)
+                test.not_nil((event.external_id :: string):match("^%x+$"))
             end
 
             local edited = run(admin, "edit", { board_id = board.id, id = log.id, expected_version = 1, work_date = today(-1) })

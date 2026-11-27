@@ -162,6 +162,7 @@ local function define()
                 local body = assert(json.decode(event.body)) :: Map
                 test.eq(body.board_id, board.id)
                 test.eq(body.change_kind, "estimate")
+                test.not_nil((event.external_id :: string):match("^%x+$"))
                 test.is_nil(body.item_id)
             end
         end)
