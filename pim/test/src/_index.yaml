@@ -2697,7 +2697,7 @@ entries:
   - name: conflict_writer_probe
     kind: library.lua
     source: file://conflict_writer_probe.lua
-    modules: [security]
+    modules: [security, logger]
     imports:
       clock: kickside.pim.persist:clock
       component: kickside.component:component
@@ -2710,6 +2710,7 @@ entries:
       defaults: kickside.pim.read:settings
       domain_items: kickside.pim.domain:items
       pipeline: app:conflict_fixture
+      plugin_lifecycle: kickside.pim.command:plugin_lifecycle
       policy: kickside.pim.domain:policy
       receipt_repo: kickside.pim.persist:receipt_repo
       threads: kickside.pim.command:threads
