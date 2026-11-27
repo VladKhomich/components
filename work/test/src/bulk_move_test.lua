@@ -56,7 +56,7 @@ local function define()
             local started = bulk(h, "cancel-rollback")
             local db = assert(sql.get("app:db"))
             local tx = assert(db:begin())
-            local cancelled, err = operations.cancel(tx, h.id, started.bulk_id)
+            local cancelled, err = operations.cancel(tx, h.id, started.bulk_id :: string)
             local changed = assert(tx:query("SELECT status FROM kickside_work_operation WHERE board_id=$1 AND operation_id=$2",
                 { h.id, started.bulk_id }))[1].status
             assert(tx:rollback())
