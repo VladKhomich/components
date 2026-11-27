@@ -41,7 +41,7 @@ entries:
           list_children: kickside.core.threads:list_children_method
           list_edges: kickside.core.threads:list_edges_method
           list_classes: kickside.core.threads:list_classes_method
-          register_projection: kickside.core.threads:register_projection_method
+          register_projection: app:thread_register
           list_projections: kickside.core.threads:list_projections_method
           get_projection_cursor: app:thread_cursor
           catch_up_projection: app:thread_catch_up
@@ -100,7 +100,14 @@ entries:
     kind: function.lua
     source: file://thread_faults.lua
     method: cursor
-    modules: *thread_modules
+    modules: [contract, store, json, ctx]
+    imports: *thread_imports
+
+  - name: thread_register
+    kind: function.lua
+    source: file://thread_faults.lua
+    method: register
+    modules: [contract, store, json, process]
     imports: *thread_imports
     security: {policies: [app:thread_fault_store]}
 

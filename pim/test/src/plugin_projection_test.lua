@@ -11,6 +11,7 @@ local component = require("component")
 local types = require("types")
 local identity = require("identity")
 local json = require("json")
+local process = require("process")
 
 type Map = { [string]: unknown }
 local PLUGIN = "app:folding_plugin"
@@ -157,19 +158,30 @@ local function define()
 
         end)
 
-        test.it("refuses a registration from another captured plugin configuration",function()
-            local h=fixture.catalog()
-            assert(h.call("apply_schema",{declaration={plugins={{use="app:state_plugin"}}},plugin_configs={["app:state_plugin"]={marker="captured"}}}))
-            for _=1,300 do
-                if assert(h.call("plugin_context",{plugin="app:state_plugin"})).lifecycle.state=="ready" then break end
-                time.sleep("10ms")
-            end
-            faults.arm(h.id, "cursor_mismatch")
-            local out,err=h.call("plugin_feed",{plugin="app:state_plugin",kind="app:state_fold"})
+        test.it("refuses a registration from another captured plugin configuration", function()
+            local h = fixture.catalog()
+            local plugin, kind = "app:state_plugin", "app:state_fold"
+            local topic = "projection_registered:" .. h.id
+            local registered = assert(process.listen(topic))
+            faults.arm(h.id, "projection_registered", nil, { pid = tostring(process.pid()), topic = topic })
+            assert(h.call("apply_schema", { declaration = { plugins = { { use = plugin } } },
+                plugin_configs = { [plugin] = { marker = "captured" } } }))
+            local signal, open = registered:receive()
+            process.unlisten(registered)
+            assert(open and signal, "fixture observes the committed registration")
+            local caught = assert(h.call("settle", { kind = kind, projection_key = "kickside.pim.plugin:" .. plugin }))
+            test.is_true(caught.done)
+
+            local request = { plugin = plugin, kind = kind }
+            local executor = (h.executor :: funcs.Executor):with_context({ pim_test_mismatched_registration = h.id })
+            local competing, competing_err = h.call("plugin_feed", request)
+            local out, err = executor:call("app:pim_call", { op = "plugin_feed", catalog_id = h.id, request = request })
             test.is_nil(out)
-            test.eq(err:kind(),errors.UNAVAILABLE)
-            test.eq(err:details().code,"plugin_registration_pending")
+            test.eq(err:kind(), errors.UNAVAILABLE)
+            test.eq(err:details().code, "plugin_registration_pending")
             test.is_true(err:retryable())
+            test.is_nil(competing_err, tostring(competing_err))
+            test.eq(competing.config.marker, "captured")
         end)
         test.it("bounds feed pages, keeps bootstrap in its token and admits only active declared projections", function()
             local h=fixture.catalog()

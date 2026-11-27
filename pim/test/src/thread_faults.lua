@@ -88,13 +88,27 @@ end
 
 function M.cursor(input)
     local pair, err = native():get_projection_cursor(input)
-    if not err and pair and input.projection_key and take(input.thread_id, { cursor_mismatch = true }) then
+    if not err and pair and input.kind == "app:state_fold" and input.projection_key
+        and require("ctx").get("pim_test_mismatched_registration") == input.thread_id then
         local body = pair.projection.body
         if type(body) == "string" then body = assert(json.decode(body)) end
         body.worker_config.config = { marker = "other-registration" }
         pair.projection.body = json.encode(body)
     end
     return pair, err
+end
+
+function M.register(input)
+    local out, err = native():register_projection(input)
+    if out and not err and input.kind == "app:state_fold" then
+        local fault = take(input.thread_id, { projection_registered = true })
+        if fault then
+            local reply = assert(fault.request)
+            local sent, send_err = require("process").send(reply.pid, reply.topic, true)
+            assert(sent, tostring(send_err))
+        end
+    end
+    return out, err
 end
 
 function M.retire(input)

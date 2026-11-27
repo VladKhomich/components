@@ -2436,7 +2436,7 @@ entries:
     meta: { type: test, suite: kickside_pim, timeout: 120s }
     source: file://plugin_projection_test.lua
     method: run
-    modules: [funcs, time, sql, json, security]
+    modules: [funcs, time, sql, json, security, process]
     imports:
       faults: app:thread_faults_lib
       scoped: app:scoped
