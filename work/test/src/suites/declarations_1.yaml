@@ -250,7 +250,7 @@ entries:
   imports:
     test: wippy.test:test
     filter_fixture: app:filter_fixture
-    select: kickside.work.read:select
+    query_sql: kickside.work.persist:query_sql
     filter: kickside.work.domain:filter
     reads: kickside.work.persist:types
     types: kickside.work:types
@@ -298,12 +298,11 @@ entries:
   - sql
   imports:
     read_types: kickside.work.read:types
-    storage_types: kickside.work.persist:types
     test: wippy.test:test
     generated: kickside.work.persist:generated
-    select: kickside.work.read:select
+    scope_sql: kickside.work.read:select
+    query_sql: kickside.work.persist:query_sql
     scopes: kickside.work.read:scopes
-    tables: kickside.work.domain:layout
     filter_fixture: app:filter_fixture
     types: kickside.work:types
 - name: retention_policy_test
@@ -329,7 +328,7 @@ entries:
     rows: kickside.work.retention:rows
     policy: kickside.work.domain:policy
     jobs: kickside.core.jobs:jobs
-    tables: kickside.work.domain:layout
+    tables: kickside.work.persist:generated
 - name: board_retention_backlog_test
   kind: function.lua
   meta:

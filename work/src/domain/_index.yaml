@@ -190,11 +190,16 @@ entries:
     tables: kickside.work.domain:layout
     types: kickside.work:types
     filter: kickside.work.domain:filter
+- name: query_plan
+  kind: library.lua
+  meta:
+    comment: Query targets and index coverage.
+  source: file://query_plan.lua
+  imports:
+    types: kickside.work:types
 - name: layout
   kind: library.lua
   source: file://layout.lua
-  modules:
-  - hash
   imports:
     document: kickside.work.domain:document
     values: kickside.work.domain:values

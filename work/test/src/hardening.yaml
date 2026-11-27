@@ -12,7 +12,7 @@ entries:
     item_repo: kickside.work.persist:item_repo
     board_repo: kickside.work.persist:board_repo
     policy: kickside.work.domain:policy
-    tables: kickside.work.domain:layout
+    tables: kickside.work.persist:generated
     identifiers: kickside.work.domain:identifiers
     test: wippy.test:test
     fixture: app:fixture

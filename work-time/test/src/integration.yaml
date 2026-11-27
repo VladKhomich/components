@@ -20,7 +20,7 @@ entries:
   method: run
   modules: [funcs, logger, sql, time]
   imports:
-    layout: kickside.work.domain:layout
+    generated: kickside.work.persist:generated
     fixture: app:fixture
     scoped: app:scoped
     steps: app:steps

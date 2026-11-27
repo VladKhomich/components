@@ -71,6 +71,9 @@ type Where = { [string]: unknown }
 type Sort = { field: string, ctx: { [string]: string }?, dir: string? }
 type Cursor = { id: string, phase: string?, position: string?, v: ColumnValue?, keys: { { v: ColumnValue? } }? }
 type Measure = { id: string, op: "sum", field: string }
+type QuerySort = { column: string, descending: boolean }
+type MeasureColumn = { id: string, column: string, scale: integer, decimal_key: boolean }
+type QueryColumns = { sorts: { QuerySort }, groups: { string }, measures: { MeasureColumn }?, required: boolean }
 -- ColumnTarget is the generated column a filter or sort names: the value shape normalizes
 -- request values, coerce maps a request shorthand onto the canonical form first, and
 -- field_id names the field in the change table.
@@ -506,6 +509,7 @@ return {
     Layout = Layout, SystemColumn = SystemColumn, GeneratedNames = GeneratedNames, GeneratedTable = GeneratedTable,
     IndexRow = IndexRow, SearchMatch = SearchMatch, SearchResults = SearchResults, Reader = Reader, Where = Where,
     Sort = Sort, Cursor = Cursor, Measure = Measure, Memberships = Memberships,
+    QuerySort = QuerySort, MeasureColumn = MeasureColumn, QueryColumns = QueryColumns,
     ColumnTarget = ColumnTarget, Resolver = Resolver, Condition = Condition, VisibilityCondition = VisibilityCondition,
     FilterEnvironment = FilterEnvironment, FilterCompilation = FilterCompilation, Predicate = Predicate,
     PredicateChild = PredicateChild, HistoryPredicate = HistoryPredicate, RelationPredicate = RelationPredicate,

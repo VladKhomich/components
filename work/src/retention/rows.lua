@@ -11,7 +11,7 @@ local lifecycle = require("lifecycle")
 local clock = require("clock")
 local policy = require("policy")
 local domain = require("domain")
-local tables = require("tables")
+local generated = require("generated")
 local operation_expiry = require("operation_expiry")
 local jobs = require("jobs")
 local threads = require("threads")
@@ -278,7 +278,7 @@ function M.collect(board_id: string, limit: integer): (types.Pruned?, error?)
     reserved=reserved+1
     return database.with_tx(function(tx: sql.Transaction, _dialect: string): (types.Pruned?, error?)
         local left = limit-reserved
-        local names = tables.names(board_id)
+        local names = generated.names(board_id)
         local classes = {
             {name=names.set, keys="item_id, col, value_key", where="item_id=$1", params={id}},
             {name="kickside_work_interval", keys="item_id, field_id, start_seq", where="board_id=$1 AND item_id=$2", params={board_id,id}},

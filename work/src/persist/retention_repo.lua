@@ -5,7 +5,6 @@ local local_types = require("local_types")
 local sql = require("sql")
 local codec = require("codec")
 local generated = require("generated")
-local tables = require("tables")
 local M = {}
 
 
@@ -56,7 +55,7 @@ function M.delete_board(tx: sql.Transaction, dialect: string, board_id: string, 
     if incoming_more then return { success = false, needs_continue = true, deleted = incoming }, nil end
     local left = bound - incoming
     local owned: { local_types.OwnedTable } = {}
-    local names = tables.names(board_id)
+    local names = generated.names(board_id)
     if board then
         owned[#owned + 1] = { name = names.set, keys = "item_id, col, value_key" }
         owned[#owned + 1] = { name = names.item, keys = "item_id" }
@@ -107,7 +106,7 @@ function M.advance_orphans(db: sql.DB, after: string): (boolean?, error?)
 end
 
 function M.remove_prefix(db: sql.DB, prefix: string, board_id: string): error?
-    local drop_err = generated.drop(db, tables.names(board_id))
+    local drop_err = generated.drop(db, generated.names(board_id))
     if drop_err then return drop_err end
     local _, err = db:execute("DELETE FROM kickside_work_prefix WHERE prefix = $1 AND board_id = $2", { prefix, board_id })
     return err

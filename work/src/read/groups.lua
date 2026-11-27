@@ -8,7 +8,6 @@ local budget = require("budget")
 local cursor_codec = require("cursor_codec")
 local rollup = require("rollup")
 local values = require("values")
-local window = require("window")
 local domain = require("domain")
 local types = require("types")
 
@@ -66,7 +65,7 @@ function M.position(board: domain.Board, request: domain.QueryRequest): (types.G
 end
 
 local function add_group(groups: { types.GroupBucket }, by_key: { [domain.ColumnValue]: types.GroupBucket },
-    key: storage_types.GroupKey?, row: domain.Row, limit: integer, measures: { storage_types.MeasureColumn }?): types.GroupBucket
+    key: storage_types.GroupKey?, row: domain.Row, limit: integer, measures: { domain.MeasureColumn }?): types.GroupBucket
     local identity = key or false
     local group: types.GroupBucket? = by_key[identity]
     if not group then
@@ -262,7 +261,7 @@ function M.render(page: types.GroupPage, board: domain.Board, request: domain.Qu
             end
         end
         return { field = field, value = value, count = bucket.count, items = items,
-            after = #items < bucket.count and window.cursor(bucket.rows[#items], order) or nil, measures = measures }
+            after = #items < bucket.count and query_sql.cursor_of(bucket.rows[#items], #order) or nil, measures = measures }
     end
     local groups: { domain.QueryGroup }? = nil
     if buckets then

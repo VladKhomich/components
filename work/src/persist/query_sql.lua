@@ -1,4 +1,8 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local sql = require("sql")
+local json = require("json")
+local query_plan = require("query_plan")
+local generated = require("generated")
 local approvals = require("approvals")
 local codec = require("codec")
 local declaration = require("declaration")
@@ -277,7 +281,7 @@ end
 function M.visibility(board: types.Board, dialect: string): types.VisibilityCondition
     local tree = rules.visibility_tree(board)
     local actor = board.caller and board.caller.principal.id
-    local names = tables.names(board.board_id)
+    local names = generated.names(board.board_id)
     local remaining = 4096
     local function compile(raw: unknown, alias: string): (types.Condition?, error?)
         local node = raw :: { [string]: unknown }
@@ -433,7 +437,7 @@ function M.working_overlay(board: types.Board, dialect: string, working: storage
     local params: { unknown } = {}
     local entries: { string } = {}
     local layout = tables.layout(board.compiled)
-    local t = tables.of(board.board_id, layout)
+    local t = generated.spec(board.board_id, layout)
     for _, id in ipairs(ids) do
         local virtual = declaration.copy(items[id] :: types.Item)
         local patches = formula.evaluate(board, virtual)
@@ -485,6 +489,372 @@ end
 
 function M.present(column: string): types.Condition
     return { sql = "i." .. column .. " IS NOT NULL", args = {} }
+end
+
+local function sort_value(index: integer): string
+    return index == 1 and "sort_value" or "sort_value_" .. index
+end
+
+function M.cursor_of(row: types.Row, sort_count: integer): types.Cursor
+    local keys: { { v: types.ColumnValue? } } = {}
+    for i = 1, sort_count do
+        local raw = row[sort_value(i)]
+        keys[i] = { v = type(raw) == "number" and math.tointeger(raw) or type(raw) == "string" and raw or nil }
+    end
+    return { id = row.item_id :: string, v = keys[1] and keys[1].v, keys = #keys > 1 and keys or nil }
+end
+
+local function keyset_after(sorts: { types.QuerySort }, cursor: types.Cursor): (types.Condition?, error?)
+    local branches: { string } = {}
+    local args: { unknown } = {}
+    local function held(index: integer): types.ColumnValue?
+        if cursor.keys then return cursor.keys[index] and cursor.keys[index].v end
+        return index == 1 and cursor.v or nil
+    end
+    local function prefix(through: integer): { string }
+        local parts: { string } = {}
+        for j = 1, through do
+            local value = held(j)
+            local column = "i." .. sorts[j].column
+            parts[#parts + 1] = column .. (value == nil and " IS NULL" or " = ?")
+            if value ~= nil then args[#args + 1] = value end
+        end
+        return parts
+    end
+    if #sorts > 1 and (not cursor.keys or #cursor.keys ~= #sorts) then
+        return nil, errors.new({ kind = errors.INVALID, message = "cursor carries every order key", details = { code = "invalid_query" } })
+    end
+    for i, sort in ipairs(sorts) do
+        local value = held(i)
+        if value ~= nil then
+            local parts = prefix(i - 1)
+            local column = "i." .. sort.column
+            parts[#parts + 1] = "(" .. column .. (sort.descending and " < ?" or " > ?") .. " OR " .. column .. " IS NULL)"
+            args[#args + 1] = value
+            branches[#branches + 1] = "(" .. table.concat(parts, " AND ") .. ")"
+        end
+    end
+    local parts = prefix(#sorts)
+    parts[#parts + 1] = "i.item_id > ?"
+    args[#args + 1] = cursor.id
+    branches[#branches + 1] = "(" .. table.concat(parts, " AND ") .. ")"
+    return { sql = "(" .. table.concat(branches, " OR ") .. ")", args = args }, nil
+end
+
+-- These disjoint ranges follow the index's order. Nulls occupy their own
+-- range, and a descending key still uses ascending item IDs within each tie.
+local function keyset_ranges(column: string, descending: boolean, cursor: types.Cursor, required: boolean): { types.Condition }
+    local value = cursor.v
+    if value == nil then
+        return { { sql = column .. " IS NULL AND i.item_id > ?", args = { cursor.id } } }
+    end
+    local ranges: { types.Condition }
+    if descending then
+        ranges = {
+            { sql = column .. " = ? AND i.item_id > ?", args = { value, cursor.id } },
+            { sql = column .. " < ?", args = { value } },
+        }
+    else
+        ranges = { { sql = "(" .. column .. ", i.item_id) > (?, ?)", args = { value, cursor.id } } }
+    end
+    if not required then ranges[#ranges + 1] = { sql = column .. " IS NULL", args = {} } end
+    return ranges
+end
+
+local function order_by(query: sql.SelectBuilder, sorts: { types.QuerySort }): sql.SelectBuilder
+    for i, sort in ipairs(sorts) do
+        local column = "i." .. sort.column
+        query = query:columns(column .. " AS " .. sort_value(i))
+            :order_by(column .. (sort.descending and " DESC NULLS LAST" or " ASC NULLS LAST"))
+    end
+    return query:order_by("i.item_id")
+end
+
+local function group_seek(t: types.GeneratedTable, dialect: string, column: string, prefix: string, selection: { string },
+    sorts: { types.QuerySort }, conditions: { types.Condition }): storage.GroupSeek
+    local columns = { table.unpack(selection) }
+    for i, sort in ipairs(sorts) do
+        columns[#columns + 1] = "i." .. sort.column .. " AS " .. sort_value(i)
+    end
+    local predicates: { string } = {}
+    local match_args: { unknown } = {}
+    for _, condition in ipairs(conditions) do
+        predicates[#predicates + 1] = "(" .. condition.sql .. ")"
+        for _, arg in ipairs(condition.args) do match_args[#match_args + 1] = arg end
+    end
+    columns[#columns + 1] = "CASE WHEN " .. table.concat(predicates, " AND ") .. " THEN 1 ELSE 0 END AS group_match"
+    local order = " ORDER BY " .. column .. ", i.item_id"
+    return function(nulls: boolean, key: storage.GroupKey?, id: string?, limit: integer): (string, { unknown })
+        local args = { table.unpack(match_args) }
+        local range = column .. " IS NOT NULL"
+        if nulls then
+            range = column .. " IS NULL"
+            if id then range = range .. " AND i.item_id > ?"; args[#args + 1] = id end
+        elseif id then
+            range = "(" .. column .. ", i.item_id) > (?, ?)"
+            args[#args + 1], args[#args + 2] = key, id
+        elseif key ~= nil then
+            range = column .. " > ?"
+            args[#args + 1] = key
+        end
+        args[#args + 1] = limit
+        -- Apply admission after the indexed window, so hidden or deleted rows spend the allowance.
+        local query = "SELECT " .. table.concat(columns, ", ") .. " FROM (SELECT i.* FROM " .. t.names.item
+            .. " i WHERE " .. prefix .. range .. order .. " LIMIT ?) i" .. order
+        if dialect == sql.type.POSTGRES then
+            local n = 0
+            query = query:gsub("%?", function(): string n = n + 1; return "$" .. n end)
+        end
+        return query, args
+    end
+end
+
+-- plan builds the page and optional count over the board's generated tables.
+function M.plan(t: types.GeneratedTable, dialect: string, board_id: string, q: storage.ItemQuery, resolve: types.Resolver,
+    conditions: { types.Condition }, predicates: { types.Condition }, limit: integer): (storage.Plan?, error?)
+    local names = t.names
+    local format = dialect == sql.type.POSTGRES and sql.builder.dollar or sql.builder.question
+    local residual = false
+    local item_row: { string } = { "r.board_id = ?", "r.item_id = i.item_id" }
+    local item_args: { unknown } = { board_id }
+    local board_conditions: { types.Condition } = {}
+    for _, c in ipairs(conditions) do
+        if c.item_row then
+            item_row[#item_row + 1] = c.sql
+            for _, arg in ipairs(c.args) do item_args[#item_args + 1] = arg end
+        else
+            board_conditions[#board_conditions + 1] = c
+        end
+    end
+    -- Keep the owning-row check a point lookup from the generated index order.
+    -- An EXISTS join lets the planner start from the whole fixed item table.
+    board_conditions[#board_conditions + 1] = { sql = "(SELECT 1 FROM kickside_work_item r WHERE "
+        .. table.concat(item_row, " AND ") .. ") = 1", args = item_args }
+    local clauses = { table.unpack(board_conditions) }
+    for _, predicate in ipairs(predicates) do
+        clauses[#clauses + 1] = predicate
+        residual = residual or predicate.residual == true
+    end
+    local function apply(base: sql.SelectBuilder, conditions: { types.Condition }): sql.SelectBuilder
+        for _, c in ipairs(conditions) do base = base:where(c.sql, table.unpack(c.args)) end
+        return base
+    end
+    local function generated(columns: { string }, conditions: { types.Condition }): sql.SelectBuilder
+        return apply(sql.builder.select(table.unpack(columns)):from(names.item .. " i"), conditions)
+    end
+    -- LIMIT in the derived table keeps the optimizer from placing residual
+    -- predicates ahead of the candidate allowance.
+    local function bounded(walk: sql.SelectBuilder, outer: sql.SelectBuilder, cap: integer): (string, { unknown })
+        local inner, args = walk:limit(cap):placeholder_format(sql.builder.question):to_sql()
+        local statement, binds = outer:from("(" .. inner .. ") i"):placeholder_format(format):to_sql()
+        for _, arg in ipairs(binds) do args[#args + 1] = arg end
+        return statement, args
+    end
+    local counted: storage.Count? = nil
+    if q.count then
+        local cap = math.min(q.count, q.scan or q.count)
+        local inner, args = "", {} :: { unknown }
+        local beyond: string?, beyond_args: { unknown }? = nil, nil
+        if q.scan and residual then
+            local walk = generated({ "i.*" }, board_conditions):order_by("i.item_id")
+            inner, args = bounded(walk, apply(sql.builder.select("1"), predicates):limit(cap + 1), q.scan)
+            beyond, beyond_args = generated({ "i.item_id" }, board_conditions):order_by("i.item_id")
+                :offset(q.scan):limit(1):placeholder_format(format):to_sql()
+        else
+            inner, args = generated({ "1" }, clauses):limit(cap + 1):placeholder_format(format):to_sql()
+        end
+        counted = { statement = "SELECT count(*) AS n FROM (" .. inner .. ") matched", args = args, cap = cap, beyond = beyond, beyond_args = beyond_args }
+    end
+    local order: { types.Sort } = q.sorts or {}
+    -- Bulk passes an empty sort list to let the filter index drive the selection.
+    -- Its residual walk uses the generated rank index to bound candidates.
+    if residual and q.sorts and #order == 0 then order = { { field = "rank" } } end
+    local spec, err = query_plan.spec(t, resolve, order, q.groups, q.measures)
+    if err or not spec then return nil, err end
+    local selection: { string } = { "i.item_id" }
+    for i, column in ipairs(spec.groups) do selection[#selection + 1] = "i." .. column .. " AS group_" .. i end
+    for i, measure in ipairs(spec.measures or {}) do
+        selection[#selection + 1] = "CAST(i." .. measure.column .. " AS TEXT) AS measure_" .. i
+    end
+    local ranges: { types.Condition } = { { sql = "1 = 1", args = {} } }
+    if q.after then
+        if #spec.sorts == 1 then
+            local sort = spec.sorts[1]
+            ranges = keyset_ranges("i." .. sort.column, sort.descending, q.after, spec.required)
+        else
+            local condition, err = keyset_after(spec.sorts, q.after)
+            if err or not condition then return nil, err end
+            ranges = { condition }
+        end
+    end
+    local seek: storage.GroupSeek? = nil
+    if #spec.groups == 1 and #predicates == 0 then
+        local index = query_plan.group_index(t, spec.groups[1], q.live_only)
+        if index then
+            local prefix = index == "life" and "i.life = 'live' AND " or ""
+            seek = group_seek(t, dialect, "i." .. spec.groups[1], prefix, selection, spec.sorts, clauses)
+        end
+    end
+    local take = q.groups and not seek and q.scan or math.min(limit, q.scan or limit)
+    local pages: { sql.SelectBuilder } = {}
+    local scans: { sql.SelectBuilder } = {}
+    for i, range in ipairs(ranges) do
+        local base = generated(selection, clauses):where(range.sql, table.unpack(range.args))
+        pages[i] = order_by(base, spec.sorts)
+        if q.scan and residual and not q.count then
+            local walk = generated({ "i.*" }, board_conditions):where(range.sql, table.unpack(range.args))
+            scans[i] = order_by(walk, spec.sorts)
+        end
+    end
+    local first = table.remove(pages, 1)
+    local plan: storage.Plan = { group_seek = seek, query = first:limit(take + 1), tails = pages, count = counted, groups = #spec.groups,
+        measures = spec.measures, take = take }
+    if #scans > 0 then
+        -- The walk already checked ownership and board visibility.
+        local outer = order_by(apply(sql.builder.select(table.unpack(selection)), predicates), spec.sorts)
+        plan.bounded = { scans = scans, scan = q.scan :: integer, dialect = dialect, sort_count = #spec.sorts,
+            statement = function(walk: sql.SelectBuilder, scan: integer, matches: integer): (string, { unknown })
+                return bounded(walk, outer:limit(matches), scan)
+            end }
+    end
+    return plan, nil
+end
+
+function M.statement(plan: storage.Plan, dialect: string): (string, { unknown })
+    if plan.bounded then
+        local statement, args = plan.bounded.statement(plan.bounded.scans[1], plan.bounded.scan, plan.take + 1)
+        return statement, args
+    end
+    local statement, args = plan.query:placeholder_format(dialect == sql.type.POSTGRES and sql.builder.dollar or sql.builder.question):to_sql()
+    return statement, args
+end
+
+local function fetch(db: storage.Executor, query: sql.SelectBuilder): ({ types.Row }?, error?)
+    local execution, err = query:run_with(db)
+    if err or not execution then return nil, err end
+    return execution:query()
+end
+
+local function bounded_rows(db: storage.Executor, plan: storage.BoundedPlan, take: integer): (storage.RowResult?, error?)
+    local remaining = plan.scan
+    local result: { types.Row } = {}
+    local last: types.Cursor? = nil
+    for _, walk in ipairs(plan.scans) do
+        if remaining == 0 then
+            local next_rows, err = fetch(db, walk:limit(1))
+            if err then return nil, err end
+            if #(next_rows or {}) > 0 then return { rows = result, inspected = plan.scan, scan_cursor = last }, nil end
+        else
+            local edge, err = fetch(db, walk:offset(remaining - 1):limit(2))
+            if err then return nil, err end
+            local scanned = remaining
+            if not edge or not edge[1] then
+                local format = plan.dialect == sql.type.POSTGRES and sql.builder.dollar or sql.builder.question
+                local inner, args = walk:limit(remaining):placeholder_format(format):to_sql()
+                local count, nerr = M.total(db, { statement = "SELECT count(*) AS n FROM (" .. inner .. ") candidates", args = args, cap = remaining })
+                if nerr or not count then return nil, nerr end
+                scanned = count.total
+            end
+            if scanned > 0 then
+                local statement, args = plan.statement(walk, scanned, take + 1 - #result)
+                local matched, err = db:query(statement, args)
+                if err then return nil, err end
+                for _, row in ipairs(matched or {}) do result[#result + 1] = row end
+                remaining = remaining - scanned
+            end
+            if #result > take then return { rows = result, inspected = plan.scan - remaining }, nil end
+            if edge and edge[1] then
+                last = M.cursor_of(edge[1], plan.sort_count)
+                if edge[2] then return { rows = result, inspected = plan.scan, scan_cursor = last }, nil end
+            end
+        end
+    end
+    return { rows = result, inspected = plan.scan - remaining }, nil
+end
+
+function M.rows(db: storage.Executor, plan: storage.Plan): (storage.RowResult?, error?)
+    if plan.bounded then return bounded_rows(db, plan.bounded, plan.take) end
+    local rows, rerr = fetch(db, plan.query)
+    if rerr then return nil, rerr end
+    local result: { types.Row } = rows or {}
+    for _, tail in ipairs(plan.tails) do
+        local left = plan.take + 1 - #result
+        if left == 0 then break end
+        local page, perr = fetch(db, tail:limit(left))
+        if perr then return nil, perr end
+        for _, row in ipairs(page or {}) do result[#result + 1] = row end
+    end
+    return { rows = result }, nil
+end
+
+-- total runs the plan's count: the exact number of matches up to its cap. Past the
+-- cap it answers the cap with estimated set.
+function M.total(db: storage.Executor, count: storage.Count): (types.TotalResult?, error?)
+    local rows, err = db:query(count.statement, count.args)
+    if err then return nil, err end
+    local n = rows and rows[1] and codec.int(rows[1].n)
+    if not n then return nil, errors.new({ details = { code = "internal" }, kind = errors.INTERNAL, message = "count returned no number" }) end
+    if n > count.cap then return { total = count.cap, estimated = true }, nil end
+    if count.beyond then
+        local rows, err = db:query(count.beyond, count.beyond_args)
+        if err then return nil, err end
+        if rows and rows[1] then return { total = n, estimated = true }, nil end
+    end
+    return { total = n, estimated = false }, nil
+end
+
+local function malformed(): error
+    return errors.new({ kind = errors.INTERNAL, message = "database planner response is malformed", details = { code = "planner_response" } })
+end
+
+local function collect(raw: unknown, names: { [string]: boolean }): error?
+    if type(raw) ~= "table" then return malformed() end
+    local node = raw :: { [string]: unknown }
+    local name = node["Index Name"]
+    if name ~= nil then
+        if type(name) ~= "string" or name == "" then return malformed() end
+        names[name] = true
+    end
+    if node.Plans ~= nil then
+        if type(node.Plans) ~= "table" then return malformed() end
+        for _, child in ipairs(node.Plans :: { unknown }) do
+            local err = collect(child, names)
+            if err then return err end
+        end
+    end
+    return nil
+end
+
+function M.explain_indexes(tx: storage.Executor, dialect: string, statement: string, args: { unknown }): ({ string }?, error?)
+    local prefix = dialect == sql.type.POSTGRES and "EXPLAIN (FORMAT JSON) " or "EXPLAIN QUERY PLAN "
+    local rows, err = tx:query(prefix .. statement, args)
+    if err then return nil, errors.wrap(err, "query planning failed") end
+    if not rows or #rows == 0 then return nil, malformed() end
+    local names: { [string]: boolean } = {}
+    if dialect == sql.type.POSTGRES then
+        local raw = rows[1]["QUERY PLAN"]
+        if type(raw) == "string" then
+            local decoded, derr = json.decode(raw)
+            if derr then return nil, errors.wrap(derr, "query plan decoding failed") end
+            raw = decoded
+        end
+        if type(raw) ~= "table" then return nil, malformed() end
+        local plans = raw :: { { Plan: unknown } }
+        if #plans ~= 1 then return nil, malformed() end
+        local cerr = collect(plans[1].Plan, names)
+        if cerr then return nil, cerr end
+    else
+        for _, row in ipairs(rows) do
+            if type(row.detail) ~= "string" then return nil, malformed() end
+            local detail = row.detail :: string
+            local name = detail:match("USING COVERING INDEX ([%w_]+)") or detail:match("USING INDEX ([%w_]+)")
+            if name then names[name] = true end
+        end
+    end
+    local indexes: { string } = {}
+    for name in pairs(names) do indexes[#indexes + 1] = name end
+    table.sort(indexes)
+    return indexes, nil
 end
 
 return M

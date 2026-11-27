@@ -73,7 +73,7 @@ entries:
     fixture: app:fixture
     steps: app:steps
     operation_steps: app:operation_steps
-    tables: kickside.work.domain:layout
+    tables: kickside.work.persist:generated
 - name: bulk_apply_probe
   kind: library.lua
   source: file://bulk_apply_probe.lua

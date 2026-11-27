@@ -48,8 +48,8 @@ local function apply_schema(tx: sql.Transaction, dialect: string, board: types.B
     local before = board and board.layout or nil
     local after = tables.layout(compiled)
     local lerr: error?
-    if not before then lerr = generated.create(tx, dialect, tables.of(board_id, after))
-    elseif not values.equal(before, after) then lerr = generated.alter(tx, dialect, tables.of(board_id, after), before) end
+    if not before then lerr = generated.create(tx, dialect, generated.spec(board_id, after))
+    elseif not values.equal(before, after) then lerr = generated.alter(tx, dialect, generated.spec(board_id, after), before) end
     if lerr then return nil, lerr end
     local needs_reindex = not before or not previous or tables.signature(previous) ~= tables.signature(compiled)
     local at = body.at or ""

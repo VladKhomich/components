@@ -1,26 +1,18 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- The generated table of a board: its system columns, indexed fields and row values.
 local document = require("document")
-local hash = require("hash")
 local values = require("values")
 local types = require("types")
 
 local fields = require("fields")
 local M = {}
-local SYSTEM: { types.SystemColumn } = {
+M.SYSTEM = {
     { name = "type", kind = "text" }, { name = "state", kind = "text" }, { name = "category", kind = "text" },
     { name = "path", kind = "text" }, { name = "rank", kind = "text" },
     { name = "number", kind = "int" }, { name = "life", kind = "text" }, { name = "version", kind = "int" },
     { name = "created_seq", kind = "int" }, { name = "updated_seq", kind = "int" },
     { name = "created_at", kind = "text" }, { name = "updated_at", kind = "text" },
-}
-
--- names returns the table names of a board's generated table set; a layout change
--- alters the set in place, so a board keeps one set for its lifetime.
-function M.names(board_id: string): types.GeneratedNames
-    local base = "work_" .. tostring(hash.sha256(board_id)):gsub("[^a-fA-F0-9]", ""):lower():sub(1, 16)
-    return { base = base, item = base .. "_item", set = base .. "_set" }
-end
+} :: { types.SystemColumn }
 
 function M.layout(compiled: types.Compiled): types.Layout
     local out: types.Layout = { columns = {}, sets = {} }
@@ -40,13 +32,6 @@ function M.layout(compiled: types.Compiled): types.Layout
     out.columns[#out.columns + 1] = { field_id = -3, kind = "key", column = "parent_id" }
     out.sets[#out.sets + 1] = { field_id = -4, kind = "key", column = "path_under" }
     return out
-end
-
-function M.of(board_id: string, l: types.Layout, relations: { [string]: types.Relation }?): types.GeneratedTable
-    return { names = M.names(board_id), layout = l, system = SYSTEM,
-        indexes = { { "life", "rank", "item_id" }, { "type", "state", "item_id" }, { "parent_id" }, { "number", "item_id" },
-            { "updated_seq" }, { "rank", "item_id" }, { "life", "state", "item_id" } },
-        relations = relations or {} }
 end
 
 function M.region_column(life: string, state: string): string

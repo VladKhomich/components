@@ -51,19 +51,19 @@ type Seed = { id: string, seq: integer, event_no: integer }
 type Count = { statement: string, args: { unknown }, cap: integer, beyond: string?, beyond_args: { unknown }? }
 type RowResult = { rows: { domain.Row }, inspected: integer?, scan_cursor: domain.Cursor? }
 -- Plan is the built page statement and its count.
-type BoundedPlan = { scans: { sql.SelectBuilder }, scan: integer, dialect: string, order: { domain.Sort },
+type BoundedPlan = { scans: { sql.SelectBuilder }, scan: integer, dialect: string, sort_count: integer,
     statement: (sql.SelectBuilder, integer, integer) -> (string, { unknown }) }
-type MeasureColumn = { id: string, scale: integer, decimal_key: boolean }
 type GroupSeek = (boolean, GroupKey?, string?, integer) -> (string, { unknown })
 type Plan = { group_seek: GroupSeek?, bounded: BoundedPlan?, query: sql.SelectBuilder, tails: { sql.SelectBuilder },
-    count: Count?, groups: integer, measures: { MeasureColumn }?, take: integer }
+    count: Count?, groups: integer, measures: { domain.MeasureColumn }?, take: integer }
 type GroupKey = string | integer
 type Database = sql.DB
 
 type PredicateRender = { names: domain.GeneratedNames, dialect: string, board_id: string, alias: string?,
     visibility: domain.VisibilityCondition?, awaiting: ((string) -> (domain.Condition?, error?))? }
 
-type ItemQuery = { scan: integer?, live_only: boolean?, groups: { string }?, measures: { domain.Measure }?, sorts: { domain.Sort }?, where: domain.Where?, after: domain.Cursor?, count: integer?, peer_visibility: domain.VisibilityCondition? }
+type ItemQuery = { scan: integer?, live_only: boolean?, groups: { string }?, measures: { domain.Measure }?,
+    sorts: { domain.Sort }?, after: domain.Cursor?, count: integer? }
 
 return {
     ItemQuery = ItemQuery, PredicateRender = PredicateRender,
@@ -76,6 +76,6 @@ return {
     Executor = Executor, Column = Column,
     ProjectionOutput = ProjectionOutput, MetaInput = MetaInput, Published = Published, OwnedTable = OwnedTable,
     Cleanup = Cleanup, ReindexBatch = ReindexBatch, StageRun = StageRun, SubtreeMember = SubtreeMember, Seed = Seed,
-    Count = Count, RowResult = RowResult, BoundedPlan = BoundedPlan, MeasureColumn = MeasureColumn,
+    Count = Count, RowResult = RowResult, BoundedPlan = BoundedPlan,
     GroupSeek = GroupSeek, Plan = Plan, GroupKey = GroupKey, Database = Database, Transaction = Transaction,
 }

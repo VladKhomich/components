@@ -6,9 +6,7 @@ local limits = require("limits")
 local peers = require("peers")
 local reference_page = require("reference_page")
 local groups = require("groups")
-local window = require("window")
 local budget = require("budget")
-local planner = require("planner")
 local transitions = require("transitions")
 -- The query compiler builds the predicate, ordering, keyset page and capped count.
 local security = require("security")
@@ -17,7 +15,9 @@ local tables = require("tables")
 local database = require("database")
 local codec = require("codec")
 local board_meta = require("board_meta")
-local select = require("select")
+local scope_sql = require("scope_sql")
+local generated = require("generated")
+local filter = require("filter")
 local resolve = require("resolve")
 local item_view = require("item_view")
 local domain = require("domain")
@@ -196,11 +196,26 @@ local function compile(tx: storage_types.Executor, dialect: string, board: domai
     if request.group_by then groups = { request.group_by } end
     if groups and request.sub_group_by then groups[2] = request.sub_group_by end
     local resolver = definition_only and predicates.targets(board.compiled, nil, {}) or resolve.resolver(tx, board)
-    return select.items(caller, tables.of(board.board_id, tables.layout(board.compiled), board.model.relations), dialect,
-        { scan = scan or (request.budget and request.budget.rows or 200000), live_only = not request.include_trashed, groups = groups, measures = request.measures, where = request.where, sorts = order or sort,
-            after = request.after, count = counted and 10000 or nil, peer_visibility = visible }, rules.resolver(board, resolver), admitted,
-        conditions,
-        request.limit or 50)
+    resolver = rules.resolver(board, resolver)
+    local t = generated.spec(board.board_id, tables.layout(board.compiled), board.model.relations)
+    local filters: { domain.Condition } = {}
+    if request.where ~= nil then
+        local node, err = filter.compile(request.where, { reader = caller, relations = t.relations, resolve = resolver })
+        if err or not node then return nil, err end
+        local condition, cerr = query_sql.render(node, { names = t.names, dialect = dialect, board_id = board.board_id,
+            visibility = visible, awaiting = caller.awaiting })
+        if cerr or not condition then return nil, cerr end
+        filters[1] = condition
+    end
+    for _, scope in ipairs(admitted) do
+        local fragment, args, err = scope_sql.scope_predicate(caller, dialect, scope)
+        if err or not fragment or not args then return nil, err end
+        filters[#filters + 1] = { sql = fragment, args = args }
+    end
+    return query_sql.plan(t, dialect, board.board_id, {
+        scan = scan or (request.budget and request.budget.rows or 200000), live_only = not request.include_trashed,
+        groups = groups, measures = request.measures, sorts = order or sort, after = request.after, count = counted and 10000 or nil,
+    }, resolver, conditions, filters, request.limit or 50)
 end
 
 local function scope_grants(request: domain.QueryRequest): ({ [string]: boolean }?, error?)
@@ -225,7 +240,7 @@ local function read_page(tx: storage_types.Executor, board: domain.Board, plan: 
     end
     local position, cursor_err = groups.position(board, request)
     if cursor_err then return nil, cursor_err end
-    local selected, qerr = select.rows(tx, plan)
+    local selected, qerr = query_sql.rows(tx, plan)
     if qerr or not selected then return nil, qerr end
     local rows, stopped = selected.rows, selected.scan_cursor
     local clipped = #rows > plan.take
@@ -283,8 +298,8 @@ local function read_page(tx: storage_types.Executor, board: domain.Board, plan: 
     end
     local rendered = groups.render(grouped, board, request, plan, order, views)
     local cursors: { domain.Cursor } = {}
-    for i, row in ipairs(flat) do cursors[i] = window.cursor(row, order) end
-    local following = rows[#flat + 1] and window.cursor(rows[#flat + 1], order)
+    for i, row in ipairs(flat) do cursors[i] = query_sql.cursor_of(row, #order) end
+    local following = rows[#flat + 1] and query_sql.cursor_of(rows[#flat + 1], #order)
     local after = following and cursors[#flat] or stopped
     return { items = views(flat), groups = rendered, group_after = grouped.after, cursors = cursors, after = after, following = following,
         reindexing = false, scanned = scanned, group_limited = grouped.limited or nil,
@@ -302,7 +317,7 @@ function M.matching(tx: storage_types.Executor, board: domain.Board, dialect: st
     end
     local plan, err = compile(tx, dialect, board, request, false, { read = true }, { item_index.candidates(ids) })
     if err or not plan then return nil, err end
-    local page, read_err = select.rows(tx, plan)
+    local page, read_err = query_sql.rows(tx, plan)
     if read_err or not page then return nil, read_err end
     local selected: { [string]: boolean } = {}
     for _, row in ipairs(page.rows) do
@@ -329,7 +344,7 @@ local function complete(tx: storage_types.Executor, board: domain.Board, dialect
     for _, unfiltered in ipairs({ true, false }) do
         local plan, err = compile(tx, dialect, board, selection, true, grants, nil, scan, {}, nil, ids, unfiltered)
         if err or not plan or not plan.count then return err or restricted() end
-        local total, count_err = select.total(tx, plan.count)
+        local total, count_err = query_sql.total(tx, plan.count)
         if count_err or not total then return count_err or restricted() end
         if total.estimated or (expected ~= nil and total.total ~= expected) then return restricted() end
         expected = total.total
@@ -425,7 +440,7 @@ function M.select_for_edit(request: domain.QueryRequest, scope: domain.Where, fi
         if coverage_err then return nil, coverage_err end
         local plan, plan_err = compile(tx, dialect, board, request, false)
         if plan_err or not plan then return nil, plan_err end
-        local page, rows_err = select.rows(tx, plan)
+        local page, rows_err = query_sql.rows(tx, plan)
         if rows_err or not page then return nil, rows_err end
         if page.scan_cursor then return nil, restricted() end
         local rows = page.rows
@@ -466,7 +481,7 @@ function M.freeze(request: domain.QueryRequest): ({ string }?, error?)
         request.limit = BULK_SCAN_LIMIT
         local plan, cerr = compile(tx, dialect, board, request, false, grants, nil, BULK_SCAN_LIMIT, {}, nil, search_ids)
         if cerr or not plan then return nil, cerr end
-        local page, rerr = select.rows(tx, plan)
+        local page, rerr = query_sql.rows(tx, plan)
         if rerr or not page then return nil, rerr end
         if page.scan_cursor or #page.rows > BULK_SCAN_LIMIT then
             return nil, errors.new({ kind = errors.INVALID, message = "bulk selection exceeds its scan budget", details = { code = "bulk_selection_limit" } })
@@ -505,7 +520,7 @@ function M.count(request: domain.QueryRequest): (domain.CountResult?, error?)
         local rebuilding, perr = pending(tx, board, request, true)
         if perr then return nil, perr end
         if rebuilding then return { reindexing = true }, nil end
-        local count, cerr = select.total(tx, plan.count)
+        local count, cerr = query_sql.total(tx, plan.count)
         if cerr or not count then return nil, cerr end
         local incomplete = (search_ids and search_ids.incomplete) or count.estimated or budget.expired(allowance)
         return { total = count.total, estimated = incomplete, incomplete = incomplete, reindexing = false }, nil
@@ -530,9 +545,9 @@ function M.explain(request: domain.QueryRequest): (domain.ExplainResult?, error?
             if err or not grouped_statement or not grouped_args then return nil, err end
             statement, args = grouped_statement, grouped_args
         else
-            statement, args = select.statement(plan, dialect)
+            statement, args = query_sql.statement(plan, dialect)
         end
-        local indexes, ierr = planner.indexes(tx, dialect, statement, args)
+        local indexes, ierr = query_sql.explain_indexes(tx, dialect, statement, args)
         if ierr or not indexes then return nil, ierr end
         local admitted: { string } = {}
         for _, scope in ipairs(request.scopes or {}) do admitted[#admitted + 1] = scope.id end

@@ -926,7 +926,6 @@ entries:
     - kickside.work.read:interval_views
     - kickside.work.read:item_view
     - kickside.work.read:peers
-    - kickside.work.read:planner
     - kickside.work.read:plugin_access
     - kickside.work.read:plugins
     - kickside.work.read:principals
@@ -940,7 +939,6 @@ entries:
     - kickside.work.read:stage_runs
     - kickside.work.read:transitions
     - kickside.work.read:types
-    - kickside.work.read:window
     - kickside.work.retention:owner
     - kickside.work.retention:retire_operation
     - kickside.work.retention:rows

@@ -32,7 +32,7 @@ entries:
     fixture: app:fixture
     steps: app:steps
     database: kickside.work.persist:db
-    tables: kickside.work.domain:layout
+    tables: kickside.work.persist:generated
     materializer: kickside.work.persist:materializer
     rollup_fixture: app:rollup_fixture
     lifecycle: kickside.work.persist:retention_repo
@@ -128,7 +128,7 @@ entries:
     component: kickside.component:component
     directory_probe: app:directory_probe
     database: kickside.work.persist:db
-    tables: kickside.work.domain:layout
+    tables: kickside.work.persist:generated
     test: wippy.test:test
     scoped: app:scoped
     fixture: app:fixture

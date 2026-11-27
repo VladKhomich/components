@@ -73,7 +73,7 @@ entries:
   source: file://cleanup_observer.lua
   modules: [sql, funcs]
   imports:
-    tables: kickside.work.domain:layout
+    tables: kickside.work.persist:generated
 
 - name: observe_cleanup
   kind: function.lua

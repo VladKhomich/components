@@ -5,15 +5,18 @@
 local sql = require("sql")
 local uuid = require("uuid")
 local generated = require("generated")
-local select = require("select")
-local tables = require("tables")
+local query_sql = require("query_sql")
+local filter = require("filter")
+local storage = require("storage")
 local values = require("values")
 local types = require("types")
 
 type Map = { [string]: unknown }
+type Query = { where: types.Where?, count: integer?, sorts: { types.Sort }?, after: types.Cursor? }
 
 local M = {}
 
+M.Query = Query
 M.ALL = 8
 
 local BOARD = (uuid.v4()) :: string
@@ -78,7 +81,7 @@ function M.item(h: sql.DB, board: string, id: string, number: integer)
 end
 
 function M.table(h: sql.DB): types.GeneratedTable
-    local t: types.GeneratedTable = { names = tables.names(BOARD), layout = LAYOUT, system = { { name = "life", kind = "text" } }, indexes = {}, relations = {} }
+    local t: types.GeneratedTable = { names = generated.names(BOARD), layout = LAYOUT, system = { { name = "life", kind = "text" } }, indexes = {}, relations = {} }
     assert(not generated.drop(h, t.names))
     M.reset(h, BOARD)
     assert(not generated.create(h, h:type(), t))
@@ -95,13 +98,27 @@ function M.table(h: sql.DB): types.GeneratedTable
     return t
 end
 
+function M.plan(reader: types.Reader, t: types.GeneratedTable, dialect: string, q: Query, resolve: types.Resolver,
+    conditions: { types.Condition }, checked: { types.Condition }, limit: integer): (storage.Plan?, error?)
+    local filters: { types.Condition } = {}
+    if q.where then
+        local node, err = filter.compile(q.where, { reader = reader, relations = t.relations, resolve = resolve })
+        if err or not node then return nil, err end
+        local condition, cerr = query_sql.render(node, { names = t.names, dialect = dialect, board_id = reader.board_id })
+        if cerr or not condition then return nil, cerr end
+        filters[1] = condition
+    end
+    for _, condition in ipairs(checked) do filters[#filters + 1] = condition end
+    return query_sql.plan(t, dialect, reader.board_id, { count = q.count, sorts = q.sorts, after = q.after }, resolve,
+        conditions, filters, limit)
+end
+
 -- run_as answers where for a reader with the given actor.
 function M.run_as(h: sql.DB, t: types.GeneratedTable, where: Map, actor: string?): (string?, error?)
     local reader: types.Reader = { board_id = BOARD, actor = actor, allows = M.READER.allows }
-    local plan, err = select.items(reader, t, h:type(), { where = where }, resolve, {}, {}, 50)
+    local plan, err = M.plan(reader, t, h:type(), { where = where }, resolve, {}, {}, 50)
     if err or not plan then return nil, err end
-    local executor = assert(plan.query:run_with(h))
-    local rows = assert(executor:query())
+    local rows = assert(query_sql.rows(h, plan)).rows
     local out: { string } = {}
     for i, r in ipairs(rows) do out[i] = tostring(r.item_id) end
     table.sort(out)

@@ -4,11 +4,27 @@
 -- table descriptor names the system columns and composite indexes; the layout names
 -- the indexed fields.
 local sql = require("sql")
+local hash = require("hash")
+local layout = require("layout")
 local bulk = require("bulk")
 local storage = require("storage")
 local types = require("types")
 
 local M = {}
+
+-- names returns the table names of a board's generated table set; a layout change
+-- alters the set in place, so a board keeps one set for its lifetime.
+function M.names(board_id: string): types.GeneratedNames
+    local base = "work_" .. tostring(hash.sha256(board_id)):gsub("[^a-fA-F0-9]", ""):lower():sub(1, 16)
+    return { base = base, item = base .. "_item", set = base .. "_set" }
+end
+
+function M.spec(board_id: string, l: types.Layout, relations: { [string]: types.Relation }?): types.GeneratedTable
+    return { names = M.names(board_id), layout = l, system = layout.SYSTEM,
+        indexes = { { "life", "rank", "item_id" }, { "type", "state", "item_id" }, { "parent_id" }, { "number", "item_id" },
+            { "updated_seq" }, { "rank", "item_id" }, { "life", "state", "item_id" } },
+        relations = relations or {} }
+end
 
 local function identifier(name: string): error?
     if not name:match("^[a-z][a-z0-9_]*$") or #name > 63 then
@@ -39,10 +55,6 @@ local function validate(t: types.GeneratedTable, before: types.Layout?): error?
     return nil
 end
 
-local function is_pg(dialect: string): boolean
-    return dialect == sql.type.POSTGRES
-end
-
 local function exec(db: storage.Executor, statement: string): error?
     local _, err = db:execute(statement, {})
     return err
@@ -62,7 +74,7 @@ end
 function M.create(db: storage.Executor, dialect: string, t: types.GeneratedTable): error?
     local verr = validate(t)
     if verr then return verr end
-    local pg = is_pg(dialect)
+    local pg = dialect == sql.type.POSTGRES
     local names, layout = t.names, t.layout
     local text_t = pg and "text" or "TEXT"
     local item_id_type = column_type("text", pg)
@@ -80,9 +92,7 @@ function M.create(db: storage.Executor, dialect: string, t: types.GeneratedTable
         "CREATE INDEX " .. names.set .. "_lookup ON " .. names.set .. " (col, value_key, item_id)",
     }
     for n, index in ipairs(t.indexes) do
-        local parts: { string } = {}
-        for i, name in ipairs(index) do parts[i] = name end
-        stmts[#stmts + 1] = "CREATE INDEX " .. (names.item .. "_s" .. n) .. " ON " .. names.item .. " (" .. table.concat(parts, ", ") .. ")"
+        stmts[#stmts + 1] = "CREATE INDEX " .. (names.item .. "_s" .. n) .. " ON " .. names.item .. " (" .. table.concat(index, ", ") .. ")"
     end
     if has_rank then
         stmts[#stmts + 1] = "CREATE INDEX " .. names.item .. "_rank_desc ON " .. names.item
@@ -111,7 +121,7 @@ end
 function M.alter(db: storage.Executor, dialect: string, t: types.GeneratedTable, before: types.Layout): error?
     local verr = validate(t, before)
     if verr then return verr end
-    local pg = is_pg(dialect)
+    local pg = dialect == sql.type.POSTGRES
     local names, after = t.names, t.layout
     local stmts: { string } = {}
     local old, new = by_column(before.columns), by_column(after.columns)

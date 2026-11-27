@@ -3,7 +3,7 @@ local funcs = require("funcs")
 local logger = require("logger"):named("work_time.stress")
 local sql = require("sql")
 local time = require("time")
-local layout = require("layout")
+local generated = require("generated")
 local fixture = require("fixture")
 local scoped = require("scoped")
 local steps = require("steps")
@@ -127,7 +127,7 @@ end
 
 local function scope_plan(db, board, cardinality)
     assert(db:execute("ANALYZE kickside_work_time_total", {}))
-    assert(db:execute("ANALYZE " .. layout.names(board.id).item, {}))
+    assert(db:execute("ANALYZE " .. generated.names(board.id).item, {}))
     local predicate = { limit = ITEMS, scopes = { { id = SCOPE, where = { minutes = { gt = 0 } } } } }
     test.eq(#steps.call(board, "query", predicate).items, ITEMS, "Time-filtered Work page")
     local work = steps.call(board, "explain", predicate).plan

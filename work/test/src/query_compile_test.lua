@@ -5,13 +5,12 @@
 local test = require("test")
 local sql = require("sql")
 local generated = require("generated")
-local select = require("select")
+local scope_sql = require("scope_sql")
+local query_sql = require("query_sql")
 local scopes = require("scopes")
-local tables = require("tables")
 local fixtures = require("filter_fixture")
 local types = require("types")
 local read_types = require("read_types")
-local storage_types = require("storage_types")
 
 type Map = { [string]: unknown }
 
@@ -58,7 +57,7 @@ end
 
 -- fixture builds a fresh table set and ten items r01..r10.
 local function fixture(h: sql.DB): types.GeneratedTable
-    local t: types.GeneratedTable = { names = tables.names(OWNER), layout = LAYOUT, system = { { name = "life", kind = "text" }, { name = "version", kind = "int" } },
+    local t: types.GeneratedTable = { names = generated.names(OWNER), layout = LAYOUT, system = { { name = "life", kind = "text" }, { name = "version", kind = "int" } },
         indexes = { { "life" } }, relations = {} }
     assert(not generated.drop(h, t.names))
     fixtures.reset(h, OWNER)
@@ -77,38 +76,38 @@ local function fixture(h: sql.DB): types.GeneratedTable
     return t
 end
 
-local function run(h: sql.DB, t: types.GeneratedTable, q: storage_types.ItemQuery, opts: Map?): ({ string }?, types.Cursor?, error?)
+local function run(h: sql.DB, t: types.GeneratedTable, q: fixtures.Query, opts: Map?): ({ string }?, types.Cursor?, error?)
     local o: Map = opts or {}
-    local plan, err = select.items(reader(o.level :: string? or "read"), t, h:type(), q, resolve,
-        (o.admitted :: { read_types.AdmittedScope }?) or {}, (o.conditions :: { types.Condition }?) or {}, (o.limit :: integer?) or 50)
+    local caller = reader(o.level :: string? or "read")
+    local checked: { types.Condition } = {}
+    for _, scope in ipairs((o.admitted :: { read_types.AdmittedScope }?) or {}) do
+        local fragment, args, err = scope_sql.scope_predicate(caller, h:type(), scope)
+        if err or not fragment or not args then return nil, nil, err end
+        checked[#checked + 1] = { sql = fragment, args = args }
+    end
+    local plan, err = fixtures.plan(caller, t, h:type(), q, resolve,
+        (o.conditions :: { types.Condition }?) or {}, checked, (o.limit :: integer?) or 50)
     if err or not plan then return nil, nil, err end
-    local page, err = select.rows(h, plan)
+    local page, err = query_sql.rows(h, plan)
     local rows = assert(page, tostring(err)).rows
     local limit: integer = (o.limit :: integer?) or 50
     local out: { string } = {}
     for i = 1, math.min(#rows, limit) do out[i] = tostring(rows[i].item_id) end
-    local after: types.Cursor? = nil
-    if #rows > limit then
-        local last = rows[limit]
-        local v: types.ColumnValue? = nil
-        local raw = last.sort_value
-        if type(raw) == "number" then v = math.tointeger(raw) elseif type(raw) == "string" then v = raw end
-        after = { id = tostring(last.item_id), v = v }
-    end
+    local after = #rows > limit and query_sql.cursor_of(rows[limit], #(q.sorts or {})) or nil
     return out, after, nil
 end
 
-local function ids(h: sql.DB, t: types.GeneratedTable, q: storage_types.ItemQuery, opts: Map?): { string }
+local function ids(h: sql.DB, t: types.GeneratedTable, q: fixtures.Query, opts: Map?): { string }
     local out, _, err = run(h, t, q, opts)
     assert(out, tostring(err))
     return out
 end
 
-local function drain(h: sql.DB, t: types.GeneratedTable, q: storage_types.ItemQuery, limit: integer): { string }
+local function drain(h: sql.DB, t: types.GeneratedTable, q: fixtures.Query, limit: integer): { string }
     local out: { string } = {}
     local after: types.Cursor? = nil
     for _ = 1, 30 do
-        local page_q: storage_types.ItemQuery = { where = q.where, sorts = q.sorts, after = after }
+        local page_q: fixtures.Query = { where = q.where, sorts = q.sorts, after = after }
         local page, next_after, err = run(h, t, page_q, { limit = limit })
         assert(page, tostring(err))
         for _, id in ipairs(page) do out[#out + 1] = id end
@@ -123,7 +122,8 @@ local function define()
         test.it("builds the persisted table descriptor from the layout", function()
             test.eq(type(generated.spec), "function")
             local descriptor = generated.spec(OWNER, LAYOUT)
-            test.eq(descriptor.names, tables.names(OWNER))
+            test.eq(descriptor.names.item, "work_7e223cc98f7a5065_item")
+            test.eq(descriptor.names.set, "work_7e223cc98f7a5065_set")
             test.eq(descriptor.layout, LAYOUT)
             test.eq(descriptor.indexes[1], { "life", "rank", "item_id" })
             test.eq(descriptor.indexes[7], { "life", "state", "item_id" })
@@ -135,7 +135,7 @@ local function define()
                 error("invalid layout reaches SQL")
             end }
             local layout: types.Layout = { columns = { { field_id = 1, kind = "key", column = "not-a-column" } }, sets = {} }
-            local err = generated.create(fake :: sql.DB, sql.type.SQLITE, tables.of(OWNER, layout))
+            local err = generated.create(fake :: sql.DB, sql.type.SQLITE, generated.spec(OWNER, layout))
             test.not_nil(err)
             test.eq(err:kind(), errors.INTERNAL)
             test.eq(err:details().code, "internal")
@@ -159,7 +159,7 @@ local function define()
                 { where = { field = "size", op = "in", value = {} } },
                 { where = { field = "tags", op = "lt", value = "a" } },
                 { sorts = { { field = "tags" } } },
-            } :: { storage_types.ItemQuery }) do
+            } :: { fixtures.Query }) do
                 local _, _, err = run(h, t, bad)
                 test.not_nil(err)
             end
@@ -248,7 +248,7 @@ local function define()
     end)
     test.describe("generated table edges", function()
         test.it("derives stable names per board", function()
-            test.is_false(tables.names("o1").item == tables.names("o2").item)
+            test.is_false(generated.names("o1").item == generated.names("o2").item)
         end)
 
         test.it("replaces an item's rows on rewrite", function()

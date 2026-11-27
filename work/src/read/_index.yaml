@@ -19,17 +19,11 @@ entries:
 - name: select
   kind: library.lua
   meta:
-    comment: Query compiler - one item query over a generated table set into one dialect-neutral SELECT.
+    comment: Legacy scope predicate pending the scope contract.
   source: file://select.lua
-  modules:
-  - sql
+  modules: [sql]
   imports:
-    storage_types: kickside.work.persist:types
-    window: kickside.work.read:window
-    filter: kickside.work.domain:filter
-    query_sql: kickside.work.persist:query_sql
     scopes: kickside.work.read:scopes
-    codec: kickside.work.persist:codec
     domain: kickside.work:types
     types: kickside.work.read:types
 - name: types
@@ -212,7 +206,6 @@ entries:
     cursor_codec: kickside.work.read:cursor_codec
     rollup: kickside.work.domain:rollup
     values: kickside.work.domain:values
-    window: kickside.work.read:window
     domain: kickside.work:types
     types: kickside.work.read:types
 - name: reference_page
@@ -239,8 +232,6 @@ entries:
     groups: kickside.work.read:groups
     reference_page: kickside.work.read:reference_page
     principals: kickside.work.read:principals
-    planner: kickside.work.read:planner
-    window: kickside.work.read:window
     budget: kickside.work.read:budget
     peers: kickside.work.read:peers
     transitions: kickside.work.read:transitions
@@ -251,7 +242,9 @@ entries:
     codec: kickside.work.persist:codec
     predicates: kickside.work.domain:predicates
     search: kickside.work.domain:search
-    select: kickside.work.read:select
+    scope_sql: kickside.work.read:select
+    generated: kickside.work.persist:generated
+    filter: kickside.work.domain:filter
     rules: kickside.work.domain:access_rules
     resolve: kickside.work.persist:conditions
     item_view: kickside.work.read:item_view
@@ -391,13 +384,6 @@ entries:
     domain: kickside.work:types
     types: kickside.work.read:types
     peers: kickside.work.read:peers
-- name: window
-  kind: library.lua
-  source: file://window.lua
-  modules:
-  - sql
-  imports:
-    domain: kickside.work:types
 - name: budget
   kind: library.lua
   source: file://budget.lua
@@ -409,14 +395,6 @@ entries:
     clock: kickside.work.domain:clock
     consts: kickside.work.domain:consts
     types: kickside.work.read:types
-- name: planner
-  kind: library.lua
-  source: file://planner.lua
-  modules:
-  - sql
-  - json
-  imports:
-    types: kickside.work.persist:types
 - name: plugins
   kind: library.lua
   source: file://plugins.lua

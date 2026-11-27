@@ -247,7 +247,7 @@ entries:
     provider: app:plugin_provider
     reindex: app:reindex_threads
     database: kickside.work.persist:db
-    tables: kickside.work.domain:layout
+    tables: kickside.work.persist:generated
     materializer: kickside.work.persist:materializer
     values: kickside.work.domain:values
     domain: kickside.work.persist:types
@@ -451,7 +451,8 @@ entries:
   modules: [sql, uuid]
   imports:
     generated: kickside.work.persist:generated
-    select: kickside.work.read:select
-    tables: kickside.work.domain:layout
+    query_sql: kickside.work.persist:query_sql
+    filter: kickside.work.domain:filter
+    storage: kickside.work.persist:types
     values: kickside.work.domain:values
     types: kickside.work:types

@@ -49,7 +49,7 @@ entries:
     codec: kickside.work.persist:codec
     jobs: kickside.core.jobs:jobs
     types: kickside.work.retention:types
-    tables: kickside.work.domain:layout
+    generated: kickside.work.persist:generated
     operation_expiry: kickside.work.persist:operation_repo
     database: kickside.work.persist:db
     lifecycle: kickside.work.persist:retention_repo

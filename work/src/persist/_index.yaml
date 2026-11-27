@@ -24,9 +24,9 @@ entries:
   meta:
     comment: Generated item tables - DDL for a layout and its system columns, in-place alter, and bulk row writes.
   source: file://generated.lua
-  modules:
-  - sql
+  modules: [hash, sql]
   imports:
+    layout: kickside.work.domain:layout
     bulk: kickside.work.persist:bulk
     storage: kickside.work.persist:types
     types: kickside.work:types
@@ -92,7 +92,10 @@ entries:
 - name: query_sql
   kind: library.lua
   source: file://query_sql.lua
+  modules: [json, sql]
   imports:
+    query_plan: kickside.work.domain:query_plan
+    generated: kickside.work.persist:generated
     codec: kickside.work.persist:codec
     item_repo: kickside.work.persist:item_repo
     schema_repo: kickside.work.persist:schema_repo
@@ -301,7 +304,6 @@ entries:
     local_types: kickside.work.persist:types
     codec: kickside.work.persist:codec
     generated: kickside.work.persist:generated
-    tables: kickside.work.domain:layout
 - name: conditions
   kind: library.lua
   source: file://conditions.lua
@@ -313,7 +315,7 @@ entries:
     storage_types: kickside.work.persist:types
     domain: kickside.work:types
     rules: kickside.work.domain:access_rules
-    tables: kickside.work.domain:layout
+    generated: kickside.work.persist:generated
 - name: job_repo
   kind: library.lua
   source: file://job_repo.lua

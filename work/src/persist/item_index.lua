@@ -15,7 +15,7 @@ local M = {}
 function M.exceeds_wip(db: storage.Executor, board_id: string, state: string, limit: integer, delta: integer): (boolean, error?)
     local maximum = limit - delta + 1
     if maximum <= 0 then return delta > limit, nil end
-    local names = tables.names(board_id)
+    local names = generated.names(board_id)
     local rows, err = db:query("SELECT (SELECT COUNT(*) FROM (SELECT 1 FROM " .. names.item
         .. " WHERE life = 'live' AND state = $1 ORDER BY item_id LIMIT $2) root)"
         .. " + (SELECT COUNT(*) FROM (SELECT 1 FROM " .. names.set
@@ -28,14 +28,14 @@ function M.exceeds_wip(db: storage.Executor, board_id: string, state: string, li
 end
 
 function M.has_items(db: storage.Executor, board_id: string): (boolean, error?)
-    local rows, err = db:query("SELECT 1 FROM " .. tables.names(board_id).item .. " ORDER BY item_id LIMIT 1", {})
+    local rows, err = db:query("SELECT 1 FROM " .. generated.names(board_id).item .. " ORDER BY item_id LIMIT 1", {})
     return rows ~= nil and #rows > 0, err
 end
 
 function M.state_usage(db: storage.Executor, board_id: string, targets: { types.StateUsageTarget }): ({ [string]: { [string]: integer } }?, error?)
     local usage: { [string]: { [string]: integer } } = {}
     if #targets == 0 then return usage, nil end
-    local names = tables.names(board_id)
+    local names = generated.names(board_id)
     local tuples: { string } = {}
     local params: storage.SqlParams = {}
     for i, target in ipairs(targets) do
@@ -69,12 +69,12 @@ function M.state_usage(db: storage.Executor, board_id: string, targets: { types.
 end
 
 function M.type_used(db: storage.Executor, board_id: string, item_type: string): (boolean, error?)
-    local rows, err = db:query("SELECT 1 FROM " .. tables.names(board_id).item .. " WHERE type = $1 ORDER BY state, item_id LIMIT 1", { item_type })
+    local rows, err = db:query("SELECT 1 FROM " .. generated.names(board_id).item .. " WHERE type = $1 ORDER BY state, item_id LIMIT 1", { item_type })
     return rows ~= nil and #rows > 0, err
 end
 
 function M.page_type_state(db: storage.Executor, board_id: string, item_type: string, state: string, after: string, limit: integer): ({ types.Row }?, error?)
-    return db:query("SELECT state, item_id FROM " .. tables.names(board_id).item
+    return db:query("SELECT state, item_id FROM " .. generated.names(board_id).item
         .. " WHERE type = $1 AND (state, item_id) > ($2, $3) ORDER BY state, item_id LIMIT $4", { item_type, state, after, limit })
 end
 
@@ -90,7 +90,7 @@ function M.board_counts(db: storage.Executor, filters: { { board_id: string, con
             COUNT(CASE WHEN i.life = 'live' AND i.category NOT IN ('completed','canceled') THEN 1 END) AS open_count,
             COUNT(CASE WHEN i.life = 'live' AND i.category = 'completed' THEN 1 END) AS completed_count,
             COUNT(CASE WHEN i.life = 'trashed' THEN 1 END) AS trashed_count
-            FROM ]] .. tables.names(id).item .. [[ i JOIN kickside_work_item r ON r.board_id = ? AND r.item_id = i.item_id
+            FROM ]] .. generated.names(id).item .. [[ i JOIN kickside_work_item r ON r.board_id = ? AND r.item_id = i.item_id
             WHERE (]] .. condition.sql .. ")"
         args[#args + 1] = id
         args[#args + 1] = id
@@ -104,7 +104,7 @@ end
 
 -- The generated ancestor key follows the materialized path even if a parent is no longer live.
 function M.live_subtree(db: storage.Executor, root: types.Item, limit: integer, dialect: string): ({ storage.SubtreeMember }?, error?)
-    local ancestors = tables.names(root.board_id).set
+    local ancestors = generated.names(root.board_id).set
     local prefix = "SELECT i.item_id, i.parent_id, length(i.path) AS path_length FROM " .. ancestors .. " s CROSS JOIN "
     local item = "i.board_id = $1 AND i.item_id = s.item_id AND i.life = 'live'"
     local ancestor = "s.col = 'path_under' AND s.value_key = $2"
@@ -148,7 +148,7 @@ end
 
 function M.match(ex: storage.Executor, board_id: string, fragment: types.Condition, ids: { string },
     overlay: types.Condition?, matched: { [string]: boolean }?): ({ [string]: boolean }?, error?)
-    local names = tables.names(board_id)
+    local names = generated.names(board_id)
     local predicate = fragment.sql
     local candidates = M.candidates(ids)
     local args: { unknown } = {}
@@ -203,7 +203,7 @@ local function write_batch(tx: storage.Executor, board: types.Board, ids: { stri
             rows[#rows + 1] = row
         end
     end
-    local t = tables.of(board.board_id, l)
+    local t = generated.spec(board.board_id, l)
     _, err = bulk.delete_in(tx, t.names.item, nil, {}, "item_id", gone, per)
     if not err then
         -- Retire usage immediately. Other set values remain on the retention path.
@@ -224,7 +224,7 @@ function M.write(tx: storage.Executor, board: types.Board, ids: { string }, per:
 end
 
 function M.principals(db: storage.Executor, board_id: string, column: string, is_set: boolean, limit: integer): ({ string }?, error?)
-    local names = tables.names(board_id)
+    local names = generated.names(board_id)
     local statement = is_set and ("SELECT DISTINCT value_key AS principal FROM " .. names.set .. " WHERE col=$1 LIMIT $2")
         or ("SELECT DISTINCT " .. column .. " AS principal FROM " .. names.item .. " WHERE " .. column .. " IS NOT NULL LIMIT $1")
     local rows, err = db:query(statement, is_set and { column, limit } or { limit })
