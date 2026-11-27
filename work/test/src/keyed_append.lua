@@ -47,7 +47,6 @@ function M.append_events(input: domain.ThreadRequest): (unknown, error?)
     injected = delivery.before_append(client, board_id, writes)
     if injected then return nil, injected end
     local db = assert(sql.get("app:db"))
-    assert(db:execute("CREATE TABLE IF NOT EXISTS work_keyed_churn (board_id TEXT PRIMARY KEY,item_id TEXT NOT NULL)"))
     local rows = assert(db:query("SELECT item_id FROM work_keyed_churn WHERE board_id=$1", { board_id }))
     db:release()
     if rows[1] then

@@ -7,9 +7,6 @@ local M = {}
 
 local function open(): sql.DB
     local db = assert(sql.get("app:db"))
-    assert(db:execute([[CREATE TABLE IF NOT EXISTS work_schema_guard_probe (
-        board_id TEXT PRIMARY KEY, action TEXT NOT NULL, calls TEXT NOT NULL
-    )]]))
     return db
 end
 

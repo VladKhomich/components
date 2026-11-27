@@ -8,7 +8,6 @@ local clock = require("clock")
 local M = {}
 local function open(): sql.DB
     local db = assert(sql.get("app:db"))
-    assert(db:execute("CREATE TABLE IF NOT EXISTS app_work_retention_restore (board_id TEXT NOT NULL, item_id TEXT NOT NULL, fired INTEGER NOT NULL, wait_until TEXT, PRIMARY KEY (board_id,item_id))", {}))
     return db
 end
 function M.seed(board_id: string, item_id: string)

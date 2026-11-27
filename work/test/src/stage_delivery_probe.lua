@@ -5,7 +5,6 @@ local contract = require("contract")
 local M = {}
 local function db()
     local db=assert(sql.get("app:db"))
-    assert(db:execute("CREATE TABLE IF NOT EXISTS work_delivery_probe (board_id TEXT PRIMARY KEY, mode TEXT NOT NULL, calls INTEGER NOT NULL DEFAULT 0, request TEXT)"))
     return db
 end
 function M.set(board,mode)

@@ -65,3 +65,9 @@ entries:
     resources: [app:real_threads]
     actions: [contract.open, registry.get]
     effect: allow
+- name: threads_fixture_migration
+  kind: function.lua
+  meta: {type: migration, timestamp: '2026-11-27T00:00:00Z', target_db: app:db}
+  source: file://threads_fixture_migration.lua
+  method: migrate
+  imports: {migration: wippy.migration:migration}

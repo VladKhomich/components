@@ -16,7 +16,6 @@ function M.after_append(client: types.ThreadClient, board_id: string, writes: {{
                     :: { last_seq: integer }
                 assert(caught.last_seq == seq, "command must be projected before the later write")
                 local db = assert(sql.get("app:db"))
-                assert(db:execute("CREATE TABLE IF NOT EXISTS work_apply_ack_hold (board_id TEXT PRIMARY KEY)"))
                 assert(db:execute("INSERT INTO work_apply_ack_hold (board_id) VALUES ($1)", { board_id }))
                 db:release()
                 local item = ((event.body.receipt :: types.Receipt).result.outcomes :: {{item: string}})[1].item

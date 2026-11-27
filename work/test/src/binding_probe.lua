@@ -8,7 +8,6 @@ local automations = require("automations")
 local M = {}
 local function db()
     local db = assert(sql.get("app:db"))
-    assert(db:execute("CREATE TABLE IF NOT EXISTS work_binding_fault (board_id TEXT PRIMARY KEY, fault TEXT NOT NULL, installs INTEGER NOT NULL DEFAULT 0, appends INTEGER NOT NULL DEFAULT 0, installation TEXT)"))
     return db
 end
 function M.set(board_id, fault)

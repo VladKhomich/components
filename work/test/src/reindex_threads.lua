@@ -6,7 +6,6 @@ local M = {}
 
 local function open(): sql.DB
     local db = assert(sql.get("app:db"))
-    assert(db:execute("CREATE TABLE IF NOT EXISTS work_test_reindex_gate (board_id TEXT PRIMARY KEY)", {}))
     return db
 end
 
