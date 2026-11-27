@@ -197,7 +197,7 @@ entries:
     method: adopt_asset
     security:
       groups: [kickside.pim.security:plugins]
-      policies: [kickside.pim.security:catalog_registry, kickside.pim.security:plugin_calls, kickside.pim.security:tools_catalog, kickside.pim.security:upload_adopt_call, kickside.pim.security:upload_adopt, kickside.pim.security:asset_reserve_publish]
+      policies: [kickside.pim.security:catalog_registry, kickside.pim.security:plugin_calls, kickside.pim.security:plugin_description_cache, kickside.pim.security:tools_catalog, kickside.pim.security:upload_adopt_call, kickside.pim.security:upload_adopt, kickside.pim.security:asset_reserve_publish]
     imports: &catalog_imports
       product_commands: kickside.pim.command:product_commands
       proposal_commands: kickside.pim.command:proposal_commands
@@ -227,6 +227,7 @@ entries:
       policies:
         - kickside.pim.security:catalog_registry
         - kickside.pim.security:plugin_calls
+        - kickside.pim.security:plugin_description_cache
         - kickside.pim.security:tools_catalog
         - kickside.pim.security:schema_output_publish
         - kickside.pim.security:catalog_public_meta
@@ -243,6 +244,7 @@ entries:
       policies:
         - kickside.pim.security:catalog_registry
         - kickside.pim.security:plugin_calls
+        - kickside.pim.security:plugin_description_cache
         - kickside.pim.security:tools_catalog
         - kickside.pim.security:catalog_public_meta
         - kickside.pim.security:validate_ui_app_call
@@ -270,7 +272,7 @@ entries:
     kind: function.lua
     security:
       groups: [kickside.pim.security:plugins]
-      policies: [kickside.pim.security:catalog_registry, kickside.pim.security:plugin_calls, kickside.pim.security:tools_catalog]
+      policies: [kickside.pim.security:catalog_registry, kickside.pim.security:plugin_calls, kickside.pim.security:plugin_description_cache, kickside.pim.security:tools_catalog]
     meta: { comment: "kickside.pim:catalog get_schema." }
     source: file://catalog.lua
     method: get_schema
@@ -289,7 +291,7 @@ entries:
     kind: function.lua
     security:
       groups: [kickside.pim.security:plugins]
-      policies: [kickside.pim.security:catalog_registry, kickside.pim.security:plugin_calls, kickside.pim.security:tools_catalog]
+      policies: [kickside.pim.security:catalog_registry, kickside.pim.security:plugin_calls, kickside.pim.security:plugin_description_cache, kickside.pim.security:tools_catalog]
     meta: { comment: "kickside.pim:catalog plan_schema." }
     source: file://catalog.lua
     method: plan_schema
@@ -305,6 +307,7 @@ entries:
       policies:
         - kickside.pim.security:catalog_registry
         - kickside.pim.security:plugin_calls
+        - kickside.pim.security:plugin_description_cache
         - kickside.pim.security:tools_catalog
         - kickside.pim.security:schema_output_publish
     imports: *catalog_imports
@@ -325,7 +328,7 @@ entries:
     method: query
     security:
       groups: [kickside.pim.security:plugins]
-      policies: [kickside.pim.security:catalog_registry, kickside.pim.security:plugin_calls]
+      policies: [kickside.pim.security:catalog_registry, kickside.pim.security:plugin_calls, kickside.pim.security:plugin_description_cache]
     imports: *catalog_imports
 
   - name: list_history
@@ -347,6 +350,7 @@ entries:
       policies:
         - kickside.pim.security:catalog_registry
         - kickside.pim.security:plugin_calls
+        - kickside.pim.security:plugin_description_cache
         - kickside.pim.security:tools_catalog
         - kickside.pim.security:item_output_publish
     imports: *catalog_imports
@@ -358,7 +362,7 @@ entries:
     method: propose
     security:
       groups: [kickside.pim.security:plugins]
-      policies: [kickside.pim.security:publish_meta_call, kickside.pim.security:catalog_registry, kickside.pim.security:plugin_calls, kickside.pim.security:tools_catalog, kickside.pim.security:proposal_submit_publish]
+      policies: [kickside.pim.security:publish_meta_call, kickside.pim.security:catalog_registry, kickside.pim.security:plugin_calls, kickside.pim.security:plugin_description_cache, kickside.pim.security:tools_catalog, kickside.pim.security:proposal_submit_publish]
     imports: *catalog_imports
 
   - name: decide
@@ -372,6 +376,7 @@ entries:
         - kickside.pim.security:publish_meta_call
         - kickside.pim.security:catalog_registry
         - kickside.pim.security:plugin_calls
+        - kickside.pim.security:plugin_description_cache
         - kickside.pim.security:tools_catalog
         - kickside.pim.security:item_output_publish
         - kickside.pim.security:proposal_decide_publish
@@ -396,6 +401,7 @@ entries:
       policies:
         - kickside.pim.security:catalog_registry
         - kickside.pim.security:plugin_calls
+        - kickside.pim.security:plugin_description_cache
         - kickside.pim.security:tools_catalog
         - kickside.pim.security:release_output_publish
     imports: *catalog_imports
@@ -410,6 +416,7 @@ entries:
       policies:
         - kickside.pim.security:catalog_registry
         - kickside.pim.security:plugin_calls
+        - kickside.pim.security:plugin_description_cache
         - kickside.pim.security:tools_catalog
         - kickside.pim.security:withdraw_output_publish
     imports: *catalog_imports
@@ -421,7 +428,7 @@ entries:
     method: rebuild
     security:
       groups: [kickside.pim.security:plugins]
-      policies: [kickside.pim.security:catalog_registry, kickside.pim.security:plugin_calls, kickside.pim.security:tools_catalog]
+      policies: [kickside.pim.security:catalog_registry, kickside.pim.security:plugin_calls, kickside.pim.security:plugin_description_cache, kickside.pim.security:tools_catalog]
     imports: *catalog_imports
 
   - name: list_links
@@ -440,7 +447,7 @@ entries:
     method: explain
     security:
       groups: [kickside.pim.security:plugins]
-      policies: [kickside.pim.security:catalog_registry, kickside.pim.security:plugin_calls]
+      policies: [kickside.pim.security:catalog_registry, kickside.pim.security:plugin_calls, kickside.pim.security:plugin_description_cache]
     imports: *catalog_imports
 
   - name: list_changes
@@ -501,7 +508,7 @@ entries:
     kind: function.lua
     security:
       groups: [kickside.pim.security:plugins]
-      policies: [kickside.pim.security:catalog_registry, kickside.pim.security:plugin_calls, kickside.pim.security:tools_catalog]
+      policies: [kickside.pim.security:catalog_registry, kickside.pim.security:plugin_calls, kickside.pim.security:plugin_description_cache, kickside.pim.security:tools_catalog]
     meta: { comment: "kickside.pim:catalog schema_options." }
     source: file://catalog.lua
     method: schema_options
@@ -525,6 +532,7 @@ entries:
       policies:
         - kickside.pim.security:catalog_registry
         - kickside.pim.security:plugin_calls
+        - kickside.pim.security:plugin_description_cache
         - kickside.pim.security:tools_catalog
         - kickside.pim.security:schema_output_publish
     imports: *catalog_imports
@@ -536,7 +544,7 @@ entries:
     method: plugin_context
     security:
       groups: [kickside.pim.security:plugins]
-      policies: [kickside.pim.security:catalog_registry, kickside.pim.security:plugin_calls, kickside.pim.security:tools_catalog]
+      policies: [kickside.pim.security:catalog_registry, kickside.pim.security:plugin_calls, kickside.pim.security:plugin_description_cache, kickside.pim.security:tools_catalog]
     imports: *catalog_imports
 
   - name: plugin_feed
@@ -546,7 +554,7 @@ entries:
     method: plugin_feed
     security:
       groups: [kickside.pim.security:plugins]
-      policies: [kickside.pim.security:catalog_registry, kickside.pim.security:plugin_calls, kickside.pim.security:tools_catalog]
+      policies: [kickside.pim.security:catalog_registry, kickside.pim.security:plugin_calls, kickside.pim.security:plugin_description_cache, kickside.pim.security:tools_catalog]
     imports: *catalog_imports
 
   - name: asset_target
@@ -631,6 +639,7 @@ entries:
       policies:
         - kickside.pim.security:catalog_registry
         - kickside.pim.security:plugin_calls
+        - kickside.pim.security:plugin_description_cache
         - kickside.pim.security:tools_catalog
         - kickside.pim.security:item_output_publish
         - kickside.pim.security:schema_output_publish
@@ -640,7 +649,7 @@ entries:
     kind: function.lua
     security:
       groups: [kickside.pim.security:plugins]
-      policies: [kickside.pim.security:catalog_registry, kickside.pim.security:plugin_calls, kickside.pim.security:tools_catalog]
+      policies: [kickside.pim.security:catalog_registry, kickside.pim.security:plugin_calls, kickside.pim.security:plugin_description_cache, kickside.pim.security:tools_catalog]
     source: file://trait_tools.lua
     method: working
     imports: &trait_tool_imports
@@ -651,7 +660,7 @@ entries:
     kind: function.lua
     security:
       groups: [kickside.pim.security:plugins]
-      policies: [kickside.pim.security:catalog_registry, kickside.pim.security:plugin_calls, kickside.pim.security:tools_catalog]
+      policies: [kickside.pim.security:catalog_registry, kickside.pim.security:plugin_calls, kickside.pim.security:plugin_description_cache, kickside.pim.security:tools_catalog]
     source: file://trait_tools.lua
     method: reads
     imports: *trait_tool_imports

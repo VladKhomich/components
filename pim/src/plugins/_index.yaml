@@ -3,10 +3,16 @@ version: "1.0"
 namespace: kickside.pim.plugins
 
 entries:
+  - name: descriptions
+    kind: store.memory
+    meta: { private: true }
+    max_size: 1024
+    lifecycle: { auto_start: true }
+
   - name: catalog
     kind: library.lua
     source: file://catalog.lua
-    modules: [contract]
+    modules: [contract, registry, store, logger]
     imports:
       plugin_schema: kickside.contract:plugin_schema
       plugin_shape: kickside.pim.domain:plugin_shape

@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0 -->
 # Build a PIM plugin
 
-A plugin is a Kickside module with its own namespace, dependencies, bindings, storage and UI. Install it in the application alongside `kickside/pim`. PIM discovers implementations of `kickside.pim:plugin` on demand and uses their `describe` results. Installing a package needs no PIM source change. A catalog administrator chooses which admitted plugins to activate on each catalog.
+A plugin is a Kickside module with its own namespace, dependencies, bindings, storage and UI. Install it in the application alongside `kickside/pim`. PIM discovers implementations of `kickside.pim:plugin` on demand and uses their `describe` results. Keep descriptions stable for an installed registry revision. PIM rechecks admission on every open and validates descriptions and tool descriptors when that revision changes. Installing a package needs no PIM source change. A catalog administrator chooses which admitted plugins to activate on each catalog.
 
 Use [`kickside.pim:client`](../src/client.lua) to call `kickside.pim:catalog` and [`kickside.pim:types`](../src/types.lua) for its Lua types. Put plugin SQL and migrations behind the plugin's own `target_db` requirement. Bind the plugin's own router and static server requirements if it ships HTTP endpoints or web components. Each requirement targets the plugin's own entries.
 
@@ -126,7 +126,7 @@ For `input: events`, list the event types the worker consumes. Core delivers bou
 
 ### Plugin events and automation ports
 
-Publish plugin events on the plugin attachment's own thread. Declare a `kickside.core.threads.event` schema with `meta.output_kind` naming the attachment binding. List the event in the binding's `meta.events.output` with `system_only: true`. Grant only the publishing function `threads.output.publish` on the exact event type. After the plugin transaction commits, use `kickside.core:threads` and `emit` with the attachment ID as `component_id`. Use a durable pending marker and a stable external identity for replay. Declare a plugin-event projection on the attachment binding if the plugin needs one. Set an event retention window there.
+Publish plugin events on the plugin attachment's own thread. Declare a `kickside.core.threads.event` schema with `meta.output_kind` naming the attachment binding. List the event in the binding's `meta.events.output` with `system_only: true`. Grant only the publishing function `threads.output.publish` on the exact event type. After the plugin transaction commits, use `kickside.core:threads` and `emit` with the attachment ID as `component_id`. If a publishing actor can write the catalog but lacks access to provision the root attachment thread, provision it in the plugin's `attached` callback with `ensure_thread` and publish with `append_event` against the attachment ID. Use a durable pending marker and a stable external identity for replay. Declare a plugin-event projection on the attachment binding if the plugin needs one. Set an event retention window there.
 
 A standalone `kickside.automation.port` names the event and sets `binding` to the attachment kind. Configure the `thread_id` picker with the attachment's class, and expose exact discovery permissions for the port and event schema. Read catalog state through PIM's feed.
 

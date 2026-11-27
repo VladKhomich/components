@@ -550,6 +550,14 @@ entries:
       actions: [contract.get, contract.implementations, contract.call]
       effect: allow
 
+  - name: plugin_description_cache
+    kind: security.policy
+    meta: { private: true, service_only: true }
+    policy:
+      resources: [kickside.pim.plugins:descriptions]
+      actions: [store.get, store.key.get, store.key.set]
+      effect: allow
+
   - name: plugin_defer
     kind: security.policy
     meta: { private: true, service_only: true }

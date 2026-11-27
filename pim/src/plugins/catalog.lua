@@ -1,5 +1,8 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local contract = require("contract")
+local registry = require("registry")
+local store = require("store")
+local logger = require("logger"):named("kickside.pim.plugins.catalog")
 local failure = require("failure")
 local plugin_schema = require("plugin_schema")
 local plugin_shape = require("plugin_shape")
@@ -8,6 +11,7 @@ local types = require("types")
 local M = {}
 
 local PLUGIN = "kickside.pim:plugin"
+local CACHE = "kickside.pim.plugins:descriptions"
 
 local function unknown_plugin(id: string): error
     return failure.invalid("unknown plugin " .. id, { code = "unknown_plugin", entry = id })
@@ -54,8 +58,18 @@ local function validate_tools(plugin: types.Described): error?
 end
 
 function M.load(id: string): (types.Described?, error?)
+    local version, version_err = registry.current_version()
+    if version_err then return nil, failure.coded(version_err, "plugin_revision_unavailable") end
     local binding, err = M.open(id)
     if err or not binding then return nil, err end
+    local cache, cache_err = store.get(CACHE)
+    if cache_err then return nil, failure.coded(cache_err, "plugin_cache_unavailable") end
+    local revision = version:id()
+    local known, lookup_err = cache:get(id)
+    cache:release()
+    if lookup_err and lookup_err:kind() ~= errors.NOT_FOUND then return nil, failure.coded(lookup_err, "plugin_cache_unavailable") end
+    local entry = known :: { revision: integer, description: types.Described }?
+    if entry and entry.revision == revision then return entry.description, nil end
     local raw, derr = binding:describe(table.create(0, 1))
     if derr then return nil, failure.coded(derr, "plugin_describe_invalid") end
     local described, serr = plugin_shape.describe(id, raw)
@@ -65,6 +79,13 @@ function M.load(id: string): (types.Described?, error?)
     described.schema = source
     local terr = validate_tools(described)
     if terr then return nil, terr end
+    local cache, cache_err = store.get(CACHE)
+    if cache_err then return nil, failure.coded(cache_err, "plugin_cache_unavailable") end
+    local _, save_err = cache:set(id, { revision = revision, description = described }, 3600)
+    cache:release()
+    if save_err then
+        logger:warn("plugin description cache write failed", { plugin = id, error = tostring(save_err) })
+    end
     return described, nil
 end
 
