@@ -454,8 +454,8 @@ function M.freeze(request: types.QueryRequest): ({ string }?, error?)
     if gerr or not grants then return nil, gerr end
     local frozen, ferr = with_query_snapshot(request, grants, function(tx: types.Executor, board: domain.Board, dialect: string, search_ids: domain.SearchResults?): ({ ids: { string }, as_of: integer?, generation: integer? }?, error?)
         if search_ids and search_ids.incomplete then
-            return nil, errors.new({ kind = errors.UNAVAILABLE, message = "Bulk selection requires complete search results.",
-                details = { code = "search_selection_incomplete" } })
+            return nil, errors.new({ kind = errors.INVALID, message = "Bulk selection requires complete search results.",
+                details = { code = "bulk_selection_limit" } })
         end
         local rebuilding, perr = pending(tx, board, request, true)
         if perr then return nil, perr end

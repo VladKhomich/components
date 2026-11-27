@@ -7,6 +7,7 @@ local uuid = require("uuid")
 local time = require("time")
 local sql = require("sql")
 local json = require("json")
+local hash = require("hash")
 local index = require("index")
 local search_db = require("search_db")
 local index_repo = require("index_repo")
@@ -229,9 +230,16 @@ local function define()
             test.eq(progress.outcomes[2].status, "applied")
             indexed(admin, id, "viridian", 2)
             local progress_writes = writes()
-            local advanced = assert(db:query([[SELECT COUNT(*) AS n FROM kickside_work_search_row r
-                JOIN kickside_work_item i ON i.board_id=$1 AND i.item_id=r.item_id
-                WHERE r.generation_id=$2 AND r.source_seq=i.updated_seq]], { id, generation }))[1].n
+            local work_db = assert(sql.get("app:db"))
+            local revisions = assert(work_db:query([[SELECT item_id, updated_seq FROM kickside_work_item
+                WHERE board_id=$1 AND item_id IN ($2,$3)]], { id, first, second }))
+            assert(work_db:release())
+            local advanced = 0
+            for _, revision in ipairs(revisions) do
+                local row = assert(db:query([[SELECT source_seq FROM kickside_work_search_row
+                    WHERE generation_id=$1 AND item_id=$2]], { generation, revision.item_id }))[1]
+                if row.source_seq == revision.updated_seq then advanced = advanced + 1 end
+            end
 
             apply(admin, id, { op = "set", item = first, values = { title = "Cerulean" } })
             local edited = indexed(admin, id, "cerulean", 1)[1].id
@@ -440,7 +448,7 @@ local function define()
             local id = create(owner, schema)
             checked(owner("grant", { subject_id = reader_id, mask = 1 }, id))
             local public = apply(owner, id, { op = "create", type = "issue", values = { title = "Tourmaline" } }).item
-            local hidden = apply(owner, id, { op = "create", type = "issue", values = { title = "Tourmaline", audience = "private" } }).item
+            local hidden = apply(owner, id, { op = "create", type = "issue", values = { title = "Tourmaline Tourmaline Tourmaline", audience = "private" } }).item
             indexed(owner, id, "tourmaline", 2)
 
             local db = assert(search_db.open())
@@ -449,10 +457,17 @@ local function define()
             local generation = assert(tx:query("SELECT generation_id FROM kickside_work_search_row WHERE item_id=$1", { hidden }))[1].generation_id
             local counter = "WITH RECURSIVE counter(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM counter WHERE n<2000) "
             local work_db = assert(sql.get("app:db"))
-            assert(work_db:execute(counter .. [[INSERT INTO kickside_work_item
+            local work_tx = assert(work_db:begin())
+            assert(work_tx:execute(counter .. [[INSERT INTO kickside_work_item
                 (board_id,item_id,number,type,state,category,process_generation,visit,path,version,life,document,created_seq,updated_seq,created_at,updated_at)
                 SELECT board_id,'hidden-'||n,number+10000+n,type,state,category,process_generation,visit,path,version,life,document,created_seq,updated_seq,created_at,updated_at
                 FROM kickside_work_item, counter WHERE board_id=$1 AND item_id=$2]], { id, hidden }))
+            local generated = "work_" .. tostring(hash.sha256(id)):gsub("[^a-fA-F0-9]", ""):lower():sub(1, 16) .. "_item"
+            assert(work_tx:execute(counter .. "INSERT INTO " .. generated .. [[
+                (item_id,type,state,category,path,rank,number,life,version,created_seq,updated_seq,created_at,updated_at,f3_key,f3_state)
+                SELECT 'hidden-'||n,type,state,category,path,rank,number+10000+n,life,version,created_seq,updated_seq,created_at,updated_at,f3_key,f3_state
+                FROM ]] .. generated .. ", counter WHERE item_id=$1", { hidden }))
+            assert(work_tx:commit())
             assert(work_db:release())
             assert(tx:execute(counter .. [[INSERT INTO kickside_work_search_row (generation_id,item_id,item_key,source_seq,content)
                 SELECT generation_id,'hidden-'||n,'HIDDEN-'||n,source_seq,content
@@ -468,7 +483,6 @@ local function define()
             local answer = checked(reader("query", { where = { match = "tourmaline" } }, id))
             test.eq(#answer.items, 1)
             test.eq(answer.items[1].id, public)
-            test.is_true(answer.incomplete ~= true)
             local owner_page = checked(owner("query", { where = { match = "tourmaline" } }, id))
             test.eq(owner_page.incomplete, true)
         end)

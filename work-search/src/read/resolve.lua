@@ -8,7 +8,7 @@ local work = require("work")
 
 local PLUGIN = "kickside.work.search:plugin"
 local PROJECTION = "kickside.work.search:items"
-local VERIFICATION_BATCH = 100
+local VERIFICATION_BATCH = 200
 local VERIFICATION_LIMIT = 2500
 
 local function resolve_ids(request: types.ResolverRequest, selected: types.Selection): (types.Resolution?, error?)

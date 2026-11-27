@@ -283,7 +283,7 @@ entries:
   meta: { type: test, suite: kickside_work_search, timeout: 300s }
   source: file://search_test.lua
   method: run
-  modules: [contract, funcs, security, time, uuid, sql, json]
+  modules: [contract, funcs, security, time, uuid, sql, json, hash]
   imports:
     test: wippy.test:test
     actors: app:actors
