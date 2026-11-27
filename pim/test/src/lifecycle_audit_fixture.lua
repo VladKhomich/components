@@ -10,10 +10,15 @@ local removed=0
 local ensured=0
 local rebuilt=0
 local writes=0
+local calls: { string }={}
 function M.reset(value: string)
     mode=value; removed=0; ensured=0; rebuilt=0; writes=0
+    calls={}
     current={plugin_after="",plugin_state={a={active=value~="missing",generation=2,seq=12,attachment_id="new",config={},lifecycle={state=(value=="revision" or value=="unchanged") and "ready" or "pending"}}}} :: types.Catalog
 end
+function M.hooks(): string return table.concat(calls,",") end
+function M.attached(): error? calls[#calls+1]="attached"; return nil end
+function M.detached(): error? calls[#calls+1]="detached"; return nil end
 function M.writes(): integer return writes end
 function M.list_system(_input:unknown): ({unknown},error?)
     return {{meta={owner="catalog"},private_context={pim_creation="token",config={}}}},nil
@@ -54,7 +59,7 @@ local function client(): unknown
             if mode=="new_activation" or mode=="revision" then return {projection={body={worker_config={revision=mode=="revision" and 1 or 2,start_seq=12,config={},attachment_id="old"}}}},nil end
             return nil,errors.new({kind=errors.NOT_FOUND,message="absent"})
         end,
-        register_projection=function(_self: unknown,r: {reset: boolean?}) ensured=ensured+1; assert(r.reset or mode~="new_activation","new activation must reset"); return {},nil end,
+        register_projection=function(_self: unknown,r: {reset: boolean?}) ensured=ensured+1; calls[#calls+1]="register"; assert(r.reset or mode~="new_activation","new activation must reset"); return {},nil end,
     }
 end
 function M.open(): (unknown,error?) return client(),nil end
@@ -64,7 +69,7 @@ function M.ensure(_catalog: string,_plugin: string,_manifest: string,_generation
     if mode=="deterministic" then return nil,nil,errors.new({kind=errors.INVALID,retryable=false,message="invalid",details={code="attachment_bad"}}) end
     return "new",false,nil
 end
-function M.remove(_id: string): error? removed=removed+1; return nil end
+function M.remove(_id: string): error? removed=removed+1; calls[#calls+1]="delete"; return nil end
 function M.rebuild_plugin(_catalog: string,_plugin: string): (boolean,error?) rebuilt=rebuilt+1; return true,nil end
 function M.confirm(_tx: persist_types.Executor, _id: string): (boolean, error?) return true, nil end
 return M

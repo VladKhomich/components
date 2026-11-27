@@ -10,6 +10,7 @@ local time = require("time")
 local channel = require("channel")
 local prune = require("prune")
 local fs = require("fs")
+local funcs = require("funcs")
 
 type Map = { [string]: unknown }
 local PLUGIN = "app.compliance:plugin"
@@ -54,6 +55,16 @@ local function count(catalog_id: string, events: boolean?): integer
     db:release()
     assert(not err, tostring(err))
     return math.tointeger(assert(rows)[1].n) :: integer
+end
+
+local function plugin_job(catalog_id: string): Map
+    local db = assert(sql.get("app:db"))
+    local rows, err = db:query([[SELECT j.demand_generation, j.ack_generation, j.scheduled_at, c.plugin_state
+        FROM kickside_pim_catalog c JOIN kickside_job j ON j.owner_id = c.catalog_id
+        WHERE c.catalog_id = $1 AND j.job_type = 'kickside.pim.jobs:plugins']], { catalog_id })
+    assert(db:release())
+    assert(rows, tostring(err))
+    return assert(rows[1]) :: Map
 end
 
 local function call(h: fixture.Handle, op: string, request: Map?): Map
@@ -105,6 +116,13 @@ local function await(read: () -> unknown, description: string): Map
         time.sleep("20ms")
     end
     error(description)
+end
+
+local function idle_plugin_job(catalog_id: string): Map
+    return await(function()
+        local job = plugin_job(catalog_id)
+        return job.demand_generation == job.ack_generation and job
+    end, "plugin slot did not acknowledge demand")
 end
 
 local function ready(h: fixture.Handle, kind: string): Map
@@ -371,12 +389,12 @@ local function define()
             settle(h, REPLICA)
             local first = ready(h, REPLICA).last_seq
             changed_description(version(2), function()
-                call(h, "plugin_sync")
+                call(h, "apply", { items = { item("AFTER-UPGRADE", "EU-322") } })
                 settle(h, REPLICA)
                 test.is_true(ready(h, REPLICA).last_seq > first)
-                test.eq(count(h.id), 1)
+                test.eq(count(h.id), 2)
             end)
-            call(h, "plugin_sync")
+            call(h, "apply", { items = { item("AFTER-DOWNGRADE", "EU-323") } })
             local downgraded = await(function()
                 local view = plugin(h)
                 local state = view.projections[REPLICA]
@@ -390,7 +408,71 @@ local function define()
                 test.eq(state.lifecycle.state, "failed")
                 local _, refused = h.call("plugin_context", { plugin = PLUGIN })
                 test.eq(refused:details().code, "plugin_interface_version_unsupported")
-                test.eq(#call(h, "query").items, 1)
+                test.eq(#call(h, "query").items, 3)
+            end)
+        end)
+
+        test.it("reports a stale description without changing catalog or job rows", function()
+            prepare_tables()
+            local h = fixture.catalog({ bare = true })
+            activate(h)
+            settle(h, REPLICA)
+            local before = idle_plugin_job(h.id)
+            changed_description(version(2), function()
+                test.eq(plugin(h).lifecycle.state, "stale")
+                test.eq(call(h, "plugin_context", { plugin = PLUGIN }).lifecycle.state, "stale")
+                for _, option in ipairs(call(h, "schema_options").plugins) do
+                    if option.plugin == PLUGIN then test.eq(option.lifecycle.state, "stale") end
+                end
+                local after = plugin_job(h.id)
+                test.eq(after.plugin_state, before.plugin_state)
+                test.eq(after.demand_generation, before.demand_generation)
+                test.eq(after.scheduled_at, before.scheduled_at)
+            end)
+        end)
+
+        test.it("leaves a converged plugin slot idle without a scheduled run", function()
+            prepare_tables()
+            local h = fixture.catalog({ bare = true })
+            activate(h)
+            settle(h, REPLICA)
+            test.is_nil(idle_plugin_job(h.id).scheduled_at)
+        end)
+
+        test.it("demands only stale catalogs during boot reconcile", function()
+            prepare_tables()
+            local stale, current = fixture.catalog({ bare = true }), fixture.catalog({ bare = true })
+            activate(stale)
+            local first = ready(stale, REPLICA).last_seq
+            call(current, "apply_schema", { declaration = { plugins = { { use = PEER } } } })
+            local before = idle_plugin_job(current.id)
+            changed_description(version(2), function()
+                local job, err = funcs.new():call("kickside.pim.jobs:plugins_boot")
+                assert(job, tostring(err))
+                settle(stale, REPLICA)
+                test.is_true(ready(stale, REPLICA).last_seq > first)
+                test.eq(idle_plugin_job(current.id).demand_generation, before.demand_generation)
+            end)
+        end)
+
+        test.it("restamps existing products after a check revision changes", function()
+            prepare_tables()
+            local h = fixture.catalog({ bare = true })
+            activate(h)
+            local original = put(h, "CHECK-BEFORE", "EU-324")
+            settle(h, REPLICA)
+            local before = call(h, "get_schema").as_of
+            local description = version(1)
+            description.checks[1].revision = description.checks[1].revision + 1
+            changed_description(description, function()
+                put(h, "CHECK-AFTER", "EU-325")
+                await(function()
+                    for _, event in ipairs(fixture.events(h)) do
+                        if event.type == "kickside.pim.events:product.checked" and tonumber(event.seq) > before
+                            and event.body.product_id == original.product_id then return event end
+                    end
+                    return nil
+                end, "the existing product did not receive a new check stamp")
             end)
         end)
 
@@ -677,12 +759,18 @@ local function define()
                 } })
                 local _, err = h.call("plugin_context", { plugin = PLUGIN })
                 test.eq(err:details().code, "plugin_inactive")
-                await(function() return count(h.id) == 0 and {} end, "disabled attachment did not clean its replica")
+                await(function()
+                    local pending = plugin_job(h.id).plugin_state
+                    return pending:find("plugin_cleanup_unavailable", 1, true) and {}
+                end, "the absent plugin did not leave pending cleanup")
+                test.eq(count(h.id), 1)
             end)
+            call(h, "apply", { items = { item("AFTER-RESTORE") } })
+            await(function() return count(h.id) == 0 and {} end, "the restored plugin did not clean its replica")
             local _, stale = h.call("query", query)
             test.not_nil(stale)
         end)
-        test.it("keeps a plugin active when its attachment deletion binding is absent", function()
+        test.it("leaves deactivation pending when its attachment deletion binding is absent", function()
             prepare_tables()
             local h = fixture.catalog({ bare = true })
             activate(h)
@@ -695,26 +783,23 @@ local function define()
             } }
             changed(PLUGIN, nil, nil, function()
                 changed("app.compliance:attachment", nil, nil, function()
-                    local before = call(h, "get_schema")
                     test.eq(plugin(h).title, "Supplier compliance")
                     local option_title
                     for _, option in ipairs(call(h, "schema_options").plugins) do
                         if option.plugin == PLUGIN then option_title = option.title end
                     end
                     test.eq(option_title, "Supplier compliance")
-                    local _, review = h.call("plan_schema", request)
-                    test.not_nil(review)
-                    test.eq(review:details().code, "plugin_cleanup_unavailable")
-                    local _, refusal = h.call("apply_schema", request)
-                    test.not_nil(refusal)
-                    test.eq(refusal:details().code, "plugin_cleanup_unavailable")
-                    test.eq(call(h, "get_schema").schema_generation, before.schema_generation)
-                    test.is_true(plugin(h).active)
+                    call(h, "plan_schema", request)
+                    call(h, "apply_schema", request)
+                    await(function()
+                        return plugin_job(h.id).plugin_state:find("plugin_cleanup_unavailable", 1, true) and {}
+                    end, "missing deletion binding did not leave pending cleanup")
+                    test.is_false(plugin(h).active)
                     test.eq(count(h.id), 1)
                 end)
-                call(h, "apply_schema", request)
-                await(function() return count(h.id) == 0 and {} end, "restored binding did not clean its replica")
             end)
+            call(h, "apply", { items = { item("AFTER-RESTORE") } })
+            await(function() return count(h.id) == 0 and {} end, "restored binding did not clean its replica")
         end)
         local failure_messages = {
             error = "supplier check failed",
