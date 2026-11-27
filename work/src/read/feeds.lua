@@ -123,7 +123,7 @@ local function page(tx: storage_types.Executor, board: domain.Board, dialect: st
                 local comments, cerr = read_rows.comment_page(tx, board.board_id, held.item_id, "", 10001)
                 if cerr then return nil, cerr end
                 if #(comments or {}) > 10000 then
-                    table.remove(comments :: { storage_types.CommentRow })
+                    table.remove(comments :: { domain.CommentRow })
                     item.comments_truncated = true
                 end
                 -- A version is always a complete document. Defer the whole

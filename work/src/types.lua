@@ -1,8 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- Public Work contracts and types shared with domain rules.
 
-local storage = require("storage")
-
 -- JSON documents as decoded or encoded.
 type Json = nil | boolean | number | string | { Json } | { [string]: Json }
 type JsonObject = { [string]: Json }
@@ -323,7 +321,7 @@ type PluginContext = ReadStamp & { access: BoardAccess, attachment_id: string?, 
 type ChangeLife = "live" | "trashed" | "purged" | "moved"
 type ChangeItem = { awaiting: AwaitingView?, gate: GateView?, rank: string?, life: ChangeLife?,
     item_id: string, op: string, updated_seq: integer, key: string?, type: string?, visit: integer?, process_generation: integer?, state: string | { [string]: string } | nil, category: string?, parent: string?,
-    comments_truncated: boolean?, comments: { storage.CommentRow }?, version: integer?, value_states: { [string]: string }?, values: { [string]: unknown }?,
+    comments_truncated: boolean?, comments: { CommentRow }?, version: integer?, value_states: { [string]: string }?, values: { [string]: unknown }?,
 }
 type PluginFeedRequest = { board_id: string, plugin: string, attachment_id: string, projection_id: string, kind: string, token: string? }
 type PluginFeed = ReadStamp & { attachment_id: string, config: JsonObject, bootstrap: boolean, reset: boolean, generation: integer, changes: { ChangeItem }, token: string, done: boolean }
@@ -337,6 +335,10 @@ type ItemView = { board_id: string,
     awaiting: AwaitingView?, gate: GateView?, findings: { Finding }?, transitions: { TransitionView }?, rank: string?, value_states: { [string]: string }, values: { [string]: unknown }, created_seq: integer, updated_seq: integer,
 }
 type LinkView = { type: string, direction: string, board: string?, item: string?, unavailable: boolean?, at: string }
+type CommentRow = {
+    comment_id: string, item_id: string, body: string, mentions: { PrincipalDecl }, author: string, version: integer,
+    deleted: boolean, created_at: string, edited_at: string?,
+}
 type CommentView = { id: string, body: string, mentions: { PrincipalDecl }, author: string, version: integer, created_at: string, edited_at: string? }
 type StageRun = { retry_at: string?, visit: integer, attempt: integer, state: string, started_at: string, finished_at: string?, outcome: string?, flow_run: string?, outputs: JsonObject?, progress: JsonObject? }
 type TransitionView = { id: string, name: string, to: string, require: { string }, region: string? }
@@ -510,7 +512,7 @@ return {
     PluginContext = PluginContext, ChangeLife = ChangeLife, ChangeItem = ChangeItem,
     PluginFeedRequest = PluginFeedRequest, PluginFeed = PluginFeed, ConsumerPlacement = ConsumerPlacement,
     SchemaView = SchemaView, ApprovalView = ApprovalView, GateView = GateView, AwaitingView = AwaitingView,
-    ItemView = ItemView, LinkView = LinkView, CommentView = CommentView, StageRun = StageRun,
+    ItemView = ItemView, LinkView = LinkView, CommentRow = CommentRow, CommentView = CommentView, StageRun = StageRun,
     TransitionView = TransitionView, GetResult = GetResult, Order = Order, BoardSelection = BoardSelection,
     CrossCursor = CrossCursor, ReadBudget = ReadBudget, QueryRequest = QueryRequest, MeasureValue = MeasureValue,
     QueryGroupRow = QueryGroupRow, QueryGroup = QueryGroup, QueryResult = QueryResult, BoardClient = BoardClient,

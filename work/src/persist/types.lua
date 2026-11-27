@@ -10,10 +10,6 @@ type OperationPosition = {at: string, id: string}
 type LinkRow = { from_id: string, type: string, to_board_id: string, to_id: string, at: string, seq: integer }
 type InboundLink = { board_id: string, from_id: string, type: string, at: string, seq: integer }
 type RebalanceState = { offset: integer, total: integer, direction: string }
-type CommentRow = {
-    comment_id: string, item_id: string, body: string, mentions: { domain.PrincipalDecl }, author: string, version: integer,
-    deleted: boolean, created_at: string, edited_at: string?,
-}
 type CommentPosition = { created_at: string, comment_id: string }
 type LinkPosition = { seq: integer, board_id: string, from_id: string, type: string, to_board_id: string, to_id: string }
 type IntervalRow = { field_id: string, start_seq: integer, value_key: string, started_at: string, ended_at: string? }
@@ -71,7 +67,7 @@ type Database = sql.DB
 
 return {
     SqlParams = SqlParams, WorkingState = WorkingState, OperationPosition = OperationPosition, LinkRow = LinkRow,
-    InboundLink = InboundLink, RebalanceState = RebalanceState, CommentRow = CommentRow,
+    InboundLink = InboundLink, RebalanceState = RebalanceState,
     CommentPosition = CommentPosition, LinkPosition = LinkPosition, IntervalRow = IntervalRow, ChangeRow = ChangeRow,
     RawEvent = RawEvent, FoldEvent = FoldEvent, FoldResult = FoldResult, StageCheckpoint = StageCheckpoint,
     FoldBatch = FoldBatch, ProjectionRange = ProjectionRange, ProjectionBody = ProjectionBody,

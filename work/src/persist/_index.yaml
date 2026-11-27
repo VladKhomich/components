@@ -395,7 +395,6 @@ entries:
   - sql
   - json
   imports:
-    storage_types: kickside.work.persist:types
     types: kickside.work:types
     error_envelope: kickside.contract:error_envelope
 - name: fold_process
