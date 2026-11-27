@@ -42,6 +42,9 @@ local function unresolved(findings: { types.Finding }?): boolean
 end
 
 local SEP = string.char(31)
+local INPUT_FIELDS: { [string]: boolean } = {
+    sku = true, family = true, parent_sku = true, seq = true, status = true, set = true, clear = true, unset = true,
+}
 
 function M.write(req: Request): Result
     local origin, origin_fail = writable_sink.origin(req)
@@ -54,7 +57,11 @@ function M.write(req: Request): Result
     local catalog_id = writable_sink.trim(config.catalog_id)
     if catalog_id == "" then return fail("config.catalog_id is required", "invalid_config") end
     if req.sink_op ~= "upsert" then return fail("unsupported sink_op " .. tostring(req.sink_op)) end
-    local input: Input = req.input or {}
+    local input = req.input
+    if type(input) ~= "table" then return fail("sink input must be an object") end
+    for field in pairs(input) do
+        if not INPUT_FIELDS[field] then return fail("unsupported sink input field " .. tostring(field)) end
+    end
     local sku = writable_sink.trim(input.sku)
     if sku == "" then return fail("input.sku is required") end
     local key = writable_sink.trim(req.idempotency_key)

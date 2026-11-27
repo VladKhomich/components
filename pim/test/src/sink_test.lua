@@ -106,6 +106,12 @@ local function define()
             test.eq(write(h.call, "k", { sku = "S" }, nil, { origin = "" }).success, false)
         end)
 
+        test.it("refuses fields outside the writable port before mapping to apply", function()
+            local h = fixture.catalog()
+            local out = write(h.call, "extra-field", { sku = "UNKNOWN", product = { sku = "OTHER" } })
+            test.eq(code(out), "invalid_request")
+        end)
+
         test.it("answers malformed values as an invalid request", function()
             local h = fixture.catalog()
             for _, input in ipairs({
