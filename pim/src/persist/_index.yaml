@@ -296,7 +296,7 @@ entries:
     method: run
     modules: [logger]
     security:
-      policies: [kickside.pim.security:catalog_registry]
+      policies: [kickside.pim.security:catalog_registry, kickside.pim.security:projection_events]
     imports:
       catalog_fold: kickside.pim.persist:catalog_fold
       consts: kickside.pim.domain:consts

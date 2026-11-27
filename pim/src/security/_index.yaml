@@ -232,6 +232,32 @@ entries:
       actions: [registry.get]
       effect: allow
 
+  - name: projection_events
+    kind: security.policy
+    meta: { private: true, service_only: true }
+    policy:
+      resources:
+        - kickside.pim.events:plugin.rebuild
+        - kickside.pim.events:plugin.configured
+        - kickside.pim.events:schema.applied
+        - kickside.pim.events:product.created
+        - kickside.pim.events:product.changed
+        - kickside.pim.events:product.checked
+        - kickside.pim.events:product.moved
+        - kickside.pim.events:product.deleted
+        - kickside.pim.events:product.restored
+        - kickside.pim.events:product.purged
+        - kickside.pim.events:asset.reserved
+        - kickside.pim.events:assets.reaping
+        - kickside.pim.events:term.changed
+        - kickside.pim.events:model.release_requested
+        - kickside.pim.events:product.released
+        - kickside.pim.events:product.withdrawn
+        - kickside.pim.events:proposal.submitted
+        - kickside.pim.events:proposal.decided
+      actions: [registry.get]
+      effect: allow
+
   - name: publish_meta_call
     kind: security.policy
     meta: { private: true, service_only: true }
