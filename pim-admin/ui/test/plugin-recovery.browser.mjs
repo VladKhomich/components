@@ -41,6 +41,21 @@ async function applyConfiguration(page, button) {
 
 const cases = [
   {
+    name: 'not-admitted', status: 'Not admitted', expand: 'Details', action: 'Review references',
+    state: {
+      installed: false, references: missingRefs,
+      problem: issue('plugin_not_admitted', 'plugin is not admitted'),
+    },
+    async verify({ row, details, requests, button }) {
+      await row.getByRole('alert').getByText('This deployment has not admitted this plugin.', { exact: true }).waitFor()
+      assert.equal(await row.getByRole('button', { name: 'Configure', exact: true }).count(), 0)
+      assert.equal(await row.getByRole('switch').count(), 0)
+      await button(details, 'Technical details').click()
+      await details.getByText('plugin_not_admitted', { exact: true }).waitFor()
+      assert.deepEqual(requests.configure, [])
+    },
+  },
+  {
     name: 'failed', status: 'Setup failed', expand: 'Details', action: 'Check status',
     state: { lifecycle: { state: 'failed', error: issue('plugin_interface_version_unsupported', 'The installed package ' + manifest + ' uses interface version 2.') } },
     async verify({ row, details, state, requests, button }) {

@@ -13,6 +13,7 @@ const statuses = {
   catchingUp: { label: 'Catching up', severity: 'info' },
   config: { label: 'Needs configuration', severity: 'warn' },
   reset: { label: 'Stopped', severity: 'warn' },
+  notAdmitted: { label: 'Not admitted', severity: 'warn' },
   uninstalled: { label: 'Not installed', severity: 'warn' },
   pending: { label: 'Setting up', severity: 'info' },
   stale: { label: 'Update pending', severity: 'warn' },
@@ -37,6 +38,7 @@ export function pluginStatus(plugin: PluginView, position: number) {
     ?? projections.find(([, cursor]) => projectionPending(cursor, position))
   let kind: keyof typeof statuses | undefined
   if (cleanup) kind = 'cleanup'
+  else if (plugin.problem?.code === 'plugin_not_admitted') kind = 'notAdmitted'
   else if (plugin.active && !plugin.installed) kind = 'uninstalled'
   else if (error?.code === 'plugin_config_invalid') kind = 'config'
   else if (error?.code === 'plugin_projection_history_pruned') kind = 'reset'

@@ -1,4 +1,4 @@
-import { d as Tl, u as yt, r as Je, e as al, h as Il, b as ht, p as ye, c as He, a as Fe, _ as ft, i as ql, S as Dl, f as Nl, g as Fl, W as zl, s as Bl, P as Ml } from "./styles-DaIbrUlr.js";
+import { d as Tl, u as yt, r as Je, e as al, h as Il, b as ht, p as ye, c as He, a as Fe, _ as ft, i as ql, S as Nl, f as Dl, g as Fl, W as zl, s as Bl, P as Ml } from "./styles-DaIbrUlr.js";
 import { defineComponent as pe, computed as z, openBlock as e, createBlock as R, resolveDynamicComponent as sl, normalizeProps as Ll, guardReactiveProps as El, createSlots as $e, withCtx as V, createElementVNode as t, normalizeClass as je, createElementBlock as s, Fragment as Z, renderList as se, toDisplayString as h, createCommentVNode as u, unref as a, renderSlot as he, ref as H, onUnmounted as Ke, createVNode as $, createStaticVNode as Wl, createTextVNode as X, withModifiers as ze, normalizeStyle as Vt, useId as Ue, watch as be, withKeys as ot, nextTick as qe, provide as il, inject as jt, useModel as At, Transition as nl, withDirectives as Rt, vShow as Pt, mergeModels as bt, onBeforeUnmount as Hl, toRaw as Jl, onMounted as ol, useSlots as Kl, mergeProps as Gl } from "vue";
 import { Icon as oe } from "@iconify/vue";
 import _e from "primevue/tag";
@@ -110,19 +110,19 @@ const la = ["aria-label"], aa = {
     })), E = z(() => {
       if (!v.access.admin) return "Only catalog administrators can manage sharing.";
       if (!c.value) return p.value ? "Member counts are unavailable." : "Loading members…";
-      const { people: M, groups: y } = c.value;
-      return M + (M === 1 ? " person" : " people") + " and " + y + (y === 1 ? " group" : " groups") + " with direct access";
+      const { people: M, groups: g } = c.value;
+      return M + (M === 1 ? " person" : " people") + " and " + g + (g === 1 ? " group" : " groups") + " with direct access";
     });
     async function G() {
       if (!v.access.admin) return;
       const M = d.begin();
       p.value = !1;
       try {
-        const { data: y } = await Zl.get(k.value);
+        const { data: g } = await Zl.get(k.value);
         if (!d.current(M)) return;
-        if (!y?.success || !Array.isArray(y.access)) throw new Error("Grants unavailable");
-        const C = y.access.filter((m) => m.subject_type === "group").length;
-        c.value = { people: y.access.length - C, groups: C };
+        if (!g?.success || !Array.isArray(g.access)) throw new Error("Grants unavailable");
+        const C = g.access.filter((m) => m.subject_type === "group").length;
+        c.value = { people: g.access.length - C, groups: C };
       } catch {
         d.current(M) && (c.value = void 0, p.value = !0);
       }
@@ -133,10 +133,10 @@ const la = ["aria-label"], aa = {
     async function J() {
       n.value = !0, o.value = "", await al("kickside-share") ? i.value = !0 : o.value = "Could not open sharing. Try again.", n.value = !1;
     }
-    return (M, y) => (e(), s("div", oa, [
+    return (M, g) => (e(), s("div", oa, [
       t("section", da, [
         t("div", null, [
-          y[1] || (y[1] = t("h3", null, "Members and sharing", -1)),
+          g[1] || (g[1] = t("h3", null, "Members and sharing", -1)),
           t("p", ra, h(E.value), 1)
         ]),
         l.access.admin ? (e(), R(a(Y), {
@@ -163,11 +163,11 @@ const la = ["aria-label"], aa = {
           onClick: G
         })) : u("", !0)
       ]),
-      y[2] || (y[2] = Wl('<section class="form pim-access-card pim-stack" aria-labelledby="pim-access-roles-heading"><h3 id="pim-access-roles-heading">What members can do</h3><dl class="pim-access-roles"><div><dt>Read</dt><dd>View products and their details.</dd></div><div><dt>Write</dt><dd>Create products and update their values.</dd></div><div><dt>Delete</dt><dd>Move products to trash.</dd></div><div><dt>Admin</dt><dd>Manage catalog settings and who has access.</dd></div></dl></section>', 1)),
+      g[2] || (g[2] = Wl('<section class="form pim-access-card pim-stack" aria-labelledby="pim-access-roles-heading"><h3 id="pim-access-roles-heading">What members can do</h3><dl class="pim-access-roles"><div><dt>Read</dt><dd>View products and their details.</dd></div><div><dt>Write</dt><dd>Create products and update their values.</dd></div><div><dt>Delete</dt><dd>Move products to trash.</dd></div><div><dt>Admin</dt><dd>Manage catalog settings and who has access.</dd></div></dl></section>', 1)),
       i.value ? (e(), s("kickside-share", {
         key: 0,
         config: B.value,
-        onClose: y[0] || (y[0] = (C) => i.value = !1),
+        onClose: g[0] || (g[0] = (C) => i.value = !1),
         onChanged: G
       }, null, 40, ua)) : u("", !0),
       o.value ? (e(), R(a(Ve), {
@@ -365,7 +365,7 @@ const ha = { class: "pim-table form pim-layout" }, ka = {
     function M(m, O, A) {
       !E.value || E.value.ns !== m || (A.preventDefault(), G.value = { ns: m, index: O });
     }
-    function y(m, O) {
+    function g(m, O) {
       o.value && E.value?.ns === m.namespace && mt(m.attributes ?? [], E.value.index, O), E.value = null, G.value = null;
     }
     function C() {
@@ -409,7 +409,7 @@ const ha = { class: "pim-table form pim-layout" }, ka = {
             draggable: o.value,
             onDragstart: (Q) => J(A.namespace, F, Q),
             onDragover: (Q) => M(A.namespace, F, Q),
-            onDrop: ze((Q) => y(A, F), ["prevent"]),
+            onDrop: ze((Q) => g(A, F), ["prevent"]),
             onDragend: C
           }, [
             t("div", xa, [
@@ -490,10 +490,10 @@ const ha = { class: "pim-table form pim-layout" }, ka = {
       ]))), 128))
     ]));
   }
-}), Da = {
+}), Na = {
   class: "pim-history",
   "aria-label": "Catalog history"
-}, Na = {
+}, Da = {
   key: 1,
   class: "kx-loading",
   role: "status"
@@ -522,23 +522,23 @@ const ha = { class: "pim-table form pim-layout" }, ka = {
     canResolveActors: { type: Boolean }
   },
   setup(l) {
-    const v = l, i = H([]), n = H({}), o = H(), c = H(!1), p = H(), d = Je(), k = Ue(), B = z(() => i.value.map((y) => ({
-      key: `${y.seq}:${y.n}`,
-      at: y.at,
-      date: ga(y.at),
-      actor: n.value[y.actor] ?? ce(y.actor, "Person"),
-      source: y.source ? ce(W(y.source), "Data source") : "",
-      product: G(y),
-      context: y.ctx ? ce(y.ctx, "Product context") : "",
-      change: J(y)
+    const v = l, i = H([]), n = H({}), o = H(), c = H(!1), p = H(), d = Je(), k = Ue(), B = z(() => i.value.map((g) => ({
+      key: `${g.seq}:${g.n}`,
+      at: g.at,
+      date: ga(g.at),
+      actor: n.value[g.actor] ?? ce(g.actor, "Person"),
+      source: g.source ? ce(W(g.source), "Data source") : "",
+      product: G(g),
+      context: g.ctx ? ce(g.ctx, "Product context") : "",
+      change: J(g)
     })));
-    async function E(y = !1) {
+    async function E(g = !1) {
       const C = d.begin();
       c.value = !0, p.value = void 0;
       try {
-        const m = await ye.history(v.catalogId, { limit: 50, before: y ? o.value : void 0 });
+        const m = await ye.history(v.catalogId, { limit: 50, before: g ? o.value : void 0 });
         if (!d.current(C)) return;
-        if (i.value = y ? [...i.value, ...m.entries] : m.entries, o.value = m.next, v.canResolveActors)
+        if (i.value = g ? [...i.value, ...m.entries] : m.entries, o.value = m.next, v.canResolveActors)
           try {
             const O = await cl(v.catalogId, m.entries.map((A) => A.actor));
             d.current(C) && (n.value = { ...n.value, ...O });
@@ -551,35 +551,35 @@ const ha = { class: "pim-table form pim-layout" }, ka = {
         d.current(C) && (c.value = !1);
       }
     }
-    function G(y) {
-      return y.sku ? y.sku : y.subject.startsWith("p:") ? "purged product" : y.subject.startsWith("t:") ? y.subject.slice(2) : y.subject.startsWith("r:") ? "Release" : ce(y.subject, "Catalog");
+    function G(g) {
+      return g.sku ? g.sku : g.subject.startsWith("p:") ? "purged product" : g.subject.startsWith("t:") ? g.subject.slice(2) : g.subject.startsWith("r:") ? "Release" : ce(g.subject, "Catalog");
     }
-    function J(y) {
-      if (y.attribute)
-        return ya(W(y.attribute), y.before, y.after);
-      switch (y.kind) {
+    function J(g) {
+      if (g.attribute)
+        return ya(W(g.attribute), g.before, g.after);
+      switch (g.kind) {
         case "schema":
           return "Catalog settings applied";
         case "term": {
-          const C = y.after ?? {}, m = C.labels?.en ?? Object.values(C.labels ?? {})[0];
+          const C = g.after ?? {}, m = C.labels?.en ?? Object.values(C.labels ?? {})[0];
           return C.retired ? "Term retired" : m ? `Term labelled "${m}"` + (C.parent ? ` under ${C.parent}` : "") : "Term changed";
         }
         case "created": {
-          const C = y.after ?? {};
+          const C = g.after ?? {};
           return `Created as ${W(C.family ?? "product")}` + (C.level ? ` at level ${C.level}` : "");
         }
         case "released": {
-          const C = y.after ?? {};
+          const C = g.after ?? {};
           return `Released v${C.version ?? ""} to ${(C.channels ?? []).join(", ")}`;
         }
         case "withdrawn":
-          return `Withdrawn from ${((y.after ?? {}).channels ?? []).join(", ")}`;
+          return `Withdrawn from ${((g.after ?? {}).channels ?? []).join(", ")}`;
         case "status":
-          return `Status ${String(y.before ?? "")} → ${String(y.after ?? "")}`;
+          return `Status ${String(g.before ?? "")} → ${String(g.after ?? "")}`;
         case "moved":
           return "Moved under another parent";
         default:
-          return W(y.kind);
+          return W(g.kind);
       }
     }
     let M = () => {
@@ -592,7 +592,7 @@ const ha = { class: "pim-table form pim-layout" }, ka = {
       E();
     }), yt(() => E()), Ke(() => {
       M(), d.begin();
-    }), (y, C) => (e(), s("section", Da, [
+    }), (g, C) => (e(), s("section", Na, [
       p.value ? (e(), R(ht, {
         key: 0,
         error: p.value
@@ -612,7 +612,7 @@ const ha = { class: "pim-table form pim-layout" }, ka = {
         ]),
         _: 1
       }, 8, ["error"])) : u("", !0),
-      c.value ? (e(), s("div", Na, "Loading history…")) : u("", !0),
+      c.value ? (e(), s("div", Da, "Loading history…")) : u("", !0),
       t("div", Fa, [
         t("p", {
           id: a(k),
@@ -780,8 +780,8 @@ const ha = { class: "pim-table form pim-layout" }, ka = {
   emits: ["add"],
   setup(l, { emit: v }) {
     const i = l, n = v, o = H(""), c = H(!1), p = H(), d = Ue(), k = z(() => {
-      const y = o.value.trim();
-      return i.fromName ? ba(y) : y;
+      const g = o.value.trim();
+      return i.fromName ? ba(g) : g;
     }), B = z(() => o.value.trim() ? i.existing?.includes(k.value) ? i.fromName ? "This name is already in use." : "This code is already in use." : i.fromName && !Xt.test(k.value) ? "Use a name that starts with a letter from A to Z." : Xt.test(k.value) ? "" : "Start with a lowercase letter and use only lowercase letters, numbers or underscores." : ""), E = z(() => !!k.value && !B.value);
     async function G() {
       c.value = !0, await qe(), p.value?.querySelector("input")?.focus();
@@ -792,7 +792,7 @@ const ha = { class: "pim-table form pim-layout" }, ka = {
     function M() {
       E.value && (n("add", k.value), J());
     }
-    return (y, C) => (e(), s("div", {
+    return (g, C) => (e(), s("div", {
       ref_key: "row",
       ref: p,
       class: "row pim-add-row"
@@ -856,7 +856,7 @@ const ha = { class: "pim-table form pim-layout" }, ka = {
         ]),
         _: 1
       }, 8, ["size"])),
-      he(y.$slots, "default")
+      he(g.$slots, "default")
     ], 512));
   }
 }), ml = Symbol("definitionColumns"), ps = { code: "Code", kind: "Kind", details: "Details", usage: "Used by" }, ms = {
@@ -1089,7 +1089,7 @@ const ha = { class: "pim-table form pim-layout" }, ka = {
           $(a(Y), {
             type: "button",
             "aria-label": "Remove " + E(M),
-            onClick: (y) => k(M.value),
+            onClick: (g) => k(M.value),
             size: "small",
             text: "",
             severity: "secondary"
@@ -1126,7 +1126,7 @@ const ha = { class: "pim-table form pim-layout" }, ka = {
         }, 8, ["placeholder", "aria-labelledby", "aria-label", "options"]))
       ], 64)) : l.options ? (e(), s(Z, { key: 2 }, [
         $(a(Tt), {
-          "model-value": l.modelValue.filter((M) => l.options.some((y) => y.value === M)),
+          "model-value": l.modelValue.filter((M) => l.options.some((g) => g.value === M)),
           options: l.options.map((M) => ({ value: M.value, label: M.label ?? M.value })),
           "option-label": "label",
           "option-value": "value",
@@ -1134,9 +1134,9 @@ const ha = { class: "pim-table form pim-layout" }, ka = {
           disabled: l.disabled,
           "aria-labelledby": l.labelledby,
           "aria-label": l.placeholder ?? "Selected values",
-          "onUpdate:modelValue": J[1] || (J[1] = (M) => n("update:modelValue", [...M, ...l.modelValue.filter((y) => !l.options.some((C) => C.value === y))]))
+          "onUpdate:modelValue": J[1] || (J[1] = (M) => n("update:modelValue", [...M, ...l.modelValue.filter((g) => !l.options.some((C) => C.value === g))]))
         }, null, 8, ["model-value", "options", "disabled", "aria-labelledby", "aria-label"]),
-        (e(!0), s(Z, null, se(l.modelValue.filter((M) => !l.options.some((y) => y.value === M)), (M) => (e(), s("span", {
+        (e(!0), s(Z, null, se(l.modelValue.filter((M) => !l.options.some((g) => g.value === M)), (M) => (e(), s("span", {
           key: M,
           class: "row"
         }, [
@@ -1144,7 +1144,7 @@ const ha = { class: "pim-table form pim-layout" }, ka = {
           $(a(Y), {
             type: "button",
             "aria-label": "Remove " + M,
-            onClick: (y) => k(M),
+            onClick: (g) => k(M),
             size: "small",
             text: "",
             severity: "secondary"
@@ -1163,7 +1163,7 @@ const ha = { class: "pim-table form pim-layout" }, ka = {
         $(a(Y), {
           type: "button",
           "aria-label": "Remove " + M,
-          onClick: (y) => k(M),
+          onClick: (g) => k(M),
           size: "small",
           text: "",
           severity: "secondary"
@@ -1193,7 +1193,7 @@ const ha = { class: "pim-table form pim-layout" }, ka = {
 }, Is = {
   key: 1,
   class: "muted small"
-}, qs = { key: 3 }, Ds = ["schema", "config", "field-errors"], Ns = {
+}, qs = { key: 3 }, Ns = ["schema", "config", "field-errors"], Ds = {
   key: 1,
   class: "muted small",
   role: "status"
@@ -1235,7 +1235,7 @@ const ha = { class: "pim-table form pim-layout" }, ka = {
     be(() => n.disabled, (A) => {
       A || M();
     }, { immediate: !0 });
-    function y() {
+    function g() {
       return c.value?.reportValidity();
     }
     function C(A) {
@@ -1245,7 +1245,7 @@ const ha = { class: "pim-table form pim-layout" }, ka = {
     function m() {
       p.value++, o("update:modelValue", {});
     }
-    Hl(() => o("validity", !0, !1)), v({ reportValidity: y });
+    Hl(() => o("validity", !0, !1)), v({ reportValidity: g });
     function O(A) {
       const j = A.detail;
       j && typeof j == "object" && !Array.isArray(j) && o("update:modelValue", j);
@@ -1295,7 +1295,7 @@ const ha = { class: "pim-table form pim-layout" }, ka = {
           "field-errors": JSON.stringify(E.value),
           onConfigChanged: O,
           onValidityChanged: C
-        }, null, 40, Ds)) : d.value === "pending" ? (e(), s("span", Ns, "Configuration form is loading.")) : (e(), R(a(Ve), {
+        }, null, 40, Ns)) : d.value === "pending" ? (e(), s("span", Ds, "Configuration form is loading.")) : (e(), R(a(Ve), {
           key: 2,
           role: "alert",
           severity: "error"
@@ -1389,10 +1389,10 @@ const ha = { class: "pim-table form pim-layout" }, ka = {
 }, xi = { class: "pim-f pim-w-third" }, Vi = { class: "pim-f-label" }, ji = ["id"], Ui = { class: "pim-f pim-w-half" }, Oi = { class: "pim-f-label" }, Si = ["for"], Ai = { class: "row" }, Ri = {
   key: 0,
   class: "pim-f pim-w-full"
-}, Pi = { class: "pim-f-label" }, Ti = ["id"], Ii = ["aria-labelledby"], qi = ["id"], Di = {
+}, Pi = { class: "pim-f-label" }, Ti = ["id"], Ii = ["aria-labelledby"], qi = ["id"], Ni = {
   key: 0,
   class: "row end"
-}, Ni = { class: "pim-ia-dialog-head" }, Fi = {
+}, Di = { class: "pim-ia-dialog-head" }, Fi = {
   tabindex: "-1",
   autofocus: ""
 }, zi = { class: "pim-source-permissions" }, Bi = ["id"], Mi = { class: "dialog-actions pim-group-dialog-actions" }, Li = /* @__PURE__ */ pe({
@@ -1407,99 +1407,99 @@ const ha = { class: "pim-table form pim-layout" }, ka = {
   }),
   emits: /* @__PURE__ */ bt(["remove", "layout"], ["update:family"]),
   setup(l, { emit: v }) {
-    const i = l, n = At(l, "family"), o = v, c = vt.map((N) => N.value), p = [{ value: "one", label: "Single value" }, { value: "list", label: "Ordered list" }, { value: "set", label: "Unique set" }], d = z(() => i.schema.access.admin), k = z(() => i.draft.aspects ?? []), B = z(() => (i.draft.families ?? []).filter((N) => N.code !== "generic"));
-    be(B, (N) => {
-      n.value && !N.some((T) => T.code === n.value) && (n.value = "");
+    const i = l, n = At(l, "family"), o = v, c = vt.map((D) => D.value), p = [{ value: "one", label: "Single value" }, { value: "list", label: "Ordered list" }, { value: "set", label: "Unique set" }], d = z(() => i.schema.access.admin), k = z(() => i.draft.aspects ?? []), B = z(() => (i.draft.families ?? []).filter((D) => D.code !== "generic"));
+    be(B, (D) => {
+      n.value && !D.some((T) => T.code === n.value) && (n.value = "");
     }, { immediate: !0 });
-    const E = z(() => [{ value: "", label: "All families" }, ...B.value.map((N) => ({ value: N.code, label: W(N.code) }))]), G = z(() => {
-      const N = B.value.find((T) => T.code === n.value);
-      return N ? k.value.filter((T) => N.aspects?.includes(T.namespace)) : k.value;
-    }), J = z(() => (i.draft.dimensions ?? []).map((N) => ({ value: N.name, label: W(N.name) }))), M = z(() => (i.draft.vocabularies ?? []).map((N) => N.code)), y = z(() => (i.draft.sources ?? []).map((N) => ({ value: N.id, label: W(N.id) }))), C = z(() => [...i.options.types].sort((N, T) => N.form.localeCompare(T.form)).map((N) => ({ value: N.id, label: nt(N) })));
-    function m(N) {
-      return i.options.types.find((T) => T.id === N.type);
+    const E = z(() => [{ value: "", label: "All families" }, ...B.value.map((D) => ({ value: D.code, label: W(D.code) }))]), G = z(() => {
+      const D = B.value.find((T) => T.code === n.value);
+      return D ? k.value.filter((T) => D.aspects?.includes(T.namespace)) : k.value;
+    }), J = z(() => (i.draft.dimensions ?? []).map((D) => ({ value: D.name, label: W(D.name) }))), M = z(() => (i.draft.vocabularies ?? []).map((D) => D.code)), g = z(() => (i.draft.sources ?? []).map((D) => ({ value: D.id, label: W(D.id) }))), C = z(() => [...i.options.types].sort((D, T) => D.form.localeCompare(T.form)).map((D) => ({ value: D.id, label: nt(D) })));
+    function m(D) {
+      return i.options.types.find((T) => T.id === D.type);
     }
-    function O(N) {
-      return m(N)?.target === "term";
+    function O(D) {
+      return m(D)?.target === "term";
     }
-    function A(N) {
-      return m(N)?.target === "asset";
+    function A(D) {
+      return m(D)?.target === "asset";
     }
-    function j(N) {
-      const T = m(N);
+    function j(D) {
+      const T = m(D);
       return !!T && T.form === "ref" && !T.target;
     }
     const F = z(() => pl(i.draft.families)), Q = { none: "None", key: "Exact match", number: "Number range", text: "Text search" }, I = H({}), ne = Ue(), Ce = /* @__PURE__ */ new WeakMap();
     let ve = 0;
-    function ke(N, T) {
-      if (T.id !== void 0) return N + "." + T.id;
-      const D = Jl(T);
-      let U = Ce.get(D);
-      return U === void 0 && (U = ++ve, Ce.set(D, U)), N + ".draft-" + U;
+    function ke(D, T) {
+      if (T.id !== void 0) return D + "." + T.id;
+      const N = Jl(T);
+      let U = Ce.get(N);
+      return U === void 0 && (U = ++ve, Ce.set(N, U)), D + ".draft-" + U;
     }
-    function ie(N, T, D) {
-      return ne + "-" + ke(N, T) + "-" + D;
+    function ie(D, T, N) {
+      return ne + "-" + ke(D, T) + "-" + N;
     }
-    function K(N, T) {
-      N.type = T;
-      const D = m(N);
-      if (D && N.index && !D.indexes.includes(N.index) && delete N.index, O(N) || delete N.vocabulary, A(N) && delete N.default, !j(N) && N.config && "target" in N.config) {
-        const { target: U, ...ee } = N.config;
-        N.config = Object.keys(ee).length ? ee : void 0, N.config || delete N.config;
+    function K(D, T) {
+      D.type = T;
+      const N = m(D);
+      if (N && D.index && !N.indexes.includes(D.index) && delete D.index, O(D) || delete D.vocabulary, A(D) && delete D.default, !j(D) && D.config && "target" in D.config) {
+        const { target: U, ...ee } = D.config;
+        D.config = Object.keys(ee).length ? ee : void 0, D.config || delete D.config;
       }
     }
-    function P(N, T) {
-      Object.keys(T).length ? N.config = T : delete N.config;
+    function P(D, T) {
+      Object.keys(T).length ? D.config = T : delete D.config;
     }
-    function f(N, T) {
-      const D = { ...N.config ?? {} };
-      T ? D.target = T : delete D.target, P(N, D);
+    function f(D, T) {
+      const N = { ...D.config ?? {} };
+      T ? N.target = T : delete N.target, P(D, N);
     }
-    function _(N, T) {
-      T.length ? N.scope = T : delete N.scope, T.length || delete N.index_contexts;
+    function _(D, T) {
+      T.length ? D.scope = T : delete D.scope, T.length || delete D.index_contexts;
     }
-    function r(N, T, D) {
-      D === void 0 || D === "" || D === !1 && T !== "default" ? delete N[T] : N[T] = D;
+    function r(D, T, N) {
+      N === void 0 || N === "" || N === !1 && T !== "default" ? delete D[T] : D[T] = N;
     }
-    function g(N) {
-      return N.index_contexts ?? [];
+    function y(D) {
+      return D.index_contexts ?? [];
     }
-    function w(N) {
-      return (i.draft.dimensions ?? []).find((T) => T.name === N)?.members ?? [];
+    function w(D) {
+      return (i.draft.dimensions ?? []).find((T) => T.name === D)?.members ?? [];
     }
-    function q(N) {
+    function q(D) {
       const T = {};
-      for (const U of N.scope ?? []) T[U] = w(U)[0] ?? "";
-      (N.index_contexts ?? (N.index_contexts = [])).push(T);
+      for (const U of D.scope ?? []) T[U] = w(U)[0] ?? "";
+      (D.index_contexts ?? (D.index_contexts = [])).push(T);
     }
-    const L = H(), ae = z(() => L.value ? W(L.value.namespace) + " settings" : "");
-    async function fe(N, T, D, U) {
-      const ee = N.currentTarget, te = ee.parentElement;
-      mt(T, D, U), await qe(), (ee.isConnected ? ee : te?.querySelector("button"))?.focus({ preventScroll: !0 });
+    const L = H(), le = z(() => L.value ? W(L.value.namespace) + " settings" : "");
+    async function fe(D, T, N, U) {
+      const ee = D.currentTarget, te = ee.parentElement;
+      mt(T, N, U), await qe(), (ee.isConnected ? ee : te?.querySelector("button"))?.focus({ preventScroll: !0 });
     }
-    function Oe(N) {
-      (i.draft.aspects ??= []).push({ namespace: N, attributes: [] });
+    function Oe(D) {
+      (i.draft.aspects ??= []).push({ namespace: D, attributes: [] });
     }
-    function Me(N) {
+    function Me(D) {
       L.value = void 0;
-      const T = k.value.indexOf(N);
-      T >= 0 && k.value.splice(T, 1), i.schema.declaration.aspects?.some((D) => D.namespace === N.namespace) && o("remove", "aspects", N.namespace);
+      const T = k.value.indexOf(D);
+      T >= 0 && k.value.splice(T, 1), i.schema.declaration.aspects?.some((N) => N.namespace === D.namespace) && o("remove", "aspects", D.namespace);
     }
-    function Te(N, T) {
-      const D = i.options.types.find((ee) => ee.id === "kickside.pim.types:text") ?? i.options.types[0], U = { code: T, type: D?.id ?? "" };
-      (N.attributes ??= []).push(U), I.value[ke(N.namespace, U)] = !0;
+    function Te(D, T) {
+      const N = i.options.types.find((ee) => ee.id === "kickside.pim.types:text") ?? i.options.types[0], U = { code: T, type: N?.id ?? "" };
+      (D.attributes ??= []).push(U), I.value[ke(D.namespace, U)] = !0;
     }
-    function Ge(N, T) {
-      const D = N.attributes ?? [], U = D.indexOf(T);
-      U >= 0 && D.splice(U, 1);
-      const ee = T.id === void 0 ? void 0 : i.schema.declaration.aspects?.find((te) => te.namespace === N.namespace)?.attributes?.find((te) => te.id === T.id);
-      ee && o("remove", "attributes", N.namespace + "." + ee.code);
+    function Ge(D, T) {
+      const N = D.attributes ?? [], U = N.indexOf(T);
+      U >= 0 && N.splice(U, 1);
+      const ee = T.id === void 0 ? void 0 : i.schema.declaration.aspects?.find((te) => te.namespace === D.namespace)?.attributes?.find((te) => te.id === T.id);
+      ee && o("remove", "attributes", D.namespace + "." + ee.code);
     }
-    return (N, T) => (e(), s("div", Bs, [
+    return (D, T) => (e(), s("div", Bs, [
       B.value.length || d.value && !n.value || k.value.length ? (e(), s("div", Ms, [
         B.value.length ? (e(), R(a(xe), {
           key: 0,
           modelValue: n.value,
-          "onUpdate:modelValue": T[0] || (T[0] = (D) => n.value = D),
+          "onUpdate:modelValue": T[0] || (T[0] = (N) => n.value = N),
           class: "pim-family-filter",
           "aria-label": "Show fields for a family",
           placeholder: "All families",
@@ -1514,7 +1514,7 @@ const ha = { class: "pim-table form pim-layout" }, ka = {
           action: "Add field group",
           "from-name": "",
           regular: "",
-          existing: k.value.map((D) => D.namespace),
+          existing: k.value.map((N) => N.namespace),
           onAdd: Oe
         }, null, 8, ["existing"])) : u("", !0),
         k.value.length ? (e(), R(a(Y), {
@@ -1523,21 +1523,21 @@ const ha = { class: "pim-table form pim-layout" }, ka = {
           type: "button",
           text: "",
           size: "small",
-          onClick: T[1] || (T[1] = (D) => o("layout"))
+          onClick: T[1] || (T[1] = (N) => o("layout"))
         })) : u("", !0)
       ])) : u("", !0),
       n.value && !G.value.length ? (e(), s("p", Ls, "This family has no field groups yet. Open the family to choose which groups it uses.")) : u("", !0),
-      (e(!0), s(Z, null, se(G.value, (D) => (e(), R(at, {
-        key: D.namespace,
-        count: D.attributes?.length ?? 0,
+      (e(!0), s(Z, null, se(G.value, (N) => (e(), R(at, {
+        key: N.namespace,
+        count: N.attributes?.length ?? 0,
         columns: ["kind", "details"],
         "show-actions": d.value
       }, {
         head: V(() => [
           t("header", Es, [
             t("div", null, [
-              t("h3", null, h(a(W)(D.namespace)), 1),
-              t("p", Ws, h(F.value.get(D.namespace) ?? "Unused by families"), 1)
+              t("h3", null, h(a(W)(N.namespace)), 1),
+              t("p", Ws, h(F.value.get(N.namespace) ?? "Unused by families"), 1)
             ]),
             t("div", Hs, [
               d.value ? (e(), R(Be, {
@@ -1545,18 +1545,18 @@ const ha = { class: "pim-table form pim-layout" }, ka = {
                 label: "Field name",
                 action: "Add field",
                 "from-name": "",
-                existing: D.attributes?.map((U) => U.code),
-                onAdd: (U) => Te(D, U)
+                existing: N.attributes?.map((U) => U.code),
+                onAdd: (U) => Te(N, U)
               }, null, 8, ["existing", "onAdd"])) : u("", !0),
               $(a(Y), {
                 type: "button",
-                "aria-label": a(W)(D.namespace) + " settings",
-                title: a(W)(D.namespace) + " settings",
+                "aria-label": a(W)(N.namespace) + " settings",
+                title: a(W)(N.namespace) + " settings",
                 "aria-haspopup": "dialog",
                 severity: "secondary",
                 text: "",
                 size: "small",
-                onClick: (U) => L.value = D
+                onClick: (U) => L.value = N
               }, {
                 default: V(() => [
                   $(a(oe), {
@@ -1570,12 +1570,12 @@ const ha = { class: "pim-table form pim-layout" }, ka = {
           ])
         ]),
         default: V(() => [
-          (e(!0), s(Z, null, se(D.attributes ?? [], (U, ee) => (e(), R(st, {
+          (e(!0), s(Z, null, se(N.attributes ?? [], (U, ee) => (e(), R(st, {
             "route-section": "fields",
-            "route-id": U.id === void 0 ? void 0 : ke(D.namespace, U),
-            key: ke(D.namespace, U),
-            open: I.value[ke(D.namespace, U)],
-            "onUpdate:open": (te) => I.value[ke(D.namespace, U)] = te,
+            "route-id": U.id === void 0 ? void 0 : ke(N.namespace, U),
+            key: ke(N.namespace, U),
+            open: I.value[ke(N.namespace, U)],
+            "onUpdate:open": (te) => I.value[ke(N.namespace, U)] = te,
             title: a(W)(U.code),
             kind: a(nt)(m(U)),
             class: "pim-attr",
@@ -1629,12 +1629,12 @@ const ha = { class: "pim-table form pim-layout" }, ka = {
                 t("div", Ks, [
                   t("div", Gs, [
                     t("label", {
-                      id: ie(D.namespace, U, "type")
+                      id: ie(N.namespace, U, "type")
                     }, "Type", 8, Ys)
                   ]),
                   $(a(xe), {
                     disabled: !d.value,
-                    "aria-labelledby": ie(D.namespace, U, "type"),
+                    "aria-labelledby": ie(N.namespace, U, "type"),
                     "model-value": U.type,
                     options: C.value,
                     "option-label": "label",
@@ -1646,12 +1646,12 @@ const ha = { class: "pim-table form pim-layout" }, ka = {
                 t("div", Zs, [
                   t("div", Qs, [
                     t("label", {
-                      id: ie(D.namespace, U, "values")
+                      id: ie(N.namespace, U, "values")
                     }, "Values", 8, Xs)
                   ]),
                   $(a(xe), {
                     disabled: !d.value,
-                    "aria-labelledby": ie(D.namespace, U, "values"),
+                    "aria-labelledby": ie(N.namespace, U, "values"),
                     "model-value": U.cardinality ?? "one",
                     options: p,
                     "option-label": "label",
@@ -1663,12 +1663,12 @@ const ha = { class: "pim-table form pim-layout" }, ka = {
                 O(U) ? (e(), s("div", ei, [
                   t("div", ti, [
                     t("label", {
-                      id: ie(D.namespace, U, "vocabulary")
+                      id: ie(N.namespace, U, "vocabulary")
                     }, "Vocabulary", 8, li)
                   ]),
                   $(a(xe), {
                     disabled: !d.value,
-                    "aria-labelledby": ie(D.namespace, U, "vocabulary"),
+                    "aria-labelledby": ie(N.namespace, U, "vocabulary"),
                     "model-value": U.vocabulary ?? "",
                     "onUpdate:modelValue": (te) => r(U, "vocabulary", te),
                     options: [{ value: "", label: "Choose…" }, ...M.value.map((te) => ({ value: te, label: a(W)(te) }))],
@@ -1681,13 +1681,13 @@ const ha = { class: "pim-table form pim-layout" }, ka = {
                 j(U) ? (e(), s("div", ii, [
                   t("div", ni, [
                     t("label", {
-                      id: ie(D.namespace, U, "link")
+                      id: ie(N.namespace, U, "link")
                     }, "Link destination", 8, oi),
                     T[8] || (T[8] = t("span", { class: "pim-f-note" }, "choose what the field can point to", -1))
                   ]),
                   $(a(xe), {
                     disabled: !d.value,
-                    "aria-labelledby": ie(D.namespace, U, "link"),
+                    "aria-labelledby": ie(N.namespace, U, "link"),
                     "model-value": U.config?.target ?? "",
                     "onUpdate:modelValue": (te) => f(U, te),
                     options: [{ value: "", label: "Choose…" }, ...l.options.link_kinds.map((te) => ({ value: te.kind, label: a(ce)(te.title, "Link kind") }))],
@@ -1699,14 +1699,14 @@ const ha = { class: "pim-table form pim-layout" }, ka = {
                 t("div", di, [
                   t("div", ri, [
                     t("label", {
-                      id: ie(D.namespace, U, "width")
+                      id: ie(N.namespace, U, "width")
                     }, "Width", 8, ui),
                     T[9] || (T[9] = t("span", { class: "pim-f-note" }, "of a form row", -1))
                   ]),
                   $(a(Tt), {
                     disabled: !d.value,
-                    "aria-labelledby": ie(D.namespace, U, "width"),
-                    "model-value": a(Ot)(l.schema, D.namespace, U),
+                    "aria-labelledby": ie(N.namespace, U, "width"),
+                    "model-value": a(Ot)(l.schema, N.namespace, U),
                     options: a(c),
                     "allow-empty": !1,
                     "onUpdate:modelValue": (te) => U.width = te
@@ -1715,13 +1715,13 @@ const ha = { class: "pim-table form pim-layout" }, ka = {
                 t("div", ci, [
                   t("div", pi, [
                     t("label", {
-                      id: ie(D.namespace, U, "scope")
+                      id: ie(N.namespace, U, "scope")
                     }, "Varies per", 8, mi),
                     T[10] || (T[10] = t("span", { class: "pim-f-note" }, "dimensions the value depends on", -1))
                   ]),
                   $(Pe, {
                     disabled: !d.value,
-                    labelledby: ie(D.namespace, U, "scope"),
+                    labelledby: ie(N.namespace, U, "scope"),
                     "model-value": U.scope ?? [],
                     options: J.value,
                     "onUpdate:modelValue": (te) => _(U, te)
@@ -1731,11 +1731,11 @@ const ha = { class: "pim-table form pim-layout" }, ka = {
                   key: 4,
                   class: "pim-f pim-w-half",
                   role: "group",
-                  "aria-labelledby": ie(D.namespace, U, "default")
+                  "aria-labelledby": ie(N.namespace, U, "default")
                 }, [
                   t("div", fi, [
                     t("label", {
-                      id: ie(D.namespace, U, "default")
+                      id: ie(N.namespace, U, "default")
                     }, "Default", 8, bi),
                     T[11] || (T[11] = t("span", { class: "pim-f-note" }, "when no value is set", -1))
                   ]),
@@ -1750,11 +1750,11 @@ const ha = { class: "pim-table form pim-layout" }, ka = {
                   key: 5,
                   class: "pim-f pim-w-full",
                   role: "group",
-                  "aria-labelledby": ie(D.namespace, U, "config")
+                  "aria-labelledby": ie(N.namespace, U, "config")
                 }, [
                   t("div", yi, [
                     t("label", {
-                      id: ie(D.namespace, U, "config")
+                      id: ie(N.namespace, U, "config")
                     }, "Type configuration", 8, hi)
                   ]),
                   $(qt, {
@@ -1774,13 +1774,13 @@ const ha = { class: "pim-table form pim-layout" }, ka = {
                     t("div", _i, [
                       t("div", wi, [
                         t("label", {
-                          for: ie(D.namespace, U, "code")
+                          for: ie(N.namespace, U, "code")
                         }, "Integration key", 8, $i),
                         U.id !== void 0 ? (e(), s("span", Ci, "renaming keeps stored values")) : u("", !0)
                       ]),
                       $(a(lt), {
                         disabled: !d.value,
-                        id: ie(D.namespace, U, "code"),
+                        id: ie(N.namespace, U, "code"),
                         type: "text",
                         value: U.code,
                         onInput: (te) => U.code = te.target.value,
@@ -1790,13 +1790,13 @@ const ha = { class: "pim-table form pim-layout" }, ka = {
                     t("div", xi, [
                       t("div", Vi, [
                         t("label", {
-                          id: ie(D.namespace, U, "index")
+                          id: ie(N.namespace, U, "index")
                         }, "Search and filters", 8, ji),
                         T[12] || (T[12] = t("span", { class: "pim-f-note" }, "choose how this field can be matched", -1))
                       ]),
                       $(a(xe), {
                         disabled: !d.value,
-                        "aria-labelledby": ie(D.namespace, U, "index"),
+                        "aria-labelledby": ie(N.namespace, U, "index"),
                         "model-value": U.index ?? "none",
                         options: (m(U)?.indexes ?? ["none"]).map((te) => ({ value: te, label: Q[te] || a(W)(te) })),
                         "option-label": "label",
@@ -1808,13 +1808,13 @@ const ha = { class: "pim-table form pim-layout" }, ka = {
                     t("div", Ui, [
                       t("div", Oi, [
                         t("label", {
-                          for: ie(D.namespace, U, "unique")
+                          for: ie(N.namespace, U, "unique")
                         }, "Unique", 8, Si),
                         T[13] || (T[13] = t("span", { class: "pim-f-note" }, "one holder per value, catalog wide", -1))
                       ]),
                       t("div", Ai, [
                         $(a(dt), {
-                          "input-id": ie(D.namespace, U, "unique"),
+                          "input-id": ie(N.namespace, U, "unique"),
                           "model-value": U.unique === !0,
                           disabled: !d.value || !!U.scope?.length || (U.cardinality ?? "one") !== "one",
                           "onUpdate:modelValue": (te) => r(U, "unique", te)
@@ -1825,16 +1825,16 @@ const ha = { class: "pim-table form pim-layout" }, ka = {
                     (U.scope?.length ?? 0) > 0 && U.index && U.index !== "none" ? (e(), s("div", Ri, [
                       t("div", Pi, [
                         t("label", {
-                          id: ie(D.namespace, U, "contexts")
+                          id: ie(N.namespace, U, "contexts")
                         }, "Filterable combinations", 8, Ti),
                         T[14] || (T[14] = t("span", { class: "pim-f-note" }, "which combinations get an index", -1))
                       ]),
                       t("div", {
                         class: "pim-contexts",
                         role: "group",
-                        "aria-labelledby": ie(D.namespace, U, "contexts")
+                        "aria-labelledby": ie(N.namespace, U, "contexts")
                       }, [
-                        (e(!0), s(Z, null, se(g(U), (te, ue) => (e(), s("div", {
+                        (e(!0), s(Z, null, se(y(U), (te, ue) => (e(), s("div", {
                           key: ue,
                           class: "pim-context-row"
                         }, [
@@ -1843,12 +1843,12 @@ const ha = { class: "pim-table form pim-layout" }, ka = {
                             class: "pim-context-field"
                           }, [
                             t("span", {
-                              id: ie(D.namespace, U, "context-" + ue + "-" + we),
+                              id: ie(N.namespace, U, "context-" + ue + "-" + we),
                               class: "small muted"
                             }, h(a(W)(we)), 9, qi),
                             $(a(xe), {
                               disabled: !d.value,
-                              "aria-labelledby": ie(D.namespace, U, "context-" + ue + "-" + we),
+                              "aria-labelledby": ie(N.namespace, U, "context-" + ue + "-" + we),
                               "model-value": te[we] ?? "",
                               options: w(we),
                               class: "narrow",
@@ -1860,7 +1860,7 @@ const ha = { class: "pim-table form pim-layout" }, ka = {
                             key: 0,
                             type: "button",
                             "aria-label": "Remove context",
-                            onClick: (we) => g(U).splice(ue, 1),
+                            onClick: (we) => y(U).splice(ue, 1),
                             text: "",
                             severity: "secondary",
                             size: "small"
@@ -1894,10 +1894,10 @@ const ha = { class: "pim-table form pim-layout" }, ka = {
                 ]),
                 _: 2
               }, 1024),
-              d.value ? (e(), s("div", Di, [
+              d.value ? (e(), s("div", Ni, [
                 $(a(Y), {
                   type: "button",
-                  onClick: (te) => Ge(D, U),
+                  onClick: (te) => Ge(N, U),
                   text: "",
                   severity: "secondary",
                   size: "small"
@@ -1919,7 +1919,7 @@ const ha = { class: "pim-table form pim-layout" }, ka = {
                   key: 0,
                   type: "button",
                   "aria-label": "Move " + a(W)(U.code) + " earlier",
-                  onClick: (te) => fe(te, D.attributes, ee, ee - 1),
+                  onClick: (te) => fe(te, N.attributes, ee, ee - 1),
                   text: "",
                   size: "small",
                   severity: "secondary"
@@ -1932,12 +1932,12 @@ const ha = { class: "pim-table form pim-layout" }, ka = {
                   ]),
                   _: 1
                 }, 8, ["aria-label", "onClick"])) : u("", !0),
-                ee < (D.attributes?.length ?? 0) - 1 ? (e(), R(a(Y), {
+                ee < (N.attributes?.length ?? 0) - 1 ? (e(), R(a(Y), {
                   key: 1,
                   type: "button",
                   class: "pim-move-later",
                   "aria-label": "Move " + a(W)(U.code) + " later",
-                  onClick: (te) => fe(te, D.attributes, ee, ee + 1),
+                  onClick: (te) => fe(te, N.attributes, ee, ee + 1),
                   text: "",
                   size: "small",
                   severity: "secondary"
@@ -1959,17 +1959,17 @@ const ha = { class: "pim-table form pim-layout" }, ka = {
       }, 1032, ["count", "show-actions"]))), 128)),
       $(ft, {
         visible: !!L.value,
-        label: ae.value,
-        onClose: T[6] || (T[6] = (D) => L.value = void 0)
+        label: le.value,
+        onClose: T[6] || (T[6] = (N) => L.value = void 0)
       }, {
         default: V(() => [
           L.value ? (e(), s("section", {
             key: 0,
             class: "pim-ia-dialog",
-            onKeydown: T[5] || (T[5] = ot(ze((D) => L.value = void 0, ["prevent"]), ["esc"]))
+            onKeydown: T[5] || (T[5] = ot(ze((N) => L.value = void 0, ["prevent"]), ["esc"]))
           }, [
-            t("header", Ni, [
-              t("h2", Fi, h(ae.value), 1)
+            t("header", Di, [
+              t("h2", Fi, h(le.value), 1)
             ]),
             t("div", zi, [
               t("label", {
@@ -1979,12 +1979,12 @@ const ha = { class: "pim-table form pim-layout" }, ka = {
                 disabled: !d.value,
                 "aria-labelledby": a(ne) + "-writers",
                 "model-value": L.value.write?.sources ?? [],
-                options: y.value,
+                options: g.value,
                 "option-label": "label",
                 "option-value": "value",
                 placeholder: "Any source",
                 "append-to": "self",
-                "onUpdate:modelValue": T[2] || (T[2] = (D) => L.value.write = { sources: D })
+                "onUpdate:modelValue": T[2] || (T[2] = (N) => L.value.write = { sources: N })
               }, null, 8, ["disabled", "aria-labelledby", "model-value", "options"])
             ]),
             t("footer", Mi, [
@@ -1994,14 +1994,14 @@ const ha = { class: "pim-table form pim-layout" }, ka = {
                 label: "Remove field group",
                 severity: "danger",
                 text: "",
-                onClick: T[3] || (T[3] = (D) => Me(L.value))
+                onClick: T[3] || (T[3] = (N) => Me(L.value))
               })) : u("", !0),
               $(a(Y), {
                 type: "button",
                 label: "Done",
                 severity: "secondary",
                 outlined: "",
-                onClick: T[4] || (T[4] = (D) => L.value = void 0)
+                onClick: T[4] || (T[4] = (N) => L.value = void 0)
               })
             ])
           ], 32)) : u("", !0)
@@ -2022,33 +2022,33 @@ const ha = { class: "pim-table form pim-layout" }, ka = {
   emits: ["remove"],
   setup(l, { emit: v }) {
     const i = l, n = v, o = z(() => i.schema.access.admin), c = z(() => i.draft.dimensions ?? []), p = Ue();
-    function d(y, C) {
-      return p + "-" + y.name + "-" + C;
+    function d(g, C) {
+      return p + "-" + g.name + "-" + C;
     }
-    function k(y) {
-      (i.draft.dimensions ??= []).push({ name: y, members: [] });
+    function k(g) {
+      (i.draft.dimensions ??= []).push({ name: g, members: [] });
     }
-    function B(y) {
+    function B(g) {
       const C = [];
-      for (const m of i.draft.aspects ?? []) for (const O of m.attributes ?? []) O.scope?.includes(y.name) && C.push(`${W(O.code)} (${W(m.namespace)})`);
-      for (const m of i.draft.families ?? []) for (const O of m.requirements ?? []) O.context && y.name in O.context && C.push(`${W(O.id)} (${W(m.code)})`);
+      for (const m of i.draft.aspects ?? []) for (const O of m.attributes ?? []) O.scope?.includes(g.name) && C.push(`${W(O.code)} (${W(m.namespace)})`);
+      for (const m of i.draft.families ?? []) for (const O of m.requirements ?? []) O.context && g.name in O.context && C.push(`${W(O.id)} (${W(m.code)})`);
       return C;
     }
-    function E(y) {
-      B(y).length || (c.value.splice(c.value.indexOf(y), 1), i.schema.declaration.dimensions?.some((C) => C.name === y.name) && n("remove", "dimensions", y.name));
+    function E(g) {
+      B(g).length || (c.value.splice(c.value.indexOf(g), 1), i.schema.declaration.dimensions?.some((C) => C.name === g.name) && n("remove", "dimensions", g.name));
     }
-    function G(y, C) {
-      if (y.members = C, y.fallback)
-        for (const m of Object.keys(y.fallback)) C.includes(m) || delete y.fallback[m];
+    function G(g, C) {
+      if (g.members = C, g.fallback)
+        for (const m of Object.keys(g.fallback)) C.includes(m) || delete g.fallback[m];
     }
-    function J(y, C) {
-      return y.fallback?.[C] ?? [];
+    function J(g, C) {
+      return g.fallback?.[C] ?? [];
     }
-    function M(y, C, m) {
-      const O = { ...y.fallback ?? {} };
-      m.length ? O[C] = m : delete O[C], Object.keys(O).length ? y.fallback = O : delete y.fallback;
+    function M(g, C, m) {
+      const O = { ...g.fallback ?? {} };
+      m.length ? O[C] = m : delete O[C], Object.keys(O).length ? g.fallback = O : delete g.fallback;
     }
-    return (y, C) => (e(), R(at, {
+    return (g, C) => (e(), R(at, {
       count: c.value.length,
       columns: ["details", "usage"]
     }, $e({
@@ -2211,7 +2211,7 @@ const ha = { class: "pim-table form pim-layout" }, ka = {
     function E(K) {
       return !!i.schema.vocabularies[K];
     }
-    const G = H({}), J = H({}), M = H({}), y = H({}), C = H({}), m = H({}), O = H({}), A = H({});
+    const G = H({}), J = H({}), M = H({}), g = H({}), C = H({}), m = H({}), O = H({}), A = H({});
     function j(K) {
       return !!(C.value[K] || m.value[K]);
     }
@@ -2219,7 +2219,7 @@ const ha = { class: "pim-table form pim-layout" }, ka = {
       C.value[K] = !0, delete O.value[K];
       try {
         const f = await ye.termsPage(i.catalogId, K, P);
-        J.value[K] = f.terms, y.value[K] = P, M.value[K] = f.next;
+        J.value[K] = f.terms, g.value[K] = P, M.value[K] = f.next;
         const _ = I(K);
         f.terms.some((r) => r.retired && r.code === _.parent) && (_.parent = "");
       } catch (f) {
@@ -2256,7 +2256,7 @@ const ha = { class: "pim-table form pim-layout" }, ka = {
             ve(K.code, r, "The term was not accepted.");
             return;
           }
-          A.value[K.code] = { code: "", label: "", parent: "" }, ye.invalidateTerms(i.catalogId), await F(K.code, y.value[K.code]);
+          A.value[K.code] = { code: "", label: "", parent: "" }, ye.invalidateTerms(i.catalogId), await F(K.code, g.value[K.code]);
         } catch (f) {
           O.value[K.code] = { errors: [He(f, "Could not add the term.")] };
         } finally {
@@ -2273,7 +2273,7 @@ const ha = { class: "pim-table form pim-layout" }, ka = {
             ve(K.code, r, "The term change was not accepted.");
             return;
           }
-          f && I(K.code).parent === P.code && (I(K.code).parent = ""), ye.invalidateTerms(i.catalogId), await F(K.code, y.value[K.code]);
+          f && I(K.code).parent === P.code && (I(K.code).parent = ""), ye.invalidateTerms(i.catalogId), await F(K.code, g.value[K.code]);
         } catch (_) {
           O.value[K.code] = { errors: [He(_, "Could not change the term.")] };
         } finally {
@@ -2349,7 +2349,7 @@ const ha = { class: "pim-table form pim-layout" }, ka = {
                     O.value[f.code].read ? (e(), R(a(Y), {
                       key: 0,
                       type: "button",
-                      onClick: (g) => F(f.code, O.value[f.code].read?.after),
+                      onClick: (y) => F(f.code, O.value[f.code].read?.after),
                       severity: "secondary",
                       outlined: "",
                       size: "small"
@@ -2437,7 +2437,7 @@ const ha = { class: "pim-table form pim-layout" }, ka = {
                 t("div", gn, [
                   $(a(Y), {
                     type: "button",
-                    disabled: j(f.code) || !y.value[f.code],
+                    disabled: j(f.code) || !g.value[f.code],
                     onClick: (_) => F(f.code),
                     severity: "secondary",
                     outlined: "",
@@ -2565,7 +2565,7 @@ const ha = { class: "pim-table form pim-layout" }, ka = {
       } : void 0
     ]), 1032, ["count"]));
   }
-}), _n = { class: "pim-stack" }, wn = { class: "muted small" }, $n = { class: "muted small" }, Cn = { class: "pim-aspect" }, xn = { class: "pim-ia-action pim-family-fields" }, Vn = { class: "pim-f" }, jn = { class: "pim-f-label" }, Un = ["id"], On = ["id"], Sn = { class: "pim-aspect" }, An = { class: "pim-stack tight" }, Rn = { class: "pim-level-head" }, Pn = { class: "pim-fields" }, Tn = { class: "pim-f pim-w-half" }, In = { class: "pim-f-label" }, qn = ["id"], Dn = { class: "pim-f pim-w-half" }, Nn = { class: "pim-f-label" }, Fn = ["id"], zn = { class: "pim-aspect" }, Bn = { class: "pim-stack tight" }, Mn = { class: "pim-level-head" }, Ln = { class: "muted small" }, En = { class: "pim-fields" }, Wn = { class: "pim-f-label" }, Hn = ["id"], Jn = { class: "pim-f pim-w-half" }, Kn = { class: "pim-f-label" }, Gn = ["id"], Yn = { class: "pim-f pim-w-half" }, Zn = { class: "pim-f-label" }, Qn = ["id"], Xn = {
+}), _n = { class: "pim-stack" }, wn = { class: "muted small" }, $n = { class: "muted small" }, Cn = { class: "pim-aspect" }, xn = { class: "pim-ia-action pim-family-fields" }, Vn = { class: "pim-f" }, jn = { class: "pim-f-label" }, Un = ["id"], On = ["id"], Sn = { class: "pim-aspect" }, An = { class: "pim-stack tight" }, Rn = { class: "pim-level-head" }, Pn = { class: "pim-fields" }, Tn = { class: "pim-f pim-w-half" }, In = { class: "pim-f-label" }, qn = ["id"], Nn = { class: "pim-f pim-w-half" }, Dn = { class: "pim-f-label" }, Fn = ["id"], zn = { class: "pim-aspect" }, Bn = { class: "pim-stack tight" }, Mn = { class: "pim-level-head" }, Ln = { class: "muted small" }, En = { class: "pim-fields" }, Wn = { class: "pim-f-label" }, Hn = ["id"], Jn = { class: "pim-f pim-w-half" }, Kn = { class: "pim-f-label" }, Gn = ["id"], Yn = { class: "pim-f pim-w-half" }, Zn = { class: "pim-f-label" }, Qn = ["id"], Xn = {
   key: 0,
   class: "pim-aspect pim-family-remove"
 }, eo = /* @__PURE__ */ pe({
@@ -2589,40 +2589,40 @@ const ha = { class: "pim-table form pim-layout" }, ka = {
       return [...P, ...f.filter((_) => !P.includes(_))].map((_) => ({ value: _, label: W(_) }));
     });
     function E(P) {
-      const f = B.value, _ = (P.aspects ?? []).filter((r) => !f.some((g) => g.value === r));
+      const f = B.value, _ = (P.aspects ?? []).filter((r) => !f.some((y) => y.value === r));
       return [...f, ..._.map((r) => ({ value: r, label: W(r) }))];
     }
     const G = z(() => new Map(i.options.types.map((P) => [P.id, P.form])));
     function J(P, f = []) {
       const _ = /* @__PURE__ */ new Map();
-      return [.../* @__PURE__ */ new Set([...P, ...f])].map((g) => {
-        const [w, q] = g.split(".", 2), L = W(q ?? w);
-        return _.set(L, (_.get(L) ?? 0) + 1), { value: g, label: L, group: q ? W(w) : void 0 };
-      }).map(({ value: g, label: w, group: q }) => ({
-        value: g,
+      return [.../* @__PURE__ */ new Set([...P, ...f])].map((y) => {
+        const [w, q] = y.split(".", 2), L = W(q ?? w);
+        return _.set(L, (_.get(L) ?? 0) + 1), { value: y, label: L, group: q ? W(w) : void 0 };
+      }).map(({ value: y, label: w, group: q }) => ({
+        value: y,
         label: w,
         detail: _.get(w) > 1 ? q : void 0
       }));
     }
     const M = z(() => {
       const P = /* @__PURE__ */ new Map();
-      function f(_, r, g = [], w = "one") {
-        const q = !!r && r !== "text" && r !== "record" && g.length === 0 && w === "one";
+      function f(_, r, y = [], w = "one") {
+        const q = !!r && r !== "text" && r !== "record" && y.length === 0 && w === "one";
         P.set(_, q);
       }
       for (const _ of i.draft.aspects ?? [])
         for (const r of _.attributes ?? []) {
-          const g = _.namespace + "." + r.code;
-          f(g, G.value.get(r.type), r.scope, r.cardinality);
+          const y = _.namespace + "." + r.code;
+          f(y, G.value.get(r.type), r.scope, r.cardinality);
         }
       for (const [_, r] of k.value) f(_, r.form, r.scope, r.cardinality);
       return P;
     });
-    function y(P) {
+    function g(P) {
       return [...M.value.keys()].filter((f) => P.aspects?.includes(f.split(".")[0]));
     }
     function C(P, f, _) {
-      const r = f[_] ?? [], g = new Set(I(P).flatMap((q) => [...q.axes ?? [], ...q.own ?? []])), w = y(P).filter((q) => r.includes(q) || !g.has(q) && (_ === "own" || M.value.get(q)));
+      const r = f[_] ?? [], y = new Set(I(P).flatMap((q) => [...q.axes ?? [], ...q.own ?? []])), w = g(P).filter((q) => r.includes(q) || !y.has(q) && (_ === "own" || M.value.get(q)));
       return J(w, r);
     }
     const m = z(() => i.draft.channels ?? []);
@@ -2677,7 +2677,7 @@ const ha = { class: "pim-table form pim-layout" }, ka = {
             title: a(W)(_.code)
           }, {
             details: V(() => [
-              t("span", wn, h(y(_).length) + " fields", 1),
+              t("span", wn, h(g(_).length) + " fields", 1),
               I(_).length ? (e(), R(a(_e), {
                 key: 0,
                 severity: "secondary",
@@ -2729,7 +2729,7 @@ const ha = { class: "pim-table form pim-layout" }, ka = {
                 ], -1)),
                 f[5] || (f[5] = t("p", { class: "muted small pim-axis-help" }, "Choose what makes one variant different from another. Each field can be used once.", -1)),
                 t("div", An, [
-                  (e(!0), s(Z, null, se(ne(_), ({ level: r, axes: g, own: w }, q) => (e(), s("div", {
+                  (e(!0), s(Z, null, se(ne(_), ({ level: r, axes: y, own: w }, q) => (e(), s("div", {
                     key: q,
                     class: "pim-level"
                   }, [
@@ -2758,7 +2758,7 @@ const ha = { class: "pim-table form pim-layout" }, ka = {
                           }, "Distinguish variants by", 8, qn)
                         ]),
                         f[1] || (f[1] = t("p", { class: "muted small pim-axis-help" }, "Use a field with a single value and no dimensions, such as Integer. Text and record fields are excluded.", -1)),
-                        p.value && !g.length ? (e(), s(Z, { key: 0 }, [
+                        p.value && !y.length ? (e(), s(Z, { key: 0 }, [
                           f[0] || (f[0] = t("p", { class: "muted small pim-axis-help" }, "No eligible field is available in this family. Choose its field group above, or create the field first and choose its group when you return.", -1)),
                           $(a(Y), {
                             type: "button",
@@ -2775,13 +2775,13 @@ const ha = { class: "pim-table form pim-layout" }, ka = {
                           dropdown: "",
                           labelledby: c(_, q + "-axes"),
                           "model-value": r.axes ?? [],
-                          options: g,
+                          options: y,
                           placeholder: "Choose a field",
                           "onUpdate:modelValue": (L) => r.axes = L
                         }, null, 8, ["disabled", "labelledby", "model-value", "options", "onUpdate:modelValue"]))
                       ]),
-                      t("div", Dn, [
-                        t("div", Nn, [
+                      t("div", Nn, [
+                        t("div", Dn, [
                           t("label", {
                             id: c(_, q + "-owned")
                           }, "Other fields edited here", 8, Fn)
@@ -2825,7 +2825,7 @@ const ha = { class: "pim-table form pim-layout" }, ka = {
                   t("p", { class: "muted small" }, "Choose what products need before they can be released to a channel.")
                 ], -1)),
                 t("div", Bn, [
-                  (e(!0), s(Z, null, se(ve(_), (r, g) => (e(), s("div", {
+                  (e(!0), s(Z, null, se(ve(_), (r, y) => (e(), s("div", {
                     key: r.id,
                     class: "pim-level"
                   }, [
@@ -2838,7 +2838,7 @@ const ha = { class: "pim-table form pim-layout" }, ka = {
                         key: 0,
                         type: "button",
                         "aria-label": "Remove requirement",
-                        onClick: (w) => ve(_).splice(g, 1),
+                        onClick: (w) => ve(_).splice(y, 1),
                         text: "",
                         severity: "secondary",
                         size: "small"
@@ -2883,7 +2883,7 @@ const ha = { class: "pim-table form pim-layout" }, ka = {
                           labelledby: c(_, r.id + "-required"),
                           "model-value": r.require ?? [],
                           placeholder: "Add a required field",
-                          options: J(y(_), r.require),
+                          options: J(g(_), r.require),
                           "onUpdate:modelValue": (w) => a(We)(r, "require", w)
                         }, null, 8, ["disabled", "labelledby", "model-value", "options", "onUpdate:modelValue"])
                       ]),
@@ -2900,7 +2900,7 @@ const ha = { class: "pim-table form pim-layout" }, ka = {
                           labelledby: c(_, r.id + "-authored"),
                           "model-value": r.authored ?? [],
                           placeholder: "Add a field to author",
-                          options: J(y(_), r.authored),
+                          options: J(g(_), r.authored),
                           "onUpdate:modelValue": (w) => a(We)(r, "authored", w)
                         }, null, 8, ["disabled", "labelledby", "model-value", "options", "onUpdate:modelValue"])
                       ])
@@ -2965,10 +2965,10 @@ const ha = { class: "pim-table form pim-layout" }, ka = {
   setup(l, { emit: v }) {
     const i = l, n = v, o = H(!1), c = H(""), p = Ue(), d = Ue(), k = H({});
     let B = 0;
-    be(() => i.modelValue, async (y) => {
+    be(() => i.modelValue, async (g) => {
       const C = ++B;
       try {
-        const m = await cl(i.catalogId ?? "", y);
+        const m = await cl(i.catalogId ?? "", g);
         C === B && (k.value = m);
       } catch {
         C === B && (k.value = {});
@@ -2976,8 +2976,8 @@ const ha = { class: "pim-table form pim-layout" }, ka = {
     }, { immediate: !0, deep: !0 }), Ke(() => {
       B++;
     });
-    function E(y) {
-      return k.value[y] ?? ce(y, "Person");
+    function E(g) {
+      return k.value[g] ?? ce(g, "Person");
     }
     ol(async () => {
       try {
@@ -2986,19 +2986,19 @@ const ha = { class: "pim-table form pim-layout" }, ka = {
         o.value = !1;
       }
     });
-    function G(y) {
-      i.disabled || !y.trim() || i.modelValue.includes(y.trim()) || (n("update:modelValue", [...i.modelValue, y.trim()]), c.value = "");
+    function G(g) {
+      i.disabled || !g.trim() || i.modelValue.includes(g.trim()) || (n("update:modelValue", [...i.modelValue, g.trim()]), c.value = "");
     }
-    function J(y) {
-      const C = y.detail;
+    function J(g) {
+      const C = g.detail;
       if (!C || typeof C != "object") return;
       const m = C, O = m.principal_id ?? m.id;
       typeof O == "string" && G(O);
     }
-    function M(y) {
-      i.disabled || n("update:modelValue", i.modelValue.filter((C) => C !== y));
+    function M(g) {
+      i.disabled || n("update:modelValue", i.modelValue.filter((C) => C !== g));
     }
-    return (y, C) => (e(), s("div", {
+    return (g, C) => (e(), s("div", {
       class: "pim-principal-list",
       inert: l.disabled || void 0
     }, [
@@ -3070,7 +3070,7 @@ const ha = { class: "pim-table form pim-layout" }, ka = {
       }, 8, ["disabled"])
     ], 8, to));
   }
-}), ro = { class: "pim-stack" }, uo = { class: "muted small" }, co = { class: "muted small" }, po = { class: "pim-fields" }, mo = { class: "pim-f pim-w-half" }, vo = { class: "pim-f-label" }, fo = ["id"], bo = { class: "muted small pim-axis-help" }, go = { class: "pim-f pim-w-half" }, yo = { class: "pim-f-label" }, ho = ["id"], ko = { class: "muted small" }, _o = { class: "muted small" }, wo = { class: "pim-fields" }, $o = ["aria-labelledby", "aria-describedby"], Co = { class: "pim-f-label" }, xo = ["id"], Vo = ["id"], jo = { key: 1 }, Uo = { class: "pim-f pim-w-half" }, Oo = { class: "pim-f-label" }, So = ["id"], Ao = { class: "pim-f pim-w-full" }, Ro = { class: "mono" }, Po = { class: "pim-f pim-w-half" }, To = { class: "pim-f-label" }, Io = ["id"], qo = { class: "pim-f pim-w-half" }, Do = { class: "pim-f-label" }, No = ["for"], Fo = { class: "row" }, zo = /* @__PURE__ */ pe({
+}), ro = { class: "pim-stack" }, uo = { class: "muted small" }, co = { class: "muted small" }, po = { class: "pim-fields" }, mo = { class: "pim-f pim-w-half" }, vo = { class: "pim-f-label" }, fo = ["id"], bo = { class: "muted small pim-axis-help" }, go = { class: "pim-f pim-w-half" }, yo = { class: "pim-f-label" }, ho = ["id"], ko = { class: "muted small" }, _o = { class: "muted small" }, wo = { class: "pim-fields" }, $o = ["aria-labelledby", "aria-describedby"], Co = { class: "pim-f-label" }, xo = ["id"], Vo = ["id"], jo = { key: 1 }, Uo = { class: "pim-f pim-w-half" }, Oo = { class: "pim-f-label" }, So = ["id"], Ao = { class: "pim-f pim-w-full" }, Ro = { class: "mono" }, Po = { class: "pim-f pim-w-half" }, To = { class: "pim-f-label" }, Io = ["id"], qo = { class: "pim-f pim-w-half" }, No = { class: "pim-f-label" }, Do = ["for"], Fo = { class: "row" }, zo = /* @__PURE__ */ pe({
   __name: "BuilderChannels",
   props: {
     catalogId: {},
@@ -3092,7 +3092,7 @@ const ha = { class: "pim-table form pim-layout" }, ka = {
           ne.push(W(Q.code)), F.set(I, ne);
         }
       return new Map([...F].map(([Q, I]) => [Q, W(Q) + " · " + I.join(", ")]));
-    }), E = z(() => [...B.value].map(([F, Q]) => ({ value: F, label: Q }))), G = z(() => (i.draft.families ?? []).filter((F) => F.code !== "generic").map((F) => ({ value: F.code, label: W(F.code) }))), J = z(() => (i.draft.aspects ?? []).map((F) => ({ value: F.namespace, label: W(F.namespace) }))), M = H({}), y = H({});
+    }), E = z(() => [...B.value].map(([F, Q]) => ({ value: F, label: Q }))), G = z(() => (i.draft.families ?? []).filter((F) => F.code !== "generic").map((F) => ({ value: F.code, label: W(F.code) }))), J = z(() => (i.draft.aspects ?? []).map((F) => ({ value: F.namespace, label: W(F.namespace) }))), M = H({}), g = H({});
     function C(F) {
       const Q = F.principals?.length ?? 0;
       return Q ? Q + (Q === 1 ? " allowed account" : " allowed accounts") : "Any catalog writer";
@@ -3104,7 +3104,7 @@ const ha = { class: "pim-table form pim-layout" }, ka = {
       d.value.splice(d.value.indexOf(F), 1), i.schema.declaration.channels?.some((Q) => Q.id === F.id) && n("remove", "channels", F.id);
     }
     function A(F) {
-      (i.draft.sources ??= []).push({ id: F, ordering: "none", writes: [] }), y.value[F] = !0;
+      (i.draft.sources ??= []).push({ id: F, ordering: "none", writes: [] }), g.value[F] = !0;
     }
     function j(F) {
       k.value.splice(k.value.indexOf(F), 1), i.schema.declaration.sources?.some((Q) => Q.id === F.id) && n("remove", "sources", F.id);
@@ -3220,8 +3220,8 @@ const ha = { class: "pim-table form pim-layout" }, ka = {
         default: V(() => [
           (e(!0), s(Z, null, se(k.value, (I) => (e(), R(st, {
             key: I.id,
-            open: y.value[I.id],
-            "onUpdate:open": (ne) => y.value[I.id] = ne,
+            open: g.value[I.id],
+            "onUpdate:open": (ne) => g.value[I.id] = ne,
             "route-section": "sources",
             "route-id": I.id,
             title: a(W)(I.id)
@@ -3301,10 +3301,10 @@ const ha = { class: "pim-table form pim-layout" }, ka = {
                   }, null, 8, ["disabled", "aria-labelledby", "model-value", "onUpdate:modelValue"])
                 ]),
                 t("div", qo, [
-                  t("div", Do, [
+                  t("div", No, [
                     t("label", {
                       for: c(I.id, "audit")
-                    }, "Track value changes", 8, No)
+                    }, "Track value changes", 8, Do)
                   ]),
                   t("div", Fo, [
                     $(a(dt), {
@@ -3491,6 +3491,7 @@ const sd = {
   catchingUp: { label: "Catching up", severity: "info" },
   config: { label: "Needs configuration", severity: "warn" },
   reset: { label: "Stopped", severity: "warn" },
+  notAdmitted: { label: "Not admitted", severity: "warn" },
   uninstalled: { label: "Not installed", severity: "warn" },
   pending: { label: "Setting up", severity: "info" },
   stale: { label: "Update pending", severity: "warn" },
@@ -3505,7 +3506,7 @@ function id(l, v) {
 function nd(l, v) {
   const i = l.lifecycle.error?.code === "plugin_cleanup_unavailable", n = i ? l.lifecycle.error : l.problem ?? l.lifecycle.error, o = Object.entries(l.projections), c = o.find(([, d]) => d.parked) ?? o.find(([, d]) => d.error) ?? o.find(([, d]) => vl(d, v));
   let p;
-  return i ? p = "cleanup" : l.active && !l.installed ? p = "uninstalled" : n?.code === "plugin_config_invalid" ? p = "config" : n?.code === "plugin_projection_history_pruned" ? p = "reset" : n || l.lifecycle.state === "failed" ? p = "failed" : l.active && l.lifecycle.state === "stale" ? p = "stale" : l.active && c?.[1].parked ? p = "paused" : l.active && c?.[1].error ? p = "degraded" : l.active && c ? p = "catchingUp" : l.active && l.lifecycle.state === "pending" && (p = "pending"), p ? { kind: p, ...sd[p], error: n, projection: c } : void 0;
+  return i ? p = "cleanup" : l.problem?.code === "plugin_not_admitted" ? p = "notAdmitted" : l.active && !l.installed ? p = "uninstalled" : n?.code === "plugin_config_invalid" ? p = "config" : n?.code === "plugin_projection_history_pruned" ? p = "reset" : n || l.lifecycle.state === "failed" ? p = "failed" : l.active && l.lifecycle.state === "stale" ? p = "stale" : l.active && c?.[1].parked ? p = "paused" : l.active && c?.[1].error ? p = "degraded" : l.active && c ? p = "catchingUp" : l.active && l.lifecycle.state === "pending" && (p = "pending"), p ? { kind: p, ...sd[p], error: n, projection: c } : void 0;
 }
 function od(l) {
   return (l.problem ?? l.lifecycle.error)?.code === "plugin_interface_version_unsupported";
@@ -3553,7 +3554,7 @@ function dd({
       G.current(F) && (o.value = !1);
     }
   }
-  async function y(O, A) {
+  async function g(O, A) {
     const j = l();
     if (!(o.value || c.value || !p.value)) {
       o.value = !0, k(), d.value = "";
@@ -3597,7 +3598,7 @@ function dd({
     I(), j(() => {
       Q = !1, clearTimeout(F);
     });
-  }), { refreshPluginStatus: J, resetPlugin: M, resumePluginProjection: y, clearShellBinding: C };
+  }), { refreshPluginStatus: J, resetPlugin: M, resumePluginProjection: g, clearShellBinding: C };
 }
 const rd = { class: "pim-stack pim-plugins" }, ud = {
   key: 0,
@@ -3615,16 +3616,16 @@ const rd = { class: "pim-stack pim-plugins" }, ud = {
 }, _d = {
   key: 1,
   class: "row pim-plugin-action"
-}, wd = { key: 0 }, $d = { key: 1 }, Cd = { key: 2 }, xd = { key: 3 }, Vd = { class: "small" }, jd = { class: "row pim-plugin-action" }, Ud = { class: "row pim-plugin-action" }, Od = {
+}, wd = { key: 0 }, $d = { key: 1 }, Cd = { key: 2 }, xd = { key: 3 }, Vd = { class: "small" }, jd = { class: "row pim-plugin-action" }, Ud = { key: 0 }, Od = { key: 1 }, Sd = { class: "row pim-plugin-action" }, Ad = {
   key: 4,
   class: "muted small"
-}, Sd = {
+}, Rd = {
   key: 6,
   class: "muted small"
-}, Ad = { class: "pim-stack" }, Rd = { key: 0 }, Pd = { key: 1 }, Td = { key: 2 }, Id = { key: 3 }, qd = { key: 4 }, Dd = { key: 0 }, Nd = { key: 5 }, Fd = { key: 6 }, zd = {
+}, Pd = { class: "pim-stack" }, Td = { key: 0 }, Id = { key: 1 }, qd = { key: 2 }, Nd = { key: 3 }, Dd = { key: 4 }, Fd = { key: 0 }, zd = { key: 5 }, Bd = { key: 6 }, Md = {
   key: 0,
   class: "pim-ia-dialog"
-}, Bd = { class: "pim-ia-dialog-head" }, Md = { key: 1 }, Ld = { key: 2 }, Ed = { class: "row pim-ia-dialog-actions" }, Wd = { class: "row wrap muted small" }, Hd = /* @__PURE__ */ pe({
+}, Ld = { class: "pim-ia-dialog-head" }, Ed = { key: 1 }, Wd = { key: 2 }, Hd = { class: "row pim-ia-dialog-actions" }, Jd = { class: "row wrap muted small" }, Kd = /* @__PURE__ */ pe({
   __name: "BuilderPlugins",
   props: {
     draft: {},
@@ -3645,94 +3646,94 @@ const rd = { class: "pim-stack pim-plugins" }, ud = {
       ["lte", "At most"]
     ]), p = H({}), d = /* @__PURE__ */ new Map(), k = H(/* @__PURE__ */ new Set()), B = H(/* @__PURE__ */ new Set());
     be(() => B.value.size > 0, (r) => o("invalid-draft", r));
-    function E(r, g, w) {
-      g ? k.value.delete(r) : k.value.add(r), w ? B.value.add(r) : B.value.delete(r);
+    function E(r, y, w) {
+      y ? k.value.delete(r) : k.value.add(r), w ? B.value.add(r) : B.value.delete(r);
     }
     function G() {
-      const r = j.value.find(({ plugin: g, chosen: w }) => w && k.value.has(g.plugin) && (B.value.has(g.plugin) || Object.hasOwn(n.pluginConfigs, g.plugin) || !g.active || n.refusal?.plugin === g.plugin));
+      const r = j.value.find(({ plugin: y, chosen: w }) => w && k.value.has(y.plugin) && (B.value.has(y.plugin) || Object.hasOwn(n.pluginConfigs, y.plugin) || !y.active || n.refusal?.plugin === y.plugin));
       return r ? (p.value[r.plugin.plugin] = !0, qe(() => d.get(r.plugin.plugin)?.reportValidity()), !1) : !0;
     }
     v({ reportValidity: G }), be(() => n.refusal, (r) => {
       r && (p.value[r.plugin] = !0);
     }, { immediate: !0 });
-    const J = H(), M = z(() => j.value.find((r) => r.plugin.plugin === J.value)), y = z(() => M.value?.plugin), C = z(() => n.schema.access.admin), m = z(() => n.draft.plugins ?? []), O = z(() => new Map(n.schema.plugins.map((r) => [r.plugin, r]))), A = z(() => {
+    const J = H(), M = z(() => j.value.find((r) => r.plugin.plugin === J.value)), g = z(() => M.value?.plugin), C = z(() => n.schema.access.admin), m = z(() => n.draft.plugins ?? []), O = z(() => new Map(n.schema.plugins.map((r) => [r.plugin, r]))), A = z(() => {
       const r = /* @__PURE__ */ new Map();
-      for (const [g, w] of Object.entries(n.schema.attributes)) {
+      for (const [y, w] of Object.entries(n.schema.attributes)) {
         if (!w.plugin) continue;
         const q = r.get(w.plugin) ?? [];
-        q.push(W(g)), r.set(w.plugin, q);
+        q.push(W(y)), r.set(w.plugin, q);
       }
       return r;
     }), j = z(() => n.options.plugins.map((r) => {
-      const g = O.value.get(r.plugin) ?? r, w = nd(g, n.schema.as_of), q = m.value.some((ae) => ae.use === g.plugin), L = n.refusal?.plugin === g.plugin ? n.refusal : void 0;
+      const y = O.value.get(r.plugin) ?? r, w = nd(y, n.schema.as_of), q = m.value.some((le) => le.use === y.plugin), L = n.refusal?.plugin === y.plugin ? n.refusal : void 0;
       return {
         option: r,
-        plugin: g,
+        plugin: y,
         status: w,
         chosen: q,
         refusal: L,
-        title: ce(g.title ?? r.title, g.installed ? "Plugin" : "Unavailable plugin"),
-        label: L || B.value.has(g.plugin) ? "Needs configuration" : !g.active && w?.kind === "failed" ? "Unavailable" : w?.label ?? (q ? g.active ? "Enabled" : "Turns on when applied" : g.active ? "Turns off when applied" : "Available"),
-        severity: L || B.value.has(g.plugin) ? "warn" : w?.severity ?? (q === g.active ? q ? "success" : "secondary" : "info"),
-        configurable: q && g.installed && w?.kind !== "failed" && w?.kind !== "uninstalled" && (Object.keys(r.config_schema.properties ?? {}).length > 0 || w?.kind === "config"),
+        title: ce(y.title ?? r.title, y.installed ? "Plugin" : "Unavailable plugin"),
+        label: L || B.value.has(y.plugin) ? "Needs configuration" : !y.active && w?.kind === "failed" ? "Unavailable" : w?.label ?? (q ? y.active ? "Enabled" : "Turns on when applied" : y.active ? "Turns off when applied" : "Available"),
+        severity: L || B.value.has(y.plugin) ? "warn" : w?.severity ?? (q === y.active ? q ? "success" : "secondary" : "info"),
+        configurable: q && y.installed && w?.kind !== "failed" && w?.kind !== "notAdmitted" && (Object.keys(r.config_schema.properties ?? {}).length > 0 || w?.kind === "config"),
         needs: r.requires.map(I),
-        usedBy: n.options.plugins.filter((ae) => ae.requires.includes(g.plugin) && m.value.some((fe) => fe.use === ae.plugin)).map((ae) => I(ae.plugin)),
-        open: p.value[g.plugin] ?? (q && (!g.active || !!n.pluginConfigs[g.plugin]) || !!(g.active && w && w.kind !== "pending"))
+        usedBy: n.options.plugins.filter((le) => le.requires.includes(y.plugin) && m.value.some((fe) => fe.use === le.plugin)).map((le) => I(le.plugin)),
+        open: p.value[y.plugin] ?? (q && (!y.active || !!n.pluginConfigs[y.plugin]) || !!(y.active && w && w.kind !== "pending"))
       };
     })), F = z(() => ad(j.value, (r) => r.option.category, (r) => r.plugin.active)), Q = jt(It, void 0);
-    be(() => Q?.selected.value, (r, g) => {
-      for (const [w, q] of [[g, !1], [r, !0]])
+    be(() => Q?.selected.value, (r, y) => {
+      for (const [w, q] of [[y, !1], [r, !0]])
         w?.startsWith("plugins/") && (p.value[w.slice(8)] = q);
     }, { immediate: !0 });
     function I(r) {
-      return ce(n.options.plugins.find((g) => g.plugin === r)?.title, "Another plugin");
+      return ce(n.options.plugins.find((y) => y.plugin === r)?.title, "Another plugin");
     }
-    function ne(r, g) {
-      p.value[r] = g, Q?.choose("plugins", r, g);
+    function ne(r, y) {
+      p.value[r] = y, Q?.choose("plugins", r, y);
     }
-    function Ce(r, g) {
-      const w = g.map((q) => c.get(q)).filter(Boolean);
+    function Ce(r, y) {
+      const w = y.map((q) => c.get(q)).filter(Boolean);
       return [W(r), w.join(", ")].filter(Boolean).join(" · ");
     }
-    function ve(r, g) {
-      g && !m.value.some((w) => w.use === r) && ((n.draft.plugins ??= []).push({ use: r }), p.value[r] = !0), g || (p.value[r] = !1, n.draft.plugins = m.value.filter((w) => w.use !== r), delete n.pluginConfigs[r], n.refusal?.plugin === r && o("clearRefusal"), O.value.get(r)?.active && o("remove", "plugins", r));
+    function ve(r, y) {
+      y && !m.value.some((w) => w.use === r) && ((n.draft.plugins ??= []).push({ use: r }), p.value[r] = !0), y || (p.value[r] = !1, n.draft.plugins = m.value.filter((w) => w.use !== r), delete n.pluginConfigs[r], n.refusal?.plugin === r && o("clearRefusal"), O.value.get(r)?.active && o("remove", "plugins", r));
     }
-    function ke(r, g) {
+    function ke(r, y) {
       p.value[r] = !0;
       const w = n.pluginConfigs[r] ?? O.value.get(r)?.config ?? {};
-      n.pluginConfigs[r] = g, n.refusal?.plugin === r && JSON.stringify(w[n.refusal.field]) !== JSON.stringify(g[n.refusal.field]) && o("clearRefusal");
+      n.pluginConfigs[r] = y, n.refusal?.plugin === r && JSON.stringify(w[n.refusal.field]) !== JSON.stringify(y[n.refusal.field]) && o("clearRefusal");
     }
     const ie = z(() => n.draft.scopes ?? []);
     function K(r) {
       return ie.value.includes(r.id);
     }
-    function P(r, g) {
-      g && !K(r) && (n.draft.scopes ??= []).push(r.id), !g && K(r) && (ie.value.splice(ie.value.indexOf(r.id), 1), n.schema.declaration.scopes?.includes(r.id) && o("remove", "scopes", r.id));
+    function P(r, y) {
+      y && !K(r) && (n.draft.scopes ??= []).push(r.id), !y && K(r) && (ie.value.splice(ie.value.indexOf(r.id), 1), n.schema.declaration.scopes?.includes(r.id) && o("remove", "scopes", r.id));
     }
     const f = z(() => {
-      const r = y.value;
+      const r = g.value;
       if (!r) return [];
-      const g = r.references;
+      const y = r.references;
       return [
-        { label: "Fields", items: (g?.fields ?? Object.entries(n.schema.attributes).filter(([, q]) => q.plugin === r.plugin).map(([q]) => q)).map((q) => ({ id: q, title: ce(W(q), "Field") })) },
-        { label: "Product filter sets", items: (g?.scopes ?? []).map((q) => ({
+        { label: "Fields", items: (y?.fields ?? Object.entries(n.schema.attributes).filter(([, q]) => q.plugin === r.plugin).map(([q]) => q)).map((q) => ({ id: q, title: ce(W(q), "Field") })) },
+        { label: "Product filter sets", items: (y?.scopes ?? []).map((q) => ({
           id: q,
           title: ce(n.options.scopes.find((L) => L.id === q)?.title, "Unavailable filter set")
         })) },
-        { label: "Catalog app binding", items: (g?.shell_bindings ?? []).map((q) => ({ id: q, title: "Catalog app" })) },
-        { label: "Readiness checks", items: (g?.checks ?? []).map((q) => ({ id: q, title: "Readiness check" })) },
-        { label: "Dependent plugins", items: (g?.plugins ?? []).map((q) => ({
+        { label: "Catalog app binding", items: (y?.shell_bindings ?? []).map((q) => ({ id: q, title: "Catalog app" })) },
+        { label: "Readiness checks", items: (y?.checks ?? []).map((q) => ({ id: q, title: "Readiness check" })) },
+        { label: "Dependent plugins", items: (y?.plugins ?? []).map((q) => ({
           id: q,
           title: ce(O.value.get(q)?.title, "Dependent plugin")
         })) }
       ].filter((q) => q.items.length);
     });
     function _(r) {
-      for (const g of r.references?.scopes ?? [])
-        ie.value.includes(g) && (n.draft.scopes = ie.value.filter((w) => w !== g), o("remove", "scopes", g));
+      for (const y of r.references?.scopes ?? [])
+        ie.value.includes(y) && (n.draft.scopes = ie.value.filter((w) => w !== y), o("remove", "scopes", y));
       J.value = void 0, ve(r.plugin, !1), o("review");
     }
-    return (r, g) => (e(), s("div", rd, [
+    return (r, y) => (e(), s("div", rd, [
       C.value && j.value.some((w) => w.chosen !== w.plugin.active || Object.hasOwn(l.pluginConfigs, w.plugin.plugin)) ? (e(), s("p", ud, "Plugin changes take effect after you review and apply them.")) : u("", !0),
       j.value.length === 0 ? (e(), s("p", cd, "No plugin is installed.")) : u("", !0),
       (e(!0), s(Z, null, se(F.value, (w) => (e(), R(el, {
@@ -3741,12 +3742,12 @@ const rd = { class: "pim-stack pim-plugins" }, ud = {
         count: w.title ? w.rows.length : void 0
       }, {
         default: V(() => [
-          (e(!0), s(Z, null, se(w.rows, ({ option: q, plugin: L, status: ae, chosen: fe, title: Oe, label: Me, severity: Te, refusal: Ge, configurable: N, needs: T, usedBy: D, open: U }) => (e(), R(tl, {
+          (e(!0), s(Z, null, se(w.rows, ({ option: q, plugin: L, status: le, chosen: fe, title: Oe, label: Me, severity: Te, refusal: Ge, configurable: D, needs: T, usedBy: N, open: U }) => (e(), R(tl, {
             key: L.plugin,
             "data-plugin": L.plugin,
             title: Oe,
             description: q.description && a(ce)(q.description, "") || void 0,
-            "expand-label": N ? "Configure" : "Details",
+            "expand-label": D ? "Configure" : "Details",
             "keep-mounted": B.value.has(L.plugin),
             open: U,
             "onUpdate:open": (ee) => ne(L.plugin, ee)
@@ -3760,14 +3761,14 @@ const rd = { class: "pim-stack pim-plugins" }, ud = {
             ]),
             default: V(() => [
               t("div", fd, [
-                ae?.kind === "failed" ? (e(), R(a(Ve), {
+                le?.kind === "failed" ? (e(), R(a(Ve), {
                   key: 0,
                   severity: "warn",
                   role: "alert"
                 }, {
                   default: V(() => [
                     a(od)(L) ? (e(), s("p", bd, "This package uses a plugin interface this deployment cannot run. Restore a compatible package to use this plugin.")) : (e(), s("p", gd, "The catalog could not set up this plugin. Check the status after resolving the setup problem.")),
-                    L.active && ae.projection?.[1].parked ? (e(), s("p", yd, "Background update: Paused")) : u("", !0),
+                    L.active && le.projection?.[1].parked ? (e(), s("p", yd, "Background update: Paused")) : u("", !0),
                     t("div", hd, [
                       C.value && L.references ? (e(), R(a(Y), {
                         key: 0,
@@ -3782,18 +3783,18 @@ const rd = { class: "pim-stack pim-plugins" }, ud = {
                         severity: "secondary",
                         outlined: "",
                         size: "small",
-                        onClick: g[0] || (g[0] = (ee) => o("refresh"))
+                        onClick: y[0] || (y[0] = (ee) => o("refresh"))
                       }))
                     ])
                   ]),
                   _: 2
-                }, 1024)) : ae?.kind === "reset" ? (e(), R(a(Ve), {
+                }, 1024)) : le?.kind === "reset" ? (e(), R(a(Ve), {
                   key: 1,
                   severity: "warn"
                 }, {
                   default: V(() => [
-                    g[6] || (g[6] = t("p", null, "The event history this background update needs was removed.", -1)),
-                    ae.error?.max_pruned_seq !== void 0 ? (e(), s("p", kd, "Earliest retained position " + h(ae.error.max_pruned_seq + 1) + ".", 1)) : u("", !0),
+                    y[6] || (y[6] = t("p", null, "The event history this background update needs was removed.", -1)),
+                    le.error?.max_pruned_seq !== void 0 ? (e(), s("p", kd, "Earliest retained position " + h(le.error.max_pruned_seq + 1) + ".", 1)) : u("", !0),
                     C.value ? (e(), s("div", _d, [
                       $(a(Y), {
                         label: "Reset background updates",
@@ -3806,23 +3807,23 @@ const rd = { class: "pim-stack pim-plugins" }, ud = {
                     ])) : u("", !0)
                   ]),
                   _: 2
-                }, 1024)) : ae?.projection && (ae.kind === "paused" || ae.kind === "degraded" || ae.kind === "catchingUp") ? (e(), R(a(Ve), {
+                }, 1024)) : le?.projection && (le.kind === "paused" || le.kind === "degraded" || le.kind === "catchingUp") ? (e(), R(a(Ve), {
                   key: 2,
-                  severity: ae.kind === "catchingUp" ? "info" : "warn"
+                  severity: le.kind === "catchingUp" ? "info" : "warn"
                 }, {
                   default: V(() => [
-                    ae.projection[1].status === "paused" ? (e(), s("p", wd, "This update was paused.")) : ae.kind === "paused" ? (e(), s("p", $d, "The background worker stopped.")) : ae.kind === "degraded" ? (e(), s("p", Cd, "The background worker reported an error.")) : (e(), s("p", xd, "This update is processing catalog changes.")),
-                    t("p", Vd, "Last applied position " + h(ae.projection[1].last_seq) + ".", 1),
+                    le.projection[1].status === "paused" ? (e(), s("p", wd, "This update was paused.")) : le.kind === "paused" ? (e(), s("p", $d, "The background worker stopped.")) : le.kind === "degraded" ? (e(), s("p", Cd, "The background worker reported an error.")) : (e(), s("p", xd, "This update is processing catalog changes.")),
+                    t("p", Vd, "Last applied position " + h(le.projection[1].last_seq) + ".", 1),
                     t("div", jd, [
-                      C.value && ae.projection[1].status === "paused" ? (e(), R(a(Y), {
+                      C.value && le.projection[1].status === "paused" ? (e(), R(a(Y), {
                         key: 0,
                         label: "Resume background update",
                         severity: "secondary",
                         outlined: "",
                         size: "small",
                         disabled: l.stale,
-                        onClick: (ee) => o("resume", L.plugin, ae.projection[0])
-                      }, null, 8, ["disabled", "onClick"])) : ae.kind === "paused" && C.value ? (e(), R(a(Y), {
+                        onClick: (ee) => o("resume", L.plugin, le.projection[0])
+                      }, null, 8, ["disabled", "onClick"])) : le.kind === "paused" && C.value ? (e(), R(a(Y), {
                         key: 1,
                         label: "Reset background updates",
                         severity: "secondary",
@@ -3836,18 +3837,18 @@ const rd = { class: "pim-stack pim-plugins" }, ud = {
                         severity: "secondary",
                         outlined: "",
                         size: "small",
-                        onClick: g[1] || (g[1] = (ee) => o("refresh"))
+                        onClick: y[1] || (y[1] = (ee) => o("refresh"))
                       }))
                     ])
                   ]),
                   _: 2
-                }, 1032, ["severity"])) : ae?.kind === "uninstalled" ? (e(), R(a(Ve), {
+                }, 1032, ["severity"])) : le?.kind === "notAdmitted" || le?.kind === "uninstalled" ? (e(), R(a(Ve), {
                   key: 3,
                   severity: "warn"
                 }, {
                   default: V(() => [
-                    g[7] || (g[7] = t("p", null, "The package was removed while it was still enabled for this catalog.", -1)),
-                    t("div", Ud, [
+                    le.kind === "notAdmitted" ? (e(), s("p", Ud, "This deployment has not admitted this plugin.")) : (e(), s("p", Od, "The package was removed while it was still enabled for this catalog.")),
+                    t("div", Sd, [
                       $(a(Y), {
                         label: "Review references",
                         severity: "secondary",
@@ -3859,8 +3860,8 @@ const rd = { class: "pim-stack pim-plugins" }, ud = {
                   ]),
                   _: 2
                 }, 1024)) : u("", !0),
-                A.value.get(L.plugin)?.length ? (e(), s("p", Od, " Adds fields for " + h(A.value.get(L.plugin)?.join(", ")) + ". ", 1)) : u("", !0),
-                N ? (e(), R(qt, {
+                A.value.get(L.plugin)?.length ? (e(), s("p", Ad, " Adds fields for " + h(A.value.get(L.plugin)?.join(", ")) + ". ", 1)) : u("", !0),
+                D ? (e(), R(qt, {
                   key: 5,
                   ref_for: !0,
                   ref: (ee) => {
@@ -3869,59 +3870,59 @@ const rd = { class: "pim-stack pim-plugins" }, ud = {
                   disabled: !C.value,
                   schema: q.config_schema,
                   "model-value": l.pluginConfigs[L.plugin] ?? L.config ?? {},
-                  problem: ae?.kind === "config" && !Object.hasOwn(l.pluginConfigs, L.plugin) ? ae.error : void 0,
-                  "plugin-id": ae?.kind === "config" ? L.plugin : void 0,
+                  problem: le?.kind === "config" && !Object.hasOwn(l.pluginConfigs, L.plugin) ? le.error : void 0,
+                  "plugin-id": le?.kind === "config" ? L.plugin : void 0,
                   refusal: Ge,
                   onValidity: (ee, te) => E(L.plugin, ee, te),
                   "onUpdate:modelValue": (ee) => ke(L.plugin, ee)
-                }, null, 8, ["disabled", "schema", "model-value", "problem", "plugin-id", "refusal", "onValidity", "onUpdate:modelValue"])) : !ae || ae.kind === "pending" ? (e(), s("p", Sd, h(fe ? "This plugin has no settings for this catalog." : "Turn the plugin on to use it in this catalog."), 1)) : u("", !0),
+                }, null, 8, ["disabled", "schema", "model-value", "problem", "plugin-id", "refusal", "onValidity", "onUpdate:modelValue"])) : !le || le.kind === "pending" ? (e(), s("p", Rd, h(fe ? "This plugin has no settings for this catalog." : "Turn the plugin on to use it in this catalog."), 1)) : u("", !0),
                 $(Fe, {
                   class: "small pim-ia-disclosure pim-error-code",
                   label: "Technical details"
                 }, {
                   default: V(() => [
-                    t("dl", Ad, [
+                    t("dl", Pd, [
                       t("div", null, [
-                        g[8] || (g[8] = t("dt", null, "Plugin ID", -1)),
+                        y[7] || (y[7] = t("dt", null, "Plugin ID", -1)),
                         t("dd", null, [
                           t("code", null, h(L.plugin), 1)
                         ])
                       ]),
-                      (L.interface_version ?? q.interface_version) != null ? (e(), s("div", Rd, [
-                        g[9] || (g[9] = t("dt", null, "Interface version", -1)),
+                      (L.interface_version ?? q.interface_version) != null ? (e(), s("div", Td, [
+                        y[8] || (y[8] = t("dt", null, "Interface version", -1)),
                         t("dd", null, h(L.interface_version ?? q.interface_version), 1)
                       ])) : u("", !0),
-                      ae?.error?.message ? (e(), s("div", Pd, [
-                        g[10] || (g[10] = t("dt", null, "Error", -1)),
-                        t("dd", null, h(ae.error.message), 1)
+                      le?.error?.message ? (e(), s("div", Id, [
+                        y[9] || (y[9] = t("dt", null, "Error", -1)),
+                        t("dd", null, h(le.error.message), 1)
                       ])) : u("", !0),
-                      ae?.error?.code ? (e(), s("div", Td, [
-                        g[11] || (g[11] = t("dt", null, "Error code", -1)),
+                      le?.error?.code ? (e(), s("div", qd, [
+                        y[10] || (y[10] = t("dt", null, "Error code", -1)),
                         t("dd", null, [
-                          t("code", null, h(ae.error.code), 1)
+                          t("code", null, h(le.error.code), 1)
                         ])
                       ])) : u("", !0),
-                      ae?.error?.projection ? (e(), s("div", Id, [
-                        g[12] || (g[12] = t("dt", null, "Background update", -1)),
+                      le?.error?.projection ? (e(), s("div", Nd, [
+                        y[11] || (y[11] = t("dt", null, "Background update", -1)),
                         t("dd", null, [
-                          t("code", null, h(ae.error.projection), 1)
+                          t("code", null, h(le.error.projection), 1)
                         ])
                       ])) : u("", !0),
-                      ae?.projection && (ae.kind === "paused" || ae.kind === "degraded" || ae.kind === "catchingUp") ? (e(), s("div", qd, [
-                        g[13] || (g[13] = t("dt", null, "Background update", -1)),
+                      le?.projection && (le.kind === "paused" || le.kind === "degraded" || le.kind === "catchingUp") ? (e(), s("div", Dd, [
+                        y[12] || (y[12] = t("dt", null, "Background update", -1)),
                         t("dd", null, [
-                          t("code", null, h(ae.projection[0]), 1),
-                          ae.projection[1].error ? (e(), s("span", Dd, " · " + h(ae.projection[1].error), 1)) : u("", !0)
+                          t("code", null, h(le.projection[0]), 1),
+                          le.projection[1].error ? (e(), s("span", Fd, " · " + h(le.projection[1].error), 1)) : u("", !0)
                         ])
                       ])) : u("", !0),
-                      L.installed ? (e(), s("div", Nd, [...g[14] || (g[14] = [
+                      L.installed ? (e(), s("div", zd, [...y[13] || (y[13] = [
                         t("dt", null, "Configuration tool", -1),
                         t("dd", null, [
                           t("code", null, "PIMConfigurePlugin")
                         ], -1)
                       ])])) : u("", !0),
-                      L.tools.length ? (e(), s("div", Fd, [
-                        g[15] || (g[15] = t("dt", null, "Plugin tools", -1)),
+                      L.tools.length ? (e(), s("div", Bd, [
+                        y[14] || (y[14] = t("dt", null, "Plugin tools", -1)),
                         t("dd", null, [
                           t("ul", null, [
                             (e(!0), s(Z, null, se(L.tools, (ee) => (e(), s("li", { key: ee }, [
@@ -3938,16 +3939,16 @@ const rd = { class: "pim-stack pim-plugins" }, ud = {
             ]),
             _: 2
           }, [
-            T.length || D.length ? {
+            T.length || N.length ? {
               name: "meta",
               fn: V(() => [
                 T.length ? (e(), s("span", pd, "Needs " + h(a(ll)(T)), 1)) : u("", !0),
-                T.length && D.length ? (e(), s("span", md, " · ")) : u("", !0),
-                D.length ? (e(), s("span", vd, "Used by " + h(a(ll)(D)), 1)) : u("", !0)
+                T.length && N.length ? (e(), s("span", md, " · ")) : u("", !0),
+                N.length ? (e(), s("span", vd, "Used by " + h(a(ll)(N)), 1)) : u("", !0)
               ]),
               key: "0"
             } : void 0,
-            C.value && L.installed && (!ae || ae.kind === "pending") ? {
+            C.value && L.installed && (!le || le.kind === "pending") ? {
               name: "actions",
               fn: V(() => [
                 $(a(dt), {
@@ -3963,20 +3964,20 @@ const rd = { class: "pim-stack pim-plugins" }, ud = {
         _: 2
       }, 1032, ["title", "count"]))), 128)),
       $(ft, {
-        visible: !!y.value,
+        visible: !!g.value,
         label: "Plugin references",
-        onClose: g[5] || (g[5] = (w) => J.value = void 0)
+        onClose: y[5] || (y[5] = (w) => J.value = void 0)
       }, {
         default: V(() => [
-          M.value && y.value ? (e(), s("section", zd, [
-            t("header", Bd, [
+          M.value && g.value ? (e(), s("section", Md, [
+            t("header", Ld, [
               t("div", null, [
-                g[16] || (g[16] = t("h2", null, "Plugin references", -1)),
+                y[15] || (y[15] = t("h2", null, "Plugin references", -1)),
                 t("p", null, h(M.value.title), 1)
               ])
             ]),
             f.value.length ? (e(), s(Z, { key: 0 }, [
-              g[17] || (g[17] = t("p", null, "Replace or remove these references before deactivating the plugin. You can also restore the package to keep using them.", -1)),
+              y[16] || (y[16] = t("p", null, "Replace or remove these references before deactivating the plugin. You can also restore the package to keep using them.", -1)),
               (e(!0), s(Z, null, se(f.value, (w) => (e(), s("div", {
                 key: w.label
               }, [
@@ -3987,16 +3988,16 @@ const rd = { class: "pim-stack pim-plugins" }, ud = {
                   }, h(q.title), 1))), 128))
                 ])
               ]))), 128))
-            ], 64)) : (e(), s("p", Md, "Use the catalog review to see what deactivating this plugin would change.")),
-            y.value.references?.scopes.length && !y.value.references?.shell_bindings.length ? (e(), s("p", Ld, "Reviewing removal also includes these product filter sets.")) : u("", !0),
+            ], 64)) : (e(), s("p", Ed, "Use the catalog review to see what deactivating this plugin would change.")),
+            g.value.references?.scopes.length && !g.value.references?.shell_bindings.length ? (e(), s("p", Wd, "Reviewing removal also includes these product filter sets.")) : u("", !0),
             $(Fe, {
               class: "small pim-error-code pim-ia-disclosure",
               label: "Technical details"
             }, {
               default: V(() => [
                 t("p", null, [
-                  g[18] || (g[18] = X("Plugin ", -1)),
-                  t("code", null, h(y.value.plugin), 1)
+                  y[17] || (y[17] = X("Plugin ", -1)),
+                  t("code", null, h(g.value.plugin), 1)
                 ]),
                 (e(!0), s(Z, null, se(f.value, (w) => (e(), s("div", {
                   key: w.label
@@ -4013,25 +4014,25 @@ const rd = { class: "pim-stack pim-plugins" }, ud = {
               ]),
               _: 1
             }),
-            t("div", Ed, [
-              C.value && y.value.references?.shell_bindings.length ? (e(), R(a(Y), {
+            t("div", Hd, [
+              C.value && g.value.references?.shell_bindings.length ? (e(), R(a(Y), {
                 key: 0,
                 label: "Clear catalog app binding",
                 severity: "secondary",
                 outlined: "",
                 disabled: l.stale,
-                onClick: g[2] || (g[2] = (w) => o("clearShellBinding", y.value.references.shell_bindings[0]))
+                onClick: y[2] || (y[2] = (w) => o("clearShellBinding", g.value.references.shell_bindings[0]))
               }, null, 8, ["disabled"])) : C.value ? (e(), R(a(Y), {
                 key: 1,
                 label: "Review removal",
                 disabled: l.stale,
-                onClick: g[3] || (g[3] = (w) => _(y.value))
+                onClick: y[3] || (y[3] = (w) => _(g.value))
               }, null, 8, ["disabled"])) : u("", !0),
               $(a(Y), {
                 label: "Close",
                 severity: "secondary",
                 outlined: "",
-                onClick: g[4] || (g[4] = (w) => J.value = void 0)
+                onClick: y[4] || (y[4] = (w) => J.value = void 0)
               })
             ])
           ])) : u("", !0)
@@ -4060,8 +4061,8 @@ const rd = { class: "pim-stack pim-plugins" }, ud = {
               }, null, 8, ["severity", "value"])
             ]),
             default: V(() => [
-              t("div", Wd, [
-                g[19] || (g[19] = t("span", null, "Filters", -1)),
+              t("div", Jd, [
+                y[18] || (y[18] = t("span", null, "Filters", -1)),
                 (e(!0), s(Z, null, se(w.filters, (q, L) => (e(), R(a(_e), {
                   key: L,
                   class: "kx-tag-sm small",
@@ -4076,15 +4077,15 @@ const rd = { class: "pim-stack pim-plugins" }, ud = {
               }, {
                 default: V(() => [
                   t("p", null, [
-                    g[20] || (g[20] = X("Filter set ID ", -1)),
+                    y[19] || (y[19] = X("Filter set ID ", -1)),
                     t("code", null, h(w.id), 1),
-                    g[21] || (g[21] = X(". Product filter sets are ", -1)),
-                    g[22] || (g[22] = t("code", null, "scopes", -1)),
-                    g[23] || (g[23] = X(" in ", -1)),
-                    g[24] || (g[24] = t("code", null, "PIMQuery", -1)),
-                    g[25] || (g[25] = X("; use the ID in ", -1)),
-                    g[26] || (g[26] = t("code", null, "scopes[].id", -1)),
-                    g[27] || (g[27] = X(".", -1))
+                    y[20] || (y[20] = X(". Product filter sets are ", -1)),
+                    y[21] || (y[21] = t("code", null, "scopes", -1)),
+                    y[22] || (y[22] = X(" in ", -1)),
+                    y[23] || (y[23] = t("code", null, "PIMQuery", -1)),
+                    y[24] || (y[24] = X("; use the ID in ", -1)),
+                    y[25] || (y[25] = t("code", null, "scopes[].id", -1)),
+                    y[26] || (y[26] = X(".", -1))
                   ])
                 ]),
                 _: 2
@@ -4110,7 +4111,7 @@ const rd = { class: "pim-stack pim-plugins" }, ud = {
     ]));
   }
 });
-async function Jd(l) {
+async function Gd(l) {
   const v = await ql(`/api/v1/pim-admin/catalogs/${encodeURIComponent(l)}/policy_defaults`, "policy defaults");
   if (v.audit !== "fields" && v.audit !== "off" || !["audit_days", "trash_days", "tombstone_days"].every((i) => typeof v[i] == "number" && Number.isSafeInteger(v[i])))
     throw new Error("Policy defaults are unavailable.");
@@ -4199,23 +4200,23 @@ const fl = {
     title: "Products per import step",
     global: !1
   }
-}, Kd = { class: "form" }, Gd = {
+}, Yd = { class: "form" }, Zd = {
   key: 0,
   class: "muted small pim-policy-intro"
-}, Yd = {
+}, Qd = {
   key: 1,
   class: "muted small pim-policy-status",
   role: "status"
-}, Zd = {
+}, Xd = {
   key: 0,
   class: "pim-bsection-head"
-}, Qd = { class: "pim-policy-copy" }, Xd = ["for"], er = ["id"], tr = { key: 0 }, lr = {
+}, er = { class: "pim-policy-copy" }, tr = ["for"], lr = ["id"], ar = { key: 0 }, sr = {
   key: 0,
   class: "pim-policy-value"
-}, ar = {
+}, ir = {
   key: 0,
   class: "muted small"
-}, sr = /* @__PURE__ */ pe({
+}, nr = /* @__PURE__ */ pe({
   __name: "BuilderPolicy",
   props: {
     draft: {},
@@ -4230,7 +4231,7 @@ const fl = {
       if (!(v.defaults || v.disabled)) {
         o.value = void 0, c.value = !0;
         try {
-          i.value = await Jd(v.catalogId ?? "");
+          i.value = await Gd(v.catalogId ?? "");
         } catch (m) {
           o.value = He(m, "Could not read policy defaults.");
         } finally {
@@ -4268,7 +4269,7 @@ const fl = {
       { id: "retention", title: "Retention", keys: k },
       { id: "proposals", title: "Proposals", keys: G },
       { id: "advanced", title: "", keys: J }
-    ], y = z(() => [
+    ], g = z(() => [
       { value: "inherited", label: n.value ? `${n.value.audit === "fields" ? "Fields" : "Off"} (default)` : "Deployment default" },
       { value: "fields", label: "Fields" },
       { value: "off", label: "Off" }
@@ -4277,9 +4278,9 @@ const fl = {
       const A = v.draft.policy ?? (v.draft.policy = {});
       A[m] = O == null || O === "" || O === "inherited" ? !1 : O;
     }
-    return (m, O) => (e(), s("section", Kd, [
-      l.defaultsOnly ? u("", !0) : (e(), s("p", Gd, "Empty fields inherit the deployment settings.")),
-      c.value ? (e(), s("p", Yd, "Loading deployment defaults…")) : u("", !0),
+    return (m, O) => (e(), s("section", Yd, [
+      l.defaultsOnly ? u("", !0) : (e(), s("p", Zd, "Empty fields inherit the deployment settings.")),
+      c.value ? (e(), s("p", Qd, "Loading deployment defaults…")) : u("", !0),
       o.value ? (e(), R(ht, {
         key: 2,
         error: o.value
@@ -4307,27 +4308,27 @@ const fl = {
         class: "pim-policy-group"
       }), {
         default: V(() => [
-          A.title ? (e(), s("header", Zd, [
+          A.title ? (e(), s("header", Xd, [
             t("h3", null, h(A.title), 1)
           ])) : u("", !0),
           (e(!0), s(Z, null, se(A.keys, (j) => (e(), s("div", {
             key: j.key,
             class: "pim-policy-row"
           }, [
-            t("div", Qd, [
+            t("div", er, [
               t("label", {
                 for: "pol-" + j.key
-              }, h(j.title), 9, Xd),
+              }, h(j.title), 9, tr),
               t("p", {
                 id: "pol-help-" + j.key
               }, [
                 X(h(j.hint), 1),
-                j.global ? (e(), s("span", tr, " Managed in deployment settings.")) : u("", !0)
-              ], 8, er)
+                j.global ? (e(), s("span", ar, " Managed in deployment settings.")) : u("", !0)
+              ], 8, lr)
             ]),
-            l.defaultsOnly ? (e(), s("p", lr, [
+            l.defaultsOnly ? (e(), s("p", sr, [
               X(h(n.value?.[j.key] === "fields" ? "Record field changes" : n.value?.[j.key] === "off" ? "Lifecycle and release history" : n.value?.[j.key] ?? "Unavailable") + " ", 1),
-              d.value[j.key] !== void 0 && d.value[j.key] !== !1 ? (e(), s("span", ar, " · Catalog override applies")) : u("", !0)
+              d.value[j.key] !== void 0 && d.value[j.key] !== !1 ? (e(), s("span", ir, " · Catalog override applies")) : u("", !0)
             ])) : j.kind === "enum" ? (e(), R(a(xe), {
               key: 1,
               disabled: l.disabled,
@@ -4335,7 +4336,7 @@ const fl = {
               "aria-describedby": "pol-help-" + j.key,
               class: "pim-policy-control",
               "model-value": typeof d.value[j.key] == "string" ? d.value[j.key] : "inherited",
-              options: y.value,
+              options: g.value,
               "option-label": "label",
               "option-value": "value",
               appendTo: "self",
@@ -4359,10 +4360,10 @@ const fl = {
       }, 1040, ["data-policy-group"])), 64))
     ]));
   }
-}), ir = { class: "form" }, nr = { class: "pim-aspect" }, or = { class: "pim-aspect-head" }, dr = {
+}), or = { class: "form" }, dr = { class: "pim-aspect" }, rr = { class: "pim-aspect-head" }, ur = {
   key: 0,
   class: "muted small"
-}, rr = /* @__PURE__ */ pe({
+}, cr = /* @__PURE__ */ pe({
   __name: "BuilderDeclaration",
   props: {
     draft: {},
@@ -4383,11 +4384,11 @@ const fl = {
           n("validity", !1), c.value = "Invalid declaration: " + (d instanceof Error ? d.message : String(d));
         }
     }
-    return (d, k) => (e(), s("section", ir, [
-      t("div", nr, [
-        t("header", or, [
+    return (d, k) => (e(), s("section", or, [
+      t("div", dr, [
+        t("header", rr, [
           k[1] || (k[1] = t("h3", null, "Declaration", -1)),
-          l.readonly ? u("", !0) : (e(), s("span", dr, "edits apply to the draft when the JSON parses"))
+          l.readonly ? u("", !0) : (e(), s("span", ur, "edits apply to the draft when the JSON parses"))
         ]),
         c.value ? (e(), R(a(Ve), {
           key: 0,
@@ -4413,38 +4414,38 @@ const fl = {
       ])
     ]));
   }
-}), ur = { class: "pim-section-layout" }, cr = { class: "kx-main" }, pr = ["aria-label"], mr = { class: "pim-builder-main" }, vr = {
+}), pr = { class: "pim-section-layout" }, mr = { class: "kx-main" }, vr = ["aria-label"], fr = { class: "pim-builder-main" }, br = {
   key: 3,
   class: "kx-loading",
   role: "status"
-}, fr = ["disabled", "inert"], br = {
+}, gr = ["disabled", "inert"], yr = {
   key: 0,
   class: "form pim-card-body pad pim-ia-action"
-}, gr = {
+}, hr = {
   key: 0,
   class: "muted small"
-}, yr = {
+}, kr = {
   key: 1,
   class: "muted small"
-}, hr = { class: "pim-overview-grid" }, kr = { class: "kx-head-icon" }, _r = { class: "kx-card-id" }, wr = { class: "kx-card-name" }, $r = { class: "kx-card-meta" }, Cr = { class: "kx-card-desc" }, xr = { class: "pim-overview-actions" }, Vr = { class: "pim-advanced-actions" }, jr = { class: "pim-ia-action" }, Ur = { class: "pim-ia-action" }, Or = {
+}, _r = { class: "pim-overview-grid" }, wr = { class: "kx-head-icon" }, $r = { class: "kx-card-id" }, Cr = { class: "kx-card-name" }, xr = { class: "kx-card-meta" }, Vr = { class: "kx-card-desc" }, jr = { class: "pim-overview-actions" }, Ur = { class: "pim-advanced-actions" }, Or = { class: "pim-ia-action" }, Sr = { class: "pim-ia-action" }, Ar = {
   key: 2,
   class: "pim-ia-content"
-}, Sr = { class: "pim-ia-dialog" }, Ar = { class: "pim-ia-dialog-head" }, Rr = {
+}, Rr = { class: "pim-ia-dialog" }, Pr = { class: "pim-ia-dialog-head" }, Tr = {
   key: 0,
   class: "dialog-actions"
-}, Pr = ["aria-labelledby"], Tr = { class: "pim-ia-dialog-head" }, Ir = ["id"], qr = { class: "pim-ia-review-impact" }, Dr = { key: 0 }, Nr = { key: 1 }, Fr = { key: 2 }, zr = { key: 3 }, Br = { key: 4 }, Mr = { key: 5 }, Lr = { key: 0 }, Er = {
+}, Ir = ["aria-labelledby"], qr = { class: "pim-ia-dialog-head" }, Nr = ["id"], Dr = { class: "pim-ia-review-impact" }, Fr = { key: 0 }, zr = { key: 1 }, Br = { key: 2 }, Mr = { key: 3 }, Lr = { key: 4 }, Er = { key: 5 }, Wr = { key: 0 }, Hr = {
   key: 0,
   class: "pim-plan-list"
-}, Wr = { key: 1 }, Hr = {
+}, Jr = { key: 1 }, Kr = {
   key: 1,
   class: "pim-plan-list"
-}, Jr = {
+}, Gr = {
   key: 2,
   class: "pim-ia-review-impact"
-}, Kr = {
+}, Yr = {
   key: 0,
   class: "row pim-review-confirm"
-}, Gr = ["for"], Yr = { class: "dialog-actions pim-ia-dialog-actions" }, Zr = /* @__PURE__ */ pe({
+}, Zr = ["for"], Qr = { class: "dialog-actions pim-ia-dialog-actions" }, Xr = /* @__PURE__ */ pe({
   __name: "SchemaBuilder",
   props: {
     catalogId: {},
@@ -4489,7 +4490,7 @@ const fl = {
       Sources: "sources",
       Access: "access",
       Plugins: "plugins"
-    }, p = H(""), d = H("General"), k = H("Overview"), B = H(""), E = H(), G = z(() => E.value?.from === "Channels" ? "Families" : E.value ? "Fields" : void 0), J = H(), M = H(!1), y = H(), C = H(""), m = Object.keys(o).map((x) => ({
+    }, p = H(""), d = H("General"), k = H("Overview"), B = H(""), E = H(), G = z(() => E.value?.from === "Channels" ? "Families" : E.value ? "Fields" : void 0), J = H(), M = H(!1), g = H(), C = H(""), m = Object.keys(o).map((x) => ({
       heading: x === "Channels" ? "Publishing and imports" : x,
       items: o[x].items.map((b) => ({ ...b, value: b.label, section: x }))
     })), O = [
@@ -4515,8 +4516,8 @@ const fl = {
       b && ve(b.section, b.label);
     }
     function ne(x, b, S = "") {
-      const le = k.value !== b;
-      d.value = x, k.value = b, p.value = S ? c[b] + "/" + S : "", le && (C.value = "", y.value && (y.value.scrollTop = 0));
+      const ae = k.value !== b;
+      d.value = x, k.value = b, p.value = S ? c[b] + "/" + S : "", ae && (C.value = "", g.value && (g.value.scrollTop = 0));
     }
     function Ce(x, b, S = "") {
       ne(x, b, S), i.route !== void 0 && n("navigate", [c[b], ...S ? [encodeURIComponent(S)] : []].join("/"));
@@ -4526,19 +4527,19 @@ const fl = {
     }
     function ke(x, b, S) {
       if (i.route === void 0 || c[k.value] !== x || !S && p.value !== x + "/" + b) return;
-      const le = w.value;
-      (x === "families" ? le?.families[b] : x === "fields" ? le?.declaration.aspects?.some((re) => re.attributes?.some((ge) => re.namespace + "." + ge.id === b)) : x === "dimensions" ? le?.dimensions.some((re) => re.name === b) : x === "vocabularies" ? le?.vocabularies[b] : x === "channels" ? le?.channels[b] : x === "sources" ? le?.sources[b] : x === "plugins" && (q.value?.plugins.some((re) => re.plugin === b) || q.value?.scopes.some((re) => "scope:" + re.id === b))) && Ce(d.value, k.value, S ? b : "");
+      const ae = w.value;
+      (x === "families" ? ae?.families[b] : x === "fields" ? ae?.declaration.aspects?.some((re) => re.attributes?.some((ge) => re.namespace + "." + ge.id === b)) : x === "dimensions" ? ae?.dimensions.some((re) => re.name === b) : x === "vocabularies" ? ae?.vocabularies[b] : x === "channels" ? ae?.channels[b] : x === "sources" ? ae?.sources[b] : x === "plugins" && (q.value?.plugins.some((re) => re.plugin === b) || q.value?.scopes.some((re) => "scope:" + re.id === b))) && Ce(d.value, k.value, S ? b : "");
     }
     il(It, { selected: p, choose: ke }), be(() => i.route, (x) => {
       if (x === void 0) return;
-      const [b, S] = x.split("/"), le = A.find((re) => c[re.label] === b);
-      le?.label !== G.value && (E.value = void 0);
+      const [b, S] = x.split("/"), ae = A.find((re) => c[re.label] === b);
+      ae?.label !== G.value && (E.value = void 0);
       let de = "";
       try {
         S && (de = decodeURIComponent(S));
       } catch {
       }
-      le?.label === "Fields" && de && p.value !== "fields/" + de && (B.value = ""), ne(le?.section ?? "General", le?.label ?? "Overview", de);
+      ae?.label === "Fields" && de && p.value !== "fields/" + de && (B.value = ""), ne(ae?.section ?? "General", ae?.label ?? "Overview", de);
     }, { immediate: !0 });
     function ie(x) {
       J.value = x, M.value = !0;
@@ -4547,11 +4548,11 @@ const fl = {
       B.value = x, ve("Products", "Fields");
     }
     async function P(x, b, S = "") {
-      Ce(x, b, S), await qe(), y.value?.focus({ preventScroll: !0 });
+      Ce(x, b, S), await qe(), g.value?.focus({ preventScroll: !0 });
     }
     function f(x) {
       E.value = { from: "Channels", id: x };
-      const b = Lt.value.find((le) => le.id === x)?.families, S = pt.value.filter((le) => !b?.length || b.includes(le.code));
+      const b = Lt.value.find((ae) => ae.id === x)?.families, S = pt.value.filter((ae) => !b?.length || b.includes(ae.code));
       P("Products", "Families", S.length === 1 ? S[0].code : void 0);
     }
     function _(x) {
@@ -4562,10 +4563,10 @@ const fl = {
       const { from: x, id: b } = E.value;
       E.value = void 0, P(x === "Channels" ? "Channels" : "Products", x, b);
     }
-    function g(x, b, S = b + "s") {
+    function y(x, b, S = b + "s") {
       return x + " " + (x === 1 ? b : S);
     }
-    const w = H(null), q = H(null), L = H({}), ae = H({}), fe = H({}), Oe = H(), Me = H(), Te = H(!1), Ge = H(0), N = z(() => Object.fromEntries(Object.entries(fe.value).filter(([x]) => L.value.plugins?.some((b) => b.use === x) && !w.value?.plugins.some((b) => b.plugin === x && b.active)))), T = H(), D = H(!1), U = H(null), ee = H(!1), te = z(() => w.value?.access.admin === !0), ue = H(null), we = H(!1), Ye = H(!1), Dt = H(null), ut = Ue(), bl = {
+    const w = H(null), q = H(null), L = H({}), le = H({}), fe = H({}), Oe = H(), Me = H(), Te = H(!1), Ge = H(0), D = z(() => Object.fromEntries(Object.entries(fe.value).filter(([x]) => L.value.plugins?.some((b) => b.use === x) && !w.value?.plugins.some((b) => b.plugin === x && b.active)))), T = H(), N = H(!1), U = H(null), ee = H(!1), te = z(() => w.value?.access.admin === !0), ue = H(null), we = H(!1), Ye = H(!1), Nt = H(null), ut = Ue(), bl = {
       unchanged: "No changes",
       initial: "First schema",
       cosmetic: "Presentation only",
@@ -4595,20 +4596,20 @@ const fl = {
       type: "Field type",
       unique: "Unique values",
       width: "Change the width on product forms"
-    }, Ze = H(null), De = H(!0), Ie = Je(), Nt = z(() => we.value && Se.value && (!$t.value.length || Ye.value) && !D.value && De.value && !!ue.value && ue.value.class !== "refused" && !!Ze.value?.matches(Le.value, w.value?.schema_generation ?? -1, fe.value)), Ft = z(() => ue.value ? [...ue.value.refused, ...ue.value.changes.filter((x) => x.class !== "refused")] : []), it = Je(), kt = H(!1);
+    }, Ze = H(null), Ne = H(!0), Ie = Je(), Dt = z(() => we.value && Se.value && (!$t.value.length || Ye.value) && !N.value && Ne.value && !!ue.value && ue.value.class !== "refused" && !!Ze.value?.matches(Le.value, w.value?.schema_generation ?? -1, fe.value)), Ft = z(() => ue.value ? [...ue.value.refused, ...ue.value.changes.filter((x) => x.class !== "refused")] : []), it = Je(), kt = H(!1);
     let _t = 0;
-    be([L, ae, fe], () => {
+    be([L, le, fe], () => {
       _t++, C.value = "", Ae();
     }, { deep: !0, flush: "sync" });
     async function Qe(x = !1, b = !1) {
       if (Se.value && !x) return;
-      const S = it.begin(), le = _t, de = i.catalogId, re = b ? Object.entries(fe.value).filter(([ge]) => w.value?.plugins.some((Re) => Re.plugin === ge && Re.active)) : [];
+      const S = it.begin(), ae = _t, de = i.catalogId, re = b ? Object.entries(fe.value).filter(([ge]) => w.value?.plugins.some((Re) => Re.plugin === ge && Re.active)) : [];
       kt.value = !0, T.value = void 0, Oe.value = void 0;
       try {
         const [ge, Re] = await Promise.all([ye.schema(de), ye.schemaOptions(de)]);
-        if (!it.current(S) || le !== _t || de !== i.catalogId) return !1;
-        const Ne = C.value;
-        return w.value = ge, q.value = Re, L.value = et(ge.declaration), ae.value = {}, fe.value = Object.fromEntries(re.filter(([Pl]) => ge.plugins.some((Yt) => Yt.plugin === Pl && Yt.active))), Ae(), De.value = !0, D.value = !1, C.value = Ne, !0;
+        if (!it.current(S) || ae !== _t || de !== i.catalogId) return !1;
+        const De = C.value;
+        return w.value = ge, q.value = Re, L.value = et(ge.declaration), le.value = {}, fe.value = Object.fromEntries(re.filter(([Pl]) => ge.plugins.some((Yt) => Yt.plugin === Pl && Yt.active))), Ae(), Ne.value = !0, N.value = !1, C.value = De, !0;
       } catch (ge) {
         return it.current(S) && (T.value = He(ge, "Could not load settings.")), !1;
       } finally {
@@ -4634,7 +4635,7 @@ const fl = {
       schema: w,
       options: q,
       busy: ee,
-      stale: D,
+      stale: N,
       editable: te,
       saved: C,
       clearError: () => {
@@ -4643,9 +4644,9 @@ const fl = {
       reportError: Ct
     });
     be(() => i.catalogId, () => {
-      Ie.begin(), ee.value = !1, D.value = !1, w.value = null, q.value = null, xt(), Qe();
+      Ie.begin(), ee.value = !1, N.value = !1, w.value = null, q.value = null, xt(), Qe();
     });
-    const wl = z(() => Object.values(Zt(L.value, ae.value)).reduce((x, b) => x + (b?.length ?? 0), 0)), zt = z(() => !!w.value && (JSON.stringify(L.value) !== JSON.stringify(w.value.declaration) || wl.value > 0 || Object.keys(N.value).length > 0)), Se = z(() => Te.value || zt.value || Object.keys(fe.value).length > 0);
+    const wl = z(() => Object.values(Zt(L.value, le.value)).reduce((x, b) => x + (b?.length ?? 0), 0)), zt = z(() => !!w.value && (JSON.stringify(L.value) !== JSON.stringify(w.value.declaration) || wl.value > 0 || Object.keys(D.value).length > 0)), Se = z(() => Te.value || zt.value || Object.keys(fe.value).length > 0);
     be(Se, (x) => n("dirty-changed", x), { immediate: !0 });
     const pt = z(() => L.value.families?.filter((x) => x.code !== "generic") ?? []), Bt = z(() => L.value.aspects ?? []), Mt = z(() => Bt.value.reduce((x, b) => x + (b.attributes?.length ?? 0), 0)), $l = z(() => {
       const x = new Set(L.value.plugins?.map((b) => b.use));
@@ -4656,9 +4657,9 @@ const fl = {
         label: "Product setup",
         icon: "tabler:packages",
         summary: [
-          ...typeof Wt.value == "number" ? [g(Wt.value, "product")] : [],
-          g(pt.value.length, "family", "families"),
-          g(Mt.value + $l.value, "field")
+          ...typeof Wt.value == "number" ? [y(Wt.value, "product")] : [],
+          y(pt.value.length, "family", "families"),
+          y(Mt.value + $l.value, "field")
         ].join(" · "),
         detail: pt.value.map((x) => W(x.code)).join(", ") || "Create a family for products that share the same fields."
       },
@@ -4666,21 +4667,21 @@ const fl = {
         section: "Values",
         label: "Allowed values",
         icon: "tabler:list-details",
-        summary: [g(L.value.dimensions?.length ?? 0, "dimension"), g(L.value.vocabularies?.length ?? 0, "vocabulary", "vocabularies")].join(" · "),
+        summary: [y(L.value.dimensions?.length ?? 0, "dimension"), y(L.value.vocabularies?.length ?? 0, "vocabulary", "vocabularies")].join(" · "),
         detail: L.value.dimensions?.map((x) => W(x.name)).join(", ") || "Add dimensions when values vary by language, region or another context."
       },
       {
         section: "Channels",
         label: "Publishing and imports",
         icon: "tabler:arrows-exchange",
-        summary: [g(Lt.value.length, "channel"), g(xl.value.length, "source")].join(" · "),
+        summary: [y(Lt.value.length, "channel"), y(xl.value.length, "source")].join(" · "),
         detail: "Publish products to channels and control incoming updates through sources."
       },
       {
         section: "Plugins",
         label: "Catalog tools",
         icon: "tabler:puzzle",
-        summary: g(Et.value.length, "plugin") + " enabled",
+        summary: y(Et.value.length, "plugin") + " enabled",
         detail: Et.value.map((x) => ce(x.title, "Catalog plugin")).join(", ") || "Open Plugins to see which tools you can enable."
       }
     ]), jl = {
@@ -4696,10 +4697,10 @@ const fl = {
       Access: o.Access.question,
       Plugins: o.Plugins.question
     }, Le = z(() => {
-      const x = et(L.value), b = Zt(x, ae.value);
-      for (const [S, le] of Object.entries(b)) {
+      const x = et(L.value), b = Zt(x, le.value);
+      for (const [S, ae] of Object.entries(b)) {
         const de = x.remove ??= {};
-        de[S] = [.../* @__PURE__ */ new Set([...de[S] ?? [], ...le])];
+        de[S] = [.../* @__PURE__ */ new Set([...de[S] ?? [], ...ae])];
       }
       return x;
     });
@@ -4709,8 +4710,8 @@ const fl = {
       if (b === "scope" && S) return ce(q.value?.scopes.find((re) => re.id === S)?.title, "Product filter set");
       if (S) return ce(W(S), W(b)) + (b === "aspect" ? " field group" : "");
       if (x.startsWith("kickside.")) return "Catalog setting";
-      const [le, de] = x.split(".", 2);
-      return de ? `${ce(W(de), "Field")} (${ce(W(le), "Field group")})` : ce(W(x), "Catalog setting");
+      const [ae, de] = x.split(".", 2);
+      return de ? `${ce(W(de), "Field")} (${ce(W(ae), "Field group")})` : ce(W(x), "Catalog setting");
     }
     function Ol(x) {
       return x.startsWith("renamed from ") ? "Rename from " + W(x.slice(13)) : x.startsWith("config.") ? "Change " + W(x.slice(7)) : x.endsWith(" owning level") ? "Move a field to another variant level" : gl[x] ?? W(x);
@@ -4726,12 +4727,12 @@ const fl = {
       const x = w.value?.declaration;
       return x ? [
         ...(L.value.channels ?? []).flatMap((b) => {
-          const S = x.channels?.find((le) => le.id === b.id);
+          const S = x.channels?.find((ae) => ae.id === b.id);
           return JSON.stringify(b) === JSON.stringify(S) ? [] : [{ subject: W(b.id), effect: S ? "Change which products can be released here and what they need first" : "Add a release destination" }];
         }),
         ...(Le.value.remove?.channels ?? []).map((b) => ({ subject: W(b), effect: "Remove this release destination" })),
         ...(L.value.sources ?? []).flatMap((b) => {
-          const S = x.sources?.find((le) => le.id === b.id);
+          const S = x.sources?.find((ae) => ae.id === b.id);
           return JSON.stringify(b) === JSON.stringify(S) ? [] : [{ subject: W(b.id), effect: S ? "Update how this source can send product data" : "Let this source send product updates" }];
         }),
         ...(Le.value.remove?.sources ?? []).map((b) => ({ subject: W(b), effect: "Stop accepting updates from this source" }))
@@ -4739,26 +4740,26 @@ const fl = {
     }), Jt = z(() => {
       const x = Ze.value;
       if (!x) return [];
-      const b = x.declaration.plugins?.filter((le) => !w.value?.plugins.some((de) => de.plugin === le.use && de.active)) ?? [];
-      return [.../* @__PURE__ */ new Set([...b.map((le) => le.use), ...Object.keys(x.activeConfigs)])].flatMap((le) => {
-        const de = q.value?.plugins.find((Re) => Re.plugin === le);
+      const b = x.declaration.plugins?.filter((ae) => !w.value?.plugins.some((de) => de.plugin === ae.use && de.active)) ?? [];
+      return [.../* @__PURE__ */ new Set([...b.map((ae) => ae.use), ...Object.keys(x.activeConfigs)])].flatMap((ae) => {
+        const de = q.value?.plugins.find((Re) => Re.plugin === ae);
         if (!de || !Object.keys(de.config_schema.properties ?? {}).length) return [];
-        const re = x.pluginConfigs[le] ?? {}, ge = Object.entries(re).map(([Re, Ne]) => gt(de.config_schema, Re) + " · " + rt(Ne));
-        if (le in x.activeConfigs) {
-          const Re = w.value?.plugins.find((Ne) => Ne.plugin === le)?.config ?? {};
-          for (const Ne of Object.keys(Re))
-            Ne in re || ge.push(gt(de.config_schema, Ne) + " · Uses default");
+        const re = x.pluginConfigs[ae] ?? {}, ge = Object.entries(re).map(([Re, De]) => gt(de.config_schema, Re) + " · " + rt(De));
+        if (ae in x.activeConfigs) {
+          const Re = w.value?.plugins.find((De) => De.plugin === ae)?.config ?? {};
+          for (const De of Object.keys(Re))
+            De in re || ge.push(gt(de.config_schema, De) + " · Uses default");
         }
-        return [{ id: le, title: ce(de.title, "Plugin"), fields: ge.length ? ge : ["Uses defaults"] }];
+        return [{ id: ae, title: ce(de.title, "Plugin"), fields: ge.length ? ge : ["Uses defaults"] }];
       });
     });
     function Ct(x, b) {
-      const S = He(x, b), le = S.pluginConfig, de = q.value?.plugins.find((re) => re.installed && re.plugin === le?.plugin);
-      if (le && de && L.value.plugins?.some((re) => re.use === le.plugin)) {
-        Oe.value = le, ve("Plugins");
+      const S = He(x, b), ae = S.pluginConfig, de = q.value?.plugins.find((re) => re.installed && re.plugin === ae?.plugin);
+      if (ae && de && L.value.plugins?.some((re) => re.use === ae.plugin)) {
+        Oe.value = ae, ve("Plugins");
         return;
       }
-      T.value = S, S.code === Dl && (D.value = !0, Ae());
+      T.value = S, S.code === Nl && (N.value = !0, Ae());
     }
     async function Sl() {
       if (!(Se.value && !await tt.confirm({
@@ -4776,18 +4777,18 @@ const fl = {
       }
     }
     async function Kt() {
-      if (!w.value || !Se.value || !De.value || D.value || ee.value || (Te.value && d.value !== "Plugins" && (ve("Plugins"), await qe()), Me.value && !Me.value.reportValidity())) return;
+      if (!w.value || !Se.value || !Ne.value || N.value || ee.value || (Te.value && d.value !== "Plugins" && (ve("Plugins"), await qe()), Me.value && !Me.value.reportValidity())) return;
       const x = Ie.begin(), b = {
         ...pa(Le.value, w.value.schema_generation, fe.value),
         schemaChanges: zt.value,
-        initialConfigs: et(N.value),
-        activeConfigs: et(Object.fromEntries(Object.entries(fe.value).filter(([S]) => w.value?.plugins.some((le) => le.plugin === S && le.active) && !Le.value.remove?.plugins?.includes(S))))
+        initialConfigs: et(D.value),
+        activeConfigs: et(Object.fromEntries(Object.entries(fe.value).filter(([S]) => w.value?.plugins.some((ae) => ae.plugin === S && ae.active) && !Le.value.remove?.plugins?.includes(S))))
       };
       ee.value = !0, T.value = void 0;
       try {
         const S = b.schemaChanges ? await ye.planSchema(i.catalogId, b.declaration, b.generation, b.initialConfigs) : { generation: b.generation, class: "configuration", changes: [], refused: [] };
-        if (!Ie.current(x) || !b.matches(Le.value, w.value.schema_generation, fe.value) || !De.value) return;
-        Ze.value = b, Ye.value = !1, ue.value = S, we.value = !0, await qe(), Dt.value?.focus();
+        if (!Ie.current(x) || !b.matches(Le.value, w.value.schema_generation, fe.value) || !Ne.value) return;
+        Ze.value = b, Ye.value = !1, ue.value = S, we.value = !0, await qe(), Nt.value?.focus();
       } catch (S) {
         if (!Ie.current(x)) return;
         Ct(S, "Could not review the change."), Ae(), await qe(), U.value?.$el.focus();
@@ -4796,29 +4797,29 @@ const fl = {
       }
     }
     async function Al() {
-      if (!w.value || !Se.value || !Nt.value || !Ze.value) return;
-      const x = i.catalogId, b = Ie.begin(), S = Ze.value, le = () => x === i.catalogId && Ie.current(b);
+      if (!w.value || !Se.value || !Dt.value || !Ze.value) return;
+      const x = i.catalogId, b = Ie.begin(), S = Ze.value, ae = () => x === i.catalogId && Ie.current(b);
       ee.value = !0, T.value = void 0, C.value = "";
       let de = !1;
       try {
         if (S.schemaChanges) {
           const re = await ye.applySchema(x, S.declaration, S.generation, S.initialConfigs);
-          if (!le()) return;
+          if (!ae()) return;
           const ge = await Qe(!0, !0);
-          if (!le() || (n("applied", re.generation), !ge)) return;
+          if (!ae() || (n("applied", re.generation), !ge)) return;
         }
         try {
           for (const [re, ge] of Object.entries(S.activeConfigs)) {
-            if (await ye.configurePlugin(x, re, ge), !le()) return;
+            if (await ye.configurePlugin(x, re, ge), !ae()) return;
             de = !0, delete fe.value[re];
           }
         } finally {
-          de && le() && await ct(!0);
+          de && ae() && await ct(!0);
         }
-        if (!le() || T.value) return;
+        if (!ae() || T.value) return;
         Oe.value = void 0, C.value = "Catalog changes applied.";
       } catch (re) {
-        if (!le()) return;
+        if (!ae()) return;
         Ae(), Ct(re, "Could not apply the change."), await qe(), U.value?.$el.focus();
       } finally {
         Ie.current(b) && (ee.value = !1);
@@ -4836,19 +4837,19 @@ const fl = {
       we.value = !1, Ze.value = null;
     }
     function Gt() {
-      M.value = !1, De.value = !0;
+      M.value = !1, Ne.value = !0;
     }
     function xt() {
-      E.value = void 0, fe.value = {}, Te.value = !1, Ge.value++, Oe.value = void 0, De.value = !0, w.value && (L.value = et(w.value.declaration)), ae.value = {}, Ae(), C.value = "";
+      E.value = void 0, fe.value = {}, Te.value = !1, Ge.value++, Oe.value = void 0, Ne.value = !0, w.value && (L.value = et(w.value.declaration)), le.value = {}, Ae(), C.value = "";
     }
     function Xe(x, b) {
-      const S = ae.value[x] ?? [];
-      S.includes(b) || (ae.value = { ...ae.value, [x]: [...S, b] });
+      const S = le.value[x] ?? [];
+      S.includes(b) || (le.value = { ...le.value, [x]: [...S, b] });
     }
     return (x, b) => (e(), s("section", {
       class: je(["pim-builder", { embedded: l.embedded }])
     }, [
-      t("div", ur, [
+      t("div", pr, [
         F.value || w.value && q.value ? (e(), R(na, {
           key: 0,
           ref_key: "rail",
@@ -4859,10 +4860,10 @@ const fl = {
           "leading-item": F.value,
           "onUpdate:value": I
         }, null, 8, ["value", "groups", "leading-item"])) : u("", !0),
-        t("div", cr, [
+        t("div", mr, [
           t("section", {
             ref_key: "content",
-            ref: y,
+            ref: g,
             class: "kx-main-scroll",
             "aria-label": k.value,
             tabindex: "-1"
@@ -4877,7 +4878,7 @@ const fl = {
                 fn: V(() => [
                   $(ds, {
                     busy: ee.value,
-                    "review-disabled": !De.value || D.value,
+                    "review-disabled": !Ne.value || N.value,
                     onDiscard: xt,
                     onReview: Kt
                   }, null, 8, ["busy", "review-disabled"])
@@ -4885,7 +4886,7 @@ const fl = {
                 key: "0"
               } : void 0
             ]), 1032, ["title", "description"])) : u("", !0),
-            t("div", mr, [
+            t("div", fr, [
               T.value ? (e(), R(ht, {
                 key: 0,
                 ref_key: "errorPanel",
@@ -4894,7 +4895,7 @@ const fl = {
                 tabindex: "-1"
               }, {
                 default: V(() => [
-                  D.value ? (e(), R(a(Y), {
+                  N.value ? (e(), R(a(Y), {
                     key: 0,
                     type: "button",
                     severity: "secondary",
@@ -4943,7 +4944,7 @@ const fl = {
                 ])]),
                 _: 1
               })) : u("", !0),
-              kt.value && (!w.value || !q.value) ? (e(), s("div", vr, "Loading catalog settings…")) : w.value && q.value ? (e(), s("fieldset", {
+              kt.value && (!w.value || !q.value) ? (e(), s("div", br, "Loading catalog settings…")) : w.value && q.value ? (e(), s("fieldset", {
                 key: 4,
                 class: "pim-editor-surface",
                 disabled: ee.value,
@@ -4962,9 +4963,9 @@ const fl = {
                   key: k.value,
                   class: "pim-ia-content"
                 }, [
-                  E.value && k.value === G.value ? (e(), s("div", br, [
+                  E.value && k.value === G.value ? (e(), s("div", yr, [
                     t("div", null, [
-                      E.value.from === "Channels" ? (e(), s("p", gr, "Open the family that defines what products need before release, then add a release requirement.")) : (e(), s("p", yr, "Add a field with a single value and no dimensions, such as Integer. When you return, select its group under Field groups."))
+                      E.value.from === "Channels" ? (e(), s("p", hr, "Open the family that defines what products need before release, then add a release requirement.")) : (e(), s("p", kr, "Add a field with a single value and no dimensions, such as Integer. When you return, select its group under Field groups."))
                     ]),
                     $(a(Y), {
                       type: "button",
@@ -4988,28 +4989,28 @@ const fl = {
                     "catalog-id": l.catalogId,
                     "can-resolve-actors": te.value
                   }, null, 8, ["catalog-id", "can-resolve-actors"])) : d.value === "General" ? (e(), s(Z, { key: 2 }, [
-                    t("div", hr, [
+                    t("div", _r, [
                       (e(!0), s(Z, null, se(Vl.value, (S) => (e(), s("section", {
                         key: S.section,
                         class: "kx-card pim-overview-card"
                       }, [
-                        t("span", kr, [
+                        t("span", wr, [
                           $(a(oe), {
                             icon: S.icon,
                             "aria-hidden": "true"
                           }, null, 8, ["icon"])
                         ]),
-                        t("div", _r, [
-                          t("h3", wr, h(S.label), 1),
-                          t("p", $r, h(S.summary), 1)
+                        t("div", $r, [
+                          t("h3", Cr, h(S.label), 1),
+                          t("p", xr, h(S.summary), 1)
                         ]),
-                        t("p", Cr, h(S.detail), 1),
-                        t("div", xr, [
+                        t("p", Vr, h(S.detail), 1),
+                        t("div", jr, [
                           $(a(Y), {
                             type: "button",
                             text: "",
                             class: "pim-overview-action",
-                            onClick: (le) => ve(S.section)
+                            onClick: (ae) => ve(S.section)
                           }, {
                             default: V(() => [
                               X(h(S.section === "Products" ? Cl.value ? "Set up products" : "View families" : "View " + S.section.toLowerCase()) + " ", 1),
@@ -5025,7 +5026,7 @@ const fl = {
                             type: "button",
                             text: "",
                             class: "pim-overview-action",
-                            onClick: b[1] || (b[1] = (le) => ve("Channels", "Sources"))
+                            onClick: b[1] || (b[1] = (ae) => ve("Channels", "Sources"))
                           }, {
                             default: V(() => [
                               b[19] || (b[19] = X(" Manage sources ", -1)),
@@ -5041,8 +5042,8 @@ const fl = {
                     ]),
                     $(Fe, { label: "Advanced" }, {
                       default: V(() => [
-                        t("div", Vr, [
-                          t("div", jr, [
+                        t("div", Ur, [
+                          t("div", Or, [
                             b[20] || (b[20] = t("div", null, [
                               t("h3", null, "Application defaults"),
                               t("p", null, "Review the audit, retention and processing settings this catalog inherits.")
@@ -5054,7 +5055,7 @@ const fl = {
                               onClick: b[2] || (b[2] = (S) => ie("defaults"))
                             })
                           ]),
-                          t("div", Ur, [
+                          t("div", Sr, [
                             b[21] || (b[21] = t("div", null, [
                               t("h3", null, "Technical schema"),
                               t("p", null, "Inspect the complete definition, including integration keys and settings used by installed extensions.")
@@ -5123,8 +5124,8 @@ const fl = {
                     access: w.value.access
                   }, null, 8, ["catalog-id", "title", "access"])) : u("", !0)
                 ])) : u("", !0),
-                d.value === "Plugins" || Te.value ? Rt((e(), s("div", Or, [
-                  (e(), R(Hd, {
+                d.value === "Plugins" || Te.value ? Rt((e(), s("div", Ar, [
+                  (e(), R(Kd, {
                     key: Ge.value,
                     ref_key: "pluginEditor",
                     ref: Me,
@@ -5133,7 +5134,7 @@ const fl = {
                     options: q.value,
                     "plugin-configs": fe.value,
                     refusal: Oe.value,
-                    stale: D.value,
+                    stale: N.value,
                     onRemove: Xe,
                     onReset: a(hl),
                     onClearRefusal: b[7] || (b[7] = (S) => Oe.value = void 0),
@@ -5154,8 +5155,8 @@ const fl = {
                   onClosed: b[12] || (b[12] = (S) => J.value = void 0)
                 }, {
                   default: V(() => [
-                    t("div", Sr, [
-                      t("header", Ar, [
+                    t("div", Rr, [
+                      t("header", Pr, [
                         t("h2", null, h(J.value === "defaults" ? "Application defaults" : "Technical schema"), 1),
                         $(a(Y), {
                           type: "button",
@@ -5175,13 +5176,13 @@ const fl = {
                       ]),
                       J.value === "defaults" ? (e(), s(Z, { key: 0 }, [
                         b[22] || (b[22] = t("p", { class: "muted" }, "These settings apply across the application. Catalogs with an explicit override keep their chosen value.", -1)),
-                        $(sr, {
+                        $(nr, {
                           "catalog-id": l.catalogId,
                           draft: L.value,
                           disabled: !te.value,
                           "defaults-only": ""
                         }, null, 8, ["catalog-id", "draft", "disabled"]),
-                        te.value ? (e(), s("div", Rr, [
+                        te.value ? (e(), s("div", Tr, [
                           $(a(Y), {
                             type: "button",
                             label: "Open application settings",
@@ -5190,20 +5191,20 @@ const fl = {
                             onClick: Rl
                           })
                         ])) : u("", !0)
-                      ], 64)) : (e(), R(rr, {
+                      ], 64)) : (e(), R(cr, {
                         key: 1,
                         draft: L.value,
                         readonly: !te.value,
                         onReplace: b[10] || (b[10] = (S) => L.value = S),
                         onValidity: b[11] || (b[11] = (S) => {
-                          De.value = S, Ae();
+                          Ne.value = S, Ae();
                         })
                       }, null, 8, ["draft", "readonly"]))
                     ])
                   ]),
                   _: 1
                 }, 8, ["visible", "label"])) : u("", !0)
-              ], 8, fr)) : u("", !0),
+              ], 8, gr)) : u("", !0),
               $(ft, {
                 class: "pim-review-dialog",
                 visible: we.value,
@@ -5218,15 +5219,15 @@ const fl = {
                     class: "pim-ia-dialog pim-plan",
                     "aria-labelledby": a(ut)
                   }, [
-                    t("header", Tr, [
+                    t("header", qr, [
                       t("div", null, [
                         t("h2", {
                           id: a(ut),
                           ref_key: "reviewHeading",
-                          ref: Dt,
+                          ref: Nt,
                           tabindex: "-1",
                           autofocus: ""
-                        }, "Review changes", 8, Ir),
+                        }, "Review changes", 8, Nr),
                         t("p", null, "Check what will happen when you apply this draft to " + h(l.title || "the catalog") + ".", 1)
                       ]),
                       $(a(Y), {
@@ -5246,21 +5247,21 @@ const fl = {
                         _: 1
                       }, 8, ["disabled"])
                     ]),
-                    t("div", qr, [
+                    t("div", Dr, [
                       t("h3", null, h(ue.value.class === "configuration" ? "Plugin configuration" : bl[ue.value.class] || "Catalog changes"), 1),
-                      ue.value.class === "configuration" ? (e(), s("p", Dr, "These settings will apply to the enabled plugins in this catalog.")) : ue.value.class === "unchanged" ? (e(), s("p", Nr, "The catalog already matches this draft.")) : ue.value.class === "initial" ? (e(), s("p", Fr, "Product editors will use these settings for new products.")) : ue.value.class === "cosmetic" ? (e(), s("p", zr, "Catalog settings will update. Stored product values are kept.")) : ue.value.class === "additive" ? (e(), s("p", Br, "The new options become available. Existing product values are kept.")) : ue.value.class === "semantic" ? (e(), s("p", Mr, "Applying changes can recalculate product values or release readiness across this catalog.")) : ue.value.class === "refused" ? (e(), R(a(Ve), {
+                      ue.value.class === "configuration" ? (e(), s("p", Fr, "These settings will apply to the enabled plugins in this catalog.")) : ue.value.class === "unchanged" ? (e(), s("p", zr, "The catalog already matches this draft.")) : ue.value.class === "initial" ? (e(), s("p", Br, "Product editors will use these settings for new products.")) : ue.value.class === "cosmetic" ? (e(), s("p", Mr, "Catalog settings will update. Stored product values are kept.")) : ue.value.class === "additive" ? (e(), s("p", Lr, "The new options become available. Existing product values are kept.")) : ue.value.class === "semantic" ? (e(), s("p", Er, "Applying changes can recalculate product values or release readiness across this catalog.")) : ue.value.class === "refused" ? (e(), R(a(Ve), {
                         key: 6,
                         severity: "error"
                       }, {
                         default: V(() => [
                           b[23] || (b[23] = X(" These changes can’t be applied. ", -1)),
-                          ue.value.migration && ue.value.refused.some((S) => w.value?.attributes[S.code]) ? (e(), s("span", Lr, " To change how a field stores values, add a new field and copy the existing values into it. Then remove the original field and give the new field its name. ")) : u("", !0)
+                          ue.value.migration && ue.value.refused.some((S) => w.value?.attributes[S.code]) ? (e(), s("span", Wr, " To change how a field stores values, add a new field and copy the existing values into it. Then remove the original field and give the new field its name. ")) : u("", !0)
                         ]),
                         _: 1
                       })) : u("", !0)
                     ]),
-                    Ft.value.length || Ht.value.length ? (e(), s("ul", Er, [
-                      (e(!0), s(Z, null, se(Ft.value, (S, le) => (e(), s("li", { key: le }, [
+                    Ft.value.length || Ht.value.length ? (e(), s("ul", Hr, [
+                      (e(!0), s(Z, null, se(Ft.value, (S, ae) => (e(), s("li", { key: ae }, [
                         S.class === "refused" ? (e(), R(a(_e), {
                           key: 0,
                           class: "kx-tag-sm small",
@@ -5271,7 +5272,7 @@ const fl = {
                           ])]),
                           _: 1
                         })) : u("", !0),
-                        S.code ? (e(), s("strong", Wr, h(Ul(S.code)), 1)) : u("", !0),
+                        S.code ? (e(), s("strong", Jr, h(Ul(S.code)), 1)) : u("", !0),
                         t("span", null, h(Ol(S.what)), 1)
                       ]))), 128)),
                       (e(!0), s(Z, null, se(Ht.value, (S) => (e(), s("li", {
@@ -5281,20 +5282,20 @@ const fl = {
                         t("span", null, h(S.effect), 1)
                       ]))), 128))
                     ])) : u("", !0),
-                    Jt.value.length ? (e(), s("ul", Hr, [
+                    Jt.value.length ? (e(), s("ul", Kr, [
                       (e(!0), s(Z, null, se(Jt.value, (S) => (e(), s("li", {
                         key: S.id
                       }, [
                         t("strong", null, h(S.title), 1),
                         t("div", null, [
-                          (e(!0), s(Z, null, se(S.fields, (le, de) => (e(), s("p", { key: de }, h(le), 1))), 128))
+                          (e(!0), s(Z, null, se(S.fields, (ae, de) => (e(), s("p", { key: de }, h(ae), 1))), 128))
                         ])
                       ]))), 128))
                     ])) : u("", !0),
-                    $t.value.length ? (e(), s("div", Jr, [
+                    $t.value.length ? (e(), s("div", Gr, [
                       b[25] || (b[25] = t("h3", null, "Permanent changes", -1)),
                       (e(!0), s(Z, null, se($t.value, (S) => (e(), s("p", { key: S }, h(S), 1))), 128)),
-                      ue.value.class !== "refused" ? (e(), s("div", Kr, [
+                      ue.value.class !== "refused" ? (e(), s("div", Yr, [
                         $(a(Yl), {
                           modelValue: Ye.value,
                           "onUpdate:modelValue": b[13] || (b[13] = (S) => Ye.value = S),
@@ -5304,10 +5305,10 @@ const fl = {
                         }, null, 8, ["modelValue", "input-id", "disabled"]),
                         t("label", {
                           for: a(ut) + "-acknowledge"
-                        }, "I understand the effects of these removals", 8, Gr)
+                        }, "I understand the effects of these removals", 8, Zr)
                       ])) : u("", !0)
                     ])) : u("", !0),
-                    t("footer", Yr, [
+                    t("footer", Qr, [
                       $(a(Y), {
                         type: "button",
                         label: "Back to editing",
@@ -5318,7 +5319,7 @@ const fl = {
                       }, null, 8, ["disabled"]),
                       w.value?.access.admin && ue.value.class !== "refused" ? (e(), R(a(Y), {
                         key: 0,
-                        disabled: !Se.value || ee.value || !Nt.value,
+                        disabled: !Se.value || ee.value || !Dt.value,
                         loading: ee.value,
                         onClick: Al
                       }, {
@@ -5328,20 +5329,20 @@ const fl = {
                         _: 1
                       }, 8, ["disabled", "loading"])) : u("", !0)
                     ])
-                  ], 8, Pr)) : u("", !0)
+                  ], 8, Ir)) : u("", !0)
                 ]),
                 _: 1
               }, 8, ["visible", "busy"])
             ])
-          ], 8, pr)
+          ], 8, vr)
         ])
       ])
     ], 2));
   }
-}), Qr = /* @__PURE__ */ pe({
+}), eu = /* @__PURE__ */ pe({
   __name: "SettingsApp",
   setup(l) {
-    const v = Nl(), i = Fl(), n = H(), o = z(() => v.value.catalogId ?? ""), c = Je();
+    const v = Dl(), i = Fl(), n = H(), o = z(() => v.value.catalogId ?? ""), c = Je();
     async function p() {
       const k = c.begin(), B = o.value;
       try {
@@ -5359,7 +5360,7 @@ const fl = {
     function d() {
       v.value.embedded ? i("open-catalog-picker", {}) : i("navigate", { route: "" });
     }
-    return (k, B) => o.value ? (e(), R(Zr, {
+    return (k, B) => o.value ? (e(), R(Xr, {
       key: o.value,
       "catalog-id": o.value,
       title: n.value?.title || "Catalog",
@@ -5374,7 +5375,7 @@ const fl = {
     }, null, 8, ["catalog-id", "title", "catalog", "embedded", "focus-back", "route", "back-label"])) : u("", !0);
   }
 });
-class Xr extends zl {
+class tu extends zl {
   static get wippyConfig() {
     return {
       propsSchema: { type: "object", properties: { "catalog-id": { type: "string", default: "" }, embedded: { type: "boolean", default: !1 }, route: { type: "string" }, "focus-back": { type: "boolean", default: !1 } } },
@@ -5383,7 +5384,7 @@ class Xr extends zl {
     };
   }
   static get vueConfig() {
-    return { rootComponent: Qr, plugins: [Ml] };
+    return { rootComponent: eu, plugins: [Ml] };
   }
 }
-Xl(import.meta.url, Xr);
+Xl(import.meta.url, tu);

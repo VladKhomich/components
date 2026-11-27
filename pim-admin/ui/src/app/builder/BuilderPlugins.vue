@@ -92,7 +92,7 @@ const rows = computed(() => props.options.plugins.map(option => {
       ? plugin.active ? 'Enabled' : 'Turns on when applied'
       : plugin.active ? 'Turns off when applied' : 'Available'),
     severity: refusal || invalidDrafts.value.has(plugin.plugin) ? 'warn' as const : status?.severity ?? (chosen === plugin.active ? chosen ? 'success' : 'secondary' : 'info'),
-    configurable: chosen && plugin.installed && status?.kind !== 'failed' && status?.kind !== 'uninstalled' && (Object.keys(option.config_schema.properties ?? {}).length > 0 || status?.kind === 'config'),
+    configurable: chosen && plugin.installed && status?.kind !== 'failed' && status?.kind !== 'notAdmitted' && (Object.keys(option.config_schema.properties ?? {}).length > 0 || status?.kind === 'config'),
     needs: option.requires.map(titleOf),
     usedBy: props.options.plugins.filter(other => other.requires.includes(plugin.plugin) && chosenPlugins.value.some(entry => entry.use === other.plugin)).map(other => titleOf(other.plugin)),
     open: expanded.value[plugin.plugin] ?? (chosen && (!plugin.active || !!props.pluginConfigs[plugin.plugin]) || !!(plugin.active && status && status.kind !== 'pending')),
@@ -236,8 +236,9 @@ function reviewRemoval(plugin: PluginView) {
             </div>
           </Message>
 
-          <Message v-else-if="status?.kind === 'uninstalled'" severity="warn">
-            <p>The package was removed while it was still enabled for this catalog.</p>
+          <Message v-else-if="status?.kind === 'notAdmitted' || status?.kind === 'uninstalled'" severity="warn">
+            <p v-if="status.kind === 'notAdmitted'">This deployment has not admitted this plugin.</p>
+            <p v-else>The package was removed while it was still enabled for this catalog.</p>
             <div class="row pim-plugin-action">
               <Button label="Review references" severity="secondary" outlined size="small" @click="referenceId = plugin.plugin" />
             </div>

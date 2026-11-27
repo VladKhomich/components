@@ -6,7 +6,7 @@ import { createSchema, pluginFixture } from '../../test/fixtures'
 
 const options = { types: [], scopes: [], plugins: [], checks: [], link_kinds: [], ui_apps: [], packs: [] }
 
-it('shows a plugin admission problem without a configure action', () => {
+it('shows a plugin admission problem without a configure action', async () => {
   const schema = createSchema()
   const plugin = {
     ...pluginFixture('app:stock'), active: true, installed: false,
@@ -17,6 +17,8 @@ it('shows a plugin admission problem without a configure action', () => {
     options: { ...options, plugins: [plugin] } } })
   try {
     expect(w.get('.pim-plugin-state').text()).toBe('Not admitted')
+    expect(w.get('[role="alert"]').text()).toContain('This deployment has not admitted this plugin.')
+    await w.get('.kx-disclosure-toggle').trigger('click')
     expect(w.get('.pim-plugin-recovery').text()).toContain(plugin.problem.message)
     expect(w.get('.pim-plugin-recovery').text()).toContain('plugin_not_admitted')
     expect(w.findAll('button').some(button => button.text() === 'Configure')).toBe(false)
