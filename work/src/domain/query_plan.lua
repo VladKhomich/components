@@ -49,7 +49,7 @@ function M.spec(t: types.GeneratedTable, resolve: types.Resolver, order: { types
 end
 
 -- A group walk needs an index covering both the group key and the item id.
-function M.group_index(t: types.GeneratedTable, column: string, live_only: boolean?): ("column" | "life")?
+function M.group_index(t: types.GeneratedTable, column: string, live_only: boolean?): string?
     for _, field in ipairs(t.layout.columns) do
         if field.column == column then return "column" end
     end
