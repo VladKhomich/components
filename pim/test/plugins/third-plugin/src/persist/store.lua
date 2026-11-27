@@ -4,12 +4,14 @@ local sql = require("sql")
 local error_envelope = require("error_envelope")
 
 local M = {}
-type Executor = sql.DB | sql.Transaction
+type DB = sql.DB
+type Executor = DB | sql.Transaction
+M.DB = DB
 
-function M.with_db<T>(run: (sql.DB) -> (T?, error?)): (T?, error?)
+function M.with_db<T>(run: (DB) -> (T?, error?)): (T?, error?)
     local config, config_err = registry.get("example.third.persist:config")
     if config_err then return nil, error_envelope.wrap(config_err, "Read inspection database configuration", { code = "inspection_database" }) end
-    local db, open_err = sql.get(config.meta.db_id)
+    local db, open_err = sql.get(config.meta.db_id :: string)
     if open_err then return nil, error_envelope.wrap(open_err, "Open inspection database", { code = "inspection_database" }) end
     local result, err = run(db)
     local _, release_err = db:release()
