@@ -32,7 +32,7 @@ local function rebuild(board_id, as_of, generation, through)
     local tx = assert(db:begin())
     assert(tx:execute([[INSERT INTO kickside_work_job (board_id, job_id, job_type, key, status)
         VALUES ($1, 'time-sprint-report-rebuild', 'reindex', $2, 'pending')]],
-        { board_id, json.encode({ generation = generation, after = "" }) }))
+        { board_id, json.encode({ generation = generation, after = "", fields = { "time_original_minutes" } }) }))
     assert(index_rows.backfill(tx, db:type(), board_id, 500, 100))
     local job = assert(tx:query("SELECT key FROM kickside_work_job WHERE board_id = $1 AND job_type = 'reindex'", { board_id }))[1]
     assert(json.decode(job.key).after >= through)
@@ -195,7 +195,7 @@ M.run = test.run_cases(function()
             test.eq(group.entry_count, 1)
         end)
 
-        test.it("reports sprint totals across a committed index rebuild", function()
+        test.it("reports sprint totals across a committed estimate-index backfill", function()
             local report, err = interleaved_totals("rebuild")
             assert(report, steps.detail(err))
             local group = report.groups[1]
