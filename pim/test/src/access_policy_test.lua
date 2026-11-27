@@ -128,10 +128,10 @@ local function define()
             local bundle = assert(registry.get(SECURITY .. "module_access"))
             local expected_targets = { module_access = true }
             for _, name in ipairs({ "module_runtime", "job_declarations", "member_endpoints", "component_runtime",
-                "integration_runtime", "block_runtime" }) do
+                "integration_runtime", "block_runtime", "port_schemas" }) do
                 expected_targets[name] = true
             end
-            test.eq(#bundle.meta.includes, 6)
+            test.eq(#bundle.meta.includes, 7)
             for _, id in ipairs(bundle.meta.includes) do
                 test.is_true(expected_targets[id:match("^kickside%.pim%.security:(.+)$")], id)
                 test.is_true(assert(registry.get(id)).meta.private, id)
@@ -169,6 +169,31 @@ local function define()
                 test.eq(blocks:evaluate(actor, "funcs.call", "kickside.pim.blocks:" .. name .. ".run"), "allow")
             end
             test.eq(blocks:evaluate(actor, "funcs.call", "kickside.pim.binding:apply"), "undefined")
+        end)
+
+        test.it("lets Automation read exactly the event schemas backing its ports", function()
+            local id = SECURITY .. "port_schemas"
+            local policy = assert(security.policy(id))
+            local actor = security.new_actor("port-schema-probe", {})
+            local ports = assert(registry.find({ ["meta.type"] = "kickside.automation.port" }))
+            local port_events = {}
+            for _, port in ipairs(ports) do
+                if tostring(port.id):match("^kickside%.pim%.events:") then
+                    port_events[port.data.event] = true
+                end
+            end
+            local resources = assert(registry.get(id)).data.policy.resources
+            test.eq(#resources, 15)
+            for _, event in ipairs(resources) do
+                test.is_true(port_events[event] == true, event)
+                port_events[event] = nil
+                test.eq(policy:evaluate(actor, "registry.get", event), "allow", event)
+                test.eq(policy:evaluate(actor, "threads.output.publish", event), "undefined", event)
+            end
+            test.is_nil(next(port_events))
+            for _, name in ipairs({ "product.checked", "asset.reserved", "assets.reaping" }) do
+                test.eq(policy:evaluate(actor, "registry.get", "kickside.pim.events:" .. name), "undefined")
+            end
         end)
 
         test.it("binds retention database access to the exact configured database", function()

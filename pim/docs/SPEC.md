@@ -1911,6 +1911,7 @@ the UI never infers capability. The `module_access` bundle exposes the catalog
 service, traits, tools, Blocks, and integration bindings and ports for registry
 discovery. Its private policies authorize the catalog contract, authenticated
 endpoints, job declarations, and Component, integration and Block dispatch.
+`port_schemas` lets Automation read the schemas declared by the event ports.
 `tool_access` authorizes tool and trait builder invocation. The modules that
 own announced views grant their own registry access. Plugin seam grants
 follow §3. Agents and automations act under their `kickside.execution` identity
