@@ -23,6 +23,7 @@ entries:
     versions: kickside.workflows.repo:version_read
     schema_validate: kickside.workflows.schema:schema_validate
     guard: kickside.work.command:guard
+    command_types: kickside.work.command:types
     types: kickside.work:types
 - name: stage_binding_preflight
   kind: function.lua

@@ -165,6 +165,7 @@ type ProcessDecl = {
     id: string, name: string?, states: { StateDecl }, initial: string?, transitions: { TransitionDecl }?, migration: string?,
     map: { [string]: string }?,
 }
+type OperationalLimits = { storage_batch: integer, plugin_projection_batch: integer, plugin_discovery_batch: integer, projection_catchup_ticks: integer, cleanup_batch: integer,  rebuild_batch: integer, rebuild_batches_per_run: integer, migration_batch: integer, migration_batches_per_run: integer, rebalance_batch: integer, rebalance_batches_per_run: integer, pack_steps_per_run: integer, operation_batches_per_run: integer, plugin_batch: integer, plugin_batches_per_run: integer, command_deadline_ms: integer, read_deadline_ms: integer, retention_batch: integer, bulk_batch_items: integer, bulk_batch_ops: integer }
 type PolicyDecl = { stage_timeout: string?, stage_max_visits: integer?, comments_per_item: integer?, wip: Wip?, audit: string?, audit_days: integer?, trash_days: integer?, tombstone_days: integer?, interval_days: integer? }
 type PluginOwners = { [string]: { [string]: string } }
 type PluginDecl = { schema: PluginSchema?, use: string, attachment_kind: string?, attachment_id: string? }
@@ -446,6 +447,8 @@ type View = {
     type: string, boards: BoardSelection?, where: Where?, order: Order?, group_by: string?, sub_group_by: string?,
     scopes: { ScopeQuery }?, columns: { string }?, card: JsonObject?, config: JsonObject?,
 }
+type ViewContext = { board_id: string, view: View }
+type ViewRequirements = { group_by: { kinds: { string } }? }
 type CreateViewRequest = { board_id: string, view: View, title: string?, personal: boolean? }
 type SaveViewRequest = { view_id: string, view: View, title: string? }
 type RenameViewRequest = { view_id: string, title: string }
@@ -481,7 +484,7 @@ return {
     TimerEffect = TimerEffect, Timer = Timer, PrincipalSource = PrincipalSource, Approvals = Approvals,
     Release = Release, FlowRef = FlowRef, Stage = Stage, Region = Region,
     Wip = Wip, StateDecl = StateDecl, EffectDecl = EffectDecl, TransitionDecl = TransitionDecl,
-    ProcessDecl = ProcessDecl,
+    ProcessDecl = ProcessDecl, OperationalLimits = OperationalLimits,
     PolicyDecl = PolicyDecl, PluginOwners = PluginOwners, PluginDecl = PluginDecl, PluginProgress = PluginProgress,
     PluginAttachment = PluginAttachment, PluginState = PluginState, StateMaps = StateMaps, RemoveDecl = RemoveDecl,
     Declaration = Declaration, Option = Option, Rollup = Rollup, RecomputeRange = RecomputeRange, Field = Field,
@@ -524,6 +527,7 @@ return {
     PackAutomation = PackAutomation, PackData = PackData, PackSummary = PackSummary, Pack = Pack,
     PackDiscovery = PackDiscovery, PackRevision = PackRevision, FleetRow = FleetRow, PackFleet = PackFleet,
     PackRequest = PackRequest, PackConflict = PackConflict, PackPlan = PackPlan, PackResult = PackResult, View = View,
+    ViewContext = ViewContext, ViewRequirements = ViewRequirements,
     CreateViewRequest = CreateViewRequest, SaveViewRequest = SaveViewRequest, RenameViewRequest = RenameViewRequest,
     DeleteViewResult = DeleteViewResult, RunViewRequest = RunViewRequest, ViewResult = ViewResult,
     SavedView = SavedView, ViewListEntry = ViewListEntry, ViewList = ViewList, ListViewsRequest = ListViewsRequest,

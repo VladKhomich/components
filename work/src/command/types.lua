@@ -60,7 +60,10 @@ type SyncRequest = { board_id: string, deadline: domain.Deadline, command_key: s
 type ComponentMeta = { [string]: unknown }
 type ComponentRow = { component_id: string?, impl_id: string?, parent_id: string?, meta: ComponentMeta?, access_level: integer? }
 
+type StageBindingRequest = { board_id: string, compiled: domain.Compiled, install: boolean? }
+
 return {
+    StageBindingRequest = StageBindingRequest,
     ComponentMeta = ComponentMeta, ComponentRow = ComponentRow,
     WhenCheck = WhenCheck, AutoBudget = AutoBudget, AtomicPreparation = AtomicPreparation,
     AtomicProvider = AtomicProvider, SchemaSnapshot = SchemaSnapshot, ReferenceNarrowing = ReferenceNarrowing,
