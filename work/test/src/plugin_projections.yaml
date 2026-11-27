@@ -57,6 +57,10 @@ entries:
     config_schema: { type: object, properties: { other_attachment: { type: string }, target: { type: object } }, additionalProperties: false }
     projections:
     - { kind: 'app:feed_contract_state', worker_ref: 'func://app:feed_contract_worker', input: state }
+    - kind: app:feed_contract_events
+      worker_ref: func://app:feed_contract_worker
+      input: events
+      events: [kickside.work.events:item.created]
 - name: plugin_projection_test
   kind: function.lua
   meta: { type: test, suite: kickside_work, timeout: 120s }
@@ -255,6 +259,7 @@ entries:
     - app:folding_plugin
     - app:feed_contract_plugin
     - app:feed_contract_worker
+    - app:frame_contract_access
     - app:fold_attachment
     - app:plugin_projection_worker
     - app:fold_scope

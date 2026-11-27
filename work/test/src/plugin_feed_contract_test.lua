@@ -10,6 +10,7 @@ local security = require("security")
 
 local PLUGIN = "app:feed_contract_plugin"
 local KIND = "app:feed_contract_state"
+local EVENT_KIND = "app:feed_contract_events"
 local FRAME = "app:projection_frame"
 local M = {}
 
@@ -65,11 +66,19 @@ local function activate(h: fixture.Handle, config: { [string]: unknown }?): stri
         declaration = { plugins = { { use = PLUGIN } } },
         plugin_configs = { [PLUGIN] = config or {} },
     }))
+    local created = steps.create(h, "task")
+    local seq = assert(steps.get(h, created)).item.updated_seq
     local context
     steps.wait_for("public feed projection registration", function(): boolean
         context = assert(h.call("plugin_context", { plugin = PLUGIN }))
+        assert(context.lifecycle.state ~= "failed", assert(json.encode(context.lifecycle)))
         local projection = context.projections[KIND]
-        return projection ~= nil and (projection.parked or projection.last_seq >= applied.seq)
+        local events = context.projections[EVENT_KIND]
+        if projection and events then
+            assert(not projection.parked and not events.parked, assert(json.encode(context.projections)))
+            return projection.last_seq >= applied.seq and events.last_seq >= seq
+        end
+        return false
     end)
     return assert(context.attachment_id) :: string
 end
@@ -119,6 +128,10 @@ local function define()
             test.is_true(owner_id ~= other_id)
             local own_frame = assert(owned.observed.frame, owned.observed.frame_error)
             local foreign_frame = assert(foreign.observed.frame, foreign.observed.frame_error)
+            local _, events = projection(other, EVENT_KIND)
+            test.eq(events.observed.mode, "prefetch_events")
+            test.is_true(events.observed.received_events)
+            test.eq(assert(events.observed.frame, events.observed.frame_error).actor, member.id)
             test.eq(own_frame.request, target)
             test.eq(foreign_frame.request, target)
             test.eq(own_frame.actor, member.id)
