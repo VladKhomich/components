@@ -11,7 +11,7 @@ Bind `kickside.pim:plugin` in the plugin's namespace. Adopt the binding ID in ca
 
 Component custody requires a separate `registry.entry`, in the same namespace as the plugin binding, with `meta.type: kickside.pim.plugin`, `meta.attachment` and `meta.binding`. Return its ID as `describe().manifest` and grant `registry.get` on that exact ID to `kickside.pim.security:attachment_custody`. The Component platform uses the manifest when PIM registers the attachment. PIM gets all discovery data and capabilities from the contract.
 
-Define the attachment kind with `kickside.contract:component` and `kickside.contract:deletable`. Register its cleanup method with `context_required: [component_id]`. Grant the platform process group exact callback dispatch and keep the plugin's database permissions on its own service-only policies. A projection worker retains the platform-supplied catalog identity. Its declaration can add group-free, service-only policies for its resources. Give members separate exact discovery, tool and endpoint policies through the plugin's `user_security_scope` requirement. Catalog methods run under the caller's actor and scope. Member access to the plugin still requires the relevant catalog grant for each operation.
+Define the attachment kind with `kickside.contract:component` and `kickside.contract:deletable`. Register its cleanup method with `context_required: [component_id]`. Leave callback dispatch to the platform and keep the plugin's database permissions on its own service-only policies. A projection worker retains the platform-supplied catalog identity. Its declaration can add group-free, service-only policies for its resources. Give members separate exact discovery, tool and endpoint policies through the plugin's `user_security_scope` requirement. Catalog methods run under the caller's actor and scope. Member access to the plugin still requires the relevant catalog grant for each operation.
 
 ## Contract schemas
 
@@ -126,7 +126,9 @@ For `input: events`, list the event types the worker consumes. Core delivers bou
 
 ### Plugin events and automation ports
 
-For a plugin event on a catalog thread, declare a `kickside.core.threads.event` schema with `meta.output_kind` naming the plugin's own sibling component binding. That binding has `meta.class: [pim.catalog]` and lists the event in `meta.events.output` as `system_only: true`. Implement `kickside.contract:component` on the sibling binding. Grant only the plugin's publishing function `threads.output.publish` on the exact event type. Publish after the plugin transaction commits using a durable pending marker and a stable external identity so a repeated publish converges. A standalone `kickside.automation.port` names the event, sets `binding: kickside.pim.binding:catalog` for platform dispatch and configures `thread_id` with the catalog picker. Expose exact discovery permissions for the port and event schema. Treat event deliveries as wake-ups and read durable state through contracts.
+Publish plugin events on the plugin attachment's own thread. Declare a `kickside.core.threads.event` schema with `meta.output_kind` naming the attachment binding. List the event in the binding's `meta.events.output` with `system_only: true`. Grant only the publishing function `threads.output.publish` on the exact event type. After the plugin transaction commits, use `kickside.core:threads` and `emit` with the attachment ID as `component_id`. Use a durable pending marker and a stable external identity for replay. Declare a plugin-event projection on the attachment binding if the plugin needs one. Set an event retention window there.
+
+A standalone `kickside.automation.port` names the event and sets `binding` to the attachment kind. Configure the `thread_id` picker with the attachment's class, and expose exact discovery permissions for the port and event schema. Read catalog state through PIM's feed.
 
 ### Tools, UI apps and optional capabilities
 
@@ -253,15 +255,6 @@ entries:
     policy:
       resources: [example.shelf.binding:plugin_manifest]
       actions: [registry.get]
-      effect: allow
-
-  - name: workers
-    kind: security.policy
-    meta: { private: true }
-    groups: [wippy.security:process]
-    policy:
-      resources: [example.shelf.binding:stock_worker, example.shelf.binding:delete, example.shelf.migrations:01_shelf]
-      actions: [registry.get, funcs.call]
       effect: allow
 
   - name: storage

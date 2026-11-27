@@ -46,10 +46,11 @@ function M.record(db: Executor, catalog_id: string, attachment_id: string, produ
     return true, nil
 end
 
-function M.project(db: Executor, attachment_id: string, catalog_id: string, ids: { string }): (boolean?, error?)
+function M.project(db: Executor, attachment_id: string, ids: { string }): (boolean?, error?)
     for _, id in ipairs(ids) do
         local _, err = db:execute([[UPDATE example_third_sample SET projected=1
-            WHERE catalog_id=$1 AND product_id=$2 AND attachment_id=$3 AND projected=0]], { catalog_id, id, attachment_id })
+            WHERE catalog_id=(SELECT catalog_id FROM example_third_attachment WHERE attachment_id=$1)
+                AND product_id=$2 AND attachment_id=$1 AND projected=0]], { attachment_id, id })
         if err then return nil, err end
     end
     return true, nil

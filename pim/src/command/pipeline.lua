@@ -13,7 +13,7 @@ type Thread = { id: string, kind: string, source: string }
 type Attempt = { result: types.JsonObject, events: { types.Event }, expect: types.ThreadExpect?,
     as_of: integer, catalog_seq: integer, receipt_after_fold: boolean? }
 type ReceiptPosition = receipts.Position
-type Build = (integer) -> (Attempt?, error?)
+type Build = (integer, clock.Deadline) -> (Attempt?, error?)
 type Command = receipts.Callbacks & {
     client: types.ThreadsClient, thread: Thread, actor: string, deadline_ms: integer, deadline: clock.Deadline?, fingerprint: unknown,
     idempotency: types.Idempotency?, trace_context: types.TraceContext?, build: Build,
@@ -66,7 +66,7 @@ function M.run(c: Command): (types.JsonObject?, error?)
             local replayed, rerr = receipts.replay(key, c.receipt, last_seq, cover)
             if rerr or replayed then return replayed, rerr end
         end
-        local attempt, berr = c.build(last_seq)
+        local attempt, berr = c.build(last_seq, until_at)
         if berr or not attempt then
             if key then
                 -- A winner can fold after the lookup and change the planner's inputs.

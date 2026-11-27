@@ -297,21 +297,24 @@ local function define()
             test.eq(denied:details().code, "plugin_inactive")
         end)
 
-        test.it("finishes a state feed when the final catalog fact comes from an automation port", function()
+        test.it("publishes approvals on the attachment thread while the catalog feed stays independent", function()
             prepare_tables()
             local h = fixture.catalog({ bare = true })
             activate(h)
             local product = put(h, "APPROVED", "EU-207")
             settle(h, REPLICA)
             local port = assert(registry.get("app.compliance:approval_port"))
-            test.eq(port.data.binding, "kickside.pim.binding:catalog")
+            test.eq(port.data.binding, "app.compliance:attachment")
+            local attachment = call(h, "plugin_context", { plugin = PLUGIN }).attachment_id
             local event_type = port.data.event
             local request = { catalog_id = h.id, sku = "APPROVED" }
             assert(h.executor:call("app.compliance:approve", request))
             assert(h.executor:call("app.compliance:approve", request))
             test.is_true(call(h, "settle").done)
             local approvals = 0
-            for _, event in ipairs(call(h, "events").events) do
+            for _, event in ipairs(call(h, "events").events) do test.is_false(event.type == event_type) end
+            local own = assert(h.executor:call("app:pim_call", { op = "events", catalog_id = attachment }))
+            for _, event in ipairs(own.events) do
                 if event.type == event_type then
                     local body = type(event.body) == "string" and assert(require("json").decode(event.body)) or event.body
                     test.eq(body.product_id, product.product_id)
@@ -321,7 +324,7 @@ local function define()
             test.eq(approvals, 1)
             local page = call(h, "plugin_feed", { plugin = PLUGIN, kind = REPLICA })
             test.eq(#page.changes, 1)
-            test.is_true(page.done, "a filtered catalog fact cannot hold the feed open")
+            test.is_true(page.done)
         end)
 
         test.it("rejects a write-enforced broken check before committing the item", function()
@@ -823,6 +826,35 @@ local function define()
             call(h, "apply", { items = { item("AFTER-RESTORE") } })
             await(function() return count(h.id) == 0 and {} end, "restored binding did not clean its replica")
         end)
+        test.it("describes an admitted plugin once per installed registry revision across commands", function()
+            local h = fixture.catalog({ bare = true })
+            activate(h)
+            settle(h, REPLICA)
+            idle_plugin_job(h.id)
+            execute("CREATE TABLE IF NOT EXISTS pim_test_compliance_describes (actor_id TEXT NOT NULL)")
+            local original = assert(registry.get("app.compliance:describe"))
+            local data = copy(original.data)
+            data.modules = { "sql", "security" }
+            data.source = (data.source :: string):gsub("local function describe%(", [[local function record()
+                local db = assert(require("sql").get("app:db"))
+                local _, err = db:execute("INSERT INTO pim_test_compliance_describes (actor_id) VALUES ($1)",
+                    { tostring(require("security").actor():id()) })
+                db:release()
+                assert(not err, tostring(err))
+            end
+            local function describe(]], 1):gsub("(local function describe%b())", "%1\n    record()", 1)
+            test.not_nil((data.source :: string):find("    record()", 1, true))
+            changed("app.compliance:describe", original.meta, data, function()
+                for _ = 1, 3 do
+                    call(h, "apply", { items = { { product = { sku = "MISSING" }, expect_version = "any" } } })
+                end
+                local db = assert(sql.get("app:db"))
+                local rows, err = db:query("SELECT COUNT(*) AS n FROM pim_test_compliance_describes WHERE actor_id=$1", { h.actor:id() })
+                db:release()
+                test.eq(tonumber(assert(rows, tostring(err))[1].n), 1)
+            end)
+        end)
+
         test.it("allows a family check to finish within the command budget", function()
             prepare_tables()
             local h = fixture.catalog({ bare = true })
@@ -837,10 +869,8 @@ local function define()
             timeout = "supplier check exceeded its deadline",
             scalar = "returned no result",
             oversized = "returned oversized findings",
-            slow = "exceeded the family check deadline",
-            blocked = "exceeded the family check deadline",
         }
-        for _, mode in ipairs({ "error", "timeout", "scalar", "oversized", "slow", "blocked" }) do
+        for _, mode in ipairs({ "error", "timeout", "scalar", "oversized" }) do
             test.it("records " .. mode .. " checks as unavailable without preventing an ordinary write", function()
                 prepare_tables()
                 local h = fixture.catalog({ bare = true })
@@ -858,6 +888,22 @@ local function define()
                 test.eq(found.readiness.web[1].code, "check_unavailable")
                 test.eq(found.readiness.web[1].check, CHECK)
                 test.not_nil(found.readiness.web[1].message:find(failure_messages[mode], 1, true))
+            end)
+        end
+
+        for _, mode in ipairs({ "slow", "blocked" }) do
+            test.it("returns a retryable command timeout for a " .. mode .. " check before append", function()
+                prepare_tables()
+                local h = fixture.catalog({ bare = true })
+                activate(h, mode)
+                call(h, "apply_schema", { declaration = { policy = { command_deadline_ms = 1000 } } })
+                local before = call(h, "get_schema").as_of
+                local result, err = h.call("apply", { items = { item("PROBE", "EU-123") } })
+                test.is_nil(result)
+                test.eq(assert(err):kind(), errors.TIMEOUT)
+                test.eq(err:details().code, "check_timeout")
+                test.is_true(err:retryable())
+                test.eq(call(h, "get_schema").as_of, before)
             end)
         end
 

@@ -1426,7 +1426,7 @@ entries:
     meta: { type: test, suite: kickside_pim, comment: "Endpoint policy, requirements and unauthenticated HTTP refusal." }
     source: file://access_policy_test.lua
     method: run
-    modules: [registry, security, http_client]
+    modules: [registry, security, funcs, http_client]
     imports:
       gateway: app:gateway_url
       test: wippy.test:test
@@ -2417,6 +2417,7 @@ entries:
     modules: [hash, json]
     method: run
     imports:
+      clock: kickside.pim.persist:clock
       database: kickside.pim.persist:db
       catalog_repo: kickside.pim.persist:catalog_repo
       items: kickside.pim.command:items
@@ -2706,6 +2707,7 @@ entries:
     source: file://merge_fixture.lua
     modules: [security]
     imports:
+      clock: kickside.pim.persist:clock
       database: kickside.pim.persist:db
       catalog_repo: kickside.pim.persist:catalog_repo
       items: kickside.pim.command:items

@@ -4,8 +4,6 @@
 -- idempotency_key), so a redelivery returns the same effect and a different
 -- payload under the same key is a conflict.
 local writable_sink = require("writable_sink")
-local registry = require("registry")
-local json = require("json")
 local catalog_client = require("catalog_client")
 local types = require("types")
 
@@ -45,18 +43,6 @@ end
 
 local SEP = string.char(31)
 
--- Empty Lua tables can reach JSON validation as either container type.
-local function accept_empty_containers(schema: types.JsonObject)
-    local fields = schema.properties :: types.JsonObject
-    local empty_object: types.JsonObject = { type = "object", maxProperties = 0 }
-    for _, field in ipairs({ "set", "clear", "unset" }) do
-        fields[field] = { anyOf = { fields[field], empty_object } }
-    end
-    local definitions = schema["$defs"] :: types.JsonObject
-    local value_fields = (definitions.value :: types.JsonObject).properties :: types.JsonObject
-    value_fields.ctx = { anyOf = { value_fields.ctx, { type = "array", maxItems = 0 } } }
-end
-
 function M.write(req: Request): Result
     local origin, origin_fail = writable_sink.origin(req)
     if not origin then
@@ -69,21 +55,13 @@ function M.write(req: Request): Result
     if catalog_id == "" then return fail("config.catalog_id is required", "invalid_config") end
     if req.sink_op ~= "upsert" then return fail("unsupported sink_op " .. tostring(req.sink_op)) end
     local input: Input = req.input or {}
-    local port, lookup_err = registry.get("kickside.pim.sink:products_port")
-    if lookup_err then return data_error.failure(lookup_err) end
-    if not port then return fail("products port unavailable", "contract_unavailable", true) end
-    local schema, schema_err = json.decode(port.data.input_schema :: string)
-    if schema_err then return data_error.failure(schema_err) end
-    accept_empty_containers(schema :: types.JsonObject)
-    local valid, validation_err = json.validate(schema, input)
-    if not valid then return fail("sink input is malformed: " .. tostring(validation_err)) end
     local sku = writable_sink.trim(input.sku)
     if sku == "" then return fail("input.sku is required") end
     local key = writable_sink.trim(req.idempotency_key)
     if key == "" then return fail("idempotency_key is required") end
     local item: types.ApplyItem = { product = { sku = sku }, upsert = true, seq = input.seq, set = input.set, clear = input.clear,
         unset = input.unset, status = input.status,
-        create = { family = input.family, parent = input.parent_sku and { sku = input.parent_sku } or nil } }
+        create = { family = input.family, parent = input.parent_sku ~= nil and { sku = input.parent_sku } or nil } }
     local request: types.ApplyRequest & { catalog_id: string } = {
         catalog_id = catalog_id, items = { item }, source = config.source, origin = { type = "automation", id = origin },
         idempotency = { namespace = "sink", key = origin .. SEP .. "upsert" .. SEP .. key }, trace_context = req.trace_context }

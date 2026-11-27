@@ -110,7 +110,8 @@ function M.batch(input: BatchInput): (Progress?, error?)
     local expected = math.max(catalog.applied_seq, caught.last_seq or 0)
     for _, entry in ipairs(entries) do
         if not budget.enough(deadline, 1000) then return { continue = true }, nil end
-        local stamp = checks.interactive(catalog, entry.item, entry.lineage)
+        local stamp, check_err = checks.interactive(catalog, entry.item, entry.lineage, deadline.ns)
+        if check_err or not stamp then return nil, check_err end
         local seq, stamp_err = checks.stamp(catalog_id, { product_id = entry.item.product_id,
             version = entry.item.version, generation = stamp.generation, findings = stamp.findings }, expected, deadline)
         if stamp_err then return nil, stamp_err end

@@ -9,21 +9,22 @@ local M = {}
 
 type Readiness = { [string]: { types.Finding } }
 -- Runner calls one check binding. Errors fail closed.
-type Runner = (string, types.CheckInput) -> ({ types.Finding }?, error?)
+type Runner = (string, types.CheckInput, integer) -> ({ types.Finding }?, error?)
 M.Readiness = Readiness
 M.Runner = Runner
 
 -- run_check appends one check's findings over the item's view of what it
 -- reads; a check that cannot run yields check_unavailable.
 local function run_check(compiled: types.Compiled, item: types.Product, lineage: types.Lineage, run: Runner?, check: types.Check,
-    findings: { types.Finding }, previous_status: string?, proposed_status: string?)
+    findings: { types.Finding }, deadline_ns: integer, previous_status: string?, proposed_status: string?): error?
     if not run then
         findings[#findings + 1] = { code = "check_unavailable", check = check.binding, message = "check runner unavailable" }
         return
     end
     local out, err = run(check.binding, { config = check.config, view = snapshot.values_for(compiled, item, lineage, check.reads),
         product = { product_id = item.product_id, sku = item.sku, family = item.family, level = item.level },
-        previous_status = previous_status, proposed_status = proposed_status })
+        previous_status = previous_status, proposed_status = proposed_status }, deadline_ns)
+    if err and (err:details() or {}).code == "check_timeout" then return err end
     if err or not out then
         findings[#findings + 1] = { code = "check_unavailable", check = check.binding, message = err and tostring(err) or "check returned no findings" }
         return
@@ -36,26 +37,30 @@ end
 
 -- checks runs the family checks admitted at this cost ("interactive" runs
 -- interactive checks; "release" runs all) and returns their view-wide findings.
-function M.checks(compiled: types.Compiled, item: types.Product, lineage: types.Lineage, run: Runner?, cost: string): { types.Finding }
+function M.checks(compiled: types.Compiled, item: types.Product, lineage: types.Lineage, run: Runner?, cost: string, deadline_ns: integer): ({ types.Finding }?, error?)
     local findings: { types.Finding } = {}
     local family = compiled.families[item.family]
     for _, check in ipairs(family and family.checks or {}) do
-        if check.cost == "interactive" or cost == "release" then run_check(compiled, item, lineage, run, check, findings) end
+        if check.cost == "interactive" or cost == "release" then
+            local err = run_check(compiled, item, lineage, run, check, findings, deadline_ns)
+            if err then return nil, err end
+        end
     end
-    return findings
+    return findings, nil
 end
 
 -- enforced runs the family checks that enforce writes at the item's level and
 -- returns their findings; any finding rejects the write.
-function M.enforced(compiled: types.Compiled, item: types.Product, lineage: types.Lineage, run: Runner?, previous_status: string?): { types.Finding }
+function M.enforced(compiled: types.Compiled, item: types.Product, lineage: types.Lineage, run: Runner?, deadline_ns: integer, previous_status: string?): ({ types.Finding }?, error?)
     local findings: { types.Finding } = {}
     local family = compiled.families[item.family]
     for _, check in ipairs(family and family.checks or {}) do
         if check.enforce and check.level == item.level then
-            run_check(compiled, item, lineage, run, check, findings, previous_status, item.status)
+            local err = run_check(compiled, item, lineage, run, check, findings, deadline_ns, previous_status, item.status)
+            if err then return nil, err end
         end
     end
-    return findings
+    return findings, nil
 end
 
 local function label(ctx: types.Ctx): string
@@ -115,17 +120,18 @@ function M.has_interactive(family: types.Family?): boolean
     return false
 end
 
-function M.interactive(compiled: types.Compiled, item: types.Product, lineage: types.Lineage, run: Runner): types.CheckFindings
+function M.interactive(compiled: types.Compiled, item: types.Product, lineage: types.Lineage, run: Runner, deadline_ns: integer): (types.CheckFindings?, error?)
     local findings: types.CheckFindings = table.create(0, 1)
     local family = compiled.families[item.family]
     for _, check in ipairs(family and family.checks or {}) do
         if check.cost == "interactive" then
             local list = findings[check.binding] or {}
-            run_check(compiled, item, lineage, run, check, list)
+            local err = run_check(compiled, item, lineage, run, check, list, deadline_ns)
+            if err then return nil, err end
             if #list > 0 then findings[check.binding] = list end
         end
     end
-    return findings
+    return findings, nil
 end
 
 function M.stored(compiled: types.Compiled, item: types.Product, generation: integer): { types.Finding }

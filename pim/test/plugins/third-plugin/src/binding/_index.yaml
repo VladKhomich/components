@@ -18,23 +18,26 @@ entries:
 
   - name: attachment
     kind: contract.binding
-    meta: { class: [example_inspection], placement: { parents: [root], fixed: true } }
+    meta:
+      class: [example_inspection]
+      thread_class: example_inspection
+      placement: { parents: [root], fixed: true }
+      retention: { event_days: 30 }
+      events:
+        output: [{ type: 'example.third.events:sample.recorded', system_only: true }]
+      projections:
+        - kind: example.third.binding:samples
+          projection_key: example.third.binding:samples
+          worker_ref: func://example.third.binding:sample_worker
+          input_mode: prefetch_events
+          events:
+            input: [{ type: 'example.third.events:sample.recorded' }]
     contracts:
       - contract: kickside.contract:component
         methods: { get_status: 'kickside.core.threads:thread_status' }
       - contract: kickside.contract:deletable
         context_required: [component_id]
         methods: { delete: 'example.third.binding:delete' }
-
-  - name: catalog_outputs
-    kind: contract.binding
-    meta:
-      class: [pim.catalog]
-      events:
-        output: [{ type: 'example.third.events:sample.recorded', system_only: true }]
-    contracts:
-      - contract: kickside.contract:component
-        methods: { get_status: 'kickside.core.threads:thread_status' }
 
   - name: schema
     kind: contract.binding

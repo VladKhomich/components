@@ -17,7 +17,7 @@ local M = {}
 type PendingTerm = { merged_into: string?, labels: { [string]: string }, parent: string?, retired: boolean }
 type State = {
     db: persist_types.Executor, catalog: types.CatalogState, compiled: types.Compiled, catalog_id: string, actor: string,
-    source: types.Source?, products: { [string]: types.Product }, skus: { [string]: string },
+    source: types.Source?, deadline_ns: integer, products: { [string]: types.Product }, skus: { [string]: string },
     freed: { [string]: boolean }, gone: { [string]: boolean }, uniques: { [string]: string }, released: { [string]: boolean }, axes: { [string]: string },
     vacated: { [string]: boolean }, stored_skus: { [string]: boolean }, siblings: { [string]: { [string]: string } },
         terms: { [string]: PendingTerm }, counted: { [string]: integer }, descendant_delta: { [string]: integer }, origin: types.Origin?, provenance: types.JsonObject?, proposal_id: string?,
@@ -35,9 +35,9 @@ M.State = State
 M.PendingTerm = PendingTerm
 
 -- State gives each item the catalog as left by the items before it.
-function M.new_state(db: persist_types.Executor, catalog: types.CatalogState, actor: string, source: types.Source?): State
+function M.new_state(db: persist_types.Executor, catalog: types.CatalogState, actor: string, source: types.Source?, deadline_ns: integer): State
     return { db = db, catalog = catalog, compiled = catalog.compiled, catalog_id = catalog.catalog_id, actor = actor,
-        source = source, products = {}, skus = {}, freed = {}, gone = {}, uniques = {}, released = {}, axes = {}, vacated = {},
+        source = source, deadline_ns = deadline_ns, products = {}, skus = {}, freed = {}, gone = {}, uniques = {}, released = {}, axes = {}, vacated = {},
             stored_skus = {}, siblings = {}, terms = {}, counted = {}, descendant_delta = {},
         import = false, proposal = false,
         audit = false, stored_terms = {}, items = {}, links = {}, refined = {} }

@@ -109,7 +109,7 @@ local function active_request(catalog_id: string, model_id: string, version: int
     end)
 end
 
-function M.release(db: persist_types.Executor, catalog: types.CatalogState, request: types.ReleaseRequest): (Planned?, error?)
+function M.release(db: persist_types.Executor, catalog: types.CatalogState, request: types.ReleaseRequest, deadline_ns: integer): (Planned?, error?)
     local compiled = catalog.compiled
     local outcomes: { types.Outcome } = {}
     local events: { types.Event } = {}
@@ -160,7 +160,8 @@ function M.release(db: persist_types.Executor, catalog: types.CatalogState, requ
         else
             local lineage, lerr = product_repo.lineage(db, catalog.catalog_id, p)
             if lerr or not lineage then return nil, lerr end
-            local view_wide = evaluate.checks(compiled, p, lineage, checks.run, "release")
+            local view_wide, check_err = evaluate.checks(compiled, p, lineage, checks.run, "release", deadline_ns)
+            if check_err or not view_wide then return nil, check_err end
             local ready: { string } = {}
             local blocked: { types.Finding } = {}
             local names: { string } = {}

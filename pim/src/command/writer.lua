@@ -19,7 +19,7 @@ local types = require("types")
 
 local M = {}
 
-type Build = (persist_types.Executor, types.CatalogState, integer, types.Policy) -> (types.Plan?, error?)
+type Build = (persist_types.Executor, types.CatalogState, integer, types.Policy, integer) -> (types.Plan?, error?)
 
 function M.reconcile_plugins(catalog_id: string, current: types.CatalogState?)
     local err: error?
@@ -92,13 +92,13 @@ function M.run(catalog_id: string, idempotency: types.Idempotency?, fingerprint:
             return save_receipt(marker, hashed, position, at, result)
         end,
         thread = { id = catalog_id, kind = consts.PROJECTION_KIND, source = consts.EXTERNAL_SOURCE },
-        build = function(last_seq: integer): (pipeline.Attempt?, error?)
+        build = function(last_seq: integer, until_at: clock.Deadline): (pipeline.Attempt?, error?)
             return database.with_db(function(db): (pipeline.Attempt?, error?)
                 local catalog, rerr = catalog_repo.get(db, catalog_id)
                 if rerr then return nil, rerr end
                 if not catalog then return nil, failure.catalog_not_initialized() end
                 local head=math.max(catalog.applied_seq,last_seq)
-                local plan,berr=build(db,catalog,head,base)
+                local plan,berr=build(db,catalog,head,base,until_at.ns)
                 if berr or not plan then return nil,berr end
                 return { result = plan.result :: types.JsonObject, events = plan.events, expect = { head = head },
                     as_of = head, catalog_seq = catalog.applied_seq, receipt_after_fold = plan.receipt_after_fold }, nil

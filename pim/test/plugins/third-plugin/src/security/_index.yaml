@@ -26,15 +26,6 @@ entries:
       actions: [registry.get]
       effect: allow
 
-  - name: workers
-    kind: security.policy
-    meta: { private: true }
-    groups: [wippy.security:process]
-    policy:
-      resources: [example.third.binding:sample_worker, example.third.binding:feed_worker, example.third.binding:delete, example.third.migrations:01_inspection]
-      actions: [registry.get, funcs.call]
-      effect: allow
-
   - name: storage
     kind: security.policy
     meta: { private: true, service_only: true }
@@ -63,7 +54,7 @@ entries:
     kind: security.policy
     meta: { private: true, service_only: true }
     policy:
-      resources: [kickside.core:threads, kickside.core:threads_binding, append_event]
+      resources: [kickside.core:threads, kickside.core:threads_binding, emit]
       actions: [contract.get, contract.open, contract.call]
       effect: allow
 
@@ -72,7 +63,7 @@ entries:
     meta: { title: Inspection example, surface: example.third, intent: module_access }
     groups: []
     policy:
-      resources: [example.third.events:sample.recorded, example.third.events:sample_recorded_port, example.third.binding:catalog_outputs, example.third.view:inspection]
+      resources: [example.third.events:sample.recorded, example.third.events:sample_recorded_port, example.third.binding:attachment, example.third.view:inspection]
       actions: [registry.get, registry.find]
       effect: allow
 

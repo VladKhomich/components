@@ -35,7 +35,13 @@ entries:
 
   - name: attachment
     kind: contract.binding
-    meta: { class: [pim_test_compliance], placement: { parents: [root], fixed: true } }
+    meta:
+      class: [pim_test_compliance]
+      thread_class: pim_test_compliance
+      placement: { parents: [root], fixed: true }
+      retention: { event_days: 30 }
+      events:
+        output: [{ type: 'app.compliance:certificate.approved', system_only: true }]
     contracts:
       - contract: kickside.contract:component
         methods: { get_status: 'kickside.core.threads:thread_status' }
@@ -131,20 +137,9 @@ entries:
       actions: [threads.output.publish]
       effect: allow
 
-  - name: catalog_outputs
-    kind: contract.binding
-    meta:
-      title: Supplier approval events
-      class: [pim.catalog]
-      events:
-        output: [{ type: 'app.compliance:certificate.approved', system_only: true }]
-    contracts:
-      - contract: kickside.contract:component
-        methods: { get_status: 'kickside.core.threads:thread_status' }
-
   - name: certificate.approved
     kind: registry.entry
-    meta: { type: kickside.core.threads.event, output_kind: 'app.compliance:catalog_outputs' }
+    meta: { type: kickside.core.threads.event, output_kind: 'app.compliance:attachment' }
     schema:
       type: object
       additionalProperties: false
@@ -157,10 +152,10 @@ entries:
   - name: approval_port
     kind: registry.entry
     meta: { type: kickside.automation.port, title: Certificate approved, icon: 'tabler:shield-check' }
-    binding: kickside.pim.binding:catalog
+    binding: app.compliance:attachment
     event: app.compliance:certificate.approved
     config_schema:
-      thread_id: { type: string, picker: wc-component-picker, class: pim_catalog, required: true, role: primary, title: Catalog }
+      thread_id: { type: string, picker: wc-component-picker, class: pim_test_compliance, required: true, role: primary, title: Supplier compliance }
 
   - name: resolve_schema
     kind: function.lua
@@ -240,14 +235,6 @@ entries:
       actions: [contract.open]
       effect: allow
 
-  - name: workers
-    kind: security.policy
-    groups: [wippy.security:process]
-    policy:
-      resources: [app.compliance:state_worker, app.compliance:event_worker, app.compliance:delete]
-      actions: [registry.get, funcs.call]
-      effect: allow
-
   - name: access
     kind: security.policy
     groups: [kickside.security.groups:members]
@@ -260,7 +247,7 @@ entries:
     kind: security.policy
     groups: [kickside.security.groups:members]
     policy:
-      resources: [app.compliance:certificate.approved, app.compliance:catalog_outputs]
+      resources: [app.compliance:certificate.approved]
       actions: [registry.get, registry.find]
       effect: allow
 

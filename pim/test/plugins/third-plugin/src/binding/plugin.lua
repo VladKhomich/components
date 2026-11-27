@@ -21,8 +21,6 @@ local function describe()
             filters = { sku = { type = "text", ops = { "eq" } } } } },
         link_kinds = { { kind = "inspection.site", title = "Inspection site", binding = "example.third.binding:site" } },
         projections = {
-            { kind = "example.third.binding:samples", worker = "example.third.binding:sample_worker", input = "events",
-                revision = 1, events = { "example.third.events:sample.recorded" } },
             { kind = "example.third.binding:feed", worker = "example.third.binding:feed_worker", input = "state", revision = 1 },
         },
         tools = {

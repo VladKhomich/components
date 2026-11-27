@@ -10,11 +10,15 @@ local M = {}
 
 local FAMILY_CHECK = "kickside.pim:family_check"
 type Binding = { run_async: (Binding, types.CheckInput) -> (funcs.Future?, error?) }
-local CHECK_TIMEOUT = "250ms"
 local MAX_FINDINGS_BYTES = 8192
 
 -- A check runs under the caller's frame with a bounded deadline.
-local function invoke(fn: string, input: types.CheckInput): (unknown, error?)
+local function timeout(fn: string, cause: error?): error
+    return errors.new({ kind = errors.TIMEOUT, retryable = true, message = fn .. " exceeded the family check deadline",
+        details = { code = "check_timeout" }, cause = cause })
+end
+
+local function invoke(fn: string, input: types.CheckInput, deadline_ns: integer): (unknown, error?)
     local definition, derr = contract.get(FAMILY_CHECK)
     if derr then return nil, failure.coded(derr, "check_unavailable") end
     local opened, oerr = definition:open(fn)
@@ -24,8 +28,10 @@ local function invoke(fn: string, input: types.CheckInput): (unknown, error?)
             details = { code = "check_unavailable", binding = fn } })
     end
     local binding = opened :: Binding
-    local timer, terr = time.timer(CHECK_TIMEOUT)
-    if terr then return nil, terr end
+    local remaining = deadline_ns - time.now():unix_nano()
+    if remaining <= 0 then return nil, timeout(fn) end
+    local timer, terr = time.timer(remaining)
+    if terr then return nil, failure.coded(terr, "check_unavailable") end
     local pending, err = binding:run_async(input)
     if err or not pending then
         timer:stop()
@@ -35,8 +41,7 @@ local function invoke(fn: string, input: types.CheckInput): (unknown, error?)
     local selected = channel.select({ pending:response():case_receive(), deadline:case_receive() })
     if selected.channel == deadline then
         local _, cerr = pending:cancel()
-        return nil, errors.new({ kind = errors.TIMEOUT, retryable = false, message = fn .. " exceeded the family check deadline",
-            details = { code = "check_timeout" }, cause = cerr })
+        return nil, timeout(fn, cerr)
     end
     timer:stop()
     local payload, perr = pending:result()
@@ -49,8 +54,8 @@ local function invalid(fn: string, field: string, message: string): error
         details = { code = "check_result_invalid", field = field } })
 end
 
-function M.run(fn: string, input: types.CheckInput): ({ types.Finding }?, error?)
-    local out, err = invoke(fn, input)
+function M.run(fn: string, input: types.CheckInput, deadline_ns: integer): ({ types.Finding }?, error?)
+    local out, err = invoke(fn, input, deadline_ns)
     if err then return nil, err end
     if type(out) ~= "table" then return nil, invalid(fn, "result", "returned no result") end
     local findings = (out :: { [string]: unknown }).findings

@@ -41,7 +41,8 @@ local function enforce(st: item_state.State, candidate: types.Product, previous_
     if not any then return nil, nil end
     local lineage, err = item_state.lineage(st, candidate)
     if err or not lineage then return nil, err end
-    local findings = evaluate.enforced(st.compiled, candidate, lineage, check_runner.run, previous_status)
+    local findings, check_err = evaluate.enforced(st.compiled, candidate, lineage, check_runner.run, st.deadline_ns, previous_status)
+    if check_err or not findings then return nil, check_err end
     if #findings == 0 then return nil, nil end
     local outcome: types.Outcome = { outcome = "invalid", findings = findings }
     if candidate.version > 0 then
@@ -72,7 +73,9 @@ local function live_event(st: item_state.State, p: types.Product, kind: string, 
         if evaluate.has_interactive(st.compiled.families[p.family]) then
             local lineage, err = item_state.lineage(st, p)
             if err or not lineage then return nil, nil, err end
-            body.checks = checks.interactive(st.catalog, p, lineage)
+            local check_stamp, check_err = checks.interactive(st.catalog, p, lineage, st.deadline_ns)
+            if check_err then return nil, nil, check_err end
+            body.checks = check_stamp
         else
             body.checks = { generation = st.catalog.generation, findings = table.create(0, 1) }
         end
@@ -355,10 +358,10 @@ type PlanResult = { outcomes: { types.Outcome }, events: { types.Event }, ok: bo
 M.PlanResult = PlanResult
 
 function M.plan(db: persist_types.Executor, catalog: types.CatalogState, request: types.ApplyRequest & { proposal_id: string? }, actor: string, defaults: types.Policy,
-    prepared: Prepared?, proposal: boolean?): (PlanResult?, error?)
+    deadline_ns: integer, prepared: Prepared?, proposal: boolean?): (PlanResult?, error?)
     local source, access_err = domain_items.authorize_source(catalog, request.source, actor)
     if access_err then return nil, access_err end
-    local st = item_state.new_state(db, catalog, actor, source)
+    local st = item_state.new_state(db, catalog, actor, source, deadline_ns)
     st.items = request.items
     local perr = item_state.read_skus(st, domain_items.referenced_skus(request.items))
     if perr then return nil, perr end

@@ -39,7 +39,7 @@ function M.propose(catalog_id: string, request: types.ProposeRequest): (types.Pr
     local bytes = #values.canonical(request)
     local prepared: items.Prepared = { refined = {}, links = {} }
     local out, err = writer.run(catalog_id, request.idempotency, fingerprint, request.trace_context,
-        function(db: persist_types.Executor, catalog: types.CatalogState, _head: integer, settings: types.Policy): (types.Plan?, error?)
+        function(db: persist_types.Executor, catalog: types.CatalogState, _head: integer, settings: types.Policy, deadline_ns: integer): (types.Plan?, error?)
             local _, source_err = domain_items.authorize_source(catalog, request.source, writer.actor_id())
             if source_err then return nil, source_err end
             local conflict = schema_plan.require_generation(request.expected_generation, catalog.generation)
@@ -51,7 +51,7 @@ function M.propose(catalog_id: string, request: types.ProposeRequest): (types.Pr
             if count >= effective.proposal_count then return nil, invalid("catalog proposal quota reached", { code = "proposal_limit" }) end
             local captured, berr = capture.capture(db, catalog, request)
             if berr or not captured then return nil, berr end
-            local planned, perr = items.plan(db, catalog, proposals.plan_request(captured, request.source), writer.actor_id(), settings, prepared, true)
+            local planned, perr = items.plan(db, catalog, proposals.plan_request(captured, request.source), writer.actor_id(), settings, deadline_ns, prepared, true)
             if perr or not planned then return nil, perr end
             if not planned.ok then return nil, invalid("proposal items are invalid at the catalog head", { outcomes = planned.outcomes :: { types.JsonObject } }) end
             local id = uuid.v7() :: string
@@ -83,7 +83,7 @@ function M.decide(catalog_id: string, request: types.DecideRequest): (types.Deci
     local id = request.proposal_id
     local prepared: items.Prepared = { refined = {}, links = {} }
     local out, err = writer.run(catalog_id, nil, nil, request.trace_context,
-        function(db: persist_types.Executor, catalog: types.CatalogState, head: integer, settings: types.Policy): (types.Plan?, error?)
+        function(db: persist_types.Executor, catalog: types.CatalogState, head: integer, settings: types.Policy, deadline_ns: integer): (types.Plan?, error?)
             local proposal, perr = get_proposal(db, catalog_id, id)
             if perr or not proposal then return nil, perr end
             if proposal.status ~= "pending" and proposal.status ~= "conflict" then
@@ -95,7 +95,7 @@ function M.decide(catalog_id: string, request: types.DecideRequest): (types.Deci
             if action == "accept" then
                 local conflict = schema_plan.require_generation(proposal.generation, catalog.generation)
                 if conflict then return nil, conflict end
-                local planned, aerr = items.plan(db, catalog, proposals.accept_request(proposal), writer.actor_id(), settings, prepared, true)
+                local planned, aerr = items.plan(db, catalog, proposals.accept_request(proposal), writer.actor_id(), settings, deadline_ns, prepared, true)
                 if aerr or not planned then return nil, aerr end
                 if planned.ok then events = planned.events end
                 local applied: types.ApplyResult = { outcomes = planned.outcomes, applied = planned.ok,

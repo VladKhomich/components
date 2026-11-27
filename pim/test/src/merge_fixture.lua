@@ -2,6 +2,7 @@
 -- Planning and folding stay in an uncommitted transaction, so no worker can
 -- observe the merge until the test explicitly issues the command.
 local security = require("security")
+local clock = require("clock")
 local database = require("database")
 local catalog_repo = require("catalog_repo")
 local items = require("items")
@@ -20,7 +21,7 @@ function M.plan(catalog_id: string, source: string?): (unknown, error?)
     if cerr or serr or not catalog or not settings then tx:rollback(); db:release(); return nil, cerr or serr end
     local actor = assert(security.actor())
     local plan, perr = items.plan(tx, catalog, { source = source, items = { { term_merge = { vocabulary = "categories", from = "hiking", into = "footwear" } } } },
-        actor:id(), settings)
+        actor:id(), settings, clock.deadline(settings.command_deadline_ms).ns)
     if perr or not plan then tx:rollback(); db:release(); return nil, perr end
     local events: { types.RawEvent } = {}
     for i, event in ipairs(plan.events) do

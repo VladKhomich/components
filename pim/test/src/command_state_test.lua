@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local fixture = require("fixture")
 local test = require("test")
+local clock = require("clock")
 local database = require("database")
 local catalog_repo = require("catalog_repo")
 local items = require("items")
@@ -31,10 +32,10 @@ local function define()
             set_axis("RDG-moss-41","a",current)
             local request={items={{product={id=old.product_id},expect_version="any",restore=true}}}
             local policy={audit="fields",audit_days=365,trash_days=30,tombstone_days=90}
-            local refused=assert(items.plan(db,catalog,request,h.actor:id(),policy))
+            local refused=assert(items.plan(db,catalog,request,h.actor:id(),policy,clock.deadline(5000).ns))
             test.eq(refused.outcomes[1].outcome,"conflict",require("json").encode(refused.outcomes[1]))
             assert(db:execute("UPDATE kickside_pim_product SET state='trashed' WHERE catalog_id=$1 AND sku='RDG-moss-41'",{h.id}))
-            local restored=assert(items.plan(db,catalog,request,h.actor:id(),policy))
+            local restored=assert(items.plan(db,catalog,request,h.actor:id(),policy,clock.deadline(5000).ns))
             assert(db:release())
             test.eq(restored.outcomes[1].outcome,"updated")
             test.eq(restored.events[1].body.axis_key,current)
@@ -59,7 +60,7 @@ local function define()
                 } }
             end
             local out, err = items.plan((measured :: unknown) :: persist_types.Executor, catalog, { items = list }, h.actor:id(),
-                { audit = "fields", audit_days = 365, trash_days = 30, tombstone_days = 90 })
+                { audit = "fields", audit_days = 365, trash_days = 30, tombstone_days = 90 }, clock.deadline(5000).ns)
             assert(db:release())
             test.is_nil(err, tostring(err))
             test.eq(#out.events, 260)

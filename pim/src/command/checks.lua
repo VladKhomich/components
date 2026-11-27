@@ -9,8 +9,10 @@ local writer = require("writer")
 
 local M = {}
 
-function M.interactive(catalog: types.CatalogState, item: types.Product, lineage: types.Lineage): types.CheckStamp
-    return { generation = catalog.generation, findings = evaluate.interactive(catalog.compiled, item, lineage, runner.run) }
+function M.interactive(catalog: types.CatalogState, item: types.Product, lineage: types.Lineage, deadline_ns: integer): (types.CheckStamp?, error?)
+    local findings, err = evaluate.interactive(catalog.compiled, item, lineage, runner.run, deadline_ns)
+    if err or not findings then return nil, err end
+    return { generation = catalog.generation, findings = findings }, nil
 end
 
 function M.stamp(catalog_id: string, result: types.CheckedBody, head: integer, deadline: clock.Deadline): (integer?, error?)

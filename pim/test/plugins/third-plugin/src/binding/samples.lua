@@ -18,21 +18,14 @@ local function match(input: types.ScopeMatchRequest)
 end
 
 local function project(input: types.ProjectionInput)
-    local state, err = client.plugin_context({ catalog_id = input.thread_id, plugin = PLUGIN })
-    if err or not state then return nil, err end
     local ids: { string } = {}
     for i, event in ipairs(input.events or {}) do
         ids[i] = (event.body :: { product_id: string }).product_id
     end
-    local attachment = state.attachment_id
-    if not attachment then
-        return nil, errors.new({ kind = errors.CONFLICT, message = "Inspection attachment is unavailable.",
-            details = { code = "inspection_attachment_unavailable" } })
-    end
     local _, write_err = store.with_db(function(db: store.DB)
         local tx, begin_err = db:begin()
         if begin_err or not tx then return nil, begin_err end
-        local _, project_err = store.project(tx, attachment, input.thread_id, ids)
+        local _, project_err = store.project(tx, input.thread_id, ids)
         if project_err then
             tx:rollback()
             return nil, project_err

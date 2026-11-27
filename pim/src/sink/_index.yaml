@@ -9,7 +9,6 @@ entries:
       comment: Products sink write - one sku upsert per call through the single write path.
     source: file://write.lua
     method: write
-    modules: [registry, json]
     imports:
       catalog_client: kickside.pim:client
       data_error: kickside.pim.sink:data_error
@@ -67,11 +66,13 @@ entries:
           "parent_sku": { "type": "string" },
           "seq": { "type": "integer", "description": "Source sequence for ordered sources." },
           "status": { "type": "string", "enum": ["active", "draft", "archived"] },
-          "set": { "type": "array", "items": { "$ref": "#/$defs/value" } },
-          "clear": { "type": "array", "items": { "$ref": "#/$defs/value" } },
-          "unset": { "type": "array", "items": { "$ref": "#/$defs/value" } } },
-        "$defs": { "value": { "type": "object", "required": ["attr"], "properties": {
-          "attr": { "type": "string" }, "ctx": { "type": "object", "additionalProperties": { "type": "string" } }, "value": {} } } } }
+          "set": { "$ref": "#/$defs/values" },
+          "clear": { "$ref": "#/$defs/values" },
+          "unset": { "$ref": "#/$defs/values" } },
+        "$defs": {
+          "values": { "anyOf": [{ "type": "array", "items": { "$ref": "#/$defs/value" } }, { "type": "object", "maxProperties": 0 }] },
+          "value": { "type": "object", "required": ["attr"], "properties": {
+          "attr": { "type": "string" }, "ctx": { "anyOf": [{ "type": "object", "additionalProperties": { "type": "string" } }, { "type": "array", "maxItems": 0 }] }, "value": {} } } } }
     output_schema: |
       { "type": "object", "properties": { "product_id": { "type": "string" } } }
 
