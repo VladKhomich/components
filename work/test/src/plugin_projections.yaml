@@ -2,6 +2,34 @@
 version: '1.0'
 namespace: app
 entries:
+- name: plugin_feed_contract_test
+  kind: function.lua
+  meta: { type: test, suite: kickside_work }
+  source: file://plugin_feed_contract_test.lua
+  method: run
+  modules: [json, security]
+  imports: &feed_contract_imports
+    test: wippy.test:test
+    fixture: app:fixture
+    scoped: app:scoped
+    steps: app:steps
+    board: kickside.work:client
+- name: feed_contract_worker
+  kind: function.lua
+  meta: { type: projection.worker }
+  source: file://plugin_feed_contract_test.lua
+  method: project
+  modules: [json, security]
+  imports: *feed_contract_imports
+- name: feed_contract_plugin
+  kind: registry.entry
+  meta:
+    type: kickside.work.plugin
+    interface_version: 1
+    attachment: app:fold_attachment
+    config_schema: { type: object, properties: { other_attachment: { type: string } }, additionalProperties: false }
+    projections:
+    - { kind: 'app:feed_contract_state', worker_ref: 'func://app:feed_contract_worker', input: state }
 - name: plugin_projection_test
   kind: function.lua
   meta: { type: test, suite: kickside_work, timeout: 120s }
@@ -181,7 +209,7 @@ entries:
   kind: security.policy
   groups: [wippy.security:process]
   policy:
-    resources: [app:plugin_projection_worker, app:plugin_event_worker]
+    resources: [app:plugin_projection_worker, app:plugin_event_worker, app:feed_contract_worker]
     actions: [registry.get, funcs.call]
     effect: allow
 - name: plugin_fixture_access
@@ -190,6 +218,8 @@ entries:
   policy:
     resources:
     - app:folding_plugin
+    - app:feed_contract_plugin
+    - app:feed_contract_worker
     - app:fold_attachment
     - app:plugin_projection_worker
     - app:fold_scope

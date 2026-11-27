@@ -322,13 +322,40 @@ local function define()
             request.token = first.token
             local trashed = assert(h.call("projection_feed_probe", request))
             test.eq(trashed.changes[1].life, "trashed")
+            test.eq(steps.one(h, { op = "restore", item = item }).status, "applied")
+            request.token = trashed.token
+            local restored = assert(h.call("projection_feed_probe", request))
+            test.eq(restored.changes[1].life, "live")
+            test.eq(steps.one(h, { op = "delete", item = item }).status, "applied")
             steps.retention_sweep(function()
                 assert(h.call("settle", {}))
                 return steps.count_rows("kickside_work_item", h.id, " AND life = 'purged'") == 1
             end)
-            request.token = trashed.token
+            request.token = restored.token
             local purged = assert(h.call("projection_feed_probe", request))
             test.eq(purged.changes[1].life, "purged")
+        end)
+        test.it("distinguishes a moved item from a purge in the source feed", function()
+            local admin = scoped.admin()
+            local h, target = scoped.board(admin), scoped.board(admin)
+            local item = steps.create(h, "task")
+            activate(h, true)
+            ready(h, false)
+            local request = { plugin = PLUGIN, kind = "app:item_fold" }
+            local first = assert(h.call("projection_feed_probe", request))
+            local moved = assert(h.call("move", { item = item, to_board = target.id, key = "feed-move",
+                map = { type = {}, state = {}, fields = {}, relations = {} } }))
+            steps.wait_for("move of the feed item", function(): boolean
+                local status = assert(h.call("move_status", { move_id = moved.move_id }))
+                assert(status.status ~= "failed", assert(json.encode(status)))
+                return status.status == "done"
+            end)
+            request.token = first.token
+            local source = assert(h.call("projection_feed_probe", request))
+            test.eq(source.changes[1].item_id, item)
+            test.eq(source.changes[1].life, "moved")
+            test.eq(source.changes[1].op, "delete")
+            test.is_nil(source.changes[1].values)
         end)
 
         test.it("registers state projections without raw board events", function()
