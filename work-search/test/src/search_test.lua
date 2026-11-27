@@ -381,8 +381,9 @@ local function define()
             local admin = session(true)
             local id = create(admin, declaration(TEXT))
             local item = apply(admin, id, { op = "create", type = "issue", values = { title = "Commonword commonword commonword commonword" } }).item
-            local found = indexed(admin, id, "commonword", 1)[1]
             apply(admin, id, { op = "create", type = "issue", values = { title = "Unrelated" } })
+            local found = indexed(admin, id, "commonword", 1)[1]
+            indexed(admin, id, "unrelated", 1)
             local db = assert(search_db.open())
             local sqlite = db:type() == sql.type.SQLITE
             local active = assert(db:query("SELECT generation_id FROM kickside_work_search_row WHERE item_id=$1", { item }))[1].generation_id
@@ -406,14 +407,14 @@ local function define()
 
             local where = { match = "commonword" }
             local result = checked(admin("query", { where = where }, id))
-            test.eq(#result.items, 1)
+            test.eq(#result.items, 1, "verified page")
             test.eq(result.items[1].id, item)
-            test.eq(result.incomplete, true)
+            test.eq(result.incomplete, true, "page budget")
             local count = checked(admin("count", { where = where }, id))
-            test.eq(count.total, 1)
-            test.eq(count.incomplete, true)
+            test.eq(count.total, 1, "verified count")
+            test.eq(count.incomplete, true, "count budget")
             local inverse = checked(admin("query", { where = { ["not"] = where } }, id))
-            test.eq(#inverse.items, 0)
+            test.eq(#inverse.items, 0, "unproven inverse")
             test.eq(inverse.incomplete, true)
             test.eq(indexed(admin, id, found.key:lower(), 1)[1].id, item)
         end)
