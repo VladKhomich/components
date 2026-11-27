@@ -10,14 +10,13 @@ registry:
   enable_history: true
   history_type: memory
 disable:
-  entries: ['app:work_time_combined_integration_test', 'app:work_time_combined_stress_test', 'app:work_time_estimate_failure_test', 'app:work_time_estimate_malformed_test']
+  entries:
+  - app:work_time_combined_integration_test
+  - app:work_time_combined_stress_test
+  - app:work_time_estimate_failure_test
+  - app:work_time_estimate_malformed_test
+  - kickside.work.planning:sprint_reference_binding
 override:
-  kickside.work.planning:sprint_reference_binding:contracts:
-  - contract: kickside.work.planning:sprint_reference
-    default: true
-    methods:
-      resolve: kickside.work.planning:time_test_sprint_reference
-      report: kickside.work.planning:time_test_sprint_report
   kickside.work.time.api:http_export:imports.client: app:work_time_export_fixture
   kickside.work.settings:read_deadline_ms:default: 10000
   kickside.work.settings:command_deadline_ms:default: 10000
@@ -39,9 +38,10 @@ vars:
 profiles:
   without-planning:
     disable:
-      entries:
+      namespaces: ['kickside.work.planning.**']
+      entries.add:
       - app:dep.planning
-      - kickside.work.planning:sprint_reference
+      - app:work_time_sprint_reference_test
   combined:
     disable:
       entries:
@@ -50,13 +50,6 @@ profiles:
       - 'app:work_time_estimate_malformed_test'
       meta:
         type: [test_support] # Omit the simulated Planning capability from the dependency harness.
-    override:
-      kickside.work.planning:sprint_reference_binding:contracts: &planning_reference
-      - contract: kickside.work.planning:sprint_reference
-        default: true
-        methods:
-          resolve: kickside.work.planning.binding:handle_resolve
-          report: kickside.work.planning.binding:handle_report
   failing-estimates:
     disable:
       entries:
@@ -67,7 +60,6 @@ profiles:
       meta:
         type: [test_support]
     override:
-      kickside.work.planning:sprint_reference_binding:contracts: *planning_reference
       kickside.work.time:estimate_fields_binding:contracts:
       - contract: kickside.work.time:estimate_fields
         default: true
@@ -82,7 +74,6 @@ profiles:
       meta:
         type: [test_support]
     override:
-      kickside.work.planning:sprint_reference_binding:contracts: *planning_reference
       kickside.work.time:estimate_fields_binding:contracts:
       - contract: kickside.work.time:estimate_fields
         default: true
