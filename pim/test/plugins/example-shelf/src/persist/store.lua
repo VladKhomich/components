@@ -2,6 +2,7 @@
 local registry = require("registry")
 local sql = require("sql")
 local types = require("types")
+local error_envelope = require("error_envelope")
 local M = {}
 
 type DB = sql.DB
@@ -10,17 +11,19 @@ M.DB = DB
 
 function M.with_db<T>(run: (sql.DB) -> (T?, error?)): (T?, error?)
     local config, config_err = registry.get("example.shelf.persist:config")
-    if config_err then return nil, config_err end
+    if config_err then return nil, error_envelope.wrap(config_err, "Read Shelf database configuration", { code = "shelf_database_unavailable" }) end
     local id = config and config.meta and config.meta.db_id
     if type(id) ~= "string" or id == "" then
         return nil, errors.new({ kind = errors.UNAVAILABLE, message = "Shelf database is missing",
             details = { code = "shelf_database_unavailable" } })
     end
     local db, open_err = sql.get(id)
-    if open_err or not db then return nil, open_err end
+    if open_err then return nil, error_envelope.wrap(open_err, "Open Shelf database", { code = "shelf_database_unavailable" }) end
     local value, err = run(db)
     local _, release_err = db:release()
-    return value, err or release_err
+    local failure = err or release_err
+    if failure then return nil, error_envelope.wrap(failure, "Shelf storage operation", { code = "shelf_storage_failed" }) end
+    return value, nil
 end
 
 function M.attach(db: Executor, catalog_id: string, attachment_id: string): ({}?, error?)

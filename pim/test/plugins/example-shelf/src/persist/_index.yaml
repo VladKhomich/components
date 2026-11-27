@@ -10,4 +10,6 @@ entries:
     kind: library.lua
     source: file://store.lua
     modules: [registry, sql]
-    imports: { types: 'kickside.pim:types' }
+    imports:
+      types: kickside.pim:types
+      error_envelope: kickside.contract:error_envelope

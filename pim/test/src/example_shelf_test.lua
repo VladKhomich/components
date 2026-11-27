@@ -2,6 +2,9 @@
 local test = require("test")
 local fixture = require("fixture")
 local agent_cases = require("agent_cases")
+local scoped = require("scoped")
+local funcs = require("funcs")
+local json = require("json")
 local registry = require("registry")
 local sql = require("sql")
 local time = require("time")
@@ -58,6 +61,7 @@ local function cases()
                     requirements = { { id = "web", require = { "base.label" } } },
                     checks = { { check = "example.shelf.binding:bin_check", reads = { "shelf.bin" } } } } },
                 scopes = { SCOPE },
+                channels = { { id = "web", requirements = { "web" } } },
             } })
             local placement = shelf(h, "get_schema").placements[1]
             test.eq(placement.slot, "panel")
@@ -91,6 +95,22 @@ local function cases()
             test.eq(unplaced.readiness.web[1].code, "shelf_bin_missing")
             test.eq(unplaced.readiness.web[1].check, "example.shelf.binding:bin_check")
 
+            local checked
+            for _, event in ipairs(call(h, "events").events) do
+                if event.type == "kickside.pim.events:product.created" and event.subject == "p:" .. unplaced.product.product_id then
+                    local body = type(event.body) == "string" and assert(json.decode(event.body)) or event.body
+                    checked = body.checks.findings["example.shelf.binding:bin_check"][1]
+                end
+            end
+            test.eq(assert(checked).code, "shelf_bin_missing")
+
+            local release = call(h, "release", { items = {
+                { product = { sku = "SHELVED" }, expect_version = shelved.product.version },
+            } }).outcomes[1]
+            test.eq(release.outcome, "released")
+            local snapshot = call(h, "get_release", { release_id = release.release_id }).release.snapshot
+            test.eq(snapshot.links["shelf.location:main"].label, "Main stockroom")
+
             await(function()
                 local lifecycle = shelf(h, "get_schema").lifecycle
                 assert(lifecycle.state ~= "failed", tostring(lifecycle.error and lifecycle.error.message))
@@ -110,6 +130,19 @@ local function cases()
             local tool = assert(h.executor:call(TOOL, { catalog_id = h.id, bin = "A-12" }))
             test.eq(#tool.items, 1)
             test.eq(tool.items[1].sku, "SHELVED")
+
+            local member = scoped.member()
+            assert(call(h, "grant", { subject_id = member.id, mask = 1 }))
+            local member_executor = funcs.new():with_actor(member.actor):with_scope(member.scope)
+            local visible, tool_err = member_executor:call(TOOL, { catalog_id = h.id, bin = "A-12" })
+            test.eq(assert(visible, tostring(tool_err)).items[1].sku, "SHELVED")
+
+            local moved = call(h, "apply", { items = {
+                { product = { sku = "SHELVED" }, expect_version = "any", set = { { attr = "shelf.bin", value = " b-2 " } } },
+            } }).outcomes[1]
+            test.eq(moved.outcome, "updated")
+            test.is_true(call(h, "settle", { kind = KIND, projection_key = "kickside.pim.plugin:" .. PLUGIN }).done)
+            test.eq(#call(h, "query", { scopes = { { id = SCOPE, where = { bin = { eq = "A-12" } } } } }).items, 0)
 
             call(h, "apply_schema", { declaration = {
                 families = { { code = "item", aspects = { "base" }, requirements = { { id = "web", require = { "base.label" } } } } },

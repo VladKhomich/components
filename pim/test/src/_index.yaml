@@ -11,11 +11,12 @@ entries:
     source: file://example_shelf_test.lua
     method: run
     meta: { type: test, suite: kickside_pim }
-    modules: [registry, sql, time]
+    modules: [registry, sql, time, funcs, json]
     imports:
       test: wippy.test:test
       fixture: app:fixture
       agent_cases: app:agent_plugin_cases
+      scoped: app:scoped
 
   - name: clock_precision_test
     kind: function.lua
