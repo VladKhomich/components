@@ -6,8 +6,12 @@ local steps = require("steps")
 local scoped = require("scoped")
 local funcs = require("funcs")
 type Map = { [string]: unknown }
+local function write_method(): string
+    local binding = assert(registry.get("kickside.work.sink:items"))
+    return binding.data.contracts[1].methods.write
+end
 local function write(h: fixture.Handle, request: Map): Map
-    local out, err = h.executor:call("kickside.work.sink:write", request)
+    local out, err = h.executor:call(write_method(), request)
     assert(not err, tostring(err))
     return out :: Map
 end
@@ -24,7 +28,7 @@ local function define()
             local member = scoped.member()
             assert(h.call("grant", { subject_id = member.id, mask = 3 }))
             req.config.source = "app:work_write_source"
-            local denied, err = funcs.new():with_actor(member.actor):with_scope(member.scope):call("kickside.work.sink:write", req)
+            local denied, err = funcs.new():with_actor(member.actor):with_scope(member.scope):call(write_method(), req)
             test.is_nil(err, tostring(err))
             test.is_false(denied.success)
             test.eq(denied.error.kind, errors.PERMISSION_DENIED)
@@ -38,6 +42,14 @@ local function define()
             test.eq(binding.meta.input_shape, "record")
             test.eq(binding.data.contracts[1].contract, "kickside.data:writable")
             test.not_nil(port.data.operations.upsert)
+        end)
+        test.it("validates the delivery behind the writable binding and preserves native errors", function()
+            local h = fixture.board()
+            local rejected = write(h, { origin = "sync", config = { board_id = h.id } })
+            test.is_false(rejected.success)
+            test.eq(rejected.error.kind, errors.INVALID)
+            test.eq(rejected.error.code, "invalid_config")
+            test.eq(write_method(), "kickside.work.binding:write")
         end)
         test.it("applies as the caller and replays delivery receipts without a second item version", function()
             local h = fixture.board()
