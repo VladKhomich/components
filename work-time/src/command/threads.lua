@@ -10,7 +10,7 @@ local SIGNALS = {
     ["kickside.work.time.events:time.over_estimate"] = true,
 }
 
-type Event = { type: string, external: { external_id: string } }
+type Event = { type: string, external: { external_source: string, external_id: string } }
 
 type Request = { attachment: string, method: string, subject: string?, version: integer?, target: integer?,
     external_id: string?, events: { Event }? }
@@ -41,7 +41,7 @@ local function run(input: Request): (unknown, error?)
             if SIGNALS[event.type] then
                 local digest, digest_err = hash.sha256(event.external.external_id)
                 if digest_err then return nil, digest_err end
-                event.external.external_id = tostring(digest)
+                event.external = { external_source = event.external.external_source, external_id = tostring(digest) }
             end
         end
         return threads:append_events({ thread_id = attachment, events = input.events,

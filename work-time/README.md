@@ -32,10 +32,16 @@ saved estimates through Work's schema review.
 Time's storage is keyed by the exact Work attachment ID. The direct totals
 hold only time logged on the item. The daily table groups minutes and entry
 counts by item, person, work date and optional sprint. Its empty sprint ID
-represents unallocated time. Dates in the log, daily and receipt tables use
-ISO calendar days in UTC. An idempotency receipt has a separate expiry only
-after explicit deletion of the entry. Attachment and item fences are kept
-separately from aggregates, so cleanup can drop empty aggregate buckets.
+represents unallocated time. Dates use ISO calendar days in UTC. A worklog
+mutation requires WRITE on both the board and its Time attachment. Create and
+edit accept up to 525,600 minutes, before rounding. Worklog facts use the
+item's ledger version. If a concurrent write changes that version, Time
+returns retryable `time_item_changed`.
+
+Creation keys replay the original creation result while the fact is retained
+in the attachment's 400-day event window. The attachment's raw events and
+receipts require ADMIN. Attachment and item fences are kept separately from
+aggregates, so cleanup can drop empty aggregate buckets.
 
 `time.over_estimate` signals changes to over-estimate state observed by the
 projection on boards with board-wide item visibility, so a crossing that
