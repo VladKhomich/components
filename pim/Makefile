@@ -21,6 +21,7 @@ typecheck:
 check: check-module
 check-module:
 	node scripts/generate-contracts.mjs --check
+	node scripts/check-plugin-docs.mjs
 	python3 -B scripts/test-pim-plans.py
 	WIPPY="$(WIPPY)" node scripts/check-module.mjs
 structure:
