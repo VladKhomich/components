@@ -85,6 +85,32 @@ local function define()
             end
         end)
 
+        test.it("authorizes tool lookup through the public Agents contract", function()
+            local policy = assert(security.policy(SECURITY .. "tools_catalog"))
+            local actor = security.new_actor("tools-catalog-probe", {})
+            test.eq(policy:evaluate(actor, "contract.get", "kickside.agents:tools"), "allow")
+            test.eq(policy:evaluate(actor, "contract.open", "kickside.agents.registry:tools_registry"), "allow")
+            test.eq(policy:evaluate(actor, "contract.call", "find"), "allow")
+            test.eq(policy:evaluate(actor, "contract.call", "list"), "undefined")
+            local handler = "kickside.agents.registry:t_find"
+            test.eq(policy:evaluate(actor, "funcs.call", handler), "undefined")
+            test.eq(policy:evaluate(actor, "registry.get", handler), "undefined")
+            test.eq(policy:evaluate(actor, "contract.call", handler), "undefined")
+        end)
+
+        test.it("authorizes upload metadata through the public Content Provider contract", function()
+            local policy = assert(security.policy(SECURITY .. "uploads_content"))
+            local actor = security.new_actor("uploads-content-probe", {})
+            test.eq(policy:evaluate(actor, "contract.get", "kickside.contract:content_provider"), "allow")
+            test.eq(policy:evaluate(actor, "contract.open", "kickside.uploads:content_provider"), "allow")
+            test.eq(policy:evaluate(actor, "contract.call", "get_info"), "allow")
+            test.eq(policy:evaluate(actor, "contract.call", "get_content"), "undefined")
+            local handler = "kickside.uploads.binding:get_info_func"
+            test.eq(policy:evaluate(actor, "funcs.call", handler), "undefined")
+            test.eq(policy:evaluate(actor, "registry.get", handler), "undefined")
+            test.eq(policy:evaluate(actor, "contract.call", handler), "undefined")
+        end)
+
         test.it("separates member job discovery from platform dispatch", function()
             local jobs = assert(security.policy(SECURITY .. "job_declarations"))
             local callbacks = assert(security.policy(SECURITY .. "platform_callbacks"))
