@@ -9,7 +9,7 @@ type Map = { [string]: unknown }
 local function pull(h: fixture.Handle, name: string, config: Map?, cursor: unknown, limit: integer?): Map
     local c: Map = { board_id = h.id }
     for k, v in pairs(config or {}) do c[k] = v end
-    local out, err = h.executor:call("kickside.work.source:pull_" .. name, { config = c, cursor = cursor, limit = limit })
+    local out, err = h.executor:call("kickside.work.binding:pull_" .. name, { config = c, cursor = cursor, limit = limit })
     assert(not err, tostring(err))
     return out :: Map
 end
@@ -146,7 +146,7 @@ local function define()
             local where = { field = "title", op = "eq", value = { ["$actor"] = "id" } }
             local page = pull(h, "items", { where = where }, nil, 10)
             test.is_true(page.success == true)
-            local next = assert(other.executor:call("kickside.work.source:pull_items", {
+            local next = assert(other.executor:call("kickside.work.binding:pull_items", {
                 config = { board_id = h.id, where = where }, cursor = page.next_cursor, limit = 10 }))
             test.is_false(next.success == true)
             test.eq(next.error.code, "source_gap")
@@ -163,7 +163,7 @@ local function define()
                 test.is_false(gap.success == true)
                 test.eq((gap.error :: Map).code, "source_gap")
                 test.eq((gap.error :: Map).kind, errors.CONFLICT)
-                local bad = assert(h.executor:call("kickside.work.source:pull_" .. name, {}))
+                local bad = assert(h.executor:call("kickside.work.binding:pull_" .. name, {}))
                 test.eq(bad.error.code, "invalid_config")
                 test.eq(bad.error.kind, errors.INVALID)
             end

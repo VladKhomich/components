@@ -7,16 +7,6 @@ entries:
   source: file://data_error.lua
   imports:
     types: kickside.work.source:types
-- name: pull_items
-  kind: function.lua
-  source: file://collections.lua
-  method: items
-  imports:
-    local_types: kickside.work.source:types
-    board_client: kickside.work:client
-    data_error: kickside.work.source:data_error
-    types: kickside.work.read:types
-    domain: kickside.work:types
 - name: items
   kind: contract.binding
   meta:
@@ -27,7 +17,7 @@ entries:
   contracts:
   - contract: kickside.data:pullable
     methods:
-      pull: kickside.work.source:pull_items
+      pull: kickside.work.binding:pull_items
 - name: items_port
   kind: registry.entry
   meta:
@@ -53,16 +43,6 @@ entries:
     "string"}, "key": {"type": "string"}, "updated_seq": {"type": "integer"}, "op": {"type": "string"}, "values":
     {"type": "object"}, "state": {"type": "string"}, "category": {"type": "string"}, "type": {"type": "string"},
     "version": {"type": "integer"}, "parent": {"type": "string"}}}'
-- name: pull_changes
-  kind: function.lua
-  source: file://collections.lua
-  method: changes
-  imports:
-    local_types: kickside.work.source:types
-    board_client: kickside.work:client
-    data_error: kickside.work.source:data_error
-    types: kickside.work.read:types
-    domain: kickside.work:types
 - name: changes
   kind: contract.binding
   meta:
@@ -73,7 +53,7 @@ entries:
   contracts:
   - contract: kickside.data:pullable
     methods:
-      pull: kickside.work.source:pull_changes
+      pull: kickside.work.binding:pull_changes
 - name: changes_port
   kind: registry.entry
   meta:

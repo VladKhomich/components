@@ -192,3 +192,23 @@ entries:
   - contract: kickside.contract:component
     methods:
       get_status: kickside.core.threads:thread_status
+- name: pull_items
+  kind: function.lua
+  source: file://sources.lua
+  method: items
+  imports:
+    local_types: kickside.work.source:types
+    board_client: kickside.work:client
+    data_error: kickside.work.source:data_error
+    types: kickside.work.read:types
+    domain: kickside.work:types
+- name: pull_changes
+  kind: function.lua
+  source: file://sources.lua
+  method: changes
+  imports:
+    local_types: kickside.work.source:types
+    board_client: kickside.work:client
+    data_error: kickside.work.source:data_error
+    types: kickside.work.read:types
+    domain: kickside.work:types

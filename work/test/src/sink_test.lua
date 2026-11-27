@@ -64,7 +64,7 @@ local function define()
         test.it("accepts the immutable item identity a Work source supplies", function()
             local h = fixture.board()
             local id = steps.create(h, "task", { title = "Before" })
-            local page = assert(h.executor:call("kickside.work.source:pull_items", { config = { board_id = h.id } }))
+            local page = assert(h.executor:call("kickside.work.binding:pull_items", { config = { board_id = h.id } }))
             test.eq(page.items[1].item_key, id)
             local result = write(h, { config = { board_id = h.id, source = "app:work_write_source" }, origin = "sync",
                 identity_key = page.items[1].item_key, sink_op = "upsert", idempotency_key = "one",

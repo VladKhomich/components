@@ -113,8 +113,8 @@ entries:
     - kickside.work.sink:write
     - kickside.work.source:changes
     - kickside.work.source:items
-    - kickside.work.source:pull_changes
-    - kickside.work.source:pull_items
+    - kickside.work.binding:pull_changes
+    - kickside.work.binding:pull_items
     - kickside.work:board
     - kickside.work:consumer_board
     - kickside.work:packs
@@ -1087,8 +1087,8 @@ entries:
     - kickside.work.source:data_error
     - kickside.work.source:items
     - kickside.work.source:items_port
-    - kickside.work.source:pull_changes
-    - kickside.work.source:pull_items
+    - kickside.work.binding:pull_changes
+    - kickside.work.binding:pull_items
     - kickside.work.source:types
     - kickside.work:api_router
     - kickside.work:board
