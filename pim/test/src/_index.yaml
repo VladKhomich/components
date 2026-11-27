@@ -2605,6 +2605,16 @@ entries:
     source: file://empty_plugin_delete.lua
     method: delete
     meta: {type: tool, title: Incomplete}
+
+  - name: plugin_fixture_access
+    kind: security.policy
+    meta: {title: Plugin fixtures, surface: app, intent: module_access}
+    groups: [kickside.security.groups:members]
+    policy:
+      resources: [app:empty_plugin_attachment, app:incomplete_tool]
+      actions: [registry.get, registry.find]
+      effect: allow
+
   - name: incomplete_tool_plugin_manifest
     kind: registry.entry
     meta: {type: kickside.pim.plugin, attachment: 'app:empty_plugin_attachment', binding: 'app:incomplete_tool_plugin'}
