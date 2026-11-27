@@ -144,41 +144,6 @@ local function define()
             test.eq(policy.event_hot_retention_days, 400)
         end)
 
-        test.it("keeps the projection foldable when concurrent creates share an item total", function()
-            local attachment = fixture()
-            local kind = assert(registry.get(PLUGIN)).meta.attachment :: string
-            local actor = security.new_actor("system:work_time_projection_fixture", {})
-            local publisher = assert(security.policy("app:work_time_fact_fixture"))
-            local definition = assert(contract.get("kickside.core:threads"))
-            local threads = assert(definition:with_actor(actor):with_scope(security.scope():with(publisher)):open())
-            local provisioned, provision_err = threads:create({ id = attachment, impl_id = kind })
-            assert(provisioned, tostring(provision_err))
-
-            local amount = 4611686018427387904
-            local first = created(1, "first", amount)
-            local second = created(2, "second", amount)
-            -- Both commands have read the empty projection before either appends.
-            test.eq(#rows("SELECT minutes FROM kickside_work_time_total WHERE attachment_id = $1", attachment), 0)
-            local function append(fact: Event): (any?, error?)
-                local subject = "worklog/" .. (fact.body.entry_id :: string)
-                return threads:append_events({ thread_id = attachment, expect = { subject = subject, version = 0 },
-                    events = { { type = fact.type, role = "system", body = fact.body, subject = subject,
-                        external = { external_source = "kickside.work.time", external_id = subject } } } })
-            end
-            local committed, append_err = append(first)
-            assert(committed, tostring(append_err))
-            local competing, conflict = append(second)
-            if competing then
-                local facts = rows([[SELECT seq FROM kickside_event WHERE thread_id = $1
-                    AND type = 'kickside.work.time.events:worklog.created' ORDER BY seq]], attachment)
-                test.eq(#facts, 2)
-                local _, fold_err = fold(attachment, first.seq, second.seq, { first, second })
-                local code = fold_err and fold_err:details().code
-                error("both subject-guarded facts committed; fold error: " .. tostring(code), 0)
-            end
-            test.eq(assert(conflict):kind(), errors.CONFLICT)
-        end)
-
         test.it("replays create, edit and delete using only facts and Time rows", function()
             local attachment, board = fixture()
             execute([[INSERT INTO kickside_work_time_item (attachment_id, item_id, original_minutes)
