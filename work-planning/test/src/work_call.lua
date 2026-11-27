@@ -13,7 +13,7 @@ local M = {}
 local BOARD_METHODS = {
     apply = true, apply_schema = true, bulk = true, bulk_status = true, count = true, create = true,
     configure_plugin = true, get = true, get_schema = true, list_history = true, list_packs = true,
-    pack_apply = true, pack_plan = true, plugin_context = true, query = true,
+    move = true, move_status = true, pack_apply = true, pack_plan = true, plugin_context = true, query = true,
 }
 
 type Service = { [string]: (Service, unknown) -> (unknown, error?) }
