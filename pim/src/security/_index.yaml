@@ -598,16 +598,16 @@ entries:
     kind: security.policy
     meta: {private: true}
     policy:
-      resources: [kickside.agents:tools, kickside.agents.registry:tools_registry, kickside.agents.registry:t_find, find]
-      actions: [registry.get, registry.find, contract.get, contract.open, contract.call, contract.implementations, contract.security, funcs.call, funcs.security]
+      resources: [kickside.agents:tools, kickside.agents.registry:tools_registry, find]
+      actions: [contract.get, contract.open, contract.call]
       effect: allow
 
   - name: uploads_content
     kind: security.policy
     meta: { private: true, service_only: true }
     policy:
-      resources: [kickside.contract:content_provider, kickside.uploads:content_provider, kickside.uploads.binding:get_info_func, get_info]
-      actions: [contract.get, contract.open, contract.call, registry.get]
+      resources: [kickside.contract:content_provider, kickside.uploads:content_provider, get_info]
+      actions: [contract.get, contract.open, contract.call]
       effect: allow
 
   - name: subject_retirement
