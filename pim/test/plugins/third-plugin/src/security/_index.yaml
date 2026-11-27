@@ -1,0 +1,94 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: "1.0"
+namespace: example.third.security
+entries:
+  - name: pim_plugin
+    kind: security.policy
+    meta: { private: true }
+    groups: [kickside.pim.security:plugins]
+    policy:
+      resources:
+        - example.third.binding:plugin
+        - example.third.binding:schema
+        - example.third.binding:code_type
+        - example.third.binding:code_check
+        - example.third.binding:sampled
+        - example.third.binding:site
+      actions: [contract.open]
+      effect: allow
+
+  - name: attachment_custody
+    kind: security.policy
+    meta: { private: true }
+    groups: [kickside.pim.security:attachment_custody]
+    policy:
+      resources: [example.third.binding:manifest]
+      actions: [registry.get]
+      effect: allow
+
+  - name: workers
+    kind: security.policy
+    meta: { private: true }
+    groups: [wippy.security:process]
+    policy:
+      resources: [example.third.binding:sample_worker, example.third.binding:feed_worker, example.third.binding:delete, example.third.migrations:01_inspection]
+      actions: [registry.get, funcs.call]
+      effect: allow
+
+  - name: storage
+    kind: security.policy
+    meta: { private: true, service_only: true }
+    policy:
+      resources: []
+      actions: [db.get]
+      effect: allow
+
+  - name: storage_config
+    kind: security.policy
+    meta: { private: true, service_only: true }
+    policy:
+      resources: [example.third.persist:config]
+      actions: [registry.get]
+      effect: allow
+
+  - name: publish
+    kind: security.policy
+    meta: { private: true, service_only: true }
+    policy:
+      resources: [example.third.events:sample.recorded]
+      actions: [threads.output.publish]
+      effect: allow
+
+  - name: append
+    kind: security.policy
+    meta: { private: true, service_only: true }
+    policy:
+      resources: [kickside.core:threads, kickside.core:threads_binding, append_event]
+      actions: [contract.get, contract.open, contract.call]
+      effect: allow
+
+  - name: module_access
+    kind: security.policy
+    meta: { title: Inspection example, surface: example.third, intent: module_access }
+    groups: []
+    policy:
+      resources: [example.third.events:sample.recorded, example.third.events:sample_recorded_port, example.third.binding:catalog_outputs, example.third.view:inspection]
+      actions: [registry.get, registry.find]
+      effect: allow
+
+  - name: tool_access
+    kind: security.policy
+    meta: { title: Inspection tools, surface: example.third, intent: tool_access }
+    groups: []
+    policy:
+      resources: [example.third.traits:sampled_products, example.third.traits:record_sample]
+      actions: [registry.get, registry.find, funcs.call]
+      effect: allow
+
+  - name: user_security_scope
+    kind: ns.requirement
+    default: kickside.security.groups:members
+    meta: { value_kind: security.scope }
+    targets:
+      - { entry: example.third.security:module_access, path: .groups += }
+      - { entry: example.third.security:tool_access, path: .groups += }

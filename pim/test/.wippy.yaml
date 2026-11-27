@@ -17,6 +17,9 @@ workspace:
   replacements:
     kickside/pim: ..
     example/shelf: ./plugins/example-shelf
+    example/third-plugin: ./plugins/third-plugin
+    example/cap-consumer: ./plugins/cap-consumer
+    example/cap-provider: ./plugins/cap-provider
 vars:
   pg_host: localhost
   pg_port: 5434
@@ -26,7 +29,73 @@ vars:
 profiles:
   bare:
     disable:
+      namespaces: [example.**, app.compliance.**]
+      meta:
+        type: [kickside.pim.plugin]
       entries.remove: [app:pim_bare_test]
+      entries.add:
+        - app:dep.example_shelf
+        - app:dep.third_plugin
+        - app:dep.cap_provider
+        # Inline plugin bindings in the integration harness.
+        - app:bare_plugin
+        - app:catalog_shell
+        - app:config_plugin
+        - app:dynamic_plugin
+        - app:folding_plugin
+        - app:full_schema_plugin
+        - app:incomplete_tool_plugin
+        - app:invalid_catalog_shell
+        - app:leaky_plugin
+        - app:link_targets_plugin
+        - app:location_contributor_plugin
+        - app:malformed_projection_plugin
+        - app:missing_worker_plugin
+        - app:offline_plugin
+        - app:probe_bad_link_kinds
+        - app:probe_bad_requires
+        - app:probe_bare_plugin
+        - app:probe_failing_plugin
+        - app:probe_fields_plugin
+        - app:probe_leaky_plugin
+        - app:probe_listed_plugin
+        - app:probe_malformed_plugin
+        - app:probe_numeric_category_plugin
+        - app:probe_owned_plugin
+        - app:probe_public_recursive
+        - app:probe_secret_additional
+        - app:probe_secret_allof
+        - app:probe_secret_anyof
+        - app:probe_secret_array_ref
+        - app:probe_secret_content
+        - app:probe_secret_definitions
+        - app:probe_secret_defs
+        - app:probe_secret_dependencies
+        - app:probe_secret_oneof
+        - app:probe_secret_ref
+        - app:probe_secret_tuple
+        - app:probe_secret_uri_ref
+        - app:probe_shelf_plugin
+        - app:probe_string_template_plugin
+        - app:probe_two_sources_plugin
+        - app:probe_unattached_plugin
+        - app:probe_version_false_plugin
+        - app:probe_version_future_plugin
+        - app:probe_version_one_plugin
+        - app:probe_version_string_plugin
+        - app:rebuild_check_plugin
+        - app:scoped_worker_plugin
+        - app:seam_contributor_plugin
+        - app:seam_fixture
+        - app:seam_owner_plugin
+        - app:shelf_plugin
+        - app:shelf_replacement_plugin
+        - app:state_plugin
+        - app:strict_plugin
+        - app:unknown_tool_plugin
+        - app:wrong_tool_plugin
+        - app:wrong_worker_plugin
+        - app:zones_plugin
   postgres:
     override:
       app:db:kind: db.sql.postgres

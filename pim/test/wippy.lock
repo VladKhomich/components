@@ -2,7 +2,13 @@ directories:
     modules: .wippy
     src: ./src
 modules:
+    - name: example/cap-consumer
+      version: 0.0.0
+    - name: example/cap-provider
+      version: 0.0.0
     - name: example/shelf
+      version: 0.0.0
+    - name: example/third-plugin
       version: 0.0.0
     - name: kickside/agents
       version: 0.2.17

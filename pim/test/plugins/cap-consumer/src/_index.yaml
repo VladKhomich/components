@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: "1.0"
+namespace: example.cap.consumer
+entries:
+  - name: definition
+    kind: ns.definition
+    meta: { title: Optional inspection consumer }
+
+  - name: inspection
+    kind: contract.definition
+    methods:
+      - name: label
+        description: Look up the display label for an inspection code.
+        input_schemas:
+          - format: application/schema+json
+            definition: '{"type":"object","required":["code"],"properties":{"code":{"type":"string"}},"additionalProperties":false}'
+        output_schemas:
+          - format: application/schema+json
+            definition: '{"type":"object","required":["label","actor"],"properties":{"label":{"type":"string"},"actor":{"type":"string"}},"additionalProperties":false}'

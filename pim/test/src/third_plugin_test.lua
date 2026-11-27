@@ -14,6 +14,7 @@ local PLUGIN = BINDING .. "plugin"
 local CHECK = BINDING .. "code_check"
 local SCOPE = BINDING .. "sampled"
 local KIND = BINDING .. "samples"
+local FEED = BINDING .. "feed"
 local APP = BINDING .. "catalog_app"
 local PACK = BINDING .. "inspection_pack"
 local VIEW = "example.third.view:inspection"
@@ -140,8 +141,11 @@ local function cases()
             local request = { catalog_id = h.id, sku = "SAMPLED" }
             local _, denied = member_exec:call(WRITE_TOOL, request)
             test.eq(assert(denied):kind(), errors.PERMISSION_DENIED)
+            local writer = scoped.member()
+            call(h, "grant", { subject_id = writer.id, mask = 3 })
+            local writer_exec = funcs.new():with_actor(writer.actor):with_scope(writer.scope)
             for _ = 1, 2 do
-                local written, err = h.executor:call(WRITE_TOOL, request)
+                local written, err = writer_exec:call(WRITE_TOOL, request)
                 assert(written, tostring(err))
             end
             test.is_true(call(h, "settle", { kind = KIND, projection_key = "kickside.pim.plugin:" .. PLUGIN }).done)
@@ -154,6 +158,10 @@ local function cases()
                 end
             end
             test.eq(count, 1)
+            test.is_true(call(h, "settle", { kind = FEED, projection_key = "kickside.pim.plugin:" .. PLUGIN }).done)
+            local page = call(h, "plugin_feed", { plugin = PLUGIN, kind = FEED })
+            test.eq(#page.changes, 2)
+            test.is_true(page.done)
             test.eq(#call(h, "query", filter).items, 1)
             agent_cases.check(h, fixture.catalog({ bare = true }), PLUGIN, { READ_TOOL }, { WRITE_TOOL })
             local sampled, tool_err = member_exec:call(READ_TOOL, request)

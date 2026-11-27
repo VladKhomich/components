@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: "1.0"
+namespace: example.cap.provider.binding
+entries:
+  - name: inspection
+    kind: contract.binding
+    contracts:
+      - contract: example.cap.consumer:inspection
+        default: true
+        methods: { label: 'example.cap.provider.binding:label' }
+
+  - name: label
+    kind: function.lua
+    source: file://label.lua
+    method: run
+    modules: [security]

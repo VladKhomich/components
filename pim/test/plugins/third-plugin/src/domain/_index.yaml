@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: "1.0"
+namespace: example.third.domain
+entries:
+  - name: normalize
+    kind: function.lua
+    source: file://code.lua
+    method: normalize
+    imports: &types { types: 'kickside.pim:types' }
+
+  - name: validate
+    kind: function.lua
+    source: file://code.lua
+    method: validate
+    imports: *types
+
+  - name: check
+    kind: function.lua
+    source: file://code.lua
+    method: check
+    imports: *types

@@ -558,6 +558,19 @@ entries:
       - { name: example.shelf:target_db, value: app:db }
       - { name: example.shelf:ui_server, value: app:gateway }
 
+  - name: dep.third_plugin
+    kind: ns.dependency
+    version: "*"
+    component: example/third-plugin
+    parameters:
+      - { name: example.third:target_db, value: app:db }
+      - { name: example.third:ui_server, value: app:gateway }
+
+  - name: dep.cap_provider
+    kind: ns.dependency
+    version: "*"
+    component: example/cap-provider
+
   - name: pim_call
     kind: function.lua
     meta:
