@@ -488,6 +488,13 @@ local function define()
                 put(h, "CHECK-REMOVED", "EU-326")
                 settle(h, REPLICA)
                 test.eq(plugin(h).lifecycle.state, "ready")
+                local revisions
+                for _, event in ipairs(fixture.events(h)) do
+                    if event.type == "kickside.pim.events:plugin.rebuild" and event.body.checks_only then
+                        revisions = event.body.check_revisions
+                    end
+                end
+                test.eq(assert(json.encode(revisions)), "{}")
             end)
         end)
 
