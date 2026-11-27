@@ -7,7 +7,7 @@ local gate = require("gate")
 local access = require("access")
 local fields = require("fields")
 local rules = require("rules")
-local access_rows = require("access_rows")
+local visibility_repo = require("visibility_repo")
 local domain = require("domain")
 local M = {}
 
@@ -40,7 +40,7 @@ local function render(tx: storage_types.Executor, board: domain.Board, item: dom
     local view, verr = item_view(board, item)
     if verr or not view then return nil, verr end
     if item.parent_id and board.compiled.visibility and not projection then
-        local allowed, err = access_rows.permits(tx, board, item.parent_id)
+        local allowed, err = visibility_repo.permits(tx, board, item.parent_id)
         if err then return nil, err end
         if not allowed then view.parent = nil end
     end
@@ -56,7 +56,7 @@ end
 -- find resolves an item reference by id or key.
 local function find(tx: storage_types.Executor, board: domain.Board, ref: domain.ItemRef): (domain.Item?, error?)
     if ref.id ~= nil and ref.id ~= "" then
-        local allowed, aerr = access_rows.permits(tx, board, ref.id)
+        local allowed, aerr = visibility_repo.permits(tx, board, ref.id)
         if aerr or not allowed then return nil, aerr end
         local item, err = item_repo.get(tx, board.board_id, ref.id)
         if item and not rules.visible(board, item.document) then return nil, nil end
@@ -66,7 +66,7 @@ local function find(tx: storage_types.Executor, board: domain.Board, ref: domain
         local item, err = alias_repo.resolve_key(tx, ref.key, board.board_id)
         if err or not item then return nil, err end
         if item.board_id ~= board.board_id then return nil, nil end
-        local allowed, aerr = access_rows.permits(tx, board, item.item_id)
+        local allowed, aerr = visibility_repo.permits(tx, board, item.item_id)
         if aerr or not allowed then return nil, aerr end
         return item, nil
     end

@@ -5,7 +5,7 @@ local codec = require("codec")
 local types = require("types")
 local consts = require("consts")
 
-local working_rows = require("working_rows")
+local query_sql = require("query_sql")
 local M = {}
 
 -- Relation predicates propagate source changes through their declared hop depth.
@@ -20,7 +20,7 @@ end
 
 
 -- query preserves each event's identity while sharing its graph traversal statement.
-local function query(tx: sql.DB | sql.Transaction, dialect: string, board: types.Board, changed: { local_types.Seed }, limit: integer?, links: { [string]: boolean }?): ({ types.Row }?, error?)
+local function query(tx: local_types.Executor, dialect: string, board: types.Board, changed: { local_types.Seed }, limit: integer?, links: { [string]: boolean }?): ({ types.Row }?, error?)
     local depth = 0
     for _, f in ipairs(board.compiled.fields) do
         if f.rollup then depth = math.max(depth, hops(f.rollup.where)) end
@@ -29,7 +29,7 @@ local function query(tx: sql.DB | sql.Transaction, dialect: string, board: types
     local args: local_types.SqlParams = {}
     local prefix = ""
     if links then
-        local overlay, err = working_rows.links(links)
+        local overlay, err = query_sql.working_links(links)
         if err or not overlay then return nil, err end
         local n = 0
         prefix = overlay.sql:gsub("%?", function(): string n = n + 1; return "$" .. n end) .. ", "
@@ -97,7 +97,7 @@ local function seeds(changed: { [string]: integer }, event_no: integer): { local
     return out
 end
 
-function M.expand(tx: sql.DB | sql.Transaction, dialect: string, board: types.Board, changed: { [string]: integer }, per: integer): ({ [string]: integer }?, error?)
+function M.expand(tx: local_types.Executor, dialect: string, board: types.Board, changed: { [string]: integer }, per: integer): ({ [string]: integer }?, error?)
     local all = seeds(changed, 1)
     local found: { [string]: integer } = {}
     for first = 1, #all, per do
@@ -117,7 +117,7 @@ function M.expand(tx: sql.DB | sql.Transaction, dialect: string, board: types.Bo
 end
 
 -- admit bounds each event independently in configured storage batches.
-function M.admit(tx: sql.DB | sql.Transaction, dialect: string, board: types.Board, events: { { [string]: integer } }, limit: integer, links: { [string]: boolean }, per: integer): error?
+function M.admit(tx: local_types.Executor, dialect: string, board: types.Board, events: { { [string]: integer } }, limit: integer, links: { [string]: boolean }, per: integer): error?
     for first = 1, #events, per do
         local batch: { local_types.Seed } = {}
         for i = first, math.min(first + per - 1, #events) do
@@ -135,7 +135,7 @@ end
 -- Schema preparation checks existing child populations before activating rollups.
 
 -- check_links refuses a relation rollup over an item already past the links bound.
-local function check_links(db: sql.DB | sql.Transaction, board_id: string, compiled: types.Compiled): error?
+local function check_links(db: local_types.Executor, board_id: string, compiled: types.Compiled): error?
     local seen: { [string]: boolean } = {}
     for _, f in ipairs(compiled.fields) do
         local of = f.rollup and f.rollup.of
@@ -153,7 +153,7 @@ local function check_links(db: sql.DB | sql.Transaction, board_id: string, compi
     return nil
 end
 
-function M.check(db: sql.DB | sql.Transaction, board_id: string, compiled: types.Compiled): error?
+function M.check(db: local_types.Executor, board_id: string, compiled: types.Compiled): error?
     local link_err = check_links(db, board_id, compiled)
     if link_err then return link_err end
     local fields: { [string]: boolean } = {}

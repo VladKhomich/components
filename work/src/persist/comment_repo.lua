@@ -51,4 +51,27 @@ function M.count_live(db: storage_types.Executor, board_id: string, item_id: str
     return codec.need_int(rows and rows[1], "n")
 end
 
+function M.add(tx: storage_types.Executor, board_id: string, id: string, item: string, body: string,
+    mentions: string, author: string, at: string): (boolean?, error?)
+    local _, err = tx:execute([[INSERT INTO kickside_work_comment (board_id, comment_id, item_id, body, mentions, author, version, deleted, created_at, edited_at)
+        VALUES ($1, $2, $3, $4, $5, $6, 1, 0, $7, NULL) ON CONFLICT (board_id, comment_id) DO NOTHING]],
+        { board_id, id, item, body, mentions, author, at })
+    if err then return nil, err end
+    return true, nil
+end
+
+function M.edit(tx: storage_types.Executor, board_id: string, id: string, body: string, mentions: string, at: string): (boolean?, error?)
+    local _, err = tx:execute([[UPDATE kickside_work_comment SET body = $1, mentions = $2, version = version + 1, edited_at = $3
+        WHERE board_id = $4 AND comment_id = $5]], { body, mentions, at, board_id, id })
+    if err then return nil, err end
+    return true, nil
+end
+
+function M.remove(tx: storage_types.Executor, board_id: string, id: string, at: string): (boolean?, error?)
+    local _, err = tx:execute([[UPDATE kickside_work_comment SET deleted = 1, body = '', mentions = '[]', version = version + 1, edited_at = $1
+        WHERE board_id = $2 AND comment_id = $3]], { at, board_id, id })
+    if err then return nil, err end
+    return true, nil
+end
+
 return M

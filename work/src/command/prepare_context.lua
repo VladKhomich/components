@@ -5,13 +5,13 @@ local storage_types = require("storage_types")
 local component = require("component")
 local consts = require("consts")
 local domain = require("domain")
-local tree_rows = require("tree_rows")
+local link_repo = require("link_repo")
 local types = require("types")
 local flow = require("flow")
 local identity = require("identity")
 
 local rules = require("rules")
-local access_rows = require("access_rows")
+local visibility_repo = require("visibility_repo")
 local failure = require("failure")
 local M = {}
 
@@ -26,7 +26,7 @@ local M = {}
 function M.read(ctx: types.PrepareContext, item_id: string): (domain.Item?, error?)
     local item = ctx.items[item_id]
     if not item then
-        local allowed, aerr = access_rows.permits(ctx.db, ctx.board, item_id)
+        local allowed, aerr = visibility_repo.permits(ctx.db, ctx.board, item_id)
         if aerr or not allowed then return nil, aerr end
         local loaded, err = item_repo.get(ctx.db, ctx.board.board_id, item_id)
         if err or not loaded then return nil, err end
@@ -93,7 +93,7 @@ function M.link_limit(ctx: types.PrepareContext, relation: domain.Relation, hold
     end
     if not carried then return nil end
     ctx.head_guard = ctx.board.applied_seq
-    local count, err = tree_rows.incident(ctx.db, ctx.board.board_id, relation.id, holder)
+    local count, err = link_repo.incident(ctx.db, ctx.board.board_id, relation.id, holder)
     if err then return plan_rules.failed(err) end
     local slot = "link:" .. relation.id .. ":" .. holder
     if (count or 0) + (ctx.child_delta[slot] or 0) >= consts.LIMITS.rollup_links then

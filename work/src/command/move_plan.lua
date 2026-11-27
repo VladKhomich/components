@@ -7,7 +7,8 @@ local storage = require("storage")
 local uuid = require("uuid")
 local component = require("component")
 local database = require("database")
-local tree_rows = require("tree_rows")
+local item_index = require("item_index")
+local link_repo = require("link_repo")
 local principals = require("principals")
 local failure = require("failure")
 local writer = require("writer")
@@ -54,7 +55,7 @@ local function build(tx: storage.Transaction, source: domain.Board, target: doma
     local root, rerr = items.read(ctx, request.item)
     if rerr then return nil, rerr end
     if not root or root.life ~= "live" then return refused(plan, "move_item_unavailable", "move requires a live visible item"), nil end
-    local rows, err = tree_rows.live_subtree(tx, root, SUBTREE_LIMIT + 1, dialect)
+    local rows, err = item_index.live_subtree(tx, root, SUBTREE_LIMIT + 1, dialect)
     if err or not rows then return nil, err end
     if #rows > SUBTREE_LIMIT then return refused(plan, "move_subtree_limit", "move holds at most 5000 subtree items"), nil end
     local mapping = request.map
@@ -130,7 +131,7 @@ local function build(tx: storage.Transaction, source: domain.Board, target: doma
         for i = first, math.min(first + SOURCE_BATCH - 1, #plan.items) do
             sources[#sources + 1] = plan.items[i].from
         end
-        local links, lerr = tree_rows.outgoing(tx, source.board_id, sources, remaining + 1)
+        local links, lerr = link_repo.outgoing(tx, source.board_id, sources, remaining + 1)
         if lerr or not links then return nil, lerr end
         if #links > remaining then
             return refused(plan, "move_edge_limit", "move holds at most " .. EDGE_LIMIT .. " outgoing relation edges"), nil

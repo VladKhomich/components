@@ -15,7 +15,6 @@ local access = require("access")
 local tables = require("tables")
 local database = require("database")
 local codec = require("codec")
-local read_rows = require("read_rows")
 local job_rows = require("job_rows")
 local select = require("select")
 local resolve = require("resolve")
@@ -28,7 +27,6 @@ local plugins = require("plugins")
 local scopes = require("scopes")
 local component = require("component")
 
-local access_rows = require("access_rows")
 local failure = require("failure")
 local rules = require("rules")
 local query_sql = require("query_sql")
@@ -187,10 +185,10 @@ local function compile(tx: storage_types.Executor, dialect: string, board: domai
     end
     local admitted, admission_err = scopes.admit(caller, request.scopes)
     if admission_err or not admitted then return nil, admission_err end
-    local visible = access_rows.visibility(board, dialect)
+    local visible = query_sql.visibility(board, dialect)
     local visibility, verr = visible("i")
     if verr or not visibility then return nil, verr end
-    local conditions: { domain.Condition } = { read_rows.life_condition(request.include_trashed) }
+    local conditions: { domain.Condition } = { query_sql.life_condition(request.include_trashed) }
     if not unfiltered then conditions[#conditions + 1] = visibility end
     for _, condition in ipairs(additional or {}) do conditions[#conditions + 1] = condition end
     local groups: { string }? = nil
@@ -199,7 +197,7 @@ local function compile(tx: storage_types.Executor, dialect: string, board: domai
     local resolver = definition_only and predicates.targets(board.compiled, nil, {}) or resolve.resolver(tx, board)
     return select.items(caller, tables.of(board.board_id, tables.layout(board.compiled), board.model.relations), dialect,
         { scan = scan or (request.budget and request.budget.rows or 200000), live_only = not request.include_trashed, groups = groups, measures = request.measures, where = request.where, sorts = order or sort,
-            after = request.after, count = counted and 10000 or nil, peer_visibility = visible }, access_rows.resolver(board, resolver), admitted,
+            after = request.after, count = counted and 10000 or nil, peer_visibility = visible }, rules.resolver(board, resolver), admitted,
         conditions,
         request.limit or 50)
 end
@@ -301,11 +299,7 @@ function M.matching(tx: storage_types.Executor, board: domain.Board, dialect: st
         return nil, errors.new({ kind = errors.UNAVAILABLE, retryable = true, message = "source selection awaits its indexes",
             details = { code = "projection_pending" } })
     end
-    local marks: { string } = {}
-    local args: storage_types.SqlParams = {}
-    for i, id in ipairs(ids) do marks[i] = "?"; args[i] = id end
-    local plan, err = compile(tx, dialect, board, request, false, { read = true },
-        { { sql = #ids == 0 and "1 = 0" or "i.item_id IN (" .. table.concat(marks, ",") .. ")", args = args } })
+    local plan, err = compile(tx, dialect, board, request, false, { read = true }, { query_sql.candidates(ids) })
     if err or not plan then return nil, err end
     local page, read_err = select.rows(tx, plan)
     if read_err or not page then return nil, read_err end

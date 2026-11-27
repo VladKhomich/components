@@ -10,7 +10,7 @@ local command_types = require("command_types")
 
 local database = require("database")
 local codec = require("codec")
-local access_rows = require("access_rows")
+local query_sql = require("query_sql")
 local principals = require("principals")
 local reads = require("reads")
 local job_rows = require("job_rows")
@@ -37,7 +37,7 @@ function M.counts(out: { domain.BoardSummary }): error?
     for _, board in ipairs(boards) do
         local perr = principals.resolve(board, context)
         if perr then return perr end
-        local condition, cerr = access_rows.condition(board, dialect)
+        local condition, cerr = query_sql.visibility(board, dialect)("i")
         if cerr or not condition then return cerr end
         filters[#filters + 1] = { board_id = board.board_id, condition = condition }
         digests[board.board_id] = board.digest

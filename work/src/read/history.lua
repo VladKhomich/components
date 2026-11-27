@@ -3,7 +3,7 @@ local item_repo = require("item_repo")
 local interval_repo = require("interval_repo")
 local storage_types = require("storage_types")
 local access = require("access")
-local access_rows = require("access_rows")
+local visibility_repo = require("visibility_repo")
 local budget = require("budget")
 local consts = require("consts")
 local domain = require("domain")
@@ -11,7 +11,7 @@ local fields = require("fields")
 local interval_views = require("interval_views")
 local item_view = require("item_view")
 local peers = require("peers")
-local read_rows = require("read_rows")
+local history_repo = require("history_repo")
 local rules = require("rules")
 local codec = require("codec")
 local types = require("types")
@@ -49,7 +49,7 @@ local function list_history(request: domain.HistoryRequest, context: types.ReadC
             subject = "i:" .. item.item_id
         end
         catalog = peers.catalog(board)
-        local rows, err = read_rows.history(tx, board.board_id, subject, before_seq, before_n, limit + 1)
+        local rows, err = history_repo.page(tx, board.board_id, subject, before_seq, before_n, limit + 1)
         if err then return nil, errors.wrap(err, "history read failed") end
         local entries: { domain.HistoryEntry } = {}
         for i = 1, math.min(#(rows or {}), limit) do
@@ -84,7 +84,7 @@ local function list_history(request: domain.HistoryRequest, context: types.ReadC
                 if herr then return nil, herr end
                 visible = held ~= nil
                 if held then
-                    local allowed, aerr = access_rows.permits(tx, board, held.item_id)
+                    local allowed, aerr = visibility_repo.permits(tx, board, held.item_id)
                     if aerr then return nil, aerr end
                     visible = allowed
                 end

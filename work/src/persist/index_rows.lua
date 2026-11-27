@@ -14,7 +14,7 @@ local storage = require("storage")
 local consts = require("consts")
 local fold_batch = require("fold_batch")
 
-local access_rows = require("access_rows")
+local visibility_repo = require("visibility_repo")
 local M = {}
 
 -- Generated rows follow every item row changed by a fold, including subtree writes.
@@ -28,7 +28,7 @@ local function write_batch(tx: sql.Transaction, board: types.Board, ids: { strin
     for _, item in ipairs(items) do
         if item.life == "purged" then gone[#gone + 1] = item.item_id
         else
-            local aerr = access_rows.record(tx, board, item)
+            local _, aerr = visibility_repo.record(tx, board, item)
             if aerr then return aerr end
             local row, rerr = tables.row(board, item, l)
             if rerr or not row then return rerr end

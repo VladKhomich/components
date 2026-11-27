@@ -7,7 +7,7 @@ local json = require("json")
 local access = require("access")
 local cursor_codec = require("cursor_codec")
 local reader = require("reader")
-local read_rows = require("read_rows")
+local link_repo = require("link_repo")
 local codec = require("codec")
 local peers = require("peers")
 local domain = require("domain")
@@ -50,7 +50,7 @@ local function list_links(request: domain.LinksRequest, context: types.ReadConte
             if perr or type(position) ~= "table" then return nil, access.invalid("after is a link page cursor") end
             after = position :: storage_types.LinkPosition
         end
-        local rows, rerr = read_rows.links(tx, board.board_id, item and item.item_id, request.target, direction, after, limit + 1)
+        local rows, rerr = link_repo.page(tx, board.board_id, item and item.item_id, request.target, direction, after, limit + 1)
         if rerr or not rows then return nil, rerr end
         local links: { domain.RelationView } = {}
         local next_cursor: string? = nil

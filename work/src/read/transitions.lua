@@ -12,6 +12,7 @@ local flow = require("flow")
 local prepare = require("prepare")
 local when = require("when")
 local clock = require("clock")
+local security = require("security")
 local domain = require("domain")
 local types = require("types")
 local M = {}
@@ -78,7 +79,8 @@ function M.list(tx: storage_types.Executor, board: domain.Board, items: { domain
             end
         end
     end
-    local actor = conditions.actor()
+    local caller = security.actor()
+    local actor = caller and caller:id()
     local now = #full > 0 and clock.now() or nil
     for _, group in ipairs(groups) do
         local matches: { [string]: boolean }? = nil

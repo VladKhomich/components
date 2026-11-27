@@ -224,6 +224,7 @@ entries:
   kind: library.lua
   source: file://access_rules.lua
   imports:
+    predicates: kickside.work.domain:predicates
     document: kickside.work.domain:document
     types: kickside.work:types
     fields: kickside.work.domain:fields

@@ -5,7 +5,7 @@ local item_index = require("item_index")
 local plan_rules = require("plan_rules")
 local limits = require("limits")
 local consts = require("consts")
-local rollup_rows = require("rollup_rows")
+local graph_repo = require("graph_repo")
 local types = require("types")
 local domain = require("domain")
 local flow = require("flow")
@@ -169,7 +169,7 @@ local function admit_rollups(work: types.PrepareContext, plan: domain.OpPlan): d
         end
         local settings, err = limits.read()
         if err then return plan_rules.failed(err) end
-        err = rollup_rows.admit(work.db, work.dialect, work.board, affected, consts.LIMITS.fold_rows, work.links, assert(settings).storage_batch)
+        err = graph_repo.admit(work.db, work.dialect, work.board, affected, consts.LIMITS.fold_rows, work.links, assert(settings).storage_batch)
         if err then return plan_rules.failed(err) end
     end
     return plan

@@ -1,4 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local link_repo = require("link_repo")
+local comment_repo = require("comment_repo")
 local item_repo = require("item_repo")
 local schema_repo = require("schema_repo")
 local identifiers = require("identifiers")
@@ -9,7 +11,6 @@ local consts = require("consts")
 local rules = require("rules")
 local rank = require("rank")
 local codec = require("codec")
-local tree_rows = require("tree_rows")
 local types = require("types")
 local fold_batch = require("fold_batch")
 local document = require("document")
@@ -278,13 +279,11 @@ local function apply_link(tx: storage.Executor, board: types.Board, event: stora
     local relation = board.model.relations[type_id]
     local symmetric = relation ~= nil and relation.symmetric
     local from, to_board, to_id = identifiers.link_endpoints(board.board_id, item.item_id, target, symmetric)
+    local _
     if linked then
-        err = fold_batch.exec(tx, [[INSERT INTO kickside_work_link (board_id, from_id, type, to_board_id, to_id, at, seq)
-            VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT (board_id, from_id, type, to_board_id, to_id) DO NOTHING]],
-            { board.board_id, from, type_id, to_board, to_id, body.at or "", event.seq })
+        _, err = link_repo.insert(tx, board.board_id, from, type_id, to_board, to_id, body.at or "", event.seq)
     else
-        err = fold_batch.exec(tx, "DELETE FROM kickside_work_link WHERE board_id = $1 AND from_id = $2 AND type = $3 AND to_board_id = $4 AND to_id = $5",
-            { board.board_id, from, type_id, to_board, to_id })
+        _, err = link_repo.delete(tx, board.board_id, from, type_id, to_board, to_id)
     end
     if err then return errors.wrap(err, "link write failed") end
     fold_batch.touch(batch, item, event.seq)
@@ -358,17 +357,13 @@ local function apply_comment(tx: storage.Executor, board: types.Board, event: st
     local body = event.body
     local id = body.comment
     if not id or not body.item then return codec.corrupt("comment event is incomplete") end
-    local err: error?
+    local _, err
     if event.type == EV.COMMENT_ADDED then
-        err = fold_batch.exec(tx, [[INSERT INTO kickside_work_comment (board_id, comment_id, item_id, body, mentions, author, version, deleted, created_at, edited_at)
-            VALUES ($1, $2, $3, $4, $5, $6, 1, 0, $7, NULL) ON CONFLICT (board_id, comment_id) DO NOTHING]],
-            { board.board_id, id, body.item, body.body or "", json.encode(body.mentions or {}), body.actor or "", body.at or "" })
+        _, err = comment_repo.add(tx, board.board_id, id, body.item, body.body or "", json.encode(body.mentions or {}), body.actor or "", body.at or "")
     elseif event.type == EV.COMMENT_EDITED then
-        err = fold_batch.exec(tx, "UPDATE kickside_work_comment SET body = $1, mentions = $2, version = version + 1, edited_at = $3 WHERE board_id = $4 AND comment_id = $5",
-            { body.body or "", json.encode(body.mentions or {}), body.at or "", board.board_id, id })
+        _, err = comment_repo.edit(tx, board.board_id, id, body.body or "", json.encode(body.mentions or {}), body.at or "")
     else
-        err = fold_batch.exec(tx, "UPDATE kickside_work_comment SET deleted = 1, body = '', mentions = '[]', version = version + 1, edited_at = $1 WHERE board_id = $2 AND comment_id = $3",
-            { body.at or "", board.board_id, id })
+        _, err = comment_repo.remove(tx, board.board_id, id, body.at or "")
     end
     if err then return errors.wrap(err, "comment write failed") end
     local item, ierr = fold_batch.load(tx, board.board_id, batch, body.item)

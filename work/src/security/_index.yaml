@@ -870,20 +870,19 @@ entries:
     - kickside.work.persist:memberships
     - kickside.work.persist:operation_expiry
     - kickside.work.persist:operation_rows
-    - kickside.work.persist:predicate_rows
+    - kickside.work.persist:conditions
     - kickside.work.persist:process_data
     - kickside.work.persist:projection
     - kickside.work.binding:projection_committed
     - kickside.work.command:publish_meta
     - kickside.work.persist:query_pages
     - kickside.work.command:prefix_registry
-    - kickside.work.persist:rollup_rows
+    - kickside.work.persist:graph_repo
     - kickside.work.persist:codec
     - kickside.work.persist:db
     - kickside.work.read:threads
-    - kickside.work.persist:tree_rows
+    - kickside.work.persist:link_repo
     - kickside.work.persist:types
-    - kickside.work.persist:working_rows
     - kickside.work.events:approval_recorded_port
     - kickside.work.events:board_updated_port
     - kickside.work.events:bulk_progress_port

@@ -8,8 +8,8 @@ local references = require("references")
 local component = require("component")
 local consts = require("consts")
 local domain = require("domain")
-local codec = require("codec")
-local tree_rows = require("tree_rows")
+local item_repo = require("item_repo")
+local link_repo = require("link_repo")
 local types = require("types")
 
 local M = require("prepare_context")
@@ -39,14 +39,14 @@ local function plan_parent(ctx: types.PrepareContext, op: domain.Op): domain.OpP
     local violation = plan_rules.parent_violation(item_type, target)
     if violation then violation.group = group; return violation end
     if (target and target.item_id or nil) == item.parent_id then return M.done(ctx, item, group, {}) end
-    local stats, serr = tree_rows.subtree(ctx.db, ctx.board.board_id, ctx.moves, item.path, plan_rules.depth_of(item.path))
+    local stats, serr = item_repo.subtree_stats(ctx.db, ctx.board.board_id, ctx.moves, item.path, plan_rules.depth_of(item.path))
     if serr or not stats then return plan_rules.failed(serr or errors.new({ details = { code = "row_corrupt" }, kind = errors.INTERNAL, message = "subtree statistics are missing" })) end
     if stats.size > consts.LIMITS.subtree_rows then
         return plan_rules.result("invalid", group, "subtree_too_large", "a subtree move holds at most " .. consts.LIMITS.subtree_rows .. " rows", "parent")
     end
     local settings, settings_err = limits.read()
     if settings_err then return plan_rules.failed(settings_err) end
-    local descendants, derr = tree_rows.descendants(ctx.db, ctx.board.board_id, ctx.moves, item.path, consts.LIMITS.subtree_rows + 1, assert(settings).storage_batch)
+    local descendants, derr = item_repo.descendants(ctx.db, ctx.board.board_id, ctx.moves, item.path, consts.LIMITS.subtree_rows + 1, assert(settings).storage_batch)
     if derr then return plan_rules.failed(derr) end
     for _, child in ipairs(descendants or {}) do
         local reserved = plan_rules.reservation(child)
@@ -112,9 +112,9 @@ local function plan_link(ctx: types.PrepareContext, op: domain.Op, linking: bool
     local key = link_key(ctx.board.board_id, from, relation.id, { board = to_board, item = to_id })
     local existing = ctx.links[key]
     if existing == nil then
-        local rows, err = tree_rows.link(ctx.db, ctx.board.board_id, from, relation.id, to_board, to_id)
+        local present, err = link_repo.exists(ctx.db, ctx.board.board_id, from, relation.id, to_board, to_id)
         if err then return plan_rules.failed(err) end
-        existing = rows ~= nil and rows[1] ~= nil
+        existing = present
     end
     if linking then
         local peer, err = references.resolve(ctx, target)
@@ -137,12 +137,8 @@ local function plan_link(ctx: types.PrepareContext, op: domain.Op, linking: bool
     if linking and relation.cardinality == "one" then
         for _, holder in ipairs(holders) do
             local count: integer?, err: error?
-            if relation.symmetric then count, err = tree_rows.incident(ctx.db, ctx.board.board_id, relation.id, holder)
-            else
-                local rows, rerr = tree_rows.outgoing_count(ctx.db, ctx.board.board_id, holder, relation.id)
-                err = rerr
-                count = rows and rows[1] and codec.int(rows[1].n)
-            end
+            if relation.symmetric then count, err = link_repo.incident(ctx.db, ctx.board.board_id, relation.id, holder)
+            else count, err = link_repo.outgoing_count(ctx.db, ctx.board.board_id, holder, relation.id) end
             if err then return plan_rules.failed(err) end
             if (count or 0) + (ctx.child_delta["relation:" .. relation.id .. ":" .. holder] or 0) > 0 then
                 return plan_rules.result("invalid", group, "relation_cardinality", "relation " .. relation.id .. " holds one target", "type")
@@ -194,7 +190,7 @@ local function plan_life(ctx: types.PrepareContext, op: domain.Op, deleting: boo
     end
     local settings, settings_err = limits.read()
     if settings_err then return plan_rules.failed(settings_err) end
-    local descendants, derr = tree_rows.descendants(ctx.db, ctx.board.board_id, ctx.moves, item.path, consts.LIMITS.subtree_rows + 1, assert(settings).storage_batch)
+    local descendants, derr = item_repo.descendants(ctx.db, ctx.board.board_id, ctx.moves, item.path, consts.LIMITS.subtree_rows + 1, assert(settings).storage_batch)
     if derr then return plan_rules.failed(derr) end
     if #(descendants or {}) > consts.LIMITS.subtree_rows then return plan_rules.invalid("subtree_too_large", "a lifecycle command holds at most " .. consts.LIMITS.subtree_rows .. " rows") end
     ctx.head_guard = ctx.board.applied_seq

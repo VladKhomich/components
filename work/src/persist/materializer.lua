@@ -7,7 +7,7 @@ local json = require("json")
 local clock = require("clock")
 local sql = require("sql")
 local consts = require("consts")
-local bulk = require("bulk")
+local history_repo = require("history_repo")
 local storage = require("storage")
 local codec = require("codec")
 local types = require("types")
@@ -33,9 +33,6 @@ local ITEM_EVENTS: { [string]: boolean } = {
 local MOVE_EVENTS: { [string]: boolean } = { [consts.EVENTS.MOVE_PREPARED] = true,
     [consts.EVENTS.ITEM_MOVED_IN] = true, [consts.EVENTS.ITEM_MOVED_OUT] = true }
 local COMMENT_EVENTS: { [string]: boolean } = { [EV.COMMENT_ADDED] = true, [EV.COMMENT_EDITED] = true, [EV.COMMENT_DELETED] = true }
-
-local HISTORY_COLUMNS: { storage.Column } = { { name = "board_id" }, { name = "seq" }, { name = "n" }, { name = "subject" }, { name = "kind" },
-    { name = "field_id" }, { name = "before" }, { name = "after" }, { name = "actor" }, { name = "source" }, { name = "origin" }, { name = "at" } }
 
 local function decode(raw: storage.RawEvent): (storage.FoldEvent?, error?)
     local seq = math.tointeger(tonumber(raw.seq))
@@ -169,7 +166,7 @@ function M.fold(tx: sql.Transaction, dialect: string, per: integer, board_id: st
     err = fold_batch.flush(tx, batch)
     if not err then err = fold_process.flush_checkpoints(tx, batch) end
     if not err and fold_rollup.filtered(board) then err = index_rows.changed(tx, board, applied, result.last_seq, per) end
-    if not err then _, err = bulk.insert(tx, "kickside_work_change", HISTORY_COLUMNS, batch.history, per) end
+    if not err then _, err = history_repo.insert(tx, batch.history, per) end
     if not err then err = fold_rollup.finish(tx, board, batch, dialect) end
     if not err then err = fold_batch.flush(tx, batch) end
     if not err then err = index_rows.changed(tx, board, applied, result.last_seq, per) end

@@ -45,6 +45,7 @@ entries:
     comment: READ access and one committed snapshot stamped with its position.
   source: file://access.lua
   imports:
+    failure: kickside.work.domain:failure
     storage: kickside.work.persist:types
     board_repo: kickside.work.persist:board_repo
     memberships: kickside.work.persist:memberships
@@ -62,7 +63,7 @@ entries:
   source: file://consumer_extensions.lua
   modules: [registry, security]
   imports:
-    access_rows: kickside.work.persist:access_rows
+    rules: kickside.work.domain:access_rules
     predicates: kickside.work.domain:predicates
     plugins: kickside.work.domain:plugins
     scopes: kickside.work.read:scopes
@@ -106,16 +107,15 @@ entries:
     interval_views: kickside.work.read:interval_views
     transitions: kickside.work.read:transitions
     item_view: kickside.work.read:item_view
-    access_rows: kickside.work.persist:access_rows
+    visibility_repo: kickside.work.persist:visibility_repo
     access: kickside.work.read:access
     consts: kickside.work.domain:consts
     fields: kickside.work.domain:fields
-    conditions: kickside.work.persist:predicate_rows
     database: kickside.work.persist:db
     codec: kickside.work.persist:codec
     domain: kickside.work:types
     types: kickside.work.read:types
-    read_rows: kickside.work.persist:read_rows
+    link_repo: kickside.work.persist:link_repo
     defaults: kickside.work.settings:defaults
     policy: kickside.work.domain:policy
     plugin_rows: kickside.work.persist:plugin_rows
@@ -135,7 +135,7 @@ entries:
     interval_repo: kickside.work.persist:interval_repo
     storage_types: kickside.work.persist:types
     access: kickside.work.read:access
-    access_rows: kickside.work.persist:access_rows
+    visibility_repo: kickside.work.persist:visibility_repo
     budget: kickside.work.read:budget
     consts: kickside.work.domain:consts
     domain: kickside.work:types
@@ -143,7 +143,7 @@ entries:
     interval_views: kickside.work.read:interval_views
     item_view: kickside.work.read:item_view
     peers: kickside.work.read:peers
-    read_rows: kickside.work.persist:read_rows
+    history_repo: kickside.work.persist:history_repo
     rules: kickside.work.domain:access_rules
     codec: kickside.work.persist:codec
     types: kickside.work.read:types
@@ -175,9 +175,8 @@ entries:
     codec: kickside.work.persist:codec
     domain: kickside.work:types
     types: kickside.work.read:types
-    read_rows: kickside.work.persist:read_rows
     item_view: kickside.work.read:item_view
-    access_rows: kickside.work.persist:access_rows
+    visibility_repo: kickside.work.persist:visibility_repo
     thread_reader: kickside.core.threads.persist:reader
     budget: kickside.work.read:budget
 - name: feed
@@ -205,6 +204,7 @@ entries:
   source: file://groups.lua
   modules: [json, security]
   imports:
+    query_sql: kickside.work.persist:query_sql
     storage_types: kickside.work.persist:types
     access: kickside.work.read:access
     budget: kickside.work.read:budget
@@ -218,6 +218,7 @@ entries:
   kind: library.lua
   source: file://reference_page.lua
   imports:
+    query_sql: kickside.work.persist:query_sql
     access: kickside.work.read:access
     cursor_codec: kickside.work.read:cursor_codec
     domain: kickside.work:types
@@ -249,14 +250,12 @@ entries:
     predicates: kickside.work.domain:predicates
     search: kickside.work.domain:search
     select: kickside.work.read:select
-    access_rows: kickside.work.persist:access_rows
     rules: kickside.work.domain:access_rules
-    resolve: kickside.work.persist:predicate_rows
+    resolve: kickside.work.persist:conditions
     item_view: kickside.work.read:item_view
     domain: kickside.work:types
     types: kickside.work.read:types
     job_rows: kickside.work.persist:job_rows
-    read_rows: kickside.work.persist:read_rows
     plugins: kickside.work.domain:plugins
     scopes: kickside.work.read:scopes
     component: kickside.component:component
@@ -270,7 +269,7 @@ entries:
     access: kickside.work.read:access
     cursor_codec: kickside.work.read:cursor_codec
     reader: kickside.work.read:reader
-    read_rows: kickside.work.persist:read_rows
+    link_repo: kickside.work.persist:link_repo
     codec: kickside.work.persist:codec
     domain: kickside.work:types
     types: kickside.work.read:types
@@ -287,7 +286,7 @@ entries:
     failure: kickside.work.domain:failure
     component: kickside.component:component
     access: kickside.work.read:access
-    access_rows: kickside.work.persist:access_rows
+    visibility_repo: kickside.work.persist:visibility_repo
 - name: principals
   kind: library.lua
   source: file://principals.lua
@@ -308,9 +307,9 @@ entries:
   source: file://cross_board.lua
   modules: [hash, security]
   imports:
+    storage: kickside.work.persist:types
     board_repo: kickside.work.persist:board_repo
     access: kickside.work.read:access
-    access_rows: kickside.work.persist:access_rows
     principals: kickside.work.read:principals
     database: kickside.work.persist:db
     budget: kickside.work.read:budget
@@ -355,11 +354,12 @@ entries:
     access: kickside.work.read:access
     fields: kickside.work.domain:fields
     rules: kickside.work.domain:access_rules
-    access_rows: kickside.work.persist:access_rows
+    visibility_repo: kickside.work.persist:visibility_repo
     domain: kickside.work:types
 - name: transitions
   kind: library.lua
   source: file://transitions.lua
+  modules: [security]
   imports:
     schema_repo: kickside.work.persist:schema_repo
     item_index: kickside.work.persist:item_index
@@ -371,7 +371,7 @@ entries:
     clock: kickside.work.domain:clock
     seams: kickside.work.domain:seams
     process: kickside.work.domain:process
-    conditions: kickside.work.persist:predicate_rows
+    conditions: kickside.work.persist:conditions
     predicates: kickside.work.domain:predicates
     domain: kickside.work:types
     types: kickside.work.read:types
@@ -451,7 +451,7 @@ entries:
     access: kickside.work.read:access
     budget: kickside.work.read:budget
     item_view: kickside.work.read:item_view
-    read_rows: kickside.work.persist:read_rows
+    process_repo: kickside.work.persist:process_repo
     codec: kickside.work.persist:codec
     domain: kickside.work:types
     types: kickside.work.read:types

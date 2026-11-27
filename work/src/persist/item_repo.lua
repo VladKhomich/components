@@ -107,4 +107,56 @@ function M.adoption_cohorts(db: storage.Executor, board_id: string, item_type: s
         GROUP BY process_generation, life, state ORDER BY process_generation, life, state]], { board_id, item_type })
 end
 
+function M.changes(tx: storage.Executor, board_id: string, applied: integer, seq: integer, item_id: string, limit: integer): ({ types.Row }?, error?)
+    return tx:query([[SELECT updated_seq, item_id FROM kickside_work_item WHERE board_id = $1 AND updated_seq <= $2
+        AND (updated_seq, item_id) > ($3, $4) ORDER BY updated_seq, item_id LIMIT $5]],
+        { board_id, applied, seq, item_id, limit })
+end
+
+local function working_paths(board_id: string, moves: { storage.PathMove }): (string, string, storage.SqlParams)
+    local params: storage.SqlParams = { board_id }
+    local clauses = { "p0 AS (SELECT item_id, path FROM kickside_work_item WHERE board_id = $1)" }
+    local current = "p0"
+    for i, move in ipairs(moves) do
+        local at = #params
+        params[at + 1], params[at + 2], params[at + 3] = move.previous .. "%", move.path, #move.previous + 1
+        local name = "p" .. i
+        clauses[#clauses + 1] = name .. " AS (SELECT item_id, CASE WHEN path LIKE $" .. (at + 1) .. " THEN $" .. (at + 2)
+            .. " || substr(path, $" .. (at + 3) .. ") ELSE path END AS path FROM " .. current .. ")"
+        current = name
+    end
+    return table.concat(clauses, ", "), current, params
+end
+
+function M.subtree_stats(db: storage.Executor, board_id: string, moves: { storage.PathMove }, path: string, depth: integer): (storage.SubtreeStats?, error?)
+    local paths, current, params = working_paths(board_id, moves)
+    params[#params + 1] = path .. "%"
+    local rows, err = db:query("WITH " .. paths .. " SELECT COUNT(*) AS n, "
+        .. "MAX(length(path) - length(replace(path, '/', '')) - 1) AS depth FROM " .. current .. " WHERE path LIKE $" .. #params, params)
+    if err then return nil, err end
+    local row = rows and rows[1]
+    if not row then return nil, errors.new({ kind = errors.INTERNAL, message = "subtree count has no row", details = { code = "row_corrupt" } }) end
+    local decoded_2, decode_err = codec.need_int(row, "n")
+    if decode_err then return nil, decode_err end
+    local decoded_2 = decoded_2 :: integer
+    return { size = decoded_2, depth = codec.int(row.depth) or depth }, nil
+end
+
+function M.descendants(db: storage.Executor, board_id: string, moves: { storage.PathMove }, path: string, limit: integer, per: integer): ({ types.Item }?, error?)
+    local paths, current, params = working_paths(board_id, moves)
+    params[#params + 1] = path .. "%"
+    params[#params + 1] = limit
+    local rows, err = db:query("WITH " .. paths .. " SELECT item_id FROM " .. current .. " WHERE path LIKE $" .. (#params - 1)
+        .. " ORDER BY path, item_id LIMIT $" .. #params, params)
+    if err then return nil, err end
+    local ids: { string } = {}
+    for _, row in ipairs(rows or {}) do
+        local decoded_1, decode_err = codec.need(row, "item_id")
+        if decode_err then return nil, decode_err end
+        local decoded_1 = decoded_1 :: string
+        ids[#ids + 1] = decoded_1
+    end
+    return M.many(db, board_id, ids, per)
+end
+
 return M

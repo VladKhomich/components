@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local link_repo = require("link_repo")
 local board_repo = require("board_repo")
 local codec = require("codec")
 local identifiers = require("identifiers")
@@ -10,7 +11,7 @@ local jobs = require("jobs")
 local batch_rows = require("batch_rows")
 local items = require("items")
 local intervals = require("intervals")
-local rollup_rows = require("rollup_rows")
+local graph_repo = require("graph_repo")
 local rollups = require("rollups")
 local types = require("types")
 local M = {}
@@ -33,7 +34,7 @@ function M.apply(tx: sql.Transaction, dialect: string, board: types.Board, event
     end
     if item.move_id ~= body.operation_id or not body.moved_to then return codec.corrupt("moved_out names another reservation") end
     if rollups.active(board) then
-        local affected, aerr = rollup_rows.expand(tx, dialect, board, { [item.item_id] = event.seq }, batch.per)
+        local affected, aerr = graph_repo.expand(tx, dialect, board, { [item.item_id] = event.seq }, batch.per)
         if aerr or not affected then return aerr end
         batch.observed = batch.observed or {}
         for id, seq in pairs(affected) do batch.observed[id] = math.max(batch.observed[id] or 0, seq) end
@@ -53,15 +54,11 @@ function M.apply(tx: sql.Transaction, dialect: string, board: types.Board, event
             VALUES ($1,$2,$3,$4,$5,$6)]], { board.board_id, identifiers.key_of(prefix, item.number), item.item_id, body.moved_to.board, body.moved_to.item, body.at })
         if aerr then return aerr end
     end
-    local _, lerr = tx:execute("DELETE FROM kickside_work_link WHERE board_id = $1 AND from_id = $2", { board.board_id, item.item_id })
+    local _, lerr = link_repo.delete_from(tx, board.board_id, item.item_id)
     if lerr then return lerr end
-    -- Incoming endpoint indexes follow the alias while the originating link fact stays on its thread.
-    local _, rerr = tx:execute([[INSERT INTO kickside_work_link (board_id,from_id,type,to_board_id,to_id,at,seq)
-        SELECT board_id,from_id,type,$1,$2,at,seq FROM kickside_work_link WHERE to_board_id = $3 AND to_id = $4
-        ON CONFLICT (board_id,from_id,type,to_board_id,to_id) DO NOTHING]],
-        { body.moved_to.board, body.moved_to.item, board.board_id, item.item_id })
+    local _, rerr = link_repo.retarget_incoming(tx, board.board_id, item.item_id, body.moved_to.board, body.moved_to.item)
     if rerr then return rerr end
-    local _, derr = tx:execute("DELETE FROM kickside_work_link WHERE to_board_id = $1 AND to_id = $2", { board.board_id, item.item_id })
+    local _, derr = link_repo.delete_to(tx, board.board_id, item.item_id)
     if derr then return derr end
     local cerr = intervals.close_item(tx, batch, item.item_id, body.at :: string)
     if cerr then return cerr end

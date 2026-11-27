@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local codec = require("codec")
 local item_index = require("item_index")
+local link_repo = require("link_repo")
 local schema = require("schema")
 local storage = require("storage")
 local types = require("types")
@@ -79,9 +80,9 @@ function M.usage(db: storage.Executor, board_id: string, targets: types.UsageTar
         if present then usage.types[id] = 1 end
     end
     for _, id in ipairs(targets.links) do
-        local rows, err = db:query([[SELECT 1 FROM kickside_work_link WHERE board_id = $1 AND type = $2 ORDER BY from_id LIMIT 1]], { board_id, id })
+        local present, err = link_repo.type_used(db, board_id, id)
         if err then return nil, err end
-        if rows and #rows > 0 then usage.links[id] = 1 end
+        if present then usage.links[id] = 1 end
     end
     local states, err = item_index.state_usage(db, board_id, targets.states)
     if err or not states then return nil, err end

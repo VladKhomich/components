@@ -572,6 +572,7 @@ entries:
   method: run
   modules: [sql, json]
   imports:
+    authorization: app:authorization_probe
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps

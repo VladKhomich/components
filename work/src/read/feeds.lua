@@ -11,12 +11,11 @@ local peers = require("peers")
 local access = require("access")
 local consts = require("consts")
 local codec = require("codec")
-local read_rows = require("read_rows")
 local thread_reader = require("thread_reader")
 local domain = require("domain")
 local types = require("types")
 
-local access_rows = require("access_rows")
+local visibility_repo = require("visibility_repo")
 local item_view = require("item_view")
 local values = require("values")
 local hash = require("hash")
@@ -72,7 +71,7 @@ local function page(tx: storage_types.Executor, board: domain.Board, dialect: st
     end
     local anchor, anchor_err = feed_cursor.anchor(board.board_id, cursor)
     if anchor_err or anchor == nil then return nil, anchor_err end
-    local rows, err = read_rows.changes(tx, board, cursor.seq, anchor, limit + 1)
+    local rows, err = item_repo.changes(tx, board.board_id, board.applied_seq, cursor.seq, anchor, limit + 1)
     if err then return nil, errors.wrap(err, "changes read failed") end
     local inspected = math.min(#(rows or {}), limit)
     allowance.remaining = allowance.remaining - inspected
@@ -103,9 +102,9 @@ local function page(tx: storage_types.Executor, board: domain.Board, dialect: st
         local visible, previous = true, false
         if not projection then
             local aerr, perr: error?
-            visible, aerr = access_rows.permits(tx, board, held.item_id)
+            visible, aerr = visibility_repo.permits(tx, board, held.item_id)
             if aerr then return nil, aerr end
-            previous, perr = access_rows.previous(tx, board, held, math.max(cursor.seq, cursor.floor or 0))
+            previous, perr = visibility_repo.previous(tx, board, held, math.max(cursor.seq, cursor.floor or 0))
             if perr then return nil, perr end
         end
         if visible or previous then

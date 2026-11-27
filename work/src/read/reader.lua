@@ -20,11 +20,10 @@ local consts = require("consts")
 local fields = require("fields")
 local database = require("database")
 local codec = require("codec")
-local read_rows = require("read_rows")
+local link_repo = require("link_repo")
 local domain = require("domain")
 local types = require("types")
 
-local conditions = require("conditions")
 local defaults = require("defaults")
 local policy = require("policy")
 local plugin_rows = require("plugin_rows")
@@ -35,7 +34,7 @@ local consumer_extensions = require("consumer_extensions")
 local peers = require("peers")
 
 local rules = require("rules")
-local access_rows = require("access_rows")
+local visibility_repo = require("visibility_repo")
 local M = {}
 
 local views = require("item_view")
@@ -123,7 +122,7 @@ local function get(request: domain.GetRequest, board_id: string, ref: domain.Ite
     local writable = false
     if has(request.include, "transitions") then
         local werr: error?
-        writable, werr = conditions.writable(board_id)
+        writable, werr = access.writable(board_id)
         if werr then return nil, werr end
     end
     local grants, gerr = access.effective(board_id)
@@ -150,7 +149,7 @@ local function get(request: domain.GetRequest, board_id: string, ref: domain.Ite
             out.field_edit = edits
         end
         if has(request.include, "links") then
-            local rows, lerr = read_rows.links(tx, board.board_id, item.item_id, nil, "both", nil, 200)
+            local rows, lerr = link_repo.page(tx, board.board_id, item.item_id, nil, "both", nil, 200)
             if lerr then return nil, lerr end
             local links: { domain.LinkView } = {}
             for _, row in ipairs(rows or {}) do
@@ -182,7 +181,7 @@ local function get(request: domain.GetRequest, board_id: string, ref: domain.Ite
             if cerr or not rows then return nil, cerr end
             local children: { domain.ItemView } = {}
             for _, row in ipairs(rows) do
-                local allowed, aerr = access_rows.permits(tx, board, row.item_id)
+                local allowed, aerr = visibility_repo.permits(tx, board, row.item_id)
                 if aerr then return nil, aerr end
                 if allowed then
                     local child, verr = render(tx, board, row)

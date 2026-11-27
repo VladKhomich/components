@@ -3,7 +3,7 @@ local storage_types = require("storage_types")
 local access = require("access")
 local budget = require("budget")
 local item_view = require("item_view")
-local read_rows = require("read_rows")
+local process_repo = require("process_repo")
 local codec = require("codec")
 local domain = require("domain")
 local types = require("types")
@@ -24,7 +24,7 @@ function M.page(tx: storage_types.Executor, board: domain.Board, item: domain.It
         visits = { item.visit }
         for _, data in pairs(item.work and item.work.region_data or {}) do visits[#visits + 1] = data.visit :: integer end
     end
-    local rows, err = read_rows.stage_runs(tx, board.board_id, item.item_id, limit + 1, visit, attempt, visits)
+    local rows, err = process_repo.stage_runs(tx, board.board_id, item.item_id, limit + 1, visit, attempt, visits)
     if err or not rows then return nil, err end
     local runs: { domain.StageRun } = {}
     for i = 1, math.min(#rows, limit) do

@@ -27,9 +27,8 @@ entries:
     steps: app:steps
     database: kickside.work.persist:db
     tables: kickside.work.domain:layout
-    read_rows: kickside.work.persist:read_rows
     process_repo: kickside.work.persist:process_repo
-    tree_rows: kickside.work.persist:tree_rows
+    item_index: kickside.work.persist:item_index
 - name: query_text_search_plugin
   kind: registry.entry
   meta:

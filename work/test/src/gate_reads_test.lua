@@ -4,6 +4,7 @@ local fixture = require("fixture")
 local steps = require("steps")
 local sql = require("sql")
 local json = require("json")
+local authorization = require("authorization")
 
 type Map = { [string]: unknown }
 
@@ -28,6 +29,22 @@ end
 
 local function define()
     test.describe("current gate reads", function()
+        test.it("distinguishes a transition access refusal from an unavailable authorization lookup", function()
+            local h, id = setup()
+            authorization.fail(h.id, authorization.ACCESS.WRITE, errors.PERMISSION_DENIED)
+            local denied, denied_err = h.call("get", { item = { id = id }, include = { "transitions" } })
+            authorization.clear(h.id)
+            authorization.fail(h.id, authorization.ACCESS.WRITE, errors.UNAVAILABLE)
+            local failed, access_err = h.call("get", { item = { id = id }, include = { "transitions" } })
+            authorization.clear(h.id)
+            test.is_nil(denied_err)
+            test.not_nil(denied.item)
+            test.eq(#denied.transitions, 0)
+            test.is_nil(failed)
+            test.eq(access_err:kind(), errors.UNAVAILABLE)
+            test.eq(access_err:details().code, "contract_unavailable")
+        end)
+
         test.it("shares live group eligibility and entrant prevention with approval commands", function()
             local h, id, reviewer, reviewer_id = setup()
             local own = assert(steps.get(h, id)).item.gate

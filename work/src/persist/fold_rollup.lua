@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local link_repo = require("link_repo")
 local item_repo = require("item_repo")
 local schema_repo = require("schema_repo")
 local storage_types = require("storage_types")
@@ -14,7 +15,7 @@ local fold_batch = require("fold_batch")
 local rollup = require("rollup")
 local document = require("document")
 local conditions = require("conditions")
-local rollup_rows = require("rollup_rows")
+local graph_repo = require("graph_repo")
 local json = require("json")
 local jobs = require("jobs")
 local fold_process = require("fold_process")
@@ -118,10 +119,7 @@ local function sources(tx: sql.Transaction, board: types.Board, item: types.Item
             ORDER BY item_id LIMIT $3]], { board.board_id, item.item_id, consts.LIMITS.rollup_children })
     else
         local relation = board.model.relations[r.of]
-        local reverse = relation and relation.symmetric and " OR (l.to_id = $2 AND l.from_id = i.item_id)" or ""
-        rows, err = tx:query([[SELECT DISTINCT i.item_id FROM kickside_work_item i JOIN kickside_work_link l ON i.board_id = $1 AND l.board_id = i.board_id
-            AND l.to_board_id = i.board_id AND ((l.from_id = $2 AND l.to_id = i.item_id)]] .. reverse .. [[)
-            WHERE l.type = $3 AND i.life = 'live' ORDER BY i.item_id LIMIT $4]], { board.board_id, item.item_id, r.of, consts.LIMITS.rollup_links })
+        rows, err = link_repo.relation_sources(tx, board.board_id, item.item_id, r.of, relation and relation.symmetric, consts.LIMITS.rollup_links)
     end
     if err then return nil, err end
     local ids: { string } = {}
@@ -138,7 +136,7 @@ function M.finish(tx: sql.Transaction, board: types.Board, batch: storage_types.
     local err = fold_batch.flush(tx, batch)
     if err then return err end
     if batch.observed and next(batch.observed) then
-        local expanded, eerr = rollup_rows.expand(tx, dialect, board, batch.observed, batch.per)
+        local expanded, eerr = graph_repo.expand(tx, dialect, board, batch.observed, batch.per)
         if eerr or not expanded then return eerr end
         local ids: { string } = {}
         for id in pairs(expanded) do ids[#ids + 1] = id end

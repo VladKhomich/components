@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local storage_types = require("storage_types")
 local security = require("security")
+local query_sql = require("query_sql")
 local json = require("json")
 local access = require("access")
 local budget = require("budget")
@@ -155,8 +156,7 @@ local function seek_groups(tx: storage_types.Executor, seek: storage_types.Group
             local deadline_err = budget.check(allowance)
             if deadline_err then return false, deadline_err end
             local take = math.min(GROUP_BATCH, allowance.remaining)
-            local statement, args = seek(nulls, key, id, take + 1)
-            local batch, err = tx:query(statement, args)
+            local batch, err = query_sql.group_batch(tx, seek, nulls, key, id, take + 1)
             if err or not batch then return false, err end
             allowance.remaining = allowance.remaining - math.min(#batch, take)
             for index, row in ipairs(batch) do

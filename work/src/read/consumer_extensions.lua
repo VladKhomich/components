@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local registry = require("registry")
 local security = require("security")
-local access_rows = require("access_rows")
+local rules = require("rules")
 local predicates = require("predicates")
 local plugins = require("plugins")
 local scopes = require("scopes")
@@ -110,7 +110,7 @@ function M.list(board: domain.Board, grants: domain.BoardAccess, selected: { dom
     local counts: { [string]: integer } = {}
     local panels: { [string]: boolean } = {}
     local filters: { [string]: boolean } = {}
-    local resolve = access_rows.resolver(board, predicates.targets(board.compiled, nil, {}))
+    local resolve = rules.resolver(board, predicates.targets(board.compiled, nil, {}))
     for _, item in ipairs(candidates) do
         local count = counts[item.slot] or 0
         if count < LIMIT_PER_SLOT then

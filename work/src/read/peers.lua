@@ -4,7 +4,7 @@ local item_repo = require("item_repo")
 local storage_types = require("storage_types")
 local component = require("component")
 local access = require("access")
-local access_rows = require("access_rows")
+local visibility_repo = require("visibility_repo")
 local failure = require("failure")
 local domain = require("domain")
 local types = require("types")
@@ -100,7 +100,7 @@ function M.visible(board_id: string, item_id: string?, required_type: string?): 
     if aerr or not admitted then return false, aerr end
     if not item_id then return true, nil end
     local result, rerr = access.with_snapshot(board_id, nil, function(tx: storage_types.Executor, board: domain.Board, _dialect: string): ({ visible: boolean, as_of: integer?, generation: integer? }?, error?)
-        local allowed, aerr = access_rows.permits(tx, board, item_id)
+        local allowed, aerr = visibility_repo.permits(tx, board, item_id)
         if aerr then return nil, aerr end
         local item, ierr
         if allowed then item, ierr = item_repo.get(tx, board_id, item_id) end

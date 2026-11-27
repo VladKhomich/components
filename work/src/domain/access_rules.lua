@@ -4,6 +4,7 @@ local document = require("document")
 local types = require("types")
 local values = require("values")
 local fields = require("fields")
+local predicates = require("predicates")
 local M = {}
 M.MAX_GROUPS = 100
 M.MAX_LEVELS = 32
@@ -171,6 +172,38 @@ function M.retained(board: types.Board, doc: types.Document): types.Document
         if field.access then holders(field.access.read); holders(field.access.write) end
     end
     return out
+end
+
+function M.visibility_tree(board: types.Board): unknown
+    local rule, caller = board.compiled.visibility, board.caller
+    if not rule or (caller and caller.admin and rule.bypass == "admin") then return nil end
+    local options: { unknown } = { { field = rule.field, op = "is_null", value = true } }
+    if not caller then return { ["and"] = { { field = rule.field, op = "is_null", value = true }, { field = rule.field, op = "is_null", value = false } } } end
+    local principals: { unknown } = { caller.principal }
+    for group in pairs(caller.groups) do principals[#principals + 1] = { kind = "group", id = group } end
+    for _, level in ipairs(rule.levels) do
+        local holders: { unknown } = {}
+        local fixed = false
+        for _, holder in ipairs(level.holders) do
+            if M.fixed(holder, caller) then fixed = true end
+            if holder.field then holders[#holders + 1] = { field = holder.field, op = "in", value = principals } end
+        end
+        local held = { field = rule.field, op = "eq", value = level.id }
+        if fixed then options[#options + 1] = held
+        elseif #holders > 0 then options[#options + 1] = { ["and"] = { held, #holders == 1 and holders[1] or { ["or"] = holders } } } end
+    end
+    return #options == 1 and options[1] or { ["or"] = options }
+end
+
+function M.resolver(board: types.Board, base: types.Resolver, doc: types.Document?, bound: boolean?): types.Resolver
+    return function(code: string, ctx: { [string]: string }?): (types.ColumnTarget?, error?)
+        local visibility = board.compiled.visibility
+        if (code == "parent" or code == "path_under") and visibility and not (visibility.bypass == "admin" and board.caller and board.caller.admin) then return nil, M.denied(code) end
+        local id = bound and predicates.field_id(code) or nil
+        local field = id and board.model.by_id[id] or (not (bound and predicates.builtin(code)) and board.model.fields[code] or nil)
+        if field and not M.field(board, field, "read", doc) then return nil, M.denied(field.code) end
+        return base(code, ctx)
+    end
 end
 
 return M

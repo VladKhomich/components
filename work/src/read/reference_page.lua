@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local access = require("access")
+local query_sql = require("query_sql")
 local cursor_codec = require("cursor_codec")
 local domain = require("domain")
 local predicates = require("predicates")
@@ -39,7 +40,7 @@ function M.conditions(board: domain.Board, request: domain.QueryRequest, order: 
         if type(key) ~= "string" then return nil, access.invalid("reference order requires a position") end
         request.after = { id = held.id, v = key }
     end
-    return { { sql = "i." .. target.column .. " IS NOT NULL", args = {} } }, nil
+    return { query_sql.present(target.column) }, nil
 end
 
 function M.filter(page: types.QueryPage, board_id: string, field: string, nulls: boolean, admission: string): error?

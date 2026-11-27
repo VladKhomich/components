@@ -5,7 +5,7 @@ local plan_rules = require("plan_rules")
 local component = require("component")
 local fields = require("fields")
 local values = require("values")
-local access_rows = require("access_rows")
+local visibility_repo = require("visibility_repo")
 local domain = require("domain")
 local types = require("types")
 local M = require("prepare_context")
@@ -59,7 +59,7 @@ function R.resolve(ctx: types.PrepareContext, target: domain.Target): (domain.It
     end
     board.dialect = ctx.dialect
     if peer then
-        local allowed, aerr = access_rows.permits(ctx.db, board, peer.item_id)
+        local allowed, aerr = visibility_repo.permits(ctx.db, board, peer.item_id)
         if aerr then return nil, plan_rules.failed(aerr) end
         if not allowed then peer = nil end
     end

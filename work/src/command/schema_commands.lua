@@ -16,7 +16,7 @@ local database = require("database")
 local read_threads = require("read_threads")
 local threads = require("threads")
 local registry = require("registry")
-local rollup_rows = require("rollup_rows")
+local graph_repo = require("graph_repo")
 local schema = require("schema")
 local declaration = require("declaration")
 local changes = require("changes")
@@ -180,7 +180,7 @@ local function plan_schema(db: storage.Database, snapshot: types.SchemaSnapshot,
     local binding = creating and "kickside.work.service:stage_binding_preflight" or "kickside.work.service:stage_binding"
     local _, binding_err = funcs.call(binding, { board_id = board_id, compiled = compiled })
     if binding_err then return nil, binding_err :: error end
-    local limit_err = rollup_rows.check(db, board_id, compiled)
+    local limit_err = graph_repo.check(db, board_id, compiled)
     if limit_err then return nil, limit_err end
     declaration.stamp(effective, compiled)
     local digest = schema.digest(compiled)

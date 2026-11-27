@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local codec = require("codec")
+local query_sql = require("query_sql")
 local storage = require("storage")
 local tables = require("tables")
 local types = require("types")
@@ -96,6 +97,78 @@ function M.board_counts(db: storage.Executor, filters: { { board_id: string, con
     local n = 0
     local statement = table.concat(statements, " UNION ALL "):gsub("%?", function(): string n = n + 1; return "$" .. n end)
     return db:query(statement, args)
+end
+
+-- The generated ancestor key follows the materialized path even if a parent is no longer live.
+function M.live_subtree(db: storage.Executor, root: types.Item, limit: integer, dialect: string): ({ storage.SubtreeMember }?, error?)
+    local ancestors = tables.names(root.board_id).set
+    local prefix = "SELECT i.item_id, i.parent_id, length(i.path) AS path_length FROM " .. ancestors .. " s CROSS JOIN "
+    local item = "i.board_id = $1 AND i.item_id = s.item_id AND i.life = 'live'"
+    local ancestor = "s.col = 'path_under' AND s.value_key = $2"
+    local statement = prefix .. "kickside_work_item i WHERE " .. item .. " AND " .. ancestor
+    if dialect == "postgres" then
+        -- Seek the composite primary key before checking exact identity and life.
+        -- With stale board statistics an equality lookup can scan the board for each descendant.
+        statement = prefix .. [[LATERAL (
+            SELECT board_id, item_id, parent_id, path, life FROM kickside_work_item
+            WHERE (board_id, item_id) >= ($1, s.item_id)
+            ORDER BY board_id, item_id LIMIT 1
+        ) i WHERE ]] .. item .. " AND " .. ancestor
+    end
+    local descendants, err = db:query(statement .. " ORDER BY s.item_id LIMIT $3", { root.board_id, root.item_id, limit - 1 })
+    if err or not descendants then return nil, err end
+
+    -- The index supplies ID order. Append complete layers to keep parents before their children.
+    local layers: { [integer]: { storage.SubtreeMember } } = {}
+    local last = #root.path
+    for _, row in ipairs(descendants) do
+        local length = row.path_length :: integer
+        local layer = layers[length] or {}
+        layer[#layer + 1] = { item_id = row.item_id :: string, parent_id = row.parent_id :: string? }
+        layers[length] = layer
+        last = math.max(last, length)
+    end
+    local rows: { storage.SubtreeMember } = { { item_id = root.item_id, parent_id = root.parent_id } }
+    for length = #root.path + 1, last do
+        for _, row in ipairs(layers[length] or {}) do rows[#rows + 1] = row end
+    end
+    return rows, nil
+end
+
+function M.match(ex: storage.Executor, source: string, fragment: types.Condition, ids: { string },
+    overlay: types.Condition?): ({ types.Row }?, error?)
+    local candidates = query_sql.candidates(ids)
+    local args: { unknown } = {}
+    if overlay then
+        for _, value in ipairs(overlay.args) do args[#args + 1] = value end
+    end
+    for _, value in ipairs(fragment.args) do args[#args + 1] = value end
+    for _, value in ipairs(candidates.args) do args[#args + 1] = value end
+    local statement = (overlay and overlay.sql .. " " or "") .. "SELECT i.item_id FROM " .. source
+        .. " i WHERE (" .. fragment.sql .. ") AND " .. candidates.sql
+    local n = 0
+    statement = statement:gsub("%?", function(): string n = n + 1; return "$" .. n end)
+    return ex:query(statement, args)
+end
+
+function M.filter(tx: storage.Executor, board: types.Board, rows: { types.Item }, fragment: types.Condition, per: integer): ({ types.Item }?, error?)
+    local source = tables.names(board.board_id).item
+    local out: { types.Item } = {}
+    local matched: { [string]: boolean } = {}
+    for first = 1, #rows, per do
+        local ids: { string } = {}
+        for i = first, math.min(first + per - 1, #rows) do ids[#ids + 1] = rows[i].item_id end
+        local found, ferr = M.match(tx, source, fragment, ids)
+        if ferr then return nil, ferr end
+        for _, row in ipairs(found or {}) do
+            local decoded_1, decode_err = codec.need(row, "item_id")
+            if decode_err then return nil, decode_err end
+            local decoded_1 = decoded_1 :: string
+            matched[decoded_1] = true
+        end
+    end
+    for _, row in ipairs(rows) do if matched[row.item_id] then out[#out + 1] = row end end
+    return out, nil
 end
 
 return M

@@ -4,6 +4,7 @@ local board_repo = require("board_repo")
 local component = require("component")
 local component_types = require("component_types")
 local envelope = require("envelope")
+local failure = require("failure")
 local consts = require("consts")
 local storage = require("storage")
 local database = require("database")
@@ -38,6 +39,11 @@ function M.effective(board_id: string, required_access: integer?): (domain.Board
         return nil, errors.new({ details = { code = "board_not_found" }, kind = errors.NOT_FOUND, message = "component is not a Work board" })
     end
     return M.describe(row.access_level)
+end
+
+function M.writable(board_id: string): (boolean, error?)
+    local _, err = component.validate_access(board_id, component.ACCESS.WRITE :: integer)
+    return failure.authorization(err :: error?)
 end
 
 function M.invalid(message: string): error

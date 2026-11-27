@@ -2,7 +2,7 @@
 local plan_rules = require("plan_rules")
 local consts = require("consts")
 local canonical_json = require("canonical_json")
-local read_rows = require("read_rows")
+local process_repo = require("process_repo")
 local values = require("values")
 local flow = require("flow")
 local process = require("process")
@@ -30,7 +30,7 @@ function H.plan(ctx: types.PrepareContext, op: domain.Op): domain.OpPlan
     if invalid then return plan_rules.refused(plan_rules.FREE, invalid) end
     local target, err = locate(ctx, op)
     if not target then return err :: domain.OpPlan end
-    local previous, perr = read_rows.stage_run(ctx.db, ctx.board.board_id, target.item.item_id, op.visit :: integer, op.attempt :: integer)
+    local previous, perr = process_repo.stage_run(ctx.db, ctx.board.board_id, target.item.item_id, op.visit :: integer, op.attempt :: integer)
     if perr then return plan_rules.failed(perr) end
     if previous and previous.outcome then return plan_rules.invalid("stage_attempt_finished", "stage attempt already finished") end
     local item: domain.StateItem = target.item
@@ -71,7 +71,7 @@ function H.current(ctx: types.PrepareContext, op: domain.Op): (types.ProcessTarg
         or work.attempt ~= op.attempt or work.waiting then
         return nil, done(ctx, item, plan_rules.item_group(item.item_id), {})
     end
-    local previous, perr = read_rows.stage_run(ctx.db, ctx.board.board_id, item.item_id, op.visit :: integer, op.attempt :: integer)
+    local previous, perr = process_repo.stage_run(ctx.db, ctx.board.board_id, item.item_id, op.visit :: integer, op.attempt :: integer)
     if perr then return nil, plan_rules.failed(perr) end
     if not previous or previous.outcome then return nil, done(ctx, item, plan_rules.item_group(item.item_id), {}) end
     return target, nil
