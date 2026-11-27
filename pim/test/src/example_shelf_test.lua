@@ -6,10 +6,10 @@ local registry = require("registry")
 local sql = require("sql")
 local time = require("time")
 
-local PLUGIN = "example.shelf:plugin"
-local SCOPE = "example.shelf:stocked"
+local PLUGIN = "example.shelf.binding:plugin"
+local SCOPE = "example.shelf.binding:stocked"
 local TOOL = "example.shelf.traits:stocked_products"
-local KIND = "example.shelf:stock"
+local KIND = "example.shelf.binding:stock"
 type Map = { [string]: unknown }
 
 local function call(h: fixture.Handle, method: string, request: Map?): Map
@@ -56,7 +56,7 @@ local function cases()
                 aspects = { { namespace = "base", attributes = { { code = "label", type = "kickside.pim.types:text" } } } },
                 families = { { code = "item", aspects = { "base", "shelf" },
                     requirements = { { id = "web", require = { "base.label" } } },
-                    checks = { { check = "example.shelf:bin_check", reads = { "shelf.bin" } } } } },
+                    checks = { { check = "example.shelf.binding:bin_check", reads = { "shelf.bin" } } } } },
                 scopes = { SCOPE },
             } })
             local placement = shelf(h, "get_schema").placements[1]
@@ -86,7 +86,7 @@ local function cases()
             test.eq(shelved.values["shelf.location"].value.ref[2], "main")
             local unplaced = call(h, "get", { product = { sku = "UNPLACED" } })
             test.eq(unplaced.readiness.web[1].code, "shelf_bin_missing")
-            test.eq(unplaced.readiness.web[1].check, "example.shelf:bin_check")
+            test.eq(unplaced.readiness.web[1].check, "example.shelf.binding:bin_check")
 
             await(function()
                 local lifecycle = shelf(h, "get_schema").lifecycle

@@ -1,0 +1,66 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: "1.0"
+namespace: example.shelf
+entries:
+  - name: definition
+    kind: ns.definition
+    meta: { title: Shelf example }
+
+  - name: dep.pim
+    kind: ns.dependency
+    version: "*"
+    component: kickside/pim
+
+  - name: dep.core
+    kind: ns.dependency
+    version: "*"
+    component: kickside/core
+
+  - name: dep.contract
+    kind: ns.dependency
+    version: "*"
+    component: kickside/contract
+
+  - name: dep.migration
+    kind: ns.dependency
+    version: "*"
+    component: wippy/migration
+
+  - name: target_db
+    kind: ns.requirement
+    meta: { value_kind: db.sql }
+    targets:
+      - { entry: example.shelf.migrations:01_shelf, path: .meta.target_db }
+      - { entry: example.shelf.persist:config, path: .meta.db_id }
+      - { entry: example.shelf.security:storage, path: .policy.resources }
+
+  - name: ui_server
+    kind: ns.requirement
+    meta: { value_kind: http.service }
+    targets:
+      - { entry: example.shelf:ui_static, path: .meta.server }
+
+  - name: ui_fs
+    kind: fs.directory
+    directory: ./src/view
+
+  - name: ui_static
+    kind: http.static
+    path: /example-shelf
+    fs: example.shelf:ui_fs
+    options: { mime_types: { .js: application/javascript } }
+
+  - name: panel
+    kind: registry.entry
+    meta:
+      type: view.component
+      title: Shelf location
+      announced: true
+      auto_register: true
+      tag_name: example-shelf-panel
+      base_path: example-shelf
+      entry_point: panel.js
+    props:
+      type: object
+      properties:
+        product: { type: object }

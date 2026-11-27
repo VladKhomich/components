@@ -514,6 +514,14 @@ entries:
       - { name: kickside.pim:target_db, value: app:db }
       - { name: kickside.pim:api_router, value: app:api }
 
+  - name: dep.example_shelf
+    kind: ns.dependency
+    version: "*"
+    component: example/shelf
+    parameters:
+      - { name: example.shelf:target_db, value: app:db }
+      - { name: example.shelf:ui_server, value: app:gateway }
+
   - name: pim_call
     kind: function.lua
     meta:

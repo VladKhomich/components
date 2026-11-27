@@ -295,6 +295,7 @@ entries:
   - name: catalog_registry
     kind: security.policy
     meta: { private: true, service_only: true }
+    groups: [kickside.pim.security:attachment_custody]
     policy:
       resources: [kickside.pim.persist:config, kickside.pim.binding:catalog]
       actions: [registry.get]

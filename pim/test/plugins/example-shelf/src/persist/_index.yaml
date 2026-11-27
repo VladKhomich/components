@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: "1.0"
+namespace: example.shelf.persist
+entries:
+  - name: config
+    kind: registry.entry
+    meta: { private: true, db_id: "" }
+
+  - name: store
+    kind: library.lua
+    source: file://store.lua
+    modules: [registry, sql]
+    imports: { types: 'kickside.pim:types' }

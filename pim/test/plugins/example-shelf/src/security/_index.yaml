@@ -1,0 +1,72 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: "1.0"
+namespace: example.shelf.security
+entries:
+  - name: pim_plugin
+    kind: security.policy
+    meta: { private: true }
+    groups: [kickside.pim.security:plugins]
+    policy:
+      resources: [example.shelf.binding:plugin, example.shelf.binding:bin_type, example.shelf.binding:bin_check, example.shelf.binding:stocked, example.shelf.binding:location]
+      actions: [contract.open]
+      effect: allow
+
+  - name: attachment_custody
+    kind: security.policy
+    meta: { private: true }
+    groups: [kickside.pim.security:attachment_custody]
+    policy:
+      resources: [example.shelf.binding:plugin_manifest]
+      actions: [registry.get]
+      effect: allow
+
+  - name: workers
+    kind: security.policy
+    meta: { private: true }
+    groups: [wippy.security:process]
+    policy:
+      resources: [example.shelf.binding:stock_worker, example.shelf.binding:delete, example.shelf.migrations:01_shelf]
+      actions: [registry.get, funcs.call]
+      effect: allow
+
+  - name: storage
+    kind: security.policy
+    meta: { private: true, service_only: true }
+    policy:
+      resources: []
+      actions: [db.get]
+      effect: allow
+
+  - name: storage_config
+    kind: security.policy
+    meta: { private: true, service_only: true }
+    policy:
+      resources: [example.shelf.persist:config]
+      actions: [registry.get]
+      effect: allow
+
+  - name: module_access
+    kind: security.policy
+    meta: { title: Shelf example, surface: example.shelf, intent: module_access }
+    groups: []
+    policy:
+      resources: [example.shelf:panel, example.shelf.traits:stocked_products]
+      actions: [registry.get, registry.find]
+      effect: allow
+
+  - name: tool_access
+    kind: security.policy
+    meta: { title: Shelf tool, surface: example.shelf, intent: tool_access }
+    groups: []
+    policy:
+      resources: [example.shelf.traits:stocked_products]
+      actions: [registry.get, registry.find, funcs.call]
+      effect: allow
+
+  - name: user_security_scope
+    kind: ns.requirement
+    default: kickside.security.groups:members
+    meta: { value_kind: security.scope }
+    targets:
+      - { entry: example.shelf.security:module_access, path: .groups += }
+      - { entry: example.shelf.security:tool_access, path: .groups += }
