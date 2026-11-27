@@ -89,6 +89,29 @@ for (const entry of installed) {
 }
 
 const sourceFiles = await walk(resolve(root, 'src'))
+const shippedLua = new Map()
+for (const file of sourceFiles.filter(path => path.endsWith('.lua'))) {
+  shippedLua.set(await readFile(file, 'utf8'), relative(root, file))
+}
+for (const harness of ['test', '../pim-admin/test']) {
+  const harnessRoot = resolve(root, harness)
+  const harnessFiles = await walk(harnessRoot)
+  for (const file of harnessFiles.filter(path => path.endsWith('.lua'))) {
+    const original = shippedLua.get(await readFile(file, 'utf8'))
+    if (original) report(`${relative(root, file)} duplicates ${original}`)
+  }
+  const registrations = harnessFiles.filter(path => path.includes(`${sep}src${sep}`) && /\.ya?ml$/.test(path))
+  const harnessRegistries = await parseYamlDocuments(await Promise.all(registrations.map(file => readFile(file, 'utf8'))))
+  for (const [index, registry] of harnessRegistries.entries()) {
+    for (const entry of registry.entries || []) {
+      for (const id of Object.values(entry.imports || {})) {
+        if (/^kickside\.pim[.:]/.test(id) && !/^kickside\.pim(?::(?:client|types)$|\.domain:)/.test(id)) {
+          report(`${relative(root, registrations[index])}:${entry.name} imports private PIM entry ${id}`)
+        }
+      }
+    }
+  }
+}
 for (const file of sourceFiles.filter(path => /\.(lua|ya?ml)$/.test(path))) {
   const content = await readFile(file, 'utf8')
   const contentWithoutCustody = content.replace(/^\s+kickside\.pim\.plugin: \[kickside\.pim\.jobs:plugins_batch\]$/m, '')
