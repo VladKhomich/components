@@ -73,7 +73,7 @@ Return one result per input in the same order. The PIM form owns the representat
 | --- | --- | --- |
 | `run` | `{ config: object, view: object, product: { product_id: string, sku: string, family: string, level: integer }, previous_status?: Status, proposed_status?: Status }` | `{ findings: Finding[] }` |
 
-`Status` is `draft`, `active` or `archived`. A finding requires `message: string` and can carry `code`, `attribute`, `context`, `holder`, `product_id`, `set`, `check`, `channel` as strings and `version` as an integer. Keep results within 8 KiB and finish within 250 ms. The view contains resolved members of the check's declared `reads`, by attribute code and context.
+`Status` is `draft`, `active` or `archived`. A finding requires `message: string` and can carry `code`, `attribute`, `context`, `holder`, `product_id`, `set`, `check`, `channel` as strings and `version` as an integer. Keep results within 8 KiB. A check receives the remaining command or job budget. Exhausting that budget returns retryable `TIMEOUT` with `details.code = check_timeout`. The view contains resolved members of the check's declared `reads`, by attribute code and context.
 
 A family adopts a check with `{ check, reads, cost?, config?, enforce? }`. Interactive findings are stamped into write events. Deferred checks or revision changes can re-stamp products through a host job. Use `enforce: write` only for interactive checks over attributes owned at one level. The write-enforced call receives the candidate status, including when unchanged, and the previous status except on creation. Readiness calls omit both. Enforcement runs in prepare for apply, propose and decide. Restore and catalog import replay accepted values.
 

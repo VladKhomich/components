@@ -1372,9 +1372,10 @@ Administration opens the new catalog's schema editor with â€œDefine its schemaâ€
 - Realtime: after each projection commit, PIM refreshes public meta. If the
   refresh fails, PIM logs the error and keeps the committed result. Kickside's
   `set_meta` notifies every catalog reader on `component.<catalog_id>` with
-  `component.meta.changed` (carrying `last_event_seq`). Clients treat it as a
-  wake-up and read `list_changes` from their cursor; realtime carries no state and
-  the feed is the durable source. Audience and delivery belong to the
+  `component.meta.changed` with the public display fields. Clients treat it as a
+  wake-up and read `list_changes` from their cursor. When a reader needs the
+  catalog projection's applied sequence, `get_catalog` returns `last_event_seq`.
+  Audience and delivery belong to the
   platform (`kickside/component`, `kickside/realtime`, relay).
 
 ## 15. Durability summary
