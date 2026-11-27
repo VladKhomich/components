@@ -5,6 +5,7 @@ entries:
   - name: ui_fs
     kind: fs.directory
     directory: ./src/view
+    auto_init: true
 
   - name: ui_static
     kind: http.static
@@ -25,4 +26,6 @@ entries:
     props:
       type: object
       properties:
-        product: { type: object }
+        catalog-id: { type: string }
+        product-id: { type: string }
+        family: { type: string }
