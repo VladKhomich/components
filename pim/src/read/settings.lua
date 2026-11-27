@@ -34,7 +34,7 @@ function M.read(): (types.Policy?, error?)
     if err or not values then return nil, err end
     for key in pairs(policy.KEYS) do
         local value = values[key]
-        local bad = M.check(key, value)
+        local bad = policy.check(key, value)
         if bad then
             return nil, errors.new({ kind = value == nil and errors.UNAVAILABLE or errors.INTERNAL,
                 retryable = value == nil, message = bad,
