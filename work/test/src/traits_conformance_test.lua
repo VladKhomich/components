@@ -23,6 +23,7 @@ local EXCLUDED = {
     ["board.delete"] = "Administrative lifecycle teardown is called directly through the board contract.",
     ["board.plugin_context"] = "Host service admission adds no agent tool.",
     ["consumer_board.get_schema"] = "Consumer presentation discovery adds no agent tool.",
+    ["plugin.describe"] = "The host discovers plugin and attachment declarations through this callback.",
     ["schema_provider.resolve"] = "Provider seam resolves declarations during schema preparation.",
     ["search_resolver.resolve_ids"] = "Provider seam resolves search candidates during reads.",
 }
