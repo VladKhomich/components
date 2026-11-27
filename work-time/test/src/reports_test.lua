@@ -7,7 +7,7 @@ local steps = require("steps")
 local test = require("test")
 
 local PLUGIN = "kickside.work.time:plugin"
-local SCOPE = "kickside.work.time.reads:logged_time"
+local SCOPE = "kickside.work.time:logged_time"
 local ORIGINAL = "time_original_minutes"
 local REMAINING = "time_remaining_minutes"
 

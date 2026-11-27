@@ -24,12 +24,12 @@ entries:
   imports: &handler_imports
     estimate: kickside.work.time.domain:estimate
     schemas: kickside.work.time.domain:schemas
-    items: kickside.work.time.reads:items
-    reports: kickside.work.time.reads:reports
-    snapshot: kickside.work.time.reads:snapshot
-    types: kickside.work.time.reads:types
-    time_types: kickside.work.time:types
-    names: kickside.work.time.reads:names
+    board: kickside.work.time.read:board
+    worklogs: kickside.work.time.read:worklogs
+    totals: kickside.work.time.read:totals
+    summary: kickside.work.time.read:summary
+    types: kickside.work.time:types
+    names: kickside.work.time.read:names
   security:
     policies: [kickside.work.time.security:db_config_access, kickside.work.time.security:db_access]
 - name: handle_edit
@@ -63,7 +63,7 @@ entries:
   modules: [funcs, json]
   imports: *handler_imports
   security:
-    policies: [kickside.work.time.security:db_config_access, kickside.work.time.security:db_access, kickside.work.time.worklogs:sprint_discovery]
+    policies: [kickside.work.time.security:db_config_access, kickside.work.time.security:db_access]
 - name: handle_summary
   kind: function.lua
   source: file://contracts.lua

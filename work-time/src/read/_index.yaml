@@ -1,0 +1,70 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: '1.0'
+namespace: kickside.work.time.read
+entries:
+- name: board
+  kind: library.lua
+  source: file://board.lua
+  modules: [security]
+  imports:
+    client: kickside.work:client
+    work: kickside.work:types
+    identity: kickside.execution:execution_identity
+    config: kickside.work.time.domain:config
+    input: kickside.work.time.domain:input
+- name: cursor
+  kind: library.lua
+  source: file://cursor.lua
+  modules: [base64, crypto, env, json]
+  imports:
+    canonical_json: kickside.contract:canonical_json
+    board: kickside.work.time.read:board
+    types: kickside.work.time:types
+- name: worklogs
+  kind: library.lua
+  source: file://worklogs.lua
+  modules: [time]
+  imports:
+    board: kickside.work.time.read:board
+    cursor: kickside.work.time.read:cursor
+    db: kickside.work.time.persist:db
+    reader: kickside.work.time.persist:report_reader
+    dates: kickside.work.time.domain:dates
+    windows: kickside.work.time.domain:windows
+    types: kickside.work.time:types
+- name: totals
+  kind: library.lua
+  source: file://totals.lua
+  modules: [time]
+  imports:
+    board: kickside.work.time.read:board
+    cursor: kickside.work.time.read:cursor
+    sprint_reference: kickside.work.time.read:sprint_reference
+    summary: kickside.work.time.read:summary
+    db: kickside.work.time.persist:db
+    reader: kickside.work.time.persist:report_reader
+    aggregate_repo: kickside.work.time.persist:aggregate_repo
+    dates: kickside.work.time.domain:dates
+    windows: kickside.work.time.domain:windows
+    input: kickside.work.time.domain:input
+    estimate: kickside.work.time.domain:estimate
+    types: kickside.work.time:types
+    work: kickside.work:types
+- name: summary
+  kind: library.lua
+  source: file://summary.lua
+  imports:
+    board: kickside.work.time.read:board
+    db: kickside.work.time.persist:db
+    aggregate_repo: kickside.work.time.persist:aggregate_repo
+    estimate: kickside.work.time.domain:estimate
+    types: kickside.work.time:types
+    work: kickside.work:types
+- name: sprint_reference
+  kind: library.lua
+  source: file://sprint_reference.lua
+  modules: [contract]
+- name: names
+  kind: library.lua
+  source: file://names.lua
+  modules: [contract]

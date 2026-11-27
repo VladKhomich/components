@@ -26,9 +26,9 @@ entries:
     storage: kickside.work.time.persist:db
     config: kickside.work.time.domain:config
     work: kickside.work:types
-    sprint_reference: kickside.work.time.worklogs:sprint_reference
+    sprint_reference: kickside.work.time.read:sprint_reference
   security: &policies
-    policies: [kickside.work.time.security:db_config_access, kickside.work.time.security:db_access, kickside.work.time.worklogs:sprint_discovery, kickside.work.time.security:worklog_threads_call]
+    policies: [kickside.work.time.security:db_config_access, kickside.work.time.security:db_access, kickside.work.time.security:worklog_threads_call]
 - name: edit
   kind: function.lua
   meta: {private: true}

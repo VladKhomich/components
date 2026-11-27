@@ -17,10 +17,8 @@ entries:
     item_repo: kickside.work.time.persist:item_repo
     attachment_repo: kickside.work.time.persist:attachment_repo
     mark_repo: kickside.work.time.persist:mark_repo
-    access: kickside.work.time.access:access
     types: kickside.work.time:types
     dates: kickside.work.time.domain:dates
-    work_store: kickside.work.persist:store
     estimate: kickside.work.time.domain:estimate
   security:
     actor: {id: 'system:kickside.work.time.retention'}

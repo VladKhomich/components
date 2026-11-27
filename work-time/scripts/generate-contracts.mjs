@@ -18,13 +18,6 @@ const tools = operations.filter(op => op.tool)
 const methods = operations.filter(op => op.output && op.method !== 'estimate_fields')
 const storagePolicies = [namespace + '.security:db_config_access', namespace + '.security:db_access']
 
-function handlerPolicies(op) {
-  const policies = op.sprint_report
-    ? [...storagePolicies, namespace + '.worklogs:sprint_discovery']
-    : storagePolicies
-  return policies.join(', ')
-}
-
 function expand(value) {
   if (Array.isArray(value)) return value.map(expand)
   if (!value || typeof value !== 'object') return value
@@ -108,14 +101,14 @@ for (const op of operations) {
   ${handlers ? 'imports: *handler_imports' : `imports: &handler_imports
     estimate: ${namespace}.domain:estimate
     schemas: ${namespace}.domain:schemas
-    items: ${namespace}.reads:items
-    reports: ${namespace}.reads:reports
-    snapshot: ${namespace}.reads:snapshot
-    types: ${namespace}.reads:types
-    time_types: ${namespace}:types
-    names: ${namespace}.reads:names`}
+    board: ${namespace}.read:board
+    worklogs: ${namespace}.read:worklogs
+    totals: ${namespace}.read:totals
+    summary: ${namespace}.read:summary
+    types: ${namespace}:types
+    names: ${namespace}.read:names`}
   security:
-    policies: [${handlerPolicies(op)}]
+    policies: [${storagePolicies.join(', ')}]
 `
 }
 await writeBlock('src/binding/_index.yaml', handlers)

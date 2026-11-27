@@ -4,10 +4,10 @@ local estimate = require("estimate")
 local json = require("json")
 local schemas = require("schemas")
 local types = require("types")
-local time_types = require("time_types")
-local items = require("items")
-local reports = require("reports")
-local snapshot = require("snapshot")
+local board = require("board")
+local worklogs = require("worklogs")
+local totals = require("totals")
+local summary = require("summary")
 local names = require("names")
 local M = {}
 
@@ -31,17 +31,17 @@ function M.delete(input: unknown): (unknown, error?) return mutation("delete", i
 function M.list(input: unknown): (types.Listing?, error?)
     local err = M.validate("list", input)
     if err then return nil, err end
-    local result, failure = reports.list(input :: types.Request)
+    local result, failure = worklogs.list(input :: types.Request)
     if failure or not result then return nil, failure end
     local name_err = names.attach(result.entries)
     if name_err then return nil, name_err end
     return result, nil
 end
 
-function M.totals(input: unknown): (time_types.Report?, error?)
+function M.totals(input: unknown): (types.Report?, error?)
     local err = M.validate("totals", input)
     if err then return nil, err end
-    local result, failure = reports.totals(input :: types.Request)
+    local result, failure = totals.totals(input :: types.Request)
     if failure or not result then return nil, failure end
     if result.groups then
         local name_err = names.attach(result.groups)
@@ -50,20 +50,20 @@ function M.totals(input: unknown): (time_types.Report?, error?)
     return result, nil
 end
 
-function M.summary(input: unknown): ({ items: { types.Summary } }?, error?)
+function M.summary(input: unknown): (types.SummaryResult?, error?)
     local err = M.validate("summary", input)
     if err then return nil, err end
     local request = input :: { board_id: string, items: { string } }
-    return items.summary(request.board_id, request.items)
+    return summary.summary(request.board_id, request.items)
 end
 
 function M.estimate_fields(input: unknown): ({ original: string, remaining: string }?, error?)
     local err = M.validate("estimate_fields", input)
     if err then return nil, err end
     local request = input :: { board_id: string }
-    return snapshot.run(request.board_id, function()
-        return { original = estimate.ORIGINAL, remaining = estimate.REMAINING }, nil
-    end)
+    local context, read_err = board.context(request.board_id)
+    if not context then return nil, read_err end
+    return { original = estimate.ORIGINAL, remaining = estimate.REMAINING }, nil
 end
 
 return M

@@ -35,6 +35,12 @@ function M.active(ex: sql.DB | sql.Transaction, attachment: string, item: string
     return rows[1] ~= nil and rows[1].retired_at_ms == nil, nil
 end
 
+function M.original(ex: sql.Transaction, attachment: string, item: string): (integer?, error?)
+    local rows, err = ex:query([[SELECT original_minutes FROM kickside_work_time_item
+        WHERE attachment_id = $1 AND item_id = $2 AND retired_at_ms IS NULL]], { attachment, item })
+    return rows and rows[1] and tonumber(rows[1].original_minutes) :: integer?, err
+end
+
 function M.retire(tx: sql.Transaction, attachment: string, item: string, now_ms: integer): (boolean?, error?)
     local _, err = tx:execute([[UPDATE kickside_work_time_item SET retired_at_ms = $1
         WHERE attachment_id = $2 AND item_id = $3]], { now_ms, attachment, item })

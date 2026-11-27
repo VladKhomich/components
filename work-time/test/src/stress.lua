@@ -10,7 +10,7 @@ local steps = require("steps")
 local test = require("test")
 
 local TIME = "kickside.work.time:plugin"
-local SCOPE = "kickside.work.time.reads:logged_time"
+local SCOPE = "kickside.work.time:logged_time"
 local TOTAL = 100000
 local SMALL_TOTALS = 1000
 local LARGE_TOTALS = 100000

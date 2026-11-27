@@ -192,9 +192,7 @@ local function run(raw: unknown, operation: string): (types.Result?, error?)
         if creating or (request.work_date and request.work_date ~= entry.work_date) then
             local date_err = dates.accept_date(request.work_date, today, cutoff)
             if date_err then return nil, date_err end
-            local sprint, sprint_err = storage.with_db(function(db: storage.DB): (string?, error?)
-                return sprint_reference.resolve(db, position.board_id, item.id, request.work_date, entry.sprint_id)
-            end)
+            local sprint, sprint_err = sprint_reference.resolve(position.board_id, item.id, request.work_date, entry.sprint_id)
             if sprint_err then return nil, sprint_err end
             entry.work_date, entry.sprint_id = request.work_date, sprint
         end

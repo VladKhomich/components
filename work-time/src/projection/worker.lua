@@ -9,7 +9,6 @@ local storage = require("storage")
 local attachment_repo = require("attachment_repo")
 local aggregate_repo = require("aggregate_repo")
 local item_repo = require("item_repo")
-local access = require("access")
 local types = require("types")
 local funcs = require("funcs")
 local estimate = require("estimate")
@@ -41,7 +40,9 @@ local function observe(tx: storage.Transaction, position: types.Position, board:
     end
     if item.life ~= "live" then return nil end
 
-    local original = access.original(board, item)
+    local field = board.model.fields[estimate.ORIGINAL]
+    local cell = field and item.document[tostring(field.id)]
+    local original = cell and cell.p
     local _, estimate_err = item_repo.set_estimate(tx, position.attachment_id, item_id, original, item.updated_seq)
     if estimate_err then return estimate_err end
     local total, total_err = aggregate_repo.total(tx, position.attachment_id, item_id)

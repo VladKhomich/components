@@ -19,6 +19,8 @@ local PLANNING = "kickside.work.planning:plugin"
 -- Planning's optional resolver makes an authenticated Work read on a separate
 -- call frame, the same connection boundary used by the installed capability.
 function M.resolve(request)
+    local context, context_err = board_client.call("plugin_context", { board_id = request.board_id, plugin = PLANNING })
+    if not context then return nil, context_err end
     local result, err = board_client.call("get", { board_id = request.board_id, item = { id = request.item } })
     if err then return nil, err end
     local membership = result.item.values.current_sprint
@@ -41,8 +43,10 @@ local function rebuild(board_id, as_of, generation, through)
 end
 
 function M.report(request)
+    local context, context_err = board_client.call("plugin_context", { board_id = request.board_id, plugin = PLANNING })
+    if not context then return nil, context_err end
     local result, err = board_client.call("query", {
-        board_id = request.board_id, limit = 50,
+        board_id = request.board_id, limit = math.min(request.limit, 50),
         where = { field = "current_sprint", op = "eq", value = { board = request.board_id, item = request.sprint_id } },
     })
     if err then return nil, err end

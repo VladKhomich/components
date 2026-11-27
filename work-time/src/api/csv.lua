@@ -3,7 +3,7 @@ local types = require("types")
 local M = {}
 
 local GROUP = { "board_id", "sprint", "person", "person_name", "week", "entry_count", "minutes", "original_minutes", "points" }
-local ITEM = { "direct_minutes", "subtree_minutes", "entry_count", "original_minutes", "remaining_minutes", "over_estimate", "coverage" }
+local ITEM = { "direct_minutes", "subtree_minutes", "entry_count", "original_minutes", "remaining_minutes", "over_estimate", "coverage", "subtree" }
 
 local function cell(value: unknown): string
     local text = value == nil and "" or tostring(value)

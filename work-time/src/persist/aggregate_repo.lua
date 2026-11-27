@@ -15,6 +15,24 @@ function M.total(tx: sql.DB | sql.Transaction, attachment: string, item: string)
         over_estimate = tonumber(row.over_estimate) == 1 }, nil
 end
 
+function M.items(ex: sql.DB | sql.Transaction, attachment: string, ids: { string }): ({ [string]: Total }?, error?)
+    local totals: { [string]: Total } = {}
+    if #ids == 0 then return totals, nil end
+    local args: { string } = { attachment }
+    local slots: { string } = {}
+    for i, id in ipairs(ids) do
+        args[i + 1], slots[i] = id, "$" .. tostring(i + 1)
+    end
+    local rows, err = ex:query([[SELECT item_id, minutes, entry_count, over_estimate FROM kickside_work_time_total
+        WHERE attachment_id = $1 AND item_id IN (]] .. table.concat(slots, ",") .. ")", args)
+    if err then return nil, err end
+    for _, row in ipairs(rows) do
+        totals[row.item_id :: string] = { minutes = tonumber(row.minutes) :: integer,
+            entry_count = tonumber(row.entry_count) :: integer, over_estimate = tonumber(row.over_estimate) == 1 }
+    end
+    return totals, nil
+end
+
 function M.replace_total(tx: sql.Transaction, position: types.Position, item: string, total: Total): (boolean?, error?)
     if total.entry_count == 0 then
         local _, err = tx:execute("DELETE FROM kickside_work_time_total WHERE attachment_id = $1 AND item_id = $2", { position.attachment_id, item })

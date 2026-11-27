@@ -39,7 +39,7 @@ function M.with_tx<T>(db: DB, run: (Transaction) -> (T?, error?)): (T?, error?)
     return value, nil
 end
 
-function M.with_snapshot<T>(db: DB, read: (Transaction) -> (T?, error?)): (T?, error?)
+local function snapshot<T>(db: DB, read: (Transaction) -> (T?, error?)): (T?, error?)
     local dialect, err = db:type()
     if err then return nil, err end
     local tx, begin_err = db:begin()
@@ -55,6 +55,10 @@ function M.with_snapshot<T>(db: DB, read: (Transaction) -> (T?, error?)): (T?, e
     local _, rollback_err = tx:rollback()
     if failure or rollback_err then return nil, failure or rollback_err end
     return value, nil
+end
+
+function M.with_snapshot<T>(read: (Transaction) -> (T?, error?)): (T?, error?)
+    return M.with_db(function(db: DB): (T?, error?) return snapshot(db, read) end)
 end
 
 return M

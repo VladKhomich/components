@@ -13,7 +13,22 @@ type Group = {
     entry_count: integer, minutes: integer, original_minutes: integer?, points: number?,
 }
 type Report = {
-    coverage: string, groups: { Group }?, cursor: string?, direct_minutes: integer?, subtree_minutes: integer?,
+    coverage: string, groups: { Group }?, cursor: string?, direct_minutes: integer?, subtree_minutes: integer?, subtree: "unavailable"?,
     entry_count: integer?, original_minutes: integer?, remaining_minutes: integer?, over_estimate: boolean?,
 }
-return { Group = Group, Report = Report, Create = Create, Edit = Edit, Delete = Delete, Result = Result, Entry = Entry, Position = Position }
+type Request = {
+    board_id: string, item: string?, from: string?, to: string?, person: string?, sprint: string?,
+    group_by: string?, cursor: string?, limit: integer?, sort: string?,
+}
+type Row = { [string]: unknown }
+type Summary = {
+    item: string, minutes: integer, entry_count: integer, original_minutes: integer?, remaining_minutes: integer?,
+    over_estimate: boolean,
+}
+type SummaryResult = { items: { Summary } }
+type Worklog = { id: string, item: string, person: string, person_name: string?, work_date: string,
+    minutes: integer, version: integer, sprint: string?, note: string?, can_edit: boolean }
+type Listing = { entries: { Worklog }, cursor: string? }
+return { Group = Group, Report = Report, Create = Create, Edit = Edit, Delete = Delete, Result = Result, Entry = Entry,
+    Position = Position, Request = Request, Row = Row, Summary = Summary, SummaryResult = SummaryResult,
+    Worklog = Worklog, Listing = Listing }

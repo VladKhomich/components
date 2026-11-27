@@ -88,6 +88,18 @@ entries:
   contracts:
   - contract: kickside.work:schema_provider
     methods: {resolve: 'kickside.work.time.binding:resolve_schema'}
+- name: logged_time
+  kind: registry.entry
+  meta:
+    type: kickside.work.scope
+    plugin: kickside.work.time:plugin
+    table: kickside_work_time_active_total
+    board_column: board_id
+    item_column: item_id
+    projection: kickside.work.time:items
+    filters:
+      minutes: {column: minutes, type: integer, ops: [gt]}
+      over_estimate: {column: over_estimate, type: integer, ops: [eq]}
 - name: module_access
   kind: security.policy
   meta: {title: Work Time, surface: kickside.work.time, intent: module_access}
@@ -99,7 +111,7 @@ entries:
     - kickside.work.time:attachment_manifest
     - kickside.work.time:schema_provider
     - kickside.work.time.projection:worker
-    - kickside.work.time.reads:logged_time
+    - kickside.work.time:logged_time
     - kickside.work.time:estimate_fields
     - kickside.work.time.events:worklog.changed
     - kickside.work.time.events:time.over_estimate
@@ -157,7 +169,7 @@ entries:
       definition: '{"type":"object","properties":{"board_id":{"type":"string","minLength":1,"maxLength":255},"item":{"type":"string","minLength":1,"maxLength":255},"from":{"type":"string","pattern":"^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},"to":{"type":"string","pattern":"^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},"person":{"type":"string","minLength":1,"maxLength":255},"cursor":{"type":"string","minLength":1,"maxLength":4096},"limit":{"type":"integer","minimum":1,"maximum":100},"sprint":{"type":"string","minLength":1,"maxLength":255},"group_by":{"type":"string","enum":["board","person_week","sprint"]}},"required":["board_id"],"additionalProperties":false}'
     output_schemas:
     - format: application/schema+json
-      definition: '{"type":"object","properties":{"groups":{"type":"array","items":{"type":"object","properties":{"board_id":{"type":"string","minLength":1,"maxLength":255},"sprint":{"type":"string","minLength":1,"maxLength":255},"person":{"type":"string","minLength":1,"maxLength":255},"person_name":{"type":"string"},"week":{"type":"string","pattern":"^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},"entry_count":{"type":"integer","minimum":0},"minutes":{"type":"integer","minimum":0},"original_minutes":{"type":"integer"},"points":{"type":"number"}},"required":["board_id","entry_count","minutes"],"additionalProperties":false}},"cursor":{"type":"string","minLength":1,"maxLength":4096},"coverage":{"type":"string","enum":["complete","limited"]},"direct_minutes":{"type":"integer","minimum":0},"subtree_minutes":{"type":"integer","minimum":0},"entry_count":{"type":"integer","minimum":0},"original_minutes":{"type":"integer"},"remaining_minutes":{"type":"integer"},"over_estimate":{"type":"boolean"}},"required":["coverage"],"additionalProperties":false}'
+      definition: '{"type":"object","properties":{"groups":{"type":"array","items":{"type":"object","properties":{"board_id":{"type":"string","minLength":1,"maxLength":255},"sprint":{"type":"string","minLength":1,"maxLength":255},"person":{"type":"string","minLength":1,"maxLength":255},"person_name":{"type":"string"},"week":{"type":"string","pattern":"^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},"entry_count":{"type":"integer","minimum":0},"minutes":{"type":"integer","minimum":0},"original_minutes":{"type":"integer"},"points":{"type":"number"}},"required":["board_id","entry_count","minutes"],"additionalProperties":false}},"cursor":{"type":"string","minLength":1,"maxLength":4096},"coverage":{"type":"string","enum":["complete","limited"]},"direct_minutes":{"type":"integer","minimum":0},"subtree":{"type":"string","enum":["unavailable"]},"subtree_minutes":{"type":"integer","minimum":0},"entry_count":{"type":"integer","minimum":0},"original_minutes":{"type":"integer"},"remaining_minutes":{"type":"integer"},"over_estimate":{"type":"boolean"}},"required":["coverage"],"additionalProperties":false}'
   - name: summary
     description: 'Read direct time and estimates for a batch of items'
     input_schemas:

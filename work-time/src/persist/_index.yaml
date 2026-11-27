@@ -56,5 +56,4 @@ entries:
   source: file://report_reader.lua
   modules: [sql]
   imports:
-    work: kickside.work:types
     windows: kickside.work.time.domain:windows

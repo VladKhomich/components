@@ -3,8 +3,6 @@ local time = require("time")
 local storage = require("storage")
 local types = require("types")
 local dates = require("dates")
-local work_store = require("work_store")
-local access = require("access")
 local estimate = require("estimate")
 local worklog_repo = require("worklog_repo")
 local aggregate_repo = require("aggregate_repo")
@@ -38,11 +36,8 @@ local function remove_log(tx: storage.Transaction, position: types.Position, ent
     total.entry_count = total.entry_count - 1
     total.over_estimate = false
     if expired and total.entry_count > 0 then
-        local board, board_err = work_store.board(tx, position.board_id)
-        if board_err then return nil, board_err end
-        local item, item_err = work_store.item(tx, position.board_id, entry.item_id)
-        if item_err then return nil, item_err end
-        local original = board and item and item.life ~= "purged" and access.original(board, item)
+        local original, read_err = item_repo.original(tx, attachment, entry.item_id)
+        if read_err then return nil, read_err end
         total.over_estimate = estimate.over(total.minutes, total.entry_count, original)
     end
     local _, remove_err = worklog_repo.remove(tx, attachment, entry.id)

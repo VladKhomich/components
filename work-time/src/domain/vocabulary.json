@@ -449,6 +449,10 @@
           "type": "integer",
           "minimum": 0
         },
+        "subtree": {
+          "type": "string",
+          "enum": ["unavailable"]
+        },
         "subtree_minutes": {
           "type": "integer",
           "minimum": 0
@@ -518,7 +522,6 @@
       "method": "totals",
       "output": "report",
       "title": "Read Work time totals",
-      "sprint_report": true,
       "tool": "WorkTimeTotals",
       "entry": "time_totals",
       "access": "read",
@@ -536,7 +539,6 @@
       "method": "export",
       "input": "totals",
       "title": "Export a page of visible timesheet rows",
-      "sprint_report": true,
       "http": "GET",
       "path": "export.csv"
     },

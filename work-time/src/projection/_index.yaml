@@ -18,7 +18,6 @@ entries:
     attachment_repo: kickside.work.time.persist:attachment_repo
     aggregate_repo: kickside.work.time.persist:aggregate_repo
     item_repo: kickside.work.time.persist:item_repo
-    access: kickside.work.time.access:access
     types: kickside.work.time:types
     estimate: kickside.work.time.domain:estimate
   security:
