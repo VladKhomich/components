@@ -22,7 +22,6 @@ local PREFIX = "kickside.pim.plugin:"
 local CLEANUP_UNAVAILABLE = "plugin_cleanup_unavailable"
 type Revisions = { [string]: integer }
 type Rebuild = (string, string, integer, boolean, Revisions?) -> (types.CommandResult?, error?)
-M.Rebuild = Rebuild
 
 local function job_params(catalog_id: string): table
     return { namespace = "pim", scope = "plugins", key = catalog_id,
@@ -63,7 +62,7 @@ local function converge(catalog_id: string, id: string, intent: types.PluginInte
     local client, err = threads.open()
     if err or not client then return nil, err end
     local key = PREFIX .. id
-    local page, lerr = read_threads.list_projections(client, catalog_id, intent.projection_after)
+    local page, lerr = client:list_projections({ thread_id = catalog_id, limit = 200, projections_cursor = intent.projection_after })
     if lerr or not page then return nil, lerr end
     local expected: { [string]: boolean } = {}
     for _, projection in ipairs((plugin and plugin.projections) or {}) do expected[projection.kind] = true end
@@ -110,7 +109,7 @@ local function converge(catalog_id: string, id: string, intent: types.PluginInte
         end
         for _, event_type in ipairs(events) do inputs[#inputs + 1] = { type = event_type } end
         local worker_ref = "func://" .. p.worker
-        local pair, perr = read_threads.get_projection_cursor(client, { thread_id = catalog_id, kind = p.kind, projection_key = key })
+        local pair, perr = client:get_projection_cursor({ thread_id = catalog_id, kind = p.kind, projection_key = key })
         if perr and perr:kind() ~= errors.NOT_FOUND then return nil, perr end
         local previous: types.JsonObject? = nil
         local changed = false
@@ -134,10 +133,10 @@ local function converge(catalog_id: string, id: string, intent: types.PluginInte
             or changed or previous.attachment_id ~= attachment_id)
         if not previous or reset then
             if floor == nil then
-                local boundary, berr = read_threads.prune_boundary(client, catalog_id)
+                local boundary, berr = client:prune_boundary({ thread_id = catalog_id })
                 if berr then return nil, berr end
                 if boundary == nil then return nil, failure.corrupt("thread prune boundary is missing", "max_pruned_seq") end
-                floor = boundary
+                floor = boundary.max_pruned_seq
             end
             if intent.seq <= floor then
                 return nil, errors.new({ kind = errors.CONFLICT, retryable = false,
@@ -162,28 +161,25 @@ end
 function M.batch(input: { catalog_id: string }, rebuild: Rebuild): ({ done: boolean }?, error?)
     local _, aerr = component.validate_access(input.catalog_id, component.ACCESS.WRITE)
     if aerr then return nil, aerr end
-    local db, oerr = database.open()
-    if oerr or not db then return nil, oerr end
-    local catalog, cerr = catalog_repo.get(db, input.catalog_id)
-    cerr = database.release(db, cerr)
+    local catalog, cerr = database.with_db(function(db) return catalog_repo.get(db, input.catalog_id) end)
     if cerr then return nil, cerr end
     if not catalog then return { done = true }, nil end
-    local ids: {string}={}
-    local wrapped_pending=false
-    for id,intent in pairs(catalog.plugin_state) do
-        if intent.lifecycle.state=="pending" or intent.active then
-            if id>(catalog.plugin_after or "") then ids[#ids+1]=id
-            elseif intent.lifecycle.state=="pending" and (not intent.lifecycle.error or intent.lifecycle.error.code ~= CLEANUP_UNAVAILABLE) then wrapped_pending=true end
+    local ids: { string } = {}
+    local wrapped_pending = false
+    for id, intent in pairs(catalog.plugin_state) do
+        if intent.lifecycle.state == "pending" or intent.active then
+            if id > (catalog.plugin_after or "") then ids[#ids + 1] = id
+            elseif intent.lifecycle.state == "pending" and (not intent.lifecycle.error or intent.lifecycle.error.code ~= CLEANUP_UNAVAILABLE) then wrapped_pending = true end
         end
     end
     table.sort(ids)
-    local pending=#ids>20 or wrapped_pending
-    local retry_error: error?=nil
+    local pending = #ids > 20 or wrapped_pending
+    local retry_error: error? = nil
     for i = 1, math.min(#ids, 20) do
         local id = ids[i]
         local intent = catalog.plugin_state[id] :: types.PluginIntent
-        local plugin: types.Described?=nil
-        local err: error?=nil
+        local plugin: types.Described? = nil
+        local err: error? = nil
         local revisions: Revisions? = nil
         if intent.active then
             plugin, err = plugins.load(id)
@@ -199,9 +195,9 @@ function M.batch(input: { catalog_id: string }, rebuild: Rebuild): ({ done: bool
         pending = pending or (not complete and not err)
         local lifecycle: types.PluginLifecycle = { state = complete and "ready" or "pending" }
         if err then
-            local retryable=err:retryable()==true or (err:retryable()==nil and (err:kind()==errors.UNAVAILABLE or err:kind()==errors.INTERNAL))
+            local retryable = err:retryable() == true or (err:retryable() == nil and (err:kind() == errors.UNAVAILABLE or err:kind() == errors.INTERNAL))
             local issue = plugin_shape.lifecycle_error(err)
-            if retryable and issue.code ~= CLEANUP_UNAVAILABLE then retry_error=retry_error or err; pending=true end
+            if retryable and issue.code ~= CLEANUP_UNAVAILABLE then retry_error = retry_error or err; pending = true end
             lifecycle = { state = retryable and "pending" or "failed", error = issue }
         end
         local _, serr = database.with_tx("plugin lifecycle", function(tx: persist_types.Executor, dialect: string): (boolean?, error?)
@@ -209,7 +205,7 @@ function M.batch(input: { catalog_id: string }, rebuild: Rebuild): ({ done: bool
             if rerr or not current then return nil, rerr end
             local state = current.plugin_state[id]
             if state and state.seq == intent.seq then
-                local before=values.canonical(current.plugin_state)
+                local before = values.canonical(current.plugin_state)
                 state.projection_after = intent.projection_after
                 state.removing = intent.removing
                 if not intent.active and complete and not err then current.plugin_state[id] = nil
@@ -218,8 +214,8 @@ function M.batch(input: { catalog_id: string }, rebuild: Rebuild): ({ done: bool
                     if lifecycle.state ~= "pending" then state.digest = plugin and plugin.digest end
                     if complete then state.check_revisions = revisions end
                 end
-                local encoded=values.canonical(current.plugin_state)
-                if encoded~=before then
+                local encoded = values.canonical(current.plugin_state)
+                if encoded ~= before then
                     local _, uerr = catalog_repo.set_plugin_state(tx, input.catalog_id, current.plugin_state)
                     if uerr then return nil, uerr end
                 end
@@ -228,41 +224,15 @@ function M.batch(input: { catalog_id: string }, rebuild: Rebuild): ({ done: bool
         end)
         if serr then return nil, serr end
     end
-    local after=#ids>20 and ids[20] or ""
-    if after~=(catalog.plugin_after or "") then
-        local _,aerr=database.with_tx("plugin scan position",function(tx: persist_types.Executor,_dialect: string): (boolean?,error?)
+    local after = #ids > 20 and ids[20] or ""
+    if after ~= (catalog.plugin_after or "") then
+        local _, aerr = database.with_tx("plugin scan position", function(tx: persist_types.Executor, _dialect: string): (boolean?, error?)
             return catalog_repo.set_plugin_after(tx, input.catalog_id, after)
         end)
-        if aerr then return nil,aerr end
+        if aerr then return nil, aerr end
     end
-    if retry_error then return nil,retry_error end
+    if retry_error then return nil, retry_error end
     return { done = not pending }, nil
 end
 
--- run demands convergence of stored intent without changing membership or config.
-function M.demand(input: { catalog_id: string }): (boolean?, error?)
-    local _, aerr = component.validate_access(input.catalog_id, component.ACCESS.WRITE)
-    if aerr then return nil, aerr end
-    local job_id, err = database.with_tx("plugin demand", function(tx: persist_types.Executor, dialect: string): (string?, error?)
-        local catalog, cerr = catalog_repo.get(tx, input.catalog_id, dialect)
-        if cerr or not catalog then return nil, cerr end
-        local before=values.canonical(catalog.plugin_state)
-        for _, state in pairs(catalog.plugin_state) do state.lifecycle = { state = "pending" } end
-        local encoded=values.canonical(catalog.plugin_state)
-        if encoded~=before then
-            local _, uerr = catalog_repo.set_plugin_state(tx, input.catalog_id, catalog.plugin_state)
-            if uerr then return nil, uerr end
-        end
-        local job, enqueue_err = jobs.enqueue_tx(tx :: persist_types.Transaction, dialect, job_params(input.catalog_id))
-        if enqueue_err or not job then return nil, enqueue_err end
-        return job.id :: string, nil
-    end)
-    if err or not job_id then return nil, err end
-    local result, wake_err = jobs.wake_job(job_id, { control = true, ensure_due = true })
-    if wake_err or not result then
-        logger:warn("plugin job wake failed", { catalog_id = input.catalog_id, job_id = job_id,
-            error = wake_err and tostring(wake_err) or "missing result" })
-    end
-    return true, nil
-end
 return M

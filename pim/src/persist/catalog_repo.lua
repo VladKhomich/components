@@ -10,7 +10,6 @@ local failure = require("failure")
 local values = require("values")
 
 local M = {}
-type Row = persist_types.Row
 
 -- get returns the catalog row with its compiled model, or
 -- nil. With a dialect it locks the row (PostgreSQL FOR UPDATE; SQLite's writer lock).
@@ -19,7 +18,7 @@ function M.get(ex: persist_types.Executor, catalog_id: string, lock_dialect: str
     if lock_dialect == sql.type.POSTGRES then suffix = " FOR UPDATE" end
     local rows, err = ex:query("SELECT * FROM kickside_pim_catalog WHERE catalog_id = $1" .. suffix, { catalog_id })
     if err then return nil, failure.coded(errors.wrap(err, "catalog read failed"), "internal") end
-    local row: Row? = rows and rows[1]
+    local row: persist_types.Row? = rows and rows[1]
     if not row then return nil, nil end
     local decoded, decode_err = codec.decode_row(row, { catalog_id = "text", generation = "int", applied_seq = "int", item_table = "text", digest = "text", layout_digest = "text", product_count = "int", item_count = "int", trashed_count = "int", tombstone_floor_seq = "int", compiled = "json", plugin_state = "json", pending_columns = "json?", rebuild_storage = "json?" })
     if decode_err or not decoded then return nil, decode_err end
@@ -135,9 +134,8 @@ function M.schedule_rebuild(tx: persist_types.Executor, catalog_id: string, seq:
         "rebuild schedule write failed")
 end
 
-type Counters = { products: integer, items: integer, trashed: integer }
 
-function M.advance_applied(tx: persist_types.Executor, catalog_id: string, seq: integer, delta: Counters): (boolean?, error?)
+function M.advance_applied(tx: persist_types.Executor, catalog_id: string, seq: integer, delta: types.Counters): (boolean?, error?)
     return write(tx, [[UPDATE kickside_pim_catalog SET applied_seq = $1, product_count = product_count + $2,
         item_count = item_count + $3, trashed_count = trashed_count + $4 WHERE catalog_id = $5]],
         { seq, delta.products, delta.items, delta.trashed, catalog_id }, "catalog progress write failed")
@@ -160,7 +158,7 @@ function M.generation(db: persist_types.Executor, catalog_id: string, generation
     local rows, err = db:query("SELECT declaration, compiled FROM kickside_pim_generation WHERE catalog_id = $1 AND generation = $2",
         { catalog_id, generation })
     if err then return nil, failure.coded(errors.wrap(err, "generation read failed"), "internal") end
-    local row: Row? = rows and rows[1]
+    local row: persist_types.Row? = rows and rows[1]
     if not row then return nil, nil end
     local decoded, decode_err = codec.decode_row(row, { declaration = "json", compiled = "json" })
     if decode_err or not decoded then return nil, decode_err end

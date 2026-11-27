@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local contract = require("contract")
+local handles = require("handles")
 local registry = require("registry")
 local store = require("store")
 local json = require("json")
@@ -20,13 +21,11 @@ end
 
 function M.open(id: string): (types.PluginBinding?, error?)
     if id:find("?", 1, true) then return nil, unknown_plugin(id) end
-    local definition, err = contract.get(PLUGIN)
-    if err then return nil, failure.coded(err, "contract_unavailable") end
-    local binding, oerr = definition:open(id)
+    local binding, oerr = handles.open(PLUGIN, id)
     if oerr then
         if oerr:kind() == errors.PERMISSION_DENIED then
             local ids, ierr = contract.find_implementations(PLUGIN)
-            if ierr or not ids then return nil, ierr end
+            if ierr then return nil, failure.coded(ierr, "contract_unavailable") end
             for _, installed in ipairs(ids) do
                 if installed == id then
                     return nil, failure.invalid("plugin is not admitted", { code = "plugin_not_admitted", plugin = id })
@@ -35,21 +34,19 @@ function M.open(id: string): (types.PluginBinding?, error?)
             return nil, unknown_plugin(id)
         end
         if oerr:kind() == errors.NOT_FOUND then return nil, unknown_plugin(id) end
-        return nil, failure.coded(oerr, "contract_unavailable")
+        return nil, oerr
     end
-    if not binding or not contract.is(binding, PLUGIN) then return nil, unknown_plugin(id) end
     return binding :: types.PluginBinding, nil
 end
 
 local function validate_tools(plugin: types.Described): error?
     if #plugin.tools == 0 then return nil end
-    local definition, err = contract.get("kickside.agents:tools")
-    if err or not definition then return err end
-    local service, oerr = definition:open()
-    if oerr or not service then return oerr end
+    local opened, err = handles.open("kickside.agents:tools")
+    if err then return err end
+    local service = opened :: types.ToolDirectory
     for _, tool in ipairs(plugin.tools) do
         local descriptor, ferr = service:find({ id = tool.id })
-        if ferr and ferr:kind() ~= errors.INVALID and ferr:kind() ~= errors.NOT_FOUND then return ferr :: error end
+        if ferr and ferr:kind() ~= errors.INVALID and ferr:kind() ~= errors.NOT_FOUND then return failure.coded(ferr, "plugin_tool_unavailable") end
         if type(descriptor) ~= "table" or descriptor.id ~= tool.id or type(descriptor.input_schema) ~= "table" then
             return failure.invalid("plugin tool descriptor is incomplete",
                 { code = "plugin_tool_invalid", plugin = plugin.id, tool = tool.id })
@@ -102,7 +99,7 @@ end
 
 function M.list(): ({ types.PluginDiscovery }?, error?)
     local ids, err = contract.find_implementations(PLUGIN)
-    if err or not ids then return nil, err end
+    if err then return nil, failure.coded(err, "contract_unavailable") end
     table.sort(ids)
     local out: { types.PluginDiscovery } = {}
     for _, id in ipairs(ids) do

@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- Stable PIM identifiers, event types and limits.
 
-local limits = require("types").LIMITS
 local M = {}
 
 M.PROJECTION_KIND = "kickside.pim:catalog_model"
@@ -38,39 +37,6 @@ M.EVENTS = {
     PRODUCT_WITHDRAWN = NS .. "product.withdrawn",
 }
 
-
 M.STATUSES = { active = true, draft = true, archived = true }
-
-M.LIMITS = {
-    asset_bytes = 25 * 1024 * 1024,
-    items = limits.items,
-    -- merge_inline is how many products a term merge rewrites in its own
-    -- command; the rest wait for the term merge job.
-    merge_inline = 500,
-    -- columns is how many attributes a query may resolve per item.
-    columns = limits.columns,
-    document_bytes = 262144,
-    dimensions = 4,
-    members = 64,
-    depth = 2,
-    descendants = 2000,
-    indexed_columns = 400,
-    command_deadline_ms = 5000,
-    request_bytes = limits.request_bytes,
-    request_depth = limits.request_depth,
-    request_entries = limits.request_entries,
-    page = limits.page,
-    page_default = limits.page_default,
-    feed_page = limits.feed_page,
-    count = limits.count,
-    scan = limits.scan,
-    term_depth = 64,
-    requirement_sets = 64,
-    snapshot_bytes = 524288,
-    release_items = limits.release_items,
-    fold_rows = 20000,
-    merge_holders = 20000,
-    sku_bytes = 128,
-}
 
 return M

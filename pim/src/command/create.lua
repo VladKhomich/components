@@ -34,18 +34,18 @@ local invalid = failure.invalid
 -- catalog_id derives the caller's catalog id for an idempotency key.
 function M.catalog_id(key: string): (string?, error?)
     local actor = security.actor()
-    if not actor then return nil, errors.new({ details = { code = "authentication_required" }, kind = errors.PERMISSION_DENIED, message = "authentication required" }) end
+    if not actor then return nil, failure.authentication_required() end
     return identity.catalog_id(actor:id(), key)
 end
 
 local function existing(catalog_id: string, request: types.JsonObject): (boolean?, error?)
     local rows, err = component.query({ component_ids = { catalog_id }, limit = 1 })
-    if err then return nil, errors.wrap(err, "catalog idempotency lookup failed") end
+    if err then return nil, failure.coded(err, "catalog_lookup_failed") end
     local first: unknown = type(rows) == "table" and (rows :: { unknown })[1] or nil
     if first == nil then return false, nil end
     if type(first) ~= "table" then return nil, failure.corrupt("catalog component row is malformed") end
     local context,cerr=component.get_context(catalog_id, component.ACCESS.ADMIN)
-    if cerr then return nil,cerr end
+    if cerr then return nil, failure.coded(cerr, "catalog_access_denied") end
     context=context or {}
     local proven, perr = database.with_db(function(ex)
         return creation_repo.proves(ex, catalog_id, catalog_id, request, context.pim_creation)
@@ -103,7 +103,7 @@ function M.create(input: types.CreateRequest): (types.CreateResult?, error?)
     if cerr then
         local winner, werr = existing(catalog_id, request)
         if werr then return nil, werr end
-        if not winner then return nil, errors.wrap(cerr, "catalog create failed") end
+        if not winner then return nil, failure.coded(cerr, "catalog_create_failed") end
         return { catalog_id = catalog_id, title = title, generation = 1, replayed = true }, nil
     end
 
@@ -118,7 +118,7 @@ function M.create(input: types.CreateRequest): (types.CreateResult?, error?)
     if terr then return nil,terr end
 
     local commit_err = writer.commit_initial_schema(client, catalog_id, plan)
-    if commit_err then return nil, errors.wrap(commit_err, "initial schema failed") end
+    if commit_err then return nil, failure.coded(commit_err, "catalog_initialize_failed") end
     return { catalog_id = catalog_id, title = title, generation = 1, replayed = false }, nil
 end
 

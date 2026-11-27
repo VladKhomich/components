@@ -20,14 +20,14 @@ local function define()
             local body = {}
             for name, kind in pairs(expected) do
                 local event_type = "kickside.pim.events:" .. name
-                test.is_true(fold.FOLDED[event_type])
+                test.eq(fold.KINDS[event_type], kind)
                 local event = assert(fold.typed({ seq = 42, type = event_type, body = body }))
                 test.eq(event.kind, kind)
                 test.eq(event.seq, 42)
                 test.eq(event.type, event_type)
                 test.eq(event.body, body)
             end
-            for event_type in pairs(fold.FOLDED) do
+            for event_type in pairs(fold.KINDS) do
                 test.not_nil(expected[event_type:sub(#"kickside.pim.events:" + 1)])
             end
             test.is_nil(fold.typed({ seq = 43, type = "kickside.core.threads:note", body = body }))

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local failure = require("failure")
 -- Live cursor state is read through the Core threads contract.
 local threads = require("threads")
 local json = require("json")
@@ -40,7 +41,7 @@ function M.states(catalog_id: string, plugin: types.Described, intent: types.Plu
     if err or not client then return nil, err end
     local states: { [string]: types.PluginProjectionState } = {}
     for _, p in ipairs(plugin.projections or {}) do
-        local pair, rerr = threads.get_projection_cursor(client, { thread_id = catalog_id, kind = p.kind, projection_key = PREFIX .. plugin.id })
+        local pair, rerr = client:get_projection_cursor({ thread_id = catalog_id, kind = p.kind, projection_key = PREFIX .. plugin.id })
         if rerr and rerr:kind() ~= errors.NOT_FOUND then return nil, rerr end
         if pair then
             local state, serr = current(pair, p, intent)

@@ -93,4 +93,18 @@ function M.effective(defaults: types.Policy, overrides: types.PolicyOverrides?):
     }
 end
 
+function M.deployment(values: types.JsonObject): (types.Policy?, error?)
+    for key in pairs(M.KEYS) do
+        local value = values[key]
+        local bad = M.check(key, value)
+        if bad then
+            return nil, errors.new({ kind = value == nil and errors.UNAVAILABLE or errors.INTERNAL,
+                retryable = value == nil, message = bad,
+                details = { code = value == nil and "settings_unavailable" or "settings_value_invalid",
+                    namespace = "kickside.pim", key = key } })
+        end
+    end
+    return M.effective(values :: types.Policy), nil
+end
+
 return M

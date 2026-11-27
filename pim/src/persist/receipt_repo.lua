@@ -9,9 +9,7 @@ local types = require("types")
 local values = require("values")
 
 local M = {}
-type Receipt = types.Receipt
-type Position = { catalog_seq: integer, as_of: integer }
-type Stored = { receipt: Receipt, first_seq: integer }
+type Stored = { receipt: types.Receipt, first_seq: integer }
 
 function M.get(ex: persist_types.Executor, catalog_id: string, marker: string): (Stored?, error?)
     local rows, err = ex:query([[SELECT request_hash, result, first_seq, event_count, noop FROM kickside_pim_receipt
@@ -24,7 +22,7 @@ function M.get(ex: persist_types.Executor, catalog_id: string, marker: string): 
         result = row.result :: types.JsonObject, event_count = row.event_count :: integer, noop = row.noop == 1 } }, nil
 end
 
-local function record(tx: persist_types.Executor, catalog_id: string, receipt: Receipt, seq: integer, at: string, days: integer): (boolean?, error?)
+local function record(tx: persist_types.Executor, catalog_id: string, receipt: types.Receipt, seq: integer, at: string, days: integer): (boolean?, error?)
     if not receipt.marker then return true, nil end
     local expires_at, expiry_err = clock.after(at, days)
     if expiry_err or not expires_at then return nil, expiry_err end
@@ -44,7 +42,7 @@ local function absent(): error
 end
 
 -- The fold holds the catalog lock and writes the schema before its receipt.
-function M.record(tx: persist_types.Executor, catalog_id: string, receipt: Receipt, seq: integer, at: string, days: integer): (boolean?, error?)
+function M.record(tx: persist_types.Executor, catalog_id: string, receipt: types.Receipt, seq: integer, at: string, days: integer): (boolean?, error?)
     local rows, err = tx:query([[SELECT catalog_id FROM kickside_pim_catalog WHERE catalog_id = $1
         AND NOT EXISTS (SELECT 1 FROM kickside_pim_cleanup WHERE catalog_id = $1)]], { catalog_id })
     if err then return nil, failure.coded(err, "internal") end
@@ -53,7 +51,7 @@ function M.record(tx: persist_types.Executor, catalog_id: string, receipt: Recei
 end
 
 -- A pending hash reservation is completed only by the fold or an eventless result.
-local function reserve(tx: persist_types.Executor, catalog_id: string, marker: string, hashed: string, position: Position,
+local function reserve(tx: persist_types.Executor, catalog_id: string, marker: string, hashed: string, position: types.ReceiptPosition,
     at: string, days: integer, dialect: string, result: types.JsonObject?): (boolean?, error?)
     local catalog, err = catalog_repo.get(tx, catalog_id, dialect)
     if err then return nil, err end
@@ -74,13 +72,13 @@ local function reserve(tx: persist_types.Executor, catalog_id: string, marker: s
         noop = result ~= nil }, position.as_of, at, days)
 end
 
-function M.reserve(tx: persist_types.Executor, catalog_id: string, marker: string, hashed: string, position: Position,
+function M.reserve(tx: persist_types.Executor, catalog_id: string, marker: string, hashed: string, position: types.ReceiptPosition,
     at: string, days: integer, dialect: string): (boolean?, error?)
     return reserve(tx, catalog_id, marker, hashed, position, at, days, dialect, nil)
 end
 
 function M.noop(tx: persist_types.Executor, catalog_id: string, marker: string, hashed: string, result: types.JsonObject,
-    position: Position, at: string, days: integer, dialect: string): (boolean?, error?)
+    position: types.ReceiptPosition, at: string, days: integer, dialect: string): (boolean?, error?)
     return reserve(tx, catalog_id, marker, hashed, position, at, days, dialect, result)
 end
 

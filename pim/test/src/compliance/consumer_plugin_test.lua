@@ -668,7 +668,7 @@ local function define()
             db:release()
             assert(pruned, tostring(err))
             test.is_true(pruned.max_pruned_seq >= activation.seq)
-            call(h, "plugin_sync")
+            call(h, "demand_plugin_job")
             local failed = await(function()
                 local state = plugin(h).lifecycle
                 return state.state == "failed" and state

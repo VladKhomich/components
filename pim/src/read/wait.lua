@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local failure = require("failure")
 local access = require("access")
 local release_repo = require("release_repo")
 local clock = require("clock")
@@ -17,7 +18,7 @@ local M = {}
 type Context = {
     catalog_id: string,
     request: types.WaitProductRequest,
-    deadline: clock.Deadline,
+    deadline: types.Deadline,
     cursor: types.ChangesCursor,
     floor: integer,
     observed: integer,
@@ -29,13 +30,13 @@ type Observation = types.ReadStamp & { product: types.WaitProductMatch? }
 local function complete(tx: persist_types.Executor, catalog: types.CatalogState, product: types.Product, channel: string?, locale: string?): (boolean?, error?)
     local compiled = catalog.compiled
     local target = channel and compiled.channels[channel]
-    if channel and not target then return nil, access.invalid("unknown channel " .. channel) end
+    if channel and not target then return nil, failure.invalid("unknown channel " .. channel) end
     if locale then
         local known = false
         for _, dimension in ipairs(compiled.dimensions) do
             if dimension.name == "locale" then known = (dimension.member_set or {})[locale] == true end
         end
-        if not known then return nil, access.invalid("unknown locale " .. locale) end
+        if not known then return nil, failure.invalid("unknown locale " .. locale) end
     end
     if product.is_item ~= 1 then return false, nil end
     local lineage, err = product_repo.lineage(tx, catalog.catalog_id, product)
@@ -83,7 +84,7 @@ end
 local function projection_id(catalog_id: string): (string?, error?)
     local client, err = threads.open()
     if err or not client then return nil, err end
-    local pair, read_err = threads.get_projection_cursor(client, { thread_id = catalog_id, kind = consts.PROJECTION_KIND })
+    local pair, read_err = client:get_projection_cursor({ thread_id = catalog_id, kind = consts.PROJECTION_KIND })
     if read_err then return nil, read_err end
     local cursor = pair and pair.cursor
     if not cursor or cursor.status ~= "active" then return nil, projection_unavailable() end

@@ -1,10 +1,9 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- Context validation, dimension compilation and bounded requirement expansion.
-local consts = require("consts")
 local types = require("types")
 local failure = require("failure")
 local M = {}
-local L = consts.LIMITS
+local L = types.LIMITS
 local CODE = "^[a-z][a-z0-9_]*$"
 local invalid = failure.invalid
 -- context_shape checks a request context is a map of dimension names to member

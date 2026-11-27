@@ -4,12 +4,8 @@ local defaults=require("defaults")
 -- command rewrote. It repeats the merge command as the actor who asked, with
 -- that actor's source, in batches until no value references the retired
 -- term, then drops the pending merge row.
-local jobs = require("jobs")
 local budget = require("budget")
-local error_envelope = require("error_envelope")
-local execution_identity = require("execution_identity")
 local consts = require("consts")
-local clock = require("clock")
 local database = require("database")
 local merge_repo = require("merge_repo")
 local product_commands = require("product_commands")
@@ -20,16 +16,10 @@ local M = {}
 type Payload = { catalog_id: string?, vocabulary: string?, from: string?, into: string? }
 type Input = types.JobInput<Payload>
 type BatchInput = { catalog_id: string, vocabulary: string, from: string, into: string, source: string?, deadline: string?,trace_context: types.TraceContext? }
-type BatchResult = { remaining: integer }
 type RunResult = types.SelfCompleted | { merged: boolean }
 
-
-
-
-
--- batch issues one merge command as the asking actor and answers how many
--- products still reference the term.
-function M.batch(input: BatchInput): (BatchResult?, error?)
+-- The asking actor rewrites one batch of references.
+function M.batch(input: BatchInput): (types.JobBatchResult?, error?)
     local deadline, derr = budget.deadline(input.deadline)
     if derr then return nil, derr end
     local out, err = product_commands.apply(input.catalog_id, { source = input.source,trace_context=input.trace_context,
@@ -40,7 +30,7 @@ function M.batch(input: BatchInput): (BatchResult?, error?)
         local message = first and first.findings and first.findings[1] and first.findings[1].message or "merge command refused"
         return nil, errors.new({ kind = errors.INVALID, retryable = false, message = "term merge stopped: " .. tostring(message), details = { code = "term_merge_refused", findings = first and first.findings } })
     end
-    return { remaining = first.deferred or 0 }, nil
+    return { done = (first.deferred or 0) == 0 }, nil
 end
 
 function M.run(input: Input): (RunResult?, error?)
@@ -54,35 +44,24 @@ function M.run(input: Input): (RunResult?, error?)
         return defaults.catalog_policy(ex, catalog_id)
     end)
     if oerr or not operating then return nil,oerr end
-    local db, derr = database.open()
-    if not db then return nil, derr end
-    local pending, perr = merge_repo.get(db, catalog_id, vocabulary, from)
-    perr = error_envelope.cleanup(function() return db:release() end, perr, "merge state database release")
+    local pending, perr = database.with_db(function(db)
+        return merge_repo.get(db, catalog_id, vocabulary, from)
+    end)
     if perr then return nil, perr end
     if not pending then return { merged = true }, nil end
     local deadline, deadline_err = budget.deadline(job.deadline)
     if deadline_err or not deadline then return nil, deadline_err end
-    for _ = 1, operating.job_batches do
-        if not budget.enough(deadline, operating.command_deadline_ms) then break end
-        local valid, lerr = jobs.lease_valid(job.id, budget.lease(job))
-        if lerr then return nil, lerr end
-        if not valid then return { self_completed = true }, nil end
-        local out, berr = execution_identity.run_as(pending.identity, consts.MERGE_BATCH,
-            { catalog_id = catalog_id, vocabulary = vocabulary, from = from, into = pending.into, source = pending.source, trace_context=pending.trace_context,deadline = job.deadline },
-            { deferred_owner = consts.MERGE_OWNER, execution_root = catalog_id })
-        if berr then return nil, berr :: error end
-        if (out :: BatchResult).remaining == 0 then
-            local done_db, oerr = database.open()
-            if not done_db then return nil, oerr end
-            local _, merr = merge_repo.delete(done_db, catalog_id, vocabulary, from)
-            merr = error_envelope.cleanup(function() return done_db:release() end, merr, "merge completion database release")
-            if merr then return nil, merr end
-            return { merged = true }, nil
-        end
+    local result, run_err = budget.run(job, deadline, operating, pending.identity, consts.MERGE_BATCH, consts.MERGE_OWNER,
+        { catalog_id = catalog_id, vocabulary = vocabulary, from = from, into = pending.into, source = pending.source,
+            trace_context = pending.trace_context, deadline = job.deadline }, { merged = true })
+    if run_err then return nil, run_err end
+    if result and (result :: { merged: boolean? }).merged then
+        local _, err = database.with_db(function(db)
+            return merge_repo.delete(db, catalog_id, vocabulary, from)
+        end)
+        if err then return nil, err end
     end
-    local completion, cerr = jobs.complete(job.id, budget.lease(job), { rearm = clock.now() })
-    if cerr then return nil, cerr end
-    return { self_completed = true, completion = completion :: types.Completion? }, nil
+    return result, nil
 end
 
 return M

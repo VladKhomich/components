@@ -206,7 +206,6 @@ end
 -- a request names, given the copy the catalog holds; nothing when the plugin
 -- has no schema source.
 type Resolver = (string, types.PluginEntry, types.PluginEntry?) -> (types.PluginSchema?, error?)
-M.Resolver = Resolver
 
 -- resolve_plugins returns a copy of incoming in which every named plugin entry
 -- carries the schema the resolver answers for it. A plugin's schema copy is

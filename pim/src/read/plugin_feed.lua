@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local failure = require("failure")
 -- The host owns durable feed positions and bootstrap state.
 local access = require("access")
 local feeds = require("feeds")
@@ -23,9 +24,9 @@ local TOKEN_SCHEMA = { type = "object", required = { "projection_id", "start_seq
 
 function M.decode(token: string): (Token?, error?)
     local decoded, err = json.decode(token)
-    if err then return nil, access.invalid("invalid plugin feed token") end
+    if err then return nil, failure.invalid("invalid plugin feed token") end
     local valid, verr = json.validate(TOKEN_SCHEMA, decoded)
-    if verr or not valid then return nil, access.invalid("invalid plugin feed token") end
+    if verr or not valid then return nil, failure.invalid("invalid plugin feed token") end
     return decoded :: Token, nil
 end
 
@@ -34,9 +35,9 @@ function M.page(catalog_id: string, request: types.PluginFeedRequest): (types.Pl
     if aerr or not caller then return nil, aerr end
     local client,terr=threads.open()
     if terr or not client then return nil,terr end
-    local head,herr=threads.find(client, catalog_id)
+    local head,herr=client:find({ thread_id = catalog_id })
     if herr then return nil,herr end
-    if not head then return nil,errors.new({kind=errors.NOT_FOUND,message="catalog thread is absent",details={code="catalog_not_found"}}) end
+    if not head then return nil,failure.catalog_not_found("catalog thread is absent") end
     local plugin, perr = plugins.load(request.plugin)
     local declared: types.PluginProjection?=nil
     if plugin then
@@ -47,7 +48,7 @@ function M.page(catalog_id: string, request: types.PluginFeedRequest): (types.Pl
     local body: Body?=nil
     local host_position = 0
     if declared then
-        local raw,rerr=threads.get_projection_cursor(client, {thread_id=catalog_id,kind=request.kind,projection_key="kickside.pim.plugin:"..request.plugin})
+        local raw,rerr=client:get_projection_cursor({thread_id=catalog_id,kind=request.kind,projection_key="kickside.pim.plugin:"..request.plugin})
         registration_error=rerr
         pair=raw
         if pair then
@@ -62,7 +63,7 @@ function M.page(catalog_id: string, request: types.PluginFeedRequest): (types.Pl
     -- The native cursor also covers facts the catalog model filters out. Capture
     -- its position before opening the snapshot that will serve the feed page.
     if pair and not registration_error then
-        local native, err = threads.get_projection_cursor(client, { thread_id = catalog_id, kind = consts.PROJECTION_KIND })
+        local native, err = client:get_projection_cursor({ thread_id = catalog_id, kind = consts.PROJECTION_KIND })
         if err then
             registration_error = err
         else
@@ -75,7 +76,7 @@ function M.page(catalog_id: string, request: types.PluginFeedRequest): (types.Pl
     local result,_,serr=database.with_snapshot(catalog_id,function(tx: persist_types.Executor,catalog: types.CatalogState,dialect: string): (types.PluginFeed?,error?)
     local intent = catalog.plugin_state[request.plugin]
     if not intent or not intent.active then
-        return nil, errors.new({ kind = errors.NOT_FOUND, message = "plugin is inactive", details = { code = "plugin_inactive" } })
+        return nil, failure.plugin_inactive(request.plugin)
     end
     if perr or not plugin then return nil,perr end
     if not declared then return nil,errors.new({kind=errors.INVALID,retryable=false,message="plugin declares no such state projection",details={code="plugin_projection_invalid"}}) end
@@ -89,7 +90,7 @@ function M.page(catalog_id: string, request: types.PluginFeedRequest): (types.Pl
     if request.token then
         local parsed,err=M.decode(request.token)
         if err or not parsed then return nil,err end
-        if parsed.projection_id~=token.projection_id or parsed.start_seq~=token.start_seq then return nil,access.invalid("plugin feed token belongs to another registration") end
+        if parsed.projection_id~=token.projection_id or parsed.start_seq~=token.start_seq then return nil,failure.invalid("plugin feed token belongs to another registration") end
         token=parsed
     end
     if registration.start_seq~=intent.seq or not values.equal(registration.config,intent.config) or registration.attachment_id~=intent.attachment_id or registration.revision~=declared.revision then

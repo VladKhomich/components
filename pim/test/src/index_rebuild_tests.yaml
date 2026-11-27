@@ -9,13 +9,14 @@ entries:
     method: run
     modules: [contract, funcs, registry]
     imports:
+      database_shape: app:database_shape
       layout: kickside.pim.persist:layout
-      clock: kickside.pim.persist:clock
+      clock: kickside.pim.time:clock
       consts: kickside.pim.domain:consts
       fixture: app:fixture
       catalog_fold: kickside.pim.persist:catalog_fold
       schema: kickside.pim.domain:compile
-      seams: kickside.pim.plugins:types
+      seams: kickside.pim.plugins:attribute_types
       steps: app:steps
       database: kickside.pim.persist:db
       catalog_repo: kickside.pim.persist:catalog_repo

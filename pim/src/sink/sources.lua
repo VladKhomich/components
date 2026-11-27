@@ -22,7 +22,9 @@ function M.products(req: Request<types.ChangesCursor>): Result<types.ChangesCurs
     if not config.catalog_id or config.catalog_id == "" then
         return data_error.failure(invalid_config("config.catalog_id is required"))
     end
-    local page, rerr = catalog_client.list_changes({ catalog_id = config.catalog_id, cursor = req.cursor, limit = req.limit, families = config.families })
+    local catalog, open_err = catalog_client.open()
+    if open_err or not catalog then return data_error.failure(open_err :: error, "contract_unavailable") end
+    local page, rerr = catalog:list_changes({ catalog_id = config.catalog_id, cursor = req.cursor, limit = req.limit, families = config.families })
     if rerr then return data_error.failure(rerr) end
     if page.gap then
         return data_error.failure(errors.new({ kind = errors.CONFLICT, message = "product cursor precedes the tombstone floor",
@@ -50,7 +52,9 @@ function M.proposals(req: Request<types.ProposalCursor>): Result<types.ProposalC
     if not config.catalog_id or config.catalog_id == "" then
         return data_error.failure(invalid_config("config.catalog_id is required"))
     end
-    local page, rerr = catalog_client.list_proposals({ catalog_id = config.catalog_id, status = "pending", after = req.cursor, limit = req.limit })
+    local catalog, open_err = catalog_client.open()
+    if open_err or not catalog then return data_error.failure(open_err :: error, "contract_unavailable") end
+    local page, rerr = catalog:list_proposals({ catalog_id = config.catalog_id, status = "pending", after = req.cursor, limit = req.limit })
     if rerr then return data_error.failure(rerr) end
     local items: { Item<types.Proposal> } = {}
     for i, p in ipairs(page.proposals) do
@@ -71,7 +75,9 @@ function M.pull(req: Request<types.PublicationCursor>): Result<types.Publication
     if catalog_id == "" or channel == "" then
         return data_error.failure(invalid_config("config.catalog_id and config.channel are required"), "invalid_config")
     end
-    local page, err = catalog_client.list_publications({
+    local catalog, open_err = catalog_client.open()
+    if open_err or not catalog then return data_error.failure(open_err :: error, "contract_unavailable") end
+    local page, err = catalog:list_publications({
         catalog_id = catalog_id, channel = channel, after = req.cursor, limit = req.limit,
     })
     if err then return data_error.publications(err) end

@@ -1,6 +1,22 @@
 {
   "$comment": "SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0",
-  "limits": {"items": 500, "release_items": 100, "columns": 12, "page": 200, "page_default": 50, "discovery_page": 100, "feed_page": 500, "count": 10000, "scan": 200000, "wait_max_ms": 60000, "wait_default_ms": 30000, "request_bytes": 4194304, "request_depth": 16, "request_entries": 4096},
+  "limits": {"items": 500, "release_items": 100, "columns": 12, "page": 200, "page_default": 50, "discovery_page": 100, "feed_page": 500, "count": 10000, "scan": 200000, "wait_max_ms": 60000, "wait_default_ms": 30000, "request_bytes": 4194304, "request_depth": 16, "request_entries": 4096,
+    "asset_bytes": 26214400,
+    "merge_inline": 500,
+    "document_bytes": 262144,
+    "dimensions": 4,
+    "members": 64,
+    "depth": 2,
+    "descendants": 2000,
+    "indexed_columns": 400,
+    "command_deadline_ms": 5000,
+    "term_depth": 64,
+    "requirement_sets": 64,
+    "snapshot_bytes": 524288,
+    "fold_rows": 20000,
+    "merge_holders": 20000,
+    "sku_bytes": 128
+  },
   "definitions": {
     "placements": {
       "type": "array",

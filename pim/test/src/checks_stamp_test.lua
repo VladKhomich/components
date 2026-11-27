@@ -110,7 +110,7 @@ local function define()
             local batch, err = h.executor:call("kickside.pim.jobs:checks_batch",
                 { catalog_id = h.id, deadline = clock.deadline(5000).at })
             assert(batch, tostring(err))
-            test.is_false(batch.continue)
+            test.is_true(batch.done)
             test.eq(assert(checked(h, leaf.product_id, projected)).version, leaf.version)
         end)
 

@@ -14,7 +14,7 @@ local trim = require("trim_text").trim
 
 -- Page the actor-scoped component directory and look up committed state by id.
 function M.readable(maximum: integer?, offset: integer?, exact: string?, filters: types.ListRequest?): ({ types.CatalogSummary }?, error?, integer?)
-    local limit = maximum or consts.LIMITS.page_default
+    local limit = maximum or types.LIMITS.page_default
     local start = offset or 0
     local mask = component.ACCESS.READ
     if filters and filters.admin_only then mask = mask | component.ACCESS.ADMIN end
@@ -23,7 +23,7 @@ function M.readable(maximum: integer?, offset: integer?, exact: string?, filters
     local rows, err = component.query({ impl_ids = { consts.CATALOG_IMPL }, access_mask = mask, text = text,
         meta = ui_app and { pim_ui_app = ui_app } or nil, component_ids = exact and { exact } or nil, include = { meta = true, access = true },
         order_by = { field = "component_id", direction = "ASC" }, limit = exact and 1 or limit + 1, offset = start })
-    if err then return nil, errors.wrap(err, "catalog lookup failed") end
+    if err then return nil, failure.coded(err, "catalog_lookup_failed") end
     local ids: { string } = {}
     local live: { types.ComponentRow } = {}
     for i, raw in ipairs((rows or {}) :: { types.ComponentRow }) do
@@ -60,7 +60,7 @@ end
 function M.summary(id: string): (types.CatalogSummary?, error?)
     local rows, err = M.readable(1, 0, id)
     if err or not rows then return nil, err end
-    if not rows[1] then return nil, errors.new({ kind = errors.NOT_FOUND, message = "catalog not found", details = { code = "catalog_not_found" } }) end
+    if not rows[1] then return nil, failure.catalog_not_found() end
     return rows[1], nil
 end
 
@@ -82,7 +82,7 @@ function M.resolve(explicit: string?): (string?, error?)
             details = { code = "catalog_ambiguous" } })
     end
     if first then return first.catalog_id, nil end
-    return nil, errors.new({ kind = errors.NOT_FOUND, message = "no catalog is available; create one first", details = { code = "catalog_not_found" } })
+    return nil, failure.catalog_not_found("no catalog is available; create one first")
 end
 
 return M

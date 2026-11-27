@@ -1,8 +1,8 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local test = require("test")
+local database_shape = require("database_shape")
 local registry = require("registry")
 local database = require("database")
-local layout = require("layout")
 local function define()
     test.describe("initial catalog schema", function()
         test.it("registers only the initial catalog migration", function()
@@ -17,7 +17,7 @@ local function define()
         test.it("creates durable tables without seeding a retention position", function()
             local db = assert(database.open())
             for _, name in ipairs({ "merge", "release_job", "schema_work", "retention", "cleanup", "asset" }) do
-                local exists, err = layout.table_exists(db, db:type(), "kickside_pim_" .. name)
+                local exists, err = database_shape.table_exists(db, db:type(), "kickside_pim_" .. name)
                 test.is_nil(err, tostring(err))
                 test.is_true(exists, name)
             end

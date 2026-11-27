@@ -9,12 +9,6 @@ local M = {}
 
 local EMPTY_SCHEMA: types.JsonObject = { type = "object", additionalProperties = false }
 
-local function invalid(message: string, details: types.JsonObject?): error
-    local fields = details or {}
-    fields.code = fields.code or "plugin_invalid"
-    return failure.invalid(message, fields)
-end
-
 -- secret follows schema-bearing keywords and local references once per node.
 local function secret(schema: unknown, path: string, root: types.JsonObject, seen: { [unknown]: boolean }): string?
     if type(schema) ~= "table" or seen[schema] then return nil end
@@ -77,7 +71,7 @@ end
 local function identities(id: string, field: string, raw: unknown): ({ string }?, error?)
     if raw == nil then return {}, nil end
     local function malformed(): error
-        return invalid(id .. " " .. field .. " must be a list of distinct nonempty ids", { field = field })
+        return failure.invalid(id .. " " .. field .. " must be a list of distinct nonempty ids", { code = "plugin_invalid", field = field })
     end
     if not shape.array_length(raw) then return nil, malformed() end
     local list = raw :: { unknown }
@@ -130,7 +124,7 @@ end
 
 local function tools(plugin: string, raw: unknown): ({ types.PluginTool }?, error?)
     if raw == nil then return {}, nil end
-    local invalid_tool = invalid("plugin tools must name distinct ids and declare read or write access",
+    local invalid_tool = failure.invalid("plugin tools must name distinct ids and declare read or write access",
         { code = "plugin_tool_invalid", plugin = plugin, field = "tools" })
     if not shape.array_length(raw) then return nil, invalid_tool end
     local out: { types.PluginTool } = {}
@@ -150,17 +144,17 @@ end
 
 local function seam_items(id: string, namespace: string, field: string, raw: unknown): ({ types.JsonObject }?, error?)
     if raw == nil then return {}, nil end
-    if shape.array_length(raw) == nil then return nil, invalid(id .. " " .. field .. " must be a list", { field = field }) end
+    if shape.array_length(raw) == nil then return nil, failure.invalid(id .. " " .. field .. " must be a list", { code = "plugin_invalid", field = field }) end
     local seen: { [string]: boolean } = {}
     local items: { types.JsonObject } = {}
     for _, value in ipairs(raw :: { unknown }) do
         local item = type(value) == "table" and value :: types.JsonObject or {}
         local seam = item.id
         if type(seam) ~= "string" or type(item.title) ~= "string" or item.title == "" or seen[seam] then
-            return nil, invalid(id .. " " .. field .. " must have distinct ids and titles", { field = field })
+            return nil, failure.invalid(id .. " " .. field .. " must have distinct ids and titles", { code = "plugin_invalid", field = field })
         end
         if seam:match("^([^:?%s]+):[^:?%s]+$") ~= namespace then
-            return nil, invalid("plugin describes a foreign seam", { code = "plugin_seam_foreign", plugin = id, seam = seam, field = field })
+            return nil, failure.invalid("plugin describes a foreign seam", { code = "plugin_seam_foreign", plugin = id, seam = seam, field = field })
         end
         seen[seam] = true
         items[#items + 1] = item
@@ -198,29 +192,29 @@ end
 
 function M.describe(id: string, raw: unknown): (types.Described?, error?)
     if type(raw) ~= "table" or shape.budget(raw, 65536) then
-        return nil, invalid("plugin description must be an object of at most 65,536 canonical bytes", { code = "plugin_describe_invalid", plugin = id })
+        return nil, failure.invalid("plugin description must be an object of at most 65,536 canonical bytes", { code = "plugin_describe_invalid", plugin = id })
     end
     local canonical = values.canonical(raw)
     if #canonical > 65536 then
-        return nil, invalid("plugin description exceeds 65,536 canonical bytes", { code = "plugin_describe_invalid", plugin = id })
+        return nil, failure.invalid("plugin description exceeds 65,536 canonical bytes", { code = "plugin_describe_invalid", plugin = id })
     end
     local m = raw :: types.JsonObject
     if m.interface_version ~= 1 then
-        return nil, invalid(id .. " requires an unsupported plugin interface version",
+        return nil, failure.invalid(id .. " requires an unsupported plugin interface version",
             { code = "plugin_interface_version_unsupported", plugin = id })
     end
     for _, field in ipairs({ "title", "attachment", "description", "icon", "category", "settings" }) do
         local value = m[field]
         local required = field == "attachment" or field == "title"
         if (required or value ~= nil) and (type(value) ~= "string" or (required and value == "")) then
-            return nil, invalid(id .. " " .. field .. " must be a string", { field = field })
+            return nil, failure.invalid(id .. " " .. field .. " must be a string", { code = "plugin_invalid", field = field })
         end
     end
     local manifest = m.manifest
     local namespace = id:match("^([^:]+):[^:]+$")
     if not namespace or type(manifest) ~= "string" or manifest == id or manifest:match("^([^:]+):[^:]+$") ~= namespace then
-        return nil, invalid("plugin custody manifest must be a distinct id in the plugin binding namespace",
-            { field = "manifest", plugin = id })
+        return nil, failure.invalid("plugin custody manifest must be a distinct id in the plugin binding namespace",
+            { code = "plugin_invalid", field = "manifest", plugin = id })
     end
     local requires, rerr = identities(id, "requires", m.requires)
     if rerr or not requires then return nil, rerr end
@@ -229,23 +223,23 @@ function M.describe(id: string, raw: unknown): (types.Described?, error?)
     for _, item in ipairs(type_items) do
         if type(item.form) ~= "string" or item.form == "" or (item.functions ~= nil and
             (type(item.functions) ~= "string" or item.functions:match("^([^:?]+):[^:?]+$") ~= namespace)) then
-            return nil, invalid("type requires a form and a same-namespace attribute_type binding when functions are declared",
-                { field = "types", seam = item.id })
+            return nil, failure.invalid("type requires a form and a same-namespace attribute_type binding when functions are declared",
+                { code = "plugin_invalid", field = "types", seam = item.id })
         end
         local _, indexes_err = identities(id, "indexes", item.indexes)
         if indexes_err then return nil, indexes_err end
         if item.target ~= nil and type(item.target) ~= "string" then
-            return nil, invalid("type target must be a string", { field = "types", seam = item.id })
+            return nil, failure.invalid("type target must be a string", { code = "plugin_invalid", field = "types", seam = item.id })
         end
         if item.config_schema ~= nil and (type(item.config_schema) ~= "table" or (item.config_schema :: types.JsonObject).type ~= "object") then
-            return nil, invalid("type config_schema must describe an object", { field = "types", seam = item.id })
+            return nil, failure.invalid("type config_schema must describe an object", { code = "plugin_invalid", field = "types", seam = item.id })
         end
     end
     local check_items, check_err = seam_items(id, namespace, "checks", m.checks)
     if check_err or not check_items then return nil, check_err end
     for _, item in ipairs(check_items) do
         if type(item.revision) ~= "number" or item.revision < 1 or item.revision % 1 ~= 0 then
-            return nil, invalid("check revision must be a positive integer", { field = "checks", seam = item.id })
+            return nil, failure.invalid("check revision must be a positive integer", { code = "plugin_invalid", field = "checks", seam = item.id })
         end
     end
     local scope_items, scope_err = seam_items(id, namespace, "scopes", m.scopes)
@@ -253,18 +247,18 @@ function M.describe(id: string, raw: unknown): (types.Described?, error?)
     for _, item in ipairs(scope_items) do
         local access, filters = item.access, item.filters
         if (access ~= "read" and access ~= "write" and access ~= "admin") or type(filters) ~= "table" then
-            return nil, invalid("scope requires read, write or admin access and a filter map", { field = "scopes", seam = item.id })
+            return nil, failure.invalid("scope requires read, write or admin access and a filter map", { code = "plugin_invalid", field = "scopes", seam = item.id })
         end
         for name, raw_filter in pairs(filters :: { [unknown]: unknown }) do
             local filter = type(raw_filter) == "table" and raw_filter :: types.JsonObject or {}
             local n = shape.array_length(filter.ops)
             if type(name) ~= "string" or not name:match("^[a-z_][a-z0-9_]*$") or #name > 63
                 or (filter.type ~= "text" and filter.type ~= "integer") or not n or n == 0 then
-                return nil, invalid("scope filters require a name, text or integer type, and operators", { field = "scopes", seam = item.id })
+                return nil, failure.invalid("scope filters require a name, text or integer type, and operators", { code = "plugin_invalid", field = "scopes", seam = item.id })
             end
             for _, op in ipairs(filter.ops :: { unknown }) do
                 if type(op) ~= "string" or not SCOPE_OPS[op] then
-                    return nil, invalid("scope filter names an unknown operator", { field = "scopes", seam = item.id })
+                    return nil, failure.invalid("scope filter names an unknown operator", { code = "plugin_invalid", field = "scopes", seam = item.id })
                 end
             end
         end
@@ -272,12 +266,12 @@ function M.describe(id: string, raw: unknown): (types.Described?, error?)
     local schema: types.JsonObject = EMPTY_SCHEMA
     if m.config_schema ~= nil then
         if type(m.config_schema) ~= "table" or (m.config_schema :: types.JsonObject).type ~= "object" then
-            return nil, invalid(id .. " config_schema must describe an object", { field = "config_schema" })
+            return nil, failure.invalid(id .. " config_schema must describe an object", { code = "plugin_invalid", field = "config_schema" })
         end
         schema = m.config_schema :: types.JsonObject
         local leak = secret(schema, "config", schema, {})
         if leak then
-            return nil, invalid(id .. " declares secret " .. leak .. "; secrets belong in its attachment or a connection", { field = "config_schema" })
+            return nil, failure.invalid(id .. " declares secret " .. leak .. "; secrets belong in its attachment or a connection", { code = "plugin_invalid", field = "config_schema" })
         end
     end
     local declarations, perr = projection_declarations(id, m.projections)
@@ -287,17 +281,17 @@ function M.describe(id: string, raw: unknown): (types.Described?, error?)
     local link_kinds: { types.LinkKindOption } = {}
     local kinds: { [string]: boolean } = {}
     local raw_links = m.link_kinds == nil and {} or m.link_kinds
-    if not shape.array_length(raw_links) then return nil, invalid("link_kinds must be a list", { field = "link_kinds" }) end
+    if not shape.array_length(raw_links) then return nil, failure.invalid("link_kinds must be a list", { code = "plugin_invalid", field = "link_kinds" }) end
     for _, raw_link in ipairs(raw_links :: { unknown }) do
         local link = type(raw_link) == "table" and raw_link :: types.JsonObject or {}
         local kind, binding, title = link.kind, link.binding, link.title
         if type(kind) ~= "string" or not kind:match("^[^:%s%c]+$") or
             kind == "asset" or kind == "component" or kind == "product" or kind == "term" or kinds[kind] or
             type(title) ~= "string" or not title:match("%S") then
-            return nil, invalid("link kinds must have distinct non-reserved names and titles", { field = "link_kinds" })
+            return nil, failure.invalid("link kinds must have distinct non-reserved names and titles", { code = "plugin_invalid", field = "link_kinds" })
         end
         if type(binding) ~= "string" or binding:match("^([^:?%s]+):[^:?%s]+$") ~= namespace then
-            return nil, invalid("plugin describes a foreign link binding",
+            return nil, failure.invalid("plugin describes a foreign link binding",
                 { code = "plugin_seam_foreign", plugin = id, seam = binding, field = "link_kinds" })
         end
         kinds[kind] = true
@@ -310,18 +304,18 @@ function M.describe(id: string, raw: unknown): (types.Described?, error?)
         local valid = page == nil and type(tag) == "string" and tag:match(COMPONENT_TAG) or
             tag == nil and type(page) == "string" and page:sub(1, 1) == "/" and page:sub(1, 2) ~= "//" and not page:match("[\\%s%c?#]")
         if not valid or type(app.icon) ~= "string" or not app.icon:match("%S") or not (app.title :: string):match("%S") then
-            return nil, invalid("UI apps require an icon, a title and one local page or component", { field = "ui_apps", seam = app.id })
+            return nil, failure.invalid("UI apps require an icon, a title and one local page or component", { code = "plugin_invalid", field = "ui_apps", seam = app.id })
         end
     end
     local packs, pack_err = seam_items(id, namespace, "packs", m.packs)
     if pack_err or not packs then return nil, pack_err end
     for _, pack in ipairs(packs) do
         if type(pack.ui_app) ~= "string" or not pack.ui_app:match("^[^:?%s]+:[^:?%s]+$") then
-            return nil, invalid("packs require a UI app id", { field = "packs", seam = pack.id })
+            return nil, failure.invalid("packs require a UI app id", { code = "plugin_invalid", field = "packs", seam = pack.id })
         end
     end
     local placements = m.placements == nil and {} or m.placements
-    if not shape.array_length(placements) then return nil, invalid("placements must be a list", { field = "placements" }) end
+    if not shape.array_length(placements) then return nil, failure.invalid("placements must be a list", { code = "plugin_invalid", field = "placements" }) end
     for _, raw_placement in ipairs(placements :: { unknown }) do
         local p = type(raw_placement) == "table" and raw_placement :: types.JsonObject or {}
         if type(p.slot) ~= "string" or not PLACEMENT_SLOTS[p.slot] or type(p.tag) ~= "string" or not p.tag:match(COMPONENT_TAG) or
@@ -329,7 +323,7 @@ function M.describe(id: string, raw: unknown): (types.Described?, error?)
             (p.order ~= nil and (type(p.order) ~= "number" or not math.tointeger(p.order))) or
             (p.target ~= nil and type(p.target) ~= "string") or (p.type_ref ~= nil and type(p.type_ref) ~= "string") or
             (p.kind ~= nil and type(p.kind) ~= "string") then
-            return nil, invalid("placements require a slot, component tag, title and access", { field = "placements" })
+            return nil, failure.invalid("placements require a slot, component tag, title and access", { code = "plugin_invalid", field = "placements" })
         end
         local _, aspects_err = identities(id, "placements", p.aspects)
         if aspects_err then return nil, aspects_err end

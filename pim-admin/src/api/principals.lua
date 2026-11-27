@@ -17,7 +17,9 @@ function M.post()
     local req, res, id, err = http_request.open()
     if err then return nil, err end
     if not req or not res or not id then return end
-    local _, access_err = catalog_client.get_catalog({ catalog_id = id })
+    local catalog, open_err = catalog_client.open()
+    if open_err or not catalog then return fail(res, open_err :: error) end
+    local _, access_err = catalog:get_catalog({ catalog_id = id })
     if access_err then return fail(res, access_err) end
     local _, admin_err = component.validate_access(id, component.ACCESS.ADMIN)
     if admin_err then return fail(res, admin_err, "catalog_access_denied") end

@@ -51,7 +51,7 @@ function M.run(input: {catalog_id: string, attachment: boolean?,phase:string?,gr
     end
     local key="foreign-"..input.catalog_id
     local id=assert(create.catalog_id(key))
-    assert(threads.create(assert(threads.open()),{id=id,impl_id="kickside.pim.binding:catalog",thread_class="pim.catalog",title="Catalog"}))
+    assert(assert(threads.open()):create({id=id,impl_id="kickside.pim.binding:catalog",thread_class="pim.catalog",title="Catalog"}))
     return create.create({idempotency_key=key,title="Catalog"})
 end
 return M

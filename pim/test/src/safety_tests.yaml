@@ -29,7 +29,7 @@ entries:
       test: wippy.test:test
       fixture: app:fixture
       database: kickside.pim.persist:db
-      clock: kickside.pim.persist:clock
+      clock: kickside.pim.time:clock
       retention_service: app:retention_service
 
   - name: retention_service
@@ -45,7 +45,8 @@ entries:
     kind: library.lua
     source: file://settings_defaults.lua
     imports:
-      contract: app:settings_failure_fixture
+      handles: app:settings_failure_fixture
+      failure: kickside.pim.domain:failure
       policy: kickside.pim.domain:policy
       catalog_repo: kickside.pim.persist:catalog_repo
       types: kickside.pim:types
@@ -78,15 +79,6 @@ entries:
     kind: library.lua
     source: file://contract_failure_fixture.lua
 
-  - name: client_error_probe
-    kind: library.lua
-    source: file://client_error_probe.lua
-    modules: [security]
-    imports:
-      contract: app:contract_failure_fixture
-      error_envelope: kickside.contract:error_envelope
-      types: kickside.pim:types
-
   - name: contract_errors_test
     kind: function.lua
     meta: { type: test, suite: kickside_pim }
@@ -96,7 +88,6 @@ entries:
       requests: app:request_error_probe
       test: wippy.test:test
       fixture: app:contract_failure_fixture
-      client: app:client_error_probe
 
   - name: request_error_probe
     kind: library.lua
@@ -106,6 +97,7 @@ entries:
       json: app:schema_json_probe
       registry: app:schema_registry_probe
       contract: app:contract_failure_fixture
+      failure: kickside.pim.domain:failure
       shape: kickside.pim.domain:shape
       types: kickside.pim:types
 

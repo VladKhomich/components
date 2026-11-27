@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
-local contract = require("contract")
+local handles = require("handles")
 local failure = require("failure")
 local shape = require("shape")
 local types = require("types")
@@ -28,14 +28,8 @@ function M.match(binding: types.ScopeBinding, request: types.ScopeMatchRequest):
 end
 
 function M.candidates(id: string, request: types.ScopeMatchRequest, cap: integer): ({ string }?, error?)
-    local definition, err = contract.get(SCOPE)
-    if err then return nil, failure.coded(err, "contract_unavailable") end
-    if not definition then return nil, errors.new({ kind = errors.UNAVAILABLE, message = "scope contract is unavailable",
-        details = { code = "contract_unavailable" } }) end
-    local binding, open_err = definition:open(id)
-    if open_err then return nil, failure.coded(open_err, "contract_unavailable") end
-    if not binding then return nil, errors.new({ kind = errors.UNAVAILABLE, message = "scope binding is unavailable",
-        details = { code = "contract_unavailable", scope = id } }) end
+    local binding, open_err = handles.open(SCOPE, id)
+    if open_err then return nil, open_err end
     local client = binding :: types.ScopeBinding
     local ids: { string } = {}
     local continuations: { [string]: boolean } = {}

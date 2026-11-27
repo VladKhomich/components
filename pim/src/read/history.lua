@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local failure = require("failure")
 local access = require("access")
 local codec = require("codec")
-local consts = require("consts")
 local database = require("database")
 local derived_repo = require("derived_repo")
 local history = require("history")
@@ -12,7 +12,6 @@ local types = require("types")
 
 local M = {}
 
-local invalid = access.invalid
 local with_snapshot = access.with_snapshot
 
 -- history(catalog_id, { product?, before?, limit?, min_seq? }) pages the change
@@ -22,19 +21,15 @@ function M.history(catalog_id: string, request: types.HistoryRequest?): (types.H
     local caller, access_err = access.reader(catalog_id)
     if access_err or not caller then return nil, access_err end
     local q: types.HistoryRequest = request or {}
-    local limit = q.limit or consts.LIMITS.page_default
-    if limit < 1 or limit > consts.LIMITS.page then return nil, invalid("limit must be 1.." .. consts.LIMITS.page) end
+    local limit = q.limit or types.LIMITS.page_default
     if q.before ~= nil then
         local seq, n = history.cursor(tostring(q.before))
-        if not seq or not n then return nil, invalid("before must be a history cursor") end
+        if not seq or not n then return nil, failure.invalid("before must be a history cursor") end
     end
     return with_snapshot(caller, function(tx: persist_types.Executor, catalog: types.CatalogState, _dialect: string): (types.HistoryResult?, error?)
         local subject: string? = nil
         local product_id: string? = nil
         local skus: { [string]: string | false } = {}
-        local function product_not_found(): error
-            return errors.new({ kind = errors.NOT_FOUND, message = "product not found", details = { code = "product_not_found" } })
-        end
         if q.product then
             local ref: types.ProductRef = q.product :: types.ProductRef
             if type(ref.id) == "string" then
@@ -42,11 +37,11 @@ function M.history(catalog_id: string, request: types.HistoryRequest?): (types.H
             elseif type(ref.sku) == "string" then
                 local p, perr = product_repo.by_sku(tx, catalog_id, ref.sku)
                 if perr then return nil, perr end
-                if not p then return nil, product_not_found() end
+                if not p then return nil, failure.product_not_found() end
                 product_id = p.product_id
                 skus[product_id] = p.sku
             else
-                return nil, product_not_found()
+                return nil, failure.product_not_found()
             end
             subject = "p:" .. product_id
         end
@@ -59,7 +54,7 @@ function M.history(catalog_id: string, request: types.HistoryRequest?): (types.H
             if not p then
                 local retained, herr = history.has_subject(tx, catalog_id, subject)
                 if herr then return nil, herr end
-                if not retained then return nil, product_not_found() end
+                if not retained then return nil, failure.product_not_found() end
             end
         end
         local by_id = catalog.compiled.by_id or {}
@@ -90,14 +85,11 @@ function M.proposals(catalog_id: string, request: types.ProposalsRequest?): (typ
     local caller, access_err = access.reader(catalog_id)
     if access_err or not caller then return nil, access_err end
     local q: types.ProposalsRequest = request or {}
-    local limit = q.limit or consts.LIMITS.page_default
-    if limit < 1 or limit > consts.LIMITS.page then return nil, invalid("limit must be 1.." .. consts.LIMITS.page) end
-    local db, err = database.open()
-    if not db then return nil, err end
-    local list, lerr = proposal_repo.list(db, catalog_id, q.status, limit + 1, q.after)
-    lerr = database.release(db, lerr)
-    if lerr then return nil, lerr end
-    local rows = list or {}
+    local limit = q.limit or types.LIMITS.page_default
+    local rows, err = database.with_db(function(db)
+        return proposal_repo.list(db, catalog_id, q.status, limit + 1, q.after)
+    end)
+    if err or not rows then return nil, err end
     local more = #rows > limit
     if more then table.remove(rows) end
     local last = rows[#rows]
@@ -109,12 +101,11 @@ end
 function M.links(catalog_id: string, request: types.LinksRequest): (types.LinksResult?, error?)
     local caller, access_err = access.reader(catalog_id)
     if access_err or not caller then return nil, access_err end
-    local limit = request.limit or consts.LIMITS.page_default
-    if limit < 1 or limit > consts.LIMITS.page then return nil, invalid("limit must be 1.." .. consts.LIMITS.page) end
+    local limit = request.limit or types.LIMITS.page_default
     local after = request.after
     if after ~= nil and (type(after.product_id) ~= "string" or math.type(after.attribute_id) ~= "integer"
         or type(after.ctx) ~= "string" or type(after.path) ~= "string") then
-        return nil, invalid("after must be a links cursor")
+        return nil, failure.invalid("after must be a links cursor")
     end
     return with_snapshot(caller, function(tx: persist_types.Executor, catalog: types.CatalogState, dialect: string): (types.LinksResult?, error?)
         local rows, err = derived_repo.links(tx, dialect, catalog_id, request.kind, request.target, request.after, limit + 1)

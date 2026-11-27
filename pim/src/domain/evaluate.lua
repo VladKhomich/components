@@ -10,8 +10,6 @@ local M = {}
 type Readiness = { [string]: { types.Finding } }
 -- Runner calls one check binding. Errors fail closed.
 type Runner = (string, types.CheckInput, integer) -> ({ types.Finding }?, error?)
-M.Readiness = Readiness
-M.Runner = Runner
 
 -- run_check appends one check's findings over the item's view of what it
 -- reads; a check that cannot run yields check_unavailable.

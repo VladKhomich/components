@@ -21,38 +21,18 @@ local PLUGINS = "kickside.pim.jobs:plugins"
 local BATCH = "kickside.pim.jobs:plugins_batch"
 local PAGE_SIZE = 20
 
-local function identity_for(catalog_id: string): (unknown, error?)
-    local context, err = component.get_private_context(catalog_id)
-    if err or not context then return nil, err end
-    return (context :: types.JsonObject)[execution_identity.CONTEXT_KEY], nil
-end
-
 function M.run(input: types.JobInput<CatalogInput>): (types.SelfCompleted | types.JobBatchResult | nil, error?)
     local job, payload = input.job, input.payload
     if not job or not payload then return nil, errors.new({ kind = errors.INVALID, message = "plugin job is malformed", details = { code = "plugin_job_invalid" } }) end
     local deadline, derr = budget.deadline(job.deadline)
     if derr or not deadline then return nil, derr end
-    local identity, cerr = identity_for(payload.catalog_id)
+    local identity, cerr = budget.identity(payload.catalog_id)
     if cerr then return nil, cerr end
-    local _, ierr = execution_identity.validate(identity)
-    if ierr then return nil, ierr :: error end
     local operating, oerr = database.with_db(function(ex)
         return defaults.catalog_policy(ex, payload.catalog_id)
     end)
     if oerr or not operating then return nil,oerr end
-    for _ = 1, operating.job_batches do
-        if not budget.enough(deadline, operating.command_deadline_ms) then break end
-        local valid, verr = jobs.lease_valid(job.id, budget.lease(job))
-        if verr then return nil, verr end
-        if not valid then return { self_completed = true }, nil end
-        local result, err = execution_identity.run_as(identity, BATCH, payload,
-            { deferred_owner = PLUGINS, execution_root = payload.catalog_id })
-        if err then return nil, err :: error end
-        if (result :: types.JobBatchResult).done then return { done = true }, nil end
-    end
-    local _, err = jobs.wake_job(job.id, { control = true })
-    if err then return nil, err end
-    return { done = true }, nil
+    return budget.run(job, deadline, operating, identity, BATCH, PLUGINS, payload, { done = true }, true)
 end
 
 function M.batch(input: CatalogInput): (types.JobBatchResult?, error?)
@@ -94,7 +74,7 @@ function M.reconcile(input: types.JobInput<SweepInput>): (types.JobBatchResult?,
     for i = 1, math.min(#ids, PAGE_SIZE) do
         if not budget.enough(deadline, 1500) then break end
         local id = ids[i]
-        local identity, err = identity_for(id)
+        local identity, err = budget.identity(id)
         if identity and not err then
             local _, run_err = execution_identity.run_as(identity, BATCH, { catalog_id = id, reconcile = true },
                 { deferred_owner = RECONCILE, execution_root = id })

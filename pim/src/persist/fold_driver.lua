@@ -14,16 +14,14 @@ local types = require("types")
 
 local M = {}
 
--- Step is a parsed event: its position, type and a body that matches its schema.
-type Step = { seq: integer, type: string, body: unknown, trace_context: types.TraceContext? }
 -- Driver is what the fold supplies: its applied position, its row budget, the
 -- event types it folds, its row count so far and its handler. The handler gets
 -- the event's position in the prefetched batch for product read-ahead.
 type Driver = {
-    applied: integer, budget: integer, accepts: { [string]: boolean },
-    rows: () -> integer, pending: (() -> boolean)?, apply: (Step, integer) -> error?,
+    applied: integer, budget: integer, accepts: { [string]: string },
+    rows: () -> integer, pending: (() -> boolean)?, apply: (types.FoldStep, integer) -> error?,
 }
-M.Step = Step
+M.Step = types.FoldStep
 
 local function internal(message: string, code: string?): error
     if code=="row_corrupt" then return failure.corrupt(message) end
@@ -56,9 +54,9 @@ function M.decode_body(raw: types.RawEvent): (unknown, error?)
     return body, nil
 end
 
--- parse turns a raw event of a folded type into a Step whose body matches its
+-- parse turns a raw event of a folded type into a types.FoldStep whose body matches its
 -- declared schema.
-local function parse(raw: types.RawEvent, schemas: { [string]: types.JsonObject }): (Step?, error?)
+local function parse(raw: types.RawEvent, schemas: { [string]: types.JsonObject }): (types.FoldStep?, error?)
     local seq = narrow.int(raw.seq)
     if not seq then return nil, internal("event without a seq", "row_corrupt") end
     local t = raw.type

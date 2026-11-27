@@ -10,14 +10,16 @@ local function run(request: { catalog_id: string, sku: string })
     local catalog_id = request.catalog_id
     local _, access_err = component.validate_access(catalog_id, component.ACCESS.WRITE)
     if access_err then return nil, access_err end
-    local state, context_err = client.plugin_context({ catalog_id = catalog_id, plugin = PLUGIN })
+    local catalog, open_err = client.open()
+    if open_err or not catalog then return nil, open_err end
+    local state, context_err = catalog:plugin_context({ catalog_id = catalog_id, plugin = PLUGIN })
     if context_err or not state then return nil, context_err end
     local attachment = state.attachment_id
     if not attachment or state.lifecycle.state ~= "ready" then
         return nil, errors.new({ kind = errors.CONFLICT, message = "Inspection attachment is unavailable.",
             details = { code = "inspection_attachment_unavailable" } })
     end
-    local item, get_err = client.get({ catalog_id = catalog_id, product = { sku = request.sku } })
+    local item, get_err = catalog:get({ catalog_id = catalog_id, product = { sku = request.sku } })
     if get_err or not item then return nil, get_err end
 
     local product = item.product

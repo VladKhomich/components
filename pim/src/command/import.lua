@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local failure = require("failure")
 -- One-shot import progress and each exact next command survive process loss.
 local database = require("database")
 local catalog_repo = require("catalog_repo")
@@ -26,10 +27,6 @@ local component=require("component")
 local failure=require("failure")
 local error_envelope=require("error_envelope")
 local M={}
-
-local function invalid(message:string,code:string): error
-    return failure.invalid(message, { code = code })
-end
 
 function M.start(catalog_id: string, storage: fs.FS, args: types.PortableArgs): (types.IdMap?, error?)
     local client, open_err = threads.open()
@@ -65,12 +62,12 @@ function M.start(catalog_id: string, storage: fs.FS, args: types.PortableArgs): 
         local prior, prior_err = import_repo.get(tx, catalog_id, dialect)
         if prior_err then return nil, prior_err end
         if prior then
-            if prior.request_id ~= request_id then return nil, invalid("catalog already has another import", "import_conflict") end
+            if prior.request_id ~= request_id then return nil, failure.invalid("catalog already has another import", { code = "import_conflict" }) end
             return prior, nil
         end
         local populated, product_err = product_repo.populated(tx, catalog_id)
         if product_err then return nil, product_err end
-        if populated then return nil, invalid("a new import needs an empty catalog", "import_conflict") end
+        if populated then return nil, failure.invalid("a new import needs an empty catalog", { code = "import_conflict" }) end
         local job, job_err = jobs.enqueue_tx(tx :: persist_types.Transaction, dialect, {
             namespace = "pim", scope = "import", key = request_id, max_attempts = 5,
             owner_locator = { kind = "component", id = catalog_id }, job_type = "kickside.pim.jobs:import",
@@ -138,7 +135,7 @@ local function term_page(storage: fs.FS,path: string,offset: integer,BATCH:integ
                 if berr then err=berr;break end
                 local decoded,jerr=json.decode(line)
                 if jerr then err=jerr;break end
-                if type(decoded)~="table" then err=invalid("import term must be an object","invalid_request");break end
+                if type(decoded)~="table" then err=failure.invalid("import term must be an object");break end
                 local term=decoded :: types.ExportedTerm
                 -- Bound normalized JSON too, since an external file may use
                 -- different escapes. Apply framing adds only a few bytes per row.
@@ -195,54 +192,54 @@ local function prepare(work:types.ImportWork): (types.FrozenImport?,error?)
             items[#items+1]={product={sku=p.sku},create={family=p.family,parent=p.parent_sku and {sku=p.parent_sku} or nil},status=p.status,set=set,clear=clear}
             mappings[#mappings+1]={old_id=p.product_id,sku=p.sku,refs=p.refs or {}}
             if #values.canonical(items)>3000000 then
-                if #items==1 then return nil,invalid("import product exceeds command budget","import_chunk_limit") end
+                if #items==1 then return nil,failure.invalid("import product exceeds command budget", { code = "import_chunk_limit" }) end
                 table.remove(items);table.remove(mappings);break
             end
         end
         next_pos.offset=pos.offset+#items
         if next_pos.offset>#rows then next_pos.file=pos.file+1;next_pos.offset=1 end
     elseif pos.phase=="references" then
-        local db,derr=database.open()
-        if not db then return nil,derr end
-        local rows,rerr=import_repo.map_page(db, work.catalog_id, pos.after, BATCH)
-        if rerr then return nil,database.release(db,rerr) end
-        local catalog,cerr=catalog_repo.get(db,work.catalog_id)
-        if cerr or not catalog then return nil,database.release(db,cerr) end
-        for _, row in ipairs(rows or {}) do
-            local set:{types.ValueEntry}={}
-            for _,v in ipairs(row.refs) do
-                local attr=catalog.compiled.attributes[v.attr]
-                if not attr or v.value==nil then return nil,database.release(db,invalid("reference attribute is missing","invalid_reference")) end
-                local value,verr=values.normalize(attr,v.value)
-                if verr or not value then return nil,database.release(db,verr) end
-                local map:{[string]:string}={}
-                for _,occurrence in ipairs(references.collect(attr,value)) do
-                    local ref=occurrence.value.ref
-                    if ref[1]=="product" then
-                        local target,terr=import_repo.map_target(db, work.catalog_id, ref[2])
-                        if terr then return nil,database.release(db,terr) end
-                        if not target then return nil,database.release(db,invalid("reference target is outside this import","invalid_reference")) end
-                        map[ref[2]]=target
+        local _, read_err = database.with_db(function(db): (boolean?, error?)
+            local rows,rerr=import_repo.map_page(db, work.catalog_id, pos.after, BATCH)
+            if rerr then return nil,rerr end
+            local catalog,cerr=catalog_repo.get(db,work.catalog_id)
+            if cerr or not catalog then return nil, cerr or failure.catalog_not_initialized() end
+            for _, row in ipairs(rows or {}) do
+                local set:{types.ValueEntry}={}
+                for _,v in ipairs(row.refs) do
+                    local attr=catalog.compiled.attributes[v.attr]
+                    if not attr or v.value==nil then return nil,failure.invalid("reference attribute is missing", { code = "invalid_reference" }) end
+                    local value,verr=values.normalize(attr,v.value)
+                    if verr or not value then return nil,verr end
+                    local map:{[string]:string}={}
+                    for _,occurrence in ipairs(references.collect(attr,value)) do
+                        local ref=occurrence.value.ref
+                        if ref[1]=="product" then
+                            local target,terr=import_repo.map_target(db, work.catalog_id, ref[2])
+                            if terr then return nil,terr end
+                            if not target then return nil,failure.invalid("reference target is outside this import", { code = "invalid_reference" }) end
+                            map[ref[2]]=target
+                        end
+                    end
+                    local remapped=references.map(attr,value,function(ref:types.Ref,_path:string,_vocabulary:string?):types.Ref
+                        if ref.ref[1]=="product" then return {ref={"product",map[ref.ref[2]] :: string}} end
+                        return ref
+                    end)
+                    set[#set+1]={attr=v.attr,ctx=v.ctx,value=remapped,source=v.source}
+                end
+                if #set>0 then
+                    items[#items+1]={product={id=row.new_id},expect_version="any",set=set}
+                    if #values.canonical(items)>3000000 then
+                        if #items==1 then return nil,failure.invalid("import references exceed command budget", { code = "import_chunk_limit" }) end
+                        table.remove(items);break
                     end
                 end
-                local remapped=references.map(attr,value,function(ref:types.Ref,_path:string,_vocabulary:string?):types.Ref
-                    if ref.ref[1]=="product" then return {ref={"product",map[ref.ref[2]] :: string}} end
-                    return ref
-                end)
-                set[#set+1]={attr=v.attr,ctx=v.ctx,value=remapped,source=v.source}
+                next_pos.after=row.old_id
             end
-            if #set>0 then
-                items[#items+1]={product={id=row.new_id},expect_version="any",set=set}
-                if #values.canonical(items)>3000000 then
-                    if #items==1 then return nil,database.release(db,invalid("import references exceed command budget","import_chunk_limit")) end
-                    table.remove(items);break
-                end
-            end
-            next_pos.after=row.old_id
-        end
-        local release_err=database.release(db,nil)
-        if release_err then return nil,release_err end
-        if #(rows or {})<BATCH and (not rows or not rows[#rows] or next_pos.after==rows[#rows].old_id) then next_pos.phase="done" end
+            if #(rows or {})<BATCH and (not rows or not rows[#rows] or next_pos.after==rows[#rows].old_id) then next_pos.phase="done" end
+            return true, nil
+        end)
+        if read_err then return nil, read_err end
     else return nil,failure.corrupt("import phase is invalid","position") end
     local request: types.ApplyRequest = {
         items = items,
@@ -260,10 +257,7 @@ local function copy_request<Request>(request: Request): (Request?, error?)
 end
 
 function M.batch(catalog_id:string): (boolean?,error?)
-    local db,derr=database.open()
-    if not db then return nil,derr end
-    local work,werr=import_repo.get(db,catalog_id)
-    werr=database.release(db,werr)
+    local work, werr = database.with_db(function(db) return import_repo.get(db, catalog_id) end)
     if werr or not work then return nil,werr end
     if work.done==1 then return true,nil end
     if not work.batch then
@@ -298,7 +292,7 @@ function M.batch(catalog_id:string): (boolean?,error?)
         local out,err=product_commands.import_items(catalog_id,command)
         if err or not out then return nil,err :: error? end
         for _,outcome in ipairs(out.outcomes) do
-            if outcome.outcome~="created" and outcome.outcome~="updated" and outcome.outcome~="unchanged" then return nil,invalid("import item refused: "..values.canonical(outcome),"import_item_refused") end
+            if outcome.outcome~="created" and outcome.outcome~="updated" and outcome.outcome~="unchanged" then return nil,failure.invalid("import item refused: "..values.canonical(outcome), { code = "import_item_refused" }) end
         end
         outcomes=out.outcomes
     end

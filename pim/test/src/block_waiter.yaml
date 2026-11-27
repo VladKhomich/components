@@ -18,9 +18,10 @@ entries:
     source: file://block_wait_probe.lua
     modules: [time]
     imports:
+      failure: kickside.pim.domain:failure
       product_repo: kickside.pim.persist:product_repo
       access: kickside.pim.read:access
-      clock: kickside.pim.persist:clock
+      clock: kickside.pim.time:clock
       consts: kickside.pim.domain:consts
       evaluate: kickside.pim.domain:evaluate
       threads: app:block_threads_fixture

@@ -8,64 +8,47 @@ local values = require("values")
 
 local M = {}
 
-type Step = { seq: integer, type: string, body: unknown }
-type Counters = { products: integer, items: integer, trashed: integer }
-type Change = { kind: string, attribute_id: integer?, ctx: string?, before: unknown, after: unknown, source: string? }
-type HistoryStamp = { catalog_id: string, seq: integer, subject: string, actor: string, at: string, source: string?, origin: unknown }
-type HistoryEntry = { stamp: HistoryStamp, changes: { Change } }
-type ConfiguredBody = { plugin: string, config: types.JsonObject }
-type RebuildBody = { plugin: string, checks: boolean?, checks_only: boolean?, check_revisions: { [string]: integer }? }
+type HistoryEntry = { stamp: types.HistoryStamp, changes: { types.FoldChange } }
 type CheckedEvent = { kind: "checked", seq: integer, type: string, body: types.CheckedBody }
-type AssetBody = { asset_id: string, lease_until: string }
-type ReapBody = { ids: { string } }
-type ConfiguredEvent = { kind: "plugin_configured", seq: integer, type: string, body: ConfiguredBody }
-type RebuildEvent = { kind: "plugin_rebuild", seq: integer, type: string, body: RebuildBody }
+type ConfiguredEvent = { kind: "plugin_configured", seq: integer, type: string, body: types.PluginConfiguredBody }
+type RebuildEvent = { kind: "plugin_rebuild", seq: integer, type: string, body: types.PluginRebuildBody }
 type SubmittedEvent = { kind: "proposal_submitted", seq: integer, type: string, body: types.ProposalSubmittedBody }
 type DecidedEvent = { kind: "proposal_decided", seq: integer, type: string, body: types.ProposalDecidedBody }
-type AssetEvent = { kind: "asset_reserved", seq: integer, type: string, body: AssetBody }
-type ReapEvent = { kind: "assets_reaping", seq: integer, type: string, body: ReapBody }
+type AssetEvent = { kind: "asset_reserved", seq: integer, type: string, body: types.AssetReserveBody }
+type ReapEvent = { kind: "assets_reaping", seq: integer, type: string, body: types.AssetReapBody }
 type Event = types.FoldEvent | CheckedEvent | ConfiguredEvent | RebuildEvent | SubmittedEvent | DecidedEvent | AssetEvent | ReapEvent
 
 M.ConfiguredEvent = ConfiguredEvent
 M.RebuildEvent = RebuildEvent
 
 local EV = consts.EVENTS
-M.PRODUCT_EVENTS = {
-    [EV.PRODUCT_CREATED] = true, [EV.PRODUCT_CHANGED] = true, [EV.PRODUCT_MOVED] = true,
-    [EV.PRODUCT_DELETED] = true, [EV.PRODUCT_RESTORED] = true, [EV.PRODUCT_PURGED] = true,
+M.KINDS = {
+    [EV.MODEL_RELEASE_REQUESTED] = "model_release",
+    [EV.SCHEMA_APPLIED] = "schema",
+    [EV.TERM_CHANGED] = "term",
+    [EV.PRODUCT_RELEASED] = "release",
+    [EV.PRODUCT_WITHDRAWN] = "withdraw",
+    [EV.PRODUCT_CHECKED] = "checked",
+    [EV.PRODUCT_CREATED] = "created",
+    [EV.PLUGIN_CONFIGURED] = "plugin_configured",
+    [EV.PLUGIN_REBUILD] = "plugin_rebuild",
+    [EV.PROPOSAL_SUBMITTED] = "proposal_submitted",
+    [EV.PROPOSAL_DECIDED] = "proposal_decided",
+    [EV.ASSET_RESERVED] = "asset_reserved",
+    [EV.ASSETS_REAPING] = "assets_reaping",
+    [EV.PRODUCT_CHANGED] = "product", [EV.PRODUCT_MOVED] = "product", [EV.PRODUCT_DELETED] = "product",
+    [EV.PRODUCT_RESTORED] = "product", [EV.PRODUCT_PURGED] = "product",
 }
 
--- FOLDED lists the event types the catalog projection folds.
-M.FOLDED = {
-    [EV.MODEL_RELEASE_REQUESTED] = true, [EV.SCHEMA_APPLIED] = true, [EV.TERM_CHANGED] = true, [EV.PRODUCT_RELEASED] = true, [EV.PRODUCT_WITHDRAWN] = true,
-    [EV.PROPOSAL_SUBMITTED] = true, [EV.PROPOSAL_DECIDED] = true, [EV.ASSETS_REAPING] = true, [EV.ASSET_RESERVED] = true,
-    [EV.PLUGIN_CONFIGURED] = true, [EV.PLUGIN_REBUILD] = true, [EV.PRODUCT_CHECKED] = true,
-}
-for t in pairs(M.PRODUCT_EVENTS) do M.FOLDED[t] = true end
-
--- typed reads a parsed step as PIM's fold event. The driver parsed the body
--- against the schema its type declares, which the body types in types.lua mirror.
-function M.typed(step: Step): Event?
-    local t, seq = step.type, step.seq
-    if t == EV.MODEL_RELEASE_REQUESTED then return { kind = "model_release", seq = seq, type = t, body = step.body :: types.ModelReleaseBody } end
-    if t == EV.SCHEMA_APPLIED then return { kind = "schema", seq = seq, type = t, body = step.body :: types.SchemaBody } end
-    if t == EV.TERM_CHANGED then return { kind = "term", seq = seq, type = t, body = step.body :: types.TermBody } end
-    if t == EV.PRODUCT_RELEASED then return { kind = "release", seq = seq, type = t, body = step.body :: types.ReleaseBody } end
-    if t == EV.PRODUCT_WITHDRAWN then return { kind = "withdraw", seq = seq, type = t, body = step.body :: types.WithdrawBody } end
-    if t == EV.PRODUCT_CHECKED then return { kind = "checked", seq = seq, type = t, body = step.body :: types.CheckedBody } end
-    if t == EV.PRODUCT_CREATED then return { kind = "created", seq = seq, type = t, body = step.body :: types.ProductCreatedBody } end
-    if t == EV.PLUGIN_CONFIGURED then return { kind = "plugin_configured", seq = seq, type = t, body = step.body :: ConfiguredBody } end
-    if t == EV.PLUGIN_REBUILD then return { kind = "plugin_rebuild", seq = seq, type = t, body = step.body :: RebuildBody } end
-    if t == EV.PROPOSAL_SUBMITTED then return { kind = "proposal_submitted", seq = seq, type = t, body = step.body :: types.ProposalSubmittedBody } end
-    if t == EV.PROPOSAL_DECIDED then return { kind = "proposal_decided", seq = seq, type = t, body = step.body :: types.ProposalDecidedBody } end
-    if t == EV.ASSET_RESERVED then return { kind = "asset_reserved", seq = seq, type = t, body = step.body :: AssetBody } end
-    if t == EV.ASSETS_REAPING then return { kind = "assets_reaping", seq = seq, type = t, body = step.body :: ReapBody } end
-    if M.PRODUCT_EVENTS[t] then return { kind = "product", seq = seq, type = t, body = step.body :: types.ProductBody } end
+-- The fold driver validates the body against the schema of the event type.
+function M.typed(step: types.FoldStep): Event?
+    local kind = M.KINDS[step.type]
+    if kind then return ({ kind = kind, seq = step.seq, type = step.type, body = step.body } :: unknown) :: Event end
     return nil
 end
 
 -- count moves the catalog counters for a product's state change.
-function M.count(batch: Counters, product: types.Product, from: string?, to: string)
+function M.count(batch: types.Counters, product: types.Product, from: string?, to: string)
     if from == to then return end
     local item = product.is_item == 1 and 1 or 0
     if from == "live" then batch.products = batch.products - 1; batch.items = batch.items - item end
@@ -76,8 +59,8 @@ end
 
 -- history_rows lists the change rows an event contributes (spec 5.6): lifecycle,
 -- schema and release rows always, value steps only when the event carries audit.
-function M.history_rows(event: types.FoldEvent): (string, { Change })
-    local rows: { Change } = {}
+function M.history_rows(event: types.FoldEvent): (string, { types.FoldChange })
+    local rows: { types.FoldChange } = {}
     if event.kind == "schema" then
         rows[1] = { kind = "schema", after = { generation = event.body.generation, class = event.body.class } }
         return "schema", rows

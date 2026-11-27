@@ -2,7 +2,7 @@
 local threads = require("threads")
 local types = require("types")
 local json=require("json")
-local M = { find = threads.find, get_projection_cursor = threads.get_projection_cursor }
+local M = {}
 local mismatch=false
 function M.set_mismatch(value:boolean) mismatch=value end
 local head = 0
@@ -15,7 +15,7 @@ function M.open(): (types.ThreadsClient?, error?)
             return {event_count=head}, nil
         end,
         get_projection_cursor = function(_: unknown, request: types.ProjectionAddress): (types.ProjectionCursor?, error?)
-            local raw,err=threads.get_projection_cursor(client, request)
+            local raw,err=client:get_projection_cursor(request)
             if not err and raw and mismatch and request.projection_key then
                 local pair=raw :: {projection:{body:unknown}}
                 local body=type(pair.projection.body)=="string" and assert(json.decode(pair.projection.body :: string)) or pair.projection.body

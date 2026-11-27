@@ -12,7 +12,6 @@ local types = require("types")
 
 local M = {}
 
-type Row = persist_types.Row
 type Touched = { derived: { [string]: boolean }, cache: { [string]: types.Product } }
 
 -- flush replaces the ref and unique rows of every product the batch
@@ -93,7 +92,7 @@ function M.unique_owner(db: persist_types.Executor, catalog_id: string, attribut
     local rows, err = db:query([[SELECT product_id FROM kickside_pim_unique_value
         WHERE catalog_id = $1 AND attribute_id = $2 AND value_key = $3]], { catalog_id, attribute_id, key })
     if err then return nil, failure.coded(errors.wrap(err, "unique value read failed"), "internal") end
-    local row: Row? = rows and rows[1]
+    local row: persist_types.Row? = rows and rows[1]
     return row and narrow.text(row.product_id) or nil, nil
 end
 
@@ -126,11 +125,6 @@ function M.usage(db: persist_types.Executor, catalog_id: string): ({ [integer]: 
     return out, nil
 end
 
-local function rows_of(rows: { persist_types.Row }?, err: error?, what: string): ({ persist_types.Row }?, error?)
-    if err then return nil, failure.coded(errors.wrap(err, what .. " failed"), "internal") end
-    return rows or {}, nil
-end
-
 -- links pages the references to a target after a cursor.
 function M.links(db: persist_types.Executor, dialect: string, catalog_id: string, kind: string, target: string, after: types.LinksCursor?, limit: integer): ({ persist_types.Row }?, error?)
     local params: persist_types.SqlParams = { catalog_id, kind, target }
@@ -148,7 +142,8 @@ function M.links(db: persist_types.Executor, dialect: string, catalog_id: string
     params[#params + 1] = limit
     statement = statement .. " ORDER BY r.product_id, r.attribute_id, r.ctx, r.path LIMIT $" .. #params
     local rows, err = db:query(statement, params)
-    return rows_of(rows, err, "links read")
+    if err then return nil, failure.coded(err, "links_read_failed") end
+    return rows or {}, nil
 end
 
 local function holder_page(params: persist_types.SqlParams, limit: integer, pending: { [string]: types.Product }?): (string, string)

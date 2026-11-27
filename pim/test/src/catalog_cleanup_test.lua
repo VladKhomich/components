@@ -5,11 +5,11 @@ local funcs = require("funcs")
 local time = require("time")
 local json = require("json")
 local test = require("test")
+local database_shape = require("database_shape")
 local fixture = require("fixture")
 local scoped = require("scoped")
 local database = require("database")
 local catalog_repo = require("catalog_repo")
-local layout = require("layout")
 
 local TABLES = { "creation", "receipt", "import_work", "import_map", "schema_work", "release_job", "change", "proposal",
     "publication", "publication_floor", "release", "attribute_usage", "unique_value", "ref", "product", "term", "generation", "merge", "catalog" }
@@ -25,7 +25,7 @@ local function counts(catalog_id: string): integer
     if current then
         for _, suffix in ipairs({ "_item", "_set", "_fts" }) do
             local name = current.item_table .. suffix
-            local exists, err = layout.table_exists(db, db:type(), name)
+            local exists, err = database_shape.table_exists(db, db:type(), name)
             assert(not err, tostring(err))
             if exists then
                 local rows = assert(db:query("SELECT COUNT(*) AS n FROM " .. name, {}))
@@ -171,7 +171,7 @@ local function define()
                 test.eq(tonumber(rows[1].n), 0, name)
             end
             for _, suffix in ipairs({ "_item", "_set", "_fts" }) do
-                local exists, err = layout.table_exists(verify, verify:type(), current.item_table .. suffix)
+                local exists, err = database_shape.table_exists(verify, verify:type(), current.item_table .. suffix)
                 test.is_nil(err, tostring(err))
                 test.is_false(exists, current.item_table .. suffix)
             end

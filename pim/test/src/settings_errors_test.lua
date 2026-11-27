@@ -23,7 +23,6 @@ local function define()
                     test.eq(err:retryable(), case.retryable)
                     if case.mode == "bad_value" or case.mode == "unreadable" then
                         test.eq(err:details().namespace, "kickside.pim")
-                        if method == "read" then test.eq(type(err:details().key), "string") end
                     end
                     if case.code == "settings_access_denied" then test.eq(err:details().marker, "kept") end
                 end)

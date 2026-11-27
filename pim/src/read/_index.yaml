@@ -3,18 +3,12 @@ version: "1.0"
 namespace: kickside.pim.read
 
 entries:
-  - name: content
-    kind: library.lua
-    source: file://content.lua
-    modules: [contract, security]
-    imports:
-      types: kickside.pim:types
-
   - name: settings
     kind: library.lua
     source: file://settings.lua
-    modules: [contract]
     imports:
+      handles: kickside.pim.read:handles
+      failure: kickside.pim.domain:failure
       policy: kickside.pim.domain:policy
       catalog_repo: kickside.pim.persist:catalog_repo
       types: kickside.pim:types
@@ -23,9 +17,8 @@ entries:
   - name: threads
     kind: library.lua
     source: file://threads.lua
-    modules: [contract, security]
     imports:
-      failure: kickside.pim.domain:failure
+      handles: kickside.pim.read:handles
       types: kickside.pim:types
 
   - name: access
@@ -48,7 +41,6 @@ entries:
     imports:
       access: kickside.pim.read:access
       codec: kickside.pim.persist:codec
-      consts: kickside.pim.domain:consts
       failure: kickside.pim.domain:failure
       index_query: kickside.pim.persist:index_query
       layout: kickside.pim.persist:layout
@@ -68,7 +60,6 @@ entries:
     imports:
       access: kickside.pim.read:access
       catalog_repo: kickside.pim.persist:catalog_repo
-      consts: kickside.pim.domain:consts
       database: kickside.pim.persist:db
       defaults: kickside.pim.read:settings
       failure: kickside.pim.domain:failure
@@ -77,7 +68,7 @@ entries:
       plugin_reads: kickside.pim.read:plugins
       plugins: kickside.pim.plugins:catalog
       schema: kickside.pim.domain:compile
-      type_entries: kickside.pim.plugins:types
+      type_entries: kickside.pim.plugins:attribute_types
       term_repo: kickside.pim.persist:term_repo
       types: kickside.pim:types
 
@@ -85,9 +76,9 @@ entries:
     kind: library.lua
     source: file://history.lua
     imports:
+      failure: kickside.pim.domain:failure
       access: kickside.pim.read:access
       codec: kickside.pim.persist:codec
-      consts: kickside.pim.domain:consts
       database: kickside.pim.persist:db
       derived_repo: kickside.pim.persist:derived_repo
       history: kickside.pim.persist:history_repo
@@ -118,10 +109,10 @@ entries:
       comment: Cursor-resumable feeds over durable state - product changes and channel publications.
     source: file://feeds.lua
     imports:
+      failure: kickside.pim.domain:failure
       product_repo: kickside.pim.persist:product_repo
       term_repo: kickside.pim.persist:term_repo
       release_repo: kickside.pim.persist:release_repo
-      consts: kickside.pim.domain:consts
       narrow: kickside.pim.domain:narrow
       codec: kickside.pim.persist:codec
       snapshot: kickside.pim.domain:snapshot
@@ -134,10 +125,11 @@ entries:
     source: file://wait.lua
     modules: [time]
     imports:
+      failure: kickside.pim.domain:failure
       product_repo: kickside.pim.persist:product_repo
       release_repo: kickside.pim.persist:release_repo
       access: kickside.pim.read:access
-      clock: kickside.pim.persist:clock
+      clock: kickside.pim.time:clock
       consts: kickside.pim.domain:consts
       evaluate: kickside.pim.domain:evaluate
       threads: kickside.pim.read:threads
@@ -154,7 +146,6 @@ entries:
     imports:
       product_repo: kickside.pim.persist:product_repo
       release_repo: kickside.pim.persist:release_repo
-      consts: kickside.pim.domain:consts
       failure: kickside.pim.domain:failure
       jobs: kickside.core.jobs:jobs
       codec: kickside.pim.persist:codec
@@ -211,7 +202,8 @@ entries:
     source: file://assets.lua
     modules: [uuid]
     imports:
-      content: kickside.pim.read:content
+      handles: kickside.pim.read:handles
+      failure: kickside.pim.domain:failure
       asset_repo: kickside.pim.persist:asset_repo
       database: kickside.pim.persist:db
       types: kickside.pim:types
@@ -232,3 +224,9 @@ entries:
       product_repo: kickside.pim.persist:product_repo
       term_repo: kickside.pim.persist:term_repo
       types: kickside.pim:types
+
+  - name: handles
+    kind: library.lua
+    source: file://handles.lua
+    modules: [contract]
+    imports: { failure: kickside.pim.domain:failure, types: kickside.pim:types }

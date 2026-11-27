@@ -1,16 +1,12 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local defaults=require("defaults")
 -- A model release issues frozen, version-checked release commands as its actor.
-local jobs = require("jobs")
-local execution_identity = require("execution_identity")
 local release_job_repo = require("release_job_repo")
 local product_repo = require("product_repo")
 local database = require("database")
 local product_commands = require("product_commands")
 local consts = require("consts")
 local budget = require("budget")
-local error_envelope = require("error_envelope")
-local clock = require("clock")
 local types = require("types")
 local persist_types = require("persist_types")
 local component = require("component")
@@ -26,7 +22,7 @@ local function prepare(catalog_id: string, request_id: string): (release_job_rep
         if err or not task then return nil, err end
         if task.done == 1 or task.batch then return task, nil end
         local products, page_err = product_repo.release_page(tx, catalog_id, task.model_id, task.root == 1,
-            task.after_product, consts.LIMITS.release_items)
+            task.after_product, types.LIMITS.release_items)
         if page_err or not products then return nil, page_err end
         if #products == 0 then
             local _, finish_err = release_job_repo.finish(tx, catalog_id, request_id)
@@ -82,25 +78,12 @@ function M.run(input: Input): (Result?, error?)
     if oerr or not operating then return nil,oerr end
     local deadline, derr = budget.deadline(job.deadline)
     if derr or not deadline then return nil, derr end
-    local db, oerr = database.open()
-    if oerr or not db then return nil, oerr end
-    local task, terr = release_job_repo.get(db, payload.catalog_id, payload.request_id)
-    terr = error_envelope.cleanup(function() return db:release() end, terr, "model release state database release")
+    local task, terr = database.with_db(function(db)
+        return release_job_repo.get(db, payload.catalog_id, payload.request_id)
+    end)
     if terr then return nil, terr end
-    local lease = budget.lease(job)
-    for _ = 1, operating.job_batches do
-        if not budget.enough(deadline, operating.command_deadline_ms) then break end
-        local valid, lerr = jobs.lease_valid(job.id, lease)
-        if lerr then return nil, lerr end
-        if not valid then return { self_completed = true }, nil end
-        local out, err = execution_identity.run_as((task :: release_job_repo.Task).identity, consts.RELEASE_BATCH,
-            { catalog_id = payload.catalog_id, request_id = payload.request_id, deadline = job.deadline },
-            { deferred_owner = consts.RELEASE_OWNER, execution_root = payload.catalog_id })
-        if err then return nil, err :: error end
-        if (out :: types.JobBatchResult).done then return { released = true }, nil end
-    end
-    local completion, cerr = jobs.complete(job.id, lease, { rearm = clock.now() })
-    if cerr then return nil, cerr end
-    return { self_completed = true, completion = completion :: types.Completion? }, nil
+    if not task then return { released = true }, nil end
+    return budget.run(job, deadline, operating, task.identity, consts.RELEASE_BATCH, consts.RELEASE_OWNER,
+        { catalog_id = payload.catalog_id, request_id = payload.request_id, deadline = job.deadline }, { released = true })
 end
 return M

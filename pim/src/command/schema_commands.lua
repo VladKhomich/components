@@ -56,7 +56,7 @@ function M.configure_plugin(catalog_id: string, request: types.PluginConfigReque
     if access_err then return nil, access_err end
     return writer.run(catalog_id, nil, request, nil, function(_db: persist_types.Executor, catalog: types.CatalogState, _head: integer): (types.Plan?, error?)
         if not catalog.compiled.plugins[request.plugin] then
-            return nil, errors.new({ kind = errors.NOT_FOUND, retryable = false, message = "plugin is inactive", details = { code = "plugin_inactive", plugin = request.plugin } })
+            return nil, failure.plugin_inactive(request.plugin)
         end
         local plugin, lerr = plugins.load(request.plugin)
         if lerr or not plugin then return nil, lerr end
@@ -76,7 +76,7 @@ function M.rebuild_plugin(catalog_id: string, plugin: string, expected_seq: inte
     return writer.run(catalog_id, nil, { plugin = plugin }, nil, function(_db: persist_types.Executor, catalog: types.CatalogState, _head: integer): (types.Plan?, error?)
         local intent = catalog.plugin_state[plugin]
         if expected_seq and (not intent or not intent.active or intent.seq ~= expected_seq) then return { result = {}, events = {} }, nil end
-        if not intent or not intent.active then return nil, errors.new({ kind = errors.NOT_FOUND, message = "plugin is inactive", details = { code = "plugin_inactive" } }) end
+        if not intent or not intent.active then return nil, failure.plugin_inactive(plugin) end
         return { result = {}, events = { { type = EV.PLUGIN_REBUILD, subject = "plugin:" .. plugin,
             body = { plugin = plugin, checks = check_revisions ~= nil or expected_seq == nil,
                 checks_only = projections == false or nil, check_revisions = check_revisions } } } }, nil

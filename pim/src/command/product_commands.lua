@@ -1,12 +1,11 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local clock = require("clock")
 local component = require("component")
-local consts = require("consts")
 local database = require("database")
 local failure = require("failure")
 local items = require("items")
 local persist_types = require("persist_types")
-local pipeline = require("pipeline")
+local receipts = require("receipts")
 local release_job_repo = require("release_job_repo")
 local releases = require("releases")
 local schema_plan = require("schema_plan")
@@ -18,9 +17,9 @@ local invalid = failure.invalid
 
 -- execute runs an apply request through the write path; import requests come
 -- only from catalog import.
-local function execute(catalog_id: string, request: types.ApplyRequest, import: boolean, deadline: clock.Deadline?): (types.ApplyResult?, error?)
+local function execute(catalog_id: string, request: types.ApplyRequest, import: boolean, deadline: types.Deadline?): (types.ApplyResult?, error?)
     if #request.items == 0 then return nil, invalid("items required") end
-    if #request.items > consts.LIMITS.items then return nil, invalid("too many items") end
+    if #request.items > types.LIMITS.items then return nil, invalid("too many items") end
     local mode = request.mode or "atomic"
     if mode ~= "atomic" and mode ~= "independent" then return nil, invalid("mode must be atomic or independent") end
     local access_err = writer.require_access(catalog_id, import and component.ACCESS.ADMIN or component.ACCESS.WRITE)
@@ -28,7 +27,7 @@ local function execute(catalog_id: string, request: types.ApplyRequest, import: 
     if import then request.import = true end
     local prepared: items.Prepared = { refined = {}, links = {} }
     local out, err = writer.run(catalog_id, request.idempotency,
-        pipeline.apply_fingerprint(request), request.trace_context,
+        receipts.apply_fingerprint(request), request.trace_context,
         function(db: persist_types.Executor, catalog: types.CatalogState, _head: integer, settings: types.Policy, deadline_ns: integer): (types.Plan?, error?)
             local conflict = schema_plan.require_generation(request.expected_generation, catalog.generation)
             if conflict then return nil, conflict end
@@ -43,7 +42,7 @@ local function execute(catalog_id: string, request: types.ApplyRequest, import: 
 end
 
 -- apply(catalog_id, { items, mode?, source?, expected_generation?, idempotency? })
-function M.apply(catalog_id: string, request: types.ApplyRequest, deadline: clock.Deadline?): (types.ApplyResult?, error?)
+function M.apply(catalog_id: string, request: types.ApplyRequest, deadline: types.Deadline?): (types.ApplyResult?, error?)
     if request.import then return nil, invalid("import mode is reserved for catalog import") end
     return execute(catalog_id, request, false, deadline)
 end
@@ -55,9 +54,9 @@ function M.import_items(catalog_id: string, request: types.ApplyRequest): (types
 end
 
 local function run_plan(catalog_id: string, request: types.ReleaseRequest, op: string,
-    plan: (persist_types.Executor, types.CatalogState, types.ReleaseRequest, integer) -> (releases.Planned?, error?), deadline: clock.Deadline?): (types.ApplyResult?, error?)
+    plan: (persist_types.Executor, types.CatalogState, types.ReleaseRequest, integer) -> (releases.Planned?, error?), deadline: types.Deadline?): (types.ApplyResult?, error?)
     if #request.items == 0 then return nil, invalid("items required") end
-    if #request.items > consts.LIMITS.release_items then return nil, invalid("too many items") end
+    if #request.items > types.LIMITS.release_items then return nil, invalid("too many items") end
     local access_err = writer.require_access(catalog_id, component.ACCESS.WRITE)
     if access_err then return nil, access_err end
     local out, err = writer.run(catalog_id, request.idempotency, { op = op, items = request.items }, request.trace_context,
@@ -72,7 +71,7 @@ local function run_plan(catalog_id: string, request: types.ReleaseRequest, op: s
 end
 
 -- release(catalog_id, { items = [{ product, expect_version, channels? }], idempotency? })
-function M.release(catalog_id: string, request: types.ReleaseRequest, deadline: clock.Deadline?): (types.ApplyResult?, error?)
+function M.release(catalog_id: string, request: types.ReleaseRequest, deadline: types.Deadline?): (types.ApplyResult?, error?)
     local out, err = run_plan(catalog_id, request, "release", releases.release, deadline)
     if err or not out then return nil, err end
     for _, outcome in ipairs(out.outcomes) do

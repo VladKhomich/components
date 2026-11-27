@@ -73,7 +73,7 @@ entries:
       plugin_reads: kickside.pim.read:plugins
       plugins: kickside.pim.plugins:catalog
       schema: kickside.pim.domain:compile
-      type_entries: kickside.pim.plugins:types
+      type_entries: kickside.pim.plugins:attribute_types
       term_repo: kickside.pim.persist:term_repo
       types: kickside.pim:types
 

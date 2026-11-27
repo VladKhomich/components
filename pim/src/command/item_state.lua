@@ -1,11 +1,11 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local failure = require("failure")
 local failure=require("failure")
 -- Command state: each item sees the catalog as the items before it left it. It
 -- holds the products, keys, axis slots and terms the command has touched.
 local derived_repo = require("derived_repo")
 local product_repo = require("product_repo")
 local term_repo = require("term_repo")
-local consts = require("consts")
 local values = require("values")
 local types = require("types")
 local persist_types = require("persist_types")
@@ -208,7 +208,7 @@ function M.has_room(st: State, root: string): (boolean, error?)
         stored = n
         st.counted[root] = n
     end
-    return stored + (st.descendant_delta[root] or 0) + 1 <= consts.LIMITS.descendants, nil
+    return stored + (st.descendant_delta[root] or 0) + 1 <= types.LIMITS.descendants, nil
 end
 
 -- fork isolates a merge's provisional edits from the command's accepted state.
@@ -283,7 +283,7 @@ end
 
 -- merge_references overlays pending documents on persisted relationships before paging products.
 function M.merge_references(st: State, target: string, retiring: boolean): ({ persist_types.TermRefRow }?, integer?, error?)
-    local cap = consts.LIMITS.merge_holders
+    local cap = types.LIMITS.merge_holders
     local total, err = derived_repo.count_products(st.db, st.catalog_id, "term", target, cap + 1, st.products)
     if err or total == nil then return nil, nil, err end
     if total > cap then return {}, total, nil end
@@ -294,7 +294,7 @@ function M.merge_references(st: State, target: string, retiring: boolean): ({ pe
         if not holders[r.product_id] then total = total + 1; holders[r.product_id] = true end
     end
     if total > cap then return {}, total, nil end
-    local limit = retiring and total or consts.LIMITS.merge_inline
+    local limit = retiring and total or types.LIMITS.merge_inline
     local rows, rerr = derived_repo.references(st.db, st.catalog_id, "term", target, limit, st.products)
     if rerr or not rows then return nil, nil, rerr end
     for _, r in ipairs(pending) do rows[#rows + 1] = r end

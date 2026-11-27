@@ -7,7 +7,6 @@
 -- (decoded from {}) reads as any value; check validates a value against it and
 -- answers invalid with the path of the first mismatch.
 local json = require("json")
-local consts = require("consts")
 local types = require("types")
 
 local M = {}
@@ -73,7 +72,7 @@ end
 
 -- budget bounds the complete caller input before recursive schema or domain work.
 function M.budget(input: unknown, max_bytes: integer?): error?
-    local remaining = max_bytes or consts.LIMITS.request_bytes
+    local remaining = max_bytes or types.LIMITS.request_bytes
     local function charge(n: integer): boolean
         remaining = remaining - n
         return remaining >= 0
@@ -84,13 +83,13 @@ function M.budget(input: unknown, max_bytes: integer?): error?
             local encoded, err = json.encode(value)
             return not err and encoded ~= nil and charge(#encoded)
         end
-        if depth > consts.LIMITS.request_depth or not charge(2) then return false end
+        if depth > types.LIMITS.request_depth or not charge(2) then return false end
         local node = value :: { [unknown]: unknown }
         local array = #value > 0
         local count = 0
         for key, child in pairs(node) do
             count = count + 1
-            if count > consts.LIMITS.request_entries then return false end
+            if count > types.LIMITS.request_entries then return false end
             if count > 1 and not charge(1) then return false end
             if not array then
                 if not visit(tostring(key), depth) or not charge(1) then return false end

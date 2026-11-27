@@ -4,7 +4,6 @@
 -- caller supplies type metadata and the previous compiled model.
 local failure = require("failure")
 local hash = require("hash")
-local consts = require("consts")
 local values = require("values")
 local shape = require("shape")
 local types = require("types")
@@ -15,7 +14,7 @@ local references = require("references")
 local contexts = require("contexts")
 local M = { ctx_key = contexts.ctx_key, chain = contexts.chain, check_context = contexts.check_context }
 
-local L = consts.LIMITS
+local L = types.LIMITS
 
 local function invalid(message: string, details: types.JsonObject?): error
     local d = details or {}

@@ -257,13 +257,4 @@ function M.write_rows(db: persist_types.Executor, dialect: string, t: persist_ty
     return err
 end
 
--- table_exists answers whether the database holds a table named name.
-function M.table_exists(db: persist_types.Executor, dialect: string, name: string): (boolean?, error?)
-    local statement = dialect == sql.type.POSTGRES and "SELECT 1 AS present WHERE to_regclass($1) IS NOT NULL"
-        or "SELECT 1 AS present FROM sqlite_master WHERE type = 'table' AND name = $1"
-    local rows, err = db:query(statement, { name })
-    if err then return nil, failure.coded(errors.wrap(err, "table lookup failed"), "internal") end
-    return rows ~= nil and #rows > 0, nil
-end
-
 return M

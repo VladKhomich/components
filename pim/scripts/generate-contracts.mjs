@@ -94,7 +94,7 @@ const toolEntries = Object.entries(expand(tools)).map(([name, tool]) => {
     source: file://pim_tool.lua
     method: ${name}
     modules: [ctx]
-    imports: { catalog_client: kickside.pim:client }`
+    imports: { catalog_client: kickside.pim:client, types: kickside.pim:types }`
 })
 
 await outputBlock('src/traits/_index.yaml', '  #', 'tools', toolEntries.join('\n\n'))

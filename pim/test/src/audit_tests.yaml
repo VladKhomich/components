@@ -216,7 +216,7 @@ entries:
       input: kickside.pim.command:portable_files
       portable: kickside.pim.domain:portable
       consts: kickside.pim.domain:consts
-      clock: kickside.pim.persist:clock
+      clock: kickside.pim.time:clock
       threads: kickside.pim.command:threads
       defaults: kickside.pim.read:settings
       error_envelope: kickside.contract:error_envelope
@@ -260,7 +260,7 @@ entries:
       catalog_repo: kickside.pim.persist:catalog_repo
       pipeline: kickside.pim.command:pipeline
       receipt_repo: kickside.pim.persist:receipt_repo
-      clock: kickside.pim.persist:clock
+      clock: kickside.pim.time:clock
       layout: kickside.pim.persist:layout
   - name: r3_creation_store
     kind: library.lua
@@ -341,7 +341,7 @@ entries:
       failure: kickside.pim.domain:failure
       cleanup: app:r3_retention_cleanup
       history: kickside.pim.persist:history_repo
-      clock: kickside.pim.persist:clock
+      clock: kickside.pim.time:clock
       database: kickside.pim.persist:db
       component: kickside.component:component
       creation_repo: kickside.pim.persist:creation_repo
@@ -375,4 +375,4 @@ entries:
       creation_repo: kickside.pim.persist:creation_repo
       receipt_repo: kickside.pim.persist:receipt_repo
       maintenance_repo: kickside.pim.persist:maintenance_repo
-      clock: kickside.pim.persist:clock
+      clock: kickside.pim.time:clock

@@ -6,7 +6,6 @@ local M = {}
 type Shape = types.ValueShape & { vocabulary: string? }
 type Mapper = (types.Ref, string, string?, types.AttributeConfig?) -> types.Ref
 type Reference = { value: types.Ref, path: string, vocabulary: string?, media: types.AttributeConfig? }
-M.Reference = Reference
 
 local function segment(name: string): string
     return (name:gsub("~", "~0"):gsub("/", "~1"))

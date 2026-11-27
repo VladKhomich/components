@@ -192,6 +192,7 @@ entries:
     method: get_product
     imports:
       catalog_client: kickside.pim:client
+      types: kickside.pim:types
   - name: query_products.run
     kind: function.lua
     meta: { comment: Function target of the PIM query products Block. }
@@ -199,6 +200,7 @@ entries:
     method: query_products
     imports:
       catalog_client: kickside.pim:client
+      types: kickside.pim:types
   - name: apply.run
     kind: function.lua
     meta: { comment: Function target of the PIM apply Block. }
@@ -206,6 +208,7 @@ entries:
     method: apply
     imports:
       catalog_client: kickside.pim:client
+      types: kickside.pim:types
   - name: release.run
     kind: function.lua
     meta: { comment: Function target of the PIM release Block. }
@@ -213,9 +216,11 @@ entries:
     method: release
     imports:
       catalog_client: kickside.pim:client
+      types: kickside.pim:types
   - name: wait_for_product.run
     kind: function.lua
     source: file://blocks.lua
     method: wait_for_product
     imports:
       catalog_client: kickside.pim:client
+      types: kickside.pim:types

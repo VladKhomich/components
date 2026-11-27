@@ -60,12 +60,13 @@ entries:
     method: run
     modules: [time]
     imports:
+      types: kickside.pim:types
       persist_types: kickside.pim.persist:types
       database: kickside.pim.persist:db
       maintenance_repo: kickside.pim.persist:maintenance_repo
       consts: kickside.pim.domain:consts
       test: wippy.test:test
-      clock: kickside.pim.persist:clock
+      clock: kickside.pim.time:clock
 
   - name: definition
     kind: ns.definition
@@ -313,7 +314,7 @@ entries:
       derived_repo: kickside.pim.persist:derived_repo
       term_repo: kickside.pim.persist:term_repo
       merge_repo: kickside.pim.persist:merge_repo
-      clock: kickside.pim.persist:clock
+      clock: kickside.pim.time:clock
       test: wippy.test:test
       fixture: app:fixture
       scoped: app:scoped
@@ -431,7 +432,7 @@ entries:
     source: file://idempotency_test.lua
     method: run
     imports:
-      clock: kickside.pim.persist:clock
+      clock: kickside.pim.time:clock
       database: kickside.pim.persist:db
       prune: kickside.core.retention:prune
       test: wippy.test:test
@@ -579,11 +580,11 @@ entries:
     modules: [contract, security, funcs]
     imports:
       conflict_fixture: app:conflict_fixture
-      plugin_lifecycle: kickside.pim.command:plugin_lifecycle
+      jobs: kickside.core.jobs:jobs
       conflict_product: app:conflict_product_probe
       conflict_proposal: app:conflict_proposal_probe
       merge_fixture: app:merge_fixture
-      read_threads: kickside.pim.read:threads
+      catalog_client: kickside.pim:client
       component: kickside.component:component
 
   - name: dep.blocks
@@ -1409,14 +1410,12 @@ entries:
     method: run
     modules: [registry, time, sql, json]
     imports:
-      client_probe: app:client_error_probe
       catalog_client: kickside.pim:client
-      contract_fixture: app:contract_failure_fixture
+      shape: kickside.pim.domain:shape
       consts: kickside.pim.domain:consts
       types: kickside.pim:types
       summary_component: app:summary_component
       summary_locate: app:summary_locate
-      requests: kickside.pim.binding:requests
       steps: app:steps
       database: kickside.pim.persist:db
       test: wippy.test:test
@@ -1528,7 +1527,7 @@ entries:
     imports:
       test: wippy.test:test
       narrow: kickside.pim.domain:narrow
-      clock: kickside.pim.persist:clock
+      clock: kickside.pim.time:clock
       bulk: kickside.pim.persist:bulk
       shape: kickside.pim.domain:shape
       declaration: kickside.pim.domain:merge
@@ -1651,7 +1650,7 @@ entries:
     method: run
     imports:
       test: wippy.test:test
-      type_functions: kickside.pim.plugins:types
+      type_functions: kickside.pim.plugins:attribute_types
 
   - name: probe_normalize
     kind: function.lua
@@ -1693,7 +1692,7 @@ entries:
     imports:
       test: wippy.test:test
       plugins: kickside.pim.plugins:catalog
-      seams: kickside.pim.plugins:types
+      seams: kickside.pim.plugins:attribute_types
 
   - name: seam_fixture_manifest
     kind: registry.entry
@@ -2120,7 +2119,7 @@ entries:
     imports:
       test: wippy.test:test
       fixture: app:fixture
-      clock: kickside.pim.persist:clock
+      clock: kickside.pim.time:clock
       types: kickside.pim:types
 
   - name: config_plugin_manifest
@@ -2194,8 +2193,8 @@ entries:
   - name: types_failure_probe
     kind: library.lua
     source: file://types_failure_probe.lua
-    modules: [contract]
     imports:
+      handles: kickside.pim.plugins:handles
       registry: app:registry_failure_fixture
       failure: kickside.pim.domain:failure
       shape: kickside.pim.domain:shape
@@ -2228,7 +2227,7 @@ entries:
     method: run
     modules: [funcs, json, time]
     imports:
-      layout: kickside.pim.persist:layout
+      database_shape: app:database_shape
       maintenance_repo: kickside.pim.persist:maintenance_repo
       persist_types: kickside.pim.persist:types
       test: wippy.test:test
@@ -2270,7 +2269,7 @@ entries:
       defaults: kickside.pim.read:settings
       error_envelope: kickside.contract:error_envelope
       budget: kickside.pim.jobs:budget
-      clock: kickside.pim.persist:clock
+      clock: kickside.pim.time:clock
       consts: kickside.pim.domain:consts
       jobs: app:job_boundary_fixture
       database: app:job_store_fixture
@@ -2292,7 +2291,7 @@ entries:
       test: wippy.test:test
       job_fixture: app:job_boundary_fixture
       merge: app:term_merge_boundary_probe
-      clock: kickside.pim.persist:clock
+      clock: kickside.pim.time:clock
 
   - name: retention_budget_test
     kind: function.lua
@@ -2320,10 +2319,10 @@ entries:
       database: kickside.pim.persist:db
       catalog_repo: kickside.pim.persist:catalog_repo
       schema: kickside.pim.domain:compile
-      seams: kickside.pim.plugins:types
+      seams: kickside.pim.plugins:attribute_types
       catalog_fold: kickside.pim.persist:catalog_fold
       types: kickside.pim:types
-      clock: kickside.pim.persist:clock
+      clock: kickside.pim.time:clock
 
   - name: model_release_test
     kind: function.lua
@@ -2362,7 +2361,7 @@ entries:
     imports:
       test: wippy.test:test
       checks: kickside.pim.plugins:checks
-      clock: kickside.pim.persist:clock
+      clock: kickside.pim.time:clock
       failure: kickside.pim.domain:failure
       fixture: app:fixture
 
@@ -2395,7 +2394,7 @@ entries:
     modules: [hash, json]
     method: run
     imports:
-      clock: kickside.pim.persist:clock
+      clock: kickside.pim.time:clock
       database: kickside.pim.persist:db
       catalog_repo: kickside.pim.persist:catalog_repo
       items: kickside.pim.command:items
@@ -2430,7 +2429,7 @@ entries:
     method: run
     modules: [registry]
     imports:
-      layout: kickside.pim.persist:layout
+      database_shape: app:database_shape
       test: wippy.test:test
       database: kickside.pim.persist:db
 
@@ -2497,7 +2496,7 @@ entries:
     modules: [time]
     imports: &checks_stamp_imports
       command_checks: kickside.pim.command:checks
-      clock: kickside.pim.persist:clock
+      clock: kickside.pim.time:clock
       test: wippy.test:test
       fixture: app:fixture
       steps: app:steps
@@ -2685,7 +2684,7 @@ entries:
     source: file://merge_fixture.lua
     modules: [security]
     imports:
-      clock: kickside.pim.persist:clock
+      clock: kickside.pim.time:clock
       database: kickside.pim.persist:db
       catalog_repo: kickside.pim.persist:catalog_repo
       items: kickside.pim.command:items
@@ -2714,7 +2713,7 @@ entries:
       component: app:job_component_fixture
       execution_identity: app:job_execution_identity_fixture
       consts: kickside.pim.domain:consts
-      clock: kickside.pim.persist:clock
+      clock: kickside.pim.time:clock
       database: kickside.pim.persist:db
       catalog_repo: kickside.pim.persist:catalog_repo
       rebuild_repo: kickside.pim.persist:rebuild_repo
@@ -2738,14 +2737,14 @@ entries:
       values: kickside.pim.domain:values
       worker: app:rebuild_progress_probe
       jobs_fixture: app:job_boundary_fixture
-      clock: kickside.pim.persist:clock
+      clock: kickside.pim.time:clock
 
   - name: conflict_writer_probe
     kind: library.lua
     source: file://conflict_writer_probe.lua
     modules: [security, logger]
     imports:
-      clock: kickside.pim.persist:clock
+      clock: kickside.pim.time:clock
       component: kickside.component:component
       consts: kickside.pim.domain:consts
       database: kickside.pim.persist:db
@@ -2765,7 +2764,8 @@ entries:
     kind: library.lua
     source: file://conflict_product_probe.lua
     imports:
-      clock: kickside.pim.persist:clock
+      receipts: kickside.pim.command:receipts
+      clock: kickside.pim.time:clock
       component: kickside.component:component
       consts: kickside.pim.domain:consts
       database: kickside.pim.persist:db
@@ -2803,11 +2803,12 @@ entries:
     kind: library.lua
     source: file://conflict_fixture.lua
     imports:
-      clock: kickside.pim.persist:clock
+      clock: kickside.pim.time:clock
       database: kickside.pim.persist:db
       catalog_repo: kickside.pim.persist:catalog_repo
       values: kickside.pim.domain:values
       pipeline: kickside.pim.command:pipeline
+      receipts: kickside.pim.command:receipts
       product_commands: kickside.pim.command:product_commands
       schema_commands: kickside.pim.command:schema_commands
       types: kickside.pim:types
@@ -2828,7 +2829,7 @@ entries:
       database: kickside.pim.persist:db
       catalog_repo: kickside.pim.persist:catalog_repo
       types: kickside.pim:types
-      clock: kickside.pim.persist:clock
+      clock: kickside.pim.time:clock
 
 
   - name: trash_fixture
@@ -2855,7 +2856,7 @@ entries:
       defaults: kickside.pim.read:settings
       error_envelope: kickside.contract:error_envelope
       budget: kickside.pim.jobs:budget
-      clock: kickside.pim.persist:clock
+      clock: kickside.pim.time:clock
       consts: kickside.pim.domain:consts
       jobs: app:job_boundary_fixture
       execution_identity: kickside.execution:execution_identity
@@ -3071,7 +3072,7 @@ entries:
     modules: [json, funcs, registry]
     imports:
       product_repo: kickside.pim.persist:product_repo
-      clock: kickside.pim.persist:clock
+      clock: kickside.pim.time:clock
       plugins: kickside.pim.plugins:catalog
       maintenance_repo: kickside.pim.persist:maintenance_repo
       component: kickside.component:component
@@ -3083,7 +3084,7 @@ entries:
       steps: app:steps
       values: kickside.pim.domain:values
       checks: kickside.pim.plugins:checks
-      type_functions: kickside.pim.plugins:types
+      type_functions: kickside.pim.plugins:attribute_types
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types
       data_error: kickside.pim.sink:data_error
@@ -3444,3 +3445,8 @@ entries:
         - app:rebuild_readiness_check
       actions: [contract.open]
       effect: allow
+
+  - name: database_shape
+    kind: library.lua
+    source: file://database_shape.lua
+    modules: [sql]

@@ -17,11 +17,6 @@ local M = {}
 
 local TABLE = "kickside_pim_change"
 
--- Change is one row an event contributes: its kind, and for value rows the
--- attribute, context and the value before and after.
-type Change = { kind: string, attribute_id: integer?, ctx: string?, before: unknown, after: unknown, source: string? }
--- Stamp is what every row of one event shares.
-type Stamp = { catalog_id: string, seq: integer, subject: string, actor: string, at: string, source: string?, origin: unknown }
 -- Entry is one change row as read back.
 type Entry = {
     seq: integer, n: integer, subject: string, kind: string, attribute_id: integer?, ctx: string?, before: types.Json, after: types.Json,
@@ -30,7 +25,6 @@ type Entry = {
 -- Page asks for rows newest first, optionally of one subject and before a cursor.
 type Page = { subject: string?, before: string?, limit: integer }
 type PageResult = { rows: { Entry }, next_cursor: string? }
-M.Change = Change
 
 local function encoded(v: unknown): unknown
     if v == nil then return sql.NULL end
@@ -50,7 +44,7 @@ local COLUMNS: { bulk.Column } = { { name = "catalog_id" }, { name = "seq" }, { 
     { name = "origin" }, { name = "at" } }
 
 -- collect appends the rows of one event to out, numbered from 1 in order.
-function M.collect(out: { persist_types.SqlParams }, stamp: Stamp, changes: { Change })
+function M.collect(out: { persist_types.SqlParams }, stamp: types.HistoryStamp, changes: { types.FoldChange })
     for n, c in ipairs(changes) do
         local source = c.source or stamp.source
         out[#out + 1] = { stamp.catalog_id, stamp.seq, n, stamp.subject, c.kind, c.attribute_id or sql.NULL, c.ctx or sql.NULL,

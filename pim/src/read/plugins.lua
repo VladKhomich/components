@@ -157,8 +157,7 @@ function M.context(catalog_id: string, plugin: string): (types.PluginContext?, e
     if access_err then return nil, access_err end
     local state, _, err = database.with_snapshot(catalog_id, function(_tx: persist_types.Executor, catalog: types.CatalogState, _dialect: string): (types.PluginIntent?, error?)
         if not catalog.compiled.plugins[plugin] then
-            return nil, errors.new({ kind = errors.NOT_FOUND, retryable = false, message = "plugin is inactive",
-                details = { code = "plugin_inactive", plugin = plugin } })
+            return nil, failure.plugin_inactive(plugin)
         end
         local intent = catalog.plugin_state[plugin]
         if not intent then return nil, failure.corrupt("active plugin has no lifecycle intent", "plugin_state") end

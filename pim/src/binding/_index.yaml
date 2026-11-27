@@ -14,6 +14,7 @@ entries:
     security:
       policies: [kickside.pim.security:publish_meta_call]
     imports: &public_meta_imports
+      failure: kickside.pim.domain:failure
       catalog_repo: kickside.pim.persist:catalog_repo
       component: kickside.component:component
       database: kickside.pim.persist:db
@@ -187,6 +188,7 @@ entries:
     source: file://requests.lua
     modules: [contract, json, registry]
     imports:
+      failure: kickside.pim.domain:failure
       trim_text: kickside.pim.domain:text
       shape: kickside.pim.domain:shape
       types: kickside.pim:types

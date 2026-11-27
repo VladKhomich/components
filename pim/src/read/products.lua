@@ -2,7 +2,6 @@
 local access = require("access")
 local base64 = require("base64")
 local codec = require("codec")
-local consts = require("consts")
 local failure = require("failure")
 local index_query = require("index_query")
 local json = require("json")
@@ -19,7 +18,6 @@ local types = require("types")
 
 local M = {}
 
-local invalid = access.invalid
 local with_snapshot = access.with_snapshot
 
 local function pending_indexes(catalog: types.CatalogState): { [string]: boolean }
@@ -51,10 +49,10 @@ function M.live_product(tx: persist_types.Executor, catalog_id: string, ref: typ
     local err: error?
     if type(ref.id) == "string" then p, err = product_repo.get(tx, catalog_id, ref.id)
     elseif type(ref.sku) == "string" then p, err = product_repo.by_sku(tx, catalog_id, ref.sku)
-    else return nil, invalid("product id or sku required") end
+    else return nil, failure.invalid("product id or sku required") end
     if err then return nil, err end
     if not p or p.state ~= "live" then
-        return nil, errors.new({ kind = errors.NOT_FOUND, message = "product not found", details = { code = "product_not_found" } })
+        return nil, failure.product_not_found()
     end
     return p, nil
 end
@@ -104,7 +102,7 @@ local function anchor(tx: persist_types.Executor, catalog_id: string, ref: types
     if ref.id then p, aerr = product_repo.get(tx, catalog_id, ref.id :: string)
     elseif ref.sku then p, aerr = product_repo.by_sku(tx, catalog_id, ref.sku :: string) end
     if aerr then return nil, aerr end
-    if not p or p.state ~= "live" then return nil, errors.new({ kind = errors.NOT_FOUND, message = "hierarchy anchor not found", details = { code = "product_not_found" } }) end
+    if not p or p.state ~= "live" then return nil, failure.product_not_found("hierarchy anchor not found") end
     return p, nil
 end
 
@@ -117,7 +115,7 @@ end
 local function field_resolver(compiled: types.Compiled, pending: { [string]: boolean }): types.Resolver
     return function(code: string, ctx: types.Ctx?): (types.Target?, error?)
         local attr = compiled.attributes[code]
-        if not attr then return nil, invalid("unknown attribute " .. tostring(code)) end
+        if not attr then return nil, failure.invalid("unknown attribute " .. tostring(code)) end
         local key, kerr = schema.ctx_key(compiled.dimensions, attr.scope, ctx)
         if kerr then return nil, kerr end
         local shape: types.ValueShape = { form = attr.form, cardinality = "one", config = attr.config }
@@ -141,7 +139,7 @@ local function field_resolver(compiled: types.Compiled, pending: { [string]: boo
                 return { column = c.column, kind = c.kind, set = true, shape = shape, coerce = coerce }, nil
             end
         end
-        return nil, invalid(code .. " is not indexed in that context")
+        return nil, failure.invalid(code .. " is not indexed in that context")
     end
 end
 
@@ -181,12 +179,11 @@ function M.query(catalog_id: string, request: types.QueryRequest?): (types.Query
     local caller, access_err = access.reader(catalog_id)
     if access_err or not caller then return nil, access_err end
     local q: types.QueryRequest = request or {}
-    local limit = q.limit or consts.LIMITS.page_default
-    if limit < 1 or limit > consts.LIMITS.page then return nil, invalid("limit must be 1.." .. consts.LIMITS.page) end
+    local limit = q.limit or types.LIMITS.page_default
     local after: types.Cursor? = nil
     if q.after then
         after = query_position(q.after)
-        if not after then return nil, invalid("after must be a PIMQuery continuation") end
+        if not after then return nil, failure.invalid("after must be a PIMQuery continuation") end
     end
     local candidates: { index_query.Candidates } = {}
     local stamp: { as_of: integer, generation: integer }? = nil
@@ -204,13 +201,13 @@ function M.query(catalog_id: string, request: types.QueryRequest?): (types.Query
         for _, sq in ipairs(requested) do
             local claim, conflict = plugins.seam(seams, sq.id)
             if conflict then return nil, conflict end
-            if not claim or not claim.scope then return nil, invalid("unknown scope " .. sq.id, { code = "unknown_scope", entry = sq.id }) end
+            if not claim or not claim.scope then return nil, failure.invalid("unknown scope " .. sq.id, { code = "unknown_scope", entry = sq.id }) end
             local scope = claim.scope
             if not compiled.scopes[sq.id] then
-                return nil, invalid("scope " .. sq.id .. " is not adopted by this catalog", { code = "scope_not_adopted" })
+                return nil, failure.invalid("scope " .. sq.id .. " is not adopted by this catalog", { code = "scope_not_adopted" })
             end
             if not compiled.plugins[claim.owner] then
-                return nil, invalid("scope " .. sq.id .. " has no active owner", { code = "unknown_scope", entry = sq.id })
+                return nil, failure.invalid("scope " .. sq.id .. " has no active owner", { code = "unknown_scope", entry = sq.id })
             end
             if not caller.allows(scope.access) then
                 return nil, errors.new({ kind = errors.PERMISSION_DENIED, message = "scope " .. sq.id .. " needs " .. scope.access .. " access",
@@ -235,7 +232,7 @@ function M.query(catalog_id: string, request: types.QueryRequest?): (types.Query
         local compiled = catalog.compiled
         local channel = q.published and q.published.channel
         if channel and not compiled.channels[channel] then
-            return nil, invalid("unknown channel " .. channel, { code = "unknown_channel", channel = channel })
+            return nil, failure.invalid("unknown channel " .. channel, { code = "unknown_channel", channel = channel })
         end
         local pending = pending_indexes(catalog)
         local item_filter: index_query.ItemFilter = { family = q.family, status = q.status }
@@ -261,7 +258,7 @@ function M.query(catalog_id: string, request: types.QueryRequest?): (types.Query
             for _, c in ipairs(compiled.layout.flags) do
                 if c.ctx == q.ready.set then column = c.column end
             end
-            if not column then return nil, invalid("unknown requirement set " .. tostring(q.ready.set)) end
+            if not column then return nil, failure.invalid("unknown requirement set " .. tostring(q.ready.set)) end
             if pending[column :: string] then return nil, building("readiness of " .. tostring(q.ready.set)) end
             conditions[#conditions + 1] = index_query.ready_condition(column :: string, q.ready.value == true)
         end
@@ -273,18 +270,18 @@ function M.query(catalog_id: string, request: types.QueryRequest?): (types.Query
         end
         local columns: { types.Attribute }? = nil
         if q.columns ~= nil then
-            if #q.columns > consts.LIMITS.columns then return nil, invalid("at most " .. consts.LIMITS.columns .. " columns") end
+            if #q.columns > types.LIMITS.columns then return nil, failure.invalid("at most " .. types.LIMITS.columns .. " columns") end
             columns = {}
             for _, code in ipairs(q.columns) do
                 local attr = compiled.attributes[code]
-                if not attr then return nil, invalid("unknown column " .. tostring(code)) end
+                if not attr then return nil, failure.invalid("unknown column " .. tostring(code)) end
                 columns[#columns + 1] = attr
             end
             local cerr = schema.check_context(compiled.dimensions, q.context)
             if cerr then return nil, cerr end
         end
         local page: types.ItemQuery = { where = q.where, text = q.text, sort = q.sort, after = after,
-            count = q.count and consts.LIMITS.count or nil, scan = consts.LIMITS.scan }
+            count = q.count and types.LIMITS.count or nil, scan = types.LIMITS.scan }
         local plan, berr = index_query.plan(caller, layout.of(catalog.item_table, compiled.layout), dialect, page, resolve_field, candidates,
             conditions, { "version", "status", "family" })
         if berr or not plan then return nil, berr end
@@ -330,7 +327,7 @@ function M.explain(catalog_id: string, request: types.ExplainRequest): (types.Ex
     return with_snapshot(caller, function(tx: persist_types.Executor, catalog: types.CatalogState, _dialect: string): (types.ExplainResult?, error?)
         local compiled = catalog.compiled
         local attr = compiled.attributes[request.attr]
-        if not attr then return nil, invalid("unknown attribute " .. request.attr) end
+        if not attr then return nil, failure.invalid("unknown attribute " .. request.attr) end
         local cerr = schema.check_context(compiled.dimensions, request.context)
         if cerr then return nil, cerr end
         local p, err = M.live_product(tx, catalog_id, request.product)

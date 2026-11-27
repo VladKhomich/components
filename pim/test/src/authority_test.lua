@@ -97,7 +97,7 @@ local function define()
         local storage = assert(security.policy("kickside.pim.security:catalog_registry"))
         for _, helper in ipairs({
             { id = "kickside.pim.binding:publish_meta", input_key = "thread_id" },
-            { id = "plugin lifecycle demand", input_key = "catalog_id", operation = "plugin_sync" },
+            { id = "plugin configuration", input_key = "catalog_id", operation = "configure_plugin" },
         }) do
             test.it("refuses " .. helper.id .. " without catalog access and preserves stored state", function()
                 local owner, stranger = scoped.member(), scoped.member()
@@ -111,7 +111,7 @@ local function define()
                 local out, err
                 if helper.operation then
                     out, err = call(stranger, stranger.scope:with(storage), "app:pim_call",
-                        { op = helper.operation, catalog_id = h.id })
+                        { op = helper.operation, catalog_id = h.id, request = { plugin = "app:state_plugin", config = {} } })
                 else out, err = call(stranger, stranger.scope:with(publish), helper.id, { [helper.input_key] = h.id }) end
                 test.is_nil(out)
                 test.not_nil(err)

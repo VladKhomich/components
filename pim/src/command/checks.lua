@@ -15,7 +15,7 @@ function M.interactive(catalog: types.CatalogState, item: types.Product, lineage
     return { generation = catalog.generation, findings = findings }, nil
 end
 
-function M.stamp(catalog_id: string, result: types.CheckedBody, head: integer, deadline: clock.Deadline): (integer?, error?)
+function M.stamp(catalog_id: string, result: types.CheckedBody, head: integer, deadline: types.Deadline): (integer?, error?)
     local seq, err = writer.system(catalog_id, { { type = consts.EVENTS.PRODUCT_CHECKED, body = result } },
         { subject = "p:" .. result.product_id, version = result.version, head = head }, deadline)
     if err and (threads.mismatch(err, "version_mismatch") or threads.mismatch(err, "head_mismatch")) then return nil, nil end

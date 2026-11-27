@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local clock = require("clock")
-local consts = require("consts")
 local fixture = require("fixture")
 local funcs = require("funcs")
 local contract = require("contract")
@@ -13,6 +12,7 @@ local database = require("database")
 local catalog_repo = require("catalog_repo")
 local layout = require("layout")
 local test = require("test")
+local database_shape = require("database_shape")
 local types = require("types")
 
 local TEXT = "kickside.pim.types:text"
@@ -105,7 +105,7 @@ local function define()
             assert(db:release())
             assert(plan and not err, tostring(err))
             test.eq(plan.class, "semantic")
-            test.is_true(elapsed < consts.LIMITS.command_deadline_ms,
+            test.is_true(elapsed < types.LIMITS.command_deadline_ms,
                 "planning 440,000 products took " .. elapsed .. " ms")
         end)
 
@@ -267,7 +267,7 @@ local function define()
             db = assert(database.open())
             local rebuilt = assert(catalog_repo.get(db, h.id))
             test.is_false(rebuilt.item_table == previous.item_table)
-            test.is_false(layout.table_exists(db, db:type(), previous.item_table .. "_item"))
+            test.is_false(database_shape.table_exists(db, db:type(), previous.item_table .. "_item"))
             assert(db:release())
         end)
 

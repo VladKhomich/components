@@ -8,15 +8,13 @@ local values = require("values")
 local M = {}
 
 type Key = { marker: string, request_hash: string }
-type Position = { catalog_seq: integer, as_of: integer }
 type Read = (string) -> (types.Receipt?, integer?, error?)
-type SaveNoop = (string, string, types.JsonObject, Position, string) -> (boolean?, error?)
+type SaveNoop = (string, string, types.JsonObject, types.ReceiptPosition, string) -> (boolean?, error?)
 type Callbacks = {
-    reserve: ((string, string, Position, string) -> (boolean?, error?))?,
+    reserve: ((string, string, types.ReceiptPosition, string) -> (boolean?, error?))?,
     noop: SaveNoop?, receipt: Read?, receipt_requires_head: boolean?,
 }
 type Cover = (integer) -> (integer?, error?)
-M.Position = Position
 M.Callbacks = Callbacks
 
 function M.apply_fingerprint(request: types.ApplyRequest): unknown
@@ -82,7 +80,7 @@ function M.mark(events: { types.Event }, key: Key, source: string, result: types
         marker = marker, noop = false, after_fold = after_fold or nil }
 end
 
-function M.save_noop(save: SaveNoop, key: Key, result: types.JsonObject, position: Position): (boolean?, error?)
+function M.save_noop(save: SaveNoop, key: Key, result: types.JsonObject, position: types.ReceiptPosition): (boolean?, error?)
     local outcomes = result.outcomes
     if type(outcomes) == "table" then
         for _, outcome in ipairs(outcomes :: { types.Outcome }) do

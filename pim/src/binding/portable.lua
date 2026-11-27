@@ -65,7 +65,7 @@ function M.export(args: types.PortableArgs): types.PortableResult
                         if write_err then return write_err end
                         term_count = term_count + 1
                         frame.after = term.code
-                        if #stack > consts.LIMITS.term_depth then return failure.corrupt("term hierarchy exceeds maximum depth") end
+                        if #stack > types.LIMITS.term_depth then return failure.corrupt("term hierarchy exceeds maximum depth") end
                         stack[#stack + 1] = { parent = term.code, after = "" }
                     end
                 end

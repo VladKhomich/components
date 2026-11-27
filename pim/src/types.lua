@@ -18,6 +18,21 @@ local LIMITS = {
     request_bytes = 4194304,
     request_depth = 16,
     request_entries = 4096,
+    asset_bytes = 26214400,
+    merge_inline = 500,
+    document_bytes = 262144,
+    dimensions = 4,
+    members = 64,
+    depth = 2,
+    descendants = 2000,
+    indexed_columns = 400,
+    command_deadline_ms = 5000,
+    term_depth = 64,
+    requirement_sets = 64,
+    snapshot_bytes = 524288,
+    fold_rows = 20000,
+    merge_holders = 20000,
+    sku_bytes = 128,
 }
 -- END
 
@@ -116,6 +131,7 @@ type PluginSchemaSource = { template: JsonObject?, provider: string? }
 -- vocabulary, the provider's version when it gives one, and the fragment's digest.
 type PluginSchema = { fragment: JsonObject, version: string?, digest: string }
 -- Contributions declared by a plugin.
+type ToolDirectory = { find: (ToolDirectory, { id: string }) -> (JsonObject?, error?) }
 type PluginTool = { id: string, access: "read" | "write" }
 type PluginProjectionDeclaration = { kind: string, worker: string, input: "state" | "events", revision: integer, events: { string }? }
 type PluginType = { id: string, title: string, form: string, indexes: { string }?, target: string?, config_schema: JsonObject?, functions: string? }
@@ -129,13 +145,6 @@ type Placement = {
     slot: "panel" | "editor" | "link" | "column" | "action", tag: string, title: string,
     access: "read" | "write" | "admin", order: integer?, target: string?,
     type_ref: string?, kind: string?, aspects: { string }?,
-}
-type Describe = {
-    interface_version: integer, title: string, description: string?, icon: string?, category: string?, settings: string?,
-    attachment: string, manifest: string, config_schema: JsonObject?, schema: PluginSchemaSource?, projections: { PluginProjectionDeclaration }?,
-    tools: { PluginTool }?, requires: { string }?,
-    types: { PluginType }?, checks: { PluginCheck }?, scopes: { ScopeOption }?,
-    link_kinds: { LinkKindOption }?, ui_apps: { UIApp }?, packs: { Pack }?, placements: { Placement }?,
 }
 type Described = {
     id: string, digest: string, interface_version: integer, title: string, description: string?, icon: string?, category: string?,
@@ -262,7 +271,8 @@ type WithdrawBody = { product_id: string, channels: { string }?, actor: string?,
 type ModelReleaseBody = { request_id: string, product_id: string, version: integer, root: boolean, identity: JsonObject,
     channels: { string }?, actor: string?, at: string?, receipt: Receipt? }
 type PluginConfiguredBody = { plugin: string, config: JsonObject, actor: string?, at: string?, receipt: Receipt? }
-type PluginRebuildBody = { plugin: string, checks: boolean?, actor: string?, at: string?, receipt: Receipt? }
+type PluginRebuildBody = { plugin: string, checks: boolean?, checks_only: boolean?, check_revisions: { [string]: integer }?,
+    actor: string?, at: string?, receipt: Receipt? }
 type ProposalReceipt = { request_hash: string, result: ProposeResult, event_count: integer, marker: string, noop: boolean }
 type ProposalSubmittedBody = { proposal_id: string, generation: integer, base: { [string]: integer }, items: { CapturedProposalItem },
     source: string?, origin: Origin?, provenance: JsonObject?, actor: string?, at: string?, receipt: ProposalReceipt? }
@@ -531,7 +541,7 @@ type Catalog = {
     get_release: CatalogMethod<CatalogRequest<GetReleaseRequest>, GetReleaseResult>,
     get_model_release: CatalogMethod<CatalogRequest<ModelReleaseRequest>, ModelReleaseResult>,
     wait_for_product: CatalogMethod<CatalogRequest<WaitProductRequest>, WaitProductResult>,
-    list_terms: CatalogMethod<CatalogRequest<ListTermsRequest>, TermListResult>,
+    list_terms: CatalogMethod<CatalogRequest<ListTermsRequest>, ListTermsResult>,
     schema_options: CatalogMethod<CatalogRequest<SchemaOptionsRequest>, SchemaOptions>,
     list_releases: CatalogMethod<CatalogRequest<ReleasesRequest>, ReleasesResult>,
 }
@@ -578,11 +588,23 @@ type SelfCompleted = { self_completed: boolean, completion: Completion? }
 type JobInput<Payload> = { job: Job?, payload: Payload? }
 type JobBatchResult = { done: boolean }
 
+type SettingsClient = {
+    get_namespace: (SettingsClient, { namespace: string }) -> ({ success: boolean, values: unknown, error: unknown }?, error?),
+}
 type ContentInfo = {
     filename: string, content_type: string, size: integer, checksum: string?,
     source_ref: { component_id: string?, upload_id: string },
 }
 type ContentProvider = { get_info: (ContentProvider, { format: string }) -> (ContentInfo?, error?) }
+
+type FoldStep = { seq: integer, type: string, body: unknown, trace_context: TraceContext? }
+type Counters = { products: integer, items: integer, trashed: integer }
+type IdSet = { [string]: boolean }
+type ReceiptPosition = { catalog_seq: integer, as_of: integer }
+type FoldChange = { kind: string, attribute_id: integer?, ctx: string?, before: unknown, after: unknown, source: string? }
+type HistoryStamp = { catalog_id: string, seq: integer, subject: string, actor: string, at: string, source: string?, origin: unknown }
+type JobCatalogInput = { catalog_id: string, deadline: string? }
+type Deadline = { at: string, ns: integer }
 
 -- Projection runtime input.
 type ProjectionRange = { to_seq: integer }
@@ -649,6 +671,9 @@ type Plan = { result: CommandResult, events: { Event }, receipt_after_fold: bool
 
 return {
     LIMITS = LIMITS,
+    FoldStep = FoldStep, Counters = Counters, IdSet = IdSet, ReceiptPosition = ReceiptPosition, Deadline = Deadline,
+    FoldChange = FoldChange, HistoryStamp = HistoryStamp, JobCatalogInput = JobCatalogInput,
+    PluginConfiguredBody = PluginConfiguredBody, PluginRebuildBody = PluginRebuildBody, AssetReserveBody = AssetReserveBody, AssetReapBody = AssetReapBody,
     Json = Json, JsonObject = JsonObject, Dec = Dec, Quantity = Quantity, Ref = Ref, Record = Record,
     Scalar = Scalar, Value = Value, Ctx = Ctx, Cell = Cell, Coordinates = Coordinates, Document = Document,
     AttributeUsage = AttributeUsage,
@@ -704,14 +729,14 @@ return {
     UIApp = UIApp, Pack = Pack, Placement = Placement,
     ExplainResult = ExplainResult, CreateRequest = CreateRequest, CreateResult = CreateResult,
     UpdateRequest = UpdateRequest, UpdateResult = UpdateResult, ListRequest = ListRequest,
-    Catalog = Catalog, CatalogRef = CatalogRef, CatalogRequest = CatalogRequest,
+    Catalog = Catalog, CatalogMethod = CatalogMethod, CatalogRef = CatalogRef, CatalogRequest = CatalogRequest,
     CatalogAccess = CatalogAccess, CatalogSummary = CatalogSummary, ListResult = ListResult, ComponentMeta = ComponentMeta, ComponentRow = ComponentRow,
         ExportedValue = ExportedValue, ExportedTerm = ExportedTerm,
     ExportedProduct = ExportedProduct, PortableArgs = PortableArgs, IdMap = IdMap, PortableManifest = PortableManifest,
     PortableResult = PortableResult, ProjectionRange = ProjectionRange,
     ImportPosition = ImportPosition, ImportMapping = ImportMapping, FrozenImport = FrozenImport, ImportWork = ImportWork,
     Job = Job, Lease = Lease, Completion = Completion, SelfCompleted = SelfCompleted, JobInput = JobInput, JobBatchResult = JobBatchResult,
-    ContentInfo = ContentInfo, ContentProvider = ContentProvider,
+    SettingsClient = SettingsClient, ContentInfo = ContentInfo, ContentProvider = ContentProvider,
     ProjectionBody = ProjectionBody, ProjectionInput = ProjectionInput, CommandResult = CommandResult, Plan = Plan,
     ThreadsClient = ThreadsClient, ThreadExpect = ThreadExpect, ThreadHead = ThreadHead, ThreadCatchUp = ThreadCatchUp,
     ProjectionAddress = ProjectionAddress, ProjectionCursor = ProjectionCursor, ProjectionPage = ProjectionPage,
@@ -719,8 +744,8 @@ return {
     Reader = Reader, ItemQuery = ItemQuery, Target = Target, Resolver = Resolver,
     ScopeParams = ScopeParams, ScopeMatchRequest = ScopeMatchRequest, ScopeMatchResult = ScopeMatchResult, ScopeBinding = ScopeBinding,
     ScopeFilter = ScopeFilter, TypeBinding = TypeBinding, PluginType = PluginType, PluginCheck = PluginCheck, Normalized = Normalized,
-    TypeFinding = TypeFinding, Described = Described, PluginTool = PluginTool, PluginBinding = PluginBinding, PluginDiscovery = PluginDiscovery, PluginProjection = PluginProjection, PluginProjectionState = PluginProjectionState,
+    TypeFinding = TypeFinding, Described = Described, ToolDirectory = ToolDirectory, PluginTool = PluginTool, PluginBinding = PluginBinding, PluginDiscovery = PluginDiscovery, PluginProjection = PluginProjection, PluginProjectionState = PluginProjectionState,
     TypeFunctionRequest = TypeFunctionRequest, NormalizeResult = NormalizeResult, ValidateResult = ValidateResult,
-    Describe = Describe, PluginProjectionDeclaration = PluginProjectionDeclaration, ProviderRequest = ProviderRequest, ProviderResult = ProviderResult,
+    ProviderRequest = ProviderRequest, ProviderResult = ProviderResult,
     PluginConfigRequest = PluginConfigRequest, PluginFeedRequest = PluginFeedRequest, PluginFeed = PluginFeed, PluginContext = PluginContext, PluginIntent = PluginIntent, PluginLifecycle = PluginLifecycle, PluginSchemaSource = PluginSchemaSource, ResolveContext = ResolveContext,
 }

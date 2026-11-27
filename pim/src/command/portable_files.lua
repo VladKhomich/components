@@ -8,10 +8,6 @@ local types = require("types")
 
 local M = {}
 
-local function invalid(message: string): error
-    return failure.invalid(message, { code = "import_chunk_limit" })
-end
-
 function M.text(storage:fs.FS,path:string): (string?,error?)
     local file,oerr=storage:open(path,"r")
     if oerr or not file then return nil,oerr end
@@ -23,7 +19,7 @@ function M.text(storage:fs.FS,path:string): (string?,error?)
         if rerr and not errors.is(rerr,errors.NOT_FOUND) then err=rerr;break end
         if not chunk or chunk=="" then break end
         size=size+#chunk
-        if size>portable.BYTES then err=invalid("portable file exceeds 4 MiB");break end
+        if size>portable.BYTES then err=failure.invalid("portable file exceeds 4 MiB", { code = "import_chunk_limit" });break end
         parts[#parts+1]=chunk
     end
     err=error_envelope.cleanup(function() return file:close() end,err,"close portable input")
@@ -47,8 +43,8 @@ function M.products(storage:fs.FS,path:string): ({types.ExportedProduct}?,error?
     local lines:{string}={}
     local framed=text:sub(-1)=="\n" and text or text.."\n"
     for line in framed:gmatch("([^\n]*)\n") do
-        if #lines>=portable.LINES then return nil,invalid("portable product chunk exceeds 1000 lines") end
-        if #line>portable.LINE_BYTES then return nil,invalid("portable product line exceeds 1 MiB") end
+        if #lines>=portable.LINES then return nil,failure.invalid("portable product chunk exceeds 1000 lines", { code = "import_chunk_limit" }) end
+        if #line>portable.LINE_BYTES then return nil,failure.invalid("portable product line exceeds 1 MiB", { code = "import_chunk_limit" }) end
         lines[#lines+1]=line
     end
     local budget=portable.structure(text)

@@ -31,7 +31,7 @@ function M.reconcile_plugins(catalog_id: string, current: types.CatalogState?)
 end
 
 function M.require_access(catalog_id: string, access: integer): error?
-    if not security.actor() then return errors.new({ details = { code = "authentication_required" }, kind = errors.PERMISSION_DENIED, message = "an authenticated actor is required" }) end
+    if not security.actor() then return failure.authentication_required() end
     if catalog_id == "" then return failure.invalid("catalog_id required") end
     local _, err = component.validate_access(catalog_id, access)
     if err then return failure.coded(errors.wrap(err, "catalog access denied"), "catalog_access_denied") end
@@ -46,7 +46,7 @@ end
 -- run executes one command through the command pipeline under the
 -- head guard, giving the planner the catalog, thread head and deployment policy.
 function M.run(catalog_id: string, idempotency: types.Idempotency?, fingerprint: unknown, trace_context: types.TraceContext?,
-    build: Build, deadline: clock.Deadline?, source: string?, lifecycle_batch: boolean?): (types.CommandResult?, error?)
+    build: Build, deadline: types.Deadline?, source: string?, lifecycle_batch: boolean?): (types.CommandResult?, error?)
     local base, oerr = defaults.read()
     if oerr or not base then return nil, oerr end
     local current, rerr = database.with_db(function(db)
@@ -59,7 +59,7 @@ function M.run(catalog_id: string, idempotency: types.Idempotency?, fingerprint:
     local c, cerr = threads.open()
     if not c then return nil, cerr end
     local actor = M.actor_id()
-    local function save_receipt(marker: string, hashed: string, position: pipeline.ReceiptPosition, at: string,
+    local function save_receipt(marker: string, hashed: string, position: types.ReceiptPosition, at: string,
         result: types.JsonObject?): (boolean?, error?)
         local days, days_err = database.receipt_days()
         if days_err or not days then return nil, days_err end
@@ -85,14 +85,14 @@ function M.run(catalog_id: string, idempotency: types.Idempotency?, fingerprint:
             if err or not stored then return nil, nil, err end
             return stored.receipt, stored.first_seq, nil
         end,
-        reserve = function(marker: string, hashed: string, position: pipeline.ReceiptPosition, at: string)
+        reserve = function(marker: string, hashed: string, position: types.ReceiptPosition, at: string)
             return save_receipt(marker, hashed, position, at, nil)
         end,
-        noop = function(marker: string, hashed: string, result: types.JsonObject, position: pipeline.ReceiptPosition, at: string)
+        noop = function(marker: string, hashed: string, result: types.JsonObject, position: types.ReceiptPosition, at: string)
             return save_receipt(marker, hashed, position, at, result)
         end,
         thread = { id = catalog_id, kind = consts.PROJECTION_KIND, source = consts.EXTERNAL_SOURCE },
-        build = function(last_seq: integer, until_at: clock.Deadline): (pipeline.Attempt?, error?)
+        build = function(last_seq: integer, until_at: types.Deadline): (pipeline.Attempt?, error?)
             return database.with_db(function(db): (pipeline.Attempt?, error?)
                 local catalog, rerr = catalog_repo.get(db, catalog_id)
                 if rerr then return nil, rerr end
@@ -110,7 +110,7 @@ function M.run(catalog_id: string, idempotency: types.Idempotency?, fingerprint:
 end
 
 function M.system(catalog_id: string, events: { types.Event }, expect: types.ThreadExpect,
-    deadline: clock.Deadline?): (integer?, error?)
+    deadline: types.Deadline?): (integer?, error?)
     if deadline then
         local access_err = M.require_access(catalog_id, component.ACCESS.WRITE)
         if access_err then return nil, access_err end

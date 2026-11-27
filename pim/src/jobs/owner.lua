@@ -149,10 +149,9 @@ local function retain(base:types.Policy,catalog_id:string,r:persist_types.Row,li
     local had_cursor=cursor.trash~=nil or next(cursor.archives)~=nil
     if cursor.cycle~=cycle then cursor.cycle=cycle;cursor.complete={} end
     cursor.complete=cursor.complete or {}
-    local db,err=database.open()
-    if not db then return nil,err end
-    local deadline,qerr=maintenance_repo.deadline(db,catalog_id,effective)
-    qerr=database.release(db,qerr)
+    local deadline, qerr = database.with_db(function(db)
+        return maintenance_repo.deadline(db, catalog_id, effective)
+    end)
     if qerr then return nil,qerr end
     local media, media_err = assets.retain(catalog_id, math.min(10, (limit - MIN_RETENTION_ROWS) // 2))
     if media_err or not media then return nil, media_err end
@@ -209,16 +208,17 @@ function M.run(_input:unknown): Result
     end)
     if expire_err or not expired then return {success=false,error=expire_err} end
     local expire_more = expired == global_share
-    local db,err=database.open()
-    if not db then return {success=false,error=err} end
-    local global_deadline,gerr=maintenance_repo.global_deadline(db,base.pending_creation_days)
-    if gerr then return {success=false,error=database.release(db,gerr)} end
-    local position,perr=maintenance_repo.position(db)
-    local rows:{persist_types.Row}?
-    if not perr and position then rows,perr=maintenance_repo.catalogs(db,db:type(),position,CATALOGS+1) end
-    perr=database.release(db,perr)
-    if perr or not position then return {success=false,error=perr} end
-    local page=rows or {}
+    local scan, scan_err = database.with_db(function(db, dialect)
+        local deadline, deadline_err = maintenance_repo.global_deadline(db, base.pending_creation_days)
+        if deadline_err then return nil, deadline_err end
+        local position, position_err = maintenance_repo.position(db)
+        if position_err or not position then return nil, position_err end
+        local rows, read_err = maintenance_repo.catalogs(db, dialect, position, CATALOGS + 1)
+        if read_err then return nil, read_err end
+        return { deadline = deadline, position = position, page = rows or {} }, nil
+    end)
+    if scan_err or not scan then return { success = false, error = scan_err } end
+    local global_deadline, position, page = scan.deadline, scan.position, scan.page
     local spent=reclaimed.examined+expired
     local cleanup_limit=BATCH-spent
     local cleanup_catalogs=CATALOGS

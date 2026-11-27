@@ -13,10 +13,8 @@ local budget = require("budget")
 local failure = require("failure")
 local component = require("component")
 local logger = require("logger"):named("kickside.pim.jobs.rebuild")
-local execution_identity = require("execution_identity")
 local consts = require("consts")
 local funcs = require("funcs")
-local clock = require("clock")
 local database = require("database")
 local catalog_repo = require("catalog_repo")
 local product_repo = require("product_repo")
@@ -32,11 +30,8 @@ local M = {}
 
 type Input = types.JobInput<{ catalog_id: string? }>
 
-
-type BatchInput = { catalog_id: string, deadline: string? }
 type Progress = { done: boolean, published: boolean?, checks_job: string? }
 type RunResult = types.SelfCompleted | { rebuilt: boolean }
-
 
 -- rewrite rebuilds the next products in one transaction; it answers true when the
 -- rebuild is complete.
@@ -98,21 +93,8 @@ local function rewrite(catalog_id: string): (Progress?, error?)
     end)
 end
 
--- catalog_identity reads the execution identity the catalog's component holds.
-local function catalog_identity(catalog_id: string): (unknown, error?)
-    local context, cerr = component.get_private_context(catalog_id)
-    if cerr then return nil, cerr end
-    local identity = context and (context :: types.JsonObject)[execution_identity.CONTEXT_KEY]
-    if identity == nil then return nil, errors.new({ kind = errors.INVALID, retryable = false, message = "catalog holds no execution identity", details = { code = "catalog_identity_absent" } }) end
-    local _, verr = execution_identity.validate(identity)
-    if verr then return nil, verr :: error end
-    return identity, nil
-end
-
-
-
 -- The job runs each rebuild batch as the catalog's execution identity.
-function M.batch(input: BatchInput): (types.JobBatchResult?, error?)
+function M.batch(input: types.JobCatalogInput): (types.JobBatchResult?, error?)
     local _, access_err = component.validate_access(input.catalog_id, component.ACCESS.ADMIN)
     if access_err then return nil, failure.coded(errors.wrap(access_err, "rebuild catalog access"), "component_access_denied") end
     local operating, oerr = database.with_db(function(ex)
@@ -135,27 +117,6 @@ function M.batch(input: BatchInput): (types.JobBatchResult?, error?)
     return { done = progress.done }, nil
 end
 
--- work runs the rebuild batches of one invocation.
-local function work(job: types.Job, catalog_id: string, deadline: clock.Deadline, operating:types.Policy): (RunResult?, error?)
-    local identity, ierr = catalog_identity(catalog_id)
-    if ierr then return nil, ierr end
-    for _ = 1, operating.job_batches do
-        if not budget.enough(deadline, operating.command_deadline_ms) then break end
-        local valid, lerr = jobs.lease_valid(job.id, budget.lease(job))
-        if lerr then return nil, lerr end
-        if not valid then return { self_completed = true }, nil end
-        local out, berr = execution_identity.run_as(identity, consts.REBUILD_BATCH, { catalog_id = catalog_id, deadline = job.deadline },
-            { deferred_owner = consts.REBUILD_OWNER, execution_root = catalog_id })
-        if berr then return nil, berr :: error end
-        if (out :: types.JobBatchResult).done then
-            return { rebuilt = true }, nil
-        end
-    end
-    local completion, cerr = jobs.complete(job.id, budget.lease(job), { rearm = clock.now() })
-    if cerr then return nil, cerr end
-    return { self_completed = true, completion = completion :: types.Completion? }, nil
-end
-
 type Parked = { park: boolean, record: { status: string, error: string } }
 
 -- run answers a malformed invocation with a native error; a deterministic
@@ -174,7 +135,12 @@ function M.run(input: Input): (RunResult | Parked | nil, error?)
     if oerr or not operating then return nil,oerr end
     local deadline, deadline_err = budget.deadline(job.deadline)
     if deadline_err or not deadline then return nil, deadline_err end
-    local out, err = work(job, catalog_id, deadline,operating)
+    local identity, err = budget.identity(catalog_id)
+    local out: RunResult? = nil
+    if not err then
+        out, err = budget.run(job, deadline, operating, identity, consts.REBUILD_BATCH, consts.REBUILD_OWNER,
+            { catalog_id = catalog_id, deadline = job.deadline }, { rebuilt = true })
+    end
     if err then
         if err:retryable() == false then
             return { park = true, record = { status = "failed", error = tostring(err) } }, nil

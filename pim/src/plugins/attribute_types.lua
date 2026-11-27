@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
-local contract = require("contract")
+local handles = require("handles")
 local types = require("types")
 
 local shape = require("shape")
@@ -11,7 +11,6 @@ local TYPE_ENTRY = "kickside.pim.type"
 local BUILTINS = "kickside.pim.types"
 local ATTRIBUTE_TYPE = "kickside.pim:attribute_type"
 
-
 local function unavailable(fn: string, message: string, cause: error?): error
     if cause then return failure.coded(errors.wrap(cause, "attribute type " .. fn .. " " .. message), "contract_unavailable") end
     return errors.new({ kind = errors.UNAVAILABLE, retryable = true, message = "attribute type " .. fn .. " " .. message,
@@ -22,12 +21,8 @@ end
 -- tables as long as the values.
 local function results(fn: string, method: "normalize" | "validate", config: types.JsonObject, values: { unknown }): ({ { [string]: unknown } }?, error?)
     local request: types.TypeFunctionRequest = { config = config, values = values }
-    local definition, derr = contract.get(ATTRIBUTE_TYPE)
-    if derr or not definition then return nil, unavailable(fn, "contract unavailable", derr) end
-    local opened, oerr = definition:open(fn)
-    if oerr or not opened or not contract.is(opened, ATTRIBUTE_TYPE) then
-        return nil, unavailable(fn, "binding unavailable", oerr)
-    end
+    local opened, open_err = handles.open(ATTRIBUTE_TYPE, fn)
+    if open_err then return nil, unavailable(fn, "binding unavailable", open_err) end
     local binding = opened :: types.TypeBinding
     local out, err = binding[method](binding, request)
     if err then return nil, unavailable(fn, "failed", err) end
@@ -95,7 +90,7 @@ function M.find(): ({ types.TypeOption }?, error?)
     local entries, err = registry.find({ [".ns"] = BUILTINS, [".kind"] = "registry.entry", ["meta.type"] = TYPE_ENTRY })
     if err then return nil, failure.coded(err, "contract_unavailable") end
     local out: { types.TypeOption } = {}
-    for _, entry in ipairs(entries or {}) do
+    for _, entry in ipairs(entries) do
         local meta = builtin(entry)
         out[#out + 1] = { id = tostring(entry.id), title = entry.meta.title :: string, form = meta.form,
             indexes = meta.indexes or { "none" }, target = meta.target, config_schema = meta.config_schema }

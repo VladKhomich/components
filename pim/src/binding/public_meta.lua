@@ -12,6 +12,7 @@ local narrow = require("narrow")
 local jobs = require("jobs")
 local persist_types = require("persist_types")
 local types = require("types")
+local failure = require("failure")
 
 local M = {}
 
@@ -21,7 +22,9 @@ type Counts = { catalog: types.CatalogState, pending: integer? }
 
 function M.publish(input: Input): (Published?, error?)
     local catalog_id = input.thread_id
-    if type(catalog_id) ~= "string" or catalog_id == "" then return { published = false }, nil end
+    if not catalog_id or catalog_id == "" then
+        return nil, failure.invalid("catalog id is required", { code = "catalog_id_required" })
+    end
     local result, err = database.with_db(function(ex: persist_types.Executor): (Counts?, error?)
         local catalog, read_err = catalog_repo.get(ex, catalog_id)
         if read_err or not catalog then return nil, read_err end
@@ -31,15 +34,15 @@ function M.publish(input: Input): (Published?, error?)
         return { catalog = catalog, pending = pending }, nil
     end)
     if err then return nil, err end
-    if not result then return { published = false }, nil end
+    if not result then return nil, failure.catalog_not_found() end
     local catalog, pending = result.catalog, result.pending
     local _, aerr = component.validate_access(catalog_id, component.ACCESS.READ)
-    if aerr then return nil, aerr end
+    if aerr then return nil, failure.coded(aerr, "catalog_access_denied") end
     -- A parked rebuild keeps its failure on the Jobs row; meta shows it until a run succeeds.
     local rebuild_error: string? = nil
     if catalog.rebuild_after ~= nil and catalog.rebuild_job then
         local job, jerr = jobs.get_job(catalog.rebuild_job :: string)
-        if jerr then return nil, errors.wrap(jerr, "rebuild job read failed") end
+        if jerr then return nil, failure.coded(jerr, "job_unavailable") end
         rebuild_error = job and narrow.text(job.last_error) or nil
     end
     local fields: {[string]:unknown}={ product_count = catalog.product_count, item_count = catalog.item_count,
@@ -48,7 +51,7 @@ function M.publish(input: Input): (Published?, error?)
         rebuild_error = rebuild_error }
     if input.proposal_only then fields={pending_proposal_count=pending} end
     local ok,serr=component.set_meta(catalog_id,fields,{trusted_runtime=true})
-    if not ok then return nil, serr or errors.new({ details = { code = "internal" }, kind = errors.INTERNAL, message = "catalog meta write returned no result" }) end
+    if not ok then return nil, serr and failure.coded(serr, "catalog_meta_write_failed") or failure.corrupt("catalog meta write returned no result") end
     return { published = true }, nil
 end
 

@@ -15,7 +15,7 @@ local FINDINGS_BYTES = 100 * 8192
 
 -- Product patches and captured proposals have their own content budgets.
 -- Findings are budgeted as encoded JSON. The margin covers keys and metadata.
-local PRODUCT_BYTES = ESCAPED_BYTE * consts.LIMITS.document_bytes + FINDINGS_BYTES + ENVELOPE_BYTES
+local PRODUCT_BYTES = ESCAPED_BYTE * types.LIMITS.document_bytes + FINDINGS_BYTES + ENVELOPE_BYTES
 local BODY_BYTES: { [string]: integer } = {
     [EV.PRODUCT_CREATED] = PRODUCT_BYTES,
     [EV.PRODUCT_CHANGED] = PRODUCT_BYTES,

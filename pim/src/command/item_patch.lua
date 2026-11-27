@@ -5,7 +5,6 @@ local json = require("json")
 local documents = require("document")
 local item_state = require("item_state")
 local domain_items = require("domain_items")
-local consts = require("consts")
 local schema = require("schema")
 local derived_repo = require("derived_repo")
 local values = require("values")
@@ -239,7 +238,7 @@ function M.check_refs(st: item_state.State, attr: types.Attribute, value: types.
                     {attribute = attr.code, code = "invalid_reference"}), nil
             end
             local size, mime = target.data.size, target.data.content_type
-            if type(size) ~= "number" or size < 1 or size > (media.max_bytes or consts.LIMITS.asset_bytes) then
+            if type(size) ~= "number" or size < 1 or size > (media.max_bytes or types.LIMITS.asset_bytes) then
                 return domain_items.fail("invalid", attr.code .. ": asset exceeds the field's byte limit",
                     {attribute = attr.code, code = "asset_too_large"}), nil
             end
@@ -301,7 +300,7 @@ function M.validate_document(st: item_state.State, p: types.Product): types.Outc
             if cell.p ~= nil then
                 local normalized, err = values.normalize(attr, cell.p)
                 if err or not values.equal(normalized, cell.p) then return domain_items.fail("invalid", "restored value is incompatible with " .. attr.code) end
-                local kerr = M.index_error(attr, cell.p, false)
+                local kerr = values.index_error(attr, cell.p, false)
                 if kerr then return domain_items.fail("invalid", "restored index is incompatible with " .. attr.code) end
             end
         end
@@ -326,11 +325,6 @@ function M.write_allowed(st: item_state.State, attr: types.Attribute): string?
 end
 
 -- build_patch turns set/clear/unset entries into a document patch for product p.
--- index_error answers whether a value fits every generated column that indexes
--- it: number columns need an order value at the attribute's scale and range,
--- key and set columns, unique values and axes need a key.
-M.index_error = values.index_error
-
 function M.build_patch(st: item_state.State, p: types.Product, item: types.ApplyItem): (Built?, types.Outcome?, error?)
     local compiled = st.compiled
     local family = compiled.families[p.family]
@@ -369,7 +363,7 @@ function M.build_patch(st: item_state.State, p: types.Product, item: types.Apply
             local refail, rerr = M.check_refs(st, attr, value :: types.Value, p.product_id)
             if rerr then return nil, nil, rerr end
             if refail then return nil, refail, nil end
-            local kerr = M.index_error(attr, value :: types.Value, axes[attr.code] == true)
+            local kerr = values.index_error(attr, value :: types.Value, axes[attr.code] == true)
             if kerr then return nil, domain_items.fail("invalid", attr.code .. ": " .. tostring(kerr), { attribute = attr.code }), nil end
             cell = { p = value }
         else
@@ -391,7 +385,7 @@ function M.build_patch(st: item_state.State, p: types.Product, item: types.Apply
         end
     end
     local encoded = json.encode(document)
-    if #encoded > consts.LIMITS.document_bytes then return nil, domain_items.fail("invalid", "product document exceeds 256 KB"), nil end
+    if #encoded > types.LIMITS.document_bytes then return nil, domain_items.fail("invalid", "product document exceeds 256 KB"), nil end
     for code, attr in pairs(touched_unique) do
         local id = tostring(attr.id)
         local before = (p.document[id] or {})[""]

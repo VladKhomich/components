@@ -12,9 +12,8 @@ local M = {}
 
 type Term = { vocabulary: string, code: string, parent: string?, retired: integer, labels: { [string]: string } }
 
-type Row = persist_types.Row
 
-local function term_row(row: Row): (Term?, error?)
+local function term_row(row: persist_types.Row): (Term?, error?)
     local decoded, decode_err = codec.decode_row(row, { vocabulary = "text", code = "text", retired = "int", labels = "json" })
     if decode_err or not decoded then return nil, decode_err end
     row = decoded
@@ -89,7 +88,7 @@ function M.count_children(db: persist_types.Executor, catalog_id: string, vocabu
 end
 
 -- An indexed sibling seek supports bounded depth-first export.
-function M.sibling(ex: persist_types.Executor, catalog_id: string, vocabulary: string, parent: string?, after: string): (Row?, error?)
+function M.sibling(ex: persist_types.Executor, catalog_id: string, vocabulary: string, parent: string?, after: string): (persist_types.Row?, error?)
     local params: persist_types.SqlParams = { catalog_id, vocabulary, after }
     local condition = "parent IS NULL"
     if parent then

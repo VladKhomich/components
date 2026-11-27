@@ -21,7 +21,7 @@ entries:
       failure: kickside.pim.domain:failure
       cleanup: kickside.pim.jobs:cleanup
       history: kickside.pim.persist:history_repo
-      clock: kickside.pim.persist:clock
+      clock: kickside.pim.time:clock
       database: kickside.pim.persist:db
       component: kickside.component:component
       creation_repo: kickside.pim.persist:creation_repo
@@ -56,11 +56,9 @@ entries:
       defaults: kickside.pim.read:settings
       failure: kickside.pim.domain:failure
       budget: kickside.pim.jobs:budget
-      clock: kickside.pim.persist:clock
       consts: kickside.pim.domain:consts
       jobs: kickside.core.jobs:jobs
       component: kickside.component:component
-      execution_identity: kickside.execution:execution_identity
       database: kickside.pim.persist:db
       catalog_repo: kickside.pim.persist:catalog_repo
       rebuild_repo: kickside.pim.persist:rebuild_repo
@@ -95,16 +93,13 @@ entries:
       budget: kickside.pim.jobs:budget
       catalog_repo: kickside.pim.persist:catalog_repo
       checks: kickside.pim.command:checks
-      clock: kickside.pim.persist:clock
       component: kickside.component:component
       consts: kickside.pim.domain:consts
       database: kickside.pim.persist:db
       defaults: kickside.pim.read:settings
       evaluate: kickside.pim.domain:evaluate
-      execution_identity: kickside.execution:execution_identity
       failure: kickside.pim.domain:failure
       item_index: kickside.pim.persist:item_index
-      jobs: kickside.core.jobs:jobs
       persist_types: kickside.pim.persist:types
       product_repo: kickside.pim.persist:product_repo
       read_threads: kickside.pim.read:threads
@@ -136,12 +131,8 @@ entries:
         - kickside.pim.security:merge_defer
     imports: &merge_imports
       defaults: kickside.pim.read:settings
-      error_envelope: kickside.contract:error_envelope
       budget: kickside.pim.jobs:budget
-      clock: kickside.pim.persist:clock
       consts: kickside.pim.domain:consts
-      jobs: kickside.core.jobs:jobs
-      execution_identity: kickside.execution:execution_identity
       database: kickside.pim.persist:db
       merge_repo: kickside.pim.persist:merge_repo
       product_commands: kickside.pim.command:product_commands
@@ -164,8 +155,12 @@ entries:
     source: file://budget.lua
     modules: [time]
     imports:
-      clock: kickside.pim.persist:clock
+      clock: kickside.pim.time:clock
       types: kickside.pim:types
+      jobs: kickside.core.jobs:jobs
+      component: kickside.component:component
+      execution_identity: kickside.execution:execution_identity
+      failure: kickside.pim.domain:failure
 
   - name: release_model
     kind: function.lua
@@ -178,16 +173,12 @@ entries:
       defaults: kickside.pim.read:settings
       component: kickside.component:component
       failure: kickside.pim.domain:failure
-      error_envelope: kickside.contract:error_envelope
-      jobs: kickside.core.jobs:jobs
-      execution_identity: kickside.execution:execution_identity
       release_job_repo: kickside.pim.persist:release_job_repo
       product_repo: kickside.pim.persist:product_repo
       database: kickside.pim.persist:db
       product_commands: kickside.pim.command:product_commands
       consts: kickside.pim.domain:consts
       budget: kickside.pim.jobs:budget
-      clock: kickside.pim.persist:clock
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types
 
@@ -254,14 +245,11 @@ entries:
     imports: &import_imports
       types: kickside.pim:types
       defaults: kickside.pim.read:settings
-      jobs: kickside.core.jobs:jobs
       work: kickside.pim.command:import
       import_repo: kickside.pim.persist:import_repo
       database: kickside.pim.persist:db
       budget: kickside.pim.jobs:budget
-      clock: kickside.pim.persist:clock
       component: kickside.component:component
-      execution_identity: kickside.execution:execution_identity
   - name: import_batch
     kind: function.lua
     meta: {private: true}
@@ -285,13 +273,14 @@ entries:
   - name: assets
     kind: library.lua
     source: file://assets.lua
-    modules: [time]
+    modules: [time, funcs]
     imports:
+      failure: kickside.pim.domain:failure
       asset_repo: kickside.pim.persist:asset_repo
-      clock: kickside.pim.persist:clock
+      clock: kickside.pim.time:clock
       database: kickside.pim.persist:db
       maintenance: kickside.pim.command:maintenance
-      uploads: kickside.pim.command:uploads
+      consts: kickside.pim.domain:consts
       persist_types: kickside.pim.persist:types
 
   - name: plugins_batch

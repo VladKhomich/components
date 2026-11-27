@@ -2,49 +2,53 @@
 -- Agent tools invoke one exact contract method under the caller's identity.
 local ctx = require("ctx")
 local catalog_client = require("catalog_client")
+local types = require("types")
 local M = {}
-type Map = { [string]: unknown }
 
-local function run(method: string, args: Map, catalog_id: unknown): (Map?, error?)
-    local input: Map = {}
-    for key, value in pairs(args) do input[key] = value end
-    if input.catalog_id == nil then input.catalog_id = catalog_id end
-    local out, cerr = catalog_client.call(method, input)
-    if cerr then return nil, cerr end
-    local result = out :: Map
-    result.success = true
-    return result, nil
+local function tool(select_method: (types.Catalog) -> unknown, addressed: boolean?): (types.JsonObject) -> (types.JsonObject?, error?)
+    return function(args: types.JsonObject): (types.JsonObject?, error?)
+        local input: types.JsonObject = {}
+        for key, value in pairs(args) do input[key] = value end
+        if addressed ~= false and input.catalog_id == nil then input.catalog_id = ctx.get("catalog_id") end
+        local catalog, open_err = catalog_client.open()
+        if open_err or not catalog then return nil, open_err end
+        local out, cerr = (select_method(catalog) :: types.CatalogMethod<types.JsonObject, unknown>)(catalog, input)
+        if cerr then return nil, cerr end
+        local result = out :: types.JsonObject
+        result.success = true
+        return result, nil
+    end
 end
 
-function M.list_catalogs(args: Map): (Map?, error?) return run("list", args, nil) end
-function M.get_schema(args: Map): (Map?, error?) return run("get_schema", args, ctx.get("catalog_id")) end
-function M.policy_defaults(args: Map): (Map?, error?) return run("policy_defaults", args, ctx.get("catalog_id")) end
-function M.schema_options(args: Map): (Map?, error?) return run("schema_options", args, ctx.get("catalog_id")) end
-function M.list_terms(args: Map): (Map?, error?) return run("list_terms", args, ctx.get("catalog_id")) end
-function M.query(args: Map): (Map?, error?) return run("query", args, ctx.get("catalog_id")) end
-function M.get(args: Map): (Map?, error?) return run("get", args, ctx.get("catalog_id")) end
-function M.explain(args: Map): (Map?, error?) return run("explain", args, ctx.get("catalog_id")) end
-function M.list_history(args: Map): (Map?, error?) return run("list_history", args, ctx.get("catalog_id")) end
-function M.list_links(args: Map): (Map?, error?) return run("list_links", args, ctx.get("catalog_id")) end
-function M.list_proposals(args: Map): (Map?, error?) return run("list_proposals", args, ctx.get("catalog_id")) end
-function M.list_releases(args: Map): (Map?, error?) return run("list_releases", args, ctx.get("catalog_id")) end
-function M.get_release(args: Map): (Map?, error?) return run("get_release", args, ctx.get("catalog_id")) end
-function M.get_model_release(args: Map): (Map?, error?) return run("get_model_release", args, ctx.get("catalog_id")) end
-function M.wait_for_product(args: Map): (Map?, error?) return run("wait_for_product", args, ctx.get("catalog_id")) end
-function M.list_publications(args: Map): (Map?, error?) return run("list_publications", args, ctx.get("catalog_id")) end
-function M.list_changes(args: Map): (Map?, error?) return run("list_changes", args, ctx.get("catalog_id")) end
-function M.adopt_asset(args: Map): (Map?, error?) return run("adopt_asset", args, ctx.get("catalog_id")) end
-function M.apply(args: Map): (Map?, error?) return run("apply", args, ctx.get("catalog_id")) end
-function M.propose(args: Map): (Map?, error?) return run("propose", args, ctx.get("catalog_id")) end
-function M.decide(args: Map): (Map?, error?) return run("decide", args, ctx.get("catalog_id")) end
-function M.release(args: Map): (Map?, error?) return run("release", args, ctx.get("catalog_id")) end
-function M.withdraw(args: Map): (Map?, error?) return run("withdraw", args, ctx.get("catalog_id")) end
-function M.create_catalog(args: Map): (Map?, error?) return run("create", args, nil) end
-function M.update(args: Map): (Map?, error?) return run("update", args, ctx.get("catalog_id")) end
-function M.plan_schema(args: Map): (Map?, error?) return run("plan_schema", args, ctx.get("catalog_id")) end
-function M.apply_schema(args: Map): (Map?, error?) return run("apply_schema", args, ctx.get("catalog_id")) end
+M.list_catalogs = tool(function(catalog: types.Catalog) return catalog.list end, false)
+M.get_schema = tool(function(catalog: types.Catalog) return catalog.get_schema end)
+M.policy_defaults = tool(function(catalog: types.Catalog) return catalog.policy_defaults end)
+M.schema_options = tool(function(catalog: types.Catalog) return catalog.schema_options end)
+M.list_terms = tool(function(catalog: types.Catalog) return catalog.list_terms end)
+M.query = tool(function(catalog: types.Catalog) return catalog.query end)
+M.get = tool(function(catalog: types.Catalog) return catalog.get end)
+M.explain = tool(function(catalog: types.Catalog) return catalog.explain end)
+M.list_history = tool(function(catalog: types.Catalog) return catalog.list_history end)
+M.list_links = tool(function(catalog: types.Catalog) return catalog.list_links end)
+M.list_proposals = tool(function(catalog: types.Catalog) return catalog.list_proposals end)
+M.list_releases = tool(function(catalog: types.Catalog) return catalog.list_releases end)
+M.get_release = tool(function(catalog: types.Catalog) return catalog.get_release end)
+M.get_model_release = tool(function(catalog: types.Catalog) return catalog.get_model_release end)
+M.wait_for_product = tool(function(catalog: types.Catalog) return catalog.wait_for_product end)
+M.list_publications = tool(function(catalog: types.Catalog) return catalog.list_publications end)
+M.list_changes = tool(function(catalog: types.Catalog) return catalog.list_changes end)
+M.adopt_asset = tool(function(catalog: types.Catalog) return catalog.adopt_asset end)
+M.apply = tool(function(catalog: types.Catalog) return catalog.apply end)
+M.propose = tool(function(catalog: types.Catalog) return catalog.propose end)
+M.decide = tool(function(catalog: types.Catalog) return catalog.decide end)
+M.release = tool(function(catalog: types.Catalog) return catalog.release end)
+M.withdraw = tool(function(catalog: types.Catalog) return catalog.withdraw end)
+M.create_catalog = tool(function(catalog: types.Catalog) return catalog.create end, false)
+M.update = tool(function(catalog: types.Catalog) return catalog.update end)
+M.plan_schema = tool(function(catalog: types.Catalog) return catalog.plan_schema end)
+M.apply_schema = tool(function(catalog: types.Catalog) return catalog.apply_schema end)
 
-function M.configure_plugin(args: Map): (Map?, error?) return run("configure_plugin", args, ctx.get("catalog_id")) end
-function M.rebuild(args: Map): (Map?, error?) return run("rebuild", args, ctx.get("catalog_id")) end
+M.configure_plugin = tool(function(catalog: types.Catalog) return catalog.configure_plugin end)
+M.rebuild = tool(function(catalog: types.Catalog) return catalog.rebuild end)
 
 return M

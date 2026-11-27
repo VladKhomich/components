@@ -1,8 +1,8 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- The host and admitted plugins resolve link ids in the caller's frame.
-local contract = require("contract")
+local handles = require("handles")
 local plugins = require("plugins")
-local security = require("security")
+local failure = require("failure")
 local types = require("types")
 
 local M = {}
@@ -20,7 +20,7 @@ type Instance = {
 }
 
 local function unavailable(kind: string, message: string, cause: error?): error
-    if cause then return errors.wrap(cause, "link kind " .. kind .. ": " .. message) end
+    if cause then return failure.coded(errors.wrap(cause, "link kind " .. kind .. ": " .. message), "link_target_unavailable") end
     return errors.new({ kind = errors.UNAVAILABLE, retryable = true, message = "link kind " .. kind .. ": " .. message,
         details = { code = "contract_unavailable" }, cause = cause })
 end
@@ -45,12 +45,8 @@ local function open(kind: string, owner: string?): (Instance?, error?)
         end
     end
     if not target then return nil, errors.new({ kind = errors.INVALID, message = "unknown link kind " .. kind, details = { code = "unknown_link_kind", kind = kind } }) end
-    local def, derr = contract.get(CONTRACT)
-    if derr then return nil, errors.wrap(derr, "link target contract unavailable") end
-    if not def then return nil, errors.new({ kind = errors.UNAVAILABLE, message = "link target contract unavailable", details = { code = "contract_unavailable" } }) end
-    local instance, oerr = def:with_actor(security.actor()):with_scope(security.scope()):open(target.binding)
-    if oerr then return nil, unavailable(kind, "binding " .. target.binding .. " open failed", oerr) end
-    if not instance then return nil, unavailable(kind, "binding " .. target.binding .. " open returned no client") end
+    local instance, open_err = handles.open(CONTRACT, target.binding)
+    if open_err then return nil, unavailable(kind, "binding " .. target.binding .. " open failed", open_err) end
     return instance :: Instance, nil
 end
 

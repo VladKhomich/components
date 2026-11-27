@@ -1,7 +1,9 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local asset_repo = require("asset_repo")
 local clock = require("clock")
-local uploads = require("uploads")
+local funcs = require("funcs")
+local consts = require("consts")
+local failure = require("failure")
 local database = require("database")
 local maintenance = require("maintenance")
 local time = require("time")
@@ -9,7 +11,6 @@ local persist_types = require("persist_types")
 
 local M = {}
 type Collected = { deleted: integer, spent: integer, more: boolean, deadline_ms: integer?, error: error? }
-M.Collected = Collected
 
 function M.collect(catalog: string, limit: integer, teardown: boolean?): (Collected?, error?)
     local rows, err = database.with_db(function(db: persist_types.Executor) return asset_repo.collectable(db, catalog, limit + 1, teardown) end)
@@ -25,7 +26,11 @@ function M.collect(catalog: string, limit: integer, teardown: boolean?): (Collec
             out.deadline_ms = out.deadline_ms and math.min(out.deadline_ms, until_ms) or until_ms
         else
             local id = row.asset_id :: string
-            local _, reap_err = uploads.reap(catalog, id)
+            local reply, reap_err = funcs.call("kickside.uploads:reap_component_upload",
+                { component_id = catalog, version_id = id, owner_impl = consts.CATALOG_IMPL })
+            if not reap_err and type((reply or {}).deleted) ~= "boolean" then
+                reap_err = failure.corrupt("asset collection returned no result")
+            end
             out.spent = out.spent + 1
             if reap_err then
                 out.error = out.error or reap_err

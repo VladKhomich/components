@@ -14,7 +14,6 @@ local types = require("types")
 local M = {}
 
 type Envelope = { [string]: unknown }
-type Body = { [string]: unknown }
 
 local function respond(res: http.Response, status: number, body: Envelope)
     res:set_status(status)
@@ -35,8 +34,13 @@ local function reject(res: http.Response, err: error, status: number?)
     respond(res, status or classified, body)
 end
 
-local function call(method: string, input: Body): (number, Envelope)
-    local data, err = catalog_client.call(method, input)
+local function call(select_method: (types.Catalog) -> unknown, input: types.JsonObject): (number, Envelope)
+    local catalog, open_err = catalog_client.open()
+    local data: unknown, err = nil, open_err
+    if catalog then
+        local invoke = select_method(catalog) :: types.CatalogMethod<types.JsonObject, unknown>
+        data, err = invoke(catalog, input)
+    end
     if err then
         local status, body = failure(err :: error)
         return status, body
@@ -55,7 +59,7 @@ local function begin(): (http.Response?, http.Request?)
     return res, req
 end
 
-local function body_of(req: http.Request): (Body?, error?)
+local function body_of(req: http.Request): (types.JsonObject?, error?)
     local raw,read_err=req:body()
     if read_err then return nil,read_err end
     local text=raw or ""
@@ -66,7 +70,7 @@ local function body_of(req: http.Request): (Body?, error?)
     if type(decoded) ~= "table" or (decoded :: { unknown })[1] ~= nil then
         return nil, invalid("request body must be a JSON object", "invalid_json_body")
     end
-    return decoded :: Body, nil
+    return decoded :: types.JsonObject, nil
 end
 
 -- ReadParams names what a read takes from its query string and route: text,
@@ -74,27 +78,27 @@ end
 -- addressed by sku or id.
 type ReadParams = { text: { string }?, int: { string }?, bool: { string }?, json: { string }?, list: { string }?, path: { string }?, product: boolean? }
 
-local function address(req: http.Request, input: Body, addressed: boolean?)
+local function address(req: http.Request, input: types.JsonObject, addressed: boolean?)
     if addressed ~= false then input.catalog_id = tostring(req:param("id") or "") end
 end
 
 -- command runs a contract method on the JSON body, with the named route parameters.
-function M.command(method: string, path: { string }?, addressed: boolean?)
+function M.command(select_method: (types.Catalog) -> unknown, path: { string }?, addressed: boolean?)
     local res, req = begin()
     if not res or not req then return end
     local input, err = body_of(req)
     if err or not input then return reject(res, err :: error) end
     address(req, input, addressed)
     for _, name in ipairs(path or {}) do input[name] = tostring(req:param(name) or "") end
-    local status, body = call(method, input)
+    local status, body = call(select_method, input)
     respond(res, status, body)
 end
 
 -- read runs a contract method on parameters of the query string and route.
-function M.read(method: string, params: ReadParams, addressed: boolean?)
+function M.read(select_method: (types.Catalog) -> unknown, params: ReadParams, addressed: boolean?)
     local res, req = begin()
     if not res or not req then return end
-    local input: Body = {}
+    local input: types.JsonObject = {}
     address(req, input, addressed)
     for _, name in ipairs(params.path or {}) do input[name] = tostring(req:param(name) or "") end
     for _, name in ipairs(params.text or {}) do
@@ -137,7 +141,7 @@ function M.read(method: string, params: ReadParams, addressed: boolean?)
             if sku and sku ~= "" then input.product = { sku = sku } end
         end
     end
-    local status, body = call(method, input)
+    local status, body = call(select_method, input)
     respond(res, status, body)
 end
 

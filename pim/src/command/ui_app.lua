@@ -29,7 +29,7 @@ end
 function M.update(id: string, binding: string): (types.UpdateResult?, error?)
     local rows, err = component.query({ component_ids = { id }, impl_ids = { consts.CATALOG_IMPL },
         access_mask = component.ACCESS.ADMIN, limit = 1 })
-    if err then return nil, err end
+    if err then return nil, failure.coded(err, "catalog_access_denied") end
     if not rows or not rows[1] then
         return nil, errors.new({ kind = errors.PERMISSION_DENIED, message = "catalog access denied",
             details = { code = "catalog_access_denied" } })
@@ -37,14 +37,14 @@ function M.update(id: string, binding: string): (types.UpdateResult?, error?)
     if binding == "" then
         writer.reconcile_plugins(id)
         local _, clear_err = component.set_meta(id, {}, { trusted_runtime = true, delete_keys = { "pim_ui_app" } })
-        if clear_err then return nil, clear_err end
+        if clear_err then return nil, failure.coded(clear_err, "catalog_meta_write_failed") end
         return { catalog_id = id }, nil
     end
     local _, validation_err = M.validate(binding)
     if validation_err then return nil, validation_err end
     writer.reconcile_plugins(id)
     local _, set_err = component.set_meta(id, { pim_ui_app = binding }, { trusted_runtime = true })
-    if set_err then return nil, set_err end
+    if set_err then return nil, failure.coded(set_err, "catalog_meta_write_failed") end
     return { catalog_id = id, ui_app = binding }, nil
 end
 

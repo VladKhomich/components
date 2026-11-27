@@ -15,9 +15,8 @@ local types = require("types")
 
 local M = {}
 
-type IdSet = { [string]: boolean }
 type Batch = {
-    cache: { [string]: types.Product }, ids: IdSet, rows: integer, derived: IdSet, usage: derived.Usage,
+    cache: { [string]: types.Product }, ids: types.IdSet, rows: integer, derived: types.IdSet, usage: derived.Usage,
     products: integer, items: integer, trashed: integer,
     product_writes: { [string]: types.Product }, product_inserts: boolean, checks_work: boolean,
     prefetched: { [string]: types.Product }, prefetched_through: integer,
@@ -69,7 +68,7 @@ end
 function M.prefetch_edits(tx: persist_types.Executor, catalog_id: string, batch: Batch, events: { types.RawEvent }, first: integer,
     first_body: unknown): error?
     local ids: { string } = {}
-    local seen: IdSet = {}
+    local seen: types.IdSet = {}
     batch.prefetched = {}
     for index = first, #events do
         local event = events[index]

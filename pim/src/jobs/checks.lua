@@ -2,16 +2,13 @@
 local budget = require("budget")
 local catalog_repo = require("catalog_repo")
 local checks = require("checks")
-local clock = require("clock")
 local component = require("component")
 local consts = require("consts")
 local database = require("database")
 local defaults = require("defaults")
 local evaluate = require("evaluate")
-local execution_identity = require("execution_identity")
 local failure = require("failure")
 local item_index = require("item_index")
-local jobs = require("jobs")
 local json = require("json")
 local product_repo = require("product_repo")
 local persist_types = require("persist_types")
@@ -25,8 +22,6 @@ local BATCH = "kickside.pim.jobs:checks_batch"
 local ROWS = 16
 
 type Input = types.JobInput<{ catalog_id: string? }>
-type BatchInput = { catalog_id: string, deadline: string? }
-type Progress = { continue: boolean, deadline_ms: integer? }
 type RunResult = types.SelfCompleted | { checked: boolean }
 type Entry = { item: types.Product, lineage: types.Lineage }
 
@@ -92,7 +87,7 @@ local function load(tx: persist_types.Executor, current: types.CatalogState): ({
     return entries, nil
 end
 
-function M.batch(input: BatchInput): (Progress?, error?)
+function M.batch(input: types.JobCatalogInput): (types.JobBatchResult?, error?)
     local catalog_id = input.catalog_id
     local _, access_err = component.validate_access(catalog_id, component.ACCESS.WRITE)
     if access_err then return nil, failure.coded(access_err, "catalog_access_denied") end
@@ -100,50 +95,30 @@ function M.batch(input: BatchInput): (Progress?, error?)
     if deadline_err or not deadline then return nil, deadline_err end
     local client, open_err = threads.open()
     if open_err or not client then return nil, open_err end
-    local head, head_err = read_threads.find(client, catalog_id)
+    local head, head_err = client:find({ thread_id = catalog_id })
     if head_err or not head then return nil, head_err or failure.catalog_not_initialized() end
     local caught, catch_err = threads.catch_up(client, catalog_id, consts.PROJECTION_KIND, deadline, head.event_count)
     if catch_err then return nil, failure.coded(catch_err, "projection_behind") end
-    if not caught or not caught.done then return { continue = true }, nil end
+    if not caught or not caught.done then return { done = false }, nil end
     local entries, catalog, load_err = database.with_snapshot(catalog_id, load)
     if load_err or not entries or not catalog then return nil, load_err end
     local expected = math.max(catalog.applied_seq, caught.last_seq or 0)
     for _, entry in ipairs(entries) do
-        if not budget.enough(deadline, 1000) then return { continue = true }, nil end
+        if not budget.enough(deadline, 1000) then return { done = false }, nil end
         local stamp, check_err = checks.interactive(catalog, entry.item, entry.lineage, deadline.ns)
         if check_err or not stamp then return nil, check_err end
         local seq, stamp_err = checks.stamp(catalog_id, { product_id = entry.item.product_id,
             version = entry.item.version, generation = stamp.generation, findings = stamp.findings }, expected, deadline)
         if stamp_err then return nil, stamp_err end
-        if not seq then return { continue = true }, nil end
+        if not seq then return { done = false }, nil end
         expected = seq
     end
     if catalog.checks_rescan_after ~= nil and #entries < ROWS then
         local _, rescan_err = rescan(catalog_id)
         if rescan_err then return nil, rescan_err end
-        return { continue = true }, nil
+        return { done = false }, nil
     end
-    return { continue = #entries == ROWS }, nil
-end
-
-local function work(job: types.Job, catalog_id: string, deadline: clock.Deadline, operating: types.Policy): (RunResult?, error?)
-    local context, context_err = component.get_private_context(catalog_id)
-    if context_err then return nil, failure.coded(context_err, "catalog_identity_unavailable") end
-    local identity = context and (context :: types.JsonObject)[execution_identity.CONTEXT_KEY]
-    if identity == nil then return nil, failure.corrupt("catalog holds no execution identity", "catalog_identity_absent") end
-    for _ = 1, operating.job_batches do
-        if not budget.enough(deadline, operating.command_deadline_ms) then break end
-        local valid, lease_err = jobs.lease_valid(job.id, budget.lease(job))
-        if lease_err then return nil, failure.coded(lease_err, "checks_lease_failed") end
-        if not valid then return { self_completed = true }, nil end
-        local out, err = execution_identity.run_as(identity, BATCH, { catalog_id = catalog_id, deadline = job.deadline },
-            { deferred_owner = OWNER, execution_root = catalog_id })
-        if err then return nil, err :: error end
-        if not (out :: Progress).continue then return { checked = true }, nil end
-    end
-    local completion, err = jobs.complete(job.id, budget.lease(job), { rearm = clock.now() })
-    if err then return nil, failure.coded(err, "checks_rearm_failed") end
-    return { self_completed = true, completion = completion :: types.Completion? }, nil
+    return { done = #entries < ROWS }, nil
 end
 
 function M.run(input: Input): (RunResult?, error?)
@@ -158,7 +133,10 @@ function M.run(input: Input): (RunResult?, error?)
     if err or not operating then return nil, err end
     local deadline, deadline_err = budget.deadline(job.deadline)
     if deadline_err or not deadline then return nil, deadline_err end
-    return work(job, catalog_id, deadline, operating)
+    local identity, identity_err = budget.identity(catalog_id)
+    if identity_err then return nil, identity_err end
+    return budget.run(job, deadline, operating, identity, BATCH, OWNER,
+        { catalog_id = catalog_id, deadline = job.deadline }, { checked = true })
 end
 
 return M

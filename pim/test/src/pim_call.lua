@@ -11,8 +11,8 @@ local merge_fixture = require("merge_fixture")
 local conflict_fixture = require("conflict_fixture")
 local conflict_product = require("conflict_product")
 local conflict_proposal = require("conflict_proposal")
-local read_threads = require("read_threads")
-local plugin_lifecycle = require("plugin_lifecycle")
+local catalog_client = require("catalog_client")
+local jobs = require("jobs")
 local M = {}
 
 local CATALOG_METHODS = { create = true, list = true, get_catalog = true, update = true, get_schema = true, plan_schema = true, apply_schema = true, get = true,
@@ -40,8 +40,9 @@ function M.run(input: unknown): (unknown, error?)
     local op, id, req = input.op, input.catalog_id, input.request or {}
     if CATALOG_METHODS[op] then
         if op ~= "create" and op ~= "list" then req.catalog_id = id end
-        local service = open("kickside.pim:catalog")
-        return invoke(service, op, req)
+        local service, err = catalog_client.open()
+        if err then return nil, err end
+        return invoke(service :: Service, op, req)
     end
     if op == "apply_conflicted" then
         conflict_fixture.configure(id, req.changed_generation == true)
@@ -65,11 +66,12 @@ function M.run(input: unknown): (unknown, error?)
     end
     if op == "plan_fold_merge" then return merge_fixture.plan(id, req.source) end
     if op == "batch" then
-        local service = open("kickside.pim:catalog")
+        local service, open_err = catalog_client.open()
+        if open_err then return nil, open_err end
         local results = {}
         for i, r in ipairs(req.requests) do
             r.catalog_id = id
-            local out, err = invoke(service, "apply", r)
+            local out, err = invoke(service :: Service, "apply", r)
             if err then return nil, err end
             results[i] = out
         end
@@ -91,9 +93,7 @@ function M.run(input: unknown): (unknown, error?)
         })
     end
     if op == "projection_cursor" then
-        local client, err = read_threads.open()
-        if err or not client then return nil, err end
-        return read_threads.get_projection_cursor(client, { thread_id = id, kind = "kickside.pim:catalog_model" })
+        return invoke(open("kickside.core:threads"), "get_projection_cursor", { thread_id = id, kind = "kickside.pim:catalog_model" })
     end
     if op == "register_plugin_projection" then
         return invoke(open("kickside.core:threads"), "register_projection", {
@@ -128,8 +128,10 @@ function M.run(input: unknown): (unknown, error?)
     if op == "plugin_projections" then
         return invoke(open("kickside.core:threads"), "list_projections", { thread_id = id, limit = 1000 })
     end
-    if op == "plugin_sync" then
-        return plugin_lifecycle.demand({ catalog_id = id })
+    if op == "demand_plugin_job" then
+        return jobs.enqueue({ namespace = "pim", scope = "plugins", key = id,
+            owner_locator = { kind = "component", id = id }, slot = true, demand = true,
+            job_type = "kickside.pim.jobs:plugins", immutable_payload = { catalog_id = id } })
     end
     if op == "events" then
         local threads = open("kickside.core:threads")

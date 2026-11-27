@@ -31,7 +31,7 @@ end
 -- propose validates at the command head and records the proposal for review.
 function M.propose(catalog_id: string, request: types.ProposeRequest): (types.ProposeResult?, error?)
     if #request.items == 0 then return nil, invalid("items required") end
-    if #request.items > consts.LIMITS.items then return nil, invalid("too many items") end
+    if #request.items > types.LIMITS.items then return nil, invalid("too many items") end
     local access_err = writer.require_access(catalog_id, component.ACCESS.READ)
     if access_err then return nil, access_err end
     local fingerprint = { op = "propose", items = request.items, source = request.source,

@@ -10,9 +10,8 @@ local types = require("types")
 
 local M = {}
 
-type Row = persist_types.Row
 
-local function product_row(row: Row): (types.Product?, error?)
+local function product_row(row: persist_types.Row): (types.Product?, error?)
     local decoded, decode_err = codec.decode_row(row, { product_id = "text", sku = "text", family = "text", root_id = "text", level = "int", is_item = "int", version = "int", status = "text", state = "text", document = "json", source_seq = "json", checks = "json?" })
     if decode_err or not decoded then return nil, decode_err end
     row = decoded
@@ -250,7 +249,6 @@ function M.mark_due(tx: persist_types.Executor, catalog_id: string, ids: { strin
 end
 
 type DueCursor = { seq: integer, product_id: string }
-M.DueCursor = DueCursor
 
 function M.check_due(ex: persist_types.Executor, catalog_id: string, after: DueCursor, limit: integer): ({ types.Product }?, error?)
     local rows, err = ex:query([[SELECT * FROM kickside_pim_product

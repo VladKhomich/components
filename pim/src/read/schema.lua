@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local access = require("access")
 local catalog_repo = require("catalog_repo")
-local consts = require("consts")
 local database = require("database")
 local defaults = require("defaults")
 local failure = require("failure")
@@ -16,7 +15,6 @@ local types = require("types")
 
 local M = {}
 
-local invalid = access.invalid
 local with_snapshot = access.with_snapshot
 
 function M.get_schema(catalog_id: string, request: types.GetSchemaRequest?): (types.SchemaView?, error?)
@@ -74,7 +72,7 @@ function M.policy_defaults(catalog_id: string): (types.Policy?, error?)
     end)
     if cerr then return nil, cerr end
     if not exists then return nil, failure.catalog_not_initialized() end
-    return defaults.deployment()
+    return defaults.read()
 end
 -- schema_options lists the extensions available to a catalog reader.
 function M.schema_options(catalog_id: string, _request: types.SchemaOptionsRequest?): (types.SchemaOptions?, error?)
@@ -82,10 +80,7 @@ function M.schema_options(catalog_id: string, _request: types.SchemaOptionsReque
     if access_err then return nil, access_err end
     local types_list, terr = type_entries.find()
     if terr or not types_list then return nil, terr end
-    local db, derr = database.open()
-    if derr or not db then return nil, derr end
-    local catalog, cerr = catalog_repo.get(db, catalog_id)
-    cerr = database.release(db, cerr)
+    local catalog, cerr = database.with_db(function(db) return catalog_repo.get(db, catalog_id) end)
     if cerr then return nil, cerr end
     if not catalog then return nil, failure.catalog_not_initialized() end
     local seams, discovery_err = plugins.seams()
@@ -123,10 +118,9 @@ end
 function M.list_terms(catalog_id: string, request: types.ListTermsRequest): (types.ListTermsResult?, error?)
     local caller, access_err = access.reader(catalog_id)
     if access_err or not caller then return nil, access_err end
-    local limit = request.limit or consts.LIMITS.page
-    if limit < 1 or limit > consts.LIMITS.page then return nil, invalid("limit must be 1.." .. consts.LIMITS.page) end
+    local limit = request.limit or types.LIMITS.page
     return with_snapshot(caller, function(tx: persist_types.Executor, catalog: types.CatalogState, _dialect: string): (types.ListTermsResult?, error?)
-        if not catalog.compiled.vocabularies[request.vocabulary] then return nil, invalid("unknown vocabulary " .. tostring(request.vocabulary)) end
+        if not catalog.compiled.vocabularies[request.vocabulary] then return nil, failure.invalid("unknown vocabulary " .. tostring(request.vocabulary)) end
         local rows, err = term_repo.page(tx, catalog_id, request.vocabulary, { parent = request.parent, retired = request.retired, after = request.after }, limit + 1)
         if err or not rows then return nil, err end
         local terms: { types.TermView } = {}

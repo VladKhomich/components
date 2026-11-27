@@ -101,8 +101,6 @@ entries:
     meta:
       comment: Stable PIM identifiers, event types and limits.
     source: file://consts.lua
-    imports:
-      types: kickside.pim:types
 
   - name: failure
     kind: library.lua
@@ -117,7 +115,6 @@ entries:
     source: file://shape.lua
     modules: [json]
     imports:
-      consts: kickside.pim.domain:consts
       types: kickside.pim:types
 
   - name: text
@@ -155,7 +152,6 @@ entries:
       references: kickside.pim.domain:references
       failure: kickside.pim.domain:failure
       shape: kickside.pim.domain:shape
-      consts: kickside.pim.domain:consts
       values: kickside.pim.domain:values
       policy: kickside.pim.domain:policy
       sections: kickside.pim.domain:sections
@@ -192,7 +188,6 @@ entries:
     source: file://sections.lua
     modules: [hash]
     imports:
-      consts: kickside.pim.domain:consts
       values: kickside.pim.domain:values
       failure: kickside.pim.domain:failure
       types: kickside.pim:types
@@ -202,7 +197,6 @@ entries:
     meta: { comment: Context validation and bounded dimension expansion. }
     source: file://contexts.lua
     imports:
-      consts: kickside.pim.domain:consts
       types: kickside.pim:types
       failure: kickside.pim.domain:failure
 

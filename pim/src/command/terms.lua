@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local failure = require("failure")
 local failure=require("failure")
 -- Term edits and merges use the command's sequential state and ordinary product edits.
 local consts = require("consts")
@@ -63,7 +64,7 @@ function M.plan_merge(st: item_state.State, item: types.ApplyItem, edit: Edit): 
     local from_key, into_key = m.vocabulary .. ":" .. m.from, m.vocabulary .. ":" .. m.into
     local rows, total, rerr = item_state.merge_references(st, from_key, not from_row.retired)
     if rerr or not rows or total == nil then return nil, nil, rerr end
-    if total > consts.LIMITS.merge_holders then
+    if total > types.LIMITS.merge_holders then
         return nil, domain_items.fail("invalid", "term merge exceeds the 20000-holder validation budget", { code = "term_merge_limit" }), nil
     end
     local by_id = compiled.by_id or {}
@@ -107,7 +108,7 @@ function M.plan_merge(st: item_state.State, item: types.ApplyItem, edit: Edit): 
     end
     local rewritten = 0
     local planning = st
-    local inline = consts.LIMITS.merge_inline
+    local inline = types.LIMITS.merge_inline
     for index, id in ipairs(order) do
         -- Deferred holders validate against the accepted prefix and each other.
         -- Only the inline edits join the enclosing command's state and events.
@@ -190,7 +191,7 @@ function M.plan_term(st: item_state.State, item: types.ApplyItem): (types.Event?
             if perr then return nil, nil, perr end
             at = row and row.parent or nil
             steps = steps + 1
-            if steps > consts.LIMITS.term_depth then return nil, domain_items.fail("invalid", "term hierarchy is too deep"), nil end
+            if steps > types.LIMITS.term_depth then return nil, domain_items.fail("invalid", "term hierarchy is too deep"), nil end
         end
     end
     local current, err = item_state.term(st, t.vocabulary, t.code)

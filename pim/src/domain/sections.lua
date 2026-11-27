@@ -2,14 +2,13 @@
 -- Schema sections that compile on their own: sources, channels, the generated
 -- layout, adopted scopes and chosen plugins.
 local hash = require("hash")
-local consts = require("consts")
 local values = require("values")
 local failure = require("failure")
 local types = require("types")
 
 local M = {}
 
-local L = consts.LIMITS
+local L = types.LIMITS
 local CODE = "^[a-z][a-z0-9_]*$"
 local invalid = failure.invalid
 

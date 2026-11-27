@@ -192,7 +192,7 @@ function M.release(db: persist_types.Executor, catalog: types.CatalogState, requ
                 if lerr then return nil, lerr end
                 snap.links = described
                 local text = values.canonical(snap)
-                if #text > consts.LIMITS.snapshot_bytes then
+                if #text > types.LIMITS.snapshot_bytes then
                     outcome = { outcome = "invalid", product_id = p.product_id, findings = { { message = "release snapshot exceeds 512 KB" } } }
                 else
                     local digest = tostring(hash.sha256(text))

@@ -11,7 +11,7 @@ entries:
     imports:
       failure: kickside.pim.domain:failure
       narrow: kickside.pim.domain:narrow
-      clock: kickside.pim.persist:clock
+      clock: kickside.pim.time:clock
       read_threads: kickside.pim.read:threads
       types: kickside.pim:types
       event_bounds: kickside.pim.domain:event_bounds
@@ -22,7 +22,7 @@ entries:
       comment: Command pipeline - idempotent receipts, append under the attempt's guard, rebuild on a lost race, read-your-writes.
     source: file://pipeline.lua
     imports:
-      clock: kickside.pim.persist:clock
+      clock: kickside.pim.time:clock
       threads: kickside.pim.command:threads
       read_threads: kickside.pim.read:threads
       failure: kickside.pim.domain:failure
@@ -35,7 +35,7 @@ entries:
     modules: [hash]
     imports:
       failure: kickside.pim.domain:failure
-      clock: kickside.pim.persist:clock
+      clock: kickside.pim.time:clock
       values: kickside.pim.domain:values
       types: kickside.pim:types
 
@@ -71,7 +71,7 @@ entries:
       evaluate: kickside.pim.domain:evaluate
       types: kickside.pim:types
       threads: kickside.pim.command:threads
-      clock: kickside.pim.persist:clock
+      clock: kickside.pim.time:clock
 
   - name: item_state
     kind: library.lua
@@ -88,7 +88,6 @@ entries:
       values: kickside.pim.domain:values
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types
-      consts: kickside.pim.domain:consts
 
   - name: item_patch
     kind: library.lua
@@ -101,10 +100,9 @@ entries:
       derived_repo: kickside.pim.persist:derived_repo
       document: kickside.pim.domain:document
       references: kickside.pim.domain:references
-      type_functions: kickside.pim.plugins:types
+      type_functions: kickside.pim.plugins:attribute_types
       links: kickside.pim.plugins:links
       types: kickside.pim:types
-      consts: kickside.pim.domain:consts
       schema: kickside.pim.domain:compile
       values: kickside.pim.domain:values
       item_state: kickside.pim.command:item_state
@@ -114,7 +112,7 @@ entries:
     source: file://writer.lua
     modules: [security, logger]
     imports:
-      clock: kickside.pim.persist:clock
+      clock: kickside.pim.time:clock
       component: kickside.component:component
       consts: kickside.pim.domain:consts
       database: kickside.pim.persist:db
@@ -152,16 +150,15 @@ entries:
     kind: library.lua
     source: file://product_commands.lua
     imports:
-      clock: kickside.pim.persist:clock
+      clock: kickside.pim.time:clock
       component: kickside.component:component
-      consts: kickside.pim.domain:consts
       database: kickside.pim.persist:db
       failure: kickside.pim.domain:failure
       persist_types: kickside.pim.persist:types
       types: kickside.pim:types
       writer: kickside.pim.command:writer
       items: kickside.pim.command:items
-      pipeline: kickside.pim.command:pipeline
+      receipts: kickside.pim.command:receipts
       release_job_repo: kickside.pim.persist:release_job_repo
       releases: kickside.pim.command:releases
       schema_plan: kickside.pim.command:schema_plan
@@ -190,7 +187,7 @@ entries:
     kind: library.lua
     source: file://maintenance.lua
     imports:
-      clock: kickside.pim.persist:clock
+      clock: kickside.pim.time:clock
       consts: kickside.pim.domain:consts
       persist_types: kickside.pim.persist:types
       types: kickside.pim:types
@@ -208,7 +205,7 @@ entries:
       failure: kickside.pim.domain:failure
       plugins: kickside.pim.plugins:catalog
       schemas: kickside.pim.plugins:schemas
-      type_entries: kickside.pim.plugins:types
+      type_entries: kickside.pim.plugins:attribute_types
       plugin_config: kickside.pim.command:plugin_config
       links: kickside.pim.plugins:links
       types: kickside.pim:types
@@ -303,7 +300,7 @@ entries:
       term_line: kickside.pim.domain:term_line
       failure: kickside.pim.domain:failure
       references: kickside.pim.domain:references
-      clock: kickside.pim.persist:clock
+      clock: kickside.pim.time:clock
       consts: kickside.pim.domain:consts
       values: kickside.pim.domain:values
       types: kickside.pim:types
@@ -314,21 +311,13 @@ entries:
       execution_identity: kickside.execution:execution_identity
       resolve: kickside.pim.domain:resolve
 
-  - name: uploads
-    kind: library.lua
-    source: file://uploads.lua
-    modules: [funcs]
-    imports:
-      consts: kickside.pim.domain:consts
-      failure: kickside.pim.domain:failure
-
   - name: assets
     kind: library.lua
     source: file://assets.lua
-    modules: [uuid]
+    modules: [uuid, funcs]
     imports:
       component: kickside.component:component
-      clock: kickside.pim.persist:clock
+      clock: kickside.pim.time:clock
       writer: kickside.pim.command:writer
       asset_repo: kickside.pim.persist:asset_repo
       consts: kickside.pim.domain:consts
@@ -337,7 +326,6 @@ entries:
       types: kickside.pim:types
       database: kickside.pim.persist:db
       persist_types: kickside.pim.persist:types
-      uploads: kickside.pim.command:uploads
 
   - name: plugin_lifecycle
     kind: library.lua
@@ -379,7 +367,7 @@ entries:
       input: kickside.pim.command:portable_files
       portable: kickside.pim.domain:portable
       consts: kickside.pim.domain:consts
-      clock: kickside.pim.persist:clock
+      clock: kickside.pim.time:clock
       threads: kickside.pim.command:threads
       defaults: kickside.pim.read:settings
       error_envelope: kickside.contract:error_envelope

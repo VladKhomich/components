@@ -9,7 +9,7 @@ entries:
     modules: [time]
     imports:
       failure: kickside.pim.domain:failure
-      clock: kickside.pim.persist:clock
+      clock: kickside.pim.time:clock
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types
 
@@ -158,7 +158,7 @@ entries:
     source: file://operands.lua
     imports:
       failure: kickside.pim.domain:failure
-      clock: kickside.pim.persist:clock
+      clock: kickside.pim.time:clock
       types: kickside.pim:types
 
   - name: tree
@@ -210,7 +210,7 @@ entries:
     imports:
       evaluate: kickside.pim.domain:evaluate
       catalog_repo: kickside.pim.persist:catalog_repo
-      clock: kickside.pim.persist:clock
+      clock: kickside.pim.time:clock
       consts: kickside.pim.domain:consts
       failure: kickside.pim.domain:failure
       fold: kickside.pim.domain:fold
@@ -299,7 +299,6 @@ entries:
       policies: [kickside.pim.security:catalog_registry, kickside.pim.security:projection_events]
     imports:
       catalog_fold: kickside.pim.persist:catalog_fold
-      consts: kickside.pim.domain:consts
       database: kickside.pim.persist:db
       jobs: kickside.core.jobs:jobs
       persist_types: kickside.pim.persist:types
@@ -324,7 +323,7 @@ entries:
     source: file://release_repo.lua
     modules: [sql]
     imports:
-      clock: kickside.pim.persist:clock
+      clock: kickside.pim.time:clock
       codec: kickside.pim.persist:codec
       failure: kickside.pim.domain:failure
       narrow: kickside.pim.domain:narrow
@@ -343,7 +342,7 @@ entries:
       catalog_repo: kickside.pim.persist:catalog_repo
       layout: kickside.pim.persist:layout
       failure: kickside.pim.domain:failure
-      clock: kickside.pim.persist:clock
+      clock: kickside.pim.time:clock
       codec: kickside.pim.persist:codec
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types
@@ -403,7 +402,7 @@ entries:
     source: file://import_repo.lua
     modules: [sql]
     imports:
-      clock: kickside.pim.persist:clock
+      clock: kickside.pim.time:clock
       codec: kickside.pim.persist:codec
       failure: kickside.pim.domain:failure
       persist_types: kickside.pim.persist:types
@@ -415,7 +414,7 @@ entries:
     source: file://release_job_repo.lua
     modules: [sql]
     imports:
-      clock: kickside.pim.persist:clock
+      clock: kickside.pim.time:clock
       codec: kickside.pim.persist:codec
       failure: kickside.pim.domain:failure
       values: kickside.pim.domain:values
@@ -427,7 +426,7 @@ entries:
     source: file://receipt_repo.lua
     imports:
       catalog_repo: kickside.pim.persist:catalog_repo
-      clock: kickside.pim.persist:clock
+      clock: kickside.pim.time:clock
       codec: kickside.pim.persist:codec
       failure: kickside.pim.domain:failure
       persist_types: kickside.pim.persist:types
@@ -438,18 +437,11 @@ entries:
     kind: library.lua
     source: file://creation_repo.lua
     imports:
-      clock: kickside.pim.persist:clock
+      clock: kickside.pim.time:clock
       codec: kickside.pim.persist:codec
       failure: kickside.pim.domain:failure
       persist_types: kickside.pim.persist:types
       values: kickside.pim.domain:values
-
-  - name: clock
-    kind: library.lua
-    meta:
-      comment: Deadlines and canonical RFC3339 UTC timestamps.
-    source: file://clock.lua
-    modules: [time]
 
   - name: types
     kind: library.lua

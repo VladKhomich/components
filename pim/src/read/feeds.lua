@@ -1,11 +1,11 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local failure = require("failure")
 -- Feeds (spec 12): cursor-resumable pages over durable state, so a consumer can
 -- build its read model from cursor zero at any time and follow it.
 local codec = require("codec")
 local release_repo = require("release_repo")
 local product_repo = require("product_repo")
 local term_repo = require("term_repo")
-local consts = require("consts")
 local narrow = require("narrow")
 local snapshot = require("snapshot")
 local access = require("access")
@@ -15,13 +15,7 @@ local persist_types = require("persist_types")
 local M = {}
 
 
-local PAGE = consts.LIMITS.feed_page
-
-local function page_limit(limit: integer?): (integer?, error?)
-    local n = limit or PAGE
-    if n < 1 or n > PAGE then return nil, access.invalid("limit must be 1.." .. PAGE) end
-    return n, nil
-end
+local PAGE = types.LIMITS.feed_page
 
 -- changes(catalog_id, { cursor?, limit?, families? }) pages products in
 -- (updated_seq, product_id) order up to the projection position; while a
@@ -31,8 +25,7 @@ end
 function M.changes(catalog_id: string, request: types.ChangesRequest): (types.ChangesResult?, error?)
     local caller, access_err = access.reader(catalog_id)
     if access_err or not caller then return nil, access_err end
-    local limit, lerr = page_limit(request.limit)
-    if lerr or not limit then return nil, lerr end
+    local limit = request.limit or PAGE
     return access.with_snapshot(caller, function(tx: persist_types.Executor,catalog: types.CatalogState,dialect: string): (types.ChangesResult?,error?)
         return M.changes_snapshot(tx,dialect,catalog,request,limit)
     end)
@@ -94,8 +87,7 @@ end
 function M.publications(catalog_id: string, request: types.PublicationsRequest): (types.PublicationsResult?, error?)
     local caller, access_err = access.reader(catalog_id)
     if access_err or not caller then return nil, access_err end
-    local limit, lerr = page_limit(request.limit)
-    if lerr or not limit then return nil, lerr end
+    local limit = request.limit or PAGE
     local after: types.PublicationCursor = request.after or { seq = 0, product_id = "" }
     return access.with_snapshot(caller, function(tx: persist_types.Executor, catalog: types.CatalogState, _dialect: string): (types.PublicationsResult?, error?)
         local floor, ferr = release_repo.publication_floor(tx, catalog_id, request.channel, after)
@@ -109,7 +101,7 @@ function M.publications(catalog_id: string, request: types.PublicationsRequest):
         if not floor and not (catalog.compiled.channels or {})[request.channel] then
             local seen, kerr = release_repo.channel_seen(tx, catalog_id, request.channel)
             if kerr then return nil, kerr end
-            if not seen then return nil, access.invalid("unknown channel " .. request.channel) end
+            if not seen then return nil, failure.invalid("unknown channel " .. request.channel) end
         end
         local rows, qerr = release_repo.feed(tx, catalog_id, request.channel, after, limit + 1)
         if qerr then return nil, qerr end

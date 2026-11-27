@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
-local contract = require("contract")
+local handles = require("handles")
 local funcs = require("funcs")
 local failure = require("failure")
 local time = require("time")
@@ -19,14 +19,8 @@ local function timeout(fn: string, cause: error?): error
 end
 
 local function invoke(fn: string, input: types.CheckInput, deadline_ns: integer): (unknown, error?)
-    local definition, derr = contract.get(FAMILY_CHECK)
-    if derr then return nil, failure.coded(derr, "check_unavailable") end
-    local opened, oerr = definition:open(fn)
-    if oerr then return nil, failure.coded(oerr, "check_unavailable") end
-    if not opened or not contract.is(opened, FAMILY_CHECK) then
-        return nil, errors.new({ kind = errors.UNAVAILABLE, message = "family check binding is unavailable",
-            details = { code = "check_unavailable", binding = fn } })
-    end
+    local opened, open_err = handles.open(FAMILY_CHECK, fn, "check_unavailable")
+    if open_err then return nil, open_err end
     local binding = opened :: Binding
     local remaining = deadline_ns - time.now():unix_nano()
     if remaining <= 0 then return nil, timeout(fn) end

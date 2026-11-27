@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local catalog_fold = require("catalog_fold")
-local consts = require("consts")
 local database = require("database")
 local jobs = require("jobs")
 local logger = require("logger"):named("kickside.pim.persist.projection")
@@ -30,7 +29,7 @@ function M.run(raw: unknown): (Output?, error?)
     local receipt_days, retention_err = database.receipt_days()
     if retention_err or not receipt_days then return nil, retention_err end
     local folded, err = database.with_tx("projection", function(tx: persist_types.Transaction, dialect: string): (catalog_fold.FoldResult?, error?)
-        return catalog_fold.fold(tx, dialect, catalog_id, input.events or {}, to_seq, consts.LIMITS.fold_rows, receipt_days)
+        return catalog_fold.fold(tx, dialect, catalog_id, input.events or {}, to_seq, types.LIMITS.fold_rows, receipt_days)
     end)
     if err or not folded then return nil, err end
     if folded.rebuild_job then wake(catalog_id, folded.rebuild_job) end

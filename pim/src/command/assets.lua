@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
-local uploads = require("uploads")
+local funcs = require("funcs")
 local uuid = require("uuid")
 local clock = require("clock")
 local writer = require("writer")
@@ -36,8 +36,10 @@ function M.adopt(catalog_id: string, upload_id: string): (string?, error?)
         return asset_repo.require_reservation(db, catalog_id, version, lease)
     end)
     if pending_err or not pending then return nil, pending_err end
-    local _, adopt_err = uploads.adopt(catalog_id, version, upload_id, lease)
-    if adopt_err then return nil, adopt_err end
+    local adopted, adopt_err = funcs.call("kickside.uploads:adopt_component_upload",
+        { component_id = catalog_id, version_id = version, upload_id = upload_id, lease_until = lease })
+    if adopt_err then return nil, failure.coded(adopt_err, "asset_adopt_failed") end
+    if not adopted then return nil, failure.corrupt("asset adoption returned no version") end
     local _, finish_err = database.with_tx("finish catalog asset", function(tx: persist_types.Executor)
         return asset_repo.adopted(tx, catalog_id, version)
     end)

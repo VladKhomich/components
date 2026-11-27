@@ -10,7 +10,6 @@ local types = require("types")
 local persist_types = require("persist_types")
 local layout = require("layout")
 local fixture = require("fixture")
-local consts = require("consts")
 local base64 = require("base64")
 
 local CATALOG = "ordered-pages"
@@ -227,7 +226,7 @@ local function define()
                         return { column = column, kind = "key", set = false, shape = { form = "text", cardinality = "one", config = {} } }, nil
                     end, {}, index_query.conditions(h.id, { status = "active" }), {})))
             end
-            local compiled = compile({ where = where, scan = consts.LIMITS.scan, count = consts.LIMITS.count })
+            local compiled = compile({ where = where, scan = types.LIMITS.scan, count = types.LIMITS.count })
             measured_plans = {}
             walked = 0
             local rows = assert((index_query.rows(measured, compiled, 5)))

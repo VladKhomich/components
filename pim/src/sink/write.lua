@@ -76,7 +76,9 @@ function M.write(req: Request): Result
     local request: types.ApplyRequest & { catalog_id: string } = {
         catalog_id = catalog_id, items = { item }, source = config.source, origin = { type = "automation", id = origin },
         idempotency = { namespace = "sink", key = origin .. SEP .. "upsert" .. SEP .. key }, trace_context = req.trace_context }
-    local out, err = catalog_client.apply(request)
+    local catalog, open_err = catalog_client.open()
+    if open_err or not catalog then return data_error.failure(open_err :: error, "contract_unavailable") end
+    local out, err = catalog:apply(request)
     if err then return data_error.write(err) end
     if not out then return fail("apply returned no result", "contract_unavailable", true) end
     local o = out.outcomes[1]

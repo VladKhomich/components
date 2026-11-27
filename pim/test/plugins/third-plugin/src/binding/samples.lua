@@ -37,7 +37,9 @@ local function project(input: types.ProjectionInput)
 end
 
 local function feed(input: FeedInput)
-    local page, err = client.plugin_feed({ catalog_id = input.thread_id, plugin = PLUGIN,
+    local catalog, open_err = client.open()
+    if open_err or not catalog then return nil, open_err end
+    local page, err = catalog:plugin_feed({ catalog_id = input.thread_id, plugin = PLUGIN,
         kind = "example.third.binding:feed", token = input.projection.body.token })
     if err or not page then return nil, err end
     return {

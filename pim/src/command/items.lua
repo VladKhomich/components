@@ -87,7 +87,7 @@ local function plan_create(st: item_state.State, item: types.ApplyItem): (types.
     local c = item.create :: types.CreateSpec
     local compiled = st.compiled
     local sku = item.product and item.product.sku
-    if type(sku) ~= "string" or sku == "" or #sku > consts.LIMITS.sku_bytes then return nil, domain_items.fail("invalid", "create needs a sku of 1..128 bytes"), nil end
+    if type(sku) ~= "string" or sku == "" or #sku > types.LIMITS.sku_bytes then return nil, domain_items.fail("invalid", "create needs a sku of 1..128 bytes"), nil end
     local existing, err = item_state.by_sku(st, sku)
     if err then return nil, nil, err end
     if existing then return nil, domain_items.fail("conflict", "sku already exists", { product_id = existing.product_id }), nil end
@@ -355,7 +355,6 @@ end
 -- effective audit flag (catalog policy over the deployment default, then the
 -- source's audit switch) is decided here and carried in the product events.
 type PlanResult = { outcomes: { types.Outcome }, events: { types.Event }, ok: boolean }
-M.PlanResult = PlanResult
 
 function M.plan(db: persist_types.Executor, catalog: types.CatalogState, request: types.ApplyRequest & { proposal_id: string? }, actor: string, defaults: types.Policy,
     deadline_ns: integer, prepared: Prepared?, proposal: boolean?): (PlanResult?, error?)

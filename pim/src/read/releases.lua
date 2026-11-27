@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- Release reads: current publications protect immutable snapshots; unreferenced
 -- releases expire after the catalog audit window.
-local consts = require("consts")
 local release_repo = require("release_repo")
 local failure = require("failure")
 local jobs = require("jobs")
@@ -72,17 +71,16 @@ end
 function M.releases(catalog_id: string, request: types.ReleasesRequest): (types.ReleasesResult?, error?)
     local caller, access_err = access.reader(catalog_id)
     if access_err or not caller then return nil, access_err end
-    local limit = request.limit or consts.LIMITS.page_default
-    if limit < 1 or limit > consts.LIMITS.page then return nil, access.invalid("limit must be 1.." .. consts.LIMITS.page) end
+    local limit = request.limit or types.LIMITS.page_default
     return access.with_snapshot(caller, function(tx: persist_types.Executor, _catalog: types.CatalogState, _dialect: string): (types.ReleasesResult?, error?)
         local ref = request.product
         local p: types.Product?
         local err: error?
         if ref.id then p, err = product_repo.get(tx, catalog_id, ref.id :: string)
         elseif ref.sku then p, err = product_repo.by_sku(tx, catalog_id, ref.sku :: string)
-        else return nil, access.invalid("product id or sku required") end
+        else return nil, failure.invalid("product id or sku required") end
         if err then return nil, err end
-        if not p then return nil, errors.new({ kind = errors.NOT_FOUND, message = "product not found", details = { code = "product_not_found" } }) end
+        if not p then return nil, failure.product_not_found() end
         local rows, qerr = release_repo.history(tx, catalog_id, p.product_id, request.before, limit + 1)
         if qerr then return nil, qerr end
         local out: { types.ReleaseRecord } = {}

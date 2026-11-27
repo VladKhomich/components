@@ -8,10 +8,10 @@ local types = require("types")
 
 local M = { open = read_threads.open }
 
-function M.catch_up(client: types.ThreadsClient, thread_id: string, kind: string, deadline: clock.Deadline, target_seq: integer?): (types.ThreadCatchUp?, error?)
+function M.catch_up(client: types.ThreadsClient, thread_id: string, kind: string, deadline: types.Deadline, target_seq: integer?): (types.ThreadCatchUp?, error?)
     local result, err = client:catch_up_projection({ thread_id = thread_id, kind = kind,
         projection_key = "default", cursor_key = "default", max_ticks = 1000, deadline = deadline.at, target_seq = target_seq })
-    if err then return nil, errors.wrap(err, "projection catch-up failed") end
+    if err then return nil, failure.coded(err, "projection_catch_up_failed") end
     local done = result ~= nil and result.done == true
     local last_seq = result and narrow.int(result.last_seq)
     if done and not last_seq then
@@ -28,10 +28,10 @@ function M.append(client: types.ThreadsClient, thread_id: string, events: { type
         local reserved, err = reserve()
         if err then return nil, err end
         if not reserved then return nil, errors.new({ kind = errors.CONFLICT, message = "projection moved",
-            details = { reason = "head_mismatch" } }) end
+            details = { code = "projection_moved", reason = "head_mismatch" } }) end
     end
     local result, err = client:append_events({ thread_id = thread_id, events = events, expect = expect })
-    if err then return nil, err end
+    if err then return nil, failure.coded(err, "append_failed") end
     local max_seq = result and narrow.int(result.max_seq)
     if not max_seq then
         return nil, errors.new({ kind = errors.INTERNAL, message = "append returned no max_seq", details = { code = "internal" } })
@@ -44,15 +44,9 @@ function M.mismatch(err: error, reason: string): boolean
     return (err:details() or {}).reason == reason
 end
 
-function M.create(client: types.ThreadsClient, request: { [string]: unknown }): (boolean?, error?)
-    local created, err = client:create(request)
-    if err then return nil, err end
-    return created ~= nil, nil
-end
-
 function M.ensure(client: types.ThreadsClient, request: { [string]: unknown }): (boolean?, error?)
     local result, err = client:ensure_thread(request)
-    if err then return nil, err end
+    if err then return nil, failure.coded(err, "thread_ensure_failed") end
     if not result then return nil, failure.corrupt("thread ensure returned no result") end
     return true, nil
 end

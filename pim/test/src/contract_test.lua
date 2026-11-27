@@ -1,19 +1,16 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local test = require("test")
-local consts = require("consts")
 local json = require("json")
 local types = require("types")
 local sql = require("sql")
 local fixture = require("fixture")
-local requests = require("requests")
 local steps = require("steps")
 local database = require("database")
 local registry = require("registry")
 local time = require("time")
 local summary_component = require("summary_component")
 local summary_locate = require("summary_locate")
-local client_probe = require("client_probe")
-local contract_fixture = require("contract_fixture")
+local shape = require("shape")
 local catalog_client = require("catalog_client")
 
 type Map = { [string]: unknown }
@@ -22,6 +19,18 @@ local METHODS = { "create", "list", "update", "get_schema", "plan_schema", "appl
     "decide", "list_proposals", "release", "withdraw", "rebuild",
     "list_links", "explain", "list_changes", "list_publications", "get_release", "get_model_release", "wait_for_product",
     "list_releases", "list_terms", "schema_options" }
+
+local function check_output(method: string, output: unknown): error?
+    local declaration = assert(registry.get("kickside.pim:catalog"))
+    for _, entry in ipairs(declaration.data.methods) do
+        if entry.name == method then
+            local schema = entry.output_schemas[1].definition
+            if type(schema) == "string" then schema = assert(json.decode(schema)) end
+            return shape.check(shape.tolerant(schema), output, method .. " result")
+        end
+    end
+    error("catalog method is missing: " .. method)
+end
 
 local function define()
     test.describe("request parsing", function()
@@ -39,7 +48,7 @@ local function define()
             local function shaped(method: string, request: Map): Map
                 local out, err = h.call(method, request)
                 test.is_nil(err, method .. ": " .. tostring(err))
-                test.is_nil(requests.check_output(method, out), method)
+                test.is_nil(check_output(method, out), method)
                 return out :: Map
             end
             shaped("list", {})
@@ -192,15 +201,13 @@ local function define()
     end)
 
     test.describe("catalog contract", function()
-        test.it("codes an uncoded method error and preserves its details", function()
-            contract_fixture.set("method_error")
-            local value, err = client_probe.call("get", {})
+        test.it("returns the reader's native product refusal through the handle", function()
+            local h = fixture.catalog()
+            local value, err = h.call("get", { product = { sku = "missing" } })
             test.is_nil(value)
             test.not_nil(err)
             test.eq(err:kind(), errors.NOT_FOUND)
-            test.eq(err:details().code, "not_found")
-            test.eq(err:details().resource, "product")
-            test.is_false(err:retryable())
+            test.eq(err:details().code, "product_not_found")
         end)
 
         test.it("keeps a stored product reference set when apply sends a non-array replacement", function()
@@ -222,16 +229,16 @@ local function define()
             local schema = assert(h.call("get_schema", {})) :: types.SchemaView
             local attribute = tostring(schema.attributes["core.care"].id)
             local length_without_source = #json.encode({ [attribute] = { [""] = { p = "" } } })
-            local payload = string.rep("x", consts.LIMITS.document_bytes - length_without_source)
+            local payload = string.rep("x", types.LIMITS.document_bytes - length_without_source)
             local persisted_bytes = #json.encode({ [attribute] = { [""] = { p = payload, s = "erp" } } })
-            test.is_true(persisted_bytes > consts.LIMITS.document_bytes)
+            test.is_true(persisted_bytes > types.LIMITS.document_bytes)
             local out = assert(h.call("apply", { source = "erp", items = {
                 { product = { sku = "DOCUMENT-LIMIT" }, create = {}, set = { { attr = "core.care", value = payload } } },
             } })) :: types.ApplyResult
             test.eq(out.outcomes[1].outcome, "invalid", "the attributed document needs " .. persisted_bytes .. " bytes")
             test.is_nil((steps.get(h, "DOCUMENT-LIMIT")))
 
-            local exact = payload:sub(1, #payload - (persisted_bytes - consts.LIMITS.document_bytes))
+            local exact = payload:sub(1, #payload - (persisted_bytes - types.LIMITS.document_bytes))
             local accepted = assert(h.call("apply", { source = "erp", items = {
                 { product = { sku = "DOCUMENT-LIMIT" }, create = {}, set = { { attr = "core.care", value = exact } } },
             } })) :: types.ApplyResult
@@ -291,7 +298,7 @@ local function define()
             test.is_true(view.access.read)
             test.is_true(view.access.write)
             test.is_true(view.access.admin)
-            test.is_nil(requests.check_output("get_schema", view))
+            test.is_nil(check_output("get_schema", view))
             local page, qerr = h.call("query", { count = true })
             test.is_nil(qerr, tostring(qerr))
             test.eq(#page.items, 0)

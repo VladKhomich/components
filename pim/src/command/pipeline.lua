@@ -12,26 +12,21 @@ local M = {}
 type Thread = { id: string, kind: string, source: string }
 type Attempt = { result: types.JsonObject, events: { types.Event }, expect: types.ThreadExpect?,
     as_of: integer, catalog_seq: integer, receipt_after_fold: boolean? }
-type ReceiptPosition = receipts.Position
-type Build = (integer, clock.Deadline) -> (Attempt?, error?)
+type Build = (integer, types.Deadline) -> (Attempt?, error?)
 type Command = receipts.Callbacks & {
-    client: types.ThreadsClient, thread: Thread, actor: string, deadline_ms: integer, deadline: clock.Deadline?, fingerprint: unknown,
+    client: types.ThreadsClient, thread: Thread, actor: string, deadline_ms: integer, deadline: types.Deadline?, fingerprint: unknown,
     idempotency: types.Idempotency?, trace_context: types.TraceContext?, build: Build,
 }
 M.Thread = Thread
 M.Attempt = Attempt
-M.ReceiptPosition = ReceiptPosition
 M.Build = Build
 M.Command = Command
 
-M.apply_fingerprint = receipts.apply_fingerprint
-M.marker = receipts.marker
-
 -- Missing the requested projection position is a retryable unavailability.
-local function covered(c: Command, deadline: clock.Deadline, target_seq: integer?): (integer?, error?)
+local function covered(c: Command, deadline: types.Deadline, target_seq: integer?): (integer?, error?)
     local target = target_seq
     if target == nil then
-        local head, err = read_threads.find(c.client, c.thread.id)
+        local head, err = c.client:find({ thread_id = c.thread.id })
         if err then return nil, err end
         if not head then return nil, failure.catalog_not_initialized() end
         target = head.event_count
@@ -41,8 +36,7 @@ local function covered(c: Command, deadline: clock.Deadline, target_seq: integer
     local last_seq = caught.last_seq
     if not caught.done or not last_seq then
         local position = target_seq and "the target sequence" or "the thread head"
-        return nil, errors.new({ details = { code = "projection_behind" }, kind = errors.UNAVAILABLE, retryable = true,
-            message = "the projection did not reach " .. position })
+        return nil, failure.projection_behind("the projection did not reach " .. position)
     end
     return last_seq, nil
 end
@@ -75,7 +69,7 @@ function M.run(c: Command): (types.JsonObject?, error?)
             end
             return nil, berr
         end
-        local position: receipts.Position = { catalog_seq = attempt.catalog_seq, as_of = attempt.as_of }
+        local position: types.ReceiptPosition = { catalog_seq = attempt.catalog_seq, as_of = attempt.as_of }
         local events = attempt.events
         if #events == 0 then
             local saved: boolean? = true

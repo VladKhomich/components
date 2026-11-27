@@ -49,10 +49,10 @@ function M.fold(tx: persist_types.Transaction, dialect: string, catalog_id: stri
         product_writes = {}, product_inserts = false, checks_work = false, prefetched = {}, prefetched_through = 0 }
     local pending = false
     local plugin_work = false
-    local stopped, fold_err = driver.run(events, { applied = applied, budget = row_budget, accepts = fold.FOLDED,
+    local stopped, fold_err = driver.run(events, { applied = applied, budget = row_budget, accepts = fold.KINDS,
         rows = function(): integer return batch.rows end,
         pending = function(): boolean return pending end,
-        apply = function(step: driver.Step, index: integer): error?
+        apply = function(step: types.FoldStep, index: integer): error?
             local event = fold.typed(step)
             if not event then return failure.corrupt("unexpected catalog event " .. step.type) end
             local body = step.body :: { receipt: types.Receipt?, at: string? }
