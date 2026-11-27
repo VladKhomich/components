@@ -1,19 +1,18 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local ctx = require("ctx")
-local component = require("component")
-local storage = require("storage")
-local sql = require("sql")
+local db = require("db")
+local index_repo = require("index_repo")
 
 local function delete(): ({ success: boolean }?, error?)
     local attachment = ctx.get("component_id") :: string
-    local context, err = component.get_private_context(attachment)
-    if err or not context then return nil, err end
-    local board_id = context.board_id :: string
-    local done, cleanup_err = storage.write(attachment, board_id, function(tx: sql.Transaction, sqlite: boolean, state: storage.State): (boolean?, error?)
+    local done, cleanup_err = db.with_tx(function(tx: db.Transaction, sqlite: boolean): (boolean?, error?)
+        local state, lock_err = index_repo.lock_state(tx, attachment)
+        if lock_err then return nil, lock_err end
+        if not state then return true, nil end
         state.deleting = true
         local generation = state.retired or (state.building and state.building.id) or (state.active and state.active.id)
         if generation then
-            local drained, drain_err = storage.drain(tx, sqlite, generation)
+            local drained, drain_err = index_repo.drain(tx, sqlite, generation)
             if drain_err then return nil, drain_err end
             if drained then
                 if state.retired then state.retired = nil
@@ -22,9 +21,10 @@ local function delete(): ({ success: boolean }?, error?)
             end
         end
         if state.retired or state.building or state.active then
-            return false, storage.save(tx, attachment, state)
+            local _, err = index_repo.save(tx, attachment, state)
+            return false, err
         end
-        return true, storage.delete_state(tx, attachment)
+        return index_repo.delete_state(tx, attachment)
     end)
     if cleanup_err then return nil, cleanup_err end
     if not done then

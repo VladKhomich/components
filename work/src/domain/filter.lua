@@ -226,7 +226,8 @@ end
 
 local function residual(out: types.Condition?, err: error?): (types.Condition?, error?)
     if err or not out then return nil, err end
-    return { sql = out.sql, args = out.args, item_row = out.item_row, residual = true }, nil
+    out.residual = true
+    return out, nil
 end
 
 local node: (types.FilterCompilation, unknown, integer) -> (types.Condition?, error?)
@@ -286,6 +287,7 @@ function node(c: types.FilterCompilation, raw: unknown, depth: integer): (types.
     if connective == "not" then
         local inner, err = node(c, n["not"], depth + 1)
         if err or not inner then return nil, err end
+        if inner.incomplete then return { sql = "1=0", args = {}, incomplete = true }, nil end
         return { sql = "((" .. inner.sql .. ") IS NOT TRUE)", args = inner.args, residual = true }, nil
     end
     local list = n[connective]
@@ -293,14 +295,16 @@ function node(c: types.FilterCompilation, raw: unknown, depth: integer): (types.
     local parts: { string } = {}
     local args: { unknown } = {}
     local residual = false
+    local incomplete: boolean? = nil
     for i, child in ipairs(list :: { unknown }) do
         local inner, err = node(c, child, depth + 1)
         if err or not inner then return nil, err end
         parts[i] = inner.sql
         for _, a in ipairs(inner.args) do args[#args + 1] = a end
         if inner.residual then residual = true end
+        incomplete = incomplete or inner.incomplete
     end
-    return { sql = "(" .. table.concat(parts, connective == "and" and " AND " or " OR ") .. ")", args = args, residual = residual }, nil
+    return { sql = "(" .. table.concat(parts, connective == "and" and " AND " or " OR ") .. ")", args = args, residual = residual, incomplete = incomplete }, nil
 end
 
 -- compile turns a tree into a fragment over the supplied row alias, defaulting to i.

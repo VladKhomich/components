@@ -90,7 +90,7 @@ type LinksResult = ReadStamp & { links: { RelationView }, after: string? }
 type CommentsRequest = { budget: ReadBudget?, board_id: string, item: ItemRef, after: string?, limit: integer?, min_seq: integer? }
 type CommentsResult = ReadStamp & { comments: { CommentView }, after: string? }
 type BudgetUsage = { rows_scanned: integer, rows_remaining: integer, deadline_remaining_ms: integer }
-type ExplainResult = ReadStamp & { access: domain.BoardAccess, budget: BudgetUsage?, plan: { statement: string, args: { unknown }, indexes: { string } }, scopes: { string }, visibility: { life: boolean } }
+type ExplainResult = ReadStamp & { incomplete: boolean?, access: domain.BoardAccess, budget: BudgetUsage?, plan: { statement: string, args: { unknown }, indexes: { string } }, scopes: { string }, visibility: { life: boolean } }
 
 type Executor = sql.DB | sql.Transaction
 

@@ -62,6 +62,7 @@ vars:
   pg_host: localhost
   pg_port: 5434
   pg_database: kickside_test_work_search
+  pg_search_database: kickside_test_work_search
   pg_username: kickside
   pg_password: kickside
 profiles:
@@ -76,3 +77,10 @@ profiles:
       app:db:options.sslmode: disable
       app:db:pool.max_open: 16
       app:db:pool.max_idle: 8
+      app:search_db:kind: db.sql.postgres
+      app:search_db:host: ${pg_host}
+      app:search_db:port: ${pg_port}
+      app:search_db:database: ${pg_search_database}
+      app:search_db:username: ${pg_username}
+      app:search_db:password: ${pg_password}
+      app:search_db:options.sslmode: disable

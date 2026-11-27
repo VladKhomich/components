@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 version: '1.0'
-namespace: kickside.work.search
+namespace: kickside.work.search.traits
 entries:
 - name: search
   kind: registry.entry
@@ -12,7 +12,7 @@ entries:
       type: object
       properties: { board_id: { type: string } }
       additionalProperties: false
-  prompt: Use WorkFindItems on a board with Work Search. Put the search text in where.match and include any other Work filters in the same predicate. Search verifies up to 2,000 lexical candidates per board and allows up to 1,000 visible matches. Results follow ordinary Work order. Preserve the returned cursor when paging.
+  prompt: Use WorkFindItems on a board with Work Search. Put the search text in where.match and include any other Work filters in the same predicate. Results follow Work order. Preserve the returned cursor when paging. If incomplete is true, report that search returned partial results and suggest a narrower term.
   tools:
   - kickside.work.traits:list_boards
   - kickside.work.traits:find_items

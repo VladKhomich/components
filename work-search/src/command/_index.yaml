@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: '1.0'
+namespace: kickside.work.search.command
+entries:
+- name: feed
+  kind: function.lua
+  meta: { type: projection.worker }
+  source: file://feed.lua
+  method: run
+  modules: [uuid]
+  imports:
+    board_client: kickside.work:client
+    db: kickside.work.search.persist:db
+    index_repo: kickside.work.search.persist:index_repo
+    projection_feed: kickside.work.extensions:plugin_feed
+    reads: kickside.work.read:types
+    text: kickside.work.search.domain:text
+    types: kickside.work.search:types
+    work: kickside.work:types
+  security:
+    policies: [kickside.work.search.security:db_config_access, kickside.work.search.security:db_access]

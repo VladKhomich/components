@@ -137,7 +137,7 @@ local function with_query_snapshot<T: types.ReadStamp>(request: types.QueryReque
             end
             local prepared, err = search.prepare(reader, board, matches)
             if err then return err end
-            if prepared and next(prepared) ~= nil then
+            if prepared and next(prepared.scopes) ~= nil then
                 ids, selected_seq = prepared, board.applied_seq
             end
             return nil
@@ -382,10 +382,15 @@ function M.page(request: types.QueryRequest, context: types.ReadContext?, check:
         if perr then return nil, perr end
         if rebuilding then return { items = {}, cursors = {}, reindexing = true }, nil end
         if request.require_complete then
+            if search_ids and search_ids.incomplete then return { items = {}, cursors = {}, reindexing = false, incomplete = true }, nil end
             local cerr = complete(tx, board, dialect, request, grants, scan, search_ids)
             if cerr then return nil, cerr end
         end
-        return read_page(tx, board, plan, allowance, sort, request, listing)
+        local page, err = read_page(tx, board, plan, allowance, sort, request, listing)
+        if page and search_ids and search_ids.incomplete then
+            page.incomplete, page.groups, page.group_after = true, nil, nil
+        end
+        return page, err
     end, shared)
     if read_err or not result then return nil, read_err end
     local err = peers.page(result, peers.redactor(catalog))
@@ -448,6 +453,10 @@ function M.freeze(request: types.QueryRequest): ({ string }?, error?)
     local grants, gerr = scope_grants(request)
     if gerr or not grants then return nil, gerr end
     local frozen, ferr = with_query_snapshot(request, grants, function(tx: types.Executor, board: domain.Board, dialect: string, search_ids: domain.SearchResults?): ({ ids: { string }, as_of: integer?, generation: integer? }?, error?)
+        if search_ids and search_ids.incomplete then
+            return nil, errors.new({ kind = errors.UNAVAILABLE, message = "Bulk selection requires complete search results.",
+                details = { code = "search_selection_incomplete" } })
+        end
         local rebuilding, perr = pending(tx, board, request, true)
         if perr then return nil, perr end
         if rebuilding then return nil, errors.new({ kind = errors.UNAVAILABLE, message = "bulk selection awaits indexes", details = { code = "projection_pending" } }) end
@@ -495,7 +504,7 @@ function M.count(request: types.QueryRequest): (types.CountResult?, error?)
         if rebuilding then return { reindexing = true }, nil end
         local count, cerr = select.total(tx, plan.count)
         if cerr or not count then return nil, cerr end
-        local incomplete = count.estimated or budget.expired(allowance)
+        local incomplete = (search_ids and search_ids.incomplete) or count.estimated or budget.expired(allowance)
         return { total = count.total, estimated = incomplete, incomplete = incomplete, reindexing = false }, nil
     end, { allowance = allowance, partial = true, admitted = {}, holders = {} })
 end
@@ -524,7 +533,7 @@ function M.explain(request: types.QueryRequest): (types.ExplainResult?, error?)
         if ierr or not indexes then return nil, ierr end
         local admitted: { string } = {}
         for _, scope in ipairs(request.scopes or {}) do admitted[#admitted + 1] = scope.id end
-        return { access = access_grants, plan = { statement = statement, args = args, indexes = indexes }, scopes = admitted, visibility = { life = not request.include_trashed } }, nil
+        return { access = access_grants, incomplete = search_ids and search_ids.incomplete, plan = { statement = statement, args = args, indexes = indexes }, scopes = admitted, visibility = { life = not request.include_trashed } }, nil
     end, { allowance = allowance, admitted = {}, holders = {} })
     if rerr or not result then return nil, rerr end
     local usage, uerr = budget.usage(allowance)

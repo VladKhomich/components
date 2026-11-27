@@ -1,0 +1,85 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: '1.0'
+namespace: kickside.work.search.security
+entries:
+- name: user_security_scope
+  kind: ns.requirement
+  meta: { value_kind: security.scope }
+  default: kickside.security.groups:members
+  targets:
+  - { entry: 'kickside.work.search.security:module_access', path: '.groups +=' }
+  - { entry: 'kickside.work.search.security:module_runtime', path: '.groups +=' }
+  - { entry: 'kickside.work.search.security:worker_discovery', path: '.groups +=' }
+  - { entry: 'kickside.work.search.security:pack_trait_discovery', path: '.groups +=' }
+  - { entry: 'kickside.work.search.security:work_plugin', path: '.groups +=' }
+- name: db_config_access
+  kind: security.policy
+  meta: { private: true, service_only: true }
+  groups: []
+  policy: { resources: [kickside.work.search:db_config], actions: [registry.get], effect: allow }
+- name: db_access
+  kind: security.policy
+  meta: { private: true, service_only: true }
+  groups: []
+  policy: { resources: [], actions: [db.get], effect: allow }
+- name: worker_discovery
+  kind: security.policy
+  groups: [wippy.security:process]
+  policy:
+    resources:
+    - kickside.work.search.command:feed
+    - kickside.work.search.security:db_config_access
+    - kickside.work.search.security:db_access
+    - kickside.search_index:index
+    actions: [registry.get]
+    effect: allow
+- name: worker_access
+  kind: security.policy
+  groups: [wippy.security:process]
+  policy:
+    resources: [kickside.work.search.command:feed]
+    actions: [registry.get, funcs.call]
+    effect: allow
+- name: module_access
+  kind: security.policy
+  groups: []
+  meta:
+    title: Work Search
+    surface: kickside.work.search
+    intent: module_access
+    includes: [kickside.work.search.security:module_runtime]
+  policy:
+    resources:
+    - kickside.work.search:plugin
+    - kickside.work.search:text
+    - kickside.work.search:key
+    - kickside.work.search:attachment
+    - kickside.work.search:issue_board
+    - kickside.work.search:resolver
+    - kickside.work.search.binding:resolve_ids
+    actions: [registry.get, registry.find]
+    effect: allow
+- name: module_runtime
+  kind: security.policy
+  groups: []
+  meta: { private: true }
+  policy:
+    resources: [kickside.work.search:resolver, kickside.work.search.binding:resolve_ids]
+    actions: [contract.get, contract.open, contract.call, funcs.call]
+    effect: allow
+- name: pack_trait_discovery
+  kind: security.policy
+  groups: []
+  policy: { resources: [kickside.work.search.traits:search], actions: [registry.get], effect: allow }
+- name: tool_access
+  kind: security.policy
+  groups: []
+  meta: { title: Work Search tools, surface: kickside.work.search, intent: tool_access }
+  policy:
+    resources: [kickside.work.search.traits:search, kickside.work.search.traits:admin]
+    actions: [registry.get, registry.find]
+    effect: allow
+- name: work_plugin
+  kind: security.policy
+  groups: []
+  policy: { resources: [resolve_ids], actions: [contract.call], effect: allow }

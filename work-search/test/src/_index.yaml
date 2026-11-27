@@ -12,6 +12,9 @@ entries:
   meta:
     comment: Test database; the postgres profile replaces it.
   file: ./.wippy/work-search-test.sqlite
+- name: search_db
+  kind: db.sql.sqlite
+  file: ./.wippy/work-search-index.sqlite
 - name: env_storage
   kind: env.storage.file
   meta:
@@ -274,7 +277,7 @@ entries:
   component: kickside/work-search
   version: '*'
   parameters:
-  - { name: 'kickside.work.search:target_db', value: 'app:db' }
+  - { name: 'kickside.work.search:target_db', value: 'app:search_db' }
 - name: search_test
   kind: function.lua
   meta: { type: test, suite: kickside_work_search, timeout: 300s }
@@ -285,7 +288,9 @@ entries:
     test: wippy.test:test
     actors: app:actors
     index: kickside.search_index:index
-    storage: kickside.work.search:storage
+    search_db: kickside.work.search.persist:db
+    index_repo: kickside.work.search.persist:index_repo
+    types: kickside.work.search:types
 - name: dep.views
   kind: ns.dependency
   version: '*'

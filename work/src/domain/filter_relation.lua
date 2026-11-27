@@ -26,13 +26,16 @@ local function quantified(s: types.RelationScope, raw: { [string]: unknown }, ta
         statement = statement .. " AND (" .. visibility.sql .. ")"
         for _, arg in ipairs(visibility.args) do args[#args + 1] = arg end
     end
+    local incomplete: boolean? = nil
     if raw.where ~= nil then
         local inner, err = s.nested(raw.where, target)
         if err or not inner then return nil, err end
+        incomplete = inner.incomplete
+        if incomplete and q ~= "some" then return { sql = "1=0", args = {}, incomplete = true }, nil end
         statement = statement .. (q == "every" and " AND ((" .. inner.sql .. ") IS NOT TRUE)" or " AND (" .. inner.sql .. ")")
         for _, arg in ipairs(inner.args) do args[#args + 1] = arg end
     end
-    return { sql = (q == "some" and "EXISTS (" or "NOT EXISTS (") .. statement .. ")", args = args }, nil
+    return { sql = (q == "some" and "EXISTS (" or "NOT EXISTS (") .. statement .. ")", args = args, incomplete = incomplete }, nil
 end
 
 function M.compile(s: types.RelationScope, raw: { [string]: unknown }): (types.Condition?, error?)
@@ -99,7 +102,7 @@ function M.compile(s: types.RelationScope, raw: { [string]: unknown }): (types.C
     bind({ "live" })
     local result, err = quantified(s, raw, target, statement, args)
     if err or not result then return nil, err end
-    if q == "some" then return result, nil end
+    if q == "some" or result.incomplete then return result, nil end
     local unknown_end = "SELECT 1 FROM kickside_work_link " .. l .. " WHERE " .. foreign_links .. " AND " .. kind .. " = ?"
     bind(foreign_args)
     bind({ relation.id })

@@ -8,7 +8,7 @@ cd "$HERE"
 mkdir -p .wippy
 exec 9>.wippy/harness.lock
 flock -n 9 || { echo "A Work Search harness is already running" >&2; exit 1; }
-rm -f .wippy/work-search-test.sqlite .wippy/work-search-test.sqlite-wal .wippy/work-search-test.sqlite-shm
+rm -f .wippy/work-search-{test,index}.sqlite{,-wal,-shm}
 LOG="${WIPPY_TEST_LOG:-.wippy/last-test-run.log}"
 set +e
 WIPPY_TEST_REQUIRE_CASES=1 "${WIPPY:-wippy}" test "$@" 2>&1 | tee "$LOG"

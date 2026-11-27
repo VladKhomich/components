@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: '1.0'
+namespace: kickside.work.search.persist
+entries:
+- name: db
+  kind: library.lua
+  source: file://db.lua
+  modules: [sql, registry]
+- name: index_repo
+  kind: library.lua
+  source: file://index_repo.lua
+  modules: [json]
+  imports:
+    db: kickside.work.search.persist:db
+    index: kickside.search_index:index
+    text: kickside.work.search.domain:text
+    types: kickside.work.search:types

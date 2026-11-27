@@ -26,4 +26,4 @@ entries:
       definition: '{"type":"object","properties":{"board_id":{"type":"string"},"query":{"type":"string"},"limit":{"type":"integer","minimum":1,"maximum":1000}},"required":["board_id","query","limit"],"additionalProperties":false}'
     output_schemas:
     - format: application/schema+json
-      definition: '{"type":"object","properties":{"ids":{"type":"array","maxItems":1000,"uniqueItems":true,"items":{"type":"string","minLength":1}}},"required":["ids"],"additionalProperties":false}'
+      definition: '{"type":"object","properties":{"ids":{"type":"array","maxItems":1000,"uniqueItems":true,"items":{"type":"string","minLength":1}},"incomplete":{"type":"boolean","description":"True when verification stops before considering all lexical candidates."}},"required":["ids"],"additionalProperties":false}'

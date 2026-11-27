@@ -67,7 +67,8 @@ type IndexRow = { id: string, system: { [string]: ColumnValue }, values: { [stri
 
 -- Queries. A reader is a caller admitted to read one board; allows answers whether it
 -- holds an access level (read, write, admin) there; actor is who it reads as, for $actor operands.
-type SearchResults = { [string]: { [string]: { string } } }
+type SearchMatch = { ids: { string }, incomplete: boolean? }
+type SearchResults = { scopes: { [string]: { [string]: SearchMatch } }, incomplete: boolean? }
 type Reader = { search_model: Compiled?, search_definition: boolean?, search_ids: SearchResults?,
     awaiting: ((string) -> (Condition?, error?))?, scope_fence: ((ScopeProjection) -> error?)?,
     search: { string }?, board_id: string, actor: string?, plugins: { PluginDecl }?, allows: (string) -> boolean }
@@ -84,7 +85,7 @@ type Memberships = { [string]: { [string]: boolean } }
 type ColumnTarget = { principal: boolean?, memberships: Memberships?, column: string, kind: string, set: boolean, shape: ValueShape, coerce: ((unknown) -> (unknown, error?))?, field_id: integer?, state_column: string?, order: ColumnTarget?, intervals: boolean? }
 type Resolver = (string, { [string]: string }?) -> (ColumnTarget?, error?)
 -- Condition is compiled SQL and its arguments in placeholder order, over alias i (generated row) and r (item row).
-type Condition = { sql: string, args: { unknown }, residual: boolean?, item_row: boolean? }
+type Condition = { sql: string, args: { unknown }, residual: boolean?, item_row: boolean?, incomplete: boolean? }
 type VisibilityCondition = (string) -> (Condition?, error?)
 type FilterOptions = { alias: string?, peer_visibility: VisibilityCondition? }
 -- FilterEnvironment is what a filter tree compiles against; FilterCompilation adds the
@@ -398,7 +399,7 @@ type QueryGroup = QueryGroupRow & { groups: { QueryGroupRow }? }
 type QueryResult = ReadStamp & { incomplete: boolean?, group_limited: boolean?, groups: { QueryGroup }?, group_after: string?, positions: { [string]: ReadStamp }?, cross_after: CrossCursor?, items: { ItemView }, after: Cursor?, reindexing: boolean }
 
 type BoardClient = { [string]: (BoardClient, Row) -> (unknown, error?) }
-return { SearchResults = SearchResults, StageBindingRequest = StageBindingRequest, FlowRef = FlowRef, OperationPosition = OperationPosition, OperationalLimits = OperationalLimits, SettingRule = SettingRule, PrincipalSource = PrincipalSource, Memberships = Memberships, Approvals = Approvals, BoardClient = BoardClient, BoardMeta = BoardMeta, BoardAccess = BoardAccess, StateItem = StateItem, AutoBudget = AutoBudget, TimerEffect = TimerEffect, ProcessData = ProcessData, Timer = Timer, Release = Release, Stage = Stage, Region = Region, Wip = Wip, WorkingState = WorkingState, TraceContext = TraceContext,
+return { SearchMatch = SearchMatch, SearchResults = SearchResults, StageBindingRequest = StageBindingRequest, FlowRef = FlowRef, OperationPosition = OperationPosition, OperationalLimits = OperationalLimits, SettingRule = SettingRule, PrincipalSource = PrincipalSource, Memberships = Memberships, Approvals = Approvals, BoardClient = BoardClient, BoardMeta = BoardMeta, BoardAccess = BoardAccess, StateItem = StateItem, AutoBudget = AutoBudget, TimerEffect = TimerEffect, ProcessData = ProcessData, Timer = Timer, Release = Release, Stage = Stage, Region = Region, Wip = Wip, WorkingState = WorkingState, TraceContext = TraceContext,
     CommandError = CommandError, Deadline = Deadline, ThreadRequest = ThreadRequest, ThreadClient = ThreadClient, CatchUp = CatchUp, ThreadExpect = ThreadExpect,
     Scalar = Scalar, Record = Record, MemberSpec = MemberSpec, ColumnValue = ColumnValue, LayoutColumn = LayoutColumn, SystemColumn = SystemColumn,
     GeneratedNames = GeneratedNames, GeneratedTable = GeneratedTable, IndexRow = IndexRow, Reader = Reader, Where = Where, Sort = Sort, Cursor = Cursor,

@@ -97,7 +97,7 @@ local function folded_match(text: unknown): (string?, error?)
     return folded, nil
 end
 
-local function resolve_ids(board: string, id: string, binding: string, text: string, snapshot: types.Board?): ({ string }?, error?)
+local function resolve_ids(board: string, id: string, binding: string, text: string, snapshot: types.Board?): (types.SearchMatch?, error?)
     local def, derr = contract.get("kickside.work:search_resolver")
     if derr then return nil, derr end
     if not def then return nil, invalid("search_unavailable", "search resolver contract is unavailable") end
@@ -117,27 +117,28 @@ local function resolve_ids(board: string, id: string, binding: string, text: str
         if type(item) ~= "string" or #item == 0 or #item > 256 then return nil, invalid("search_result_invalid", "search returns item ids") end
         ids[#ids + 1] = item
     end
-    return ids, nil
+    return { ids = ids, incomplete = answer.incomplete == true or nil }, nil
 end
 
 -- A resolver can call Work under the caller, so resolve before holding the read transaction.
 function M.prepare(reader: types.Reader, snapshot: types.Board, matches: { [string]: boolean }): (types.SearchResults?, error?)
-    local prepared: types.SearchResults = {}
+    local prepared: types.SearchResults = { scopes = {} }
     for _, id in ipairs(reader.search or {}) do
         local meta, err = scope_meta(reader, id)
         if err or not meta then return nil, err end
         if meta.resolve_ids ~= nil then
             local err = validate_resolver(reader, meta)
             if err then return nil, err end
-            local by_match: { [string]: { string } } = {}
+            local by_match: { [string]: types.SearchMatch } = {}
             for text in pairs(matches) do
                 local _, match_err = folded_match(text)
                 if match_err then return nil, match_err end
-                local ids, err = resolve_ids(reader.board_id, id, meta.resolve_ids :: string, text, snapshot)
-                if err or not ids then return nil, err end
-                by_match[text] = ids
+                local match, err = resolve_ids(reader.board_id, id, meta.resolve_ids :: string, text, snapshot)
+                if err or not match then return nil, err end
+                by_match[text] = match
+                if match.incomplete then prepared.incomplete = true end
             end
-            prepared[id] = by_match
+            prepared.scopes[id] = by_match
         end
     end
     return prepared, nil
@@ -147,6 +148,7 @@ function M.compile(reader: types.Reader, alias: string, text: unknown, position:
     local folded, ferr = folded_match(text)
     if ferr then return nil, ferr end
     local residual = false
+    local incomplete: boolean? = nil
     local parts: { string } = {}
     local args: { unknown } = {}
     for _, id in ipairs(reader.search or {}) do
@@ -157,17 +159,19 @@ function M.compile(reader: types.Reader, alias: string, text: unknown, position:
             if err then return nil, err end
             local ids: { string } = {}
             if not reader.search_definition then
-                local by_match = reader.search_ids and reader.search_ids[id]
+                local by_match = reader.search_ids and reader.search_ids.scopes[id]
                 if reader.search_ids then
                     local prepared = by_match and by_match[text :: string]
                     if not prepared then
                         return nil, invalid("search_unavailable", "search inputs changed during compilation")
                     end
-                    ids = prepared
+                    ids = prepared.ids
+                    incomplete = incomplete or prepared.incomplete
                 else
                     local resolved, rerr = resolve_ids(reader.board_id, id, meta.resolve_ids :: string, text :: string, nil)
                     if rerr or not resolved then return nil, rerr end
-                    ids = resolved
+                    ids = resolved.ids
+                    incomplete = incomplete or resolved.incomplete
                 end
             end
             local marks: { string } = {}
@@ -194,6 +198,6 @@ function M.compile(reader: types.Reader, alias: string, text: unknown, position:
         end
     end
     if #parts == 0 then return nil, invalid("search_unavailable", "board declares no activated search scope") end
-    return { sql = "(" .. table.concat(parts, " OR ") .. ")", args = args, residual = residual }, nil
+    return { sql = "(" .. table.concat(parts, " OR ") .. ")", args = args, residual = residual, incomplete = incomplete }, nil
 end
 return M

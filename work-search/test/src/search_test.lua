@@ -8,7 +8,9 @@ local time = require("time")
 local sql = require("sql")
 local json = require("json")
 local index = require("index")
-local storage = require("storage")
+local search_db = require("search_db")
+local index_repo = require("index_repo")
+local types = require("types")
 
 type Map = { [string]: unknown }
 type Call = (string, Map, string?) -> (unknown, error?)
@@ -87,7 +89,7 @@ local function indexed(call: Call, id: string, text: string, count: integer): { 
 end
 
 local function state(attachment: string): Map?
-    local db = assert(sql.get("app:db"))
+    local db = assert(search_db.open())
     local rows, err = db:query("SELECT state FROM kickside_work_search_state WHERE attachment_id=$1", { attachment })
     db:release()
     assert(rows, tostring(err))
@@ -110,7 +112,7 @@ end
 local function define()
     test.describe("Work Search as a Work consumer", function()
         test.it("installs one migration with the engine's search index", function()
-            local db = assert(sql.get("app:db"))
+            local db = assert(search_db.open())
             local sqlite = db:type() == sql.type.SQLITE
             local migrations = assert(db:query("SELECT id FROM _migrations WHERE id LIKE $1", {
                 "kickside.work%search%:%",
@@ -211,7 +213,7 @@ local function define()
 
             local attachment = checked(admin("plugin_context", { plugin = PLUGIN }, id)).attachment_id :: string
             local generation = assert(state(attachment)).active.id
-            local db = assert(sql.get("app:db"))
+            local db = assert(search_db.open())
             local sqlite = db:type() == sql.type.SQLITE
             observe_lexical_writes(db, sqlite)
             local function writes(): integer
@@ -252,18 +254,18 @@ local function define()
         end)
 
         test.it("advances a full page of unchanged search documents without lexical writes", function()
-            local db = assert(sql.get("app:db"))
+            local db = assert(search_db.open())
             local sqlite = db:type() == sql.type.SQLITE
             local tx = assert(db:begin())
             assert(tx:execute([[WITH RECURSIVE numbers(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM numbers WHERE n<201)
                 INSERT INTO kickside_work_search_row (generation_id,item_id,item_key,source_seq,content)
                 SELECT 'page-generation','item-' || n,'KEY-' || n,1,'topic' FROM numbers]], {}))
             observe_lexical_writes(tx, sqlite)
-            local documents: { storage.Document } = {}
+            local documents: { types.Document } = {}
             for i = 1, 200 do
                 documents[i] = { item_id = "item-" .. i, item_key = "KEY-" .. i, source_seq = 2, content = "topic" }
             end
-            local err = storage.put_page(tx, sqlite, "page-generation", documents)
+            local _, err = index_repo.put_page(tx, sqlite, "page-generation", documents)
             local advanced = assert(tx:query([[SELECT COUNT(*) AS n FROM kickside_work_search_row
                 WHERE generation_id=$1 AND source_seq=2 AND item_id <> 'item-201']], { "page-generation" }))[1].n
             local untouched = assert(tx:query([[SELECT source_seq FROM kickside_work_search_row
@@ -331,7 +333,7 @@ local function define()
             indexed(admin, id, "quartz", 2)
             local attachment = checked(admin("plugin_context", { plugin = PLUGIN }, id)).attachment_id :: string
             local generation = assert(state(attachment)).active.id
-            local db = assert(sql.get("app:db"))
+            local db = assert(search_db.open())
             assert(db:execute("UPDATE kickside_work_search_row SET source_seq=0 WHERE generation_id=$1 AND item_id=$2", { generation, first }))
             db:release()
 
@@ -348,7 +350,7 @@ local function define()
             local own = apply(admin, id, { op = "create", type = "issue", values = { title = "Roadmap" } }).item
             test.eq(indexed(member, id, "roadmap", 1)[1].id, own)
             local foreign = "fixture-" .. id
-            local db = assert(sql.get("app:db"))
+            local db = assert(search_db.open())
             local sqlite = db:type() == sql.type.SQLITE
             local own_rows = assert(db:query("SELECT generation_id FROM kickside_work_search_row WHERE item_id=$1", { own }))
             local foreign_content = "roadmap " .. index.lexical_scope_token(own_rows[1].generation_id) .. "@scope.invalid"
@@ -372,7 +374,7 @@ local function define()
             local id = create(admin, declaration(TEXT))
             local item = apply(admin, id, { op = "create", type = "issue", values = { title = "Commonword" } }).item
             local found = indexed(admin, id, "commonword", 1)[1]
-            local db = assert(sql.get("app:db"))
+            local db = assert(search_db.open())
             local sqlite = db:type() == sql.type.SQLITE
             local active = assert(db:query("SELECT generation_id FROM kickside_work_search_row WHERE item_id=$1", { item }))[1].generation_id
             local tx = assert(db:begin())
@@ -441,15 +443,17 @@ local function define()
             local hidden = apply(owner, id, { op = "create", type = "issue", values = { title = "Tourmaline", audience = "private" } }).item
             indexed(owner, id, "tourmaline", 2)
 
-            local db = assert(sql.get("app:db"))
+            local db = assert(search_db.open())
             local sqlite = db:type() == sql.type.SQLITE
             local tx = assert(db:begin())
             local generation = assert(tx:query("SELECT generation_id FROM kickside_work_search_row WHERE item_id=$1", { hidden }))[1].generation_id
             local counter = "WITH RECURSIVE counter(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM counter WHERE n<2000) "
-            assert(tx:execute(counter .. [[INSERT INTO kickside_work_item
+            local work_db = assert(sql.get("app:db"))
+            assert(work_db:execute(counter .. [[INSERT INTO kickside_work_item
                 (board_id,item_id,number,type,state,category,process_generation,visit,path,version,life,document,created_seq,updated_seq,created_at,updated_at)
                 SELECT board_id,'hidden-'||n,number+10000+n,type,state,category,process_generation,visit,path,version,life,document,created_seq,updated_seq,created_at,updated_at
                 FROM kickside_work_item, counter WHERE board_id=$1 AND item_id=$2]], { id, hidden }))
+            assert(work_db:release())
             assert(tx:execute(counter .. [[INSERT INTO kickside_work_search_row (generation_id,item_id,item_key,source_seq,content)
                 SELECT generation_id,'hidden-'||n,'HIDDEN-'||n,source_seq,content
                 FROM kickside_work_search_row, counter WHERE generation_id=$1 AND item_id=$2]], { generation, hidden }))

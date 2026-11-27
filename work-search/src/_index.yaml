@@ -17,19 +17,10 @@ entries:
   kind: ns.requirement
   meta: { value_kind: db.sql }
   targets:
-  - { entry: 'kickside.work.search:storage_config', path: .meta.db_id }
+  - { entry: 'kickside.work.search:db_config', path: .meta.db_id }
   - { entry: 'kickside.work.search.migrations:01_search', path: .meta.target_db }
-  - { entry: 'kickside.work.search:storage_db_access', path: .policy.resources }
-- name: user_security_scope
-  kind: ns.requirement
-  meta: { value_kind: security.scope }
-  default: kickside.security.groups:members
-  targets:
-  - { entry: 'kickside.work.search:worker_discovery', path: '.groups +=' }
-  - { entry: 'kickside.work.search:member_access', path: '.groups +=' }
-  - { entry: 'kickside.work.search:pack_trait_discovery', path: '.groups +=' }
-  - { entry: 'kickside.work.search:resolver_method', path: '.groups +=' }
-- name: storage_config
+  - { entry: 'kickside.work.search.security:db_access', path: .policy.resources }
+- name: db_config
   kind: registry.entry
   meta: { private: true }
 - name: plugin
@@ -45,7 +36,7 @@ entries:
     seams: [kickside.work.search:text, kickside.work.search:key]
     projections:
     - kind: kickside.work.search:items
-      worker_ref: func://kickside.work.search:project
+      worker_ref: func://kickside.work.search.command:feed
       input: state
 - name: text
   kind: registry.entry
@@ -75,129 +66,43 @@ entries:
   - contract: kickside.contract:deletable
     context_required: [component_id]
     methods:
-      delete: kickside.work.search:delete_attachment
+      delete: kickside.work.search.binding:delete_attachment
 - name: resolver
   kind: contract.binding
   contracts:
   - contract: kickside.work:search_resolver
-    methods: { resolve_ids: 'kickside.work.search:resolve_ids' }
-- name: resolve_ids
-  kind: function.lua
-  source: file://resolver.lua
-  method: resolve_ids
-  modules: [ctx, security, time]
-  imports:
-    access: kickside.work.read:access
-    board_client: kickside.work:client
-    reads: kickside.work.read:types
-    storage: kickside.work.search:storage
-    types: kickside.work.search:types
-    work: kickside.work:types
-    work_store: kickside.work.persist:store
-  security:
-    policies: &storage_policies [kickside.work.search:storage_config_access, kickside.work.search:storage_db_access]
-- name: project
-  kind: function.lua
-  meta: { type: projection.worker }
-  source: file://projection.lua
-  method: run
-  modules: [sql, uuid]
-  imports:
-    board_client: kickside.work:client
-    projection_feed: kickside.work.extensions:plugin_feed
-    reads: kickside.work.read:types
-    storage: kickside.work.search:storage
-    types: kickside.work.search:types
-  security:
-    policies: *storage_policies
-- name: delete_attachment
-  kind: function.lua
-  meta: { private: true }
-  source: file://teardown.lua
-  method: delete
-  modules: [ctx, sql]
-  imports:
-    component: kickside.component:component
-    storage: kickside.work.search:storage
-  security:
-    policies: *storage_policies
-- name: storage_config_access
-  kind: security.policy
-  meta: { private: true, service_only: true }
-  groups: []
-  policy: { resources: [kickside.work.search:storage_config], actions: [registry.get], effect: allow }
-- name: storage_db_access
-  kind: security.policy
-  meta: { private: true, service_only: true }
-  groups: []
-  policy: { resources: [], actions: [db.get], effect: allow }
-- name: worker_discovery
-  kind: security.policy
-  groups: [wippy.security:process]
-  policy:
-    resources:
-    - kickside.work.search:project
-    - kickside.work.search:storage_config_access
-    - kickside.work.search:storage_db_access
-    - kickside.search_index:index
-    actions: [registry.get]
-    effect: allow
-- name: worker_access
-  kind: security.policy
-  groups: [wippy.security:process]
-  policy:
-    resources: [kickside.work.search:project]
-    actions: [registry.get, funcs.call]
-    effect: allow
+    methods: { resolve_ids: 'kickside.work.search.binding:resolve_ids' }
 - name: types
   kind: library.lua
   source: file://types.lua
-- name: storage
-  kind: library.lua
-  source: file://storage.lua
-  modules: [sql, registry, json]
-  imports:
-    index: kickside.search_index:index
-    access_rows: kickside.work.persist:access_rows
-    work: kickside.work:types
-- name: member_access
-  kind: security.policy
-  groups: []
-  meta: { title: Work Search, surface: kickside.work.search, intent: module_access }
-  policy:
-    resources:
-    - kickside.work.search:plugin
-    - kickside.work.search:text
-    - kickside.work.search:key
-    - kickside.work.search:attachment
-    - kickside.work.search:issue_board
-    - kickside.work.search:resolver
-    - kickside.work.search:resolve_ids
-    actions: [registry.get, contract.get, contract.open, contract.call, funcs.call]
-    effect: allow
-- name: pack_trait_discovery
-  kind: security.policy
-  groups: []
-  policy:
-    resources: [kickside.work.search:search]
-    actions: [registry.get]
-    effect: allow
-- name: tool_access
-  kind: security.policy
-  groups: []
+- name: issue_board
+  kind: registry.entry
   meta:
-    title: Work Search tools
-    surface: kickside.work.search
-    intent: tool_access
-    includes: [kickside.work.security:work_tools]
-  policy:
-    resources: [kickside.work.search:search, kickside.work.search:admin]
-    actions: [registry.get, registry.find]
-    effect: allow
-- name: resolver_method
-  kind: security.policy
-  groups: []
-  policy:
-    resources: [resolve_ids]
-    actions: [contract.call]
-    effect: allow
+    type: kickside.work.pack
+    title: Searchable issue board
+    description: Track issues and find them by key, title or description.
+    version: 1.0.0
+    icon: search
+  data:
+    schema:
+      key_prefix: ISSUE
+      fields:
+      - { code: title, form: text, index: none }
+      - { code: description, form: text, index: none }
+      item_types:
+      - { id: issue, title: Issue, process: issue, fields: [title, description] }
+      scopes: [kickside.work.search:text]
+    processes:
+    - id: issue
+      initial: open
+      states:
+      - { id: open, category: started }
+      - { id: closed, category: completed }
+      transitions:
+      - { id: close, from: [open], to: closed }
+      - { id: reopen, from: [closed], to: open }
+    views: []
+    automations: []
+    traits: [kickside.work.search.traits:search]
+    requires: [kickside.work.search:plugin]
+    starter: { items: [], default: false }
