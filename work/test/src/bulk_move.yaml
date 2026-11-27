@@ -15,6 +15,7 @@ entries:
   - registry
   - json
   imports:
+    operations: kickside.work.persist:operation_rows
     operation_steps: app:operation_steps
     test: wippy.test:test
     fixture: app:fixture
