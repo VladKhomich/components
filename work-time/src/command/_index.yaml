@@ -58,7 +58,7 @@ entries:
   meta: {private: true}
   source: file://threads.lua
   method: run
-  modules: [contract, security, time]
+  modules: [contract, hash, security, time]
   security:
     actor: {id: 'system:kickside.work.time.writer'}
     policies:

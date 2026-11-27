@@ -1,12 +1,19 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local contract = require("contract")
+local hash = require("hash")
 local security = require("security")
 local time = require("time")
 
 local KIND = "kickside.work.time:worklogs"
+local SIGNALS = {
+    ["kickside.work.time.events:worklog.changed"] = true,
+    ["kickside.work.time.events:time.over_estimate"] = true,
+}
+
+type Event = { type: string, external: { external_id: string } }
 
 type Request = { attachment: string, method: string, subject: string?, version: integer?, target: integer?,
-    external_id: string?, events: { { type: string } }? }
+    external_id: string?, events: { Event }? }
 
 local function run(input: Request): (unknown, error?)
     local definition, err = contract.get("kickside.core:threads")
@@ -30,6 +37,11 @@ local function run(input: Request): (unknown, error?)
             if security.can("threads.output.publish", event.type) ~= true then
                 return nil, errors.new({ kind = errors.PERMISSION_DENIED, message = "Time cannot publish this event",
                     details = { code = "time_event_denied" } })
+            end
+            if SIGNALS[event.type] then
+                local digest, digest_err = hash.sha256(event.external.external_id)
+                if digest_err then return nil, digest_err end
+                event.external.external_id = tostring(digest)
             end
         end
         return threads:append_events({ thread_id = attachment, events = input.events,
