@@ -90,6 +90,18 @@ local function projection(h: fixture.Handle, kind: string): (string, { [string]:
     error("Core did not register " .. kind)
 end
 
+local function same(left: unknown, right: unknown): boolean
+    if type(left) ~= "table" or type(right) ~= "table" then return left == right end
+    local a, b = left :: { [unknown]: unknown }, right :: { [unknown]: unknown }
+    for key, value in pairs(a) do
+        if not same(value, b[key]) then return false end
+    end
+    for key in pairs(b) do
+        if a[key] == nil then return false end
+    end
+    return true
+end
+
 local function define()
     test.describe("Work plugin feed contract", function()
         test.it("serves an owned state page in a Core worker and refuses a foreign attachment", function()
@@ -132,13 +144,13 @@ local function define()
             test.eq(events.observed.mode, "prefetch_events")
             test.is_true(events.observed.received_events)
             test.eq(assert(events.observed.frame, events.observed.frame_error).actor, member.id)
-            test.eq(own_frame.request, target)
-            test.eq(foreign_frame.request, target)
+            test.is_true(same(own_frame.request, target))
+            test.is_true(same(foreign_frame.request, target))
             test.eq(own_frame.actor, member.id)
             test.eq(foreign_frame.actor, member.id)
             local distinct = false
             for _, field in ipairs({ "actor_meta", "policies", "context" }) do
-                distinct = distinct or json.encode(own_frame[field]) ~= json.encode(foreign_frame[field])
+                distinct = distinct or not same(own_frame[field], foreign_frame[field])
             end
             test.is_true(distinct, "identical receiver authority: " .. assert(json.encode(own_frame)))
         end)
