@@ -48,7 +48,7 @@ entries:
     failure: kickside.work.domain:failure
     storage: kickside.work.persist:types
     board_repo: kickside.work.persist:board_repo
-    memberships: kickside.work.persist:memberships
+    memberships: kickside.work.read:memberships
     budget: kickside.work.read:budget
     component: kickside.component:component
     component_types: kickside.component:types
@@ -95,7 +95,7 @@ entries:
   - time
   imports:
     schema_repo: kickside.work.persist:schema_repo
-    job_rows: kickside.work.persist:job_rows
+    job_repo: kickside.work.persist:job_repo
     item_repo: kickside.work.persist:item_repo
     interval_repo: kickside.work.persist:interval_repo
     comment_repo: kickside.work.persist:comment_repo
@@ -118,7 +118,7 @@ entries:
     link_repo: kickside.work.persist:link_repo
     defaults: kickside.work.settings:defaults
     policy: kickside.work.domain:policy
-    plugin_rows: kickside.work.persist:plugin_rows
+    plugin_rows: kickside.work.persist:plugin_repo
     rules: kickside.work.domain:access_rules
     peers: kickside.work.read:peers
     manifests: kickside.work.domain:manifests
@@ -192,7 +192,7 @@ entries:
     feeds: kickside.work.read:feeds
     limits: kickside.work.settings:limits
     manifests: kickside.work.domain:manifests
-    plugin_rows: kickside.work.persist:plugin_rows
+    plugin_rows: kickside.work.persist:plugin_repo
     types: kickside.work.read:types
     work: kickside.work:types
 - name: cursor_codec
@@ -256,7 +256,7 @@ entries:
     item_view: kickside.work.read:item_view
     domain: kickside.work:types
     types: kickside.work.read:types
-    job_rows: kickside.work.persist:job_rows
+    board_meta: kickside.work.read:board_meta
     plugins: kickside.work.domain:plugins
     scopes: kickside.work.read:scopes
     component: kickside.component:component
@@ -434,7 +434,7 @@ entries:
     storage_types: kickside.work.persist:types
     access: kickside.work.read:access
     budget: kickside.work.read:budget
-    rows: kickside.work.persist:plugin_rows
+    rows: kickside.work.persist:plugin_repo
     manifests: kickside.work.domain:manifests
     plugins: kickside.work.read:plugins
     declarations: kickside.work.domain:plugins
@@ -505,7 +505,21 @@ entries:
   kind: library.lua
   source: file://board_meta.lua
   imports:
+    rebuild_rules: kickside.work.domain:rebuilds
+    domain: kickside.work:types
     board_repo: kickside.work.persist:board_repo
-    job_rows: kickside.work.persist:job_rows
+    job_repo: kickside.work.persist:job_repo
     codec: kickside.work.persist:codec
+    storage: kickside.work.persist:types
+- name: memberships
+  kind: library.lua
+  source: file://memberships.lua
+  modules: [funcs, security]
+  imports:
+    schema_repo: kickside.work.persist:schema_repo
+    item_repo: kickside.work.persist:item_repo
+    item_index: kickside.work.persist:item_index
+    clock: kickside.work.domain:clock
+    predicates: kickside.work.domain:predicates
+    domain: kickside.work:types
     storage: kickside.work.persist:types

@@ -159,4 +159,74 @@ function M.descendants(db: storage.Executor, board_id: string, moves: { storage.
     return M.many(db, board_id, ids, per)
 end
 
+local function stale_type_marks(params: storage.SqlParams, values: { string }): string
+    local list: { string } = {}
+    for _, v in ipairs(values) do
+        params[#params + 1] = v
+        list[#list + 1] = "$" .. #params
+    end
+    return table.concat(list, ", ")
+end
+
+local function process_types(board: types.Board, p: types.Process): { string }
+    local out: { string } = {}
+    for _, t in ipairs(board.compiled.item_types) do
+        if t.process == p.id then out[#out + 1] = t.id end
+    end
+    return out
+end
+
+-- stale lists up to limit items that run an older definition of p and sit in a state the process declares or maps.
+function M.stale(db: storage.Executor, board: types.Board, p: types.Process, limit: integer, dialect: string, per: integer): ({ types.Item }?, error?)
+    local types_of = process_types(board, p)
+    if #types_of == 0 then return {}, nil end
+    local params: storage.SqlParams = { board.board_id, p.generation, p.id }
+    local type_marks = stale_type_marks(params, types_of)
+    params[#params + 1] = limit
+    local definitions = dialect == "postgres"
+        and "kickside_work_generation g CROSS JOIN LATERAL jsonb_array_elements(g.compiled::jsonb -> 'processes') p(value)"
+        or "kickside_work_generation g, json_each(g.compiled, '$.processes') p"
+    local process_id = dialect == "postgres" and "p.value ->> 'id'" or "json_extract(p.value, '$.id')"
+    local migration = dialect == "postgres" and "p.value ->> 'migration'" or "json_extract(p.value, '$.migration')"
+    local follows = "EXISTS (SELECT 1 FROM " .. definitions .. " WHERE g.board_id = i.board_id AND g.generation = i.process_generation AND "
+        .. process_id .. " = $3 AND " .. migration .. " = 'follow')"
+    local rows, err = db:query("SELECT i.item_id FROM kickside_work_item i WHERE i.board_id = $1 AND i.life <> 'purged' AND i.process_generation < $2 AND " .. follows
+        .. " AND i.type IN (" .. type_marks .. ") ORDER BY i.item_id LIMIT $" .. #params, params)
+    if err then return nil, errors.wrap(err, "stale item read failed") end
+    local ids: { string } = {}
+    for _, r in ipairs(rows or {}) do
+        local decoded_1, decode_err = codec.need(r, "item_id")
+        if decode_err then return nil, decode_err end
+        local decoded_1 = decoded_1 :: string
+        ids[#ids + 1] = decoded_1
+    end
+    return M.many(db, board.board_id, ids, per)
+end
+
+function M.changed_ids(db: storage.Executor, board_id: string, applied: integer, through: integer): ({ string }?, error?)
+    local rows, err = db:query("SELECT item_id FROM kickside_work_item WHERE board_id = $1 AND updated_seq > $2 AND updated_seq <= $3 ORDER BY item_id",
+        { board_id, applied, through })
+    if err then return nil, err end
+    local ids: { string } = {}
+    for _, row in ipairs(rows or {}) do
+        local id, decode_err = codec.need(row, "item_id")
+        if decode_err or not id then return nil, decode_err end
+        ids[#ids + 1] = id
+    end
+    return ids, nil
+end
+
+function M.process_generations(db: storage.Executor, board_id: string, limit: integer): ({ integer }?, error?)
+    local rows, err = db:query("SELECT DISTINCT process_generation FROM kickside_work_item WHERE board_id=$1 AND life<>'purged' LIMIT $2",
+        { board_id, limit })
+    if err then return nil, err end
+    local out: { integer } = {}
+    for i, row in ipairs(rows or {}) do
+        local generation, decode_err = codec.need_int(row, "process_generation")
+        if decode_err or not generation then return nil, decode_err end
+        out[i] = generation
+    end
+    return out, nil
+end
+
 return M

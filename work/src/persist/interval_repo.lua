@@ -60,4 +60,52 @@ function M.totals(db: storage.Executor, board_id: string, item_id: string, inter
     return out, nil
 end
 
+local function exec(tx: storage.Executor, statement: string, params: storage.SqlParams): error?
+    local _, err = tx:execute(statement, params)
+    if err then return errors.wrap(err, "interval write failed") end
+    return nil
+end
+
+local COLUMNS: { storage.Column } = {}
+for _, name in ipairs({ "board_id", "item_id", "field_id", "start_seq", "value_key", "started_at", "actor", "changed", "before_key" }) do
+    COLUMNS[#COLUMNS + 1] = { name = name }
+end
+
+function M.insert_opens(tx: storage.Executor, rows: { storage.SqlParams }, per: integer): (boolean?, error?)
+    return bulk.insert(tx, "kickside_work_interval", COLUMNS, rows, per)
+end
+
+function M.close_many(tx: storage.Executor, board_id: string, rows: { storage.SqlParams }, per: integer): (boolean?, error?)
+    for first = 1, #rows, per do
+        local params: storage.SqlParams = {}
+        local tuples: { string } = {}
+        for i = first, math.min(first + per - 1, #rows) do
+            params[#params + 1] = rows[i][1]
+            local id = "$" .. #params
+            params[#params + 1] = rows[i][2]
+            tuples[#tuples + 1] = "(" .. id .. ", $" .. #params .. ")"
+        end
+        params[#params + 1] = board_id
+        local owner = "$" .. #params
+        local err = exec(tx, "WITH closing(item_id, ended_at) AS (VALUES " .. table.concat(tuples, ", ") .. [[)
+            UPDATE kickside_work_interval SET ended_at =
+                (SELECT c.ended_at FROM closing c WHERE c.item_id = kickside_work_interval.item_id)
+            WHERE board_id = ]] .. owner .. [[ AND ended_at IS NULL AND item_id IN (SELECT item_id FROM closing)]], params)
+        if err then return nil, err end
+    end
+    return true, nil
+end
+
+function M.close_change(tx: storage.Executor, board_id: string, item_id: string, interval: string, at: string,
+    seq: integer, actor: string): (unknown?, error?)
+    return tx:execute([[UPDATE kickside_work_interval SET end_seq=$1, ended_by=$2, end_value='null', ended_at=$3
+            WHERE board_id=$4 AND item_id=$5 AND field_id=$6 AND ended_at IS NULL]],
+            { seq, actor, at, board_id, item_id, interval })
+end
+
+function M.close(tx: storage.Executor, board_id: string, item_id: string, interval: string, at: string): (unknown?, error?)
+    return tx:execute("UPDATE kickside_work_interval SET ended_at = $1 WHERE board_id = $2 AND item_id = $3 AND field_id = $4 AND ended_at IS NULL",
+        { at, board_id, item_id, interval })
+end
+
 return M

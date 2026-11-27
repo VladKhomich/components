@@ -16,7 +16,6 @@ entries:
     component: kickside.component:component
     execution_identity: kickside.execution:execution_identity
     clock: kickside.work.domain:clock
-    job_rows: kickside.work.persist:job_rows
     failures: kickside.work.jobs:failures
     types: kickside.work.jobs:types
     domain: kickside.work:types
@@ -50,7 +49,7 @@ entries:
     database: kickside.work.persist:db
     types: kickside.work.jobs:types
     domain: kickside.work:types
-    job_rows: kickside.work.persist:job_rows
+    item_repo: kickside.work.persist:item_repo
     deadline: kickside.work.jobs:deadline
     receipts: kickside.work.command:receipts
   security:
@@ -72,7 +71,6 @@ entries:
     component: kickside.component:component
     execution_identity: kickside.execution:execution_identity
     clock: kickside.work.domain:clock
-    job_rows: kickside.work.persist:job_rows
     failures: kickside.work.jobs:failures
     types: kickside.work.jobs:types
     domain: kickside.work:types
@@ -102,7 +100,7 @@ entries:
     codec: kickside.work.persist:codec
     types: kickside.work.jobs:types
     domain: kickside.work:types
-    job_rows: kickside.work.persist:job_rows
+    job_repo: kickside.work.persist:job_repo
     deadline: kickside.work.jobs:deadline
     receipts: kickside.work.command:receipts
   security:
@@ -123,7 +121,6 @@ entries:
     component: kickside.component:component
     execution_identity: kickside.execution:execution_identity
     clock: kickside.work.domain:clock
-    job_rows: kickside.work.persist:job_rows
     failures: kickside.work.jobs:failures
     types: kickside.work.jobs:types
     domain: kickside.work:types
@@ -141,6 +138,7 @@ entries:
   - time
   - security
   imports:
+    failures: kickside.work.jobs:failures
     item_repo: kickside.work.persist:item_repo
     read_threads: kickside.work.read:threads
     threads: kickside.work.command:threads
@@ -152,7 +150,7 @@ entries:
     codec: kickside.work.persist:codec
     types: kickside.work.jobs:types
     domain: kickside.work:types
-    job_rows: kickside.work.persist:job_rows
+    job_repo: kickside.work.persist:job_repo
     deadline: kickside.work.jobs:deadline
     receipts: kickside.work.command:receipts
   security:
@@ -173,7 +171,6 @@ entries:
     component: kickside.component:component
     execution_identity: kickside.execution:execution_identity
     clock: kickside.work.domain:clock
-    job_rows: kickside.work.persist:job_rows
     failures: kickside.work.jobs:failures
     types: kickside.work.jobs:types
     domain: kickside.work:types
@@ -195,8 +192,8 @@ entries:
     component: kickside.component:component
     consts: kickside.work.domain:consts
     types: kickside.work.jobs:types
-    index_rows: kickside.work.persist:index_rows
-    job_rows: kickside.work.persist:job_rows
+    index_rows: kickside.work.persist:fold_index
+    failures: kickside.work.jobs:failures
     deadline: kickside.work.jobs:deadline
   security:
     policies:
@@ -209,8 +206,11 @@ entries:
 - name: failures
   kind: library.lua
   source: file://failures.lua
+  modules: [funcs, logger]
   imports:
-    job_rows: kickside.work.persist:job_rows
+    database: kickside.work.persist:db
+    clock: kickside.work.domain:clock
+    job_repo: kickside.work.persist:job_repo
     error_envelope: kickside.contract:error_envelope
 - name: deadline
   kind: library.lua
@@ -285,7 +285,7 @@ entries:
     work_types: kickside.work:types
     limits: kickside.work.settings:limits
     apply_ops: kickside.work.command:apply_ops
-    rows: kickside.work.persist:operation_rows
+    operation_commands: kickside.work.command:operations
     events: kickside.work.command:operation_events
   modules: []
 - name: move_commands
@@ -293,7 +293,7 @@ entries:
   source: file://move.lua
   imports:
     planner: kickside.work.command:move_plan
-    rows: kickside.work.persist:operation_rows
+    operation_commands: kickside.work.command:operations
     events: kickside.work.command:operation_events
     receipts: kickside.work.command:receipts
     domain: kickside.work:types
@@ -310,8 +310,7 @@ entries:
     limits: kickside.work.settings:limits
     jobs: kickside.core.jobs:jobs
     identity: kickside.execution:execution_identity
-    rows: kickside.work.persist:operation_rows
-    database: kickside.work.persist:db
+    operation_commands: kickside.work.command:operations
     clock: kickside.work.domain:clock
     deadline: kickside.work.jobs:deadline
     bulk: kickside.work.jobs:bulk_commands
@@ -399,7 +398,7 @@ entries:
     automations: kickside.automation:automation
     component: kickside.component:component
     identifiers: kickside.work.domain:identifiers
-    rows: kickside.work.persist:operation_rows
+    operation_commands: kickside.work.command:operations
     values: kickside.work.domain:values
 - name: plugins
   kind: function.lua
@@ -415,7 +414,6 @@ entries:
     component: kickside.component:component
     execution_identity: kickside.execution:execution_identity
     clock: kickside.work.domain:clock
-    job_rows: kickside.work.persist:job_rows
     failures: kickside.work.jobs:failures
     types: kickside.work.jobs:types
     domain: kickside.work:types

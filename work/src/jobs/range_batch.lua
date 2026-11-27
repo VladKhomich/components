@@ -7,7 +7,8 @@ local component = require("component")
 local consts = require("consts")
 local database = require("database")
 local codec = require("codec")
-local job_rows = require("job_rows")
+local job_repo = require("job_repo")
+local failures = require("failures")
 local deadline = require("deadline")
 local read_threads = require("read_threads")
 local threads = require("threads")
@@ -37,12 +38,12 @@ function M.batch(request: types.RecomputeRequest): (types.RecomputeResult?, erro
     end
     local db, derr = database.open()
     if not db then return nil, derr end
-    local pending, perr = job_rows.pending(db, board_id)
+    local pending, perr = job_repo.pending(db, board_id)
     if perr or #(pending or {}) > 0 then
         db:release()
         return nil, perr or errors.new({ details = { code = "contract_unavailable" }, kind = errors.UNAVAILABLE, retryable = true, message = "recompute waits for generated rows" })
     end
-    local rows, rerr = job_rows.demand(db, board_id, config.kind)
+    local rows, rerr = job_repo.demand(db, board_id, config.kind)
     if rerr or not rows or not rows[1] then
         db:release()
         return nil, rerr or errors.new({ details = { code = "resource_not_found" },  kind = errors.NOT_FOUND, message = config.kind .. " demand is missing" })
@@ -59,7 +60,10 @@ function M.batch(request: types.RecomputeRequest): (types.RecomputeResult?, erro
         local job_id, decode_err = codec.need(rows[1], "job_id")
         if decode_err or job_id == nil then return nil, decode_err end
 
-        local done, err = job_rows.complete(board_id, job_id, config.kind, rows[1].key)
+        local done, err = database.with_db(function(ex)
+            return job_repo.finish_rebuild(ex, board_id, job_id, config.kind, rows[1].key)
+        end)
+        if done then failures.publish(board_id) end
         return { done = done }, err
     end
     local event: domain.Event = { trace_context = trace_context, type = config.event, subject = config.kind, body = {

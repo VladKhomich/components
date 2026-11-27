@@ -3,7 +3,6 @@ local board_repo = require("board_repo")
 local local_types = require("local_types")
 -- Board cleanup uses one shared row budget and removes the board shell last.
 local sql = require("sql")
-local database = require("database")
 local codec = require("codec")
 local generated = require("generated")
 local tables = require("tables")
@@ -47,37 +46,35 @@ function M.page(tx: sql.DB | sql.Transaction, name: string, keys: string, where:
 end
 
 
-function M.delete(board_id: string, bound: integer): (local_types.Cleanup?, error?)
-    return database.with_tx(function(tx: sql.Transaction, dialect: string): (local_types.Cleanup?, error?)
-        local board, berr = board_repo.get(tx, board_id, dialect)
-        if berr then return nil, berr end
-        local incoming, incoming_more, incoming_err = M.page(tx, "kickside_work_link",
-            "board_id, from_id, type, to_board_id, to_id", "to_board_id = $1", { board_id }, bound,
-            "to_id, board_id, from_id, type")
-        if incoming_err or not incoming then return nil, incoming_err end
-        if incoming_more then return { success = false, needs_continue = true, deleted = incoming }, nil end
-        local left = bound - incoming
-        local owned: { local_types.OwnedTable } = {}
-        local names = tables.names(board_id)
-        if board then
-            owned[#owned + 1] = { name = names.set, keys = "item_id, col, value_key" }
-            owned[#owned + 1] = { name = names.item, keys = "item_id" }
-        end
-        for _, entry in ipairs(TABLES) do owned[#owned + 1] = entry end
-        for _, entry in ipairs(owned) do
-            local where = entry.name == names.set or entry.name == names.item
-            local n, more, err = M.page(tx, entry.name, entry.keys, where and "1 = 1" or "board_id = $1", where and {} or { board_id }, left, entry.order)
-            if err or not n then return nil, err end
-            left = left - n
-            if more then return { success = false, needs_continue = true, deleted = bound - left }, nil end
-        end
-        if left == 0 then return { success = false, needs_continue = true, deleted = bound }, nil end
-        local derr = generated.drop(tx, names)
-        if derr then return nil, derr end
-        local _, err = tx:execute("DELETE FROM kickside_work_board WHERE board_id = $1", { board_id })
-        if err then return nil, err end
-        return { success = true, needs_continue = false, deleted = bound - left + (board and 1 or 0) }, nil
-    end)
+function M.delete_board(tx: sql.Transaction, dialect: string, board_id: string, bound: integer): (local_types.Cleanup?, error?)
+    local board, berr = board_repo.get(tx, board_id, dialect)
+    if berr then return nil, berr end
+    local incoming, incoming_more, incoming_err = M.page(tx, "kickside_work_link",
+        "board_id, from_id, type, to_board_id, to_id", "to_board_id = $1", { board_id }, bound,
+        "to_id, board_id, from_id, type")
+    if incoming_err or not incoming then return nil, incoming_err end
+    if incoming_more then return { success = false, needs_continue = true, deleted = incoming }, nil end
+    local left = bound - incoming
+    local owned: { local_types.OwnedTable } = {}
+    local names = tables.names(board_id)
+    if board then
+        owned[#owned + 1] = { name = names.set, keys = "item_id, col, value_key" }
+        owned[#owned + 1] = { name = names.item, keys = "item_id" }
+    end
+    for _, entry in ipairs(TABLES) do owned[#owned + 1] = entry end
+    for _, entry in ipairs(owned) do
+        local where = entry.name == names.set or entry.name == names.item
+        local n, more, err = M.page(tx, entry.name, entry.keys, where and "1 = 1" or "board_id = $1", where and {} or { board_id }, left, entry.order)
+        if err or not n then return nil, err end
+        left = left - n
+        if more then return { success = false, needs_continue = true, deleted = bound - left }, nil end
+    end
+    if left == 0 then return { success = false, needs_continue = true, deleted = bound }, nil end
+    local derr = generated.drop(tx, names)
+    if derr then return nil, derr end
+    local _, err = tx:execute("DELETE FROM kickside_work_board WHERE board_id = $1", { board_id })
+    if err then return nil, err end
+    return { success = true, needs_continue = false, deleted = bound - left + (board and 1 or 0) }, nil
 end
 
 function M.orphans(db: sql.DB, limit: integer): ({ { prefix: string, board_id: string, claim_version: integer, present: boolean } }?, error?)

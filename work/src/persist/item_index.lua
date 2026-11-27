@@ -1,5 +1,9 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local codec = require("codec")
+local item_repo = require("item_repo")
+local generated = require("generated")
+local bulk = require("bulk")
+local visibility_repo = require("visibility_repo")
 local storage = require("storage")
 local tables = require("tables")
 local types = require("types")
@@ -180,6 +184,57 @@ function M.filter(tx: storage.Executor, board: types.Board, rows: { types.Item }
         if ferr then return nil, ferr end
     end
     for _, row in ipairs(rows) do if matched[row.item_id] then out[#out + 1] = row end end
+    return out, nil
+end
+
+local function write_batch(tx: storage.Executor, board: types.Board, ids: { string }, per: integer): error?
+    local items, err = item_repo.many(tx, board.board_id, ids, per)
+    if err or not items then return err end
+    local l = tables.layout(board.compiled)
+    local rows: { types.IndexRow } = {}
+    local gone: { string } = {}
+    for _, item in ipairs(items) do
+        if item.life == "purged" then gone[#gone + 1] = item.item_id
+        else
+            local _, aerr = visibility_repo.record(tx, board, item)
+            if aerr then return aerr end
+            local row, rerr = tables.row(board, item, l)
+            if rerr or not row then return rerr end
+            rows[#rows + 1] = row
+        end
+    end
+    local t = tables.of(board.board_id, l)
+    _, err = bulk.delete_in(tx, t.names.item, nil, {}, "item_id", gone, per)
+    if not err then
+        -- Retire usage immediately. Other set values remain on the retention path.
+        _, err = bulk.delete_in(tx, t.names.set, "col LIKE 'region!_%' ESCAPE '!'", {}, "item_id", gone, per)
+    end
+    if not err then err = generated.write_rows(tx, t, rows, per) end
+    return err
+end
+
+function M.write(tx: storage.Executor, board: types.Board, ids: { string }, per: integer): (boolean?, error?)
+    for first = 1, #ids, per do
+        local chunk: { string } = {}
+        for i = first, math.min(first + per - 1, #ids) do chunk[#chunk + 1] = ids[i] end
+        local err = write_batch(tx, board, chunk, per)
+        if err then return nil, err end
+    end
+    return true, nil
+end
+
+function M.principals(db: storage.Executor, board_id: string, column: string, is_set: boolean, limit: integer): ({ string }?, error?)
+    local names = tables.names(board_id)
+    local statement = is_set and ("SELECT DISTINCT value_key AS principal FROM " .. names.set .. " WHERE col=$1 LIMIT $2")
+        or ("SELECT DISTINCT " .. column .. " AS principal FROM " .. names.item .. " WHERE " .. column .. " IS NOT NULL LIMIT $1")
+    local rows, err = db:query(statement, is_set and { column, limit } or { limit })
+    if err then return nil, errors.wrap(err, "predicate principals read failed") end
+    local out: { string } = {}
+    for i, row in ipairs(rows or {}) do
+        local principal, decode_err = codec.need(row, "principal")
+        if decode_err or not principal then return nil, decode_err end
+        out[i] = principal
+    end
     return out, nil
 end
 

@@ -300,7 +300,7 @@ entries:
   - json
   imports: &work_call_imports
     threads: kickside.work.read:threads
-    pack_rows: kickside.work.persist:operation_rows
+    pack_rows: kickside.work.command:operations
     automations: kickside.automation:automation
     pack_views: kickside.work.service:pack_views
     pack_batch: kickside.work.jobs:pack_commands

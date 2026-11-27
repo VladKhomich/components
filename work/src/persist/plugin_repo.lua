@@ -2,7 +2,6 @@
 -- The projection owns desired per-board attachment configuration.
 local sql = require("sql")
 local json = require("json")
-local database = require("database")
 local codec = require("row_decode")
 local domain = require("domain")
 local storage = require("storage")
@@ -41,15 +40,15 @@ function M.list(tx: storage.Executor, board_id: string, pending: boolean?, limit
     return out, nil
 end
 
-local function configure(tx: sql.Transaction, board_id: string, plugin: string, seq: integer, config: domain.JsonObject): error?
+local function configure(tx: storage.Executor, board_id: string, plugin: string, seq: integer, config: domain.JsonObject): error?
     local _, err = tx:execute([[UPDATE kickside_work_plugin SET config = $1, lifecycle = '{"state":"pending"}', progress = '{}', revision = $2 WHERE board_id = $3 AND plugin = $4 AND active = 1]],
         { json.encode(config), seq, board_id, plugin })
     return err
 end
 
-function M.schema(tx: sql.Transaction, board_id: string, compiled: domain.Compiled, seq: integer, configs: { [string]: domain.JsonObject }?): error?
+function M.sync(tx: storage.Executor, board_id: string, compiled: domain.Compiled, seq: integer, configs: { [string]: domain.JsonObject }?): (boolean?, error?)
     local rows, err = M.list(tx, board_id)
-    if err then return err end
+    if err then return nil, err end
     local existing: { [string]: domain.PluginState } = {}
     local listed: { [string]: boolean } = {}
     for _, row in ipairs(rows or {}) do existing[row.plugin] = row end
@@ -62,38 +61,35 @@ function M.schema(tx: sql.Transaction, board_id: string, compiled: domain.Compil
                 VALUES ($1, $2, $3, $4, $5, 1, $6, 0) ON CONFLICT (board_id, plugin) DO UPDATE SET active = 1,
                 config = excluded.config, attachment_id = excluded.attachment_id, impl_id = excluded.impl_id, revision = excluded.revision, applied_revision = 0, lifecycle = '{"state":"pending"}', progress = '{}']],
                 { board_id, plugin.use, plugin.attachment_id, plugin.attachment_kind, json.encode(config or {}), seq })
-            if perr then return perr end
+            if perr then return nil, perr end
         elseif config and not values.equal(old.config, config) then
             local cerr = configure(tx, board_id, plugin.use, seq, config)
-            if cerr then return cerr end
+            if cerr then return nil, cerr end
         end
     end
     for _, row in ipairs(rows or {}) do
         if row.active and not listed[row.plugin] then
             local _, derr = tx:execute([[UPDATE kickside_work_plugin SET active = 0, lifecycle = '{"state":"pending"}', progress = '{}', revision = $1 WHERE board_id = $2 AND plugin = $3]], { seq, board_id, row.plugin })
-            if derr then return derr end
+            if derr then return nil, derr end
         end
     end
-    return nil
+    return true, nil
 end
-function M.configure(tx: sql.Transaction, board_id: string, event: storage.FoldEvent): error?
-    return configure(tx, board_id, event.body.plugin :: string, event.seq, (event.body.config or {}) :: domain.JsonObject)
+function M.configure(tx: storage.Executor, board_id: string, event: storage.FoldEvent): (boolean?, error?)
+    local err = configure(tx, board_id, event.body.plugin :: string, event.seq, (event.body.config or {}) :: domain.JsonObject)
+    return not err, err
 end
-function M.rebuild(tx: sql.Transaction, board_id: string, event: storage.FoldEvent): error?
+function M.rebuild(tx: storage.Executor, board_id: string, event: storage.FoldEvent): (boolean?, error?)
     local _, err = tx:execute([[UPDATE kickside_work_plugin SET revision = $1, lifecycle = '{"state":"pending"}', progress = '{}' WHERE board_id = $2 AND plugin = $3 AND active = 1]], { event.seq, board_id, event.body.plugin })
-    return err
+    return not err, err
 end
-function M.finish(board_id: string, row: domain.PluginState, lifecycle: domain.PluginLifecycle): error?
-    local db, err = database.open()
-    if not db then return err end
+function M.finish(db: storage.Executor, board_id: string, row: domain.PluginState, lifecycle: domain.PluginLifecycle): (unknown?, error?)
     local query = "UPDATE kickside_work_plugin SET lifecycle = $1, progress = $2, applied_revision = $3 WHERE board_id = $4 AND plugin = $5 AND revision = $6 AND progress = $7"
     if not row.active and lifecycle.state == "ready" then query = "DELETE FROM kickside_work_plugin WHERE revision = $1 AND board_id = $2 AND plugin = $3" end
     local params: storage.SqlParams = { json.encode(lifecycle), json.encode(row.progress),
         lifecycle.state == "pending" and row.applied_revision or row.revision, board_id, row.plugin, row.revision, row.stored_progress }
     if not row.active and lifecycle.state == "ready" then params = { row.revision, board_id, row.plugin } end
-    local _, uerr = db:execute(query, params)
-    local _, rerr = db:release()
-    return uerr or rerr
+    return db:execute(query, params)
 end
 
 local function enqueue(tx: sql.Transaction, dialect: string, board_id: string): (string?, error?)

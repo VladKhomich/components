@@ -71,10 +71,30 @@ entries:
 - name: cleanup_observer
   kind: library.lua
   source: file://cleanup_observer.lua
-  modules: [sql]
+  modules: [sql, funcs]
   imports:
-    lifecycle: kickside.work.persist:lifecycle
     tables: kickside.work.domain:layout
+
+- name: observe_cleanup
+  kind: function.lua
+  method: run
+  modules: [ctx]
+  imports: {observer: app:cleanup_observer}
+  security:
+    policies: [app:call_work_cleanup]
+  source: |
+    local ctx = require("ctx")
+    local observer = require("observer")
+    return {run = function(input)
+        return observer.delete(ctx.get("component_id"), input)
+    end}
+- name: call_work_cleanup
+  kind: security.policy
+  meta: {private: true, service_only: true, producers: [app:observe_cleanup]}
+  policy:
+    resources: [kickside.work.binding:delete_func]
+    actions: [funcs.call]
+    effect: allow
 
 - name: retention_append
   kind: library.lua

@@ -54,8 +54,8 @@ function M.read_snapshot(tx: sql.Transaction, deadline: types.Deadline?, dialect
     return nil
 end
 
-local function transaction<T>(snapshot: boolean, deadline: types.Deadline?, run: (sql.Transaction, string) -> (T?, error?)): (T?, error?)
-    return M.with_db(function(db: sql.DB, dialect: string): (T?, error?)
+local function transaction<T>(snapshot: boolean, deadline: types.Deadline?, run: (sql.Transaction, string) -> (T?, error?), db: sql.DB?): (T?, error?)
+    local function on_db(db: sql.DB, dialect: string): (T?, error?)
         local tx, err = db:begin()
         if err or not tx then return nil, err end
         local result: T?
@@ -71,15 +71,17 @@ local function transaction<T>(snapshot: boolean, deadline: types.Deadline?, run:
         end
         if err or finish_err then return nil, err or finish_err end
         return result, nil
-    end)
+    end
+    if db then return on_db(db, db:type()) end
+    return M.with_db(on_db)
 end
 
 function M.with_tx<T>(run: (sql.Transaction, string) -> (T?, error?)): (T?, error?)
-    return transaction(false, nil, run)
+    return transaction(false, nil, run, nil)
 end
 
-function M.with_snapshot<T>(deadline: types.Deadline?, run: (sql.Transaction, string) -> (T?, error?)): (T?, error?)
-    return transaction(true, deadline, run)
+function M.with_snapshot<T>(deadline: types.Deadline?, run: (sql.Transaction, string) -> (T?, error?), db: sql.DB?): (T?, error?)
+    return transaction(true, deadline, run, db)
 end
 
 return M

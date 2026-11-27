@@ -6,15 +6,21 @@ entries:
   kind: function.lua
   method: run
   modules: [contract]
-  imports: {authorization: app:authorization_probe}
+  imports:
+    authorization: app:authorization_probe
+    operation: app:operation_admission_probe
   security:
     policies: [app:fixture_component_open]
   source: |
     local contract = require("contract")
     local authorization = require("authorization")
+    local operation = require("operation")
     return {run = function(input)
         if input.access_mask == authorization.ACCESS.WRITE and not input.include_context then
             local err = authorization.fault(input.component_id, input.access_mask)
+            if err then return nil, err end
+        elseif input.access_mask == authorization.ACCESS.READ and not input.include_context then
+            local err = operation.publish(input.component_id)
             if err then return nil, err end
         end
         local client = assert(assert(contract.get("kickside.component:component_service")):open("app:real_component_metadata"))

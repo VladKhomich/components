@@ -155,14 +155,11 @@ function M.read(db: storage_types.Database, board_id: string, ops: { domain.Op }
         local aerr = principals.resolve(admitted, nil, approval_groups)
         if aerr then return nil, {}, aerr end
     end
-    local tx, err = db:begin()
-    if err or not tx then return nil, {}, err end
-    local isolation_err = database.read_snapshot(tx, deadline, db:type())
-    if isolation_err then tx:rollback(); return nil, {}, isolation_err end
-    local board, berr = M.board(tx, board_id, admitted, settings, db:type())
     local plans: { domain.OpPlan } = {}
-    if board and not berr then
-        local ctx = items.context(tx, board, actor, at, db:type())
+    local board, err = database.with_snapshot(deadline, function(tx, dialect): (domain.Board?, error?)
+        local board, board_err = M.board(tx, board_id, admitted, settings, dialect)
+        if board_err or not board then return nil, board_err end
+        local ctx = items.context(tx, board, actor, at, dialect)
         ctx.keyed = keyed
         ctx.transition_authority = authority
         ctx.access = access
@@ -179,9 +176,9 @@ function M.read(db: storage_types.Database, board_id: string, ops: { domain.Op }
                 end
             end
         end
-    end
-    tx:rollback()
-    return board :: domain.Board?, plans, berr
+        return board, nil
+    end, db)
+    return board, plans, err
 end
 
 return M

@@ -862,14 +862,15 @@ entries:
     - kickside.work.persist:fold_rollup
     - kickside.work.persist:fold_schema
     - kickside.work.persist:generated
-    - kickside.work.persist:index_rows
-    - kickside.work.persist:intervals
-    - kickside.work.persist:job_rows
-    - kickside.work.persist:lifecycle
+    - kickside.work.persist:fold_index
+    - kickside.work.persist:fold_intervals
+    - kickside.work.persist:job_repo
+    - kickside.work.persist:retention_repo
     - kickside.work.persist:materializer
-    - kickside.work.persist:memberships
-    - kickside.work.persist:operation_expiry
-    - kickside.work.persist:operation_rows
+    - kickside.work.read:memberships
+    - kickside.work.command:operations
+    - kickside.work.persist:receipt_repo
+    - kickside.work.persist:operation_repo
     - kickside.work.persist:conditions
     - kickside.work.persist:process_data
     - kickside.work.persist:projection

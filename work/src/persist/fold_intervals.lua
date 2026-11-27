@@ -5,19 +5,13 @@ local storage = require("storage")
 -- is deleted or the event is a restore; ended_at is NULL while a period is open.
 local sql = require("sql")
 local values = require("values")
-local bulk = require("bulk")
+local repository = require("repository")
 local types = require("types")
 
 local M = {}
 
 M.STATE = "state"
 M.CATEGORY = "category"
-
-local function exec(tx: storage.Executor, statement: string, params: storage.SqlParams): error?
-    local _, err = tx:execute(statement, params)
-    if err then return errors.wrap(err, "interval write failed") end
-    return nil
-end
 
 -- field_key names the interval of a declared field.
 function M.field_key(field_id: integer): string
@@ -29,39 +23,16 @@ function M.value_key(value: types.Value): string
     return values.canonical(value)
 end
 
-local COLUMNS: { storage.Column } = {}
-for _, name in ipairs({ "board_id", "item_id", "field_id", "start_seq", "value_key", "started_at", "actor", "changed", "before_key" }) do
-    COLUMNS[#COLUMNS + 1] = { name = name }
-end
-
 local function flush_opens(tx: storage.Executor, batch: storage.FoldBatch): error?
-    local _, err = bulk.insert(tx, "kickside_work_interval", COLUMNS, batch.intervals or {}, batch.per)
+    local _, err = repository.insert_opens(tx, batch.intervals or {}, batch.per)
     if not err then batch.intervals = {} end
     return err
 end
 
 local function flush_ends(tx: storage.Executor, batch: storage.FoldBatch): error?
-    local rows = batch.interval_ends or {}
-    local per = batch.per
-    for first = 1, #rows, per do
-        local params: storage.SqlParams = {}
-        local tuples: { string } = {}
-        for i = first, math.min(first + per - 1, #rows) do
-            params[#params + 1] = rows[i][1]
-            local id = "$" .. #params
-            params[#params + 1] = rows[i][2]
-            tuples[#tuples + 1] = "(" .. id .. ", $" .. #params .. ")"
-        end
-        params[#params + 1] = batch.board_id
-        local owner = "$" .. #params
-        local err = exec(tx, "WITH closing(item_id, ended_at) AS (VALUES " .. table.concat(tuples, ", ") .. [[)
-            UPDATE kickside_work_interval SET ended_at =
-                (SELECT c.ended_at FROM closing c WHERE c.item_id = kickside_work_interval.item_id)
-            WHERE board_id = ]] .. owner .. [[ AND ended_at IS NULL AND item_id IN (SELECT item_id FROM closing)]], params)
-        if err then return err end
-    end
-    batch.interval_ends = {}
-    return nil
+    local _, err = repository.close_many(tx, batch.board_id, batch.interval_ends or {}, batch.per)
+    if not err then batch.interval_ends = {} end
+    return err
 end
 
 -- flush makes pending intervals visible before a predicate reads them.
@@ -86,12 +57,11 @@ function M.close(tx: storage.Executor, batch: storage.FoldBatch, board_id: strin
     local err = M.flush(tx, batch)
     if err then return err end
     if change then
-        return exec(tx, [[UPDATE kickside_work_interval SET end_seq=$1, ended_by=$2, end_value='null', ended_at=$3
-            WHERE board_id=$4 AND item_id=$5 AND field_id=$6 AND ended_at IS NULL]],
-            { change.seq, change.actor, at, board_id, item_id, interval })
+        local _, close_err = repository.close_change(tx, board_id, item_id, interval, at, change.seq, change.actor)
+        return close_err
     end
-    return exec(tx, "UPDATE kickside_work_interval SET ended_at = $1 WHERE board_id = $2 AND item_id = $3 AND field_id = $4 AND ended_at IS NULL",
-        { at, board_id, item_id, interval })
+    local _, close_err = repository.close(tx, board_id, item_id, interval, at)
+    return close_err
 end
 
 -- shift ends the open interval and starts the next one.

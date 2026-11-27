@@ -25,7 +25,7 @@ entries:
     manifests: kickside.work.domain:manifests
     attachments: kickside.work.service:attachments
     database: kickside.work.persist:db
-    plugin_rows: kickside.work.persist:plugin_rows
+    plugin_rows: kickside.work.persist:plugin_repo
     plugins: kickside.work.read:plugins
     declarations: kickside.work.domain:plugins
     jobs: kickside.core.jobs:jobs
@@ -57,7 +57,7 @@ entries:
     manifests: kickside.work.domain:manifests
     attachments: kickside.work.service:attachments
     database: kickside.work.persist:db
-    plugin_rows: kickside.work.persist:plugin_rows
+    plugin_rows: kickside.work.persist:plugin_repo
     plugins: kickside.work.read:plugins
     declarations: kickside.work.domain:plugins
     jobs: kickside.core.jobs:jobs
@@ -76,7 +76,7 @@ entries:
     limits: kickside.work.settings:limits
     manifests: kickside.work.domain:manifests
     migration_runner: wippy.migration:runner
-    plugin_rows: kickside.work.persist:plugin_rows
+    plugin_rows: kickside.work.persist:plugin_repo
     database: kickside.work.persist:db
     types: kickside.work.extensions:types
     values: kickside.work.domain:values

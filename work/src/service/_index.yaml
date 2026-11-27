@@ -133,7 +133,7 @@ entries:
     limits: kickside.work.settings:limits
     locate: kickside.work.command:locate
     pack_catalog: kickside.work.domain:pack_catalog
-    plugin_rows: kickside.work.persist:plugin_rows
+    plugin_rows: kickside.work.persist:plugin_repo
     receipts: kickside.work.command:receipts
     registry_values: kickside.work.domain:registry_values
     row_decode: kickside.work.persist:codec

@@ -18,8 +18,9 @@ entries:
   modules:
   - ctx
   imports:
+    database: kickside.work.persist:db
     limits: kickside.work.settings:limits
-    lifecycle: kickside.work.persist:lifecycle
+    lifecycle: kickside.work.persist:retention_repo
     lifecycle_report: kickside.core.lifecycle:report
     types: kickside.work:types
   security:

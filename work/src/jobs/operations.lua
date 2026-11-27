@@ -2,8 +2,7 @@
 local work_types = require("work_types")
 local jobs = require("jobs")
 local identity = require("identity")
-local rows = require("rows")
-local database = require("database")
+local operation_commands = require("operation_commands")
 local clock = require("clock")
 local deadline = require("deadline")
 local bulk = require("bulk")
@@ -15,10 +14,7 @@ local job_types = require("job_types")
 local limits = require("limits")
 local M = {}
 local function owner(input: work_types.OperationLocator): (work_types.OperationRow?, error?)
-    local db, err = database.open()
-    if not db then return nil, err end
-    local out, oerr = rows.get(db, input.board_id, input.operation_id, nil, nil)
-    db:release()
+    local out, oerr = operation_commands.get(input.board_id, input.operation_id, nil, nil)
     if oerr then return nil, oerr end
     if not out then return nil, errors.new({ kind = errors.NOT_FOUND, message = "operation owner is absent", details = { code = "operation_not_found" } }) end
     return out, nil
@@ -57,7 +53,7 @@ function M.run(input: types.Input): (unknown, error?)
             local permanent = job_types.is_deterministic_kind(berr:kind()) or (berr:kind() == errors.INTERNAL and berr:retryable() == false)
             local current, cerr = owner(input.payload)
             if cerr or not current then return nil, cerr end
-            local rerr = rows.update(current, permanent and "failed" or "running", (berr:details() or {}).code :: string?)
+            local rerr = operation_commands.update(current, permanent and "failed" or "running", (berr:details() or {}).code :: string?)
             if rerr then return nil, rerr end
             return nil, berr :: error
         end

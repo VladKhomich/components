@@ -7,7 +7,7 @@ local automations = require("automations")
 local component = require("component")
 local registry = require("registry")
 local identifiers = require("identifiers")
-local rows = require("rows")
+local operation_commands = require("operation_commands")
 local commands = require("commands")
 local values = require("values")
 local clock = require("clock")
@@ -81,7 +81,7 @@ function M.batch(owner: work_types.OperationRow): (boolean?, error?)
         end
         if err then return nil, err end
         owner.processed = step + 1
-        local uerr = rows.update(owner, owner.processed == total and "done" or "running", nil)
+        local uerr = operation_commands.update(owner, owner.processed == total and "done" or "running", nil)
         if uerr then return nil, uerr end
     end
     return owner.processed == total, nil

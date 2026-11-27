@@ -27,7 +27,6 @@ entries:
     read_threads: kickside.work.read:threads
     threads: kickside.work.command:threads
     limits: kickside.work.settings:limits
-    operation_expiry: kickside.work.persist:operation_expiry
     component: kickside.component:component
     rows: kickside.work.retention:rows
     clock: kickside.work.domain:clock
@@ -37,7 +36,7 @@ entries:
     registry: kickside.work.command:prefix_registry
     domain: kickside.work:types
     types: kickside.work.retention:types
-    lifecycle: kickside.work.persist:lifecycle
+    lifecycle: kickside.work.persist:retention_repo
 
 - name: rows
   kind: library.lua
@@ -51,9 +50,9 @@ entries:
     jobs: kickside.core.jobs:jobs
     types: kickside.work.retention:types
     tables: kickside.work.domain:layout
-    operation_expiry: kickside.work.persist:operation_expiry
+    operation_expiry: kickside.work.persist:operation_repo
     database: kickside.work.persist:db
-    lifecycle: kickside.work.persist:lifecycle
+    lifecycle: kickside.work.persist:retention_repo
     clock: kickside.work.domain:clock
     policy: kickside.work.domain:policy
     domain: kickside.work:types
@@ -70,4 +69,4 @@ entries:
     - kickside.work.security:subject_retirement
   imports:
     threads: kickside.work.command:threads
-    expiry: kickside.work.persist:operation_expiry
+    rows: kickside.work.retention:rows

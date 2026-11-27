@@ -10,6 +10,7 @@ local statements = {
         fired INTEGER NOT NULL, wait_until TEXT, PRIMARY KEY (board_id, item_id))]],
     [[CREATE TABLE work_test_reindex_gate (board_id TEXT PRIMARY KEY)]],
     [[CREATE TABLE work_apply_ack_hold (board_id TEXT PRIMARY KEY)]],
+    [[CREATE TABLE app_work_operation_race (board_id TEXT PRIMARY KEY, actor_id TEXT NOT NULL)]],
     [[CREATE TABLE app_work_authorization_fault (board_id TEXT NOT NULL, mask INTEGER NOT NULL,
         kind TEXT NOT NULL, PRIMARY KEY (board_id, mask))]],
 }

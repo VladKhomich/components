@@ -10,11 +10,10 @@ local domain = require("domain")
 local types = require("types")
 
 local database = require("database")
-local codec = require("codec")
 local trace = require("trace")
 local writer = require("writer")
 local policy = require("policy")
-local expiry = require("expiry")
+local repository = require("repository")
 local uuid = require("uuid")
 local M = {}
 
@@ -26,34 +25,11 @@ function M.trace(raw: domain.TraceContext?, kind: string): (domain.TraceContext?
 end
 
 function M.command(board_id: string, key: string): (types.Durable?, error?)
-    local db, err = database.open()
-    if not db then return nil, err end
-    local window, werr = policy.event_window(db, board_id)
-    if werr or not window then db:release(); return nil, werr end
-    local params: storage_types.SqlParams = { board_id, key }
-    local age = ""
-    if window.before then
-        params[3] = window.before
-        age = " AND (at >= $3 OR " .. expiry.PROTECTED_RECEIPT .. ")"
-    end
-    local rows, rerr = db:query("SELECT request_hash, principal, result, seq FROM kickside_work_receipt WHERE board_id = $1 AND command_key = $2" .. age, params)
-    db:release()
-    if rerr then return nil, rerr end
-    local row = rows and rows[1]
-    if not row then return nil, nil end
-    if row.principal ~= writer.actor_id() then
-        return nil, errors.new({ kind = errors.PERMISSION_DENIED, message = "command key belongs to another principal", details = { code = "idempotency_principal_mismatch" } })
-    end
-    local decoded_1, decode_err = codec.need_int(row, "seq")
-    if decode_err then return nil, decode_err end
-    local decoded_1 = decoded_1 :: integer
-    local decoded_2, decode_err = codec.stored(row.result, {} :: domain.JsonObject)
-    if decode_err then return nil, decode_err end
-    local decoded_2 = decoded_2 :: domain.JsonObject
-    local decoded_3, decode_err = codec.need(row, "request_hash")
-    if decode_err then return nil, decode_err end
-    local decoded_3 = decoded_3 :: string
-    return { receipt = { request_hash = decoded_3, result = decoded_2 }, seq = decoded_1 }, nil
+    return database.with_db(function(db: storage_types.Database): (types.Durable?, error?)
+        local window, err = policy.event_window(db, board_id)
+        if err or not window then return nil, err end
+        return repository.get(db, board_id, key, writer.actor_id(), window.before)
+    end)
 end
 
 function M.subject(key: string): string

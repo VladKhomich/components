@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local board_repo = require("board_repo")
+local item_repo = require("item_repo")
 local schema_repo = require("schema_repo")
 -- Follow migration (spec 4.7). A schema apply that changes the definition of a follow process starts a board
 -- job under the execution identity the board component holds. Each configured batch moves items that run an older
@@ -11,7 +12,6 @@ local time = require("time")
 local component = require("component")
 local consts = require("consts")
 local database = require("database")
-local job_rows = require("job_rows")
 local deadline = require("deadline")
 local read_threads = require("read_threads")
 local threads = require("threads")
@@ -151,7 +151,7 @@ function M.batch(request: types.BatchRequest): (types.BatchResult?, error?)
     local room = settings.migration_batch
     for _, p in ipairs(board.compiled.processes) do
         if p.migration == "follow" and room > 0 then
-            local found, serr = job_rows.stale(db, board, p, room, db:type(), settings.storage_batch)
+            local found, serr = item_repo.stale(db, board, p, room, db:type(), settings.storage_batch)
             if serr or not found then
                 db:release()
                 return nil, serr

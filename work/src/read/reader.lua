@@ -2,7 +2,7 @@
 local item_repo = require("item_repo")
 local alias_repo = require("alias_repo")
 local schema_repo = require("schema_repo")
-local job_rows = require("job_rows")
+local job_repo = require("job_repo")
 local comment_repo = require("comment_repo")
 local interval_repo = require("interval_repo")
 local storage_types = require("storage_types")
@@ -73,7 +73,7 @@ local function get_schema(request: domain.SchemaGetRequest, context: types.ReadC
             if lerr then return nil, lerr end
             extensions = listed
         end
-        local parked, perr = job_rows.parked_migration(tx, board.board_id)
+        local parked, perr = job_repo.parked_migration(tx, board.board_id)
         if perr then return nil, perr end
         return { pack = row.pack, plugins = selected, extensions = extensions, declaration = row.declaration, compiled = compiled, digest = row.digest, key_prefix = row.compiled.key_prefix,
             migration_error = parked and parked.error or nil }, nil

@@ -13,7 +13,7 @@ local codec = require("codec")
 local query_sql = require("query_sql")
 local principals = require("principals")
 local reads = require("reads")
-local job_rows = require("job_rows")
+local board_meta = require("board_meta")
 local storage = require("storage")
 local board_repo = require("board_repo")
 local item_index = require("item_index")
@@ -47,7 +47,7 @@ function M.counts(out: { domain.BoardSummary }): error?
         for _, board in ipairs(boards) do
             local used: { [string]: boolean } = {}
             if board.compiled.visibility then used[board.compiled.visibility.field] = true end
-            local rebuilding, rebuild_err = job_rows.rebuilding(tx, board, used)
+            local rebuilding, rebuild_err = board_meta.rebuilding(tx, board, used)
             if rebuild_err then return nil, rebuild_err end
             if rebuilding then return nil, errors.new({ kind = errors.UNAVAILABLE, retryable = true,
                 message = "discovery counts await visibility indexes", details = { code = "projection_pending" } }) end

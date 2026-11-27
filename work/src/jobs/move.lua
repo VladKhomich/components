@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local consts = require("consts")
 local planner = require("planner")
-local rows = require("rows")
+local operation_commands = require("operation_commands")
 local events = require("events")
 local receipts = require("receipts")
 local domain = require("domain")
@@ -43,7 +43,7 @@ function M.batch(owner: domain.OperationRow): (boolean?, error?)
     if oerr then return nil, oerr end
     owner.processed = #plan.items
     owner.counts.applied = #plan.items
-    local uerr = rows.update(owner, "done", nil)
+    local uerr = operation_commands.update(owner, "done", nil)
     return true, uerr
 end
 return M

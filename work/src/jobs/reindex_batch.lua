@@ -3,7 +3,7 @@ local component = require("component")
 local consts = require("consts")
 local deadline = require("deadline")
 local index_rows = require("index_rows")
-local job_rows = require("job_rows")
+local failures = require("failures")
 local database = require("database")
 local limits = require("limits")
 local read_threads = require("read_threads")
@@ -32,7 +32,7 @@ function M.batch(request: types.RecomputeRequest): (types.RecomputeResult?, erro
         return index_rows.backfill(tx, dialect, board_id, settings.rebuild_batch, settings.storage_batch)
     end)
     if err or not result then return nil, err end
-    if result.completed then job_rows.publish(board_id) end
+    if result.completed then failures.publish(board_id) end
     return { done = result.done }, nil
 end
 

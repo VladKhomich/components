@@ -61,7 +61,7 @@ entries:
   - funcs
   imports:
     storage_types: kickside.work.persist:types
-    expiry: kickside.work.persist:operation_expiry
+    repository: kickside.work.persist:receipt_repo
     writer: kickside.work.command:writer
     policy: kickside.work.domain:policy
     consts: kickside.work.domain:consts
@@ -69,7 +69,6 @@ entries:
     domain: kickside.work:types
     types: kickside.work.command:types
     database: kickside.work.persist:db
-    codec: kickside.work.persist:codec
     trace: kickside.execution:trace
 - name: schema_commands
   kind: library.lua
@@ -81,7 +80,7 @@ entries:
   imports:
     storage: kickside.work.persist:types
     schema_repo: kickside.work.persist:schema_repo
-    job_rows: kickside.work.persist:job_rows
+    job_repo: kickside.work.persist:job_repo
     item_repo: kickside.work.persist:item_repo
     item_index: kickside.work.persist:item_index
     board_repo: kickside.work.persist:board_repo
@@ -108,7 +107,7 @@ entries:
     plugin_schema: kickside.work.domain:plugin_schema
     plugins: kickside.work.domain:plugins
     defaults: kickside.work.settings:defaults
-    plugin_rows: kickside.work.persist:plugin_rows
+    plugin_rows: kickside.work.persist:plugin_repo
     peers: kickside.work.read:peers
     values: kickside.work.domain:values
     fields: kickside.work.domain:fields
@@ -167,7 +166,7 @@ entries:
     board_display: kickside.work.domain:board_meta
     text: kickside.work.domain:text
     command_types: kickside.work.command:types
-    job_rows: kickside.work.persist:job_rows
+    board_meta: kickside.work.read:board_meta
     reads: kickside.work.read:types
     database: kickside.work.persist:db
     codec: kickside.work.persist:codec
@@ -221,7 +220,7 @@ entries:
     board_repo: kickside.work.persist:board_repo
     alias_repo: kickside.work.persist:alias_repo
     storage_types: kickside.work.persist:types
-    memberships: kickside.work.persist:memberships
+    memberships: kickside.work.read:memberships
     approval_rules: kickside.work.domain:approvals
     process: kickside.work.domain:process
     values: kickside.work.domain:values
@@ -248,7 +247,7 @@ entries:
     manifests: kickside.work.domain:manifests
     plugins: kickside.work.domain:plugins
     schema_commands: kickside.work.command:schema_commands
-    plugin_rows: kickside.work.persist:plugin_rows
+    plugin_rows: kickside.work.persist:plugin_repo
     receipts: kickside.work.command:receipts
     writer: kickside.work.command:writer
     consts: kickside.work.domain:consts
@@ -401,7 +400,8 @@ entries:
     receipts: kickside.work.command:receipts
     query: kickside.work.read:query
     database: kickside.work.persist:db
-    rows: kickside.work.persist:operation_rows
+    repository: kickside.work.persist:operation_repo
+    operation_commands: kickside.work.command:operations
 - name: operation_events
   kind: library.lua
   source: file://operation_events.lua
@@ -453,11 +453,9 @@ entries:
     peers: kickside.work.read:peers
     domain: kickside.work:types
     planner: kickside.work.command:move_plan
-    rows: kickside.work.persist:operation_rows
-    operations: kickside.work.command:bulk
+    operation_commands: kickside.work.command:operations
     events: kickside.work.command:operation_events
     receipts: kickside.work.command:receipts
-    database: kickside.work.persist:db
     consts: kickside.work.domain:consts
     writer: kickside.work.command:writer
   modules:
@@ -506,8 +504,7 @@ entries:
     work_types: kickside.work:types
     planner: kickside.work.command:pack_plan
     receipts: kickside.work.command:receipts
-    rows: kickside.work.persist:operation_rows
-    database: kickside.work.persist:db
+    operation_commands: kickside.work.command:operations
     failure: kickside.work.domain:failure
     writer: kickside.work.command:writer
     jobs: kickside.core.jobs:jobs
@@ -561,3 +558,16 @@ entries:
     database: kickside.work.persist:db
     board_meta: kickside.work.read:board_meta
     storage: kickside.work.persist:types
+- name: operations
+  kind: library.lua
+  source: file://operations.lua
+  modules: [funcs, uuid]
+  imports:
+    work_types: kickside.work:types
+    storage: kickside.work.persist:types
+    jobs: kickside.core.jobs:jobs
+    identity: kickside.execution:execution_identity
+    database: kickside.work.persist:db
+    repository: kickside.work.persist:operation_repo
+    policy: kickside.work.domain:policy
+    writer: kickside.work.command:writer

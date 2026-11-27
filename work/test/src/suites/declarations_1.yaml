@@ -204,7 +204,7 @@ entries:
     changes: kickside.work.domain:changes
     threads: kickside.work.command:threads
     types: kickside.work:types
-    job_rows: kickside.work.persist:job_rows
+    job_rows: kickside.work.persist:job_repo
 - name: declaration_merge_test
   kind: function.lua
   meta:
@@ -325,7 +325,7 @@ entries:
     fixture: app:fixture
     steps: app:steps
     database: kickside.work.persist:db
-    lifecycle: kickside.work.persist:lifecycle
+    lifecycle: kickside.work.persist:retention_repo
     rows: kickside.work.retention:rows
     policy: kickside.work.domain:policy
     jobs: kickside.core.jobs:jobs

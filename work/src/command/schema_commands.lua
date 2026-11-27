@@ -3,7 +3,7 @@ local board_repo = require("board_repo")
 local item_repo = require("item_repo")
 local schema_repo = require("schema_repo")
 local item_index = require("item_index")
-local job_rows = require("job_rows")
+local job_repo = require("job_repo")
 local attachment_identity = require("attachment_identity")
 -- Schema commands: plan a declaration against the board, apply it as the next generation (claiming key prefixes
 -- on the registry) and wake a parked follow migration. All need ADMIN on the board.
@@ -489,7 +489,7 @@ function M.resume_migration(request: domain.ResumeMigrationRequest): (domain.Res
     if access_err then return nil, access_err end
     local db, derr = database.open()
     if not db then return nil, derr end
-    local parked, perr = job_rows.parked_migration(db, board_id)
+    local parked, perr = job_repo.parked_migration(db, board_id)
     db:release()
     if perr then return nil, perr end
     if not parked then return nil, failure.invalid("board has no parked migration", { code = "no_parked_migration" }) end

@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local work_types = require("work_types")
 local apply_ops = require("apply_ops")
-local rows = require("rows")
+local operation_commands = require("operation_commands")
 local events = require("events")
 local limits = require("limits")
 local M = {}
@@ -12,7 +12,7 @@ local function publish(owner: work_types.OperationRow, total: integer): (boolean
         if err then return nil, err end
     end
     if owner.status == "finishing" then
-        local uerr = rows.update(owner, "done", nil)
+        local uerr = operation_commands.update(owner, "done", nil)
         if uerr then return nil, uerr end
     end
     return owner.status == "done" or owner.status == "cancelled", nil
@@ -23,12 +23,12 @@ function M.batch(owner: work_types.OperationRow): (boolean?, error?)
     if owner.status == "cancelled" then return publish(owner, #ids) end
     if owner.processed == #ids then
         if owner.status ~= "finishing" then
-            local err = rows.update(owner, "finishing", nil)
+            local err = operation_commands.update(owner, "finishing", nil)
             if err then return nil, err end
         end
         return publish(owner, #ids)
     end
-    local admitted = rows.update(owner, "running", nil)
+    local admitted = operation_commands.update(owner, "running", nil)
     if admitted then return nil, admitted end
     if owner.status == "cancelled" then return publish(owner, #ids) end
     local applied_before = owner.counts.applied or 0
@@ -44,7 +44,7 @@ function M.batch(owner: work_types.OperationRow): (boolean?, error?)
         end
         page = {after=owner.processed, through=math.min(owner.processed+settings.bulk_batch_items,#ids), size=settings.bulk_batch_ops//#templates}
         owner.data.bulk_page = page
-        local frozen = rows.update(owner,"running",nil,true)
+        local frozen = operation_commands.update(owner,"running",nil,true)
         if frozen then return nil,frozen end
         if owner.status == "cancelled" then return publish(owner,#ids) end
     end
@@ -67,7 +67,7 @@ function M.batch(owner: work_types.OperationRow): (boolean?, error?)
     owner.processed = through
     local changed = (owner.counts.applied or 0) > applied_before
     local finished = through == #ids
-    local err = rows.update(owner, finished and "finishing" or "running", nil)
+    local err = operation_commands.update(owner, finished and "finishing" or "running", nil)
     if err then return nil, err end
     if changed or finished then return publish(owner, #ids) end
     return owner.status == "cancelled", nil

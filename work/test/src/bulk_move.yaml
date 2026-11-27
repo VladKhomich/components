@@ -15,7 +15,7 @@ entries:
   - registry
   - json
   imports:
-    operations: kickside.work.persist:operation_rows
+    operations: kickside.work.persist:operation_repo
     operation_steps: app:operation_steps
     test: wippy.test:test
     fixture: app:fixture
@@ -47,15 +47,10 @@ entries:
   imports:
     principals: kickside.work.read:principals
     domain: kickside.work:types
-- name: operation_rows_probe
+- name: operation_admission_probe
   kind: library.lua
-  source: file://operation_rows_probe.lua
-  modules:
-  - sql
-  - security
-  imports:
-    rows: kickside.work.persist:operation_rows
-    types: kickside.work:types
+  source: file://operation_admission_probe.lua
+  modules: [sql, security]
 - name: operation_steps
   kind: library.lua
   source: file://operation_steps.lua

@@ -5,23 +5,10 @@ local writer = require("writer")
 local receipts = require("receipts")
 local query = require("query")
 local database = require("database")
-local rows = require("rows")
+local repository = require("repository")
+local operation_commands = require("operation_commands")
 local limits = require("limits")
 local M = {}
-
-function M.owner(request: work_types.OperationLocator, kind: string): (work_types.OperationRow?, error?)
-    local err = writer.require_access(request.board_id, writer.write_access())
-    if err then return nil, err end
-    local db, derr = database.open()
-    if not db then return nil, derr end
-    local owner, oerr = rows.get(db, request.board_id, request.operation_id or request.bulk_id or request.move_id, nil, nil)
-    db:release()
-    if oerr then return nil, oerr end
-    if not owner or owner.kind ~= kind then return nil, errors.new({ kind = errors.NOT_FOUND, message = "operation is absent", details = { code = "operation_not_found" } }) end
-    local aerr = writer.owner_access(owner.board_id, owner.actor_id)
-    if aerr then return nil, aerr end
-    return owner, nil
-end
 
 function M.start(request: work_types.BulkRequest): (work_types.OperationStatus?, error?)
     local err = writer.require_access(request.board_id, writer.write_access())
@@ -30,16 +17,13 @@ function M.start(request: work_types.BulkRequest): (work_types.OperationStatus?,
         if op.item ~= nil or op.op == "create" then return nil, errors.new({ kind = errors.INVALID, message = "bulk templates address each selected item", details = { code = "bulk_template_item" } }) end
     end
     local hashed = receipts.request_hash({ query = request.query, ops_template = request.ops_template })
-    local db, derr = database.open()
-    if not db then return nil, derr end
-    local owner, oerr = rows.get(db, request.board_id, nil, "bulk", request.key)
-    db:release()
+    local owner, oerr = operation_commands.get(request.board_id, nil, "bulk", request.key)
     if oerr then return nil, oerr end
     if owner then
         local aerr = writer.owner_access(owner.board_id, owner.actor_id)
         if aerr then return nil, aerr end
         if owner.request_hash ~= hashed then return nil, receipts.conflict_of() end
-        local resumed, rerr = rows.resume(owner)
+        local resumed, rerr = operation_commands.resume(owner)
         if rerr or not resumed then return nil, rerr end
         return operation_status.status(resumed), nil
     end
@@ -51,25 +35,22 @@ function M.start(request: work_types.BulkRequest): (work_types.OperationStatus?,
     request.query.board_id = request.board_id
     local ids, qerr = query.freeze(request.query)
     if qerr or not ids then return nil, qerr end
-    local created, cerr = rows.create(request.board_id, "bulk", request.key, hashed, { ids = ids, ops_template = request.ops_template })
+    local created, cerr = operation_commands.create(request.board_id, "bulk", request.key, hashed, { ids = ids, ops_template = request.ops_template })
     if cerr or not created then return nil, cerr end
     local aerr = writer.owner_access(created.board_id, created.actor_id)
     if aerr then return nil, aerr end
     return operation_status.status(created), nil
 end
 function M.status(request: work_types.OperationLocator): (work_types.OperationStatus?, error?)
-    local owner, err = M.owner(request, "bulk")
+    local owner, err = operation_commands.owner(request, "bulk")
     if err or not owner then return nil, err end
     return operation_status.status(owner), nil
 end
 function M.cancel(request: work_types.OperationLocator): (work_types.OperationStatus?, error?)
-    local owner, err = M.owner(request, "bulk")
+    local owner, err = operation_commands.owner(request, "bulk")
     if err or not owner then return nil, err end
     if owner.status == "pending" or owner.status == "running" then
-        local db, derr = database.open()
-        if not db then return nil, derr end
-        local _, cerr = db:execute("UPDATE kickside_work_operation SET status = 'cancelled' WHERE board_id = $1 AND operation_id = $2 AND status IN ('pending','running')", { owner.board_id, owner.operation_id })
-        db:release()
+        local _, cerr = database.with_db(function(db) return repository.cancel(db, owner.board_id, owner.operation_id) end)
         if cerr then return nil, cerr end
     end
     return M.status(request)

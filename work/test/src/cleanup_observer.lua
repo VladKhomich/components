@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- The harness records committed cleanup pages and their deletion fence.
 local sql = require("sql")
-local lifecycle = require("lifecycle")
+local funcs = require("funcs")
 local tables = require("tables")
 local M = {}
 local OWNED = { "kickside_work_receipt", "kickside_work_visibility", "kickside_work_plugin", "kickside_work_job", "kickside_work_comment",
@@ -40,15 +40,18 @@ function M.pause(id: string, paused: boolean)
     end
     db:release()
 end
-function M.delete(id: string, bound: integer): (unknown, error?)
+function M.delete(id: string, request: unknown): (unknown, error?)
     local db = assert(sql.get("app:db"))
     assert(db:execute("CREATE TABLE IF NOT EXISTS app_work_cleanup_pause (board_id TEXT PRIMARY KEY)", {}))
     local paused = assert(db:query("SELECT board_id FROM app_work_cleanup_pause WHERE board_id=$1", { id }))
     db:release()
-    if #paused > 0 then return { success = false, deleted = 0 }, nil end
+    if #paused > 0 then
+        return nil, errors.new({kind = errors.CONFLICT, retryable = true, message = "fixture pauses cleanup",
+            details = {code = "cleanup_pending", cleanup_pending = true, needs_continue = true}})
+    end
     local before, _, fenced = snapshot(id)
-    local result, err = lifecycle.delete(id, bound)
-    if err then return nil, err end
+    local result, err = funcs.new():with_context({component_id = id}):call("kickside.work.binding:delete_func", request)
+    if err and not (err:details() or {}).cleanup_pending then return nil, err end
     local after, shell = snapshot(id)
     local db = assert(sql.get("app:db"))
     assert(db:execute([[CREATE TABLE IF NOT EXISTS app_work_cleanup_pages
@@ -56,7 +59,7 @@ function M.delete(id: string, bound: integer): (unknown, error?)
     assert(db:execute("INSERT INTO app_work_cleanup_pages (board_id, removed, remaining, shell, fenced) VALUES ($1,$2,$3,$4,$5)",
         { id, before - after, after, shell and 1 or 0, fenced and 1 or 0 }))
     db:release()
-    return result, nil
+    return result, err
 end
 function M.pages(id: string): { { removed: integer, remaining: integer, shell: integer, fenced: integer } }
     local db = assert(sql.get("app:db"))

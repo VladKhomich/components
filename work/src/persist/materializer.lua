@@ -10,6 +10,7 @@ local consts = require("consts")
 local history_repo = require("history_repo")
 local storage = require("storage")
 local codec = require("codec")
+local receipt_repo = require("receipt_repo")
 local types = require("types")
 local fold_batch = require("fold_batch")
 local fold_schema = require("fold_schema")
@@ -89,9 +90,9 @@ function M.fold(tx: sql.Transaction, dialect: string, per: integer, board_id: st
             if event.body.at then batch.times[event.seq] = event.body.at end
             if event.body.command_key and event.body.receipt then
                 local receipt = event.body.receipt
-                err = fold_batch.exec(tx, "INSERT INTO kickside_work_receipt (board_id, command_key, request_hash, principal, at, result, seq) VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT (board_id, command_key) DO UPDATE SET request_hash = excluded.request_hash, principal = excluded.principal, at = excluded.at, result = excluded.result, seq = excluded.seq",
-                    { board_id, event.body.command_key, receipt.request_hash, event.body.actor, event.body.at, codec.encode(receipt.result), event.seq })
-                if err then return nil, err end
+                local _, receipt_err = receipt_repo.record(tx, board_id, event.body.command_key, receipt.request_hash,
+                    event.body.actor, event.body.at, receipt.result, event.seq)
+                if receipt_err then return nil, receipt_err end
             end
             if event.type == EV.BOARD_UPDATED then
                 local _, meta_err = board_repo.fold_meta(tx, board_id, event)
@@ -109,10 +110,12 @@ function M.fold(tx: sql.Transaction, dialect: string, per: integer, board_id: st
             elseif not board then
                 err = codec.corrupt("board event before its schema")
             elseif event.type == EV.PLUGIN_REBUILD then
-                err = plugin_rows.rebuild(tx, board_id, event)
+                local _, plugin_err = plugin_rows.rebuild(tx, board_id, event)
+                err = plugin_err
                 if not err then result.plugin_job, err = plugin_rows.enroll(tx, dialect, board_id) end
             elseif event.type == EV.PLUGIN_CONFIGURED then
-                err = plugin_rows.configure(tx, board_id, event)
+                local _, plugin_err = plugin_rows.configure(tx, board_id, event)
+                err = plugin_err
                 if not err then result.plugin_job, err = plugin_rows.enroll(tx, dialect, board_id) end
                 if not err then
                     fold_batch.record(batch, board_id, event, "plugin:" .. (event.body.plugin or ""), "plugin", nil, nil,

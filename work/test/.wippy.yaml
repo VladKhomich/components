@@ -79,7 +79,6 @@ override:
   kickside.work.jobs:pack_commands:imports.views: app:pack_view_probe
   kickside.work.jobs:bulk_commands:imports.events: app:bulk_progress_probe
   kickside.work.jobs:bulk_commands:imports.apply_ops: app:bulk_apply_probe
-  kickside.work.command:bulk:imports.rows: app:operation_rows_probe
   kickside.work.command:move_plan:imports.principals: app:move_admission_probe
   kickside.work.command:move:imports.events: app:move_phase_probe
   kickside.work.jobs:move_commands:imports.events: app:move_phase_probe
@@ -89,7 +88,18 @@ override:
   kickside.work.read:query:imports.component: app:authorization_probe
   kickside.work.retention:owner:imports.clock: app:retention_clock
   kickside.work.retention:rows:imports.clock: app:retention_clock
-  kickside.work.binding:delete_func:imports.lifecycle: app:cleanup_observer
+  kickside.work.binding:board:contracts:
+  - contract: kickside.contract:component
+    methods:
+      get_status: kickside.core.threads:thread_status
+  - contract: kickside.contract:deletable
+    context_required: [component_id]
+    methods:
+      delete: app:observe_cleanup
+  - contract: kickside.workflows:run_completion
+    context_required: [component_id]
+    methods:
+      complete: kickside.work.service:complete_stage
   kickside.users.directory:directory_groups:imports.directory: app:directory_probe
   kickside.core.retention.service:sweeper.service:lifecycle.auto_start: false
 workspace:

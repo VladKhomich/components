@@ -179,7 +179,7 @@ test('purged comments and incoming board links have bounded ordered seeks on a p
   const source = await readFile(resolve(root, 'src/retention/rows.lua'), 'utf8')
   assert.match(source, /local where=item_id and "item_id=\$2"/)
   assert.match(source, /local order=item_id and "comment_id"/)
-  const lifecycle = await readFile(resolve(root, 'src/persist/lifecycle.lua'), 'utf8')
+  const lifecycle = await readFile(resolve(root, 'src/persist/retention_repo.lua'), 'utf8')
   assert.match(lifecycle, /"board_id, from_id, type, to_board_id, to_id", "to_board_id = \$1"/)
   assert.match(lifecycle, /"to_id, board_id, from_id, type"/)
   const result = await run('python3', ['-c', `
@@ -420,7 +420,7 @@ INSERT INTO kickside_work_visibility SELECT 'board',lpad(n::text,6,'0'),n,'{}','
 test('round 8 candidate protection and future deadlines stay bounded on 20000 retained rows', async () => {
   const {readFile} = await import('node:fs/promises')
   const source = await readFile(resolve(root,'src/retention/rows.lua'),'utf8')
-  const expiry = await readFile(resolve(root,'src/persist/operation_expiry.lua'),'utf8')
+  const expiry = await readFile(resolve(root,'src/persist/operation_repo.lua'),'utf8')
   const builder = source.match(/function M.candidate_statement[^\n]*\n([\s\S]*?)\nend/)[1]
   const past = source.match(/local function past_visit[^\n]*\n([\s\S]*?)\nend/)[1]
   const entries = source.match(/local pages: \{types.Collection\} = (\{[\s\S]*?\n        \})/)[1]
@@ -607,7 +607,7 @@ END $plans$;`)
 test('batched retention eligibility uses one bounded index seek for each populated row class', async () => {
   const {readFile}=await import('node:fs/promises')
   const source=await readFile(resolve(root,'src/retention/rows.lua'),'utf8')
-  const expiry=await readFile(resolve(root,'src/persist/operation_expiry.lua'),'utf8')
+  const expiry=await readFile(resolve(root,'src/persist/operation_repo.lua'),'utf8')
   const constants=expiry.slice(expiry.indexOf('M.TERMINAL ='),expiry.indexOf('function M.at'))
   const at=expiry.match(/function M.at[^\n]*\n([\s\S]*?)\nend/)[1]
   const classes=source.match(/local function age_classes[^\n]*\n([\s\S]*?)\nend/)[1]
@@ -692,7 +692,7 @@ test('round 8 plugin probe executes the current production callback source', asy
 
 test('round 8 retained operation and live-prefix discovery inspect candidate pages', async () => {
   const {readFile}=await import('node:fs/promises')
-  const expiry=await readFile(resolve(root,'src/persist/operation_expiry.lua'),'utf8')
+  const expiry=await readFile(resolve(root,'src/persist/operation_repo.lua'),'utf8')
   const constants=expiry.slice(expiry.indexOf('M.TERMINAL ='),expiry.indexOf('function M.at'))
   const at=expiry.match(/function M.at[^\n]*\n([\s\S]*?)\nend/)[1]
   const selection=expiry.match(/function M.selection[^\n]*\n([\s\S]*?)\nend/)[1]
@@ -708,7 +708,7 @@ end
 io.write(M.selection('sqlite','',false),'\\0',M.selection('sqlite','',true),'\\0',M.selection('sqlite',' AND kind=$3 AND key=$4',false))
 `)
   const operations=captured.split('\0')
-  const lifecycle=await readFile(resolve(root,'src/persist/lifecycle.lua'),'utf8')
+  const lifecycle=await readFile(resolve(root,'src/persist/retention_repo.lua'),'utf8')
   const orphans=lifecycle.match(/local rows, err = db:query\(\[\[(SELECT p\.\*[\s\S]*?)\]\]/)[1]
   const initial=await statements('01_work','up')
   const result=await run('python3',['-c',`
@@ -759,7 +759,7 @@ print(json.dumps(metrics))
 test('round 8 remaining retention selectors use bounded seeks through 20000 retained rows', async () => {
   const {readFile}=await import('node:fs/promises')
   const rows=await readFile(resolve(root,'src/retention/rows.lua'),'utf8')
-  const lifecycle=await readFile(resolve(root,'src/persist/lifecycle.lua'),'utf8')
+  const lifecycle=await readFile(resolve(root,'src/persist/retention_repo.lua'),'utf8')
   const classes=rows.match(/local classes = (\{[\s\S]*?\n        \})/)[1]
   const associated=rows.match(/local associated = (\{[\s\S]*?\n        \})/)[1]
   const owned=lifecycle.match(/local TABLES[^=]*= (\{[\s\S]*?\n\})/)[1]
@@ -868,7 +868,7 @@ print(json.dumps(metrics))
 
 test('retention page performs no inspection after its budget is exhausted', async () => {
   const {readFile}=await import('node:fs/promises')
-  const source=await readFile(resolve(root,'src/persist/lifecycle.lua'),'utf8')
+  const source=await readFile(resolve(root,'src/persist/retention_repo.lua'),'utf8')
   const body=source.match(/function M.page[^\n]*\n([\s\S]*?)\nend/)[1].replace('local params: local_types.SqlParams','local params')
   const result=await run('lua',['-'],{},`
 local M={}
@@ -909,7 +909,7 @@ print(json.dumps([db.execute(admission,['board']).fetchone()[0],db.execute(total
 
 test('completed prefix inspection is independent of PostgreSQL key collation', {skip: !process.env.WORK_MIGRATION_POSTGRES}, async () => {
   const {readFile}=await import('node:fs/promises')
-  const lifecycle=await readFile(resolve(root,'src/persist/lifecycle.lua'),'utf8')
+  const lifecycle=await readFile(resolve(root,'src/persist/retention_repo.lua'),'utf8')
   const statement=lifecycle.match(/local rows, err = db:query\(\[\[(SELECT p\.\*[\s\S]*?)\]\]/)[1].replaceAll('$1','1')
   const schema=`work_phase_${process.pid}`
   async function psql(script) {

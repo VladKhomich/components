@@ -16,7 +16,7 @@ local access = require("access")
 local tables = require("tables")
 local database = require("database")
 local codec = require("codec")
-local job_rows = require("job_rows")
+local board_meta = require("board_meta")
 local select = require("select")
 local resolve = require("resolve")
 local item_view = require("item_view")
@@ -106,7 +106,7 @@ local function pending(tx: storage_types.Executor, board: domain.Board, request:
         if request.sub_group_by then used[request.sub_group_by] = true end
         for _, measure in ipairs(request.measures or {}) do used[measure.field] = true end
     end
-    return job_rows.rebuilding(tx, board, used)
+    return board_meta.rebuilding(tx, board, used)
 end
 
 local function search_reader(board: domain.Board, grants: { [string]: boolean }?): domain.Reader

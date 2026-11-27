@@ -12,7 +12,6 @@ local domain = require("domain")
 local registry = require("registry")
 local types = require("types")
 local security = require("security")
-local operation_expiry = require("operation_expiry")
 
 local limits = require("limits")
 local M = {}
@@ -61,7 +60,7 @@ local function retain(client: domain.ThreadClient, board_id: string, limit: inte
     if limit - spent < SLOT_BUDGET then return { removed = purged, spent = spent, after = after }, nil end
     if after == "" or after:sub(1, 11) == "operations:" then
         local operation_after = after:sub(12)
-        local retired, rerr, next_after = operation_expiry.retire(threads.retire, board_id, nil, nil, operation_after, window)
+        local retired, rerr, next_after = rows.retire_operation(threads.retire, board_id, nil, nil, operation_after, window)
         if rerr then return nil, rerr end
         if next_after then
             return { removed = purged + (retired and 1 or 0), spent = spent + (retired and SLOT_BUDGET or 2),

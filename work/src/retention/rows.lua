@@ -559,4 +559,32 @@ function M.eligibility(db: sql.DB, visits: { domain.RetentionVisit }): ({ [strin
     return result, nil
 end
 
+function M.retire_operation(retire_subjects: (string, { string }) -> error?, board_id: string, kind: string?, key: string?, after: string?, window: domain.EventWindow?): (boolean?, error?, string?)
+    local db, err = database.open()
+    if err or not db then return nil, err end
+    if not window then
+        window, err = policy.event_window(db, board_id)
+        if err or not window then db:release(); return nil, err end
+    end
+    local before = window.before
+    if not before then db:release(); return false, nil end
+    local row, rerr = operation_expiry.retirement_candidate(db, db:type(), board_id, before, kind, key, after)
+    db:release()
+    if rerr then return nil, rerr end
+    if not row then return false, nil end
+    local next_after = not kind and (codec.encode({ at = row.retention_at, id = row.operation_id }) :: string) or nil
+    if codec.int(row.eligible) ~= 1 then return false, nil, next_after end
+    local id = row.operation_id :: string
+    local subject = (row.kind :: string) .. ":" .. id
+    local _, perr = jobs.purge_slot({ namespace = "kickside.work", scope = board_id, key = subject })
+    if perr then
+        if not kind and (perr:details() or {}).cleanup_pending then return true, nil, after or "" end
+        return nil, perr
+    end
+    local retirement_err = retire_subjects(board_id, { subject })
+    if retirement_err then return nil, retirement_err end
+    local deleted, derr = database.with_db(function(ex, dialect) return operation_expiry.delete_retirable(ex, dialect, board_id, id, before) end)
+    return deleted, derr, next_after
+end
+
 return M

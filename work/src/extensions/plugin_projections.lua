@@ -151,7 +151,9 @@ function M.batch(input: { board_id: string, rebuild: local_types.Rebuild? }): (l
         local lifecycle: types.PluginLifecycle = { state = complete and "ready" or "pending" }
         if err then lifecycle = { state = "failed", error = plugins.failure(err) } end
         if lifecycle.state ~= "pending" then row.progress = {} end
-        local ferr = plugin_rows.finish(input.board_id, row, lifecycle)
+        local _, ferr = database.with_db(function(db)
+            return plugin_rows.finish(db, input.board_id, row, lifecycle)
+        end)
         if ferr then return nil, ferr end
     end
     return { done = not pending, inspected = math.min(#(rows or {}), settings.plugin_batch) }, nil

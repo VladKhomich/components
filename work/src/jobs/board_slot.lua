@@ -4,7 +4,6 @@ local jobs = require("jobs")
 local component = require("component")
 local execution_identity = require("execution_identity")
 local clock = require("clock")
-local job_rows = require("job_rows")
 local failures = require("failures")
 local config = require("config")
 local types = require("types")
@@ -40,7 +39,7 @@ function M.run(input: types.SlotInput): (types.MigrationResult?, error?)
         end
     end
     if ierr then return nil, failures.record(board_id, job.id, ierr) end
-    local rerr = job_rows.record(board_id, job.id, "running", nil)
+    local rerr = failures.status(board_id, job.id, "running", nil)
     if rerr then return nil, rerr end
     local lease: types.JobLease = { token = job.lease_token, execution_seq = job.execution_seq }
     for _ = 1, settings[config.batches] do
@@ -59,12 +58,12 @@ function M.run(input: types.SlotInput): (types.MigrationResult?, error?)
                     details = { code = "migration_stranded", count = batch.stranded } })
                 return nil, failures.record(board_id, job.id, err)
             end
-            local werr = job_rows.record(board_id, job.id, "done", nil)
+            local werr = failures.status(board_id, job.id, "done", nil)
             if werr then return nil, werr end
             return { migrated = true }, nil
         elseif not migration and batch.done then
             if config.kind == "rebalance" then
-                local werr = job_rows.record(board_id, job.id, "done", nil)
+                local werr = failures.status(board_id, job.id, "done", nil)
                 return {}, werr
             end
             return {}, nil

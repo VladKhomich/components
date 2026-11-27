@@ -138,7 +138,7 @@ local function apply_schema(tx: sql.Transaction, dialect: string, board: types.B
             if err then return nil, err end
         end
     end
-    local plugin_err = plugin_rows.schema(tx, board_id, compiled, event.seq, body.plugin_configs)
+    local _, plugin_err = plugin_rows.sync(tx, board_id, compiled, event.seq, body.plugin_configs)
     if plugin_err then return nil, plugin_err end
     result.plugin_job, plugin_err = plugin_rows.enroll(tx, dialect, board_id)
     if plugin_err then return nil, plugin_err end

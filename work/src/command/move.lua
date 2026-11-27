@@ -4,11 +4,9 @@ local consts = require("consts")
 local planner = require("planner")
 local writer = require("writer")
 local uuid = require("uuid")
-local rows = require("rows")
-local operations = require("operations")
+local operation_commands = require("operation_commands")
 local events = require("events")
 local receipts = require("receipts")
-local database = require("database")
 local domain = require("domain")
 local peers = require("peers")
 local threads = require("threads")
@@ -39,10 +37,7 @@ function M.start(request: domain.MoveRequest): (domain.OperationStatus?, error?)
     if err then return nil, err end
     request.key = request.key or uuid.v4()
     local hashed = receipts.request_hash(request)
-    local db, derr = database.open()
-    if not db then return nil, derr end
-    local owner, oerr = rows.get(db, request.board_id, nil, "move", request.key)
-    db:release()
+    local owner, oerr = operation_commands.get(request.board_id, nil, "move", request.key)
     if oerr then return nil, oerr end
     if owner then
         local aerr = writer.owner_access(owner.board_id, owner.actor_id)
@@ -53,7 +48,7 @@ function M.start(request: domain.MoveRequest): (domain.OperationStatus?, error?)
         local plan, perr = planner.plan(request)
         if perr or not plan then return nil, perr end
         if not plan.allowed then return nil, errors.new({ kind = errors.INVALID, message = "move plan is refused", details = { code = plan.findings[1].code, findings = plan.findings } }) end
-        local created, cerr = rows.create(request.board_id, "move", request.key, hashed, { plan = plan, request = request }, true)
+        local created, cerr = operation_commands.create(request.board_id, "move", request.key, hashed, { plan = plan, request = request }, true)
         if cerr or not created then return nil, cerr end
         owner = created
     end
@@ -70,17 +65,17 @@ function M.start(request: domain.MoveRequest): (domain.OperationStatus?, error?)
     if perr then
         -- The phase append checked for a committed receipt before returning the conflict.
         if threads.mismatch(perr, "head_mismatch") then
-            local reject_err = rows.reject_move_prepare(owner)
+            local reject_err = operation_commands.reject_move_prepare(owner)
             if reject_err then return nil, reject_err end
         end
         return nil, perr
     end
-    local resumed, rerr = rows.resume(owner)
+    local resumed, rerr = operation_commands.resume(owner)
     if rerr or not resumed then return nil, rerr end
     return surface(resumed)
 end
 function M.status(request: domain.OperationLocator): (domain.OperationStatus?, error?)
-    local owner, err = operations.owner(request, "move")
+    local owner, err = operation_commands.owner(request, "move")
     if err or not owner then return nil, err end
     return surface(owner)
 end

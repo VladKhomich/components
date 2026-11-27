@@ -3,8 +3,8 @@ local schema_repo = require("schema_repo")
 -- Memberships resolve before a snapshot opens; predicate compilation uses the same live set on every path.
 local funcs = require("funcs")
 local security = require("security")
-local codec = require("codec")
-local tables = require("tables")
+local item_repo = require("item_repo")
+local item_index = require("item_index")
 local domain = require("domain")
 local predicates = require("predicates")
 local storage = require("storage")
@@ -41,16 +41,14 @@ function M.prepare(db: storage.Executor, board: domain.Board, where: unknown, pr
     local pinned = false
     for _, process in ipairs(board.compiled.processes) do pinned = pinned or process.migration == "pin" end
     if pinned then
-        local generations, err = db:query("SELECT DISTINCT process_generation FROM kickside_work_item WHERE board_id=$1 AND life<>'purged' LIMIT " .. (limit + 1), { board.board_id })
+        local generations, err = item_repo.process_generations(db, board.board_id, limit + 1)
         if err then return err end
         if #(generations or {}) > limit then return exceeded() end
-        for _, row in ipairs(generations or {}) do
+        for _, generation in ipairs(generations or {}) do
             local expired = check()
             if expired then return expired end
-            local generation, derr = codec.need_int(row, "process_generation")
-            if derr then return derr end
             if generation ~= board.generation then
-                local held, herr = schema_repo.generation(db, board.board_id, generation :: integer)
+                local held, herr = schema_repo.generation(db, board.board_id, generation)
                 if herr then return herr end
                 if held then inspect(held.compiled.processes, 1) end
             end
@@ -64,25 +62,18 @@ function M.prepare(db: storage.Executor, board: domain.Board, where: unknown, pr
         local principal = actor:id()
         candidates[principal:match("^principal:") and principal or "principal:user:" .. principal] = true
     end
-    local names = tables.names(board.board_id)
     local resolve = predicates.targets(board.compiled)
     for code in pairs(used) do
         local field = board.model.fields[code]
         if field and field.type == "principal" then
             local target, terr = resolve(code)
             if terr or not target then return terr end
-            local statement = target.set and "SELECT DISTINCT value_key AS principal FROM " .. names.set .. " WHERE col=$1"
-                or "SELECT DISTINCT " .. target.column .. " AS principal FROM " .. names.item .. " WHERE " .. target.column .. " IS NOT NULL"
             local expired = check()
             if expired then return expired end
-            local rows, err = db:query(statement .. " LIMIT " .. (limit + 1), target.set and { target.column } or {})
-            if err then return errors.wrap(err, "predicate principals read failed") end
-            if #(rows or {}) > limit then return exceeded() end
-            for _, row in ipairs(rows or {}) do
-                local principal, perr = codec.need(row, "principal")
-                if perr then return perr end
-                candidates[principal :: string] = true
-            end
+            local principals, err = item_index.principals(db, board.board_id, target.column, target.set, limit + 1)
+            if err then return err end
+            if #(principals or {}) > limit then return exceeded() end
+            for _, principal in ipairs(principals or {}) do candidates[principal] = true end
         end
     end
     local input: { string } = {}
