@@ -9,7 +9,6 @@ local guard = require("guard")
 local limits = require("limits")
 local locate = require("locate")
 local pack_catalog = require("pack_catalog")
-local pack_types = require("pack_types")
 local plugin_rows = require("plugin_rows")
 local receipts = require("receipts")
 local registry = require("registry")
@@ -125,7 +124,7 @@ local function inspect(db: sql.Transaction, board: domain.Board, id: string, spe
         or receipts.request_hash(board.pack_base) ~= spec.base_digest then
         return refusing("pack.base"), nil
     end
-    local base = pack_catalog.declaration(board.pack_base :: pack_types.Data)
+    local base = pack_catalog.declaration(board.pack_base :: domain.PackData)
     base.key_prefix = board.key_prefix
     local baseline, err = schema.compile(nil, base, 1)
     if err or not baseline then return nil, err end
@@ -186,7 +185,7 @@ local function validate_review(value: unknown): boolean
         and digest(value.selector_digest) and digest(value.base_digest) and digest(value.installed_digest) and digest(value.rule_digest)
 end
 
-function M.apply(request: unknown): (commands.SchemaResult?, error?)
+function M.apply(request: unknown): (domain.SchemaResult?, error?)
     if type(request) ~= "table" or not text(request.key) or type(request.token) ~= "string" or not validate_review(request.review) then
         return nil, invalid()
     end

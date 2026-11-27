@@ -14,7 +14,7 @@ local M = {}
 M.STATE = "state"
 M.CATEGORY = "category"
 
-local function exec(tx: storage.Executor, statement: string, params: types.SqlParams): error?
+local function exec(tx: storage.Executor, statement: string, params: storage.SqlParams): error?
     local _, err = tx:execute(statement, params)
     if err then return errors.wrap(err, "interval write failed") end
     return nil
@@ -35,19 +35,19 @@ for _, name in ipairs({ "board_id", "item_id", "field_id", "start_seq", "value_k
     COLUMNS[#COLUMNS + 1] = { name = name }
 end
 
-local function flush_opens(tx: storage.Executor, batch: types.FoldBatch): error?
+local function flush_opens(tx: storage.Executor, batch: storage.FoldBatch): error?
     local err = bulk.insert(tx, "kickside_work_interval", COLUMNS, batch.intervals or {})
     if not err then batch.intervals = {} end
     return err
 end
 
-local function flush_ends(tx: storage.Executor, batch: types.FoldBatch): error?
+local function flush_ends(tx: storage.Executor, batch: storage.FoldBatch): error?
     local rows = batch.interval_ends or {}
     local settings,settings_err=limits.read()
     if settings_err or not settings then return settings_err end
     local per=settings.storage_batch
     for first = 1, #rows, per do
-        local params: types.SqlParams = {}
+        local params: storage.SqlParams = {}
         local tuples: { string } = {}
         for i = first, math.min(first + per - 1, #rows) do
             params[#params + 1] = rows[i][1]
@@ -68,14 +68,14 @@ local function flush_ends(tx: storage.Executor, batch: types.FoldBatch): error?
 end
 
 -- flush makes pending intervals visible before a predicate reads them.
-function M.flush(tx: storage.Executor, batch: types.FoldBatch): error?
+function M.flush(tx: storage.Executor, batch: storage.FoldBatch): error?
     local err = flush_opens(tx, batch)
     if not err then err = flush_ends(tx, batch) end
     return err
 end
 
 -- open starts an interval for item at seq in the fold's shared batch.
-function M.open(tx: storage.Executor, batch: types.FoldBatch, board_id: string, item_id: string, interval: string, seq: integer, value_key: string, at: string, actor: string, change: { before: string }?): error?
+function M.open(tx: storage.Executor, batch: storage.FoldBatch, board_id: string, item_id: string, interval: string, seq: integer, value_key: string, at: string, actor: string, change: { before: string }?): error?
     local err = flush_ends(tx, batch)
     if err then return err end
     batch.intervals = batch.intervals or {}
@@ -85,7 +85,7 @@ function M.open(tx: storage.Executor, batch: types.FoldBatch, board_id: string, 
 end
 
 -- close ends the open interval of an item, when it has one.
-function M.close(tx: storage.Executor, batch: types.FoldBatch, board_id: string, item_id: string, interval: string, at: string, change: { seq: integer, actor: string }?): error?
+function M.close(tx: storage.Executor, batch: storage.FoldBatch, board_id: string, item_id: string, interval: string, at: string, change: { seq: integer, actor: string }?): error?
     local err = M.flush(tx, batch)
     if err then return err end
     if change then
@@ -98,14 +98,14 @@ function M.close(tx: storage.Executor, batch: types.FoldBatch, board_id: string,
 end
 
 -- shift ends the open interval and starts the next one.
-function M.shift(tx: storage.Executor, batch: types.FoldBatch, board_id: string, item_id: string, interval: string, seq: integer, value_key: string, at: string, actor: string, before: string): error?
+function M.shift(tx: storage.Executor, batch: storage.FoldBatch, board_id: string, item_id: string, interval: string, seq: integer, value_key: string, at: string, actor: string, before: string): error?
     local err = M.close(tx, batch, board_id, item_id, interval, at)
     if err then return err end
     return M.open(tx, batch, board_id, item_id, interval, seq, value_key, at, actor, { before = before })
 end
 
 -- close_item ends every open interval of the item's lifecycle event.
-function M.close_item(tx: storage.Executor, batch: types.FoldBatch, item_id: string, at: string): error?
+function M.close_item(tx: storage.Executor, batch: storage.FoldBatch, item_id: string, at: string): error?
     local err = flush_opens(tx, batch)
     if err then return err end
     batch.interval_ends = batch.interval_ends or {}

@@ -5,7 +5,6 @@ local component = require("component")
 local access = require("access")
 local consts = require("consts")
 local domain = require("domain")
-local types = require("types")
 
 local store = require("store")
 local tables = require("tables")
@@ -18,7 +17,7 @@ local trim = require("text").trim
 local M = {}
 
 -- counts reads one aggregate statement for the caller's bounded board page.
-function M.counts(out: { types.BoardSummary }): error?
+function M.counts(out: { domain.BoardSummary }): error?
     if #out == 0 then return nil end
     local ids: { unknown } = {}
     local marks: { string } = {}
@@ -32,7 +31,7 @@ function M.counts(out: { types.BoardSummary }): error?
     local boards: { [string]: domain.Board } = {}
     local statements: { string } = {}
     local args: { unknown } = {}
-    local summaries: { [string]: types.BoardSummary } = {}
+    local summaries: { [string]: domain.BoardSummary } = {}
     for _, summary in ipairs(out) do summaries[summary.board_id] = summary end
     local context: reads.ReadContext = { admitted = {}, holders = {} }
     for _, row in ipairs(rows or {}) do
@@ -105,12 +104,12 @@ local function display(meta: domain.ComponentMeta): domain.BoardMeta
 end
 
 -- readable returns a bounded page of readable boards in component id order.
-function M.readable(limit: integer?, offset: integer?, ui_app: string?): ({ types.BoardSummary }?, error?)
+function M.readable(limit: integer?, offset: integer?, ui_app: string?): ({ domain.BoardSummary }?, error?)
     local rows, err = component.query({ impl_ids = { consts.BOARD_IMPL }, access_mask = (component.ACCESS.READ :: integer),
         include = { meta = true, access = true }, meta = ui_app and { ui_app = ui_app } or nil,
         order_by = { field = "component_id", direction = "ASC" }, limit = limit or 50, offset = offset or 0 })
     if err then return nil, errors.wrap(err :: error, "board lookup failed") end
-    local out: { types.BoardSummary } = {}
+    local out: { domain.BoardSummary } = {}
     for _, raw in ipairs(type(rows) == "table" and (rows :: { unknown }) or {}) do
         if type(raw) ~= "table" then return nil, errors.new({ details = { code = "row_corrupt" }, kind = errors.INTERNAL, message = "board component row is malformed" }) end
         local row = raw :: domain.ComponentRow

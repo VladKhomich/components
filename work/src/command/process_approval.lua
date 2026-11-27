@@ -9,7 +9,7 @@ local domain = require("domain")
 local H = {}
 local locate, done, settle = context.locate, context.done, context.settle
 
-function H.plan(ctx: types.PrepareContext, op: types.Op): types.OpPlan
+function H.plan(ctx: types.PrepareContext, op: domain.Op): types.OpPlan
     local target, err = locate(ctx, op)
     if not target then return err :: types.OpPlan end
     local item: domain.StateItem = target.item

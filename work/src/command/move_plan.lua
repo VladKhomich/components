@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local storage_types = require("storage_types")
 local sql = require("sql")
 local uuid = require("uuid")
 local component = require("component")
@@ -23,18 +24,18 @@ local SUBTREE_LIMIT = 5000
 local EDGE_LIMIT = 5000
 local SOURCE_BATCH = 100
 
-local function refused(plan: types.MovePlan, code: string, message: string): types.MovePlan
+local function refused(plan: domain.MovePlan, code: string, message: string): domain.MovePlan
     plan.allowed = false
     plan.findings[#plan.findings + 1] = { code = code, message = message }
     return plan
 end
-local function mapped(plan: types.MovePlan, result: types.OpPlan): boolean
+local function mapped(plan: domain.MovePlan, result: types.OpPlan): boolean
     if result.status == "applied" or result.status == "unchanged" then return true end
     plan.allowed = false
     for _, finding in ipairs(result.findings or {}) do plan.findings[#plan.findings + 1] = finding end
     return false
 end
-function M.access(request: types.MoveRequest): error?
+function M.access(request: domain.MoveRequest): error?
     local err = guard.require_access(request.board_id, guard.write_access())
     if err then return err end
     err = guard.require_access(request.board_id, component.ACCESS.DELETE :: integer)
@@ -42,8 +43,8 @@ function M.access(request: types.MoveRequest): error?
     return guard.require_access(request.to_board, component.ACCESS.WRITE :: integer)
 end
 
-local function build(tx: sql.Transaction, source: domain.Board, target: domain.Board, request: types.MoveRequest, dialect: string, source_seq: integer): (types.MovePlan?, error?)
-    local plan: types.MovePlan = { allowed = true, findings = {}, items = {}, links = {}, to_board = target.board_id,
+local function build(tx: sql.Transaction, source: domain.Board, target: domain.Board, request: domain.MoveRequest, dialect: string, source_seq: integer): (domain.MovePlan?, error?)
+    local plan: domain.MovePlan = { allowed = true, findings = {}, items = {}, links = {}, to_board = target.board_id,
         from_board = source.board_id, source_seq = math.max(source.applied_seq, source_seq), target_seq = target.applied_seq, target_digest = target.digest }
     local ctx = items.context(tx, source, guard.actor_id(), guard.stamp_now(), dialect)
     local root, rerr = items.read(ctx, request.item)
@@ -71,7 +72,7 @@ local function build(tx: sql.Transaction, source: domain.Board, target: domain.B
         local type_id = mapping.type and mapping.type[item.type] or item.type
         local carried = target.model.item_types[type_id]
         if not carried then return refused(plan, "move_type_unknown", "mapped target type is absent"), nil end
-        local values: types.Map = {}
+        local values: domain.Row = {}
         local clear: { string } = {}
         local used: { [string]: boolean } = {}
         local carries: { [string]: boolean } = {}
@@ -113,7 +114,7 @@ local function build(tx: sql.Transaction, source: domain.Board, target: domain.B
                 end
             end
         end
-        local move: types.MoveItem = { from = id, item = ids[id] :: string, type = type_id, state = mapping.state and mapping.state[item.state] or item.state,
+        local move: domain.MoveItem = { from = id, item = ids[id] :: string, type = type_id, state = mapping.state and mapping.state[item.state] or item.state,
             values = values, clear = clear, parent = item.parent_id and ids[item.parent_id] or nil, version = item.version,
             old_key = store.key_of(source.key_prefix, item.number) }
         plan.items[#plan.items + 1] = move
@@ -152,12 +153,12 @@ local function build(tx: sql.Transaction, source: domain.Board, target: domain.B
     end
     return plan, nil
 end
-function M.prepare(plan: types.MovePlan, operation_id: string?): ({ types.Write }?, error?)
+function M.prepare(plan: domain.MovePlan, operation_id: string?): ({ storage_types.Write }?, error?)
     local deadline, deadline_err = limits.deadline("command_deadline_ms")
     if deadline_err or not deadline then return nil, deadline_err end
     local covered, cerr = receipts.covered(plan.to_board, deadline)
     if cerr or not covered then return nil, cerr end
-    local ops: { types.Op } = {}
+    local ops: { domain.Op } = {}
     for _, item in ipairs(plan.items) do
         ops[#ops + 1] = { op = "create", item = item.item, type = item.type, state = item.state,
             values = item.values, clear = item.clear, parent = item.parent,
@@ -178,7 +179,7 @@ function M.prepare(plan: types.MovePlan, operation_id: string?): ({ types.Write 
     for _, result in ipairs(planned) do if not mapped(plan, result) then return {}, nil end end
     return items.writes(planned, indices, ops), nil
 end
-function M.plan(request: types.MoveRequest): (types.MovePlan?, error?)
+function M.plan(request: domain.MoveRequest): (domain.MovePlan?, error?)
     local aerr = M.access(request)
     if aerr then return nil, aerr end
     if request.board_id == request.to_board then return nil, errors.new({ kind = errors.INVALID, message = "move requires different boards", details = { code = "move_same_board" } }) end
@@ -210,13 +211,13 @@ function M.plan(request: types.MoveRequest): (types.MovePlan?, error?)
     end
     local plan, err = build(tx, source_snapshot, target_snapshot, request, db:type(), covered)
     tx:rollback(); db:release()
-    if err or not plan or not plan.allowed then return plan :: types.MovePlan?, err end
-    local _, perr = M.prepare(plan :: types.MovePlan, nil)
+    if err or not plan or not plan.allowed then return plan :: domain.MovePlan?, err end
+    local _, perr = M.prepare(plan :: domain.MovePlan, nil)
     if perr then return nil, perr end
-    return plan :: types.MovePlan, nil
+    return plan :: domain.MovePlan, nil
 end
 -- Execution rechecks the frozen population under the operation's live identity.
-function M.source(plan: types.MovePlan, mapping: types.MoveMap): error?
+function M.source(plan: domain.MovePlan, mapping: domain.MoveMap): error?
     local db, err = store.open()
     if not db then return err end
     local board, berr = store.board(db, plan.from_board :: string)
@@ -248,7 +249,7 @@ function M.source(plan: types.MovePlan, mapping: types.MoveMap): error?
 end
 
 -- New destination ids in the mapped subtree have already been authorized by plan.
-function M.redact(plan: types.MovePlan): error?
+function M.redact(plan: domain.MovePlan): error?
     local internal: { [string]: boolean } = {}
     for _, item in ipairs(plan.items) do internal[item.item] = true end
     local function reference(raw: unknown): (unknown, error?)

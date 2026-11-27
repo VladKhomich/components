@@ -1,11 +1,12 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local storage_types = require("storage_types")
+local work_types = require("work_types")
 local apply_ops = require("apply_ops")
 local rows = require("rows")
 local events = require("events")
-local types = require("types")
 local limits = require("limits")
 local M = {}
-local function publish(owner: types.Owner, total: integer): (boolean?, error?)
+local function publish(owner: storage_types.OperationRow, total: integer): (boolean?, error?)
     local status = owner.status == "finishing" and "done" or owner.status
     if owner.status == "finishing" or (owner.counts.applied or 0) > 0 then
         local err = events.progress(owner.board_id, owner.operation_id, "bulk", owner.processed, total, status, owner.counts, owner.deadline)
@@ -17,7 +18,7 @@ local function publish(owner: types.Owner, total: integer): (boolean?, error?)
     end
     return owner.status == "done" or owner.status == "cancelled", nil
 end
-function M.batch(owner: types.Owner): (boolean?, error?)
+function M.batch(owner: storage_types.OperationRow): (boolean?, error?)
     local ids = owner.data.ids :: { string }
     if owner.status == "done" then return true,nil end
     if owner.status == "cancelled" then return publish(owner, #ids) end
@@ -32,7 +33,7 @@ function M.batch(owner: types.Owner): (boolean?, error?)
     if admitted then return nil, admitted end
     if owner.status == "cancelled" then return publish(owner, #ids) end
     local applied_before = owner.counts.applied or 0
-    local templates = owner.data.ops_template :: { types.Op }
+    local templates = owner.data.ops_template :: { work_types.Op }
     -- A page's boundaries commit before any chunk. Recovery reuses them even
     -- when the installation changes its throughput settings between attempts.
     local page = owner.data.bulk_page :: {after: integer, through: integer, size: integer}?
@@ -50,13 +51,13 @@ function M.batch(owner: types.Owner): (boolean?, error?)
     end
     local through, size = page.through, page.size
     for first = owner.processed + 1, through, size do
-        local ops: { types.Op } = {}
+        local ops: { work_types.Op } = {}
         for i = first, math.min(first + size - 1, through) do
             for _, template in ipairs(templates) do
                 local op: { [string]: unknown } = {}
                 for k, v in pairs(template :: { [string]: unknown }) do op[k] = v end
                 op.item = ids[i]
-                ops[#ops + 1] = op :: types.Op
+                ops[#ops + 1] = op :: work_types.Op
             end
         end
         local result, err = apply_ops.apply({ board_id = owner.board_id, ops = ops, mode = "independent", source = "bulk",

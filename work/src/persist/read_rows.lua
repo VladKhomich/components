@@ -1,13 +1,14 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- Durable comment, change-feed and history pages.
+local storage_types = require("storage_types")
 local sql = require("sql")
 local domain = require("domain")
 local codec = require("row_decode")
 local M = {}
 local LINK_ORDER = "seq, board_id, from_id, type, to_board_id, to_id"
 
-local function decode_comments(rows: { domain.Row }): ({ domain.CommentRow }?, error?)
-    local out: { domain.CommentRow } = {}
+local function decode_comments(rows: { domain.Row }): ({ storage_types.CommentRow }?, error?)
+    local out: { storage_types.CommentRow } = {}
     for _, row in ipairs(rows) do
         local comment, err = codec.comment(row)
         if err or not comment then return nil, err end
@@ -16,7 +17,7 @@ local function decode_comments(rows: { domain.Row }): ({ domain.CommentRow }?, e
     return out, nil
 end
 
-function M.comment(db: sql.DB | sql.Transaction, board_id: string, comment_id: string): (domain.CommentRow?, error?)
+function M.comment(db: sql.DB | sql.Transaction, board_id: string, comment_id: string): (storage_types.CommentRow?, error?)
     local rows, err = db:query("SELECT * FROM kickside_work_comment WHERE board_id = $1 AND comment_id = $2", { board_id, comment_id })
     if err then return nil, errors.wrap(err, "comment read failed") end
     local row = rows and rows[1]
@@ -25,8 +26,8 @@ function M.comment(db: sql.DB | sql.Transaction, board_id: string, comment_id: s
 end
 
 -- comments lists an item's live comments, oldest first.
-function M.comments(db: sql.DB | sql.Transaction, board_id: string, item_id: string, limit: integer, after: domain.CommentPosition?): ({ domain.CommentRow }?, error?)
-    local params: domain.SqlParams = { board_id, item_id }
+function M.comments(db: sql.DB | sql.Transaction, board_id: string, item_id: string, limit: integer, after: storage_types.CommentPosition?): ({ storage_types.CommentRow }?, error?)
+    local params: storage_types.SqlParams = { board_id, item_id }
     local seek = ""
     if after then
         params[3], params[4] = after.created_at, after.comment_id
@@ -39,7 +40,7 @@ function M.comments(db: sql.DB | sql.Transaction, board_id: string, item_id: str
     return decode_comments(rows or {})
 end
 
-function M.comment_page(db: sql.DB | sql.Transaction, board_id: string, item_id: string, after: string, limit: integer): ({ domain.CommentRow }?, error?)
+function M.comment_page(db: sql.DB | sql.Transaction, board_id: string, item_id: string, after: string, limit: integer): ({ storage_types.CommentRow }?, error?)
     local rows, err = db:query([[SELECT * FROM kickside_work_comment WHERE board_id=$1 AND item_id=$2
         AND deleted=0 AND comment_id > $3 ORDER BY comment_id LIMIT $4]], { board_id,item_id,after,limit })
     if err then return nil, err end
@@ -53,7 +54,7 @@ function M.changes(tx: sql.DB | sql.Transaction, board: domain.Board, seq: integ
 end
 
 function M.history(tx: sql.DB | sql.Transaction, board_id: string, subject: string?, before_seq: integer?, before_n: integer?, limit: integer): ({ domain.Row }?, error?)
-    local params: domain.SqlParams = { board_id }
+    local params: storage_types.SqlParams = { board_id }
     local where = "board_id = $1"
     if subject then
         params[#params + 1] = subject
@@ -74,13 +75,13 @@ function M.life_condition(trashed: boolean?): domain.Condition
 end
 
 -- links pages the source rows for an item or a target in a stable total order.
-function M.links(tx: sql.DB | sql.Transaction, board_id: string, item_id: string?, target: domain.Target?, direction: string, after: domain.LinkPosition?, limit: integer): ({ domain.Row }?, error?)
-    local params: domain.SqlParams = target and { board_id, target.board, target.item } or { board_id, item_id }
+function M.links(tx: sql.DB | sql.Transaction, board_id: string, item_id: string?, target: domain.Target?, direction: string, after: storage_types.LinkPosition?, limit: integer): ({ domain.Row }?, error?)
+    local params: storage_types.SqlParams = target and { board_id, target.board, target.item } or { board_id, item_id }
     local function bind(value: unknown): string
         params[#params + 1] = value
         return "$" .. #params
     end
-    local function seek(columns: string, comparison: string, position: domain.SqlParams): string
+    local function seek(columns: string, comparison: string, position: storage_types.SqlParams): string
         local markers: { string } = {}
         for _, value in ipairs(position) do markers[#markers + 1] = bind(value) end
         return " AND (" .. columns .. ") " .. comparison .. " (" .. table.concat(markers, ", ") .. ")"
@@ -136,7 +137,7 @@ function M.stage_run(tx: sql.DB | sql.Transaction, board_id: string, item_id: st
 end
 
 function M.stage_runs(tx: sql.DB | sql.Transaction, board_id: string, item_id: string, limit: integer, visit: integer?, attempt: integer?, visits: { integer }?): ({ domain.Row }?, error?)
-    local params: domain.SqlParams = { board_id, item_id }
+    local params: storage_types.SqlParams = { board_id, item_id }
     local where = "board_id = $1 AND item_id = $2"
     if visit and attempt then
         params[3], params[4] = visit, attempt

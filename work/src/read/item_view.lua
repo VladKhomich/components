@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local storage_types = require("storage_types")
 local gate = require("gate")
 local access = require("access")
 local fields = require("fields")
@@ -6,11 +7,10 @@ local store = require("store")
 local rules = require("rules")
 local access_rows = require("access_rows")
 local domain = require("domain")
-local types = require("types")
 local M = {}
 
 -- values_of renders held values under declared field codes.
-local function item_view(board: domain.Board, item: domain.Item): (types.ItemView?, error?)
+local function item_view(board: domain.Board, item: domain.Item): (domain.ItemView?, error?)
     local values: { [string]: unknown } = table.create(0, 1)
     local states: { [string]: string } = table.create(0, 1)
     local carried = board.model.item_types[item.type]
@@ -34,7 +34,7 @@ local function item_view(board: domain.Board, item: domain.Item): (types.ItemVie
         updated_seq = item.updated_seq }
 end
 
-local function render(tx: types.Executor, board: domain.Board, item: domain.Item, include_gate: boolean?, include_awaiting: boolean?, projection: boolean?): (types.ItemView?, error?)
+local function render(tx: storage_types.Executor, board: domain.Board, item: domain.Item, include_gate: boolean?, include_awaiting: boolean?, projection: boolean?): (domain.ItemView?, error?)
     local view, verr = item_view(board, item)
     if verr or not view then return nil, verr end
     if item.parent_id and board.compiled.visibility and not projection then
@@ -52,7 +52,7 @@ local function render(tx: types.Executor, board: domain.Board, item: domain.Item
 end
 
 -- find resolves an item reference by id or key.
-local function find(tx: types.Executor, board: domain.Board, ref: types.ItemRef): (domain.Item?, error?)
+local function find(tx: storage_types.Executor, board: domain.Board, ref: domain.ItemRef): (domain.Item?, error?)
     if ref.id ~= nil and ref.id ~= "" then
         local allowed, aerr = access_rows.permits(tx, board, ref.id)
         if aerr or not allowed then return nil, aerr end

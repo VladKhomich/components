@@ -7,7 +7,6 @@ local plugins = require("plugins")
 local scopes = require("scopes")
 local search = require("search")
 local domain = require("domain")
-local types = require("types")
 
 local M = {}
 local LIMIT_PER_SLOT = 16
@@ -32,7 +31,7 @@ local function active_plugin(meta: domain.JsonObject, active: { [string]: boolea
 end
 
 local function placement(entry: registry.Entry, kind: string, active: { [string]: boolean },
-    grants: domain.BoardAccess, board: domain.Board): types.ConsumerPlacement?
+    grants: domain.BoardAccess, board: domain.Board): domain.ConsumerPlacement?
     local id, meta = text(tostring(entry.id)), (entry.meta or {}) :: domain.JsonObject
     local title, plugin = text(meta.title), active_plugin(meta, active)
     local access = meta.access == nil and "read" or text(meta.access)
@@ -88,14 +87,14 @@ local function filter_admitted(target: string, board: domain.Board, grants: doma
     return false
 end
 
-function M.list(board: domain.Board, grants: domain.BoardAccess, selected: { domain.PluginView }): ({ types.ConsumerPlacement }?, error?)
+function M.list(board: domain.Board, grants: domain.BoardAccess, selected: { domain.PluginView }): ({ domain.ConsumerPlacement }?, error?)
     local active: { [string]: boolean } = {}
     for _, plugin in ipairs(selected) do
         if plugin.active and plugin.installed and plugin.config and plugin.lifecycle.state ~= "failed" then active[plugin.plugin] = true end
     end
-    local out: { types.ConsumerPlacement } = table.create(1, 0)
+    local out: { domain.ConsumerPlacement } = table.create(1, 0)
     if next(active) == nil then return out, nil end
-    local candidates: { types.ConsumerPlacement } = {}
+    local candidates: { domain.ConsumerPlacement } = {}
     for _, kind in ipairs(KINDS) do
         local entries, err = registry.find({ [".kind"] = "registry.entry", ["meta.type"] = "kickside.work.ui." .. kind })
         if err then return nil, err end
@@ -104,7 +103,7 @@ function M.list(board: domain.Board, grants: domain.BoardAccess, selected: { dom
             if item then candidates[#candidates + 1] = item end
         end
     end
-    table.sort(candidates, function(a: types.ConsumerPlacement, b: types.ConsumerPlacement): boolean
+    table.sort(candidates, function(a: domain.ConsumerPlacement, b: domain.ConsumerPlacement): boolean
         if a.order ~= b.order then return a.order < b.order end
         return a.id < b.id
     end)

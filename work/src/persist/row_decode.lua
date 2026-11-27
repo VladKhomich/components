@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- Checked codecs for the module's SQL rows and JSON columns.
+local storage_types = require("storage_types")
 local sql = require("sql")
 local json = require("json")
 local types = require("types")
@@ -99,12 +100,12 @@ function M.item(row: types.Row): (types.Item?, error?)
     return checked :: types.Item, nil
 end
 
-function M.comment(row: types.Row): (types.CommentRow?, error?)
+function M.comment(row: types.Row): (storage_types.CommentRow?, error?)
     local checked, err = M.object(row, { "comment_id", "item_id", "body", "author", "created_at" }, { "version", "deleted" }, { "mentions" })
     if err or not checked then return nil, err end
     checked.deleted = checked.deleted == 1
     checked.edited_at = text(row.edited_at)
-    return checked :: types.CommentRow, nil
+    return checked :: storage_types.CommentRow, nil
 end
 
 return M

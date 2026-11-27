@@ -2,6 +2,13 @@
 version: '1.0'
 namespace: kickside.work.binding
 entries:
+- name: types
+  kind: library.lua
+  meta:
+    comment: Types for Work collection sources.
+  source: file://types.lua
+  imports:
+    domain: kickside.work:types
 - name: delete_func
   kind: function.lua
   meta:
@@ -197,18 +204,16 @@ entries:
   source: file://sources.lua
   method: items
   imports:
-    local_types: kickside.work.source:types
+    local_types: kickside.work.binding:types
     board_client: kickside.work:client
     data_error: kickside.work.source:data_error
-    types: kickside.work.read:types
     domain: kickside.work:types
 - name: pull_changes
   kind: function.lua
   source: file://sources.lua
   method: changes
   imports:
-    local_types: kickside.work.source:types
+    local_types: kickside.work.binding:types
     board_client: kickside.work:client
     data_error: kickside.work.source:data_error
-    types: kickside.work.read:types
     domain: kickside.work:types

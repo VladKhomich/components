@@ -6,7 +6,6 @@ local domain = require("domain")
 local feeds = require("feeds")
 local item_view = require("item_view")
 local projection_reader = require("projection_reader")
-local reads = require("reads")
 local schemas = require("schemas")
 local shape = require("shape")
 local store = require("store")
@@ -19,7 +18,7 @@ local M = {}
 local function check_item(ctx: types.Context): (types.Match?, error?)
     local input = ctx.input
     local result, err = access.with_snapshot(input.board_id, nil,
-        function(tx: reads.Executor, board: domain.Board, _dialect: string): (types.Observation?, error?)
+        function(tx, board: domain.Board, _dialect: string): (types.Observation?, error?)
             local item, err = item_view.find(tx, board, { id = input.item })
             if err then return nil, err end
             if not item then
@@ -68,14 +67,14 @@ local function follow(ctx: types.Context): (types.Match?, error?)
     local cursor = pair and (pair :: { cursor: types.ProjectionCursor }).cursor
     if not cursor or cursor.status ~= "active" then return nil, projection_unavailable() end
 
-    local observed = (ctx.cursor :: reads.ChangesCursor).seq
+    local observed = (ctx.cursor :: domain.ChangesCursor).seq
     while not clock.passed(ctx.deadline) do
         local ms = math.max(1, math.ceil((ctx.deadline.ns - time.now():unix_nano()) / time.MILLISECOND))
         -- Register before the point read so a concurrent commit is read here or wakes the waiter.
         local waiter, listen_err = waiters.begin_wait(cursor.id, observed + 1, ms)
         if listen_err or not waiter then return nil, listen_err end
         local item, read_err = check_item(ctx)
-        local next_seq: integer?, wait_err: error? = (ctx.cursor :: reads.ChangesCursor).seq, nil
+        local next_seq: integer?, wait_err: error? = (ctx.cursor :: domain.ChangesCursor).seq, nil
         if not item and not read_err and (next_seq :: integer) <= observed then
             next_seq, wait_err = await_change(waiter, observed)
         end
@@ -94,13 +93,13 @@ function M.run(raw: unknown): (types.Result?, error?)
     if err then return nil, err end
     local input = args.input :: types.Input
     local deadline = clock.deadline(((config :: types.Config).timeout_ms or 30000) :: integer)
-    local budget: reads.ReadBudget = { deadline = deadline.at }
+    local budget: domain.ReadBudget = { deadline = deadline.at }
     local ctx: types.Context = { input = input, budget = budget, deadline = deadline }
     local item, read_err = check_item(ctx)
     if read_err then return nil, read_err end
     if not item then item, read_err = follow(ctx) end
     if read_err and not (read_err:kind() == errors.TIMEOUT and clock.passed(deadline)) then return nil, read_err end
-    local cursor = ctx.cursor :: reads.ChangesCursor
+    local cursor = ctx.cursor :: domain.ChangesCursor
     if item then return { status = "matched", cursor = cursor, item = item }, nil end
     return { status = "timed_out", cursor = cursor }, nil
 end

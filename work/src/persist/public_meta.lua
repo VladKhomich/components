@@ -10,7 +10,6 @@ local store = require("store")
 local board_meta = require("board_meta")
 local consts = require("consts")
 local materializer = require("materializer")
-local types = require("types")
 
 local M = {}
 
@@ -67,7 +66,7 @@ end
 
 -- after_commit is the projection's post-commit hook; it publishes under the
 -- trusted meta policy of publish_meta.
-function M.after_commit(input: types.ProjectionInput): (storage.Published?, error?)
+function M.after_commit(input: storage.ProjectionInput): (storage.Published?, error?)
     local _, err = funcs.call("kickside.work.persist:publish_meta", input)
     if err then return nil, err end
     local committed = input.range and input.range.to_seq

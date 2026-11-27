@@ -1,16 +1,12 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
--- Shared work types: values, declarations, the compiled model, rows, events and
--- the shapes the fold and the commands exchange. Values that cross a boundary
--- (requests, decoded JSON, registry meta) enter as unknown and are narrowed
--- before use.
+-- Public Work contracts and types shared with domain rules.
+
+local storage = require("storage")
 
 -- JSON documents as decoded or encoded.
 type Json = nil | boolean | number | string | { Json } | { [string]: Json }
 type JsonObject = { [string]: Json }
 type CommandError = { kind: string, message: string, retryable: boolean, details: { [string]: unknown }? }
-
--- SQL parameter lists and result rows; rows are narrowed field by field.
-type SqlParams = { unknown }
 type Row = { [string]: unknown }
 
 -- Canonical values. The field's form gives which variant a value holds.
@@ -135,10 +131,6 @@ type Provider = { resolve: (self: Provider, request: JsonObject) -> (unknown, er
 type FieldType = { form: string, indexes: { string }?, config_schema: JsonObject? }
 type FieldTypeOption = FieldType & { id: string, title: string }
 
--- Finding names why an op or a transition is refused: a stable code, the message and the field it concerns.
-type WorkingState = { items: { [string]: Item }, links: { [string]: boolean } }
-type WhenCheck = (Item, unknown) -> (boolean, error?)
-
 type Finding = { code: string, message: string, field: string? }
 
 -- Declarations as callers send them. The contract's input schema checks their
@@ -182,7 +174,6 @@ type ProcessDecl = {
     id: string, name: string?, states: { StateDecl }, initial: string?, transitions: { TransitionDecl }?, migration: string?,
     map: { [string]: string }?,
 }
-type OperationPosition = {at: string, id: string}
 type OperationalLimits = { storage_batch: integer, plugin_projection_batch: integer, plugin_discovery_batch: integer, projection_catchup_ticks: integer, cleanup_batch: integer,  rebuild_batch: integer, rebuild_batches_per_run: integer, migration_batch: integer, migration_batches_per_run: integer, rebalance_batch: integer, rebalance_batches_per_run: integer, pack_steps_per_run: integer, operation_batches_per_run: integer, plugin_batch: integer, plugin_batches_per_run: integer, command_deadline_ms: integer, read_deadline_ms: integer, retention_batch: integer, bulk_batch_items: integer, bulk_batch_ops: integer }
 type SettingRule = { default: integer, min: integer, max: integer }
 type PolicyDecl = { stage_timeout: string?, stage_max_visits: integer?, comments_per_item: integer?, wip: Wip?, audit: string?, audit_days: integer?, trash_days: integer?, tombstone_days: integer?, interval_days: integer? }
@@ -280,7 +271,6 @@ type Board = { memberships: Memberships?, pack: string?, pack_version: string?, 
 }
 type Cell = { p: Value?, c: integer? }
 type Document = { [string]: Cell }
-type AutoBudget = { steps: integer, chain: { string } }
 type StateData = { stage_visit: integer?, visit: integer?, entered_at: string?, entered_by: string?, pending_entry: boolean?, rejected: boolean?, attempt: integer?, waiting: boolean?,
     approvals: { [string]: string }?, wait_done: boolean?, timer_due: { [string]: string }?,
     stage_delivery: { state: string, flow_ref: FlowRef }? }
@@ -294,21 +284,7 @@ type Item = {
     created_at: string?, updated_at: string?, life: string, life_at: string?, document: Document, created_seq: integer, updated_seq: integer,
 }
 type StateItem = Item & { root: Item?, region: string? }
-type LinkRow = { from_id: string, type: string, to_board_id: string, to_id: string, at: string, seq: integer }
-type InboundLink = { board_id: string, from_id: string, type: string, at: string, seq: integer }
 type RankRange = { offset: integer, total: integer, direction: string }
-type RebalanceState = { offset: integer, total: integer, direction: string }
-type CommentRow = {
-    comment_id: string, item_id: string, body: string, mentions: { PrincipalDecl }, author: string, version: integer,
-    deleted: boolean, created_at: string, edited_at: string?,
-}
-type CommentPosition = { created_at: string, comment_id: string }
-type LinkPosition = { seq: integer, board_id: string, from_id: string, type: string, to_board_id: string, to_id: string }
-type IntervalRow = { field_id: string, start_seq: integer, value_key: string, started_at: string, ended_at: string? }
-type ChangeRow = {
-    seq: integer, n: integer, subject: string, kind: string, field_id: integer?, before: Json, after: Json, actor: string,
-    source: string?, origin: JsonObject?, at: string,
-}
 
 -- Events. A patch step writes (v), clears or unsets one field; before is the
 -- value replaced.
@@ -332,22 +308,6 @@ type PatchEventBody = EventBody & { patch: { PatchStep }, schema_generation: int
 type External = { external_source: string, external_id: string }
 type TraceContext = { trace_id: string?, run_id: string?, caused_by_event_id: string?, correlation_key: string? }
 type Event = { trace_context: TraceContext?, type: string, subject: string, body: EventBody, external: External? }
-type RawEvent = { id: string?, trace_context: TraceContext?, seq: unknown, type: string, body: unknown }
-type FoldEvent = { id: string?, trace_context: TraceContext?, seq: integer, type: string, body: EventBody }
-
-type FoldResult = { plugin_job: string?, last_seq: integer, reindex_job: string?, migration_job: string?, rebalance_job: string?, recompute_job: string? }
-type StageCheckpoint = { item_id: string, visit: integer, attempt: integer, progress: unknown }
-type FoldBatch = { trace_context: TraceContext?,
-    checkpoints: { [string]: StageCheckpoint }?,
-    intervals: { SqlParams }?, interval_ends: { SqlParams }?, at: string?, times: { [integer]: string }?, cache: { [string]: Item }, dirty: { [string]: boolean }, history: { SqlParams }, rows: integer,
-    observed: { [string]: integer }?, affected: { [string]: integer }?, rank_end: string?, written: { [integer]: integer }, board_id: string, usage: { [integer]: integer },
-}
-
-type ProjectionRange = { from_seq: integer?, to_seq: integer? }
-type ProjectionBody = { [string]: unknown }
-type ProjectionInput = {
-    thread_id: string?, range: ProjectionRange?, events: { RawEvent }?, projection: { body: ProjectionBody? }?,
-}
 
 type BoardAccess = { read: boolean, write: boolean, delete: boolean, admin: boolean }
 
@@ -355,16 +315,7 @@ type BoardMeta = { title: string, description: string, icon: string, ui_app: str
 type ComponentMeta = { [string]: unknown }
 type ComponentRow = { component_id: string?, impl_id: string?, parent_id: string?, meta: ComponentMeta?, access_level: integer? }
 
-type Write = {
-    group: string, thread_id: string?, events: { Event }, ops: { integer }, expect_subject: string?, expect_version: integer?, expect_head: integer?,
-    expect_schema_version: integer?, guards: { [string]: integer }?, caller_expect: boolean,
-}
-
-type PathMove = { previous: string, path: string }
-type SubtreeStats = { size: integer, depth: integer }
-
 type DeleteResult = { success: boolean }
-
 
 -- Public board read requests and results.
 type ReadStamp = { as_of: integer?, generation: integer? }
@@ -372,7 +323,7 @@ type PluginContext = ReadStamp & { access: BoardAccess, attachment_id: string?, 
 type ChangeLife = "live" | "trashed" | "purged" | "moved"
 type ChangeItem = { awaiting: AwaitingView?, gate: GateView?, rank: string?, life: ChangeLife?,
     item_id: string, op: string, updated_seq: integer, key: string?, type: string?, visit: integer?, process_generation: integer?, state: string | { [string]: string } | nil, category: string?, parent: string?,
-    comments_truncated: boolean?, comments: { CommentRow }?, version: integer?, value_states: { [string]: string }?, values: { [string]: unknown }?,
+    comments_truncated: boolean?, comments: { storage.CommentRow }?, version: integer?, value_states: { [string]: string }?, values: { [string]: unknown }?,
 }
 type PluginFeedRequest = { board_id: string, plugin: string, attachment_id: string, projection_id: string, kind: string, token: string? }
 type PluginFeed = ReadStamp & { attachment_id: string, config: JsonObject, bootstrap: boolean, reset: boolean, generation: integer, changes: { ChangeItem }, token: string, done: boolean }
@@ -407,40 +358,183 @@ type QueryGroup = QueryGroupRow & { groups: { QueryGroupRow }? }
 type QueryResult = ReadStamp & { incomplete: boolean?, group_limited: boolean?, groups: { QueryGroup }?, group_after: string?, positions: { [string]: ReadStamp }?, cross_after: CrossCursor?, items: { ItemView }, after: Cursor?, reindexing: boolean }
 
 type BoardClient = { [string]: (BoardClient, Row) -> (unknown, error?) }
-return { SearchMatch = SearchMatch, SearchResults = SearchResults, StageBindingRequest = StageBindingRequest, FlowRef = FlowRef, OperationPosition = OperationPosition, OperationalLimits = OperationalLimits, SettingRule = SettingRule, PrincipalSource = PrincipalSource, Memberships = Memberships, Approvals = Approvals, BoardClient = BoardClient, BoardMeta = BoardMeta, BoardAccess = BoardAccess, StateItem = StateItem, AutoBudget = AutoBudget, TimerEffect = TimerEffect, ProcessData = ProcessData, Timer = Timer, Release = Release, Stage = Stage, Region = Region, Wip = Wip, WorkingState = WorkingState, TraceContext = TraceContext,
-    CommandError = CommandError, Deadline = Deadline, ThreadRequest = ThreadRequest, ThreadClient = ThreadClient, CatchUp = CatchUp, ThreadExpect = ThreadExpect,
-    Scalar = Scalar, Record = Record, MemberSpec = MemberSpec, ColumnValue = ColumnValue, LayoutColumn = LayoutColumn, SystemColumn = SystemColumn,
-    GeneratedNames = GeneratedNames, GeneratedTable = GeneratedTable, IndexRow = IndexRow, Reader = Reader, Where = Where, Sort = Sort, Cursor = Cursor,
-    Measure = Measure, ItemQuery = ItemQuery, ColumnTarget = ColumnTarget, Resolver = Resolver, Condition = Condition, FilterEnvironment = FilterEnvironment,
-    FilterCompilation = FilterCompilation, FilterOptions = FilterOptions, VisibilityCondition = VisibilityCondition, RelationScope = RelationScope, HistoryAsked = HistoryAsked, ScopeFilter = ScopeFilter, Scope = Scope,
-    ScopeProjection = ScopeProjection, ScopeQuery = ScopeQuery, AdmittedScope = AdmittedScope, PluginSchemaSource = PluginSchemaSource, PluginSchema = PluginSchema, ResolveContext = ResolveContext,
-    PluginError = PluginError, PluginProblem = PluginProblem, PluginLifecycle = PluginLifecycle, PluginView = PluginView, PluginProjection = PluginProjection, PluginProjectionState = PluginProjectionState, Plugin = Plugin, ProviderResult = ProviderResult, Provider = Provider, FieldType = FieldType, FieldTypeOption = FieldTypeOption,
-    HookActor = HookActor, GuardRequest = GuardRequest, GuardResult = GuardResult, OperandRequest = OperandRequest, OperandResult = OperandResult,
-    Holder = Holder, FieldAccess = FieldAccess, FieldEdit = FieldEdit, Visibility = Visibility, AccessCaller = AccessCaller,
-    PluginOwners = PluginOwners, PluginDecl = PluginDecl, PluginAttachment = PluginAttachment, PluginState = PluginState, PluginProgress = PluginProgress,
-    PathMove = PathMove, SubtreeStats = SubtreeStats, DeleteResult = DeleteResult,
-    Write = Write,
-    WhenCheck = WhenCheck, Layout = Layout, Rollup = Rollup, RecomputeRange = RecomputeRange, RankRange = RankRange, RebalanceState = RebalanceState, Finding = Finding, Json = Json, JsonObject = JsonObject, SqlParams = SqlParams, Row = Row, Value = Value, Dec = Dec, Quantity = Quantity, Ref = Ref, FieldConfig = FieldConfig,
-    ValueShape = ValueShape, OptionDecl = OptionDecl, FieldDecl = FieldDecl, ItemTypeDecl = ItemTypeDecl,
-    RelationDecl = RelationDecl, PrincipalDecl = PrincipalDecl, StateDecl = StateDecl, EffectDecl = EffectDecl,
-    TransitionDecl = TransitionDecl, ProcessDecl = ProcessDecl, PolicyDecl = PolicyDecl,
-    StateMaps = StateMaps, RemoveDecl = RemoveDecl, Declaration = Declaration, Option = Option, Field = Field, ItemType = ItemType, Relation = Relation, State = State,
-    Effect = Effect, Transition = Transition, TransitionSelector = TransitionSelector, TransitionRule = TransitionRule, Process = Process, Policy = Policy, EventWindow = EventWindow, Compiled = Compiled, Model = Model, SchemaChange = SchemaChange,
+-- Requests. The contract's input schema checks their shape at the service
+-- boundary; the planner checks their meaning.
+type TargetRef = { board: string?, item: string?, kind: string?, id: string? }
+type Op = {
+    completion: boolean?, -- Private receiver marker; public request schemas reject this field.
+    moved_from: Target?, operation_id: string?,
+    visit: integer?, attempt: integer?, kind: string?, outcome: string?, outputs: JsonObject?, progress: JsonObject?, decision: string?, timer: string?, scheduled_at: string?, timer_life_at: string?, force: boolean?,
+    op: string, type: string?, parent: string | boolean | nil, values: { [string]: unknown }?, clear: { string }?, unset: { string }?,
+    region: string?, state: string?, item: string?, expect_version: integer?, transition: string?, target: TargetRef?, comment: string?,
+    body: string?, delete: boolean?, expect_comment_version: integer?, mentions: unknown, after: unknown, before: unknown,
+}
+type ApplyRequest = { expected_head: integer?, trace_context: TraceContext?, board_id: string, key: string?, mode: string?, ops: { Op }, source: string?, origin: JsonObject? }
+type SchemaRequest = { pack: JsonObject?, trace_context: TraceContext?, plugin_configs: { [string]: JsonObject }?, board_id: string,
+    declaration: Declaration, expected_generation: integer?, resolutions: { [string]: string }?, key: string?, source: string?, origin: JsonObject? }
+type UpdateRequest = { board_id: string, title: string?, description: string?, icon: string?, key_prefix: string?, ui_app: string? }
+type UpdateResult = { board_id: string, status: string, seq: integer?, as_of: integer? }
+type CreateRequest = { pack: string?, version: string?, starter: boolean?, trace_context: TraceContext?, plugin_configs: { [string]: JsonObject }?, idempotency_key: string, title: string?, parent_id: string?, declaration: Declaration?, ui_app: string? }
+type Outcome = {
+    op: integer, status: string, item: string?, key: string?, version: integer?, comment: string?, findings: { Finding }?,
+    error: CommandError?, rolled_back: boolean?,
+}
+type ApplyResult = { outcomes: { Outcome }, applied: boolean, seq: integer?, as_of: integer?, replayed: boolean? }
+type SchemaResult = { generation: integer, class: string, changes: { SchemaChange }, seq: integer?, as_of: integer?, replayed: boolean? }
+type SchemaPlanResult = { generation: integer, class: string, changes: { SchemaChange }, refused: { SchemaChange }, migration: string? }
+type ResumeMigrationRequest = { board_id: string }
+type ResumeMigrationResult = { resumed: boolean, job_id: string }
+type CreateResult = { board_id: string, title: string, generation: integer?, replayed: boolean }
+type BoardSummary = {
+    access: BoardAccess, ui_app: string?,
+    board_id: string, title: string, description: string, icon: string, key_prefix: string?, item_count: integer?, open_count: integer?, completed_count: integer?, trashed_count: integer?, generation: integer?, status: string?,
+}
+type ListRequest = { limit: integer?, after: integer?, ui_app: string?, include_counts: boolean? }
+type ListResult = { boards: { BoardSummary }, next: integer? }
+type ConfigureRequest = { trace_context: TraceContext?, board_id: string, plugin: string, config: JsonObject? }
+type ConfigureResult = { attachment_id: string, seq: integer?, as_of: integer? }
+type BulkRequest = { board_id: string, key: string, query: QueryRequest, ops_template: { Op } }
+type OperationLocator = { deadline: string?, board_id: string, operation_id: string?, bulk_id: string?, move_id: string? }
+type OperationStatus = { bulk_id: string?, move_id: string?, job_id: string, status: string, total: integer, processed: integer,
+    applied: integer, unchanged: integer, invalid: integer, denied: integer, conflict: integer, unavailable: integer, error_code: string?, item: string?, items: { string }? }
+type MoveMap = { type: { [string]: string }?, state: { [string]: string }?, fields: { [string]: string | boolean }?, relations: { [string]: string }? }
+type MoveRequest = { board_id: string, item: string, to_board: string, key: string?, map: MoveMap }
+type MoveItem = { from: string, item: string, type: string, state: string, parent: string?, values: Row, clear: { string }, version: integer, old_key: string }
+type MoveLink = { item: string, type: string, target: Target }
+type MovePlan = { from_board: string?, allowed: boolean, findings: { Finding }, items: { MoveItem }, links: { MoveLink }, source_seq: integer?, target_seq: integer?, to_board: string, item: string?, target_digest: string? }
+type PluginOptions = ReadStamp & { plugins: { PluginView }, field_types: { FieldTypeOption } }
+type PluginContextRequest = { board_id: string, plugin: string }
+type SchemaGetRequest = { budget: ReadBudget?, board_id: string, generation: integer?, check_plugins: boolean?, include_extensions: boolean? }
+type ItemRef = { id: string?, key: string? }
+type GetRequest = { budget: ReadBudget?, board_id: string?, item: ItemRef, include: { string }?, min_seq: integer? }
+type StageRunsRequest = { budget: ReadBudget?, board_id: string, item: ItemRef, after: string?, limit: integer?, min_seq: integer? }
+type StageRunsResult = ReadStamp & { stage_runs: { StageRun }, after: string? }
+type ChangesCursor = { floor: integer?, access: string?, seq: integer, item_id: string, position: string? }
+type ChangesRequest = { budget: ReadBudget?, selection: Where?, board_id: string, cursor: ChangesCursor?, limit: integer?, min_seq: integer? }
+type FeedGap = { floor: integer }
+type ChangesResult = ReadStamp & { items: { ChangeItem }, next: ChangesCursor, has_more: boolean, gap: FeedGap? }
+type HistoryRequest = { budget: ReadBudget?, board_id: string, item: ItemRef?, before: string?, limit: integer?, min_seq: integer?, include: { string }? }
+type IntervalView = { field: string, value: unknown, started_at: string, ended_at: string?, duration_ms: integer }
+type HistoryEntry = {
+    seq: integer, n: integer, subject: string, kind: string, field: string?, before: Json, after: Json, actor: string,
+    source: string?, at: string,
+}
+type HistoryResult = ReadStamp & { entries: { HistoryEntry }, next: string?, intervals: { IntervalView }? }
+type TimeInStateRequest = { budget: ReadBudget?, after: integer?, board_id: string, item: ItemRef, field: string?, min_seq: integer? }
+type TimeInStateResult = ReadStamp & { after: integer?, field: string, periods: { IntervalView }, totals: { [string]: integer } }
+type EditMember = { item_id: string, version: integer }
+type EditSelection = ReadStamp & { members: { EditMember }, over_limit: boolean? }
+type CountResult = ReadStamp & { incomplete: boolean?, total: integer?, estimated: boolean?, reindexing: boolean }
+-- Link continuations are opaque and bound to the board and selector.
+type LinksRequest = { budget: ReadBudget?, board_id: string, item: ItemRef?, target: Target?, direction: string?, after: string?, limit: integer?, min_seq: integer? }
+type LinkPeer = { board: string?, item: string?, unavailable: boolean? }
+type RelationView = { type: string, source: LinkPeer, target: LinkPeer, at: string }
+type LinksResult = ReadStamp & { links: { RelationView }, after: string? }
+type CommentsRequest = { budget: ReadBudget?, board_id: string, item: ItemRef, after: string?, limit: integer?, min_seq: integer? }
+type CommentsResult = ReadStamp & { comments: { CommentView }, after: string? }
+type BudgetUsage = { rows_scanned: integer, rows_remaining: integer, deadline_remaining_ms: integer }
+type ExplainResult = ReadStamp & { incomplete: boolean?, access: BoardAccess, budget: BudgetUsage?, plan: { statement: string, args: { unknown }, indexes: { string } }, scopes: { string }, visibility: { life: boolean } }
+type PackView = { id: string, title: string, view: View, revision: integer? }
+type PackAutomation = { id: string, type: string, input: JsonObject, revision: integer? }
+type PackData = { additive: boolean?, ui_app: string?, schema: Declaration, processes: { ProcessDecl }?, views: { PackView }, automations: { PackAutomation },
+    traits: { string }, requires: { string }, starter: { items: { Op }, default: boolean } }
+type PackSummary = { id: string, title: string?, version: string?, icon: string?, description: string?, digest: string?, requires: { string }?, plugins: { PluginView }?, problem: { code: string, message: string }? }
+type Pack = { id: string, title: string, version: string, icon: string, description: string, digest: string, requires: { string }, plugins: { PluginView }, data: PackData }
+type PackDiscovery = { packs: { PackSummary } }
+type PackRevision = { version: string, digest: string }
+type FleetRow = { board_id: string, pack: string, version: string, digest: string, outdated: boolean }
+type PackFleet = { boards: { FleetRow }, next: integer? }
+type PackRequest = { plugin_configs: { [string]: JsonObject }?, board_id: string, pack: string, version: string?, expected_generation: integer, key: string?, starter: boolean?,
+    maps: StateMaps?, resolutions: { [string]: string }?, declaration: Declaration?, trace_context: TraceContext? }
+type PackConflict = { path: string, base: unknown, local_value: unknown, incoming: unknown }
+type PackPlan = { pack: string, version: string, digest: string, generation: integer, class: string, changes: { SchemaChange },
+    refused: { SchemaChange }, migration: string?, declaration: Declaration, conflicts: { PackConflict }, maps: StateMaps,
+    views: { PackView }, automations: { PackAutomation }, traits: { string }, plugins: { string }, base: PackData, initial: boolean }
+type PackResult = { operation_id: string, job_id: string, status: string, generation: integer, replayed: boolean? }
+type View = {
+    type: string, boards: BoardSelection?, where: Where?, order: Order?, group_by: string?, sub_group_by: string?,
+    scopes: { ScopeQuery }?, columns: { string }?, card: JsonObject?, config: JsonObject?,
+}
+type CreateViewRequest = { board_id: string, view: View, title: string?, personal: boolean? }
+type SaveViewRequest = { view_id: string, view: View, title: string? }
+type RenameViewRequest = { view_id: string, title: string }
+type DeleteViewResult = { view_id: string, deleted: boolean, in_progress: boolean }
+type RunViewRequest = { view_id: string, limit: integer?, after: Cursor?, cross_after: CrossCursor?, group_after: string?, group_limit: integer?, measures: { Measure }?, min_seq: integer? }
+type ViewResult = { view_id: string }
+type SavedView = { view_id: string, board_id: string, title: string, view: View }
+type UnavailableView = { view_id: string, board_id: string, status: string }
+type ViewListEntry = SavedView | UnavailableView
+type ViewList = { views: { ViewListEntry }, after: string? }
+type ListViewsRequest = { board_id: string, after: string?, limit: integer? }
+type Failure = { success: boolean, error: { code: string, message: string, retriable: boolean, scope: string, kind: string, details: unknown } }
+
+return {
+    Json = Json, JsonObject = JsonObject, CommandError = CommandError, Row = Row, Dec = Dec, Quantity = Quantity,
+    Ref = Ref, Record = Record, Scalar = Scalar, Value = Value, FieldConfig = FieldConfig, MemberSpec = MemberSpec,
+    ValueShape = ValueShape, Deadline = Deadline, ThreadRequest = ThreadRequest, ThreadClient = ThreadClient,
+    CatchUp = CatchUp, ThreadExpect = ThreadExpect, ColumnValue = ColumnValue, LayoutColumn = LayoutColumn,
+    Layout = Layout, SystemColumn = SystemColumn, GeneratedNames = GeneratedNames, GeneratedTable = GeneratedTable,
+    IndexRow = IndexRow, SearchMatch = SearchMatch, SearchResults = SearchResults, Reader = Reader, Where = Where,
+    Sort = Sort, Cursor = Cursor, Measure = Measure, ItemQuery = ItemQuery, Memberships = Memberships,
+    ColumnTarget = ColumnTarget, Resolver = Resolver, Condition = Condition, VisibilityCondition = VisibilityCondition,
+    FilterOptions = FilterOptions, FilterEnvironment = FilterEnvironment, FilterCompilation = FilterCompilation,
+    RelationScope = RelationScope, HistoryAsked = HistoryAsked, ScopeFilter = ScopeFilter,
+    ScopeProjection = ScopeProjection, Scope = Scope, ScopeQuery = ScopeQuery, AdmittedScope = AdmittedScope,
+    PluginSchemaSource = PluginSchemaSource, PluginSchema = PluginSchema, ResolveContext = ResolveContext,
+    PluginProjection = PluginProjection, PluginError = PluginError, PluginProblem = PluginProblem,
+    PluginLifecycle = PluginLifecycle, PluginProjectionState = PluginProjectionState, PluginView = PluginView,
+    Plugin = Plugin, ProviderResult = ProviderResult, Provider = Provider, FieldType = FieldType,
+    FieldTypeOption = FieldTypeOption, Finding = Finding, OptionDecl = OptionDecl, Holder = Holder,
+    FieldAccess = FieldAccess, FieldEdit = FieldEdit, Visibility = Visibility, AccessCaller = AccessCaller,
+    FieldDecl = FieldDecl, ItemTypeDecl = ItemTypeDecl, RelationDecl = RelationDecl, PrincipalDecl = PrincipalDecl,
+    TimerEffect = TimerEffect, Timer = Timer, PrincipalSource = PrincipalSource, Approvals = Approvals,
+    Release = Release, StageBindingRequest = StageBindingRequest, FlowRef = FlowRef, Stage = Stage, Region = Region,
+    Wip = Wip, StateDecl = StateDecl, EffectDecl = EffectDecl, TransitionDecl = TransitionDecl,
+    ProcessDecl = ProcessDecl, OperationalLimits = OperationalLimits, SettingRule = SettingRule,
+    PolicyDecl = PolicyDecl, PluginOwners = PluginOwners, PluginDecl = PluginDecl, PluginProgress = PluginProgress,
+    PluginAttachment = PluginAttachment, PluginState = PluginState, StateMaps = StateMaps, RemoveDecl = RemoveDecl,
+    Declaration = Declaration, Option = Option, Rollup = Rollup, RecomputeRange = RecomputeRange, Field = Field,
+    ItemType = ItemType, Relation = Relation, State = State, Effect = Effect, Transition = Transition,
+    HookActor = HookActor, GuardRequest = GuardRequest, GuardResult = GuardResult, OperandRequest = OperandRequest,
+    OperandResult = OperandResult, Process = Process, Policy = Policy, EventWindow = EventWindow,
+    TransitionSelector = TransitionSelector, TransitionRule = TransitionRule,
     TransitionDefinitions = TransitionDefinitions, TransitionProof = TransitionProof,
     TransitionAdoptionSpec = TransitionAdoptionSpec, TransitionAdoptionCohort = TransitionAdoptionCohort,
     TransitionAdoptionReview = TransitionAdoptionReview, TransitionAdoptionResult = TransitionAdoptionResult,
-    Usage = Usage, StateUsageTarget = StateUsageTarget, UsageTargets = UsageTargets, FieldRemoval = FieldRemoval,
-    Board = Board, Cell = Cell, Document = Document, Item = Item, LinkRow = LinkRow, InboundLink = InboundLink,
-    CommentRow = CommentRow, CommentPosition = CommentPosition, LinkPosition = LinkPosition, ChangeRow = ChangeRow, IntervalRow = IntervalRow,
-
-    PatchStep = PatchStep, Target = Target, Receipt = Receipt, EventBody = EventBody, PatchEventBody = PatchEventBody, External = External, Event = Event,
-    FoldBatch = FoldBatch, FoldResult = FoldResult, StageCheckpoint = StageCheckpoint, RawEvent = RawEvent, FoldEvent = FoldEvent, ProjectionRange = ProjectionRange, ProjectionBody = ProjectionBody,
-    ProjectionInput = ProjectionInput, ComponentMeta = ComponentMeta, ComponentRow = ComponentRow,
-    ReadStamp = ReadStamp, PluginContext = PluginContext, ChangeLife = ChangeLife, ChangeItem = ChangeItem,
-    PluginFeedRequest = PluginFeedRequest, PluginFeed = PluginFeed,
-    ConsumerPlacement = ConsumerPlacement, SchemaView = SchemaView, ApprovalView = ApprovalView,
-    GateView = GateView, AwaitingView = AwaitingView, ItemView = ItemView, LinkView = LinkView, CommentView = CommentView,
-    StageRun = StageRun, TransitionView = TransitionView, GetResult = GetResult, Order = Order, BoardSelection = BoardSelection,
-    CrossCursor = CrossCursor, ReadBudget = ReadBudget, QueryRequest = QueryRequest, MeasureValue = MeasureValue, QueryGroupRow = QueryGroupRow,
-    QueryGroup = QueryGroup, QueryResult = QueryResult,
+    Compiled = Compiled, Model = Model, SchemaChange = SchemaChange, FieldRemoval = FieldRemoval, Usage = Usage,
+    StateUsageTarget = StateUsageTarget, UsageTargets = UsageTargets, Board = Board, Cell = Cell, Document = Document,
+    ProcessData = ProcessData, Item = Item, StateItem = StateItem, RankRange = RankRange, PatchStep = PatchStep,
+    Target = Target, Receipt = Receipt, EventBody = EventBody, PatchEventBody = PatchEventBody, External = External,
+    TraceContext = TraceContext, Event = Event, BoardAccess = BoardAccess, BoardMeta = BoardMeta,
+    ComponentMeta = ComponentMeta, ComponentRow = ComponentRow, DeleteResult = DeleteResult, ReadStamp = ReadStamp,
+    PluginContext = PluginContext, ChangeLife = ChangeLife, ChangeItem = ChangeItem,
+    PluginFeedRequest = PluginFeedRequest, PluginFeed = PluginFeed, ConsumerPlacement = ConsumerPlacement,
+    SchemaView = SchemaView, ApprovalView = ApprovalView, GateView = GateView, AwaitingView = AwaitingView,
+    ItemView = ItemView, LinkView = LinkView, CommentView = CommentView, StageRun = StageRun,
+    TransitionView = TransitionView, GetResult = GetResult, Order = Order, BoardSelection = BoardSelection,
+    CrossCursor = CrossCursor, ReadBudget = ReadBudget, QueryRequest = QueryRequest, MeasureValue = MeasureValue,
+    QueryGroupRow = QueryGroupRow, QueryGroup = QueryGroup, QueryResult = QueryResult, BoardClient = BoardClient,
+    TargetRef = TargetRef, Op = Op, ApplyRequest = ApplyRequest, SchemaRequest = SchemaRequest,
+    UpdateRequest = UpdateRequest, UpdateResult = UpdateResult, CreateRequest = CreateRequest, Outcome = Outcome,
+    ApplyResult = ApplyResult, SchemaResult = SchemaResult, SchemaPlanResult = SchemaPlanResult,
+    ResumeMigrationRequest = ResumeMigrationRequest, ResumeMigrationResult = ResumeMigrationResult,
+    CreateResult = CreateResult, BoardSummary = BoardSummary, ListRequest = ListRequest, ListResult = ListResult,
+    ConfigureRequest = ConfigureRequest, ConfigureResult = ConfigureResult, BulkRequest = BulkRequest,
+    OperationLocator = OperationLocator, OperationStatus = OperationStatus, MoveMap = MoveMap,
+    MoveRequest = MoveRequest, MoveItem = MoveItem, MoveLink = MoveLink, MovePlan = MovePlan,
+    PluginOptions = PluginOptions, PluginContextRequest = PluginContextRequest, SchemaGetRequest = SchemaGetRequest,
+    ItemRef = ItemRef, GetRequest = GetRequest, StageRunsRequest = StageRunsRequest, StageRunsResult = StageRunsResult,
+    ChangesCursor = ChangesCursor, ChangesRequest = ChangesRequest, FeedGap = FeedGap, ChangesResult = ChangesResult,
+    HistoryRequest = HistoryRequest, IntervalView = IntervalView, HistoryEntry = HistoryEntry,
+    HistoryResult = HistoryResult, TimeInStateRequest = TimeInStateRequest, TimeInStateResult = TimeInStateResult,
+    EditMember = EditMember, EditSelection = EditSelection, CountResult = CountResult, LinksRequest = LinksRequest,
+    LinkPeer = LinkPeer, RelationView = RelationView, LinksResult = LinksResult, CommentsRequest = CommentsRequest,
+    CommentsResult = CommentsResult, BudgetUsage = BudgetUsage, ExplainResult = ExplainResult, PackView = PackView,
+    PackAutomation = PackAutomation, PackData = PackData, PackSummary = PackSummary, Pack = Pack,
+    PackDiscovery = PackDiscovery, PackRevision = PackRevision, FleetRow = FleetRow, PackFleet = PackFleet,
+    PackRequest = PackRequest, PackConflict = PackConflict, PackPlan = PackPlan, PackResult = PackResult, View = View,
+    CreateViewRequest = CreateViewRequest, SaveViewRequest = SaveViewRequest, RenameViewRequest = RenameViewRequest,
+    DeleteViewResult = DeleteViewResult, RunViewRequest = RunViewRequest, ViewResult = ViewResult,
+    SavedView = SavedView, ViewListEntry = ViewListEntry, ViewList = ViewList, ListViewsRequest = ListViewsRequest,
+    Failure = Failure,
 }

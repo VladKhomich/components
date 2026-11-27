@@ -2,7 +2,6 @@
 local planning_db = require("planning_db")
 local capacity = require("capacity")
 local types = require("types")
-local work = require("work")
 local M = {}
 
 type Header = { attachment_id: string, board_id: string, sprint_id: string, unit: types.CapacityUnit, version: integer }
@@ -59,7 +58,7 @@ function M.replace_rows(tx: planning_db.Transaction, attachment: string, sprint:
     if err then return nil, err end
     if #rows == 0 then return true, nil end
 
-    local params: work.SqlParams = { attachment, sprint }
+    local params: { unknown } = { attachment, sprint }
     local tuples: { string } = {}
     for i, row in ipairs(rows) do
         local n = #params
@@ -85,7 +84,7 @@ end
 
 function M.retire_sprints(tx: planning_db.Transaction, attachment: string, sprints: { string }): (boolean?, error?)
     if #sprints == 0 then return true, nil end
-    local params: work.SqlParams = { attachment }
+    local params: { unknown } = { attachment }
     local marks: { string } = {}
     for i, sprint in ipairs(sprints) do
         params[i + 1], marks[i] = sprint, "$" .. (i + 1)

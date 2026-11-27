@@ -12,7 +12,7 @@ local M = require("prepare_context")
 local EV = consts.EVENTS
 -- Prepare of hierarchy, relations and trash: parent moves, links, deletion and restoration.
 
-local function plan_parent(ctx: types.PrepareContext, op: types.Op): types.OpPlan
+local function plan_parent(ctx: types.PrepareContext, op: domain.Op): types.OpPlan
     local item, perr = M.locate(ctx, op.item)
     if perr or not item then return perr or M.invalid("item_required", "item required", "item") end
     local group = M.item_group(item.item_id)
@@ -82,7 +82,7 @@ local function allows_type(allowed: { string }?, item_type: string): boolean
     return false
 end
 
-local function plan_link(ctx: types.PrepareContext, op: types.Op, linking: boolean): types.OpPlan
+local function plan_link(ctx: types.PrepareContext, op: domain.Op, linking: boolean): types.OpPlan
     local item, perr = M.locate(ctx, op.item)
     if perr or not item then return perr or M.invalid("item_required", "item required", "item") end
     local group = M.item_group(item.item_id)
@@ -162,7 +162,7 @@ local function plan_link(ctx: types.PrepareContext, op: types.Op, linking: boole
     return M.done(ctx, item, group, { M.event(linking and EV.ITEM_LINKED or EV.ITEM_UNLINKED, group, body) })
 end
 
-local function plan_life(ctx: types.PrepareContext, op: types.Op, deleting: boolean): types.OpPlan
+local function plan_life(ctx: types.PrepareContext, op: domain.Op, deleting: boolean): types.OpPlan
     local item, perr = M.locate(ctx, op.item)
     if perr or not item then return perr or M.invalid("item_required", "item required", "item") end
     local group = M.item_group(item.item_id)

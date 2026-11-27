@@ -6,7 +6,7 @@ entries:
   kind: library.lua
   source: file://data_error.lua
   imports:
-    types: kickside.work.source:types
+    types: kickside.work:types
 - name: items
   kind: contract.binding
   meta:
@@ -75,9 +75,3 @@ entries:
     "string"}, "key": {"type": "string"}, "updated_seq": {"type": "integer"}, "op": {"type": "string"}, "values":
     {"type": "object"}, "state": {"type": "string"}, "category": {"type": "string"}, "type": {"type": "string"},
     "version": {"type": "integer"}, "parent": {"type": "string"}}}'
-- name: types
-  kind: library.lua
-  source: file://types.lua
-  imports:
-    domain: kickside.work:types
-    types: kickside.work.read:types

@@ -171,7 +171,7 @@ if (feedSource !== null) {
   const slot = /^local TOKEN_SCHEMA = .*$/m
   if (!slot.test(feedSource)) throw new Error('Missing plugin feed token schema slot')
   await output(feedPath, feedSource.replace(slot,
-    () => `local TOKEN_SCHEMA = ${luaSchema('plugin_feed_token')} :: types.JsonObject`))
+    () => `local TOKEN_SCHEMA = ${luaSchema('plugin_feed_token')} :: work.JsonObject`))
 }
 
 await output('src/templates/schemas.lua', `local json = require("json")

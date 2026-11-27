@@ -478,7 +478,7 @@ entries:
   kind: library.lua
   source: file://deadline_apply_probe.lua
   imports:
-    commands: kickside.work.command:types
+    commands: kickside.work:types
 - name: process_deadline_batch
   kind: function.lua
   source: file://process_deadline_batch.lua
@@ -496,7 +496,6 @@ entries:
     deadline: kickside.work.jobs:deadline
     clock: kickside.work.domain:clock
     types: kickside.work.jobs:types
-    commands: kickside.work.command:types
     domain: kickside.work:types
 - name: dep.automation
   kind: ns.dependency

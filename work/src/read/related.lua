@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local storage_types = require("storage_types")
 local budget = require("budget")
 local json = require("json")
 -- Bounded relation and comment pages over a committed board snapshot.
@@ -12,7 +13,7 @@ local domain = require("domain")
 local types = require("types")
 local M = {}
 
-local function list_links(request: types.LinksRequest, context: types.ReadContext): (types.LinksResult?, error?)
+local function list_links(request: domain.LinksRequest, context: types.ReadContext): (domain.LinksResult?, error?)
     local limit = request.limit or 50
     if limit < 1 or limit > 200 then return nil, access.invalid("limit must be 1..200") end
     if (request.item == nil) == (request.target == nil) then return nil, access.invalid("links takes item or target") end
@@ -23,7 +24,7 @@ local function list_links(request: types.LinksRequest, context: types.ReadContex
         if verr then return nil, verr end
         if not visible then return nil, errors.new({ kind = errors.NOT_FOUND, message = "item not found", details = { code = "item_not_found" } }) end
     end
-    local out, err = access.with_snapshot(request.board_id, request.min_seq, function(tx: types.Executor, board: domain.Board, _dialect: string): (types.LinksResult?, error?)
+    local out, err = access.with_snapshot(request.board_id, request.min_seq, function(tx: storage_types.Executor, board: domain.Board, _dialect: string): (domain.LinksResult?, error?)
         local item: domain.Item? = nil
         if request.item then
             local found, ferr = reader.find(tx, board, request.item)
@@ -39,18 +40,18 @@ local function list_links(request: types.LinksRequest, context: types.ReadContex
         local selector = request.target and { "target", request.target.board, request.target.item }
             or { direction, (item :: domain.Item).item_id }
         local binding = "kickside.work.links.v1\0" .. board.board_id .. "\0" .. (store.encode(selector) :: string)
-        local after: domain.LinkPosition? = nil
+        local after: storage_types.LinkPosition? = nil
         if request.after then
             local decoded, derr = cursor_codec.open(request.after, binding)
             if derr and derr:kind() == errors.UNAVAILABLE then return nil, derr end
             if not decoded then return nil, access.invalid("after is a link page cursor") end
             local position, perr = json.decode(decoded)
             if perr or type(position) ~= "table" then return nil, access.invalid("after is a link page cursor") end
-            after = position :: domain.LinkPosition
+            after = position :: storage_types.LinkPosition
         end
         local rows, rerr = read_rows.links(tx, board.board_id, item and item.item_id, request.target, direction, after, limit + 1)
         if rerr or not rows then return nil, rerr end
-        local links: { types.RelationView } = {}
+        local links: { domain.RelationView } = {}
         local next_cursor: string? = nil
         for i = 1, math.min(#rows, limit) do
             local row = rows[i]
@@ -78,7 +79,7 @@ local function list_links(request: types.LinksRequest, context: types.ReadContex
             if i == limit and #rows > limit then
                 local seq, err = store.need_int(row, "seq")
                 if err or not seq then return nil, err end
-                local position: domain.LinkPosition = { seq = seq, board_id = board_id, from_id = from_id,
+                local position: storage_types.LinkPosition = { seq = seq, board_id = board_id, from_id = from_id,
                     type = relation_type, to_board_id = to_board_id, to_id = to_id }
                 local seal_err: error?
                 next_cursor, seal_err = cursor_codec.seal(store.encode(position) :: string, binding)
@@ -104,10 +105,10 @@ local function list_links(request: types.LinksRequest, context: types.ReadContex
     return out, nil
 end
 
-local function list_comments(request: types.CommentsRequest, context: types.ReadContext): (types.CommentsResult?, error?)
+local function list_comments(request: domain.CommentsRequest, context: types.ReadContext): (domain.CommentsResult?, error?)
     local limit = request.limit or 50
     if limit < 1 or limit > 200 then return nil, access.invalid("limit must be 1..200") end
-    local after: domain.CommentPosition? = nil
+    local after: storage_types.CommentPosition? = nil
     if request.after then
         local cursor, err = json.decode(request.after)
         if err or type(cursor) ~= "table" or type(cursor.created_at) ~= "string" or cursor.created_at == ""
@@ -116,13 +117,13 @@ local function list_comments(request: types.CommentsRequest, context: types.Read
         end
         after = { created_at = cursor.created_at, comment_id = cursor.comment_id }
     end
-    return access.with_snapshot(request.board_id, request.min_seq, function(tx: types.Executor, board: domain.Board, _dialect: string): (types.CommentsResult?, error?)
+    return access.with_snapshot(request.board_id, request.min_seq, function(tx: storage_types.Executor, board: domain.Board, _dialect: string): (domain.CommentsResult?, error?)
         local item, ierr = reader.find(tx, board, request.item)
         if ierr then return nil, ierr end
         if not item then return nil, errors.new({ kind = errors.NOT_FOUND, message = "item not found", details = { code = "item_not_found" } }) end
         local rows, rerr = read_rows.comments(tx, board.board_id, item.item_id, limit + 1, after)
         if rerr or not rows then return nil, rerr end
-        local comments: { types.CommentView } = {}
+        local comments: { domain.CommentView } = {}
         for i = 1, math.min(#rows, limit) do
             local row = rows[i]
             comments[i] = { id = row.comment_id, body = row.body, mentions = row.mentions, author = row.author, version = row.version,
@@ -136,11 +137,11 @@ local function list_comments(request: types.CommentsRequest, context: types.Read
         return { comments = comments, after = next_cursor }, nil
     end, context)
 end
-function M.list_links(request: types.LinksRequest): (types.LinksResult?, error?)
-    return budget.run(request, function(context: types.ReadContext): (types.LinksResult?, error?) return list_links(request, context) end)
+function M.list_links(request: domain.LinksRequest): (domain.LinksResult?, error?)
+    return budget.run(request, function(context: types.ReadContext): (domain.LinksResult?, error?) return list_links(request, context) end)
 end
-function M.list_comments(request: types.CommentsRequest): (types.CommentsResult?, error?)
-    return budget.run(request, function(context: types.ReadContext): (types.CommentsResult?, error?) return list_comments(request, context) end)
+function M.list_comments(request: domain.CommentsRequest): (domain.CommentsResult?, error?)
+    return budget.run(request, function(context: types.ReadContext): (domain.CommentsResult?, error?) return list_comments(request, context) end)
 end
 
 return M

@@ -58,7 +58,7 @@ function C.route(ctx: types.PrepareContext, item: domain.StateItem, p: domain.Pr
     return C.settle(ctx, item, events, p, model)
 end
 
-function C.locate(ctx: types.PrepareContext, op: types.Op, retained: boolean?): (types.ProcessTarget?, types.OpPlan?)
+function C.locate(ctx: types.PrepareContext, op: domain.Op, retained: boolean?): (types.ProcessTarget?, types.OpPlan?)
     local found, perr = M.locate(ctx, op.item)
     if not found then return nil, perr end
     if found.life ~= "live" and not retained then return nil, M.invalid("item_trashed", "process commands require a live item") end
@@ -77,7 +77,7 @@ function C.locate(ctx: types.PrepareContext, op: types.Op, retained: boolean?): 
     return { model = model, item = item, definition = p :: domain.Process, state = state }, nil
 end
 
-function C.advance(ctx: types.PrepareContext, op: types.Op): types.OpPlan
+function C.advance(ctx: types.PrepareContext, op: domain.Op): types.OpPlan
     local target, err = C.locate(ctx, op)
     if not target then return err :: types.OpPlan end
     return C.settle(ctx, target.item, {}, target.definition, target.model)

@@ -12,7 +12,7 @@ local domain = require("domain")
 local H = {}
 local locate, done = context.locate, context.done
 
-function H.validate(op: types.Op, keyed: boolean): domain.Finding?
+function H.validate(op: domain.Op, keyed: boolean): domain.Finding?
     if op.kind == "progress" then
         if not keyed then return M.finding("stage_progress_key_required", "progress reports require a command key") end
         if op.outcome ~= nil or op.outputs ~= nil or op.progress == nil then
@@ -24,7 +24,7 @@ function H.validate(op: types.Op, keyed: boolean): domain.Finding?
     return nil
 end
 
-function H.plan(ctx: types.PrepareContext, op: types.Op): types.OpPlan
+function H.plan(ctx: types.PrepareContext, op: domain.Op): types.OpPlan
     local invalid = H.validate(op, ctx.keyed == true)
     if invalid then return M.refused(M.FREE, invalid) end
     local target, err = locate(ctx, op)
@@ -58,7 +58,7 @@ function H.plan(ctx: types.PrepareContext, op: types.Op): types.OpPlan
 end
 
 -- Both launch delivery and terminal completion fence against the recorded process.
-function H.current(ctx: types.PrepareContext, op: types.Op): (types.ProcessTarget?, types.OpPlan?)
+function H.current(ctx: types.PrepareContext, op: domain.Op): (types.ProcessTarget?, types.OpPlan?)
     local found, err = M.read(ctx, op.item :: string)
     if err then return nil, M.failed(err) end
     if not found or found.life == "purged" then return nil, M.result("unchanged", M.item_group(op.item :: string)) end
@@ -76,13 +76,13 @@ function H.current(ctx: types.PrepareContext, op: types.Op): (types.ProcessTarge
     return target, nil
 end
 
-function H.complete(ctx: types.PrepareContext, op: types.Op): types.OpPlan
+function H.complete(ctx: types.PrepareContext, op: domain.Op): types.OpPlan
     local target, refusal = H.current(ctx, op)
     if not target then return refusal :: types.OpPlan end
     return H.finish(ctx, target, op, {})
 end
 
-function H.finish(ctx: types.PrepareContext, target: types.ProcessTarget, op: types.Op, events: { domain.Event }): types.OpPlan
+function H.finish(ctx: types.PrepareContext, target: types.ProcessTarget, op: domain.Op, events: { domain.Event }): types.OpPlan
     local item: domain.StateItem = target.item
     local p: domain.Process = target.definition
     local state: domain.State = target.state

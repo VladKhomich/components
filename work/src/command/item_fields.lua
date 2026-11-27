@@ -33,7 +33,7 @@ local function sorted_keys(map: { [string]: unknown }): { string }
 end
 
 -- value_steps builds the patch steps for the requested values against a document.
-local function value_steps(board: domain.Board, item_type: domain.ItemType, doc: domain.Document, op: types.Op, creating: boolean?): ({ domain.PatchStep }?, types.OpPlan?)
+local function value_steps(board: domain.Board, item_type: domain.ItemType, doc: domain.Document, op: domain.Op, creating: boolean?): ({ domain.PatchStep }?, types.OpPlan?)
     local allowed = type_fields(item_type)
     local authority = doc
     if creating then
@@ -87,7 +87,7 @@ local function value_steps(board: domain.Board, item_type: domain.ItemType, doc:
     return steps, nil
 end
 
-local function plan_create(ctx: types.PrepareContext, op: types.Op): types.OpPlan
+local function plan_create(ctx: types.PrepareContext, op: domain.Op): types.OpPlan
     local board = ctx.board
     local item_type = op.type and board.model.item_types[op.type]
     if not item_type then return M.invalid("unknown_type", "unknown item type " .. tostring(op.type), "type") end
@@ -150,7 +150,7 @@ local function plan_create(ctx: types.PrepareContext, op: types.Op): types.OpPla
     return plan
 end
 
-local function plan_set(ctx: types.PrepareContext, op: types.Op): types.OpPlan
+local function plan_set(ctx: types.PrepareContext, op: domain.Op): types.OpPlan
     local item, perr = M.locate(ctx, op.item)
     if perr or not item then return perr or M.invalid("item_required", "item required", "item") end
     local group = M.item_group(item.item_id)
@@ -182,7 +182,7 @@ local function plan_set(ctx: types.PrepareContext, op: types.Op): types.OpPlan
     return M.done(ctx, item, group, events)
 end
 
-local function plan_transition(ctx: types.PrepareContext, op: types.Op): types.OpPlan
+local function plan_transition(ctx: types.PrepareContext, op: domain.Op): types.OpPlan
     local item, perr = M.locate(ctx, op.item)
     if perr or not item then return perr or M.invalid("item_required", "item required", "item") end
     local group = M.item_group(item.item_id)

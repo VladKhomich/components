@@ -3,8 +3,7 @@
 -- board child. The selected installer owns interruption recovery and collisions.
 local component = require("component")
 local sql = require("sql")
-local service_types = require("service_types")
-local automation_db = require("automation_db") :: service_types.AutomationDB
+local automation_db = require("automation_db")
 local command = require("automation_command")
 local execution_identity = require("execution_identity")
 local identifiers = require("identifiers")

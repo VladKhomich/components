@@ -17,7 +17,7 @@ local M = {}
 function M.run(raw: unknown): (storage.ProjectionOutput?, error?)
     -- Core's projection runtime supplies this input; thread and range are checked
     -- because every fold depends on them.
-    local input = raw :: types.ProjectionInput
+    local input = raw :: storage.ProjectionInput
     local board_id = type(raw) == "table" and input.thread_id or nil
     if type(board_id) ~= "string" or board_id == "" then
         return nil, errors.new({ details = { code = "invalid_projection" }, kind = errors.INVALID, message = "projection input missing thread_id" })

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local storage_types = require("storage_types")
 local declaration = require("declaration")
 local document = require("document")
 local formula = require("formula")
@@ -27,7 +28,7 @@ function M.links(links: { [string]: boolean }?): (domain.Condition?, error?)
     return { sql = table.concat(clauses, ", "), args = params }, nil
 end
 
-function M.compile(board: domain.Board, item: domain.Item, dialect: string, working: domain.WorkingState?): (domain.Condition?, error?)
+function M.compile(board: domain.Board, item: domain.Item, dialect: string, working: storage_types.WorkingState?): (domain.Condition?, error?)
     local items: { [string]: domain.Item } = {}
     for id, held in pairs(working and working.items or {}) do items[id] = held end
     items[item.item_id] = item

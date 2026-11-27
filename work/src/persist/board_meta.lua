@@ -48,7 +48,7 @@ function M.packs(ids: { unknown }, pack_filter: string?): ({ { board_id: string,
     return packs, nil
 end
 
-function M.fold(tx: storage.Executor, board_id: string, event: types.FoldEvent): error?
+function M.fold(tx: storage.Executor, board_id: string, event: storage.FoldEvent): error?
     local body = event.body
     local _, err = tx:execute([[INSERT INTO kickside_work_board_meta (board_id, title, description, icon, ui_app, applied_seq)
         VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (board_id) DO UPDATE SET title = excluded.title,

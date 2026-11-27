@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local storage_types = require("storage_types")
 local registry_values = require("registry_values")
 -- Saved views carry query and presentation data and evaluate under the viewer.
 local component = require("component")
@@ -13,11 +14,12 @@ local access = require("access")
 local predicates = require("predicates")
 local shape = require("shape")
 local registry = require("registry")
-local types = require("types")
 local domain = require("domain")
-local reads = require("reads")
 local values = require("values")
 local schema = require("schema")
+type ViewContext = { board_id: string, view: domain.View }
+type ViewRequirements = { group_by: { kinds: { string } }? }
+
 local M = {}
 local KIND = "kickside.work.binding:view"
 local function invalid(message: string, code: string?): error
@@ -27,14 +29,14 @@ local function view_denied(): error
     return errors.new({ kind = errors.PERMISSION_DENIED, message = "view access denied", details = { code = "access_denied" } })
 end
 
-local function selection_error(view: types.View): error?
+local function selection_error(view: domain.View): error?
     if not view.boards then return nil end
     local _, err = cross_board.selection(view.boards)
     if err and err:kind() == errors.PERMISSION_DENIED then return view_denied() end
     return err
 end
 
-local function validate_fields(view: types.View, model: domain.Model, requires: types.ViewRequirements?): error?
+local function validate_fields(view: domain.View, model: domain.Model, requires: ViewRequirements?): error?
     local resolve = predicates.targets(model.compiled)
     for _, field in ipairs(view.columns or {}) do
         if not model.fields[field] then
@@ -57,17 +59,17 @@ local function view_type(id: string): (domain.JsonObject?, error?)
     return registry_values.canonical(matches[1].meta or {}) :: domain.JsonObject, nil
 end
 
-function M.validate(board_id: string, view: types.View, proposed: domain.Compiled?): error?
+function M.validate(board_id: string, view: domain.View, proposed: domain.Compiled?): error?
     local meta, merr = view_type(view.type)
     if merr then return merr end
     if not meta then return invalid("view type is unavailable") end
-    local requires = meta.requires :: types.ViewRequirements?
+    local requires = meta.requires :: ViewRequirements?
     if requires and requires.group_by and not view.group_by then return invalid("view type requires group_by") end
     local config_schema = meta.config_schema
     if type(config_schema) ~= "table" then return invalid("view type declares config_schema") end
     local cerr = shape.check(shape.tolerant(config_schema :: domain.JsonObject), view.config or {}, "view config")
     if cerr then return cerr end
-    local request: reads.QueryRequest = { group_by = view.group_by, sub_group_by = view.sub_group_by, board_id = board_id,
+    local request: domain.QueryRequest = { group_by = view.group_by, sub_group_by = view.sub_group_by, board_id = board_id,
         where = view.where, order = view.order, scopes = view.scopes, boards = view.boards }
     if view.boards then
         return cross_board.validate(request, view.columns or {})
@@ -78,7 +80,7 @@ function M.validate(board_id: string, view: types.View, proposed: domain.Compile
     end
     local _, err = query.explain(request)
     if err then return err end
-    local _, verr = access.with_snapshot(board_id, nil, function(_tx: reads.Executor, board: domain.Board, _dialect: string): (reads.ReadStamp?, error?)
+    local _, verr = access.with_snapshot(board_id, nil, function(_tx: storage_types.Executor, board: domain.Board, _dialect: string): (domain.ReadStamp?, error?)
         local field_err = validate_fields(view, board.model, requires)
         if field_err then return nil, field_err end
         return {}, nil
@@ -86,13 +88,13 @@ function M.validate(board_id: string, view: types.View, proposed: domain.Compile
     return verr
 end
 
-local function load(view_id: string, mask: integer): (types.ViewContext?, error?)
+local function load(view_id: string, mask: integer): (ViewContext?, error?)
     local rows, err = component.query({ component_ids = { view_id }, impl_ids = { KIND }, limit = 1 })
     if err then return nil, err :: error end
     if not rows or #rows ~= 1 then return nil, view_denied() end
     local context, cerr = component.get_context(view_id, mask)
     if cerr or not context then return nil, cerr :: error? end
-    return context :: types.ViewContext, nil
+    return context :: ViewContext, nil
 end
 
 local function denied(): error
@@ -100,13 +102,13 @@ local function denied(): error
 end
 
 -- The owning service checks authority before exposing or mutating private view state.
-local function managed(view_id: string): (types.ViewContext?, error?)
+local function managed(view_id: string): (ViewContext?, error?)
     local rows, err = component.list_system({ component_ids = { view_id }, impl_ids = { KIND },
         include = { meta = true, private_context = true }, limit = 1 })
     if err then return nil, err :: error end
     if not rows or #rows ~= 1 then return nil, denied() end
     local row = rows[1]
-    local context = row.private_context :: types.ViewContext
+    local context = row.private_context :: ViewContext
     if not context or type(context.board_id) ~= "string" then
         return nil, errors.new({ kind = errors.INTERNAL, message = "view board reference is missing", details = { code = "row_corrupt" } })
     end
@@ -126,10 +128,10 @@ local function title_command(view_id: string, title: string): ({ type: string, p
     return { type = "SET_META", payload = { fields = { title = title } } }, nil
 end
 
-function M.rename(input: unknown): (types.ViewResult?, error?)
+function M.rename(input: unknown): (domain.ViewResult?, error?)
     local perr = requests.parse("rename", input, "kickside.work:view")
     if perr then return nil, perr end
-    local request = input :: types.RenameViewRequest
+    local request = input :: domain.RenameViewRequest
     local change, err = title_command(request.view_id, request.title)
     if err or not change then return nil, err end
     local updated, uerr = component.set_meta(request.view_id, change.payload.fields, { trusted_runtime = true })
@@ -137,7 +139,7 @@ function M.rename(input: unknown): (types.ViewResult?, error?)
     return { view_id = request.view_id }, nil
 end
 
-function M.delete(input: unknown): (types.DeleteViewResult?, error?)
+function M.delete(input: unknown): (domain.DeleteViewResult?, error?)
     local perr = requests.parse("delete", input, "kickside.work:view")
     if perr then return nil, perr end
     local request = input :: { view_id: string }
@@ -153,7 +155,7 @@ function M.delete(input: unknown): (types.DeleteViewResult?, error?)
     return { view_id = request.view_id, deleted = deleted, in_progress = false }, nil
 end
 
-local function create(request: types.CreateViewRequest, component_id: string?): (types.ViewResult?, error?)
+local function create(request: domain.CreateViewRequest, component_id: string?): (domain.ViewResult?, error?)
     local aerr = access.admit(request.board_id, request.personal and component.ACCESS.READ or component.ACCESS.WRITE)
     if aerr then return nil, aerr end
     local verr = M.validate(request.board_id, request.view)
@@ -175,30 +177,30 @@ local function create(request: types.CreateViewRequest, component_id: string?): 
     return { view_id = out.component_id :: string }, nil
 end
 
-function M.create(input: unknown): (types.ViewResult?, error?)
+function M.create(input: unknown): (domain.ViewResult?, error?)
     local perr = requests.parse("create", input, "kickside.work:view")
     if perr then return nil, perr end
-    return create(input :: types.CreateViewRequest, nil)
+    return create(input :: domain.CreateViewRequest, nil)
 end
 
 -- install keeps one shared component identity for a pack's named view.
-function M.install(component_id: string, request: types.CreateViewRequest, revision: integer?): (types.ViewResult?, error?)
+function M.install(component_id: string, request: domain.CreateViewRequest, revision: integer?): (domain.ViewResult?, error?)
     local rows, err = component.query({ component_ids = { component_id }, impl_ids = { KIND }, include = { meta = true }, limit = 1 })
     if err then return nil, err :: error end
     if not rows or #rows == 0 then return create(request, component_id) end
     local context, cerr = component.get_context(component_id, component.ACCESS.READ)
     if cerr then return nil, cerr :: error end
-    if not context or (context :: types.ViewContext).board_id ~= request.board_id then return nil, invalid("pack view identity belongs to its board", "idempotency_conflict") end
-    if values.equal((context :: types.ViewContext).view, request.view) and rows[1].meta and rows[1].meta.title == request.title then
+    if not context or (context :: ViewContext).board_id ~= request.board_id then return nil, invalid("pack view identity belongs to its board", "idempotency_conflict") end
+    if values.equal((context :: ViewContext).view, request.view) and rows[1].meta and rows[1].meta.title == request.title then
         return { view_id = component_id }, nil
     end
     return M.save({ view_id = component_id, view = request.view, title = request.title }, revision)
 end
 
-function M.save(input: unknown, revision: integer?): (types.ViewResult?, error?)
+function M.save(input: unknown, revision: integer?): (domain.ViewResult?, error?)
     local perr = requests.parse("save", input, "kickside.work:view")
     if perr then return nil, perr end
-    local request = input :: types.SaveViewRequest
+    local request = input :: domain.SaveViewRequest
     local title: component_types.Command? = nil
     if request.title ~= nil then
         local terr: error?
@@ -220,10 +222,10 @@ function M.save(input: unknown, revision: integer?): (types.ViewResult?, error?)
     return { view_id = request.view_id }, nil
 end
 
-function M.run(input: unknown): (reads.QueryResult?, error?)
+function M.run(input: unknown): (domain.QueryResult?, error?)
     local perr = requests.parse("run", input, "kickside.work:view")
     if perr then return nil, perr end
-    local request = input :: types.RunViewRequest
+    local request = input :: domain.RunViewRequest
     local context, err = load(request.view_id, component.ACCESS.READ :: integer)
     if err or not context then return nil, err end
     local view = context.view
@@ -250,7 +252,7 @@ function M.run(input: unknown): (reads.QueryResult?, error?)
     return result, qerr
 end
 -- get exposes presentation only after both component ACLs admit the caller.
-function M.get(input: unknown): (types.SavedView?, error?)
+function M.get(input: unknown): (domain.SavedView?, error?)
     local perr = requests.parse("get", input, "kickside.work:view")
     if perr then return nil, perr end
     local request = input :: { view_id: string }
@@ -268,10 +270,10 @@ function M.get(input: unknown): (types.SavedView?, error?)
     return { view_id = request.view_id, board_id = context.board_id, title = meta.title or "View", view = context.view }, nil
 end
 
-function M.list(input: unknown): (types.ViewList?, error?)
+function M.list(input: unknown): (domain.ViewList?, error?)
     local perr = requests.parse("list", input, "kickside.work:view")
     if perr then return nil, perr end
-    local request = input :: types.ListViewsRequest
+    local request = input :: domain.ListViewsRequest
     local _, aerr = component.validate_access(request.board_id, component.ACCESS.READ)
     if aerr then return nil, aerr :: error end
     local offset = request.after == nil and 0 or math.tointeger(tonumber(request.after))
@@ -283,7 +285,7 @@ function M.list(input: unknown): (types.ViewList?, error?)
     if err or not rows then return nil, err :: error? end
     local ids: { string } = {}
     for i = 1, math.min(#rows, limit) do ids[i] = rows[i].component_id end
-    local views: { types.ViewListEntry } = {}
+    local views: { domain.ViewListEntry } = {}
     if #ids == 0 then return { views = views }, nil end
     -- Component gates batch private-context reads separately. Hydrate only the admitted page.
     local page, perr = component.list_system({ component_ids = ids, impl_ids = { KIND },
@@ -294,7 +296,7 @@ function M.list(input: unknown): (types.ViewList?, error?)
     for _, id in ipairs(ids) do
         local row = by_id[id]
         if not row then return nil, access.changed() end
-        local held = row.private_context :: types.ViewContext?
+        local held = row.private_context :: ViewContext?
         if not held or held.board_id ~= request.board_id then
             return nil, errors.new({ kind = errors.INTERNAL, message = "view board reference does not match its index", details = { code = "row_corrupt" } })
         end

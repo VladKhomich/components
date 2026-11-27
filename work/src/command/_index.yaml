@@ -4,20 +4,19 @@ namespace: kickside.work.command
 entries:
 - name: types
   kind: library.lua
-  modules:
-  - sql
   meta:
-    comment: Command requests, outcomes and plans.
+    comment: Internal command plans and preparation state.
   source: file://types.lua
   imports:
-    reads: kickside.work.read:types
     domain: kickside.work:types
+    storage: kickside.work.persist:types
 - name: items
   kind: library.lua
   meta:
     comment: Prepare - turns ops into events against the projection, with per-item expectations.
   source: file://items.lua
   imports:
+    storage_types: kickside.work.persist:types
     references: kickside.work.command:references
     domain: kickside.work:types
     rollup_rows: kickside.work.persist:rollup_rows
@@ -42,6 +41,7 @@ entries:
     comment: Process execution in prepare - transitions, effects, requirements and auto chains.
   source: file://flow.lua
   imports:
+    command_types: kickside.work.command:types
     seams: kickside.work.domain:seams
     durations: kickside.work.domain:process_time
     declaration: kickside.work.domain:declaration
@@ -72,6 +72,7 @@ entries:
   - uuid
   - funcs
   imports:
+    storage_types: kickside.work.persist:types
     expiry: kickside.work.persist:operation_expiry
     guard: kickside.work.command:guard
     policy: kickside.work.domain:policy
@@ -91,6 +92,7 @@ entries:
   - sql
   - hash
   imports:
+    storage_types: kickside.work.persist:types
     limits: kickside.work.settings:limits
     layout: kickside.work.domain:layout
     jobs: kickside.core.jobs:jobs
@@ -139,6 +141,7 @@ entries:
   source: file://apply_ops.lua
   modules: [uuid]
   imports:
+    storage_types: kickside.work.persist:types
     limits: kickside.work.settings:limits
     principals: kickside.work.read:principals
     rules: kickside.work.domain:access_rules
@@ -172,7 +175,6 @@ entries:
     component: kickside.component:component
     consts: kickside.work.domain:consts
     domain: kickside.work:types
-    types: kickside.work.command:types
 - name: ui_app
   kind: library.lua
   source: file://ui_app.lua
@@ -194,7 +196,6 @@ entries:
     consts: kickside.work.domain:consts
     schema_commands: kickside.work.command:schema_commands
     locate: kickside.work.command:locate
-    types: kickside.work.command:types
     domain: kickside.work:types
     identifiers: kickside.work.domain:identifiers
     packs: kickside.work.command:packs
@@ -215,6 +216,7 @@ entries:
   modules:
   - sql
   imports:
+    storage_types: kickside.work.persist:types
     memberships: kickside.work.persist:memberships
     approval_rules: kickside.work.domain:approvals
     process: kickside.work.domain:process
@@ -234,6 +236,7 @@ entries:
   source: file://configure.lua
   modules: [funcs]
   imports:
+    storage_types: kickside.work.persist:types
     limits: kickside.work.settings:limits
     manifests: kickside.work.domain:manifests
     plugins: kickside.work.domain:plugins
@@ -251,6 +254,7 @@ entries:
   kind: library.lua
   source: file://prepare_context.lua
   imports:
+    storage_types: kickside.work.persist:types
     schema: kickside.work.domain:schema
     guard: kickside.work.command:guard
     access_rows: kickside.work.persist:access_rows
@@ -372,19 +376,20 @@ entries:
   kind: library.lua
   source: file://bulk.lua
   imports:
+    storage_types: kickside.work.persist:types
+    work_types: kickside.work:types
     limits: kickside.work.settings:limits
     guard: kickside.work.command:guard
     receipts: kickside.work.command:receipts
     query: kickside.work.read:query
     store: kickside.work.persist:store
     rows: kickside.work.persist:operation_rows
-    types: kickside.work.command:types
 - name: operation_events
   kind: library.lua
   source: file://operation_events.lua
   imports:
     limits: kickside.work.settings:limits
-    commands: kickside.work.command:types
+    commands: kickside.work.persist:types
     domain: kickside.work:types
     threads: kickside.work.persist:threads
     append: kickside.work.persist:append
@@ -396,6 +401,7 @@ entries:
   kind: library.lua
   source: file://move_plan.lua
   imports:
+    storage_types: kickside.work.persist:types
     limits: kickside.work.settings:limits
     peers: kickside.work.read:peers
     domain: kickside.work:types
@@ -420,6 +426,7 @@ entries:
   kind: library.lua
   source: file://move.lua
   imports:
+    storage_types: kickside.work.persist:types
     peers: kickside.work.read:peers
     threads: kickside.work.persist:threads
     domain: kickside.work:types
@@ -429,7 +436,6 @@ entries:
     events: kickside.work.command:operation_events
     receipts: kickside.work.command:receipts
     store: kickside.work.persist:store
-    types: kickside.work.command:types
     consts: kickside.work.domain:consts
     guard: kickside.work.command:guard
   modules:
@@ -447,7 +453,6 @@ entries:
     clock: kickside.work.domain:clock
     consts: kickside.work.domain:consts
     domain: kickside.work:types
-    types: kickside.work.command:types
     store: kickside.work.persist:store
     board_meta: kickside.work.persist:board_meta
     ui_app: kickside.work.command:ui_app
@@ -464,7 +469,6 @@ entries:
     schema_commands: kickside.work.command:schema_commands
     guard: kickside.work.command:guard
     store: kickside.work.persist:store
-    types: kickside.work.domain:types
     domain: kickside.work:types
     resources: kickside.work.command:pack_resources
     views: kickside.work.service:pack_views
@@ -474,13 +478,13 @@ entries:
   modules:
   - funcs
   imports:
+    work_types: kickside.work:types
     planner: kickside.work.command:pack_plan
     receipts: kickside.work.command:receipts
     rows: kickside.work.persist:operation_rows
     store: kickside.work.persist:store
     guard: kickside.work.command:guard
     jobs: kickside.core.jobs:jobs
-    types: kickside.work.domain:types
     operations: kickside.work.command:types
 - name: pack_resources
   kind: library.lua
@@ -492,5 +496,4 @@ entries:
     identifiers: kickside.work.domain:identifiers
     declaration: kickside.work.domain:declaration
     merge: kickside.work.domain:pack_merge
-    types: kickside.work.domain:types
     domain: kickside.work:types

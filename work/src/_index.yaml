@@ -170,7 +170,7 @@ entries:
 - name: types
   kind: library.lua
   meta:
-    comment: Shared work types - values, declarations, the compiled model, rows and events.
+    comment: Types shared by Work contracts and domain rules.
   source: file://types.lua
 - name: dep.kickside.settings
   version: '*'

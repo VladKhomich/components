@@ -346,7 +346,7 @@ entries:
     rows: app:rows
     store: kickside.work.persist:store
     materializer: kickside.work.persist:materializer
-    domain: kickside.work:types
+    domain: kickside.work.persist:types
 - name: rank_test
   kind: function.lua
   meta:
@@ -367,7 +367,7 @@ entries:
     rows: app:rows
     store: kickside.work.persist:store
     materializer: kickside.work.persist:materializer
-    domain: kickside.work:types
+    domain: kickside.work.persist:types
 - name: mentions_test
   kind: function.lua
   meta:
@@ -396,7 +396,7 @@ entries:
     rows: app:rows
     store: kickside.work.persist:store
     materializer: kickside.work.persist:materializer
-    domain: kickside.work:types
+    domain: kickside.work.persist:types
 - name: items_related_test
   kind: function.lua
   meta:

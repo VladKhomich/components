@@ -13,7 +13,7 @@ local types = require("types")
 
 local M = {}
 
-function M.exec(tx: storage.Executor, statement: string, params: types.SqlParams?): error?
+function M.exec(tx: storage.Executor, statement: string, params: storage.SqlParams?): error?
     local _, err = tx:execute(statement, params or {})
     return err
 end
@@ -23,7 +23,7 @@ function M.corrupt(message: string): error
 end
 
 -- record appends one change row for the event being folded.
-function M.record(batch: types.FoldBatch, board_id: string, event: types.FoldEvent, subject: string, kind: string, field_id: integer?, before: unknown, after: unknown)
+function M.record(batch: storage.FoldBatch, board_id: string, event: storage.FoldEvent, subject: string, kind: string, field_id: integer?, before: unknown, after: unknown)
     local n = (batch.written[event.seq] or 0) + 1
     batch.written[event.seq] = n
     local body = event.body
@@ -42,7 +42,7 @@ local ITEM_UPSERT = [[ ON CONFLICT (board_id, item_id) DO UPDATE SET state = exc
     purge_pending = CASE WHEN excluded.life='purged' AND kickside_work_item.life<>'purged' THEN 1 ELSE kickside_work_item.purge_pending END,
     findings = excluded.findings, process_data = excluded.process_data, document = excluded.document, updated_seq = excluded.updated_seq, updated_at = excluded.updated_at]]
 
-local function item_row(item: types.Item): types.SqlParams
+local function item_row(item: types.Item): storage.SqlParams
     return { item.board_id, item.item_id, item.number, item.type, item.state, item.category, item.process_generation, item.visit,
         item.parent_id or sql.NULL, item.path, item.rank or sql.NULL, item.version, item.life, item.life_at or sql.NULL,
         next(item.document) == nil and "{}" or json.encode(item.document), item.created_seq, item.updated_seq, item.created_at or "", item.updated_at or "", store.encode(item.work or {}), store.encode(item.findings or {}), item.move_id or sql.NULL, item.life == "purged" and 1 or 0, item.moved_out and 1 or 0 }
@@ -54,7 +54,7 @@ function M.save(tx: storage.Executor, item: types.Item): error?
 end
 
 -- patch counts changes in held fields across one document patch.
-function M.patch(batch: types.FoldBatch, doc: types.Document, patch: { types.PatchStep })
+function M.patch(batch: storage.FoldBatch, doc: types.Document, patch: { types.PatchStep })
     for _, step in ipairs(patch) do
         local before = document.value(doc, step.f) ~= nil
         document.apply_patch(doc, { step })
@@ -64,7 +64,7 @@ function M.patch(batch: types.FoldBatch, doc: types.Document, patch: { types.Pat
 end
 
 -- held adds all held field ids, including retired fields, to the usage deltas.
-function M.held(batch: types.FoldBatch, doc: types.Document, sign: integer)
+function M.held(batch: storage.FoldBatch, doc: types.Document, sign: integer)
     for key, cell in pairs(doc) do
         local id = math.tointeger(tonumber(key))
         if id and cell.p ~= nil then batch.usage[id] = (batch.usage[id] or 0) + sign end
@@ -72,8 +72,8 @@ function M.held(batch: types.FoldBatch, doc: types.Document, sign: integer)
 end
 
 -- flush_usage writes the accumulated deltas in one bulk upsert.
-local function flush_usage(tx: storage.Executor, batch: types.FoldBatch): error?
-    local rows: { types.SqlParams } = {}
+local function flush_usage(tx: storage.Executor, batch: storage.FoldBatch): error?
+    local rows: { storage.SqlParams } = {}
     local ids: { integer } = {}
     for id, delta in pairs(batch.usage) do if delta ~= 0 then ids[#ids + 1] = id end end
     table.sort(ids)
@@ -85,13 +85,13 @@ local function flush_usage(tx: storage.Executor, batch: types.FoldBatch): error?
 end
 
 -- flush writes the changed items and drops the cache, so set-based statements see and leave consistent rows.
-function M.flush(tx: storage.Executor, batch: types.FoldBatch): error?
+function M.flush(tx: storage.Executor, batch: storage.FoldBatch): error?
     local interval_err = intervals.flush(tx, batch)
     if interval_err then return interval_err end
     local ids: { string } = {}
     for id in pairs(batch.dirty) do ids[#ids + 1] = id end
     table.sort(ids)
-    local rows: { types.SqlParams } = {}
+    local rows: { storage.SqlParams } = {}
     for _, id in ipairs(ids) do
         local item = batch.cache[id]
         if item then rows[#rows + 1] = item_row(item) end
@@ -105,7 +105,7 @@ function M.flush(tx: storage.Executor, batch: types.FoldBatch): error?
     return nil
 end
 
-function M.load(tx: storage.Executor, board_id: string, batch: types.FoldBatch, item_id: string?): (types.Item?, error?)
+function M.load(tx: storage.Executor, board_id: string, batch: storage.FoldBatch, item_id: string?): (types.Item?, error?)
     if not item_id then return nil, M.corrupt("event names no item") end
     local item, err = store.load(tx, board_id, batch.cache, item_id)
     if err then return nil, err end
@@ -113,7 +113,7 @@ function M.load(tx: storage.Executor, board_id: string, batch: types.FoldBatch, 
     return item, nil
 end
 
-function M.touch(batch: types.FoldBatch, item: types.Item, seq: integer)
+function M.touch(batch: storage.FoldBatch, item: types.Item, seq: integer)
     item.version = item.version + 1
     item.updated_seq = seq
     item.updated_at = batch.at or item.updated_at
@@ -121,7 +121,7 @@ function M.touch(batch: types.FoldBatch, item: types.Item, seq: integer)
 end
 
 -- track writes value rows for the patch steps of fields declared track.
-function M.track(batch: types.FoldBatch, board: types.Board, event: types.FoldEvent, item: types.Item, patch: { types.PatchStep })
+function M.track(batch: storage.FoldBatch, board: types.Board, event: storage.FoldEvent, item: types.Item, patch: { types.PatchStep })
     if (event.body.audit or board.compiled.policy.audit) ~= "fields" then return end
     for _, step in ipairs(patch) do
         local field = board.model.by_id[step.f]
@@ -133,7 +133,7 @@ function M.track(batch: types.FoldBatch, board: types.Board, event: types.FoldEv
 end
 
 -- track_intervals shifts the interval of each patched field declared intervals.
-function M.track_intervals(tx: storage.Executor, batch: types.FoldBatch, board: types.Board, event: types.FoldEvent, item: types.Item, patch: { types.PatchStep }): error?
+function M.track_intervals(tx: storage.Executor, batch: storage.FoldBatch, board: types.Board, event: storage.FoldEvent, item: types.Item, patch: { types.PatchStep }): error?
     for _, step in ipairs(patch) do
         local field = board.model.by_id[step.f]
         if field and field.intervals then

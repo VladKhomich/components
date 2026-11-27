@@ -1,4 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local storage_types = require("storage_types")
+local work_types = require("work_types")
 local jobs = require("jobs")
 local identity = require("identity")
 local rows = require("rows")
@@ -13,7 +15,7 @@ local guard = require("guard")
 local job_types = require("job_types")
 local limits = require("limits")
 local M = {}
-local function owner(input: types.Locator): (types.Owner?, error?)
+local function owner(input: work_types.OperationLocator): (storage_types.OperationRow?, error?)
     local db, err = store.open()
     if not db then return nil, err end
     local out, oerr = rows.get(db, input.board_id, input.operation_id, nil, nil)
@@ -22,7 +24,7 @@ local function owner(input: types.Locator): (types.Owner?, error?)
     if not out then return nil, errors.new({ kind = errors.NOT_FOUND, message = "operation owner is absent", details = { code = "operation_not_found" } }) end
     return out, nil
 end
-function M.batch(input: types.Locator): (boolean?, error?)
+function M.batch(input: work_types.OperationLocator): (boolean?, error?)
     local until_at, derr = deadline.bound(input.deadline)
     if derr or not until_at then return nil, derr end
     local out, err = owner(input)

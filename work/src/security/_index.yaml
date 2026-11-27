@@ -784,7 +784,6 @@ entries:
     - kickside.work.domain:seams
     - kickside.work.domain:search
     - kickside.work.domain:shape
-    - kickside.work.domain:types
     - kickside.work.domain:validate_tool
     - kickside.work.domain:values
     - kickside.work.events:approval.recorded
@@ -1032,7 +1031,6 @@ entries:
     - kickside.work.service:schema_options
     - kickside.work.service:sync
     - kickside.work.service:sync_position
-    - kickside.work.service:types
     - kickside.work.service:update
     - kickside.work.service:view
     - kickside.work.settings:audit
@@ -1089,7 +1087,6 @@ entries:
     - kickside.work.source:items_port
     - kickside.work.binding:pull_changes
     - kickside.work.binding:pull_items
-    - kickside.work.source:types
     - kickside.work:api_router
     - kickside.work:board
     - kickside.work:board_event_retention_days

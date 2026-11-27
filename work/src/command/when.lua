@@ -6,7 +6,7 @@ local domain = require("domain")
 local types = require("types")
 local M = {}
 
-function M.check(ctx: types.PrepareContext, recorded: domain.Model): domain.WhenCheck
+function M.check(ctx: types.PrepareContext, recorded: domain.Model): types.WhenCheck
     return function(item: domain.Item, where: unknown): (boolean, error?)
         if where == nil then return true, nil end
         local where, bind_err = predicates.rebind(where, recorded, ctx.board.model)

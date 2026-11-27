@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- The rebalance slot resolves the board identity live and appends bounded range events.
+local storage_types = require("storage_types")
 local security = require("security")
 local time = require("time")
 local json = require("json")
@@ -44,8 +45,8 @@ function M.batch(request: types.RebalanceRequest): (types.RebalanceResult?, erro
     local key, decode_err = store.need(rows[1], "key")
     if decode_err or key == nil then return nil, decode_err end
 
-    local state: domain.RebalanceState = { offset = 0, total = total, direction = "left" }
-    if key:sub(1, 1) == "{" then state = json.decode(key) :: domain.RebalanceState end
+    local state: storage_types.RebalanceState = { offset = 0, total = total, direction = "left" }
+    if key:sub(1, 1) == "{" then state = json.decode(key) :: storage_types.RebalanceState end
     if state.total ~= total or (state.direction == "right" and state.offset == 0 and long > 0) then
         state = { offset = 0, total = total, direction = "left" }
     end

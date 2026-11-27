@@ -1,14 +1,15 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local storage_types = require("storage_types")
+local work_types = require("work_types")
 local guard = require("guard")
 local receipts = require("receipts")
 local query = require("query")
 local store = require("store")
 local rows = require("rows")
-local types = require("types")
 local limits = require("limits")
 local M = {}
 
-function M.owner(request: types.Locator, kind: string): (types.Owner?, error?)
+function M.owner(request: work_types.OperationLocator, kind: string): (storage_types.OperationRow?, error?)
     local err = guard.require_access(request.board_id, guard.write_access())
     if err then return nil, err end
     local db, derr = store.open()
@@ -22,7 +23,7 @@ function M.owner(request: types.Locator, kind: string): (types.Owner?, error?)
     return owner, nil
 end
 
-function M.start(request: types.BulkRequest): (types.Status?, error?)
+function M.start(request: work_types.BulkRequest): (work_types.OperationStatus?, error?)
     local err = guard.require_access(request.board_id, guard.write_access())
     if err then return nil, err end
     for _, op in ipairs(request.ops_template) do
@@ -56,12 +57,12 @@ function M.start(request: types.BulkRequest): (types.Status?, error?)
     if aerr then return nil, aerr end
     return rows.status(created), nil
 end
-function M.status(request: types.Locator): (types.Status?, error?)
+function M.status(request: work_types.OperationLocator): (work_types.OperationStatus?, error?)
     local owner, err = M.owner(request, "bulk")
     if err or not owner then return nil, err end
     return rows.status(owner), nil
 end
-function M.cancel(request: types.Locator): (types.Status?, error?)
+function M.cancel(request: work_types.OperationLocator): (work_types.OperationStatus?, error?)
     local owner, err = M.owner(request, "bulk")
     if err or not owner then return nil, err end
     if owner.status == "pending" or owner.status == "running" then

@@ -22,6 +22,7 @@ entries:
   modules:
   - sql
   imports:
+    storage_types: kickside.work.persist:types
     window: kickside.work.read:window
     filter: kickside.work.domain:filter
     scopes: kickside.work.read:scopes
@@ -31,12 +32,11 @@ entries:
 - name: types
   kind: library.lua
   meta:
-    comment: Read requests and the views reads answer.
+    comment: Internal query paging and snapshot state.
   source: file://types.lua
   imports:
     domain: kickside.work:types
-  modules:
-  - sql
+    storage: kickside.work.persist:types
 - name: access
   kind: library.lua
   meta:
@@ -66,7 +66,6 @@ entries:
     scopes: kickside.work.read:scopes
     search: kickside.work.domain:search
     domain: kickside.work:types
-    types: kickside.work.read:types
 - name: consumer_schema
   kind: function.lua
   source: file://consumer_schema.lua
@@ -75,7 +74,7 @@ entries:
     locate: kickside.work.command:locate
     reader: kickside.work.read:reader
     requests: kickside.work.service:requests
-    types: kickside.work.read:types
+    types: kickside.work:types
 - name: consumer_board
   kind: contract.binding
   contracts:
@@ -92,6 +91,7 @@ entries:
   - json
   - time
   imports:
+    storage_types: kickside.work.persist:types
     consumer_extensions: kickside.work.read:consumer_extensions
     stage_runs: kickside.work.read:stage_runs
     history: kickside.work.read:history
@@ -122,6 +122,7 @@ entries:
   kind: library.lua
   source: file://history.lua
   imports:
+    storage_types: kickside.work.persist:types
     access: kickside.work.read:access
     access_rows: kickside.work.persist:access_rows
     budget: kickside.work.read:budget
@@ -140,7 +141,7 @@ entries:
   source: file://feed_cursor.lua
   imports:
     codec: kickside.work.read:cursor_codec
-    types: kickside.work.read:types
+    types: kickside.work:types
 - name: feeds
   kind: library.lua
   meta:
@@ -150,6 +151,7 @@ entries:
   - hash
   - security
   imports:
+    storage_types: kickside.work.persist:types
     feed_cursor: kickside.work.read:feed_cursor
     peers: kickside.work.read:peers
     query: kickside.work.read:query
@@ -170,6 +172,7 @@ entries:
   source: file://feed.lua
   modules: [ctx, json, security]
   imports:
+    storage_types: kickside.work.persist:types
     access: kickside.work.read:access
     budget: kickside.work.read:budget
     feeds: kickside.work.read:feeds
@@ -188,6 +191,7 @@ entries:
   source: file://groups.lua
   modules: [json, security]
   imports:
+    storage_types: kickside.work.persist:types
     access: kickside.work.read:access
     budget: kickside.work.read:budget
     cursor_codec: kickside.work.read:cursor_codec
@@ -211,6 +215,7 @@ entries:
   modules:
   - security
   imports:
+    storage_types: kickside.work.persist:types
     groups: kickside.work.read:groups
     reference_page: kickside.work.read:reference_page
     awaiting: kickside.work.read:awaiting
@@ -243,6 +248,7 @@ entries:
   source: file://related.lua
   modules: [json]
   imports:
+    storage_types: kickside.work.persist:types
     access: kickside.work.read:access
     cursor_codec: kickside.work.read:cursor_codec
     reader: kickside.work.read:reader
@@ -256,6 +262,7 @@ entries:
   kind: library.lua
   source: file://peers.lua
   imports:
+    storage_types: kickside.work.persist:types
     domain: kickside.work:types
     types: kickside.work.read:types
     guard: kickside.work.command:guard
@@ -321,6 +328,7 @@ entries:
   kind: library.lua
   source: file://item_view.lua
   imports:
+    storage_types: kickside.work.persist:types
     gate: kickside.work.read:gate
     access: kickside.work.read:access
     fields: kickside.work.domain:fields
@@ -328,11 +336,11 @@ entries:
     rules: kickside.work.domain:access_rules
     access_rows: kickside.work.persist:access_rows
     domain: kickside.work:types
-    types: kickside.work.read:types
 - name: transitions
   kind: library.lua
   source: file://transitions.lua
   imports:
+    storage_types: kickside.work.persist:types
     transition_rules: kickside.work.domain:transition_rules
     flow: kickside.work.command:flow
     prepare: kickside.work.command:prepare_context
@@ -352,6 +360,7 @@ entries:
   - time
   - json
   imports:
+    storage_types: kickside.work.persist:types
     fields: kickside.work.domain:fields
     store: kickside.work.persist:store
     rules: kickside.work.domain:access_rules
@@ -371,6 +380,7 @@ entries:
   modules:
   - time
   imports:
+    work_types: kickside.work:types
     limits: kickside.work.settings:limits
     clock: kickside.work.domain:clock
     consts: kickside.work.domain:consts
@@ -382,7 +392,7 @@ entries:
   - sql
   - json
   imports:
-    types: kickside.work.read:types
+    types: kickside.work.persist:types
 - name: plugins
   kind: library.lua
   source: file://plugins.lua
@@ -396,6 +406,7 @@ entries:
   kind: library.lua
   source: file://plugin_access.lua
   imports:
+    storage_types: kickside.work.persist:types
     access: kickside.work.read:access
     budget: kickside.work.read:budget
     rows: kickside.work.persist:plugin_rows
@@ -411,6 +422,7 @@ entries:
   kind: library.lua
   source: file://stage_runs.lua
   imports:
+    storage_types: kickside.work.persist:types
     consts: kickside.work.domain:consts
     access: kickside.work.read:access
     budget: kickside.work.read:budget
@@ -425,6 +437,7 @@ entries:
   source: file://gate.lua
   modules: [security]
   imports:
+    storage_types: kickside.work.persist:types
     durations: kickside.work.domain:process_time
     store: kickside.work.persist:store
     process: kickside.work.domain:process
@@ -433,7 +446,6 @@ entries:
     approvals: kickside.work.domain:approvals
     identity: kickside.execution:execution_identity
     domain: kickside.work:types
-    types: kickside.work.read:types
 
 - name: resolve_memberships
   kind: function.lua
@@ -464,4 +476,4 @@ entries:
     access_rows: kickside.work.persist:access_rows
     store: kickside.work.persist:store
     domain: kickside.work:types
-    types: kickside.work.read:types
+    types: kickside.work.persist:types

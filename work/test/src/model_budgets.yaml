@@ -18,9 +18,10 @@ entries:
   source: file://read_budget_probe.lua
   method: run
   imports:
+    storage_types: kickside.work.persist:types
+    work_types: kickside.work:types
     clock: app:read_budget_clock
     access: kickside.work.read:access
-    types: kickside.work.read:types
 - name: read_budget_clock
   kind: library.lua
   source: file://read_budget_clock.lua

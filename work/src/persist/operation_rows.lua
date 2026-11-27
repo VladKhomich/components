@@ -1,16 +1,17 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local storage_types = require("storage_types")
+local work_types = require("work_types")
 local sql = require("sql")
 local funcs = require("funcs")
 local uuid = require("uuid")
 local jobs = require("jobs")
 local identity = require("identity")
 local store = require("store")
-local types = require("types")
 local expiry = require("expiry")
 local policy = require("policy")
 local M = {}
 
-function M.get(db: sql.DB, board_id: string, id: string?, kind: string?, key: string?): (types.Owner?, error?)
+function M.get(db: sql.DB, board_id: string, id: string?, kind: string?, key: string?): (storage_types.OperationRow?, error?)
     local window, werr = policy.event_window(db, board_id)
     if werr or not window then return nil, werr end
     local params: { unknown } = id and { board_id, id } or { board_id, kind, key }
@@ -24,18 +25,18 @@ function M.get(db: sql.DB, board_id: string, id: string?, kind: string?, key: st
     if err then return nil, err end
     if not rows or not rows[1] then return nil, nil end
     local row = rows[1]
-    local data, derr = store.stored(row.data, {} :: types.Map)
+    local data, derr = store.stored(row.data, {} :: work_types.Row)
     if derr then return nil, derr end
     local counts, cerr = store.stored(row.counts, {} :: { [string]: integer })
     if cerr then return nil, cerr end
     return { board_id = board_id, operation_id = row.operation_id :: string, kind = row.kind :: string,
         request_hash = row.request_hash :: string, actor_id = row.actor_id :: string, actor_context = row.actor_context :: string,
-        data = data :: types.Map, counts = counts :: { [string]: integer }, processed = store.int(row.processed) :: integer,
+        data = data :: work_types.Row, counts = counts :: { [string]: integer }, processed = store.int(row.processed) :: integer,
         status = row.status :: string, error_code = store.text(row.error_code), job_id = row.job_id :: string }, nil
 end
 
 -- The owner and leased job commit together; identity stays on the owner.
-function M.create(board_id: string, kind: string, key: string, hashed: string, data: types.Map, parked: boolean?): (types.Owner?, error?)
+function M.create(board_id: string, kind: string, key: string, hashed: string, data: work_types.Row, parked: boolean?): (storage_types.OperationRow?, error?)
     local captured, ierr = identity.capture()
     if ierr then return nil, ierr :: error end
     local encoded, eerr = identity.to_row(captured)
@@ -77,7 +78,7 @@ function M.create(board_id: string, kind: string, key: string, hashed: string, d
     return owner, nil
 end
 
-function M.reject_move_prepare(owner: types.Owner): error?
+function M.reject_move_prepare(owner: storage_types.OperationRow): error?
     -- A confirmed prepare conflict leaves the job parked. Settle it before making its key reusable.
     local _, cancel_err = jobs.cancel(owner.job_id)
     if cancel_err then return cancel_err end
@@ -89,7 +90,7 @@ function M.reject_move_prepare(owner: types.Owner): error?
     return uerr
 end
 
-function M.update(owner: types.Owner, status: string, code: string?, save_data: boolean?): error?
+function M.update(owner: storage_types.OperationRow, status: string, code: string?, save_data: boolean?): error?
     local db, err = store.open()
     if not db then return err end
     local params: {unknown} = { status, owner.processed, store.encode(owner.counts), code or sql.NULL }
@@ -105,7 +106,7 @@ function M.update(owner: types.Owner, status: string, code: string?, save_data: 
     return nil
 end
 
-function M.resume(owner: types.Owner): (types.Owner?, error?)
+function M.resume(owner: storage_types.OperationRow): (storage_types.OperationRow?, error?)
     if owner.status ~= "failed" then return owner, nil end
     local db, err = store.open()
     if not db then return nil, err end
@@ -122,16 +123,16 @@ function M.resume(owner: types.Owner): (types.Owner?, error?)
     return current, nil
 end
 
-function M.status(owner: types.Owner): types.Status
+function M.status(owner: storage_types.OperationRow): work_types.OperationStatus
     local ids: { string } = {}
     if owner.kind == "move" then
-        for _, item in ipairs((owner.data.plan :: types.MovePlan).items) do ids[#ids + 1] = item.item end
+        for _, item in ipairs((owner.data.plan :: work_types.MovePlan).items) do ids[#ids + 1] = item.item end
     end
     local count = owner.counts
     return { bulk_id = owner.kind == "bulk" and owner.operation_id or nil, move_id = owner.kind == "move" and owner.operation_id or nil,
         job_id = owner.job_id, status = owner.status == "finishing" and "running" or owner.status, total = owner.kind == "bulk" and #(owner.data.ids :: { string }) or #ids,
         processed = owner.processed, applied = count.applied or 0, unchanged = count.unchanged or 0, invalid = count.invalid or 0,
         denied = count.denied or 0, conflict = count.conflict or 0, unavailable = count.unavailable or 0, error_code = owner.error_code,
-        item = owner.kind == "move" and (owner.data.plan :: types.MovePlan).item or nil, items = owner.kind == "move" and ids or nil }
+        item = owner.kind == "move" and (owner.data.plan :: work_types.MovePlan).item or nil, items = owner.kind == "move" and ids or nil }
 end
 return M

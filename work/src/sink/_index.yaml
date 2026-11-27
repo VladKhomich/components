@@ -16,8 +16,6 @@ entries:
     board_client: kickside.work:client
     data_error: kickside.work.source:data_error
     writable_sink: kickside.data:writable_sink
-    types: kickside.work.command:types
-    read_types: kickside.work.read:types
 - name: items
   kind: contract.binding
   meta:
@@ -63,8 +61,6 @@ entries:
   source: file://types.lua
   imports:
     domain: kickside.work:types
-    read_types: kickside.work.read:types
-    types: kickside.work.command:types
 - name: stage_launch
   kind: function.lua
   source: file://stage_launch.lua

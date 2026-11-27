@@ -5,7 +5,6 @@ local merge = require("merge")
 local schema_commands = require("schema_commands")
 local guard = require("guard")
 local store = require("store")
-local types = require("types")
 local domain = require("domain")
 local commands = require("commands")
 local views = require("views")
@@ -14,7 +13,7 @@ function M.initial_prefix(board_id: string, requested: string?, declared: string
     return requested or declared or ("W" .. board_id:gsub("-", ""):sub(1, 9):upper())
 end
 
-function M.plan(request: types.Request): (types.Execution?, error?)
+function M.plan(request: domain.PackRequest): (commands.PackExecution?, error?)
     local aerr = guard.require_access(request.board_id, guard.admin_access())
     if aerr then return nil, aerr end
     local pack, perr = catalog.load(request.pack, request.version)
@@ -33,14 +32,14 @@ function M.plan(request: types.Request): (types.Execution?, error?)
     if admission_err then db:release(); return nil, admission_err end
     db:release()
     local incoming = catalog.declaration(pack.data)
-    local base = board and board.pack_base and catalog.declaration(board.pack_base :: types.Data) or nil
+    local base = board and board.pack_base and catalog.declaration(board.pack_base :: domain.PackData) or nil
     if pack.data.additive and not base then base = { policy = {}, scopes = {} } end
     local merged, conflicts = merge.schema(base, local_decl, incoming, request.resolutions)
     merged.key_prefix = board and board.key_prefix or M.initial_prefix(request.board_id, request.declaration and request.declaration.key_prefix, incoming.key_prefix)
     local proposals = merge.maps(local_decl, merged)
     for _, process in ipairs(merged.processes or {}) do process.map = request.maps and request.maps[process.id] or nil end
     local managed, resource_conflicts, resource_refused, resource_err = resources.plan(request.board_id,
-        board and board.pack_base and (board.pack_base :: types.Data) or nil, pack.data, request.resolutions)
+        board and board.pack_base and (board.pack_base :: domain.PackData) or nil, pack.data, request.resolutions)
     if resource_err or not managed then return nil, resource_err end
     for _, conflict in ipairs(resource_conflicts or {}) do conflicts[#conflicts + 1] = conflict end
     local prepared: commands.SchemaPlan? = nil
@@ -68,7 +67,7 @@ function M.plan(request: types.Request): (types.Execution?, error?)
         plan.class = "refused"
         plan.migration = "install a new named component and delete the old component through its owning contract before upgrading"
     end
-    local public: types.Plan = { pack = pack.id, version = pack.version, digest = pack.digest, generation = plan.generation, class = plan.class,
+    local public: domain.PackPlan = { pack = pack.id, version = pack.version, digest = pack.digest, generation = plan.generation, class = plan.class,
         changes = plan.changes, refused = plan.refused, migration = plan.migration, declaration = merged,
         conflicts = conflicts, maps = proposals, views = managed.views, automations = managed.automations,
         traits = managed.traits, plugins = pack.requires, base = pack.data, initial = not board or not board.pack }

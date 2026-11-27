@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local storage_types = require("storage_types")
 local consts = require("consts")
 local planner = require("planner")
 local guard = require("guard")
@@ -8,21 +9,20 @@ local operations = require("operations")
 local events = require("events")
 local receipts = require("receipts")
 local store = require("store")
-local types = require("types")
 local domain = require("domain")
 local peers = require("peers")
 local threads = require("threads")
 local M = {}
-function M.plan(request: types.MoveRequest): (types.MovePlan?, error?)
+function M.plan(request: domain.MoveRequest): (domain.MovePlan?, error?)
     local plan, err = planner.plan(request)
     if err or not plan then return nil, err end
     local rerr = planner.redact(plan)
     if rerr then return nil, rerr end
     return plan, nil
 end
-local function surface(owner: types.Owner): (types.Status?, error?)
+local function surface(owner: storage_types.OperationRow): (domain.OperationStatus?, error?)
     local status = rows.status(owner)
-    local plan = owner.data.plan :: types.MovePlan
+    local plan = owner.data.plan :: domain.MovePlan
     local ids: { string } = {}
     for _, id in ipairs(status.items or {}) do
         local ref, err = peers.reference({ board = plan.to_board, item = id })
@@ -34,7 +34,7 @@ local function surface(owner: types.Owner): (types.Status?, error?)
     return status, nil
 end
 
-function M.start(request: types.MoveRequest): (types.Status?, error?)
+function M.start(request: domain.MoveRequest): (domain.OperationStatus?, error?)
     local err = planner.access(request)
     if err then return nil, err end
     request.key = request.key or uuid.v4()
@@ -59,8 +59,8 @@ function M.start(request: types.MoveRequest): (types.Status?, error?)
     end
     local aerr = guard.owner_access(owner.board_id, owner.actor_id)
     if aerr then return nil, aerr end
-    local plan = owner.data.plan :: types.MovePlan
-    local writes: { types.Write } = {}
+    local plan = owner.data.plan :: domain.MovePlan
+    local writes: { storage_types.Write } = {}
     for _, item in ipairs(plan.items) do
         local event: domain.Event = { type = consts.EVENTS.MOVE_PREPARED, subject = "i:" .. item.from,
             body = { item = item.from, operation_id = owner.operation_id } }
@@ -79,7 +79,7 @@ function M.start(request: types.MoveRequest): (types.Status?, error?)
     if rerr or not resumed then return nil, rerr end
     return surface(resumed)
 end
-function M.status(request: types.Locator): (types.Status?, error?)
+function M.status(request: domain.OperationLocator): (domain.OperationStatus?, error?)
     local owner, err = operations.owner(request, "move")
     if err or not owner then return nil, err end
     return surface(owner)

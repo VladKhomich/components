@@ -8,7 +8,7 @@ local funcs = require("funcs")
 local clock = require("clock")
 local M = {}
 
-local function marks(params: domain.SqlParams, values: { string }): string
+local function marks(params: storage.SqlParams, values: { string }): string
     local list: { string } = {}
     for _, v in ipairs(values) do
         params[#params + 1] = v
@@ -29,7 +29,7 @@ end
 function M.stale(db: storage.Executor, board: domain.Board, p: domain.Process, limit: integer, dialect: string): ({ domain.Item }?, error?)
     local types_of = type_ids(board, p)
     if #types_of == 0 then return {}, nil end
-    local params: domain.SqlParams = { board.board_id, p.generation, p.id }
+    local params: storage.SqlParams = { board.board_id, p.generation, p.id }
     local type_marks = marks(params, types_of)
     params[#params + 1] = limit
     local definitions = dialect == sql.type.POSTGRES

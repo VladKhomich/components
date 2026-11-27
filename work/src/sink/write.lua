@@ -6,8 +6,6 @@ local security = require("security")
 local board_client = require("board_client")
 local writable_sink = require("writable_sink")
 local data_error = require("data_error")
-local types = require("types")
-local read_types = require("read_types")
 local domain = require("domain")
 local values = require("values")
 local hash = require("hash")
@@ -49,17 +47,17 @@ function M.write(req: local_types.Request): local_types.Result
     if err or not opened then return data_error.failure(err :: error) :: local_types.Result end
     local client = opened :: local_types.Board
     local prefix = store.parse_key(identity)
-    local ref: read_types.ItemRef = prefix and { key = identity } or { id = identity }
+    local ref: domain.ItemRef = prefix and { key = identity } or { id = identity }
     local held, get_err = client:get({ board_id = board_id, item = ref })
     if get_err then return data_error.failure(get_err) :: local_types.Result end
-    local item = (held :: read_types.GetResult).item
+    local item = (held :: domain.GetResult).item
     local input = req.input or {}
     local result, apply_err = client:apply({ board_id = board_id, source = source, origin = { type = "automation", id = origin },
         trace_context = req.trace_context,
         key = "sink/" .. tostring(hash.sha256(values.canonical({ origin, "upsert", key }))),
         ops = { { op = "set", item = item.id, values = input.values, clear = input.clear, unset = input.unset } } })
     if apply_err then return data_error.failure(apply_err) :: local_types.Result end
-    local outcome = (result :: types.ApplyResult).outcomes[1]
+    local outcome = (result :: domain.ApplyResult).outcomes[1]
     if outcome.status == "applied" or outcome.status == "unchanged" then
         return { success = true, result = outcome.status == "applied" and "updated" or "noop", dest_ref = { item_id = outcome.item } }
     end

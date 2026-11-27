@@ -300,13 +300,6 @@ entries:
     manifests: kickside.work.domain:manifests
     scopes: kickside.work.read:scopes
     types: kickside.work:types
-- name: types
-  kind: library.lua
-  source: file://types.lua
-  imports:
-    domain: kickside.work:types
-    commands: kickside.work.command:types
-    views: kickside.work.service:types
 - name: pack_catalog
   kind: library.lua
   source: file://pack_catalog.lua
@@ -315,7 +308,6 @@ entries:
   - hash
   imports:
     registry_values: kickside.work.domain:registry_values
-    types: kickside.work.domain:types
     domain: kickside.work:types
     values: kickside.work.domain:values
     shape: kickside.work.domain:shape
@@ -326,7 +318,6 @@ entries:
   kind: library.lua
   source: file://pack_merge.lua
   imports:
-    types: kickside.work.domain:types
     domain: kickside.work:types
     values: kickside.work.domain:values
     declaration: kickside.work.domain:declaration

@@ -13,7 +13,7 @@ entries:
     process_report: kickside.work.command:process_report
     locate: kickside.work.command:locate
     requests: kickside.work.service:requests
-    commands: kickside.work.command:types
+    commands: kickside.work:types
   security:
     policies:
     - kickside.work.security:sync_call

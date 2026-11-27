@@ -34,7 +34,6 @@ entries:
     domain: kickside.work:types
     feeds: kickside.work.read:feeds
     item_view: kickside.work.read:item_view
-    reads: kickside.work.read:types
     schemas: kickside.work.blocks:schemas
     shape: kickside.work.domain:shape
     projection_reader: kickside.core.projections.persist:reader
@@ -52,5 +51,4 @@ entries:
   kind: library.lua
   source: file://types.lua
   imports:
-    reads: kickside.work.read:types
     domain: kickside.work:types

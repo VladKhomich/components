@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local storage_types = require("storage_types")
 local process = require("process")
 local approval_rules = require("approval_rules")
 local values = require("values")
@@ -17,7 +18,7 @@ local guard = require("guard")
 local references = require("references")
 local M = {}
 
-function M.board(tx: types.Executor, board_id: string, admitted: domain.Board?, settings: domain.Policy, dialect: string): (domain.Board?, error?)
+function M.board(tx: storage_types.Executor, board_id: string, admitted: domain.Board?, settings: domain.Policy, dialect: string): (domain.Board?, error?)
     local board, err = store.board(tx, board_id)
     if err or not board then return nil, err end
     if not admitted or admitted.digest ~= board.digest then
@@ -30,7 +31,7 @@ function M.board(tx: types.Executor, board_id: string, admitted: domain.Board?, 
     return board, nil
 end
 
-function M.read(db: sql.DB, board_id: string, ops: { types.Op }, indices: { integer }, actor: string, at: string, settings: domain.Policy, deadline: domain.Deadline?, keyed: boolean?, authority: types.TransitionAuthority?): (domain.Board?, { types.OpPlan }, error?)
+function M.read(db: sql.DB, board_id: string, ops: { domain.Op }, indices: { integer }, actor: string, at: string, settings: domain.Policy, deadline: domain.Deadline?, keyed: boolean?, authority: types.TransitionAuthority?): (domain.Board?, { types.OpPlan }, error?)
     local access: { [string]: boolean } = {}
     local function cache(id: string, mask: integer): error?
         local key = id .. ":" .. mask

@@ -35,6 +35,7 @@ entries:
   - time
   - security
   imports:
+    storage_types: kickside.work.persist:types
     limits: kickside.work.settings:limits
     process: kickside.work.domain:process
     flow: kickside.work.command:flow
@@ -89,6 +90,7 @@ entries:
   - time
   - security
   imports:
+    storage_types: kickside.work.persist:types
     limits: kickside.work.settings:limits
     component: kickside.component:component
     consts: kickside.work.domain:consts
@@ -223,7 +225,6 @@ entries:
   method: process
   imports:
     outcomes: kickside.work.domain:outcomes
-    commands: kickside.work.command:types
     domain: kickside.work:types
     component: kickside.component:component
     execution_identity: kickside.execution:execution_identity
@@ -247,7 +248,6 @@ entries:
   method: advance
   imports:
     outcomes: kickside.work.domain:outcomes
-    commands: kickside.work.command:types
     domain: kickside.work:types
     component: kickside.component:component
     execution_identity: kickside.execution:execution_identity
@@ -271,7 +271,6 @@ entries:
   method: process_batch
   imports:
     outcomes: kickside.work.domain:outcomes
-    commands: kickside.work.command:types
     domain: kickside.work:types
     component: kickside.component:component
     execution_identity: kickside.execution:execution_identity
@@ -296,7 +295,6 @@ entries:
   method: advance_batch
   imports:
     outcomes: kickside.work.domain:outcomes
-    commands: kickside.work.command:types
     domain: kickside.work:types
     component: kickside.component:component
     execution_identity: kickside.execution:execution_identity
@@ -316,22 +314,23 @@ entries:
   kind: library.lua
   source: file://bulk.lua
   imports:
+    storage_types: kickside.work.persist:types
+    work_types: kickside.work:types
     limits: kickside.work.settings:limits
     apply_ops: kickside.work.command:apply_ops
     rows: kickside.work.persist:operation_rows
     events: kickside.work.command:operation_events
-    types: kickside.work.command:types
   modules: []
 - name: move_commands
   kind: library.lua
   source: file://move.lua
   imports:
+    storage_types: kickside.work.persist:types
     planner: kickside.work.command:move_plan
     rows: kickside.work.persist:operation_rows
     events: kickside.work.command:operation_events
     receipts: kickside.work.command:receipts
     domain: kickside.work:types
-    types: kickside.work.command:types
     consts: kickside.work.domain:consts
   modules: []
 - name: bulk
@@ -341,6 +340,8 @@ entries:
   meta:
     private: true
   imports: &id001
+    storage_types: kickside.work.persist:types
+    work_types: kickside.work:types
     limits: kickside.work.settings:limits
     jobs: kickside.core.jobs:jobs
     identity: kickside.execution:execution_identity
@@ -389,6 +390,7 @@ entries:
   - time
   - security
   imports:
+    storage_types: kickside.work.persist:types
     limits: kickside.work.settings:limits
     process: kickside.work.domain:process
     flow: kickside.work.command:flow
@@ -413,6 +415,7 @@ entries:
   - time
   - security
   imports:
+    storage_types: kickside.work.persist:types
     limits: kickside.work.settings:limits
     component: kickside.component:component
     consts: kickside.work.domain:consts
@@ -450,6 +453,8 @@ entries:
   modules:
   - registry
   imports:
+    storage_types: kickside.work.persist:types
+    work_types: kickside.work:types
     limits: kickside.work.settings:limits
     clock: kickside.work.domain:clock
     guard: kickside.work.command:guard
@@ -461,7 +466,6 @@ entries:
     component: kickside.component:component
     identifiers: kickside.work.domain:identifiers
     rows: kickside.work.persist:operation_rows
-    types: kickside.work.domain:types
     values: kickside.work.domain:values
 - name: plugins
   kind: function.lua

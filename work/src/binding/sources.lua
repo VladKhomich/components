@@ -3,7 +3,6 @@ local local_types = require("local_types")
 -- Collection sources retain the board's durable change cursor and retractions.
 local board_client = require("board_client")
 local data_error = require("data_error")
-local types = require("types")
 local domain = require("domain")
 local M = {}
 
@@ -22,7 +21,7 @@ local function pull(req: local_types.Request, filtered: boolean): local_types.Re
     local page, read_err = client:list_changes({ board_id = config.board_id, cursor = req.cursor, limit = req.limit,
         selection = filtered and config.where or nil })
     if read_err then return data_error.failure(read_err) :: local_types.Result end
-    local result = page :: types.ChangesResult
+    local result = page :: domain.ChangesResult
     if result.gap then
         return data_error.failure(errors.new({ kind = errors.CONFLICT, message = "source cursor requires a resync",
             details = { code = "source_gap", floor = result.gap.floor } })) :: local_types.Result

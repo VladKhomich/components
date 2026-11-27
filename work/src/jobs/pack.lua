@@ -1,4 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local storage_types = require("storage_types")
+local work_types = require("work_types")
 local schema_commands = require("schema_commands")
 local apply_ops = require("apply_ops")
 local views = require("views")
@@ -7,18 +9,17 @@ local component = require("component")
 local registry = require("registry")
 local identifiers = require("identifiers")
 local rows = require("rows")
-local types = require("types")
 local commands = require("commands")
 local values = require("values")
 local clock = require("clock")
 local guard = require("guard")
 local limits = require("limits")
 local M = {}
-function M.batch(owner: commands.Owner): (boolean?, error?)
+function M.batch(owner: storage_types.OperationRow): (boolean?, error?)
     if owner.status == "done" then return true, nil end
     local settings, settings_err = limits.read()
     if settings_err or not settings then return nil, settings_err end
-    local plan = owner.data.plan :: types.StoredPlan
+    local plan = owner.data.plan :: commands.StoredPackPlan
     local total = 1 + #plan.views + #plan.automations + 1 + (owner.data.starter and 1 or 0)
     local through = math.min(owner.processed + settings.pack_steps_per_run, total)
     while owner.processed < through do
@@ -30,7 +31,7 @@ function M.batch(owner: commands.Owner): (boolean?, error?)
         if step == 0 then
             local applied, aerr = schema_commands.apply_schema({ board_id = owner.board_id, declaration = plan.declaration,
                 expected_generation = owner.data.expected_generation :: integer, key = "pack/" .. owner.operation_id,
-                source = "pack", plugin_configs = plan.plugin_configs, trace_context = owner.data.trace_context, pack = { id = plan.pack, version = plan.version, digest = plan.digest, base = plan.base } } :: commands.SchemaRequest, plan.prepared, owner.deadline)
+                source = "pack", plugin_configs = plan.plugin_configs, trace_context = owner.data.trace_context, pack = { id = plan.pack, version = plan.version, digest = plan.digest, base = plan.base } } :: work_types.SchemaRequest, plan.prepared, owner.deadline)
             if aerr or not applied then return nil, aerr end
         elseif step <= #plan.views then
             local entry = plan.views[step]
@@ -51,7 +52,7 @@ function M.batch(owner: commands.Owner): (boolean?, error?)
                 if existing[1].impl_id ~= entry.type then
                     return nil, errors.new({ kind = errors.INVALID, message = "automation type change requires replacement", details = { code = "pack_automation_type_changed" } })
                 end
-                if not values.equal((context :: types.Map)._portable_input, entry.input) then
+                if not values.equal((context :: work_types.Row)._portable_input, entry.input) then
                     local _, aerr = automations.reconfigure(id, entry.input, {expected_revision=entry.revision})
                     err = aerr :: error?
                 end
@@ -74,7 +75,7 @@ function M.batch(owner: commands.Owner): (boolean?, error?)
         else
             if #plan.base.starter.items > 0 then
                 local applied, aerr = apply_ops.apply({ board_id = owner.board_id, ops = plan.base.starter.items, mode = "atomic",
-                    source = "pack", key = "pack/" .. owner.operation_id .. "/starter", trace_context = owner.data.trace_context } :: commands.ApplyRequest, owner.deadline)
+                    source = "pack", key = "pack/" .. owner.operation_id .. "/starter", trace_context = owner.data.trace_context } :: work_types.ApplyRequest, owner.deadline)
                 if aerr or not applied then return nil, aerr end
                 if not applied.applied then return nil, errors.new({ kind = errors.INVALID, message = "pack starter items are refused", details = { code = "pack_starter_refused", outcomes = applied.outcomes } }) end
             end

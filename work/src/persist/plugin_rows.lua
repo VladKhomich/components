@@ -28,7 +28,7 @@ end
 
 function M.list(tx: storage.Executor, board_id: string, pending: boolean?, limit: integer?): ({ domain.PluginState }?, error?)
     local where = pending and " AND revision > applied_revision" or ""
-    local params: domain.SqlParams = {board_id}
+    local params: storage.SqlParams = {board_id}
     if limit then params[2]=limit end
     local rows, err = tx:query("SELECT * FROM kickside_work_plugin WHERE board_id = $1" .. where .. " ORDER BY plugin" .. (limit and " LIMIT $2" or ""), params)
     if err then return nil, err end
@@ -76,10 +76,10 @@ function M.schema(tx: sql.Transaction, board_id: string, compiled: domain.Compil
     end
     return nil
 end
-function M.configure(tx: sql.Transaction, board_id: string, event: domain.FoldEvent): error?
+function M.configure(tx: sql.Transaction, board_id: string, event: storage.FoldEvent): error?
     return configure(tx, board_id, event.body.plugin :: string, event.seq, (event.body.config or {}) :: domain.JsonObject)
 end
-function M.rebuild(tx: sql.Transaction, board_id: string, event: domain.FoldEvent): error?
+function M.rebuild(tx: sql.Transaction, board_id: string, event: storage.FoldEvent): error?
     local _, err = tx:execute([[UPDATE kickside_work_plugin SET revision = $1, lifecycle = '{"state":"pending"}', progress = '{}' WHERE board_id = $2 AND plugin = $3 AND active = 1]], { event.seq, board_id, event.body.plugin })
     return err
 end
@@ -88,7 +88,7 @@ function M.finish(board_id: string, row: domain.PluginState, lifecycle: domain.P
     if not db then return err end
     local query = "UPDATE kickside_work_plugin SET lifecycle = $1, progress = $2, applied_revision = $3 WHERE board_id = $4 AND plugin = $5 AND revision = $6 AND progress = $7"
     if not row.active and lifecycle.state == "ready" then query = "DELETE FROM kickside_work_plugin WHERE revision = $1 AND board_id = $2 AND plugin = $3" end
-    local params: domain.SqlParams = { json.encode(lifecycle), json.encode(row.progress),
+    local params: storage.SqlParams = { json.encode(lifecycle), json.encode(row.progress),
         lifecycle.state == "pending" and row.applied_revision or row.revision, board_id, row.plugin, row.revision, row.stored_progress }
     if not row.active and lifecycle.state == "ready" then params = { row.revision, board_id, row.plugin } end
     local _, uerr = db:execute(query, params)

@@ -66,7 +66,7 @@ entries:
     component: kickside.component:component
     types: kickside.work.templates:types
     domain: kickside.work:types
-    reads: kickside.work.read:types
+    reads: kickside.work.persist:types
     commands: kickside.work.command:types
     access: kickside.work.read:access
     rules: kickside.work.domain:access_rules

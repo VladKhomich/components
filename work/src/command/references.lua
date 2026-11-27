@@ -16,7 +16,7 @@ end
 
 function R.target(raw: unknown, board_id: string): (domain.Target?, types.OpPlan?)
     if type(raw) ~= "table" then return nil, M.invalid("invalid_target", "relation target is { item, board? }", "target") end
-    local ref = raw :: types.TargetRef
+    local ref = raw :: domain.TargetRef
     if type(ref.item) ~= "string" or ref.item == "" or (ref.board ~= nil and (type(ref.board) ~= "string" or ref.board == "")) then
         return nil, M.invalid("invalid_target", "relation target is { item, board? }", "target")
     end

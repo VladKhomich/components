@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local storage_types = require("storage_types")
 local peers = require("peers")
 local reference_page = require("reference_page")
 local groups = require("groups")
@@ -40,7 +41,7 @@ local QUERY_KEYS: { [string]: boolean } = { budget = true, include = true, group
 local COUNT_KEYS: { [string]: boolean } = { budget = true, board_id = true, where = true, scopes = true, min_seq = true, include_trashed = true }
 local BULK_SCAN_LIMIT = 200000
 
-local function validate(request: types.QueryRequest, counted: boolean): error?
+local function validate(request: domain.QueryRequest, counted: boolean): error?
     local allowed = counted and COUNT_KEYS or QUERY_KEYS
     for key in pairs(request) do
         if not allowed[key] then return access.invalid("unsupported query option " .. tostring(key)) end
@@ -76,7 +77,7 @@ local function validate(request: types.QueryRequest, counted: boolean): error?
     return nil
 end
 
-function M.order(order: types.Order?): ({ domain.Sort }?, error?)
+function M.order(order: domain.Order?): ({ domain.Sort }?, error?)
     if not order then return { { field = "rank" } }, nil end
     if type(order) ~= "table" then return nil, access.invalid("order takes up to three indexed fields") end
     local list = (order :: domain.Sort).field and { order :: domain.Sort } or order :: { domain.Sort }
@@ -90,7 +91,7 @@ function M.order(order: types.Order?): ({ domain.Sort }?, error?)
 end
 
 
-local function pending(tx: types.Executor, board: domain.Board, request: types.QueryRequest, counted: boolean): (boolean, error?)
+local function pending(tx: storage_types.Executor, board: domain.Board, request: domain.QueryRequest, counted: boolean): (boolean, error?)
     local used: { [string]: boolean } = {}
     if board.compiled.visibility then used[board.compiled.visibility.field] = true end
     local _, ierr = predicates.inspect(request.where, used, 1)
@@ -113,8 +114,8 @@ local function search_reader(board: domain.Board, grants: { [string]: boolean }?
         allows = function(level: string): boolean return level == "read" or (grants ~= nil and grants[level] == true) end }
 end
 
-local function with_query_snapshot<T: types.ReadStamp>(request: types.QueryRequest, grants: { [string]: boolean },
-    fn: (types.Executor, domain.Board, string, domain.SearchResults?) -> (T?, error?), context: types.ReadContext?): (T?, error?)
+local function with_query_snapshot<T: domain.ReadStamp>(request: domain.QueryRequest, grants: { [string]: boolean },
+    fn: (storage_types.Executor, domain.Board, string, domain.SearchResults?) -> (T?, error?), context: types.ReadContext?): (T?, error?)
     local matches: { [string]: boolean } = {}
     local _, inspect_err = predicates.inspect(request.where, {}, 1, matches)
     if inspect_err then return nil, inspect_err end
@@ -143,7 +144,7 @@ local function with_query_snapshot<T: types.ReadStamp>(request: types.QueryReque
             return nil
         end
     end
-    return access.with_snapshot(request.board_id, request.min_seq, function(tx: types.Executor, board: domain.Board, dialect: string): (T?, error?)
+    return access.with_snapshot(request.board_id, request.min_seq, function(tx: storage_types.Executor, board: domain.Board, dialect: string): (T?, error?)
         if selected_seq and selected_seq ~= board.applied_seq then
             return nil, errors.new({ kind = errors.UNAVAILABLE, retryable = true, message = "Work changed while resolving search candidates",
                 details = { code = "search_snapshot_changed" } })
@@ -152,8 +153,8 @@ local function with_query_snapshot<T: types.ReadStamp>(request: types.QueryReque
     end, context, nil, request.where, nil, prepare)
 end
 
-local function compile(tx: types.Executor, dialect: string, board: domain.Board, request: types.QueryRequest, counted: boolean, grants: { [string]: boolean }?, additional: { domain.Condition }?, scan: integer?, order: { domain.Sort }?,
-    definition_only: boolean?, ids: domain.SearchResults?, unfiltered: boolean?): (types.Plan?, error?)
+local function compile(tx: storage_types.Executor, dialect: string, board: domain.Board, request: domain.QueryRequest, counted: boolean, grants: { [string]: boolean }?, additional: { domain.Condition }?, scan: integer?, order: { domain.Sort }?,
+    definition_only: boolean?, ids: domain.SearchResults?, unfiltered: boolean?): (storage_types.Plan?, error?)
     local berr = predicates.bounds(request.where)
     if berr then return nil, berr end
     local sort, serr = M.order(request.order)
@@ -200,7 +201,7 @@ local function compile(tx: types.Executor, dialect: string, board: domain.Board,
         request.limit or 50)
 end
 
-local function scope_grants(request: types.QueryRequest): ({ [string]: boolean }?, error?)
+local function scope_grants(request: domain.QueryRequest): ({ [string]: boolean }?, error?)
     local out: { [string]: boolean } = { read = true }
     local _, err, matching = predicates.inspect(request.where, {}, 1)
     if err then return nil, err end
@@ -214,8 +215,8 @@ local function scope_grants(request: types.QueryRequest): ({ [string]: boolean }
     return out
 end
 
-local function read_page(tx: types.Executor, board: domain.Board, plan: types.Plan, allowance: types.ReadAllowance,
-    order: { domain.Sort }, request: types.QueryRequest, listing: boolean?): (types.QueryPage?, error?)
+local function read_page(tx: storage_types.Executor, board: domain.Board, plan: storage_types.Plan, allowance: types.ReadAllowance,
+    order: { domain.Sort }, request: domain.QueryRequest, listing: boolean?): (types.QueryPage?, error?)
     local limit = request.limit or 50
     if budget.check(allowance) then
         return { items = {}, cursors = {}, reindexing = false, incomplete = true }, nil
@@ -249,7 +250,7 @@ local function read_page(tx: types.Executor, board: domain.Board, plan: types.Pl
     end
     include(flat)
     groups.include_rows(grouped, include)
-    local by_id: { [string]: types.ItemView } = {}
+    local by_id: { [string]: domain.ItemView } = {}
     local include_gate, include_awaiting = includes(request.include, "gate"), includes(request.include, "awaiting")
     -- Group pages can select more than one ordinary page of documents.
     for first = 1, #ids, 200 do
@@ -271,8 +272,8 @@ local function read_page(tx: types.Executor, board: domain.Board, plan: types.Pl
             for _, item in ipairs(loaded) do by_id[item.item_id].transitions = listed[item.item_id] end
         end
     end
-    local function views(list: { domain.Row }): { types.ItemView }
-        local result: { types.ItemView } = {}
+    local function views(list: { domain.Row }): { domain.ItemView }
+        local result: { domain.ItemView } = {}
         for i, row in ipairs(list) do result[i] = by_id[row.item_id :: string] end
         return result
     end
@@ -287,8 +288,8 @@ local function read_page(tx: types.Executor, board: domain.Board, plan: types.Pl
 end
 
 -- matching evaluates a feed selection in its existing committed snapshot.
-function M.matching(tx: types.Executor, board: domain.Board, dialect: string, where: domain.Where, ids: { string }): ({ [string]: boolean }?, error?)
-    local request: types.QueryRequest = { board_id = board.board_id, where = where, limit = math.max(1, #ids) }
+function M.matching(tx: storage_types.Executor, board: domain.Board, dialect: string, where: domain.Where, ids: { string }): ({ [string]: boolean }?, error?)
+    local request: domain.QueryRequest = { board_id = board.board_id, where = where, limit = math.max(1, #ids) }
     local rebuilding, pending_err = pending(tx, board, request, false)
     if pending_err then return nil, pending_err end
     if rebuilding then
@@ -296,7 +297,7 @@ function M.matching(tx: types.Executor, board: domain.Board, dialect: string, wh
             details = { code = "projection_pending" } })
     end
     local marks: { string } = {}
-    local args: domain.SqlParams = {}
+    local args: storage_types.SqlParams = {}
     for i, id in ipairs(ids) do marks[i] = "?"; args[i] = id end
     local plan, err = compile(tx, dialect, board, request, false, { read = true },
         { { sql = #ids == 0 and "1 = 0" or "i.item_id IN (" .. table.concat(marks, ",") .. ")", args = args } })
@@ -318,11 +319,11 @@ local function restricted(): error
 end
 
 -- Verify visibility across the filter before applying any page or grouping.
-local function complete(tx: types.Executor, board: domain.Board, dialect: string, request: types.QueryRequest,
+local function complete(tx: storage_types.Executor, board: domain.Board, dialect: string, request: domain.QueryRequest,
     grants: { [string]: boolean }?, scan: integer?, ids: domain.SearchResults?): error?
     local visibility = board.compiled.visibility
     if not visibility or (visibility.bypass == "admin" and board.caller and board.caller.admin) then return nil end
-    local selection: types.QueryRequest = { board_id = board.board_id, where = request.where, scopes = request.scopes,
+    local selection: domain.QueryRequest = { board_id = board.board_id, where = request.where, scopes = request.scopes,
         include_trashed = request.include_trashed, min_seq = request.min_seq }
     local expected: integer? = nil
     for _, unfiltered in ipairs({ true, false }) do
@@ -336,7 +337,7 @@ local function complete(tx: types.Executor, board: domain.Board, dialect: string
     return nil
 end
 
-function M.page(request: types.QueryRequest, context: types.ReadContext?, check: types.PageCheck?, reference: types.ReferenceOrder?): (types.QueryPage?, error?)
+function M.page(request: domain.QueryRequest, context: types.ReadContext?, check: types.PageCheck?, reference: types.ReferenceOrder?): (types.QueryPage?, error?)
     local verr = validate(request, false)
     if verr then return nil, verr end
     local listing: boolean? = nil
@@ -361,7 +362,7 @@ function M.page(request: types.QueryRequest, context: types.ReadContext?, check:
     local nulls = reference_page.nulls(reference)
     local sort = nulls and {} or order
     local catalog: { [string]: domain.Field } = {}
-    local result, read_err = with_query_snapshot(request, grants, function(tx: types.Executor, board: domain.Board, dialect: string, search_ids: domain.SearchResults?): (types.QueryPage?, error?)
+    local result, read_err = with_query_snapshot(request, grants, function(tx: storage_types.Executor, board: domain.Board, dialect: string, search_ids: domain.SearchResults?): (types.QueryPage?, error?)
         if budget.expired(allowance) then
             return { items = {}, cursors = {}, reindexing = false, incomplete = true }, nil
         end
@@ -407,11 +408,11 @@ end
 
 -- An edit can affect a subset of a scope, while visibility must cover the whole
 -- scope. Both filters use the ordinary indexed query compiler in one snapshot.
-function M.select_for_edit(request: types.QueryRequest, scope: domain.Where, field_code: string): (types.EditSelection?, error?)
+function M.select_for_edit(request: domain.QueryRequest, scope: domain.Where, field_code: string): (domain.EditSelection?, error?)
     local err = validate(request, false)
     if err then return nil, err end
     local mask = (component.ACCESS.READ :: integer) | (component.ACCESS.WRITE :: integer)
-    return access.with_snapshot(request.board_id, request.min_seq, function(tx: types.Executor, board: domain.Board, dialect: string): (types.EditSelection?, error?)
+    return access.with_snapshot(request.board_id, request.min_seq, function(tx: storage_types.Executor, board: domain.Board, dialect: string): (domain.EditSelection?, error?)
         local field = board.model.fields[field_code]
         if not field or not rules.field(board, field, "read") then return nil, restricted() end
         local rebuilding, rerr = pending(tx, board, request, false)
@@ -441,18 +442,18 @@ function M.select_for_edit(request: types.QueryRequest, scope: domain.Where, fie
             if not rules.field(board, field, "write", item.document) then return nil, restricted() end
             by_id[item.item_id] = item.version
         end
-        local members: { types.EditMember } = table.create(0, 1)
+        local members: { domain.EditMember } = table.create(0, 1)
         for _, id in ipairs(ids) do members[#members + 1] = { item_id = id, version = by_id[id] } end
         return { members = members }, nil
     end, nil, request.budget, request.where, mask)
 end
 
-function M.freeze(request: types.QueryRequest): ({ string }?, error?)
+function M.freeze(request: domain.QueryRequest): ({ string }?, error?)
     local err = validate(request, true)
     if err then return nil, err end
     local grants, gerr = scope_grants(request)
     if gerr or not grants then return nil, gerr end
-    local frozen, ferr = with_query_snapshot(request, grants, function(tx: types.Executor, board: domain.Board, dialect: string, search_ids: domain.SearchResults?): ({ ids: { string }, as_of: integer?, generation: integer? }?, error?)
+    local frozen, ferr = with_query_snapshot(request, grants, function(tx: storage_types.Executor, board: domain.Board, dialect: string, search_ids: domain.SearchResults?): ({ ids: { string }, as_of: integer?, generation: integer? }?, error?)
         if search_ids and search_ids.incomplete then
             return nil, errors.new({ kind = errors.INVALID, message = "Bulk selection requires complete search results.",
                 details = { code = "bulk_selection_limit" } })
@@ -481,21 +482,21 @@ function M.freeze(request: types.QueryRequest): ({ string }?, error?)
     return frozen.ids, nil
 end
 
-function M.query(request: types.QueryRequest): (types.QueryResult?, error?)
+function M.query(request: domain.QueryRequest): (domain.QueryResult?, error?)
     local page, err = M.page(request)
     if err or not page then return nil, err end
     return { incomplete = page.incomplete, group_limited = page.group_limited, items = page.items, groups = page.groups, group_after = page.group_after,
         after = page.after, reindexing = page.reindexing, as_of = page.as_of, generation = page.generation }, nil
 end
 
-function M.count(request: types.QueryRequest): (types.CountResult?, error?)
+function M.count(request: domain.QueryRequest): (domain.CountResult?, error?)
     local verr = validate(request, true)
     if verr then return nil, verr end
     local allowance, allowance_err = budget.start(request.budget)
     if allowance_err or not allowance then return nil, allowance_err end
     local grants, gerr = scope_grants(request)
     if gerr or not grants then return nil, gerr end
-    return with_query_snapshot(request, grants, function(tx: types.Executor, board: domain.Board, dialect: string, search_ids: domain.SearchResults?): (types.CountResult?, error?)
+    return with_query_snapshot(request, grants, function(tx: storage_types.Executor, board: domain.Board, dialect: string, search_ids: domain.SearchResults?): (domain.CountResult?, error?)
         if budget.expired(allowance) then return { total = 0, estimated = true, incomplete = true, reindexing = false }, nil end
         local plan, err = compile(tx, dialect, board, request, true, grants, nil, nil, nil, nil, search_ids)
         if err or not plan or not plan.count then return nil, err end
@@ -509,7 +510,7 @@ function M.count(request: types.QueryRequest): (types.CountResult?, error?)
     end, { allowance = allowance, partial = true, admitted = {}, holders = {} })
 end
 
-function M.explain(request: types.QueryRequest): (types.ExplainResult?, error?)
+function M.explain(request: domain.QueryRequest): (domain.ExplainResult?, error?)
     local verr = validate(request, false)
     if verr then return nil, verr end
     local allowance, allowance_err = budget.start(request.budget)
@@ -518,7 +519,7 @@ function M.explain(request: types.QueryRequest): (types.ExplainResult?, error?)
     if gerr or not grants then return nil, gerr end
     local access_grants, aerr = access.effective(request.board_id)
     if aerr or not access_grants then return nil, aerr end
-    local result, rerr = with_query_snapshot(request, grants, function(tx: types.Executor, board: domain.Board, dialect: string, search_ids: domain.SearchResults?): (types.ExplainResult?, error?)
+    local result, rerr = with_query_snapshot(request, grants, function(tx: storage_types.Executor, board: domain.Board, dialect: string, search_ids: domain.SearchResults?): (domain.ExplainResult?, error?)
         local plan, err = compile(tx, dialect, board, request, false, grants, nil, nil, nil, nil, search_ids)
         if err or not plan then return nil, err end
         local statement, args = "", {} :: { unknown }
@@ -539,11 +540,11 @@ function M.explain(request: types.QueryRequest): (types.ExplainResult?, error?)
     local usage, uerr = budget.usage(allowance)
     if uerr or not usage then return nil, uerr end
     result.budget = usage
-    return result :: types.ExplainResult, nil
+    return result :: domain.ExplainResult, nil
 end
 
 -- Check a query without reading its candidates or resolving operands against items.
-function M.validate_admitted(db: types.Executor, board: domain.Board, dialect: string, request: types.QueryRequest): error?
+function M.validate_admitted(db: storage_types.Executor, board: domain.Board, dialect: string, request: domain.QueryRequest): error?
     local verr = validate(request, false)
     if verr then return verr end
     local grants, gerr = scope_grants(request)
@@ -553,7 +554,7 @@ function M.validate_admitted(db: types.Executor, board: domain.Board, dialect: s
 end
 
 -- Check a saved query against the next schema before its tables and rows exist.
-function M.validate_definition(request: types.QueryRequest, compiled: domain.Compiled, model: domain.Model): error?
+function M.validate_definition(request: domain.QueryRequest, compiled: domain.Compiled, model: domain.Model): error?
     local board = { board_id = request.board_id, key_prefix = compiled.key_prefix, compiled = compiled, model = model,
         memberships = {} } :: domain.Board
     local aerr = principals.resolve(board)

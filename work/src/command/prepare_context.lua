@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local storage_types = require("storage_types")
 local component = require("component")
 local consts = require("consts")
 local schema = require("schema")
@@ -22,12 +23,12 @@ local FREE = M.FREE
 -- as ops are planned), the versions they had when first read, and the relations
 -- planned so far.
 
-function M.finding(code: string, message: string, field: string?): types.Finding
+function M.finding(code: string, message: string, field: string?): domain.Finding
     return { code = code, message = message, field = field }
 end
 
 -- group_of assigns every outcome to the subject its request addresses.
-function M.group_of(op: types.Op): string
+function M.group_of(op: domain.Op): string
     if op.op == "rank" then return M.FREE end
     if op.op == "comment" then return op.comment and ("c:" .. op.comment) or M.FREE end
     if op.item and op.op ~= "create" then return "i:" .. op.item end
@@ -116,7 +117,7 @@ end
 
 -- expected checks a caller-supplied expect_version against the item's version at this
 -- point of the command; a stale one is the caller's conflict.
-function M.stale(op: types.Op, item: domain.Item): types.OpPlan?
+function M.stale(op: domain.Op, item: domain.Item): types.OpPlan?
     if op.expect_version ~= nil and op.expect_version ~= item.version then
         local plan = M.result("conflict", M.item_group(item.item_id), "version_mismatch",
             "item " .. item.item_id .. " is at version " .. item.version)
@@ -186,7 +187,7 @@ function M.parent_violation(item_type: domain.ItemType, parent: domain.Item?): t
 end
 
 -- context starts a prepare run for the actor and the command time.
-function M.context(db: types.Executor, board: domain.Board, actor: string, now: string, dialect: string): types.PrepareContext
+function M.context(db: storage_types.Executor, board: domain.Board, actor: string, now: string, dialect: string): types.PrepareContext
     return { auto = { steps = 0, chain = {} }, db = db, dialect = dialect, board = board, items = {}, base = {}, child_delta = {}, comments = {}, comment_base = {}, links = {}, moves = {}, access = {}, actor = actor, now = now }
 end
 

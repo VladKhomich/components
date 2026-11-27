@@ -1,12 +1,13 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- A read shares one scan allowance and the earlier of its caller and module deadlines.
+local work_types = require("work_types")
 local time = require("time")
 local clock = require("clock")
 local consts = require("consts")
 local types = require("types")
 local limits = require("limits")
 local M = {}
-function M.start(asked: types.ReadBudget?): (types.ReadAllowance?, error?)
+function M.start(asked: work_types.ReadBudget?): (types.ReadAllowance?, error?)
     local rows = asked and asked.rows or 200000
     if math.tointeger(rows) == nil or rows < 1 or rows > 200000 then
         return nil, errors.new({ kind = errors.INVALID, message = "read scan allowance is 1..200000", details = { code = "invalid_read_budget" } })
@@ -29,7 +30,7 @@ function M.check(allowance: types.ReadAllowance): error?
     end
     return nil
 end
-function M.usage(allowance: types.ReadAllowance): (types.BudgetUsage?, error?)
+function M.usage(allowance: types.ReadAllowance): (work_types.BudgetUsage?, error?)
     local err = M.check(allowance)
     if err then return nil, err end
     return { rows_scanned = allowance.rows - allowance.remaining, rows_remaining = allowance.remaining,
@@ -37,7 +38,7 @@ function M.usage(allowance: types.ReadAllowance): (types.BudgetUsage?, error?)
 end
 
 -- Point reads keep one deadline through snapshot work and reference resolution.
-function M.run<T>(request: { budget: types.ReadBudget? }, read: (types.ReadContext) -> (T?, error?)): (T?, error?)
+function M.run<T>(request: { budget: work_types.ReadBudget? }, read: (types.ReadContext) -> (T?, error?)): (T?, error?)
     local allowance, err = M.start(request.budget)
     if err or not allowance then return nil, err end
     local context: types.ReadContext = { allowance = allowance, admitted = {}, holders = {} }

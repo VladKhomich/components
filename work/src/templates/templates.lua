@@ -141,14 +141,14 @@ function M.archive(input: unknown): (types.Archive?, error?)
     return catalog.archive(attachment, version, window.ms and window.ms + limits.DEFINITIONS.command_deadline_ms.max)
 end
 
-local function instantiate(input: unknown, replay_window: integer?, replay_only: boolean?, trace: domain.TraceContext?): (commands.ApplyResult?, error?)
+local function instantiate(input: unknown, replay_window: integer?, replay_only: boolean?, trace: domain.TraceContext?): (domain.ApplyResult?, error?)
     local err = requests.parse("instantiate", input, catalog.CONTRACT)
     if err then return nil, err end
     local req = input :: types.Instantiate
     local channel = replay_window and "occurrence" or "request"
     local origin: domain.JsonObject = { template_id = req.template_id, version = req.version,
         overrides_hash = tostring(hash.sha256(values.canonical(req.overrides or {}))) }
-    local request: commands.ApplyRequest = { board_id = req.board_id, ops = {}, key = tostring(hash.sha256(req.key)),
+    local request: domain.ApplyRequest = { board_id = req.board_id, ops = {}, key = tostring(hash.sha256(req.key)),
         source = "work-templates", trace_context = trace, origin = origin }
     local function prepare(): (commands.AtomicPreparation?, error?)
         if replay_only then
@@ -161,13 +161,13 @@ local function instantiate(input: unknown, replay_window: integer?, replay_only:
         end
         local preset, merr = presets.merge(version, req.overrides)
         if merr or not preset then return nil, merr end
-        return { ops = { preset :: commands.Op }, admit = function(board: domain.Board): error?
+        return { ops = { preset :: domain.Op }, admit = function(board: domain.Board): error?
             return presets.current(board, version)
         end }, nil
     end
     -- Work 0.1.21–0.1.30 writes these keys. Retire this lookup after all old receipts drain,
     -- including on boards where event retention is disabled.
-    local function legacy_ops(): ({ commands.Op }?, error?)
+    local function legacy_ops(): ({ domain.Op }?, error?)
         local version, _, verr = version_of(req :: types.Pinned)
         if verr then
             local code = (verr:details() or {}).code
@@ -177,7 +177,7 @@ local function instantiate(input: unknown, replay_window: integer?, replay_only:
         if not version then return nil, nil end
         local preset, merge_err = presets.merge(version, req.overrides)
         if merge_err or not preset then return nil, receipts.conflict_of() end
-        return { preset :: commands.Op }, nil
+        return { preset :: domain.Op }, nil
     end
     local result, aerr = apply.apply(request, nil, {
         namespace = "work-templates/" .. channel, fingerprint = origin, prepare = prepare, legacy_ops = legacy_ops,
@@ -189,11 +189,11 @@ local function instantiate(input: unknown, replay_window: integer?, replay_only:
     return result, nil
 end
 
-function M.instantiate(input: unknown): (commands.ApplyResult?, error?)
+function M.instantiate(input: unknown): (domain.ApplyResult?, error?)
     return instantiate(input, nil, nil, nil)
 end
 
-function M.occurrence(input: types.Instantiate, replay_window: integer, replay_only: boolean?, trace: domain.TraceContext?): (commands.ApplyResult?, error?)
+function M.occurrence(input: types.Instantiate, replay_window: integer, replay_only: boolean?, trace: domain.TraceContext?): (domain.ApplyResult?, error?)
     return instantiate(input, replay_window, replay_only, trace)
 end
 

@@ -4,7 +4,6 @@ local registry = require("registry")
 local hash = require("hash")
 local values = require("values")
 local shape = require("shape")
-local types = require("types")
 local manifests = require("manifests")
 local domain = require("domain")
 local declaration = require("declaration")
@@ -33,11 +32,11 @@ local function data_digest(data: unknown): (string?, error?)
     return tostring(digest), nil
 end
 
-local function processes_of(data: types.Data): { domain.ProcessDecl }?
+local function processes_of(data: domain.PackData): { domain.ProcessDecl }?
     return data.processes or data.schema.processes
 end
 
-function M.declaration(data: types.Data): domain.Declaration
+function M.declaration(data: domain.PackData): domain.Declaration
     local out = declaration.copy(data.schema)
     out.processes = declaration.copy(processes_of(data))
     out.policy = out.policy or {}
@@ -49,7 +48,7 @@ function M.declaration(data: types.Data): domain.Declaration
     return out :: domain.Declaration
 end
 
-local function decode(entry: registry.Entry): (types.Pack?, error?)
+local function decode(entry: registry.Entry): (domain.Pack?, error?)
     local meta = registry_values.canonical(entry.meta or {})
     if entry.kind ~= "registry.entry" or meta.type ~= "kickside.work.pack" then return nil, invalid("entry must declare kickside.work.pack") end
     for _, key in ipairs({ "title", "version", "icon", "description" }) do
@@ -58,7 +57,7 @@ local function decode(entry: registry.Entry): (types.Pack?, error?)
     local data = registry_values.canonical(entry.data)
     local err = shape.check(DATA, data, "pack data")
     if err then return nil, invalid(err:message()) end
-    local data = data :: types.Data
+    local data = data :: domain.PackData
     local effective = declaration.copy(data.schema)
     effective.processes = processes_of(data)
     local schema_err = declaration.check_shape(effective)
@@ -88,7 +87,7 @@ local function decode(entry: registry.Entry): (types.Pack?, error?)
             seen[item.id] = true
         end
     end
-    local plugins: { types.Plugin } = {}
+    local plugins: { domain.PluginView } = {}
     local seen: { [string]: boolean } = {}
     for _, id in ipairs(data.requires) do
         if seen[id] or not id:match("^[^:]+:[^:]+$") then return nil, invalid("requires names unique exact plugin ids") end
@@ -107,7 +106,7 @@ local function decode(entry: registry.Entry): (types.Pack?, error?)
     return { id = tostring(entry.id), title = meta.title :: string, version = meta.version :: string, icon = meta.icon :: string,
         description = meta.description :: string, digest = tostring(digest), requires = data.requires, plugins = plugins, data = data }, nil
 end
-function M.load(id: string, version: string?): (types.Pack?, error?)
+function M.load(id: string, version: string?): (domain.Pack?, error?)
     local entry, err = registry.get(id)
     if err then return nil, err end
     if not entry then return nil, errors.new({ kind = errors.NOT_FOUND, message = "pack is unavailable", details = { code = "pack_unavailable", pack = id } }) end
@@ -118,10 +117,10 @@ function M.load(id: string, version: string?): (types.Pack?, error?)
     end
     return pack, nil
 end
-function M.list(): (types.Discovery?, error?)
+function M.list(): (domain.PackDiscovery?, error?)
     local entries, err = registry.find({ [".kind"] = "registry.entry", ["meta.type"] = "kickside.work.pack" })
     if err then return nil, err end
-    local packs: { types.Summary } = {}
+    local packs: { domain.PackSummary } = {}
     for _, entry in ipairs(entries or {}) do
         local pack, perr = decode(entry)
         if perr then
@@ -136,10 +135,10 @@ function M.list(): (types.Discovery?, error?)
                 description = pack.description, digest = pack.digest, requires = pack.requires, plugins = pack.plugins }
         end
     end
-    table.sort(packs, function(a: types.Summary, b: types.Summary): boolean return a.id < b.id end)
+    table.sort(packs, function(a: domain.PackSummary, b: domain.PackSummary): boolean return a.id < b.id end)
     return { packs = packs }, nil
 end
-function M.revision(id: string): (types.Revision?, error?)
+function M.revision(id: string): (domain.PackRevision?, error?)
     local entry, err = registry.get(id)
     if err then
         if err:kind() == errors.NOT_FOUND then return nil, nil end
@@ -151,7 +150,7 @@ function M.revision(id: string): (types.Revision?, error?)
     if derr then return nil, derr end
     return { version = (entry.meta or {}).version :: string, digest = digest }, nil
 end
-function M.is_outdated(current: types.Revision?, version: string, stored_digest: string): boolean
+function M.is_outdated(current: domain.PackRevision?, version: string, stored_digest: string): boolean
     return not current or current.version ~= version or current.digest ~= stored_digest
 end
 

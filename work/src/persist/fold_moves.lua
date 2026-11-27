@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local storage_types = require("storage_types")
 local consts = require("consts")
 local rules = require("rules")
 local sql = require("sql")
@@ -11,7 +12,7 @@ local rollup_rows = require("rollup_rows")
 local rollups = require("rollups")
 local types = require("types")
 local M = {}
-function M.apply(tx: sql.Transaction, dialect: string, board: types.Board, event: types.FoldEvent, batch: types.FoldBatch, result: types.FoldResult): error?
+function M.apply(tx: sql.Transaction, dialect: string, board: types.Board, event: storage_types.FoldEvent, batch: storage_types.FoldBatch, result: storage_types.FoldResult): error?
     local body = event.body
     if event.type == consts.EVENTS.ITEM_MOVED_IN then
         local err = items.apply_created(tx, board, event, batch, result, dialect)

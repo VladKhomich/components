@@ -2,6 +2,7 @@
 -- The item command path. Item commands validate against the projection and append with one expectation per
 -- existing item (the subject version), so edits to different items never conflict. Success waits until the
 -- projection covers the append, so callers read their own writes.
+local storage_types = require("storage_types")
 local consts = require("consts")
 local uuid = require("uuid")
 local clock = require("clock")
@@ -29,13 +30,13 @@ local function status_of(err: error): string
     return "unavailable"
 end
 
-local function outcome_of(i: integer, plan: types.OpPlan): types.Outcome
+local function outcome_of(i: integer, plan: types.OpPlan): domain.Outcome
     return { op = i, status = plan.status, item = plan.item, version = plan.version, comment = plan.comment, findings = plan.findings, error = plan.error }
 end
 
 -- fill_keys sets the item key on every outcome that names an item, from the
 -- projection the command waited for.
-local function fill_keys(board_id: string, outcomes: { types.Outcome }, replayed: boolean?): error?
+local function fill_keys(board_id: string, outcomes: { domain.Outcome }, replayed: boolean?): error?
     local ids: { string } = {}
     local seen: { [string]: boolean } = {}
     for _, o in ipairs(outcomes) do
@@ -80,12 +81,12 @@ local function mismatch_subject(err: error): string?
 end
 
 -- roll_back marks an outcome as not applied because the command did not land.
-local function roll_back(outcome: types.Outcome)
+local function roll_back(outcome: domain.Outcome)
     outcome.status = "unchanged"
     outcome.rolled_back = true
 end
 
-local function conflict_outcomes(outcomes: { types.Outcome }, write: types.Write, plans: { types.OpPlan })
+local function conflict_outcomes(outcomes: { domain.Outcome }, write: storage_types.Write, plans: { types.OpPlan })
     for _, i in ipairs(write.ops) do
         local o = outcome_of(i, plans[i] :: types.OpPlan)
         o.status = "conflict"
@@ -96,7 +97,7 @@ local function conflict_outcomes(outcomes: { types.Outcome }, write: types.Write
     end
 end
 
-local function finish(ctx: types.ApplyContext, outcomes: { types.Outcome }, applied: boolean, seq: integer?, replayed: boolean?): (types.ApplyResult?, error?)
+local function finish(ctx: types.ApplyContext, outcomes: { domain.Outcome }, applied: boolean, seq: integer?, replayed: boolean?): (domain.ApplyResult?, error?)
     local as_of = replayed and seq or nil
     if not as_of then
         local cu_err: error?
@@ -109,7 +110,7 @@ local function finish(ctx: types.ApplyContext, outcomes: { types.Outcome }, appl
 end
 
 -- groups_of partitions op indices by the write group they join, in order of first appearance.
-local function groups_of(ops: { types.Op }, indices: { integer }): ({ string }, { [string]: { integer } })
+local function groups_of(ops: { domain.Op }, indices: { integer }): ({ string }, { [string]: { integer } })
     local groups: { [string]: { integer } } = {}
     local order: { string } = {}
     for _, i in ipairs(indices) do
@@ -127,7 +128,7 @@ local function head_changed(): error
     return errors.new({ kind = errors.CONFLICT, message = "Board head changed.", details = { code = "head_changed" } })
 end
 
-local function run_atomic(ctx: types.ApplyContext, provider: types.AtomicProvider?): (types.ApplyResult?, error?)
+local function run_atomic(ctx: types.ApplyContext, provider: types.AtomicProvider?): (domain.ApplyResult?, error?)
     local expected_head = ctx.request.expected_head
     for _ = 1, consts.LIMITS.prepare_retries + 1 do
         if clock.passed(ctx.until_at) then break end
@@ -161,7 +162,7 @@ local function run_atomic(ctx: types.ApplyContext, provider: types.AtomicProvide
         db:release()
         if berr then return nil, berr end
         if not board then return nil, errors.new({ details = { code = "board_schema_missing" }, kind = errors.NOT_FOUND, message = "board has no schema" }) end
-        local outcomes: { types.Outcome } = {}
+        local outcomes: { domain.Outcome } = {}
         local failed = false
         for i = 1, #ops do
             outcomes[i] = outcome_of(i, plans[i] :: types.OpPlan)
@@ -186,7 +187,7 @@ local function run_atomic(ctx: types.ApplyContext, provider: types.AtomicProvide
             end
             return finish(ctx, outcomes, false, nil, nil)
         end
-        local writes: { types.Write } = items.writes(plans, all, ops)
+        local writes: { storage_types.Write } = items.writes(plans, all, ops)
         if #writes == 0 then return finish(ctx, outcomes, false, nil, nil) end
         for _, w in ipairs(writes) do
             -- The covered cursor includes sibling outputs the item projection skips.
@@ -222,10 +223,10 @@ local function run_atomic(ctx: types.ApplyContext, provider: types.AtomicProvide
     return nil, guard.busy()
 end
 
-local function run_independent(ctx: types.ApplyContext): (types.ApplyResult?, error?)
+local function run_independent(ctx: types.ApplyContext): (domain.ApplyResult?, error?)
     local pending: { integer } = {}
     for i = 1, #ctx.ops do pending[i] = i end
-    local outcomes: { types.Outcome } = {}
+    local outcomes: { domain.Outcome } = {}
     local last_append: integer? = nil
     local replayed = false
     local wrote = false
@@ -265,7 +266,7 @@ local function run_independent(ctx: types.ApplyContext): (types.ApplyResult?, er
         local recovery_err = recover()
         if recovery_err then return nil, recovery_err end
         if #pending == 0 then break end
-        local writes: { types.Write } = items.writes(plans, pending, ctx.ops)
+        local writes: { storage_types.Write } = items.writes(plans, pending, ctx.ops)
         local in_write: { [integer]: boolean } = {}
         for _, w in ipairs(writes) do
             for _, i in ipairs(w.ops) do in_write[i] = true end
@@ -275,8 +276,8 @@ local function run_independent(ctx: types.ApplyContext): (types.ApplyResult?, er
             if not in_write[i] then outcomes[i] = outcome_of(i, plans[i] :: types.OpPlan) end
         end
         for _, raw_write in ipairs(writes) do
-            local w = raw_write :: types.Write
-            local w_outcomes: { types.Outcome } = {}
+            local w = raw_write :: storage_types.Write
+            local w_outcomes: { domain.Outcome } = {}
             for _, i in ipairs(w.ops) do w_outcomes[#w_outcomes + 1] = outcome_of(i, plans[i] :: types.OpPlan) end
             for _, raw in ipairs(w.events) do
                 local event = raw :: domain.Event
@@ -324,7 +325,7 @@ local function run_independent(ctx: types.ApplyContext): (types.ApplyResult?, er
 end
 
 -- apply(request) runs item ops. Needs WRITE; deleting and restoring also need DELETE.
-function M.apply(request: types.ApplyRequest, boundary: domain.Deadline?, provider: types.AtomicProvider?, authority: types.TransitionAuthority?): (types.ApplyResult?, error?)
+function M.apply(request: domain.ApplyRequest, boundary: domain.Deadline?, provider: types.AtomicProvider?, authority: types.TransitionAuthority?): (domain.ApplyResult?, error?)
     local context, trace_err = receipts.trace(request.trace_context, "work.apply")
     if trace_err then return nil, trace_err end
     request.trace_context = context

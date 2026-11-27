@@ -8,24 +8,24 @@ local board_meta = require("board_meta")
 local consts = require("consts")
 local types = require("types")
 local M = {}
-function M.list_packs(input: unknown): (types.Discovery?, error?)
+function M.list_packs(input: unknown): (types.PackDiscovery?, error?)
     local err = requests.parse("list_packs", input)
     if err then return nil, err end
     return catalog.list()
 end
-function M.pack_plan(input: unknown): (types.Plan?, error?)
+function M.pack_plan(input: unknown): (types.PackPlan?, error?)
     local err = requests.parse("pack_plan", input)
     if err then return nil, err end
-    local execution, perr = planner.plan(input :: types.Request)
+    local execution, perr = planner.plan(input :: types.PackRequest)
     if perr or not execution then return nil, perr end
     return execution.plan, nil
 end
-function M.pack_apply(input: unknown): (types.Result?, error?)
+function M.pack_apply(input: unknown): (types.PackResult?, error?)
     local err = requests.parse("pack_apply", input)
     if err then return nil, err end
-    return packs.apply(input :: types.Request)
+    return packs.apply(input :: types.PackRequest)
 end
-function M.fleet(input: unknown): (types.Fleet?, error?)
+function M.fleet(input: unknown): (types.PackFleet?, error?)
     local err = requests.parse("list", input, "kickside.work:packs")
     if err then return nil, err end
     local request = input :: { pack: string?, limit: integer?, after: integer? }
@@ -41,7 +41,7 @@ function M.fleet(input: unknown): (types.Fleet?, error?)
     local rows, rerr = board_meta.packs(ids, request.pack)
     if rerr or not rows then return nil, rerr end
     local result: { types.FleetRow } = {}
-    local revisions: { [string]: types.Revision | false } = {}
+    local revisions: { [string]: types.PackRevision | false } = {}
     for _, row in ipairs(rows) do
         local current = revisions[row.pack]
         if current == nil then

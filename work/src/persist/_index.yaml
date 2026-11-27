@@ -14,7 +14,6 @@ entries:
   imports:
     limits: kickside.work.settings:limits
     storage: kickside.work.persist:types
-    types: kickside.work:types
 - name: threads
   kind: library.lua
   meta:
@@ -95,6 +94,7 @@ entries:
   - json
   - sql
   imports:
+    storage_types: kickside.work.persist:types
     consts: kickside.work.domain:consts
     jobs: kickside.core.jobs:jobs
     schema: kickside.work.domain:schema
@@ -191,7 +191,6 @@ entries:
     board_meta: kickside.work.persist:board_meta
     consts: kickside.work.domain:consts
     materializer: kickside.work.persist:materializer
-    types: kickside.work:types
 - name: publish_meta
   kind: function.lua
   meta:
@@ -214,7 +213,6 @@ entries:
     board_meta: kickside.work.persist:board_meta
     consts: kickside.work.domain:consts
     materializer: kickside.work.persist:materializer
-    types: kickside.work:types
 - name: fold_rollup
   kind: library.lua
   source: file://fold_rollup.lua
@@ -222,6 +220,7 @@ entries:
   - json
   - sql
   imports:
+    storage_types: kickside.work.persist:types
     seams: kickside.work.domain:seams
     process: kickside.work.domain:process
     values: kickside.work.domain:values
@@ -283,6 +282,7 @@ entries:
     comment: Appends writes on one or more threads in a single atomic call.
   source: file://append.lua
   imports:
+    storage_types: kickside.work.persist:types
     domain: kickside.work:types
 - name: lifecycle
   kind: library.lua
@@ -295,7 +295,6 @@ entries:
     store: kickside.work.persist:store
     generated: kickside.work.persist:generated
     tables: kickside.work.domain:layout
-    types: kickside.work:types
 - name: predicate_rows
   kind: library.lua
   source: file://predicate_rows.lua
@@ -303,6 +302,7 @@ entries:
   - security
   - sql
   imports:
+    storage_types: kickside.work.persist:types
     limits: kickside.work.settings:limits
     guard: kickside.work.command:guard
     store: kickside.work.persist:store
@@ -329,6 +329,7 @@ entries:
   modules:
   - sql
   imports:
+    storage_types: kickside.work.persist:types
     row_decode: kickside.work.persist:row_decode
     domain: kickside.work:types
 - name: tree_rows
@@ -343,9 +344,13 @@ entries:
     storage: kickside.work.persist:types
 - name: types
   kind: library.lua
+  meta:
+    comment: Database executors, SQL plans and storage shapes.
   source: file://types.lua
   modules:
   - sql
+  imports:
+    domain: kickside.work:types
 - name: plugin_rows
   kind: library.lua
   source: file://plugin_rows.lua
@@ -376,6 +381,7 @@ entries:
   modules:
   - sql
   imports:
+    storage_types: kickside.work.persist:types
     declaration: kickside.work.domain:declaration
     document: kickside.work.domain:document
     formula: kickside.work.domain:formula
@@ -389,6 +395,7 @@ entries:
   - sql
   - json
   imports:
+    storage_types: kickside.work.persist:types
     types: kickside.work:types
     error_envelope: kickside.contract:error_envelope
 - name: fold_process
@@ -397,6 +404,7 @@ entries:
   modules:
   - sql
   imports:
+    storage_types: kickside.work.persist:types
     canonical_json: kickside.contract:canonical_json
     jobs: kickside.core.jobs:jobs
     consts: kickside.work.domain:consts
@@ -413,6 +421,7 @@ entries:
   - sql
   - json
   imports:
+    storage_types: kickside.work.persist:types
     jobs: kickside.core.jobs:jobs
     consts: kickside.work.domain:consts
     rank: kickside.work.domain:rank
@@ -423,10 +432,11 @@ entries:
   kind: library.lua
   source: file://operation_rows.lua
   imports:
+    storage_types: kickside.work.persist:types
+    work_types: kickside.work:types
     store: kickside.work.persist:store
     identity: kickside.execution:execution_identity
     jobs: kickside.core.jobs:jobs
-    types: kickside.work.command:types
     expiry: kickside.work.persist:operation_expiry
     policy: kickside.work.domain:policy
   modules:
@@ -437,6 +447,7 @@ entries:
   kind: library.lua
   source: file://operation_expiry.lua
   imports:
+    storage_types: kickside.work.persist:types
     types: kickside.work:types
     threads: kickside.work.persist:threads
     policy: kickside.work.domain:policy
@@ -446,6 +457,7 @@ entries:
   kind: library.lua
   source: file://fold_moves.lua
   imports:
+    storage_types: kickside.work.persist:types
     rules: kickside.work.domain:access_rules
     rollup_rows: kickside.work.persist:rollup_rows
     rollups: kickside.work.persist:fold_rollup

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local storage_types = require("storage_types")
 local access = require("access")
 local budget = require("budget")
 local item_view = require("item_view")
@@ -9,7 +10,7 @@ local types = require("types")
 local consts = require("consts")
 local M = {}
 
-function M.page(tx: types.Executor, board: domain.Board, item: domain.Item, limit: integer, after: string?, current: boolean?): (types.StageRunsResult?, error?)
+function M.page(tx: storage_types.Executor, board: domain.Board, item: domain.Item, limit: integer, after: string?, current: boolean?): (domain.StageRunsResult?, error?)
     local visit: integer?, attempt: integer?
     if after then
         local v, a = after:match("^(%d+):(%d+)$")
@@ -25,7 +26,7 @@ function M.page(tx: types.Executor, board: domain.Board, item: domain.Item, limi
     end
     local rows, err = read_rows.stage_runs(tx, board.board_id, item.item_id, limit + 1, visit, attempt, visits)
     if err or not rows then return nil, err end
-    local runs: { types.StageRun } = {}
+    local runs: { domain.StageRun } = {}
     for i = 1, math.min(#rows, limit) do
         local row = rows[i]
         local visit, err = store.need_int(row, "visit")
@@ -51,15 +52,15 @@ function M.page(tx: types.Executor, board: domain.Board, item: domain.Item, limi
             if due then retry_at=due end
         end
         runs[i] = { retry_at=retry_at, visit = visit, attempt = attempt, state = state, started_at = started, finished_at = store.text(row.finished),
-            outcome = store.text(row.outcome), flow_run = store.text(row.flow_run), outputs = outputs :: types.JsonObject?, progress = progress :: types.JsonObject? }
+            outcome = store.text(row.outcome), flow_run = store.text(row.flow_run), outputs = outputs :: domain.JsonObject?, progress = progress :: domain.JsonObject? }
     end
     local last = runs[#runs]
     return { stage_runs = runs, after = #rows > limit and (last.visit .. ":" .. last.attempt) or nil }, nil
 end
 
-function M.list(request: types.StageRunsRequest): (types.StageRunsResult?, error?)
-    return budget.run(request, function(context: types.ReadContext): (types.StageRunsResult?, error?)
-        return access.with_snapshot(request.board_id, request.min_seq, function(tx: types.Executor, board: domain.Board, _dialect: string): (types.StageRunsResult?, error?)
+function M.list(request: domain.StageRunsRequest): (domain.StageRunsResult?, error?)
+    return budget.run(request, function(context: types.ReadContext): (domain.StageRunsResult?, error?)
+        return access.with_snapshot(request.board_id, request.min_seq, function(tx: storage_types.Executor, board: domain.Board, _dialect: string): (domain.StageRunsResult?, error?)
             local item, err = item_view.find(tx, board, request.item)
             if err then return nil, err end
             if not item then return nil, errors.new({ kind = errors.NOT_FOUND, message = "item not found", details = { code = "item_not_found" } }) end

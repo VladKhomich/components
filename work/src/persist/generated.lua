@@ -181,10 +181,10 @@ function M.write_rows(db: storage.Executor, t: types.GeneratedTable, rows: { typ
         local name = columns[i].name
         updates[#updates + 1] = name .. " = excluded." .. name
     end
-    local item_rows: { types.SqlParams } = {}
-    local set_rows: { types.SqlParams } = {}
+    local item_rows: { storage.SqlParams } = {}
+    local set_rows: { storage.SqlParams } = {}
     for _, row in ipairs(rows) do
-        local params: types.SqlParams = { row.id }
+        local params: storage.SqlParams = { row.id }
         for _, s in ipairs(t.system) do
             local v = row.system[s.name]
             if v == nil then return errors.new({ details = { code = "row_corrupt" }, kind = errors.INTERNAL, message = "generated row lacks system column " .. s.name }) end

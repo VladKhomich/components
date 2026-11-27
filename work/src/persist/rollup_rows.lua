@@ -27,7 +27,7 @@ local function query(tx: sql.DB | sql.Transaction, dialect: string, board: types
         if f.rollup then depth = math.max(depth, hops(f.rollup.where)) end
     end
     local seeds: { string } = {}
-    local args: types.SqlParams = {}
+    local args: local_types.SqlParams = {}
     local prefix = ""
     if links then
         local overlay, err = working_rows.links(links)
@@ -165,7 +165,7 @@ function M.check(db: sql.DB | sql.Transaction, board_id: string, compiled: types
     if link_err then return link_err end
     local fields: { [string]: boolean } = {}
     for _, f in ipairs(compiled.fields) do if f.rollup then fields[f.code] = true end end
-    local params: types.SqlParams = { board_id }
+    local params: local_types.SqlParams = { board_id }
     local marks: { string } = {}
     for _, t in ipairs(compiled.item_types) do
         local carries = false

@@ -54,7 +54,7 @@ entries:
   - security
   imports:
     rows: kickside.work.persist:operation_rows
-    types: kickside.work.command:types
+    types: kickside.work.persist:types
 - name: operation_steps
   kind: library.lua
   source: file://operation_steps.lua
@@ -84,7 +84,7 @@ entries:
   modules: [sql, time]
   imports:
     apply_ops: kickside.work.command:apply_ops
-    types: kickside.work.command:types
+    types: kickside.work:types
 - name: bulk_progress_probe
   kind: library.lua
   source: file://bulk_progress_probe.lua

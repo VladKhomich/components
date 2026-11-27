@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- Peer references expose identifiers after board and item access resolve.
+local storage_types = require("storage_types")
 local component = require("component")
 local store = require("store")
 local access = require("access")
@@ -71,10 +72,10 @@ function M.items<T>(items: { T }, redact: types.Redactor, seen: { [T]: boolean }
 end
 
 function M.page(page: types.QueryPage, redact: types.Redactor): error?
-    local seen: { [types.ItemView]: boolean } = {}
+    local seen: { [domain.ItemView]: boolean } = {}
     local err = M.items(page.items, redact, seen)
     if err then return err end
-    local function group_values(group: types.QueryGroupRow): error?
+    local function group_values(group: domain.QueryGroupRow): error?
         local err = M.items(group.items, redact, seen)
         if err then return err end
         local value, verr = redact(group.field, group.value)
@@ -98,7 +99,7 @@ function M.visible(board_id: string, item_id: string?, required_type: string?): 
     local admitted, aerr = guard.authorization(err :: error?)
     if aerr or not admitted then return false, aerr end
     if not item_id then return true, nil end
-    local result, rerr = access.with_snapshot(board_id, nil, function(tx: types.Executor, board: domain.Board, _dialect: string): ({ visible: boolean, as_of: integer?, generation: integer? }?, error?)
+    local result, rerr = access.with_snapshot(board_id, nil, function(tx: storage_types.Executor, board: domain.Board, _dialect: string): ({ visible: boolean, as_of: integer?, generation: integer? }?, error?)
         local allowed, aerr = access_rows.permits(tx, board, item_id)
         if aerr then return nil, aerr end
         local item, ierr

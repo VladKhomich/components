@@ -43,8 +43,8 @@ function M.live_subtree(db: sql.Transaction, root: domain.Item, limit: integer, 
     return rows, nil
 end
 
-function M.subtree(db: sql.DB | sql.Transaction, board_id: string, moves: { domain.PathMove }, path: string, depth: integer): (domain.SubtreeStats?, error?)
-    local params: domain.SqlParams = { board_id }
+function M.subtree(db: sql.DB | sql.Transaction, board_id: string, moves: { storage.PathMove }, path: string, depth: integer): (storage.SubtreeStats?, error?)
+    local params: storage.SqlParams = { board_id }
     local clauses = { "p0 AS (SELECT path FROM kickside_work_item WHERE board_id = $1)" }
     local current = "p0"
     for i, move in ipairs(moves) do
@@ -67,8 +67,8 @@ function M.subtree(db: sql.DB | sql.Transaction, board_id: string, moves: { doma
     return { size = decoded_2, depth = store.int(row.depth) or depth }, nil
 end
 
-function M.descendants(db: sql.DB | sql.Transaction, board_id: string, moves: { domain.PathMove }, path: string, limit: integer): ({ domain.Item }?, error?)
-    local params: domain.SqlParams = { board_id }
+function M.descendants(db: sql.DB | sql.Transaction, board_id: string, moves: { storage.PathMove }, path: string, limit: integer): ({ domain.Item }?, error?)
+    local params: storage.SqlParams = { board_id }
     local clauses = { "p0 AS (SELECT item_id, path FROM kickside_work_item WHERE board_id = $1)" }
     local current = "p0"
     for i, move in ipairs(moves) do
@@ -107,7 +107,7 @@ function M.link(db: sql.DB | sql.Transaction, board_id: string, from: string, ty
 end
 
 function M.outgoing(tx: sql.Transaction, board_id: string, sources: { string }, limit: integer): ({ domain.Row }?, error?)
-    local args: domain.SqlParams = { board_id }
+    local args: storage.SqlParams = { board_id }
     local marks: { string } = {}
     for i, source in ipairs(sources) do
         args[i + 1] = source

@@ -14,7 +14,6 @@ entries:
     - kickside.work.security:stage_binding_actor
     - kickside.work.security:stage_binding_frame
   imports: &binding_imports
-    service_types: kickside.work.service:types
     automation_db: kickside.automation:automation_db
     automation_command: kickside.automation:command
     component: kickside.component:component

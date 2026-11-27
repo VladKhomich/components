@@ -63,7 +63,7 @@ function M.admit(board_id: string, required_access: integer?): error?
     return err
 end
 
-local function snapshot<T: types.ReadStamp>(board_id: string, min_seq: integer?, fn: types.Snapshot<T>,
+local function snapshot<T: domain.ReadStamp>(board_id: string, min_seq: integer?, fn: types.Snapshot<T>,
     allowance: types.ReadAllowance, partial: boolean?, admitted: domain.Board?): (T?, error?)
     local db, err = store.open()
     if not db then return nil, err end
@@ -104,13 +104,13 @@ local function snapshot<T: types.ReadStamp>(board_id: string, min_seq: integer?,
 end
 
 -- The projection reader validates the attachment and registration inside this snapshot.
-function M.projection_snapshot<T: types.ReadStamp>(board_id: string, allowance: types.ReadAllowance, fn: types.Snapshot<T>): (T?, error?)
+function M.projection_snapshot<T: domain.ReadStamp>(board_id: string, allowance: types.ReadAllowance, fn: types.Snapshot<T>): (T?, error?)
     return snapshot(board_id, nil, fn, allowance)
 end
 
 -- with_snapshot runs fn for an admitted caller inside one read transaction over
 -- the board. Context carries the selection's admission and live caller authority.
-function M.with_snapshot<T: types.ReadStamp>(board_id: string, min_seq: integer?, fn: types.Snapshot<T>, context: types.ReadContext?, asked: types.ReadBudget?, where: unknown?, required_access: integer?, prepare: types.SnapshotPreparation?): (T?, error?)
+function M.with_snapshot<T: domain.ReadStamp>(board_id: string, min_seq: integer?, fn: types.Snapshot<T>, context: types.ReadContext?, asked: domain.ReadBudget?, where: unknown?, required_access: integer?, prepare: types.SnapshotPreparation?): (T?, error?)
     local allowance = context and context.allowance
     if not allowance then
         local started, allowance_err = budget.start(asked)

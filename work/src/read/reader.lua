@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local storage_types = require("storage_types")
 local pack_catalog = require("pack_catalog")
 local budget = require("budget")
 local stage_runs = require("stage_runs")
@@ -33,7 +34,7 @@ local M = {}
 local views = require("item_view")
 local render, find = views.render, views.find
 
-local function get_schema(request: types.SchemaGetRequest, context: types.ReadContext): (types.SchemaView?, error?)
+local function get_schema(request: domain.SchemaGetRequest, context: types.ReadContext): (domain.SchemaView?, error?)
     local unsupported = access.non_item(request)
     if unsupported then return nil, unsupported end
     local grants: domain.BoardAccess? = nil
@@ -45,7 +46,7 @@ local function get_schema(request: types.SchemaGetRequest, context: types.ReadCo
     end
     local settings, serr = defaults.read()
     if serr or not settings then return nil, serr end
-    local result, err = access.with_snapshot(request.board_id, nil, function(tx: types.Executor, board: domain.Board, _dialect: string): (types.SchemaView?, error?)
+    local result, err = access.with_snapshot(request.board_id, nil, function(tx: storage_types.Executor, board: domain.Board, _dialect: string): (domain.SchemaView?, error?)
         local generation = request.generation or board.generation
         local row, err = store.generation(tx, board.board_id, generation)
         if err then return nil, err end
@@ -60,7 +61,7 @@ local function get_schema(request: types.SchemaGetRequest, context: types.ReadCo
         if derr then return nil, derr end
         local selected, perr = plugins.list(board.board_id, desired or {}, row.compiled.plugins or {}, request.generation ~= nil)
         if perr then return nil, perr end
-        local extensions: { types.ConsumerPlacement }? = nil
+        local extensions: { domain.ConsumerPlacement }? = nil
         if grants then
             local listed, lerr = consumer_extensions.list(board, grants, selected or {})
             if lerr then return nil, lerr end
@@ -72,7 +73,7 @@ local function get_schema(request: types.SchemaGetRequest, context: types.ReadCo
             migration_error = parked and parked.error or nil }, nil
     end, context)
     if err or not result then return nil, err end
-    local result = result :: types.SchemaView
+    local result = result :: domain.SchemaView
     if request.generation == nil then plugins.projections(request.board_id, result.plugins or {}) end
     if request.check_plugins then
         for _, plugin in ipairs((result.plugins or {}) :: { domain.PluginView }) do
@@ -99,7 +100,7 @@ local function get_schema(request: types.SchemaGetRequest, context: types.ReadCo
     end
     return { pack = result.pack, outdated = result.outdated, plugins = result.plugins, extensions = result.extensions, declaration = result.declaration, compiled = result.compiled, digest = result.digest,
         key_prefix = result.key_prefix, migration_error = result.migration_error, as_of = result.as_of,
-        generation = request.generation or result.generation } :: types.SchemaView, nil
+        generation = request.generation or result.generation } :: domain.SchemaView, nil
 end
 
 local function has(include: { string }?, name: string): boolean
@@ -109,7 +110,7 @@ local function has(include: { string }?, name: string): boolean
     return false
 end
 
-local function get(request: types.GetRequest, board_id: string, ref: types.ItemRef, context: types.ReadContext): (types.GetResult?, error?)
+local function get(request: domain.GetRequest, board_id: string, ref: domain.ItemRef, context: types.ReadContext): (domain.GetResult?, error?)
     local unsupported = access.non_item(request)
     if unsupported then return nil, unsupported end
     local writable = false
@@ -123,14 +124,14 @@ local function get(request: types.GetRequest, board_id: string, ref: types.ItemR
     local metadata, merr = locate.metadata(board_id, 1)
     if merr or not metadata then return nil, merr end
     local catalog: { [string]: domain.Field } = {}
-    local result, err = access.with_snapshot(board_id, request.min_seq, function(tx: types.Executor, board: domain.Board, _dialect: string): (types.GetResult?, error?)
+    local result, err = access.with_snapshot(board_id, request.min_seq, function(tx: storage_types.Executor, board: domain.Board, _dialect: string): (domain.GetResult?, error?)
         catalog = peers.catalog(board)
         local item, err = find(tx, board, ref)
         if err then return nil, err end
         if not item then return nil, errors.new({ kind = errors.NOT_FOUND, message = "item not found", details = { code = "item_not_found" } }) end
         local view, verr = render(tx, board, item, true)
         if verr or not view then return nil, verr end
-        local out: types.GetResult = { item = view, access = grants, title = metadata.title, description = metadata.description,
+        local out: domain.GetResult = { item = view, access = grants, title = metadata.title, description = metadata.description,
             icon = metadata.icon }
         local item_type = board.model.item_types[item.type]
         if grants.write and item.life == "live" and item_type and #item_type.fields > 0 then
@@ -144,7 +145,7 @@ local function get(request: types.GetRequest, board_id: string, ref: types.ItemR
         if has(request.include, "links") then
             local rows, lerr = read_rows.links(tx, board.board_id, item.item_id, nil, "both", nil, 200)
             if lerr then return nil, lerr end
-            local links: { types.LinkView } = {}
+            local links: { domain.LinkView } = {}
             for _, row in ipairs(rows or {}) do
                 local outward = row.board_id == board.board_id and row.from_id == item.item_id
                 local at, decode_err = store.need(row, "at")
@@ -172,7 +173,7 @@ local function get(request: types.GetRequest, board_id: string, ref: types.ItemR
         if has(request.include, "children") then
             local rows, cerr = store.children(tx, board.board_id, item.item_id, consts.LIMITS.children)
             if cerr or not rows then return nil, cerr end
-            local children: { types.ItemView } = {}
+            local children: { domain.ItemView } = {}
             for _, row in ipairs(rows) do
                 local allowed, aerr = access_rows.permits(tx, board, row.item_id)
                 if aerr then return nil, aerr end
@@ -192,7 +193,7 @@ local function get(request: types.GetRequest, board_id: string, ref: types.ItemR
         if has(request.include, "comments") then
             local rows, cerr = store.comments(tx, board.board_id, item.item_id, consts.LIMITS.comments)
             if cerr or not rows then return nil, cerr end
-            local comments: { types.CommentView } = {}
+            local comments: { domain.CommentView } = {}
             for _, row in ipairs(rows) do
                 comments[#comments + 1] = { id = row.comment_id, body = row.body, mentions = row.mentions, author = row.author, version = row.version,
                     created_at = row.created_at, edited_at = row.edited_at }
@@ -221,7 +222,7 @@ local function not_found(): error
 end
 
 -- A supplied board is the origin of the key. Only an omitted board allows global lookup.
-local function get_by_key(request: types.GetRequest, context: types.ReadContext): (types.GetResult?, error?)
+local function get_by_key(request: domain.GetRequest, context: types.ReadContext): (domain.GetResult?, error?)
     local origin = request.board_id
     if origin then
         local err = access.admit(origin)
@@ -245,11 +246,11 @@ local function get_by_key(request: types.GetRequest, context: types.ReadContext)
     return out, nil
 end
 
-local function get_time_in_state(request: types.TimeInStateRequest, context: types.ReadContext): (types.TimeInStateResult?, error?)
+local function get_time_in_state(request: domain.TimeInStateRequest, context: types.ReadContext): (domain.TimeInStateResult?, error?)
     local unsupported = access.non_item(request)
     if unsupported then return nil, unsupported end
     local catalog: { [string]: domain.Field } = {}
-    local result, read_err = access.with_snapshot(request.board_id, request.min_seq, function(tx: types.Executor, board: domain.Board, _dialect: string): (types.TimeInStateResult?, error?)
+    local result, read_err = access.with_snapshot(request.board_id, request.min_seq, function(tx: storage_types.Executor, board: domain.Board, _dialect: string): (domain.TimeInStateResult?, error?)
         catalog = peers.catalog(board)
         local item, err = find(tx, board, request.item)
         if err then return nil, err end
@@ -295,24 +296,24 @@ local function get_time_in_state(request: types.TimeInStateRequest, context: typ
     local totals, terr = interval_views.totals(result.field, result.totals, catalog, redact)
     if terr or not totals then return nil, terr end
     result.totals = totals
-    return result :: types.TimeInStateResult, nil
+    return result :: domain.TimeInStateResult, nil
 end
 
 M.find = find
 
-function M.get_schema(request: types.SchemaGetRequest): (types.SchemaView?, error?)
-    return budget.run(request, function(context: types.ReadContext): (types.SchemaView?, error?) return get_schema(request, context) end)
+function M.get_schema(request: domain.SchemaGetRequest): (domain.SchemaView?, error?)
+    return budget.run(request, function(context: types.ReadContext): (domain.SchemaView?, error?) return get_schema(request, context) end)
 end
-function M.get(request: types.GetRequest, board_id: string): (types.GetResult?, error?)
-    return budget.run(request, function(context: types.ReadContext): (types.GetResult?, error?) return get(request, board_id, request.item, context) end)
+function M.get(request: domain.GetRequest, board_id: string): (domain.GetResult?, error?)
+    return budget.run(request, function(context: types.ReadContext): (domain.GetResult?, error?) return get(request, board_id, request.item, context) end)
 end
-function M.get_by_key(request: types.GetRequest): (types.GetResult?, error?)
-    return budget.run(request, function(context: types.ReadContext): (types.GetResult?, error?) return get_by_key(request, context) end)
+function M.get_by_key(request: domain.GetRequest): (domain.GetResult?, error?)
+    return budget.run(request, function(context: types.ReadContext): (domain.GetResult?, error?) return get_by_key(request, context) end)
 end
 M.list_history = history.list_history
 
-function M.get_time_in_state(request: types.TimeInStateRequest): (types.TimeInStateResult?, error?)
-    return budget.run(request, function(context: types.ReadContext): (types.TimeInStateResult?, error?) return get_time_in_state(request, context) end)
+function M.get_time_in_state(request: domain.TimeInStateRequest): (domain.TimeInStateResult?, error?)
+    return budget.run(request, function(context: types.ReadContext): (domain.TimeInStateResult?, error?) return get_time_in_state(request, context) end)
 end
 
 M.list_stage_runs = stage_runs.list

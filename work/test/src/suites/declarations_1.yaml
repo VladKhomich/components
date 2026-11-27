@@ -49,7 +49,7 @@ entries:
     steps: app:steps
     store: kickside.work.persist:store
     materializer: kickside.work.persist:materializer
-    domain: kickside.work:types
+    domain: kickside.work.persist:types
 - name: event_security_test
   kind: function.lua
   meta:
@@ -171,7 +171,6 @@ entries:
     test: wippy.test:test
     bulk: kickside.work.persist:bulk
     storage: kickside.work.persist:types
-    types: kickside.work:types
 - name: mechanism_edges_test
   kind: function.lua
   meta:
@@ -245,7 +244,7 @@ entries:
     filter_fixture: app:filter_fixture
     select: kickside.work.read:select
     filter: kickside.work.domain:filter
-    reads: kickside.work.read:types
+    reads: kickside.work.persist:types
     types: kickside.work:types
 - name: filter_history_test
   kind: function.lua

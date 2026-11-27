@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local storage_types = require("storage_types")
 local store = require("store")
 local process = require("process")
 local approvals = require("approvals")
@@ -7,7 +8,6 @@ local rules = require("rules")
 local identity = require("identity")
 local security = require("security")
 local domain = require("domain")
-local types = require("types")
 local durations = require("durations")
 local M = {}
 
@@ -25,7 +25,7 @@ local function principals(source: domain.PrincipalSource, board: domain.Board, i
     return surfaced :: { domain.PrincipalDecl }, nil
 end
 
-function M.read(tx: types.Executor, board: domain.Board, item: domain.Item, include_gate: boolean?, include_awaiting: boolean?): (types.GateView?, types.AwaitingView?, error?)
+function M.read(tx: storage_types.Executor, board: domain.Board, item: domain.Item, include_gate: boolean?, include_awaiting: boolean?): (domain.GateView?, domain.AwaitingView?, error?)
     local model, err = store.process_model(tx, board, item)
     if err or not model then return nil, nil, err end
     local definition = model.processes[model.item_types[item.type].process]
@@ -40,7 +40,7 @@ function M.read(tx: types.Executor, board: domain.Board, item: domain.Item, incl
         if aerr then return nil, nil, aerr end
         can_act = item.life == "live" and refusal == nil
     end
-    local waiting: types.AwaitingView? = nil
+    local waiting: domain.AwaitingView? = nil
     if rule and include_awaiting then
         local awaited, aerr = principals(rule.from, board, item, model)
         if aerr then return nil, nil, aerr end
@@ -54,7 +54,7 @@ function M.read(tx: types.Executor, board: domain.Board, item: domain.Item, incl
     if state.kind ~= "gate" or not include_gate then return nil, waiting, nil end
     local entrant, eerr = identity.principal_of_key(work.entered_by :: string)
     if eerr or not entrant then return nil, nil, eerr :: error? end
-    local out: types.GateView = { entered_by = entrant :: domain.PrincipalDecl, entered_at = work.entered_at :: string, approvals = {}, can_approve = can_act }
+    local out: domain.GateView = { entered_by = entrant :: domain.PrincipalDecl, entered_at = work.entered_at :: string, approvals = {}, can_approve = can_act }
     local rows, rerr = tx:query([[SELECT actor,decision,at FROM kickside_work_approval
         WHERE board_id=$1 AND item_id=$2 AND visit=$3 ORDER BY at,actor]], { board.board_id, item.item_id, item.visit })
     if rerr then return nil, nil, errors.wrap(rerr, "current approvals read failed") end

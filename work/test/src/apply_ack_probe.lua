@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local storage_types = require("storage_types")
 local sql = require("sql")
 local materializer = require("materializer")
 local types = require("types")
@@ -6,7 +7,7 @@ local types = require("types")
 local M = { decode = materializer.decode }
 local source = "w02-later-writer"
 
-function M.after_append(client: types.ThreadClient, board_id: string, writes: {types.Write}, seq: integer)
+function M.after_append(client: types.ThreadClient, board_id: string, writes: {storage_types.Write}, seq: integer)
     for _, write in ipairs(writes) do
         for _, event in ipairs(write.events) do
             local key = event.body.command_key
@@ -28,8 +29,8 @@ function M.after_append(client: types.ThreadClient, board_id: string, writes: {t
     end
 end
 
-function M.fold(tx: sql.Transaction, dialect: string, board_id: string, events: {types.RawEvent}, to_seq: integer,
-    row_budget: integer, caller: types.AccessCaller?, caller_error: error?): (types.FoldResult?, error?)
+function M.fold(tx: sql.Transaction, dialect: string, board_id: string, events: {storage_types.RawEvent}, to_seq: integer,
+    row_budget: integer, caller: types.AccessCaller?, caller_error: error?): (storage_types.FoldResult?, error?)
     for _, raw in ipairs(events) do
         if raw.type == "kickside.work.events:item.ranked" then
             local event, decode_err = materializer.decode(raw)

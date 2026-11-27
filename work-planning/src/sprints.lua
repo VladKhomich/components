@@ -1,11 +1,9 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local board_client = require("board_client")
 local codec = require("codec")
-local commands = require("commands")
 local funcs = require("funcs")
 local hash = require("hash")
 local query = require("query")
-local reads = require("reads")
 local requests = require("requests")
 local schema_model = require("schema_model")
 local security = require("security")
@@ -42,27 +40,27 @@ local function digest(snapshot: types.Snapshot): string
     return tostring(hash.sha256(values.canonical(snapshot)))
 end
 
-local function active_schema(board_id: string): (reads.SchemaView?, error?)
+local function active_schema(board_id: string): (work.SchemaView?, error?)
     local data, err = board_client.call("get_schema", { board_id = board_id })
     if err or not data then return nil, err end
-    local schema = data :: reads.SchemaView
+    local schema = data :: work.SchemaView
     for _, plugin in ipairs(schema.plugins or {}) do
         if plugin.plugin == PLUGIN and plugin.active then return schema, nil end
     end
     return nil, problem(errors.NOT_FOUND, "plugin_inactive", "Work Planning is inactive on this board.")
 end
 
-local function members(request: types.PreviewRequest): (reads.EditSelection?, error?)
+local function members(request: types.PreviewRequest): (work.EditSelection?, error?)
     local membership: work.Where = { field = FIELD, op = "eq", value = { board = request.board_id, item = request.sprint_id } }
     return query.select_for_edit({ board_id = request.board_id, limit = MAX_CLOSE_MEMBERS, order = { field = FIELD },
         where = { ["and"] = { membership, { field = "category", op = "in", value = { "triage", "backlog", "unstarted", "started" } } } } },
         membership, FIELD)
 end
 
-local function get(board_id: string, item_id: string, transitions: boolean?): (reads.GetResult?, error?)
+local function get(board_id: string, item_id: string, transitions: boolean?): (work.GetResult?, error?)
     local result, err = board_client.call("get", { board_id = board_id, item = { id = item_id },
         include = transitions and { "transitions" } or nil })
-    return result :: reads.GetResult?, err
+    return result :: work.GetResult?, err
 end
 
 local function item_process(compiled: work.Compiled, item_type: string): work.Process?
@@ -71,7 +69,7 @@ local function item_process(compiled: work.Compiled, item_type: string): work.Pr
     return kind and model.processes[kind.process]
 end
 
-local function can_close(schema: reads.SchemaView, source: reads.GetResult): (boolean, error?)
+local function can_close(schema: work.SchemaView, source: work.GetResult): (boolean, error?)
     -- Stock pre-adoption boards use an ordinary close.
     for _, transition in ipairs(source.transitions or {}) do
         if transition.id == "close" and transition.to == "closed" and not transition.region then return true, nil end
@@ -83,7 +81,7 @@ local function can_close(schema: reads.SchemaView, source: reads.GetResult): (bo
     if (rule and rule.command == CLOSE) or not process or process.generation ~= item.process_generation then
         local held, err = board_client.call("get_schema", { board_id = item.board_id, generation = item.process_generation })
         if err or not held then return false, err end
-        local retained = held :: reads.SchemaView
+        local retained = held :: work.SchemaView
         if retained.as_of ~= schema.as_of or retained.generation ~= item.process_generation then return false, stale() end
         process = item_process(retained.compiled :: work.Compiled, item.type)
     end
@@ -139,7 +137,7 @@ function M.plan_close(input: unknown): (types.Preview?, error?)
     return { snapshot = snapshot, token = token }, nil
 end
 
-function M.prepare_close(input: unknown): (commands.ApplyRequest?, error?)
+function M.prepare_close(input: unknown): (work.ApplyRequest?, error?)
     local invalid = requests.parse("close", input, CONTRACT)
     if invalid then return nil, invalid end
     local request = input :: types.CloseRequest
@@ -164,9 +162,9 @@ function M.prepare_close(input: unknown): (commands.ApplyRequest?, error?)
             if not target then return nil, ineligible() end
         end
     end
-    local ops: { commands.Op } = {}
+    local ops: { work.Op } = {}
     for _, member in ipairs(snapshot.members) do
-        local op: commands.Op = { op = "set", item = member.item_id, expect_version = member.version }
+        local op: work.Op = { op = "set", item = member.item_id, expect_version = member.version }
         if snapshot.rollover_id then
             op.values = { [FIELD] = { board = snapshot.board_id, item = snapshot.rollover_id } }
         else
@@ -180,10 +178,10 @@ function M.prepare_close(input: unknown): (commands.ApplyRequest?, error?)
         origin = { close_key = request.key, sprint_id = snapshot.sprint_id, rollover_id = snapshot.rollover_id } }, nil
 end
 
-function M.close(input: unknown): (commands.ApplyResult?, error?)
+function M.close(input: unknown): (work.ApplyResult?, error?)
     local result, err = funcs.call("kickside.work.service:transition_command", { command = CLOSE, input = input })
     if err and (err:details() or {}).code == "head_changed" then return nil, stale() end
-    return result :: commands.ApplyResult?, err
+    return result :: work.ApplyResult?, err
 end
 
 function M.plan_adoption(input: unknown): (work.TransitionAdoptionResult?, error?)
@@ -194,7 +192,7 @@ function M.plan_adoption(input: unknown): (work.TransitionAdoptionResult?, error
     return result :: work.TransitionAdoptionResult?, err
 end
 
-function M.apply_adoption(input: unknown): (commands.SchemaResult?, error?)
+function M.apply_adoption(input: unknown): (work.SchemaResult?, error?)
     local invalid = requests.parse("apply_adoption", input, CONTRACT)
     if invalid then return nil, invalid end
     local request = input :: types.ApplyAdoptionRequest
@@ -202,7 +200,7 @@ function M.apply_adoption(input: unknown): (commands.SchemaResult?, error?)
         return nil, problem(errors.INVALID, "invalid_transition_adoption", "This review is not for Planning sprint closure.")
     end
     local result, err = funcs.call("kickside.work.service:apply_transition_adoption", request)
-    return result :: commands.SchemaResult?, err
+    return result :: work.SchemaResult?, err
 end
 
 return M

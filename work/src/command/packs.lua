@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local work_types = require("work_types")
 local planner = require("planner")
 local receipts = require("receipts")
 local rows = require("rows")
@@ -6,10 +7,9 @@ local store = require("store")
 local guard = require("guard")
 local funcs = require("funcs")
 local jobs = require("jobs")
-local types = require("types")
 local operations = require("operations")
 local M = {}
-function M.apply(request: types.Request): (types.Result?, error?)
+function M.apply(request: work_types.PackRequest): (work_types.PackResult?, error?)
     local aerr = guard.require_access(request.board_id, guard.admin_access())
     if aerr then return nil, aerr end
     if not request.key or request.key == "" then return nil, guard.invalid("pack key is required") end
@@ -39,10 +39,10 @@ function M.apply(request: types.Request): (types.Result?, error?)
             end
         end
         if #unresolved > 0 then return nil, errors.new({ kind = errors.CONFLICT, message = "pack conflicts require explicit resolutions", details = { code = "pack_conflicts", conflicts = unresolved } }) end
-        if #plan.refused > 0 then return nil, guard.invalid("pack changes require migration", { code = "migration_required", changes = plan.refused :: { operations.Map }, migration = plan.migration }) end
+        if #plan.refused > 0 then return nil, guard.invalid("pack changes require migration", { code = "migration_required", changes = plan.refused :: { work_types.Row }, migration = plan.migration }) end
         local starter = plan.initial and (request.starter == true or (request.starter == nil and plan.base.starter.default))
-        local stored: types.Map = { prepared = execution.prepared, plugin_configs = execution.plugin_configs }
-        for field, value in pairs(plan :: types.Map) do stored[field] = value end
+        local stored: work_types.Row = { prepared = execution.prepared, plugin_configs = execution.plugin_configs }
+        for field, value in pairs(plan :: work_types.Row) do stored[field] = value end
         owner, oerr = rows.create(request.board_id, "pack", request.key, hashed, { plan = stored, starter = starter,
             expected_generation = request.expected_generation, trace_context = request.trace_context }, true)
         if oerr or not owner then return nil, oerr end
@@ -59,7 +59,7 @@ function M.apply(request: types.Request): (types.Result?, error?)
     local current, rerr = rows.get(current_db, request.board_id, owner.operation_id, nil, nil)
     current_db:release()
     if rerr or not current then return nil, rerr end
-    local plan = current.data.plan :: types.StoredPlan
+    local plan = current.data.plan :: operations.StoredPackPlan
     return { operation_id = current.operation_id, job_id = current.job_id, status = current.status, generation = plan.generation, replayed = replayed or nil }, nil
 end
 return M

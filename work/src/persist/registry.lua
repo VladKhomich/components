@@ -45,7 +45,7 @@ function M.available_version(c: types.ThreadClient, prefix: string): (integer?, 
 end
 
 -- claim builds the versioned registry write that claims prefix for board_id.
-function M.claim(c: types.ThreadClient, prefix: string, board_id: string, actor: string, at: string, trace_context: types.TraceContext?): (types.Write?, error?)
+function M.claim(c: types.ThreadClient, prefix: string, board_id: string, actor: string, at: string, trace_context: types.TraceContext?): (storage.Write?, error?)
     local version, err = M.available_version(c, prefix)
     if not version then return nil, err end
     return {
@@ -58,7 +58,7 @@ end
 -- release builds the registry write that releases the claim a prefix row records, or
 -- nil when that claim is already released. A subject behind the recorded claim version
 -- contradicts the log and is an internal error.
-function M.release(c: types.ThreadClient, prefix: string, claim_version: integer, board_id: string, at: string): (types.Write?, error?)
+function M.release(c: types.ThreadClient, prefix: string, claim_version: integer, board_id: string, at: string): (storage.Write?, error?)
     local version, err = M.version(c, prefix)
     if not version then return nil, err end
     if version > claim_version then return nil, nil end

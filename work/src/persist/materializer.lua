@@ -36,7 +36,7 @@ local COMMENT_EVENTS: { [string]: boolean } = { [EV.COMMENT_ADDED] = true, [EV.C
 local HISTORY_COLUMNS: { storage.Column } = { { name = "board_id" }, { name = "seq" }, { name = "n" }, { name = "subject" }, { name = "kind" },
     { name = "field_id" }, { name = "before" }, { name = "after" }, { name = "actor" }, { name = "source" }, { name = "origin" }, { name = "at" } }
 
-local function decode(raw: types.RawEvent): (types.FoldEvent?, error?)
+local function decode(raw: storage.RawEvent): (storage.FoldEvent?, error?)
     local seq = math.tointeger(tonumber(raw.seq))
     if not seq then return nil, fold_batch.corrupt("event without a seq") end
     local body: unknown = raw.body
@@ -54,17 +54,17 @@ M.decode = decode
 -- fold(tx, dialect, board_id, events, to_seq, row_budget) folds one prefetched
 -- batch. It stops after the event that brings the batch to row_budget rows and
 -- reports that event as last_seq; the rest of the batch is delivered again.
-function M.fold(tx: sql.Transaction, dialect: string, board_id: string, events: { types.RawEvent }, to_seq: integer, row_budget: integer, caller: types.AccessCaller?, caller_error: error?): (types.FoldResult?, error?)
+function M.fold(tx: sql.Transaction, dialect: string, board_id: string, events: { storage.RawEvent }, to_seq: integer, row_budget: integer, caller: types.AccessCaller?, caller_error: error?): (storage.FoldResult?, error?)
     local loaded, err = store.board(tx, board_id, dialect)
     local board: types.Board? = loaded
     if err then return nil, err end
     if board then board.caller, board.caller_error = caller, caller_error end
-    local result: types.FoldResult = { last_seq = to_seq }
+    local result: storage.FoldResult = { last_seq = to_seq }
     local metadata, meta_err = board_meta.get(tx, board_id)
     if meta_err then return nil, meta_err end
     local applied = math.max(board and board.applied_seq or 0, metadata and metadata.applied_seq or 0)
-    local batch: types.FoldBatch = { cache = {}, dirty = {}, history = {}, rows = 0, written = {}, board_id = board_id, usage = {} }
-    local parsed: { types.FoldEvent } = {}
+    local batch: storage.FoldBatch = { cache = {}, dirty = {}, history = {}, rows = 0, written = {}, board_id = board_id, usage = {} }
+    local parsed: { storage.FoldEvent } = {}
     local ids: { string } = {}
     local seen: { [string]: boolean } = {}
     for _, raw in ipairs(events) do

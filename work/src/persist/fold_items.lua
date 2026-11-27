@@ -23,7 +23,7 @@ M.apply_ranked, M.apply_rebalanced = fold_rank.apply_ranked, fold_rank.apply_reb
 
 -- Fold of item lifecycle events: creation, field changes, transitions and process migrations.
 
-local function apply_created(tx: sql.Transaction, board: types.Board, event: types.FoldEvent, batch: types.FoldBatch, result: types.FoldResult, dialect: string): error?
+local function apply_created(tx: sql.Transaction, board: types.Board, event: storage.FoldEvent, batch: storage.FoldBatch, result: storage.FoldResult, dialect: string): error?
     local body = event.body
     local item_id, type_id = body.item, body.type
     if not item_id or not type_id or not body.state or not body.patch then return fold_batch.corrupt("item.created event is incomplete") end
@@ -81,14 +81,14 @@ local function apply_created(tx: sql.Transaction, board: types.Board, event: typ
     return err
 end
 
-local function category_changed(tx: storage.Executor, board: types.Board, event: types.FoldEvent, batch: types.FoldBatch, item: types.Item, previous: string): error?
+local function category_changed(tx: storage.Executor, board: types.Board, event: storage.FoldEvent, batch: storage.FoldBatch, item: types.Item, previous: string): error?
     if item.category == previous then return nil end
     if item.life ~= "live" then return nil end
     return intervals.shift(tx, batch, board.board_id, item.item_id, intervals.CATEGORY, event.seq, item.category, event.body.at or "", event.body.actor :: string, previous)
 end
 
 -- enter moves an item to its recorded process state and updates counts, visits and intervals.
-local function enter(tx: storage.Executor, board: types.Board, event: types.FoldEvent, batch: types.FoldBatch, item: types.Item, state_id: string, visit: integer): error?
+local function enter(tx: storage.Executor, board: types.Board, event: storage.FoldEvent, batch: storage.FoldBatch, item: types.Item, state_id: string, visit: integer): error?
     local proc, perr = store.process(tx, board, item)
     if perr or not proc then return perr end
     local target = process.state_of(proc, state_id)
@@ -109,7 +109,7 @@ local function enter(tx: storage.Executor, board: types.Board, event: types.Fold
     return err
 end
 
-local function apply_transitioned(tx: sql.Transaction, board: types.Board, event: types.FoldEvent, batch: types.FoldBatch, dialect: string): error?
+local function apply_transitioned(tx: sql.Transaction, board: types.Board, event: storage.FoldEvent, batch: storage.FoldBatch, dialect: string): error?
     local body = event.body
     local found, err = fold_batch.load(tx, board.board_id, batch, body.item)
     if err or not found then return err end
@@ -142,7 +142,7 @@ local function apply_transitioned(tx: sql.Transaction, board: types.Board, event
     return err
 end
 
-local function apply_migrated(tx: sql.Transaction, board: types.Board, event: types.FoldEvent, batch: types.FoldBatch, dialect: string): error?
+local function apply_migrated(tx: sql.Transaction, board: types.Board, event: storage.FoldEvent, batch: storage.FoldBatch, dialect: string): error?
     local body = event.body
     local found, err = fold_batch.load(tx, board.board_id, batch, body.item)
     if err or not found then return err end
@@ -175,7 +175,7 @@ local function apply_migrated(tx: sql.Transaction, board: types.Board, event: ty
     return nil
 end
 
-local function apply_changed(tx: storage.Executor, board: types.Board, event: types.FoldEvent, batch: types.FoldBatch): error?
+local function apply_changed(tx: storage.Executor, board: types.Board, event: storage.FoldEvent, batch: storage.FoldBatch): error?
     local item, err = fold_batch.load(tx, board.board_id, batch, event.body.item)
     if not item or err then return err end
     local patch = event.body.patch or {}
@@ -193,7 +193,7 @@ M.apply_changed = apply_changed
 
 -- Fold of item relations: parent moves and typed links.
 
-local function apply_parented(tx: storage.Executor, board: types.Board, event: types.FoldEvent, batch: types.FoldBatch): error?
+local function apply_parented(tx: storage.Executor, board: types.Board, event: storage.FoldEvent, batch: storage.FoldBatch): error?
     local body = event.body
     local item, err = fold_batch.load(tx, board.board_id, batch, body.item)
     if err or not item then return err end
@@ -266,7 +266,7 @@ local function apply_parented(tx: storage.Executor, board: types.Board, event: t
     return nil
 end
 
-local function apply_link(tx: storage.Executor, board: types.Board, event: types.FoldEvent, batch: types.FoldBatch, linked: boolean): error?
+local function apply_link(tx: storage.Executor, board: types.Board, event: storage.FoldEvent, batch: storage.FoldBatch, linked: boolean): error?
     local body = event.body
     local item, err = fold_batch.load(tx, board.board_id, batch, body.item)
     if err or not item then return err end
@@ -295,7 +295,7 @@ M.apply_link = apply_link
 
 -- Each lifecycle event changes one guarded item; prepare expands the bounded subtree.
 
-local function apply_life(tx: sql.Transaction, board: types.Board, event: types.FoldEvent, batch: types.FoldBatch, deleting: boolean, dialect: string): error?
+local function apply_life(tx: sql.Transaction, board: types.Board, event: storage.FoldEvent, batch: storage.FoldBatch, deleting: boolean, dialect: string): error?
     local body = event.body
     local item, err = fold_batch.load(tx, board.board_id, batch, body.item)
     if err or not item then return err end
@@ -332,7 +332,7 @@ end
 M.apply_life = apply_life
 
 -- Purge clears one version-guarded trash document; retention collects its owned rows in pages.
-function M.apply_purged(tx: storage.Executor, board: types.Board, event: types.FoldEvent, batch: types.FoldBatch): error?
+function M.apply_purged(tx: storage.Executor, board: types.Board, event: storage.FoldEvent, batch: storage.FoldBatch): error?
     local item, err = fold_batch.load(tx, board.board_id, batch, event.body.item)
     if err or not item then return err end
     if item.life ~= "trashed" then return fold_batch.corrupt("purge names an item outside trash") end
@@ -351,7 +351,7 @@ end
 
 local EV = consts.EVENTS
 
-local function apply_comment(tx: storage.Executor, board: types.Board, event: types.FoldEvent, batch: types.FoldBatch): error?
+local function apply_comment(tx: storage.Executor, board: types.Board, event: storage.FoldEvent, batch: storage.FoldBatch): error?
     local body = event.body
     local id = body.comment
     if not id or not body.item then return fold_batch.corrupt("comment event is incomplete") end

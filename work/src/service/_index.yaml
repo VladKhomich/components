@@ -21,8 +21,6 @@ entries:
     create: kickside.work.command:create
     locate: kickside.work.command:locate
     requests: kickside.work.service:requests
-    commands: kickside.work.command:types
-    reads: kickside.work.read:types
     related: kickside.work.read:related
     configure: kickside.work.command:configure
     update: kickside.work.command:update
@@ -104,7 +102,7 @@ entries:
   modules: [funcs, registry]
   imports:
     apply_ops: kickside.work.command:apply_ops
-    commands: kickside.work.command:types
+    commands: kickside.work:types
     guard: kickside.work.command:guard
     locate: kickside.work.command:locate
     requests: kickside.work.service:requests
@@ -128,7 +126,6 @@ entries:
     limits: kickside.work.settings:limits
     locate: kickside.work.command:locate
     pack_catalog: kickside.work.domain:pack_catalog
-    pack_types: kickside.work.domain:types
     plugin_rows: kickside.work.persist:plugin_rows
     receipts: kickside.work.command:receipts
     registry_values: kickside.work.domain:registry_values
@@ -304,13 +301,6 @@ entries:
     - kickside.work.security:schema_output_publish
     - kickside.work.security:plugin_output_publish
     - kickside.work.security:plugin_batch_call
-- name: types
-  kind: library.lua
-  modules: [sql]
-  source: file://types.lua
-  imports:
-    reads: kickside.work.read:types
-    domain: kickside.work:types
 - name: create_view
   kind: function.lua
   source: file://views.lua
@@ -319,6 +309,7 @@ entries:
   - registry
   - security
   imports: &id002
+    storage_types: kickside.work.persist:types
     child_registration: kickside.component.binding:child_registration
     values: kickside.work.domain:values
     registry_values: kickside.work.domain:registry_values
@@ -331,9 +322,7 @@ entries:
     schema: kickside.work.domain:schema
     predicates: kickside.work.domain:predicates
     shape: kickside.work.domain:shape
-    types: kickside.work.service:types
     domain: kickside.work:types
-    reads: kickside.work.read:types
     component_types: kickside.component:types
   security:
     policies: *search_policies
@@ -422,7 +411,7 @@ entries:
     - kickside.work.security:sync_actor
     - kickside.work.security:sync_frame
   imports:
-    types: kickside.work.service:types
+    types: kickside.work.command:types
     component: kickside.component:component
     execution_identity: kickside.execution:execution_identity
     guard: kickside.work.command:guard
@@ -437,7 +426,7 @@ entries:
   source: file://sync.lua
   method: position
   imports:
-    types: kickside.work.service:types
+    types: kickside.work.command:types
     component: kickside.component:component
     execution_identity: kickside.execution:execution_identity
     guard: kickside.work.command:guard
@@ -462,7 +451,7 @@ entries:
     component: kickside.component:component
     board_meta: kickside.work.persist:board_meta
     consts: kickside.work.domain:consts
-    types: kickside.work.domain:types
+    types: kickside.work:types
 - name: pack_plan
   kind: function.lua
   source: file://packs.lua

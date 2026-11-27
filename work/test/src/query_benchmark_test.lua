@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- Postgres exercises query pages and indexed folds over a 100000-item board.
+local storage_types = require("storage_types")
 local test = require("test")
 local time = require("time")
 local uuid = require("uuid")
@@ -30,7 +31,7 @@ local function define()
             local ids: { string } = {}
             local start = time.now():unix_nano()
             for batch = 1, 40 do
-                local events: { domain.RawEvent } = {}
+                local events: { storage_types.RawEvent } = {}
                 for i = 1, 2500 do
                     local n = (batch - 1) * 2500 + i
                     local id = (uuid.v4())
@@ -68,7 +69,7 @@ local function define()
             end
             page = session.http("POST", session.route(h.id, "count"), {})
             test.eq(page.status, 200); test.eq(page.body.data.total, 10000); test.eq(page.body.data.estimated, true)
-            local events: { domain.RawEvent } = {}
+            local events: { storage_types.RawEvent } = {}
             for i, id in ipairs(ids) do
                 local patch: { domain.PatchStep } = {}
                 for f = 1, 5 do patch[f] = { f = f, v = 777 } end

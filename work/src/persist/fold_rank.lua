@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local storage_types = require("storage_types")
 local sql = require("sql")
 local jobs = require("jobs")
 local consts = require("consts")
@@ -11,7 +12,7 @@ local M = {}
 
 -- Rank folds update order independently of item subject versions.
 
-function M.ending(tx: sql.Transaction, board_id: string, batch: types.FoldBatch, exclude: string?): (string?, error?)
+function M.ending(tx: sql.Transaction, board_id: string, batch: storage_types.FoldBatch, exclude: string?): (string?, error?)
     local rows, err = tx:query("SELECT rank FROM kickside_work_item WHERE board_id = $1 AND item_id <> $2 ORDER BY rank DESC LIMIT 1",
         { board_id, exclude or "" })
     if err then return nil, err end
@@ -22,7 +23,7 @@ function M.ending(tx: sql.Transaction, board_id: string, batch: types.FoldBatch,
     return rank.ending(last), nil
 end
 
-function M.demand(tx: sql.Transaction, dialect: string, board_id: string, result: types.FoldResult, trace_context: types.TraceContext?): error?
+function M.demand(tx: sql.Transaction, dialect: string, board_id: string, result: storage_types.FoldResult, trace_context: types.TraceContext?): error?
     if result.rebalance_job then return nil end
     local job, err = jobs.enqueue_tx(tx, dialect, { namespace = "kickside.work", scope = "rebalance", key = board_id,
         owner_locator = { kind = "component", id = board_id }, slot = true, demand = true, job_type = consts.REBALANCE_JOB,
@@ -39,7 +40,7 @@ function M.demand(tx: sql.Transaction, dialect: string, board_id: string, result
     return err
 end
 
-local function neighbor(tx: sql.Transaction, board_id: string, batch: types.FoldBatch, id: string?): (string?, error?)
+local function neighbor(tx: sql.Transaction, board_id: string, batch: storage_types.FoldBatch, id: string?): (string?, error?)
     if not id then return nil, nil end
     local item, err = store.load(tx, board_id, batch.cache, id)
     if err then return nil, err end
@@ -48,7 +49,7 @@ local function neighbor(tx: sql.Transaction, board_id: string, batch: types.Fold
 end
 
 -- beside returns the key next to anchor on one side, the batch's unflushed moves included.
-local function beside(tx: sql.Transaction, board_id: string, batch: types.FoldBatch, anchor: string, above: boolean, exclude: string): (string?, error?)
+local function beside(tx: sql.Transaction, board_id: string, batch: storage_types.FoldBatch, anchor: string, above: boolean, exclude: string): (string?, error?)
     local statement = above and "SELECT MIN(rank) AS rank FROM kickside_work_item WHERE board_id = $1 AND rank > $2 AND item_id <> $3"
         or "SELECT MAX(rank) AS rank FROM kickside_work_item WHERE board_id = $1 AND rank < $2 AND item_id <> $3"
     local rows, err = tx:query(statement, { board_id, anchor, exclude })
@@ -64,7 +65,7 @@ local function beside(tx: sql.Transaction, board_id: string, batch: types.FoldBa
     return key, nil
 end
 
-function M.apply_ranked(tx: sql.Transaction, board: types.Board, event: types.FoldEvent, batch: types.FoldBatch, result: types.FoldResult, dialect: string): error?
+function M.apply_ranked(tx: sql.Transaction, board: types.Board, event: storage_types.FoldEvent, batch: storage_types.FoldBatch, result: storage_types.FoldResult, dialect: string): error?
     local item, err = fold_batch.load(tx, board.board_id, batch, event.body.item)
     if err or not item then return err end
     local after, aerr = neighbor(tx, board.board_id, batch, event.body.after)
@@ -99,7 +100,7 @@ function M.apply_ranked(tx: sql.Transaction, board: types.Board, event: types.Fo
 end
 
 -- Directional passes keep each batch in board order as it converges on evenly spaced keys.
-function M.apply_rebalanced(tx: sql.Transaction, board: types.Board, event: types.FoldEvent, batch: types.FoldBatch): error?
+function M.apply_rebalanced(tx: sql.Transaction, board: types.Board, event: storage_types.FoldEvent, batch: storage_types.FoldBatch): error?
     local range, count = event.body.range, event.body.count
     if not range or not count or count < 1 or count > consts.MAX_REBALANCE_BATCH or range.offset < 0 or range.total < 1
         or (range.direction ~= "left" and range.direction ~= "right") then return fold_batch.corrupt("rank.rebalanced range is malformed") end
@@ -131,7 +132,7 @@ function M.apply_rebalanced(tx: sql.Transaction, board: types.Board, event: type
     end
     batch.rows = batch.rows + #(rows or {})
     batch.rank_end = nil
-    local next_state: types.RebalanceState = { direction = range.direction, offset = range.offset, total = range.total }
+    local next_state: storage_types.RebalanceState = { direction = range.direction, offset = range.offset, total = range.total }
     if range.direction == "left" then
         next_state.offset = range.offset + count
         if next_state.offset >= range.total then next_state.direction, next_state.offset = "right", range.total end

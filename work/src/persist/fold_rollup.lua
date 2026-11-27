@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local storage_types = require("storage_types")
 local values = require("values")
 local seams = require("seams")
 local process = require("process")
@@ -56,7 +57,7 @@ function M.active(board: types.Board): boolean
     return false
 end
 
-function M.mark(tx: sql.DB | sql.Transaction, board: types.Board, batch: types.FoldBatch, id: string?, seq: integer): error?
+function M.mark(tx: sql.DB | sql.Transaction, board: types.Board, batch: storage_types.FoldBatch, id: string?, seq: integer): error?
     if not id then return nil end
     local item, err = store.load(tx, board.board_id, batch.cache, id)
     if err then return err end
@@ -74,7 +75,7 @@ function M.mark(tx: sql.DB | sql.Transaction, board: types.Board, batch: types.F
 end
 
 -- observe follows local incoming links and symmetric outgoing links to their holders.
-function M.observe(tx: sql.Transaction, board: types.Board, batch: types.FoldBatch, event: types.FoldEvent): error?
+function M.observe(tx: sql.Transaction, board: types.Board, batch: storage_types.FoldBatch, event: storage_types.FoldEvent): error?
     local id = event.body.item
     if not id then return nil end
     local item, err = store.load(tx, board.board_id, batch.cache, id)
@@ -102,7 +103,7 @@ function M.observe(tx: sql.Transaction, board: types.Board, batch: types.FoldBat
     return err
 end
 
-function M.pending(batch: types.FoldBatch): integer
+function M.pending(batch: storage_types.FoldBatch): integer
     local n = 0
     for _ in pairs(batch.affected or {}) do n = n + 1 end
     return n
@@ -131,7 +132,7 @@ local function sources(tx: sql.Transaction, board: types.Board, item: types.Item
     return store.items(tx, board.board_id, ids)
 end
 
-function M.finish(tx: sql.Transaction, board: types.Board, batch: types.FoldBatch, dialect: string): error?
+function M.finish(tx: sql.Transaction, board: types.Board, batch: storage_types.FoldBatch, dialect: string): error?
     local err = fold_batch.flush(tx, batch)
     if err then return err end
     if batch.observed and next(batch.observed) then
@@ -214,7 +215,7 @@ end
 
 -- Schema backfill demands a board slot; range events advance its generation cursor.
 
-function M.demand(tx: sql.Transaction, dialect: string, board: types.Board, result: types.FoldResult, trace_context: types.TraceContext?): error?
+function M.demand(tx: sql.Transaction, dialect: string, board: types.Board, result: storage_types.FoldResult, trace_context: types.TraceContext?): error?
     local job, err = jobs.enqueue_tx(tx, dialect, { namespace = "kickside.work", scope = "recompute", key = board.board_id,
         owner_locator = { kind = "component", id = board.board_id }, slot = true, demand = true, job_type = consts.RECOMPUTE_JOB,
         trace_context = trace_context, immutable_payload = { board_id = board.board_id } })
@@ -229,7 +230,7 @@ function M.demand(tx: sql.Transaction, dialect: string, board: types.Board, resu
     return err
 end
 
-function M.apply_recomputed(tx: sql.Transaction, board: types.Board, event: types.FoldEvent, batch: types.FoldBatch): error?
+function M.apply_recomputed(tx: sql.Transaction, board: types.Board, event: storage_types.FoldEvent, batch: storage_types.FoldBatch): error?
     local range = event.body.recompute
     if not range then return fold_batch.corrupt("recompute event lacks range") end
     if range.generation ~= board.generation then return nil end

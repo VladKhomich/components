@@ -22,7 +22,7 @@ local function invalid(message: string, boards: { string }?): error
     return errors.new({ kind = errors.INVALID, message = message, details = { code = "invalid_query", cap = 50, boards = boards } })
 end
 
-function M.selection(selection: types.BoardSelection): ({ string }?, error?)
+function M.selection(selection: domain.BoardSelection): ({ string }?, error?)
     if selection == "readable" then
         local boards, err = locate.readable(51)
         if err or not boards then return nil, err end
@@ -54,11 +54,11 @@ function M.selection(selection: types.BoardSelection): ({ string }?, error?)
     return result, nil
 end
 
-local function admit(request: types.QueryRequest, context: types.ReadContext, columns: { string }?): (types.CrossAdmission?, error?)
+local function admit(request: domain.QueryRequest, context: types.ReadContext, columns: { string }?): (types.CrossAdmission?, error?)
     if request.group_by or request.sub_group_by or request.group_after or request.group_limit or request.measures then
         return nil, invalid("cross-board queries do not support grouping")
     end
-    local ids, err = M.selection(request.boards :: types.BoardSelection)
+    local ids, err = M.selection(request.boards :: domain.BoardSelection)
     if err or not ids then return nil, err end
     local limit = request.limit or 50
     if limit < 1 or limit > 200 then return nil, invalid("limit must be 1..200") end
@@ -148,12 +148,12 @@ local function admit(request: types.QueryRequest, context: types.ReadContext, co
     return { ids = ids, boards = admissions, sort = sort, reference = reference }, nil
 end
 
-function M.validate(request: types.QueryRequest, columns: { string }): error?
+function M.validate(request: domain.QueryRequest, columns: { string }): error?
     local _, err = admit(request, { admitted = {}, holders = {} }, columns)
     return err
 end
 
-local function run(request: types.QueryRequest, columns: { string }?): (types.QueryResult?, error?)
+local function run(request: domain.QueryRequest, columns: { string }?): (domain.QueryResult?, error?)
     local allowance, allowance_err = budget.start(request.budget)
     if allowance_err or not allowance then return nil, allowance_err end
     local context: types.ReadContext = { admitted = {}, holders = {}, allowance = allowance }
@@ -193,7 +193,7 @@ local function run(request: types.QueryRequest, columns: { string }?): (types.Qu
         return a.id < b.id
     end
 
-    local next_cursor: types.CrossCursor = { id = admission, boards = table.create(0, 1),
+    local next_cursor: domain.CrossCursor = { id = admission, boards = table.create(0, 1),
         frontiers = table.create(0, 1), selection = ids }
     for id, held in pairs(cursor and cursor.boards or {}) do next_cursor.boards[id] = held end
     for id, held in pairs(cursor and cursor.frontiers or {}) do next_cursor.frontiers[id] = held end
@@ -210,7 +210,7 @@ local function run(request: types.QueryRequest, columns: { string }?): (types.Qu
 
     local candidates: { types.CrossCandidate } = {}
     local pages: { [string]: types.QueryPage } = {}
-    local positions: { [string]: types.ReadStamp } = table.create(0, 1)
+    local positions: { [string]: domain.ReadStamp } = table.create(0, 1)
     local incomplete = false
     for i, id in ipairs(active) do
         if budget.expired(allowance) then incomplete = true; break end
@@ -251,7 +251,7 @@ local function run(request: types.QueryRequest, columns: { string }?): (types.Qu
         end
     end
     table.sort(candidates, function(a: types.CrossCandidate, b: types.CrossCandidate): boolean return less(a.key, a.board, b.key, b.board) end)
-    local out: { types.ItemView } = {}
+    local out: { domain.ItemView } = {}
     local emitted: { [string]: integer } = {}
     if not blocked then
         for _, candidate in ipairs(candidates) do
@@ -281,7 +281,7 @@ local function run(request: types.QueryRequest, columns: { string }?): (types.Qu
     return { incomplete = incomplete, items = out, cross_after = more and next_cursor or nil, positions = positions, reindexing = false }, nil
 end
 
-function M.query(request: types.QueryRequest, columns: { string }?): (types.QueryResult?, error?)
+function M.query(request: domain.QueryRequest, columns: { string }?): (domain.QueryResult?, error?)
     if request.boards ~= nil then
         if request.require_complete then return nil, invalid("require_complete needs a single board_id") end
         return run(request, columns)

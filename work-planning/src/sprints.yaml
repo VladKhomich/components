@@ -136,9 +136,7 @@ entries:
   imports: &sprint_imports
     board_client: kickside.work:client
     codec: kickside.work.read:cursor_codec
-    commands: kickside.work.command:types
     query: kickside.work.read:query
-    reads: kickside.work.read:types
     requests: kickside.work.service:requests
     schema_model: kickside.work.domain:schema
     transition_rules: kickside.work.domain:transition_rules

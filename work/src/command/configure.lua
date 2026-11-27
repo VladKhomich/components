@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- Plugin configuration is validated at the attachment and recorded on the board thread.
+local storage_types = require("storage_types")
 local manifests = require("manifests")
 local funcs = require("funcs")
 local plugins = require("plugins")
@@ -16,7 +17,7 @@ local types = require("types")
 local limits = require("limits")
 local M = {}
 
-function M.configure_plugin(request: types.ConfigureRequest): (types.ConfigureResult?, error?)
+function M.configure_plugin(request: domain.ConfigureRequest): (domain.ConfigureResult?, error?)
     local trace_context, trace_err = receipts.trace(request.trace_context, "work.configure")
     if trace_err then return nil, trace_err end
     local aerr = guard.require_access(request.board_id, guard.admin_access())
@@ -29,7 +30,7 @@ function M.configure_plugin(request: types.ConfigureRequest): (types.ConfigureRe
         local _, cerr = plugins.effective(manifest, config)
         if cerr then return nil, cerr end
     end
-    local snapshot, snapshot_err = access.with_snapshot(request.board_id, nil, function(tx: types.Executor, board: domain.Board, _dialect: string): (types.ConfigureSelection?, error?)
+    local snapshot, snapshot_err = access.with_snapshot(request.board_id, nil, function(tx: storage_types.Executor, board: domain.Board, _dialect: string): (types.ConfigureSelection?, error?)
         local plugin, rerr = plugin_rows.active(tx, board.board_id, request.plugin)
         if rerr then return nil, rerr end
         if plugin then return { plugin = plugin, schema_version = board.schema_version }, nil end

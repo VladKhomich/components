@@ -248,7 +248,7 @@ entries:
     tables: kickside.work.domain:layout
     materializer: kickside.work.persist:materializer
     values: kickside.work.domain:values
-    domain: kickside.work:types
+    domain: kickside.work.persist:types
 
 - name: directory_probe
   kind: library.lua

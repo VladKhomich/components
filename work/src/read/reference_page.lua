@@ -20,7 +20,7 @@ function M.nulls(position: types.ReferenceOrder?): boolean
     return position ~= nil and position.after ~= nil and position.after.phase == "nulls"
 end
 
-function M.conditions(board: domain.Board, request: types.QueryRequest, order: { domain.Sort },
+function M.conditions(board: domain.Board, request: domain.QueryRequest, order: { domain.Sort },
     position: types.ReferenceOrder): ({ domain.Condition }?, error?)
     local held = position.after
     if held and held.phase == "nulls" then
@@ -44,7 +44,7 @@ end
 
 function M.filter(page: types.QueryPage, board_id: string, field: string, nulls: boolean, admission: string): error?
     local phase = nulls and "nulls" or "keys"
-    local items: { types.ItemView } = {}
+    local items: { domain.ItemView } = {}
     local keys: { domain.Cursor } = {}
     for i, item in ipairs(page.items) do
         local value = item.values[field]

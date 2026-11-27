@@ -39,7 +39,7 @@ local function same_mentions(a: { domain.PrincipalDecl }, b: { domain.PrincipalD
     return true
 end
 
-local function plan_comment(ctx: types.PrepareContext, op: types.Op): types.OpPlan
+local function plan_comment(ctx: types.PrepareContext, op: domain.Op): types.OpPlan
     local item, perr = M.locate(ctx, op.item)
     if perr or not item then return perr or M.invalid("item_required", "item required", "item") end
     if item.life ~= "live" then return M.result("invalid", M.FREE, "item_trashed", "item " .. item.item_id .. " is in the trash", "item") end

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local storage_types = require("storage_types")
 local access = require("access")
 local access_rows = require("access_rows")
 local budget = require("budget")
@@ -29,7 +30,7 @@ local function cursor_of(text: string?): (integer?, integer?, error?)
     return math.tointeger(tonumber(seq)), math.tointeger(tonumber(n)), nil
 end
 
-local function list_history(request: types.HistoryRequest, context: types.ReadContext): (types.HistoryResult?, error?)
+local function list_history(request: domain.HistoryRequest, context: types.ReadContext): (domain.HistoryResult?, error?)
     local unsupported = access.non_item(request)
     if unsupported then return nil, unsupported end
     local limit = request.limit or 50
@@ -37,7 +38,7 @@ local function list_history(request: types.HistoryRequest, context: types.ReadCo
     local before_seq, before_n, cerr = cursor_of(request.before)
     if cerr then return nil, cerr end
     local catalog: { [string]: domain.Field } = {}
-    local result, read_err = access.with_snapshot(request.board_id, request.min_seq, function(tx: types.Executor, board: domain.Board, _dialect: string): (types.HistoryResult?, error?)
+    local result, read_err = access.with_snapshot(request.board_id, request.min_seq, function(tx: storage_types.Executor, board: domain.Board, _dialect: string): (domain.HistoryResult?, error?)
         local subject: string? = nil
         if request.item then
             local item, err = item_view.find(tx, board, request.item)
@@ -48,7 +49,7 @@ local function list_history(request: types.HistoryRequest, context: types.ReadCo
         catalog = peers.catalog(board)
         local rows, err = read_rows.history(tx, board.board_id, subject, before_seq, before_n, limit + 1)
         if err then return nil, errors.wrap(err, "history read failed") end
-        local entries: { types.HistoryEntry } = {}
+        local entries: { domain.HistoryEntry } = {}
         for i = 1, math.min(#(rows or {}), limit) do
             local r = rows[i] :: domain.Row
             local field_id = store.int(r.field_id)
@@ -152,7 +153,7 @@ local function list_history(request: types.HistoryRequest, context: types.ReadCo
             end
         end
         local last = rows and rows[math.min(#rows, limit)]
-        local result: types.HistoryResult = { entries = entries }
+        local result: domain.HistoryResult = { entries = entries }
         if #(rows or {}) > limit and last then
             local count, decode_err = store.need_int(last, "n")
             if decode_err or count == nil then return nil, decode_err end
@@ -212,8 +213,8 @@ local function list_history(request: types.HistoryRequest, context: types.ReadCo
     return result, nil
 end
 
-function M.list_history(request: types.HistoryRequest): (types.HistoryResult?, error?)
-    return budget.run(request, function(context: types.ReadContext): (types.HistoryResult?, error?) return list_history(request, context) end)
+function M.list_history(request: domain.HistoryRequest): (domain.HistoryResult?, error?)
+    return budget.run(request, function(context: types.ReadContext): (domain.HistoryResult?, error?) return list_history(request, context) end)
 end
 
 return M

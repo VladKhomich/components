@@ -10,12 +10,11 @@ local receipts = require("receipts")
 local clock = require("clock")
 local consts = require("consts")
 local domain = require("domain")
-local types = require("types")
 local limits = require("limits")
 local ui_app = require("ui_app")
 local M = {}
 
-function M.update(request: types.UpdateRequest): (types.UpdateResult?, error?)
+function M.update(request: domain.UpdateRequest): (domain.UpdateResult?, error?)
     local access_err = guard.require_access(request.board_id, guard.admin_access())
     if access_err then return nil, access_err end
     if request.key_prefix ~= nil then return nil, guard.invalid("board key prefix is immutable", { code = "prefix_immutable" }) end

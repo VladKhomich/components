@@ -1,14 +1,12 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local domain = require("domain")
-local read_types = require("read_types")
-local types = require("types")
 type Config = { board_id: string?, source: string? }
 type Input = { values: { [string]: unknown }?, clear: { string }?, unset: { string }? }
 type Request = { config: Config?, input: Input?, identity_key: string?, idempotency_key: string?, origin: string?,
     automation_ref: unknown, sink_op: string?, trace_context: domain.TraceContext? }
 type Result = { success: boolean, result: string?, dest_ref: { item_id: string? }? }
-type Board = { get: (Board, read_types.GetRequest) -> (read_types.GetResult?, error?),
-    apply: (Board, types.ApplyRequest) -> (types.ApplyResult?, error?) }
+type Board = { get: (Board, domain.GetRequest) -> (domain.GetResult?, error?),
+    apply: (Board, domain.ApplyRequest) -> (domain.ApplyResult?, error?) }
 type Token = { board_id: string, item: string, visit: integer, attempt: integer }
 type StageEntry = { board_id: string?, item: string?, visit: integer?, attempt: integer? }
 type Completion = { token: Token, run_id: string, dataflow_id: string, flow_ref: domain.FlowRef, status: string,

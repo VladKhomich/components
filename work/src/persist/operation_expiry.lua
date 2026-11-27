@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local storage_types = require("storage_types")
 local policy = require("policy")
 local store = require("store")
 local jobs = require("jobs")
@@ -49,7 +50,7 @@ function M.retire(board_id: string, kind: string?, key: string?, after: string?,
     local continuing=false
     if kind then named = " AND kind = $3 AND key = $4"; params[3], params[4] = kind, key
     elseif after and after~="" then
-        local anchor,aerr=store.stored(after,{} :: types.OperationPosition)
+        local anchor,aerr=store.stored(after,{} :: storage_types.OperationPosition)
         if aerr or not anchor then db:release();return nil,aerr end
         params[3],params[4]=anchor.at,anchor.id
         continuing=true

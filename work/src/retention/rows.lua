@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local storage_types = require("storage_types")
 local types = require("types")
 -- Retention positions and bounded collection of board-owned rows.
 local sql = require("sql")
@@ -185,7 +186,7 @@ end
 local function protected_page(tx: sql.Transaction, board_id: string, entry: types.Collection, before: string, limit: integer, anchor: types.CollectionPosition?): (types.Pruned?, error?)
     local keys: {string}={}
     for key in entry.keys:gmatch("[%w_]+") do keys[#keys+1]=key end
-    local params: domain.SqlParams={board_id,before}
+    local params: storage_types.SqlParams={board_id,before}
     local order=entry.order or entry.keys
     local columns: {string}={}
     local age=entry.age
@@ -213,9 +214,9 @@ local function protected_page(tx: sql.Transaction, board_id: string, entry: type
     local rows,err=tx:query(statement,params)
     if err then return nil,err end
     local removed=0
-    local after: domain.SqlParams={}
+    local after: storage_types.SqlParams={}
     for _,row in ipairs(rows or {}) do
-        local args: domain.SqlParams={board_id,before}
+        local args: storage_types.SqlParams={board_id,before}
         local conditions: {string}={"board_id=$1"}
         after={}
         if age then after[#after+1]=row.retention_at end
@@ -248,7 +249,7 @@ local function comments(board_id: string, limit: integer, item_id: string?, befo
     local bound=math.min(100,limit//2)
     if bound==0 then db:release(); return {removed=0,more=true},nil end
     local where=item_id and "item_id=$2" or "deleted=1 AND edited_at<$2"
-    local params: domain.SqlParams={board_id,item_id or before,bound}
+    local params: storage_types.SqlParams={board_id,item_id or before,bound}
     local order=item_id and "comment_id" or "edited_at,comment_id"
     local page,perr=db:query("SELECT comment_id FROM kickside_work_comment WHERE board_id=$1 AND " .. where .. " ORDER BY " .. order .. " LIMIT $3",params)
     db:release()
@@ -390,7 +391,7 @@ function M.prune(board_id: string, limit: integer, cursor: string?, cuts: types.
                 return {removed=limit-left-examined,spent=limit-left,examined=examined,more=true,cursor="age:" .. store.encode(anchor)},nil
             end
         end
-        local function page(name: string, keys: string, where: string, params: domain.SqlParams, order: string?): (boolean, error?)
+        local function page(name: string, keys: string, where: string, params: storage_types.SqlParams, order: string?): (boolean, error?)
             local n, more, err = lifecycle.page(tx, name, keys, where, params, left, order)
             if err or not n then return false, err end
             left = left - n

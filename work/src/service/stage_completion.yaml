@@ -30,7 +30,6 @@ entries:
   method: delete
   modules: [sql]
   imports:
-    service_types: kickside.work.service:types
     automation_db: kickside.automation:automation_db
     automation_command: kickside.automation:command
     component: kickside.component:component

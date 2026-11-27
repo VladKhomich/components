@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- Fold of schema generations: the board row, its generation, key prefixes and the follow migration demand.
+local storage_types = require("storage_types")
 local json = require("json")
 local sql = require("sql")
 local consts = require("consts")
@@ -35,7 +36,7 @@ local function start_migration(tx: sql.Transaction, dialect: string, board_id: s
     return job_id, nil
 end
 
-local function apply_schema(tx: sql.Transaction, dialect: string, board: types.Board?, board_id: string, event: types.FoldEvent, batch: types.FoldBatch, result: types.FoldResult): (types.Board?, error?)
+local function apply_schema(tx: sql.Transaction, dialect: string, board: types.Board?, board_id: string, event: storage_types.FoldEvent, batch: storage_types.FoldBatch, result: storage_types.FoldResult): (types.Board?, error?)
     local body = event.body
     local compiled = body.compiled
     local declaration = body.declaration

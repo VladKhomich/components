@@ -49,6 +49,7 @@ entries:
   - time
   - uuid
   imports:
+    storage_types: kickside.work.persist:types
     test: wippy.test:test
     fixture: app:fixture
     scoped: app:scoped
@@ -94,7 +95,7 @@ entries:
     steps: app:steps
     store: kickside.work.persist:store
     materializer: kickside.work.persist:materializer
-    domain: kickside.work:types
+    domain: kickside.work.persist:types
 - name: visibility_test
   kind: function.lua
   meta:

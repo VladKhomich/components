@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- The harness commits a restore between retention's scan and guarded append.
+local storage_types = require("storage_types")
 local sql = require("sql")
 local funcs = require("funcs")
 local time = require("time")
@@ -28,7 +29,7 @@ function M.fired(board_id: string): boolean
     db:release()
     return rows[1] ~= nil and tonumber(rows[1].fired) == 1
 end
-function M.writes(client: domain.ThreadClient, board_id: string, writes: { domain.Write }): (integer?, error?)
+function M.writes(client: domain.ThreadClient, board_id: string, writes: { storage_types.Write }): (integer?, error?)
     for _, write in ipairs(writes) do
         for _, event in ipairs(write.events) do
             if event.type == "kickside.work.events:item.purged" then

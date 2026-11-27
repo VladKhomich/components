@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- Idempotency and durability helpers of the write commands: request hashes, the receipts stored on events, the
 -- external identity of a command's events and the wait for the projection to cover an append.
+local storage_types = require("storage_types")
 local hash = require("hash")
 local consts = require("consts")
 local funcs = require("funcs")
@@ -28,7 +29,7 @@ function M.command(board_id: string, key: string): (types.Durable?, error?)
     if not db then return nil, err end
     local window, werr = policy.event_window(db, board_id)
     if werr or not window then db:release(); return nil, werr end
-    local params: domain.SqlParams = { board_id, key }
+    local params: storage_types.SqlParams = { board_id, key }
     local age = ""
     if window.before then
         params[3] = window.before
@@ -59,7 +60,7 @@ function M.subject(key: string): string
     return "command:" .. tostring(hash.sha256(key)):sub(1, 2)
 end
 
-function M.claim(board_id: string, key: string, hashed: string, result: domain.JsonObject, head: integer?, version: integer?): types.Write
+function M.claim(board_id: string, key: string, hashed: string, result: domain.JsonObject, head: integer?, version: integer?): storage_types.Write
     return { group = "command", events = { { type = consts.EVENTS.COMMAND_RECORDED,
         subject = M.subject(key), body = { command_key = key, receipt = { request_hash = hashed, result = result } } } },
         ops = {}, expect_head = head, expect_subject = version and M.subject(key) or nil, expect_version = version, caller_expect = false }
@@ -109,12 +110,12 @@ function M.mark(events: { domain.Event }, marker: string, receipt: domain.Receip
     end
 end
 
-function M.apply_outcomes(found: types.Durable): { types.Outcome }
-    local result = found.receipt.result :: { outcomes: { types.Outcome }? }
+function M.apply_outcomes(found: types.Durable): { domain.Outcome }
+    local result = found.receipt.result :: { outcomes: { domain.Outcome }? }
     return result.outcomes or {}
 end
 
-function M.apply_hash(request: types.ApplyRequest, mode: string, ops: { types.Op }, source: string): string
+function M.apply_hash(request: domain.ApplyRequest, mode: string, ops: { domain.Op }, source: string): string
     return M.request_hash({ op = "apply", mode, ops, source, origin = request.origin, expected_head = request.expected_head })
 end
 
@@ -191,13 +192,13 @@ function M.group_receipts(ctx: types.ApplyContext, groups: { string }): ({ [stri
     return covered, read_err
 end
 
-local function claim_write(ctx: types.ApplyContext, result: domain.JsonObject): types.Write
+local function claim_write(ctx: types.ApplyContext, result: domain.JsonObject): storage_types.Write
     local write = M.claim(ctx.board_id, ctx.base :: string, ctx.hashed, result, nil, ctx.claim_version)
     M.decorate(write.events[1], guard.actor_id(), guard.stamp_now(), ctx.source, ctx.request.origin, ctx.request.trace_context)
     return write
 end
 
-function M.seal_group(ctx: types.ApplyContext, write: types.Write, outcomes: { types.Outcome }, free: boolean): ({ types.Write }, boolean)
+function M.seal_group(ctx: types.ApplyContext, write: storage_types.Write, outcomes: { domain.Outcome }, free: boolean): ({ storage_types.Write }, boolean)
     if not ctx.base then return { write }, false end
     M.mark(write.events, ctx.base .. "/" .. write.group, {
         request_hash = ctx.hashed, result = { outcomes = outcomes } :: domain.JsonObject,
@@ -207,7 +208,7 @@ function M.seal_group(ctx: types.ApplyContext, write: types.Write, outcomes: { t
     return { write }, false
 end
 
-function M.seal_atomic(ctx: types.ApplyContext, writes: { types.Write }, outcomes: { types.Outcome })
+function M.seal_atomic(ctx: types.ApplyContext, writes: { storage_types.Write }, outcomes: { domain.Outcome })
     if not ctx.base then return end
     for _, write in ipairs(writes) do
         M.mark(write.events, ctx.base .. "/" .. write.group)

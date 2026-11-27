@@ -8,7 +8,7 @@ local types = require("types")
 local domain = require("domain")
 local H = {}
 
-local function recorded(item: domain.StateItem, op: types.Op): { domain.Event }
+local function recorded(item: domain.StateItem, op: domain.Op): { domain.Event }
     item.work.timer_due[op.timer :: string] = nil
     item.version = item.version + 1
     return { M.event(consts.EVENTS.TIMER_FIRED, M.item_group(item.item_id), {
@@ -22,7 +22,7 @@ local function declared(state: domain.State, id: string): domain.Timer?
     return nil
 end
 
-local function retry(ctx: types.PrepareContext, item: domain.StateItem, op: types.Op, target: types.ProcessTarget): types.OpPlan
+local function retry(ctx: types.PrepareContext, item: domain.StateItem, op: domain.Op, target: types.ProcessTarget): types.OpPlan
     local work = item.work :: domain.ProcessData
     local group = M.item_group(item.item_id)
     if not work.waiting then return context.done(ctx, item, group, {}) end
@@ -34,7 +34,7 @@ local function retry(ctx: types.PrepareContext, item: domain.StateItem, op: type
     return context.settle(ctx, item, events, target.definition, target.model)
 end
 
-function H.plan(ctx: types.PrepareContext, op: types.Op): types.OpPlan
+function H.plan(ctx: types.PrepareContext, op: domain.Op): types.OpPlan
     local target, err = context.locate(ctx, op, true)
     if not target then return err :: types.OpPlan end
     local item = target.item

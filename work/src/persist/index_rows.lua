@@ -71,7 +71,7 @@ function M.changed(tx: sql.Transaction, board: types.Board, applied: integer, th
     return write(tx, board, ids, settings.storage_batch)
 end
 
-function M.demand(tx: sql.Transaction, dialect: string, board: types.Board, result: types.FoldResult, fields: { string }, trace_context: types.TraceContext?): error?
+function M.demand(tx: sql.Transaction, dialect: string, board: types.Board, result: storage.FoldResult, fields: { string }, trace_context: types.TraceContext?): error?
     local job, err = jobs.enqueue_tx(tx, dialect, { namespace = "kickside.work", scope = "reindex", key = board.board_id,
         owner_locator = { kind = "component", id = board.board_id }, slot = true, demand = true, job_type = consts.REINDEX_JOB,
         trace_context = trace_context, immutable_payload = { board_id = board.board_id } })

@@ -5,7 +5,6 @@ local sql = require("sql")
 local store = require("store")
 local generated = require("generated")
 local tables = require("tables")
-local types = require("types")
 local limits = require("limits")
 local M = {}
 
@@ -43,9 +42,9 @@ function M.transaction<T>(fn: (sql.Transaction, string) -> (T?, error?)): (T?, e
 end
 
 -- page deletes at most limit rows identified by their complete primary key.
-function M.page(tx: sql.DB | sql.Transaction, name: string, keys: string, where: string, args: types.SqlParams, limit: integer, order: string?): (integer?, boolean?, error?)
+function M.page(tx: sql.DB | sql.Transaction, name: string, keys: string, where: string, args: local_types.SqlParams, limit: integer, order: string?): (integer?, boolean?, error?)
     if limit<=0 then return 0,true,nil end
-    local params: types.SqlParams = {}
+    local params: local_types.SqlParams = {}
     for i, value in ipairs(args) do params[i] = value end
     params[#params + 1] = limit
     local selection = "SELECT " .. keys .. " FROM " .. name .. " WHERE " .. where .. " ORDER BY " .. (order or keys) .. " LIMIT $" .. #params

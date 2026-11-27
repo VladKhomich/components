@@ -10,7 +10,6 @@ local process = require("process")
 local deadline = require("deadline")
 local clock = require("clock")
 local types = require("types")
-local commands = require("commands")
 local domain = require("domain")
 local outcomes = require("outcomes")
 local M = {}
@@ -25,7 +24,7 @@ end
 local function batch(input: types.ProcessRequest, timer: boolean): (types.ProcessResult?, error?)
     local until_at, derr = deadline.bound(input.deadline)
     if derr then return nil, derr end
-    local op: commands.Op = { op = timer and "timer" or "advance", item = input.item, state = input.state, visit = input.visit,
+    local op: domain.Op = { op = timer and "timer" or "advance", item = input.item, state = input.state, visit = input.visit,
         timer = input.timer, attempt = input.attempt, scheduled_at = input.scheduled_at }
     local db, err = store.open()
     if not db then return nil, err end

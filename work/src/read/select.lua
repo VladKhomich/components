@@ -3,6 +3,7 @@
 -- into one SELECT with sql.builder. Identifiers come only from the layout and admitted
 -- scope declarations; every value is a bound argument, and the builder writes the
 -- dialect's placeholders. The generated table covers selection and ordering.
+local storage_types = require("storage_types")
 local sql = require("sql")
 local filter = require("filter")
 local scopes = require("scopes")
@@ -85,7 +86,7 @@ local function group_index(t: domain.GeneratedTable, column: string, live_only: 
 end
 
 local function group_seek(t: domain.GeneratedTable, dialect: string, column: string, prefix: string, selection: { string },
-    sorts: { string }, conditions: { domain.Condition }): types.GroupSeek
+    sorts: { string }, conditions: { domain.Condition }): storage_types.GroupSeek
     local columns = { table.unpack(selection) }
     for i, key in ipairs(sorts) do
         columns[#columns + 1] = key .. (i == 1 and " AS sort_value" or " AS sort_value_" .. i)
@@ -98,7 +99,7 @@ local function group_seek(t: domain.GeneratedTable, dialect: string, column: str
     end
     columns[#columns + 1] = "CASE WHEN " .. table.concat(predicates, " AND ") .. " THEN 1 ELSE 0 END AS group_match"
     local order = " ORDER BY " .. column .. ", i.item_id"
-    return function(nulls: boolean, key: types.GroupKey?, id: string?, limit: integer): (string, { unknown })
+    return function(nulls: boolean, key: storage_types.GroupKey?, id: string?, limit: integer): (string, { unknown })
         local args = { table.unpack(match_args) }
         local range = column .. " IS NOT NULL"
         if nulls then
@@ -127,7 +128,7 @@ end
 -- rows so the caller knows whether another page follows. q.count, when set, is the
 -- cap of the count the plan also carries.
 function M.items(r: domain.Reader, t: domain.GeneratedTable, dialect: string, q: domain.ItemQuery, resolve: domain.Resolver,
-    admitted: { domain.AdmittedScope }, conditions: { domain.Condition }, limit: integer): (types.Plan?, error?)
+    admitted: { domain.AdmittedScope }, conditions: { domain.Condition }, limit: integer): (storage_types.Plan?, error?)
     local names = t.names
     local clauses: { domain.Condition } = {}
     local format = dialect == sql.type.POSTGRES and sql.builder.dollar or sql.builder.question
@@ -177,7 +178,7 @@ function M.items(r: domain.Reader, t: domain.GeneratedTable, dialect: string, q:
         for _, arg in ipairs(binds) do args[#args + 1] = arg end
         return statement, args
     end
-    local counted: types.Count? = nil
+    local counted: storage_types.Count? = nil
     if q.count then
         local cap = math.min(q.count, q.scan or q.count)
         local inner, args = "", {} :: { unknown }
@@ -214,7 +215,7 @@ function M.items(r: domain.Reader, t: domain.GeneratedTable, dialect: string, q:
             selection[#selection + 1] = group_columns[i] .. " AS group_" .. i
         end
     end
-    local measures: { types.MeasureColumn }? = nil
+    local measures: { storage_types.MeasureColumn }? = nil
     if q.measures then
         measures = {}
         for i, measure in ipairs(q.measures) do
@@ -244,7 +245,7 @@ function M.items(r: domain.Reader, t: domain.GeneratedTable, dialect: string, q:
             ranges = { condition }
         end
     end
-    local seek: types.GroupSeek? = nil
+    local seek: storage_types.GroupSeek? = nil
     if #group_columns == 1 and not q.where and #admitted == 0 then
         local prefix = group_index(t, group_columns[1]:sub(3), q.live_only)
         if prefix ~= nil then seek = group_seek(t, dialect, group_columns[1], prefix, selection, columns, clauses) end
@@ -261,7 +262,7 @@ function M.items(r: domain.Reader, t: domain.GeneratedTable, dialect: string, q:
         end
     end
     local first = table.remove(pages, 1)
-    local plan: types.Plan = { group_seek = seek, query = first:limit(take + 1), tails = pages, count = counted, groups = #group_columns,
+    local plan: storage_types.Plan = { group_seek = seek, query = first:limit(take + 1), tails = pages, count = counted, groups = #group_columns,
         measures = measures, take = take }
     if #scans > 0 then
         -- The walk already checked ownership and board visibility.
@@ -275,7 +276,7 @@ function M.items(r: domain.Reader, t: domain.GeneratedTable, dialect: string, q:
     return plan, nil
 end
 
-function M.statement(plan: types.Plan, dialect: string): (string, { unknown })
+function M.statement(plan: storage_types.Plan, dialect: string): (string, { unknown })
     if plan.bounded then
         local statement, args = plan.bounded.statement(plan.bounded.scans[1], plan.bounded.scan, plan.take + 1)
         return statement, args
@@ -284,13 +285,13 @@ function M.statement(plan: types.Plan, dialect: string): (string, { unknown })
     return statement, args
 end
 
-local function fetch(db: types.Executor, query: sql.SelectBuilder): ({ domain.Row }?, error?)
+local function fetch(db: storage_types.Executor, query: sql.SelectBuilder): ({ domain.Row }?, error?)
     local execution, err = query:run_with(db)
     if err or not execution then return nil, err end
     return execution:query()
 end
 
-local function bounded_rows(db: types.Executor, plan: types.BoundedPlan, take: integer): (types.RowResult?, error?)
+local function bounded_rows(db: storage_types.Executor, plan: storage_types.BoundedPlan, take: integer): (storage_types.RowResult?, error?)
     local remaining = plan.scan
     local result: { domain.Row } = {}
     local last: domain.Cursor? = nil
@@ -327,7 +328,7 @@ local function bounded_rows(db: types.Executor, plan: types.BoundedPlan, take: i
     return { rows = result, inspected = plan.scan - remaining }, nil
 end
 
-function M.rows(db: types.Executor, plan: types.Plan): (types.RowResult?, error?)
+function M.rows(db: storage_types.Executor, plan: storage_types.Plan): (storage_types.RowResult?, error?)
     if plan.bounded then return bounded_rows(db, plan.bounded, plan.take) end
     local rows, rerr = fetch(db, plan.query)
     if rerr then return nil, rerr end
@@ -344,7 +345,7 @@ end
 
 -- total runs the plan's count: the exact number of matches up to its cap. Past the
 -- cap it answers the cap with estimated set.
-function M.total(db: types.Executor, count: types.Count): (types.TotalResult?, error?)
+function M.total(db: storage_types.Executor, count: storage_types.Count): (types.TotalResult?, error?)
     local rows, err = db:query(count.statement, count.args)
     if err then return nil, err end
     local n = rows and rows[1] and store.int(rows[1].n)

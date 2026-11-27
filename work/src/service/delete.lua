@@ -1,8 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local component = require("component")
 local sql = require("sql")
-local service_types = require("service_types")
-local automation_db = require("automation_db") :: service_types.AutomationDB
+local automation_db = require("automation_db")
 local command = require("automation_command")
 local envelope = require("envelope")
 local component_types = require("component_types")

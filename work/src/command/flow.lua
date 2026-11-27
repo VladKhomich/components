@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- Process execution in prepare: takes a transition on a working copy of an item - effects, requirements,
 -- the new state and visit - and follows the auto transitions the new state leaves by.
+local command_types = require("command_types")
 local consts = require("consts")
 local document = require("document")
 local fields = require("fields")
@@ -106,7 +107,7 @@ function M.active_requirements(model: types.Model, item: types.Item, p: types.Pr
     return nil
 end
 
-local function admit(board: types.Board, item: types.Item, transition: types.Transition, check: types.WhenCheck): (types.Finding?, error?)
+local function admit(board: types.Board, item: types.Item, transition: types.Transition, check: command_types.WhenCheck): (types.Finding?, error?)
     local allowed, err = check(item, transition.when)
     if err then return nil, err end
     if not allowed then return finding("when_failed", "exhaustion transition condition fails"), nil end
@@ -128,7 +129,7 @@ end
 
 -- take moves the working item through t: it applies the effects, checks that the fields t and the target
 -- state require are present, and returns the transition event. The item holds the new state only on success.
-function M.take(board: types.Board, item: types.Item, t: types.Transition, steps: { types.PatchStep }, actor: string, at: string, auto: boolean, p: types.Process, model: types.Model, region: string?, check: types.WhenCheck, events: { types.Event }): (types.Event?, types.Finding?, error?)
+function M.take(board: types.Board, item: types.Item, t: types.Transition, steps: { types.PatchStep }, actor: string, at: string, auto: boolean, p: types.Process, model: types.Model, region: string?, check: command_types.WhenCheck, events: { types.Event }): (types.Event?, types.Finding?, error?)
     local source = region and item.work.regions[region] or item.state
     local target = process.state_of(p :: types.Process, t.to)
     while target and target.run and target.run.on_exhausted
@@ -186,7 +187,7 @@ function M.initialize(item: types.Item, state: types.State, actor: string, at: s
     process.initialize(item, state, actor, at, p, true)
 end
 
-local function ready(state: types.State, item: types.Item, check: types.WhenCheck, p: types.Process): (boolean, error?)
+local function ready(state: types.State, item: types.Item, check: command_types.WhenCheck, p: types.Process): (boolean, error?)
     if state.kind == "automated" then return false, nil end
     local work = item.work or {}
     if state.kind == "gate" then
@@ -213,14 +214,14 @@ local function ready(state: types.State, item: types.Item, check: types.WhenChec
     return true, nil
 end
 
-local function matches_auto(board: types.Board, item: types.Item, candidate: types.Transition, check: types.WhenCheck): (boolean, error?)
+local function matches_auto(board: types.Board, item: types.Item, candidate: types.Transition, check: command_types.WhenCheck): (boolean, error?)
     local allowed, err = check(item, candidate.when)
     if err or not allowed then return false, err end
     local admitted, _, gerr = seams.guard(board, item, candidate, candidate.guards)
     return admitted, gerr
 end
 
-local function next_auto(board: types.Board, p: types.Process, item: types.Item, check: types.WhenCheck): (types.Transition?, error?)
+local function next_auto(board: types.Board, p: types.Process, item: types.Item, check: command_types.WhenCheck): (types.Transition?, error?)
     local default: types.Transition? = nil
     for _, candidate in ipairs(process.leaving(p, item.state, true)) do
         if candidate.default then default = candidate
@@ -273,7 +274,7 @@ local function entry_event(board: types.Board, item: types.Item, state: types.St
 end
 
 -- settle shares one automatic-step budget across items and regions in the command.
-function M.settle(board: types.Board, item: types.Item, actor: string, at: string, check: types.WhenCheck, p: types.Process, model: types.Model, budget: types.AutoBudget?): ({ types.Event }?, types.Finding?, error?)
+function M.settle(board: types.Board, item: types.Item, actor: string, at: string, check: command_types.WhenCheck, p: types.Process, model: types.Model, budget: command_types.AutoBudget?): ({ types.Event }?, types.Finding?, error?)
     local events: { types.Event } = {}
     local budget = budget or { steps = 0, chain = {} }
     local chain = budget.chain
@@ -327,7 +328,7 @@ function M.settle(board: types.Board, item: types.Item, actor: string, at: strin
 end
 
 function M.transition(board: types.Board, item: types.Item, t: types.Transition, steps: { types.PatchStep }, actor: string, at: string,
-    p: types.Process, model: types.Model, region: string?, check: types.WhenCheck, budget: types.AutoBudget?, force: boolean?): ({ types.Event }?, types.Finding?, error?)
+    p: types.Process, model: types.Model, region: string?, check: command_types.WhenCheck, budget: command_types.AutoBudget?, force: boolean?): ({ types.Event }?, types.Finding?, error?)
     local events: { types.Event } = {}
     local taken, finding, err = M.take(board, item, t, steps, actor, at, false, p, model, region, check, events)
     if err or finding or not taken then return nil, finding, err end

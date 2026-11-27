@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local storage_types = require("storage_types")
 local consts = require("consts")
 local rollup_rows = require("rollup_rows")
 local store = require("store")
@@ -20,7 +21,7 @@ local item_tree = require("item_tree")
 local item_comments = require("item_comments")
 -- Rank prepare validates neighbor identities; the fold chooses the order key.
 
-local function plan_rank(ctx: types.PrepareContext, op: types.Op): types.OpPlan
+local function plan_rank(ctx: types.PrepareContext, op: domain.Op): types.OpPlan
     local item, err = M.locate(ctx, op.item)
     if err or not item then return err or M.invalid("item_required", "item required", "item") end
     local conflict = M.stale(op, item)
@@ -50,9 +51,9 @@ local function plan_rank(ctx: types.PrepareContext, op: types.Op): types.OpPlan
         events = { M.event(consts.EVENTS.ITEM_RANKED, "rank", { item = item.item_id, after = neighbors.after, before = neighbors.before }) } }
 end
 
-local HANDLERS: { [string]: (types.PrepareContext, types.Op) -> types.OpPlan } = {
+local HANDLERS: { [string]: (types.PrepareContext, domain.Op) -> types.OpPlan } = {
     approve = approval.plan,
-    report = function(ctx: types.PrepareContext, op: types.Op): types.OpPlan
+    report = function(ctx: types.PrepareContext, op: domain.Op): types.OpPlan
         return op.completion and report.complete(ctx, op) or report.plan(ctx, op)
     end,
     advance = process_context.advance,
@@ -63,10 +64,10 @@ local HANDLERS: { [string]: (types.PrepareContext, types.Op) -> types.OpPlan } =
     parent = item_tree.plan_parent,
     rank = plan_rank,
     comment = item_comments.plan_comment,
-    link = function(ctx: types.PrepareContext, op: types.Op): types.OpPlan return item_tree.plan_link(ctx, op, true) end,
-    unlink = function(ctx: types.PrepareContext, op: types.Op): types.OpPlan return item_tree.plan_link(ctx, op, false) end,
-    delete = function(ctx: types.PrepareContext, op: types.Op): types.OpPlan return item_tree.plan_life(ctx, op, true) end,
-    restore = function(ctx: types.PrepareContext, op: types.Op): types.OpPlan return item_tree.plan_life(ctx, op, false) end,
+    link = function(ctx: types.PrepareContext, op: domain.Op): types.OpPlan return item_tree.plan_link(ctx, op, true) end,
+    unlink = function(ctx: types.PrepareContext, op: domain.Op): types.OpPlan return item_tree.plan_link(ctx, op, false) end,
+    delete = function(ctx: types.PrepareContext, op: domain.Op): types.OpPlan return item_tree.plan_life(ctx, op, true) end,
+    restore = function(ctx: types.PrepareContext, op: domain.Op): types.OpPlan return item_tree.plan_life(ctx, op, false) end,
 }
 
 function M.operation_names(): { string }
@@ -76,7 +77,7 @@ function M.operation_names(): { string }
 end
 
 -- plan_op plans one op.
-local function plan_op(ctx: types.PrepareContext, op: types.Op): types.OpPlan
+local function plan_op(ctx: types.PrepareContext, op: domain.Op): types.OpPlan
     local handler = HANDLERS[op.op]
     if not handler then
         return M.invalid("unsupported_op", "op " .. tostring(op.op) .. " is not available")
@@ -169,7 +170,7 @@ local function admit_rollups(work: types.PrepareContext, plan: types.OpPlan): ty
     return plan
 end
 
-function M.plan_op(ctx: types.PrepareContext, op: types.Op): types.OpPlan
+function M.plan_op(ctx: types.PrepareContext, op: domain.Op): types.OpPlan
     local work = M.fork(ctx)
     local plan = plan_op(work, op)
     local route = plan.route
@@ -204,9 +205,9 @@ end
 -- writes groups the planned events into appends: ops without an existing subject
 -- share one write, every existing item or comment gets its own with the
 -- version it expects.
-function M.writes(plans: { types.OpPlan }, indices: { integer }, ops: { types.Op }): { types.Write }
-    local out: { types.Write } = {}
-    local by_group: { [string]: types.Write } = {}
+function M.writes(plans: { types.OpPlan }, indices: { integer }, ops: { domain.Op }): { storage_types.Write }
+    local out: { storage_types.Write } = {}
+    local by_group: { [string]: storage_types.Write } = {}
     for _, i in ipairs(indices) do
         local plan = plans[i]
         if #plan.events > 0 then

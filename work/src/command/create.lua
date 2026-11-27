@@ -10,7 +10,6 @@ local security = require("security")
 local consts = require("consts")
 local schema_commands = require("schema_commands")
 local locate = require("locate")
-local types = require("types")
 local domain = require("domain")
 local catalog = require("catalog")
 local planner = require("planner")
@@ -51,7 +50,7 @@ local function existing(board_id: string): (boolean?, error?)
     return true, nil
 end
 
-local function preflight(board_id: string, input: types.CreateRequest, initial: domain.Declaration): (string?, error?)
+local function preflight(board_id: string, input: domain.CreateRequest, initial: domain.Declaration): (string?, error?)
     local binding = input.ui_app
     if input.pack then
         local pack, perr = catalog.load(input.pack, input.version)
@@ -68,7 +67,7 @@ local function preflight(board_id: string, input: types.CreateRequest, initial: 
     return binding, schema_commands.preflight_create({ board_id = board_id, declaration = initial, plugin_configs = input.plugin_configs })
 end
 
-function M.create(input: types.CreateRequest): (types.CreateResult?, error?)
+function M.create(input: domain.CreateRequest): (domain.CreateResult?, error?)
     local allowed, permission_err = security.can("work.board.create", consts.BOARD_IMPL)
     if permission_err then return nil, permission_err end
     if not allowed then return nil, errors.new({ kind = errors.PERMISSION_DENIED, message = "board creation requires the Work administration capability", details = { code = "board_creation_denied" } }) end
@@ -113,7 +112,7 @@ function M.create(input: types.CreateRequest): (types.CreateResult?, error?)
     if creation ~= fingerprint then return nil,receipts.conflict_of() end
     local completed = held.context and held.context.work_creation_result
     if completed then
-        local result = completed :: types.CreateResult
+        local result = completed :: domain.CreateResult
         return { board_id = result.board_id, title = result.title, generation = result.generation, replayed = true }, nil
     end
 
@@ -132,7 +131,7 @@ function M.create(input: types.CreateRequest): (types.CreateResult?, error?)
         if serr or not applied then return nil, errors.wrap(serr or errors.new({ kind = errors.INTERNAL, retryable = false, message = "operation returned no result", details = { code = "internal" } }), "initial schema failed") end
         generation = applied.generation
     end
-    local result: types.CreateResult = { board_id = board_id, title = title, generation = generation, replayed = found == true }
+    local result: domain.CreateResult = { board_id = board_id, title = title, generation = generation, replayed = found == true }
     -- Absence of a result means initialization is still recoverable. Publish
     -- completion with the fingerprint, independently of expiring schema receipts.
     local current, read_context_err = service:get_access_context({component_id=board_id,access_mask=component.ACCESS.ADMIN,include_context=true})

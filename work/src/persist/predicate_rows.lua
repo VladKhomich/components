@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local storage_types = require("storage_types")
 local store = require("store")
 local sql = require("sql")
 local domain = require("domain")
@@ -40,7 +41,7 @@ function M.compile(tx: sql.DB | sql.Transaction, board: domain.Board, where: unk
     return predicates.compile(board.compiled, board.board_id, actor, where, dialect, M.resolver(tx, board))
 end
 
-function M.matching(tx: sql.DB | sql.Transaction, board: domain.Board, items: { domain.Item }, where: unknown, actor: string?, dialect: string, working: domain.WorkingState?, deny_unreadable: boolean?, bound: boolean?): ({ [string]: boolean }?, error?)
+function M.matching(tx: sql.DB | sql.Transaction, board: domain.Board, items: { domain.Item }, where: unknown, actor: string?, dialect: string, working: storage_types.WorkingState?, deny_unreadable: boolean?, bound: boolean?): ({ [string]: boolean }?, error?)
     local matched: { [string]: boolean } = {}
     if #items == 0 then return matched, nil end
     local used: { [string]: boolean } = {}
@@ -89,7 +90,7 @@ function M.matching(tx: sql.DB | sql.Transaction, board: domain.Board, items: { 
     return matched, nil
 end
 
-function M.point(tx: sql.DB | sql.Transaction, board: domain.Board, item: domain.Item, where: unknown, actor: string?, dialect: string, working: domain.WorkingState?, bound: boolean?): (boolean, error?)
+function M.point(tx: sql.DB | sql.Transaction, board: domain.Board, item: domain.Item, where: unknown, actor: string?, dialect: string, working: storage_types.WorkingState?, bound: boolean?): (boolean, error?)
     local matched, err = M.matching(tx, board, { item }, where, actor, dialect, working, true, bound)
     if err or not matched then return false, err end
     return matched[item.item_id] == true, nil

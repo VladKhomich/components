@@ -183,7 +183,7 @@ end
 function M.item_by_key(db: storage.Executor, key: string, board_id: string?): (types.Item?, error?)
     local prefix, number = M.parse_key(key)
     if not prefix or not number then return nil, nil end
-    local params: types.SqlParams = { prefix, number }
+    local params: storage.SqlParams = { prefix, number }
     if board_id then params[3] = board_id end
     local rows, err = db:query([[SELECT i.* FROM kickside_work_prefix p JOIN kickside_work_item i ON i.board_id = p.board_id
         WHERE p.prefix = $1 AND i.number = $2]] .. (board_id and " AND p.board_id = $3" or ""), params)
@@ -195,7 +195,7 @@ function M.item_by_key(db: storage.Executor, key: string, board_id: string?): (t
         if derr or not decoded then return nil, derr end
         item = decoded[1]
     else
-        local params: types.SqlParams = { key:upper() }
+        local params: storage.SqlParams = { key:upper() }
         if board_id then params[2] = board_id end
         local aliases, aerr = db:query("SELECT to_board_id,to_item_id FROM kickside_work_key_alias WHERE key = $1"
             .. (board_id and " AND board_id = $2" or ""), params)
@@ -254,7 +254,7 @@ function M.items(db: storage.Executor, board_id: string, ids: { string }): ({ ty
     if settings_err or not settings then return nil,settings_err end
     local per = settings.storage_batch
     for first = 1, #ids, per do
-        local params: types.SqlParams = { board_id }
+        local params: storage.SqlParams = { board_id }
         local marks: { string } = {}
         for i = first, math.min(first + per - 1, #ids) do
             params[#params + 1] = ids[i]
@@ -290,8 +290,8 @@ M.comment, M.comments = read_rows.comment, read_rows.comments
 
 -- intervals lists the periods an item held values of one interval field ("state", "category" or a field id),
 -- or of every field when interval is nil, oldest first.
-function M.intervals(db: storage.Executor, board_id: string, item_id: string, interval: string?, limit: integer, after: integer?): ({ types.IntervalRow }?, error?)
-    local params: types.SqlParams = { board_id, item_id }
+function M.intervals(db: storage.Executor, board_id: string, item_id: string, interval: string?, limit: integer, after: integer?): ({ storage.IntervalRow }?, error?)
+    local params: storage.SqlParams = { board_id, item_id }
     local where = "board_id = $1 AND item_id = $2"
     if interval then
         params[3] = interval
@@ -304,7 +304,7 @@ function M.intervals(db: storage.Executor, board_id: string, item_id: string, in
     params[#params + 1] = limit
     local rows, err = db:query("SELECT * FROM kickside_work_interval WHERE " .. where .. " ORDER BY start_seq, field_id LIMIT $" .. #params, params)
     if err then return nil, errors.wrap(err, "interval read failed") end
-    local out: { types.IntervalRow } = {}
+    local out: { storage.IntervalRow } = {}
     for _, r in ipairs(rows or {}) do
         local started_at, decode_err = need(r, "started_at")
         if decode_err or started_at == nil then return nil, decode_err end
@@ -363,7 +363,7 @@ function M.parked_migration(db: storage.Executor, board_id: string): ({ job_id: 
     return { job_id = job_id, error = text(row.error) or "" }, nil
 end
 
-local function count(db: storage.Executor, statement: string, params: types.SqlParams): (integer?, error?)
+local function count(db: storage.Executor, statement: string, params: storage.SqlParams): (integer?, error?)
     local rows, err = db:query(statement, params)
     if err then return nil, err end
     local row: types.Row? = rows and rows[1]
@@ -415,7 +415,7 @@ local function state_usage(db: storage.Executor, names: types.GeneratedNames, ta
     usage: { [string]: { [string]: integer } }): error?
     if #targets == 0 then return nil end
     local tuples: { string } = {}
-    local params: types.SqlParams = {}
+    local params: storage.SqlParams = {}
     for i, target in ipairs(targets) do
         local before = #params
         params[before + 1] = target.item_type

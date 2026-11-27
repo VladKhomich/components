@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- Schema commands: plan a declaration against the board, apply it as the next generation (claiming key prefixes
 -- on the registry) and wake a parked follow migration. All need ADMIN on the board.
+local storage_types = require("storage_types")
 local funcs = require("funcs")
 local jobs = require("jobs")
 local sql = require("sql")
@@ -100,7 +101,7 @@ local function references_match(field: domain.Field, target_type: string, item: 
 end
 
 local function compile_schema(db: sql.DB, board_id: string, generation: integer, snapshot: types.SchemaSnapshot,
-    effective: domain.Declaration, request: types.SchemaRequest): ({ compiled: domain.Compiled, config_changes: { domain.SchemaChange } }?, error?)
+    effective: domain.Declaration, request: domain.SchemaRequest): ({ compiled: domain.Compiled, config_changes: { domain.SchemaChange } }?, error?)
     local current = snapshot.board and snapshot.board.compiled
     local configured, config_err = plugin_rows.list(db, board_id)
     if config_err then return nil, config_err end
@@ -148,7 +149,7 @@ end
 
 -- plan_schema compiles and classifies a declaration against the board state at
 -- the command head; plan_schema returns it, apply_schema appends it.
-local function plan_schema(db: sql.DB, snapshot: types.SchemaSnapshot, board_id: string, request: types.SchemaRequest, frozen: types.SchemaPlan?, creating: boolean?): (types.SchemaPlan?, error?)
+local function plan_schema(db: sql.DB, snapshot: types.SchemaSnapshot, board_id: string, request: domain.SchemaRequest, frozen: types.SchemaPlan?, creating: boolean?): (types.SchemaPlan?, error?)
     local board, previous = snapshot.board, snapshot.declaration
     local generation = board and board.generation or 0
     local pack_base = request.pack and request.pack.base :: { additive: boolean? }?
@@ -301,7 +302,7 @@ local STATE_MIGRATION = "declare map: { removed_state: new_state } on the proces
 
 -- Create has authorized the caller but has yet to register the board. Use the
 -- ordinary schema compiler and check the registry before giving it an identity.
-function M.preflight_create(request: types.SchemaRequest): error?
+function M.preflight_create(request: domain.SchemaRequest): error?
     local db, err = store.open()
     if not db then return err end
     local plan, plan_err = plan_schema(db, {}, request.board_id, request, nil, true)
@@ -330,7 +331,7 @@ local function migration_hint(refused: { domain.SchemaChange }): string
 end
 
 -- plan_schema(request) classifies a declaration without applying it. Needs ADMIN.
-function M.prepare_schema(request: types.SchemaRequest, snapshot: types.SchemaSnapshot?): (types.SchemaPlan?, error?)
+function M.prepare_schema(request: domain.SchemaRequest, snapshot: types.SchemaSnapshot?): (types.SchemaPlan?, error?)
     local access_err = guard.require_access(request.board_id, guard.admin_access())
     if access_err then return nil, access_err end
     local db, err = store.open()
@@ -345,12 +346,12 @@ function M.prepare_schema(request: types.SchemaRequest, snapshot: types.SchemaSn
     return plan, nil
 end
 
-function M.describe(plan: types.SchemaPlan): types.SchemaPlanResult
+function M.describe(plan: types.SchemaPlan): domain.SchemaPlanResult
     return { generation = plan.generation, class = plan.class, changes = plan.changes, refused = plan.refused,
         migration = #plan.refused > 0 and migration_hint(plan.refused) or nil }
 end
 
-function M.plan_schema(request: types.SchemaRequest, snapshot: types.SchemaSnapshot?): (types.SchemaPlanResult?, error?)
+function M.plan_schema(request: domain.SchemaRequest, snapshot: types.SchemaSnapshot?): (domain.SchemaPlanResult?, error?)
     local plan, err = M.prepare_schema(request, snapshot)
     if err or not plan then return nil, err end
     return M.describe(plan), nil
@@ -363,7 +364,7 @@ local function head_changed(): error
         details = { code = "head_changed" } })
 end
 
-function M.apply_schema(request: types.SchemaRequest, frozen: types.SchemaPlan?, boundary: domain.Deadline?, reviewed: types.ReviewedSchema?): (types.SchemaResult?, error?)
+function M.apply_schema(request: domain.SchemaRequest, frozen: types.SchemaPlan?, boundary: domain.Deadline?, reviewed: types.ReviewedSchema?): (domain.SchemaResult?, error?)
     local context, trace_err = receipts.trace(request.trace_context, "work.schema")
     if trace_err then return nil, trace_err end
     request.trace_context = context
@@ -384,7 +385,7 @@ function M.apply_schema(request: types.SchemaRequest, frozen: types.SchemaPlan?,
             expected_generation = request.expected_generation, source = request.source or "api", origin = request.origin,
             plugin_configs = request.plugin_configs, resolutions = request.resolutions, reviewed = reviewed and reviewed.fingerprint })
     end
-    local function replay(): (types.SchemaResult?, error?)
+    local function replay(): (domain.SchemaResult?, error?)
         if not marker or not hashed then return nil, nil end
         local found, ferr = receipts.command(board_id, marker)
         if not ferr and not found then
@@ -394,7 +395,7 @@ function M.apply_schema(request: types.SchemaRequest, frozen: types.SchemaPlan?,
         end
         if ferr or not found then return nil, ferr end
         if found.receipt.request_hash ~= hashed then return nil, receipts.conflict_of() end
-        local result = found.receipt.result :: types.SchemaResult
+        local result = found.receipt.result :: domain.SchemaResult
         result.seq, result.as_of, result.replayed = found.seq, found.seq, true
         return result, nil
     end
@@ -435,8 +436,8 @@ function M.apply_schema(request: types.SchemaRequest, frozen: types.SchemaPlan?,
         if plan.unchanged and not marker then
             return { generation = plan.generation, class = "unchanged", changes = {}, as_of = head }, nil
         end
-        local result: types.SchemaResult = { generation = plan.generation, class = plan.class, changes = plan.changes }
-        local claim: types.Write? = nil
+        local result: domain.SchemaResult = { generation = plan.generation, class = plan.class, changes = plan.changes }
+        local claim: storage_types.Write? = nil
         local claim_version: integer? = nil
         if plan.claim then
             local kerr: error?
@@ -461,8 +462,8 @@ function M.apply_schema(request: types.SchemaRequest, frozen: types.SchemaPlan?,
             events[#events + 1] = change
         end
         events[#events + 1] = event
-        local write: types.Write = { group = "schema", events = events, ops = {}, expect_head = head, caller_expect = false }
-        local writes: { types.Write } = plan.unchanged and {} or { write }
+        local write: storage_types.Write = { group = "schema", events = events, ops = {}, expect_head = head, caller_expect = false }
+        local writes: { storage_types.Write } = plan.unchanged and {} or { write }
         if marker and hashed and plan.unchanged then
             local receipt = receipts.claim(board_id, marker, hashed, result :: domain.JsonObject, head)
             receipt.expect_head = head
@@ -489,7 +490,7 @@ function M.apply_schema(request: types.SchemaRequest, frozen: types.SchemaPlan?,
 end
 
 -- resume_migration(request) wakes the board's parked follow migration so it continues from where it stopped. Needs ADMIN.
-function M.resume_migration(request: types.ResumeMigrationRequest): (types.ResumeMigrationResult?, error?)
+function M.resume_migration(request: domain.ResumeMigrationRequest): (domain.ResumeMigrationResult?, error?)
     local board_id = request.board_id
     local access_err = guard.require_access(board_id, guard.admin_access())
     if access_err then return nil, access_err end

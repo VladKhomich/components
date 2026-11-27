@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- Point reads and pages share one transition catalogue and batched predicate evaluation.
+local storage_types = require("storage_types")
 local store = require("store")
 local process = require("process")
 local transition_rules = require("transition_rules")
@@ -16,8 +17,8 @@ local M = {}
 
 
 
-function M.list(tx: types.Executor, board: domain.Board, items: { domain.Item }, dialect: string, writable: boolean): ({ [string]: { types.TransitionView } }?, error?)
-    local out: { [string]: { types.TransitionView } } = {}
+function M.list(tx: storage_types.Executor, board: domain.Board, items: { domain.Item }, dialect: string, writable: boolean): ({ [string]: { domain.TransitionView } }?, error?)
+    local out: { [string]: { domain.TransitionView } } = {}
     local definitions: { [string]: { process: domain.Process, model: domain.Model } } = {}
     local groups: { types.TransitionGroup } = {}
     local by_key: { [string]: types.TransitionGroup } = {}

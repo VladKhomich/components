@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local storage_types = require("storage_types")
 local budget = require("budget")
 local feed_cursor = require("feed_cursor")
 local peers = require("peers")
@@ -47,16 +48,16 @@ local function access_stamp(board: domain.Board, selection: unknown?): string
         memberships = board.memberships, selection = selection, actor = selection and actor and actor:id() or nil })))
 end
 
-local function feed_floor(tx: types.Executor, board: domain.Board): (integer?, error?)
+local function feed_floor(tx: storage_types.Executor, board: domain.Board): (integer?, error?)
     local boundary, err = thread_reader.prune_boundary(tx, board.board_id)
     if err or not boundary then return nil, err end
     return math.max(board.tombstone_floor_seq, boundary.max_pruned_seq :: integer), nil
 end
 
-local function page(tx: types.Executor, board: domain.Board, dialect: string, request: types.ChangesRequest,
-    allowance: types.ReadAllowance, projection: boolean?): (types.ChangesResult?, error?)
+local function page(tx: storage_types.Executor, board: domain.Board, dialect: string, request: domain.ChangesRequest,
+    allowance: types.ReadAllowance, projection: boolean?): (domain.ChangesResult?, error?)
     local limit = math.min(request.limit or consts.LIMITS.page, allowance.remaining)
-    local cursor: types.ChangesCursor = request.cursor or { seq = 0, item_id = "" }
+    local cursor: domain.ChangesCursor = request.cursor or { seq = 0, item_id = "" }
     local stamp = projection and ("plugin-state:" .. board.key_prefix) or access_stamp(board, request.selection)
     if cursor.seq > 0 and stamp ~= cursor.access then
         return { items = {}, next = { seq = 0, item_id = "", access = stamp }, has_more = false, gap = { floor = board.applied_seq } }, nil
@@ -84,7 +85,7 @@ local function page(tx: types.Executor, board: domain.Board, dialect: string, re
         selected, select_err = query.matching(tx, board, dialect, request.selection, ids)
         if select_err then return nil, select_err end
     end
-    local items: { types.ChangeItem } = {}
+    local items: { domain.ChangeItem } = {}
     local processed = 0
     local disclosed = false
     local comments_left = 10000
@@ -106,7 +107,7 @@ local function page(tx: types.Executor, board: domain.Board, dialect: string, re
         end
         if visible or previous then
             local live = held.life == "live" and visible and (not selected or selected[held.item_id] == true)
-            local item: types.ChangeItem = { item_id = held.item_id, op = live and "upsert" or "delete",
+            local item: domain.ChangeItem = { item_id = held.item_id, op = live and "upsert" or "delete",
                 updated_seq = held.updated_seq }
             if projection then
                 item.life = held.moved_out and "moved" or (held.life :: domain.ChangeLife)
@@ -122,7 +123,7 @@ local function page(tx: types.Executor, board: domain.Board, dialect: string, re
                 local comments, cerr = read_rows.comment_page(tx, board.board_id, held.item_id, "", 10001)
                 if cerr then return nil, cerr end
                 if #(comments or {}) > 10000 then
-                    table.remove(comments :: { domain.CommentRow })
+                    table.remove(comments :: { storage_types.CommentRow })
                     item.comments_truncated = true
                 end
                 -- A version is always a complete document. Defer the whole
@@ -145,7 +146,7 @@ local function page(tx: types.Executor, board: domain.Board, dialect: string, re
         if comments_left == 0 then break end
     end
     local last = rows and rows[processed]
-    local next_cursor: types.ChangesCursor = { seq = cursor.seq, item_id = cursor.item_id, position = cursor.position,
+    local next_cursor: domain.ChangesCursor = { seq = cursor.seq, item_id = cursor.item_id, position = cursor.position,
         access = stamp, floor = floor }
     if last then
         local item_id, id_err = store.need(last, "item_id")
@@ -165,17 +166,17 @@ local function page(tx: types.Executor, board: domain.Board, dialect: string, re
     return { items = items, next = next_cursor, has_more = #(rows or {}) > processed }, nil
 end
 
-function M.list_changes(request: types.ChangesRequest): (types.ChangesResult?, error?)
+function M.list_changes(request: domain.ChangesRequest): (domain.ChangesResult?, error?)
     local filter_err = selection(request.selection, 1)
     if filter_err then return nil, filter_err end
     local unsupported = access.non_item(request)
     if unsupported then return nil, unsupported end
     local limit = request.limit or consts.LIMITS.page
     if limit < 1 or limit > consts.LIMITS.page then return nil, access.invalid("limit must be 1.." .. consts.LIMITS.page) end
-    return budget.run(request, function(context: types.ReadContext): (types.ChangesResult?, error?)
+    return budget.run(request, function(context: types.ReadContext): (domain.ChangesResult?, error?)
         local catalog: { [string]: domain.Field } = {}
         local result, read_err = access.with_snapshot(request.board_id, request.min_seq,
-            function(tx: types.Executor, board: domain.Board, dialect: string): (types.ChangesResult?, error?)
+            function(tx: storage_types.Executor, board: domain.Board, dialect: string): (domain.ChangesResult?, error?)
                 catalog = peers.catalog(board)
                 return page(tx, board, dialect, request, context.allowance :: types.ReadAllowance)
             end, context, nil, request.selection)
@@ -186,8 +187,8 @@ function M.list_changes(request: types.ChangesRequest): (types.ChangesResult?, e
     end)
 end
 
-function M.projection_page(tx: types.Executor, board: domain.Board, dialect: string, cursor: types.ChangesCursor?,
-    limit: integer, allowance: types.ReadAllowance): (types.ChangesResult?, error?)
+function M.projection_page(tx: storage_types.Executor, board: domain.Board, dialect: string, cursor: domain.ChangesCursor?,
+    limit: integer, allowance: types.ReadAllowance): (domain.ChangesResult?, error?)
     local result, read_err = page(tx, board, dialect, { board_id = board.board_id, cursor = cursor, limit = limit }, allowance, true)
     if read_err or not result then return nil, read_err end
     local err = peers.items(result.items, peers.redactor(peers.catalog(board), board.board_id))
@@ -195,7 +196,7 @@ function M.projection_page(tx: types.Executor, board: domain.Board, dialect: str
     return result, nil
 end
 
-function M.head(tx: types.Executor, board: domain.Board): (types.ChangesCursor?, error?)
+function M.head(tx: storage_types.Executor, board: domain.Board): (domain.ChangesCursor?, error?)
     local floor, err = feed_floor(tx, board)
     if err or not floor then return nil, err end
     return { seq = board.applied_seq, item_id = "", access = access_stamp(board), floor = floor }, nil

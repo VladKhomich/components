@@ -11,7 +11,7 @@ entries:
     locate: kickside.work.command:locate
     bulk: kickside.work.command:bulk
     move: kickside.work.command:move
-    types: kickside.work.command:types
+    types: kickside.work:types
   security:
     policies:
     - kickside.work.security:operation_retirement_call
@@ -27,7 +27,7 @@ entries:
     locate: kickside.work.command:locate
     bulk: kickside.work.command:bulk
     move: kickside.work.command:move
-    types: kickside.work.command:types
+    types: kickside.work:types
 - name: cancel_bulk
   kind: function.lua
   source: file://operations.lua
@@ -37,7 +37,7 @@ entries:
     locate: kickside.work.command:locate
     bulk: kickside.work.command:bulk
     move: kickside.work.command:move
-    types: kickside.work.command:types
+    types: kickside.work:types
 - name: plan_move
   kind: function.lua
   source: file://operations.lua
@@ -47,7 +47,7 @@ entries:
     locate: kickside.work.command:locate
     bulk: kickside.work.command:bulk
     move: kickside.work.command:move
-    types: kickside.work.command:types
+    types: kickside.work:types
   security:
     policies:
     - kickside.work.security:sync_call
@@ -61,7 +61,7 @@ entries:
     locate: kickside.work.command:locate
     bulk: kickside.work.command:bulk
     move: kickside.work.command:move
-    types: kickside.work.command:types
+    types: kickside.work:types
   security:
     policies:
     - kickside.work.security:operation_retirement_call
@@ -76,4 +76,4 @@ entries:
     locate: kickside.work.command:locate
     bulk: kickside.work.command:bulk
     move: kickside.work.command:move
-    types: kickside.work.command:types
+    types: kickside.work:types

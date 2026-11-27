@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local storage_types = require("storage_types")
 local sql = require("sql")
 local canonical_json = require("canonical_json")
 local jobs = require("jobs")
@@ -92,15 +93,15 @@ local function checkpoint_key(item_id: string, visit: integer, attempt: integer)
     return item_id .. ":" .. visit .. ":" .. attempt
 end
 
-function M.flush_checkpoints(tx: sql.Transaction, batch: types.FoldBatch): error?
+function M.flush_checkpoints(tx: sql.Transaction, batch: storage_types.FoldBatch): error?
     if not batch.checkpoints or next(batch.checkpoints) == nil then return nil end
     local settings, err = limits.read()
     if err or not settings then return err end
-    local rows: { types.StageCheckpoint } = {}
+    local rows: { storage_types.StageCheckpoint } = {}
     for _, row in pairs(batch.checkpoints) do rows[#rows + 1] = row end
     local size = math.min(settings.storage_batch, MAX_CHECKPOINTS_PER_UPDATE)
     for first = 1, #rows, size do
-        local params: types.SqlParams = {}
+        local params: storage_types.SqlParams = {}
         local tuples: { string } = {}
         for i = first, math.min(first + size - 1, #rows) do
             local row, n = rows[i], #params
@@ -119,7 +120,7 @@ function M.flush_checkpoints(tx: sql.Transaction, batch: types.FoldBatch): error
     return nil
 end
 
-function M.apply(tx: sql.Transaction, dialect: string, board: types.Board, event: types.FoldEvent, batch: types.FoldBatch): error?
+function M.apply(tx: sql.Transaction, dialect: string, board: types.Board, event: storage_types.FoldEvent, batch: storage_types.FoldBatch): error?
     local body = event.body
     local item, err = fold_batch.load(tx, board.board_id, batch, body.item)
     if err or not item then return err end
