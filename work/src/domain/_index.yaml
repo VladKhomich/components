@@ -326,7 +326,8 @@ entries:
   source: file://identifiers.lua
   modules:
   - hash
-  imports: {}
+  imports:
+    types: kickside.work:types
 - name: registry_values
   kind: library.lua
   source: file://registry_values.lua
@@ -379,3 +380,8 @@ entries:
 - name: text
   kind: library.lua
   source: file://text.lua
+- name: data_error
+  kind: library.lua
+  source: file://data_error.lua
+  imports:
+    types: kickside.work:types

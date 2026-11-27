@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local identifiers = require("identifiers")
 local storage_types = require("storage_types")
 local budget = require("budget")
 local feed_cursor = require("feed_cursor")
@@ -112,7 +113,7 @@ local function page(tx: storage_types.Executor, board: domain.Board, dialect: st
             if projection then
                 item.life = held.moved_out and "moved" or (held.life :: domain.ChangeLife)
             end
-            if visible then item.key = store.key_of(board.key_prefix, held.number); item.type = held.type; item.version = held.version end
+            if visible then item.key = identifiers.key_of(board.key_prefix, held.number); item.type = held.type; item.version = held.version end
             if live then
                 local view, verr = item_view.render(tx, board, held, not projection, nil, projection)
                 if verr or not view then return nil, verr end

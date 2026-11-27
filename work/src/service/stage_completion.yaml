@@ -9,7 +9,7 @@ entries:
   imports: &completion_imports
     component: kickside.component:component
     identity: kickside.execution:execution_identity
-    types: kickside.work.sink:types
+    types: kickside.work.command:types
     guard: kickside.work.command:guard
     requests: kickside.work.service:requests
     apply_ops: kickside.work.command:apply_ops

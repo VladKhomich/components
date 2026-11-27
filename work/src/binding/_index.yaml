@@ -206,7 +206,7 @@ entries:
   imports:
     local_types: kickside.work.binding:types
     board_client: kickside.work:client
-    data_error: kickside.work.source:data_error
+    data_error: kickside.work.domain:data_error
     domain: kickside.work:types
 - name: pull_changes
   kind: function.lua
@@ -215,5 +215,47 @@ entries:
   imports:
     local_types: kickside.work.binding:types
     board_client: kickside.work:client
-    data_error: kickside.work.source:data_error
+    data_error: kickside.work.domain:data_error
     domain: kickside.work:types
+- name: write
+  kind: function.lua
+  source: file://write.lua
+  method: write
+  modules: [hash, registry, security]
+  imports:
+    outcomes: kickside.work.domain:outcomes
+    local_types: kickside.work.binding:types
+    identifiers: kickside.work.domain:identifiers
+    domain: kickside.work:types
+    values: kickside.work.domain:values
+    board_client: kickside.work:client
+    data_error: kickside.work.domain:data_error
+    writable_sink: kickside.data:writable_sink
+- name: stage_launch
+  kind: function.lua
+  source: file://stage.lua
+  method: write
+  modules: [hash, security]
+  imports:
+    values: kickside.work.domain:values
+    identifiers: kickside.work.domain:identifiers
+    identity: kickside.execution:execution_identity
+    automations: kickside.automation:automation
+    writable_sink: kickside.data:writable_sink
+    workflow_sink: kickside.work.command:stages
+    completion: kickside.work.service:stage_completion
+    store: kickside.work.persist:store
+    principals: kickside.work.read:principals
+    prepare: kickside.work.command:prepare_context
+    report: kickside.work.command:process_report
+    limits: kickside.work.settings:limits
+    receipts: kickside.work.command:receipts
+    guard: kickside.work.command:guard
+    outcomes: kickside.work.domain:outcomes
+    data_error: kickside.work.domain:data_error
+    types: kickside.work.command:types
+    commands: kickside.work.command:types
+  security:
+    policies:
+    - kickside.work.security:sync_call
+    - kickside.work.security:apply_output_publish

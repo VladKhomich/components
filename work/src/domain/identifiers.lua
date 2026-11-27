@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local hash = require("hash")
+local types = require("types")
 local M = {}
 function M.uuid(text: string): (string?, error?)
     local digest, err = hash.sha256(text)
@@ -11,4 +12,24 @@ end
 function M.resource(board_id: string, kind: string, id: string): (string?, error?)
     return M.uuid("kickside.work.pack.v1\0" .. board_id .. "\0" .. kind .. "\0" .. id)
 end
+
+-- key_of renders the key of the item numbered number on a board holding prefix.
+function M.key_of(prefix: string, number: integer): string
+    return prefix .. "-" .. number
+end
+
+-- parse_key splits a key into its prefix and item number.
+function M.parse_key(key: string): (string?, integer?)
+    local prefix, digits = key:match("^([A-Z][A-Z0-9]*)%-(%d+)$")
+    if not prefix or not digits then return nil, nil end
+    return prefix, math.tointeger(tonumber(digits))
+end
+
+function M.link_endpoints(board_id: string, from: string, target: types.Target, symmetric: boolean): (string, string, string)
+    if symmetric and target.board == board_id and target.item < from then
+        return target.item, target.board, from
+    end
+    return from, target.board, target.item
+end
+
 return M

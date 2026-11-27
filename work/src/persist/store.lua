@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local identifiers = require("identifiers")
 local storage = require("storage")
 -- types.Row access over the fixed work tables, shared by the projection, the commands and the reads.
 local registry = require("registry")
@@ -167,21 +168,9 @@ function M.item(db: storage.Executor, board_id: string, item_id: string): (types
     return items[1], nil
 end
 
--- key_of renders the key of the item numbered number on a board holding prefix.
-function M.key_of(prefix: string, number: integer): string
-    return prefix .. "-" .. number
-end
-
--- parse_key splits a key into its prefix and item number.
-function M.parse_key(key: string): (string?, integer?)
-    local prefix, digits = key:match("^([A-Z][A-Z0-9]*)%-(%d+)$")
-    if not prefix or not digits then return nil, nil end
-    return prefix, math.tointeger(tonumber(digits))
-end
-
 -- Scope the key's origin before following its move aliases to the current item.
 function M.item_by_key(db: storage.Executor, key: string, board_id: string?): (types.Item?, error?)
-    local prefix, number = M.parse_key(key)
+    local prefix, number = identifiers.parse_key(key)
     if not prefix or not number then return nil, nil end
     local params: storage.SqlParams = { prefix, number }
     if board_id then params[3] = board_id end

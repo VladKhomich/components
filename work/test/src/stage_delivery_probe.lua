@@ -22,14 +22,14 @@ function M.write(request)
     local board=request.input.board_id
     local row=M.read(board)
     if not row or row.mode=="real" then
-        local target=assert(assert(contract.get("kickside.data:writable")):open("kickside.workflows:run"))
+        local target=assert(assert(contract.get("kickside.data:writable")):open("app:real_workflow_run"))
         return target:write(request)
     end
     local d=db()
     assert(d:execute("UPDATE work_delivery_probe SET calls=calls+1,request=$1 WHERE board_id=$2",{assert(json.encode(request)),board}))
     d:release()
     if row.mode == "lose_ack" then
-        local target = assert(assert(contract.get("kickside.data:writable")):open("kickside.workflows:run"))
+        local target = assert(assert(contract.get("kickside.data:writable")):open("app:real_workflow_run"))
         local result, err = target:write(request)
         assert(result and result.success, tostring(err or result and result.error))
         return nil, nil
@@ -71,5 +71,4 @@ function M.before_append(client, board, writes)
     assert(client:report({board_id=board,item=reported.item,visit=reported.visit,attempt=reported.attempt,outcome="passed",outputs={answer=42}}))
     return nil
 end
-function M.find(flow,launcher,key) return require("admission").find(flow,launcher,key) end
 return M

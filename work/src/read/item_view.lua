@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local identifiers = require("identifiers")
 local storage_types = require("storage_types")
 local gate = require("gate")
 local access = require("access")
@@ -28,7 +29,7 @@ local function item_view(board: domain.Board, item: domain.Item): (domain.ItemVi
             end
         end
     end
-    return { board_id = board.board_id, id = item.item_id, key = store.key_of(board.key_prefix, item.number), type = item.type, state = item.work and item.work.regions or item.state, category = item.category, visit = item.visit,
+    return { board_id = board.board_id, id = item.item_id, key = identifiers.key_of(board.key_prefix, item.number), type = item.type, state = item.work and item.work.regions or item.state, category = item.category, visit = item.visit,
         process_generation = item.process_generation, version = item.version,
         findings = item.findings or {}, parent = item.parent_id, rank = item.rank, life = item.life, values = values, value_states = states, created_seq = item.created_seq,
         updated_seq = item.updated_seq }

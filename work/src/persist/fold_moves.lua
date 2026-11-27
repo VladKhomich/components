@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local identifiers = require("identifiers")
 local storage_types = require("storage_types")
 local consts = require("consts")
 local rules = require("rules")
@@ -48,7 +49,7 @@ function M.apply(tx: sql.Transaction, dialect: string, board: types.Board, event
     if perr then return perr end
     for _, prefix in ipairs(prefixes or {}) do
         local _, aerr = tx:execute([[INSERT INTO kickside_work_key_alias (board_id,key,item_id,to_board_id,to_item_id,at)
-            VALUES ($1,$2,$3,$4,$5,$6)]], { board.board_id, store.key_of(prefix, item.number), item.item_id, body.moved_to.board, body.moved_to.item, body.at })
+            VALUES ($1,$2,$3,$4,$5,$6)]], { board.board_id, identifiers.key_of(prefix, item.number), item.item_id, body.moved_to.board, body.moved_to.item, body.at })
         if aerr then return aerr end
     end
     local _, lerr = tx:execute("DELETE FROM kickside_work_link WHERE board_id = $1 AND from_id = $2", { board.board_id, item.item_id })

@@ -108,9 +108,9 @@ entries:
     - kickside.work.service:view
     - kickside.work.settings:validate
     - kickside.work.sink:stage_launcher
-    - kickside.work.sink:stage_launch
+    - kickside.work.binding:stage_launch
     - kickside.work.sink:items
-    - kickside.work.sink:write
+    - kickside.work.binding:write
     - kickside.work.source:changes
     - kickside.work.source:items
     - kickside.work.binding:pull_changes
@@ -549,7 +549,7 @@ entries:
     - kickside.work.service:approve
     - kickside.work.service:report
     - kickside.work.service:complete_stage
-    - kickside.work.sink:stage_launch
+    - kickside.work.binding:stage_launch
     - kickside.work.templates:instantiate
     - kickside.work.service:sync
     - kickside.work.jobs:migrate_batch
@@ -1067,8 +1067,8 @@ entries:
     - kickside.work.security:stage_binding_defer
     - kickside.work.security:stage_binding_actor
     - kickside.work.security:stage_binding_frame
-    - kickside.work.sink:stage_launch
-    - kickside.work.sink:stage_workflow
+    - kickside.work.binding:stage_launch
+    - kickside.work.command:stages
     - kickside.work.service:stage_completion
     - kickside.work.service:complete_stage
     - kickside.work.service:delete
@@ -1078,11 +1078,10 @@ entries:
     - kickside.work:dep.kickside.sync
     - kickside.work.sink:items
     - kickside.work.sink:items_port
-    - kickside.work.sink:types
-    - kickside.work.sink:write
+    - kickside.work.binding:write
     - kickside.work.source:changes
     - kickside.work.source:changes_port
-    - kickside.work.source:data_error
+    - kickside.work.domain:data_error
     - kickside.work.source:items
     - kickside.work.source:items_port
     - kickside.work.binding:pull_changes
@@ -1154,7 +1153,7 @@ entries:
     - kickside.work.service:approve
     - kickside.work.service:report
     - kickside.work.service:complete_stage
-    - kickside.work.sink:stage_launch
+    - kickside.work.binding:stage_launch
     - kickside.work.templates:instantiate
     - kickside.work.templates:write
     - kickside.work.jobs:process_batch

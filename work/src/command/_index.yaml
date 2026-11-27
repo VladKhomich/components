@@ -141,6 +141,7 @@ entries:
   source: file://apply_ops.lua
   modules: [uuid]
   imports:
+    identifiers: kickside.work.domain:identifiers
     storage_types: kickside.work.persist:types
     limits: kickside.work.settings:limits
     principals: kickside.work.read:principals
@@ -292,6 +293,7 @@ entries:
   kind: library.lua
   source: file://item_tree.lua
   imports:
+    identifiers: kickside.work.domain:identifiers
     rules: kickside.work.domain:access_rules
     references: kickside.work.command:references
     component: kickside.component:component
@@ -403,6 +405,7 @@ entries:
   kind: library.lua
   source: file://move_plan.lua
   imports:
+    identifiers: kickside.work.domain:identifiers
     storage_types: kickside.work.persist:types
     limits: kickside.work.settings:limits
     peers: kickside.work.read:peers
@@ -499,3 +502,10 @@ entries:
     declaration: kickside.work.domain:declaration
     merge: kickside.work.domain:pack_merge
     domain: kickside.work:types
+- name: stages
+  kind: library.lua
+  source: file://stages.lua
+  modules: [contract]
+  imports:
+    admission: kickside.workflows.runs:admission
+    types: kickside.work.command:types

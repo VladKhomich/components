@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local identifiers = require("identifiers")
 local storage = require("storage")
 local sql = require("sql")
 local json = require("json")
@@ -70,7 +71,7 @@ local function apply_created(tx: sql.Transaction, board: types.Board, event: sto
     batch.cache[item_id] = item
     batch.dirty[item_id] = true
     fold_batch.record(batch, board.board_id, event, "i:" .. item_id, "created", nil, nil,
-        { key = store.key_of(board.key_prefix, item.number), type = type_id, parent = body.parent, state = state.id })
+        { key = identifiers.key_of(board.key_prefix, item.number), type = type_id, parent = body.parent, state = state.id })
     fold_batch.track(batch, board, event, item, body.patch)
     batch.rows = batch.rows + 1
     local at = body.at or ""
@@ -274,7 +275,7 @@ local function apply_link(tx: storage.Executor, board: types.Board, event: stora
     if not type_id or not target then return fold_batch.corrupt("link event is incomplete") end
     local relation = board.model.relations[type_id]
     local symmetric = relation ~= nil and relation.symmetric
-    local from, to_board, to_id = tree_rows.link_endpoints(board.board_id, item.item_id, target, symmetric)
+    local from, to_board, to_id = identifiers.link_endpoints(board.board_id, item.item_id, target, symmetric)
     if linked then
         err = fold_batch.exec(tx, [[INSERT INTO kickside_work_link (board_id, from_id, type, to_board_id, to_id, at, seq)
             VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT (board_id, from_id, type, to_board_id, to_id) DO NOTHING]],

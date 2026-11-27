@@ -2,11 +2,6 @@
 version: '1.0'
 namespace: kickside.work.source
 entries:
-- name: data_error
-  kind: library.lua
-  source: file://data_error.lua
-  imports:
-    types: kickside.work:types
 - name: items
   kind: contract.binding
   meta:

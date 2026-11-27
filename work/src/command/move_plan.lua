@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local identifiers = require("identifiers")
 local storage_types = require("storage_types")
 local sql = require("sql")
 local uuid = require("uuid")
@@ -116,7 +117,7 @@ local function build(tx: sql.Transaction, source: domain.Board, target: domain.B
         end
         local move: domain.MoveItem = { from = id, item = ids[id] :: string, type = type_id, state = mapping.state and mapping.state[item.state] or item.state,
             values = values, clear = clear, parent = item.parent_id and ids[item.parent_id] or nil, version = item.version,
-            old_key = store.key_of(source.key_prefix, item.number) }
+            old_key = identifiers.key_of(source.key_prefix, item.number) }
         plan.items[#plan.items + 1] = move
     end
     local edges: { [string]: { domain.Row } } = {}

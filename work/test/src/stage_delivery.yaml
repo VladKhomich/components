@@ -26,8 +26,18 @@ entries:
   kind: library.lua
   source: file://stage_delivery_probe.lua
   modules: [sql, json, contract]
-  imports:
-    admission: kickside.workflows.runs:admission
+- name: stage_delivery_write
+  kind: function.lua
+  source: file://stage_delivery_probe.lua
+  method: write
+  modules: [sql, json, contract]
+- name: real_workflow_run
+  kind: contract.binding
+  meta: { delivery: exactly_once, input_shape: record }
+  contracts:
+  - contract: kickside.data:writable
+    methods:
+      write: kickside.workflows.runs:run_write
 - name: delivery_crash
   kind: function.lua
   source: file://stage_delivery_actor.lua

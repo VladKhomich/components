@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local identifiers = require("identifiers")
 -- The item command path. Item commands validate against the projection and append with one expectation per
 -- existing item (the subject version), so edits to different items never conflict. Success waits until the
 -- projection covers the append, so callers read their own writes.
@@ -57,7 +58,7 @@ local function fill_keys(board_id: string, outcomes: { domain.Outcome }, replaye
     if rerr or not rows then return rerr end
     local keys: { [string]: string } = {}
     for _, it in ipairs(rows) do
-        if it.life ~= "purged" and rules.visible(board, it.document) then keys[it.item_id] = store.key_of(board.key_prefix, it.number) end
+        if it.life ~= "purged" and rules.visible(board, it.document) then keys[it.item_id] = identifiers.key_of(board.key_prefix, it.number) end
     end
     for _, o in ipairs(outcomes) do
         if o.item then

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local identifiers = require("identifiers")
 local rules = require("rules")
 local references = require("references")
 local component = require("component")
@@ -102,7 +103,7 @@ local function plan_link(ctx: types.PrepareContext, op: domain.Op, linking: bool
     if target.board == ctx.board.board_id and target.item == item.item_id then
         return M.result("invalid", group, "invalid_target", "an item cannot relate to itself", "target")
     end
-    local from, to_board, to_id = tree_rows.link_endpoints(ctx.board.board_id, item.item_id, target, relation.symmetric)
+    local from, to_board, to_id = identifiers.link_endpoints(ctx.board.board_id, item.item_id, target, relation.symmetric)
     local key = link_key(ctx.board.board_id, from, relation.id, { board = to_board, item = to_id })
     local existing = ctx.links[key]
     if existing == nil then

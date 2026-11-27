@@ -48,6 +48,7 @@ entries:
   - time
   - registry
   imports:
+    identifiers: kickside.work.domain:identifiers
     limits: kickside.work.settings:limits
     schema: kickside.work.domain:schema
     values: kickside.work.domain:values
@@ -117,6 +118,7 @@ entries:
   - json
   - sql
   imports:
+    identifiers: kickside.work.domain:identifiers
     schema: kickside.work.domain:schema
     rules: kickside.work.domain:access_rules
     fold_rank: kickside.work.persist:fold_rank
@@ -456,6 +458,7 @@ entries:
   kind: library.lua
   source: file://fold_moves.lua
   imports:
+    identifiers: kickside.work.domain:identifiers
     storage_types: kickside.work.persist:types
     rules: kickside.work.domain:access_rules
     rollup_rows: kickside.work.persist:rollup_rows
