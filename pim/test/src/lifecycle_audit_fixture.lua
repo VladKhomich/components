@@ -24,7 +24,10 @@ end
 function M.hooks(): string return table.concat(calls,",") end
 function M.attached(): error? calls[#calls+1]="attached"; return nil end
 function M.detached(): error?
-    if mode == "missing" then return errors.new({ kind = errors.UNAVAILABLE, retryable = true, details = { code = "plugin_cleanup_unavailable" } }) end
+    if mode == "missing" then
+        return errors.new({ kind = errors.UNAVAILABLE, retryable = true, message = "plugin is missing",
+            details = { code = "plugin_cleanup_unavailable" } })
+    end
     calls[#calls+1]="detached"
     return nil
 end
