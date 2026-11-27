@@ -151,6 +151,7 @@ entries:
   source: file://locate.lua
   imports:
     board_display: kickside.work.domain:board_meta
+    text: kickside.work.domain:text
     command_types: kickside.work.command:types
     job_rows: kickside.work.persist:job_rows
     reads: kickside.work.read:types
@@ -183,7 +184,7 @@ entries:
     component: kickside.component:component
     consts: kickside.work.domain:consts
     schema_commands: kickside.work.command:schema_commands
-    locate: kickside.work.command:locate
+    text: kickside.work.domain:text
     domain: kickside.work:types
     identifiers: kickside.work.domain:identifiers
     packs: kickside.work.command:packs
@@ -449,6 +450,7 @@ entries:
   source: file://update.lua
   imports:
     limits: kickside.work.settings:limits
+    text: kickside.work.domain:text
     failure: kickside.work.domain:failure
     writer: kickside.work.command:writer
     locate: kickside.work.command:locate

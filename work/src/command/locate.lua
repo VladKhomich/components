@@ -15,6 +15,7 @@ local principals = require("principals")
 local reads = require("reads")
 local job_rows = require("job_rows")
 local sql = require("sql")
+local trim = require("text").trim
 local M = {}
 
 -- counts reads one aggregate statement for the caller's bounded board page.
@@ -145,7 +146,5 @@ function M.resolve(explicit: string?): (string?, error?)
     return nil, errors.new({ kind = errors.CONFLICT, message = "several boards are available; pass board_id as one of: " .. table.concat(named, ", "),
         details = { code = "board_required", boards = named } })
 end
-
-M.trim = trim
 
 return M

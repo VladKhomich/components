@@ -5,6 +5,7 @@ local board_meta = require("board_meta")
 local failure = require("failure")
 local writer = require("writer")
 local locate = require("locate")
+local trim = require("text").trim
 local threads = require("threads")
 local append = require("append")
 local receipts = require("receipts")
@@ -23,7 +24,7 @@ function M.update(request: domain.UpdateRequest): (domain.UpdateResult?, error?)
         local binding_err = ui_app.validate(request.ui_app)
         if binding_err then return nil, binding_err end
     end
-    local title = request.title and locate.trim(request.title) or nil
+    local title = request.title and trim(request.title) or nil
     if title == "" then return nil, failure.invalid("board title must be nonblank", { code = "board_title_blank" }) end
     if title and #title > 255 then return nil, failure.invalid("board title exceeds 255 bytes", { code = "board_title_too_long" }) end
     local deadline, deadline_err = limits.deadline("command_deadline_ms")

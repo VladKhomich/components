@@ -9,7 +9,7 @@ local packs = require("packs")
 local security = require("security")
 local consts = require("consts")
 local schema_commands = require("schema_commands")
-local locate = require("locate")
+local trim = require("text").trim
 local domain = require("domain")
 local command_types = require("command_types")
 local catalog = require("catalog")
@@ -24,8 +24,6 @@ local M = {}
 
 local ID_NAMESPACE = "kickside.work.create.v1"
 local ICON = "tabler:layout-kanban"
-
-local trim = locate.trim
 
 local function invalid(message: string): error
     return errors.new({ details = { code = "invalid_request" }, kind = errors.INVALID, message = message })

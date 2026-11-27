@@ -106,7 +106,9 @@ local function admit(board: types.Board, item: types.Item, transition: types.Tra
     if not allowed then return plan_rules.finding("when_failed", "exhaustion transition condition fails"), nil end
     local admitted, findings, gerr = run.guard(board, item, transition, transition.guards)
     if gerr then return nil, gerr end
-    if not admitted then return findings[1] or plan_rules.finding("guard_denied", "exhaustion transition guard denies entry"), nil end
+    if not admitted then
+        return (findings and findings[1]) or plan_rules.finding("guard_denied", "exhaustion transition guard denies entry"), nil
+    end
     return nil, nil
 end
 
