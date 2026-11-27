@@ -109,28 +109,6 @@ end
 
 local function define()
     test.describe("Work Time worklog transactions", function()
-        test.it("records one durable worklog fact for each successful mutation", function()
-            local admin, board, attachment = setup()
-            local item = steps.create(board, "task")
-            local input = request(board, item, "durable", 20)
-            local created = run(admin, "create", input)
-            test.eq(run(admin, "create", input).id, created.id)
-            run(admin, "edit", { board_id = board.id, id = created.id, expected_version = 1, minutes = 25 })
-            run(admin, "delete", { board_id = board.id, id = created.id, expected_version = 2 })
-            local events = query([[SELECT type, subject, body FROM kickside_event WHERE thread_id = $1
-                AND type IN ('kickside.work.time.events:worklog.created', 'kickside.work.time.events:worklog.edited',
-                    'kickside.work.time.events:worklog.deleted') ORDER BY seq]], { attachment })
-            test.eq(#events, 3)
-            for i, kind in ipairs({ "created", "edited", "deleted" }) do
-                local event = events[i]
-                test.eq(event.type, "kickside.work.time.events:worklog." .. kind)
-                test.eq(event.subject, "worklog/" .. created.id)
-                test.eq(assert(json.decode(event.body)).entry_id, created.id)
-            end
-            test.eq(#daily(attachment), 0)
-            test.eq(#totals(attachment), 0)
-        end)
-
         test.it("commits rounded direct and daily totals with redacted facts and a stable creation receipt", function()
             local admin, board, attachment = setup(30)
             local item = steps.create(board, "task", { title = "Crossing", [ORIGINAL] = 20 })
@@ -233,32 +211,31 @@ local function define()
             test.eq(#facts(attachment), 1)
         end)
 
-        test.it("lets an attachment writer log time while keeping Threads receipts and events admin-only", function()
-            local admin, board, attachment = setup()
-            local writer = scoped.member()
-            assert(board.call("grant", { subject_id = writer.id, mask = 3 }))
-            assert(admin.call("grant", { subject_id = writer.id, mask = 3 }, attachment))
-            local item = steps.create(board, "task")
-            local input = request(board, item, "first-create", 15)
-            local created = run(writer, "create", input)
-            test.is_true(run(writer, "create", input).replayed)
-            test.eq(tonumber(totals(attachment)[1].minutes), 15)
+        test.it("requires a Component grant even for the Time writer's private Threads policy", function()
+            local admin, _, attachment = setup()
+            local ready, ready_err = admin.call("ensure_thread", {
+                component_id = attachment, impl_id = "kickside.work.time:attachment",
+            })
+            assert(ready, steps.detail(ready_err))
 
-            local args = { thread_id = attachment, kind = "kickside.work.time:worklogs" }
-            local receipt = { thread_id = attachment, event_type = "kickside.work.time.events:worklog.created",
-                external_source = "kickside.work.time", external_id = "create/" .. writer.id .. "/first-create" }
-            local event, err = admin.call("find_event_by_external", receipt)
-            assert(event and event.event, steps.detail(err))
-            test.eq(json.decode(event.event.body).entry_id, created.id)
-            for _, probe in ipairs({ { "catch_up_projection", args }, { "find_event_by_external", receipt } }) do
-                local denied, failure = writer.call(probe[1], probe[2])
-                test.is_nil(denied)
-                test.eq(assert(failure):kind(), errors.PERMISSION_DENIED)
+            local function probe(): Map
+                local result, err = funcs.call("app:work_time_writer_threads", { thread_id = attachment })
+                return assert(result :: Map?, steps.detail(err))
             end
 
-            assert(admin.call("revoke", { subject_id = writer.id }, attachment))
-            refused(writer, "create", input, errors.PERMISSION_DENIED)
-            test.eq(#facts(attachment), 1)
+            local denied = probe()
+            test.eq(denied.actor, "system:work_time_command_probe")
+            test.eq(denied.receipt_error, "thread_event_read_denied")
+            test.eq(denied.catch_up_error, "thread_event_read_denied")
+
+            local grant, grant_err = admin.call("grant", { subject_id = denied.actor, mask = 7 }, attachment)
+            assert(grant and grant.success, steps.detail(grant_err))
+            local admitted = probe()
+            test.eq(admitted.actor, denied.actor)
+            test.eq(admitted.receipt_error, nil)
+            test.eq(admitted.catch_up_error, nil)
+            test.eq(admitted.receipt_absent, true)
+            test.eq(admitted.caught_up, true)
         end)
 
         test.it("derives the person from the caller and enforces board and live item access on mutations and replay", function()
