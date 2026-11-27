@@ -25,10 +25,6 @@ local function failure(err: error): (number, Envelope)
     return status, http_errors.response(err) :: Envelope
 end
 
-local function invalid(message: string, code: string): error
-    return errors.new({ kind = errors.INVALID, message = message, details = { code = code } })
-end
-
 local function reject(res: http.Response, err: error, status: number?)
     local classified, body = failure(err)
     respond(res, status or classified, body)
@@ -65,10 +61,9 @@ local function body_of(req: http.Request): (types.JsonObject?, error?)
     local text=raw or ""
     if text == "" then return {}, nil end
     local decoded, err = json.decode(text)
-    if err then return nil, errors.new({ kind = errors.INVALID, message = "request body must be a JSON object", cause = err,
-        details = { code = "invalid_json_body" } }) end
-    if type(decoded) ~= "table" or (decoded :: { unknown })[1] ~= nil then
-        return nil, invalid("request body must be a JSON object", "invalid_json_body")
+    if err or type(decoded) ~= "table" or (decoded :: { unknown })[1] ~= nil then
+        return nil, errors.new({ kind = errors.INVALID, message = "request body must be a JSON object", cause = err,
+            details = { code = "invalid_json_body" } })
     end
     return decoded :: types.JsonObject, nil
 end
@@ -114,13 +109,19 @@ function M.read(select_method: (types.Catalog) -> unknown, params: ReadParams, a
         local v = req:query(name)
         if v == "true" then input[name] = true
         elseif v == "false" then input[name] = false
-        elseif v and v ~= "" then return reject(res, invalid(name .. " must be true or false", "invalid_boolean_parameter")) end
+        elseif v and v ~= "" then
+            return reject(res, errors.new({ kind = errors.INVALID, message = name .. " must be true or false",
+                details = { code = "invalid_boolean_parameter" } }))
+        end
     end
     for _, name in ipairs(params.json or {}) do
         local v = req:query(name)
         if v and v ~= "" then
             local decoded, err = json.decode(v)
-            if err or type(decoded) ~= "table" then return reject(res, invalid(name .. " must be JSON", "invalid_json_parameter")) end
+            if err or type(decoded) ~= "table" then
+                return reject(res, errors.new({ kind = errors.INVALID, message = name .. " must be JSON", cause = err,
+                    details = { code = "invalid_json_parameter" } }))
+            end
             input[name] = decoded
         end
     end
