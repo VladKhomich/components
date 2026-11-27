@@ -15,6 +15,8 @@ const statuses = {
   reset: { label: 'Stopped', severity: 'warn' },
   uninstalled: { label: 'Not installed', severity: 'warn' },
   pending: { label: 'Setting up', severity: 'info' },
+  stale: { label: 'Update pending', severity: 'warn' },
+  cleanup: { label: 'Cleanup pending', severity: 'warn' },
 } as const
 
 export function projectionPending(projection: PluginProjection, position: number) {
@@ -22,21 +24,24 @@ export function projectionPending(projection: PluginProjection, position: number
 }
 
 export function pluginPending(plugin: PluginView, position: number) {
-  if (!plugin.active || !plugin.installed || plugin.problem || plugin.lifecycle.state === 'failed') return false
+  if (!plugin.active || !plugin.installed || plugin.problem || plugin.lifecycle.state === 'failed' || plugin.lifecycle.state === 'stale') return false
   return plugin.lifecycle.state === 'pending' || Object.values(plugin.projections).some(cursor => projectionPending(cursor, position))
 }
 
 export function pluginStatus(plugin: PluginView, position: number) {
-  const error = plugin.problem ?? plugin.lifecycle.error
+  const cleanup = plugin.lifecycle.error?.code === 'plugin_cleanup_unavailable'
+  const error = cleanup ? plugin.lifecycle.error : plugin.problem ?? plugin.lifecycle.error
   const projections = Object.entries(plugin.projections)
   const projection = projections.find(([, cursor]) => cursor.parked)
     ?? projections.find(([, cursor]) => cursor.error)
     ?? projections.find(([, cursor]) => projectionPending(cursor, position))
   let kind: keyof typeof statuses | undefined
-  if (plugin.active && !plugin.installed) kind = 'uninstalled'
+  if (cleanup) kind = 'cleanup'
+  else if (plugin.active && !plugin.installed) kind = 'uninstalled'
   else if (error?.code === 'plugin_config_invalid') kind = 'config'
   else if (error?.code === 'plugin_projection_history_pruned') kind = 'reset'
   else if (error || plugin.lifecycle.state === 'failed') kind = 'failed'
+  else if (plugin.active && plugin.lifecycle.state === 'stale') kind = 'stale'
   else if (plugin.active && projection?.[1].parked) kind = 'paused'
   else if (plugin.active && projection?.[1].error) kind = 'degraded'
   else if (plugin.active && projection) kind = 'catchingUp'
