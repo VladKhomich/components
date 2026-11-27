@@ -53,7 +53,7 @@ entries:
     - kickside.work.blocks:wait
     - kickside.work.domain:validate_tool
     - kickside.work.extensions:plugin_projections
-    - kickside.work.persist:publish_meta
+    - kickside.work.command:publish_meta
     - kickside.work.plugins:catalog
     - kickside.work.read:consumer_board
     - kickside.work.read:consumer_schema
@@ -247,7 +247,7 @@ entries:
     comment: Lets the board meta publisher write public meta on board components only.
     service_only: true
     producers:
-    - kickside.work.persist:publish_meta
+    - kickside.work.command:publish_meta
   policy:
     resources: '*'
     actions: component.runtime_meta.write
@@ -466,7 +466,7 @@ entries:
     resources:
     - kickside.work.jobs:plugins
     - kickside.work.extensions:plugin_batch
-    - kickside.work.persist:publish_meta
+    - kickside.work.command:publish_meta
     - kickside.work.jobs:migrate
     - kickside.work.jobs:migrate_batch
     - kickside.work.jobs:rebalance
@@ -487,7 +487,7 @@ entries:
     - kickside.work.service:sync
     - kickside.work.service:sync_position
     - kickside.work.persist:projection
-    - kickside.work.persist:projection_committed
+    - kickside.work.binding:projection_committed
     - kickside.work.binding:delete_func
     actions:
     - registry.get
@@ -571,7 +571,7 @@ entries:
   meta: { private: true, service_only: true }
   groups: [wippy.security:process]
   policy:
-    resources: [kickside.work.persist:publish_meta]
+    resources: [kickside.work.command:publish_meta]
     actions: work.meta.publish
     effect: allow
 
@@ -594,7 +594,7 @@ entries:
     producers:
     - kickside.work.service:create
     - kickside.work.jobs:operation_batch
-    - kickside.work.persist:publish_meta
+    - kickside.work.command:publish_meta
   policy:
     resources: [kickside.work.binding:board]
     actions: component.kind.update
@@ -851,7 +851,7 @@ entries:
     - kickside.work.jobs:reindex_config
     - kickside.work.jobs:types
     - kickside.work.migrations:01_work
-    - kickside.work.persist:append
+    - kickside.work.command:threads
     - kickside.work.persist:board_meta
     - kickside.work.persist:bulk
     - kickside.work.persist:config
@@ -874,13 +874,14 @@ entries:
     - kickside.work.persist:predicate_rows
     - kickside.work.persist:process_data
     - kickside.work.persist:projection
-    - kickside.work.persist:projection_committed
-    - kickside.work.persist:publish_meta
+    - kickside.work.binding:projection_committed
+    - kickside.work.command:publish_meta
     - kickside.work.persist:query_pages
-    - kickside.work.persist:registry
+    - kickside.work.command:prefix_registry
     - kickside.work.persist:rollup_rows
-    - kickside.work.persist:row_decode
-    - kickside.work.persist:threads
+    - kickside.work.persist:codec
+    - kickside.work.persist:db
+    - kickside.work.read:threads
     - kickside.work.persist:tree_rows
     - kickside.work.persist:types
     - kickside.work.persist:working_rows

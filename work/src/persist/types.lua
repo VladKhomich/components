@@ -21,7 +21,7 @@ type RawEvent = { id: string?, trace_context: domain.TraceContext?, seq: unknown
 type FoldEvent = { id: string?, trace_context: domain.TraceContext?, seq: integer, type: string, body: domain.EventBody }
 type FoldResult = { plugin_job: string?, last_seq: integer, reindex_job: string?, migration_job: string?, rebalance_job: string?, recompute_job: string? }
 type StageCheckpoint = { item_id: string, visit: integer, attempt: integer, progress: unknown }
-type FoldBatch = { trace_context: domain.TraceContext?,
+type FoldBatch = { per: integer, trace_context: domain.TraceContext?,
     checkpoints: { [string]: StageCheckpoint }?,
     intervals: { SqlParams }?, interval_ends: { SqlParams }?, at: string?, times: { [integer]: string }?, cache: { [string]: domain.Item }, dirty: { [string]: boolean }, history: { SqlParams }, rows: integer,
     observed: { [string]: integer }?, affected: { [string]: integer }?, rank_end: string?, written: { [integer]: integer }, board_id: string, usage: { [integer]: integer },
@@ -36,7 +36,6 @@ type SubtreeStats = { size: integer, depth: integer }
 type Executor = Database | sql.Transaction
 -- Column names an inserted column; expr wraps its placeholder (the "%s").
 type Column = { name: string, expr: string? }
-type Finder = { find: (self: Finder, request: { [string]: unknown }) -> (unknown, error?) }
 type ProjectionOutput = { body: unknown, last_seq: integer }
 type MetaInput = { thread_id: string? }
 type Published = { published: boolean }
@@ -69,7 +68,7 @@ return {
     RawEvent = RawEvent, FoldEvent = FoldEvent, FoldResult = FoldResult, StageCheckpoint = StageCheckpoint,
     FoldBatch = FoldBatch, ProjectionRange = ProjectionRange, ProjectionBody = ProjectionBody,
     ProjectionInput = ProjectionInput, PathMove = PathMove, SubtreeStats = SubtreeStats,
-    Executor = Executor, Column = Column, Finder = Finder,
+    Executor = Executor, Column = Column,
     ProjectionOutput = ProjectionOutput, MetaInput = MetaInput, Published = Published, OwnedTable = OwnedTable,
     Cleanup = Cleanup, ReindexBatch = ReindexBatch, StageRun = StageRun, SubtreeMember = SubtreeMember, Seed = Seed,
     Count = Count, RowResult = RowResult, BoundedPlan = BoundedPlan, MeasureColumn = MeasureColumn,

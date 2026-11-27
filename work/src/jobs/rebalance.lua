@@ -6,11 +6,12 @@ local time = require("time")
 local json = require("json")
 local component = require("component")
 local consts = require("consts")
-local store = require("store")
+local database = require("database")
+local codec = require("codec")
 local job_rows = require("job_rows")
 local deadline = require("deadline")
+local read_threads = require("read_threads")
 local threads = require("threads")
-local append = require("append")
 local types = require("types")
 local domain = require("domain")
 
@@ -28,13 +29,13 @@ function M.batch(request: types.RebalanceRequest): (types.RebalanceResult?, erro
     if access_err then return nil, access_err :: error end
     local until_at, deadline_err = deadline.bound(request.deadline)
     if deadline_err or not until_at then return nil, deadline_err end
-    local c, cerr = threads.open()
+    local c, cerr = read_threads.open()
     if not c then return nil, cerr end
-    local caught, uerr = threads.catch_up(c, board_id, consts.PROJECTION_KIND, until_at)
+    local caught, uerr = threads.catch_up(c, board_id, consts.PROJECTION_KIND, until_at, settings.projection_catchup_ticks)
     if uerr or not caught or not caught.done then
         return nil, uerr or errors.new({ details = { code = "contract_unavailable" },  kind = errors.UNAVAILABLE, retryable = true, message = "rebalance waits for the projection" })
     end
-    local db, derr = store.open()
+    local db, derr = database.open()
     if not db then return nil, derr end
     local rows, rerr = job_rows.demand(db, board_id, "rebalance")
     local total, terr = job_rows.population(db, board_id)
@@ -42,7 +43,7 @@ function M.batch(request: types.RebalanceRequest): (types.RebalanceResult?, erro
     db:release()
     if rerr or terr or lerr or not total or not long then return nil, rerr or terr or lerr end
     if not rows or not rows[1] then return nil, errors.new({ details = { code = "resource_not_found" },  kind = errors.NOT_FOUND, message = "rebalance demand is missing" }) end
-    local key, decode_err = store.need(rows[1], "key")
+    local key, decode_err = codec.need(rows[1], "key")
     if decode_err or key == nil then return nil, decode_err end
 
     local state: storage_types.RebalanceState = { offset = 0, total = total, direction = "left" }
@@ -57,7 +58,7 @@ function M.batch(request: types.RebalanceRequest): (types.RebalanceResult?, erro
         range = { offset = offset, total = total, direction = state.direction }, count = count,
         actor = (security.actor() :: security.Actor):id(), at = time.now():utc():format("2006-01-02T15:04:05.000000000Z"), source = "rebalance",
     } }
-    local _, aerr = append.writes(c, board_id, { { group = "rank", events = { event }, ops = {}, caller_expect = false } })
+    local _, aerr = threads.append(c, board_id, { { group = "rank", events = { event }, ops = {}, caller_expect = false } })
     if aerr then return nil, aerr end
     return { done = false }, nil
 end

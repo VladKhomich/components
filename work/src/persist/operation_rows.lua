@@ -5,7 +5,8 @@ local funcs = require("funcs")
 local uuid = require("uuid")
 local jobs = require("jobs")
 local identity = require("identity")
-local store = require("store")
+local database = require("database")
+local codec = require("codec")
 local expiry = require("expiry")
 local policy = require("policy")
 local M = {}
@@ -24,14 +25,14 @@ function M.get(db: sql.DB, board_id: string, id: string?, kind: string?, key: st
     if err then return nil, err end
     if not rows or not rows[1] then return nil, nil end
     local row = rows[1]
-    local data, derr = store.stored(row.data, {} :: work_types.Row)
+    local data, derr = codec.stored(row.data, {} :: work_types.Row)
     if derr then return nil, derr end
-    local counts, cerr = store.stored(row.counts, {} :: { [string]: integer })
+    local counts, cerr = codec.stored(row.counts, {} :: { [string]: integer })
     if cerr then return nil, cerr end
     return { board_id = board_id, operation_id = row.operation_id :: string, kind = row.kind :: string,
         request_hash = row.request_hash :: string, actor_id = row.actor_id :: string, actor_context = row.actor_context :: string,
-        data = data :: work_types.Row, counts = counts :: { [string]: integer }, processed = store.int(row.processed) :: integer,
-        status = row.status :: string, error_code = store.text(row.error_code), job_id = row.job_id :: string }, nil
+        data = data :: work_types.Row, counts = counts :: { [string]: integer }, processed = codec.int(row.processed) :: integer,
+        status = row.status :: string, error_code = codec.text(row.error_code), job_id = row.job_id :: string }, nil
 end
 
 -- The owner and leased job commit together; identity stays on the owner.
@@ -42,7 +43,7 @@ function M.create(board_id: string, kind: string, key: string, hashed: string, d
     if eerr or not encoded then return nil, eerr :: error? end
     local _, retirement_err = funcs.call("kickside.work.retention:retire_operation",{board_id=board_id,kind=kind,key=key})
     if retirement_err then return nil,retirement_err end
-    local db, err = store.open()
+    local db, err = database.open()
     if not db then return nil, err end
     local tx, terr = db:begin()
     if terr or not tx then db:release(); return nil, terr end
@@ -50,7 +51,7 @@ function M.create(board_id: string, kind: string, key: string, hashed: string, d
     local rows, rerr = tx:query([[INSERT INTO kickside_work_operation
         (board_id,operation_id,kind,key,request_hash,actor_id,actor_context,data,status,job_id)
         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'pending','') ON CONFLICT (board_id,kind,key) DO NOTHING RETURNING operation_id]],
-        { board_id, id, kind, key, hashed, encoded.actor_id, encoded.actor_context, store.encode(data) })
+        { board_id, id, kind, key, hashed, encoded.actor_id, encoded.actor_context, codec.encode(data) })
     if rerr then tx:rollback(); db:release(); return nil, rerr end
     if rows and rows[1] then
         local job, jerr = jobs.enqueue_tx(tx, db:type(), { namespace = "kickside.work", scope = board_id, key = kind .. ":" .. id,
@@ -81,7 +82,7 @@ function M.reject_move_prepare(owner: work_types.OperationRow): error?
     -- A confirmed prepare conflict leaves the job parked. Settle it before making its key reusable.
     local _, cancel_err = jobs.cancel(owner.job_id)
     if cancel_err then return cancel_err end
-    local db, err = store.open()
+    local db, err = database.open()
     if not db then return err end
     local _, uerr = db:execute([[UPDATE kickside_work_operation SET status = 'failed', error_code = 'head_mismatch', key = NULL
         WHERE board_id = $1 AND operation_id = $2 AND status = 'pending']], { owner.board_id, owner.operation_id })
@@ -90,10 +91,10 @@ function M.reject_move_prepare(owner: work_types.OperationRow): error?
 end
 
 function M.update(owner: work_types.OperationRow, status: string, code: string?, save_data: boolean?): error?
-    local db, err = store.open()
+    local db, err = database.open()
     if not db then return err end
-    local params: {unknown} = { status, owner.processed, store.encode(owner.counts), code or sql.NULL }
-    if save_data then params[5] = store.encode(owner.data) end
+    local params: {unknown} = { status, owner.processed, codec.encode(owner.counts), code or sql.NULL }
+    if save_data then params[5] = codec.encode(owner.data) end
     local board_param = save_data and 6 or 5
     params[board_param], params[board_param+1] = owner.board_id, owner.operation_id
     local updated, uerr = db:query([[UPDATE kickside_work_operation SET status = CASE WHEN status = 'cancelled' THEN status ELSE $1 END,
@@ -107,7 +108,7 @@ end
 
 function M.resume(owner: work_types.OperationRow): (work_types.OperationRow?, error?)
     if owner.status ~= "failed" then return owner, nil end
-    local db, err = store.open()
+    local db, err = database.open()
     if not db then return nil, err end
     local _, uerr = db:execute([[UPDATE kickside_work_operation SET status = 'pending', error_code = NULL
         WHERE board_id = $1 AND operation_id = $2 AND status = 'failed']], { owner.board_id, owner.operation_id })

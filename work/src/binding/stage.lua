@@ -9,6 +9,7 @@ local writable_sink = require("writable_sink")
 local workflow_sink = require("workflow_sink")
 local completion = require("completion")
 local store = require("store")
+local database = require("database")
 local principals = require("principals")
 local prepare = require("prepare")
 local report = require("report")
@@ -59,7 +60,7 @@ function M.write(req: types.LaunchRequest): types.WorkflowResult
     end
     local token, terr = completion.token({ board_id = board_id, item = entry.item, visit = entry.visit, attempt = entry.attempt })
     if terr or not token then return data_error.failure(terr :: error) :: types.WorkflowResult end
-    local db, derr = store.open()
+    local db, derr = database.open()
     if derr or not db then return data_error.failure(derr :: error) :: types.WorkflowResult end
     local board, berr = store.board(db, board_id)
     if board and not berr then berr = principals.resolve(board) end

@@ -12,6 +12,7 @@ entries:
     fixture: app:fixture
     steps: app:steps
     store: kickside.work.persist:store
+    database: kickside.work.persist:db
     limits: kickside.work.settings:limits
 - name: read_budget_probe
   kind: function.lua

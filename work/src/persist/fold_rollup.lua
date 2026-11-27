@@ -8,6 +8,7 @@ local sql = require("sql")
 local types = require("types")
 local consts = require("consts")
 local store = require("store")
+local codec = require("codec")
 local fold_batch = require("fold_batch")
 local rollup = require("rollup")
 local document = require("document")
@@ -124,7 +125,7 @@ local function sources(tx: sql.Transaction, board: types.Board, item: types.Item
     if err then return nil, err end
     local ids: { string } = {}
     for _, row in ipairs(rows or {}) do
-        local decoded_3, decode_err = store.need(row, "item_id")
+        local decoded_3, decode_err = codec.need(row, "item_id")
         if decode_err then return nil, decode_err end
         local decoded_3 = decoded_3 :: string
         ids[#ids + 1] = decoded_3
@@ -220,7 +221,7 @@ function M.demand(tx: sql.Transaction, dialect: string, board: types.Board, resu
         owner_locator = { kind = "component", id = board.board_id }, slot = true, demand = true, job_type = consts.RECOMPUTE_JOB,
         trace_context = trace_context, immutable_payload = { board_id = board.board_id } })
     if err then return err end
-    local id = job and store.text(job.id)
+    local id = job and codec.text(job.id)
     if not id then return fold_batch.corrupt("recompute enqueue returned no job id") end
     err = fold_batch.exec(tx, [[INSERT INTO kickside_work_job (board_id, job_id, job_type, key, status, error)
         VALUES ($1, $2, 'recompute', $3, 'pending', NULL) ON CONFLICT (board_id, job_id) DO UPDATE SET
@@ -238,7 +239,7 @@ function M.apply_recomputed(tx: sql.Transaction, board: types.Board, event: stor
     if jerr then return jerr end
     local row = jobs_rows and jobs_rows[1]
     if not row then return nil end
-    local decoded_2, decode_err = store.stored(row.key, {} :: types.JsonObject)
+    local decoded_2, decode_err = codec.stored(row.key, {} :: types.JsonObject)
     if decode_err then return decode_err end
     local decoded_2 = decoded_2 :: types.JsonObject
     local state = decoded_2
@@ -249,7 +250,7 @@ function M.apply_recomputed(tx: sql.Transaction, board: types.Board, event: stor
         AND life <> 'purged' ORDER BY item_id LIMIT $4]], { board.board_id, range.after, range.through, consts.MAX_REBUILD_BATCH })
     if rerr then return rerr end
     for _, item in ipairs(rows or {}) do
-        local decoded_1, decode_err = store.need(item, "item_id")
+        local decoded_1, decode_err = codec.need(item, "item_id")
         if decode_err then return decode_err end
         local decoded_1 = decoded_1 :: string
         err = M.mark(tx, board, batch, decoded_1, event.seq)

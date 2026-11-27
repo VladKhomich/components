@@ -2,8 +2,7 @@
 local test = require("test")
 local fixture = require("fixture")
 local steps = require("steps")
-local store = require("store")
-
+local database = require("database")
 local OLD = "2000-01-01T00:00:00.000000000Z"
 local count = steps.count_rows
 
@@ -14,7 +13,7 @@ local function define()
         test.it("drains an age backlog larger than the owner budget without waiting for another sweep", function()
             local board = fixture.board()
             local item = steps.create(board, "task")
-            local db = assert(store.open())
+            local db = assert(database.open())
             local tx = assert(db:begin())
             for i = 1, 1005 do
                 assert(tx:execute([[INSERT INTO kickside_work_approval (board_id,item_id,visit,actor,decision,at)

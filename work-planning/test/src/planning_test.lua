@@ -8,8 +8,7 @@ local steps = require("steps")
 local funcs = require("funcs")
 local security = require("security")
 local json = require("json")
-local store = require("store")
-
+local database = require("database")
 local PACK = "kickside.work.planning:pack"
 local PLUGIN = "kickside.work.planning:plugin"
 local SPRINTS = "kickside.work.planning:sprints"
@@ -595,7 +594,7 @@ local function define()
             local source = sprint(board, "sprint", true)
             local member = issue(board, source)
             local ready = assert(planning(owner, "plan_close", { board_id = board.id, sprint_id = source }))
-            local db = assert(store.open())
+            local db = assert(database.open())
             assert(db:execute([[INSERT INTO kickside_work_job (board_id, job_id, job_type, key, status)
                 VALUES ($1, 'sprint-close-rebuild', 'reindex', $2, 'pending')]],
                 { board.id, json.encode({ generation = ready.snapshot.generation, after = "", fields = { "title" } }) }))

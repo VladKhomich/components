@@ -9,6 +9,7 @@ local rollup = require("rollup")
 local fold_rollup = require("fold_rollup")
 local schema = require("schema")
 local store = require("store")
+local codec = require("codec")
 local types = require("types")
 local fold_batch = require("fold_batch")
 
@@ -26,7 +27,7 @@ local function start_migration(tx: sql.Transaction, dialect: string, board_id: s
         owner_locator = { kind = "component", id = board_id }, slot = true, demand = true, job_type = consts.MIGRATION_JOB,
         trace_context = trace_context, immutable_payload = { board_id = board_id } })
     if jerr then return nil, errors.wrap(jerr, "migration enqueue failed") end
-    local job_id = job and store.text(job.id)
+    local job_id = job and codec.text(job.id)
     if not job_id then return nil, fold_batch.corrupt("migration enqueue returned no job id") end
     local err = fold_batch.exec(tx, [[INSERT INTO kickside_work_job (board_id, job_id, job_type, key, status, error)
         VALUES ($1, $2, 'migration', $3, 'pending', NULL)
@@ -78,7 +79,7 @@ local function apply_schema(tx: sql.Transaction, dialect: string, board: types.B
         board.pack_digest = body.pack.digest :: string
         board.pack_base = body.pack.base :: types.JsonObject
         err = fold_batch.exec(tx, "UPDATE kickside_work_board SET pack = $1, pack_version = $2, pack_digest = $3, pack_base = $4 WHERE board_id = $5",
-            { board.pack, board.pack_version, board.pack_digest, store.encode(board.pack_base), board_id })
+            { board.pack, board.pack_version, board.pack_digest, codec.encode(board.pack_base), board_id })
         if err then return nil, err end
     end
     err = fold_batch.exec(tx, "UPDATE kickside_work_board SET layout = $1 WHERE board_id = $2", { json.encode(after), board_id })
@@ -96,7 +97,7 @@ local function apply_schema(tx: sql.Transaction, dialect: string, board: types.B
             local seen: { [string]: boolean } = {}
             for _, code in ipairs(fields) do seen[code] = true end
             for _, row in ipairs(pending or {}) do
-                local decoded_1, decode_err = store.stored(row.key, {} :: types.JsonObject)
+                local decoded_1, decode_err = codec.stored(row.key, {} :: types.JsonObject)
                 if decode_err then return nil, decode_err end
                 local decoded_1 = decoded_1 :: types.JsonObject
                 local state = decoded_1
@@ -118,7 +119,7 @@ local function apply_schema(tx: sql.Transaction, dialect: string, board: types.B
     if err then return nil, errors.wrap(err, "prefix insert failed") end
     err = fold_batch.exec(tx, [[INSERT INTO kickside_work_generation (board_id, generation, declaration, digest, class, actor, applied_seq, applied_at, maps, compiled, pack)
         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) ON CONFLICT (board_id, generation) DO NOTHING]],
-        { board_id, body.generation, json.encode(declaration), body.digest, body.class or "", body.actor or "", event.seq, at, json.encode(body.maps or {}), encoded, store.encode(board.pack and { id = board.pack, version = board.pack_version, digest = board.pack_digest, base = board.pack_base } or nil) })
+        { board_id, body.generation, json.encode(declaration), body.digest, body.class or "", body.actor or "", event.seq, at, json.encode(body.maps or {}), encoded, codec.encode(board.pack and { id = board.pack, version = board.pack_version, digest = board.pack_digest, base = board.pack_base } or nil) })
     if err then return nil, errors.wrap(err, "generation insert failed") end
     fold_batch.record(batch, board_id, event, "schema", "schema", nil, nil, { generation = body.generation, class = body.class })
     batch.rows = batch.rows + 1

@@ -4,6 +4,8 @@ local storage = require("storage")
 -- Job demand, population scans and progress updates.
 local sql = require("sql")
 local store = require("store")
+local database = require("database")
+local codec = require("codec")
 local domain = require("domain")
 local funcs = require("funcs")
 local clock = require("clock")
@@ -45,7 +47,7 @@ function M.stale(db: storage.Executor, board: domain.Board, p: domain.Process, l
     if err then return nil, errors.wrap(err, "stale item read failed") end
     local ids: { string } = {}
     for _, r in ipairs(rows or {}) do
-        local decoded_1, decode_err = store.need(r, "item_id")
+        local decoded_1, decode_err = codec.need(r, "item_id")
         if decode_err then return nil, decode_err end
         local decoded_1 = decoded_1 :: string
         ids[#ids + 1] = decoded_1
@@ -83,12 +85,12 @@ function M.finish_rebuild(db: storage.Executor, board_id: string, job_id: string
 end
 
 function M.publish(board_id: string): error?
-    local _, err = funcs.call("kickside.work.persist:publish_meta", { thread_id = board_id })
+    local _, err = funcs.call("kickside.work.command:publish_meta", { thread_id = board_id })
     return err
 end
 
 function M.complete(board_id: string, job_id: string, kind: string, key: unknown): (boolean, error?)
-    local db, err = store.open()
+    local db, err = database.open()
     if not db then return false, err end
     local done, derr = M.finish_rebuild(db, board_id, job_id, kind, key)
     db:release()
@@ -97,7 +99,7 @@ function M.complete(board_id: string, job_id: string, kind: string, key: unknown
 end
 
 function M.record(board_id: string, job_id: string, status: string, message: string?): error?
-    local db, err = store.open()
+    local db, err = database.open()
     if not db then return err end
     local _, rerr = db:execute([[UPDATE kickside_work_job SET status = $1, error = $2, failed_at = $3 WHERE board_id = $4 AND job_id = $5
         AND (status <> $1 OR COALESCE(error, '') <> COALESCE($2, ''))]],
@@ -119,12 +121,12 @@ function M.rebuilding(tx: storage.Executor, board: domain.Board, used: { [string
         local state: domain.JsonObject? = nil
         if row.job_type == "reindex" then
             local decode_err: error?
-            state, decode_err = store.stored(row.key, {} :: domain.JsonObject)
+            state, decode_err = codec.stored(row.key, {} :: domain.JsonObject)
             if decode_err then return false, decode_err end
         end
         if rebuild_rules.blocked(row.job_type, state, board.compiled.fields, used) then
             if row.status == "failed" then
-                return false, errors.new({ kind = errors.UNAVAILABLE, retryable = false, message = store.text(row.error) or "board rebuild failed",
+                return false, errors.new({ kind = errors.UNAVAILABLE, retryable = false, message = codec.text(row.error) or "board rebuild failed",
                     details = { code = "rebuild_failed" } })
             end
             return true, nil

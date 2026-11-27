@@ -1,9 +1,42 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
--- The adapter sends guarded subject batches in one Core thread transaction.
-local domain = require("domain")
+local read_threads = require("read_threads")
+local codec = require("codec")
+local types = require("types")
 local M = {}
 
-function M.writes(c: domain.ThreadClient, board_id: string, writes: { domain.Write }): (integer?, error?)
+local function field(v: unknown, name: string): unknown
+    if type(v) ~= "table" then return nil end
+    return (v :: { [string]: unknown })[name]
+end
+
+-- catch_up waits for the target sequence, defaulting to the head sampled by Core.
+function M.catch_up(c: types.ThreadClient, thread_id: string, kind: string, deadline: types.Deadline, max_ticks: integer, target_seq: integer?): (types.CatchUp?, error?)
+    local result, err = c:catch_up_projection({ thread_id = thread_id, kind = kind, max_ticks = max_ticks, deadline = deadline.at, target_seq = target_seq })
+    if err then return nil, errors.wrap(err, "projection catch-up failed") end
+    local done = field(result, "done") == true
+    local last_seq = codec.int(field(result, "last_seq"))
+    if done and not last_seq then return nil, errors.new({ details = { code = "row_corrupt" }, kind = errors.INTERNAL, message = "catch-up reported no last_seq" }) end
+    return { done = done, last_seq = last_seq }, nil
+end
+
+-- mismatch reports whether err is the expect conflict named by reason
+-- (head_mismatch or version_mismatch).
+function M.mismatch(err: error, reason: string): boolean
+    if err:kind() ~= errors.CONFLICT then return false end
+    local details = err:details() or {}
+    return details.reason == reason
+end
+
+-- Every name is already fenced by its Work owner. Never call in a SQL write transaction.
+function M.retire(board_id: string, subjects: {string}): error?
+    if #subjects == 0 then return nil end
+    local client, err = read_threads.open()
+    if err or not client then return err end
+    local _, rerr = client:retire_subjects({thread_id=board_id, subjects=subjects})
+    return rerr
+end
+
+function M.append(c: types.ThreadClient, board_id: string, writes: { types.Write }): (integer?, error?)
     local list: { { [string]: unknown } } = {}
     local heads: { [string]: integer } = {}
     for _, write in ipairs(writes) do
@@ -18,14 +51,14 @@ function M.writes(c: domain.ThreadClient, board_id: string, writes: { domain.Wri
             -- The head fence covers every subject read from this projection position.
             local entry = fenced[thread]
             if not entry then
-                entry = { thread_id = thread, events = {} :: { domain.Event }, expect = { head = heads[thread] } }
+                entry = { thread_id = thread, events = {} :: { types.Event }, expect = { head = heads[thread] } }
                 fenced[thread] = entry
                 list[#list + 1] = entry
             end
-            local events = entry.events :: { domain.Event }
+            local events = entry.events :: { types.Event }
             for _, event in ipairs(write.events) do events[#events + 1] = event end
         else
-            local batches: { { events: { domain.Event }, subject: string?, version: integer? } } = {}
+            local batches: { { events: { types.Event }, subject: string?, version: integer? } } = {}
             if write.guards then
                 for _, event in ipairs(write.events) do
                     local batch = batches[#batches]
@@ -53,7 +86,7 @@ function M.writes(c: domain.ThreadClient, board_id: string, writes: { domain.Wri
                 list[#list + 1] = { thread_id = thread, events = batch.events, expect = next(expect) and expect or nil }
             end
             if write.expect_schema_version ~= nil and not schema_checked[thread] then
-                return nil, errors.new({ kind = errors.INTERNAL, message = "named transition has no item append guard" })
+                return nil, errors.new({ kind = errors.INTERNAL, message = "named transition has no item append guard", details = { code = "append_guard_missing" } })
             end
         end
     end

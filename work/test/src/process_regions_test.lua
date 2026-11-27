@@ -5,7 +5,7 @@ local steps = require("steps")
 local registry = require("registry")
 local json = require("json")
 local shape = require("shape")
-local store = require("store")
+local database = require("database")
 local tables = require("tables")
 
 type Map = { [string]: unknown }
@@ -112,7 +112,7 @@ local function define()
             local item = steps.create(h, "task")
             local name = tables.names(h.id).set
             local function members(life: string): integer
-                local db = assert(store.open())
+                local db = assert(database.open())
                 local rows = assert(db:query("SELECT item_id FROM " .. name .. " WHERE col = $1 AND value_key = $2",
                     { "region_" .. life .. ":review", "task" }))
                 db:release()

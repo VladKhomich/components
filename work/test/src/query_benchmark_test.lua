@@ -7,6 +7,7 @@ local uuid = require("uuid")
 local fixture = require("fixture")
 local scoped = require("scoped")
 local store = require("store")
+local database = require("database")
 local materializer = require("materializer")
 local domain = require("domain")
 
@@ -17,7 +18,7 @@ end
 local function define()
     test.describe("query scale", function()
         test.it("benchmarks filtered page, sorted page, count and indexed fold at 100000 items", function()
-            local db = assert(store.open())
+            local db = assert(database.open())
             if db:type() ~= "postgres" then db:release(); return end
             local session = scoped.admin()
             local d = fixture.declaration(fixture.fresh_prefix())
@@ -44,7 +45,7 @@ local function define()
                     } }
                 end
                 local tx = assert(db:begin())
-                local folded = assert(materializer.fold(tx, db:type(), h.id, events, seq, 5000))
+                local folded = assert(materializer.fold(tx, db:type(), 100, h.id, events, seq, 5000))
                 test.eq(folded.last_seq, seq)
                 assert(tx:commit())
             end
@@ -80,7 +81,7 @@ local function define()
             end
             local tx = assert(db:begin())
             start = time.now():unix_nano()
-            assert(materializer.fold(tx, db:type(), h.id, events, seq, 5000))
+            assert(materializer.fold(tx, db:type(), 100, h.id, events, seq, 5000))
             assert(tx:commit())
             local fold_ms = elapsed(start)
             test.eq(assert(h.call("count", { where = { field = "f_one", op = "eq", value = 777 } })).total, 1000)

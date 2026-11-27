@@ -2,7 +2,8 @@
 local test=require("test")
 local fixture=require("fixture")
 local steps=require("steps")
-local store=require("store")
+local store = require("store")
+local database = require("database")
 local limits=require("limits")
 local threads=require("threads")
 local defaults=require("defaults")
@@ -38,7 +39,7 @@ local function define()
             }}))
             steps.rebuilt(h.id,"recompute")
             local ranges=0
-            local db=assert(store.open())
+            local db=assert(database.open())
             for _,event in ipairs(steps.events(h)) do
                 if event.type=="kickside.work.events:rollups.recomputed" then
                     local span=event.body.recompute
@@ -49,7 +50,7 @@ local function define()
             db:release();test.eq(ranges,5)
             assert(h.call("apply_schema",{declaration={processes={{id="delivery",initial="backlog",migration="follow",map={open="backlog"},states={{id="backlog",category="started"}}}}}}))
             steps.wait_for("five migrated items",function(): boolean
-                local db=assert(store.open())
+                local db=assert(database.open())
                 local n=assert(store.count(db,"SELECT COUNT(*) AS n FROM kickside_work_item WHERE board_id=$1 AND state='backlog'",{h.id}))
                 db:release();return n==5
             end)
@@ -80,7 +81,7 @@ local function define()
         test.it("bounds protected approval and generation inspection and continues",function()
             local h=fixture.board()
             local id=steps.create(h,"task")
-            local db=assert(store.open());local tx=assert(db:begin())
+            local db=assert(database.open());local tx=assert(db:begin())
             assert(tx:execute("UPDATE kickside_work_board SET generation=30000 WHERE board_id=$1",{h.id}))
             assert(tx:execute([[WITH RECURSIVE numbers(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM numbers WHERE n<20000)
                 INSERT INTO kickside_work_generation (board_id,generation,declaration,compiled,maps,digest,class,actor,applied_seq,applied_at)
@@ -102,7 +103,7 @@ local function define()
                 cursor=page.cursor;seen=true
             end
             test.is_true(seen)
-            db=assert(store.open())
+            db=assert(database.open())
             test.eq(assert(store.count(db,"SELECT COUNT(*) AS n FROM kickside_work_generation WHERE board_id=$1 AND generation>1",{h.id})),20000)
             test.eq(assert(store.count(db,"SELECT COUNT(*) AS n FROM kickside_work_approval WHERE board_id=$1",{h.id})),20000)
             assert(db:execute("DELETE FROM kickside_work_generation WHERE board_id=$1 AND generation>1",{h.id}))
@@ -115,20 +116,20 @@ local function define()
                 statements[#statements+1]=statement;return {},nil
             end}
             local until_at=clock.deadline(10000)
-            test.is_nil(store.read_snapshot(tx :: any,until_at))
+            test.is_nil(database.read_snapshot(tx :: any,until_at))
             local milliseconds=statements[2]:match("(%d+)ms")
             test.not_nil(milliseconds,"statement timeout consumes the effective allowance")
             local timeout=tonumber(milliseconds)
             test.not_nil(timeout);test.is_true(timeout>9000 and timeout<=10000)
             statements={}
-            test.is_nil(store.read_snapshot(tx :: any,clock.deadline(25)))
+            test.is_nil(database.read_snapshot(tx :: any,clock.deadline(25)))
             timeout=tonumber(statements[2]:match("(%d+)ms"))
             test.is_true(timeout>=1 and timeout<=25)
-            local err=store.read_snapshot(tx :: any,clock.deadline(-1))
+            local err=database.read_snapshot(tx :: any,clock.deadline(-1))
             test.not_nil(err);test.eq(err:kind(),errors.TIMEOUT)
         end)
         test.it("runs a three second PostgreSQL read with a raised setting and honors a shorter caller deadline",function()
-            local db=assert(store.open());local dialect=db:type();db:release()
+            local db=assert(database.open());local dialect=db:type();db:release()
             if dialect~="postgres" then return end
             local h=fixture.board();held=h
             assert(h.call("set_setting",{namespace="kickside.work",key="read_deadline_ms",value=10000}).success)

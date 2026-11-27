@@ -7,7 +7,7 @@ local access = require("access")
 local cursor_codec = require("cursor_codec")
 local reader = require("reader")
 local read_rows = require("read_rows")
-local store = require("store")
+local codec = require("codec")
 local peers = require("peers")
 local domain = require("domain")
 local types = require("types")
@@ -39,7 +39,7 @@ local function list_links(request: domain.LinksRequest, context: types.ReadConte
         end
         local selector = request.target and { "target", request.target.board, request.target.item }
             or { direction, (item :: domain.Item).item_id }
-        local binding = "kickside.work.links.v1\0" .. board.board_id .. "\0" .. (store.encode(selector) :: string)
+        local binding = "kickside.work.links.v1\0" .. board.board_id .. "\0" .. (codec.encode(selector) :: string)
         local after: storage_types.LinkPosition? = nil
         if request.after then
             local decoded, derr = cursor_codec.open(request.after, binding)
@@ -55,34 +55,34 @@ local function list_links(request: domain.LinksRequest, context: types.ReadConte
         local next_cursor: string? = nil
         for i = 1, math.min(#rows, limit) do
             local row = rows[i]
-            local from_id, decode_err = store.need(row, "from_id")
+            local from_id, decode_err = codec.need(row, "from_id")
             if decode_err or from_id == nil then return nil, decode_err end
 
-            local board_id, decode_err = store.need(row, "board_id")
+            local board_id, decode_err = codec.need(row, "board_id")
             if decode_err or board_id == nil then return nil, decode_err end
 
             local source = { board = board_id, item = from_id }
-            local to_id, decode_err = store.need(row, "to_id")
+            local to_id, decode_err = codec.need(row, "to_id")
             if decode_err or to_id == nil then return nil, decode_err end
 
-            local to_board_id, decode_err = store.need(row, "to_board_id")
+            local to_board_id, decode_err = codec.need(row, "to_board_id")
             if decode_err or to_board_id == nil then return nil, decode_err end
 
             local target = { board = to_board_id, item = to_id }
-            local at, decode_err = store.need(row, "at")
+            local at, decode_err = codec.need(row, "at")
             if decode_err or at == nil then return nil, decode_err end
 
-            local relation_type, decode_err = store.need(row, "type")
+            local relation_type, decode_err = codec.need(row, "type")
             if decode_err or relation_type == nil then return nil, decode_err end
 
             links[#links + 1] = { type = relation_type, source = source, target = target, at = at }
             if i == limit and #rows > limit then
-                local seq, err = store.need_int(row, "seq")
+                local seq, err = codec.need_int(row, "seq")
                 if err or not seq then return nil, err end
                 local position: storage_types.LinkPosition = { seq = seq, board_id = board_id, from_id = from_id,
                     type = relation_type, to_board_id = to_board_id, to_id = to_id }
                 local seal_err: error?
-                next_cursor, seal_err = cursor_codec.seal(store.encode(position) :: string, binding)
+                next_cursor, seal_err = cursor_codec.seal(codec.encode(position) :: string, binding)
                 if seal_err then return nil, seal_err end
             end
         end
@@ -132,7 +132,7 @@ local function list_comments(request: domain.CommentsRequest, context: types.Rea
         local next_cursor: string? = nil
         if #rows > limit then
             local last = rows[limit]
-            next_cursor = store.encode({ created_at = last.created_at, comment_id = last.comment_id }) :: string
+            next_cursor = codec.encode({ created_at = last.created_at, comment_id = last.comment_id }) :: string
         end
         return { comments = comments, after = next_cursor }, nil
     end, context)

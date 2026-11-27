@@ -8,7 +8,6 @@ local values = require("values")
 local bulk = require("bulk")
 local types = require("types")
 
-local limits = require("limits")
 local M = {}
 
 M.STATE = "state"
@@ -36,16 +35,14 @@ for _, name in ipairs({ "board_id", "item_id", "field_id", "start_seq", "value_k
 end
 
 local function flush_opens(tx: storage.Executor, batch: storage.FoldBatch): error?
-    local err = bulk.insert(tx, "kickside_work_interval", COLUMNS, batch.intervals or {})
+    local _, err = bulk.insert(tx, "kickside_work_interval", COLUMNS, batch.intervals or {}, batch.per)
     if not err then batch.intervals = {} end
     return err
 end
 
 local function flush_ends(tx: storage.Executor, batch: storage.FoldBatch): error?
     local rows = batch.interval_ends or {}
-    local settings,settings_err=limits.read()
-    if settings_err or not settings then return settings_err end
-    local per=settings.storage_batch
+    local per = batch.per
     for first = 1, #rows, per do
         local params: storage.SqlParams = {}
         local tuples: { string } = {}

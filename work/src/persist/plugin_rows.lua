@@ -2,7 +2,7 @@
 -- The projection owns desired per-board attachment configuration.
 local sql = require("sql")
 local json = require("json")
-local store = require("store")
+local database = require("database")
 local codec = require("row_decode")
 local domain = require("domain")
 local storage = require("storage")
@@ -84,7 +84,7 @@ function M.rebuild(tx: sql.Transaction, board_id: string, event: storage.FoldEve
     return err
 end
 function M.finish(board_id: string, row: domain.PluginState, lifecycle: domain.PluginLifecycle): error?
-    local db, err = store.open()
+    local db, err = database.open()
     if not db then return err end
     local query = "UPDATE kickside_work_plugin SET lifecycle = $1, progress = $2, applied_revision = $3 WHERE board_id = $4 AND plugin = $5 AND revision = $6 AND progress = $7"
     if not row.active and lifecycle.state == "ready" then query = "DELETE FROM kickside_work_plugin WHERE revision = $1 AND board_id = $2 AND plugin = $3" end

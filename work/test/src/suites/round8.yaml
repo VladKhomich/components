@@ -20,8 +20,9 @@ entries:
     fixture: app:fixture
     steps: app:steps
     store: kickside.work.persist:store
+    database: kickside.work.persist:db
     limits: kickside.work.settings:limits
-    threads: kickside.work.persist:threads
+    threads: kickside.work.command:threads
     defaults: kickside.work.settings:defaults
     clock: kickside.work.domain:clock
     probe: app:round8_probe
@@ -37,13 +38,13 @@ entries:
   modules:
   - json
   imports:
-    append: kickside.work.persist:append
     limits: app:round8_limits
     local_types: kickside.work.extensions:types
-    threads: app:round8_threads
+    threads: kickside.work.command:threads
+    read_threads: app:round8_threads
     manifests: app:round8_manifests
     attachments: app:round8_attachments
-    store: app:round8_store
+    database: app:round8_store
     plugin_rows: app:round8_plugin_rows
     plugins: kickside.work.read:plugins
     declarations: app:round8_plugins

@@ -4,7 +4,7 @@ local access = require("access")
 local budget = require("budget")
 local item_view = require("item_view")
 local read_rows = require("read_rows")
-local store = require("store")
+local codec = require("codec")
 local domain = require("domain")
 local types = require("types")
 local consts = require("consts")
@@ -29,17 +29,17 @@ function M.page(tx: storage_types.Executor, board: domain.Board, item: domain.It
     local runs: { domain.StageRun } = {}
     for i = 1, math.min(#rows, limit) do
         local row = rows[i]
-        local visit, err = store.need_int(row, "visit")
+        local visit, err = codec.need_int(row, "visit")
         if err or not visit then return nil, err end
-        local attempt, err = store.need_int(row, "attempt")
+        local attempt, err = codec.need_int(row, "attempt")
         if err or not attempt then return nil, err end
-        local state, err = store.need(row, "state")
+        local state, err = codec.need(row, "state")
         if err or not state then return nil, err end
-        local started, err = store.need(row, "started")
+        local started, err = codec.need(row, "started")
         if err or not started then return nil, err end
-        local outputs, err = store.stored(row.outputs, nil)
+        local outputs, err = codec.stored(row.outputs, nil)
         if err then return nil, err end
-        local progress, err = store.stored(row.progress, nil)
+        local progress, err = codec.stored(row.progress, nil)
         if err then return nil, err end
         local retry_at: string? = nil
         local function scheduled(data: domain.ProcessData?): string?
@@ -51,8 +51,8 @@ function M.page(tx: storage_types.Executor, board: domain.Board, item: domain.It
             local due=scheduled(data)
             if due then retry_at=due end
         end
-        runs[i] = { retry_at=retry_at, visit = visit, attempt = attempt, state = state, started_at = started, finished_at = store.text(row.finished),
-            outcome = store.text(row.outcome), flow_run = store.text(row.flow_run), outputs = outputs :: domain.JsonObject?, progress = progress :: domain.JsonObject? }
+        runs[i] = { retry_at=retry_at, visit = visit, attempt = attempt, state = state, started_at = started, finished_at = codec.text(row.finished),
+            outcome = codec.text(row.outcome), flow_run = codec.text(row.flow_run), outputs = outputs :: domain.JsonObject?, progress = progress :: domain.JsonObject? }
     end
     local last = runs[#runs]
     return { stage_runs = runs, after = #rows > limit and (last.visit .. ":" .. last.attempt) or nil }, nil

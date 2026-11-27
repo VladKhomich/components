@@ -9,6 +9,7 @@ local sql = require("sql")
 local component = require("component")
 local items = require("items")
 local store = require("store")
+local database = require("database")
 local domain = require("domain")
 local types = require("types")
 local policy = require("policy")
@@ -155,7 +156,7 @@ function M.read(db: sql.DB, board_id: string, ops: { domain.Op }, indices: { int
     local tx, err = db:begin()
     if err or not tx then return nil, {}, err end
     if db:type() == sql.type.POSTGRES then
-        local ierr = store.read_snapshot(tx, deadline)
+        local ierr = database.read_snapshot(tx, deadline)
         if ierr then tx:rollback(); return nil, {}, ierr end
     end
     local board, berr = M.board(tx, board_id, admitted, settings, db:type())

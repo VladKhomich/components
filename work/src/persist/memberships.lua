@@ -3,6 +3,7 @@
 local funcs = require("funcs")
 local security = require("security")
 local store = require("store")
+local codec = require("codec")
 local tables = require("tables")
 local domain = require("domain")
 local predicates = require("predicates")
@@ -46,7 +47,7 @@ function M.prepare(db: storage.Executor, board: domain.Board, where: unknown, pr
         for _, row in ipairs(generations or {}) do
             local expired = check()
             if expired then return expired end
-            local generation, derr = store.need_int(row, "process_generation")
+            local generation, derr = codec.need_int(row, "process_generation")
             if derr then return derr end
             if generation ~= board.generation then
                 local held, herr = store.generation(db, board.board_id, generation :: integer)
@@ -78,7 +79,7 @@ function M.prepare(db: storage.Executor, board: domain.Board, where: unknown, pr
             if err then return errors.wrap(err, "predicate principals read failed") end
             if #(rows or {}) > limit then return exceeded() end
             for _, row in ipairs(rows or {}) do
-                local principal, perr = store.need(row, "principal")
+                local principal, perr = codec.need(row, "principal")
                 if perr then return perr end
                 candidates[principal :: string] = true
             end

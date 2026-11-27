@@ -5,6 +5,7 @@ local jobs = require("jobs")
 local consts = require("consts")
 local rank = require("rank")
 local store = require("store")
+local codec = require("codec")
 local types = require("types")
 local fold_batch = require("fold_batch")
 local json = require("json")
@@ -16,7 +17,7 @@ function M.ending(tx: sql.Transaction, board_id: string, batch: storage_types.Fo
     local rows, err = tx:query("SELECT rank FROM kickside_work_item WHERE board_id = $1 AND item_id <> $2 ORDER BY rank DESC LIMIT 1",
         { board_id, exclude or "" })
     if err then return nil, err end
-    local last = rows and rows[1] and store.text(rows[1].rank)
+    local last = rows and rows[1] and codec.text(rows[1].rank)
     for id, item in pairs(batch.cache) do
         if id ~= exclude and item.rank and (not last or item.rank > last) then last = item.rank end
     end
@@ -29,7 +30,7 @@ function M.demand(tx: sql.Transaction, dialect: string, board_id: string, result
         owner_locator = { kind = "component", id = board_id }, slot = true, demand = true, job_type = consts.REBALANCE_JOB,
         trace_context = trace_context, immutable_payload = { board_id = board_id } })
     if err then return err end
-    local id = job and store.text(job.id)
+    local id = job and codec.text(job.id)
     if not id then return fold_batch.corrupt("rebalance enqueue returned no job id") end
     err = fold_batch.exec(tx, [[INSERT INTO kickside_work_job (board_id, job_id, job_type, key, status, error)
         VALUES ($1, $2, 'rebalance', $3, 'pending', NULL) ON CONFLICT (board_id, job_id) DO UPDATE SET
@@ -54,7 +55,7 @@ local function beside(tx: sql.Transaction, board_id: string, batch: storage_type
         or "SELECT MAX(rank) AS rank FROM kickside_work_item WHERE board_id = $1 AND rank < $2 AND item_id <> $3"
     local rows, err = tx:query(statement, { board_id, anchor, exclude })
     if err then return nil, err end
-    local key = rows and rows[1] and store.text(rows[1].rank)
+    local key = rows and rows[1] and codec.text(rows[1].rank)
     for id, cached in pairs(batch.cache) do
         local r = cached.rank
         if id ~= exclude and r then
@@ -116,13 +117,13 @@ function M.apply_rebalanced(tx: sql.Transaction, board: types.Board, event: stor
     for n = 1, #(rows or {}) do
         local i = range.direction == "left" and n or (#rows - n + 1)
         local row = rows[i]
-        local decoded_5, decode_err = store.need(row, "rank")
+        local decoded_5, decode_err = codec.need(row, "rank")
         if decode_err then return decode_err end
         local decoded_5 = decoded_5 :: string
         local old = decoded_5
         local key = rank.spaced(range.offset + i, range.total)
         if (range.direction == "left" and key < old) or (range.direction == "right" and key > old) then
-            local decoded_4, decode_err = store.need(row, "item_id")
+            local decoded_4, decode_err = codec.need(row, "item_id")
             if decode_err then return decode_err end
             local decoded_4 = decoded_4 :: string
             err = fold_batch.exec(tx, "UPDATE kickside_work_item SET rank = $1, updated_seq = $2, updated_at = $3 WHERE board_id = $4 AND item_id = $5",

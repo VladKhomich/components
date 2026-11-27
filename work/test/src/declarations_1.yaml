@@ -245,6 +245,7 @@ entries:
     provider: app:plugin_provider
     reindex: app:reindex_threads
     store: kickside.work.persist:store
+    database: kickside.work.persist:db
     tables: kickside.work.domain:layout
     materializer: kickside.work.persist:materializer
     values: kickside.work.domain:values

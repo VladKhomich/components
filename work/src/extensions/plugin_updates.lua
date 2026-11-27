@@ -7,13 +7,12 @@ local registry = require("registry")
 local time = require("time")
 local uuid = require("uuid")
 local jobs = require("jobs")
-local lifecycle = require("lifecycle")
 local limits = require("limits")
 local types = require("types")
 local manifests = require("manifests")
 local migration_runner = require("migration_runner")
 local plugin_rows = require("plugin_rows")
-local store = require("store")
+local database = require("database")
 local values = require("values")
 
 local function catalog(): (types.Catalog, types.Migrations)
@@ -45,7 +44,7 @@ end
 local function reconcile(previous: types.Catalog): (types.Catalog, boolean)
     local current, migrations = catalog()
     local settings = assert(limits.read())
-    local db_id = assert(store.db_id())
+    local db_id = assert(database.db_id())
     local applied: { [string]: { [string]: boolean } } = {}
     local function ready(target: string, ids: { string }): boolean
         local known = applied[target]
@@ -72,7 +71,7 @@ local function reconcile(previous: types.Catalog): (types.Catalog, boolean)
                 local after: string? = ""
                 repeat
                     local cursor = after :: string
-                    local page, err = lifecycle.transaction(function(tx, dialect)
+                    local page, err = database.with_tx(function(tx, dialect)
                         return plugin_rows.refresh_page(tx, dialect, plugin, cursor, settings.plugin_discovery_batch, refresh)
                     end)
                     assert(page and not err, tostring(err))

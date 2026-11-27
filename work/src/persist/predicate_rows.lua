@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local storage_types = require("storage_types")
 local store = require("store")
+local codec = require("codec")
 local sql = require("sql")
 local domain = require("domain")
 local component = require("component")
@@ -83,7 +84,7 @@ function M.matching(tx: sql.DB | sql.Transaction, board: domain.Board, items: { 
     local rows, qerr = tx:query(statement, params)
     if qerr then return nil, qerr end
     for _, row in ipairs(rows or {}) do
-        local id, derr = store.need(row, "item_id")
+        local id, derr = codec.need(row, "item_id")
         if derr then return nil, derr end
         matched[id :: string] = true
     end
@@ -115,7 +116,7 @@ function M.filter(tx: sql.Transaction, board: domain.Board, rows: { domain.Item 
         local found, ferr = tx:query(statement, args)
         if ferr then return nil, ferr end
         for _, row in ipairs(found or {}) do
-            local decoded_1, decode_err = store.need(row, "item_id")
+            local decoded_1, decode_err = codec.need(row, "item_id")
             if decode_err then return nil, decode_err end
             local decoded_1 = decoded_1 :: string
             matched[decoded_1] = true

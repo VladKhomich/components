@@ -12,6 +12,8 @@ local security = require("security")
 local access = require("access")
 local tables = require("tables")
 local store = require("store")
+local database = require("database")
+local codec = require("codec")
 local read_rows = require("read_rows")
 local job_rows = require("job_rows")
 local select = require("select")
@@ -129,7 +131,7 @@ local function with_query_snapshot<T: domain.ReadStamp>(request: domain.QueryReq
             if min_seq and min_seq > 0 then
                 local wanted = min_seq :: integer
                 reader.scope_fence = function(projection: domain.ScopeProjection): error?
-                    local db, err = store.open()
+                    local db, err = database.open()
                     if err or not db then return err end
                     local pending = scopes.fence(db, board.board_id, projection, wanted)
                     db:release()
@@ -306,7 +308,7 @@ function M.matching(tx: storage_types.Executor, board: domain.Board, dialect: st
     if read_err or not page then return nil, read_err end
     local selected: { [string]: boolean } = {}
     for _, row in ipairs(page.rows) do
-        local id, decode_err = store.need(row, "item_id")
+        local id, decode_err = codec.need(row, "item_id")
         if decode_err then return nil, decode_err end
         selected[id :: string] = true
     end
@@ -471,7 +473,7 @@ function M.freeze(request: domain.QueryRequest): ({ string }?, error?)
         end
         local ids: { string } = {}
         for _, row in ipairs(page.rows) do
-            local id, derr = store.need(row, "item_id")
+            local id, derr = codec.need(row, "item_id")
             if derr then return nil, derr end
             ids[#ids + 1] = id :: string
         end
@@ -559,7 +561,7 @@ function M.validate_definition(request: domain.QueryRequest, compiled: domain.Co
         memberships = {} } :: domain.Board
     local aerr = principals.resolve(board)
     if aerr then return aerr end
-    local db, derr = store.open()
+    local db, derr = database.open()
     if derr or not db then return derr end
     board.dialect = db:type()
     local err = M.validate_admitted(db, board, db:type(), request)

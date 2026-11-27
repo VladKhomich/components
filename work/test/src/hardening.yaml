@@ -20,6 +20,7 @@ entries:
     plans: kickside.work.domain:plans
     outcomes: kickside.work.domain:outcomes
     store: kickside.work.persist:store
+    database: kickside.work.persist:db
 
 - name: hardening_probe
   kind: function.lua
@@ -35,7 +36,7 @@ entries:
   modules: [sql]
   imports:
     delivery_probe: app:stage_delivery_probe
-    append: kickside.work.persist:append
+    append: kickside.work.command:threads
     apply_ack_probe: app:apply_ack_probe
     schema_guard_probe: app:schema_guard_probe
 - name: apply_ack_probe
@@ -64,8 +65,9 @@ entries:
   kind: library.lua
   source: file://retirement_threads.lua
   imports:
-    threads: kickside.work.persist:threads
-    store: kickside.work.persist:store
+    threads: kickside.work.command:threads
+    database: kickside.work.persist:db
+    codec: kickside.work.persist:codec
 
 - name: operation_retirement_call
   kind: security.policy

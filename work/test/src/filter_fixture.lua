@@ -91,7 +91,7 @@ function M.table(h: sql.DB): types.GeneratedTable
                 f5 = r.at and (assert((values.key("time", r.at :: string, {})))) or nil },
             sets = { f3 = r.tags :: { string } } }
     end
-    assert(not generated.write_rows(h, t, rows))
+    assert(not generated.write_rows(h, t, rows, 100))
     return t
 end
 

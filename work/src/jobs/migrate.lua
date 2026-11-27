@@ -9,10 +9,11 @@ local time = require("time")
 local component = require("component")
 local consts = require("consts")
 local store = require("store")
+local database = require("database")
 local job_rows = require("job_rows")
 local deadline = require("deadline")
+local read_threads = require("read_threads")
 local threads = require("threads")
-local append = require("append")
 local types = require("types")
 local domain = require("domain")
 local process = require("process")
@@ -126,13 +127,13 @@ function M.batch(request: types.BatchRequest): (types.BatchResult?, error?)
     if access_err then return nil, errors.wrap(access_err :: error, "board access denied") end
     local until_at, deadline_err = deadline.bound(request.deadline)
     if deadline_err or not until_at then return nil, deadline_err end
-    local c, cerr = threads.open()
+    local c, cerr = read_threads.open()
     if not c then return nil, cerr end
-    local caught, uerr = threads.catch_up(c, board_id, consts.PROJECTION_KIND, until_at)
+    local caught, uerr = threads.catch_up(c, board_id, consts.PROJECTION_KIND, until_at, settings.projection_catchup_ticks)
     if uerr or not caught or not caught.done then
         return nil, uerr or errors.new({ details = { code = "contract_unavailable" },  kind = errors.UNAVAILABLE, retryable = true, message = "board projection did not reach the thread head" })
     end
-    local db, derr = store.open()
+    local db, derr = database.open()
     if not db then return nil, derr end
     local board, berr = store.board(db, board_id)
     if berr or not board then
@@ -170,7 +171,7 @@ function M.batch(request: types.BatchRequest): (types.BatchResult?, error?)
     db:release()
     result.candidates = #writes
     while #writes > 0 do
-        local _, aerr = append.writes(c, board_id, writes)
+        local _, aerr = threads.append(c, board_id, writes)
         if not aerr then
             result.moved = #writes
             break

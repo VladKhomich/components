@@ -2,49 +2,17 @@
 local identifiers = require("identifiers")
 local storage = require("storage")
 -- types.Row access over the fixed work tables, shared by the projection, the commands and the reads.
-local registry = require("registry")
 local sql = require("sql")
-local time = require("time")
 local schema = require("schema")
 local tables = require("tables")
 local types = require("types")
-local values = require("values")
 
 local limits = require("limits")
 local M = {}
 
-local function unconfigured(): error
-    return errors.new({ details = { code = "database_unavailable" }, kind = errors.UNAVAILABLE, message = "work database is not configured" })
-end
-
-function M.db_id(): (string?, error?)
-    local entry, err = registry.get("kickside.work.persist:config")
-    if err then return nil, err end
-    if not entry then return nil, unconfigured() end
-    local db_id = (entry.meta or {}).db_id
-    if type(db_id) ~= "string" or db_id == "" then return nil, unconfigured() end
-    return db_id, nil
-end
-
-function M.open(): (sql.DB?, error?)
-    local db_id, id_err = M.db_id()
-    if not db_id then return nil, id_err end
-    local db, err = sql.get(db_id)
-    if err then return nil, err end
-    if not db then return nil, errors.new({ details = { code = "database_unavailable" }, kind = errors.UNAVAILABLE, message = "work database unavailable" }) end
-    return db, nil
-end
-
-local codec = require("row_decode")
+local codec = require("codec")
 local read_rows = require("read_rows")
 local int, text, need, need_int, stored = codec.int, codec.text, codec.need, codec.need_int, codec.stored
-M.int, M.text, M.need, M.need_int, M.stored = int, text, need, need_int, stored
-
--- encode renders a value for a JSON column; nil stays NULL.
-function M.encode(v: unknown): unknown
-    if v == nil then return sql.NULL end
-    return values.canonical(v)
-end
 
 -- board returns the board row with its compiled model, or nil. With a dialect it
 -- locks the row (PostgreSQL FOR UPDATE; SQLite's writer lock).
@@ -55,49 +23,7 @@ function M.board(db: storage.Executor, board_id: string, lock_dialect: string?):
     if err then return nil, errors.wrap(err, "board read failed") end
     local row: types.Row? = rows and rows[1]
     if not row then return nil, nil end
-    return M.decode_board(row)
-end
-
-function M.decode_board(row: types.Row): (types.Board?, error?)
-    local compiled, decode_err = codec.compiled(row.compiled)
-    if decode_err then return nil, decode_err end
-    if not compiled then return nil, errors.new({ details = { code = "row_corrupt" }, kind = errors.INTERNAL, message = "board row has no compiled model" }) end
-    local schema_version, version_err = need_int(row, "schema_version")
-    if version_err or schema_version == nil then return nil, version_err end
-    local layout, decode_err = stored(row.layout, nil :: types.Layout?)
-    if decode_err then return nil, decode_err end
-
-    local tombstone_floor_seq, decode_err = need_int(row, "tombstone_floor_seq")
-    if decode_err or tombstone_floor_seq == nil then return nil, decode_err end
-
-    local counter, decode_err = need_int(row, "counter")
-    if decode_err or counter == nil then return nil, decode_err end
-
-    local applied_seq, decode_err = need_int(row, "applied_seq")
-    if decode_err or applied_seq == nil then return nil, decode_err end
-
-    local digest, decode_err = need(row, "digest")
-    if decode_err or digest == nil then return nil, decode_err end
-
-    local generation, decode_err = need_int(row, "generation")
-    if decode_err or generation == nil then return nil, decode_err end
-
-    local key_prefix, decode_err = need(row, "key_prefix")
-    if decode_err or key_prefix == nil then return nil, decode_err end
-
-    local board_id, decode_err = need(row, "board_id")
-    if decode_err or board_id == nil then return nil, decode_err end
-
-    local pack_base, pack_err = stored(row.pack_base, nil :: types.JsonObject?)
-    if pack_err then return nil, pack_err end
-    return {
-        pack = text(row.pack), pack_version = text(row.pack_version), pack_digest = text(row.pack_digest), pack_base = pack_base,
-        schema_version = schema_version,
-        board_id = board_id, key_prefix = key_prefix, generation = generation,
-        compiled = compiled, model = schema.model(compiled), digest = digest,
-        applied_seq = applied_seq, counter = counter,
-        tombstone_floor_seq = tombstone_floor_seq, layout = layout,
-    }, nil
+    return codec.board(row)
 end
 
 -- generation returns the declaration and compiled model a generation held.
@@ -456,15 +382,6 @@ function M.usage(db: sql.DB, board_id: string, targets: types.UsageTargets): (ty
     local serr = state_usage(db, names, targets.states, usage.states)
     if serr then return nil, serr end
     return usage, nil
-end
-
-function M.read_snapshot(tx: sql.Transaction, deadline: types.Deadline?): error?
-    local _, err = tx:execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY", {})
-    if err or not deadline then return err end
-    local remaining = math.floor((deadline.ns - time.now():unix_nano()) / 1000000)
-    if remaining < 1 then return errors.new({kind=errors.TIMEOUT,message="read deadline passed",details={code="read_deadline"}}) end
-    local _, terr = tx:execute("SET LOCAL statement_timeout = '" .. remaining .. "ms'", {})
-    return terr
 end
 
 return M

@@ -16,7 +16,7 @@ entries:
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps
-    store: kickside.work.persist:store
+    database: kickside.work.persist:db
 - name: deferred_gate_test
   kind: function.lua
   meta:

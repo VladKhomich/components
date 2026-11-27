@@ -6,7 +6,7 @@ local json = require("json")
 local uuid = require("uuid")
 local fixture = require("fixture")
 local steps = require("steps")
-local store = require("store")
+local database = require("database")
 local materializer = require("materializer")
 
 type Map = { [string]: unknown }
@@ -65,7 +65,7 @@ local function define()
         test.it("totals every retained period and pages the detail separately", function()
             local h = fixture.board()
             local id = steps.create(h, "task")
-            local db = assert(store.open())
+            local db = assert(database.open())
             assert(db:execute("DELETE FROM kickside_work_interval WHERE board_id = $1 AND item_id = $2 AND field_id = 'state'", { h.id, id }))
             for i = 1, 205 do
                 assert(db:execute("INSERT INTO kickside_work_interval (board_id, item_id, field_id, start_seq, value_key, started_at, ended_at) VALUES ($1,$2,'state',$3,'open','2026-01-01T00:00:00.000000000Z','2026-01-01T00:00:01.000000000Z')", { h.id, id, 1000 + i }))
@@ -160,11 +160,11 @@ local function define()
             local rows = assert(h.call("events", {})).events
             local changes, spans = row_checks.scalar("SELECT COUNT(*) AS n FROM kickside_work_change WHERE board_id = $1", { h.id }), row_checks.scalar("SELECT COUNT(*) AS n FROM kickside_work_interval WHERE board_id = $1", { h.id })
             test.is_true(changes > 0 and spans > 0)
-            local db = assert(store.open())
+            local db = assert(database.open())
             local tx = assert(db:begin())
             local events = {}
             for _, r in ipairs(rows) do events[#events + 1] = { seq = r.seq, type = r.type, body = r.body } end
-            local _, err = materializer.fold(tx, db:type(), h.id, events, math.tointeger(tonumber(rows[#rows].seq)) :: integer, 5000)
+            local _, err = materializer.fold(tx, db:type(), 100, h.id, events, math.tointeger(tonumber(rows[#rows].seq)) :: integer, 5000)
             test.is_nil(err)
             tx:commit()
             db:release()

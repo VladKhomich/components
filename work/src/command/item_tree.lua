@@ -7,6 +7,7 @@ local component = require("component")
 local consts = require("consts")
 local domain = require("domain")
 local store = require("store")
+local codec = require("codec")
 local tree_rows = require("tree_rows")
 local types = require("types")
 
@@ -137,7 +138,7 @@ local function plan_link(ctx: types.PrepareContext, op: domain.Op, linking: bool
             else
                 local rows, rerr = tree_rows.outgoing_count(ctx.db, ctx.board.board_id, holder, relation.id)
                 err = rerr
-                count = rows and rows[1] and store.int(rows[1].n)
+                count = rows and rows[1] and codec.int(rows[1].n)
             end
             if err then return plan_rules.failed(err) end
             if (count or 0) + (ctx.child_delta["relation:" .. relation.id .. ":" .. holder] or 0) > 0 then

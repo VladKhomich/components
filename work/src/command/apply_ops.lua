@@ -8,8 +8,9 @@ local consts = require("consts")
 local uuid = require("uuid")
 local clock = require("clock")
 local store = require("store")
+local database = require("database")
+local read_threads = require("read_threads")
 local threads = require("threads")
-local append = require("append")
 local failure = require("failure")
 local writer = require("writer")
 local receipts = require("receipts")
@@ -47,7 +48,7 @@ local function fill_keys(board_id: string, outcomes: { domain.Outcome }, replaye
         end
     end
     if #ids == 0 then return nil end
-    local db, err = store.open()
+    local db, err = database.open()
     if not db then return err end
     local board, berr = store.board(db, board_id)
     local rows, rerr
@@ -152,7 +153,7 @@ local function run_atomic(ctx: types.ApplyContext, provider: types.AtomicProvide
         end
         local all: { integer } = {}
         for i = 1, #ops do all[i] = i end
-        local db, derr = store.open()
+        local db, derr = database.open()
         if not db then return nil, derr end
         local actor, at = writer.actor_id(), writer.stamp_now()
         local board, plans, berr = prepare_snapshot.read(db, ctx.board_id, ops, all, actor, at, ctx.settings, ctx.until_at, ctx.base ~= nil, ctx.transition_authority)
@@ -200,7 +201,7 @@ local function run_atomic(ctx: types.ApplyContext, provider: types.AtomicProvide
             end
         end
         receipts.seal_atomic(ctx, writes, outcomes)
-        local max_seq, aerr = append.writes(ctx.c, ctx.board_id, writes)
+        local max_seq, aerr = threads.append(ctx.c, ctx.board_id, writes)
         if not aerr then return finish(ctx, outcomes, true, max_seq, nil) end
         local hit, ferr = receipts.atomic_apply(ctx)
         if ferr then return nil, ferr end
@@ -253,7 +254,7 @@ local function run_independent(ctx: types.ApplyContext): (domain.ApplyResult?, e
         if #pending == 0 then break end
         local last_seq, cu_err = receipts.covered(ctx.board_id, ctx.until_at)
         if cu_err or not last_seq then return nil, cu_err end
-        local db, derr = store.open()
+        local db, derr = database.open()
         if not db then return nil, derr end
         local actor, at = writer.actor_id(), writer.stamp_now()
         local board, plans, berr = prepare_snapshot.read(db, ctx.board_id, ctx.ops, pending, actor, at, ctx.settings, ctx.until_at, ctx.base ~= nil)
@@ -282,7 +283,7 @@ local function run_independent(ctx: types.ApplyContext): (domain.ApplyResult?, e
                 event.body.audit = board.compiled.policy.audit
             end
             local batch, claimed = receipts.seal_group(ctx, w, w_outcomes, w.group == plan_rules.FREE)
-            local max_seq, aerr = append.writes(ctx.c, ctx.board_id, batch)
+            local max_seq, aerr = threads.append(ctx.c, ctx.board_id, batch)
             local committed = not aerr
             if claimed and not aerr then ctx.claim_version = (ctx.claim_version :: integer) + 1 end
             if aerr and ctx.base then
@@ -341,7 +342,7 @@ function M.apply(request: domain.ApplyRequest, boundary: domain.Deadline?, provi
     if key ~= nil and (key == "" or #key > 255) then return nil, failure.invalid("key is 1 to 255 characters") end
     local settings, serr = defaults.read()
     if serr or not settings then return nil, serr end
-    local c, cerr = threads.open()
+    local c, cerr = read_threads.open()
     if not c then return nil, cerr end
     local source = request.source or "api"
     local until_at, deadline_err = limits.deadline("command_deadline_ms")

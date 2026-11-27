@@ -80,7 +80,7 @@ local function exact(policy_id: string, expected: { [string]: boolean })
     test.eq(policy:evaluate(actor, "access", "kickside.work.api:get.endpoint.unlisted"), "undefined")
 end
 
-local FRAMEWORK_CALLBACKS = { "kickside.work.persist:projection", "kickside.work.persist:projection_committed", "kickside.work.service:sync", "kickside.work.service:sync_position",
+local FRAMEWORK_CALLBACKS = { "kickside.work.persist:projection", "kickside.work.binding:projection_committed", "kickside.work.service:sync", "kickside.work.service:sync_position",
                 "kickside.work.retention:owner", "kickside.work.binding:delete_func",
                 "kickside.work.jobs:migrate", "kickside.work.jobs:migrate_batch", "kickside.work.jobs:bulk",
                 "kickside.work.jobs:move", "kickside.work.jobs:pack", "kickside.work.jobs:operation_batch",

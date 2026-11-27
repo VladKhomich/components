@@ -4,6 +4,7 @@ local generated = require("generated")
 local bulk = require("bulk")
 local tables = require("tables")
 local store = require("store")
+local codec = require("codec")
 local types = require("types")
 local json = require("json")
 local jobs = require("jobs")
@@ -13,12 +14,11 @@ local consts = require("consts")
 local fold_batch = require("fold_batch")
 
 local access_rows = require("access_rows")
-local limits = require("limits")
 local M = {}
 
 -- Generated rows follow every item row changed by a fold, including subtree writes.
 
-local function write_batch(tx: sql.Transaction, board: types.Board, ids: { string }): error?
+local function write_batch(tx: sql.Transaction, board: types.Board, ids: { string }, per: integer): error?
     local items, err = store.items(tx, board.board_id, ids)
     if err or not items then return err end
     local l = tables.layout(board.compiled)
@@ -35,12 +35,12 @@ local function write_batch(tx: sql.Transaction, board: types.Board, ids: { strin
         end
     end
     local t = tables.of(board.board_id, l)
-    err = bulk.delete_in(tx, t.names.item, nil, {}, "item_id", gone)
+    _, err = bulk.delete_in(tx, t.names.item, nil, {}, "item_id", gone, per)
     if not err then
         -- Retire usage immediately. Other set values remain on the retention path.
-        err = bulk.delete_in(tx, t.names.set, "col LIKE 'region!_%' ESCAPE '!'", {}, "item_id", gone)
+        _, err = bulk.delete_in(tx, t.names.set, "col LIKE 'region!_%' ESCAPE '!'", {}, "item_id", gone, per)
     end
-    if not err then err = generated.write_rows(tx, t, rows) end
+    if not err then err = generated.write_rows(tx, t, rows, per) end
     return err
 end
 
@@ -48,27 +48,25 @@ local function write(tx: sql.Transaction, board: types.Board, ids: { string }, p
     for first = 1, #ids, per do
         local chunk: { string } = {}
         for i = first, math.min(first + per - 1, #ids) do chunk[#chunk + 1] = ids[i] end
-        local err = write_batch(tx, board, chunk)
+        local err = write_batch(tx, board, chunk, per)
         if err then return err end
     end
     return nil
 end
 
-function M.changed(tx: sql.Transaction, board: types.Board, applied: integer, through: integer): error?
+function M.changed(tx: sql.Transaction, board: types.Board, applied: integer, through: integer, per: integer): error?
     local rows, err = tx:query("SELECT item_id FROM kickside_work_item WHERE board_id = $1 AND updated_seq > $2 AND updated_seq <= $3 ORDER BY item_id",
         { board.board_id, applied, through })
     if err then return err end
     local ids: { string } = {}
     for _, row in ipairs(rows or {}) do
-        local decoded_3, decode_err = store.need(row, "item_id")
+        local decoded_3, decode_err = codec.need(row, "item_id")
         if decode_err then return decode_err end
         local decoded_3 = decoded_3 :: string
         ids[#ids + 1] = decoded_3
     end
     if #ids == 0 then return nil end
-    local settings, settings_err = limits.read()
-    if settings_err or not settings then return settings_err end
-    return write(tx, board, ids, settings.storage_batch)
+    return write(tx, board, ids, per)
 end
 
 function M.demand(tx: sql.Transaction, dialect: string, board: types.Board, result: storage.FoldResult, fields: { string }, trace_context: types.TraceContext?): error?
@@ -76,7 +74,7 @@ function M.demand(tx: sql.Transaction, dialect: string, board: types.Board, resu
         owner_locator = { kind = "component", id = board.board_id }, slot = true, demand = true, job_type = consts.REINDEX_JOB,
         trace_context = trace_context, immutable_payload = { board_id = board.board_id } })
     if err then return err end
-    local id = job and store.text(job.id)
+    local id = job and codec.text(job.id)
     if not id then return fold_batch.corrupt("reindex enqueue returned no job id") end
     err = fold_batch.exec(tx, [[INSERT INTO kickside_work_job (board_id, job_id, job_type, key, status, error)
         VALUES ($1, $2, 'reindex', $3, 'pending', NULL) ON CONFLICT (board_id, job_id) DO UPDATE SET
@@ -98,19 +96,19 @@ function M.backfill(tx: sql.Transaction, dialect: string, board_id: string, limi
         return nil, errors.new({ kind = errors.NOT_FOUND, details = { code = "resource_not_found" }, message = "reindex demand is missing" })
     end
     if job.status == "done" then return { done = true }, nil end
-    local state, decode_err = store.stored(job.key, {} :: types.JsonObject)
+    local state, decode_err = codec.stored(job.key, {} :: types.JsonObject)
     if decode_err then return nil, decode_err end
     local state = state :: types.JsonObject
     if type(state.after) ~= "string" or state.generation ~= board.generation then
         return nil, fold_batch.corrupt("reindex demand does not match the current generation")
     end
-    local job_id, id_err = store.need(job, "job_id")
+    local job_id, id_err = codec.need(job, "job_id")
     if id_err or not job_id then return nil, id_err end
     local rows, range_err = job_rows.range(tx, board_id, state.after :: string, limit)
     if range_err then return nil, range_err end
     local ids: { string } = {}
     for _, row in ipairs(rows or {}) do
-        local id, item_err = store.need(row, "item_id")
+        local id, item_err = codec.need(row, "item_id")
         if item_err or not id then return nil, item_err end
         ids[#ids + 1] = id
     end

@@ -12,6 +12,7 @@ entries:
     fixture: app:fixture
     steps: app:steps
     store: kickside.work.persist:store
+    database: kickside.work.persist:db
     operations: app:operation_steps
     durations: kickside.work.domain:process_time
     rows: kickside.work.retention:rows

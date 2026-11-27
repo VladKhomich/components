@@ -2,7 +2,7 @@
 local test = require("test")
 local fixture = require("fixture")
 local steps = require("steps")
-local store = require("store")
+local database = require("database")
 local directory_probe = require("directory_probe")
 
 local function with_field(field: { [string]: unknown }): { [string]: unknown }
@@ -150,7 +150,7 @@ local function define()
             local d = with_field({ code = "double", type = "formula", form = "int", expression = "estimate * 2", index = "number" })
             local h = fixture.board({ declaration = d })
             steps.create(h, "task", { estimate = 3 })
-            local db = assert(store.open())
+            local db = assert(database.open())
             assert(db:execute([[INSERT INTO kickside_work_job (board_id,job_id,job_type,key,status)
                 VALUES ($1,'pending-formula','recompute','{}','pending')]], { h.id }))
             db:release()

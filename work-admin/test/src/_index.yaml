@@ -328,8 +328,8 @@ entries:
   imports: &work_call_imports
     component: kickside.component:component
     envelope: kickside.component:envelope
-    threads: kickside.work.persist:threads
-    prefix_registry: kickside.work.persist:registry
+    threads: kickside.work.read:threads
+    prefix_registry: kickside.work.command:prefix_registry
 - name: register_schemaless_board
   kind: function.lua
   source: file://work_call.lua

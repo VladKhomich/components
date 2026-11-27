@@ -8,7 +8,7 @@ local item_view = require("item_view")
 local projection_reader = require("projection_reader")
 local schemas = require("schemas")
 local shape = require("shape")
-local store = require("store")
+local database = require("database")
 local time = require("time")
 local types = require("types")
 local waiters = require("waiters")
@@ -59,7 +59,7 @@ end
 local function follow(ctx: types.Context): (types.Match?, error?)
     -- The item read already admitted this board. Resolve only the notification address;
     -- thread event access on a Work board is reserved for administrators.
-    local db, err = store.open()
+    local db, err = database.open()
     if err or not db then return nil, err end
     local pair, cursor_err = projection_reader.find_projection_cursor(db, ctx.input.board_id, { kind = consts.PROJECTION_KIND })
     db:release()

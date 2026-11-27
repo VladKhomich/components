@@ -6,6 +6,7 @@ local envelope = require("envelope")
 local consts = require("consts")
 local sql = require("sql")
 local store = require("store")
+local database = require("database")
 local types = require("types")
 local principals = require("principals")
 local memberships = require("memberships")
@@ -65,42 +66,28 @@ end
 
 local function snapshot<T: domain.ReadStamp>(board_id: string, min_seq: integer?, fn: types.Snapshot<T>,
     allowance: types.ReadAllowance, partial: boolean?, admitted: domain.Board?): (T?, error?)
-    local db, err = store.open()
-    if not db then return nil, err end
-    local tx, berr = db:begin()
-    if berr then
-        db:release()
-        return nil, errors.wrap(berr, "read transaction begin failed")
-    end
-    if db:type() == sql.type.POSTGRES then
-        local isolation_err = store.read_snapshot(tx, allowance.deadline)
-        if isolation_err then tx:rollback(); db:release(); return nil, isolation_err end
-    end
-    local board, cerr = store.board(tx, board_id)
-    local result: T?
-    local ferr: error?
-    if cerr then ferr = cerr
-    elseif not board then ferr = errors.new({ details = { code = "board_schema_missing" }, kind = errors.NOT_FOUND, message = "board has no schema" })
-    elseif min_seq and board.applied_seq < min_seq then
-        ferr = errors.new({ kind = errors.UNAVAILABLE, retryable = true, message = "board has not reached seq " .. min_seq,
-            details = { code = "projection_pending", min_seq = min_seq, applied_seq = board.applied_seq } })
-    elseif admitted and board.digest ~= admitted.digest then
-        ferr = M.changed()
-    else
-        if admitted then board.caller, board.memberships = admitted.caller, admitted.memberships end
-        board.dialect = db:type()
-        result, ferr = fn(tx, board, db:type())
-    end
-    tx:rollback()
-    db:release()
-    if ferr or not result or not board then return nil, ferr end
-    if not partial then
-        local expired = budget.check(allowance)
+    return database.with_snapshot(allowance.deadline, function(tx: sql.Transaction, dialect: string): (T?, error?)
+        local board, err = store.board(tx, board_id)
+        if err then return nil, err end
+        if not board then
+            return nil, errors.new({ details = { code = "board_schema_missing" }, kind = errors.NOT_FOUND, message = "board has no schema" })
+        end
+        if min_seq and board.applied_seq < min_seq then
+            return nil, errors.new({ kind = errors.UNAVAILABLE, retryable = true, message = "board has not reached seq " .. min_seq,
+                details = { code = "projection_pending", min_seq = min_seq, applied_seq = board.applied_seq } })
+        end
+        if admitted then
+            if board.digest ~= admitted.digest then return nil, M.changed() end
+            board.caller, board.memberships = admitted.caller, admitted.memberships
+        end
+        board.dialect = dialect
+        local result, read_err = fn(tx, board, dialect)
+        if read_err or not result then return nil, read_err end
+        local expired = not partial and budget.check(allowance)
         if expired then return nil, expired end
-    end
-    result.as_of = board.applied_seq
-    result.generation = board.generation
-    return result, nil
+        result.as_of, result.generation = board.applied_seq, board.generation
+        return result, nil
+    end)
 end
 
 -- The projection reader validates the attachment and registration inside this snapshot.
@@ -122,7 +109,7 @@ function M.with_snapshot<T: domain.ReadStamp>(board_id: string, min_seq: integer
     if aerr then return nil, aerr end
     local deadline_err = not (context and context.partial) and budget.check(allowance)
     if deadline_err then return nil, deadline_err end
-    local db, err = store.open()
+    local db, err = database.open()
     if not db then return nil, err end
     local admitted, perr = store.board(db, board_id)
     if admitted and not perr and not (context and context.partial and budget.expired(allowance)) then

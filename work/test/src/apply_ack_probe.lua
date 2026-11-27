@@ -29,7 +29,7 @@ function M.after_append(client: types.ThreadClient, board_id: string, writes: {t
     end
 end
 
-function M.fold(tx: sql.Transaction, dialect: string, board_id: string, events: {storage_types.RawEvent}, to_seq: integer,
+function M.fold(tx: sql.Transaction, dialect: string, per: integer, board_id: string, events: {storage_types.RawEvent}, to_seq: integer,
     row_budget: integer, caller: types.AccessCaller?, caller_error: error?): (storage_types.FoldResult?, error?)
     for _, raw in ipairs(events) do
         if raw.type == "kickside.work.events:item.ranked" then
@@ -44,7 +44,7 @@ function M.fold(tx: sql.Transaction, dialect: string, board_id: string, events: 
             end
         end
     end
-    return materializer.fold(tx, dialect, board_id, events, to_seq, row_budget, caller, caller_error)
+    return materializer.fold(tx, dialect, per, board_id, events, to_seq, row_budget, caller, caller_error)
 end
 
 function M.release(board_id: string, key: string): integer

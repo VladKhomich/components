@@ -5,7 +5,7 @@ local feeds = require("feeds")
 local budget = require("budget")
 local manifests = require("manifests")
 local plugin_rows = require("plugin_rows")
-local threads = require("threads")
+local read_threads = require("read_threads")
 local security = require("security")
 local ctx = require("ctx")
 local json = require("json")
@@ -35,7 +35,7 @@ function M.page(request: work.PluginFeedRequest): (work.PluginFeed?, error?)
         return nil, binding_mismatch()
     end
 
-    local client, open_err = threads.open()
+    local client, open_err = read_threads.open()
     if not client then return nil, open_err end
     local head, head_err = client:list_projections({ thread_id = request.board_id, limit = 1 })
     if head_err or not head then return nil, head_err end

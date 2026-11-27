@@ -1,9 +1,10 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- Leased lifecycle batches converge one plugin independently of its neighbours.
+local read_threads = require("read_threads")
 local threads = require("threads")
 local manifests = require("manifests")
 local attachments = require("attachments")
-local store = require("store")
+local database = require("database")
 local plugin_rows = require("plugin_rows")
 local plugins = require("plugins")
 local declarations = require("declarations")
@@ -16,7 +17,6 @@ local values = require("values")
 local jobs = require("jobs")
 local consts = require("consts")
 local limits = require("limits")
-local append = require("append")
 local M = {}
 local PREFIX = "kickside.work.plugin:"
 
@@ -33,7 +33,7 @@ local function converge(board_id: string, row: types.PluginState, settings: type
         config, projections = effective, plugin.projections
         manifest, actor = plugin.manifest, plugin.attachment_actor
     end
-    local client, err = threads.open()
+    local client, err = read_threads.open()
     if err or not client then return nil, err end
     local progress = row.progress
     if not progress.scanned then
@@ -120,10 +120,10 @@ end
 local function rebuild(board_id: string, request: local_types.Rebuild): (local_types.BatchResult?, error?)
     local _, aerr = component.validate_access(board_id, component.ACCESS.ADMIN)
     if aerr then return nil, aerr end
-    local client, err = threads.open()
+    local client, err = read_threads.open()
     if err or not client then return nil, err end
     local subject = "plugin:" .. request.plugin
-    local seq, serr = append.writes(client, board_id, { { group = subject, ops = {}, caller_expect = true,
+    local seq, serr = threads.append(client, board_id, { { group = subject, ops = {}, caller_expect = true,
         expect_subject = "schema", expect_version = request.schema_version, events = { {
             type = consts.EVENTS.PLUGIN_REBUILD, subject = subject, trace_context = request.trace_context,
             body = { plugin = request.plugin },
@@ -138,7 +138,7 @@ function M.batch(input: { board_id: string, rebuild: local_types.Rebuild? }): (l
     if settings_err or not settings then return nil, settings_err end
     local _, aerr = component.validate_access(input.board_id, component.ACCESS.WRITE)
     if aerr then return nil, aerr end
-    local db, oerr = store.open()
+    local db, oerr = database.open()
     if oerr or not db then return nil, oerr end
     local rows, lerr = plugin_rows.list(db, input.board_id, true, settings.plugin_batch+1)
     local _, rerr = db:release()
@@ -160,7 +160,7 @@ end
 function M.run(input: { board_id: string }): (boolean?, error?)
     local _, aerr = component.validate_access(input.board_id, component.ACCESS.ADMIN)
     if aerr then return nil, aerr end
-    local db, oerr = store.open()
+    local db, oerr = database.open()
     if oerr or not db then return nil, oerr end
     local tx, terr = db:begin()
     if terr or not tx then db:release(); return nil, terr end

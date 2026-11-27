@@ -4,8 +4,7 @@ local clock = require("clock")
 local scoped = require("scoped")
 local steps = require("steps")
 local fixture = require("fixture")
-local store = require("store")
-
+local database = require("database")
 local function define()
     test.describe("board read surfaces", function()
         test.it("reports independent READ WRITE and ADMIN grants on board reads", function()
@@ -175,7 +174,7 @@ local function define()
             steps.one(a, { op = "link", item = item, type = "blocks", target = { item = peer } })
             steps.one(a, { op = "link", item = peer, type = "blocks", target = { item = item } })
             steps.one(b, { op = "link", item = other, type = "blocks", target = { board = a.id, item = item } })
-            local db = assert(store.open())
+            local db = assert(database.open())
             assert(db:execute("UPDATE kickside_work_link SET seq = 1 WHERE from_id IN ($1, $2, $3)", { item, other, peer }))
             db:release()
             local expected = { item, peer }
@@ -234,7 +233,7 @@ local function define()
             local ids: { string } = {}
             for i = 1, 3 do ids[i] = steps.one(board, { op = "comment", item = item, body = tostring(i) }).comment end
             table.sort(ids)
-            local db = assert(store.open())
+            local db = assert(database.open())
             assert(db:execute("UPDATE kickside_work_comment SET created_at=$1 WHERE board_id=$2 AND item_id=$3",
                 { clock.now(), board.id, item }))
             db:release()

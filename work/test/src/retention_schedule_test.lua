@@ -6,6 +6,8 @@ local time = require("time")
 local runner = require("runner")
 local fixture = require("fixture")
 local store = require("store")
+local database = require("database")
+local codec = require("codec")
 local steps = require("steps")
 local clock = require("clock")
 local append_probe = require("append_probe")
@@ -37,14 +39,14 @@ end
 
 local function life(board: fixture.Handle, item: string): string
     assert(board.call("settle", {}))
-    local db = assert(store.open())
+    local db = assert(database.open())
     local row = assert(store.item(db, board.id, item))
     db:release()
     return row.life
 end
 
 local function start_at(board: fixture.Handle)
-    local db = assert(store.open())
+    local db = assert(database.open())
     steps.ensure_retention_position(db)
     assert(db:execute([[UPDATE kickside_work_retention SET orphan_after='~',board_after=$1,inclusive=1,
         board_scan='all',pending_page_budget=0,board_through=NULL,discovery_turn=0 WHERE owner_id='work']], { board.id }))
@@ -91,7 +93,7 @@ local function define()
             assert(h.call("set_setting",{namespace="kickside.work",key="trash_days",value=0}))
             steps.retention_sweep(function(): boolean
                 assert(h.call("settle",{}))
-                local db=assert(store.open())
+                local db=assert(database.open())
                 local item=assert(store.item(db,h.id,id))
                 db:release()
                 return item.life=="purged"
@@ -133,11 +135,11 @@ local function define()
             test.is_true(visited.needs_continue)
             test.eq(visited.deadline_ms, deadline_ms)
             test.eq(life(h, id), "trashed")
-            local db = assert(store.open())
+            local db = assert(database.open())
             local position = assert(db:query("SELECT board_after, inclusive FROM kickside_work_retention WHERE owner_id='work'", {}))[1]
             db:release()
             test.eq(position.board_after, h.id, "discovery has passed the target")
-            test.eq(store.int(position.inclusive), 0)
+            test.eq(codec.int(position.inclusive), 0)
             steps.retention_run(deadline_ms)
             test.eq(life(h, id), "purged", "the next callback must serve the elapsed deadline")
         end)
@@ -150,7 +152,7 @@ local function define()
             assert(h.call("set_setting", { namespace = "kickside.work", key = "cleanup_batch", value = 1 }))
             start_at(h)
             test.is_true(steps.retention_run().needs_continue)
-            local db = assert(store.open())
+            local db = assert(database.open())
             local position = assert(db:query("SELECT board_after,pending_page_budget FROM kickside_work_retention WHERE owner_id='work'", {}))[1]
             db:release()
             test.eq(position.board_after, h.id, "discovery has passed the target")
@@ -171,7 +173,7 @@ local function define()
                     wake = change
                 end
             end
-            local connection = assert(store.open())
+            local connection = assert(database.open())
             local result, pass_err = runner.on_wakes(connection, tostring(process.pid()), { { kind = "continue" }, wake })
             connection:release()
             assert(result, steps.detail(pass_err))
@@ -193,17 +195,17 @@ local function define()
             append_probe.wait_on_purge(h.id, expired, future.at)
             start_at(h)
             -- Another board has an earlier wake outside this discovery page.
-            local db = assert(store.open())
+            local db = assert(database.open())
             assert(db:execute("UPDATE kickside_work_board SET retention_due_ms=$1 WHERE board_id=$2",
                 { other_deadline, other.id }))
             assert(db:execute("UPDATE kickside_work_retention SET board_through=$1 WHERE owner_id='work'", { h.id }))
             db:release()
             local result = steps.retention_run()
-            db = assert(store.open())
+            db = assert(database.open())
             local scheduled = assert(db:query("SELECT retention_due_ms FROM kickside_work_board WHERE board_id=$1", { h.id }))[1]
             db:release()
-            test.eq(store.int(scheduled.retention_due_ms), expected_deadline)
-            test.is_true(assert(store.int(result.deadline_ms)) <= other_deadline, "the owner must cover the earlier wake")
+            test.eq(codec.int(scheduled.retention_due_ms), expected_deadline)
+            test.is_true(assert(codec.int(result.deadline_ms)) <= other_deadline, "the owner must cover the earlier wake")
             test.is_true(result.needs_continue, "a deadline elapsed during the pass")
             test.eq(life(h, expired), "purged")
             test.eq(life(h, next_item), "trashed", "the target was future-eligible at collection")
@@ -221,12 +223,12 @@ local function define()
             assert(h.call("trusted_append",{thread_id=h.id,events={{type="kickside.work.events:item.deleted",subject="i:"..id,
                 body={item=id,actor=h.actor:id(),at=future.at,source="retention_schedule_test"}}}}))
             assert(h.call("settle",{}))
-            local db=assert(store.open())
+            local db=assert(database.open())
             test.eq(assert(store.item(db,h.id,id)).life,"trashed")
             db:release()
             steps.wait_for("future scheduled purge",function(): boolean
                 assert(h.call("settle",{}))
-                local db=assert(store.open())
+                local db=assert(database.open())
                 local item=assert(store.item(db,h.id,id))
                 db:release()
                 return item.life=="purged"

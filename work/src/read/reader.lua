@@ -13,6 +13,8 @@ local access = require("access")
 local consts = require("consts")
 local fields = require("fields")
 local store = require("store")
+local database = require("database")
+local codec = require("codec")
 local read_rows = require("read_rows")
 local domain = require("domain")
 local types = require("types")
@@ -148,16 +150,16 @@ local function get(request: domain.GetRequest, board_id: string, ref: domain.Ite
             local links: { domain.LinkView } = {}
             for _, row in ipairs(rows or {}) do
                 local outward = row.board_id == board.board_id and row.from_id == item.item_id
-                local at, decode_err = store.need(row, "at")
+                local at, decode_err = codec.need(row, "at")
                 if decode_err or at == nil then return nil, decode_err end
 
-                local peer_id, decode_err = store.need(row, outward and "to_id" or "from_id")
+                local peer_id, decode_err = codec.need(row, outward and "to_id" or "from_id")
                 if decode_err or peer_id == nil then return nil, decode_err end
 
-                local peer_board, decode_err = store.need(row, outward and "to_board_id" or "board_id")
+                local peer_board, decode_err = codec.need(row, outward and "to_board_id" or "board_id")
                 if decode_err or peer_board == nil then return nil, decode_err end
 
-                local relation_type, decode_err = store.need(row, "type")
+                local relation_type, decode_err = codec.need(row, "type")
                 if decode_err or relation_type == nil then return nil, decode_err end
 
                 links[#links + 1] = { type = relation_type, direction = outward and "outward" or "inward",
@@ -232,7 +234,7 @@ local function get_by_key(request: domain.GetRequest, context: types.ReadContext
     if unsupported then return nil, unsupported end
     local key = request.item.key
     if key == nil or key == "" then return nil, access.invalid("item needs an id or a key") end
-    local db, err = store.open()
+    local db, err = database.open()
     if not db then return nil, err end
     local item, ierr = store.item_by_key(db, key, origin)
     db:release()
@@ -278,7 +280,7 @@ local function get_time_in_state(request: domain.TimeInStateRequest, context: ty
         for key, duration in pairs(raw) do
             local rendered = key
             if name ~= "state" and name ~= "category" then
-                local value, decode_err = store.stored(key, nil :: domain.Value?)
+                local value, decode_err = codec.stored(key, nil :: domain.Value?)
                 if decode_err then return nil, decode_err end
 
                 local surface, serr = fields.surface(board.model.fields[name] :: domain.Field, value :: domain.Value)

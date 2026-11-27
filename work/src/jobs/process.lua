@@ -3,7 +3,7 @@ local component = require("component")
 local execution_identity = require("execution_identity")
 local apply_ops = require("apply_ops")
 local store = require("store")
-local lifecycle = require("lifecycle")
+local database = require("database")
 local jobs = require("jobs")
 local sql = require("sql")
 local process = require("process")
@@ -26,7 +26,7 @@ local function batch(input: types.ProcessRequest, timer: boolean): (types.Proces
     if derr then return nil, derr end
     local op: domain.Op = { op = timer and "timer" or "advance", item = input.item, state = input.state, visit = input.visit,
         timer = input.timer, attempt = input.attempt, scheduled_at = input.scheduled_at }
-    local db, err = store.open()
+    local db, err = database.open()
     if not db then return nil, err end
     local current, ierr = store.item(db, input.board_id, input.item)
     db:release()
@@ -44,7 +44,7 @@ local function batch(input: types.ProcessRequest, timer: boolean): (types.Proces
         local refusal = outcomes.error(out.status, out.findings, out.error)
         if refusal then return nil, refusal end
     end
-    local db, err = store.open()
+    local db, err = database.open()
     if not db then return nil, err end
     local item, ierr = store.item(db, input.board_id, input.item)
     db:release()
@@ -73,7 +73,7 @@ function M.process(input: types.ProcessInput): (types.ProcessResult?, error?)
     local payload, job = input.payload, input.job
     -- Share the projection lock with restore. Restore either sees a settled job
     -- and enrolls a new one, or commits first and provides the deadline to rearm.
-    return lifecycle.transaction(function(tx: sql.Transaction, dialect: string): (types.ProcessResult?, error?)
+    return database.with_tx(function(tx: sql.Transaction, dialect: string): (types.ProcessResult?, error?)
         local _, lock_err = store.board(tx, payload.board_id, dialect)
         if lock_err then return nil, lock_err end
         local item, read_err = store.item(tx, payload.board_id, payload.item)

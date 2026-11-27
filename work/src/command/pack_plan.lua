@@ -4,7 +4,7 @@ local catalog = require("catalog")
 local merge = require("merge")
 local schema_commands = require("schema_commands")
 local writer = require("writer")
-local store = require("store")
+local database = require("database")
 local domain = require("domain")
 local commands = require("commands")
 local views = require("views")
@@ -22,7 +22,7 @@ function M.plan(request: domain.PackRequest): (commands.PackExecution?, error?)
         if plugin.problem then return nil, errors.new({ kind = errors.INVALID, message = plugin.problem.message,
             details = { code = plugin.problem.code, plugin = plugin.plugin } }) end
     end
-    local db, derr = store.open()
+    local db, derr = database.open()
     if not db then return nil, derr end
     local snapshot, serr = schema_commands.current_schema(db, request.board_id, request.expected_generation)
     if serr or not snapshot then db:release(); return nil, serr end

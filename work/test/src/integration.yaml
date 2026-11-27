@@ -34,7 +34,7 @@ entries:
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps
-    store: kickside.work.persist:store
+    database: kickside.work.persist:db
 - name: sink_test
   kind: function.lua
   meta:

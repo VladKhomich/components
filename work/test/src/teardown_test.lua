@@ -4,7 +4,7 @@ local test = require("test")
 local time = require("time")
 local fixture = require("fixture")
 local steps = require("steps")
-local store = require("store")
+local database = require("database")
 local funcs = require("funcs")
 local observer = require("observer")
 
@@ -13,7 +13,7 @@ local TABLES = {
     "kickside_work_generation", "kickside_work_board" }
 
 local function rows_of(board_id: string, name: string): integer
-    local db = assert(store.open())
+    local db = assert(database.open())
     local rows = assert(db:query("SELECT COUNT(*) AS n FROM " .. name .. " WHERE board_id = $1", { board_id }))
     db:release()
     return math.tointeger(tonumber(rows[1].n)) :: integer
@@ -27,7 +27,7 @@ local function define()
             test.eq(steps.one(h, { op = "comment", item = id, body = "Owned" }).status, "applied")
             local peer = steps.create(h, "task", { title = "Peer" })
             test.eq(steps.one(h, { op = "link", item = id, type = "blocks", target = { item = peer } }).status, "applied")
-            local db = assert(store.open())
+            local db = assert(database.open())
             local statements = {
                 [[INSERT INTO kickside_work_receipt (board_id,command_key,request_hash,principal,at,result,seq) VALUES ($1,$2,'hash','test','2000-01-01T00:00:00.000000000Z','{}',1)]],
                 [[INSERT INTO kickside_work_visibility (board_id,item_id,seq,document) VALUES ($1,$2,1,'{}')]],
@@ -56,7 +56,7 @@ local function define()
             end
             assert(h.call("delete", {}))
             steps.wait_for("committed deletion fence", function(): boolean
-                local db = assert(store.open())
+                local db = assert(database.open())
                 local rows = assert(db:query("SELECT component_id FROM kickside_components WHERE component_id = $1 AND deleting_at IS NOT NULL", { h.id }))
                 db:release()
                 return #rows == 1 or rows_of(h.id, "kickside_work_board") == 0
@@ -85,7 +85,7 @@ local function define()
                 assert(steps.apply(board, { { op = "create", type = "task" } }, { key = "expired" }))
             end
             observer.pause(deleting.id, true)
-            local db = assert(store.open())
+            local db = assert(database.open())
             for _, board in ipairs({ deleting, live }) do
                 assert(db:execute("UPDATE kickside_work_receipt SET at='2000-01-01T00:00:00.000000000Z' WHERE board_id=$1", { board.id }))
             end
@@ -103,7 +103,7 @@ local function define()
             test.eq(remaining, before, "retention leaves deleting board rows untouched")
             test.eq(shell, 1, "only the paused platform job owns board cleanup")
             test.eq(collected, 0, "retention continues collecting live boards")
-            local position = assert(store.open())
+            local position = assert(database.open())
             local saved = assert(position:query("SELECT owner_id FROM kickside_work_retention WHERE owner_id = 'work'", {}))
             position:release()
             test.eq(#saved, 1)
@@ -113,7 +113,7 @@ local function define()
             local h = fixture.board()
             assert(h.call("delete", {}))
             steps.deleted(h.id)
-            local db = assert(store.open())
+            local db = assert(database.open())
             local rows = assert(db:query("SELECT COUNT(*) AS n FROM kickside_components WHERE component_id = $1", { h.id }))
             db:release()
             test.eq(tonumber(rows[1].n), 0)
@@ -131,7 +131,7 @@ local function define()
                 steps.one(board, { op = "delete", item = story })
                 steps.one(board, { op = "parent", item = story, parent = false })
             end
-            local db = assert(store.open())
+            local db = assert(database.open())
             assert(db:execute("INSERT INTO kickside_work_job (board_id, job_id, job_type, key, status) VALUES ($1, 'j1', 'rebuild', 'k', 'done')", { h.id }))
             assert(db:execute("INSERT INTO kickside_work_visibility (board_id, item_id, seq, document) SELECT board_id, item_id, updated_seq, '{}' FROM kickside_work_item WHERE board_id = $1 LIMIT 1", { h.id }))
             db:release()

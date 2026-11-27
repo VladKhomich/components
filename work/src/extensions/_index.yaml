@@ -7,9 +7,9 @@ entries:
   source: file://plugin_projection_state.lua
   modules: [json]
   imports:
+    read_threads: kickside.work.read:threads
     local_types: kickside.work.extensions:types
     plugin_feed: kickside.work.read:feed
-    threads: kickside.work.persist:threads
     types: kickside.work:types
 - name: plugin_projections
   kind: function.lua
@@ -17,14 +17,14 @@ entries:
   method: run
   modules: [json]
   imports:
+    read_threads: kickside.work.read:threads
+    threads: kickside.work.command:threads
     defaults: kickside.work.settings:defaults
-    append: kickside.work.persist:append
     limits: kickside.work.settings:limits
     local_types: kickside.work.extensions:types
-    threads: kickside.work.persist:threads
     manifests: kickside.work.domain:manifests
     attachments: kickside.work.service:attachments
-    store: kickside.work.persist:store
+    database: kickside.work.persist:db
     plugin_rows: kickside.work.persist:plugin_rows
     plugins: kickside.work.read:plugins
     declarations: kickside.work.domain:plugins
@@ -49,14 +49,14 @@ entries:
   method: batch
   modules: [json]
   imports:
+    read_threads: kickside.work.read:threads
+    threads: kickside.work.command:threads
     defaults: kickside.work.settings:defaults
-    append: kickside.work.persist:append
     limits: kickside.work.settings:limits
     local_types: kickside.work.extensions:types
-    threads: kickside.work.persist:threads
     manifests: kickside.work.domain:manifests
     attachments: kickside.work.service:attachments
-    store: kickside.work.persist:store
+    database: kickside.work.persist:db
     plugin_rows: kickside.work.persist:plugin_rows
     plugins: kickside.work.read:plugins
     declarations: kickside.work.domain:plugins
@@ -73,12 +73,11 @@ entries:
   modules: [channel, events, json, process, registry, time, uuid]
   imports:
     jobs: kickside.core.jobs:jobs
-    lifecycle: kickside.work.persist:lifecycle
     limits: kickside.work.settings:limits
     manifests: kickside.work.domain:manifests
     migration_runner: wippy.migration:runner
     plugin_rows: kickside.work.persist:plugin_rows
-    store: kickside.work.persist:store
+    database: kickside.work.persist:db
     types: kickside.work.extensions:types
     values: kickside.work.domain:values
 - name: plugin_updates_host

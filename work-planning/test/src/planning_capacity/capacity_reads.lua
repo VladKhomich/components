@@ -3,7 +3,7 @@ local test = require("test")
 local fixture = require("fixture")
 local scoped = require("scoped")
 local steps = require("steps")
-local store = require("store")
+local database = require("database")
 local funcs = require("funcs")
 local security = require("security")
 
@@ -49,7 +49,7 @@ local function attachment(h)
 end
 
 local function capacity(h, sprint, unit)
-    local db = assert(store.open())
+    local db = assert(database.open())
     local id = attachment(h)
     assert(db:execute([[INSERT INTO kickside_work_planning_capacity_sprint (attachment_id, board_id, sprint_id, unit, version)
         VALUES ($1,$2,$3,$4,1)]], { id, h.id, sprint, unit }))
@@ -62,7 +62,7 @@ local function capacity(h, sprint, unit)
 end
 
 local function count_capacity(id)
-    local db = assert(store.open())
+    local db = assert(database.open())
     local rows = assert(db:query("SELECT person FROM kickside_work_planning_capacity WHERE attachment_id = $1", { id }))
     assert(db:release())
     return #rows
@@ -161,7 +161,7 @@ local function define()
                 unit = "points", rows = { { person = "alice", amount = 15 } },
             } } })
             test.eq(outcome.status, "invalid")
-            local db = assert(store.open())
+            local db = assert(database.open())
             local insert = [[INSERT INTO kickside_work_planning_capacity (attachment_id, sprint_id, person, amount)
                 VALUES ($1,$2,$3,$4)]]
             for _, row in ipairs({ { "alice", 3 }, { "charlie", -1 } }) do
@@ -224,7 +224,7 @@ local function define()
             test.eq(steps.one(h, { op = "delete", item = sprint }).status, "applied")
             steps.wait_for("Planning sees the trashed sprint", caught_up)
 
-            local db = assert(store.open())
+            local db = assert(database.open())
             assert(db:execute("UPDATE kickside_work_board SET tombstone_floor_seq = applied_seq + 1 WHERE board_id = $1", { h.id }))
             assert(db:release())
             task(h, nil, nil, nil)

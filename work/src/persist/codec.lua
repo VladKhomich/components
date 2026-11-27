@@ -4,6 +4,8 @@ local sql = require("sql")
 local json = require("json")
 local types = require("types")
 local error_envelope = require("error_envelope")
+local schema = require("schema")
+local values = require("values")
 local M = {}
 
 local function int(v: unknown): integer?
@@ -105,6 +107,54 @@ function M.comment(row: types.Row): (types.CommentRow?, error?)
     checked.deleted = checked.deleted == 1
     checked.edited_at = text(row.edited_at)
     return checked :: types.CommentRow, nil
+end
+
+-- encode renders a value for a JSON column; nil stays NULL.
+function M.encode(v: unknown): unknown
+    if v == nil then return sql.NULL end
+    return values.canonical(v)
+end
+
+function M.board(row: types.Row): (types.Board?, error?)
+    local compiled, decode_err = codec.compiled(row.compiled)
+    if decode_err then return nil, decode_err end
+    if not compiled then return nil, errors.new({ details = { code = "row_corrupt" }, kind = errors.INTERNAL, message = "board row has no compiled model" }) end
+    local schema_version, version_err = need_int(row, "schema_version")
+    if version_err or schema_version == nil then return nil, version_err end
+    local layout, decode_err = stored(row.layout, nil :: types.Layout?)
+    if decode_err then return nil, decode_err end
+
+    local tombstone_floor_seq, decode_err = need_int(row, "tombstone_floor_seq")
+    if decode_err or tombstone_floor_seq == nil then return nil, decode_err end
+
+    local counter, decode_err = need_int(row, "counter")
+    if decode_err or counter == nil then return nil, decode_err end
+
+    local applied_seq, decode_err = need_int(row, "applied_seq")
+    if decode_err or applied_seq == nil then return nil, decode_err end
+
+    local digest, decode_err = need(row, "digest")
+    if decode_err or digest == nil then return nil, decode_err end
+
+    local generation, decode_err = need_int(row, "generation")
+    if decode_err or generation == nil then return nil, decode_err end
+
+    local key_prefix, decode_err = need(row, "key_prefix")
+    if decode_err or key_prefix == nil then return nil, decode_err end
+
+    local board_id, decode_err = need(row, "board_id")
+    if decode_err or board_id == nil then return nil, decode_err end
+
+    local pack_base, pack_err = stored(row.pack_base, nil :: types.JsonObject?)
+    if pack_err then return nil, pack_err end
+    return {
+        pack = text(row.pack), pack_version = text(row.pack_version), pack_digest = text(row.pack_digest), pack_base = pack_base,
+        schema_version = schema_version,
+        board_id = board_id, key_prefix = key_prefix, generation = generation,
+        compiled = compiled, model = schema.model(compiled), digest = digest,
+        applied_seq = applied_seq, counter = counter,
+        tombstone_floor_seq = tombstone_floor_seq, layout = layout,
+    }, nil
 end
 
 return M

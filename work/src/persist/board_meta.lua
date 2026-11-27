@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
-local store = require("store")
+local database = require("database")
+local codec = require("codec")
 local storage = require("storage")
 local types = require("types")
 local M = {}
@@ -9,15 +10,15 @@ function M.get(db: storage.Executor, board_id: string): (types.BoardMeta?, error
     if err then return nil, err end
     if not rows or not rows[1] then return nil, nil end
     local row = rows[1]
-    local title, terr = store.need(row, "title")
+    local title, terr = codec.need(row, "title")
     if terr then return nil, terr end
-    local description, derr = store.need(row, "description")
+    local description, derr = codec.need(row, "description")
     if derr then return nil, derr end
-    local icon, ierr = store.need(row, "icon")
+    local icon, ierr = codec.need(row, "icon")
     if ierr then return nil, ierr end
-    local ui_app, uerr = store.need(row, "ui_app")
+    local ui_app, uerr = codec.need(row, "ui_app")
     if uerr then return nil, uerr end
-    local seq, serr = store.need_int(row, "applied_seq")
+    local seq, serr = codec.need_int(row, "applied_seq")
     if serr then return nil, serr end
     return { title = title :: string, description = description :: string, icon = icon :: string, ui_app = ui_app :: string, applied_seq = seq }, nil
 end
@@ -26,7 +27,7 @@ function M.packs(ids: { unknown }, pack_filter: string?): ({ { board_id: string,
     if #ids == 0 then return {}, nil end
     local placeholders: { string } = {}
     for i = 1, #ids do placeholders[i] = "$" .. i end
-    local db, derr = store.open()
+    local db, derr = database.open()
     if not db then return nil, derr end
     local rows, err = db:query("SELECT board_id,pack,pack_version,pack_digest FROM kickside_work_board WHERE board_id IN (" ..
         table.concat(placeholders, ",") .. ") ORDER BY board_id", ids)
@@ -34,13 +35,13 @@ function M.packs(ids: { unknown }, pack_filter: string?): ({ { board_id: string,
     if err then return nil, err end
     local packs = {}
     for _, row in ipairs(rows or {}) do
-        local pack = store.text(row.pack)
+        local pack = codec.text(row.pack)
         if pack and (not pack_filter or pack_filter == pack) then
-            local board_id, ierr = store.need(row, "board_id")
+            local board_id, ierr = codec.need(row, "board_id")
             if ierr then return nil, ierr end
-            local version, verr = store.need(row, "pack_version")
+            local version, verr = codec.need(row, "pack_version")
             if verr then return nil, verr end
-            local digest, digest_err = store.need(row, "pack_digest")
+            local digest, digest_err = codec.need(row, "pack_digest")
             if digest_err then return nil, digest_err end
             packs[#packs + 1] = { board_id = board_id :: string, pack = pack, version = version :: string, digest = digest :: string }
         end

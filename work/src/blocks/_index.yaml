@@ -37,7 +37,7 @@ entries:
     schemas: kickside.work.blocks:schemas
     shape: kickside.work.domain:shape
     projection_reader: kickside.core.projections.persist:reader
-    store: kickside.work.persist:store
+    database: kickside.work.persist:db
     types: kickside.work.blocks:types
     waiters: kickside.core.threads:cursor_waiters
 - name: schemas

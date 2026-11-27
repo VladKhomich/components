@@ -9,7 +9,8 @@ local values = require("values")
 local domain = require("domain")
 local types = require("types")
 
-local store = require("store")
+local database = require("database")
+local codec = require("codec")
 local trace = require("trace")
 local writer = require("writer")
 local policy = require("policy")
@@ -25,7 +26,7 @@ function M.trace(raw: domain.TraceContext?, kind: string): (domain.TraceContext?
 end
 
 function M.command(board_id: string, key: string): (types.Durable?, error?)
-    local db, err = store.open()
+    local db, err = database.open()
     if not db then return nil, err end
     local window, werr = policy.event_window(db, board_id)
     if werr or not window then db:release(); return nil, werr end
@@ -43,13 +44,13 @@ function M.command(board_id: string, key: string): (types.Durable?, error?)
     if row.principal ~= writer.actor_id() then
         return nil, errors.new({ kind = errors.PERMISSION_DENIED, message = "command key belongs to another principal", details = { code = "idempotency_principal_mismatch" } })
     end
-    local decoded_1, decode_err = store.need_int(row, "seq")
+    local decoded_1, decode_err = codec.need_int(row, "seq")
     if decode_err then return nil, decode_err end
     local decoded_1 = decoded_1 :: integer
-    local decoded_2, decode_err = store.stored(row.result, {} :: domain.JsonObject)
+    local decoded_2, decode_err = codec.stored(row.result, {} :: domain.JsonObject)
     if decode_err then return nil, decode_err end
     local decoded_2 = decoded_2 :: domain.JsonObject
-    local decoded_3, decode_err = store.need(row, "request_hash")
+    local decoded_3, decode_err = codec.need(row, "request_hash")
     if decode_err then return nil, decode_err end
     local decoded_3 = decoded_3 :: string
     return { receipt = { request_hash = decoded_3, result = decoded_2 }, seq = decoded_1 }, nil

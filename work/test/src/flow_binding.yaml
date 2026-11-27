@@ -68,7 +68,7 @@ entries:
   imports:
     values: kickside.work.domain:values
     automations: kickside.automation:automation
-    append: kickside.work.persist:append
+    append: kickside.work.command:threads
 - name: binding_pack
   kind: registry.entry
   meta: { type: kickside.work.pack, title: Binding test pack, version: 1.0.0 }

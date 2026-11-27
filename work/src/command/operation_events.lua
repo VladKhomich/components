@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local read_threads = require("read_threads")
 local threads = require("threads")
-local append = require("append")
 local receipts = require("receipts")
 local writer = require("writer")
 local clock = require("clock")
@@ -24,9 +24,9 @@ function M.append(board_id: string, key: string, writes: { domain.Write }, resul
     for _, write in ipairs(writes) do
         for _, event in ipairs(write.events) do receipts.decorate(event, writer.actor_id(), writer.stamp_now(), "work", nil, nil) end
     end
-    local c, err = threads.open()
+    local c, err = read_threads.open()
     if not c then return nil, err end
-    local seq, aerr = append.writes(c, board_id, writes)
+    local seq, aerr = threads.append(c, board_id, writes)
     if aerr then
         local _, uerr = receipts.covered(board_id, until_at)
         if uerr then return nil, uerr end

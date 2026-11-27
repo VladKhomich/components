@@ -50,7 +50,7 @@ entries:
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps
-    store: kickside.work.persist:store
+    database: kickside.work.persist:db
 - name: items_test
   kind: function.lua
   meta:
@@ -68,6 +68,7 @@ entries:
     fixture: app:fixture
     steps: app:steps
     store: kickside.work.persist:store
+    database: kickside.work.persist:db
     items: kickside.work.command:items
     operation_batch: kickside.work.domain:operation_batch
 - name: process_test
@@ -120,7 +121,7 @@ entries:
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps
-    store: kickside.work.persist:store
+    database: kickside.work.persist:db
     materializer: kickside.work.persist:materializer
 - name: migration_test
   kind: function.lua
@@ -141,7 +142,7 @@ entries:
     fixture: app:fixture
     steps: app:steps
     rows: app:rows
-    store: kickside.work.persist:store
+    database: kickside.work.persist:db
     process_changes: kickside.work.domain:process_changes
     domain: kickside.work:types
 - name: concurrency_test
@@ -192,6 +193,8 @@ entries:
     fixture: app:fixture
     steps: app:steps
     store: kickside.work.persist:store
+    database: kickside.work.persist:db
+    codec: kickside.work.persist:codec
     clock: kickside.work.domain:clock
     rows: kickside.work.retention:rows
     core_prune: kickside.core.retention:prune
@@ -251,7 +254,7 @@ entries:
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps
-    store: kickside.work.persist:store
+    database: kickside.work.persist:db
 - name: registry_test
   kind: function.lua
   meta:
@@ -285,7 +288,7 @@ entries:
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps
-    store: kickside.work.persist:store
+    database: kickside.work.persist:db
 - name: retention_test
   kind: function.lua
   meta:
@@ -306,6 +309,8 @@ entries:
     fixture: app:fixture
     steps: app:steps
     store: kickside.work.persist:store
+    database: kickside.work.persist:db
+    codec: kickside.work.persist:codec
     autoinit: kickside.component:autoinit
 - name: scope_test
   kind: function.lua
@@ -344,7 +349,7 @@ entries:
     fixture: app:fixture
     steps: app:steps
     rows: app:rows
-    store: kickside.work.persist:store
+    database: kickside.work.persist:db
     materializer: kickside.work.persist:materializer
     domain: kickside.work.persist:types
 - name: rank_test
@@ -366,6 +371,7 @@ entries:
     steps: app:steps
     rows: app:rows
     store: kickside.work.persist:store
+    database: kickside.work.persist:db
     materializer: kickside.work.persist:materializer
     domain: kickside.work.persist:types
 - name: mentions_test
@@ -395,6 +401,7 @@ entries:
     steps: app:steps
     rows: app:rows
     store: kickside.work.persist:store
+    database: kickside.work.persist:db
     materializer: kickside.work.persist:materializer
     domain: kickside.work.persist:types
 - name: items_related_test
@@ -410,7 +417,7 @@ entries:
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps
-    store: kickside.work.persist:store
+    database: kickside.work.persist:db
 - name: process_engine_test
   kind: function.lua
   meta:
@@ -442,7 +449,7 @@ entries:
     fixture: app:fixture
     steps: app:steps
     shape: kickside.work.domain:shape
-    store: kickside.work.persist:store
+    database: kickside.work.persist:db
     tables: kickside.work.domain:layout
 - name: model_data_test
   kind: function.lua
@@ -469,6 +476,7 @@ entries:
     fixture: app:fixture
     steps: app:steps
     store: kickside.work.persist:store
+    database: kickside.work.persist:db
 - name: model_flow_test
   kind: function.lua
   meta:
@@ -482,7 +490,7 @@ entries:
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps
-    store: kickside.work.persist:store
+    database: kickside.work.persist:db
 - name: pack_test
   kind: function.lua
   meta:
@@ -500,6 +508,7 @@ entries:
     scoped: app:scoped
     fixture: app:fixture
     store: kickside.work.persist:store
+    database: kickside.work.persist:db
     steps: app:steps
     component: kickside.component:component
     provider: app:plugin_provider
@@ -518,7 +527,7 @@ entries:
   method: run
   imports:
     identifiers: kickside.work.domain:identifiers
-    store: kickside.work.persist:store
+    database: kickside.work.persist:db
     test: wippy.test:test
     reconcile: kickside.security:trigger_reconcile
     scoped: app:scoped
@@ -550,6 +559,8 @@ entries:
     fixture: app:fixture
     steps: app:steps
     store: kickside.work.persist:store
+    database: kickside.work.persist:db
+    codec: kickside.work.persist:codec
     materializer: kickside.work.persist:materializer
 - name: gate_reads_test
   kind: function.lua

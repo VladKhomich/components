@@ -16,6 +16,7 @@ entries:
     fixture: app:fixture
     steps: app:steps
     store: kickside.work.persist:store
+    database: kickside.work.persist:db
 - name: rollup_schema_test
   kind: function.lua
   meta:
@@ -32,6 +33,7 @@ entries:
     rollup_fixture: app:rollup_fixture
     steps: app:steps
     store: kickside.work.persist:store
+    database: kickside.work.persist:db
     scoped: app:scoped
 - name: rollup_fold_test
   kind: function.lua
@@ -48,6 +50,8 @@ entries:
     fixture: app:fixture
     steps: app:steps
     store: kickside.work.persist:store
+    database: kickside.work.persist:db
+    codec: kickside.work.persist:codec
     materializer: kickside.work.persist:materializer
     domain: kickside.work.persist:types
 - name: event_security_test
@@ -188,13 +192,13 @@ entries:
   imports:
     test: wippy.test:test
     store: kickside.work.persist:store
+    codec: kickside.work.persist:codec
     clock: kickside.work.domain:clock
     bulk: kickside.work.persist:bulk
     shape: kickside.work.domain:shape
     declaration: kickside.work.domain:declaration
     changes: kickside.work.domain:changes
-    threads: kickside.work.persist:threads
-    append: kickside.work.persist:append
+    threads: kickside.work.command:threads
     types: kickside.work:types
     job_rows: kickside.work.persist:job_rows
 - name: declaration_merge_test
@@ -315,6 +319,7 @@ entries:
     fixture: app:fixture
     steps: app:steps
     store: kickside.work.persist:store
+    database: kickside.work.persist:db
     lifecycle: kickside.work.persist:lifecycle
     rows: kickside.work.retention:rows
     policy: kickside.work.domain:policy
@@ -332,7 +337,7 @@ entries:
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps
-    store: kickside.work.persist:store
+    database: kickside.work.persist:db
 - name: zz_retention_schedule_test
   kind: function.lua
   meta:
@@ -350,6 +355,8 @@ entries:
     fixture: app:fixture
     steps: app:steps
     store: kickside.work.persist:store
+    database: kickside.work.persist:db
+    codec: kickside.work.persist:codec
 - name: retention_clock
   kind: library.lua
   source: file://../retention_clock.lua

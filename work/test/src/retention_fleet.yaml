@@ -13,5 +13,5 @@ entries:
   imports:
     test: wippy.test:test
     fixture: app:fixture
-    store: kickside.work.persist:store
+    database: kickside.work.persist:db
     steps: app:steps

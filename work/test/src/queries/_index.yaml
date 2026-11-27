@@ -31,6 +31,7 @@ entries:
     fixture: app:fixture
     steps: app:steps
     store: kickside.work.persist:store
+    database: kickside.work.persist:db
     tables: kickside.work.domain:layout
     materializer: kickside.work.persist:materializer
     rollup_fixture: app:rollup_fixture
@@ -54,6 +55,7 @@ entries:
     fixture: app:fixture
     scoped: app:scoped
     store: kickside.work.persist:store
+    database: kickside.work.persist:db
     materializer: kickside.work.persist:materializer
     domain: kickside.work:types
 - name: relation_filter_test
@@ -94,6 +96,7 @@ entries:
     fixture: app:fixture
     steps: app:steps
     store: kickside.work.persist:store
+    database: kickside.work.persist:db
     materializer: kickside.work.persist:materializer
     domain: kickside.work.persist:types
 - name: visibility_test
@@ -122,6 +125,7 @@ entries:
     component: kickside.component:component
     directory_probe: app:directory_probe
     store: kickside.work.persist:store
+    database: kickside.work.persist:db
     tables: kickside.work.domain:layout
     test: wippy.test:test
     scoped: app:scoped

@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local storage_types = require("storage_types")
 local store = require("store")
+local codec = require("codec")
 local process = require("process")
 local approvals = require("approvals")
 local fields = require("fields")
@@ -59,13 +60,13 @@ function M.read(tx: storage_types.Executor, board: domain.Board, item: domain.It
         WHERE board_id=$1 AND item_id=$2 AND visit=$3 ORDER BY at,actor]], { board.board_id, item.item_id, item.visit })
     if rerr then return nil, nil, errors.wrap(rerr, "current approvals read failed") end
     for _, row in ipairs(rows or {}) do
-        local actor, aerr = store.need(row, "actor")
+        local actor, aerr = codec.need(row, "actor")
         if aerr then return nil, nil, aerr end
         local principal, perr = identity.principal_of_key(actor :: string)
         if perr or not principal then return nil, nil, perr :: error? end
-        local decision, derr = store.need(row, "decision")
+        local decision, derr = codec.need(row, "decision")
         if derr then return nil, nil, derr end
-        local at, terr = store.need(row, "at")
+        local at, terr = codec.need(row, "at")
         if terr then return nil, nil, terr end
         out.approvals[#out.approvals + 1] = { principal = principal :: domain.PrincipalDecl, decision = decision :: string, at = at :: string }
     end

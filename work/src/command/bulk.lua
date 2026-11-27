@@ -4,7 +4,7 @@ local work_types = require("work_types")
 local writer = require("writer")
 local receipts = require("receipts")
 local query = require("query")
-local store = require("store")
+local database = require("database")
 local rows = require("rows")
 local limits = require("limits")
 local M = {}
@@ -12,7 +12,7 @@ local M = {}
 function M.owner(request: work_types.OperationLocator, kind: string): (work_types.OperationRow?, error?)
     local err = writer.require_access(request.board_id, writer.write_access())
     if err then return nil, err end
-    local db, derr = store.open()
+    local db, derr = database.open()
     if not db then return nil, derr end
     local owner, oerr = rows.get(db, request.board_id, request.operation_id or request.bulk_id or request.move_id, nil, nil)
     db:release()
@@ -30,7 +30,7 @@ function M.start(request: work_types.BulkRequest): (work_types.OperationStatus?,
         if op.item ~= nil or op.op == "create" then return nil, errors.new({ kind = errors.INVALID, message = "bulk templates address each selected item", details = { code = "bulk_template_item" } }) end
     end
     local hashed = receipts.request_hash({ query = request.query, ops_template = request.ops_template })
-    local db, derr = store.open()
+    local db, derr = database.open()
     if not db then return nil, derr end
     local owner, oerr = rows.get(db, request.board_id, nil, "bulk", request.key)
     db:release()
@@ -66,7 +66,7 @@ function M.cancel(request: work_types.OperationLocator): (work_types.OperationSt
     local owner, err = M.owner(request, "bulk")
     if err or not owner then return nil, err end
     if owner.status == "pending" or owner.status == "running" then
-        local db, derr = store.open()
+        local db, derr = database.open()
         if not db then return nil, derr end
         local _, cerr = db:execute("UPDATE kickside_work_operation SET status = 'cancelled' WHERE board_id = $1 AND operation_id = $2 AND status IN ('pending','running')", { owner.board_id, owner.operation_id })
         db:release()

@@ -11,7 +11,7 @@ entries:
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps
-    store: kickside.work.persist:store
+    database: kickside.work.persist:db
 - name: model_plugin
   kind: registry.entry
   meta:

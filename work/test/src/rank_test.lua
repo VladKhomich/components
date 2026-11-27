@@ -8,6 +8,7 @@ local scoped = require("scoped")
 local steps = require("steps")
 local rows = require("rows")
 local store = require("store")
+local database = require("database")
 local materializer = require("materializer")
 local domain = require("domain")
 
@@ -80,7 +81,7 @@ local function define()
             local edge = item(h, boundary).rank :: string
             test.is_false(edge:sub(-1) == "0")
             local prefix = edge:sub(1, 2)
-            local db = assert(store.open())
+            local db = assert(database.open())
             assert(db:execute("UPDATE kickside_work_item SET rank = $1 WHERE board_id = $2 AND item_id = $3", { prefix, h.id, a }))
             db:release()
             test.eq(steps.one(h, { op = "rank", item = b, after = a, before = boundary }).status, "applied")
@@ -94,13 +95,13 @@ local function define()
         test.it("keeps a crowded midpoint strict while the rebalance demand waits", function()
             local h = fixture.board()
             local a, b = steps.create(h, "task"), steps.create(h, "task")
-            local db = assert(store.open())
+            local db = assert(database.open())
             local board = assert(store.board(db, h.id))
             local tx = assert(db:begin())
             local bound = string.rep("z", 65)
             assert(tx:execute("UPDATE kickside_work_item SET rank = $1 WHERE board_id = $2 AND item_id = $3", { bound, h.id, b }))
             local seq = board.applied_seq + 1
-            local folded = assert(materializer.fold(tx, db:type(), h.id, {
+            local folded = assert(materializer.fold(tx, db:type(), 100, h.id, {
                 { seq = seq, type = "kickside.work.events:item.ranked", body = { item = a, after = b } },
             }, seq, 5000))
             local key = assert(store.item(tx, h.id, a)).rank :: string
@@ -180,7 +181,7 @@ local function define()
         test.it("folds stale neighbor bounds deterministically across replay", function()
             local h = fixture.board()
             local a, b, c = steps.create(h, "task"), steps.create(h, "task"), steps.create(h, "task")
-            local db = assert(store.open())
+            local db = assert(database.open())
             local board = assert(store.board(db, h.id))
             local first = board.applied_seq + 1
             local events: { domain.RawEvent } = {
@@ -191,7 +192,7 @@ local function define()
             local keys: { string } = {}
             for i = 1, 2 do
                 local tx = assert(db:begin())
-                assert(materializer.fold(tx, db:type(), h.id, events, first + 2, 5000))
+                assert(materializer.fold(tx, db:type(), 100, h.id, events, first + 2, 5000))
                 keys[i] = assert(store.item(tx, h.id, a)).rank :: string
                 tx:rollback()
             end
@@ -208,7 +209,7 @@ local function define()
                 for _ = 1, 200 do ops[#ops + 1] = { op = "create", type = "task" } end
                 for _, o in ipairs((assert(steps.apply(h, ops)).outcomes :: { Map })) do ids[#ids + 1] = o.item :: string end
             end
-            local db = assert(store.open())
+            local db = assert(database.open())
             assert(db:execute("UPDATE kickside_work_item SET rank = $1 WHERE board_id = $2 AND item_id = $3",
                 { string.rep("z", 64) .. "i", h.id, ids[#ids] }))
             db:release()
@@ -235,7 +236,7 @@ local function define()
         test.it("benchmarks rank fold throughput with durable history and replay", function()
             local h = fixture.board()
             local a, b = steps.create(h, "task"), steps.create(h, "task")
-            local db = assert(store.open())
+            local db = assert(database.open())
             local board = assert(store.board(db, h.id))
             local events: { domain.RawEvent } = {}
             for i = 1, 1000 do
@@ -244,7 +245,7 @@ local function define()
             end
             local tx = assert(db:begin())
             local start = time.now():unix_nano()
-            assert(materializer.fold(tx, db:type(), h.id, events, events[#events].seq :: integer, 5000))
+            assert(materializer.fold(tx, db:type(), 100, h.id, events, events[#events].seq :: integer, 5000))
             assert(tx:commit())
             local elapsed = (time.now():unix_nano() - start) / 1e9
             assert(db:execute([[CREATE TABLE IF NOT EXISTS app_work_rank_benchmark
@@ -252,7 +253,7 @@ local function define()
             assert(db:execute("INSERT INTO app_work_rank_benchmark VALUES ($1, $2, $3, $4, $5)",
                 { h.id, db:type(), 1000, elapsed, 1000 / elapsed }))
             local replay = assert(db:begin())
-            assert(materializer.fold(replay, db:type(), h.id, events, events[#events].seq :: integer, 5000))
+            assert(materializer.fold(replay, db:type(), 100, h.id, events, events[#events].seq :: integer, 5000))
             assert(replay:commit())
             db:release()
             test.eq(rows.scalar("SELECT COUNT(*) AS n FROM kickside_work_change WHERE board_id = $1 AND kind = 'rank'", { h.id }), 1000)

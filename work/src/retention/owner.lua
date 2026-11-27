@@ -3,12 +3,13 @@ local clock = require("clock")
 local rows = require("rows")
 local defaults = require("defaults")
 local component = require("component")
-local store = require("store")
+local database = require("database")
+local codec = require("codec")
 local lifecycle = require("lifecycle")
+local read_threads = require("read_threads")
 local threads = require("threads")
 local domain = require("domain")
 local registry = require("registry")
-local append = require("append")
 local types = require("types")
 local security = require("security")
 local operation_expiry = require("operation_expiry")
@@ -23,13 +24,13 @@ local function release(c: domain.ThreadClient, prefix: string, claim_version: in
     local write, werr = registry.release(c, prefix, claim_version, board_id, at)
     if werr then return false, werr end
     if write then
-        local _, aerr = append.writes(c, board_id, { write })
+        local _, aerr = threads.append(c, board_id, { write })
         if aerr then
             if threads.mismatch(aerr, "version_mismatch") then return false, nil end
             return false, errors.wrap(aerr, "prefix release failed")
         end
     end
-    local db, err = store.open()
+    local db, err = database.open()
     if not db then return false, err end
     local derr = lifecycle.remove_prefix(db, prefix, board_id)
     db:release()
@@ -44,14 +45,14 @@ local function retain(client: domain.ThreadClient, board_id: string, limit: inte
     expired: { domain.Row }, window: domain.EventWindow, cutoffs: domain.RetentionCutoffs): (types.BoardPage?, error?)
     local purged = 0
     for _, item in ipairs(expired) do
-        local id, ierr = store.need(item, "item_id")
+        local id, ierr = codec.need(item, "item_id")
         if ierr or not id then return nil, ierr end
-        local version, verr = store.need_int(item, "version")
+        local version, verr = codec.need_int(item, "version")
         if verr or not version then return nil, verr end
         local subject = "i:" .. id
         local event: domain.Event = { type = "kickside.work.events:item.purged", subject = subject,
             body = { item = id, actor = "system:kickside.work.retention", at = clock.now(), source = "retention" } }
-        local _, aerr = append.writes(client, board_id, { { group = subject, ops = {}, events = { event },
+        local _, aerr = threads.append(client, board_id, { { group = subject, ops = {}, events = { event },
             expect_subject = subject, expect_version = version, caller_expect = false } })
         if aerr and not threads.mismatch(aerr, "version_mismatch") then return nil, aerr end
         if not aerr then purged = purged + 1 end
@@ -60,7 +61,7 @@ local function retain(client: domain.ThreadClient, board_id: string, limit: inte
     if limit - spent < SLOT_BUDGET then return { removed = purged, spent = spent, after = after }, nil end
     if after == "" or after:sub(1, 11) == "operations:" then
         local operation_after = after:sub(12)
-        local retired, rerr, next_after = operation_expiry.retire(board_id, nil, nil, operation_after, window)
+        local retired, rerr, next_after = operation_expiry.retire(threads.retire, board_id, nil, nil, operation_after, window)
         if rerr then return nil, rerr end
         if next_after then
             return { removed = purged + (retired and 1 or 0), spent = spent + (retired and SLOT_BUDGET or 2),
@@ -83,7 +84,7 @@ local function visit(client: domain.ThreadClient, state: domain.RetentionVisit, 
     if not eligibility.due and not state.after and state.boundary <= state.floor then
         return { removed = 0, spent = 0, deadline_ms = eligibility.deadline_ms }, nil
     end
-    local db, err = store.open()
+    local db, err = database.open()
     if not db then return nil, err end
     if state.boundary > state.floor then
         local floor_err = rows.record_floor(db, board_id, state.boundary)
@@ -105,14 +106,14 @@ function M.run(_input: unknown): types.Result
     if not security.can("threads.prune_boundary.read", "work.board") then
         return { success = false, error = errors.new({ kind = errors.PERMISSION_DENIED, message = "Work board prune boundary read denied" }) }
     end
-    local db, err = store.open()
+    local db, err = database.open()
     if not db then return { success = false, error = err } end
     -- Reserve a board visit even when prefix discovery has a full page.
     local orphan_limit = settings.retention_batch - SLOT_BUDGET
     local orphans, qerr = lifecycle.orphans(db, orphan_limit)
     db:release()
     if qerr then return { success = false, error = qerr } end
-    local client, cerr = threads.open()
+    local client, cerr = read_threads.open()
     if cerr or not client then return { success = false, error = cerr } end
     local found, deleted = orphans or {}, 0
     local blocked: { types.Blocked } = {}
@@ -123,7 +124,7 @@ function M.run(_input: unknown): types.Result
         elseif done then deleted = deleted + 1 end
     end
     local orphan_more = #found == orphan_limit
-    db, err = store.open()
+    db, err = database.open()
     if not db then return { success = false, error = err } end
     local _, advance_err = lifecycle.advance_orphans(db, orphan_more and found[#found].prefix or "~")
     if advance_err then db:release(); return { success = false, error = advance_err } end
@@ -189,7 +190,7 @@ function M.run(_input: unknown): types.Result
     end
     local eligibility: { [string]: types.Eligibility } = {}
     if #visits > 0 then
-        db, err = store.open()
+        db, err = database.open()
         if not db then return { success = false, error = err } end
         local found, read_err = rows.eligibility(db, visits)
         db:release()
@@ -215,7 +216,7 @@ function M.run(_input: unknown): types.Result
             local again = clock.deadline(0).ns // 1000000
             due = due and math.min(due, again) or again
         end
-        if store.text(row.retention_after) ~= page.after or store.int(row.retention_due_ms) ~= due then
+        if codec.text(row.retention_after) ~= page.after or codec.int(row.retention_due_ms) ~= due then
             checkpoints[#checkpoints + 1] = { board_id = id, applied_seq = row.applied_seq :: integer, after = page.after, due_ms = due }
         end
         deleted, left = deleted + page.removed, left - page.spent

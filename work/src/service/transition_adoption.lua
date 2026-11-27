@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local board_store = require("board_store")
+local database = require("database")
 local codec = require("codec")
 local clock = require("clock")
 local commands = require("commands")
@@ -164,11 +165,11 @@ function M.plan(request: unknown): (domain.TransitionAdoptionResult?, error?)
     if err or not deadline then return nil, err end
     local head, err = receipts.covered(board_id, deadline)
     if err or not head then return nil, err end
-    local db, err = board_store.open()
+    local db, err = database.open()
     if err or not db then return nil, err end
     local tx, err = db:begin()
     if err or not tx then db:release(); return nil, err end
-    if db:type() == sql.type.POSTGRES then err = board_store.read_snapshot(tx, deadline) end
+    if db:type() == sql.type.POSTGRES then err = database.read_snapshot(tx, deadline) end
     local result: domain.TransitionAdoptionResult? = nil
     if not err then
         local board

@@ -4,8 +4,10 @@ local types = require("types")
 local component = require("component")
 local writer = require("writer")
 local execution_identity = require("execution_identity")
+local read_threads = require("read_threads")
 local threads = require("threads")
 local consts = require("consts")
+local limits = require("limits")
 local domain = require("domain")
 local receipts = require("receipts")
 local M = {}
@@ -27,7 +29,7 @@ function M.cover(input: types.SyncRequest): (integer?, error?)
 end
 
 function M.position(input: types.SyncRequest): (integer?, error?)
-    local client, err = threads.open()
+    local client, err = read_threads.open()
     if err or not client then return nil, err end
     if input.command_key then
         local head, herr = client:find({ thread_id = input.board_id, subject = receipts.subject(input.command_key) })
@@ -37,7 +39,9 @@ function M.position(input: types.SyncRequest): (integer?, error?)
         if not version then return nil, errors.new({ kind = errors.INTERNAL, message = "command subject version is missing", details = { code = "row_corrupt" } }) end
         return version, nil
     end
-    local caught, cerr = threads.catch_up(client, input.board_id, consts.PROJECTION_KIND, input.deadline, input.target_seq)
+    local settings, settings_err = limits.read()
+    if settings_err or not settings then return nil, settings_err end
+    local caught, cerr = threads.catch_up(client, input.board_id, consts.PROJECTION_KIND, input.deadline, settings.projection_catchup_ticks, input.target_seq)
     if cerr or not caught then return nil, cerr end
     if not caught.done or not caught.last_seq then
         return nil, errors.new({ kind = errors.UNAVAILABLE, retryable = true, message = "board projection has not reached its command position", details = { code = "projection_pending" } })

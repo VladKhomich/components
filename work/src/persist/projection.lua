@@ -5,9 +5,12 @@ local storage = require("storage")
 -- at or below board.applied_seq, which commits with the folded rows.
 local jobs = require("jobs")
 local store = require("store")
+local database = require("database")
 local materializer = require("materializer")
 local types = require("types")
+local sql = require("sql")
 local consts = require("consts")
+local limits = require("limits")
 
 local principals = require("principals")
 local M = {}
@@ -24,9 +27,10 @@ function M.run(raw: unknown): (storage.ProjectionOutput?, error?)
     end
     local to_seq = type(input.range) == "table" and math.tointeger(input.range.to_seq) or nil
     if not to_seq then return nil, errors.new({ details = { code = "invalid_projection" }, kind = errors.INVALID, message = "projection input missing range" }) end
-    local db, err = store.open()
+    local settings, settings_err = limits.read()
+    if settings_err or not settings then return nil, settings_err end
+    local db, err = database.open()
     if not db then return nil, err end
-    local dialect = db:type()
     local previous, previous_err = store.board(db, board_id)
     if previous_err then db:release(); return nil, previous_err end
     local compiled = previous and previous.compiled
@@ -40,20 +44,11 @@ function M.run(raw: unknown): (storage.ProjectionOutput?, error?)
     local caller: types.AccessCaller? = nil
     local caller_error: error? = nil
     if compiled and #(compiled.plugins or {}) > 0 then caller, caller_error = principals.for_board(board_id, compiled) end
-    local tx, begin_err = db:begin()
-    if begin_err then
-        db:release()
-        return nil, errors.wrap(begin_err, "projection transaction begin failed")
-    end
-    local folded, fold_err = materializer.fold(tx, dialect, board_id, input.events or {}, to_seq, consts.LIMITS.fold_rows, caller, caller_error)
-    if fold_err or not folded then
-        tx:rollback()
-        db:release()
-        return nil, fold_err
-    end
-    local _, commit_err = tx:commit()
     db:release()
-    if commit_err then return nil, errors.wrap(commit_err, "projection commit failed") end
+    local folded, fold_err = database.with_tx(function(tx: sql.Transaction, dialect: string): (storage.FoldResult?, error?)
+        return materializer.fold(tx, dialect, settings.storage_batch, board_id, input.events or {}, to_seq, consts.LIMITS.fold_rows, caller, caller_error)
+    end)
+    if fold_err or not folded then return nil, fold_err end
     if folded.plugin_job then
         local _, wake_err = jobs.wake_job(folded.plugin_job, { control = true, ensure_due = true })
         if wake_err then return nil, wake_err end

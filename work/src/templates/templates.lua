@@ -12,6 +12,7 @@ local requests = require("requests")
 local catalog = require("catalog")
 local presets = require("presets")
 local store = require("store")
+local database = require("database")
 local policy = require("policy")
 local apply = require("apply")
 local receipts = require("receipts")
@@ -22,7 +23,7 @@ local limits = require("limits")
 local M = {}
 
 local function version_of(input: types.Pinned, min_window: integer?): (types.Version?, string?, error?)
-    local db, err = store.open()
+    local db, err = database.open()
     if err or not db then return nil, nil, err end
     local attachment, failure = catalog.attachment(db, input.board_id)
     if failure or not attachment then
@@ -133,7 +134,7 @@ function M.archive(input: unknown): (types.Archive?, error?)
     if aerr then return nil, aerr end
     local version, attachment, verr = version_of(req)
     if verr or not version or not attachment then return nil, verr end
-    local db, derr = store.open()
+    local db, derr = database.open()
     if derr or not db then return nil, derr end
     local window, werr = policy.event_window(db, req.board_id)
     local _, release_err = db:release()

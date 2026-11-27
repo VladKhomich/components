@@ -4,7 +4,7 @@ local registry = require("registry")
 local json = require("json")
 local fixture = require("fixture")
 local steps = require("steps")
-local store = require("store")
+local database = require("database")
 type Map = { [string]: unknown }
 local function pull(h: fixture.Handle, name: string, config: Map?, cursor: unknown, limit: integer?): Map
     local c: Map = { board_id = h.id }
@@ -155,7 +155,7 @@ local function define()
             local h = fixture.board()
             steps.create(h, "task", { title = "A" })
             local page = pull(h, "changes", nil, nil, 10)
-            local db = assert(store.open())
+            local db = assert(database.open())
             assert(db:execute("UPDATE kickside_work_board SET tombstone_floor_seq = 10000 WHERE board_id = $1", { h.id }))
             db:release()
             for _, name in ipairs({ "items", "changes" }) do

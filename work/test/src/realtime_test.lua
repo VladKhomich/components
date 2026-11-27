@@ -2,7 +2,7 @@
 local test = require("test")
 local scoped = require("scoped")
 local steps = require("steps")
-local store = require("store")
+local database = require("database")
 local json = require("json")
 local failures = require("failures")
 local function define()
@@ -27,7 +27,7 @@ local function define()
             test.eq(summary.item_count,1)
             test.eq(summary.open_count,1)
             test.eq(meta.reindexing, "false")
-            local db = assert(store.open())
+            local db = assert(database.open())
             local deliveries = assert(db:query("SELECT data FROM work_test_delivery WHERE user_id = $1 AND topic = $2", { member.id, "component." .. h.id }))
             db:release()
             local seen = false
@@ -53,7 +53,7 @@ local function define()
             local cursor = assert(member.call("list_changes", {}, destination.id)).next
             local topic = "component." .. destination.id
             local function invalidations(): integer
-                local db = assert(store.open())
+                local db = assert(database.open())
                 local deliveries = assert(db:query("SELECT data FROM work_test_delivery WHERE user_id = $1 AND topic = $2", { member.id, topic }))
                 db:release()
                 local found = 0
@@ -92,7 +92,7 @@ local function define()
             assert(h.call("grant", { subject_id = member.id, mask = 1 }))
             steps.create(h, "task", { estimate = 5 })
             for _, kind in ipairs({ "reindex", "recompute" }) do
-                local db = assert(store.open())
+                local db = assert(database.open())
                 assert(db:execute([[INSERT INTO kickside_work_job (board_id, job_id, job_type, key, status)
                     VALUES ($1, $2, $3, $4, 'pending')]], { h.id, "failed-" .. kind, kind,
                     json.encode({ generation = 1, after = "", fields = { "estimate" } }) }))
@@ -111,7 +111,7 @@ local function define()
                     test.not_nil(err)
                     test.eq(err:details().code, "rebuild_failed")
                 end
-                db = assert(store.open())
+                db = assert(database.open())
                 assert(db:execute("DELETE FROM kickside_work_job WHERE board_id = $1 AND job_id = $2", { h.id, "failed-" .. kind }))
                 db:release()
             end

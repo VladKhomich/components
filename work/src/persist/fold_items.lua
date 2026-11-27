@@ -7,6 +7,7 @@ local consts = require("consts")
 local rules = require("rules")
 local rank = require("rank")
 local store = require("store")
+local codec = require("codec")
 local tree_rows = require("tree_rows")
 local types = require("types")
 local fold_batch = require("fold_batch")
@@ -211,7 +212,7 @@ local function apply_parented(tx: storage.Executor, board: types.Board, event: s
         WHERE board_id = $1 AND path LIKE $2]], { board.board_id, item.path .. "%" })
     if qerr then return qerr end
     if not rows or not rows[1] then return fold_batch.corrupt("subtree count has no row") end
-    local decoded_3, decode_err = store.need_int(rows[1], "n")
+    local decoded_3, decode_err = codec.need_int(rows[1], "n")
     if decode_err then return decode_err end
     local decoded_3 = decoded_3 :: integer
     local size = decoded_3
@@ -235,7 +236,7 @@ local function apply_parented(tx: storage.Executor, board: types.Board, event: s
     if derr then return derr end
     local deepest_path = item.path
     if rows_deep and rows_deep[1] then
-        local decoded_2, decode_err = store.need(rows_deep[1], "path")
+        local decoded_2, decode_err = codec.need(rows_deep[1], "path")
         if decode_err then return decode_err end
         local decoded_2 = decoded_2 :: string
         deepest_path = decoded_2 end

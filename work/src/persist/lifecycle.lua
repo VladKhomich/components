@@ -3,6 +3,8 @@ local local_types = require("local_types")
 -- Board cleanup uses one shared row budget and removes the board shell last.
 local sql = require("sql")
 local store = require("store")
+local database = require("database")
+local codec = require("codec")
 local generated = require("generated")
 local tables = require("tables")
 local limits = require("limits")
@@ -28,19 +30,6 @@ local TABLES: { local_types.OwnedTable } = {
     { name = "kickside_work_generation", keys = "generation" },
 }
 
-function M.transaction<T>(fn: (sql.Transaction, string) -> (T?, error?)): (T?, error?)
-    local db, err = store.open()
-    if not db then return nil, err end
-    local tx, berr = db:begin()
-    if berr or not tx then db:release(); return nil, berr end
-    local result, ferr = fn(tx, db:type())
-    if ferr then tx:rollback(); db:release(); return nil, ferr end
-    local _, cerr = tx:commit()
-    db:release()
-    if cerr then return nil, cerr end
-    return result, nil
-end
-
 -- page deletes at most limit rows identified by their complete primary key.
 function M.page(tx: sql.DB | sql.Transaction, name: string, keys: string, where: string, args: local_types.SqlParams, limit: integer, order: string?): (integer?, boolean?, error?)
     if limit<=0 then return 0,true,nil end
@@ -63,7 +52,7 @@ function M.delete(board_id: string): (local_types.Cleanup?, error?)
     local settings, settings_err = limits.read()
     if settings_err or not settings then return nil, settings_err end
     local bound = settings.cleanup_batch
-    return M.transaction(function(tx: sql.Transaction, dialect: string): (local_types.Cleanup?, error?)
+    return database.with_tx(function(tx: sql.Transaction, dialect: string): (local_types.Cleanup?, error?)
         local board, berr = store.board(tx, board_id, dialect)
         if berr then return nil, berr end
         local incoming, incoming_more, incoming_err = M.page(tx, "kickside_work_link",
@@ -104,13 +93,13 @@ function M.orphans(db: sql.DB, limit: integer): ({ { prefix: string, board_id: s
     if err then return nil, err end
     local out: { { prefix: string, board_id: string, claim_version: integer, present: boolean } } = {}
     for _, row in ipairs(rows or {}) do
-        local prefix, perr = store.need(row, "prefix")
+        local prefix, perr = codec.need(row, "prefix")
         if perr or not prefix then return nil, perr end
-        local board_id, berr = store.need(row, "board_id")
+        local board_id, berr = codec.need(row, "board_id")
         if berr or not board_id then return nil, berr end
-        local version, verr = store.need_int(row, "claim_version")
+        local version, verr = codec.need_int(row, "claim_version")
         if verr or not version then return nil, verr end
-        out[#out + 1] = { prefix = prefix, board_id = board_id, claim_version = version, present = store.int(row.present)==1 }
+        out[#out + 1] = { prefix = prefix, board_id = board_id, claim_version = version, present = codec.int(row.present)==1 }
     end
     return out, nil
 end

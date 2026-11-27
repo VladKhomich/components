@@ -132,11 +132,12 @@ entries:
     plugin_rows: kickside.work.persist:plugin_rows
     receipts: kickside.work.command:receipts
     registry_values: kickside.work.domain:registry_values
-    row_decode: kickside.work.persist:row_decode
+    row_decode: kickside.work.persist:codec
     rules: kickside.work.domain:transition_rules
     schema: kickside.work.domain:schema
     schema_commands: kickside.work.command:schema_commands
     board_store: kickside.work.persist:store
+    database: kickside.work.persist:db
   security:
     policies: [kickside.work.security:sync_call]
 - name: apply_transition_adoption
@@ -414,11 +415,13 @@ entries:
     - kickside.work.security:sync_actor
     - kickside.work.security:sync_frame
   imports:
+    limits: kickside.work.settings:limits
+    read_threads: kickside.work.read:threads
+    threads: kickside.work.command:threads
     types: kickside.work.command:types
     component: kickside.component:component
     execution_identity: kickside.execution:execution_identity
     writer: kickside.work.command:writer
-    threads: kickside.work.persist:threads
     consts: kickside.work.domain:consts
     receipts: kickside.work.command:receipts
     domain: kickside.work:types
@@ -429,11 +432,13 @@ entries:
   source: file://sync.lua
   method: position
   imports:
+    limits: kickside.work.settings:limits
+    read_threads: kickside.work.read:threads
+    threads: kickside.work.command:threads
     types: kickside.work.command:types
     component: kickside.component:component
     execution_identity: kickside.execution:execution_identity
     writer: kickside.work.command:writer
-    threads: kickside.work.persist:threads
     consts: kickside.work.domain:consts
     receipts: kickside.work.command:receipts
     domain: kickside.work:types

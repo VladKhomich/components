@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local test = require("test")
 local fixture = require("fixture")
-local store = require("store")
+local database = require("database")
 local steps = require("steps")
 
 local function define()
@@ -9,7 +9,7 @@ local function define()
         test.it("collects an expired receipt and saves a position on the first sweep", function()
             local board = fixture.board()
             assert(steps.apply(board, { { op = "create", type = "task" } }, { key = "first-sweep" }))
-            local db = assert(store.open())
+            local db = assert(database.open())
             assert(db:execute("UPDATE kickside_work_receipt SET at='2000-01-01T00:00:00.000000000Z' WHERE board_id=$1 AND command_key='first-sweep'", { board.id }))
             assert(db:execute("DELETE FROM kickside_work_retention WHERE owner_id = 'work'", {}))
             steps.retention_sweep()
@@ -29,7 +29,7 @@ local function define()
         test.it("visits all 60 UUID boards once per discovery round in byte order", function()
             local sample = fixture.board()
             steps.retention_sweep()
-            local db = assert(store.open())
+            local db = assert(database.open())
             cleanup[#cleanup + 1] = function() db:release() end
             local prefix = "ffffffff-ffff-4ffe-8fff-"
             local ids: { string } = {}
@@ -74,7 +74,7 @@ local function define()
         test.it("closes a discovery lap while larger board IDs are still being inserted", function()
             local sample = fixture.board()
             steps.retention_sweep()
-            local db = assert(store.open())
+            local db = assert(database.open())
             cleanup[#cleanup + 1] = function() db:release() end
             local prefix = "ffffffff-ffff-4fff-8fff-"
             local first = prefix .. "000000000001"
@@ -108,12 +108,12 @@ local function define()
             if hot.id < target.id then hot, target = target, hot end
             steps.retention_sweep()
             cleanup[#cleanup + 1] = function()
-                local db = assert(store.open())
+                local db = assert(database.open())
                 assert(db:execute("DELETE FROM kickside_work_visibility WHERE board_id=$1 AND item_id LIKE 'inspect-%'", { hot.id }))
                 assert(db:execute("DELETE FROM kickside_work_receipt WHERE board_id=$1 AND command_key='rediscover'", { target.id }))
                 db:release()
             end
-            local db = assert(store.open())
+            local db = assert(database.open())
             assert(db:execute([[WITH RECURSIVE ids(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM ids WHERE n<1000)
                 INSERT INTO kickside_work_visibility (board_id,item_id,seq,document,at)
                 SELECT $1,'inspect-' || CAST(n AS text),n,'{}','2099-01-01T00:00:00.000000000Z' FROM ids]], { hot.id }))
@@ -141,11 +141,11 @@ local function define()
             table.sort(boards, function(a, b) return a.id < b.id end)
             local hot, sentinel = boards[1], boards[#boards - 1]
             cleanup[#cleanup + 1] = function()
-                local db = assert(store.open())
+                local db = assert(database.open())
                 assert(db:execute("DELETE FROM kickside_work_receipt WHERE board_id=$1 AND command_key LIKE 'fleet-%'", { hot.id }))
                 db:release()
             end
-            local db = assert(store.open())
+            local db = assert(database.open())
             assert(db:execute([[WITH RECURSIVE ids(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM ids WHERE n<901)
                 INSERT INTO kickside_work_receipt (board_id,command_key,request_hash,principal,at,result,seq)
                 SELECT $1,'fleet-' || CAST(n AS text),'hash','fixture','2000-01-01T00:00:00.000000000Z','{}',n FROM ids]], { hot.id }))
@@ -164,7 +164,7 @@ local function define()
             for _ = 1, 100 do
                 local result = steps.retention_run()
                 removed = removed + (tonumber(result.deleted) or 0)
-                local connection = assert(store.open())
+                local connection = assert(database.open())
                 local position = assert(connection:query("SELECT board_after FROM kickside_work_retention WHERE owner_id='work'", {}))
                 connection:release()
                 if position[1].board_after == sentinel.id then visits = visits + 1 end

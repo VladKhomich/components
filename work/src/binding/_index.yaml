@@ -245,6 +245,7 @@ entries:
     workflow_sink: kickside.work.command:stages
     completion: kickside.work.service:stage_completion
     store: kickside.work.persist:store
+    database: kickside.work.persist:db
     principals: kickside.work.read:principals
     prepare: kickside.work.command:prepare_context
     report: kickside.work.command:process_report
@@ -259,3 +260,16 @@ entries:
     policies:
     - kickside.work.security:sync_call
     - kickside.work.security:apply_output_publish
+- name: projection_committed
+  kind: function.lua
+  meta:
+    type: projection.worker
+    comment: Publishes metadata and relation hints after the board projection commits.
+  source: file://board_meta.lua
+  method: after_commit
+  modules: [funcs, logger]
+  imports:
+    component: kickside.component:component
+    storage: kickside.work.persist:types
+    consts: kickside.work.domain:consts
+    materializer: kickside.work.persist:materializer

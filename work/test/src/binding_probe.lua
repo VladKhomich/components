@@ -6,7 +6,7 @@ local sql = require("sql")
 local json = require("json")
 local automations = require("automations")
 local append = require("append")
-local M = {}
+local M = { mismatch = append.mismatch, retire = append.retire }
 local function db()
     local db = assert(sql.get("app:db"))
     assert(db:execute("CREATE TABLE IF NOT EXISTS work_binding_fault (board_id TEXT PRIMARY KEY, fault TEXT NOT NULL, installs INTEGER NOT NULL DEFAULT 0, appends INTEGER NOT NULL DEFAULT 0, installation TEXT)"))
@@ -42,7 +42,7 @@ function M.install_type_selected(kind,input,args)
     if row.fault == "no_result" then return nil,nil end
     return { id=args.component_id },nil
 end
-function M.writes(client,board_id,writes)
+function M.append(client,board_id,writes)
     local row = M.read(board_id)
     if row then
         local db = db()
@@ -52,6 +52,6 @@ function M.writes(client,board_id,writes)
             return nil,errors.new({kind=errors.CONFLICT,message="binding schema head moved",details={reason="head_mismatch"}})
         end
     end
-    return append.writes(client,board_id,writes)
+    return append.append(client,board_id,writes)
 end
 return M

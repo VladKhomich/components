@@ -2,8 +2,7 @@
 local test = require("test")
 local fixture = require("fixture")
 local steps = require("steps")
-local store = require("store")
-
+local database = require("database")
 local function declaration(): { [string]: unknown }
     local d = fixture.declaration(fixture.fresh_prefix())
     d.plugins = { { use = "app:model_plugin" }, { use = "app:work_plugin" } }
@@ -111,7 +110,7 @@ local function define()
             local h = fixture.board({ declaration = d })
             local id = steps.create(h, "task", { estimate = 2 })
             test.eq(#assert(steps.get(h, id, { "transitions" })).transitions, 1)
-            local db = assert(store.open())
+            local db = assert(database.open())
             assert(db:execute("DELETE FROM app_user_groups WHERE user_id=$1 AND group_id=$2", { h.actor:id(), "app.security:work_test" }))
             db:release()
             test.eq(#steps.get(h, id, { "transitions" }).transitions, 0)

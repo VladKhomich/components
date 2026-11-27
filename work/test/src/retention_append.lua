@@ -6,7 +6,7 @@ local time = require("time")
 local append = require("append")
 local domain = require("domain")
 local clock = require("clock")
-local M = {}
+local M = { mismatch = append.mismatch, retire = append.retire }
 local function open(): sql.DB
     local db = assert(sql.get("app:db"))
     assert(db:execute("CREATE TABLE IF NOT EXISTS app_work_retention_restore (board_id TEXT NOT NULL, item_id TEXT NOT NULL, fired INTEGER NOT NULL, wait_until TEXT, PRIMARY KEY (board_id,item_id))", {}))
@@ -28,7 +28,7 @@ function M.fired(board_id: string): boolean
     db:release()
     return rows[1] ~= nil and tonumber(rows[1].fired) == 1
 end
-function M.writes(client: domain.ThreadClient, board_id: string, writes: { domain.Write }): (integer?, error?)
+function M.append(client: domain.ThreadClient, board_id: string, writes: { domain.Write }): (integer?, error?)
     for _, write in ipairs(writes) do
         for _, event in ipairs(write.events) do
             if event.type == "kickside.work.events:item.purged" then
@@ -50,6 +50,6 @@ function M.writes(client: domain.ThreadClient, board_id: string, writes: { domai
             end
         end
     end
-    return append.writes(client, board_id, writes)
+    return append.append(client, board_id, writes)
 end
 return M

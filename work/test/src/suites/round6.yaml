@@ -13,6 +13,7 @@ entries:
     fixture: app:fixture
     steps: app:steps
     store: kickside.work.persist:store
+    database: kickside.work.persist:db
     observer: app:cleanup_observer
     durations: kickside.work.domain:process_time
     budget: kickside.work.read:budget

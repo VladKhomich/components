@@ -1,9 +1,9 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local storage_types = require("storage_types")
 local policy = require("policy")
-local store = require("store")
+local database = require("database")
+local codec = require("codec")
 local jobs = require("jobs")
-local threads = require("threads")
 local types = require("types")
 local M = {}
 
@@ -36,8 +36,8 @@ function M.selection(dialect: string, named: string, continuing: boolean): strin
     return "SELECT kickside_work_operation.*, CASE WHEN " .. M.RETIRABLE .. " THEN 1 ELSE 0 END AS eligible FROM (" .. candidates .. ") kickside_work_operation"
 end
 
-function M.retire(board_id: string, kind: string?, key: string?, after: string?, window: types.EventWindow?): (boolean?, error?, string?)
-    local db, err = store.open()
+function M.retire(retire_subjects: (string, { string }) -> error?, board_id: string, kind: string?, key: string?, after: string?, window: types.EventWindow?): (boolean?, error?, string?)
+    local db, err = database.open()
     if err or not db then return nil, err end
     if not window then
         window, err = policy.event_window(db, board_id)
@@ -50,7 +50,7 @@ function M.retire(board_id: string, kind: string?, key: string?, after: string?,
     local continuing=false
     if kind then named = " AND kind = $3 AND key = $4"; params[3], params[4] = kind, key
     elseif after and after~="" then
-        local anchor,aerr=store.stored(after,{} :: storage_types.OperationPosition)
+        local anchor,aerr=codec.stored(after,{} :: storage_types.OperationPosition)
         if aerr or not anchor then db:release();return nil,aerr end
         params[3],params[4]=anchor.at,anchor.id
         continuing=true
@@ -59,15 +59,15 @@ function M.retire(board_id: string, kind: string?, key: string?, after: string?,
     if rerr then db:release(); return nil, rerr end
     if not rows or not rows[1] then db:release(); return false, nil end
     local row = rows[1]
-    local next_after=not kind and (store.encode({at=row.retention_at,id=row.operation_id}) :: string) or nil
-    if store.int(row.eligible)~=1 then db:release();return false,nil,next_after end
+    local next_after=not kind and (codec.encode({at=row.retention_at,id=row.operation_id}) :: string) or nil
+    if codec.int(row.eligible)~=1 then db:release();return false,nil,next_after end
     local _, perr = jobs.purge_slot({ namespace = "kickside.work", scope = board_id, key = (row.kind :: string) .. ":" .. (row.operation_id :: string) })
     if perr then
         db:release()
         if not kind and (perr:details() or {}).cleanup_pending then return true,nil,after or "" end
         return nil,perr
     end
-    local retirement_err = threads.retire(board_id,{(row.kind :: string) .. ":" .. (row.operation_id :: string)})
+    local retirement_err = retire_subjects(board_id,{(row.kind :: string) .. ":" .. (row.operation_id :: string)})
     if retirement_err then db:release(); return nil,retirement_err end
     local deleted, derr = db:query("DELETE FROM kickside_work_operation WHERE board_id = $1 AND operation_id = $2 AND " ..
         M.RETIRABLE .. " AND " .. M.at(db:type()) .. " < $3 RETURNING operation_id", { board_id, row.operation_id, before })

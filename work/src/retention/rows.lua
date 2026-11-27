@@ -5,7 +5,7 @@ local types = require("types")
 -- Retention positions and bounded collection of board-owned rows.
 local sql = require("sql")
 local time = require("time")
-local store = require("store")
+local database = require("database")
 local codec = require("codec")
 local lifecycle = require("lifecycle")
 local clock = require("clock")
@@ -26,7 +26,7 @@ function M.position(db: sql.DB): (types.Position?, error?)
     local row = rows[1]
     return {
         board_after = row.board_after :: string, inclusive = row.inclusive :: integer,
-        board_scan = row.board_scan :: string, board_through = store.text(row.board_through),
+        board_scan = row.board_scan :: string, board_through = codec.text(row.board_through),
         discovery_turn = row.discovery_turn :: integer, pending_page_budget = row.pending_page_budget :: integer,
     }, nil
 end
@@ -35,7 +35,7 @@ end
 -- that committed after the visit's read leaves the board immediately due.
 function M.advance(position: types.Position, checkpoints: { types.Checkpoint }?, at_end: boolean?,
     orphan_more: boolean?): (error?, integer?)
-    local deadline, err = lifecycle.transaction(function(tx: sql.Transaction, _dialect: string): (integer?, error?)
+    local deadline, err = database.with_tx(function(tx: sql.Transaction, _dialect: string): (integer?, error?)
         for _, checkpoint in ipairs(checkpoints or {}) do
             local _, err = tx:execute([[UPDATE kickside_work_board SET retention_after = $1,
                 retention_due_ms = CASE WHEN applied_seq = $2 OR CAST($3 AS bigint) <= $4
@@ -67,7 +67,7 @@ end
 
 function M.end_key(db: sql.DB): (string?, error?)
     local found, err = db:query("SELECT board_id FROM kickside_work_board ORDER BY board_id DESC LIMIT 1", {})
-    return found and found[1] and store.text(found[1].board_id), err
+    return found and found[1] and codec.text(found[1].board_id), err
 end
 
 -- Limit the ordered page before probing Core's same-database thread and
@@ -106,7 +106,7 @@ end
 function M.next_deadline(db: sql.DB | sql.Transaction): (integer?, error?)
     local rows, err = db:query([[SELECT retention_due_ms FROM kickside_work_board WHERE retention_due_ms IS NOT NULL
         ORDER BY retention_due_ms, board_id LIMIT 1]], {})
-    return rows and rows[1] and store.int(rows[1].retention_due_ms), err
+    return rows and rows[1] and codec.int(rows[1].retention_due_ms), err
 end
 
 function M.prepare(row: domain.Row, base: domain.Policy, snapshot: domain.Deadline,
@@ -117,8 +117,8 @@ function M.prepare(row: domain.Row, base: domain.Policy, snapshot: domain.Deadli
     if effective_err or not effective then return nil, effective_err end
     local event_ms, window_err = policy.event_window_ms(row)
     if window_err then return nil, window_err end
-    return retention_rules.prepare(row.board_id :: string, row.tombstone_floor_seq :: integer, store.int(row.boundary),
-        store.text(row.retention_after), effective, event_ms, snapshot, cached)
+    return retention_rules.prepare(row.board_id :: string, row.tombstone_floor_seq :: integer, codec.int(row.boundary),
+        codec.text(row.retention_after), effective, event_ms, snapshot, cached)
 end
 
 function M.record_floor(db: sql.DB | sql.Transaction, board_id: string, floor: integer): error?
@@ -181,7 +181,7 @@ local function protected_page(tx: sql.Transaction, board_id: string, entry: type
     end
     local inspection_factor=later and 2 or 1
     local bound=limit//(inspection_factor+1)
-    if bound==0 then return {removed=0,spent=0,examined=0,more=true,cursor="rows:" .. store.encode(anchor or {name=entry.name,after={}})},nil end
+    if bound==0 then return {removed=0,spent=0,examined=0,more=true,cursor="rows:" .. codec.encode(anchor or {name=entry.name,after={}})},nil end
     params[#params+1]=bound
     local selected="*" .. (age and (", " .. age .. " AS retention_at") or "")
     local statement=M.candidate_statement(entry.name,selected,entry.where,order,entry.protection or "1=1",seek,"$" .. #params,later,entry.keys)
@@ -200,7 +200,7 @@ local function protected_page(tx: sql.Transaction, board_id: string, entry: type
             args[#args+1]=value
             conditions[#conditions+1]=key .. "=$" .. #args
         end
-        if store.int(row.eligible)==1 then
+        if codec.int(row.eligible)==1 then
             local action="DELETE FROM " .. entry.name
             if entry.name=="kickside_work_job" and (row.job_type=="reindex" or row.job_type=="recompute") then
                 action="UPDATE kickside_work_job SET error=NULL, failed_at=NULL"
@@ -212,13 +212,13 @@ local function protected_page(tx: sql.Transaction, board_id: string, entry: type
     end
     local n=#(rows or {})
     return {removed=removed,spent=n*inspection_factor+removed,examined=n*inspection_factor,more=n==bound,
-        cursor=n==bound and ("rows:" .. store.encode({name=entry.name,after=after})) or nil},nil
+        cursor=n==bound and ("rows:" .. codec.encode({name=entry.name,after=after})) or nil},nil
 end
 
 -- Deleted comments are permanently nonreusable, including comments of purged
 -- items. Rows remain the retry addresses until Core commits the exact page.
 local function comments(board_id: string, limit: integer, item_id: string?, before: string?): (types.Pruned?, error?)
-    local db,err=store.open()
+    local db,err=database.open()
     if not db then return nil,err end
     local bound=math.min(100,limit//2)
     if bound==0 then db:release(); return {removed=0,more=true},nil end
@@ -232,13 +232,13 @@ local function comments(board_id: string, limit: integer, item_id: string?, befo
     local subjects: {string}={}
     local ids: {string}={}
     for _,row in ipairs(page) do
-        local id,ierr=store.need(row,"comment_id")
+        local id,ierr=codec.need(row,"comment_id")
         if ierr or not id then return nil,ierr end
         ids[#ids+1]=id;subjects[#subjects+1]="c:" .. id
     end
     local rerr=threads.retire(board_id,subjects)
     if rerr then return nil,rerr end
-    return lifecycle.transaction(function(tx: sql.Transaction,_dialect: string): (types.Pruned?,error?)
+    return database.with_tx(function(tx: sql.Transaction,_dialect: string): (types.Pruned?,error?)
         for _,id in ipairs(ids) do
             local _,err=tx:execute("DELETE FROM kickside_work_comment WHERE board_id=$1 AND comment_id=$2",{board_id,id})
             if err then return nil,err end
@@ -250,7 +250,7 @@ end
 -- collect seeks only incomplete purges. The item is the durable continuation
 -- marker until every association and the native slot's bounded history drain.
 function M.collect(board_id: string, limit: integer): (types.Pruned?, error?)
-    local db, err = store.open()
+    local db, err = database.open()
     if not db then return nil, err end
     local rows, rerr = db:query([[SELECT item_id FROM kickside_work_item
         WHERE board_id=$1 AND life='purged' AND purge_pending=1 ORDER BY life_at,item_id LIMIT 1]], {board_id})
@@ -259,12 +259,12 @@ function M.collect(board_id: string, limit: integer): (types.Pruned?, error?)
     if not rows or not rows[1] then return {removed=0,more=false}, nil end
     -- Jobs removes at most 100 run rows and one slot; reserve that budget.
     if limit < 103 then return {removed=0,more=true}, nil end
-    local id, ierr = store.need(rows[1], "item_id")
+    local id, ierr = codec.need(rows[1], "item_id")
     if ierr or not id then return nil, ierr end
     local n, jerr = jobs.purge_slot({namespace="kickside.work",scope=board_id,key="advance:" .. id})
     if jerr then
         local details = jerr:details() or {}
-        if details.cleanup_pending then return {removed=store.int(details.deleted_runs) or 0,more=true}, nil end
+        if details.cleanup_pending then return {removed=codec.int(details.deleted_runs) or 0,more=true}, nil end
         return nil, jerr
     end
     local reserved = n == 1 and 101 or 0
@@ -276,7 +276,7 @@ function M.collect(board_id: string, limit: integer): (types.Pruned?, error?)
     local retirement_err=threads.retire(board_id,{"i:" .. id})
     if retirement_err then return nil,retirement_err end
     reserved=reserved+1
-    return lifecycle.transaction(function(tx: sql.Transaction, _dialect: string): (types.Pruned?, error?)
+    return database.with_tx(function(tx: sql.Transaction, _dialect: string): (types.Pruned?, error?)
         local left = limit-reserved
         local names = tables.names(board_id)
         local classes = {
@@ -313,26 +313,26 @@ function M.prune(board_id: string, limit: integer, cursor: string?, cuts: domain
     end
     limit = limit - comment_removed
     if limit == 0 then return { removed = comment_removed, more = true, cursor = cursor }, nil end
-    local pruned: types.Pruned?, prune_err: error? = lifecycle.transaction(function(tx: sql.Transaction, dialect: string): (types.Pruned?, error?)
+    local pruned: types.Pruned?, prune_err: error? = database.with_tx(function(tx: sql.Transaction, dialect: string): (types.Pruned?, error?)
         local lock = dialect == "postgres" and " FOR UPDATE" or ""
         local found, read_err = tx:query("SELECT tombstone_floor_seq FROM kickside_work_board WHERE board_id = $1" .. lock, { board_id })
         if read_err then return nil, read_err end
         if not found or not found[1] then return { removed = 0, more = false }, nil end
-        local floor, floor_err = store.need_int(found[1], "tombstone_floor_seq")
+        local floor, floor_err = codec.need_int(found[1], "tombstone_floor_seq")
         if floor_err or not floor then return nil, floor_err end
         local left = limit
         local examined=0
         local in_visibility=cursor and cursor:sub(1,11)=="visibility:"
         local row_anchor: types.CollectionPosition?=nil
         if cursor and cursor:sub(1,5)=="rows:" then
-            local decoded,decode_err=store.stored(cursor:sub(6),{} :: types.CollectionPosition)
+            local decoded,decode_err=codec.stored(cursor:sub(6),{} :: types.CollectionPosition)
             if decode_err then return nil,decode_err end
             row_anchor=decoded
         end
         if cutoff and not in_visibility and not row_anchor then
             local anchor: types.VisibilityPosition={seq=floor,item=""}
             if cursor and cursor:sub(1,4)=="age:" then
-                local decoded,decode_err=store.stored(cursor:sub(5),{} :: types.VisibilityPosition)
+                local decoded,decode_err=codec.stored(cursor:sub(5),{} :: types.VisibilityPosition)
                 if decode_err or not decoded then return nil,decode_err end
                 anchor=decoded
             end
@@ -345,11 +345,11 @@ function M.prune(board_id: string, limit: integer, cursor: string?, cuts: domain
             if age_err then return nil,age_err end
             local age_floor=floor
             for _,row in ipairs(aged or {}) do
-                local seq,serr=store.need_int(row,"seq")
+                local seq,serr=codec.need_int(row,"seq")
                 if serr or not seq then return nil,serr end
-                local id,ierr=store.need(row,"item_id")
+                local id,ierr=codec.need(row,"item_id")
                 if ierr or not id then return nil,ierr end
-                local at,aerr=store.need(row,"at")
+                local at,aerr=codec.need(row,"at")
                 if aerr or not at then return nil,aerr end
                 if at<cutoff then age_floor=math.max(age_floor,seq) end
                 anchor={seq=seq,item=id}
@@ -362,7 +362,7 @@ function M.prune(board_id: string, limit: integer, cursor: string?, cuts: domain
             examined=#(aged or {})
             left=left-examined
             if examined==bound then
-                return {removed=limit-left-examined,spent=limit-left,examined=examined,more=true,cursor="age:" .. store.encode(anchor)},nil
+                return {removed=limit-left-examined,spent=limit-left,examined=examined,more=true,cursor="age:" .. codec.encode(anchor)},nil
             end
         end
         local function page(name: string, keys: string, where: string, params: storage_types.SqlParams, order: string?): (boolean, error?)
@@ -417,20 +417,20 @@ function M.prune(board_id: string, limit: integer, cursor: string?, cuts: domain
         do
             local anchor: types.VisibilityPosition = {seq=-1,item=""}
             if cursor and cursor:sub(1,11)=="visibility:" then
-                local decoded,decode_err=store.stored(cursor:sub(12),{} :: types.VisibilityPosition)
+                local decoded,decode_err=codec.stored(cursor:sub(12),{} :: types.VisibilityPosition)
                 if decode_err or not decoded then return nil,decode_err end
                 anchor=decoded
             end
             local bound=left//2
-            if bound==0 then return {removed=limit-left-examined,spent=limit-left,examined=examined,more=true,cursor="visibility:" .. store.encode(anchor)},nil end
+            if bound==0 then return {removed=limit-left-examined,spent=limit-left,examined=examined,more=true,cursor="visibility:" .. codec.encode(anchor)},nil end
             local candidates,candidate_err=tx:query([[SELECT item_id,seq FROM kickside_work_visibility
                 WHERE board_id=$1 AND seq<=$2 AND (seq,item_id)>($3,$4)
                 ORDER BY seq,item_id LIMIT $5]],{board_id,floor,anchor.seq,anchor.item,bound})
             if candidate_err then return nil,candidate_err end
             for _,row in ipairs(candidates or {}) do
-                local id,ierr=store.need(row,"item_id")
+                local id,ierr=codec.need(row,"item_id")
                 if ierr or not id then return nil,ierr end
-                local seq,serr=store.need_int(row,"seq")
+                local seq,serr=codec.need_int(row,"seq")
                 if serr or not seq then return nil,serr end
                 local deleted,delete_err=tx:query([[DELETE FROM kickside_work_visibility
                     WHERE board_id=$1 AND item_id=$2 AND seq=$3
@@ -444,7 +444,7 @@ function M.prune(board_id: string, limit: integer, cursor: string?, cuts: domain
                 anchor={seq=seq,item=id}
             end
             if #(candidates or {})==bound then
-                return {removed=limit-left-examined,spent=limit-left,examined=examined,more=true,cursor="visibility:" .. store.encode(anchor)},nil
+                return {removed=limit-left-examined,spent=limit-left,examined=examined,more=true,cursor="visibility:" .. codec.encode(anchor)},nil
             end
         end
         local tombs, terr = tx:query([[SELECT item_id, updated_seq FROM kickside_work_item WHERE board_id = $1 AND life <> 'live' AND life = 'purged'
@@ -452,9 +452,9 @@ function M.prune(board_id: string, limit: integer, cursor: string?, cuts: domain
         if terr then return nil, terr end
         local next_floor = floor
         for _, tomb in ipairs(tombs or {}) do
-            local id, ierr = store.need(tomb, "item_id")
+            local id, ierr = codec.need(tomb, "item_id")
             if ierr then return nil, ierr end
-            local seq, serr = store.need_int(tomb, "updated_seq")
+            local seq, serr = codec.need_int(tomb, "updated_seq")
             if serr or not seq then return nil, serr end
             local _, derr = tx:execute("DELETE FROM kickside_work_item WHERE board_id = $1 AND item_id = $2", { board_id, id })
             if derr then return nil, derr end
@@ -537,7 +537,7 @@ function M.eligibility(db: sql.DB, visits: { domain.RetentionVisit }): ({ [strin
         by_id[visit.board_id] = visit
     end
     local dialect = db:type()
-    local rows, err = db:query(M.eligibility_statement(dialect), { store.encode(params) })
+    local rows, err = db:query(M.eligibility_statement(dialect), { codec.encode(params) })
     if err then return nil, err end
     local classes = age_classes(dialect)
     local result: { [string]: types.Eligibility } = {}
@@ -545,7 +545,7 @@ function M.eligibility(db: sql.DB, visits: { domain.RetentionVisit }): ({ [strin
         local board_id = row.board_id :: string
         local earliest: integer? = nil
         for i, class in ipairs(classes) do
-            local at = store.text(row["future_" .. i])
+            local at = codec.text(row["future_" .. i])
             local ms = by_id[board_id].windows[class.window]
             if at and ms then
                 local instant, perr = time.parse(time.RFC3339, at)
@@ -554,7 +554,7 @@ function M.eligibility(db: sql.DB, visits: { domain.RetentionVisit }): ({ [strin
                 earliest = earliest and math.min(earliest, due_ms) or due_ms
             end
         end
-        result[board_id] = { due = store.int(row.due) == 1, deadline_ms = earliest }
+        result[board_id] = { due = codec.int(row.due) == 1, deadline_ms = earliest }
     end
     return result, nil
 end

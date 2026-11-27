@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- Cursor failures affect only their declared projection state.
-local threads = require("threads")
+local read_threads = require("read_threads")
 local json = require("json")
 local types = require("types")
 local plugin_feed = require("plugin_feed")
@@ -8,7 +8,7 @@ local local_types = require("local_types")
 local M = {}
 function M.states(board_id: string, plugin: types.Plugin): { [string]: types.PluginProjectionState }
     local out: { [string]: types.PluginProjectionState } = table.create(0, 1)
-    local client, err = threads.open()
+    local client, err = read_threads.open()
     for _, p in ipairs(plugin.projections) do
         local state: types.PluginProjectionState = { last_seq = 0, start_seq = p.start_seq, parked = false, bootstrapping = p.input == "state" }
         local failure = err

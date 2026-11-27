@@ -8,6 +8,7 @@ local layout = require("layout")
 local limits = require("limits")
 local sql = require("sql")
 local store = require("store")
+local codec = require("codec")
 local domain = require("domain")
 local types = require("types")
 
@@ -43,13 +44,13 @@ local function scan(db: sql.DB, board_id: string, targets: { domain.FieldRemoval
         end
         local ids: { string } = {}
         for i, row in ipairs(rows) do
-            local id, id_err = store.need(row, "item_id")
+            local id, id_err = codec.need(row, "item_id")
             if id_err or not id then return id_err end
             ids[i] = id
         end
         after = ids[#ids]
         if item_type then
-            local key, key_err = store.need(rows[#rows], "state")
+            local key, key_err = codec.need(rows[#rows], "state")
             if key_err or not key then return key_err end
             state = key
         end

@@ -7,7 +7,7 @@ local storage_types = require("storage_types")
 local sql = require("sql")
 local filter = require("filter")
 local scopes = require("scopes")
-local store = require("store")
+local codec = require("codec")
 local domain = require("domain")
 local types = require("types")
 
@@ -348,7 +348,7 @@ end
 function M.total(db: storage_types.Executor, count: storage_types.Count): (types.TotalResult?, error?)
     local rows, err = db:query(count.statement, count.args)
     if err then return nil, err end
-    local n = rows and rows[1] and store.int(rows[1].n)
+    local n = rows and rows[1] and codec.int(rows[1].n)
     if not n then return nil, errors.new({ details = { code = "internal" }, kind = errors.INTERNAL, message = "count returned no number" }) end
     if n > count.cap then return { total = count.cap, estimated = true }, nil end
     if count.beyond then

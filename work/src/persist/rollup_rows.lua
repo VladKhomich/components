@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local local_types = require("local_types")
 local sql = require("sql")
-local store = require("store")
+local codec = require("codec")
 local types = require("types")
 local consts = require("consts")
 
@@ -110,9 +110,9 @@ function M.expand(tx: sql.DB | sql.Transaction, dialect: string, board: types.Bo
         local rows, err = query(tx, dialect, board, batch)
         if err then return nil, err end
         for _, row in ipairs(rows or {}) do
-            local id, ierr = store.need(row, "id")
+            local id, ierr = codec.need(row, "id")
             if ierr or not id then return nil, ierr end
-            local seq, serr = store.need_int(row, "seq")
+            local seq, serr = codec.need_int(row, "seq")
             if serr or not seq then return nil, serr end
             found[id] = math.max(found[id] or 0, seq)
         end

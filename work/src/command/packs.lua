@@ -3,7 +3,7 @@ local work_types = require("work_types")
 local planner = require("planner")
 local receipts = require("receipts")
 local rows = require("rows")
-local store = require("store")
+local database = require("database")
 local failure = require("failure")
 local writer = require("writer")
 local funcs = require("funcs")
@@ -17,7 +17,7 @@ function M.apply(request: work_types.PackRequest): (work_types.PackResult?, erro
     local hashed = receipts.request_hash({ board_id = request.board_id, pack = request.pack, version = request.version,
         expected_generation = request.expected_generation, starter = request.starter, maps = request.maps,
         resolutions = request.resolutions, declaration = request.declaration, plugin_configs = request.plugin_configs })
-    local db, derr = store.open()
+    local db, derr = database.open()
     if not db then return nil, derr end
     local owner, oerr = rows.get(db, request.board_id, nil, "pack", request.key)
     db:release()
@@ -55,7 +55,7 @@ function M.apply(request: work_types.PackRequest): (work_types.PackResult?, erro
         if werr then return nil, werr end
         if err then return nil, err end
     end
-    local current_db, cerr = store.open()
+    local current_db, cerr = database.open()
     if not current_db then return nil, cerr end
     local current, rerr = rows.get(current_db, request.board_id, owner.operation_id, nil, nil)
     current_db:release()

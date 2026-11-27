@@ -5,10 +5,10 @@ local canonical_json = require("canonical_json")
 local jobs = require("jobs")
 local consts = require("consts")
 local store = require("store")
+local codec = require("codec")
 local process = require("process")
 local durations = require("durations")
 local fold_batch = require("fold_batch")
-local limits = require("limits")
 local types = require("types")
 local M = {}
 local MAX_CHECKPOINTS_PER_UPDATE = 100
@@ -95,11 +95,9 @@ end
 
 function M.flush_checkpoints(tx: sql.Transaction, batch: storage_types.FoldBatch): error?
     if not batch.checkpoints or next(batch.checkpoints) == nil then return nil end
-    local settings, err = limits.read()
-    if err or not settings then return err end
     local rows: { storage_types.StageCheckpoint } = {}
     for _, row in pairs(batch.checkpoints) do rows[#rows + 1] = row end
-    local size = math.min(settings.storage_batch, MAX_CHECKPOINTS_PER_UPDATE)
+    local size = math.min(batch.per, MAX_CHECKPOINTS_PER_UPDATE)
     for first = 1, #rows, size do
         local params: storage_types.SqlParams = {}
         local tuples: { string } = {}
@@ -167,7 +165,7 @@ function M.apply(tx: sql.Transaction, dialect: string, board: types.Board, event
             ON CONFLICT (board_id,item_id,visit,attempt) DO UPDATE SET finished=excluded.finished,outcome=excluded.outcome,
                 outputs=excluded.outputs,progress=COALESCE(excluded.progress,kickside_work_stage_run.progress),flow_run=excluded.flow_run]],
             { board.board_id, item.item_id, body.visit, body.attempt, body.state, body.at, body.outcome,
-                store.encode(body.outputs), progress, event.trace_context and event.trace_context.run_id or sql.NULL })
+                codec.encode(body.outputs), progress, event.trace_context and event.trace_context.run_id or sql.NULL })
         work.waiting = true
         if work.timer_due then work.timer_due[consts.STAGE_TIMER_PREFIX .. body.attempt] = nil end
         local p, perr = store.process(tx, board, item)

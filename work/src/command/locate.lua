@@ -8,7 +8,8 @@ local consts = require("consts")
 local domain = require("domain")
 local command_types = require("command_types")
 
-local store = require("store")
+local database = require("database")
+local codec = require("codec")
 local tables = require("tables")
 local access_rows = require("access_rows")
 local principals = require("principals")
@@ -24,7 +25,7 @@ function M.counts(out: { domain.BoardSummary }): error?
     local ids: { unknown } = {}
     local marks: { string } = {}
     for i, board in ipairs(out) do ids[i] = board.board_id; marks[i] = "$" .. i end
-    local db, err = store.open()
+    local db, err = database.open()
     if not db then return err end
     local dialect = db:type()
     local rows, rerr = db:query("SELECT * FROM kickside_work_board WHERE board_id IN (" .. table.concat(marks, ",") .. ")", ids)
@@ -37,7 +38,7 @@ function M.counts(out: { domain.BoardSummary }): error?
     for _, summary in ipairs(out) do summaries[summary.board_id] = summary end
     local context: reads.ReadContext = { admitted = {}, holders = {} }
     for _, row in ipairs(rows or {}) do
-        local board, berr = store.decode_board(row)
+        local board, berr = codec.board(row)
         if berr or not board then return berr end
         local perr = principals.resolve(board, context)
         if perr then return perr end
@@ -60,13 +61,13 @@ function M.counts(out: { domain.BoardSummary }): error?
     if #statements == 0 then return nil end
     local n = 0
     local statement = table.concat(statements, " UNION ALL "):gsub("%?", function(): string n = n + 1; return "$" .. n end)
-    db, err = store.open()
+    db, err = database.open()
     if not db then return err end
     local tx, terr = db:begin()
     if terr or not tx then db:release(); return terr end
     local function counted_page(): ({ domain.Row }?, error?)
         if dialect == sql.type.POSTGRES then
-            local serr = store.read_snapshot(tx)
+            local serr = database.read_snapshot(tx)
             if serr then return nil, serr end
         end
         for _, board in pairs(boards) do
@@ -83,13 +84,13 @@ function M.counts(out: { domain.BoardSummary }): error?
     tx:rollback(); db:release()
     if cerr then return cerr end
     for _, row in ipairs(counted or {}) do
-        local id, ierr = store.need(row, "board_id")
+        local id, ierr = codec.need(row, "board_id")
         if ierr or not id then return ierr end
         if row.digest ~= boards[id].digest then
             return errors.new({ kind = errors.UNAVAILABLE, retryable = false, message = "board access rules changed during discovery", details = { code = "access_projection_changed" } })
         end
         for _, key in ipairs({ "item_count", "open_count", "completed_count", "trashed_count" }) do
-            local count, err = store.need_int(row, key)
+            local count, err = codec.need_int(row, key)
             if err then return err end
             (summaries[id] :: { [string]: unknown })[key] = count
         end

@@ -12,8 +12,9 @@ function M.start(asked: work_types.ReadBudget?): (types.ReadAllowance?, error?)
     if math.tointeger(rows) == nil or rows < 1 or rows > 200000 then
         return nil, errors.new({ kind = errors.INVALID, message = "read scan allowance is 1..200000", details = { code = "invalid_read_budget" } })
     end
-    local deadline, deadline_err = limits.deadline("read_deadline_ms")
-    if deadline_err or not deadline then return nil, deadline_err end
+    local settings, err = limits.read()
+    if err or not settings then return nil, err end
+    local deadline = clock.deadline(settings.read_deadline_ms)
     if asked and asked.deadline then
         local at, err = time.parse(time.RFC3339, asked.deadline)
         if err or not at then return nil, errors.new({ kind = errors.INVALID, message = "read deadline is an instant", details = { code = "invalid_read_budget" } }) end

@@ -4,7 +4,8 @@ local ctx = require("ctx")
 local time = require("time")
 local domain = require("domain")
 local types = require("types")
-local store = require("store")
+local database = require("database")
+local codec = require("codec")
 local clock = require("clock")
 local append = require("append")
 local values = require("values")
@@ -27,23 +28,23 @@ function M.attachment(db: sql.DB | sql.Transaction, board_id: string): (string?,
     if err then return nil, err end
     local row = rows and rows[1]
     if not row then return nil, M.problem(errors.NOT_FOUND, "plugin_inactive", "Work Templates is inactive on this board") end
-    local state, serr = store.stored(row.lifecycle, {} :: domain.PluginLifecycle)
+    local state, serr = codec.stored(row.lifecycle, {} :: domain.PluginLifecycle)
     if serr or not state then return nil, serr end
     if state.state ~= "ready" then
         return nil, errors.new({ kind = errors.UNAVAILABLE, message = "Work Templates attachment is not ready",
             retryable = state.state == "pending", details = { code = "template_attachment_unavailable" } })
     end
-    return store.need(row, "attachment_id")
+    return codec.need(row, "attachment_id")
 end
 
 local function decode(row: domain.Row): (types.Version?, error?)
-    local record, err = store.stored(row.record, nil :: types.Record?)
+    local record, err = codec.stored(row.record, nil :: types.Record?)
     if err or not record then return nil, err end
-    local identities, ierr = store.stored(row.field_identities, nil :: { [string]: string }?)
+    local identities, ierr = codec.stored(row.field_identities, nil :: { [string]: string }?)
     if ierr or not identities then return nil, ierr end
-    local identity, terr = store.need(row, "type_identity")
+    local identity, terr = codec.need(row, "type_identity")
     if terr or not identity then return nil, terr end
-    return { record = record, field_identities = identities, type_identity = identity, archived = store.int(row.archived) == 1 }, nil
+    return { record = record, field_identities = identities, type_identity = identity, archived = codec.int(row.archived) == 1 }, nil
 end
 
 function M.get(db: sql.DB | sql.Transaction, attachment: string, template: string, version: string): (types.Version?, error?)
@@ -71,7 +72,7 @@ function M.active(db: sql.DB | sql.Transaction, attachment: string): ({ types.Ve
 end
 
 local function transaction<T>(work: (sql.Transaction) -> (T?, error?)): (T?, error?)
-    local db, err = store.open()
+    local db, err = database.open()
     if err or not db then return nil, err end
     local tx, terr = db:begin()
     if terr or not tx then
@@ -145,7 +146,7 @@ function M.delete(): ({ success: boolean }?, error?)
     if type(id) ~= "string" or id == "" then
         return nil, M.problem(errors.INVALID, "component_id_required", "catalog attachment id is required")
     end
-    local db, err = store.open()
+    local db, err = database.open()
     if err or not db then return nil, err end
     local _, derr = db:execute("DELETE FROM kickside_work_template_version WHERE attachment_id = $1", { id })
     local _, release_err = db:release()

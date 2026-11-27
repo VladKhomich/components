@@ -17,7 +17,7 @@ local planner = require("planner")
 local receipts = require("receipts")
 local envelope = require("envelope")
 local component_types = require("component_types")
-local threads = require("threads")
+local read_threads = require("read_threads")
 local ui_app = require("ui_app")
 
 local M = {}
@@ -115,7 +115,7 @@ function M.create(input: domain.CreateRequest): (domain.CreateResult?, error?)
         return { board_id = result.board_id, title = result.title, generation = result.generation, replayed = true }, nil
     end
 
-    local client, client_err = threads.open()
+    local client, client_err = read_threads.open()
     if client_err or not client then return nil,client_err end
     local _, converge_err = client:ensure_thread({component_id=board_id,impl_id=consts.BOARD_IMPL,thread_class=consts.THREAD_CLASS})
     if converge_err then return nil,converge_err end

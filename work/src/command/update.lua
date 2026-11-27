@@ -1,13 +1,14 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local funcs = require("funcs")
-local store = require("store")
+local logger = require("logger")
+local database = require("database")
 local board_meta = require("board_meta")
 local failure = require("failure")
 local writer = require("writer")
 local locate = require("locate")
 local trim = require("text").trim
+local read_threads = require("read_threads")
 local threads = require("threads")
-local append = require("append")
 local receipts = require("receipts")
 local clock = require("clock")
 local consts = require("consts")
@@ -31,7 +32,7 @@ function M.update(request: domain.UpdateRequest): (domain.UpdateResult?, error?)
     if deadline_err or not deadline then return nil, deadline_err end
     local head, herr = receipts.covered(request.board_id, deadline)
     if herr or not head then return nil, herr end
-    local db, derr = store.open()
+    local db, derr = database.open()
     if derr or not db then return nil, derr end
     local previous, perr = board_meta.get(db, request.board_id)
     db:release()
@@ -48,14 +49,14 @@ function M.update(request: domain.UpdateRequest): (domain.UpdateResult?, error?)
     local event: domain.Event = { type = consts.EVENTS.BOARD_UPDATED, subject = "board", body = {
         title = metadata.title, description = metadata.description, icon = metadata.icon, ui_app = metadata.ui_app } }
     receipts.decorate(event, writer.actor_id(), writer.stamp_now(), "api", nil, nil)
-    local client, cerr = threads.open()
+    local client, cerr = read_threads.open()
     if cerr or not client then return nil, cerr end
-    local seq, aerr = append.writes(client, request.board_id, { { group = "board", events = { event }, ops = {}, expect_head = head, caller_expect = true } })
+    local seq, aerr = threads.append(client, request.board_id, { { group = "board", events = { event }, ops = {}, expect_head = head, caller_expect = true } })
     if aerr then return nil, aerr end
     local as_of, werr = receipts.covered(request.board_id, deadline, seq)
     if werr then return nil, werr end
-    local _, publish_err = funcs.call("kickside.work.persist:publish_meta", { thread_id = request.board_id })
-    if publish_err then return nil, publish_err end
+    local _, publish_err = funcs.call("kickside.work.command:publish_meta", { thread_id = request.board_id })
+    if publish_err then logger:warn("Work board metadata publication failed", { board_id = request.board_id, error = tostring(publish_err) }) end
     return { board_id = request.board_id, status = "updated", seq = seq, as_of = as_of }, nil
 end
 

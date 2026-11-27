@@ -3,7 +3,7 @@ local sql = require("sql")
 local time = require("time")
 local threads = require("threads")
 local domain = require("domain")
-local M = { open = threads.open }
+local M = {}
 
 local function open(): sql.DB
     local db = assert(sql.get("app:db"))
@@ -23,8 +23,8 @@ function M.release()
     db:release()
 end
 
-function M.catch_up(client: domain.ThreadClient, board_id: string, kind: string, deadline: domain.Deadline): (domain.CatchUp?, error?)
-    local caught, catch_err = threads.catch_up(client, board_id, kind, deadline)
+function M.catch_up(client: domain.ThreadClient, board_id: string, kind: string, deadline: domain.Deadline, max_ticks: integer): (domain.CatchUp?, error?)
+    local caught, catch_err = threads.catch_up(client, board_id, kind, deadline, max_ticks)
     if catch_err or not caught or not caught.done then return caught, catch_err end
     while true do
         local db = open()

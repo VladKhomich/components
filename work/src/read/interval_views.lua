@@ -2,7 +2,7 @@
 local storage_types = require("storage_types")
 local time = require("time")
 local fields = require("fields")
-local store = require("store")
+local codec = require("codec")
 local rules = require("rules")
 local domain = require("domain")
 local types = require("types")
@@ -23,7 +23,7 @@ function M.render(board: domain.Board, rows: { storage_types.IntervalRow }, doc:
         else
             local field = board.model.by_id[math.tointeger(tonumber(r.field_id)) :: integer]
             if field and rules.field(board, field, "read", doc) then
-                local decoded_14, decode_err = store.stored(r.value_key, nil)
+                local decoded_14, decode_err = codec.stored(r.value_key, nil)
                 if decode_err then return nil, decode_err end
                 local held: domain.Json = decoded_14
                 name = field.code

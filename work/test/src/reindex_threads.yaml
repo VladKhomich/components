@@ -7,5 +7,5 @@ entries:
   source: file://reindex_threads.lua
   modules: [sql, time]
   imports:
-    threads: kickside.work.persist:threads
+    threads: kickside.work.command:threads
     domain: kickside.work:types

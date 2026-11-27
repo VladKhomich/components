@@ -5,6 +5,7 @@ local sql = require("sql")
 local uuid = require("uuid")
 local component = require("component")
 local store = require("store")
+local database = require("database")
 local tree_rows = require("tree_rows")
 local principals = require("principals")
 local failure = require("failure")
@@ -171,7 +172,7 @@ function M.prepare(plan: domain.MovePlan, operation_id: string?): ({ domain.Writ
     for i = 1, #ops do indices[i] = i end
     local settings, serr = defaults.read()
     if serr or not settings then return nil, serr end
-    local db, err = store.open()
+    local db, err = database.open()
     if not db then return nil, err end
     local board, planned, perr = snapshot.read(db, plan.to_board, ops, indices, writer.actor_id(), writer.stamp_now(), settings, deadline)
     db:release()
@@ -189,7 +190,7 @@ function M.plan(request: domain.MoveRequest): (domain.MovePlan?, error?)
     if deadline_err or not deadline then return nil, deadline_err end
     local covered, cerr = receipts.covered(request.board_id, deadline)
     if cerr or not covered then return nil, cerr end
-    local db, err = store.open()
+    local db, err = database.open()
     if not db then return nil, err end
     local source, serr = store.board(db, request.board_id)
     local target, terr = store.board(db, request.to_board)
@@ -203,7 +204,7 @@ function M.plan(request: domain.MoveRequest): (domain.MovePlan?, error?)
     local tx, berr = db:begin()
     if berr or not tx then db:release(); return nil, berr end
     if db:type() == sql.type.POSTGRES then
-        local ierr = store.read_snapshot(tx, deadline)
+        local ierr = database.read_snapshot(tx, deadline)
         if ierr then tx:rollback(); db:release(); return nil, ierr end
     end
     local source_snapshot, source_err = snapshot.board(tx, request.board_id, source, settings, db:type())
@@ -220,7 +221,7 @@ function M.plan(request: domain.MoveRequest): (domain.MovePlan?, error?)
 end
 -- Execution rechecks the frozen population under the operation's live identity.
 function M.source(plan: domain.MovePlan, mapping: domain.MoveMap): error?
-    local db, err = store.open()
+    local db, err = database.open()
     if not db then return err end
     local board, berr = store.board(db, plan.from_board :: string)
     if berr or not board then db:release(); return berr or failure.invalid("move source is absent") end
@@ -264,7 +265,7 @@ function M.redact(plan: domain.MovePlan): error?
         if err then return err end
         link.target = value :: domain.Target
     end
-    local db, err = store.open()
+    local db, err = database.open()
     if not db then return err end
     local board, berr = store.board(db, plan.to_board)
     db:release()

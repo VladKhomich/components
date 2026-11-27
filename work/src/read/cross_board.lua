@@ -7,6 +7,7 @@ local access = require("access")
 local access_rows = require("access_rows")
 local principals = require("principals")
 local store = require("store")
+local database = require("database")
 local consts = require("consts")
 local locate = require("locate")
 local query = require("query")
@@ -96,7 +97,7 @@ local function admit(request: domain.QueryRequest, context: types.ReadContext, c
     local origins: { [string]: string } = {}
     local admissions: { [string]: types.BoardAdmission } = {}
     local reference = false
-    local db, db_err = store.open()
+    local db, db_err = database.open()
     if db_err or not db then return nil, db_err end
     local function admit_board(id: string): error?
         local board, err = store.board(db, id)

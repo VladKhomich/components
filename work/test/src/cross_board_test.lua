@@ -4,6 +4,7 @@ local scoped = require("scoped")
 local fixture = require("fixture")
 local steps = require("steps")
 local store = require("store")
+local database = require("database")
 local directory_probe = require("directory_probe")
 local component = require("component")
 local tables = require("tables")
@@ -70,7 +71,7 @@ local function define()
         local function tied_ids(board: fixture.Handle): { string }
             local ids = { "00000000-0000-4000-8000-F00000000001", "00000000-0000-4000-8000-a00000000002" }
             local original = { steps.create(board, "task", { estimate = 1 }), steps.create(board, "task", { estimate = 1 }) }
-            local db = assert(store.open())
+            local db = assert(database.open())
             local tx = assert(db:begin())
             local row = assert(store.item(tx, board.id, original[2]))
             for n, id in ipairs(ids) do
@@ -202,7 +203,7 @@ local function define()
                 return response
             end
             test.eq(#read().body.data.items, 2)
-            local db = assert(store.open())
+            local db = assert(database.open())
             assert(db:execute("DELETE FROM app_user_groups WHERE user_id=$1 AND group_id=$2", { reader.id, "app.security:work_admin" }))
             db:release()
             test.eq(#read().body.data.items, 0)

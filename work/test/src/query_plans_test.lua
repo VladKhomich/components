@@ -3,12 +3,13 @@ local test = require("test")
 local fixture = require("fixture")
 local steps = require("steps")
 local store = require("store")
+local database = require("database")
 local tables = require("tables")
 local read_rows = require("read_rows")
 local tree_rows = require("tree_rows")
 
-type Database = typeof(assert(store.open()))
-type Transaction = typeof(assert(assert(store.open()):begin()))
+type Database = typeof(assert(database.open()))
+type Transaction = typeof(assert(assert(database.open()):begin()))
 type Params = { unknown }
 type QueryRecorder = { query: (self: QueryRecorder, statement: string, params: Params) -> ({ { [string]: unknown } }, error?) }
 
@@ -38,7 +39,7 @@ end
 local function define()
     test.describe("stage-run query plans", function()
         test.it("seeks a deep cursor by visit and attempt and can read only the current visits", function()
-            local db = assert(store.open())
+            local db = assert(database.open())
             local tx = assert(db:begin())
             assert(tx:execute([[WITH RECURSIVE visits(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM visits WHERE n<10000),
                 attempts(n) AS (VALUES(1), (2), (3))
@@ -70,7 +71,7 @@ local function define()
     test.describe("move subtree query plans", function()
         test.it("streams deep descendants from the ancestor index with a capped read", function()
             local board = fixture.board()
-            local db = assert(store.open())
+            local db = assert(database.open())
             local tx = assert(db:begin())
             local ancestors = tables.names(board.id).set
             assert(tx:execute([[WITH RECURSIVE numbers(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM numbers WHERE n<25000),
@@ -116,7 +117,7 @@ local function define()
         end)
 
         test.it("seeks both item keys when PostgreSQL statistics describe unrelated boards", function()
-            local db = assert(store.open())
+            local db = assert(database.open())
             if db:type() ~= "postgres" then db:release(); return end
             local board = fixture.board()
             local ancestors = tables.names(board.id).set
@@ -156,7 +157,7 @@ local function define()
 
     test.describe("move alias query plans", function()
         test.it("seeks an endpoint miss and the inbound aliases to redirect", function()
-            local db = assert(store.open())
+            local db = assert(database.open())
             local tx = assert(db:begin())
             assert(tx:execute([[WITH RECURSIVE numbers(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM numbers WHERE n<25000)
                 INSERT INTO kickside_work_key_alias (board_id,key,item_id,to_board_id,to_item_id,at)
@@ -177,7 +178,7 @@ local function define()
         end)
 
         test.it("caps retained alias chains after 32 redirects", function()
-            local db = assert(store.open())
+            local db = assert(database.open())
             local tx = assert(db:begin())
             assert(tx:execute([[WITH RECURSIVE numbers(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM numbers WHERE n<33)
                 INSERT INTO kickside_work_key_alias (board_id,key,item_id,to_board_id,to_item_id,at)
@@ -211,7 +212,7 @@ local function define()
             local seed = steps.create(board, "task", { title = "seed", estimate = 1 })
             local parent = steps.create(board, "task")
             local child = steps.create(board, "task", nil, parent)
-            db = assert(store.open())
+            db = assert(database.open())
             local held = assert(store.board(db, board.id))
             local names = tables.names(board.id)
             local table_name = names.item

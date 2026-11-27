@@ -16,14 +16,13 @@ override:
     methods:
       write: app:stage_delivery_write
   kickside.work.service:stage_binding_selected:imports.automations: app:binding_probe
-  kickside.work.command:schema_commands:imports.append: app:binding_probe
+  kickside.work.command:schema_commands:imports.threads: app:binding_probe
   # Functional suites assert data semantics; deadline tests select their own budget.
   kickside.work.settings:read_deadline_ms:default: 60000
   kickside.work.settings:command_deadline_ms:default: 60000
   kickside.work.read:budget:imports.clock: app:read_budget_clock
-  kickside.work.settings:limits:imports.clock: app:read_budget_clock
   kickside.work.retention:rows:imports.threads: app:retirement_threads
-  kickside.work.command:apply_ops:imports.append: app:keyed_append
+  kickside.work.command:apply_ops:imports.threads: app:keyed_append
   kickside.work.persist:projection:imports.materializer: app:apply_ack_probe
   kickside.work.command:apply_ops:imports.receipts: app:receipt_probe
   kickside.work.jobs:reindex_batch:imports.threads: app:reindex_threads
@@ -40,7 +39,7 @@ override:
   kickside.work.command:prepare_snapshot:imports.component: app:authorization_probe
   kickside.work.persist:predicate_rows:imports.component: app:authorization_probe
   kickside.work.read:query:imports.component: app:authorization_probe
-  kickside.work.retention:owner:imports.append: app:retention_append
+  kickside.work.retention:owner:imports.threads: app:retention_append
   kickside.work.retention:owner:imports.clock: app:retention_clock
   kickside.work.retention:rows:imports.clock: app:retention_clock
   kickside.work.binding:delete_func:imports.lifecycle: app:cleanup_observer

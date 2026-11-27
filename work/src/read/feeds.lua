@@ -9,6 +9,7 @@ local peers = require("peers")
 local access = require("access")
 local consts = require("consts")
 local store = require("store")
+local codec = require("codec")
 local read_rows = require("read_rows")
 local thread_reader = require("thread_reader")
 local domain = require("domain")
@@ -78,7 +79,7 @@ local function page(tx: storage_types.Executor, board: domain.Board, dialect: st
     if request.selection then
         local ids: { string } = {}
         for i = 1, inspected do
-            local id, decode_err = store.need(rows[i], "item_id")
+            local id, decode_err = codec.need(rows[i], "item_id")
             if decode_err then return nil, decode_err end
             ids[i] = id :: string
         end
@@ -93,7 +94,7 @@ local function page(tx: storage_types.Executor, board: domain.Board, dialect: st
     for i = 1, inspected do
         processed = i
         local r = rows[i] :: domain.Row
-        local decoded_3, decode_err = store.need(r, "item_id")
+        local decoded_3, decode_err = codec.need(r, "item_id")
         if decode_err then return nil, decode_err end
         local decoded_3 = decoded_3 :: string
         local held, herr = store.item(tx, board.board_id, decoded_3)
@@ -150,9 +151,9 @@ local function page(tx: storage_types.Executor, board: domain.Board, dialect: st
     local next_cursor: domain.ChangesCursor = { seq = cursor.seq, item_id = cursor.item_id, position = cursor.position,
         access = stamp, floor = floor }
     if last then
-        local item_id, id_err = store.need(last, "item_id")
+        local item_id, id_err = codec.need(last, "item_id")
         if id_err or not item_id then return nil, id_err end
-        local seq, seq_err = store.need_int(last, "updated_seq")
+        local seq, seq_err = codec.need_int(last, "updated_seq")
         if seq_err or not seq then return nil, seq_err end
         next_cursor.seq = seq
         if disclosed and not projection then next_cursor.item_id, next_cursor.position = item_id, nil

@@ -3,6 +3,7 @@
 local approvals = require("approvals")
 local access_rows = require("access_rows")
 local store = require("store")
+local codec = require("codec")
 local domain = require("domain")
 local types = require("types")
 local M = {}
@@ -13,9 +14,9 @@ function M.condition(tx: types.Executor, board: domain.Board, actor: string, ali
     local parts: { string } = {}
     local args: { unknown } = { board.board_id }
     for _, row in ipairs(rows or {}) do
-        local item_type, terr = store.need(row, "type")
+        local item_type, terr = codec.need(row, "type")
         if terr then return nil, terr end
-        local generation, gerr = store.need_int(row, "process_generation")
+        local generation, gerr = codec.need_int(row, "process_generation")
         if gerr then return nil, gerr end
         local model, merr = store.process_model(tx, board, { type = item_type :: string, process_generation = generation :: integer })
         if merr or not model then return nil, merr end

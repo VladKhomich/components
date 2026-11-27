@@ -155,23 +155,23 @@ function M.drop(db: storage.Executor, names: types.GeneratedNames): error?
 end
 
 -- delete_rows removes the generated rows of the given items.
-function M.delete_rows(db: storage.Executor, t: types.GeneratedTable, ids: { string }): error?
+function M.delete_rows(db: storage.Executor, t: types.GeneratedTable, ids: { string }, per: integer): error?
     local verr = validate(t)
     if verr then return verr end
     local names = t.names
-    local err = bulk.delete_in(db, names.item, nil, {}, "item_id", ids)
-    if not err then err = bulk.delete_in(db, names.set, nil, {}, "item_id", ids) end
+    local _, err = bulk.delete_in(db, names.item, nil, {}, "item_id", ids, per)
+    if not err then _, err = bulk.delete_in(db, names.set, nil, {}, "item_id", ids, per) end
     return err
 end
 
 -- write_rows upserts item rows and replaces their set memberships.
-function M.write_rows(db: storage.Executor, t: types.GeneratedTable, rows: { types.IndexRow }): error?
+function M.write_rows(db: storage.Executor, t: types.GeneratedTable, rows: { types.IndexRow }, per: integer): error?
     local ids: { string } = {}
     for i, row in ipairs(rows) do ids[i] = row.id end
     local err = validate(t)
     if err then return err end
     local names, layout = t.names, t.layout
-    err = bulk.delete_in(db, names.set, nil, {}, "item_id", ids)
+    _, err = bulk.delete_in(db, names.set, nil, {}, "item_id", ids, per)
     if err then return err end
     local columns: { storage.Column } = { { name = "item_id" } }
     for _, s in ipairs(t.system) do columns[#columns + 1] = { name = s.name } end
@@ -199,8 +199,8 @@ function M.write_rows(db: storage.Executor, t: types.GeneratedTable, rows: { typ
             for _, key in ipairs(keys) do set_rows[#set_rows + 1] = { row.id, column, key } end
         end
     end
-    err = bulk.insert(db, names.item, columns, item_rows, " ON CONFLICT (item_id) DO UPDATE SET " .. table.concat(updates, ", "))
-    if not err then err = bulk.insert(db, names.set, { { name = "item_id" }, { name = "col" }, { name = "value_key" } }, set_rows) end
+    _, err = bulk.insert(db, names.item, columns, item_rows, per, " ON CONFLICT (item_id) DO UPDATE SET " .. table.concat(updates, ", "))
+    if not err then _, err = bulk.insert(db, names.set, { { name = "item_id" }, { name = "col" }, { name = "value_key" } }, set_rows, per) end
     return err
 end
 

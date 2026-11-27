@@ -24,9 +24,7 @@ end
 
 -- version reads the current version of a prefix subject: 0 when never claimed.
 function M.version(c: types.ThreadClient, prefix: string): (integer?, error?)
-    local opaque: unknown = c
-    local finder = opaque :: storage.Finder
-    local found, err = finder:find({ thread_id = M.thread_id(), subject = subject_of(prefix) })
+    local found, err = c:find({ thread_id = M.thread_id(), subject = subject_of(prefix) })
     if err then return nil, errors.wrap(err, "prefix registry read failed") end
     if type(found) ~= "table" then
         return nil, errors.new({ details = { code = "registry_denied" }, kind = errors.PERMISSION_DENIED, message = "the prefix registry is not readable by the caller" })

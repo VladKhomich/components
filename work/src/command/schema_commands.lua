@@ -8,8 +8,10 @@ local sql = require("sql")
 local consts = require("consts")
 local clock = require("clock")
 local store = require("store")
+local database = require("database")
+local codec = require("codec")
+local read_threads = require("read_threads")
 local threads = require("threads")
-local append = require("append")
 local registry = require("registry")
 local rollup_rows = require("rollup_rows")
 local schema = require("schema")
@@ -261,7 +263,7 @@ local function plan_schema(db: sql.DB, snapshot: types.SchemaSnapshot, board_id:
             if not rows or #rows == 0 then break end
             local ids: { string } = {}
             for _, row in ipairs(rows) do
-                local decoded_1, decode_err = store.need(row, "item_id")
+                local decoded_1, decode_err = codec.need(row, "item_id")
                 if decode_err then return nil, decode_err end
                 local decoded_1 = decoded_1 :: string
                 ids[#ids + 1] = decoded_1
@@ -303,12 +305,12 @@ local STATE_MIGRATION = "declare map: { removed_state: new_state } on the proces
 -- Create has authorized the caller but has yet to register the board. Use the
 -- ordinary schema compiler and check the registry before giving it an identity.
 function M.preflight_create(request: domain.SchemaRequest): error?
-    local db, err = store.open()
+    local db, err = database.open()
     if not db then return err end
     local plan, plan_err = plan_schema(db, {}, request.board_id, request, nil, true)
     db:release()
     if plan_err or not plan then return plan_err end
-    local client, client_err = threads.open()
+    local client, client_err = read_threads.open()
     if not client then return client_err end
     local _, prefix_err = registry.available_version(client, plan.compiled.key_prefix)
     return prefix_err
@@ -334,7 +336,7 @@ end
 function M.prepare_schema(request: domain.SchemaRequest, snapshot: types.SchemaSnapshot?): (types.SchemaPlan?, error?)
     local access_err = writer.require_access(request.board_id, writer.admin_access())
     if access_err then return nil, access_err end
-    local db, err = store.open()
+    local db, err = database.open()
     if not db then return nil, err end
     local berr: error?
     if not snapshot then snapshot, berr = M.current_schema(db, request.board_id, request.expected_generation) end
@@ -366,7 +368,7 @@ function M.apply_schema(request: domain.SchemaRequest, frozen: types.SchemaPlan?
     local board_id = request.board_id
     local access_err = writer.require_access(board_id, writer.admin_access())
     if access_err then return nil, access_err end
-    local c, cerr = threads.open()
+    local c, cerr = read_threads.open()
     if not c then return nil, cerr end
     local until_at, deadline_err = limits.deadline("command_deadline_ms")
     if deadline_err or not until_at then return nil, deadline_err end
@@ -399,7 +401,7 @@ function M.apply_schema(request: domain.SchemaRequest, frozen: types.SchemaPlan?
         if rerr or stored then return stored, rerr end
         local last_seq, cu_err = receipts.covered(board_id, until_at)
         if cu_err or not last_seq then return nil, cu_err end
-        local db, derr = store.open()
+        local db, derr = database.open()
         if not db then return nil, derr end
         local snapshot, berr = M.current_schema(db, board_id, request.expected_generation)
         local board = snapshot and snapshot.board
@@ -466,7 +468,7 @@ function M.apply_schema(request: domain.SchemaRequest, frozen: types.SchemaPlan?
             table.insert(writes, 1, receipt)
         end
         if claim then table.insert(writes, 1, claim) end
-        local max_seq, aerr = append.writes(c, board_id, writes)
+        local max_seq, aerr = threads.append(c, board_id, writes)
         if aerr then
             local stored, rerr = replay()
             if rerr or stored then return stored, rerr end
@@ -489,7 +491,7 @@ function M.resume_migration(request: domain.ResumeMigrationRequest): (domain.Res
     local board_id = request.board_id
     local access_err = writer.require_access(board_id, writer.admin_access())
     if access_err then return nil, access_err end
-    local db, derr = store.open()
+    local db, derr = database.open()
     if not db then return nil, derr end
     local parked, perr = store.parked_migration(db, board_id)
     db:release()

@@ -74,6 +74,7 @@ entries:
     catalog: kickside.work.templates:catalog
     presets: kickside.work.templates:presets
     store: kickside.work.persist:store
+    database: kickside.work.persist:db
     policy: kickside.work.domain:policy
     apply: kickside.work.command:apply_ops
     receipts: kickside.work.command:receipts
@@ -127,7 +128,8 @@ entries:
   imports: &catalog_imports
     types: kickside.work.templates:types
     domain: kickside.work:types
-    store: kickside.work.persist:store
+    database: kickside.work.persist:db
+    codec: kickside.work.persist:codec
     clock: kickside.work.domain:clock
     append: kickside.core.threads.persist:append
     values: kickside.work.domain:values

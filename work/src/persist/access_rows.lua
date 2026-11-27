@@ -3,7 +3,7 @@
 local rules = require("rules")
 local predicates = require("predicates")
 local domain = require("domain")
-local store = require("store")
+local codec = require("codec")
 local values = require("values")
 local sql = require("sql")
 local M = {}
@@ -170,7 +170,7 @@ function M.record(tx: sql.Transaction, board: domain.Board, item: domain.Item): 
     local previous, perr = tx:query("SELECT document FROM kickside_work_visibility WHERE board_id = $1 AND item_id = $2 ORDER BY seq DESC LIMIT 1", { board.board_id, item.item_id })
     if perr then return perr end
     if previous and previous[1] then
-        local document, derr = store.stored(previous[1].document, {} :: domain.Document)
+        local document, derr = codec.stored(previous[1].document, {} :: domain.Document)
         if derr then return derr end
         if values.canonical(document) == encoded then return nil end
     end
@@ -185,7 +185,7 @@ function M.previous(tx: sql.DB | sql.Transaction, board: domain.Board, item: dom
     local rows, err = tx:query("SELECT document FROM kickside_work_visibility WHERE board_id = $1 AND item_id = $2 AND seq <= $3 ORDER BY seq DESC LIMIT 1", { board.board_id, item.item_id, seq })
     if err then return false, err end
     if not rows or not rows[1] then return false, nil end
-    local decoded_1, decode_err = store.stored(rows[1].document, {} :: domain.Document)
+    local decoded_1, decode_err = codec.stored(rows[1].document, {} :: domain.Document)
     if decode_err then return false, decode_err end
     local decoded_1 = decoded_1 :: domain.Document
     return rules.visible(board, decoded_1), nil

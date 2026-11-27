@@ -10,7 +10,7 @@ entries:
   modules: [registry, sql, uuid]
   imports: &persist_boundary_imports
     test: wippy.test:test
-    db: kickside.work.persist:store
+    db: kickside.work.persist:db
     clock: kickside.work.domain:clock
     fixture: app:fixture
     meta: kickside.work.persist:board_meta

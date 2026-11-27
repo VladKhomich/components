@@ -2,7 +2,8 @@
 local test=require("test")
 local fixture=require("fixture")
 local steps=require("steps")
-local store=require("store")
+local store = require("store")
+local database = require("database")
 local operations=require("operations")
 local durations=require("durations")
 local rows=require("rows")
@@ -37,19 +38,19 @@ local function define()
                 assert(h.call("set_setting",{namespace="kickside.work",key=key,value=value}).success)
             end
             operations.page_gate(h,false)
-            local db=assert(store.open())
+            local db=assert(database.open())
             assert(db:execute("UPDATE work_bulk_page_gate SET interrupt=2 WHERE board_id=$1",{h.id}));db:release()
             local started=assert(h.call("bulk",{key="settings-replay",query={},ops_template={{op="set",values={estimate=2}}}}))
             operations.gate(h,true)
             steps.wait_for("first accepted chunk",function(): boolean
-                local db=assert(store.open())
+                local db=assert(database.open())
                 local gate=assert(db:query("SELECT arrived FROM work_bulk_page_gate WHERE board_id=$1",{h.id}))[1]
                 db:release();return tonumber(gate.arrived)==1
             end)
             for key,value in pairs({bulk_batch_items=1,bulk_batch_ops=1}) do
                 assert(h.call("set_setting",{namespace="kickside.work",key=key,value=value}).success)
             end
-            db=assert(store.open());assert(db:execute("UPDATE work_bulk_page_gate SET released=1 WHERE board_id=$1",{h.id}));db:release()
+            db=assert(database.open());assert(db:execute("UPDATE work_bulk_page_gate SET released=1 WHERE board_id=$1",{h.id}));db:release()
             local done=operations.finished(h,started.bulk_id)
             test.eq(done.status,"done");test.eq(done.processed,5);test.eq(done.applied,5)
             local items=assert(h.call("query",{})).items
@@ -58,7 +59,7 @@ local function define()
         test.it("continues an idle pass across 20000 surviving visibility baselines",function()
             local h=fixture.board()
             local id=steps.create(h,"task")
-            local db=assert(store.open());local tx=assert(db:begin())
+            local db=assert(database.open());local tx=assert(db:begin())
             assert(tx:execute([[WITH RECURSIVE numbers(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM numbers WHERE n<20000)
                 INSERT INTO kickside_work_item
                 (board_id,item_id,number,type,state,category,process_generation,visit,path,version,life,document,created_seq,updated_seq,created_at,updated_at)
@@ -76,22 +77,22 @@ local function define()
             test.is_true(first.examined<=50);test.is_true(second.examined<=50)
             test.is_true(first.cursor~=second.cursor,"keyset advances through surviving baselines")
             test.is_true(first.spent<=100);test.is_true(second.spent<=100)
-            db=assert(store.open())
+            db=assert(database.open())
             local snapshot=assert(store.board(db,h.id))
             steps.ensure_retention_position(db)
             db:release()
             local position = { board_after = h.id, inclusive = 1, board_scan = "all", discovery_turn = 0, pending_page_budget = 0 }
             test.is_nil((rows.advance(position, {{board_id=h.id,applied_seq=snapshot.applied_seq,after=second.cursor,due_ms=0}})))
-            db=assert(store.open())
+            db=assert(database.open())
             assert(db:execute("UPDATE kickside_work_retention SET orphan_after='~' WHERE owner_id='work'",{}))
             db:release()
             test.is_true(steps.retention_run().needs_continue)
-            db=assert(store.open())
+            db=assert(database.open())
             local saved=assert(db:query("SELECT retention_after FROM kickside_work_board WHERE board_id=$1",{h.id}))[1]
             db:release()
             test.is_true(type(saved.retention_after) == "string")
             test.is_true(saved.retention_after~=second.cursor,"the owner persists inspection continuation")
-            db=assert(store.open())
+            db=assert(database.open())
             test.eq(assert(store.count(db,"SELECT COUNT(*) AS n FROM kickside_work_visibility WHERE board_id=$1 AND item_id LIKE 'baseline-%'",{h.id})),20000)
             -- Release the large synthetic population before unrelated harness cases.
             assert(db:execute("DELETE FROM kickside_work_visibility WHERE board_id=$1 AND item_id LIKE 'baseline-%'",{h.id}))
@@ -101,7 +102,7 @@ local function define()
         test.it("bounds visibility candidate work and continues past retained baselines",function()
             local h=fixture.board()
             local id=steps.create(h,"task")
-            local db=assert(store.open());local tx=assert(db:begin())
+            local db=assert(database.open());local tx=assert(db:begin())
             for i=1,600 do
                 assert(tx:execute("INSERT INTO kickside_work_visibility (board_id,item_id,seq,document,at) VALUES ($1,$2,$3,'{}','2000')",{h.id,id,1000+i}))
             end
@@ -118,7 +119,7 @@ local function define()
                 if not page.more then break end
             end
             test.is_true(scanned>=600,"candidate work is accounted")
-            db=assert(store.open())
+            db=assert(database.open())
             test.eq(assert(store.count(db,"SELECT COUNT(*) AS n FROM kickside_work_visibility WHERE board_id=$1 AND seq<=2000",{h.id})),1)
             db:release()
         end)
@@ -134,7 +135,7 @@ local function define()
             }}))
             steps.rebuilt(h.id,"recompute")
             local ranges=0
-            local db=assert(store.open())
+            local db=assert(database.open())
             for _,event in ipairs(steps.events(h)) do
                 if event.type=="kickside.work.events:rollups.recomputed" then
                     local span=event.body.recompute
@@ -145,7 +146,7 @@ local function define()
             db:release();test.eq(ranges,5)
             assert(h.call("apply_schema",{declaration={processes={{id="delivery",initial="backlog",migration="follow",map={open="backlog"},states={{id="backlog",category="started"}}}}}}))
             steps.wait_for("five migrated items",function(): boolean
-                local db=assert(store.open())
+                local db=assert(database.open())
                 local n=assert(store.count(db,"SELECT COUNT(*) AS n FROM kickside_work_item WHERE board_id=$1 AND state='backlog'",{h.id}))
                 db:release();return n==5
             end)
@@ -166,7 +167,7 @@ local function define()
             local owner=assert(h.call("pack_owner",{key="one-step",data={plan=plan,expected_generation=1,starter=false}}))
             local done,err=h.call("pack_step",owner)
             test.is_nil(err,tostring(err));test.is_false(done)
-            local db=assert(store.open())
+            local db=assert(database.open())
             local progress=assert(db:query("SELECT processed FROM kickside_work_operation WHERE board_id=$1 AND operation_id=$2",{h.id,owner.operation_id}))[1]
             test.eq(tonumber(progress.processed),1)
             db:release()

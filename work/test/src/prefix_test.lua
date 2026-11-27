@@ -7,13 +7,13 @@ local time = require("time")
 local channel = require("channel")
 local fixture = require("fixture")
 local steps = require("steps")
-local store = require("store")
+local database = require("database")
 local funcs = require("funcs")
 
 type Map = { [string]: unknown }
 
 local function count(statement: string, params: { unknown }): integer
-    local db = assert(store.open())
+    local db = assert(database.open())
     local rows = assert(db:query(statement, params))
     db:release()
     return math.tointeger(tonumber(rows[1].n)) :: integer

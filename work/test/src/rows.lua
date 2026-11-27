@@ -1,12 +1,11 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- Row-level checks over the fixed work tables, read with the harness's own database access.
-local store = require("store")
-
+local database = require("database")
 local M = {}
 
 -- scalar runs a statement that returns one count and returns it.
 function M.scalar(statement: string, params: { unknown }): integer
-    local db = assert(store.open())
+    local db = assert(database.open())
     local rows = assert(db:query(statement, params))
     db:release()
     return math.tointeger(tonumber(rows[1].n)) :: integer
@@ -20,7 +19,7 @@ end
 
 -- job returns the board's migration job row.
 function M.job(board_id: string): { [string]: unknown }
-    local db = assert(store.open())
+    local db = assert(database.open())
     local rows = assert(db:query("SELECT * FROM kickside_work_job WHERE board_id = $1", { board_id }))
     db:release()
     return rows[1] :: { [string]: unknown }

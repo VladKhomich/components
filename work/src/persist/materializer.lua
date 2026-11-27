@@ -8,6 +8,7 @@ local consts = require("consts")
 local bulk = require("bulk")
 local storage = require("storage")
 local store = require("store")
+local codec = require("codec")
 local types = require("types")
 local fold_batch = require("fold_batch")
 local fold_schema = require("fold_schema")
@@ -54,7 +55,7 @@ M.decode = decode
 -- fold(tx, dialect, board_id, events, to_seq, row_budget) folds one prefetched
 -- batch. It stops after the event that brings the batch to row_budget rows and
 -- reports that event as last_seq; the rest of the batch is delivered again.
-function M.fold(tx: sql.Transaction, dialect: string, board_id: string, events: { storage.RawEvent }, to_seq: integer, row_budget: integer, caller: types.AccessCaller?, caller_error: error?): (storage.FoldResult?, error?)
+function M.fold(tx: sql.Transaction, dialect: string, per: integer, board_id: string, events: { storage.RawEvent }, to_seq: integer, row_budget: integer, caller: types.AccessCaller?, caller_error: error?): (storage.FoldResult?, error?)
     local loaded, err = store.board(tx, board_id, dialect)
     local board: types.Board? = loaded
     if err then return nil, err end
@@ -63,7 +64,7 @@ function M.fold(tx: sql.Transaction, dialect: string, board_id: string, events: 
     local metadata, meta_err = board_meta.get(tx, board_id)
     if meta_err then return nil, meta_err end
     local applied = math.max(board and board.applied_seq or 0, metadata and metadata.applied_seq or 0)
-    local batch: storage.FoldBatch = { cache = {}, dirty = {}, history = {}, rows = 0, written = {}, board_id = board_id, usage = {} }
+    local batch: storage.FoldBatch = { per = per, cache = {}, dirty = {}, history = {}, rows = 0, written = {}, board_id = board_id, usage = {} }
     local parsed: { storage.FoldEvent } = {}
     local ids: { string } = {}
     local seen: { [string]: boolean } = {}
@@ -92,7 +93,7 @@ function M.fold(tx: sql.Transaction, dialect: string, board_id: string, events: 
             if event.body.command_key and event.body.receipt then
                 local receipt = event.body.receipt
                 err = fold_batch.exec(tx, "INSERT INTO kickside_work_receipt (board_id, command_key, request_hash, principal, at, result, seq) VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT (board_id, command_key) DO UPDATE SET request_hash = excluded.request_hash, principal = excluded.principal, at = excluded.at, result = excluded.result, seq = excluded.seq",
-                    { board_id, event.body.command_key, receipt.request_hash, event.body.actor, event.body.at, store.encode(receipt.result), event.seq })
+                    { board_id, event.body.command_key, receipt.request_hash, event.body.actor, event.body.at, codec.encode(receipt.result), event.seq })
                 if err then return nil, err end
             end
             if event.type == EV.BOARD_UPDATED then
@@ -166,11 +167,11 @@ function M.fold(tx: sql.Transaction, dialect: string, board_id: string, events: 
     if not board then return result, nil end
     err = fold_batch.flush(tx, batch)
     if not err then err = fold_process.flush_checkpoints(tx, batch) end
-    if not err and fold_rollup.filtered(board) then err = index_rows.changed(tx, board, applied, result.last_seq) end
-    if not err then err = bulk.insert(tx, "kickside_work_change", HISTORY_COLUMNS, batch.history) end
+    if not err and fold_rollup.filtered(board) then err = index_rows.changed(tx, board, applied, result.last_seq, per) end
+    if not err then _, err = bulk.insert(tx, "kickside_work_change", HISTORY_COLUMNS, batch.history, per) end
     if not err then err = fold_rollup.finish(tx, board, batch, dialect) end
     if not err then err = fold_batch.flush(tx, batch) end
-    if not err then err = index_rows.changed(tx, board, applied, result.last_seq) end
+    if not err then err = index_rows.changed(tx, board, applied, result.last_seq, per) end
     if err then return nil, err end
     if result.last_seq > board.applied_seq then
         local due = clock.deadline(0).ns // 1000000

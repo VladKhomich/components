@@ -2,6 +2,7 @@
 -- Hierarchy paths and relation populations under a command snapshot.
 local sql = require("sql")
 local store = require("store")
+local codec = require("codec")
 local tables = require("tables")
 local domain = require("domain")
 local storage = require("storage")
@@ -61,10 +62,10 @@ function M.subtree(db: sql.DB | sql.Transaction, board_id: string, moves: { stor
     if err then return nil, err end
     local row = rows and rows[1]
     if not row then return nil, errors.new({ kind = errors.INTERNAL, message = "subtree count has no row", details = { code = "row_corrupt" } }) end
-    local decoded_2, decode_err = store.need_int(row, "n")
+    local decoded_2, decode_err = codec.need_int(row, "n")
     if decode_err then return nil, decode_err end
     local decoded_2 = decoded_2 :: integer
-    return { size = decoded_2, depth = store.int(row.depth) or depth }, nil
+    return { size = decoded_2, depth = codec.int(row.depth) or depth }, nil
 end
 
 function M.descendants(db: sql.DB | sql.Transaction, board_id: string, moves: { storage.PathMove }, path: string, limit: integer): ({ domain.Item }?, error?)
@@ -86,7 +87,7 @@ function M.descendants(db: sql.DB | sql.Transaction, board_id: string, moves: { 
     if err then return nil, err end
     local ids: { string } = {}
     for _, row in ipairs(rows or {}) do
-        local decoded_1, decode_err = store.need(row, "item_id")
+        local decoded_1, decode_err = codec.need(row, "item_id")
         if decode_err then return nil, decode_err end
         local decoded_1 = decoded_1 :: string
         ids[#ids + 1] = decoded_1

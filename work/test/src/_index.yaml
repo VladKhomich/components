@@ -265,7 +265,7 @@ entries:
     comment: Row-level checks over the fixed work tables.
   source: file://rows.lua
   imports:
-    store: kickside.work.persist:store
+    database: kickside.work.persist:db
 - name: steps
   kind: library.lua
   meta:
@@ -298,7 +298,7 @@ entries:
   - uuid
   - json
   imports: &work_call_imports
-    threads: kickside.work.persist:threads
+    threads: kickside.work.read:threads
     pack_rows: kickside.work.persist:operation_rows
     automations: kickside.automation:automation
     pack_views: kickside.work.service:pack_views
@@ -420,7 +420,7 @@ entries:
     test: wippy.test:test
     scoped: app:scoped
     steps: app:steps
-    store: kickside.work.persist:store
+    database: kickside.work.persist:db
     failures: kickside.work.jobs:failures
 - name: realtime_broadcast
   kind: function.lua
@@ -439,7 +439,7 @@ entries:
   source: file://read_surface_test.lua
   method: run
   imports:
-    store: kickside.work.persist:store
+    database: kickside.work.persist:db
     clock: kickside.work.domain:clock
     test: wippy.test:test
     fixture: app:fixture
@@ -485,13 +485,13 @@ entries:
   modules: [sql]
   method: advance_batch
   imports:
+    database: kickside.work.persist:db
     outcomes: kickside.work.domain:outcomes
     component: kickside.component:component
     execution_identity: kickside.execution:execution_identity
     process: kickside.work.domain:process
     apply_ops: app:deadline_apply_probe
     store: app:deadline_store_probe
-    lifecycle: kickside.work.persist:lifecycle
     jobs: kickside.core.jobs:jobs
     deadline: kickside.work.jobs:deadline
     clock: kickside.work.domain:clock

@@ -9,6 +9,7 @@ local document = require("document")
 local consts = require("consts")
 local intervals = require("intervals")
 local store = require("store")
+local codec = require("codec")
 local types = require("types")
 
 local M = {}
@@ -27,7 +28,7 @@ function M.record(batch: storage.FoldBatch, board_id: string, event: storage.Fol
     local n = (batch.written[event.seq] or 0) + 1
     batch.written[event.seq] = n
     local body = event.body
-    batch.history[#batch.history + 1] = { board_id, event.seq, n, subject, kind, field_id or sql.NULL, store.encode(before), store.encode(after),
+    batch.history[#batch.history + 1] = { board_id, event.seq, n, subject, kind, field_id or sql.NULL, codec.encode(before), codec.encode(after),
         body.actor or "", body.source or sql.NULL, body.origin and json.encode(body.origin) or sql.NULL, body.at or "" }
 end
 
@@ -45,12 +46,13 @@ local ITEM_UPSERT = [[ ON CONFLICT (board_id, item_id) DO UPDATE SET state = exc
 local function item_row(item: types.Item): storage.SqlParams
     return { item.board_id, item.item_id, item.number, item.type, item.state, item.category, item.process_generation, item.visit,
         item.parent_id or sql.NULL, item.path, item.rank or sql.NULL, item.version, item.life, item.life_at or sql.NULL,
-        next(item.document) == nil and "{}" or json.encode(item.document), item.created_seq, item.updated_seq, item.created_at or "", item.updated_at or "", store.encode(item.work or {}), store.encode(item.findings or {}), item.move_id or sql.NULL, item.life == "purged" and 1 or 0, item.moved_out and 1 or 0 }
+        next(item.document) == nil and "{}" or json.encode(item.document), item.created_seq, item.updated_seq, item.created_at or "", item.updated_at or "", codec.encode(item.work or {}), codec.encode(item.findings or {}), item.move_id or sql.NULL, item.life == "purged" and 1 or 0, item.moved_out and 1 or 0 }
 end
 
 -- save writes an item through the batch's shared row representation.
 function M.save(tx: storage.Executor, item: types.Item): error?
-    return bulk.insert(tx, "kickside_work_item", ITEM_COLUMNS, { item_row(item) }, ITEM_UPSERT)
+    local _, err = bulk.insert(tx, "kickside_work_item", ITEM_COLUMNS, { item_row(item) }, 1, ITEM_UPSERT)
+    return err
 end
 
 -- patch counts changes in held fields across one document patch.
@@ -78,7 +80,7 @@ local function flush_usage(tx: storage.Executor, batch: storage.FoldBatch): erro
     for id, delta in pairs(batch.usage) do if delta ~= 0 then ids[#ids + 1] = id end end
     table.sort(ids)
     for _, id in ipairs(ids) do rows[#rows + 1] = { batch.board_id, id, batch.usage[id] } end
-    local err = bulk.insert(tx, "kickside_work_field_usage", { { name = "board_id" }, { name = "field_id" }, { name = "items" } }, rows,
+    local _, err = bulk.insert(tx, "kickside_work_field_usage", { { name = "board_id" }, { name = "field_id" }, { name = "items" } }, rows, batch.per,
         " ON CONFLICT (board_id, field_id) DO UPDATE SET items = kickside_work_field_usage.items + excluded.items")
     if not err then batch.usage = {} end
     return err
@@ -96,7 +98,7 @@ function M.flush(tx: storage.Executor, batch: storage.FoldBatch): error?
         local item = batch.cache[id]
         if item then rows[#rows + 1] = item_row(item) end
     end
-    local write_err = bulk.insert(tx, "kickside_work_item", ITEM_COLUMNS, rows, ITEM_UPSERT)
+    local _, write_err = bulk.insert(tx, "kickside_work_item", ITEM_COLUMNS, rows, batch.per, ITEM_UPSERT)
     if write_err then return errors.wrap(write_err, "item write failed") end
     local err = flush_usage(tx, batch)
     if err then return err end

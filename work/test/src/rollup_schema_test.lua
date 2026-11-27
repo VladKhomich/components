@@ -5,7 +5,7 @@ local scoped = require("scoped")
 local rollup_fixture = require("rollup_fixture")
 local steps = require("steps")
 local store = require("store")
-
+local database = require("database")
 type Map = { [string]: unknown }
 
 local function define()
@@ -55,7 +55,7 @@ local function define()
             local h = fixture.board()
             local p = steps.create(h, "epic")
             local child = steps.create(h, "story", nil, p)
-            local db = assert(store.open())
+            local db = assert(database.open())
             assert(db:execute([[WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2000)
                 INSERT INTO kickside_work_item (board_id, item_id, number, type, state, category, process_generation, visit,
                     parent_id, path, rank, version, life, document, created_seq, updated_seq, created_at, updated_at)
@@ -87,13 +87,13 @@ local function define()
                 item_types = { epic },
             } }))
             steps.wait_for("600 rollup values", function()
-                local db = assert(store.open())
+                local db = assert(database.open())
                 local board = assert(store.board(db, h.id))
                 local usage = assert(store.field_usage(db, h.id))
                 db:release()
                 return usage[board.model.fields.count.id] == 600
             end)
-            local db = assert(store.open())
+            local db = assert(database.open())
             local events = assert(h.call("events", { from_seq = 602 }))
             local ranges = 0
             for _, event in ipairs(events.events) do
@@ -144,7 +144,7 @@ local function define()
             local count = 0
             for _, event in ipairs(events) do if event.type == "kickside.work.events:rollups.recomputed" then count = count + 1 end end
             test.is_true(count >= 3)
-            local db = assert(store.open())
+            local db = assert(database.open())
             local rows = assert(db:query("SELECT * FROM kickside_work_job WHERE board_id = $1 AND job_type = 'recompute'", { h.id }))
             db:release()
             test.eq(#rows, 1)

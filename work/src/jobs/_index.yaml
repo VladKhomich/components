@@ -35,6 +35,8 @@ entries:
   - time
   - security
   imports:
+    read_threads: kickside.work.read:threads
+    threads: kickside.work.command:threads
     limits: kickside.work.settings:limits
     process: kickside.work.domain:process
     flow: kickside.work.domain:flow
@@ -44,8 +46,7 @@ entries:
     component: kickside.component:component
     consts: kickside.work.domain:consts
     store: kickside.work.persist:store
-    threads: kickside.work.persist:threads
-    append: kickside.work.persist:append
+    database: kickside.work.persist:db
     types: kickside.work.jobs:types
     domain: kickside.work:types
     job_rows: kickside.work.persist:job_rows
@@ -89,13 +90,14 @@ entries:
   - time
   - security
   imports:
+    read_threads: kickside.work.read:threads
+    threads: kickside.work.command:threads
     storage_types: kickside.work.persist:types
     limits: kickside.work.settings:limits
     component: kickside.component:component
     consts: kickside.work.domain:consts
-    store: kickside.work.persist:store
-    threads: kickside.work.persist:threads
-    append: kickside.work.persist:append
+    database: kickside.work.persist:db
+    codec: kickside.work.persist:codec
     types: kickside.work.jobs:types
     domain: kickside.work:types
     job_rows: kickside.work.persist:job_rows
@@ -137,13 +139,14 @@ entries:
   - time
   - security
   imports:
+    read_threads: kickside.work.read:threads
+    threads: kickside.work.command:threads
     limits: kickside.work.settings:limits
     config: kickside.work.jobs:recompute_config
     component: kickside.component:component
     consts: kickside.work.domain:consts
-    store: kickside.work.persist:store
-    threads: kickside.work.persist:threads
-    append: kickside.work.persist:append
+    database: kickside.work.persist:db
+    codec: kickside.work.persist:codec
     types: kickside.work.jobs:types
     domain: kickside.work:types
     job_rows: kickside.work.persist:job_rows
@@ -182,14 +185,15 @@ entries:
   source: file://reindex_batch.lua
   method: batch
   imports:
+    read_threads: kickside.work.read:threads
+    threads: kickside.work.command:threads
+    database: kickside.work.persist:db
     limits: kickside.work.settings:limits
     component: kickside.component:component
     consts: kickside.work.domain:consts
-    threads: kickside.work.persist:threads
     types: kickside.work.jobs:types
     index_rows: kickside.work.persist:index_rows
     job_rows: kickside.work.persist:job_rows
-    lifecycle: kickside.work.persist:lifecycle
     deadline: kickside.work.jobs:deadline
   security:
     policies:
@@ -230,7 +234,7 @@ entries:
     process: kickside.work.domain:process
     apply_ops: kickside.work.command:apply_ops
     store: kickside.work.persist:store
-    lifecycle: kickside.work.persist:lifecycle
+    database: kickside.work.persist:db
     jobs: kickside.core.jobs:jobs
     deadline: kickside.work.jobs:deadline
     clock: kickside.work.domain:clock
@@ -253,7 +257,7 @@ entries:
     process: kickside.work.domain:process
     apply_ops: kickside.work.command:apply_ops
     store: kickside.work.persist:store
-    lifecycle: kickside.work.persist:lifecycle
+    database: kickside.work.persist:db
     jobs: kickside.core.jobs:jobs
     deadline: kickside.work.jobs:deadline
     clock: kickside.work.domain:clock
@@ -276,7 +280,7 @@ entries:
     process: kickside.work.domain:process
     apply_ops: kickside.work.command:apply_ops
     store: kickside.work.persist:store
-    lifecycle: kickside.work.persist:lifecycle
+    database: kickside.work.persist:db
     jobs: kickside.core.jobs:jobs
     deadline: kickside.work.jobs:deadline
     clock: kickside.work.domain:clock
@@ -300,7 +304,7 @@ entries:
     process: kickside.work.domain:process
     apply_ops: kickside.work.command:apply_ops
     store: kickside.work.persist:store
-    lifecycle: kickside.work.persist:lifecycle
+    database: kickside.work.persist:db
     jobs: kickside.core.jobs:jobs
     deadline: kickside.work.jobs:deadline
     clock: kickside.work.domain:clock
@@ -342,7 +346,7 @@ entries:
     jobs: kickside.core.jobs:jobs
     identity: kickside.execution:execution_identity
     rows: kickside.work.persist:operation_rows
-    store: kickside.work.persist:store
+    database: kickside.work.persist:db
     clock: kickside.work.domain:clock
     deadline: kickside.work.jobs:deadline
     bulk: kickside.work.jobs:bulk_commands
@@ -386,6 +390,8 @@ entries:
   - time
   - security
   imports:
+    read_threads: kickside.work.read:threads
+    threads: kickside.work.command:threads
     limits: kickside.work.settings:limits
     process: kickside.work.domain:process
     flow: kickside.work.domain:flow
@@ -395,8 +401,7 @@ entries:
     component: kickside.component:component
     consts: kickside.work.domain:consts
     store: kickside.work.persist:store
-    threads: kickside.work.persist:threads
-    append: kickside.work.persist:append
+    database: kickside.work.persist:db
     types: kickside.work.jobs:types
     domain: kickside.work:types
     job_rows: kickside.work.persist:job_rows
@@ -410,13 +415,14 @@ entries:
   - time
   - security
   imports:
+    read_threads: kickside.work.read:threads
+    threads: kickside.work.command:threads
     storage_types: kickside.work.persist:types
     limits: kickside.work.settings:limits
     component: kickside.component:component
     consts: kickside.work.domain:consts
-    store: kickside.work.persist:store
-    threads: kickside.work.persist:threads
-    append: kickside.work.persist:append
+    database: kickside.work.persist:db
+    codec: kickside.work.persist:codec
     types: kickside.work.jobs:types
     domain: kickside.work:types
     job_rows: kickside.work.persist:job_rows
