@@ -869,7 +869,7 @@ print(json.dumps(metrics))
 test('retention page performs no inspection after its budget is exhausted', async () => {
   const {readFile}=await import('node:fs/promises')
   const source=await readFile(resolve(root,'src/persist/lifecycle.lua'),'utf8')
-  const body=source.match(/function M.page[^\n]*\n([\s\S]*?)\nend/)[1].replace('local params: types.SqlParams','local params')
+  const body=source.match(/function M.page[^\n]*\n([\s\S]*?)\nend/)[1].replace('local params: local_types.SqlParams','local params')
   const result=await run('lua',['-'],{},`
 local M={}
 function M.page(tx,name,keys,where,args,limit,order)
