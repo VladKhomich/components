@@ -61,7 +61,7 @@ end
 
 local function publication()
     test.describe("Work metadata publication", function()
-        test.it("keeps a board update committed when publishing metadata is denied", function()
+        test.it("keeps a board update committed when publishing metadata fails", function()
             local board = fixture.board({bare = true})
             local updated, err = board.call("update", {title = "Committed title"})
             local connection = assert(db.open())

@@ -70,3 +70,28 @@ profiles:
       app:db:options.sslmode: disable
       app:db:pool.max_open: 16
       app:db:pool.max_idle: 8
+  metadata_failure:
+    override:
+      kickside.component.binding:component_service_impl:contracts:
+        - contract: kickside.component:component_service
+          default: true
+          methods:
+            delete: kickside.component.binding:delete_component_func
+            get_secrets: kickside.component.binding:get_secrets_func
+            get_access_context: kickside.component.binding:get_access_context_func
+            get_access_context_by_meta: kickside.component.binding:get_access_context_by_meta_func
+            get: kickside.component.binding:get_component_func
+            list: kickside.component.binding:list_components_func
+            query: kickside.component.binding:query_components_func
+            count: kickside.component.binding:count_components_func
+            register: kickside.component.binding:register_component_func
+            export: kickside.component.binding:export_component_func
+            import: kickside.component.binding:import_component_func
+            update: kickside.component.binding:update_component_func
+            set_meta: app:reject_work_metadata
+            set_placement: kickside.component.binding:set_placement_func
+            list_children: kickside.component.binding:list_children_func
+            grant_subtree: kickside.component.binding:grant_subtree_func
+            revoke_subtree: kickside.component.binding:revoke_subtree_func
+            list_access: kickside.component.binding:list_access_func
+            adopt: kickside.component.binding:adopt_component_func
