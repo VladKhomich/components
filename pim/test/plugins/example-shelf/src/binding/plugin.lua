@@ -13,7 +13,7 @@ local function describe()
         types = {
             { id = "example.shelf.binding:bin", title = "Shelf bin", form = "text",
                 indexes = { "none", "key" }, functions = "example.shelf.binding:bin_type" },
-            { id = "example.shelf.binding:location_ref", title = "Shelf location", form = "link",
+            { id = "example.shelf.binding:location_ref", title = "Shelf location", form = "ref",
                 target = "shelf.location" },
         },
         checks = { { id = "example.shelf.binding:bin_check", title = "Product has a bin", revision = 1 } },
