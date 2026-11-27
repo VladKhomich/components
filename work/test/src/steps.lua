@@ -57,7 +57,7 @@ function M.retention_run(now_ms: integer?): Map
     return result
 end
 
-function M.retention_visit(db: sql.DB, board_id: string, base: domain.Policy): retention_types.Visit
+function M.retention_visit(db: sql.DB, board_id: string, base: domain.Policy): domain.RetentionVisit
     local board = assert(retention.boards(db, { board_after = board_id, board_through = board_id,
         inclusive = 1, board_scan = "all", discovery_turn = 0, pending_page_budget = 0 }, 1))[1]
     return assert(retention.prepare(board, base, clock.deadline(0), {}))

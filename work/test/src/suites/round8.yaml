@@ -45,7 +45,9 @@ entries:
     attachments: app:round8_attachments
     store: app:round8_store
     plugin_rows: app:round8_plugin_rows
-    plugins: app:round8_plugins
+    plugins: kickside.work.read:plugins
+    declarations: app:round8_plugins
+    defaults: kickside.work.settings:defaults
     jobs: kickside.core.jobs:jobs
     consts: kickside.work.domain:consts
     types: kickside.work:types
