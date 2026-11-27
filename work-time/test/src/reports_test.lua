@@ -113,7 +113,7 @@ return { run = test.run_cases(function()
                 item = hidden, key = "hidden-first", minutes = 60, work_date = date(-1),
             }))
             local expected = create(admin, board, visible, "visible-second", 15)
-            local route = path(board, "worklogs?limit=1")
+            local route = path(board, "worklogs?limit=1&from=" .. date(-1) .. "&to=" .. date())
             local first = ok(member.http("GET", route))
             test.eq(#first.entries, 0)
             local decoded = assert(base64.decode(first.cursor))
