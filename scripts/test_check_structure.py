@@ -3,7 +3,11 @@
 """Self-test for check_structure.py: run `python3 -B test_check_structure.py`."""
 
 import os
+from pathlib import Path
+import shutil
+import subprocess
 import sys
+from tempfile import TemporaryDirectory
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -65,6 +69,32 @@ def fixture(name):
 
 
 class StructureCheckTest(unittest.TestCase):
+    def test_pim_structure_target_enforces_findings(self):
+        repo = Path(HERE).parent
+        with TemporaryDirectory(dir=repo, prefix=".pim-structure-") as directory:
+            root = Path(directory)
+            for relative in (
+                "pim/Makefile", "pim/wippy.yaml", "pim/scripts/check-module.mjs",
+                "pim/scripts/module-rules.mjs", "scripts/check_structure.py",
+            ):
+                destination = root / relative
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(repo / relative, destination)
+            for module in ("pim", "pim-admin"):
+                shutil.copytree(repo / module / "src", root / module / "src")
+
+            command = ("make", "-C", str(root / "pim"), "structure")
+            clean = subprocess.run(command, capture_output=True, text=True)
+            self.assertEqual(clean.returncode, 0, clean.stdout + clean.stderr)
+            self.assertIn("0 findings", clean.stdout)
+
+            orphan = root / "pim/src/structure_fixture.lua"
+            orphan.write_text("return {}\n", encoding="utf-8")
+            planted = subprocess.run(command, capture_output=True, text=True)
+            output = planted.stdout + planted.stderr
+            self.assertIn("S3 src/structure_fixture.lua:1", output)
+            self.assertNotEqual(planted.returncode, 0, output)
+
     def test_conforming_module_is_clean(self):
         m = check_structure.run(fixture("good"), greenfield=["good"], peer_dirs=[fixture("good-plugin")])
         self.assertEqual([str(f) for f in m.findings], [])

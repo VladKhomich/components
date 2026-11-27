@@ -29,6 +29,20 @@ local function define()
                 test.is_true(err:retryable())
             end)
         end
+        test.it("keeps native errors and boundary codes in typed catalog calls", function()
+            fixture.set("missing")
+            local value, unavailable = client.get({ product = { sku = "missing" } })
+            test.is_nil(value)
+            test.eq(unavailable:kind(), errors.UNAVAILABLE)
+            test.eq(unavailable:details().code, "contract_unavailable")
+
+            fixture.set("method_error")
+            local result, err = client.get({ product = { sku = "missing" } })
+            test.is_nil(result)
+            test.eq(err:kind(), errors.NOT_FOUND)
+            test.eq(err:details().code, "not_found")
+            test.eq(err:details().resource, "product")
+        end)
     end)
 end
 return { run = test.run_cases(define) }
