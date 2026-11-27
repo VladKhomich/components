@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: "1.0"
+namespace: app
+
+entries:
+  - name: thread_failures_test
+    kind: function.lua
+    meta: {type: test, suite: kickside_pim}
+    source: file://thread_failures_test.lua
+    method: run
+    modules: [sql]
+    imports:
+      fixture: app:fixture
+      test: wippy.test:test
