@@ -40,13 +40,14 @@ function M.create(board_id: string, kind: string, key: string, hashed: string, d
     if retirement_err then return nil, retirement_err end
     local id = uuid.v4()
     local inserted, err = database.with_tx(function(tx: storage.Transaction, dialect: string): (boolean?, error?)
-        local created, insert_err = repository.insert(tx, board_id, id, kind, key, hashed, encoded.actor_id, encoded.actor_context, data)
+        local created, insert_err = repository.insert(tx, board_id, id, kind, key, hashed,
+            encoded.actor_id :: string, encoded.actor_context :: string, data)
         if insert_err or not created then return created, insert_err end
         local job, job_err = jobs.enqueue_tx(tx, dialect, { namespace = "kickside.work", scope = board_id, key = kind .. ":" .. id,
             owner_locator = { kind = "component", id = board_id }, job_type = "kickside.work.jobs:" .. kind,
             immutable_payload = { board_id = board_id, operation_id = id }, slot = true, parked = parked, wake_key = "work:" .. id })
         if job_err then return nil, job_err end
-        local _, link_err = repository.set_job(tx, board_id, id, job.id)
+        local _, link_err = repository.set_job(tx, board_id, id, job.id :: string)
         return true, link_err
     end)
     if err then return nil, err end

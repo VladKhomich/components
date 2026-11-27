@@ -64,7 +64,7 @@ function M.batch(request: types.RecomputeRequest): (types.RecomputeResult?, erro
             return job_repo.finish_rebuild(ex, board_id, job_id, config.kind, rows[1].key)
         end)
         if done then failures.publish(board_id) end
-        return { done = done }, err
+        return { done = done :: boolean }, err
     end
     local event: domain.Event = { trace_context = trace_context, type = config.event, subject = config.kind, body = {
         recompute = { after = after, through = items[#items], generation = state.generation :: integer },

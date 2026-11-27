@@ -71,7 +71,7 @@ for _, name in ipairs({ "board_id", "item_id", "field_id", "start_seq", "value_k
     COLUMNS[#COLUMNS + 1] = { name = name }
 end
 
-function M.insert_opens(tx: storage.Executor, rows: { storage.SqlParams }, per: integer): (boolean?, error?)
+function M.insert_opens(tx: storage.Executor, rows: { storage.SqlParams }, per: integer): (unknown?, error?)
     return bulk.insert(tx, "kickside_work_interval", COLUMNS, rows, per)
 end
 
