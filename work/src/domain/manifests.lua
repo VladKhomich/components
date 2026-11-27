@@ -165,7 +165,8 @@ function M.load(id: string): (types.Plugin?, error?)
     local entry, err = registry.get(id)
     if err and err:kind() ~= errors.NOT_FOUND then return nil, err end
     local meta: unknown
-    local manifest, actor: string?, string?
+    local manifest: string?
+    local actor: string?
     if entry and entry.kind == "contract.binding" then
         local described, describe_err = funcs.call("kickside.work.plugins:catalog", { id = id })
         if describe_err then return nil, describe_err end

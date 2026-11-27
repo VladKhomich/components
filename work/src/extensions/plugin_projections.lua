@@ -21,7 +21,8 @@ local PREFIX = "kickside.work.plugin:"
 local function converge(board_id: string, row: types.PluginState, settings: types.OperationalLimits): (boolean?, error?)
     local projections: { types.PluginProjection } = {}
     local config: types.JsonObject? = nil
-    local manifest, actor: string?, string?
+    local manifest: string?
+    local actor: string?
     if row.active then
         local plugin, err = manifests.load(row.plugin)
         if err or not plugin then return nil, err end
