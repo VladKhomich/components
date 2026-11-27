@@ -516,7 +516,7 @@ local function define()
 
         for _, declaration in ipairs({
             { plugin = "app:missing_worker_plugin", kind = "app:missing_fold", error_kind = errors.NOT_FOUND,
-                message = "worker_ref target not found: app:absent_worker" },
+                message = "entry not found: app:absent_worker" },
             { plugin = "app:wrong_worker_plugin", kind = "app:wrong_fold", error_kind = errors.INVALID,
                 message = "worker_ref target is not a declared projection worker: app:pim_call" },
             { plugin = "app:scoped_worker_plugin", kind = "app:scoped_fold", error_kind = errors.PERMISSION_DENIED,
