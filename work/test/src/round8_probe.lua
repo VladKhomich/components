@@ -27,5 +27,8 @@ end
 function M.effective(_plugin: unknown,_load_defaults: unknown,_config: unknown) return {},nil end
 function M.ensure(_board: string,_row: unknown) return nil end
 function M.remove(_board: string,_row: unknown) return nil end
-function M.finish(_board: string,_row: unknown,_state: unknown) return nil end
+function M.with_db(run: (unknown, string) -> (unknown, error?)): (unknown, error?)
+    return run(assert(M.open()), "fixture")
+end
+function M.finish(_db: unknown,_board: string,_row: unknown,_state: unknown) return true,nil end
 return M
