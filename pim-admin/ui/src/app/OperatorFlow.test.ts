@@ -203,5 +203,5 @@ it('documents shipped types and configuration route and labels the System tab Ca
   expect(spec).not.toContain('/plugins/{plugin}/config')
   expect(spec).not.toContain('`asset`, `record`')
   const { entries } = parse(readFileSync('../src/_index.yaml', 'utf8'))
-  expect(entries.find((e: {name: string}) => e.name === 'settings_tab')).toMatchObject({ label: 'Catalogs', access: 'kickside.pim.api:apply_schema.endpoint' })
+  expect(entries.find((e: {name: string}) => e.name === 'settings_tab')).toMatchObject({ label: 'Catalogs', access: 'kickside.pim.admin:admin' })
 })

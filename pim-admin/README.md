@@ -20,7 +20,7 @@ shares that draft and review; history reads the existing catalog audit endpoint.
 Bind `kickside.pim.admin:ui_server` to the host HTTP service and
 `kickside.pim.admin:api_router` to an authenticated router with `token_auth` and
 `endpoint_firewall`. The bundle is served at `/kickside-pim-admin`. The settings
-tab uses `kickside.pim.api:apply_schema.endpoint` for discovery. The optional
+tab uses `kickside.pim.admin:admin` for discovery. The optional
 `kickside.pim.admin.security:user_security_scope` binding defaults to platform
 Members. Its public `module_access` policy composes exact discovery, endpoint,
 and runtime grants for this module's entries; it grants no PIM catalog ACL.
