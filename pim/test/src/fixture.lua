@@ -5,6 +5,7 @@ local funcs = require("funcs")
 local uuid = require("uuid")
 local actors = require("actors")
 local database = require("database")
+local member_scope = require("member_scope")
 
 local json = require("json")
 local types = require("types")
@@ -81,10 +82,14 @@ function M.seed_terms(handle: Handle)
     assert(t.applied == true, "terms applied")
 end
 
-function M.catalog(opts: { bare: boolean? }?): Handle
-    local actor = actors.make(uuid.v4())
-    local scope = assert(security.new_scope({ assert(security.policy("app:user")) }))
-    local executor = funcs.new():with_actor(actor):with_scope(scope)
+local function member_executor(actor: security.Actor): funcs.Executor
+    local scope = assert(member_scope.resolve(actor))
+    return funcs.new():with_actor(actor):with_scope(scope:with(assert(security.policy("app:caller_only"))))
+end
+
+function M.catalog(opts: { bare: boolean?, tools: boolean? }?): Handle
+    local actor = actors.member(uuid.v4(), opts and opts.tools)
+    local executor = member_executor(actor)
     local bare = opts and opts.bare == true
     local created, cerr = executor:call("app:pim_call", { op = "create",
         request = { idempotency_key = "fixture", title = "Fixture catalog", declaration = (not bare) and M.DECLARATION or nil } })
@@ -110,9 +115,7 @@ end
 -- actor, and that actor's id.
 function M.user(h: Handle): (Call, string)
     local id = uuid.v4()
-    local actor = actors.make(id)
-    local scope = assert(security.new_scope({ assert(security.policy("app:user")) }))
-    local executor = funcs.new():with_actor(actor):with_scope(scope)
+    local executor = member_executor(actors.member(id))
     local call = function(op: string, request: unknown): (unknown, error?)
         return executor:call("app:pim_call", { op = op, catalog_id = h.id, request = request })
     end

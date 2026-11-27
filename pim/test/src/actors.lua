@@ -21,20 +21,14 @@ local function persist(id: string, groups: { string }): security.Actor
     return security.new_actor(id, { user_id = id, status = "active", security_groups = groups })
 end
 
--- make persists a harness user in the permissive harness group.
-function M.make(id: string): security.Actor
-    return persist(id, { "app.security:pim_test" })
-end
-
--- member persists a user of the platform Members group, which carries no
--- permissive harness policy.
-function M.member(id: string): security.Actor
+function M.member(id: string, tools: boolean?): security.Actor
+    if tools then return persist(id, { M.PLATFORM_MEMBERS, "app.security:pim_tools" }) end
     return persist(id, { M.PLATFORM_MEMBERS })
 end
 
 -- outsider persists a signed-in user with only the application baseline.
 function M.outsider(id: string): security.Actor
-    return persist(id, { "app.security:user" })
+    return persist(id, {})
 end
 
 return M

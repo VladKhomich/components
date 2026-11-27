@@ -75,7 +75,7 @@ local function cases()
         end)
 
         test.it("installs every seam, projects a published port event and clears its own rows on detach", function()
-            local h = fixture.catalog({ bare = true })
+            local h = fixture.catalog({ bare = true, tools = true })
             local declaration = {
                 plugins = { { use = PLUGIN } },
                 families = { { code = "item", aspects = { "inspection" },
@@ -165,7 +165,7 @@ local function cases()
             test.eq(#page.changes, 2)
             test.is_true(page.done)
             test.eq(#call(h, "query", filter).items, 1)
-            agent_cases.check(h, fixture.catalog({ bare = true }), PLUGIN, { READ_TOOL }, { WRITE_TOOL })
+            agent_cases.check(h, fixture.catalog({ bare = true, tools = true }), PLUGIN, { READ_TOOL }, { WRITE_TOOL })
             local sampled, tool_err = member_exec:call(READ_TOOL, request)
             test.eq(assert(sampled, tostring(tool_err)).items[1].sku, "SAMPLED")
             local attachments, samples = fixture_rows(h.id)

@@ -59,7 +59,7 @@ local function define()
             test.is_true((metadata("list_releases").llm_description :: string):find("snapshots", 1, true) ~= nil)
         end)
         test.it("describes individual refusals even when an independent call succeeds", function()
-            local h = fixture.catalog()
+            local h = fixture.catalog({ tools = true })
             local result = assert(tool(h, "apply", { catalog_id = h.id, mode = "independent", items = {
                 { product = { sku = "missing" }, expect_version = "any" },
             } }))
@@ -76,7 +76,7 @@ local function define()
             test.eq(schema.properties.outcomes.items.properties.findings.items.properties.code.type, "string")
         end)
         test.it("publishes request and job ids as fields of queued release outcomes", function()
-            local h = fixture.catalog()
+            local h = fixture.catalog({ tools = true })
             fixture.boot(h)
             local model = assert(h.call("get", { product = { sku = "RDG" } })).product
             local result = assert(tool(h, "release", { catalog_id = h.id, items = {
@@ -92,7 +92,7 @@ local function define()
         end)
         for _, stale in ipairs({ "product", "schema" }) do
             test.it("refuses a proposal prepared against a stale " .. stale, function()
-                local h = fixture.catalog()
+                local h = fixture.catalog({ tools = true })
                 fixture.boot(h)
                 local product = assert(tool(h, "get", { catalog_id = h.id, product = { sku = "RDG" } })).product
                 local generation = assert(tool(h, "get_schema", { catalog_id = h.id })).generation
@@ -148,8 +148,8 @@ local function define()
         end)
 
         test.it("uses context addressing, gives call ids precedence and preserves contract refusals", function()
-            local h = fixture.catalog()
-            local other = fixture.catalog()
+            local h = fixture.catalog({ tools = true })
+            local other = fixture.catalog({ tools = true })
             assert(other.call("apply_schema", { declaration = { vocabularies = { { code = "other_terms" } } } }))
             assert(other.call("grant", { subject_id = h.actor:id(), mask = 1 }))
             local executor = h.executor:with_context({ catalog_id = h.id })
@@ -159,7 +159,7 @@ local function define()
             local addressed, aerr = executor:call("kickside.pim.traits:get_schema", { catalog_id = other.id })
             test.is_nil(aerr, tostring(aerr))
             test.eq(addressed.generation, 2)
-            local outsider = fixture.catalog()
+            local outsider = fixture.catalog({ tools = true })
             for _, case in ipairs({
                 { actor = outsider, method = "get_schema", request = {} },
                 { actor = other, method = "apply", request = { items = { { term = { vocabulary = "colors", code = "new" } } } }, mask = 1 },
@@ -178,7 +178,7 @@ local function define()
             end
         end)
         test.it("calls the complete tool surface and observes each contract answer or effect", function()
-            local h = fixture.catalog()
+            local h = fixture.catalog({ tools = true })
             fixture.boot(h)
             local function call(name: string, request: Map): Map
                 request.catalog_id = h.id
@@ -235,7 +235,7 @@ local function define()
             test.eq(status.model_id, model.product_id)
         end)
         test.it("configures active plugins and resumes rebuilds as catalog ADMIN", function()
-            local h = fixture.catalog()
+            local h = fixture.catalog({ tools = true })
             local executor = h.executor:with_context({ catalog_id = h.id })
             assert(h.call("apply_schema", { declaration = { plugins = { { use = "app:shelf_plugin" } } },
                 plugin_configs = { ["app:shelf_plugin"] = { location = "WH7" } } }))
@@ -249,7 +249,7 @@ local function define()
             test.is_nil(rerr, tostring(rerr))
             test.is_true(rebuilt.success)
             test.eq(type(rebuilt.rebuilding), "boolean")
-            local other = fixture.catalog()
+            local other = fixture.catalog({ tools = true })
             assert(h.call("grant", { subject_id = other.actor:id(), mask = 3 }))
             for _, case in ipairs({
                 { method = "configure_plugin", config = { plugin = "app:shelf_plugin", config = { location = "WH8" } } },
@@ -283,7 +283,7 @@ local function define()
             test.not_nil(assert(h.call("plan_schema", { declaration = { channels = { { id = "demo" } } } })).class)
         end)
         test.it("encodes empty maps as objects in published tool answers", function()
-            local h = fixture.catalog({ bare = true })
+            local h = fixture.catalog({ bare = true, tools = true })
             assert(h.call("apply_schema", { declaration = { aspects = { { namespace = "core", attributes = {
                 { code = "name", type = "kickside.pim.types:text" },
             } } } } }))
@@ -316,7 +316,7 @@ local function define()
             end
         end)
         test.it("compiles working and administration tools once each", function()
-            local h = fixture.catalog()
+            local h = fixture.catalog({ tools = true })
             local compiled, err = h.executor:call("app:compile_agent", { id = "app:catalog_agent", traits = {
                 { id = "kickside.pim.traits:pim_trait", context = { catalog_id = h.id } },
                 { id = "kickside.pim.traits:pim_admin", context = { catalog_id = h.id } },
@@ -400,7 +400,7 @@ local function define()
         end)
 
         test.it("lists and creates with catalog context and declares unaddressed inputs", function()
-            local h = fixture.catalog()
+            local h = fixture.catalog({ tools = true })
             local executor = h.executor:with_context({ catalog_id = h.id })
             local listed, lerr = executor:call("kickside.pim.traits:list_catalogs", {})
             test.is_nil(lerr, tostring(lerr))
@@ -416,7 +416,7 @@ local function define()
         end)
 
         test.it("reads and writes a catalog through the contract as the agent", function()
-            local h = fixture.catalog()
+            local h = fixture.catalog({ tools = true })
             fixture.boot(h)
             local listed = assert(tool(h, "list_catalogs", {}))
             test.is_true(listed.success == true)
@@ -437,12 +437,12 @@ local function define()
         end)
 
         test.it("answers the contract's refusals as typed errors and resolves a sole readable catalog without an id", function()
-            local h = fixture.catalog()
+            local h = fixture.catalog({ tools = true })
             local _, missing = tool(h, "apply", { catalog_id = h.id, items = {} })
             test.eq((missing :: error):kind(), errors.INVALID)
             local _, unknown = tool(h, "apply_schema", { catalog_id = h.id, declaration = { plugins = { { use = "app:nope" } } } })
             test.eq((unknown :: error):kind(), errors.INVALID)
-            local other = fixture.catalog()
+            local other = fixture.catalog({ tools = true })
             local both = assert(tool(h, "list_catalogs", {}))
             test.is_true(#(both.catalogs :: { Map }) >= 1)
             local _, ambiguous = tool(other, "get_schema", {})

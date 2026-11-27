@@ -70,12 +70,6 @@ function M.run(input: unknown): (unknown, error?)
     if op == "projection_cursor" then
         return invoke(open("kickside.core:threads"), "get_projection_cursor", { thread_id = id, kind = "kickside.pim:catalog_model" })
     end
-    if op == "register_plugin_projection" then
-        return invoke(open("kickside.core:threads"), "register_projection", {
-            thread_id = id, kind = req.kind, projection_key = req.projection_key,
-            worker_ref = req.worker_ref, worker_input_mode = "prefetch_events",
-        })
-    end
     if op == "projection_padding" then
         local client = open("kickside.core:threads")
         for n=1,200 do

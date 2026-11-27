@@ -416,7 +416,15 @@ entries:
     method: run
     modules: [sql, json, contract, security]
     security:
-      policies: [app:user]
+      policies: [app:plugin_state_storage]
+
+  - name: plugin_state_storage
+    kind: security.policy
+    meta: {private: true}
+    policy:
+      resources: [app:db]
+      actions: [db.get]
+      effect: allow
 
   - name: state_plugin_access
     kind: security.policy

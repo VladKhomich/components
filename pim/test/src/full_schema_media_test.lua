@@ -326,7 +326,7 @@ local function define()
     test.describe("full schema media", media_cases)
     test.describe("full schema agent tools", function()
         test.it("adopts a personal upload through the agent tool with catalog WRITE", function()
-            local owner, member = scoped.member(), scoped.member()
+            local owner, member = scoped.member(), scoped.member(true)
             local h = catalog(owner)
             local source = upload(member, "agent-photo.png", "image/png", PNG)
             local tool_id = "kickside.pim.traits:adopt_asset"

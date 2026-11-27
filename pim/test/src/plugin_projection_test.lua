@@ -515,18 +515,15 @@ local function define()
         end)
 
         for _, declaration in ipairs({
-            { plugin = "app:missing_worker_plugin", kind = "app:missing_fold", worker = "app:absent_worker", error_kind = errors.NOT_FOUND },
-            { plugin = "app:wrong_worker_plugin", kind = "app:wrong_fold", worker = "app:pim_call", error_kind = errors.INVALID },
-            { plugin = "app:scoped_worker_plugin", kind = "app:scoped_fold", worker = "app:scoped_plugin_worker", error_kind = errors.PERMISSION_DENIED },
+            { plugin = "app:missing_worker_plugin", kind = "app:missing_fold", error_kind = errors.NOT_FOUND,
+                message = "worker_ref target not found: app:absent_worker" },
+            { plugin = "app:wrong_worker_plugin", kind = "app:wrong_fold", error_kind = errors.INVALID,
+                message = "worker_ref target is not a declared projection worker: app:pim_call" },
+            { plugin = "app:scoped_worker_plugin", kind = "app:scoped_fold", error_kind = errors.PERMISSION_DENIED,
+                message = "private or scoped projection worker is not allowed: app:scoped_plugin_worker" },
         }) do
             test.it("records the Threads registration refusal for " .. declaration.plugin, function()
                 local h = fixture.catalog()
-                local _, expected = h.call("register_plugin_projection", {
-                    kind = declaration.kind, projection_key = "kickside.pim.plugin:" .. declaration.plugin,
-                    worker_ref = "func://" .. declaration.worker,
-                })
-                test.not_nil(expected)
-                test.eq(expected:kind(), declaration.error_kind)
                 local applied, apply_err = h.call("apply_schema", { declaration = { plugins = { { use = declaration.plugin } } } })
                 test.is_nil(apply_err, tostring(apply_err))
                 test.eq(applied.generation, 2)
@@ -539,9 +536,9 @@ local function define()
                     time.sleep("10ms")
                 end
                 test.eq(lifecycle.state, "failed")
-                test.eq(lifecycle.error.kind, expected:kind())
-                test.eq(lifecycle.error.code, (expected:details() or {}).code)
-                test.eq(lifecycle.error.message, tostring(expected))
+                test.eq(lifecycle.error.kind, declaration.error_kind)
+                test.is_nil(lifecycle.error.code)
+                test.eq(lifecycle.error.message, declaration.message)
                 local listed = assert(h.call("plugin_projections", {}))
                 for _, projection in ipairs(listed.projections) do
                     test.is_false(projection.kind == declaration.kind)

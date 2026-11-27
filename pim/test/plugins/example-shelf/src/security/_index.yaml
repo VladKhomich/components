@@ -41,7 +41,7 @@ entries:
     meta: { title: Shelf example, surface: example.shelf, intent: module_access }
     groups: []
     policy:
-      resources: [example.shelf.view:panel, example.shelf.traits:stocked_products]
+      resources: [example.shelf.binding:attachment, example.shelf.view:panel, example.shelf.traits:stocked_products]
       actions: [registry.get, registry.find]
       effect: allow
 

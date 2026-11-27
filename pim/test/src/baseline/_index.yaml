@@ -31,6 +31,21 @@ entries:
       comment: Application baseline group of every signed-in user.
     policies: []
 
+  - name: admin
+    kind: security.scope
+    policies: []
+
+  - name: pim_tools
+    kind: security.scope
+    meta: {title: PIM tools}
+    policies: []
+
+  - name: pim_tools_access
+    kind: registry.entry
+    meta: {type: kickside.security.group_composition}
+    group_id: app.security:pim_tools
+    policies: [kickside.pim.security:tool_access]
+
   - name: user.unrestricted_runtime_actions
     kind: security.policy
     meta: {type: app.security.policy_binding, surface: app.runtime, intent: trusted_product_runtime}

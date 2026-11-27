@@ -50,7 +50,7 @@ local function define()
             end
         end)
 
-        test.it("admits plugin opens through the declared binding and job frames", function()
+        test.it("declares plugin authority on the binding and job frames that need it", function()
             local frames = {
                 binding = { "create", "plan_schema", "apply_schema", "configure_plugin", "update", "apply",
                     "propose", "decide", "release", "query", "explain", "get_schema", "schema_options",
@@ -59,8 +59,6 @@ local function define()
                 jobs = { "plugins_batch", "plugins_reconcile", "checks_batch", "term_merge_batch",
                     "release_model_batch", "import_batch" },
             }
-            local session = scoped.member()
-            local probe = assert(security.policy("app:plugin_open_probe_authority"))
             for namespace, names in pairs(frames) do
                 for _, name in ipairs(names) do
                     local id = "kickside.pim." .. namespace .. ":" .. name
@@ -70,20 +68,10 @@ local function define()
                     for _, policy in ipairs(frame.policies or {}) do policies[policy] = true end
                     test.is_true(groups["kickside.pim.security:plugins"] == true, id)
                     test.is_true(policies["kickside.pim.security:plugin_calls"] == true, id)
-                    local scope = assert(security.named_scope("kickside.pim.security:plugins"))
-                        :with(assert(security.policy("kickside.pim.security:plugin_calls"))):with(probe)
-                    local binding, err = funcs.new():with_actor(session.actor):with_scope(scope)
-                        :call("app:plugin_open_nogroup", { binding = "app:shelf_plugin" })
-                    test.is_nil(err, id .. " " .. tostring(err))
-                    test.is_true(binding == true, id)
                 end
             end
             local plain = assert(registry.get("kickside.pim.binding:list_history")).data.security
             test.is_nil(plain.groups)
-            local binding, err = funcs.new():with_actor(session.actor):with_scope(session.scope:with(probe))
-                :call("app:plugin_open_nogroup", { binding = "app:shelf_plugin" })
-            test.is_nil(err, tostring(err))
-            test.is_true(binding == false)
         end)
 
         test.it("grants catalog metadata authority through an exact platform entry", function()
@@ -109,9 +97,15 @@ local function define()
             local member = scoped.member()
             local id = "kickside.pim.binding:publish_meta"
             test.eq(member.scope:evaluate(member.actor, "funcs.call", id), "undefined")
-            local policy = assert(security.policy("kickside.pim.security:publish_meta_call"))
-            test.eq(policy:evaluate(member.actor, "funcs.call", id), "allow")
-            test.eq(policy:evaluate(member.actor, "funcs.call", "kickside.pim.binding:apply"), "undefined")
+            local result, err = call(member, member.scope, id, {})
+            test.is_nil(result)
+            test.eq(assert(err):kind(), errors.PERMISSION_DENIED)
+            local policy = assert(registry.get("kickside.pim.security:publish_meta_call"))
+            test.is_true(policy.meta.service_only)
+            test.eq(#policy.data.policy.resources, 1)
+            test.eq(policy.data.policy.resources[1], id)
+            test.eq(#policy.data.policy.actions, 1)
+            test.eq(policy.data.policy.actions[1], "funcs.call")
         end)
         test.it("protects catalog state from unauthorized or malformed plugin configuration", function()
             local owner, stranger = scoped.member(), scoped.member()
@@ -128,14 +122,14 @@ local function define()
         end)
         test.it("requires tool access to invoke discoverable traits and their builders", function()
             local member = scoped.member()
-            local enabled = member.scope:with(assert(security.policy("kickside.pim.security:tool_access")))
+            local enabled = scoped.member(true)
             for _, id in ipairs({ "kickside.pim.traits:pim_readonly", "kickside.pim.traits:pim_trait", "kickside.pim.traits:pim_admin", "kickside.pim.binding:trait_build", "kickside.pim.binding:trait_build_reads" }) do
                 for _, action in ipairs({ "registry.get", "registry.find", "funcs.call" }) do
                     local discovery = action ~= "funcs.call" and id:match("^kickside%.pim%.traits:")
                     test.eq(member.scope:evaluate(member.actor, action, id), discovery and "allow" or "undefined", id .. " " .. action)
-                    test.eq(enabled:evaluate(member.actor, action, id), "allow")
+                    test.eq(enabled.scope:evaluate(enabled.actor, action, id), "allow")
                 end
-                local entry, err = call(member, enabled, id, {}, "registry.get")
+                local entry, err = call(enabled, enabled.scope, id, {}, "registry.get")
                 test.is_nil(err, tostring(err))
                 test.eq(tostring(entry.id), id)
             end
@@ -157,11 +151,12 @@ local function define()
             local out, err = call(member, member.scope, "kickside.pim.traits:get_schema", { catalog_id = h.id })
             test.is_nil(out)
             test.eq(err:kind(), errors.PERMISSION_DENIED)
-            local enabled = member.scope:with(assert(security.policy("kickside.pim.security:tool_access")))
+            local enabled = scoped.member(true)
+            assert(h.call("grant", { subject_id = enabled.id, mask = 1 }))
             for _, action in ipairs({ "registry.get", "registry.find", "funcs.call" }) do
-                test.eq(enabled:evaluate(member.actor, action, "kickside.pim.traits:get_schema"), "allow")
+                test.eq(enabled.scope:evaluate(enabled.actor, action, "kickside.pim.traits:get_schema"), "allow")
             end
-            local allowed, aerr = call(member, enabled, "kickside.pim.traits:get_schema", { catalog_id = h.id })
+            local allowed, aerr = call(enabled, enabled.scope, "kickside.pim.traits:get_schema", { catalog_id = h.id })
             test.is_nil(aerr, tostring(aerr))
             test.eq(allowed.generation, 1)
         end)

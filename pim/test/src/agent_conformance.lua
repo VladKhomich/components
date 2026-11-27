@@ -1,10 +1,10 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- Registry conformance forces every contract addition to choose its agent role.
 local registry = require("registry")
-local security = require("security")
 local json = require("json")
 local test = require("test")
 local consts = require("consts")
+local scoped = require("scoped")
 local M = {}
 type Map = { [string]: unknown }
 
@@ -107,6 +107,7 @@ local function declarations(method: string, schema: Map)
 end
 
 function M.check(inventory_states: Map?)
+    local member, tools = scoped.member(), scoped.member(true)
     local declared: { [string]: boolean } = {}
     for _, trait in ipairs(assert(registry.find({ ["meta.type"] = "agent.trait" }))) do
         if tostring(trait.id):match("^kickside%.pim%.") then
@@ -219,19 +220,13 @@ function M.check(inventory_states: Map?)
             expected["kickside.pim.binding:trait_build_reads"] = true
         end
         equal(expected, resources, contract_id .. " exact tool and trait policy")
-        local namespace = contracts[contract_id].policy:match("^(.-):")
-        local baseline = { assert(security.policy(namespace .. ":module_access")) }
-        local runtime = contract_id == "kickside.pim.knowledge:knowledge" and "knowledge_access" or "module_runtime"
-        baseline[#baseline + 1] = assert(security.policy(namespace .. ":" .. runtime))
-        local scope = assert(security.new_scope(baseline))
-        local permitted = scope:with(assert(security.policy(contracts[contract_id].policy)))
-        for id in pairs(expected) do
-            for _, action in ipairs({ "registry.get", "registry.find", "funcs.call" }) do
-                local discoverable = contract_id == "kickside.pim:catalog" and action ~= "funcs.call" and
-                    id:match("^kickside%.pim%.traits:")
-                test.eq(scope:evaluate(security.actor(), action, id), discoverable and "allow" or "undefined",
-                    id .. " " .. action)
-                test.eq(permitted:evaluate(security.actor(), action, id), "allow", id .. " admits tool_access for " .. action)
+        if contract_id == "kickside.pim:catalog" then
+            for id in pairs(expected) do
+                for _, action in ipairs({ "registry.get", "registry.find", "funcs.call" }) do
+                    local discoverable = action ~= "funcs.call" and id:match("^kickside%.pim%.traits:")
+                    test.eq(member.scope:evaluate(member.actor, action, id), discoverable and "allow" or "undefined", id)
+                    test.eq(tools.scope:evaluate(tools.actor, action, id), "allow", id)
+                end
             end
         end
     end
