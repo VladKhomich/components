@@ -143,11 +143,16 @@ function luaSchema(name) {
   return `assert(json.decode([==[${JSON.stringify(expand({ $work_ref: name }))}]==]))`
 }
 const feedPath = 'src/read/feed.lua'
-const feedSource = await readFile(resolve(root, feedPath), 'utf8')
-const feedSchema = /^local TOKEN_SCHEMA = .*$/m
-if (!feedSchema.test(feedSource)) throw new Error('Missing plugin feed token schema slot')
-await output(feedPath, feedSource.replace(feedSchema,
-  () => `local TOKEN_SCHEMA = ${luaSchema('plugin_feed_token')}`))
+const feedSource = await readFile(resolve(root, feedPath), 'utf8').catch(error => {
+  if (error.code === 'ENOENT') return null
+  throw error
+})
+if (feedSource !== null) {
+  const slot = /^local TOKEN_SCHEMA = .*$/m
+  if (!slot.test(feedSource)) throw new Error('Missing plugin feed token schema slot')
+  await output(feedPath, feedSource.replace(slot,
+    () => `local TOKEN_SCHEMA = ${luaSchema('plugin_feed_token')} :: types.JsonObject`))
+}
 
 await output('src/templates/schemas.lua', `local json = require("json")
 local shape = require("shape")

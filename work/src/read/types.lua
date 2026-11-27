@@ -40,6 +40,11 @@ type StageRunsResult = ReadStamp & { stage_runs: { StageRun }, after: string? }
 type TransitionView = domain.TransitionView
 type GetResult = domain.GetResult
 type ChangesCursor = { floor: integer?, access: string?, seq: integer, item_id: string, position: string? }
+type PluginFeedToken = { projection_id: string, start_seq: integer, bootstrapping: boolean, cursor: ChangesCursor? }
+type ProjectionRegistration = { projection: { id: string, body: string | JsonObject }, cursor: { job_id: string? } }
+type ProjectionBody = { meta: { worker_ref: string }?, worker_config: {
+    board_id: string, plugin: string, attachment_id: string, config: JsonObject, start_seq: integer, input: string,
+}? }
 type ChangesRequest = { budget: ReadBudget?, selection: domain.Where?, board_id: string, cursor: ChangesCursor?, limit: integer?, min_seq: integer? }
 type ChangeItem = domain.ChangeItem
 type FeedGap = { floor: integer }
@@ -117,6 +122,7 @@ return { AwaitingView = AwaitingView, GateView = GateView, ApprovalView = Approv
     EditMember = EditMember, EditSelection = EditSelection, ReadStamp = ReadStamp, SchemaGetRequest = SchemaGetRequest, ConsumerPlacement = ConsumerPlacement, SchemaView = SchemaView, ItemRef = ItemRef, GetRequest = GetRequest,
     ItemView = ItemView, LinkView = LinkView, CommentView = CommentView, GetResult = GetResult, ChangesCursor = ChangesCursor,
     ChangesRequest = ChangesRequest, ChangeItem = ChangeItem, FeedGap = FeedGap, ChangesResult = ChangesResult,
+    PluginFeedToken = PluginFeedToken, ProjectionRegistration = ProjectionRegistration, ProjectionBody = ProjectionBody,
     HistoryRequest = HistoryRequest, HistoryEntry = HistoryEntry, HistoryResult = HistoryResult, TransitionView = TransitionView,
     IntervalView = IntervalView, TimeInStateRequest = TimeInStateRequest, TimeInStateResult = TimeInStateResult,
 }

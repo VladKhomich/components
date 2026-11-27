@@ -13,19 +13,13 @@ local work = require("work")
 local limits = require("limits")
 
 local M = {}
-local TOKEN_SCHEMA = assert(json.decode([==[{"type":"object","required":["projection_id","start_seq","bootstrapping"],"additionalProperties":false,"properties":{"projection_id":{"type":"string"},"start_seq":{"type":"integer"},"bootstrapping":{"type":"boolean"},"cursor":{"type":"object","properties":{"seq":{"type":"integer","minimum":0,"description":"Last sequence from WorkListChanges.next; preserve unchanged, or start with zero."},"item_id":{"type":"string","description":"Visible anchor item id from WorkListChanges.next, or an empty string; preserve unchanged."},"position":{"type":"string","maxLength":128,"description":"Opaque scan anchor when the last examined item was hidden; preserve unchanged."},"access":{"type":"string","description":"Access fingerprint from WorkListChanges.next; preserve unchanged to detect visibility changes."},"floor":{"type":"integer","minimum":0,"description":"Feed floor admitted at bootstrap; preserve the returned value unchanged."}},"additionalProperties":false,"required":["seq","item_id"],"description":"Continuation returned by the previous page of this method; omit to start at the beginning and reuse unchanged with the same filters."}}}]==]))
-type Token = { projection_id: string, start_seq: integer, bootstrapping: boolean, cursor: types.ChangesCursor? }
-type Registration = { projection: { id: string, body: string | work.JsonObject }, cursor: { job_id: string? } }
-type Body = { meta: { worker_ref: string }?, worker_config: {
-    board_id: string, plugin: string, attachment_id: string, config: work.JsonObject, start_seq: integer, input: string,
-}? }
-
-function M.decode(token: string): (Token?, error?)
+local TOKEN_SCHEMA = assert(json.decode([==[{"type":"object","required":["projection_id","start_seq","bootstrapping"],"additionalProperties":false,"properties":{"projection_id":{"type":"string"},"start_seq":{"type":"integer"},"bootstrapping":{"type":"boolean"},"cursor":{"type":"object","properties":{"seq":{"type":"integer","minimum":0,"description":"Last sequence from WorkListChanges.next; preserve unchanged, or start with zero."},"item_id":{"type":"string","description":"Visible anchor item id from WorkListChanges.next, or an empty string; preserve unchanged."},"position":{"type":"string","maxLength":128,"description":"Opaque scan anchor when the last examined item was hidden; preserve unchanged."},"access":{"type":"string","description":"Access fingerprint from WorkListChanges.next; preserve unchanged to detect visibility changes."},"floor":{"type":"integer","minimum":0,"description":"Feed floor admitted at bootstrap; preserve the returned value unchanged."}},"additionalProperties":false,"required":["seq","item_id"],"description":"Continuation returned by the previous page of this method; omit to start at the beginning and reuse unchanged with the same filters."}}}]==])) :: types.JsonObject
+function M.decode(token: string): (types.PluginFeedToken?, error?)
     local decoded, err = json.decode(token)
     if err then return nil, access.invalid("invalid plugin feed token") end
     local valid, verr = json.validate(TOKEN_SCHEMA, decoded)
     if verr or not valid then return nil, access.invalid("invalid plugin feed token") end
-    return decoded :: Token, nil
+    return decoded :: types.PluginFeedToken, nil
 end
 
 local function binding_mismatch(): error
@@ -48,7 +42,7 @@ function M.page(request: work.PluginFeedRequest): (work.PluginFeed?, error?)
         thread_id = request.board_id, kind = request.kind, projection_key = "kickside.work.plugin:" .. request.plugin,
     })
     if read_err and read_err:kind() ~= errors.NOT_FOUND then return nil, read_err end
-    local pair = raw :: Registration?
+    local pair = raw :: types.ProjectionRegistration?
     if not pair or pair.projection.id ~= request.projection_id or pair.cursor.job_id ~= job_id then return nil, binding_mismatch() end
     local body = pair.projection.body
     if type(body) == "string" then
@@ -56,7 +50,7 @@ function M.page(request: work.PluginFeedRequest): (work.PluginFeed?, error?)
         if err then return nil, err end
         body = decoded :: work.JsonObject
     end
-    local registration = body :: Body
+    local registration = body :: types.ProjectionBody
     local config = registration.worker_config
     if not config or config.board_id ~= request.board_id or config.plugin ~= request.plugin
         or config.attachment_id ~= request.attachment_id or config.input ~= "state" then
@@ -87,7 +81,7 @@ function M.page(request: work.PluginFeedRequest): (work.PluginFeed?, error?)
             end
             if not registration.meta or registration.meta.worker_ref ~= worker_ref then return nil, binding_mismatch() end
 
-            local token: Token = { projection_id = pair.projection.id, start_seq = config.start_seq, bootstrapping = true }
+            local token: types.PluginFeedToken = { projection_id = pair.projection.id, start_seq = config.start_seq, bootstrapping = true }
             if request.token then
                 local parsed, err = M.decode(request.token)
                 if err or not parsed then return nil, err end
