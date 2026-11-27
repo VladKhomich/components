@@ -65,7 +65,6 @@ entries:
   kind: library.lua
   source: file://item_index.lua
   imports:
-    query_sql: kickside.work.persist:query_sql
     codec: kickside.work.persist:codec
     storage: kickside.work.persist:types
     tables: kickside.work.domain:layout
@@ -309,14 +308,12 @@ entries:
   source: file://conditions.lua
   imports:
     alias_repo: kickside.work.persist:alias_repo
-    codec: kickside.work.persist:codec
     item_index: kickside.work.persist:item_index
     query_sql: kickside.work.persist:query_sql
     predicates: kickside.work.domain:predicates
     storage_types: kickside.work.persist:types
     domain: kickside.work:types
     rules: kickside.work.domain:access_rules
-    tables: kickside.work.domain:layout
 - name: job_rows
   kind: library.lua
   source: file://job_rows.lua

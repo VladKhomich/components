@@ -4,7 +4,7 @@ local document = require("document")
 local types = require("types")
 local values = require("values")
 local fields = require("fields")
-local predicates = require("predicates")
+local identifiers = require("identifiers")
 local M = {}
 M.MAX_GROUPS = 100
 M.MAX_LEVELS = 32
@@ -199,8 +199,9 @@ function M.resolver(board: types.Board, base: types.Resolver, doc: types.Documen
     return function(code: string, ctx: { [string]: string }?): (types.ColumnTarget?, error?)
         local visibility = board.compiled.visibility
         if (code == "parent" or code == "path_under") and visibility and not (visibility.bypass == "admin" and board.caller and board.caller.admin) then return nil, M.denied(code) end
-        local id = bound and predicates.field_id(code) or nil
-        local field = id and board.model.by_id[id] or (not (bound and predicates.builtin(code)) and board.model.fields[code] or nil)
+        local id = bound and identifiers.field_id(code) or nil
+        local builtin = code == "key" or code == "path_under" or identifiers.system_column(code) ~= nil
+        local field = id and board.model.by_id[id] or (not (bound and builtin) and board.model.fields[code] or nil)
         if field and not M.field(board, field, "read", doc) then return nil, M.denied(field.code) end
         return base(code, ctx)
     end

@@ -50,11 +50,7 @@ function M.visibility(board: types.Board, dialect: string): types.VisibilityCond
     end
 end
 
-function M.condition(board: types.Board, dialect: string): (types.Condition?, error?)
-    return M.visibility(board, dialect)("i")
-end
-
-function M.holders_condition(board: types.Board, list: { types.Holder }, alias: string, fields: { [string]: types.Field }): (types.Condition?, error?)
+local function holders_condition(board: types.Board, list: { types.Holder }, alias: string, fields: { [string]: types.Field }): (types.Condition?, error?)
     local caller = board.caller
     if not caller then return nil, errors.new({ kind = errors.INTERNAL, message = "caller authority is unresolved", details = { code = "caller_unresolved" } }) end
     local args: { unknown } = {}
@@ -105,7 +101,7 @@ function M.item_visibility(board: types.Board): (types.Condition?, error?)
     for _, level in ipairs(rule.levels) do
         local level_sql = value(board.model.fields[rule.field]) .. " = ?"
         args[#args + 1] = level.id
-        local holders, err = M.holders_condition(board, level.holders, "r", board.model.fields)
+        local holders, err = holders_condition(board, level.holders, "r", board.model.fields)
         if err or not holders then return nil, err end
         for _, arg in ipairs(holders.args) do args[#args + 1] = arg end
         parts[#parts + 1] = "(" .. level_sql .. " AND (" .. holders.sql .. "))"
@@ -134,7 +130,7 @@ function M.awaiting_condition(tx: storage.Executor, board: types.Board, actor: s
         for _, state in ipairs(process.states) do
             local rule = approvals.rule(state)
             if rule then
-                local condition, cerr = M.holders_condition(board, approvals.holders(rule.from), "aw", model.fields)
+                local condition, cerr = holders_condition(board, approvals.holders(rule.from), "aw", model.fields)
                 if cerr or not condition then return nil, cerr end
                 local part = "(aw.type=? AND aw.process_generation=? AND aw.state=? AND (" .. condition.sql .. ")"
                 args[#args + 1] = item_type
@@ -228,14 +224,6 @@ function M.group_batch(ex: storage.Executor, seek: storage.GroupSeek, nulls: boo
     key: storage.GroupKey?, id: string?, limit: integer): ({ types.Row }?, error?)
     local statement, args = seek(nulls, key, id, limit)
     return ex:query(statement, args)
-end
-
-function M.candidates(ids: { string }): types.Condition
-    if #ids == 0 then return { sql = "1 = 0", args = {} } end
-    local marks: { string } = {}
-    local args: { unknown } = {}
-    for i, id in ipairs(ids) do marks[i], args[i] = "?", id end
-    return { sql = "i.item_id IN (" .. table.concat(marks, ",") .. ")", args = args }
 end
 
 function M.present(column: string): types.Condition

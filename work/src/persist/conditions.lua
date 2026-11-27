@@ -1,13 +1,11 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local alias_repo = require("alias_repo")
-local codec = require("codec")
 local domain = require("domain")
 local item_index = require("item_index")
 local predicates = require("predicates")
 local query_sql = require("query_sql")
 local rules = require("rules")
 local storage_types = require("storage_types")
-local tables = require("tables")
 
 local M = {}
 
@@ -25,16 +23,16 @@ function M.compile(tx: storage_types.Executor, board: domain.Board, where: unkno
 end
 
 function M.matching(tx: storage_types.Executor, board: domain.Board, items: { domain.Item }, where: unknown, actor: string?, dialect: string, working: storage_types.WorkingState?, deny_unreadable: boolean?, bound: boolean?): ({ [string]: boolean }?, error?)
-    local matched: { [string]: boolean } = {}
-    if #items == 0 then return matched, nil end
+    if #items == 0 then return {}, nil end
     local used: { [string]: boolean } = {}
     local _, ierr = predicates.inspect(where, used, 1)
     if ierr then return nil, ierr end
     local base = M.resolver(tx, board, bound)
     local eligible: { string } = {}
+    local related = predicates.related(where)
     for _, item in ipairs(items) do
         local doc: domain.Document? = item.document
-        if predicates.related(where) then doc = nil end
+        if related then doc = nil end
         local resolve = rules.resolver(board, base, doc, bound)
         local allowed = true
         for code in pairs(used) do
@@ -44,7 +42,7 @@ function M.matching(tx: storage_types.Executor, board: domain.Board, items: { do
         end
         if allowed then eligible[#eligible + 1] = item.item_id end
     end
-    if #eligible == 0 then return matched, nil end
+    if #eligible == 0 then return {}, nil end
     local fragment, err = predicates.compile(board.compiled, board.board_id, actor, where, dialect, base,
         { peer_visibility = query_sql.visibility(board, dialect) })
     if err or not fragment then return nil, err end
@@ -53,16 +51,7 @@ function M.matching(tx: storage_types.Executor, board: domain.Board, items: { do
     for _, item in ipairs(items) do working_items[item.item_id] = item end
     local overlay, oerr = query_sql.working_overlay(board, dialect, { items = working_items, links = working and working.links or {} })
     if oerr or not overlay then return nil, oerr end
-    local names = tables.names(board.board_id)
-    local predicate = fragment.sql:gsub(names.item, "working_items"):gsub(names.set, "working_set"):gsub("kickside_work_link", "working_links")
-    local rows, qerr = item_index.match(tx, "working_items", { sql = predicate, args = fragment.args }, eligible, overlay)
-    if qerr then return nil, qerr end
-    for _, row in ipairs(rows or {}) do
-        local id, derr = codec.need(row, "item_id")
-        if derr then return nil, derr end
-        matched[id :: string] = true
-    end
-    return matched, nil
+    return item_index.match(tx, board.board_id, fragment, eligible, overlay)
 end
 
 function M.point(tx: storage_types.Executor, board: domain.Board, item: domain.Item, where: unknown, actor: string?, dialect: string, working: storage_types.WorkingState?, bound: boolean?): (boolean, error?)

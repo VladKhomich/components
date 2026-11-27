@@ -23,7 +23,7 @@ function M.permits(tx: storage.Executor, board: domain.Board, id: string): (bool
 end
 
 -- Durable visibility versions let a feed retract an item it previously exposed.
-function M.record(tx: storage.Executor, board: domain.Board, item: domain.Item): (boolean?, error?)
+function M.record(tx: storage.Executor, board: domain.Board, item: domain.Item): (boolean, error?)
     local doc: domain.Document = {}
     local rule = board.compiled.visibility
     if not rule then return true, nil end
@@ -37,16 +37,15 @@ function M.record(tx: storage.Executor, board: domain.Board, item: domain.Item):
     end
     local encoded = values.canonical(doc)
     local previous, perr = tx:query("SELECT document FROM kickside_work_visibility WHERE board_id = $1 AND item_id = $2 ORDER BY seq DESC LIMIT 1", { board.board_id, item.item_id })
-    if perr then return nil, perr end
+    if perr then return false, perr end
     if previous and previous[1] then
         local document, derr = codec.stored(previous[1].document, {} :: domain.Document)
-        if derr then return nil, derr end
+        if derr then return false, derr end
         if values.canonical(document) == encoded then return true, nil end
     end
     local _, err = tx:execute("INSERT INTO kickside_work_visibility (board_id, item_id, seq, document, at) VALUES ($1,$2,$3,$4,$5) ON CONFLICT (board_id, item_id, seq) DO UPDATE SET document = excluded.document, at = excluded.at",
         { board.board_id, item.item_id, item.updated_seq, encoded, item.updated_at })
-    if err then return nil, err end
-    return true, nil
+    return err == nil, err
 end
 
 function M.previous(tx: sql.DB | storage.Executor, board: domain.Board, item: domain.Item, seq: integer): (boolean, error?)

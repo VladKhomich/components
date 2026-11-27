@@ -96,41 +96,36 @@ function M.incident(db: storage.Executor, board_id: string, type_id: string, hol
 end
 
 function M.insert(tx: storage.Executor, board_id: string, from: string, kind: string, to_board: string, to_id: string,
-    at: string, seq: integer): (boolean?, error?)
+    at: string, seq: integer): (boolean, error?)
     local _, err = tx:execute([[INSERT INTO kickside_work_link (board_id, from_id, type, to_board_id, to_id, at, seq)
         VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT (board_id, from_id, type, to_board_id, to_id) DO NOTHING]],
         { board_id, from, kind, to_board, to_id, at, seq })
-    if err then return nil, err end
-    return true, nil
+    return err == nil, err
 end
 
-function M.delete(tx: storage.Executor, board_id: string, from: string, kind: string, to_board: string, to_id: string): (boolean?, error?)
+function M.delete(tx: storage.Executor, board_id: string, from: string, kind: string, to_board: string, to_id: string): (boolean, error?)
     local _, err = tx:execute([[DELETE FROM kickside_work_link
         WHERE board_id = $1 AND from_id = $2 AND type = $3 AND to_board_id = $4 AND to_id = $5]],
         { board_id, from, kind, to_board, to_id })
-    if err then return nil, err end
-    return true, nil
+    return err == nil, err
 end
 
-function M.delete_from(tx: storage.Executor, board_id: string, item_id: string): (boolean?, error?)
+function M.delete_from(tx: storage.Executor, board_id: string, item_id: string): (boolean, error?)
     local _, err = tx:execute("DELETE FROM kickside_work_link WHERE board_id = $1 AND from_id = $2", { board_id, item_id })
-    if err then return nil, err end
-    return true, nil
+    return err == nil, err
 end
 
-function M.retarget_incoming(tx: storage.Executor, board_id: string, item_id: string, target_board: string, target_item: string): (boolean?, error?)
+function M.retarget_incoming(tx: storage.Executor, board_id: string, item_id: string, target_board: string, target_item: string): (boolean, error?)
     local _, err = tx:execute([[INSERT INTO kickside_work_link (board_id,from_id,type,to_board_id,to_id,at,seq)
         SELECT board_id,from_id,type,$1,$2,at,seq FROM kickside_work_link WHERE to_board_id = $3 AND to_id = $4
         ON CONFLICT (board_id,from_id,type,to_board_id,to_id) DO NOTHING]],
         { target_board, target_item, board_id, item_id })
-    if err then return nil, err end
-    return true, nil
+    return err == nil, err
 end
 
-function M.delete_to(tx: storage.Executor, board_id: string, item_id: string): (boolean?, error?)
+function M.delete_to(tx: storage.Executor, board_id: string, item_id: string): (boolean, error?)
     local _, err = tx:execute("DELETE FROM kickside_work_link WHERE to_board_id = $1 AND to_id = $2", { board_id, item_id })
-    if err then return nil, err end
-    return true, nil
+    return err == nil, err
 end
 
 function M.relation_sources(ex: storage.Executor, board_id: string, item_id: string, kind: string, symmetric: boolean?, limit: integer): ({ domain.Row }?, error?)

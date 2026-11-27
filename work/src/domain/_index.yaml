@@ -186,6 +186,7 @@ entries:
   kind: library.lua
   source: file://predicates.lua
   imports:
+    identifiers: kickside.work.domain:identifiers
     tables: kickside.work.domain:layout
     types: kickside.work:types
     filter: kickside.work.domain:filter
@@ -224,7 +225,7 @@ entries:
   kind: library.lua
   source: file://access_rules.lua
   imports:
-    predicates: kickside.work.domain:predicates
+    identifiers: kickside.work.domain:identifiers
     document: kickside.work.domain:document
     types: kickside.work:types
     fields: kickside.work.domain:fields

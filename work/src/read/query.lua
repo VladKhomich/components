@@ -299,7 +299,7 @@ function M.matching(tx: storage_types.Executor, board: domain.Board, dialect: st
         return nil, errors.new({ kind = errors.UNAVAILABLE, retryable = true, message = "source selection awaits its indexes",
             details = { code = "projection_pending" } })
     end
-    local plan, err = compile(tx, dialect, board, request, false, { read = true }, { query_sql.candidates(ids) })
+    local plan, err = compile(tx, dialect, board, request, false, { read = true }, { item_index.candidates(ids) })
     if err or not plan then return nil, err end
     local page, read_err = select.rows(tx, plan)
     if read_err or not page then return nil, read_err end

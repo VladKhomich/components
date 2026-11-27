@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local codec = require("codec")
-local query_sql = require("query_sql")
 local storage = require("storage")
 local tables = require("tables")
 local types = require("types")
@@ -135,37 +134,50 @@ function M.live_subtree(db: storage.Executor, root: types.Item, limit: integer, 
     return rows, nil
 end
 
-function M.match(ex: storage.Executor, source: string, fragment: types.Condition, ids: { string },
-    overlay: types.Condition?): ({ types.Row }?, error?)
-    local candidates = query_sql.candidates(ids)
+function M.candidates(ids: { string }): types.Condition
+    if #ids == 0 then return { sql = "1 = 0", args = {} } end
+    local marks: { string } = {}
+    local args: { unknown } = {}
+    for i, id in ipairs(ids) do marks[i], args[i] = "?", id end
+    return { sql = "i.item_id IN (" .. table.concat(marks, ",") .. ")", args = args }
+end
+
+function M.match(ex: storage.Executor, board_id: string, fragment: types.Condition, ids: { string },
+    overlay: types.Condition?, matched: { [string]: boolean }?): ({ [string]: boolean }?, error?)
+    local names = tables.names(board_id)
+    local predicate = fragment.sql
+    local candidates = M.candidates(ids)
     local args: { unknown } = {}
     if overlay then
         for _, value in ipairs(overlay.args) do args[#args + 1] = value end
+        predicate = predicate:gsub(names.item, "working_items"):gsub(names.set, "working_set"):gsub("kickside_work_link", "working_links")
     end
     for _, value in ipairs(fragment.args) do args[#args + 1] = value end
     for _, value in ipairs(candidates.args) do args[#args + 1] = value end
+    local source = overlay and "working_items" or names.item
     local statement = (overlay and overlay.sql .. " " or "") .. "SELECT i.item_id FROM " .. source
-        .. " i WHERE (" .. fragment.sql .. ") AND " .. candidates.sql
+        .. " i WHERE (" .. predicate .. ") AND " .. candidates.sql
     local n = 0
     statement = statement:gsub("%?", function(): string n = n + 1; return "$" .. n end)
-    return ex:query(statement, args)
+    local rows, err = ex:query(statement, args)
+    if err then return nil, err end
+    local selected: { [string]: boolean } = matched or {}
+    for _, row in ipairs(rows or {}) do
+        local id, decode_err = codec.need(row, "item_id")
+        if decode_err or not id then return nil, decode_err end
+        selected[id] = true
+    end
+    return selected, nil
 end
 
 function M.filter(tx: storage.Executor, board: types.Board, rows: { types.Item }, fragment: types.Condition, per: integer): ({ types.Item }?, error?)
-    local source = tables.names(board.board_id).item
     local out: { types.Item } = {}
     local matched: { [string]: boolean } = {}
     for first = 1, #rows, per do
         local ids: { string } = {}
         for i = first, math.min(first + per - 1, #rows) do ids[#ids + 1] = rows[i].item_id end
-        local found, ferr = M.match(tx, source, fragment, ids)
+        local _, ferr = M.match(tx, board.board_id, fragment, ids, nil, matched)
         if ferr then return nil, ferr end
-        for _, row in ipairs(found or {}) do
-            local decoded_1, decode_err = codec.need(row, "item_id")
-            if decode_err then return nil, decode_err end
-            local decoded_1 = decoded_1 :: string
-            matched[decoded_1] = true
-        end
     end
     for _, row in ipairs(rows) do if matched[row.item_id] then out[#out + 1] = row end end
     return out, nil

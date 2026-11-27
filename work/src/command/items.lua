@@ -169,7 +169,7 @@ local function admit_rollups(work: types.PrepareContext, plan: domain.OpPlan): d
         end
         local settings, err = limits.read()
         if err then return plan_rules.failed(err) end
-        err = graph_repo.admit(work.db, work.dialect, work.board, affected, consts.LIMITS.fold_rows, work.links, assert(settings).storage_batch)
+        local _, err = graph_repo.admit(work.db, work.dialect, work.board, affected, consts.LIMITS.fold_rows, work.links, assert(settings).storage_batch)
         if err then return plan_rules.failed(err) end
     end
     return plan

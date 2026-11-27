@@ -9,7 +9,6 @@ local query_sql = require("query_sql")
 local M = {}
 
 -- Relation predicates propagate source changes through their declared hop depth.
-
 local function hops(raw: unknown): integer
     if type(raw) ~= "table" then return 0 end
     local node = raw :: { [string]: unknown }
@@ -17,7 +16,6 @@ local function hops(raw: unknown): integer
     for _, child in pairs(node) do depth = math.max(depth, hops(child)) end
     return depth + ((node.rel ~= nil or node.children ~= nil) and 1 or 0)
 end
-
 
 -- query preserves each event's identity while sharing its graph traversal statement.
 local function query(tx: local_types.Executor, dialect: string, board: types.Board, changed: { local_types.Seed }, limit: integer?, links: { [string]: boolean }?): ({ types.Row }?, error?)
@@ -117,22 +115,20 @@ function M.expand(tx: local_types.Executor, dialect: string, board: types.Board,
 end
 
 -- admit bounds each event independently in configured storage batches.
-function M.admit(tx: local_types.Executor, dialect: string, board: types.Board, events: { { [string]: integer } }, limit: integer, links: { [string]: boolean }, per: integer): error?
+function M.admit(tx: local_types.Executor, dialect: string, board: types.Board, events: { { [string]: integer } }, limit: integer, links: { [string]: boolean }, per: integer): (boolean, error?)
     for first = 1, #events, per do
         local batch: { local_types.Seed } = {}
         for i = first, math.min(first + per - 1, #events) do
             for _, seed in ipairs(seeds(events[i], i)) do batch[#batch + 1] = seed end
         end
         local rows, err = query(tx, dialect, board, batch, limit, links)
-        if err then return err end
+        if err then return false, err end
         if rows and rows[1] then
-            return errors.new({ kind = errors.INVALID, message = "event dependency fan-out exceeds " .. limit .. " items", details = { code = "event_fanout_limit", limit = limit } })
+            return false, errors.new({ kind = errors.INVALID, message = "event dependency fan-out exceeds " .. limit .. " items", details = { code = "event_fanout_limit", limit = limit } })
         end
     end
-    return nil
+    return true, nil
 end
-
--- Schema preparation checks existing child populations before activating rollups.
 
 -- check_links refuses a relation rollup over an item already past the links bound.
 local function check_links(db: local_types.Executor, board_id: string, compiled: types.Compiled): error?
@@ -153,9 +149,9 @@ local function check_links(db: local_types.Executor, board_id: string, compiled:
     return nil
 end
 
-function M.check(db: local_types.Executor, board_id: string, compiled: types.Compiled): error?
+function M.check(db: local_types.Executor, board_id: string, compiled: types.Compiled): (boolean, error?)
     local link_err = check_links(db, board_id, compiled)
-    if link_err then return link_err end
+    if link_err then return false, link_err end
     local fields: { [string]: boolean } = {}
     for _, f in ipairs(compiled.fields) do if f.rollup then fields[f.code] = true end end
     local params: local_types.SqlParams = { board_id }
@@ -168,15 +164,15 @@ function M.check(db: local_types.Executor, board_id: string, compiled: types.Com
             marks[#marks + 1] = "$" .. #params
         end
     end
-    if #marks == 0 then return nil end
+    if #marks == 0 then return true, nil end
     params[#params + 1] = consts.LIMITS.rollup_children
     local rows, err = db:query([[SELECT p.item_id FROM kickside_work_item p JOIN kickside_work_item c ON c.board_id = p.board_id AND c.parent_id = p.item_id
         WHERE p.board_id = $1 AND p.type IN (]] .. table.concat(marks, ",") .. ") GROUP BY p.item_id HAVING COUNT(*) > $" .. #params .. " LIMIT 1", params)
-    if err then return err end
+    if err then return false, err end
     if rows and rows[1] then
-        return errors.new({ kind = errors.INVALID, message = "rollup parent exceeds the children limit", details = { code = "children_limit" } })
+        return false, errors.new({ kind = errors.INVALID, message = "rollup parent exceeds the children limit", details = { code = "children_limit" } })
     end
-    return nil
+    return true, nil
 end
 
 return M

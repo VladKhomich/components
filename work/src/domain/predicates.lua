@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local tables = require("tables")
+local identifiers = require("identifiers")
 local types = require("types")
 local filter = require("filter")
 
@@ -9,18 +10,6 @@ local M = {}
 
 local function target_invalid(code: string, field: string, message: string): error
     return errors.new({ kind = errors.INVALID, message = message, details = { code = code, field = field } })
-end
-
-local SYSTEM: { [string]: string } = { id = "item_id", type = "type", state = "state", category = "category", parent = "parent_id", rank = "rank",
-    number = "number", life = "life", created_seq = "created_seq", updated_seq = "updated_seq", created_at = "created_at", updated_at = "updated_at" }
-
-function M.builtin(code: string): boolean
-    return SYSTEM[code] ~= nil or code == "key" or code == "path_under"
-end
-
-function M.field_id(code: string): integer?
-    local id = code:match("^@field:(%d+)$")
-    return id and math.tointeger(tonumber(id)) or nil
 end
 
 function M.targets(compiled: types.Compiled, key: ((unknown) -> (unknown, error?))?, memberships: types.Memberships?, bound: boolean?): types.Resolver
@@ -44,7 +33,7 @@ function M.targets(compiled: types.Compiled, key: ((unknown) -> (unknown, error?
         if code == "path_under" then
             return { column = "path_under", kind = "key", set = true, shape = { form = "text", cardinality = "one", config = {} } }, nil
         end
-        local column = SYSTEM[code]
+        local column = identifiers.system_column(code)
         if column then
             local numeric = code == "number" or code == "created_seq" or code == "updated_seq"
             local moment = code == "created_at" or code == "updated_at"
@@ -52,7 +41,7 @@ function M.targets(compiled: types.Compiled, key: ((unknown) -> (unknown, error?
                 shape = { form = numeric and "int" or moment and "time" or "text", cardinality = "one", config = {} },
                 intervals = code == "state" or code == "category", field_id = code == "state" and -1 or code == "category" and -2 or nil }, nil
         end
-        local id = bound and M.field_id(code) or nil
+        local id = bound and identifiers.field_id(code) or nil
         local f = id and by_id[id] or fields[code]
         if not f then return nil, target_invalid("unknown_field", code, "unknown or retired field " .. code) end
         for _, list in ipairs({ l.columns, l.sets }) do
