@@ -7,6 +7,8 @@ entries:
   source: file://keyed_append.lua
   method: append_events
   modules: [sql, contract]
+  security:
+    policies: [app:fixture_threads_open]
   imports: &threads_fixture_imports
     delivery_probe: app:stage_delivery_probe
     apply_ack_probe: app:apply_ack_probe
@@ -20,6 +22,8 @@ entries:
   source: file://keyed_append.lua
   method: catch_up_projection
   modules: [sql, contract]
+  security:
+    policies: [app:fixture_threads_open]
   imports: *threads_fixture_imports
 - name: real_threads
   kind: contract.binding
@@ -51,3 +55,13 @@ entries:
       pause_projection: kickside.core.threads:pause_projection_method
       resume_projection: kickside.core.threads:resume_projection_method
       remove_projection: kickside.core.threads:remove_projection_method
+- name: fixture_threads_open
+  kind: security.policy
+  meta:
+    private: true
+    service_only: true
+    producers: [app:fixture_append_events, app:fixture_catch_up_projection]
+  policy:
+    resources: [app:real_threads]
+    actions: [contract.open, registry.get]
+    effect: allow
