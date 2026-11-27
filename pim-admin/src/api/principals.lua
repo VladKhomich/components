@@ -24,7 +24,7 @@ function M.post()
     if not security.actor() then res:set_status(401); res:write_json({ success = false, error = "authentication required" }); return end
     local id = tostring(req:param("id") or "")
     if id == "" then return fail(res, errors.new({ kind = errors.INVALID, message = "catalog id required" })) end
-    local _, access_err = catalog_client.get_schema({ catalog_id = id })
+    local _, access_err = catalog_client.get_catalog({ catalog_id = id })
     if access_err then return fail(res, access_err) end
     local _, admin_err = component.validate_access(id, component.ACCESS.ADMIN)
     if admin_err then return fail(res, admin_err) end
