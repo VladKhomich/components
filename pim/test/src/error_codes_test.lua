@@ -2,6 +2,7 @@
 local fixture = require("fixture")
 local test = require("test")
 local checks = require("checks")
+local clock = require("clock")
 local failure = require("failure")
 local funcs = require("funcs")
 
@@ -27,7 +28,7 @@ local function define()
 
         test.it("codes malformed check answers", function()
             for name, field in pairs({ silent_check = "findings", scalar_check = "result", wordless_check = "message" }) do
-                local out, err = checks.run("app:" .. name, { config = {}, view = {}, product = { product_id = "p", sku = "P", family = "generic", level = 0 } })
+                local out, err = checks.run("app:" .. name, { config = {}, view = {}, product = { product_id = "p", sku = "P", family = "generic", level = 0 } }, clock.deadline(5000).ns)
                 test.is_nil(out)
                 test.eq(err:kind(), errors.INVALID)
                 test.eq(err:details().code, "check_result_invalid")

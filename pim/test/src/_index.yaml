@@ -2385,6 +2385,7 @@ entries:
     imports:
       test: wippy.test:test
       checks: kickside.pim.plugins:checks
+      clock: kickside.pim.persist:clock
       failure: kickside.pim.domain:failure
       fixture: app:fixture
 
