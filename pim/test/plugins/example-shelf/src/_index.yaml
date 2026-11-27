@@ -38,29 +38,4 @@ entries:
     kind: ns.requirement
     meta: { value_kind: http.service }
     targets:
-      - { entry: example.shelf:ui_static, path: .meta.server }
-
-  - name: ui_fs
-    kind: fs.directory
-    directory: ./src/view
-
-  - name: ui_static
-    kind: http.static
-    path: /example-shelf
-    fs: example.shelf:ui_fs
-    options: { mime_types: { .js: application/javascript } }
-
-  - name: panel
-    kind: registry.entry
-    meta:
-      type: view.component
-      title: Shelf location
-      announced: true
-      auto_register: true
-      tag_name: example-shelf-panel
-      base_path: example-shelf
-      entry_point: panel.js
-    props:
-      type: object
-      properties:
-        product: { type: object }
+      - { entry: example.shelf.view:ui_static, path: .meta.server }

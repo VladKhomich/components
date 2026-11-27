@@ -14,7 +14,7 @@ type Map = { [string]: unknown }
 
 local function call(h: fixture.Handle, method: string, request: Map?): Map
     local result, err = h.call(method, request or {})
-    assert(result, tostring(err))
+    assert(result, method .. ": " .. tostring(err))
     return result :: Map
 end
 
@@ -63,7 +63,7 @@ local function cases()
             test.eq(placement.slot, "panel")
             test.eq(placement.target, "product")
             test.eq(placement.tag, "example-shelf-panel")
-            test.eq(assert(registry.get("example.shelf:panel")).meta.tag_name, placement.tag)
+            test.eq(assert(registry.get("example.shelf.view:panel")).meta.tag_name, placement.tag)
 
             local applied = call(h, "apply", { items = {
                 { product = { sku = "SHELVED" }, create = { family = "item" }, set = {
@@ -74,13 +74,16 @@ local function cases()
                 { product = { sku = "UNPLACED" }, create = { family = "item" }, set = {
                     { attr = "base.label", value = "Unplaced" },
                 } },
+            } })
+            test.eq(applied.outcomes[1].outcome, "created")
+            test.eq(applied.outcomes[2].outcome, "created")
+            local invalid = call(h, "apply", { items = {
                 { product = { sku = "UNKNOWN" }, create = { family = "item" }, set = {
                     { attr = "shelf.location", value = { ref = { "shelf.location", "missing" } } },
                 } },
             } })
-            test.eq(applied.outcomes[1].outcome, "created")
-            test.eq(applied.outcomes[2].outcome, "created")
-            test.eq(applied.outcomes[3].outcome, "invalid")
+            test.eq(invalid.outcomes[1].outcome, "invalid")
+            test.eq(invalid.outcomes[1].findings[1].code, "invalid_reference")
             local shelved = call(h, "get", { product = { sku = "SHELVED" } })
             test.eq(shelved.values["shelf.bin"].value, "A-12")
             test.eq(shelved.values["shelf.location"].value.ref[2], "main")
