@@ -5,8 +5,20 @@ entries:
 - name: reject_work_metadata
   kind: function.lua
   method: run
+  modules: [contract]
   source: |
-    return {run = function()
-        return nil, errors.new({kind = errors.UNAVAILABLE, message = "fixture metadata unavailable",
-            details = {code = "fixture_metadata_unavailable"}})
+    local contract = require("contract")
+    return {run = function(input)
+        if input.fields.title == "Committed title" then
+            return nil, errors.new({kind = errors.UNAVAILABLE, message = "fixture metadata unavailable",
+                details = {code = "fixture_metadata_unavailable"}})
+        end
+        local client = assert(assert(contract.get("kickside.component:component_service")):open("app:real_component_metadata"))
+        return client:set_meta(input)
     end}
+- name: real_component_metadata
+  kind: contract.binding
+  contracts:
+  - contract: kickside.component:component_service
+    methods:
+      set_meta: kickside.component.binding:set_meta_component_func
