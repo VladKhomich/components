@@ -28,6 +28,7 @@ override:
       query: app:search_verification_query
       count: kickside.work.service:count
       list_changes: kickside.work.service:list_changes
+      plugin_feed: kickside.work.service:plugin_feed
       list_history: kickside.work.service:list_history
       get_time_in_state: kickside.work.service:get_time_in_state
       list_links: kickside.work.service:list_links

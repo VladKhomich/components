@@ -196,6 +196,21 @@ local function define()
             test.eq(steps.count_rows("kickside_work_item", h.id, " AND life = 'purged'"), 1)
         end)
 
+        test.it("retires capacity when its sprint moves to another board", function()
+            local admin = scoped.admin()
+            local source, target = board(admin), board(admin)
+            local sprint = steps.create(source, "sprint", { name = "Sprint" })
+            local id = capacity(source, sprint, "points")
+            local started = assert(source.call("move", { item = sprint, to_board = target.id, key = "move-capacity",
+                map = { type = {}, state = {}, fields = {}, relations = {} } }))
+            steps.wait_for("sprint move", function(): boolean
+                local status = assert(source.call("move_status", { move_id = started.move_id }))
+                assert(status.status ~= "failed", "sprint move failed")
+                return status.status == "done"
+            end)
+            steps.wait_for("Planning retires moved sprint capacity", function() return count_capacity(id) == 0 end)
+        end)
+
         test.it("keeps restorable capacity when the lifecycle feed resets", function()
             local h = board(scoped.admin())
             local sprint = steps.create(h, "sprint", { name = "Sprint" })
