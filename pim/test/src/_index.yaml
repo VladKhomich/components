@@ -1261,7 +1261,7 @@ entries:
       fixture: app:fixture
       steps: app:steps
       types: kickside.pim:types
-    modules: [json]
+    modules: [json, registry]
 
   - name: concurrency_test
     kind: function.lua

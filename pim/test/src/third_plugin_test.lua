@@ -125,13 +125,13 @@ local function cases()
 
             local port = assert(registry.get(PORT))
             test.eq(port.meta.type, "kickside.automation.port")
-            test.eq(port.data.binding, "kickside.pim.binding:catalog")
+            test.eq(port.data.binding, BINDING .. "attachment")
             test.eq(port.data.event, EVENT)
             local event_type = assert(registry.get(EVENT))
-            local sibling = assert(registry.get(event_type.meta.output_kind))
-            test.eq(sibling.meta.class[1], "pim.catalog")
-            test.eq(sibling.meta.events.output[1].type, EVENT)
-            test.is_true(sibling.meta.events.output[1].system_only)
+            test.eq(event_type.meta.output_kind, BINDING .. "attachment")
+            local attachment = assert(registry.get(event_type.meta.output_kind))
+            test.eq(attachment.meta.events.output[1].type, EVENT)
+            test.is_true(attachment.meta.events.output[1].system_only)
 
             local filter = { scopes = { { id = SCOPE, where = { sku = { eq = "SAMPLED" } } } } }
             test.eq(#call(h, "query", filter).items, 0)
@@ -148,9 +148,11 @@ local function cases()
                 local written, err = writer_exec:call(WRITE_TOOL, request)
                 assert(written, tostring(err))
             end
-            test.is_true(call(h, "settle", { kind = KIND, projection_key = "kickside.pim.plugin:" .. PLUGIN }).done)
+            local projected = assert(h.executor:call("app:pim_call", { op = "settle", catalog_id = context.attachment_id, request = { kind = KIND, projection_key = KIND } }))
+            test.is_true(projected.done)
+            for _, event in ipairs(call(h, "events").events) do test.is_false(event.type == EVENT) end
             local count = 0
-            for _, event in ipairs(call(h, "events").events) do
+            for _, event in ipairs(assert(h.executor:call("app:pim_call", { op = "events", catalog_id = context.attachment_id })).events) do
                 if event.type == EVENT then
                     local body = type(event.body) == "string" and assert(json.decode(event.body)) or event.body
                     test.eq(body.product_id, valid.product.product_id)

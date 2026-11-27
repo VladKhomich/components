@@ -7,6 +7,7 @@ local scoped = require("scoped")
 local steps = require("steps")
 local types = require("types")
 local json = require("json")
+local registry = require("registry")
 
 type Map = { [string]: unknown }
 
@@ -28,6 +29,19 @@ end
 
 local function define()
     test.describe("sink requests", function()
+        test.it("declares both encodings of empty value lists and contexts in the port schema", function()
+            local port = assert(registry.get("kickside.pim.sink:products_port"))
+            local schema = assert(json.decode(port.data.input_schema))
+            for _, raw in ipairs({
+                '{"sku":"S","set":{},"clear":[],"unset":{}}',
+                '{"sku":"S","set":[{"attr":"core.gtin","ctx":[],"value":"0"}]}',
+            }) do
+                test.is_true(json.validate_string(schema, raw), raw)
+            end
+            test.is_false(json.validate_string(schema, '{"sku":"S","set":{"attr":"core.gtin"}}'))
+            test.is_false(json.validate_string(schema, '{"sku":"S","set":[{"attr":"core.gtin","ctx":["en"]}]}'))
+        end)
+
         test.it("accepts empty value lists and contexts", function()
             local h = fixture.catalog()
             local empty_lists = write(h.call, "empty-lists", { sku = "EMPTY-LISTS", set = {}, clear = {}, unset = {} })

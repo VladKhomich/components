@@ -119,10 +119,11 @@ local function define()
                 assert(db:release())
                 meta = {}
                 for _, row in ipairs(rows) do meta[row.key] = row.value end
-                if tonumber(meta.last_event_seq) == out.as_of then break end
+                if tonumber(meta.product_count) == 9 then break end
                 time.after("50ms"):receive()
             end
-            test.eq(tonumber(meta.last_event_seq), out.as_of)
+            test.is_nil(meta.last_event_seq)
+            test.eq(h.call("get_schema", {}).as_of, out.as_of)
             test.eq(tonumber(meta.product_count), 9)
             test.eq(tonumber(meta.item_count), 6)
             test.eq(tonumber(meta.trashed_count), 0)

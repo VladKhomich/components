@@ -113,16 +113,39 @@ local function define()
 
         test.it("separates member job discovery from platform dispatch", function()
             local jobs = assert(security.policy(SECURITY .. "job_declarations"))
-            local callbacks = assert(security.policy(SECURITY .. "platform_callbacks"))
             local actor = security.new_actor("jobs-probe", {})
             for _, name in ipairs({ "rebuild", "term_merge", "release_model", "plugins", "plugins_reconcile", "checks", "import" }) do
                 local id = "kickside.pim.jobs:" .. name
                 test.eq(jobs:evaluate(actor, "registry.get", id), "allow", id)
                 test.eq(jobs:evaluate(actor, "funcs.call", id), "undefined", id)
-                test.eq(callbacks:evaluate(actor, "funcs.call", id), "allow", id)
             end
             test.eq(jobs:evaluate(actor, "registry.get", "kickside.pim.jobs:plugins_batch"), "undefined")
-            test.eq(callbacks:evaluate(actor, "funcs.call", "kickside.pim.binding:apply"), "undefined")
+        end)
+
+        test.it("denies private callbacks to an unrelated process", function()
+            local process = assert(security.named_scope("wippy.security:process"))
+            local actor = security.new_actor("unrelated-process", {})
+            local callbacks = {
+                "kickside.pim.persist:projection", "kickside.pim.binding:projection_committed",
+                "kickside.pim.binding:delete_func", "kickside.pim.migrations:01_catalog",
+                "kickside.pim.jobs:owner", "kickside.pim.jobs:plugins_boot", "kickside.pim.jobs:plugins_reconcile",
+                "example.shelf.binding:stock_worker", "example.shelf.binding:delete", "example.shelf.migrations:01_shelf",
+                "example.third.binding:sample_worker", "example.third.binding:feed_worker",
+                "example.third.binding:delete", "example.third.migrations:01_inspection",
+            }
+            for _, name in ipairs({ "rebuild", "term_merge", "release_model", "plugins", "checks", "import" }) do
+                local id = "kickside.pim.jobs:" .. name
+                callbacks[#callbacks + 1] = id
+                callbacks[#callbacks + 1] = id .. "_batch"
+            end
+            for _, id in ipairs(callbacks) do
+                test.is_false(process:evaluate(actor, "funcs.call", id) == "allow", id)
+            end
+        end)
+
+        test.it("declares event retention as an integer requirement", function()
+            local retention = assert(registry.get("kickside.pim:catalog_event_retention_days"))
+            test.eq(retention.meta.value_type, "integer")
         end)
 
         test.it("admits exactly the listed endpoint identities", function()

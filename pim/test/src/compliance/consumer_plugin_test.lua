@@ -823,6 +823,15 @@ local function define()
             call(h, "apply", { items = { item("AFTER-RESTORE") } })
             await(function() return count(h.id) == 0 and {} end, "restored binding did not clean its replica")
         end)
+        test.it("allows a family check to finish within the command budget", function()
+            prepare_tables()
+            local h = fixture.catalog({ bare = true })
+            activate(h, "delayed")
+            put(h, "DELAYED", "EU-123")
+            local found = call(h, "get", { product = { sku = "DELAYED" } })
+            test.eq(#found.readiness.web, 0)
+        end)
+
         local failure_messages = {
             error = "supplier check failed",
             timeout = "supplier check exceeded its deadline",

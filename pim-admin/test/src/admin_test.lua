@@ -7,6 +7,7 @@ local registry = require("registry")
 local fs = require("fs")
 local contract = require("contract")
 local http_client = require("http_client")
+local funcs = require("funcs")
 local gateway = require("gateway")
 
 local function catalog(owner: session.Session): string
@@ -21,6 +22,15 @@ local function names(id: string): string return "/pim-admin/catalogs/" .. id .. 
 
 local function cases()
     test.describe("PIM administration module", function()
+        test.it("returns a coded native error from both helpers when the HTTP frame is missing", function()
+            for _, method in ipairs({ "principals", "defaults" }) do
+                local result, err = funcs.call("kickside.pim.admin.api:" .. method)
+                test.is_nil(result)
+                test.eq(assert(err):kind(), errors.UNAVAILABLE)
+                test.eq(err:details().code, "http_context_required")
+            end
+        end)
+
         test.it("announces and serves only System administration and catalog settings", function()
             local member, outsider = session.member(), session.outsider()
             local bundle = assert(fs.get("kickside.pim.admin:ui_fs"))
