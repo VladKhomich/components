@@ -7,7 +7,7 @@ entries:
   meta: { type: test, suite: kickside_work }
   source: file://plugin_feed_contract_test.lua
   method: run
-  modules: [json, security]
+  modules: [ctx, json, security]
   imports: &feed_contract_imports
     test: wippy.test:test
     fixture: app:fixture
@@ -19,7 +19,34 @@ entries:
   meta: { type: projection.worker }
   source: file://plugin_feed_contract_test.lua
   method: project
-  modules: [json, security]
+  modules: [ctx, json, security]
+  imports: *feed_contract_imports
+  security:
+    policies: [app:frame_contract_access]
+- name: frame_contract_access
+  kind: security.policy
+  meta: { private: true, service_only: true, producers: [app:feed_contract_worker] }
+  policy:
+    resources: [app:projection_frame, app:projection_frame_binding, app:inspect_projection_frame]
+    actions: [contract.get, contract.open, contract.call, funcs.call]
+    effect: allow
+- name: projection_frame
+  kind: contract.definition
+  methods:
+  - name: inspect
+    description: Report the caller authority visible to a contract method.
+- name: projection_frame_binding
+  kind: contract.binding
+  contracts:
+  - contract: app:projection_frame
+    default: true
+    methods:
+      inspect: app:inspect_projection_frame
+- name: inspect_projection_frame
+  kind: function.lua
+  source: file://plugin_feed_contract_test.lua
+  method: inspect
+  modules: [ctx, json, security]
   imports: *feed_contract_imports
 - name: feed_contract_plugin
   kind: registry.entry
@@ -27,7 +54,7 @@ entries:
     type: kickside.work.plugin
     interface_version: 1
     attachment: app:fold_attachment
-    config_schema: { type: object, properties: { other_attachment: { type: string } }, additionalProperties: false }
+    config_schema: { type: object, properties: { other_attachment: { type: string }, target: { type: object } }, additionalProperties: false }
     projections:
     - { kind: 'app:feed_contract_state', worker_ref: 'func://app:feed_contract_worker', input: state }
 - name: plugin_projection_test
@@ -44,6 +71,7 @@ entries:
     scoped: app:scoped
     clock: kickside.work.domain:clock
     core_prune: kickside.core.retention:prune
+    operations: app:operation_steps
 - name: plugin_projection_worker
   kind: function.lua
   meta: { type: projection.worker }
@@ -211,6 +239,13 @@ entries:
   policy:
     resources: [app:plugin_projection_worker, app:plugin_event_worker, app:feed_contract_worker]
     actions: [registry.get, funcs.call]
+    effect: allow
+- name: probe_policy_discovery
+  kind: security.policy
+  groups: [wippy.security:process]
+  policy:
+    resources: [app:frame_contract_access]
+    actions: [registry.get]
     effect: allow
 - name: plugin_fixture_access
   kind: security.policy

@@ -9,6 +9,7 @@ local scoped = require("scoped")
 local registry = require("registry")
 local clock = require("clock")
 local core_prune = require("core_prune")
+local operations = require("operations")
 type Map = { [string]: unknown }
 local PLUGIN = "app:folding_plugin"
 
@@ -76,6 +77,7 @@ local function define()
     test.describe("declared plugin projections", function()
         local original: registry.Entry?
         test.after_each(function()
+            operations.cleanup()
             if original then
                 local changes = assert(registry.snapshot()):changes()
                 if registry.get(original.id) then changes:update(original) else changes:create(original) end
@@ -336,20 +338,15 @@ local function define()
             test.eq(purged.changes[1].life, "purged")
         end)
         test.it("distinguishes a moved item from a purge in the source feed", function()
-            local admin = scoped.admin()
-            local h, target = scoped.board(admin), scoped.board(admin)
+            local h, target = operations.board(), operations.board()
+            operations.grant(h, target)
+            operations.gate(h, true)
             local item = steps.create(h, "task")
             activate(h, true)
             ready(h, false)
             local request = { plugin = PLUGIN, kind = "app:item_fold" }
             local first = assert(h.call("projection_feed_probe", request))
-            local moved = assert(h.call("move", { item = item, to_board = target.id, key = "feed-move",
-                map = { type = {}, state = {}, fields = {}, relations = {} } }))
-            steps.wait_for("move of the feed item", function(): boolean
-                local status = assert(h.call("move_status", { move_id = moved.move_id }))
-                assert(status.status ~= "failed", assert(json.encode(status)))
-                return status.status == "done"
-            end)
+            operations.moved(h, operations.move_request(target, item, "feed-move"))
             request.token = first.token
             local source = assert(h.call("projection_feed_probe", request))
             test.eq(source.changes[1].item_id, item)

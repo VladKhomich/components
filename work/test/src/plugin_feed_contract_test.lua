@@ -5,19 +5,31 @@ local scoped = require("scoped")
 local steps = require("steps")
 local json = require("json")
 local board = require("board")
+local ctx = require("ctx")
 local security = require("security")
 
 local PLUGIN = "app:feed_contract_plugin"
 local KIND = "app:feed_contract_state"
+local FRAME = "app:projection_frame"
 local M = {}
 
 type WorkerInput = {
     thread_id: string, worker_input_mode: string, events: { unknown }?,
     projection: { id: string, kind: string, body: { worker_config: {
-        plugin: string, attachment_id: string, config: { other_attachment: string? },
+        plugin: string, attachment_id: string, config: { other_attachment: string?, target: { [string]: unknown }? },
     } } },
     range: { to_seq: integer },
 }
+
+function M.inspect(request: { [string]: unknown }): { [string]: unknown }
+    local actor = assert(security.actor())
+    local policies: { string } = {}
+    for _, policy in ipairs(assert(security.scope()):policies()) do
+        policies[#policies + 1] = policy:id()
+    end
+    table.sort(policies)
+    return { actor = actor:id(), actor_meta = actor:meta(), policies = policies, context = ctx.all(), request = request }
+end
 
 function M.project(input: WorkerInput): { [string]: unknown }
     local config = input.projection.body.worker_config
@@ -40,13 +52,18 @@ function M.project(input: WorkerInput): { [string]: unknown }
             observed.foreign_code = denied and (denied:details() or {}).code
         end
     end
+    if config.config.target then
+        local frame, err = board.call("inspect", config.config.target, FRAME)
+        observed.frame = frame
+        observed.frame_error = err and err:message()
+    end
     return { patch = { observed = observed }, last_seq = input.range.to_seq }
 end
 
-local function activate(h: fixture.Handle, other_attachment: string?): string
+local function activate(h: fixture.Handle, config: { [string]: unknown }?): string
     local applied = assert(h.call("apply_schema", {
         declaration = { plugins = { { use = PLUGIN } } },
-        plugin_configs = { [PLUGIN] = other_attachment and { other_attachment = other_attachment } or {} },
+        plugin_configs = { [PLUGIN] = config or {} },
     }))
     local context
     steps.wait_for("public feed projection registration", function(): boolean
@@ -57,6 +74,13 @@ local function activate(h: fixture.Handle, other_attachment: string?): string
     return assert(context.attachment_id) :: string
 end
 
+local function projection(h: fixture.Handle, kind: string): (string, { [string]: unknown })
+    for _, entry in ipairs(assert(h.call("plugin_projections", {})).projections) do
+        if entry.kind == kind then return entry.id, assert(json.decode(entry.body)) end
+    end
+    error("Core did not register " .. kind)
+end
+
 local function define()
     test.describe("Work plugin feed contract", function()
         test.it("serves an owned state page in a Core worker and refuses a foreign attachment", function()
@@ -65,11 +89,9 @@ local function define()
             local other_attachment = activate(other)
             local h = fixture.board({ actor = member.actor })
             local item = steps.create(h, "task")
-            local attachment = activate(h, other_attachment)
-            local observed
-            for _, projection in ipairs(assert(h.call("plugin_projections", {})).projections) do
-                if projection.kind == KIND then observed = assert(json.decode(projection.body)).observed end
-            end
+            local attachment = activate(h, { other_attachment = other_attachment })
+            local _, body = projection(h, KIND)
+            local observed = body.observed
             assert(observed, "Core did not invoke the state worker")
             test.eq(observed.actor, member.id)
             test.eq(observed.mode, "cursor_only")
@@ -81,6 +103,31 @@ local function define()
             test.is_nil(observed.foreign)
             test.eq(observed.foreign_kind, errors.PERMISSION_DENIED)
             test.eq(observed.foreign_code, "plugin_projection_binding")
+        end)
+
+        test.it("carries distinct attachment authority for identical contract requests", function()
+            local member = scoped.member()
+            local owner, other = fixture.board({ actor = member.actor }), fixture.board({ actor = member.actor })
+            local attachment = activate(owner)
+            local id = projection(owner, KIND)
+            local target = { board_id = owner.id, plugin = PLUGIN, attachment_id = attachment, projection_id = id, kind = KIND }
+            activate(owner, { target = target })
+            activate(other, { target = target })
+            local owner_id, owned = projection(owner, KIND)
+            local other_id, foreign = projection(other, KIND)
+            test.eq(owner_id, id)
+            test.is_true(owner_id ~= other_id)
+            local own_frame = assert(owned.observed.frame, owned.observed.frame_error)
+            local foreign_frame = assert(foreign.observed.frame, foreign.observed.frame_error)
+            test.eq(own_frame.request, target)
+            test.eq(foreign_frame.request, target)
+            test.eq(own_frame.actor, member.id)
+            test.eq(foreign_frame.actor, member.id)
+            local distinct = false
+            for _, field in ipairs({ "actor_meta", "policies", "context" }) do
+                distinct = distinct or json.encode(own_frame[field]) ~= json.encode(foreign_frame[field])
+            end
+            test.is_true(distinct, "identical receiver authority: " .. assert(json.encode(own_frame)))
         end)
 
         test.it("reads the committed append head through the public Threads contract", function()
