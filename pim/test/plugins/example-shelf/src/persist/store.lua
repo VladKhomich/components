@@ -4,7 +4,9 @@ local sql = require("sql")
 local types = require("types")
 local M = {}
 
-type Executor = sql.DB | sql.Transaction
+type DB = sql.DB
+type Executor = DB | sql.Transaction
+M.DB = DB
 
 function M.with_db<T>(run: (sql.DB) -> (T?, error?)): (T?, error?)
     local config, config_err = registry.get("example.shelf.persist:config")

@@ -64,6 +64,7 @@ entries:
     kind: function.lua
     source: file://lifecycle.lua
     method: attached
+    modules: [ctx]
     imports: { store: 'example.shelf.persist:store' }
     security:
       policies: [example.shelf.security:storage, example.shelf.security:storage_config]
@@ -72,6 +73,7 @@ entries:
     kind: function.lua
     source: file://lifecycle.lua
     method: detached
+    modules: [ctx]
     imports: { store: 'example.shelf.persist:store' }
     security:
       policies: [example.shelf.security:storage, example.shelf.security:storage_config]

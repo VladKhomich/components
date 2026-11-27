@@ -19,7 +19,7 @@ local function run(input: Input): ({ body: Body, last_seq: integer }?, error?)
     })
     if feed_err or not page then return nil, feed_err end
 
-    local _, err = store.with_db(function(db)
+    local _, err = store.with_db(function(db: store.DB)
         local tx, begin_err = db:begin()
         if begin_err or not tx then return nil, begin_err end
         local _, write_err = store.apply_page(tx, input.thread_id, page, body.token == nil or page.gap ~= nil)

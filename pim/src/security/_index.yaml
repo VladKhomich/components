@@ -295,7 +295,6 @@ entries:
   - name: catalog_registry
     kind: security.policy
     meta: { private: true, service_only: true }
-    groups: [kickside.pim.security:attachment_custody]
     policy:
       resources: [kickside.pim.persist:config, kickside.pim.binding:catalog]
       actions: [registry.get]
@@ -527,6 +526,15 @@ entries:
     policy:
       resources: [kickside.pim:plugin, kickside.pim:schema_provider, kickside.pim:attribute_type, kickside.pim:family_check, kickside.pim:scope, kickside.pim:link_target, kickside.contract:deletable]
       actions: [contract.get, contract.implementations]
+      effect: allow
+
+  - name: attachment_custody_base
+    kind: security.policy
+    meta: { private: true }
+    groups: [kickside.pim.security:attachment_custody]
+    policy:
+      resources: [kickside.pim.binding:catalog]
+      actions: [registry.get]
       effect: allow
 
   - name: types_catalog
