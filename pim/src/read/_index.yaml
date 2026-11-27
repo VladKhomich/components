@@ -7,6 +7,8 @@ entries:
     kind: library.lua
     source: file://content.lua
     modules: [contract, security]
+    imports:
+      types: kickside.pim:types
 
   - name: settings
     kind: library.lua

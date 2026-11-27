@@ -28,7 +28,7 @@ function M.history(catalog_id: string, request: types.HistoryRequest?): (types.H
         local seq, n = history.cursor(tostring(q.before))
         if not seq or not n then return nil, invalid("before must be a history cursor") end
     end
-    return with_snapshot(caller, function(tx: persist_types.Executor, catalog: types.Catalog, _dialect: string): (types.HistoryResult?, error?)
+    return with_snapshot(caller, function(tx: persist_types.Executor, catalog: types.CatalogState, _dialect: string): (types.HistoryResult?, error?)
         local subject: string? = nil
         local product_id: string? = nil
         local skus: { [string]: string | false } = {}
@@ -116,7 +116,7 @@ function M.links(catalog_id: string, request: types.LinksRequest): (types.LinksR
         or type(after.ctx) ~= "string" or type(after.path) ~= "string") then
         return nil, invalid("after must be a links cursor")
     end
-    return with_snapshot(caller, function(tx: persist_types.Executor, catalog: types.Catalog, dialect: string): (types.LinksResult?, error?)
+    return with_snapshot(caller, function(tx: persist_types.Executor, catalog: types.CatalogState, dialect: string): (types.LinksResult?, error?)
         local rows, err = derived_repo.links(tx, dialect, catalog_id, request.kind, request.target, request.after, limit + 1)
         if err then return nil, err end
         local by_id = catalog.compiled.by_id or {}

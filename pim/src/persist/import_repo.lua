@@ -7,23 +7,11 @@ local sql = require("sql")
 local types = require("types")
 local values = require("values")
 
-type Position = { phase: string, file: integer, offset: integer, after: string }
-type Mapping = { old_id: string, sku: string, refs: { types.ExportedValue } }
-type Checkpoint = { mappings: { Mapping }, next: Position }
-type SchemaCommand = Checkpoint & { method: "schema", request: types.SchemaRequest }
-type ItemsCommand = Checkpoint & { method: "items", request: types.ApplyRequest }
-type Advance = Checkpoint & { method: "advance", request: {} | types.ApplyRequest }
-type Frozen = SchemaCommand | ItemsCommand | Advance
-type Work = {
-    catalog_id: string, request_id: string, storage_id: string, path: string,
-    identity: types.JsonObject, position: Position, batch: Frozen?, job_id: string, done: integer,
-}
-
 type MapRow = { old_id: string, new_id: string, refs: { types.ExportedValue } }
 
-local M = { Position = Position, Mapping = Mapping, Frozen = Frozen, Work = Work }
+local M = {}
 
-function M.get(tx:persist_types.Executor,catalog_id:string,lock:string?): (Work?,error?)
+function M.get(tx:persist_types.Executor,catalog_id:string,lock:string?): (types.ImportWork?,error?)
     local rows,err=tx:query("SELECT * FROM kickside_pim_import_work WHERE catalog_id=$1"..(lock=="postgres" and " FOR UPDATE" or ""),{catalog_id})
     if err then return nil, failure.coded(err, "internal") end
     if not rows or not rows[1] then return nil, nil end
@@ -41,9 +29,9 @@ function M.get(tx:persist_types.Executor,catalog_id:string,lock:string?): (Work?
             return nil, failure.corrupt("invalid frozen import request", "batch")
         end
     end
-    return row :: Work, nil
+    return row :: types.ImportWork, nil
 end
-function M.insert(tx: persist_types.Executor, work: Work): (boolean?, error?)
+function M.insert(tx: persist_types.Executor, work: types.ImportWork): (boolean?, error?)
     local _, err = tx:execute([[INSERT INTO kickside_pim_import_work
         (catalog_id, request_id, storage_id, path, identity, position, batch, job_id, done)
         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)]],
@@ -53,14 +41,14 @@ function M.insert(tx: persist_types.Executor, work: Work): (boolean?, error?)
     return true, nil
 end
 
-function M.freeze(tx: persist_types.Executor, catalog_id: string, batch: Frozen): (boolean?, error?)
+function M.freeze(tx: persist_types.Executor, catalog_id: string, batch: types.FrozenImport): (boolean?, error?)
     local _, err = tx:execute("UPDATE kickside_pim_import_work SET batch = $1 WHERE catalog_id = $2",
         { values.canonical(batch), catalog_id })
     if err then return nil, failure.coded(err, "internal") end
     return true, nil
 end
 
-function M.advance(tx: persist_types.Executor, catalog_id: string, position: Position): (boolean?, error?)
+function M.advance(tx: persist_types.Executor, catalog_id: string, position: types.ImportPosition): (boolean?, error?)
     local done = position.phase == "done"
     local _, err = tx:execute([[UPDATE kickside_pim_import_work SET position = $1, batch = NULL, done = $2, completed_at = $3
         WHERE catalog_id = $4]], { values.canonical(position), done and 1 or 0, done and clock.now() or sql.NULL, catalog_id })
@@ -68,7 +56,7 @@ function M.advance(tx: persist_types.Executor, catalog_id: string, position: Pos
     return true, nil
 end
 
-function M.map_insert(tx: persist_types.Executor, catalog_id: string, mapping: Mapping, new_id: string): (boolean?, error?)
+function M.map_insert(tx: persist_types.Executor, catalog_id: string, mapping: types.ImportMapping, new_id: string): (boolean?, error?)
     local _, err = tx:execute([[INSERT INTO kickside_pim_import_map (catalog_id, old_id, new_id, sku, refs) VALUES ($1, $2, $3, $4, $5)
         ON CONFLICT (catalog_id, old_id) DO NOTHING]], { catalog_id, mapping.old_id, new_id, mapping.sku, values.canonical(mapping.refs) })
     if err then return nil, failure.coded(err, "internal") end

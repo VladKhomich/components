@@ -15,11 +15,10 @@ local types = require("types")
 local persist_types = require("persist_types")
 local component = require("component")
 local failure = require("failure")
-local job_types = require("job_types")
 local M = {}
-type Input = job_types.Input<{ catalog_id: string?, request_id: string? }>
+type Input = types.JobInput<{ catalog_id: string?, request_id: string? }>
 type BatchInput = { catalog_id: string, request_id: string, deadline: string? }
-type Result = job_types.SelfCompleted | { released: boolean }
+type Result = types.SelfCompleted | { released: boolean }
 
 local function prepare(catalog_id: string, request_id: string): (release_job_repo.Task?, error?)
     return database.with_tx("model release page", function(tx): (release_job_repo.Task?, error?)
@@ -48,7 +47,7 @@ local function prepare(catalog_id: string, request_id: string): (release_job_rep
     end)
 end
 
-function M.batch(input: BatchInput): (job_types.BatchResult?, error?)
+function M.batch(input: BatchInput): (types.JobBatchResult?, error?)
     local _, access_err = component.validate_access(input.catalog_id, component.ACCESS.WRITE)
     if access_err then return nil, failure.coded(errors.wrap(access_err, "model release catalog access"), "component_access_denied") end
     local deadline, derr = budget.deadline(input.deadline)
@@ -98,10 +97,10 @@ function M.run(input: Input): (Result?, error?)
             { catalog_id = payload.catalog_id, request_id = payload.request_id, deadline = job.deadline },
             { deferred_owner = consts.RELEASE_OWNER, execution_root = payload.catalog_id })
         if err then return nil, err :: error end
-        if (out :: job_types.BatchResult).done then return { released = true }, nil end
+        if (out :: types.JobBatchResult).done then return { released = true }, nil end
     end
     local completion, cerr = jobs.complete(job.id, lease, { rearm = clock.now() })
     if cerr then return nil, cerr end
-    return { self_completed = true, completion = completion :: job_types.Completion? }, nil
+    return { self_completed = true, completion = completion :: types.Completion? }, nil
 end
 return M

@@ -137,7 +137,7 @@ function M.same(before: types.Layout, after: types.Layout): boolean
         and same_columns(before.search, after.search) and same_columns(before.flags, after.flags)
 end
 
-function M.active(catalog: types.Catalog): persist_types.Table
+function M.active(catalog: types.CatalogState): persist_types.Table
     local storage = catalog.rebuild_storage
     return M.of(catalog.item_table, storage and storage.active or catalog.compiled.layout)
 end

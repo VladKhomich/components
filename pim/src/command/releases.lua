@@ -56,7 +56,7 @@ end
 -- link_targets asks each link kind's owner to describe the ids a snapshot
 -- carries, keyed kind:id; an id the owner no longer knows stays unlabelled.
 -- Nothing is embedded when the snapshot carries no link.
-local function link_targets(catalog: types.Catalog, linked: { [string]: { [string]: boolean } }): ({ [string]: types.LinkTarget }?, error?)
+local function link_targets(catalog: types.CatalogState, linked: { [string]: { [string]: boolean } }): ({ [string]: types.LinkTarget }?, error?)
     local kinds: { string } = {}
     for kind in pairs(linked) do kinds[#kinds + 1] = kind end
     if #kinds == 0 then return nil, nil end
@@ -109,7 +109,7 @@ local function active_request(catalog_id: string, model_id: string, version: int
     end)
 end
 
-function M.release(db: persist_types.Executor, catalog: types.Catalog, request: types.ReleaseRequest): (Planned?, error?)
+function M.release(db: persist_types.Executor, catalog: types.CatalogState, request: types.ReleaseRequest): (Planned?, error?)
     local compiled = catalog.compiled
     local outcomes: { types.Outcome } = {}
     local events: { types.Event } = {}
@@ -234,7 +234,7 @@ function M.release(db: persist_types.Executor, catalog: types.Catalog, request: 
     return { outcomes = outcomes, events = events, receipt_after_fold = receipt_after_fold }, nil
 end
 
-function M.withdraw(db: persist_types.Executor, catalog: types.Catalog, request: types.ReleaseRequest): (Planned?, error?)
+function M.withdraw(db: persist_types.Executor, catalog: types.CatalogState, request: types.ReleaseRequest): (Planned?, error?)
     local outcomes: { types.Outcome } = {}
     local events: { types.Event } = {}
     local publications: { [string]: { release_repo.Publication } } = {}

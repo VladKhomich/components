@@ -29,7 +29,7 @@ local function execute(catalog_id: string, request: types.ApplyRequest, import: 
     local prepared: items.Prepared = { refined = {}, links = {} }
     local out, err = writer.run(catalog_id, request.idempotency,
         pipeline.apply_fingerprint(request), request.trace_context,
-        function(db: persist_types.Executor, catalog: types.Catalog, _head: integer, settings: types.Policy): (types.Plan?, error?)
+        function(db: persist_types.Executor, catalog: types.CatalogState, _head: integer, settings: types.Policy): (types.Plan?, error?)
             local conflict = schema_plan.require_generation(request.expected_generation, catalog.generation)
             if conflict then return nil, conflict end
             local planned, perr = items.plan(db, catalog, request, writer.actor_id(), settings, prepared)
@@ -55,13 +55,13 @@ function M.import_items(catalog_id: string, request: types.ApplyRequest): (types
 end
 
 local function run_plan(catalog_id: string, request: types.ReleaseRequest, op: string,
-    plan: (persist_types.Executor, types.Catalog, types.ReleaseRequest) -> (releases.Planned?, error?), deadline: clock.Deadline?): (types.ApplyResult?, error?)
+    plan: (persist_types.Executor, types.CatalogState, types.ReleaseRequest) -> (releases.Planned?, error?), deadline: clock.Deadline?): (types.ApplyResult?, error?)
     if #request.items == 0 then return nil, invalid("items required") end
     if #request.items > consts.LIMITS.release_items then return nil, invalid("too many items") end
     local access_err = writer.require_access(catalog_id, component.ACCESS.WRITE)
     if access_err then return nil, access_err end
     local out, err = writer.run(catalog_id, request.idempotency, { op = op, items = request.items }, request.trace_context,
-        function(db: persist_types.Executor, catalog: types.Catalog, _head: integer): (types.Plan?, error?)
+        function(db: persist_types.Executor, catalog: types.CatalogState, _head: integer): (types.Plan?, error?)
             local planned, perr = plan(db, catalog, request)
             if perr or not planned then return nil, perr end
             return { result = { outcomes = planned.outcomes, applied = #planned.events > 0 }, events = planned.events,

@@ -31,7 +31,6 @@ entries:
   imports:
     catalog_client: kickside.pim:client
     http_errors: kickside.contract:http_errors
-    types: kickside.pim.admin:types
 - name: defaults.endpoint
   kind: http.endpoint
   method: GET

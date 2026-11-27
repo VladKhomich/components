@@ -14,7 +14,7 @@ type IdSet = { [string]: boolean }
 -- recompute rewrites the generated rows of the given items in bulk: live items
 -- get fresh rows, all others lose theirs. cache holds products the caller
 -- already loaded or changed; the rest are read in bulk.
-function M.recompute(tx: persist_types.Executor, dialect: string, catalog: types.Catalog, ids: IdSet, cache: { [string]: types.Product }?): error?
+function M.recompute(tx: persist_types.Executor, dialect: string, catalog: types.CatalogState, ids: IdSet, cache: { [string]: types.Product }?): error?
     local compiled = catalog.compiled
     local known: { [string]: types.Product } = cache or {}
     local missing: { string } = {}

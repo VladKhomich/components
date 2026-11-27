@@ -72,7 +72,7 @@ function M.with_tx<T>(what: string, fn: (sql.Transaction, string) -> (T?, error?
     return result, nil
 end
 
-function M.with_snapshot<T>(catalog_id: string, fn: (sql.Transaction, types.Catalog, string) -> (T?, error?)): (T?, types.Catalog?, error?)
+function M.with_snapshot<T>(catalog_id: string, fn: (sql.Transaction, types.CatalogState, string) -> (T?, error?)): (T?, types.CatalogState?, error?)
     local db, err = M.open()
     if err or not db then return nil, nil, err end
     local dialect = db:type()

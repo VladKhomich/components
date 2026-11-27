@@ -14,7 +14,7 @@ type Row = persist_types.Row
 
 -- get returns the catalog row with its compiled model, or
 -- nil. With a dialect it locks the row (PostgreSQL FOR UPDATE; SQLite's writer lock).
-function M.get(ex: persist_types.Executor, catalog_id: string, lock_dialect: string?): (types.Catalog?, error?)
+function M.get(ex: persist_types.Executor, catalog_id: string, lock_dialect: string?): (types.CatalogState?, error?)
     local suffix = ""
     if lock_dialect == sql.type.POSTGRES then suffix = " FOR UPDATE" end
     local rows, err = ex:query("SELECT * FROM kickside_pim_catalog WHERE catalog_id = $1" .. suffix, { catalog_id })

@@ -39,7 +39,7 @@ function M.propose(catalog_id: string, request: types.ProposeRequest): (types.Pr
     local bytes = #values.canonical(request)
     local prepared: items.Prepared = { refined = {}, links = {} }
     local out, err = writer.run(catalog_id, request.idempotency, fingerprint, request.trace_context,
-        function(db: persist_types.Executor, catalog: types.Catalog, _head: integer, settings: types.Policy): (types.Plan?, error?)
+        function(db: persist_types.Executor, catalog: types.CatalogState, _head: integer, settings: types.Policy): (types.Plan?, error?)
             local _, source_err = domain_items.authorize_source(catalog, request.source, writer.actor_id())
             if source_err then return nil, source_err end
             local conflict = schema_plan.require_generation(request.expected_generation, catalog.generation)
@@ -83,7 +83,7 @@ function M.decide(catalog_id: string, request: types.DecideRequest): (types.Deci
     local id = request.proposal_id
     local prepared: items.Prepared = { refined = {}, links = {} }
     local out, err = writer.run(catalog_id, nil, nil, request.trace_context,
-        function(db: persist_types.Executor, catalog: types.Catalog, head: integer, settings: types.Policy): (types.Plan?, error?)
+        function(db: persist_types.Executor, catalog: types.CatalogState, head: integer, settings: types.Policy): (types.Plan?, error?)
             local proposal, perr = get_proposal(db, catalog_id, id)
             if perr or not proposal then return nil, perr end
             if proposal.status ~= "pending" and proposal.status ~= "conflict" then

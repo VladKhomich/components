@@ -85,6 +85,7 @@ entries:
     imports:
       contract: app:contract_failure_fixture
       error_envelope: kickside.contract:error_envelope
+      types: kickside.pim:types
 
   - name: contract_errors_test
     kind: function.lua

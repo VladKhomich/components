@@ -6,7 +6,7 @@ local json=require("json")
 local consts=require("consts")
 local M={}
 local mode=""
-local current: types.Catalog
+local current: types.CatalogState
 local removed=0
 local ensured=0
 local rebuilt=0
@@ -15,7 +15,7 @@ local calls: { string }={}
 function M.reset(value: string)
     mode=value; removed=0; ensured=0; rebuilt=0; writes=0
     calls={}
-    current={plugin_after="",plugin_state={a={active=value~="missing",generation=2,seq=12,attachment_id="new",config={},lifecycle={state=(value=="revision" or value=="unchanged") and "ready" or "pending"}}}} :: types.Catalog
+    current={plugin_after="",plugin_state={a={active=value~="missing",generation=2,seq=12,attachment_id="new",config={},lifecycle={state=(value=="revision" or value=="unchanged") and "ready" or "pending"}}}} :: types.CatalogState
     if value == "unchanged" then
         current.plugin_state.a.digest = "current"
         current.plugin_state.a.check_revisions = {}
@@ -44,7 +44,7 @@ function M.state(): types.PluginIntent return current.plugin_state.a end
 function M.counts(): (integer,integer,integer) return removed,ensured,rebuilt end
 M.ACCESS={WRITE=2}
 function M.validate_access(_id: string,_mask: integer): (boolean,error?) return true,nil end
-function M.get(_tx: unknown,_id: string,_dialect: string?): (types.Catalog?,error?) return current,nil end
+function M.get(_tx: unknown,_id: string,_dialect: string?): (types.CatalogState?,error?) return current,nil end
 function M.with_db<T>(fn: (persist_types.Executor) -> (T?, error?)): (T?, error?)
     return fn({} :: persist_types.Executor)
 end

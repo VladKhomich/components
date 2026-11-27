@@ -9,7 +9,7 @@ local writer = require("writer")
 
 local M = {}
 
-function M.interactive(catalog: types.Catalog, item: types.Product, lineage: types.Lineage): types.CheckStamp
+function M.interactive(catalog: types.CatalogState, item: types.Product, lineage: types.Lineage): types.CheckStamp
     return { generation = catalog.generation, findings = evaluate.interactive(catalog.compiled, item, lineage, runner.run) }
 end
 

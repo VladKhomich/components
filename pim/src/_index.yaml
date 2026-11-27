@@ -167,6 +167,7 @@ entries:
     modules: [contract, security]
     imports:
       error_envelope: kickside.contract:error_envelope
+      types: kickside.pim:types
 
   - name: plugin
     kind: contract.definition

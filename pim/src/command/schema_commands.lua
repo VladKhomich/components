@@ -43,7 +43,7 @@ function M.apply_schema(catalog_id: string, request: types.SchemaRequest): (type
     local access_err = writer.require_access(catalog_id, component.ACCESS.ADMIN)
     if access_err then return nil, access_err end
     local out, err = writer.run(catalog_id, request.idempotency, { op = "apply_schema", declaration = request.declaration, expected_generation = request.expected_generation, plugin_configs = request.plugin_configs }, request.trace_context,
-        function(db: persist_types.Executor, catalog: types.Catalog): (types.Plan?, error?)
+        function(db: persist_types.Executor, catalog: types.CatalogState): (types.Plan?, error?)
             return schema_plan.apply(db, catalog, catalog_id, request)
         end)
     if err or not out then return nil, err end
@@ -54,7 +54,7 @@ end
 function M.configure_plugin(catalog_id: string, request: types.PluginConfigRequest): (types.CommandResult?, error?)
     local access_err = writer.require_access(catalog_id, component.ACCESS.ADMIN)
     if access_err then return nil, access_err end
-    return writer.run(catalog_id, nil, request, nil, function(_db: persist_types.Executor, catalog: types.Catalog, _head: integer): (types.Plan?, error?)
+    return writer.run(catalog_id, nil, request, nil, function(_db: persist_types.Executor, catalog: types.CatalogState, _head: integer): (types.Plan?, error?)
         if not catalog.compiled.plugins[request.plugin] then
             return nil, errors.new({ kind = errors.NOT_FOUND, retryable = false, message = "plugin is inactive", details = { code = "plugin_inactive", plugin = request.plugin } })
         end
@@ -73,7 +73,7 @@ function M.rebuild_plugin(catalog_id: string, plugin: string, expected_seq: inte
     check_revisions: { [string]: integer }?): (types.CommandResult?, error?)
     local aerr = writer.require_access(catalog_id, component.ACCESS.WRITE)
     if aerr then return nil, aerr end
-    return writer.run(catalog_id, nil, { plugin = plugin }, nil, function(_db: persist_types.Executor, catalog: types.Catalog, _head: integer): (types.Plan?, error?)
+    return writer.run(catalog_id, nil, { plugin = plugin }, nil, function(_db: persist_types.Executor, catalog: types.CatalogState, _head: integer): (types.Plan?, error?)
         local intent = catalog.plugin_state[plugin]
         if expected_seq and (not intent or not intent.active or intent.seq ~= expected_seq) then return { result = {}, events = {} }, nil end
         if not intent or not intent.active then return nil, errors.new({ kind = errors.NOT_FOUND, message = "plugin is inactive", details = { code = "plugin_inactive" } }) end
@@ -88,7 +88,7 @@ end
 function M.rebuild(catalog_id: string): (types.RebuildResult?, error?)
     local access_err = writer.require_access(catalog_id, component.ACCESS.ADMIN)
     if access_err then return nil, access_err end
-    local catalog,err=database.with_db(function(db): (types.Catalog?,error?) return catalog_repo.get(db,catalog_id) end)
+    local catalog,err=database.with_db(function(db): (types.CatalogState?,error?) return catalog_repo.get(db,catalog_id) end)
     if err then return nil,err end
     if not catalog then return nil, failure.catalog_not_initialized() end
     writer.reconcile_plugins(catalog_id, catalog)

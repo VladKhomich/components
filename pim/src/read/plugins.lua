@@ -155,7 +155,7 @@ end
 function M.context(catalog_id: string, plugin: string): (types.PluginContext?, error?)
     local _, access_err = access.reader(catalog_id)
     if access_err then return nil, access_err end
-    local state, _, err = database.with_snapshot(catalog_id, function(_tx: persist_types.Executor, catalog: types.Catalog, _dialect: string): (types.PluginIntent?, error?)
+    local state, _, err = database.with_snapshot(catalog_id, function(_tx: persist_types.Executor, catalog: types.CatalogState, _dialect: string): (types.PluginIntent?, error?)
         if not catalog.compiled.plugins[plugin] then
             return nil, errors.new({ kind = errors.NOT_FOUND, retryable = false, message = "plugin is inactive",
                 details = { code = "plugin_inactive", plugin = plugin } })
@@ -191,7 +191,7 @@ function M.tools(catalog_id: string?, read_only: boolean): ({ tools: { { id: str
         end
         if err and (err:kind() == errors.PERMISSION_DENIED or err:kind() == errors.NOT_FOUND) then return { tools = {} }, nil end
         if err or not id then return nil, err end
-        local _, catalog, snapshot_err = database.with_snapshot(id, function(_tx: persist_types.Executor, _catalog: types.Catalog, _dialect: string)
+        local _, catalog, snapshot_err = database.with_snapshot(id, function(_tx: persist_types.Executor, _catalog: types.CatalogState, _dialect: string)
             return true, nil
         end)
         if snapshot_err or not catalog then return nil, snapshot_err end

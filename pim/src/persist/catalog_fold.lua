@@ -26,7 +26,7 @@ type FoldResult = { rebuild_job: string?, jobs: { string }, last_seq: integer }
 type FoldReceipt = { seq: integer, at: string, receipt: types.Receipt }
 M.FoldResult = FoldResult
 
-local function configure_plugin(tx: persist_types.Executor, catalog: types.Catalog,
+local function configure_plugin(tx: persist_types.Executor, catalog: types.CatalogState,
     event: fold.ConfiguredEvent | fold.RebuildEvent): error?
     local plugin = event.body.plugin
     local intent = fold.plugin_configured(catalog.plugin_state[plugin], event)
@@ -68,7 +68,7 @@ function M.fold(tx: persist_types.Transaction, dialect: string, catalog_id: stri
                     if rescan_err then return rescan_err end
                     batch.checks_work = true
                 end
-                return configure_plugin(tx, catalog :: types.Catalog, event)
+                return configure_plugin(tx, catalog :: types.CatalogState, event)
             elseif event.kind == "proposal_submitted" then
                 local _, submit_err = proposal_repo.submit(tx, catalog_id, event.body)
                 return submit_err
@@ -86,7 +86,7 @@ function M.fold(tx: persist_types.Transaction, dialect: string, catalog_id: stri
             if event.kind == "checked" then
                 local flush_err = fold_products.flush(tx, catalog_id, batch)
                 if flush_err then return flush_err end
-                local applied_check, check_err = fold_checks.apply(tx, catalog :: types.Catalog, event.body, batch.cache)
+                local applied_check, check_err = fold_checks.apply(tx, catalog :: types.CatalogState, event.body, batch.cache)
                 if applied_check then fold_products.mark(batch, event.body.product_id) end
                 return check_err
             end
@@ -145,7 +145,7 @@ function M.fold(tx: persist_types.Transaction, dialect: string, catalog_id: stri
     if fold_err then return nil, fold_err end
     if stopped then result.last_seq = stopped end
     if not catalog then return result, nil end
-    local current: types.Catalog = catalog
+    local current: types.CatalogState = catalog
 
     err = fold_products.flush(tx, catalog_id, batch)
     if err then return nil, err end

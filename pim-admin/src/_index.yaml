@@ -161,5 +161,3 @@ entries:
 - name: types
   kind: library.lua
   source: file://types.lua
-  imports:
-    pim_types: kickside.pim:types

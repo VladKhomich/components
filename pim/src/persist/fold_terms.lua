@@ -30,7 +30,7 @@ local function store(tx: persist_types.Transaction, dialect: string, catalog_id:
     return job_id, nil
 end
 
-function M.apply(tx: persist_types.Transaction, dialect: string, catalog: types.Catalog, event: types.TermEvent,
+function M.apply(tx: persist_types.Transaction, dialect: string, catalog: types.CatalogState, event: types.TermEvent,
     trace: types.TraceContext?): (string?, string?, error?)
     local catalog_id = catalog.catalog_id
     local job, err = store(tx, dialect, catalog_id, event, trace)

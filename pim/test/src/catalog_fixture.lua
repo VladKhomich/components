@@ -8,7 +8,7 @@ local types = require("types")
 local json = require("json")
 local M = {}
 type Map = { [string]: unknown }
-function M.catalog(h: fixture.Handle): types.Catalog
+function M.catalog(h: fixture.Handle): types.CatalogState
     local db = assert(database.open())
     local c = assert(catalog_repo.get(db, h.id))
     db:release()

@@ -22,9 +22,8 @@ function M.products(req: Request<types.ChangesCursor>): Result<types.ChangesCurs
     if not config.catalog_id or config.catalog_id == "" then
         return data_error.failure(invalid_config("config.catalog_id is required"))
     end
-    local result, rerr = catalog_client.call("list_changes", { catalog_id = config.catalog_id, cursor = req.cursor, limit = req.limit, families = config.families })
+    local page, rerr = catalog_client.list_changes({ catalog_id = config.catalog_id, cursor = req.cursor, limit = req.limit, families = config.families })
     if rerr then return data_error.failure(rerr) end
-    local page = result :: types.ChangesResult
     if page.gap then
         return data_error.failure(errors.new({ kind = errors.CONFLICT, message = "product cursor precedes the tombstone floor",
             details = { code = "source_gap", floor = page.gap.floor } }), "source_gap")
@@ -51,9 +50,8 @@ function M.proposals(req: Request<types.ProposalCursor>): Result<types.ProposalC
     if not config.catalog_id or config.catalog_id == "" then
         return data_error.failure(invalid_config("config.catalog_id is required"))
     end
-    local result, rerr = catalog_client.call("list_proposals", { catalog_id = config.catalog_id, status = "pending", after = req.cursor, limit = req.limit })
+    local page, rerr = catalog_client.list_proposals({ catalog_id = config.catalog_id, status = "pending", after = req.cursor, limit = req.limit })
     if rerr then return data_error.failure(rerr) end
-    local page = result :: types.ProposalsResult
     local items: { Item<types.Proposal> } = {}
     for i, p in ipairs(page.proposals) do
         items[i] = { item_key = p.proposal_id, dedup_key = p.proposal_id, source_version = p.proposal_id,
@@ -73,10 +71,9 @@ function M.pull(req: Request<types.PublicationCursor>): Result<types.Publication
     if catalog_id == "" or channel == "" then
         return data_error.failure(invalid_config("config.catalog_id and config.channel are required"), "invalid_config")
     end
-    local result, err = catalog_client.call("list_publications", {
+    local page, err = catalog_client.list_publications({
         catalog_id = catalog_id, channel = channel, after = req.cursor, limit = req.limit,
     })
-    local page = result :: types.PublicationsResult?
     if err then return data_error.publications(err) end
     if not page then return data_error.failure(errors.new({ kind = errors.INTERNAL, message = "publications read returns no page", details = { code = "internal" } })) end
     local items: { Item<Publication> } = {}

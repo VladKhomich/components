@@ -3,7 +3,6 @@ local http = require("http")
 local security = require("security")
 local catalog_client = require("catalog_client")
 local http_errors = require("http_errors")
-local types = require("types")
 local M = {}
 
 local function fail(res: http.Response, err: error)
@@ -18,9 +17,7 @@ function M.get()
     if not security.actor() then res:set_status(401); res:write_json({ success = false, error = "authentication required" }); return end
     local id = tostring(req:param("id") or "")
     if id == "" then return fail(res, errors.new({ kind = errors.INVALID, message = "catalog id required" })) end
-    local catalog, err = catalog_client.open()
-    if err or not catalog then return fail(res, err :: error) end
-    local values, read_err = (catalog :: types.Catalog):policy_defaults({ catalog_id = id })
+    local values, read_err = catalog_client.policy_defaults({ catalog_id = id })
     if read_err then return fail(res, read_err) end
     res:write_json({ success = true, data = values })
 end

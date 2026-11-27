@@ -28,15 +28,14 @@ local item_index = require("item_index")
 local types = require("types")
 local persist_types = require("persist_types")
 
-local job_types = require("job_types")
 local M = {}
 
-type Input = job_types.Input<{ catalog_id: string? }>
+type Input = types.JobInput<{ catalog_id: string? }>
 
 
 type BatchInput = { catalog_id: string, deadline: string? }
 type Progress = { done: boolean, published: boolean?, checks_job: string? }
-type RunResult = job_types.SelfCompleted | { rebuilt: boolean }
+type RunResult = types.SelfCompleted | { rebuilt: boolean }
 
 
 -- rewrite rebuilds the next products in one transaction; it answers true when the
@@ -113,7 +112,7 @@ end
 
 
 -- The job runs each rebuild batch as the catalog's execution identity.
-function M.batch(input: BatchInput): (job_types.BatchResult?, error?)
+function M.batch(input: BatchInput): (types.JobBatchResult?, error?)
     local _, access_err = component.validate_access(input.catalog_id, component.ACCESS.ADMIN)
     if access_err then return nil, failure.coded(errors.wrap(access_err, "rebuild catalog access"), "component_access_denied") end
     local operating, oerr = database.with_db(function(ex)
@@ -137,7 +136,7 @@ function M.batch(input: BatchInput): (job_types.BatchResult?, error?)
 end
 
 -- work runs the rebuild batches of one invocation.
-local function work(job: job_types.Job, catalog_id: string, deadline: clock.Deadline, operating:types.Policy): (RunResult?, error?)
+local function work(job: types.Job, catalog_id: string, deadline: clock.Deadline, operating:types.Policy): (RunResult?, error?)
     local identity, ierr = catalog_identity(catalog_id)
     if ierr then return nil, ierr end
     for _ = 1, operating.job_batches do
@@ -148,13 +147,13 @@ local function work(job: job_types.Job, catalog_id: string, deadline: clock.Dead
         local out, berr = execution_identity.run_as(identity, consts.REBUILD_BATCH, { catalog_id = catalog_id, deadline = job.deadline },
             { deferred_owner = consts.REBUILD_OWNER, execution_root = catalog_id })
         if berr then return nil, berr :: error end
-        if (out :: job_types.BatchResult).done then
+        if (out :: types.JobBatchResult).done then
             return { rebuilt = true }, nil
         end
     end
     local completion, cerr = jobs.complete(job.id, budget.lease(job), { rearm = clock.now() })
     if cerr then return nil, cerr end
-    return { self_completed = true, completion = completion :: job_types.Completion? }, nil
+    return { self_completed = true, completion = completion :: types.Completion? }, nil
 end
 
 type Parked = { park: boolean, record: { status: string, error: string } }

@@ -45,7 +45,7 @@ end
 
 -- Prepare the empty target before its first page. If a schema superseded a
 -- target, drain that storage first so only two table sets can exist at once.
-function M.prepare(tx: persist_types.Executor, dialect: string, catalog: types.Catalog, limit: integer): (boolean?, error?)
+function M.prepare(tx: persist_types.Executor, dialect: string, catalog: types.CatalogState, limit: integer): (boolean?, error?)
     local storage = catalog.rebuild_storage
     if not storage then return true, nil end
     local other = storage.other
@@ -83,7 +83,7 @@ function M.advance(tx: persist_types.Executor, catalog_id: string, last: string)
 end
 
 -- Publish the built table set and all pending indexes in the same commit.
-function M.finish(tx: persist_types.Executor, catalog: types.Catalog): (boolean?, error?)
+function M.finish(tx: persist_types.Executor, catalog: types.CatalogState): (boolean?, error?)
     local storage = catalog.rebuild_storage
     local other = storage and storage.other
     local base = catalog.item_table

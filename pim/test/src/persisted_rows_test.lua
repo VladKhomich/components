@@ -67,7 +67,7 @@ local function define()
                 return err == nil, err
             end))
             local called = false
-            local value, snapshot, err = db.with_snapshot(catalog.id, function(_: persist_types.Executor, _: types.Catalog): (boolean?, error?)
+            local value, snapshot, err = db.with_snapshot(catalog.id, function(_: persist_types.Executor, _: types.CatalogState): (boolean?, error?)
                 called = true
                 return true, nil
             end)

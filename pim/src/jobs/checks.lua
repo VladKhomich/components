@@ -12,7 +12,6 @@ local execution_identity = require("execution_identity")
 local failure = require("failure")
 local item_index = require("item_index")
 local jobs = require("jobs")
-local job_types = require("job_types")
 local json = require("json")
 local product_repo = require("product_repo")
 local persist_types = require("persist_types")
@@ -25,10 +24,10 @@ local OWNER = "kickside.pim.jobs:checks"
 local BATCH = "kickside.pim.jobs:checks_batch"
 local ROWS = 16
 
-type Input = job_types.Input<{ catalog_id: string? }>
+type Input = types.JobInput<{ catalog_id: string? }>
 type BatchInput = { catalog_id: string, deadline: string? }
 type Progress = { continue: boolean, deadline_ms: integer? }
-type RunResult = job_types.SelfCompleted | { checked: boolean }
+type RunResult = types.SelfCompleted | { checked: boolean }
 type Entry = { item: types.Product, lineage: types.Lineage }
 
 -- Mark one family page pending and advance the rescan in the same transaction.
@@ -80,7 +79,7 @@ local function rescan(catalog_id: string): (boolean?, error?)
     end)
 end
 
-local function load(tx: persist_types.Executor, current: types.Catalog): ({ Entry }?, error?)
+local function load(tx: persist_types.Executor, current: types.CatalogState): ({ Entry }?, error?)
     local products, read_err = product_repo.check_due(tx, current.catalog_id, { seq = 0, product_id = "" }, ROWS)
     if read_err or not products then return nil, read_err end
     local entries: { Entry } = {}
@@ -126,7 +125,7 @@ function M.batch(input: BatchInput): (Progress?, error?)
     return { continue = #entries == ROWS }, nil
 end
 
-local function work(job: job_types.Job, catalog_id: string, deadline: clock.Deadline, operating: types.Policy): (RunResult?, error?)
+local function work(job: types.Job, catalog_id: string, deadline: clock.Deadline, operating: types.Policy): (RunResult?, error?)
     local context, context_err = component.get_private_context(catalog_id)
     if context_err then return nil, failure.coded(context_err, "catalog_identity_unavailable") end
     local identity = context and (context :: types.JsonObject)[execution_identity.CONTEXT_KEY]
@@ -143,7 +142,7 @@ local function work(job: job_types.Job, catalog_id: string, deadline: clock.Dead
     end
     local completion, err = jobs.complete(job.id, budget.lease(job), { rearm = clock.now() })
     if err then return nil, failure.coded(err, "checks_rearm_failed") end
-    return { self_completed = true, completion = completion :: job_types.Completion? }, nil
+    return { self_completed = true, completion = completion :: types.Completion? }, nil
 end
 
 function M.run(input: Input): (RunResult?, error?)

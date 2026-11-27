@@ -22,7 +22,7 @@ local M = {}
 local invalid = access.invalid
 local with_snapshot = access.with_snapshot
 
-local function pending_indexes(catalog: types.Catalog): { [string]: boolean }
+local function pending_indexes(catalog: types.CatalogState): { [string]: boolean }
     local pending: { [string]: boolean } = {}
     for _, c in ipairs(catalog.pending_columns) do pending[c] = true end
     return pending
@@ -31,7 +31,7 @@ end
 -- readiness reads an item's readiness from its generated row, as the fold
 -- computed it: one entry per requirement set the row holds a flag for, with
 -- the open findings of that set.
-local function readiness(tx: persist_types.Executor, catalog: types.Catalog, item: types.Product): ({ [string]: { types.Finding } }?, error?)
+local function readiness(tx: persist_types.Executor, catalog: types.CatalogState, item: types.Product): ({ [string]: { types.Finding } }?, error?)
     local row, err = layout.read_row(tx, layout.active(catalog), item.product_id)
     if err then return nil, err end
     if not row then return nil, failure.corrupt("item " .. item.product_id .. " has no generated row") end
@@ -64,7 +64,7 @@ function M.get(catalog_id: string, request: types.GetRequest): (types.GetResult?
     local caller, access_err = access.reader(catalog_id)
     if access_err or not caller then return nil, access_err end
     local ref: types.ProductRef = request and request.product or {}
-    return with_snapshot(caller, function(tx: persist_types.Executor, catalog: types.Catalog, _dialect: string): (types.GetResult?, error?)
+    return with_snapshot(caller, function(tx: persist_types.Executor, catalog: types.CatalogState, _dialect: string): (types.GetResult?, error?)
         local p, err = M.live_product(tx, catalog_id, ref)
         if err or not p then return nil, err end
         local compiled = catalog.compiled
@@ -194,7 +194,7 @@ function M.query(catalog_id: string, request: types.QueryRequest?): (types.Query
     if #requested > 0 then
         -- Release the host read connection before calling the plugin.
         type ScopeView = types.ReadStamp & { compiled: types.Compiled }
-        local view, view_err = with_snapshot(caller, function(_tx: persist_types.Executor, catalog: types.Catalog, _dialect: string): (ScopeView?, error?)
+        local view, view_err = with_snapshot(caller, function(_tx: persist_types.Executor, catalog: types.CatalogState, _dialect: string): (ScopeView?, error?)
             return { compiled = catalog.compiled }, nil
         end, q.min_seq)
         if view_err or not view then return nil, view_err end
@@ -227,7 +227,7 @@ function M.query(catalog_id: string, request: types.QueryRequest?): (types.Query
             candidates[#candidates + 1] = { kind = "ids", ids = ids }
         end
     end
-    return with_snapshot(caller, function(tx: persist_types.Executor, catalog: types.Catalog, dialect: string): (types.QueryResult?, error?)
+    return with_snapshot(caller, function(tx: persist_types.Executor, catalog: types.CatalogState, dialect: string): (types.QueryResult?, error?)
         if stamp and (catalog.applied_seq ~= stamp.as_of or catalog.generation ~= stamp.generation) then
             return nil, errors.new({ kind = errors.UNAVAILABLE, retryable = true, message = "catalog changed during scope matching",
                 details = { code = "scope_snapshot_changed" } })
@@ -327,7 +327,7 @@ end
 function M.explain(catalog_id: string, request: types.ExplainRequest): (types.ExplainResult?, error?)
     local caller, access_err = access.reader(catalog_id)
     if access_err or not caller then return nil, access_err end
-    return with_snapshot(caller, function(tx: persist_types.Executor, catalog: types.Catalog, _dialect: string): (types.ExplainResult?, error?)
+    return with_snapshot(caller, function(tx: persist_types.Executor, catalog: types.CatalogState, _dialect: string): (types.ExplainResult?, error?)
         local compiled = catalog.compiled
         local attr = compiled.attributes[request.attr]
         if not attr then return nil, invalid("unknown attribute " .. request.attr) end

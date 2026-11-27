@@ -205,7 +205,7 @@ local function exists(tx:persist_types.Executor,statement:string,params:persist_
     if err then return nil,err end
     return rows~=nil and #rows>0,nil
 end
-local function protected(tx:persist_types.Executor,catalog:types.Catalog,name:string,row:persist_types.Row,defaults:{[string]:boolean}): (boolean?,error?)
+local function protected(tx:persist_types.Executor,catalog:types.CatalogState,name:string,row:persist_types.Row,defaults:{[string]:boolean}): (boolean?,error?)
     local id=catalog.catalog_id
     if name=="release" then
         return exists(tx,"SELECT 1 FROM kickside_pim_publication WHERE catalog_id=$1 AND release_id=$2 AND state='published'",{id,row.release_id})
@@ -227,7 +227,7 @@ local function protected(tx:persist_types.Executor,catalog:types.Catalog,name:st
 end
 type ArchivePage = { removed: integer, spent: integer, cursor: Cursor? }
 
-function M.archive_page(tx:persist_types.Executor,catalog:types.Catalog,name:string,before:string,limit:integer,cursor:Cursor?,defaults:{[string]:boolean}): (ArchivePage?, error?)
+function M.archive_page(tx:persist_types.Executor,catalog:types.CatalogState,name:string,before:string,limit:integer,cursor:Cursor?,defaults:{[string]:boolean}): (ArchivePage?, error?)
     if limit==0 then return { removed = 0, spent = 0, cursor = cursor }, nil end
     local class=ARCHIVE_CLASSES[name]
     local cols={class.at}

@@ -37,10 +37,6 @@ entries:
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types
 
-  - name: types
-    kind: library.lua
-    source: file://types.lua
-
   - name: rebuild
     kind: function.lua
     meta:
@@ -54,7 +50,6 @@ entries:
         - kickside.pim.security:rebuild_defer
     imports: &rebuild_imports
       product_repo: kickside.pim.persist:product_repo
-      job_types: kickside.pim.jobs:types
       defaults: kickside.pim.read:settings
       failure: kickside.pim.domain:failure
       budget: kickside.pim.jobs:budget
@@ -106,7 +101,6 @@ entries:
       failure: kickside.pim.domain:failure
       item_index: kickside.pim.persist:item_index
       jobs: kickside.core.jobs:jobs
-      job_types: kickside.pim.jobs:types
       persist_types: kickside.pim.persist:types
       product_repo: kickside.pim.persist:product_repo
       read_threads: kickside.pim.read:threads
@@ -135,7 +129,6 @@ entries:
         - kickside.pim.security:catalog_registry
         - kickside.pim.security:merge_defer
     imports: &merge_imports
-      job_types: kickside.pim.jobs:types
       defaults: kickside.pim.read:settings
       error_envelope: kickside.contract:error_envelope
       budget: kickside.pim.jobs:budget
@@ -165,8 +158,8 @@ entries:
     source: file://budget.lua
     modules: [time]
     imports:
-      job_types: kickside.pim.jobs:types
       clock: kickside.pim.persist:clock
+      types: kickside.pim:types
 
   - name: release_model
     kind: function.lua
@@ -175,7 +168,6 @@ entries:
     security:
       policies: [kickside.pim.security:catalog_registry, kickside.pim.security:release_defer]
     imports: &release_imports
-      job_types: kickside.pim.jobs:types
       defaults: kickside.pim.read:settings
       component: kickside.component:component
       failure: kickside.pim.domain:failure
@@ -211,7 +203,6 @@ entries:
       policies: [kickside.pim.security:catalog_registry, kickside.pim.security:plugin_defer]
     imports: &plugin_job_imports
       plugin_lifecycle: kickside.pim.command:plugin_lifecycle
-      job_types: kickside.pim.jobs:types
       defaults: kickside.pim.read:settings
       database: kickside.pim.persist:db
       jobs: kickside.core.jobs:jobs
@@ -252,7 +243,7 @@ entries:
     security:
       policies: [kickside.pim.security:catalog_registry, kickside.pim.security:import_defer]
     imports: &import_imports
-      job_types: kickside.pim.jobs:types
+      types: kickside.pim:types
       defaults: kickside.pim.read:settings
       jobs: kickside.core.jobs:jobs
       work: kickside.pim.command:import

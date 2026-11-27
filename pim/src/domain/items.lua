@@ -7,7 +7,7 @@ local types = require("types")
 
 local M = {}
 
-function M.authorize_source(catalog: types.Catalog, id: string?, actor: string): (types.Source?, error?)
+function M.authorize_source(catalog: types.CatalogState, id: string?, actor: string): (types.Source?, error?)
     if id == nil then return nil, nil end
     local source = catalog.compiled.sources[id]
     if not source then return nil, failure.unknown_source(id) end

@@ -30,7 +30,7 @@ local function job_params(catalog_id: string): table
         job_type = "kickside.pim.jobs:plugins", immutable_payload = { catalog_id = catalog_id } }
 end
 
-function M.stale(catalog: types.Catalog): error?
+function M.stale(catalog: types.CatalogState): error?
     for id, intent in pairs(catalog.plugin_state) do
         local stale = false
         if intent.lifecycle.error and intent.lifecycle.error.code == CLEANUP_UNAVAILABLE then

@@ -55,7 +55,7 @@ local function incompatible_index(previous: types.Compiled, compiled: types.Comp
     return nil
 end
 
-local function plan_schema(db: persist_types.Executor, catalog: types.Catalog?, catalog_id: string, request: types.SchemaRequest): (SchemaPlan?, error?)
+local function plan_schema(db: persist_types.Executor, catalog: types.CatalogState?, catalog_id: string, request: types.SchemaRequest): (SchemaPlan?, error?)
     local generation = catalog and catalog.generation or 0
     local conflict = M.require_generation(request.expected_generation, generation)
     if conflict then return nil, conflict end
@@ -195,14 +195,14 @@ end
 
 local MIGRATION = "add a new attribute, copy values to it with apply commands, remove the old attribute, then rename the new one by id"
 
-function M.preview(db: persist_types.Executor, catalog: types.Catalog, catalog_id: string, request: types.SchemaRequest): (types.SchemaPlanResult?, error?)
+function M.preview(db: persist_types.Executor, catalog: types.CatalogState, catalog_id: string, request: types.SchemaRequest): (types.SchemaPlanResult?, error?)
     local plan, err = plan_schema(db, catalog, catalog_id, request)
     if err or not plan then return nil, err end
     return { generation = plan.generation, class = plan.class, changes = plan.changes, refused = plan.refused,
         migration = #plan.refused > 0 and MIGRATION or nil }, nil
 end
 
-function M.apply(db: persist_types.Executor, catalog: types.Catalog?, catalog_id: string, request: types.SchemaRequest): (types.Plan?, error?)
+function M.apply(db: persist_types.Executor, catalog: types.CatalogState?, catalog_id: string, request: types.SchemaRequest): (types.Plan?, error?)
     local plan, err = plan_schema(db, catalog, catalog_id, request)
     if err or not plan then return nil, err end
     if #plan.refused > 0 then

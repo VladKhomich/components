@@ -26,7 +26,7 @@ M.View = View
 function M.schema_view<T>(catalog_id: string, consume: (View) -> (T?, error?)): (T?, error?)
     local caller, access_err = access.reader(catalog_id)
     if access_err or not caller then return nil, access_err end
-    local result, _, err = database.with_snapshot(catalog_id, function(tx: persist_types.Executor, catalog: types.Catalog): (T?, error?)
+    local result, _, err = database.with_snapshot(catalog_id, function(tx: persist_types.Executor, catalog: types.CatalogState): (T?, error?)
         local declaration, declaration_err = catalog_repo.declaration(tx, catalog_id, catalog.generation)
         if declaration_err then return nil, errors.wrap(declaration_err, "declaration") end
         if not declaration then return nil, failure.corrupt("catalog generation is missing") end

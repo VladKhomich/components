@@ -9,7 +9,7 @@ local types = require("types")
 
 local M = {}
 
-function M.product(catalog: types.Catalog, item: types.Product, stamp: types.CheckStamp?, seq: integer): boolean
+function M.product(catalog: types.CatalogState, item: types.Product, stamp: types.CheckStamp?, seq: integer): boolean
     if item.is_item ~= 1 or item.state ~= "live" then
         item.checks, item.check_due_seq = nil, nil
     elseif stamp and stamp.generation == catalog.generation then
@@ -23,7 +23,7 @@ function M.product(catalog: types.Catalog, item: types.Product, stamp: types.Che
     return false
 end
 
-function M.apply(tx: persist_types.Executor, catalog: types.Catalog, body: types.CheckedBody,
+function M.apply(tx: persist_types.Executor, catalog: types.CatalogState, body: types.CheckedBody,
     cache: { [string]: types.Product }): (boolean?, error?)
     if body.generation ~= catalog.generation then return false, nil end
     local item, err = product_repo.load(tx, catalog.catalog_id, cache, body.product_id)

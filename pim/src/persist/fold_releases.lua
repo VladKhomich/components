@@ -12,7 +12,7 @@ local types = require("types")
 
 local M = {}
 
-function M.apply(tx: persist_types.Executor, catalog: types.Catalog, event: types.ReleaseEvent): error?
+function M.apply(tx: persist_types.Executor, catalog: types.CatalogState, event: types.ReleaseEvent): error?
     local b = event.body
     local catalog_id = catalog.catalog_id
     local _, err = release_repo.insert(tx, catalog_id, b, event.seq)

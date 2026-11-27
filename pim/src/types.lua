@@ -174,7 +174,7 @@ type PluginConfigRequest = { plugin: string, config: JsonObject, reset: boolean?
 type PluginFeedRequest = { catalog_id: string, plugin: string, kind: string, token: string? }
 -- On a gap, clear the catalog replica before applying changes and commit both with the replacement token.
 type PluginFeed = { attachment_id: string, config: JsonObject, bootstrap: boolean, gap: FeedGap?, changes: { ChangeItem }, token: string, done: boolean }
-type PluginContext = ReadStamp & { attachment_id: string?, config: JsonObject, lifecycle: PluginLifecycle, projections: { [string]: PluginProjectionState }, retention: { event_days: integer } }
+type PluginContext = { attachment_id: string?, config: JsonObject, lifecycle: PluginLifecycle, projections: { [string]: PluginProjectionState }, retention: { event_days: integer } }
 type PluginReferences = { fields: { string }, scopes: { string }, checks: { string }, plugins: { string }, shell_bindings: { string } }
 type PluginView = { plugin: string, interface_version: integer?, title: string?, description: string?, icon: string?, category: string?, installed: boolean, active: boolean,
     attachment_id: string?, config: JsonObject?, requires: { string }, tools: { string }, lifecycle: PluginLifecycle,
@@ -196,7 +196,7 @@ type Compiled = {
     schema_owners: SchemaOwners, layout: Layout, next_attribute_id: integer, layout_digest: string, digest: string,
     by_id: { [integer]: Attribute }?, has_assets: boolean?,
 }
-type Catalog = {
+type CatalogState = {
     catalog_id: string, generation: integer, applied_seq: integer, compiled: Compiled,
     plugin_state: { [string]: PluginIntent }, plugin_after: string?, item_table: string, digest: string, layout_digest: string, rebuild_after: string?, rebuild_seq: integer?,
     rebuild_job: string?, rebuild_storage: RebuildStorage?, pending_columns: { string }, checks_rescan_after: string?,
@@ -497,6 +497,45 @@ type UpdateResult = { catalog_id: string, ui_app: string? }
 type CatalogSummary = { access: CatalogAccess, catalog_id: string, title: string, ui_app: string?, product_count: integer?, item_count: integer?, generation: integer?, status: string? }
 type ListRequest = { limit: integer?, after: integer?, text: string?, admin_only: boolean?, ui_app: string? }
 type ListResult = { catalogs: { CatalogSummary },after:integer? }
+
+type CatalogRequest<T> = T & { catalog_id: string? }
+type CatalogRef = { catalog_id: string }
+type CatalogMethod<Request, Result> = (Catalog, Request) -> (Result?, error?)
+type Catalog = {
+    adopt_asset: CatalogMethod<CatalogRequest<{ upload_id: string }>, { asset: Ref }>,
+    create: CatalogMethod<CreateRequest, CreateResult>,
+    list: CatalogMethod<ListRequest, ListResult>,
+    update: CatalogMethod<UpdateRequest, UpdateResult>,
+    get_catalog: CatalogMethod<CatalogRef, CatalogSummary>,
+    get_schema: CatalogMethod<CatalogRequest<GetSchemaRequest>, SchemaView>,
+    policy_defaults: CatalogMethod<CatalogRequest<{}>, Policy>,
+    plan_schema: CatalogMethod<CatalogRequest<SchemaRequest>, SchemaPlanResult>,
+    apply_schema: CatalogMethod<CatalogRequest<SchemaRequest>, SchemaResult>,
+    configure_plugin: CatalogMethod<CatalogRequest<PluginConfigRequest>, { seq: integer?, as_of: integer? }>,
+    plugin_context: CatalogMethod<CatalogRequest<{ plugin: string }>, PluginContext>,
+    plugin_feed: CatalogMethod<PluginFeedRequest, PluginFeed>,
+    get: CatalogMethod<CatalogRequest<GetRequest>, GetResult>,
+    query: CatalogMethod<CatalogRequest<QueryRequest>, QueryResult>,
+    list_history: CatalogMethod<CatalogRequest<HistoryRequest>, HistoryResult>,
+    apply: CatalogMethod<CatalogRequest<ApplyRequest>, ApplyResult>,
+    propose: CatalogMethod<CatalogRequest<ProposeRequest>, ProposeResult>,
+    decide: CatalogMethod<CatalogRequest<DecideRequest>, DecideResult>,
+    list_proposals: CatalogMethod<CatalogRequest<ProposalsRequest>, ProposalsResult>,
+    release: CatalogMethod<CatalogRequest<ReleaseRequest>, ApplyResult>,
+    withdraw: CatalogMethod<CatalogRequest<ReleaseRequest>, ApplyResult>,
+    rebuild: CatalogMethod<CatalogRequest<{}>, RebuildResult>,
+    list_links: CatalogMethod<CatalogRequest<LinksRequest>, LinksResult>,
+    explain: CatalogMethod<CatalogRequest<ExplainRequest>, ExplainResult>,
+    list_changes: CatalogMethod<CatalogRequest<ChangesRequest>, ChangesResult>,
+    list_publications: CatalogMethod<CatalogRequest<PublicationsRequest>, PublicationsResult>,
+    get_release: CatalogMethod<CatalogRequest<GetReleaseRequest>, GetReleaseResult>,
+    get_model_release: CatalogMethod<CatalogRequest<ModelReleaseRequest>, ModelReleaseResult>,
+    wait_for_product: CatalogMethod<CatalogRequest<WaitProductRequest>, WaitProductResult>,
+    list_terms: CatalogMethod<CatalogRequest<ListTermsRequest>, TermListResult>,
+    schema_options: CatalogMethod<CatalogRequest<SchemaOptionsRequest>, SchemaOptions>,
+    list_releases: CatalogMethod<CatalogRequest<ReleasesRequest>, ReleasesResult>,
+}
+
 -- ComponentRow is the part of a component query row PIM reads.
 type ComponentMeta = { title: string?, pim_ui_app: string?, product_count: number?, item_count: number?, generation: number?, status: string? }
 type ComponentRow = { access_level: unknown, component_id: string?, impl_id: string?, parent_id: string?, meta: ComponentMeta?, deleting_at: string? }
@@ -512,6 +551,39 @@ type PortableArgs = { storage_id: string, path: string, id_map: IdMap? }
 type IdMap = { rows: { [string]: { [string]: string } }? }
 type PortableManifest = { impl_id: string, slots: { string }, files: { string }, counts: { [string]: integer } }
 type PortableResult = { success: boolean, error: string?, kind: string?, message: string?, retryable: boolean?, details: JsonObject?, manifest: PortableManifest?, id_map: IdMap?, warnings: { string }? }
+
+type ImportPosition = { phase: string, file: integer, offset: integer, after: string }
+type ImportMapping = { old_id: string, sku: string, refs: { ExportedValue } }
+type ImportCheckpoint = { mappings: { ImportMapping }, next: ImportPosition }
+type FrozenImport = ImportCheckpoint & (
+    { method: "schema", request: SchemaRequest }
+    | { method: "items", request: ApplyRequest }
+    | { method: "advance", request: {} | ApplyRequest }
+)
+type ImportWork = {
+    catalog_id: string, request_id: string, storage_id: string, path: string,
+    identity: JsonObject, position: ImportPosition, batch: FrozenImport?, job_id: string, done: integer,
+}
+
+type Job = { id: string, lease_token: string, execution_seq: integer, deadline: string? }
+type Lease = { token: string, execution_seq: integer }
+type Completion = {
+    status: "completed" | "parked" | "rearmed",
+    job_id: string,
+    execution_seq: integer,
+    scheduled_at: string?,
+    run_history_settled: boolean,
+    owner_locator: { kind: string, id: string },
+}
+type SelfCompleted = { self_completed: boolean, completion: Completion? }
+type JobInput<Payload> = { job: Job?, payload: Payload? }
+type JobBatchResult = { done: boolean }
+
+type ContentInfo = {
+    filename: string, content_type: string, size: integer, checksum: string?,
+    source_ref: { component_id: string?, upload_id: string },
+}
+type ContentProvider = { get_info: (ContentProvider, { format: string }) -> (ContentInfo?, error?) }
 
 -- Projection runtime input.
 type ProjectionRange = { to_seq: integer }
@@ -589,7 +661,7 @@ return {
     PolicyDecl = PolicyDecl, Declaration = Declaration, Attribute = Attribute, Dimension = Dimension,
     Level = Level, Requirement = Requirement, Check = Check, Family = Family, Channel = Channel,
     Aspect = Aspect, Source = Source, Vocabulary = Vocabulary, Column = Column, Layout = Layout, RebuildStorage = RebuildStorage,
-    SchemaOwners = SchemaOwners, Compiled = Compiled, Catalog = Catalog, Product = Product, Lineage = Lineage, Resolution = Resolution,
+    SchemaOwners = SchemaOwners, Compiled = Compiled, CatalogState = CatalogState, Product = Product, Lineage = Lineage, Resolution = Resolution,
     PatchStep = PatchStep, Receipt = Receipt, SchemaBody = SchemaBody, ProductBody = ProductBody, ProductPatchBody = ProductPatchBody,
     ModelReleaseBody = ModelReleaseBody, ModelReleaseEvent = ModelReleaseEvent, TermBody = TermBody, ReleaseBody = ReleaseBody, WithdrawBody = WithdrawBody, EventBody = EventBody,
     External = External, Event = Event, SchemaEvent = SchemaEvent, ProductCreatedBody = ProductCreatedBody, CreatedEvent = CreatedEvent,
@@ -633,10 +705,14 @@ return {
     UIApp = UIApp, Pack = Pack, Placement = Placement,
     ExplainResult = ExplainResult, CreateRequest = CreateRequest, CreateResult = CreateResult,
     UpdateRequest = UpdateRequest, UpdateResult = UpdateResult, ListRequest = ListRequest,
+    Catalog = Catalog, CatalogRef = CatalogRef, CatalogRequest = CatalogRequest,
     CatalogAccess = CatalogAccess, CatalogSummary = CatalogSummary, ListResult = ListResult, ComponentMeta = ComponentMeta, ComponentRow = ComponentRow,
         ExportedValue = ExportedValue, ExportedTerm = ExportedTerm,
     ExportedProduct = ExportedProduct, PortableArgs = PortableArgs, IdMap = IdMap, PortableManifest = PortableManifest,
     PortableResult = PortableResult, ProjectionRange = ProjectionRange,
+    ImportPosition = ImportPosition, ImportMapping = ImportMapping, FrozenImport = FrozenImport, ImportWork = ImportWork,
+    Job = Job, Lease = Lease, Completion = Completion, SelfCompleted = SelfCompleted, JobInput = JobInput, JobBatchResult = JobBatchResult,
+    ContentInfo = ContentInfo, ContentProvider = ContentProvider,
     ProjectionBody = ProjectionBody, ProjectionInput = ProjectionInput, CommandResult = CommandResult, Plan = Plan,
     ThreadsClient = ThreadsClient, ThreadExpect = ThreadExpect, ThreadHead = ThreadHead, ThreadCatchUp = ThreadCatchUp,
     ProjectionAddress = ProjectionAddress, ProjectionCursor = ProjectionCursor, ProjectionPage = ProjectionPage,

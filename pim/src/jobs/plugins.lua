@@ -7,7 +7,6 @@ local execution_identity = require("execution_identity")
 local types = require("types")
 local defaults = require("defaults")
 local database = require("database")
-local job_types = require("job_types")
 local plugin_lifecycle = require("plugin_lifecycle")
 local catalog_repo = require("catalog_repo")
 local maintenance_repo = require("maintenance_repo")
@@ -27,7 +26,7 @@ local function identity_for(catalog_id: string): (unknown, error?)
     return (context :: types.JsonObject)[execution_identity.CONTEXT_KEY], nil
 end
 
-function M.run(input: job_types.Input<CatalogInput>): (job_types.SelfCompleted | job_types.BatchResult | nil, error?)
+function M.run(input: types.JobInput<CatalogInput>): (types.SelfCompleted | types.JobBatchResult | nil, error?)
     local job, payload = input.job, input.payload
     if not job or not payload then return nil, errors.new({ kind = errors.INVALID, message = "plugin job is malformed", details = { code = "plugin_job_invalid" } }) end
     local deadline, derr = budget.deadline(job.deadline)
@@ -48,14 +47,14 @@ function M.run(input: job_types.Input<CatalogInput>): (job_types.SelfCompleted |
         local result, err = execution_identity.run_as(identity, BATCH, payload,
             { deferred_owner = PLUGINS, execution_root = payload.catalog_id })
         if err then return nil, err :: error end
-        if (result :: job_types.BatchResult).done then return { done = true }, nil end
+        if (result :: types.JobBatchResult).done then return { done = true }, nil end
     end
     local _, err = jobs.wake_job(job.id, { control = true })
     if err then return nil, err end
     return { done = true }, nil
 end
 
-function M.batch(input: CatalogInput): (job_types.BatchResult?, error?)
+function M.batch(input: CatalogInput): (types.JobBatchResult?, error?)
     if input.reconcile then
         local _, access_err = component.validate_access(input.catalog_id, component.ACCESS.WRITE)
         if access_err then return nil, access_err end
@@ -82,7 +81,7 @@ function M.boot(): (table?, error?)
     return enqueue_reconcile(sweep, "")
 end
 
-function M.reconcile(input: job_types.Input<SweepInput>): (job_types.BatchResult?, error?)
+function M.reconcile(input: types.JobInput<SweepInput>): (types.JobBatchResult?, error?)
     local job, payload = input.job, input.payload
     if not job or not payload then return nil, errors.new({ kind = errors.INVALID,
         message = "plugin reconcile job is malformed", details = { code = "plugin_job_invalid" } }) end

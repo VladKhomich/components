@@ -26,7 +26,7 @@ type Context = {
 type Notice = { status: string, last_seq: integer? }
 type Observation = types.ReadStamp & { product: types.WaitProductMatch? }
 
-local function complete(tx: persist_types.Executor, catalog: types.Catalog, product: types.Product, channel: string?, locale: string?): (boolean?, error?)
+local function complete(tx: persist_types.Executor, catalog: types.CatalogState, product: types.Product, channel: string?, locale: string?): (boolean?, error?)
     local compiled = catalog.compiled
     local target = channel and compiled.channels[channel]
     if channel and not target then return nil, access.invalid("unknown channel " .. channel) end
@@ -47,7 +47,7 @@ local function complete(tx: persist_types.Executor, catalog: types.Catalog, prod
     return evaluate.locale_complete(compiled, product, lineage, locale :: string), nil
 end
 
-local function matches(tx: persist_types.Executor, catalog: types.Catalog, product: types.Product, predicate: types.WaitPredicate): (boolean?, error?)
+local function matches(tx: persist_types.Executor, catalog: types.CatalogState, product: types.Product, predicate: types.WaitPredicate): (boolean?, error?)
     if predicate.status then return product.status == predicate.status, nil end
     if predicate.complete then return complete(tx, catalog, product, predicate.complete.channel, predicate.complete.locale) end
     local pub = predicate.publication :: { channel: string, state: string }
@@ -57,7 +57,7 @@ local function matches(tx: persist_types.Executor, catalog: types.Catalog, produ
 end
 
 local function observe(ctx: Context, caller: types.Reader): (types.WaitProductMatch?, error?)
-    local observed, err = access.with_snapshot(caller, function(tx: persist_types.Executor, catalog: types.Catalog, _: string): (Observation?, error?)
+    local observed, err = access.with_snapshot(caller, function(tx: persist_types.Executor, catalog: types.CatalogState, _: string): (Observation?, error?)
         if catalog.applied_seq <= ctx.observed or catalog.applied_seq < ctx.floor or clock.passed(ctx.deadline) then return {}, nil end
         local product, perr = products.live_product(tx, ctx.catalog_id, ctx.product_id and { id = ctx.product_id } or ctx.request.product)
         if perr or not product then return nil, perr end

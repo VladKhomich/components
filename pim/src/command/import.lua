@@ -59,7 +59,7 @@ function M.start(catalog_id: string, storage: fs.FS, args: types.PortableArgs): 
     local identity, identity_err = execution_identity.capture()
     if identity_err or not identity then return nil, identity_err :: error? end
     local request_id = tostring(hash.sha256(catalog_id .. "\0" .. args.storage_id .. "\0" .. args.path))
-    local task, admission_err = database.with_tx("import admission", function(tx: persist_types.Executor, dialect: string): (import_repo.Work?, error?)
+    local task, admission_err = database.with_tx("import admission", function(tx: persist_types.Executor, dialect: string): (types.ImportWork?, error?)
         local fence_err = component.fence(tx, catalog_id, database_id)
         if fence_err then return nil, fence_err end
         local prior, prior_err = import_repo.get(tx, catalog_id, dialect)
@@ -77,12 +77,12 @@ function M.start(catalog_id: string, storage: fs.FS, args: types.PortableArgs): 
             immutable_payload = { catalog_id = catalog_id, request_id = request_id },
         })
         if job_err or not job then return nil, job_err end
-        local position: import_repo.Position = { phase = "schema", file = 1, offset = 1, after = "" }
-        local frozen: import_repo.Frozen = { method = "schema", request = { declaration = declaration, plugin_configs = configs,
+        local position: types.ImportPosition = { phase = "schema", file = 1, offset = 1, after = "" }
+        local frozen: types.FrozenImport = { method = "schema", request = { declaration = declaration, plugin_configs = configs,
             idempotency = { namespace = "import", key = request_id .. ":schema" } }, mappings = {},
             next = { phase = "terms", file = 1, offset = 1, after = "" } }
-        local work: import_repo.Work = { catalog_id = catalog_id, request_id = request_id, storage_id = args.storage_id,
-            path = args.path, identity = identity :: types.JsonObject, position = position, batch = frozen :: import_repo.Frozen?, job_id = job.id :: string, done = 0 }
+        local work: types.ImportWork = { catalog_id = catalog_id, request_id = request_id, storage_id = args.storage_id,
+            path = args.path, identity = identity :: types.JsonObject, position = position, batch = frozen :: types.FrozenImport?, job_id = job.id :: string, done = 0 }
         local _, err = import_repo.insert(tx, work)
         if err then return nil, err end
         return import_repo.get(tx, catalog_id)
@@ -161,7 +161,7 @@ local function term_page(storage: fs.FS,path: string,offset: integer,BATCH:integ
 end
 
 local function entry(v:types.ExportedValue): types.ValueEntry return {attr=v.attr,ctx=v.ctx,value=v.value,source=v.source} end
-local function prepare(work:import_repo.Work): (import_repo.Frozen?,error?)
+local function prepare(work:types.ImportWork): (types.FrozenImport?,error?)
     local operating, oerr = database.with_db(function(ex)
         return defaults.catalog_policy(ex, work.catalog_id)
     end)
@@ -172,8 +172,8 @@ local function prepare(work:import_repo.Work): (import_repo.Frozen?,error?)
     if serr or not storage then return nil,serr end
     local base=work.path.."/data/"
     local items:{types.ApplyItem}={}
-    local mappings:{import_repo.Mapping}={}
-    local next_pos:import_repo.Position={phase=pos.phase,file=pos.file,offset=pos.offset,after=pos.after}
+    local mappings:{types.ImportMapping}={}
+    local next_pos:types.ImportPosition={phase=pos.phase,file=pos.file,offset=pos.offset,after=pos.after}
     if pos.phase=="terms" then
         local rows,cursor,done,err=term_page(storage,base.."terms.jsonl",pos.offset,BATCH)
         if err or not rows or not cursor then return nil,err end
@@ -269,7 +269,7 @@ function M.batch(catalog_id:string): (boolean?,error?)
     if not work.batch then
         local built,berr=prepare(work)
         if berr or not built then return nil,berr end
-        local current,ferr=database.with_tx("freeze import command",function(tx:persist_types.Executor,dialect:string): (import_repo.Work?,error?)
+        local current,ferr=database.with_tx("freeze import command",function(tx:persist_types.Executor,dialect:string): (types.ImportWork?,error?)
             local current,cerr=import_repo.get(tx,catalog_id,dialect)
             if cerr or not current then return nil,cerr end
             if not current.batch and values.equal(current.position,work.position) then
@@ -306,7 +306,7 @@ function M.batch(catalog_id:string): (boolean?,error?)
         local current,cerr=import_repo.get(tx,catalog_id,dialect)
         if cerr or not current then return nil,cerr end
         if not values.equal(current.batch,frozen) then return true,nil end
-        local mappings = frozen.mappings :: { import_repo.Mapping }
+        local mappings = frozen.mappings :: { types.ImportMapping }
         for n, mapping in ipairs(mappings) do
             local id=outcomes[n] and outcomes[n].product_id
             if not id then return nil,failure.corrupt("import outcome lacks product id","product_id") end

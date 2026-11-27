@@ -33,7 +33,7 @@ function M.mark(batch: Batch, product_id: string)
     end
 end
 
-local function mark_descendants(tx: persist_types.Executor, catalog: types.Catalog, product: types.Product, batch: Batch,
+local function mark_descendants(tx: persist_types.Executor, catalog: types.CatalogState, product: types.Product, batch: Batch,
     seq: integer): error?
     local catalog_id = catalog.catalog_id
     local ids, err = product_repo.descendant_items(tx, catalog_id, product)
@@ -88,7 +88,7 @@ function M.prefetch_edits(tx: persist_types.Executor, catalog_id: string, batch:
     return nil
 end
 
-function M.apply(tx: persist_types.Executor, catalog: types.Catalog, event: types.CreatedEvent | types.ProductEvent, batch: Batch): error?
+function M.apply(tx: persist_types.Executor, catalog: types.CatalogState, event: types.CreatedEvent | types.ProductEvent, batch: Batch): error?
     local body = event.body
     local catalog_id = catalog.catalog_id
     local compiled = catalog.compiled

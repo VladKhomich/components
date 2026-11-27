@@ -17,7 +17,7 @@ local M = {}
 
 type Input = { thread_id: string?,projection_only: boolean?,proposal_only: boolean? }
 type Published = { published: boolean }
-type Counts = { catalog: types.Catalog, pending: integer? }
+type Counts = { catalog: types.CatalogState, pending: integer? }
 
 function M.publish(input: Input): (Published?, error?)
     local catalog_id = input.thread_id

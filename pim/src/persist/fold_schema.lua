@@ -31,8 +31,8 @@ function M.schedule_rebuild(tx: persist_types.Transaction, dialect: string, cata
     return job_id, nil
 end
 
-function M.apply(tx: persist_types.Transaction, dialect: string, catalog: types.Catalog?, catalog_id: string,
-    event: types.SchemaEvent): (types.Catalog?, string?, error?)
+function M.apply(tx: persist_types.Transaction, dialect: string, catalog: types.CatalogState?, catalog_id: string,
+    event: types.SchemaEvent): (types.CatalogState?, string?, error?)
     local body = event.body
     local compiled: types.Compiled = body.compiled
     local stamp = clock.now()

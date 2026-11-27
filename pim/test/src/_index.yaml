@@ -2222,7 +2222,6 @@ entries:
     kind: library.lua
     source: file://term_merge_boundary_probe.lua
     imports:
-      job_types: kickside.pim.jobs:types
       defaults: kickside.pim.read:settings
       error_envelope: kickside.contract:error_envelope
       budget: kickside.pim.jobs:budget
@@ -2660,7 +2659,6 @@ entries:
     modules: [funcs, logger]
     imports:
       product_repo: kickside.pim.persist:product_repo
-      job_types: kickside.pim.jobs:types
       defaults: kickside.pim.read:settings
       jobs: app:job_boundary_fixture
       budget: kickside.pim.jobs:budget
@@ -2805,7 +2803,6 @@ entries:
       policies:
         - kickside.pim.security:merge_defer
     imports:
-      job_types: kickside.pim.jobs:types
       defaults: kickside.pim.read:settings
       error_envelope: kickside.contract:error_envelope
       budget: kickside.pim.jobs:budget

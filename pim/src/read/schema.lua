@@ -25,7 +25,7 @@ function M.get_schema(catalog_id: string, request: types.GetSchemaRequest?): (ty
     local wanted = request and request.generation
     local captured: { [string]: types.PluginIntent } = {}
     local compiled: types.Compiled? = nil
-    local view: types.SchemaView?, verr: error? = with_snapshot(caller, function(tx: persist_types.Executor, catalog: types.Catalog,
+    local view: types.SchemaView?, verr: error? = with_snapshot(caller, function(tx: persist_types.Executor, catalog: types.CatalogState,
         _dialect: string): (types.SchemaView?, error?)
         local g, err = catalog_repo.generation(tx, catalog_id, wanted or catalog.generation)
         if err then return nil, err end
@@ -125,7 +125,7 @@ function M.list_terms(catalog_id: string, request: types.ListTermsRequest): (typ
     if access_err or not caller then return nil, access_err end
     local limit = request.limit or consts.LIMITS.page
     if limit < 1 or limit > consts.LIMITS.page then return nil, invalid("limit must be 1.." .. consts.LIMITS.page) end
-    return with_snapshot(caller, function(tx: persist_types.Executor, catalog: types.Catalog, _dialect: string): (types.ListTermsResult?, error?)
+    return with_snapshot(caller, function(tx: persist_types.Executor, catalog: types.CatalogState, _dialect: string): (types.ListTermsResult?, error?)
         if not catalog.compiled.vocabularies[request.vocabulary] then return nil, invalid("unknown vocabulary " .. tostring(request.vocabulary)) end
         local rows, err = term_repo.page(tx, catalog_id, request.vocabulary, { parent = request.parent, retired = request.retired, after = request.after }, limit + 1)
         if err or not rows then return nil, err end

@@ -13,7 +13,7 @@ local M = {}
 local invalid = failure.invalid
 
 -- capture resolves product addresses and pins their versions at the guarded head.
-function M.capture(db: persist_types.Executor, catalog: types.Catalog, request: types.ProposeRequest): (proposals.Capture?, error?)
+function M.capture(db: persist_types.Executor, catalog: types.CatalogState, request: types.ProposeRequest): (proposals.Capture?, error?)
     local compiled = catalog.compiled
     local items: { types.CapturedProposalItem } = {}
     local base: { [string]: integer } = {}

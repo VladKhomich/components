@@ -19,9 +19,9 @@ local types = require("types")
 
 local M = {}
 
-type Build = (persist_types.Executor, types.Catalog, integer, types.Policy) -> (types.Plan?, error?)
+type Build = (persist_types.Executor, types.CatalogState, integer, types.Policy) -> (types.Plan?, error?)
 
-function M.reconcile_plugins(catalog_id: string, current: types.Catalog?)
+function M.reconcile_plugins(catalog_id: string, current: types.CatalogState?)
     local err: error?
     if not current then
         current, err = database.with_db(function(db) return catalog_repo.get(db, catalog_id) end)

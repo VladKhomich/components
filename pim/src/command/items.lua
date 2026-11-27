@@ -354,7 +354,7 @@ end
 type PlanResult = { outcomes: { types.Outcome }, events: { types.Event }, ok: boolean }
 M.PlanResult = PlanResult
 
-function M.plan(db: persist_types.Executor, catalog: types.Catalog, request: types.ApplyRequest & { proposal_id: string? }, actor: string, defaults: types.Policy,
+function M.plan(db: persist_types.Executor, catalog: types.CatalogState, request: types.ApplyRequest & { proposal_id: string? }, actor: string, defaults: types.Policy,
     prepared: Prepared?, proposal: boolean?): (PlanResult?, error?)
     local source, access_err = domain_items.authorize_source(catalog, request.source, actor)
     if access_err then return nil, access_err end

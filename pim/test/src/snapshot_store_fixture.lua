@@ -18,8 +18,8 @@ local function interleave(id:string)
     }))
     assert(changed.outcomes[1].outcome=="updated")
 end
-function M.with_snapshot<T>(id:string,fn:(persist_types.Executor,types.Catalog,string)->(T?,error?)): (T?,types.Catalog?,error?)
-    local out,catalog,err=database.with_snapshot(id,function(tx:persist_types.Executor,c:types.Catalog,dialect:string): (T?,error?)
+function M.with_snapshot<T>(id:string,fn:(persist_types.Executor,types.CatalogState,string)->(T?,error?)): (T?,types.CatalogState?,error?)
+    local out,catalog,err=database.with_snapshot(id,function(tx:persist_types.Executor,c:types.CatalogState,dialect:string): (T?,error?)
         return fn(tx,c,dialect)
     end)
     if (mode=="schema" or mode=="feed") and not err then interleave(id) end

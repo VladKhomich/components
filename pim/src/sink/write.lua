@@ -87,9 +87,8 @@ function M.write(req: Request): Result
     local request: types.ApplyRequest & { catalog_id: string } = {
         catalog_id = catalog_id, items = { item }, source = config.source, origin = { type = "automation", id = origin },
         idempotency = { namespace = "sink", key = origin .. SEP .. "upsert" .. SEP .. key }, trace_context = req.trace_context }
-    local result, err = catalog_client.call("apply", request)
+    local out, err = catalog_client.apply(request)
     if err then return data_error.write(err) end
-    local out = result :: types.ApplyResult?
     if not out then return fail("apply returned no result", "contract_unavailable", true) end
     local o = out.outcomes[1]
     if o.outcome == "created" then return { success = true, result = "created", dest_ref = { product_id = o.product_id } } end
