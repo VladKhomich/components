@@ -11,6 +11,8 @@ registry:
   history_type: memory
 override:
   kickside.core.retention.service:sweeper.service:lifecycle.auto_start: false
+disable:
+  entries: [app:pim_bare_test]
 workspace:
   replacements:
     kickside/pim: ..
@@ -22,6 +24,9 @@ vars:
   pg_username: kickside
   pg_password: kickside
 profiles:
+  bare:
+    disable:
+      entries.remove: [app:pim_bare_test]
   postgres:
     override:
       app:db:kind: db.sql.postgres
