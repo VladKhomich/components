@@ -80,20 +80,21 @@ type Resolver = (string, { [string]: string }?) -> (ColumnTarget?, error?)
 -- Condition is compiled SQL and its arguments in placeholder order, over alias i (generated row) and r (item row).
 type Condition = { sql: string, args: { unknown }, residual: boolean?, item_row: boolean?, incomplete: boolean? }
 type VisibilityCondition = (string) -> (Condition?, error?)
-type FilterOptions = { alias: string?, peer_visibility: VisibilityCondition? }
--- FilterEnvironment is what a filter tree compiles against; FilterCompilation adds the
--- leaves and values the tree may still use and the row it stands on.
-type FilterEnvironment = { reader: Reader, item_table: string, set_table: string, dialect: string, relations: { [string]: Relation }, resolve: Resolver,
-    alias: string?, peer_visibility: VisibilityCondition? }
-type FilterCompilation = {
-    reader: Reader, item_table: string, set_table: string, dialect: string, position: string, relations: { [string]: Relation }, resolve: Resolver,
-    leaves: integer, values: integer, alias: string, hop: integer, peer_visibility: VisibilityCondition?,
-}
--- RelationScope is what the tree hands a relation condition; nested compiles a node with the target row as its alias.
-type RelationScope = { reader: Reader, alias: string, hop: integer, item_table: string, relations: { [string]: Relation },
-    peer_visibility: VisibilityCondition?, nested: (unknown, string) -> (Condition?, error?) }
--- HistoryAsked is a history condition as parsed: the field and what is asked of it.
-type HistoryAsked = { target: ColumnTarget, by: string?, from: string?, to: string?, held: string?, before: string?, after: string? }
+type FilterEnvironment = { reader: Reader, relations: { [string]: Relation }, resolve: Resolver }
+type HistoryPredicate = { kind: "history", field_id: integer, intervals: boolean?, by: string?, from: string?, to: string?,
+    held: string?, before: string?, after: string? }
+type RelationPredicate = { kind: "relation", q: string, children: boolean?, relation: Relation?, dir: string?, where: Predicate? }
+type Predicate =
+    { kind: "and" | "or", children: { Predicate } }
+    | { kind: "not", child: Predicate }
+    | { kind: "awaiting" }
+    | { kind: "column" | "id" | "set", column: string, op: string, values: { ColumnValue }, upper: string? }
+    | { kind: "state", column: string, value: string }
+    | { kind: "member", column: string, set: boolean, keys: { string } }
+    | { kind: "match", ids: { string }, incomplete: boolean? }
+    | { kind: "scope", scope: Scope, text: string }
+    | HistoryPredicate
+    | RelationPredicate
 
 type ScopeProjection = { plugin: string, kind: string }
 type ScopeFilter = { column: string, type: string, ops: { [string]: boolean } }
@@ -502,8 +503,8 @@ return {
     IndexRow = IndexRow, SearchMatch = SearchMatch, SearchResults = SearchResults, Reader = Reader, Where = Where,
     Sort = Sort, Cursor = Cursor, Measure = Measure, Memberships = Memberships,
     ColumnTarget = ColumnTarget, Resolver = Resolver, Condition = Condition, VisibilityCondition = VisibilityCondition,
-    FilterOptions = FilterOptions, FilterEnvironment = FilterEnvironment, FilterCompilation = FilterCompilation,
-    RelationScope = RelationScope, HistoryAsked = HistoryAsked,
+    FilterEnvironment = FilterEnvironment, Predicate = Predicate,
+    HistoryPredicate = HistoryPredicate, RelationPredicate = RelationPredicate,
     ScopeProjection = ScopeProjection, ScopeQuery = ScopeQuery, Scope = Scope, ScopeFilter = ScopeFilter,
     PluginSchemaSource = PluginSchemaSource, PluginSchema = PluginSchema, ResolveContext = ResolveContext,
     PluginProjection = PluginProjection, PluginError = PluginError, PluginProblem = PluginProblem,

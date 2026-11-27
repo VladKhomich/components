@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local search_text = require("search_text")
 local registry_values = require("registry_values")
--- Activated search scopes return membership conditions under the caller's authority.
+-- Resolve search predicates under the caller's authority.
 local registry = require("registry")
 local contract = require("contract")
 local plugins = require("plugins")
@@ -210,13 +210,10 @@ function M.prepare(reader: types.Reader, snapshot: types.Board, matches: { [stri
     return prepared, nil
 end
 
-function M.compile(reader: types.Reader, alias: string, text: unknown, position: string, resolve: types.Resolver): (types.Condition?, error?)
+function M.predicate(reader: types.Reader, text: unknown, resolve: types.Resolver): (types.Predicate?, error?)
     local folded, ferr = folded_match(text)
-    if ferr then return nil, ferr end
-    local residual = false
-    local incomplete: boolean? = nil
-    local parts: { string } = {}
-    local args: { unknown } = {}
+    if ferr or not folded then return nil, ferr end
+    local parts: { types.Predicate } = {}
     for _, id in ipairs(reader.search or {}) do
         local meta, err = scope_meta(reader, id)
         if err or not meta then return nil, err end
@@ -224,6 +221,7 @@ function M.compile(reader: types.Reader, alias: string, text: unknown, position:
             local err = validate_resolver(reader, meta)
             if err then return nil, err end
             local ids: { string } = {}
+            local incomplete: boolean? = nil
             if not reader.search_definition then
                 local by_match = reader.search_ids and reader.search_ids.scopes[id]
                 if reader.search_ids then
@@ -232,20 +230,15 @@ function M.compile(reader: types.Reader, alias: string, text: unknown, position:
                         return nil, invalid("search_unavailable", "search inputs changed during compilation")
                     end
                     ids = prepared.ids
-                    incomplete = incomplete or prepared.incomplete
+                    incomplete = prepared.incomplete
                 else
                     local resolved, rerr = resolve_ids(reader.board_id, id, meta.resolve_ids :: string, text :: string, nil)
                     if rerr or not resolved then return nil, rerr end
                     ids = resolved.ids
-                    incomplete = incomplete or resolved.incomplete
+                    incomplete = resolved.incomplete
                 end
             end
-            local marks: { string } = {}
-            for _, item in ipairs(ids) do
-                marks[#marks + 1] = "?"
-                args[#args + 1] = item
-            end
-            parts[#parts + 1] = #marks == 0 and "1 = 0" or alias .. ".item_id IN (" .. table.concat(marks, ",") .. ")"
+            parts[#parts + 1] = { kind = "match", ids = ids, incomplete = incomplete }
         elseif meta.match ~= nil then
             for _, code in ipairs((meta.reads or {}) :: { string }) do
                 local _, ferr = resolve(code)
@@ -253,17 +246,10 @@ function M.compile(reader: types.Reader, alias: string, text: unknown, position:
             end
             local scope, serr = M.parse_scope(id, meta)
             if serr or not scope then return nil, serr end
-            residual = true
-            local columns: { string } = {}
-            args[#args + 1] = reader.board_id
-            for _, column in ipairs(scope.match) do
-                columns[#columns + 1] = position .. "(s." .. column .. ", ?) > 0"
-                args[#args + 1] = folded
-            end
-            parts[#parts + 1] = "EXISTS (SELECT 1 FROM " .. scope.table .. " s WHERE s." .. scope.board_column .. " = ? AND s." .. scope.item_column .. " = " .. alias .. ".item_id AND (" .. table.concat(columns, " OR ") .. "))"
+            parts[#parts + 1] = { kind = "scope", scope = scope, text = folded }
         end
     end
     if #parts == 0 then return nil, invalid("search_unavailable", "board declares no activated search scope") end
-    return { sql = "(" .. table.concat(parts, " OR ") .. ")", args = args, residual = residual, incomplete = incomplete }, nil
+    return { kind = "or", children = parts }, nil
 end
 return M

@@ -6,6 +6,7 @@ local predicates = require("predicates")
 local query_sql = require("query_sql")
 local rules = require("rules")
 local storage_types = require("storage_types")
+local tables = require("tables")
 
 local M = {}
 
@@ -19,7 +20,9 @@ function M.resolver(tx: storage_types.Executor, board: domain.Board, bound: bool
 end
 
 function M.compile(tx: storage_types.Executor, board: domain.Board, where: unknown, actor: string?, dialect: string): (domain.Condition?, error?)
-    return predicates.compile(board.compiled, board.board_id, actor, where, dialect, M.resolver(tx, board))
+    local node, err = predicates.compile(board.compiled, board.board_id, actor, where, M.resolver(tx, board))
+    if err or not node then return nil, err end
+    return query_sql.render(node, { names = tables.names(board.board_id), dialect = dialect, board_id = board.board_id })
 end
 
 function M.matching(tx: storage_types.Executor, board: domain.Board, items: { domain.Item }, where: unknown, actor: string?, dialect: string, working: storage_types.WorkingState?, deny_unreadable: boolean?, bound: boolean?): ({ [string]: boolean }?, error?)
@@ -43,9 +46,11 @@ function M.matching(tx: storage_types.Executor, board: domain.Board, items: { do
         if allowed then eligible[#eligible + 1] = item.item_id end
     end
     if #eligible == 0 then return {}, nil end
-    local fragment, err = predicates.compile(board.compiled, board.board_id, actor, where, dialect, base,
-        { peer_visibility = query_sql.visibility(board, dialect) })
-    if err or not fragment then return nil, err end
+    local node, err = predicates.compile(board.compiled, board.board_id, actor, where, base)
+    if err or not node then return nil, err end
+    local fragment, ferr = query_sql.render(node, { names = tables.names(board.board_id), dialect = dialect, board_id = board.board_id,
+        visibility = query_sql.visibility(board, dialect) })
+    if ferr or not fragment then return nil, ferr end
     local working_items: { [string]: domain.Item } = {}
     for id, item in pairs(working and working.items or {}) do working_items[id] = item end
     for _, item in ipairs(items) do working_items[item.item_id] = item end

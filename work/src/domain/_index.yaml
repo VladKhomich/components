@@ -42,7 +42,7 @@ entries:
 - name: filter_history
   kind: library.lua
   meta:
-    comment: History conditions - was, by and during answered from the change table.
+    comment: Validation and value normalization for history predicates.
   source: file://filter_history.lua
   imports:
     values: kickside.work.domain:values
@@ -58,7 +58,7 @@ entries:
 - name: filter
   kind: library.lua
   meta:
-    comment: The filter tree - and, or, not and typed leaves compiled to one SQL fragment with bound values.
+    comment: Typed predicate trees for Work queries and conditions.
   source: file://filter.lua
   imports:
     values: kickside.work.domain:values

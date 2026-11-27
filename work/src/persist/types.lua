@@ -60,10 +60,13 @@ type Plan = { group_seek: GroupSeek?, bounded: BoundedPlan?, query: sql.SelectBu
 type GroupKey = string | integer
 type Database = sql.DB
 
+type PredicateRender = { names: domain.GeneratedNames, dialect: string, board_id: string, alias: string?,
+    visibility: domain.VisibilityCondition?, awaiting: ((string) -> (domain.Condition?, error?))? }
+
 type ItemQuery = { scan: integer?, live_only: boolean?, groups: { string }?, measures: { domain.Measure }?, sorts: { domain.Sort }?, where: domain.Where?, after: domain.Cursor?, count: integer?, peer_visibility: domain.VisibilityCondition? }
 
 return {
-    ItemQuery = ItemQuery,
+    ItemQuery = ItemQuery, PredicateRender = PredicateRender,
     SqlParams = SqlParams, WorkingState = WorkingState, OperationPosition = OperationPosition, LinkRow = LinkRow,
     InboundLink = InboundLink, RebalanceState = RebalanceState,
     CommentPosition = CommentPosition, LinkPosition = LinkPosition, PackRow = PackRow, IntervalRow = IntervalRow, ChangeRow = ChangeRow,

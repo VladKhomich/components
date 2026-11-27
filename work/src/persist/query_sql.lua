@@ -15,6 +15,252 @@ local values = require("values")
 
 local M = {}
 
+local COMPARISON: { [string]: string } = { eq = "=", lt = "<", lte = "<=", gt = ">", gte = ">=" }
+
+local function marks(n: integer, separator: string?): string
+    local out: { string } = {}
+    for i = 1, n do out[i] = "?" end
+    return table.concat(out, separator or ", ")
+end
+
+local function set_condition(name: string, row: string, column: string, op: string, values: { unknown }): types.Condition
+    local args: { unknown } = { column }
+    if op == "is_null" then
+        local rows = "SELECT 1 FROM " .. name .. " s WHERE s.item_id = " .. row .. ".item_id AND s.col = ?"
+        return { sql = (values[1] and "NOT EXISTS (" or "EXISTS (") .. rows .. ")", args = args, residual = true }
+    end
+    for _, value in ipairs(values) do args[#args + 1] = value end
+    local members = "s.col = ? AND s.value_key IN (" .. marks(#values) .. "))"
+    if op == "nin" then
+        return { sql = "NOT EXISTS (SELECT 1 FROM " .. name .. " s WHERE s.item_id = " .. row .. ".item_id AND " .. members,
+            args = args, residual = true }
+    end
+    return { sql = row .. ".item_id IN (SELECT s.item_id FROM " .. name .. " s WHERE " .. members, args = args }
+end
+
+local function column_condition(col: string, op: string, values: { unknown }, upper: string?, position: string): types.Condition
+    local comparison = COMPARISON[op]
+    if comparison then return { sql = col .. " " .. comparison .. " ?", args = values } end
+    if op == "is_null" then return { sql = col .. (values[1] and " IS NULL" or " IS NOT NULL"), args = {} } end
+    if op == "neq" then return { sql = "(" .. col .. " IS NULL OR " .. col .. " <> ?)", args = values, residual = true } end
+    if op == "in" then return { sql = col .. " IN (" .. marks(#values) .. ")", args = values } end
+    if op == "nin" then
+        return { sql = "(" .. col .. " IS NULL OR " .. col .. " NOT IN (" .. marks(#values) .. "))", args = values, residual = true }
+    end
+    if op == "between" then return { sql = "(" .. col .. " >= ? AND " .. col .. " <= ?)", args = values } end
+    if op == "starts_with" then
+        if upper then return { sql = "(" .. col .. " >= ? AND " .. col .. " < ?)", args = { values[1], upper } } end
+        return { sql = col .. " >= ?", args = values }
+    end
+    return { sql = position .. "(" .. col .. ", ?) > 0", args = values, residual = true }
+end
+
+local function history(asked: types.HistoryPredicate, env: storage.PredicateRender, row: string): types.Condition
+    local field_id, by, from, to, held = asked.field_id, asked.by, asked.from, asked.to, asked.held
+    local args: { unknown } = {}
+    -- rows opens the change rows of this field of this item under alias.
+    local function rows(alias: string): string
+        args[#args + 1] = env.board_id
+        args[#args + 1] = "i:"
+        args[#args + 1] = field_id
+        return "SELECT 1 FROM kickside_work_change " .. alias .. " WHERE " .. alias .. ".board_id = ? AND " .. alias
+            .. ".subject = (? || " .. row .. ".item_id) AND " .. alias .. ".field_id = ?"
+    end
+    local function bind(text: string, value: unknown): string
+        args[#args + 1] = value
+        return text
+    end
+    local parts: { string } = {}
+    local field = field_id == -1 and "state" or field_id == -2 and "category" or tostring(field_id)
+    local function identity(value: string): string
+        return (field_id == -1 or field_id == -2) and value:sub(2, -2) or value
+    end
+    if held and asked.intervals then
+        local q = "SELECT 1 FROM kickside_work_interval v WHERE v.board_id = ? AND v.item_id = " .. row .. ".item_id AND v.field_id = ? AND v.value_key = ?"
+        local key = identity(held)
+        args = { env.board_id, field, key }
+        -- Seek the bounded index key, then compare the full value for exact equality.
+        if env.dialect == "postgres" then q = q .. bind(" AND md5(v.value_key) = md5(CAST(? AS text))", key) end
+        if from then q = q .. bind(" AND v.started_at <= ?", to) .. bind(" AND (v.ended_at IS NULL OR v.ended_at > ?)", from) end
+        if by then q = q .. bind(" AND v.actor = ?", by) end
+        return { sql = "EXISTS (" .. q .. ")", args = args, residual = true }
+    elseif not held then
+        if asked.intervals then
+            args = { env.board_id, field }
+            local q = [[SELECT 1 FROM (
+                SELECT board_id,item_id,field_id,before_key AS before_value,value_key AS after_value,actor,started_at AS at
+                FROM kickside_work_interval WHERE changed=1
+                UNION ALL
+                SELECT board_id,item_id,field_id,value_key AS before_value,end_value AS after_value,ended_by AS actor,ended_at AS at
+                FROM kickside_work_interval WHERE end_seq IS NOT NULL
+            ) v WHERE v.board_id=? AND v.item_id=]] .. row .. ".item_id AND v.field_id=?"
+            if asked.after then q = q .. bind(" AND v.after_value=?", identity(asked.after)) end
+            if asked.before then q = q .. bind(" AND v.before_value=?", identity(asked.before)) end
+            if by then q = q .. bind(" AND v.actor=?", by) end
+            if from then q = q .. bind(" AND v.at>=?", from) .. bind(" AND v.at<=?", to) end
+            return { sql = "EXISTS (" .. q .. ")", args = args, residual = true }
+        end
+        local q = rows("h")
+        if asked.before then q = q .. bind(" AND h.before = ?", asked.before) end
+        if asked.after then q = q .. bind(" AND h.after = ?", asked.after) end
+        if by then q = q .. bind(" AND h.actor = ?", by) end
+        if from then q = q .. bind(" AND h.at >= ?", from) .. bind(" AND h.at <= ?", to) end
+        parts[1] = "EXISTS (" .. q .. ")"
+    elseif not from then
+        local q = rows("h") .. bind(" AND h.after = ?", held)
+        if by then q = q .. bind(" AND h.actor = ?", by) end
+        parts[1] = "EXISTS (" .. q .. ")"
+        if not by then
+            parts[2] = "EXISTS (" .. rows("h") .. bind(" AND h.before = ?", held) .. ")"
+        end
+    else
+        local set = rows("h") .. bind(" AND h.after = ?", held) .. bind(" AND h.at <= ?", to)
+        if by then set = set .. bind(" AND h.actor = ?", by) end
+        local later = rows("n") .. " AND (n.seq > h.seq OR (n.seq = h.seq AND n.n > h.n))" .. bind(" AND n.at < ?", from)
+        parts[1] = "EXISTS (" .. set .. " AND NOT EXISTS (" .. later .. "))"
+        if not by then
+            local ended = rows("h") .. bind(" AND h.before = ?", held) .. bind(" AND h.at >= ?", from)
+            local earlier = rows("n") .. " AND (n.seq < h.seq OR (n.seq = h.seq AND n.n < h.n))" .. bind(" AND n.at > ?", to)
+            parts[2] = "EXISTS (" .. ended .. " AND NOT EXISTS (" .. earlier .. "))"
+        end
+    end
+    return { sql = "(" .. table.concat(parts, " OR ") .. ")", args = args, residual = true }
+end
+
+local render: (types.Predicate, storage.PredicateRender, string, integer) -> (types.Condition?, error?)
+
+local function quantified(node: types.RelationPredicate, env: storage.PredicateRender, target: string, hop: integer,
+    statement: string, args: { unknown }): (types.Condition?, error?)
+    local q = node.q
+    if env.visibility then
+        local visibility, err = env.visibility(target)
+        if err or not visibility then return nil, err end
+        statement = statement .. " AND (" .. visibility.sql .. ")"
+        for _, arg in ipairs(visibility.args) do args[#args + 1] = arg end
+    end
+    local incomplete: boolean? = nil
+    if node.where then
+        local inner, err = render(node.where, env, target, hop)
+        if err or not inner then return nil, err end
+        incomplete = inner.incomplete
+        if incomplete and q ~= "some" then return { sql = "1=0", args = {}, incomplete = true, residual = true }, nil end
+        statement = statement .. (q == "every" and " AND ((" .. inner.sql .. ") IS NOT TRUE)" or " AND (" .. inner.sql .. ")")
+        for _, arg in ipairs(inner.args) do args[#args + 1] = arg end
+    end
+    return { sql = (q == "some" and "EXISTS (" or "NOT EXISTS (") .. statement .. ")", args = args, incomplete = incomplete, residual = true }, nil
+end
+
+local function relation(node: types.RelationPredicate, env: storage.PredicateRender, row: string, hop: integer): (types.Condition?, error?)
+    local target = "t" .. hop
+    if node.children then
+        return quantified(node, env, target, hop, "SELECT 1 FROM " .. env.names.item .. " " .. target .. " WHERE "
+            .. target .. ".parent_id = " .. row .. ".item_id AND " .. target .. ".life = 'live'", {})
+    end
+    local link = node.relation :: types.Relation
+    local me = row .. ".item_id"
+    local l = "l" .. hop
+    local board, from, to_board, to = l .. ".board_id", l .. ".from_id", l .. ".to_board_id", l .. ".to_id"
+    local kind = l .. ".type"
+    local id = env.board_id
+
+    -- local_links and foreign_links state which link rows touch this item,
+    -- within the board and across boards; other is the item at the far end.
+    local other: string, local_links: string, foreign_links: string
+    local local_args: { unknown }, foreign_args: { unknown }
+    if link.symmetric then
+        other = "CASE WHEN " .. from .. " = " .. me .. " THEN " .. to .. " ELSE " .. from .. " END"
+        local_links = board .. " = ? AND " .. to_board .. " = ? AND (" .. from .. " = " .. me .. " OR " .. to .. " = " .. me .. ")"
+        local_args = { id, id }
+        foreign_links = "((" .. board .. " = ? AND " .. from .. " = " .. me .. " AND " .. to_board .. " <> ?) OR (" .. to_board .. " = ? AND " .. to .. " = " .. me .. " AND " .. board .. " <> ?))"
+        foreign_args = { id, id, id, id }
+    elseif node.dir == "outward" then
+        other = to
+        local_links = board .. " = ? AND " .. from .. " = " .. me .. " AND " .. to_board .. " = ?"
+        local_args = { id, id }
+        foreign_links = board .. " = ? AND " .. from .. " = " .. me .. " AND " .. to_board .. " <> ?"
+        foreign_args = { id, id }
+    else
+        other = from
+        local_links = to_board .. " = ? AND " .. to .. " = " .. me .. " AND " .. board .. " = ?"
+        local_args = { id, id }
+        foreign_links = to_board .. " = ? AND " .. to .. " = " .. me .. " AND " .. board .. " <> ?"
+        foreign_args = { id, id }
+    end
+
+    local statement = "SELECT 1 FROM kickside_work_link " .. l .. " JOIN " .. env.names.item .. " " .. target .. " ON " .. target .. ".item_id = " .. other
+        .. " WHERE " .. local_links .. " AND " .. kind .. " = ? AND " .. target .. ".life = ?"
+    local_args[#local_args + 1], local_args[#local_args + 2] = link.id, "live"
+    local result, err = quantified(node, env, target, hop, statement, local_args)
+    if err or not result then return nil, err end
+    if node.q == "some" or result.incomplete then return result, nil end
+    local unknown_end = "SELECT 1 FROM kickside_work_link " .. l .. " WHERE " .. foreign_links .. " AND " .. kind .. " = ?"
+    for _, arg in ipairs(foreign_args) do local_args[#local_args + 1] = arg end
+    local_args[#local_args + 1] = link.id
+    return { sql = "(" .. result.sql .. " AND NOT EXISTS (" .. unknown_end .. "))", args = local_args, residual = true }, nil
+end
+
+function render(node: types.Predicate, env: storage.PredicateRender, row: string, hop: integer): (types.Condition?, error?)
+    local position = env.dialect == "postgres" and "strpos" or "instr"
+    if node.kind == "column" or node.kind == "id" then
+        return column_condition(row .. "." .. node.column, node.op, node.values, node.upper, position), nil
+    elseif node.kind == "set" then
+        return set_condition(env.names.set, row, node.column, node.op, node.values), nil
+    elseif node.kind == "state" then
+        return { sql = row .. "." .. node.column .. " = ?", args = { node.value } }, nil
+    elseif node.kind == "member" then
+        if #node.keys == 0 then return { sql = "1=0", args = {} }, nil end
+        if node.set then return set_condition(env.names.set, row, node.column, "in", node.keys), nil end
+        return { sql = row .. "." .. node.column .. " IN (" .. marks(#node.keys) .. ")", args = node.keys }, nil
+    elseif node.kind == "history" then
+        return history(node, env, row), nil
+    elseif node.kind == "relation" then
+        return relation(node, env, row, hop + 1)
+    elseif node.kind == "awaiting" then
+        local awaiting = env.awaiting :: (string) -> (types.Condition?, error?)
+        local condition, err = awaiting(row)
+        if err or not condition then return nil, err end
+        condition.residual = true
+        return condition, nil
+    elseif node.kind == "match" then
+        local statement = #node.ids == 0 and "1 = 0" or row .. ".item_id IN (" .. marks(#node.ids, ",") .. ")"
+        return { sql = statement, args = node.ids, incomplete = node.incomplete }, nil
+    elseif node.kind == "scope" then
+        local scope = node.scope
+        local columns: { string } = {}
+        local args: { unknown } = { env.board_id }
+        for _, column in ipairs(scope.match) do
+            columns[#columns + 1] = position .. "(s." .. column .. ", ?) > 0"
+            args[#args + 1] = node.text
+        end
+        local statement = "EXISTS (SELECT 1 FROM " .. scope.table .. " s WHERE s." .. scope.board_column .. " = ? AND s."
+            .. scope.item_column .. " = " .. row .. ".item_id AND (" .. table.concat(columns, " OR ") .. "))"
+        return { sql = statement, args = args, residual = true }, nil
+    elseif node.kind == "not" then
+        local inner, err = render(node.child, env, row, hop)
+        if err or not inner then return nil, err end
+        if inner.incomplete then return { sql = "1=0", args = {}, incomplete = true }, nil end
+        return { sql = "((" .. inner.sql .. ") IS NOT TRUE)", args = inner.args, residual = true }, nil
+    end
+    local parts: { string } = {}
+    local args: { unknown } = {}
+    local residual = false
+    local incomplete: boolean? = nil
+    for i, child in ipairs(node.children) do
+        local inner, err = render(child, env, row, hop)
+        if err or not inner then return nil, err end
+        parts[i] = inner.sql
+        for _, value in ipairs(inner.args) do args[#args + 1] = value end
+        residual = residual or inner.residual == true
+        incomplete = incomplete or inner.incomplete
+    end
+    return { sql = "(" .. table.concat(parts, node.kind == "and" and " AND " or " OR ") .. ")",
+        args = args, residual = residual, incomplete = incomplete }, nil
+end
+
+function M.render(node: types.Predicate, env: storage.PredicateRender): (types.Condition?, error?)
+    return render(node, env, env.alias or "i", 0)
+end
+
 local function unavailable(message: string): error
     return errors.new({ kind = errors.UNAVAILABLE, retryable = false, message = message, details = { code = "contract_unavailable" } })
 end
@@ -23,13 +269,16 @@ end
 function M.visibility(board: types.Board, dialect: string): types.VisibilityCondition
     local tree = rules.visibility_tree(board)
     local actor = board.caller and board.caller.principal.id
+    local names = tables.names(board.board_id)
     local remaining = 4096
     local function compile(raw: unknown, alias: string): (types.Condition?, error?)
         local node = raw :: { [string]: unknown }
         local connective = node["or"] and "or" or node["and"] and "and" or nil
         if not connective then
-            local leaf, err = predicates.compile(board.compiled, board.board_id, actor, raw, dialect, nil, { alias = alias })
-            if err or not leaf then return nil, unavailable("visibility cannot compile") end
+            local predicate, err = predicates.compile(board.compiled, board.board_id, actor, raw)
+            if err or not predicate then return nil, unavailable("visibility cannot compile") end
+            local leaf, render_err = M.render(predicate, { names = names, dialect = dialect, board_id = board.board_id, alias = alias })
+            if render_err or not leaf then return nil, unavailable("visibility cannot compile") end
             remaining = remaining - #leaf.args
             if remaining < 0 then return nil, unavailable("visibility exceeds its bound of 4096 parameters") end
             return leaf, nil

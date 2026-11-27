@@ -27,6 +27,7 @@ entries:
     storage_types: kickside.work.persist:types
     window: kickside.work.read:window
     filter: kickside.work.domain:filter
+    query_sql: kickside.work.persist:query_sql
     scopes: kickside.work.read:scopes
     codec: kickside.work.persist:codec
     domain: kickside.work:types

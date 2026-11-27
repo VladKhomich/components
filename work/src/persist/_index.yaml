@@ -313,6 +313,7 @@ entries:
     storage_types: kickside.work.persist:types
     domain: kickside.work:types
     rules: kickside.work.domain:access_rules
+    tables: kickside.work.domain:layout
 - name: job_repo
   kind: library.lua
   source: file://job_repo.lua

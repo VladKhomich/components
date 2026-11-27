@@ -154,17 +154,14 @@ function M.bounds(raw: unknown, hops: integer?, depth: integer?): error?
     return nil
 end
 
-function M.compile(compiled: types.Compiled, board_id: string, actor: string?, where: unknown, dialect: string,
-    resolver: types.Resolver?, options: types.FilterOptions?): (types.Condition?, error?)
+function M.compile(compiled: types.Compiled, board_id: string, actor: string?, where: unknown,
+    resolver: types.Resolver?): (types.Predicate?, error?)
     local berr = M.bounds(where)
     if berr then return nil, berr end
     local relations: { [string]: types.Relation } = {}
     for _, r in ipairs(compiled.relation_types) do relations[r.id] = r end
-    local t = tables.of(board_id, tables.layout(compiled), relations)
     return filter.compile(where, { reader = { board_id = board_id, actor = actor, search = compiled.scopes, search_model = compiled, plugins = compiled.plugins, allows = function(level: string): boolean return level == "read" end },
-        item_table = t.names.item, set_table = t.names.set, dialect = dialect,
-        relations = t.relations, resolve = resolver or M.targets(compiled),
-        alias = options and options.alias, peer_visibility = options and options.peer_visibility })
+        relations = relations, resolve = resolver or M.targets(compiled) })
 end
 
 function M.validate(compiled: types.Compiled): error?
@@ -180,7 +177,7 @@ function M.validate(compiled: types.Compiled): error?
                 if used[f.code] and (f.rollup or f.formula) then return invalid("rollup_computed_predicate", "rollup where names computed field " .. f.code) end
             end
         end
-        local _, err = M.compile(compiled, "schema", "00000000-0000-0000-0000-000000000001", where, "sqlite", M.targets(compiled, nil, {}))
+        local _, err = M.compile(compiled, "schema", "00000000-0000-0000-0000-000000000001", where, M.targets(compiled, nil, {}))
         return err
     end
     for _, p in ipairs(compiled.processes) do

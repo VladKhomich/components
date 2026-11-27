@@ -6,6 +6,7 @@
 local storage_types = require("storage_types")
 local sql = require("sql")
 local filter = require("filter")
+local query_sql = require("query_sql")
 local scopes = require("scopes")
 local codec = require("codec")
 local domain = require("domain")
@@ -150,9 +151,11 @@ function M.items(r: domain.Reader, t: domain.GeneratedTable, dialect: string, q:
         .. table.concat(item_row, " AND ") .. ") = 1", args = item_args }
     for _, c in ipairs(board_conditions) do clauses[#clauses + 1] = c end
     if q.where ~= nil then
-        local fragment, err = filter.compile(q.where, { reader = r, item_table = names.item, set_table = names.set, dialect = dialect,
-            relations = t.relations, resolve = resolve, peer_visibility = q.peer_visibility })
-        if err or not fragment then return nil, err end
+        local node, err = filter.compile(q.where, { reader = r, relations = t.relations, resolve = resolve })
+        if err or not node then return nil, err end
+        local fragment, ferr = query_sql.render(node, { names = names, dialect = dialect, board_id = r.board_id,
+            visibility = q.peer_visibility, awaiting = r.awaiting })
+        if ferr or not fragment then return nil, ferr end
         clauses[#clauses + 1] = fragment
         residual = fragment.residual == true
     end
