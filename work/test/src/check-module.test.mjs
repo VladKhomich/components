@@ -14,7 +14,7 @@ const endpoint = (name, func = name) => ({ id: `kickside.work.api:${name}.endpoi
 
 test('saved-view title commands publish the owner or board ADMIN requirement', async () => {
   const { parseYamlDocuments } = await import(rulesPath)
-  const [document] = await parseYamlDocuments([await readFile(resolve(root, 'src/contracts/view.yaml'), 'utf8')])
+  const [document] = await parseYamlDocuments([await readFile(resolve(root, 'src/_index.yaml'), 'utf8')])
   const methods = document.entries.find(entry => entry.name === 'view').methods
   assert.match(methods.find(method => method.name === 'rename').description, /owner or a board administrator/)
   const save = methods.find(method => method.name === 'save').description
@@ -155,11 +155,10 @@ test('contract generation needs no Lua implementation files', async () => {
   const directory = await mkdtemp(resolve(cache, 'contract-generator-'))
   try {
     const generator = 'scripts/generate-contracts.mjs'
-    const source = 'src/contracts/vocabulary.json'
+    const source = 'contract-sources/vocabulary.json'
     const vocabulary = JSON.parse(await readFile(resolve(root, source), 'utf8'))
     await mkdir(resolve(directory, 'src/domain'), { recursive: true })
-    await mkdir(resolve(directory, 'src/extensions'), { recursive: true })
-    for (const path of [generator, source, ...Object.keys(vocabulary.adapters)]) {
+    for (const path of [generator, source, 'src/_index.yaml', ...Object.keys(vocabulary.adapters)]) {
       const target = resolve(directory, path)
       await mkdir(dirname(target), { recursive: true })
       await writeFile(target, await readFile(resolve(root, path)))
@@ -173,7 +172,7 @@ test('contract generation needs no Lua implementation files', async () => {
 
 test('operation descriptions and declaration enums match their owning dispatch sets', async () => {
   const { parseYamlDocuments } = await import(rulesPath)
-  const [document] = await parseYamlDocuments([await readFile(resolve(root, 'src/contracts/board.yaml'), 'utf8')])
+  const [document] = await parseYamlDocuments([await readFile(resolve(root, 'src/_index.yaml'), 'utf8')])
   const methods = Object.fromEntries(document.entries.find(entry => entry.name === 'board').methods.map(method => [method.name, JSON.parse(method.input_schemas[0].definition)]))
   assert.deepEqual(methods.plugin_feed.required, ['board_id', 'plugin', 'attachment_id', 'projection_id', 'kind'])
   assert.match(methods.update.properties.key_prefix.description, /prefix_immutable/)
@@ -185,11 +184,11 @@ test('operation descriptions and declaration enums match their owning dispatch s
   assert.equal(methods.create.properties.idempotency_key.description, methods.apply.properties.key.description)
   assert.equal(methods.bulk.properties.ops_template.items.properties.item.type, undefined)
   assert.match(methods.bulk.properties.ops_template.items.properties.item.description, /bulk_template_item/)
-  const [tools] = await parseYamlDocuments([await readFile(resolve(root, 'src/traits/admin.yaml'), 'utf8')])
+  const [tools] = await parseYamlDocuments([await readFile(resolve(root, 'src/traits/_index.yaml'), 'utf8')])
   assert.match(tools.entries.find(entry => entry.name === 'create_board').meta.llm_description, /Work administration capability/)
-  const { operation_batch: batchVocabulary } = JSON.parse(await readFile(resolve(root, 'src/contracts/vocabulary.json'), 'utf8'))
+  const { operation_batch: batchVocabulary } = JSON.parse(await readFile(resolve(root, 'contract-sources/vocabulary.json'), 'utf8'))
   const kinds = batchVocabulary.operations.toSorted()
-  const constants = await readFile(resolve(root, 'src/consts.lua'), 'utf8')
+  const constants = await readFile(resolve(root, 'src/domain/consts.lua'), 'utf8')
   const constantSet = name => [...constants.match(new RegExp(`M\\.${name} = \\{([^}]+)\\}`))[1].matchAll(/\b(\w+) = true/g)].map(match => match[1]).sort()
   const approval = await readFile(resolve(root, 'src/command/process_approval.lua'), 'utf8')
   const decisions = [...approval.match(/if decision ~= [^\n]+ then/)[0].matchAll(/decision ~= "([^"]+)"/g)].map(match => match[1]).sort()

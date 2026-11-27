@@ -12,7 +12,7 @@ local function define()
             local binding = assert(registry.get("kickside.work.binding:board"))
             for _, output in ipairs(binding.meta.events.output) do
                 local name = output.type:match(":(.+)$"):gsub("%.", "_")
-                local port = assert(registry.get("kickside.work.ports:" .. name))
+                local port = assert(registry.get("kickside.work.events:" .. name .. "_port"))
                 test.eq(port.data.event, output.type)
                 test.eq(port.data.binding, "kickside.work.binding:board")
                 local picker = port.data.config_schema.thread_id
@@ -34,7 +34,7 @@ local function define()
             for _, output in ipairs(binding.meta.events.output) do
                 test.is_true(listed[output.type] == true, output.type)
                 local name = output.type:match(":(.+)$"):gsub("%.", "_")
-                test.is_true(listed["kickside.work.ports:" .. name] == true, name)
+                test.is_true(listed["kickside.work.events:" .. name .. "_port"] == true, name)
             end
             local surfaces = {
                 source = { "items", "changes", "items_port", "changes_port", "pull_items", "pull_changes" },

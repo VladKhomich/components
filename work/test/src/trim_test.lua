@@ -1,9 +1,13 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local test = require("test")
+local registry = require("registry")
 local trim = require("trim_text").trim
 
 local function define_tests()
     test.describe("Whitespace trimming", function()
+        test.it("registers the shared trim library in the domain", function()
+            test.not_nil(registry.get("kickside.work.domain:text"))
+        end)
         test.it("preserves the full long body and its internal whitespace", function()
             local body = "# Report\n" .. string.rep("word ", 16000) .. "end"
             test.eq(trim(" \t\r\n" .. body .. "\v\f "), body)

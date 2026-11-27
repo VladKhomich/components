@@ -518,7 +518,7 @@ local function define()
                 test.eq(finished.status, "done")
                 test.eq(finished.applied, scenario.applied)
                 test.eq(finished.unchanged, scenario.total - scenario.applied)
-                local port = assert(registry.get("kickside.work.ports:bulk_progress"))
+                local port = assert(registry.get("kickside.work.events:bulk_progress_port"))
                 local schema = assert(registry.get(port.data.event)).data.schema
                 local terminal = {}
                 for _, event in ipairs(steps.events(h)) do

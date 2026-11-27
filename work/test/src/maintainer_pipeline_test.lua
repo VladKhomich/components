@@ -171,7 +171,7 @@ local function report(h: fixture.Handle, id: string, state: string, outcome: str
         test.eq(first_route.trace_context.trace_id, command)
 
         local receipt = assert(h.call("events", { from_seq = response.seq })).events[1]
-        test.eq(receipt.type, "kickside.work.command:command.recorded")
+        test.eq(receipt.type, "kickside.work.events:command.recorded")
         test.eq(json.decode(receipt.body).receipt.result.outcomes[2].version, response.outcomes[2].version)
     end
     return response
@@ -266,7 +266,7 @@ local function assert_ports(h: fixture.Handle)
     end
     test.eq(#board_events["schema.applied"], 1)
     for kind, bodies in pairs(board_events) do
-        local name = "kickside.work.ports:" .. kind:gsub("%.", "_")
+        local name = "kickside.work.events:" .. kind:gsub("%.", "_") .. "_port"
         local port = assert(registry.get(name))
         test.eq(port.data.event, EVENT .. kind)
         local reply = observer.http("POST", "/api/automations/source-samples", {

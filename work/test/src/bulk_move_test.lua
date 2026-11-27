@@ -491,7 +491,7 @@ local function define()
                 local event_id = "kickside.work.events:" .. name
                 test.is_true(seen[event_id])
                 test.is_true(resources[event_id])
-                test.is_true(resources["kickside.work.ports:" .. name:gsub("%.", "_")])
+                test.is_true(resources["kickside.work.events:" .. name:gsub("%.", "_") .. "_port"])
             end
         end)
         test.it("expires aliases with source tombstones at the declared retention window", function()

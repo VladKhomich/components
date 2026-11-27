@@ -193,7 +193,7 @@ local function define()
                     test.is_true(carries, producer)
                 end
                 for _, event in ipairs(entry.data.policy.resources) do
-                    if event ~= "kickside.work.command:command.recorded" then test.is_nil(holders[event], event) end
+                    if event ~= "kickside.work.events:command.recorded" then test.is_nil(holders[event], event) end
                     holders[event] = (holders[event] or 0) + 1
                 end
             end
@@ -204,7 +204,7 @@ local function define()
                 for _, event in ipairs(binding.meta.events.output) do
                     count = count + 1
                     test.is_true(event.system_only == true, event.type)
-                    test.eq(holders[event.type], event.type == "kickside.work.command:command.recorded" and 3 or 1, event.type)
+                    test.eq(holders[event.type], event.type == "kickside.work.events:command.recorded" and 3 or 1, event.type)
                     holders[event.type] = nil
                 end
             end

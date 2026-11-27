@@ -4,7 +4,7 @@ local automations = require("automations")
 local M = {}
 function M.prepare(input: { board_id: string }): (unknown, error?)
     return { state = { board_id = input.board_id }, metadata = { title = "Stage consumer" },
-        source = { source_kind = "event", source_ref = "kickside.work.ports:stage_entered", source_thread_id = input.board_id, start = "new" }, enabled = false }, nil
+        source = { source_kind = "event", source_ref = "kickside.work.events:stage_entered_port", source_thread_id = input.board_id, start = "new" }, enabled = false }, nil
 end
 -- The fixture kind uses the same declaration writer as published Automation kinds.
 function M.reconfigure(input, options)
