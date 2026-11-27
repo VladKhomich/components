@@ -12,7 +12,7 @@ registry:
 disable:
   entries: ['app:work_time_combined_integration_test', 'app:work_time_combined_stress_test', 'app:work_time_estimate_failure_test', 'app:work_time_estimate_malformed_test']
 override:
-  kickside.work.time.api:http_export:imports.handlers: app:work_time_export_fixture
+  kickside.work.time.api:http_export:imports.client: app:work_time_export_fixture
   kickside.work.settings:read_deadline_ms:default: 10000
   kickside.work.settings:command_deadline_ms:default: 10000
   kickside.core.retention.service:sweeper.service:lifecycle.auto_start: false

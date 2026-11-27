@@ -8,6 +8,7 @@ const { definitions, operations, fixtures } = JSON.parse(
   await readFile(resolve(root, 'src/domain/vocabulary.json'), 'utf8'))
 const namespace = 'kickside.work.time'
 const api = namespace + '.api'
+const binding = namespace + '.binding'
 const quote = value => "'" + value.replaceAll("'", "''") + "'"
 const schema = value => quote(JSON.stringify(value))
 const input = op => expand(definitions[op.input ?? op.method])
@@ -78,7 +79,7 @@ contracts += `- name: time_binding
     default: true
     methods:
 `
-for (const op of methods) contracts += `      ${op.method}: ${api}:handle_${op.method}\n`
+for (const op of methods) contracts += `      ${op.method}: ${binding}:handle_${op.method}\n`
 contracts += '- name: estimate_fields\n  kind: contract.definition\n  methods:\n' +
   contractMethod('fields', operations.find(op => op.method === 'estimate_fields')) +
   `- name: estimate_fields_binding
@@ -86,7 +87,7 @@ contracts += '- name: estimate_fields\n  kind: contract.definition\n  methods:\n
   contracts:
   - contract: ${namespace}:estimate_fields
     default: true
-    methods: {fields: ${api}:handle_estimate_fields}
+    methods: {fields: ${binding}:handle_estimate_fields}
 `
 await writeBlock('src/_index.yaml', contracts)
 
@@ -96,17 +97,28 @@ let transports = `- name: api_router
   targets:
 `
 for (const op of routes) transports += `  - {entry: '${api}:${op.method}.endpoint', path: .meta.router}\n`
+let handlers = ''
 for (const op of operations) {
-  if (op.output) {
-    transports += `- name: handle_${op.method}
+  if (!op.output) continue
+  handlers += `- name: handle_${op.method}
   kind: function.lua
-  source: file://contract.lua
+  source: file://contracts.lua
   method: ${op.method}
-  imports: {handlers: '${api}:handlers'}
+  modules: [funcs, json]
+  imports:
+    estimate: ${namespace}.domain:estimate
+    schemas: ${namespace}.domain:schemas
+    items: ${namespace}.reads:items
+    reports: ${namespace}.reads:reports
+    snapshot: ${namespace}.reads:snapshot
+    types: ${namespace}.reads:types
+    names: ${namespace}.reads:names
   security:
     policies: [${handlerPolicies(op)}]
 `
-  }
+}
+await writeBlock('src/binding/_index.yaml', handlers)
+for (const op of operations) {
   if (op.tool) {
     const result = output(op)
     result.properties.success = { type: 'boolean', const: true }
@@ -124,9 +136,7 @@ for (const op of operations) {
     output_schema: ${schema(result)}
   source: file://tools.lua
   method: ${op.method}
-  imports: {handlers: '${api}:handlers'}
-  security:
-    policies: [${handlerPolicies(op)}]
+  imports: {client: '${namespace}:client'}
 `
   }
   if (op.http) {
@@ -136,12 +146,10 @@ for (const op of operations) {
   method: ${op.method}
   modules: [http, json]
   imports:
-    handlers: ${api}:handlers
-    schemas: ${namespace}.domain:schemas
-    access: kickside.work.api:access
+    client: ${namespace}:client
+    types: ${namespace}:types
+    http_errors: kickside.contract:http_errors
     csv: ${api}:csv
-  security:
-    policies: [${handlerPolicies(op)}]
 - name: ${op.method}.endpoint
   kind: http.endpoint
   method: ${op.http}
@@ -151,7 +159,7 @@ for (const op of operations) {
   }
 }
 const contractResources = [namespace + ':time', namespace + ':time_binding', namespace + ':estimate_fields',
-  namespace + ':estimate_fields_binding', ...operations.filter(op => op.output).map(op => api + ':handle_' + op.method)]
+  namespace + ':estimate_fields_binding', ...operations.filter(op => op.output).map(op => binding + ':handle_' + op.method)]
 transports += `- name: transport_access
   kind: security.policy
   meta: {private: true}

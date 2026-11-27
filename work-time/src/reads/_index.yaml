@@ -21,6 +21,7 @@ entries:
     work: kickside.work:types
     access: kickside.work.time.access:access
     config: kickside.work.time.domain:config
+    time_types: kickside.work.time:types
 - name: snapshot
   kind: library.lua
   source: file://snapshot.lua

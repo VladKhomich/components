@@ -1,10 +1,9 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local funcs = require("funcs")
 local estimate = require("estimate")
-local shape = require("shape")
+local json = require("json")
 local schemas = require("schemas")
 local types = require("types")
-local work = require("work")
 local items = require("items")
 local reports = require("reports")
 local snapshot = require("snapshot")
@@ -12,7 +11,10 @@ local names = require("names")
 local M = {}
 
 function M.validate(method: string, input: unknown): error?
-    return shape.check(schemas[method].input :: work.JsonObject, input, "Time " .. method .. " request")
+    local ok, err = json.validate(schemas[method].input, input)
+    if ok then return nil end
+    return errors.new({ kind = errors.INVALID, message = "Invalid Time " .. method .. " request: " .. tostring(err),
+        details = { code = "invalid_request" } })
 end
 
 local function mutation(method: string, input: unknown): (unknown, error?)

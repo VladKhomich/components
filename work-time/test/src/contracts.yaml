@@ -23,15 +23,11 @@ entries:
 - name: work_time_export_fixture
   kind: library.lua
   imports:
-    handlers: kickside.work.time.api:handlers
-    types: kickside.work.time.reads:types
+    client: kickside.work.time:client
   source: |
-    local handlers = require("handlers")
-    local types = require("types")
-
-    local function totals(input: unknown): (types.Report?, error?)
-        if type(input) == "table" and input.item == "missing-report" then return nil, nil end
-        return handlers.totals(input)
+    local client = require("client")
+    local function call(method: string, input: { [string]: unknown }): (unknown, error?)
+        if input.item == "missing-report" then return nil, nil end
+        return client.call(method, input)
     end
-
-    return { totals = totals }
+    return { call = call }

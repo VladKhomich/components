@@ -29,6 +29,10 @@ entries:
 - name: db_config
   kind: registry.entry
   meta: {private: true, db_id: ''}
+- name: client
+  kind: library.lua
+  source: file://client.lua
+  modules: [contract, security]
 - name: types
   kind: library.lua
   source: file://types.lua
@@ -168,12 +172,12 @@ entries:
   - contract: kickside.work.time:time
     default: true
     methods:
-      create: kickside.work.time.api:handle_create
-      edit: kickside.work.time.api:handle_edit
-      delete: kickside.work.time.api:handle_delete
-      list: kickside.work.time.api:handle_list
-      totals: kickside.work.time.api:handle_totals
-      summary: kickside.work.time.api:handle_summary
+      create: kickside.work.time.binding:handle_create
+      edit: kickside.work.time.binding:handle_edit
+      delete: kickside.work.time.binding:handle_delete
+      list: kickside.work.time.binding:handle_list
+      totals: kickside.work.time.binding:handle_totals
+      summary: kickside.work.time.binding:handle_summary
 - name: estimate_fields
   kind: contract.definition
   methods:
@@ -190,5 +194,5 @@ entries:
   contracts:
   - contract: kickside.work.time:estimate_fields
     default: true
-    methods: {fields: kickside.work.time.api:handle_estimate_fields}
+    methods: {fields: kickside.work.time.binding:handle_estimate_fields}
 # END generated

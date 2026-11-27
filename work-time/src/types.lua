@@ -8,4 +8,12 @@ type Entry = {
     work_date: string, sprint_id: string?, note: string?,
 }
 type Position = { board_id: string, attachment_id: string }
-return { Create = Create, Edit = Edit, Delete = Delete, Result = Result, Entry = Entry, Position = Position }
+type Group = {
+    board_id: string, sprint: string?, person: string?, person_name: string?, week: string?,
+    entry_count: integer, minutes: integer, original_minutes: integer?, points: number?,
+}
+type Report = {
+    coverage: string, groups: { Group }?, cursor: string?, direct_minutes: integer?, subtree_minutes: integer?,
+    entry_count: integer?, original_minutes: integer?, remaining_minutes: integer?, over_estimate: boolean?,
+}
+return { Group = Group, Report = Report, Create = Create, Edit = Edit, Delete = Delete, Result = Result, Entry = Entry, Position = Position }

@@ -15,3 +15,110 @@ entries:
   source: file://plugin.lua
   method: describe
   modules: [json]
+# BEGIN generated from src/domain/vocabulary.json
+- name: handle_create
+  kind: function.lua
+  source: file://contracts.lua
+  method: create
+  modules: [funcs, json]
+  imports:
+    estimate: kickside.work.time.domain:estimate
+    schemas: kickside.work.time.domain:schemas
+    items: kickside.work.time.reads:items
+    reports: kickside.work.time.reads:reports
+    snapshot: kickside.work.time.reads:snapshot
+    types: kickside.work.time.reads:types
+    names: kickside.work.time.reads:names
+  security:
+    policies: [kickside.work.time.security:db_config_access, kickside.work.time.security:db_access]
+- name: handle_edit
+  kind: function.lua
+  source: file://contracts.lua
+  method: edit
+  modules: [funcs, json]
+  imports:
+    estimate: kickside.work.time.domain:estimate
+    schemas: kickside.work.time.domain:schemas
+    items: kickside.work.time.reads:items
+    reports: kickside.work.time.reads:reports
+    snapshot: kickside.work.time.reads:snapshot
+    types: kickside.work.time.reads:types
+    names: kickside.work.time.reads:names
+  security:
+    policies: [kickside.work.time.security:db_config_access, kickside.work.time.security:db_access]
+- name: handle_delete
+  kind: function.lua
+  source: file://contracts.lua
+  method: delete
+  modules: [funcs, json]
+  imports:
+    estimate: kickside.work.time.domain:estimate
+    schemas: kickside.work.time.domain:schemas
+    items: kickside.work.time.reads:items
+    reports: kickside.work.time.reads:reports
+    snapshot: kickside.work.time.reads:snapshot
+    types: kickside.work.time.reads:types
+    names: kickside.work.time.reads:names
+  security:
+    policies: [kickside.work.time.security:db_config_access, kickside.work.time.security:db_access]
+- name: handle_list
+  kind: function.lua
+  source: file://contracts.lua
+  method: list
+  modules: [funcs, json]
+  imports:
+    estimate: kickside.work.time.domain:estimate
+    schemas: kickside.work.time.domain:schemas
+    items: kickside.work.time.reads:items
+    reports: kickside.work.time.reads:reports
+    snapshot: kickside.work.time.reads:snapshot
+    types: kickside.work.time.reads:types
+    names: kickside.work.time.reads:names
+  security:
+    policies: [kickside.work.time.security:db_config_access, kickside.work.time.security:db_access]
+- name: handle_totals
+  kind: function.lua
+  source: file://contracts.lua
+  method: totals
+  modules: [funcs, json]
+  imports:
+    estimate: kickside.work.time.domain:estimate
+    schemas: kickside.work.time.domain:schemas
+    items: kickside.work.time.reads:items
+    reports: kickside.work.time.reads:reports
+    snapshot: kickside.work.time.reads:snapshot
+    types: kickside.work.time.reads:types
+    names: kickside.work.time.reads:names
+  security:
+    policies: [kickside.work.time.security:db_config_access, kickside.work.time.security:db_access, kickside.work.time.worklogs:sprint_discovery]
+- name: handle_summary
+  kind: function.lua
+  source: file://contracts.lua
+  method: summary
+  modules: [funcs, json]
+  imports:
+    estimate: kickside.work.time.domain:estimate
+    schemas: kickside.work.time.domain:schemas
+    items: kickside.work.time.reads:items
+    reports: kickside.work.time.reads:reports
+    snapshot: kickside.work.time.reads:snapshot
+    types: kickside.work.time.reads:types
+    names: kickside.work.time.reads:names
+  security:
+    policies: [kickside.work.time.security:db_config_access, kickside.work.time.security:db_access]
+- name: handle_estimate_fields
+  kind: function.lua
+  source: file://contracts.lua
+  method: estimate_fields
+  modules: [funcs, json]
+  imports:
+    estimate: kickside.work.time.domain:estimate
+    schemas: kickside.work.time.domain:schemas
+    items: kickside.work.time.reads:items
+    reports: kickside.work.time.reads:reports
+    snapshot: kickside.work.time.reads:snapshot
+    types: kickside.work.time.reads:types
+    names: kickside.work.time.reads:names
+  security:
+    policies: [kickside.work.time.security:db_config_access, kickside.work.time.security:db_access]
+# END generated
