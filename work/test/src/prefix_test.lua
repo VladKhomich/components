@@ -66,7 +66,7 @@ local function define()
                 local applied, taken = 0, 0
                 for _, r in ipairs(results) do
                     if r.err then
-                        test.eq((r.err :: error):kind(), errors.INVALID, "round " .. round)
+                        test.eq((r.err :: error):kind(), errors.INVALID, "round " .. round .. ": " .. steps.detail(r.err))
                         test.eq((r.err :: error):details().code, "key_prefix_taken", "round " .. round)
                         taken = taken + 1
                     else

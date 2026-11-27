@@ -82,4 +82,3 @@ return {
     configuration = test.run_cases(configuration),
     publication = test.run_cases(publication),
 }
-
