@@ -237,7 +237,8 @@ entries:
     method: reconcile
     modules: *plugin_job_modules
     security:
-      policies: [kickside.pim.security:plugin_defer, kickside.pim.security:retention_db_access]
+      groups: [kickside.pim.security:plugins]
+      policies: [kickside.pim.security:plugin_calls, kickside.pim.security:plugin_defer, kickside.pim.security:retention_db_access]
     imports: *plugin_job_imports
 
   - name: import

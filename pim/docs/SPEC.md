@@ -1616,7 +1616,7 @@ UI.
 ### 7.1 Route and access inventory
 
 The authenticated router exposes these exact paths, relative to the host API
-prefix. All catalog endpoints belong to `kickside.pim.security:pim_endpoint_access`,
+prefix. All catalog endpoints belong to `kickside.pim.security:member_endpoints`,
 selected by `module_access`; method authorization then enforces the catalog ACL.
 `CREATE` means an authenticated catalog creator; `list` discovers only catalogs
 the caller can read. ADMIN and WRITE are independent grants, not implied by READ.

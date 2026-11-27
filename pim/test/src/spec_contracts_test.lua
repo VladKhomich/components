@@ -44,7 +44,7 @@ local function define()
 
         test.it("matches the route inventory and the endpoint policy exactly", function()
             local expected = assert(registry.get("app:spec_fixture")).data.routes :: { Map }
-            local resources = assert(registry.get("kickside.pim.security:pim_endpoint_access")).data.policy.resources :: { string }
+            local resources = assert(registry.get("kickside.pim.security:member_endpoints")).data.policy.resources :: { string }
             local granted: { [string]: boolean } = {}
             for _, id in ipairs(resources) do granted[id] = true end
             local count = 0
