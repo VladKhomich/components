@@ -120,6 +120,16 @@ end
 
 local function define()
     test.describe("checked generated layout", function()
+        test.it("builds the persisted table descriptor from the layout", function()
+            test.eq(type(generated.spec), "function")
+            local descriptor = generated.spec(OWNER, LAYOUT)
+            test.eq(descriptor.names, tables.names(OWNER))
+            test.eq(descriptor.layout, LAYOUT)
+            test.eq(descriptor.indexes[1], { "life", "rank", "item_id" })
+            test.eq(descriptor.indexes[7], { "life", "state", "item_id" })
+            test.eq(descriptor.system[1], { name = "type", kind = "text" })
+        end)
+
         test.it("returns malformed identifiers through the result protocol before SQL", function()
             local fake: unknown = { execute = function(_self: unknown, _statement: string, _args: unknown): (unknown, error?)
                 error("invalid layout reaches SQL")
