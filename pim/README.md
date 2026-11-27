@@ -82,6 +82,7 @@ Inspect each release outcome. A `queued` model release supplies `request_id` and
 ```sh
 make setup
 make lint
+make structure   # Required source structure check
 make test        # SQLite
 make test-pg     # Fresh disk-backed PostgreSQL (Docker)
 ```
@@ -147,7 +148,7 @@ file, 1,000 product lines (including blank lines), 1 MiB per product line, depth
 entries. Term export streams parent-first; product and publication continuations
 use ordered tuple seeks.
 
-Use Wippy v0.3.60a or newer. `make setup` installs the committed locks from the Hub; `make lockrefresh` explicitly refreshes published dependencies. Only `kickside/pim` is replaced by local source in the harness. `make verify` runs setup, lint, strict type checking, module checks and SQLite tests; `make test-pg` runs the PostgreSQL suite. `make pack` writes the backend artifact under `.wippy/`; `make release-check` validates private publication without publishing. Node.js 20+, Python 3 with PyYAML, Lua and PostgreSQL are required for the checks.
+Use Wippy v0.3.60a or newer. `make setup` installs the committed locks from the Hub. `make lockrefresh` refreshes published dependencies. Only `kickside/pim` is replaced by local source in the harness. `make verify` runs setup, lint, strict type checking, module checks, pack and SQLite tests. The module checks require a clean structure scan, which also runs independently with `make structure`. `make test-pg` runs the PostgreSQL suite. `make pack` writes the backend artifact under `.wippy/`. `make release-check` validates private publication without publishing. Node.js 20+, Python 3 with PyYAML, Lua and PostgreSQL are required for the checks.
 
 Audit history always expires: `audit_days = 0` selects the 365-day default,
 including existing zero policies. Omitted catalog values inherit deployment

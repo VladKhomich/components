@@ -34,7 +34,7 @@ pack:
 	mkdir -p .wippy
 	cd test && $(WIPPY) pack --module kickside/pim ../.wippy/pim.wapp
 verify: setup
-	$(MAKE) lint typecheck check test
+	$(MAKE) lint strict check pack test
 release-check:
 	mkdir -p .wippy/tmp
 	TMPDIR="$(CURDIR)/.wippy/tmp" $(WIPPY) publish --version "$(VERSION)" --dry-run --create --module-visibility private --module-type plugin
