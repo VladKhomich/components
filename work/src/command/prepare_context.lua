@@ -8,10 +8,11 @@ local store = require("store")
 local tree_rows = require("tree_rows")
 local types = require("types")
 local flow = require("flow")
+local identity = require("identity")
 
 local rules = require("rules")
 local access_rows = require("access_rows")
-local guard = require("guard")
+local failure = require("failure")
 local M = {}
 
 -- Shared parts of prepare: the run context, plan results, item reads and access checks every op family uses.
@@ -109,7 +110,7 @@ function M.allows(ctx: types.PrepareContext, board_id: string, mask: integer): (
     local known = ctx.access[key]
     if known ~= nil then return known end
     local _, err = component.validate_access(board_id, mask)
-    local allowed, aerr = guard.authorization(err :: error?)
+    local allowed, aerr = failure.authorization(err :: error?)
     if aerr then return false, aerr end
     ctx.access[key] = allowed
     return allowed, nil
@@ -188,7 +189,8 @@ end
 
 -- context starts a prepare run for the actor and the command time.
 function M.context(db: storage_types.Executor, board: domain.Board, actor: string, now: string, dialect: string): types.PrepareContext
-    return { auto = { steps = 0, chain = {} }, db = db, dialect = dialect, board = board, items = {}, base = {}, child_delta = {}, comments = {}, comment_base = {}, links = {}, moves = {}, access = {}, actor = actor, now = now }
+    local principal, principal_err = identity.principal_of_key(actor)
+    return { principal = principal, principal_error = principal_err, auto = { steps = 0, chain = {} }, db = db, dialect = dialect, board = board, items = {}, base = {}, child_delta = {}, comments = {}, comment_base = {}, links = {}, moves = {}, access = {}, actor = actor, now = now }
 end
 
 

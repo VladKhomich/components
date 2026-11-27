@@ -9,7 +9,7 @@ local plugin_rows = require("plugin_rows")
 local threads = require("threads")
 local append = require("append")
 local receipts = require("receipts")
-local guard = require("guard")
+local writer = require("writer")
 local consts = require("consts")
 local domain = require("domain")
 local access = require("access")
@@ -20,7 +20,7 @@ local M = {}
 function M.configure_plugin(request: domain.ConfigureRequest): (domain.ConfigureResult?, error?)
     local trace_context, trace_err = receipts.trace(request.trace_context, "work.configure")
     if trace_err then return nil, trace_err end
-    local aerr = guard.require_access(request.board_id, guard.admin_access())
+    local aerr = writer.require_access(request.board_id, writer.admin_access())
     if aerr then return nil, aerr end
     local manifest, merr = manifests.load(request.plugin)
     if merr or not manifest then return nil, merr end
@@ -59,7 +59,7 @@ function M.configure_plugin(request: domain.ConfigureRequest): (domain.Configure
         if oerr or not client then return nil, oerr end
         local event: domain.Event = { trace_context = trace_context, type = consts.EVENTS.PLUGIN_CONFIGURED, subject = "plugin:" .. request.plugin,
             body = { plugin = request.plugin, config = config, attachment = selected.attachment_id,
-                actor = guard.actor_id(), at = guard.stamp_now(), source = "api" } }
+                actor = writer.actor_id(), at = writer.stamp_now(), source = "api" } }
         seq, err = append.writes(client, request.board_id, { { group = event.subject, events = { event }, ops = {}, expect_subject = "schema", expect_version = snapshot.schema_version, caller_expect = true } })
     end
     if err then return nil, err end

@@ -3,7 +3,7 @@
 local test = require("test")
 local fixture = require("fixture")
 local steps = require("steps")
-local guard = require("guard")
+local failure = require("failure")
 local probe = require("probe")
 
 local READ, WRITE, ADMIN = 1, 2, 8
@@ -37,17 +37,17 @@ local function define()
 
         test.it("preserves operational authorization failures and handles only explicit refusal as denial", function()
             local denied_error = errors.new({ kind = errors.PERMISSION_DENIED, message = "refused", details = { code = "component_access_denied" } })
-            local allowed, err = guard.authorization(denied_error)
+            local allowed, err = failure.authorization(denied_error)
             test.is_false(allowed)
             test.is_nil(err)
             for _, kind in ipairs({ errors.UNAVAILABLE, errors.INTERNAL, errors.TIMEOUT }) do
-                local failure = errors.new({ kind = kind, message = "directory offline", details = { code = "contract_unavailable" } })
-                local admitted, source = guard.authorization(failure)
+                local fault = errors.new({ kind = kind, message = "directory offline", details = { code = "contract_unavailable" } })
+                local admitted, source = failure.authorization(fault)
                 test.is_false(admitted)
                 test.eq(source:kind(), kind)
                 test.eq(source:details().code, "contract_unavailable")
             end
-            local admitted, source = guard.authorization(nil)
+            local admitted, source = failure.authorization(nil)
             test.is_true(admitted)
             test.is_nil(source)
         end)

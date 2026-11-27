@@ -11,7 +11,8 @@ local store = require("store")
 local threads = require("threads")
 local append = require("append")
 local items = require("items")
-local guard = require("guard")
+local failure = require("failure")
+local writer = require("writer")
 local receipts = require("receipts")
 local domain = require("domain")
 local prepare_snapshot = require("prepare_snapshot")
@@ -125,10 +126,6 @@ local function groups_of(ops: { domain.Op }, indices: { integer }): ({ string },
     return order, groups
 end
 
-local function head_changed(): error
-    return errors.new({ kind = errors.CONFLICT, message = "Board head changed.", details = { code = "head_changed" } })
-end
-
 local function run_atomic(ctx: types.ApplyContext, provider: types.AtomicProvider?): (domain.ApplyResult?, error?)
     local expected_head = ctx.request.expected_head
     for _ = 1, consts.LIMITS.prepare_retries + 1 do
@@ -145,7 +142,7 @@ local function run_atomic(ctx: types.ApplyContext, provider: types.AtomicProvide
             local replay, replay_err = receipts.atomic_apply(ctx)
             if replay_err then return nil, replay_err end
             if replay then return finish(ctx, receipts.apply_outcomes(replay), true, replay.seq, true) end
-            return nil, head_changed()
+            return nil, failure.head_changed()
         end
         local ops, prepared = ctx.ops, nil :: types.AtomicPreparation?
         if provider then
@@ -158,7 +155,7 @@ local function run_atomic(ctx: types.ApplyContext, provider: types.AtomicProvide
         for i = 1, #ops do all[i] = i end
         local db, derr = store.open()
         if not db then return nil, derr end
-        local actor, at = guard.actor_id(), guard.stamp_now()
+        local actor, at = writer.actor_id(), writer.stamp_now()
         local board, plans, berr = prepare_snapshot.read(db, ctx.board_id, ops, all, actor, at, ctx.settings, ctx.until_at, ctx.base ~= nil, ctx.transition_authority)
         db:release()
         if berr then return nil, berr end
@@ -177,7 +174,7 @@ local function run_atomic(ctx: types.ApplyContext, provider: types.AtomicProvide
             if legacy_err then return nil, legacy_err end
             if legacy then return finish(ctx, receipts.apply_outcomes(legacy), true, legacy.seq, true) end
         end
-        if expected_head ~= nil and board.applied_seq > expected_head then return nil, head_changed() end
+        if expected_head ~= nil and board.applied_seq > expected_head then return nil, failure.head_changed() end
         if prepared then
             local admission_err = prepared.admit(board)
             if admission_err then return nil, admission_err end
@@ -211,7 +208,7 @@ local function run_atomic(ctx: types.ApplyContext, provider: types.AtomicProvide
         if hit then return finish(ctx, receipts.apply_outcomes(hit), true, hit.seq, true) end
         local subject = mismatch_subject(aerr)
         local stale_head = threads.mismatch(aerr, "head_mismatch")
-        if stale_head and expected_head ~= nil then return nil, head_changed() end
+        if stale_head and expected_head ~= nil then return nil, failure.head_changed() end
         if not subject and not stale_head then return nil, errors.wrap(aerr, "board append failed") end
         for _, w in ipairs(writes) do
             if w.expect_subject == subject and w.caller_expect then
@@ -221,7 +218,7 @@ local function run_atomic(ctx: types.ApplyContext, provider: types.AtomicProvide
             end
         end
     end
-    return nil, guard.busy()
+    return nil, failure.busy()
 end
 
 local function run_independent(ctx: types.ApplyContext): (domain.ApplyResult?, error?)
@@ -259,7 +256,7 @@ local function run_independent(ctx: types.ApplyContext): (domain.ApplyResult?, e
         if cu_err or not last_seq then return nil, cu_err end
         local db, derr = store.open()
         if not db then return nil, derr end
-        local actor, at = guard.actor_id(), guard.stamp_now()
+        local actor, at = writer.actor_id(), writer.stamp_now()
         local board, plans, berr = prepare_snapshot.read(db, ctx.board_id, ctx.ops, pending, actor, at, ctx.settings, ctx.until_at, ctx.base ~= nil)
         db:release()
         if berr then return nil, berr end
@@ -331,18 +328,18 @@ function M.apply(request: domain.ApplyRequest, boundary: domain.Deadline?, provi
     if trace_err then return nil, trace_err end
     request.trace_context = context
     local board_id = request.board_id
-    local access_err = guard.require_access(board_id, guard.write_access())
+    local access_err = writer.require_access(board_id, writer.write_access())
     if access_err then return nil, access_err end
     local mode = request.mode or "atomic"
-    if mode ~= "atomic" and mode ~= "independent" then return nil, guard.invalid("mode must be atomic or independent") end
+    if mode ~= "atomic" and mode ~= "independent" then return nil, failure.invalid("mode must be atomic or independent") end
     if request.expected_head ~= nil and (mode ~= "atomic" or math.tointeger(request.expected_head) == nil or request.expected_head < 0) then
-        return nil, guard.invalid("expected_head requires atomic mode and a nonnegative board head")
+        return nil, failure.invalid("expected_head requires atomic mode and a nonnegative board head")
     end
-    if provider and (mode ~= "atomic" or request.key == nil) then return nil, guard.invalid("guarded apply requires an atomic command key") end
-    if not provider and #request.ops == 0 then return nil, guard.invalid("ops required") end
-    if #request.ops > consts.LIMITS.ops then return nil, guard.invalid("an apply takes at most " .. consts.LIMITS.ops .. " ops") end
+    if provider and (mode ~= "atomic" or request.key == nil) then return nil, failure.invalid("guarded apply requires an atomic command key") end
+    if not provider and #request.ops == 0 then return nil, failure.invalid("ops required") end
+    if #request.ops > consts.LIMITS.ops then return nil, failure.invalid("an apply takes at most " .. consts.LIMITS.ops .. " ops") end
     local key = request.key
-    if key ~= nil and (key == "" or #key > 255) then return nil, guard.invalid("key is 1 to 255 characters") end
+    if key ~= nil and (key == "" or #key > 255) then return nil, failure.invalid("key is 1 to 255 characters") end
     local settings, serr = defaults.read()
     if serr or not settings then return nil, serr end
     local c, cerr = threads.open()

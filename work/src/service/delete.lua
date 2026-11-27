@@ -7,7 +7,8 @@ local envelope = require("envelope")
 local component_types = require("component_types")
 local identifiers = require("identifiers")
 local automations = require("automations")
-local guard = require("guard")
+local failure = require("failure")
+local writer = require("writer")
 local requests = require("requests")
 local M = {}
 -- Core refuses a board with live children before invoking its deletable callback.
@@ -17,7 +18,7 @@ function M.delete(input: unknown): (unknown, error?)
     if invalid then return nil, invalid end
     local request = input :: { board_id: string }
     local board_id = request.board_id
-    local denied = guard.require_access(board_id, component.ACCESS.DELETE)
+    local denied = writer.require_access(board_id, component.ACCESS.DELETE)
     if denied then return nil, denied end
     local id, ierr = identifiers.uuid("kickside.work.launcher.v1\0" .. board_id)
     if ierr or not id then return nil, ierr end
@@ -34,7 +35,7 @@ function M.delete(input: unknown): (unknown, error?)
         if not owned or child.parent_id ~= board_id or child.impl_id ~= "kickside.sync:sync" or not portable
             or portable.sink_port ~= "kickside.work.sink:stage_launch_port" or not portable.sink_config or portable.sink_config.board_id ~= board_id
             or not portable.trigger or portable.trigger.config.thread_id ~= board_id then
-            return nil, guard.invalid("launcher ownership differs", { code = "stage_launcher_mismatch" })
+            return nil, failure.invalid("launcher ownership differs", { code = "stage_launcher_mismatch" })
         end
         local _, uerr = automations.uninstall(id)
         if uerr then return nil, uerr :: error end

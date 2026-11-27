@@ -250,11 +250,11 @@ entries:
     report: kickside.work.command:process_report
     limits: kickside.work.settings:limits
     receipts: kickside.work.command:receipts
-    guard: kickside.work.command:guard
+    failure: kickside.work.domain:failure
+    writer: kickside.work.command:writer
     outcomes: kickside.work.domain:outcomes
     data_error: kickside.work.domain:data_error
     types: kickside.work.command:types
-    commands: kickside.work.command:types
   security:
     policies:
     - kickside.work.security:sync_call

@@ -10,7 +10,8 @@ entries:
     component: kickside.component:component
     identity: kickside.execution:execution_identity
     types: kickside.work.command:types
-    guard: kickside.work.command:guard
+    failure: kickside.work.domain:failure
+    writer: kickside.work.command:writer
     requests: kickside.work.service:requests
     apply_ops: kickside.work.command:apply_ops
     outcomes: kickside.work.domain:outcomes
@@ -37,5 +38,6 @@ entries:
     component_types: kickside.component:types
     identifiers: kickside.work.domain:identifiers
     automations: kickside.automation:automation
-    guard: kickside.work.command:guard
+    failure: kickside.work.domain:failure
+    writer: kickside.work.command:writer
     requests: kickside.work.service:requests

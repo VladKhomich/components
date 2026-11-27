@@ -66,8 +66,10 @@ local function define()
                 local item = { item_id = "task", type = "task", state = "doing", category = "started", visit = 1,
                     version = 1, document = {}, process_generation = 1 } :: domain.Item
                 local transition = assert(p.transitions[3])
-                local event, err = flow.take(board, item, transition, {}, "principal:" .. kind .. ":worker", "2026-11-08T00:00:00.000000000Z",
-                    false, p, board.model, nil, function(_item: unknown, _where: unknown): (boolean, error?) return true, nil end, {})
+                local run: domain.Run = { actor = "principal:" .. kind .. ":worker", at = "2026-11-08T00:00:00.000000000Z",
+                    principal = { kind = kind, id = "worker" }, budget = { steps = 0, chain = {} },
+                    check = function() return true, nil end, guard = function() return true, nil, nil end }
+                local event, err = flow.take(board, item, transition, {}, false, p, board.model, nil, run, {})
                 test.is_nil(err)
                 test.not_nil(event)
                 local closer = assert(board.model.fields.closer)

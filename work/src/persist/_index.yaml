@@ -306,7 +306,7 @@ entries:
   imports:
     storage_types: kickside.work.persist:types
     limits: kickside.work.settings:limits
-    guard: kickside.work.command:guard
+    failure: kickside.work.domain:failure
     store: kickside.work.persist:store
     domain: kickside.work:types
     component: kickside.component:component

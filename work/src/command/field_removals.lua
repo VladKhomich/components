@@ -3,7 +3,7 @@ local changes = require("changes")
 local clock = require("clock")
 local consts = require("consts")
 local document = require("document")
-local guard = require("guard")
+local failure = require("failure")
 local layout = require("layout")
 local limits = require("limits")
 local sql = require("sql")
@@ -39,7 +39,7 @@ local function scan(db: sql.DB, board_id: string, targets: { domain.FieldRemoval
         if #rows == 0 then return nil end
         found.checked = found.checked + #rows
         if found.checked > REVIEW_ROWS then
-            return guard.invalid("field removal review exceeds its item budget", { code = "schema_removal_budget" })
+            return failure.invalid("field removal review exceeds its item budget", { code = "schema_removal_budget" })
         end
         local ids: { string } = {}
         for i, row in ipairs(rows) do
@@ -65,7 +65,7 @@ local function scan(db: sql.DB, board_id: string, targets: { domain.FieldRemoval
                         if step then
                             found.steps = found.steps + 1
                             if found.steps > consts.LIMITS.ops then
-                                return guard.invalid("drop exceeds the atomic patch limit; unset the values in batches before removing the field",
+                                return failure.invalid("drop exceeds the atomic patch limit; unset the values in batches before removing the field",
                                     { code = "schema_drop_budget", limit = consts.LIMITS.ops })
                             end
                             local drop = found.drops[item.item_id]
@@ -96,12 +96,12 @@ function M.review(db: sql.DB, board: domain.Board, proposed: domain.Model, usage
     local keep = false
     for path, choice in pairs(choices) do
         if not by_path[path] or (choice ~= "keep" and choice ~= "archive" and choice ~= "drop") then
-            return nil, nil, false, guard.invalid("resolution must name a field removal in this draft", { code = "invalid_field_resolution", path = path })
+            return nil, nil, false, failure.invalid("resolution must name a field removal in this draft", { code = "invalid_field_resolution", path = path })
         end
         if choice == "keep" then keep = true end
     end
     if next(choices) and expected_generation == nil then
-        return nil, nil, false, guard.invalid("field removal resolutions need the reviewed generation", { code = "field_resolution_generation_required" })
+        return nil, nil, false, failure.invalid("field removal resolutions need the reviewed generation", { code = "field_resolution_generation_required" })
     end
     if keep then return {}, {}, true, nil end
 

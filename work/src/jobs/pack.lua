@@ -12,7 +12,7 @@ local rows = require("rows")
 local commands = require("commands")
 local values = require("values")
 local clock = require("clock")
-local guard = require("guard")
+local writer = require("writer")
 local limits = require("limits")
 local M = {}
 function M.batch(owner: storage_types.OperationRow): (boolean?, error?)
@@ -24,7 +24,7 @@ function M.batch(owner: storage_types.OperationRow): (boolean?, error?)
     local through = math.min(owner.processed + settings.pack_steps_per_run, total)
     while owner.processed < through do
         if owner.deadline and clock.passed(owner.deadline) then return false, nil end
-        local aerr = guard.require_access(owner.board_id, guard.admin_access())
+        local aerr = writer.require_access(owner.board_id, writer.admin_access())
         if aerr then return nil, aerr end
         local step = owner.processed
         local err: error? = nil

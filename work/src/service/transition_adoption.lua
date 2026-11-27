@@ -5,7 +5,8 @@ local clock = require("clock")
 local commands = require("commands")
 local declaration = require("declaration")
 local domain = require("domain")
-local guard = require("guard")
+local failure = require("failure")
+local writer = require("writer")
 local limits = require("limits")
 local locate = require("locate")
 local pack_catalog = require("pack_catalog")
@@ -26,7 +27,7 @@ local function stale(): error
 end
 
 local function invalid(): error
-    return guard.invalid("A valid transition adoption request and review are required.", { code = "invalid_transition_adoption" })
+    return failure.invalid("A valid transition adoption request and review are required.", { code = "invalid_transition_adoption" })
 end
 
 local function timed_out(): error
@@ -108,7 +109,7 @@ local function cohorts(db: sql.Transaction, board: domain.Board, spec: domain.Tr
 end
 
 local function context(board_id: string): string
-    return "work/transition-adoption/" .. board_id .. "/" .. guard.actor_id()
+    return "work/transition-adoption/" .. board_id .. "/" .. writer.actor_id()
 end
 
 local function inspect(db: sql.Transaction, board: domain.Board, id: string, spec: domain.TransitionAdoptionSpec,
@@ -147,7 +148,7 @@ function M.plan(request: unknown): (domain.TransitionAdoptionResult?, error?)
     if type(request) ~= "table" or not text(request.board_id) or not text(request.selector) then return nil, invalid() end
     local board_id, err = locate.resolve(request.board_id :: string)
     if err or not board_id then return nil, err end
-    local err = guard.require_access(board_id, guard.admin_access())
+    local err = writer.require_access(board_id, writer.admin_access())
     if err then return nil, err end
     local id = request.selector :: string
     local spec, err = load(id)
@@ -191,13 +192,13 @@ function M.apply(request: unknown): (domain.SchemaResult?, error?)
     end
     local review = request.review :: domain.TransitionAdoptionReview
     local board_id = review.board_id
-    local err = guard.require_access(board_id, guard.admin_access())
+    local err = writer.require_access(board_id, writer.admin_access())
     if err then return nil, err end
     local fingerprint = receipts.request_hash(review)
     local held, err = codec.open(request.token, context(board_id))
     if err and err:kind() == errors.UNAVAILABLE then return nil, err end
     if held ~= fingerprint then return nil, invalid() end
-    local key = "transition-adoption/" .. receipts.request_hash({ actor = guard.actor_id(), key = request.key })
+    local key = "transition-adoption/" .. receipts.request_hash({ actor = writer.actor_id(), key = request.key })
     local reviewed: commands.ReviewedSchema = { head = review.head, fingerprint = fingerprint,
         plan = function(db: sql.DB, snapshot: commands.SchemaSnapshot): (commands.SchemaPlan?, error?)
             local board, declared = snapshot.board, snapshot.declaration

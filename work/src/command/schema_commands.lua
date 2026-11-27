@@ -17,7 +17,8 @@ local schema = require("schema")
 local declaration = require("declaration")
 local changes = require("changes")
 local field_removals = require("field_removals")
-local guard = require("guard")
+local failure = require("failure")
+local writer = require("writer")
 local receipts = require("receipts")
 local domain = require("domain")
 local types = require("types")
@@ -113,7 +114,7 @@ local function compile_schema(db: sql.DB, board_id: string, generation: integer,
         if row.active then configs[row.plugin] = row.config end
     end
     for id, config in pairs(request.plugin_configs or {}) do
-        if not listed[id] then return nil, guard.invalid("configuration names an unlisted plugin", { code = "plugin_unlisted" }) end
+        if not listed[id] then return nil, failure.invalid("configuration names an unlisted plugin", { code = "plugin_unlisted" }) end
         if configs[id] and not values.equal(configs[id], config) then
             config_changes[#config_changes + 1] = { what = "plugin.config", class = "cosmetic", code = id }
         end
@@ -201,7 +202,7 @@ local function plan_schema(db: sql.DB, snapshot: types.SchemaSnapshot, board_id:
         end
         removals, drops = findings, patches
     elseif next(request.resolutions or {}) then
-        return nil, guard.invalid("the initial schema has no field removals", { code = "invalid_field_resolution" })
+        return nil, failure.invalid("the initial schema has no field removals", { code = "invalid_field_resolution" })
     end
     local claim: boolean = false
     if not board or board.key_prefix ~= compiled.key_prefix then
@@ -332,7 +333,7 @@ end
 
 -- plan_schema(request) classifies a declaration without applying it. Needs ADMIN.
 function M.prepare_schema(request: domain.SchemaRequest, snapshot: types.SchemaSnapshot?): (types.SchemaPlan?, error?)
-    local access_err = guard.require_access(request.board_id, guard.admin_access())
+    local access_err = writer.require_access(request.board_id, writer.admin_access())
     if access_err then return nil, access_err end
     local db, err = store.open()
     if not db then return nil, err end
@@ -359,17 +360,12 @@ end
 
 -- apply_schema(request) appends the declaration as the next generation, expecting
 -- the thread head. Needs ADMIN.
-local function head_changed(): error
-    return errors.new({ kind = errors.CONFLICT, message = "Board head changed. Review the schema change again.",
-        details = { code = "head_changed" } })
-end
-
 function M.apply_schema(request: domain.SchemaRequest, frozen: types.SchemaPlan?, boundary: domain.Deadline?, reviewed: types.ReviewedSchema?): (domain.SchemaResult?, error?)
     local context, trace_err = receipts.trace(request.trace_context, "work.schema")
     if trace_err then return nil, trace_err end
     request.trace_context = context
     local board_id = request.board_id
-    local access_err = guard.require_access(board_id, guard.admin_access())
+    local access_err = writer.require_access(board_id, writer.admin_access())
     if access_err then return nil, access_err end
     local c, cerr = threads.open()
     if not c then return nil, cerr end
@@ -379,7 +375,7 @@ function M.apply_schema(request: domain.SchemaRequest, frozen: types.SchemaPlan?
     local marker: string? = nil
     local hashed: string? = nil
     if request.key ~= nil then
-        if request.key == "" then return nil, guard.invalid("key must not be empty") end
+        if request.key == "" then return nil, failure.invalid("key must not be empty") end
         marker = "schema/" .. request.key
         hashed = receipts.request_hash({ op = "schema", board_id = board_id, pack = request.pack, declaration = request.declaration,
             expected_generation = request.expected_generation, source = request.source or "api", origin = request.origin,
@@ -414,7 +410,7 @@ function M.apply_schema(request: domain.SchemaRequest, frozen: types.SchemaPlan?
         if not berr and snapshot then
             head = math.max(board and board.applied_seq or 0, last_seq)
             if reviewed then
-                if head ~= reviewed.head then perr = head_changed()
+                if head ~= reviewed.head then perr = failure.head_changed("Board head changed. Review the schema change again.")
                 else plan, perr = reviewed.plan(db, snapshot) end
             else
                 plan, perr = plan_schema(db, snapshot, board_id, request, frozen)
@@ -426,7 +422,7 @@ function M.apply_schema(request: domain.SchemaRequest, frozen: types.SchemaPlan?
         if berr then return nil, berr end
         if perr or not plan then return nil, perr end
         if #plan.refused > 0 then
-            return nil, guard.invalid("schema change reinterprets stored values", { code = "migration_required",
+            return nil, failure.invalid("schema change reinterprets stored values", { code = "migration_required",
                 changes = plan.refused :: { domain.JsonObject }, migration = migration_hint(plan.refused) })
         end
         if not reviewed then
@@ -441,14 +437,14 @@ function M.apply_schema(request: domain.SchemaRequest, frozen: types.SchemaPlan?
         local claim_version: integer? = nil
         if plan.claim then
             local kerr: error?
-            claim, kerr = registry.claim(c, plan.compiled.key_prefix, board_id, guard.actor_id(), guard.stamp_now(), request.trace_context)
+            claim, kerr = registry.claim(c, plan.compiled.key_prefix, board_id, writer.actor_id(), writer.stamp_now(), request.trace_context)
             if kerr or not claim then return nil, kerr end
             claim_version = (claim.expect_version :: integer) + 1
         end
         local event: domain.Event = { type = EV.SCHEMA_APPLIED, subject = "schema", body = { generation = plan.generation,
             pack = request.pack, plugin_configs = request.plugin_configs, declaration = plan.declaration, compiled = plan.compiled, digest = plan.digest, class = plan.class, changes = plan.changes,
             claim_version = claim_version, migrates = plan.migrates or nil, maps = plan.maps } }
-        local actor, at, source = guard.actor_id(), guard.stamp_now(), request.source or "api"
+        local actor, at, source = writer.actor_id(), writer.stamp_now(), request.source or "api"
         receipts.decorate(event, actor, at, source, request.origin, request.trace_context)
         if marker and hashed then
             event.body.command_key = marker
@@ -467,7 +463,7 @@ function M.apply_schema(request: domain.SchemaRequest, frozen: types.SchemaPlan?
         if marker and hashed and plan.unchanged then
             local receipt = receipts.claim(board_id, marker, hashed, result :: domain.JsonObject, head)
             receipt.expect_head = head
-            receipts.decorate(receipt.events[1], guard.actor_id(), guard.stamp_now(), request.source or "api", request.origin, request.trace_context)
+            receipts.decorate(receipt.events[1], writer.actor_id(), writer.stamp_now(), request.source or "api", request.origin, request.trace_context)
             table.insert(writes, 1, receipt)
         end
         if claim then table.insert(writes, 1, claim) end
@@ -475,7 +471,7 @@ function M.apply_schema(request: domain.SchemaRequest, frozen: types.SchemaPlan?
         if aerr then
             local stored, rerr = replay()
             if rerr or stored then return stored, rerr end
-            if reviewed and threads.mismatch(aerr, "head_mismatch") then return nil, head_changed() end
+            if reviewed and threads.mismatch(aerr, "head_mismatch") then return nil, failure.head_changed("Board head changed. Review the schema change again.") end
             if plan.claim and threads.mismatch(aerr, "version_mismatch") then return nil, registry.taken(plan.compiled.key_prefix) end
             if not threads.mismatch(aerr, "head_mismatch") and not threads.mismatch(aerr, "version_mismatch") then return nil, errors.wrap(aerr, "board append failed") end
         else
@@ -486,20 +482,20 @@ function M.apply_schema(request: domain.SchemaRequest, frozen: types.SchemaPlan?
             return result, nil
         end
     end
-    return nil, guard.busy()
+    return nil, failure.busy()
 end
 
 -- resume_migration(request) wakes the board's parked follow migration so it continues from where it stopped. Needs ADMIN.
 function M.resume_migration(request: domain.ResumeMigrationRequest): (domain.ResumeMigrationResult?, error?)
     local board_id = request.board_id
-    local access_err = guard.require_access(board_id, guard.admin_access())
+    local access_err = writer.require_access(board_id, writer.admin_access())
     if access_err then return nil, access_err end
     local db, derr = store.open()
     if not db then return nil, derr end
     local parked, perr = store.parked_migration(db, board_id)
     db:release()
     if perr then return nil, perr end
-    if not parked then return nil, guard.invalid("board has no parked migration", { code = "no_parked_migration" }) end
+    if not parked then return nil, failure.invalid("board has no parked migration", { code = "no_parked_migration" }) end
     local woken, werr = jobs.wake_job(parked.job_id, { control = true })
     if werr or not woken then return nil, errors.wrap(werr or errors.new({ kind = errors.INTERNAL, retryable = false, message = "operation returned no result", details = { code = "internal" } }), "migration wake failed") end
     return { resumed = woken.woken == true, job_id = parked.job_id }, nil

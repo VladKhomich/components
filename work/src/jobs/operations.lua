@@ -11,7 +11,7 @@ local bulk = require("bulk")
 local move = require("move")
 local pack = require("pack")
 local types = require("types")
-local guard = require("guard")
+local writer = require("writer")
 local job_types = require("job_types")
 local limits = require("limits")
 local M = {}
@@ -29,7 +29,7 @@ function M.batch(input: work_types.OperationLocator): (boolean?, error?)
     if derr or not until_at then return nil, derr end
     local out, err = owner(input)
     if err or not out then return nil, err end
-    if guard.actor_id() ~= out.actor_id then
+    if writer.actor_id() ~= out.actor_id then
         return nil, errors.new({ kind = errors.PERMISSION_DENIED, message = "operation executes under its captured identity", details = { code = "operation_identity_mismatch" } })
     end
     out.deadline = until_at

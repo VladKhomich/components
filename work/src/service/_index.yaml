@@ -103,7 +103,7 @@ entries:
   imports:
     apply_ops: kickside.work.command:apply_ops
     commands: kickside.work:types
-    guard: kickside.work.command:guard
+    failure: kickside.work.domain:failure
     locate: kickside.work.command:locate
     requests: kickside.work.service:requests
   security:
@@ -122,7 +122,8 @@ entries:
     commands: kickside.work.command:types
     declaration: kickside.work.domain:declaration
     domain: kickside.work:types
-    guard: kickside.work.command:guard
+    failure: kickside.work.domain:failure
+    writer: kickside.work.command:writer
     limits: kickside.work.settings:limits
     locate: kickside.work.command:locate
     pack_catalog: kickside.work.domain:pack_catalog
@@ -414,7 +415,7 @@ entries:
     types: kickside.work.command:types
     component: kickside.component:component
     execution_identity: kickside.execution:execution_identity
-    guard: kickside.work.command:guard
+    writer: kickside.work.command:writer
     threads: kickside.work.persist:threads
     consts: kickside.work.domain:consts
     receipts: kickside.work.command:receipts
@@ -429,7 +430,7 @@ entries:
     types: kickside.work.command:types
     component: kickside.component:component
     execution_identity: kickside.execution:execution_identity
-    guard: kickside.work.command:guard
+    writer: kickside.work.command:writer
     threads: kickside.work.persist:threads
     consts: kickside.work.domain:consts
     receipts: kickside.work.command:receipts

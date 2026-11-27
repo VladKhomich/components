@@ -14,11 +14,11 @@ local prepare = require("prepare")
 local report = require("report")
 local limits = require("limits")
 local receipts = require("receipts")
-local guard = require("guard")
+local failure = require("failure")
+local writer = require("writer")
 local outcomes = require("outcomes")
 local data_error = require("data_error")
 local types = require("types")
-local commands = require("commands")
 local M = {}
 local function pending(message: string): types.WorkflowResult
     return { success = false, error = { code = "provider_unavailable", message = message, retriable = true, scope = "flow", retry_after_ms = 2000 } }
@@ -43,8 +43,8 @@ function M.write(req: types.LaunchRequest): types.WorkflowResult
         or type(automation.revision) ~= "number" or math.tointeger(automation.revision) == nil or automation.revision < 1 then
         return launcher_denied()
     end
-    if req.sink_op ~= "upsert" then return data_error.failure(guard.invalid("stage launcher supports upsert")) :: types.WorkflowResult end
-    local aerr = guard.require_access(board_id, guard.write_access())
+    if req.sink_op ~= "upsert" then return data_error.failure(failure.invalid("stage launcher supports upsert")) :: types.WorkflowResult end
+    local aerr = writer.require_access(board_id, writer.write_access())
     if aerr then return data_error.failure(aerr) :: types.WorkflowResult end
     local runtime, runtime_err = automations.get_runtime({ id = launcher })
     if runtime_err then return data_error.failure(runtime_err :: error) :: types.WorkflowResult end
@@ -55,7 +55,7 @@ function M.write(req: types.LaunchRequest): types.WorkflowResult
     if not covered then return pending(tostring(cover_err)) end
     local entry = req.input or {}
     if entry.board_id ~= nil and entry.board_id ~= board_id then
-        return data_error.failure(guard.invalid("stage entry targets another board")) :: types.WorkflowResult
+        return data_error.failure(failure.invalid("stage entry targets another board")) :: types.WorkflowResult
     end
     local token, terr = completion.token({ board_id = board_id, item = entry.item, visit = entry.visit, attempt = entry.attempt })
     if terr or not token then return data_error.failure(terr :: error) :: types.WorkflowResult end
@@ -63,10 +63,10 @@ function M.write(req: types.LaunchRequest): types.WorkflowResult
     if derr or not db then return data_error.failure(derr :: error) :: types.WorkflowResult end
     local board, berr = store.board(db, board_id)
     if board and not berr then berr = principals.resolve(board) end
-    local target: commands.ProcessTarget? = nil
-    local refusal: commands.OpPlan? = nil
+    local target: types.ProcessTarget? = nil
+    local refusal: types.OpPlan? = nil
     if board and not berr then
-        target, refusal = report.current(prepare.context(db, board, guard.actor_id(), guard.stamp_now(), db:type()),
+        target, refusal = report.current(prepare.context(db, board, writer.actor_id(), writer.stamp_now(), db:type()),
             { op = "report", item = token.item, visit = token.visit, attempt = token.attempt })
     end
     db:release()

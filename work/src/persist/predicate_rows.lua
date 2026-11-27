@@ -10,7 +10,7 @@ local tables = require("tables")
 
 local access_rows = require("access_rows")
 local working_rows = require("working_rows")
-local guard = require("guard")
+local failure = require("failure")
 local limits = require("limits")
 local M = {}
 
@@ -29,7 +29,7 @@ end
 
 function M.writable(board_id: string): (boolean, error?)
     local _, err = component.validate_access(board_id, component.ACCESS.WRITE :: integer)
-    return guard.authorization(err :: error?)
+    return failure.authorization(err :: error?)
 end
 
 function M.actor(): string?

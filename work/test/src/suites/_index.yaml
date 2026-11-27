@@ -102,7 +102,7 @@ entries:
     fixture: app:fixture
     steps: app:steps
     schema: kickside.work.domain:schema
-    flow: kickside.work.command:flow
+    flow: kickside.work.domain:flow
 - name: interval_test
   kind: function.lua
   meta:
@@ -210,7 +210,7 @@ entries:
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps
-    guard: kickside.work.command:guard
+    failure: kickside.work.domain:failure
 - name: access_policy_test
   kind: function.lua
   meta:

@@ -10,7 +10,8 @@ local identifiers = require("identifiers")
 local automations = require("automations")
 local versions = require("versions")
 local schema_validate = require("schema_validate")
-local guard = require("guard")
+local failure = require("failure")
+local writer = require("writer")
 local types = require("types")
 local command_types = require("command_types")
 local M = {}
@@ -46,7 +47,7 @@ local function validate(request: command_types.StageBindingRequest): error?
                     local field = properties[key]
                     if field and (field.const ~= nil or field.enum ~= nil) then input_err = key .. " must accept every Work value" end
                 end
-                if input_err then return guard.invalid(tostring(input_err), { code = "stage_flow_input_incompatible" }) end
+                if input_err then return failure.invalid(tostring(input_err), { code = "stage_flow_input_incompatible" }) end
             end
         end
     end
@@ -62,7 +63,7 @@ function M.preflight(request: command_types.StageBindingRequest): (boolean?, err
 end
 
 function M.selected(request: command_types.StageBindingRequest): (boolean?, error?)
-    local aerr = guard.require_access(request.board_id, guard.admin_access())
+    local aerr = writer.require_access(request.board_id, writer.admin_access())
     if aerr then return nil, aerr end
     local context, cerr = component.get_private_context(request.board_id)
     if cerr then return nil, cerr :: error end
@@ -70,7 +71,7 @@ function M.selected(request: command_types.StageBindingRequest): (boolean?, erro
     local valid, ierr = execution_identity.validate(identity)
     if not valid then return nil, ierr :: error? end
     local principal = (identity :: { principal: types.PrincipalDecl }).principal
-    if guard.actor_id() ~= execution_identity.actor_key(principal) then
+    if writer.actor_id() ~= execution_identity.actor_key(principal) then
         return nil, errors.new({ kind = errors.PERMISSION_DENIED, message = "launcher requires the stored board principal", details = { code = "stage_launch_principal_denied" } })
     end
     local err = validate(request)
@@ -101,7 +102,7 @@ function M.selected(request: command_types.StageBindingRequest): (boolean?, erro
 end
 
 function M.admit(request: command_types.StageBindingRequest): (boolean?, error?)
-    local aerr = guard.require_access(request.board_id, guard.admin_access())
+    local aerr = writer.require_access(request.board_id, writer.admin_access())
     if aerr then return nil, aerr end
     if not bound(request.compiled) then return true, nil end
     local err = validate(request)
@@ -109,10 +110,10 @@ function M.admit(request: command_types.StageBindingRequest): (boolean?, error?)
     local context, cerr = component.get_private_context(request.board_id)
     if cerr then return nil, cerr :: error end
     local identity = context and context[execution_identity.CONTEXT_KEY]
-    if not identity then return nil, guard.invalid("board holds no execution identity", { code = "board_identity_absent" }) end
+    if not identity then return nil, failure.invalid("board holds no execution identity", { code = "board_identity_absent" }) end
     local valid, ierr = execution_identity.validate(identity)
     if not valid then return nil, ierr :: error? end
-    if guard.actor_id() ~= execution_identity.actor_key((identity :: { principal: types.PrincipalDecl }).principal) then
+    if writer.actor_id() ~= execution_identity.actor_key((identity :: { principal: types.PrincipalDecl }).principal) then
         return nil, errors.new({ kind = errors.PERMISSION_DENIED, message = "launcher requires the stored board principal", details = { code = "stage_launch_principal_denied" } })
     end
     local result, run_err = execution_identity.run_as(identity, "kickside.work.service:stage_binding_selected", request,

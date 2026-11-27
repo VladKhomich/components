@@ -38,7 +38,7 @@ entries:
     storage_types: kickside.work.persist:types
     limits: kickside.work.settings:limits
     process: kickside.work.domain:process
-    flow: kickside.work.command:flow
+    flow: kickside.work.domain:flow
     prepare_context: kickside.work.command:prepare_context
     when: kickside.work.command:when
     principals: kickside.work.read:principals
@@ -352,7 +352,7 @@ entries:
     bulk: kickside.work.jobs:bulk_commands
     move: kickside.work.jobs:move_commands
     types: kickside.work.command:types
-    guard: kickside.work.command:guard
+    writer: kickside.work.command:writer
     job_types: kickside.core.jobs:types
     pack: kickside.work.jobs:pack_commands
   security:
@@ -393,7 +393,7 @@ entries:
     storage_types: kickside.work.persist:types
     limits: kickside.work.settings:limits
     process: kickside.work.domain:process
-    flow: kickside.work.command:flow
+    flow: kickside.work.domain:flow
     prepare_context: kickside.work.command:prepare_context
     when: kickside.work.command:when
     principals: kickside.work.read:principals
@@ -457,7 +457,7 @@ entries:
     work_types: kickside.work:types
     limits: kickside.work.settings:limits
     clock: kickside.work.domain:clock
-    guard: kickside.work.command:guard
+    writer: kickside.work.command:writer
     commands: kickside.work.command:types
     schema_commands: kickside.work.command:schema_commands
     apply_ops: kickside.work.command:apply_ops

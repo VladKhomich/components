@@ -462,7 +462,14 @@ type ViewList = { views: { ViewListEntry }, after: string? }
 type ListViewsRequest = { board_id: string, after: string?, limit: integer? }
 type Failure = { success: boolean, error: { code: string, message: string, retriable: boolean, scope: string, kind: string, details: unknown } }
 
+type WhenCheck = (Item, unknown) -> (boolean, error?)
+type AutoBudget = { steps: integer, chain: { string } }
+type GuardCheck = (Board, Item, Transition?, { string }?) -> (boolean, { Finding }?, error?)
+type Run = { actor: string, at: string, principal: PrincipalDecl?, principal_error: error?,
+    check: WhenCheck, guard: GuardCheck, budget: AutoBudget }
+
 return {
+    Run = Run, AutoBudget = AutoBudget, WhenCheck = WhenCheck,
     Json = Json, JsonObject = JsonObject, CommandError = CommandError, Row = Row, Dec = Dec, Quantity = Quantity,
     Ref = Ref, Record = Record, Scalar = Scalar, Value = Value, FieldConfig = FieldConfig, MemberSpec = MemberSpec,
     ValueShape = ValueShape, Deadline = Deadline, ThreadRequest = ThreadRequest, ThreadClient = ThreadClient,

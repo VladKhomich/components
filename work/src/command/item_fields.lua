@@ -133,13 +133,13 @@ local function plan_create(ctx: types.PrepareContext, op: domain.Op): types.OpPl
         category = entered and entered.category or "", process_generation = p.generation, visit = 1,
         parent_id = parent and parent.item_id, path = (parent and parent.path or "/") .. id .. "/", version = 1, life = "live", document = {},
         created_seq = 0, updated_seq = 0, created_at = ctx.now, updated_at = ctx.now }
-    flow.initialize(virtual, entered :: domain.State, ctx.actor, ctx.now, p)
+    process.initialize(virtual, entered :: domain.State, ctx.actor, ctx.now, p, true)
     document.apply_patch(virtual.document, steps :: { domain.PatchStep })
     local entry_err = entered and flow.entry(board.model, entered, virtual.document, p)
     if entry_err then return M.refused(M.FREE, entry_err) end
     local field, verr = fields.document(board.compiled.fields, virtual.document)
     if verr then return M.invalid("invalid_value", verr:message(), field) end
-    local settled, ferr, werr = flow.settle(board, virtual, ctx.actor, ctx.now, when.check(ctx, board.model), p, board.model, ctx.auto)
+    local settled, ferr, werr = flow.settle(board, virtual, p, board.model, when.run(ctx, board.model))
     if werr then return M.failed(werr) end
     if ferr then return M.refused(M.FREE, ferr) end
     for _, e in ipairs(settled :: { domain.Event }) do events[#events + 1] = e end
@@ -171,7 +171,7 @@ local function plan_set(ctx: types.PrepareContext, op: domain.Op): types.OpPlan
     end
     local p, process_err, model = store.process(ctx.db, ctx.board, item)
     if process_err or not p or not model then return M.failed(process_err :: error) end
-    local settled, ferr, werr = flow.settle(ctx.board, work, ctx.actor, ctx.now, when.check(ctx, model), p, model, ctx.auto)
+    local settled, ferr, werr = flow.settle(ctx.board, work, p, model, when.run(ctx, model))
     if werr then return M.failed(werr) end
     if ferr then return M.refused(group, ferr) end
     local missing = flow.active_requirements(model, work, p)
@@ -231,9 +231,9 @@ local function plan_transition(ctx: types.PrepareContext, op: domain.Op): types.
     local allowed = t.any
     for _, s in ipairs(t.from) do if s == source then allowed = true end end
     if not allowed then return M.result("invalid", group, "transition_not_allowed", "transition " .. t.id .. " does not leave state " .. source, "transition") end
-    local check = when.check(ctx, model)
+    local run = when.run(ctx, model)
     local active = op.region and process.region(item, op.region, p) or item
-    local permitted, werr = check(active, t.when)
+    local permitted, werr = run.check(active, t.when)
     if werr then return M.failed(werr) end
     if not permitted then return M.result("denied", group, "when_failed", "transition " .. t.id .. " fails its when condition") end
     local work = flow.copy(item)
@@ -244,7 +244,7 @@ local function plan_transition(ctx: types.PrepareContext, op: domain.Op): types.
     local allowed, findings, gerr = seams.guard(ctx.board, candidate, t, t.guards)
     if gerr then return M.failed(gerr) end
     if not allowed then return { status = "denied", events = {}, group = group, findings = findings } end
-    local events, ferr, terr = flow.transition(ctx.board, work, t, steps, ctx.actor, ctx.now, p, model, op.region, check, ctx.auto, op.force)
+    local events, ferr, terr = flow.transition(ctx.board, work, t, steps, p, model, op.region, run, op.force)
     if terr then return M.failed(terr) end
     if ferr then return M.refused(group, ferr) end
     item.work = work.work

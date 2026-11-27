@@ -11,7 +11,7 @@ local types = require("types")
 
 local store = require("store")
 local trace = require("trace")
-local guard = require("guard")
+local writer = require("writer")
 local policy = require("policy")
 local expiry = require("expiry")
 local uuid = require("uuid")
@@ -40,7 +40,7 @@ function M.command(board_id: string, key: string): (types.Durable?, error?)
     if rerr then return nil, rerr end
     local row = rows and rows[1]
     if not row then return nil, nil end
-    if row.principal ~= guard.actor_id() then
+    if row.principal ~= writer.actor_id() then
         return nil, errors.new({ kind = errors.PERMISSION_DENIED, message = "command key belongs to another principal", details = { code = "idempotency_principal_mismatch" } })
     end
     local decoded_1, decode_err = store.need_int(row, "seq")
@@ -194,7 +194,7 @@ end
 
 local function claim_write(ctx: types.ApplyContext, result: domain.JsonObject): storage_types.Write
     local write = M.claim(ctx.board_id, ctx.base :: string, ctx.hashed, result, nil, ctx.claim_version)
-    M.decorate(write.events[1], guard.actor_id(), guard.stamp_now(), ctx.source, ctx.request.origin, ctx.request.trace_context)
+    M.decorate(write.events[1], writer.actor_id(), writer.stamp_now(), ctx.source, ctx.request.origin, ctx.request.trace_context)
     return write
 end
 

@@ -5,7 +5,7 @@ local component = require("component")
 local store = require("store")
 local access = require("access")
 local access_rows = require("access_rows")
-local guard = require("guard")
+local failure = require("failure")
 local domain = require("domain")
 local types = require("types")
 local M = {}
@@ -96,7 +96,7 @@ end
 
 function M.visible(board_id: string, item_id: string?, required_type: string?): (boolean, error?)
     local _, err = component.validate_access(board_id, component.ACCESS.READ :: integer)
-    local admitted, aerr = guard.authorization(err :: error?)
+    local admitted, aerr = failure.authorization(err :: error?)
     if aerr or not admitted then return false, aerr end
     if not item_id then return true, nil end
     local result, rerr = access.with_snapshot(board_id, nil, function(tx: storage_types.Executor, board: domain.Board, _dialect: string): ({ visible: boolean, as_of: integer?, generation: integer? }?, error?)

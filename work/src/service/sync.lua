@@ -2,7 +2,7 @@
 local types = require("types")
 -- Read claim guards and projection positions under the board execution identity.
 local component = require("component")
-local guard = require("guard")
+local writer = require("writer")
 local execution_identity = require("execution_identity")
 local threads = require("threads")
 local consts = require("consts")
@@ -14,7 +14,7 @@ function M.cover(input: types.SyncRequest): (integer?, error?)
     local _, werr = component.validate_access(input.board_id, component.ACCESS.WRITE :: integer)
     if werr then
         if werr:kind() ~= errors.PERMISSION_DENIED then return nil, werr :: error end
-        local aerr = guard.require_access(input.board_id, component.ACCESS.ADMIN :: integer)
+        local aerr = writer.require_access(input.board_id, component.ACCESS.ADMIN :: integer)
         if aerr then return nil, aerr end
     end
     local context, cerr = component.get_private_context(input.board_id)

@@ -14,7 +14,7 @@ local types = require("types")
 local policy = require("policy")
 local principals = require("principals")
 local memberships = require("memberships")
-local guard = require("guard")
+local failure = require("failure")
 local references = require("references")
 local M = {}
 
@@ -37,7 +37,7 @@ function M.read(db: sql.DB, board_id: string, ops: { domain.Op }, indices: { int
         local key = id .. ":" .. mask
         if access[key] ~= nil then return end
         local _, err = component.validate_access(id, mask)
-        local allowed, aerr = guard.authorization(err :: error?)
+        local allowed, aerr = failure.authorization(err :: error?)
         if aerr then return aerr end
         access[key] = allowed
         return nil

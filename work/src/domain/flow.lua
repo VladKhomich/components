@@ -1,16 +1,13 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- Process execution in prepare: takes a transition on a working copy of an item - effects, requirements,
 -- the new state and visit - and follows the auto transitions the new state leaves by.
-local command_types = require("command_types")
 local consts = require("consts")
 local document = require("document")
 local fields = require("fields")
 local process = require("process")
 local durations = require("durations")
 local types = require("types")
-local identity = require("identity")
 local declaration = require("declaration")
-local seams = require("seams")
 
 local M = {}
 
@@ -34,12 +31,11 @@ local function present(model: types.Model, doc: types.Document, key: string): bo
     return f ~= nil and (f.type == "counter" or f.type == "rank" or document.value(doc, f.id) ~= nil)
 end
 
-local function effect_value(field: types.Field, model: types.Model, doc: types.Document, e: types.Effect, actor: string, at: string): (types.Value?, error?)
-    if e.op == "now" then return at, nil end
+local function effect_value(field: types.Field, model: types.Model, doc: types.Document, e: types.Effect, run: types.Run): (types.Value?, error?)
+    if e.op == "now" then return run.at, nil end
     if e.op == "actor" then
-        local principal, err = identity.principal_of_key(actor)
-        if err then return nil, err :: error end
-        return fields.normalize(field, principal)
+        if run.principal_error then return nil, run.principal_error end
+        return fields.normalize(field, run.principal)
     end
     if e.op == "copy" then return document.value(doc, (model.fields[e.from :: string] :: types.Field).id), nil end
     return e.value, nil
@@ -47,7 +43,7 @@ end
 
 -- effect_steps applies the effects of t to doc and returns the patch steps they make. steps already hold
 -- the fields the caller writes.
-local function effect_steps(board: types.Board, model: types.Model, doc: types.Document, t: types.Transition, steps: { types.PatchStep }, actor: string, at: string): ({ types.PatchStep }?, types.Finding?)
+local function effect_steps(board: types.Board, model: types.Model, doc: types.Document, t: types.Transition, steps: { types.PatchStep }, run: types.Run): ({ types.PatchStep }?, types.Finding?)
     local touched: { [integer]: boolean } = {}
     for _, s in ipairs(steps) do touched[s.f] = true end
     local out: { types.PatchStep } = {}
@@ -62,7 +58,7 @@ local function effect_steps(board: types.Board, model: types.Model, doc: types.D
         if e.op == "clear" then
             step = document.remove_step(doc, f.id, "clear")
         else
-            local value, err = effect_value(f, model, doc, e, actor, at)
+            local value, err = effect_value(f, model, doc, e, run)
             if err then return nil, finding("invalid_value", tostring(err), f.code) end
             if value == nil then
                 step = document.remove_step(doc, f.id, "unset")
@@ -107,11 +103,11 @@ function M.active_requirements(model: types.Model, item: types.Item, p: types.Pr
     return nil
 end
 
-local function admit(board: types.Board, item: types.Item, transition: types.Transition, check: command_types.WhenCheck): (types.Finding?, error?)
-    local allowed, err = check(item, transition.when)
+local function admit(board: types.Board, item: types.Item, transition: types.Transition, run: types.Run): (types.Finding?, error?)
+    local allowed, err = run.check(item, transition.when)
     if err then return nil, err end
     if not allowed then return finding("when_failed", "exhaustion transition condition fails"), nil end
-    local admitted, findings, gerr = seams.guard(board, item, transition, transition.guards)
+    local admitted, findings, gerr = run.guard(board, item, transition, transition.guards)
     if gerr then return nil, gerr end
     if not admitted then return findings[1] or finding("guard_denied", "exhaustion transition guard denies entry"), nil end
     return nil, nil
@@ -129,20 +125,20 @@ end
 
 -- take moves the working item through t: it applies the effects, checks that the fields t and the target
 -- state require are present, and returns the transition event. The item holds the new state only on success.
-function M.take(board: types.Board, item: types.Item, t: types.Transition, steps: { types.PatchStep }, actor: string, at: string, auto: boolean, p: types.Process, model: types.Model, region: string?, check: command_types.WhenCheck, events: { types.Event }): (types.Event?, types.Finding?, error?)
+function M.take(board: types.Board, item: types.Item, t: types.Transition, steps: { types.PatchStep }, auto: boolean, p: types.Process, model: types.Model, region: string?, run: types.Run, events: { types.Event }): (types.Event?, types.Finding?, error?)
     local source = region and item.work.regions[region] or item.state
     local target = process.state_of(p :: types.Process, t.to)
     while target and target.run and target.run.on_exhausted
         and ((item.work.stage_visits or {})[target.id] or 0) >= (target.run.max_visits or board.compiled.policy.stage_max_visits :: integer) do
         for _, route in ipairs(p.transitions) do if route.id == target.run.on_exhausted then t = route; break end end
-        local refused, err = admit(board, region and process.region(item, region, p) or item, t, check)
+        local refused, err = admit(board, region and process.region(item, region, p) or item, t, run)
         if err or refused then return nil, refused, err end
         target = process.state_of(p, t.to)
     end
     if not target then return nil, finding("unknown_state", "transition " .. t.id .. " goes to state " .. t.to .. ", which the process no longer declares") end
     local doc: types.Document = {}
     for k, v in pairs(item.document) do doc[k] = v end
-    local effects, ferr = effect_steps(board, model, doc, t, steps, actor, at)
+    local effects, ferr = effect_steps(board, model, doc, t, steps, run)
     if ferr or not effects then return nil, ferr end
     local patch: { types.PatchStep } = {}
     for _, s in ipairs(steps) do patch[#patch + 1] = s end
@@ -155,12 +151,12 @@ function M.take(board: types.Board, item: types.Item, t: types.Transition, steps
     local entry_err = M.entry(model, target, doc, p)
     if entry_err then return nil, entry_err end
     if region then
-        M.cancel_attempt(process.region(item, region, p), actor, "transition", events)
+        M.cancel_attempt(process.region(item, region, p), run.actor, "transition", events)
     else
-        M.cancel_attempt(item, actor, "transition", events)
+        M.cancel_attempt(item, run.actor, "transition", events)
         local state = process.state_of(p, item.state) :: types.State
         for _, declared in ipairs(state.regions or {}) do
-            M.cancel_attempt(process.region(item, declared.id, p), actor, "transition", events)
+            M.cancel_attempt(process.region(item, declared.id, p), run.actor, "transition", events)
         end
     end
     item.document = doc
@@ -169,13 +165,13 @@ function M.take(board: types.Board, item: types.Item, t: types.Transition, steps
         item.work.regions[region] = target.id
         local regional = process.region(item, region, p)
         regional.visit = item.visit
-        process.initialize(regional :: types.Item, target, actor, at, p, true)
+        process.initialize(regional :: types.Item, target, run.actor, run.at, p, true)
         item.work.region_data[region] = regional.work
         item.category = process.category(p, item)
     else
         item.state = target.id
         item.category = target.category
-        M.initialize(item, target, actor, at, p)
+        process.initialize(item, target, run.actor, run.at, p, true)
     end
     local body: types.PatchEventBody = { item = item.item_id, transition = t.id, from = source, to = t.to, visit = item.visit, patch = patch, schema_generation = board.generation,
         auto = auto or nil, region = region }
@@ -183,11 +179,7 @@ function M.take(board: types.Board, item: types.Item, t: types.Transition, steps
     return { type = consts.EVENTS.ITEM_TRANSITIONED, subject = "i:" .. item.item_id, body = body }, nil
 end
 
-function M.initialize(item: types.Item, state: types.State, actor: string, at: string, p: types.Process)
-    process.initialize(item, state, actor, at, p, true)
-end
-
-local function ready(state: types.State, item: types.Item, check: command_types.WhenCheck, p: types.Process): (boolean, error?)
+local function ready(state: types.State, item: types.Item, check: types.WhenCheck, p: types.Process): (boolean, error?)
     if state.kind == "automated" then return false, nil end
     local work = item.work or {}
     if state.kind == "gate" then
@@ -214,25 +206,25 @@ local function ready(state: types.State, item: types.Item, check: command_types.
     return true, nil
 end
 
-local function matches_auto(board: types.Board, item: types.Item, candidate: types.Transition, check: command_types.WhenCheck): (boolean, error?)
-    local allowed, err = check(item, candidate.when)
+local function matches_auto(board: types.Board, item: types.Item, candidate: types.Transition, run: types.Run): (boolean, error?)
+    local allowed, err = run.check(item, candidate.when)
     if err or not allowed then return false, err end
-    local admitted, _, gerr = seams.guard(board, item, candidate, candidate.guards)
+    local admitted, _, gerr = run.guard(board, item, candidate, candidate.guards)
     return admitted, gerr
 end
 
-local function next_auto(board: types.Board, p: types.Process, item: types.Item, check: command_types.WhenCheck): (types.Transition?, error?)
+local function next_auto(board: types.Board, p: types.Process, item: types.Item, run: types.Run): (types.Transition?, error?)
     local default: types.Transition? = nil
     for _, candidate in ipairs(process.leaving(p, item.state, true)) do
         if candidate.default then default = candidate
         else
-            local allowed, err = matches_auto(board, item, candidate, check)
+            local allowed, err = matches_auto(board, item, candidate, run)
             if err then return nil, err end
             if allowed then return candidate, nil end
         end
     end
     if default then
-        local allowed, err = matches_auto(board, item, default, check)
+        local allowed, err = matches_auto(board, item, default, run)
         if err then return nil, err end
         if not allowed then return nil, nil end
     end
@@ -274,9 +266,9 @@ local function entry_event(board: types.Board, item: types.Item, state: types.St
 end
 
 -- settle shares one automatic-step budget across items and regions in the command.
-function M.settle(board: types.Board, item: types.Item, actor: string, at: string, check: command_types.WhenCheck, p: types.Process, model: types.Model, budget: command_types.AutoBudget?): ({ types.Event }?, types.Finding?, error?)
+function M.settle(board: types.Board, item: types.Item, p: types.Process, model: types.Model, run: types.Run): ({ types.Event }?, types.Finding?, error?)
     local events: { types.Event } = {}
-    local budget = budget or { steps = 0, chain = {} }
+    local budget = run.budget
     local chain = budget.chain
     chain[#chain + 1] = item.state
     while true do
@@ -294,20 +286,20 @@ function M.settle(board: types.Board, item: types.Item, actor: string, at: strin
             if eerr then return nil, nil, eerr end
             if entered then events[#events + 1] = entered; item.version = item.version + 1 end
             if route and not candidate then candidate, region, exhausted = route, declared.id, true end
-            local released, rerr = ready(regional_state, regional :: types.Item, check, p)
+            local released, rerr = ready(regional_state, regional :: types.Item, run.check, p)
             if rerr then return nil, nil, rerr end
             if released and not candidate then
-                local next, nerr = next_auto(board, p, regional :: types.Item, check)
+                local next, nerr = next_auto(board, p, regional :: types.Item, run)
                 if nerr then return nil, nil, nerr end
                 if next then candidate, region = next, declared.id end
             end
         end
         if not candidate then
-            local released, rerr = ready(state, item, check, p)
+            local released, rerr = ready(state, item, run.check, p)
             if rerr then return nil, nil, rerr end
             if not released then return events, nil, nil end
             local nerr: error?
-            candidate, nerr = next_auto(board, p, item, check)
+            candidate, nerr = next_auto(board, p, item, run)
             if nerr then return nil, nil, nerr end
         end
         if not candidate then return events, nil, nil end
@@ -315,10 +307,10 @@ function M.settle(board: types.Board, item: types.Item, actor: string, at: strin
             return nil, finding("auto_chain_too_long", "auto transitions " .. table.concat(chain, " -> ") .. " -> " .. candidate.to .. " exceed " .. consts.LIMITS.auto_steps .. " steps"), nil
         end
         if exhausted then
-            local refused, err = admit(board, region and process.region(item, region, p) or item, candidate, check)
+            local refused, err = admit(board, region and process.region(item, region, p) or item, candidate, run)
             if err or refused then return nil, refused, err end
         end
-        local event, ferr, terr = M.take(board, item, candidate, {}, actor, at, true, p, model, region, check, events)
+        local event, ferr, terr = M.take(board, item, candidate, {}, true, p, model, region, run, events)
         if terr then return nil, nil, terr end
         if ferr or not event then return nil, ferr, nil end
         events[#events + 1] = event
@@ -327,12 +319,12 @@ function M.settle(board: types.Board, item: types.Item, actor: string, at: strin
     end
 end
 
-function M.transition(board: types.Board, item: types.Item, t: types.Transition, steps: { types.PatchStep }, actor: string, at: string,
-    p: types.Process, model: types.Model, region: string?, check: command_types.WhenCheck, budget: command_types.AutoBudget?, force: boolean?): ({ types.Event }?, types.Finding?, error?)
+function M.transition(board: types.Board, item: types.Item, t: types.Transition, steps: { types.PatchStep },
+    p: types.Process, model: types.Model, region: string?, run: types.Run, force: boolean?): ({ types.Event }?, types.Finding?, error?)
     local events: { types.Event } = {}
-    local taken, finding, err = M.take(board, item, t, steps, actor, at, false, p, model, region, check, events)
+    local taken, finding, err = M.take(board, item, t, steps, false, p, model, region, run, events)
     if err or finding or not taken then return nil, finding, err end
-    local settled, refusal, settle_err = M.settle(board, item, actor, at, check, p, model, budget)
+    local settled, refusal, settle_err = M.settle(board, item, p, model, run)
     if settle_err or refusal or not settled then return nil, refusal, settle_err end
     if force then taken.body.force = true end
     events[#events + 1] = taken

@@ -724,8 +724,9 @@ entries:
     - kickside.work.events:command.recorded
     - kickside.work.command:configure
     - kickside.work.command:create
-    - kickside.work.command:flow
-    - kickside.work.command:guard
+    - kickside.work.domain:flow
+    - kickside.work.command:writer
+    - kickside.work.domain:failure
     - kickside.work.command:item_comments
     - kickside.work.command:item_fields
     - kickside.work.command:item_tree

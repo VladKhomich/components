@@ -2,8 +2,6 @@
 local domain = require("domain")
 local storage = require("storage")
 
-type WhenCheck = (domain.Item, unknown) -> (boolean, error?)
-type AutoBudget = { steps: integer, chain: { string } }
 type AtomicPreparation = { ops: { domain.Op }, admit: (domain.Board) -> error? }
 type AtomicProvider = {
     namespace: string, fingerprint: domain.JsonObject, prepare: () -> (AtomicPreparation?, error?),
@@ -35,7 +33,7 @@ type PrepareContext = {
     transition_authority: TransitionAuthority?,
     importing: boolean?,
     keyed: boolean?,
-    auto: AutoBudget,
+    auto: domain.AutoBudget, principal: domain.PrincipalDecl?, principal_error: error?,
     db: storage.Executor, dialect: string, board: domain.Board, items: { [string]: domain.Item }, base: { [string]: integer },
     peer_boards: { [string]: domain.Board }?, peer_errors: { [string]: error }?,
     comments: { [string]: domain.CommentRow }, comment_base: { [string]: integer }, links: { [string]: boolean },
@@ -76,7 +74,7 @@ return {
     Token = Token, StageEntry = StageEntry, Completion = Completion, LaunchRequest = LaunchRequest, WorkflowResult = WorkflowResult,
     StageBindingRequest = StageBindingRequest,
     ComponentMeta = ComponentMeta, ComponentRow = ComponentRow,
-    WhenCheck = WhenCheck, AutoBudget = AutoBudget, AtomicPreparation = AtomicPreparation,
+    AtomicPreparation = AtomicPreparation,
     AtomicProvider = AtomicProvider, SchemaSnapshot = SchemaSnapshot, ReferenceNarrowing = ReferenceNarrowing,
     FieldDrop = FieldDrop, FieldRemovalScan = FieldRemovalScan, SchemaPlan = SchemaPlan,
     ReviewedSchema = ReviewedSchema, OpPlan = OpPlan, Planned = Planned, TransitionAuthority = TransitionAuthority,

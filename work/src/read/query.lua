@@ -26,7 +26,7 @@ local scopes = require("scopes")
 local component = require("component")
 
 local access_rows = require("access_rows")
-local guard = require("guard")
+local failure = require("failure")
 local rules = require("rules")
 local awaiting = require("awaiting")
 local principals = require("principals")
@@ -208,7 +208,7 @@ local function scope_grants(request: domain.QueryRequest): ({ [string]: boolean 
     if #(request.scopes or {}) == 0 and not matching then return out end
     for level, mask in pairs({ write = component.ACCESS.WRITE, admin = component.ACCESS.ADMIN }) do
         local _, err = component.validate_access(request.board_id, mask)
-        local allowed, aerr = guard.authorization(err :: error?)
+        local allowed, aerr = failure.authorization(err :: error?)
         if aerr then return nil, aerr end
         out[level] = allowed
     end

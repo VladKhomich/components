@@ -7,7 +7,8 @@ local component = require("component")
 local store = require("store")
 local tree_rows = require("tree_rows")
 local principals = require("principals")
-local guard = require("guard")
+local failure = require("failure")
+local writer = require("writer")
 local items = require("items")
 local fields = require("fields")
 local rules = require("rules")
@@ -37,17 +38,17 @@ local function mapped(plan: domain.MovePlan, result: types.OpPlan): boolean
     return false
 end
 function M.access(request: domain.MoveRequest): error?
-    local err = guard.require_access(request.board_id, guard.write_access())
+    local err = writer.require_access(request.board_id, writer.write_access())
     if err then return err end
-    err = guard.require_access(request.board_id, component.ACCESS.DELETE :: integer)
+    err = writer.require_access(request.board_id, component.ACCESS.DELETE :: integer)
     if err then return err end
-    return guard.require_access(request.to_board, component.ACCESS.WRITE :: integer)
+    return writer.require_access(request.to_board, component.ACCESS.WRITE :: integer)
 end
 
 local function build(tx: sql.Transaction, source: domain.Board, target: domain.Board, request: domain.MoveRequest, dialect: string, source_seq: integer): (domain.MovePlan?, error?)
     local plan: domain.MovePlan = { allowed = true, findings = {}, items = {}, links = {}, to_board = target.board_id,
         from_board = source.board_id, source_seq = math.max(source.applied_seq, source_seq), target_seq = target.applied_seq, target_digest = target.digest }
-    local ctx = items.context(tx, source, guard.actor_id(), guard.stamp_now(), dialect)
+    local ctx = items.context(tx, source, writer.actor_id(), writer.stamp_now(), dialect)
     local root, rerr = items.read(ctx, request.item)
     if rerr then return nil, rerr end
     if not root or root.life ~= "live" then return refused(plan, "move_item_unavailable", "move requires a live visible item"), nil end
@@ -172,7 +173,7 @@ function M.prepare(plan: domain.MovePlan, operation_id: string?): ({ storage_typ
     if serr or not settings then return nil, serr end
     local db, err = store.open()
     if not db then return nil, err end
-    local board, planned, perr = snapshot.read(db, plan.to_board, ops, indices, guard.actor_id(), guard.stamp_now(), settings, deadline)
+    local board, planned, perr = snapshot.read(db, plan.to_board, ops, indices, writer.actor_id(), writer.stamp_now(), settings, deadline)
     db:release()
     if perr then return nil, perr end
     if not board then return nil, errors.new({ kind = errors.NOT_FOUND, message = "move target is absent", details = { code = "move_board_not_found" } }) end
@@ -222,7 +223,7 @@ function M.source(plan: domain.MovePlan, mapping: domain.MoveMap): error?
     local db, err = store.open()
     if not db then return err end
     local board, berr = store.board(db, plan.from_board :: string)
-    if berr or not board then db:release(); return berr or guard.invalid("move source is absent") end
+    if berr or not board then db:release(); return berr or failure.invalid("move source is absent") end
     local perr = principals.resolve(board)
     if perr then db:release(); return perr end
     for _, moved in ipairs(plan.items) do
@@ -235,7 +236,7 @@ function M.source(plan: domain.MovePlan, mapping: domain.MoveMap): error?
         end
         for key in pairs(item.document) do
             local field = board.model.by_id[math.tointeger(tonumber(key)) :: integer]
-            if not field then db:release(); return guard.invalid("move source field is absent") end
+            if not field then db:release(); return failure.invalid("move source field is absent") end
             if field.type ~= "counter" and field.type ~= "rollup" and field.type ~= "formula" and field.type ~= "rank"
                 and (not mapping.fields or mapping.fields[field.code] ~= false)
                 and not rules.field(board, field, "read", item.document) then

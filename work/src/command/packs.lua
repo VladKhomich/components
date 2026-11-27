@@ -4,15 +4,16 @@ local planner = require("planner")
 local receipts = require("receipts")
 local rows = require("rows")
 local store = require("store")
-local guard = require("guard")
+local failure = require("failure")
+local writer = require("writer")
 local funcs = require("funcs")
 local jobs = require("jobs")
 local operations = require("operations")
 local M = {}
 function M.apply(request: work_types.PackRequest): (work_types.PackResult?, error?)
-    local aerr = guard.require_access(request.board_id, guard.admin_access())
+    local aerr = writer.require_access(request.board_id, writer.admin_access())
     if aerr then return nil, aerr end
-    if not request.key or request.key == "" then return nil, guard.invalid("pack key is required") end
+    if not request.key or request.key == "" then return nil, failure.invalid("pack key is required") end
     local hashed = receipts.request_hash({ board_id = request.board_id, pack = request.pack, version = request.version,
         expected_generation = request.expected_generation, starter = request.starter, maps = request.maps,
         resolutions = request.resolutions, declaration = request.declaration, plugin_configs = request.plugin_configs })
@@ -35,11 +36,11 @@ function M.apply(request: work_types.PackRequest): (work_types.PackResult?, erro
         end
         for path, choice in pairs(request.resolutions or {}) do
             if not known[path] or (choice ~= "local" and choice ~= "incoming") then
-                return nil, guard.invalid("pack resolution names a conflict and selects local or incoming", { code = "invalid_pack_resolution" })
+                return nil, failure.invalid("pack resolution names a conflict and selects local or incoming", { code = "invalid_pack_resolution" })
             end
         end
         if #unresolved > 0 then return nil, errors.new({ kind = errors.CONFLICT, message = "pack conflicts require explicit resolutions", details = { code = "pack_conflicts", conflicts = unresolved } }) end
-        if #plan.refused > 0 then return nil, guard.invalid("pack changes require migration", { code = "migration_required", changes = plan.refused :: { work_types.Row }, migration = plan.migration }) end
+        if #plan.refused > 0 then return nil, failure.invalid("pack changes require migration", { code = "migration_required", changes = plan.refused :: { work_types.Row }, migration = plan.migration }) end
         local starter = plan.initial and (request.starter == true or (request.starter == nil and plan.base.starter.default))
         local stored: work_types.Row = { prepared = execution.prepared, plugin_configs = execution.plugin_configs }
         for field, value in pairs(plan :: work_types.Row) do stored[field] = value end
@@ -47,7 +48,7 @@ function M.apply(request: work_types.PackRequest): (work_types.PackResult?, erro
             expected_generation = request.expected_generation, trace_context = request.trace_context }, true)
         if oerr or not owner then return nil, oerr end
     end
-    if owner.actor_id ~= guard.actor_id() then return nil, errors.new({ kind = errors.PERMISSION_DENIED, message = "pack installation belongs to its installing admin", details = { code = "operation_identity_mismatch" } }) end
+    if owner.actor_id ~= writer.actor_id() then return nil, errors.new({ kind = errors.PERMISSION_DENIED, message = "pack installation belongs to its installing admin", details = { code = "operation_identity_mismatch" } }) end
     if owner.status ~= "done" then
         local _, err = funcs.call("kickside.work.jobs:operation_batch", { board_id = request.board_id, operation_id = owner.operation_id })
         local _, werr = jobs.wake_job(owner.job_id, { control = true, ensure_due = true })

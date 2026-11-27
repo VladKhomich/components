@@ -385,3 +385,21 @@ entries:
   source: file://data_error.lua
   imports:
     types: kickside.work:types
+- name: failure
+  kind: library.lua
+  meta:
+    comment: Native failures shared by Work commands.
+  source: file://failure.lua
+- name: flow
+  kind: library.lua
+  meta:
+    comment: Process execution in prepare - transitions, effects, requirements and auto chains.
+  source: file://flow.lua
+  imports:
+    durations: kickside.work.domain:process_time
+    declaration: kickside.work.domain:declaration
+    consts: kickside.work.domain:consts
+    document: kickside.work.domain:document
+    fields: kickside.work.domain:fields
+    process: kickside.work.domain:process
+    types: kickside.work:types

@@ -10,7 +10,7 @@ local predicates = require("predicates")
 local flow = require("flow")
 local prepare = require("prepare")
 local when = require("when")
-local guard = require("guard")
+local clock = require("clock")
 local domain = require("domain")
 local types = require("types")
 local M = {}
@@ -78,7 +78,7 @@ function M.list(tx: storage_types.Executor, board: domain.Board, items: { domain
         end
     end
     local actor = conditions.actor()
-    local now = #full > 0 and guard.stamp_now() or nil
+    local now = #full > 0 and clock.now() or nil
     for _, group in ipairs(groups) do
         local matches: { [string]: boolean }? = nil
         if group.where ~= nil then
@@ -94,8 +94,8 @@ function M.list(tx: storage_types.Executor, board: domain.Board, items: { domain
                 if admitted and now then
                     local ctx = prepare.context(tx, board, actor :: string, now, dialect)
                     local projected = flow.copy(candidate.root)
-                    local events, _, err = flow.transition(board, projected, t, {}, ctx.actor, now, group.process, group.model,
-                        candidate.region, when.check(ctx, group.model), ctx.auto)
+                    local events, _, err = flow.transition(board, projected, t, {}, group.process, group.model,
+                        candidate.region, when.run(ctx, group.model))
                     if err then return nil, err end
                     -- Transitions that need form values remain discoverable. For a runnable edge,
                     -- use the same settled item as command capacity admission, including regions.

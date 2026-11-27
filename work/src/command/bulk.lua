@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local storage_types = require("storage_types")
 local work_types = require("work_types")
-local guard = require("guard")
+local writer = require("writer")
 local receipts = require("receipts")
 local query = require("query")
 local store = require("store")
@@ -10,7 +10,7 @@ local limits = require("limits")
 local M = {}
 
 function M.owner(request: work_types.OperationLocator, kind: string): (storage_types.OperationRow?, error?)
-    local err = guard.require_access(request.board_id, guard.write_access())
+    local err = writer.require_access(request.board_id, writer.write_access())
     if err then return nil, err end
     local db, derr = store.open()
     if not db then return nil, derr end
@@ -18,13 +18,13 @@ function M.owner(request: work_types.OperationLocator, kind: string): (storage_t
     db:release()
     if oerr then return nil, oerr end
     if not owner or owner.kind ~= kind then return nil, errors.new({ kind = errors.NOT_FOUND, message = "operation is absent", details = { code = "operation_not_found" } }) end
-    local aerr = guard.owner_access(owner.board_id, owner.actor_id)
+    local aerr = writer.owner_access(owner.board_id, owner.actor_id)
     if aerr then return nil, aerr end
     return owner, nil
 end
 
 function M.start(request: work_types.BulkRequest): (work_types.OperationStatus?, error?)
-    local err = guard.require_access(request.board_id, guard.write_access())
+    local err = writer.require_access(request.board_id, writer.write_access())
     if err then return nil, err end
     for _, op in ipairs(request.ops_template) do
         if op.item ~= nil or op.op == "create" then return nil, errors.new({ kind = errors.INVALID, message = "bulk templates address each selected item", details = { code = "bulk_template_item" } }) end
@@ -36,7 +36,7 @@ function M.start(request: work_types.BulkRequest): (work_types.OperationStatus?,
     db:release()
     if oerr then return nil, oerr end
     if owner then
-        local aerr = guard.owner_access(owner.board_id, owner.actor_id)
+        local aerr = writer.owner_access(owner.board_id, owner.actor_id)
         if aerr then return nil, aerr end
         if owner.request_hash ~= hashed then return nil, receipts.conflict_of() end
         local resumed, rerr = rows.resume(owner)
@@ -53,7 +53,7 @@ function M.start(request: work_types.BulkRequest): (work_types.OperationStatus?,
     if qerr or not ids then return nil, qerr end
     local created, cerr = rows.create(request.board_id, "bulk", request.key, hashed, { ids = ids, ops_template = request.ops_template })
     if cerr or not created then return nil, cerr end
-    local aerr = guard.owner_access(created.board_id, created.actor_id)
+    local aerr = writer.owner_access(created.board_id, created.actor_id)
     if aerr then return nil, aerr end
     return rows.status(created), nil
 end

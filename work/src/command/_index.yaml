@@ -25,7 +25,7 @@ entries:
     approval: kickside.work.command:process_approval
     report: kickside.work.command:process_report
     timer: kickside.work.command:process_timer
-    flow: kickside.work.command:flow
+    flow: kickside.work.domain:flow
     consts: kickside.work.domain:consts
     store: kickside.work.persist:store
     types: kickside.work.command:types
@@ -35,33 +35,18 @@ entries:
     item_tree: kickside.work.command:item_tree
     item_comments: kickside.work.command:item_comments
     prepare_context: kickside.work.command:prepare_context
-- name: flow
+- name: writer
   kind: library.lua
   meta:
-    comment: Process execution in prepare - transitions, effects, requirements and auto chains.
-  source: file://flow.lua
-  imports:
-    command_types: kickside.work.command:types
-    seams: kickside.work.domain:seams
-    durations: kickside.work.domain:process_time
-    declaration: kickside.work.domain:declaration
-    identity: kickside.execution:execution_identity
-    consts: kickside.work.domain:consts
-    document: kickside.work.domain:document
-    fields: kickside.work.domain:fields
-    process: kickside.work.domain:process
-    types: kickside.work:types
-- name: guard
-  kind: library.lua
-  meta:
-    comment: Request-level checks of the write commands - board access, the calling actor, command time and common errors.
-  source: file://guard.lua
+    comment: Caller and board access checks for writes.
+  source: file://writer.lua
   modules:
   - security
   imports:
     error_envelope: kickside.contract:error_envelope
     component: kickside.component:component
     clock: kickside.work.domain:clock
+    failure: kickside.work.domain:failure
 - name: receipts
   kind: library.lua
   meta:
@@ -74,7 +59,7 @@ entries:
   imports:
     storage_types: kickside.work.persist:types
     expiry: kickside.work.persist:operation_expiry
-    guard: kickside.work.command:guard
+    writer: kickside.work.command:writer
     policy: kickside.work.domain:policy
     consts: kickside.work.domain:consts
     values: kickside.work.domain:values
@@ -106,7 +91,8 @@ entries:
     declaration: kickside.work.domain:declaration
     changes: kickside.work.domain:changes
     field_removals: kickside.work.command:field_removals
-    guard: kickside.work.command:guard
+    failure: kickside.work.domain:failure
+    writer: kickside.work.command:writer
     receipts: kickside.work.command:receipts
     domain: kickside.work:types
     types: kickside.work.command:types
@@ -128,7 +114,7 @@ entries:
     clock: kickside.work.domain:clock
     consts: kickside.work.domain:consts
     document: kickside.work.domain:document
-    guard: kickside.work.command:guard
+    failure: kickside.work.domain:failure
     layout: kickside.work.domain:layout
     limits: kickside.work.settings:limits
     store: kickside.work.persist:store
@@ -153,7 +139,8 @@ entries:
     append: kickside.work.persist:append
     items: kickside.work.command:items
     prepare_snapshot: kickside.work.command:prepare_snapshot
-    guard: kickside.work.command:guard
+    failure: kickside.work.domain:failure
+    writer: kickside.work.command:writer
     receipts: kickside.work.command:receipts
     domain: kickside.work:types
     types: kickside.work.command:types
@@ -209,6 +196,7 @@ entries:
   kind: library.lua
   source: file://when.lua
   imports:
+    seams: kickside.work.domain:seams
     predicates: kickside.work.domain:predicates
     conditions: kickside.work.persist:predicate_rows
     domain: kickside.work:types
@@ -225,7 +213,7 @@ entries:
     process: kickside.work.domain:process
     values: kickside.work.domain:values
     fields: kickside.work.domain:fields
-    guard: kickside.work.command:guard
+    failure: kickside.work.domain:failure
     principals: kickside.work.read:principals
     component: kickside.component:component
     items: kickside.work.command:items
@@ -248,7 +236,7 @@ entries:
     threads: kickside.work.persist:threads
     append: kickside.work.persist:append
     receipts: kickside.work.command:receipts
-    guard: kickside.work.command:guard
+    writer: kickside.work.command:writer
     consts: kickside.work.domain:consts
     domain: kickside.work:types
     types: kickside.work.command:types
@@ -257,12 +245,13 @@ entries:
   kind: library.lua
   source: file://prepare_context.lua
   imports:
+    identity: kickside.execution:execution_identity
     storage_types: kickside.work.persist:types
     schema: kickside.work.domain:schema
-    guard: kickside.work.command:guard
+    failure: kickside.work.domain:failure
     access_rows: kickside.work.persist:access_rows
     rules: kickside.work.domain:access_rules
-    flow: kickside.work.command:flow
+    flow: kickside.work.domain:flow
     component: kickside.component:component
     consts: kickside.work.domain:consts
     domain: kickside.work:types
@@ -279,7 +268,7 @@ entries:
     transition_rules: kickside.work.domain:transition_rules
     seams: kickside.work.domain:seams
     rules: kickside.work.domain:access_rules
-    flow: kickside.work.command:flow
+    flow: kickside.work.domain:flow
     consts: kickside.work.domain:consts
     domain: kickside.work:types
     store: kickside.work.persist:store
@@ -321,7 +310,7 @@ entries:
     seams: kickside.work.domain:seams
     store: kickside.work.persist:store
     process: kickside.work.domain:process
-    flow: kickside.work.command:flow
+    flow: kickside.work.domain:flow
     when: kickside.work.command:when
     prepare_context: kickside.work.command:prepare_context
     types: kickside.work.command:types
@@ -345,7 +334,7 @@ entries:
   imports:
     canonical_json: kickside.contract:canonical_json
     process: kickside.work.domain:process
-    flow: kickside.work.command:flow
+    flow: kickside.work.domain:flow
     read_rows: kickside.work.persist:read_rows
     consts: kickside.work.domain:consts
     values: kickside.work.domain:values
@@ -357,7 +346,7 @@ entries:
   kind: library.lua
   source: file://process_timer.lua
   imports:
-    flow: kickside.work.command:flow
+    flow: kickside.work.domain:flow
     report: kickside.work.command:process_report
     consts: kickside.work.domain:consts
     prepare_context: kickside.work.command:prepare_context
@@ -383,7 +372,7 @@ entries:
     storage_types: kickside.work.persist:types
     work_types: kickside.work:types
     limits: kickside.work.settings:limits
-    guard: kickside.work.command:guard
+    writer: kickside.work.command:writer
     receipts: kickside.work.command:receipts
     query: kickside.work.read:query
     store: kickside.work.persist:store
@@ -398,7 +387,7 @@ entries:
     threads: kickside.work.persist:threads
     append: kickside.work.persist:append
     receipts: kickside.work.command:receipts
-    guard: kickside.work.command:guard
+    writer: kickside.work.command:writer
     clock: kickside.work.domain:clock
     consts: kickside.work.domain:consts
 - name: move_plan
@@ -414,7 +403,8 @@ entries:
     tree_rows: kickside.work.persist:tree_rows
     component: kickside.component:component
     principals: kickside.work.read:principals
-    guard: kickside.work.command:guard
+    failure: kickside.work.domain:failure
+    writer: kickside.work.command:writer
     items: kickside.work.command:items
     fields: kickside.work.domain:fields
     rules: kickside.work.domain:access_rules
@@ -442,7 +432,7 @@ entries:
     receipts: kickside.work.command:receipts
     store: kickside.work.persist:store
     consts: kickside.work.domain:consts
-    guard: kickside.work.command:guard
+    writer: kickside.work.command:writer
   modules:
   - uuid
 - name: update
@@ -450,7 +440,8 @@ entries:
   source: file://update.lua
   imports:
     limits: kickside.work.settings:limits
-    guard: kickside.work.command:guard
+    failure: kickside.work.domain:failure
+    writer: kickside.work.command:writer
     locate: kickside.work.command:locate
     receipts: kickside.work.command:receipts
     threads: kickside.work.persist:threads
@@ -472,7 +463,7 @@ entries:
     catalog: kickside.work.domain:pack_catalog
     merge: kickside.work.domain:pack_merge
     schema_commands: kickside.work.command:schema_commands
-    guard: kickside.work.command:guard
+    writer: kickside.work.command:writer
     store: kickside.work.persist:store
     domain: kickside.work:types
     resources: kickside.work.command:pack_resources
@@ -488,7 +479,8 @@ entries:
     receipts: kickside.work.command:receipts
     rows: kickside.work.persist:operation_rows
     store: kickside.work.persist:store
-    guard: kickside.work.command:guard
+    failure: kickside.work.domain:failure
+    writer: kickside.work.command:writer
     jobs: kickside.core.jobs:jobs
     operations: kickside.work.command:types
 - name: pack_resources

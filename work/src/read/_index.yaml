@@ -227,7 +227,7 @@ entries:
     budget: kickside.work.read:budget
     peers: kickside.work.read:peers
     transitions: kickside.work.read:transitions
-    guard: kickside.work.command:guard
+    failure: kickside.work.domain:failure
     access: kickside.work.read:access
     tables: kickside.work.domain:layout
     store: kickside.work.persist:store
@@ -267,7 +267,7 @@ entries:
     storage_types: kickside.work.persist:types
     domain: kickside.work:types
     types: kickside.work.read:types
-    guard: kickside.work.command:guard
+    failure: kickside.work.domain:failure
     component: kickside.component:component
     store: kickside.work.persist:store
     access: kickside.work.read:access
@@ -345,10 +345,10 @@ entries:
   imports:
     storage_types: kickside.work.persist:types
     transition_rules: kickside.work.domain:transition_rules
-    flow: kickside.work.command:flow
+    flow: kickside.work.domain:flow
     prepare: kickside.work.command:prepare_context
     when: kickside.work.command:when
-    guard: kickside.work.command:guard
+    clock: kickside.work.domain:clock
     seams: kickside.work.domain:seams
     store: kickside.work.persist:store
     process: kickside.work.domain:process

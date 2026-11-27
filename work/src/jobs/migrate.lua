@@ -93,7 +93,7 @@ local function migration_events(db: sql.DB, board: domain.Board, item: domain.It
     work.process_generation, work.version = p.generation, work.version + 1
     if state ~= item.state then
         work.state, work.category, work.visit = state, target.category, work.visit + 1
-        flow.initialize(work, target, actor, at, p)
+        process.initialize(work, target, actor, at, p, true)
         local finding = flow.entry(board.model, target, work.document, p)
         if finding then return nil, errors.new({ kind = errors.INVALID, message = finding.message, details = { code = finding.code, field = finding.field } }) end
     else
@@ -108,7 +108,7 @@ local function migration_events(db: sql.DB, board: domain.Board, item: domain.It
     work.category = process.category(p, work)
     local ctx = prepare.context(db, board, actor, at, db:type())
     ctx.items[item.item_id], ctx.base[item.item_id] = work, item.version
-    local settled, finding, err = flow.settle(board, work, actor, at, when.check(ctx, board.model), p, board.model, ctx.auto)
+    local settled, finding, err = flow.settle(board, work, p, board.model, when.run(ctx, board.model))
     if err then return nil, err end
     if finding then return nil, errors.new({ kind = errors.INVALID, message = finding.message, details = { code = finding.code, field = finding.field } }) end
     for _, event in ipairs(settled or {}) do events[#events + 1] = event end

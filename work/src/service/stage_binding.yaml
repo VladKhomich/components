@@ -22,7 +22,8 @@ entries:
     automations: kickside.automation:automation
     versions: kickside.workflows.repo:version_read
     schema_validate: kickside.workflows.schema:schema_validate
-    guard: kickside.work.command:guard
+    failure: kickside.work.domain:failure
+    writer: kickside.work.command:writer
     command_types: kickside.work.command:types
     types: kickside.work:types
 - name: stage_binding_preflight

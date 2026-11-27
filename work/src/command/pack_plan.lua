@@ -3,7 +3,7 @@ local resources = require("resources")
 local catalog = require("catalog")
 local merge = require("merge")
 local schema_commands = require("schema_commands")
-local guard = require("guard")
+local writer = require("writer")
 local store = require("store")
 local domain = require("domain")
 local commands = require("commands")
@@ -14,7 +14,7 @@ function M.initial_prefix(board_id: string, requested: string?, declared: string
 end
 
 function M.plan(request: domain.PackRequest): (commands.PackExecution?, error?)
-    local aerr = guard.require_access(request.board_id, guard.admin_access())
+    local aerr = writer.require_access(request.board_id, writer.admin_access())
     if aerr then return nil, aerr end
     local pack, perr = catalog.load(request.pack, request.version)
     if perr or not pack then return nil, perr end

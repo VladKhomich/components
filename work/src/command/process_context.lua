@@ -17,7 +17,7 @@ end
 function C.settle(ctx: types.PrepareContext, item: domain.StateItem, events: { domain.Event }, p: domain.Process, model: domain.Model): types.OpPlan
     process.sync(item)
     item = item.root or item
-    local settled, finding, err = flow.settle(ctx.board, item, ctx.actor, ctx.now, when.check(ctx, model), p, model, ctx.auto)
+    local settled, finding, err = flow.settle(ctx.board, item, p, model, when.run(ctx, model))
     if err then return M.failed(err) end
     if finding then return M.refused(M.item_group(item.item_id), finding) end
     for _, e in ipairs(settled or {}) do events[#events + 1] = e end
@@ -28,14 +28,15 @@ function C.take(ctx: types.PrepareContext, item: domain.StateItem, p: domain.Pro
     local transition: domain.Transition? = nil
     for _, t in ipairs(process.leaving(p, item.state, false)) do if t.id == id then transition = t end end
     if not transition then return M.invalid("process_transition_missing", "state has no transition " .. id) end
-    local allowed, err = when.check(ctx, model)(item, transition.when)
+    local run = when.run(ctx, model)
+    local allowed, err = run.check(item, transition.when)
     if err then return M.failed(err) end
     if not allowed then return M.result("denied", M.item_group(item.item_id), "when_failed", "transition condition fails") end
     local admitted, findings, gerr = seams.guard(ctx.board, item, transition, transition.guards)
     if gerr then return M.failed(gerr) end
     if not admitted then return { status = "denied", events = {}, group = M.item_group(item.item_id), findings = findings } end
     process.sync(item)
-    local event, finding, terr = flow.take(ctx.board, item.root or item, transition, {}, ctx.actor, ctx.now, false, p, model, item.region, when.check(ctx, model), events)
+    local event, finding, terr = flow.take(ctx.board, item.root or item, transition, {}, false, p, model, item.region, run, events)
     if terr then return M.failed(terr) end
     if finding then return M.refused(M.item_group(item.item_id), finding) end
     events[#events + 1] = event :: domain.Event

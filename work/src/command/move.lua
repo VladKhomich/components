@@ -2,7 +2,7 @@
 local storage_types = require("storage_types")
 local consts = require("consts")
 local planner = require("planner")
-local guard = require("guard")
+local writer = require("writer")
 local uuid = require("uuid")
 local rows = require("rows")
 local operations = require("operations")
@@ -45,7 +45,7 @@ function M.start(request: domain.MoveRequest): (domain.OperationStatus?, error?)
     db:release()
     if oerr then return nil, oerr end
     if owner then
-        local aerr = guard.owner_access(owner.board_id, owner.actor_id)
+        local aerr = writer.owner_access(owner.board_id, owner.actor_id)
         if aerr then return nil, aerr end
         if owner.request_hash ~= hashed then return nil, receipts.conflict_of() end
     end
@@ -57,7 +57,7 @@ function M.start(request: domain.MoveRequest): (domain.OperationStatus?, error?)
         if cerr or not created then return nil, cerr end
         owner = created
     end
-    local aerr = guard.owner_access(owner.board_id, owner.actor_id)
+    local aerr = writer.owner_access(owner.board_id, owner.actor_id)
     if aerr then return nil, aerr end
     local plan = owner.data.plan :: domain.MovePlan
     local writes: { storage_types.Write } = {}

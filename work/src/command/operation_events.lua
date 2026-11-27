@@ -2,7 +2,7 @@
 local threads = require("threads")
 local append = require("append")
 local receipts = require("receipts")
-local guard = require("guard")
+local writer = require("writer")
 local clock = require("clock")
 local domain = require("domain")
 local commands = require("commands")
@@ -23,7 +23,7 @@ function M.append(board_id: string, key: string, writes: { commands.Write }, res
     local claim = receipts.claim(board_id, key, receipts.request_hash(result), result, head :: integer)
     table.insert(writes, 1, claim)
     for _, write in ipairs(writes) do
-        for _, event in ipairs(write.events) do receipts.decorate(event, guard.actor_id(), guard.stamp_now(), "work", nil, nil) end
+        for _, event in ipairs(write.events) do receipts.decorate(event, writer.actor_id(), writer.stamp_now(), "work", nil, nil) end
     end
     local c, err = threads.open()
     if not c then return nil, err end
