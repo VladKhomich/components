@@ -111,8 +111,6 @@ entries:
   source: file://schema_repo.lua
   imports:
     codec: kickside.work.persist:codec
-    item_index: kickside.work.persist:item_index
-    link_repo: kickside.work.persist:link_repo
     schema: kickside.work.domain:schema
     storage: kickside.work.persist:types
     types: kickside.work:types

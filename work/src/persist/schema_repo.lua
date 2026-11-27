@@ -1,7 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local codec = require("codec")
-local item_index = require("item_index")
-local link_repo = require("link_repo")
 local schema = require("schema")
 local storage = require("storage")
 local types = require("types")
@@ -65,28 +63,6 @@ function M.field_usage(db: storage.Executor, board_id: string): ({ [integer]: in
         if ferr or field_id == nil then return nil, ferr end
         usage[field_id] = items
     end
-    return usage, nil
-end
-
-function M.usage(db: storage.Executor, board_id: string, targets: types.UsageTargets): (types.Usage?, error?)
-    local fields, field_err = M.field_usage(db, board_id)
-    if field_err or not fields then return nil, field_err end
-    local occupied, item_err = item_index.has_items(db, board_id)
-    if item_err then return nil, item_err end
-    local usage: types.Usage = { fields = fields, items = occupied and 1 or 0, types = {}, links = {}, states = {} }
-    for _, id in ipairs(targets.item_types) do
-        local present, err = item_index.type_used(db, board_id, id)
-        if err then return nil, err end
-        if present then usage.types[id] = 1 end
-    end
-    for _, id in ipairs(targets.links) do
-        local present, err = link_repo.type_used(db, board_id, id)
-        if err then return nil, err end
-        if present then usage.links[id] = 1 end
-    end
-    local states, err = item_index.state_usage(db, board_id, targets.states)
-    if err or not states then return nil, err end
-    usage.states = states
     return usage, nil
 end
 

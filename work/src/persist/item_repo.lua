@@ -159,29 +159,17 @@ function M.descendants(db: storage.Executor, board_id: string, moves: { storage.
     return M.many(db, board_id, ids, per)
 end
 
-local function stale_type_marks(params: storage.SqlParams, values: { string }): string
-    local list: { string } = {}
-    for _, v in ipairs(values) do
-        params[#params + 1] = v
-        list[#list + 1] = "$" .. #params
-    end
-    return table.concat(list, ", ")
-end
-
-local function process_types(board: types.Board, p: types.Process): { string }
-    local out: { string } = {}
-    for _, t in ipairs(board.compiled.item_types) do
-        if t.process == p.id then out[#out + 1] = t.id end
-    end
-    return out
-end
-
 -- stale lists up to limit items that run an older definition of p and sit in a state the process declares or maps.
 function M.stale(db: storage.Executor, board: types.Board, p: types.Process, limit: integer, dialect: string, per: integer): ({ types.Item }?, error?)
-    local types_of = process_types(board, p)
-    if #types_of == 0 then return {}, nil end
     local params: storage.SqlParams = { board.board_id, p.generation, p.id }
-    local type_marks = stale_type_marks(params, types_of)
+    local marks: { string } = {}
+    for _, item_type in ipairs(board.compiled.item_types) do
+        if item_type.process == p.id then
+            params[#params + 1] = item_type.id
+            marks[#marks + 1] = "$" .. #params
+        end
+    end
+    if #marks == 0 then return {}, nil end
     params[#params + 1] = limit
     local definitions = dialect == "postgres"
         and "kickside_work_generation g CROSS JOIN LATERAL jsonb_array_elements(g.compiled::jsonb -> 'processes') p(value)"
@@ -191,7 +179,7 @@ function M.stale(db: storage.Executor, board: types.Board, p: types.Process, lim
     local follows = "EXISTS (SELECT 1 FROM " .. definitions .. " WHERE g.board_id = i.board_id AND g.generation = i.process_generation AND "
         .. process_id .. " = $3 AND " .. migration .. " = 'follow')"
     local rows, err = db:query("SELECT i.item_id FROM kickside_work_item i WHERE i.board_id = $1 AND i.life <> 'purged' AND i.process_generation < $2 AND " .. follows
-        .. " AND i.type IN (" .. type_marks .. ") ORDER BY i.item_id LIMIT $" .. #params, params)
+        .. " AND i.type IN (" .. table.concat(marks, ", ") .. ") ORDER BY i.item_id LIMIT $" .. #params, params)
     if err then return nil, errors.wrap(err, "stale item read failed") end
     local ids: { string } = {}
     for _, r in ipairs(rows or {}) do

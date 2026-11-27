@@ -39,7 +39,7 @@ function M.batch(request: types.RecomputeRequest): (types.RecomputeResult?, erro
     local db, derr = database.open()
     if not db then return nil, derr end
     local pending, perr = job_repo.pending(db, board_id)
-    if perr or #(pending or {}) > 0 then
+    if perr or pending then
         db:release()
         return nil, perr or errors.new({ details = { code = "contract_unavailable" }, kind = errors.UNAVAILABLE, retryable = true, message = "recompute waits for generated rows" })
     end

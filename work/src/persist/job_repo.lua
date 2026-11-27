@@ -5,9 +5,9 @@ local codec = require("codec")
 local domain = require("domain")
 local M = {}
 
-function M.pending(db: storage.Executor, board_id: string, recompute: boolean?): ({ domain.Row }?, error?)
-    local kind = recompute and "job_type IN ('reindex', 'recompute')" or "job_type = 'reindex'"
-    return db:query("SELECT 1 FROM kickside_work_job WHERE board_id = $1 AND " .. kind .. " AND status <> 'done' LIMIT 1", { board_id })
+function M.pending(db: storage.Executor, board_id: string): (boolean, error?)
+    local rows, err = db:query("SELECT 1 FROM kickside_work_job WHERE board_id = $1 AND job_type = 'reindex' AND status <> 'done' LIMIT 1", { board_id })
+    return rows ~= nil and rows[1] ~= nil, err
 end
 
 function M.demand(db: storage.Executor, board_id: string, kind: string): ({ domain.Row }?, error?)

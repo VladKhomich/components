@@ -83,6 +83,7 @@ entries:
     job_repo: kickside.work.persist:job_repo
     item_repo: kickside.work.persist:item_repo
     item_index: kickside.work.persist:item_index
+    link_repo: kickside.work.persist:link_repo
     board_repo: kickside.work.persist:board_repo
     read_threads: kickside.work.read:threads
     threads: kickside.work.command:threads

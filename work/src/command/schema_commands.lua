@@ -3,6 +3,7 @@ local board_repo = require("board_repo")
 local item_repo = require("item_repo")
 local schema_repo = require("schema_repo")
 local item_index = require("item_index")
+local link_repo = require("link_repo")
 local job_repo = require("job_repo")
 local attachment_identity = require("attachment_identity")
 -- Schema commands: plan a declaration against the board, apply it as the next generation (claiming key prefixes
@@ -154,6 +155,28 @@ end
 
 -- plan_schema compiles and classifies a declaration against the board state at
 -- the command head; plan_schema returns it, apply_schema appends it.
+local function read_usage(db: storage.Database, board_id: string, targets: domain.UsageTargets): (domain.Usage?, error?)
+    local fields, field_err = schema_repo.field_usage(db, board_id)
+    if field_err or not fields then return nil, field_err end
+    local occupied, item_err = item_index.has_items(db, board_id)
+    if item_err then return nil, item_err end
+    local usage: domain.Usage = { fields = fields, items = occupied and 1 or 0, types = {}, links = {}, states = {} }
+    for _, id in ipairs(targets.item_types) do
+        local present, err = item_index.type_used(db, board_id, id)
+        if err then return nil, err end
+        if present then usage.types[id] = 1 end
+    end
+    for _, id in ipairs(targets.links) do
+        local present, err = link_repo.type_used(db, board_id, id)
+        if err then return nil, err end
+        if present then usage.links[id] = 1 end
+    end
+    local states, err = item_index.state_usage(db, board_id, targets.states)
+    if err or not states then return nil, err end
+    usage.states = states
+    return usage, nil
+end
+
 local function plan_schema(db: storage.Database, snapshot: types.SchemaSnapshot, board_id: string, request: domain.SchemaRequest, frozen: types.SchemaPlan?, creating: boolean?): (types.SchemaPlan?, error?)
     local board, previous = snapshot.board, snapshot.declaration
     local generation = board and board.generation or 0
@@ -191,7 +214,7 @@ local function plan_schema(db: storage.Database, snapshot: types.SchemaSnapshot,
     local usage: domain.Usage = { fields = {}, items = 0, types = {}, links = {}, states = {} }
     local next_model = schema.model(compiled)
     if board then
-        local loaded, uerr = schema_repo.usage(db, board_id, changes.usage_targets(board.model, next_model))
+        local loaded, uerr = read_usage(db, board_id, changes.usage_targets(board.model, next_model))
         if uerr or not loaded then return nil, uerr end
         usage = loaded
     end
