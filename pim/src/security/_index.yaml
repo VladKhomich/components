@@ -546,7 +546,7 @@ entries:
     meta:
       private: true
       service_only: true
-      comment: Lets the PIM retention owner open the PIM database.
+      comment: Lets PIM maintenance frames open the PIM database.
     groups: []
     policy:
       resources: []
@@ -620,6 +620,8 @@ entries:
         - kickside.pim.jobs:import
         - kickside.pim.jobs:import_batch
         - kickside.pim.jobs:plugins
+        - kickside.pim.jobs:plugins_boot
+        - kickside.pim.jobs:plugins_reconcile
         - kickside.pim.jobs:release_model
         - kickside.pim.jobs:term_merge
         - kickside.pim.jobs:plugins_batch
@@ -691,8 +693,9 @@ entries:
 
   - name: plugin_defer
     kind: security.policy
+    meta: { private: true, service_only: true }
     policy:
-      resources: [kickside.pim.jobs:plugins]
+      resources: [kickside.pim.jobs:plugins, kickside.pim.jobs:plugins_reconcile]
       actions: [kickside.execution.defer]
       effect: allow
 

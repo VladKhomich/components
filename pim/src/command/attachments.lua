@@ -61,31 +61,34 @@ function M.ensure(catalog_id: string, plugin_id: string, manifest: string, gener
 end
 
 -- An uninstalled component kind cannot run its deletion hook.
-function M.check_cleanup(id: string): error?
+function M.cleanup_ready(id: string): (boolean?, error?)
     local rows, lookup_err = component.list_system({ component_ids = { id }, limit = 1 })
-    if lookup_err then return lookup_err end
+    if lookup_err then return nil, lookup_err end
     local row = rows and rows[1]
-    if not row then return nil end
+    if not row then return false, nil end
     local bindings, err = contract.find_implementations("kickside.contract:deletable")
-    if err then return err end
+    if err then return nil, err end
     for _, binding in ipairs(bindings or {}) do
-        if binding == row.impl_id then return nil end
+        if binding == row.impl_id then return true, nil end
     end
-    return errors.new({ kind = errors.UNAVAILABLE, retryable = true,
-        message = "Restore the package that provides the attachment deletion binding before deactivating this plugin.",
+    return nil, errors.new({ kind = errors.UNAVAILABLE, retryable = true,
+        message = "Restore the package that provides the attachment deletion binding.",
         details = { code = "plugin_cleanup_unavailable", binding = row.impl_id } })
 end
 
--- remove requests platform deletion once; completion belongs to the component lifecycle.
-function M.remove(id: string): error?
-    local cleanup_err = M.check_cleanup(id)
+function M.remove(id: string, before_delete: (string) -> error?): error?
+    local present, cleanup_err = M.cleanup_ready(id)
     if cleanup_err then return cleanup_err end
-    local service,serr=component.get_service()
-    if serr or not service then return serr end
-    local result,err=service:delete({component_id=id})
-    if err then return err :: error end
-    local eerr=envelope.error_of(result :: component_types.ServiceEnvelope?,"delete")
-    if eerr then return eerr end
+    if present then
+        local detach_err = before_delete(id)
+        if detach_err then return detach_err end
+        local service, err = component.get_service()
+        if err or not service then return err end
+        local result, delete_err = service:delete({ component_id = id })
+        if delete_err then return delete_err :: error end
+        local envelope_err = envelope.error_of(result :: component_types.ServiceEnvelope?, "delete")
+        if envelope_err then return envelope_err end
+    end
     local _, forget_err = database.with_tx("retire attachment provenance", function(tx)
         return creation_repo.forget(tx, id)
     end)

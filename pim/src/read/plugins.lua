@@ -80,15 +80,22 @@ function M.list(catalog_id: string, states: { [string]: types.PluginIntent }, co
     for id in pairs(compiled.plugins) do
         if not seen[id] then
             discovered[#discovered + 1] = { id = id, problem = failure.invalid("unknown plugin " .. id, { code = "unknown_plugin" }) }
+            seen[id] = true
+        end
+    end
+    for id, state in pairs(states) do
+        if not state.active and not seen[id] then
+            discovered[#discovered + 1] = { id = id, problem = failure.invalid("unknown plugin " .. id, { code = "unknown_plugin" }) }
         end
     end
     for _, entry in ipairs(discovered) do
         local id, plugin, problem = entry.id, entry.described, entry.problem
         local active = compiled.plugins[id] ~= nil
-        local state = active and states[id] or nil
+        local state = states[id]
+        if state and state.active and not active then state = nil end
         local details = problem and problem:details() or {}
         local installed = details.code ~= "plugin_not_admitted" and details.code ~= "unknown_plugin"
-        if installed or active then
+        if installed or active or state then
             local view: types.PluginOption = { plugin = id, installed = installed, active = active, requires = {}, tools = {}, placements = {},
                 lifecycle = state and state.lifecycle or { state = active and "pending" or "ready" },
                 attachment_id = state and state.attachment_id, config = state and state.config, projections = {}, config_schema = {} }
@@ -98,10 +105,11 @@ function M.list(catalog_id: string, states: { [string]: types.PluginIntent }, co
                 view.requires, view.config_schema = plugin.requires, plugin.config_schema
                 if active then view.placements = plugin.placements end
                 for _, tool in ipairs(plugin.tools) do view.tools[#view.tools + 1] = tool.id end
-                if state then
+                if state and active then
                     local _, config_err = plugin_shape.config(plugin, nil, state.config)
                     problem = config_err
                     if not problem then
+                        if plugin_shape.stale(state, plugin) then view.lifecycle = { state = "stale" } end
                         local live, perr = plugin_projections.states(catalog_id, plugin, state)
                         if perr then return nil, perr end
                         view.projections = live or {}
@@ -111,7 +119,7 @@ function M.list(catalog_id: string, states: { [string]: types.PluginIntent }, co
             if problem then
                 details = problem:details() or {}
                 view.problem = { code = details.code :: string, message = tostring(problem), field = details.field :: string? }
-                if active then view.lifecycle = { state = "failed", error = plugin_shape.lifecycle_error(problem) } end
+                if active and (not state or state.active) then view.lifecycle = { state = "failed", error = plugin_shape.lifecycle_error(problem) } end
             end
             views[#views + 1] = view
         end
@@ -164,7 +172,8 @@ function M.context(catalog_id: string, plugin: string): (types.PluginContext?, e
     local binding, berr = registry.get("kickside.pim.binding:catalog")
     if berr then return nil, berr end
     local retention = (binding :: { meta: { retention: { event_days: integer } } }).meta.retention
-    return { attachment_id = state.attachment_id, config = state.config, lifecycle = state.lifecycle,
+    return { attachment_id = state.attachment_id, config = state.config,
+        lifecycle = plugin_shape.stale(state, declaration) and { state = "stale" } or state.lifecycle,
         projections = projections or {}, retention = { event_days = retention.event_days } }, nil
 end
 

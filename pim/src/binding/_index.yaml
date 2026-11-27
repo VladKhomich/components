@@ -194,7 +194,8 @@ entries:
     source: file://catalog.lua
     method: adopt_asset
     security:
-      policies: [kickside.pim.security:upload_adopt_call, kickside.pim.security:upload_adopt, kickside.pim.security:asset_reserve_publish]
+      groups: [kickside.pim.security:plugins]
+      policies: [kickside.pim.security:plugin_calls, kickside.pim.security:tools_catalog, kickside.pim.security:upload_adopt_call, kickside.pim.security:upload_adopt, kickside.pim.security:asset_reserve_publish]
     imports: &catalog_imports
       product_commands: kickside.pim.command:product_commands
       proposal_commands: kickside.pim.command:proposal_commands
@@ -382,7 +383,10 @@ entries:
     source: file://catalog.lua
     method: withdraw
     security:
+      groups: [kickside.pim.security:plugins]
       policies:
+        - kickside.pim.security:plugin_calls
+        - kickside.pim.security:tools_catalog
         - kickside.pim.security:withdraw_output_publish
     imports: *catalog_imports
 
@@ -391,6 +395,9 @@ entries:
     meta: { comment: "kickside.pim:catalog rebuild." }
     source: file://catalog.lua
     method: rebuild
+    security:
+      groups: [kickside.pim.security:plugins]
+      policies: [kickside.pim.security:plugin_calls, kickside.pim.security:tools_catalog]
     imports: *catalog_imports
 
   - name: list_links

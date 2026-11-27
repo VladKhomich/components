@@ -14,7 +14,7 @@ type Change = { kind: string, attribute_id: integer?, ctx: string?, before: unkn
 type HistoryStamp = { catalog_id: string, seq: integer, subject: string, actor: string, at: string, source: string?, origin: unknown }
 type HistoryEntry = { stamp: HistoryStamp, changes: { Change } }
 type ConfiguredBody = { plugin: string, config: types.JsonObject }
-type RebuildBody = { plugin: string, checks: boolean? }
+type RebuildBody = { plugin: string, checks: boolean?, checks_only: boolean?, check_revisions: { [string]: integer }? }
 type CheckedEvent = { kind: "checked", seq: integer, type: string, body: types.CheckedBody }
 type AssetBody = { asset_id: string, lease_until: string }
 type ReapBody = { ids: { string } }
@@ -176,11 +176,17 @@ function M.plugin_intents(catalog_id: string, previous: { [string]: types.Plugin
     return desired, nil
 end
 
-function M.plugin_configured(state: types.PluginIntent?, seq: integer, config: types.JsonObject?): types.PluginIntent?
-    if not state or not state.active or seq <= state.seq then return nil end
-    return { active = true, generation = state.generation, seq = seq, lifecycle = { state = "pending" },
-        attachment_id = state.attachment_id, removing = state.removing, config = config or state.config,
-        projection_after = state.projection_after }
+function M.plugin_configured(state: types.PluginIntent?, event: ConfiguredEvent | RebuildEvent): types.PluginIntent?
+    if not state or not state.active or event.seq <= state.seq then return nil end
+    if event.kind == "plugin_rebuild" then
+        state.check_revisions = event.body.check_revisions or state.check_revisions
+        if event.body.checks_only then return state end
+    else
+        state.config = event.body.config
+    end
+    state.seq = event.seq
+    state.lifecycle = { state = "pending" }
+    return state
 end
 
 return M

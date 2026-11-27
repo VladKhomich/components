@@ -28,10 +28,8 @@ M.FoldResult = FoldResult
 
 local function configure_plugin(tx: persist_types.Executor, catalog: types.Catalog,
     event: fold.ConfiguredEvent | fold.RebuildEvent): error?
-    local config: types.JsonObject? = nil
-    if event.kind == "plugin_configured" then config = event.body.config end
     local plugin = event.body.plugin
-    local intent = fold.plugin_configured(catalog.plugin_state[plugin], event.seq, config)
+    local intent = fold.plugin_configured(catalog.plugin_state[plugin], event)
     if not intent then return nil end
     catalog.plugin_state[plugin] = intent
     local _, err = catalog_repo.set_plugin_state(tx, catalog.catalog_id, catalog.plugin_state)
@@ -64,7 +62,7 @@ function M.fold(tx: persist_types.Transaction, dialect: string, catalog_id: stri
 
             if event.kind ~= "schema" and not catalog then return failure.corrupt("catalog event before its schema") end
             if event.kind == "plugin_configured" or event.kind == "plugin_rebuild" then
-                plugin_work = true
+                plugin_work = plugin_work or event.kind == "plugin_configured" or not event.body.checks_only
                 if event.kind == "plugin_rebuild" and event.body.checks then
                     local _, rescan_err = catalog_repo.set_checks_rescan(tx, catalog_id, "")
                     if rescan_err then return rescan_err end

@@ -12,7 +12,6 @@ local plugins = require("plugins")
 local schemas = require("schemas")
 local type_entries = require("type_entries")
 local plugin_config = require("plugin_config")
-local attachments = require("attachments")
 local terms = require("terms")
 local values = require("values")
 local types = require("types")
@@ -132,14 +131,6 @@ local function plan_schema(db: persist_types.Executor, catalog: types.Catalog?, 
     if cerr or not next_compiled then return nil, cerr end
     local aerr = plugins.admit(next_compiled, prev, discovered)
     if aerr then return nil, aerr end
-    if catalog then
-        for id, intent in pairs(catalog.plugin_state) do
-            if intent.active and intent.attachment_id and not next_compiled.plugins[id] then
-                local cleanup_err = attachments.check_cleanup(intent.attachment_id)
-                if cleanup_err then return nil, cleanup_err end
-            end
-        end
-    end
     if prev then
         local herr = terms.check_hierarchy_change(db, catalog_id, prev.vocabularies, next_compiled.vocabularies)
         if herr then return nil, herr end

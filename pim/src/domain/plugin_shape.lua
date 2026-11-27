@@ -370,6 +370,10 @@ function M.config(p: types.Described, app: types.JsonObject?, own: types.JsonObj
     return config, nil
 end
 
+function M.stale(intent: types.PluginIntent, plugin: types.Described): boolean
+    return intent.active and intent.lifecycle.state ~= "pending" and intent.digest ~= plugin.digest
+end
+
 function M.lifecycle_error(err: error): types.PluginLifecycleError
     local detail = err:details() or {}
     return { kind = err:kind(), code = detail.code :: string?, message = tostring(err), field = detail.field :: string?,

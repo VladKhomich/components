@@ -69,13 +69,18 @@ function M.configure_plugin(catalog_id: string, request: types.PluginConfigReque
     end)
 end
 
-function M.rebuild_plugin(catalog_id: string, plugin: string): (types.CommandResult?, error?)
+function M.rebuild_plugin(catalog_id: string, plugin: string, expected_seq: integer?, projections: boolean?,
+    check_revisions: { [string]: integer }?): (types.CommandResult?, error?)
     local aerr = writer.require_access(catalog_id, component.ACCESS.WRITE)
     if aerr then return nil, aerr end
     return writer.run(catalog_id, nil, { plugin = plugin }, nil, function(_db: persist_types.Executor, catalog: types.Catalog, _head: integer): (types.Plan?, error?)
-        if not catalog.compiled.plugins[plugin] then return nil, errors.new({ kind = errors.NOT_FOUND, message = "plugin is inactive", details = { code = "plugin_inactive" } }) end
-        return { result = {}, events = { { type = EV.PLUGIN_REBUILD, subject = "plugin:" .. plugin, body = { plugin = plugin, checks = true } } } }, nil
-    end)
+        local intent = catalog.plugin_state[plugin]
+        if expected_seq and (not intent or not intent.active or intent.seq ~= expected_seq) then return { result = {}, events = {} }, nil end
+        if not intent or not intent.active then return nil, errors.new({ kind = errors.NOT_FOUND, message = "plugin is inactive", details = { code = "plugin_inactive" } }) end
+        return { result = {}, events = { { type = EV.PLUGIN_REBUILD, subject = "plugin:" .. plugin,
+            body = { plugin = plugin, checks = check_revisions ~= nil or expected_seq == nil,
+                checks_only = projections == false or nil, check_revisions = check_revisions } } } }, nil
+    end, nil, nil, expected_seq ~= nil)
 end
 
 -- rebuild(catalog_id) wakes the catalog's rebuild slot, parked after a failed
@@ -86,6 +91,7 @@ function M.rebuild(catalog_id: string): (types.RebuildResult?, error?)
     local catalog,err=database.with_db(function(db): (types.Catalog?,error?) return catalog_repo.get(db,catalog_id) end)
     if err then return nil,err end
     if not catalog then return nil, failure.catalog_not_initialized() end
+    writer.reconcile_plugins(catalog_id, catalog)
     if catalog.rebuild_after == nil or not catalog.rebuild_job then return { rebuilding = false }, nil end
     local _, werr = jobs.wake_job(catalog.rebuild_job :: string, { control = true, ensure_due = true })
     if werr then return nil, errors.wrap(werr, "rebuild wake failed") end

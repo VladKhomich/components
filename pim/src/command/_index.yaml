@@ -112,7 +112,7 @@ entries:
   - name: writer
     kind: library.lua
     source: file://writer.lua
-    modules: [security]
+    modules: [security, logger]
     imports:
       clock: kickside.pim.persist:clock
       component: kickside.component:component
@@ -125,6 +125,7 @@ entries:
       defaults: kickside.pim.read:settings
       domain_items: kickside.pim.domain:items
       pipeline: kickside.pim.command:pipeline
+      plugin_lifecycle: kickside.pim.command:plugin_lifecycle
       policy: kickside.pim.domain:policy
       receipt_repo: kickside.pim.persist:receipt_repo
       threads: kickside.pim.command:threads
@@ -209,7 +210,6 @@ entries:
       schemas: kickside.pim.plugins:schemas
       type_entries: kickside.pim.plugins:types
       plugin_config: kickside.pim.command:plugin_config
-      attachments: kickside.pim.command:attachments
       links: kickside.pim.plugins:links
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types
@@ -266,6 +266,7 @@ entries:
       failure: kickside.pim.domain:failure
       plugins: kickside.pim.plugins:catalog
       types: kickside.pim:types
+      writer: kickside.pim.command:writer
 
   - name: create
     kind: library.lua
@@ -348,7 +349,7 @@ entries:
       read_threads: kickside.pim.read:threads
       plugins: kickside.pim.plugins:catalog
       plugin_shape: kickside.pim.domain:plugin_shape
-      schema_commands: kickside.pim.command:schema_commands
+      lifecycle_calls: kickside.pim.plugins:lifecycle_calls
       consts: kickside.pim.domain:consts
       failure: kickside.pim.domain:failure
       jobs: kickside.core.jobs:jobs

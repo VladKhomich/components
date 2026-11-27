@@ -305,6 +305,8 @@ entries:
       properties:
         plugin: { type: string }
         checks: { type: boolean }
+        checks_only: { type: boolean }
+        check_revisions: { type: object, additionalProperties: { type: integer, minimum: 1 } }
         actor: { type: string }
         at: { type: string }
         receipt: { type: object }

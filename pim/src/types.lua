@@ -154,8 +154,9 @@ type PluginDiscovery = { id: string, described: Described?, problem: error? }
 type PluginLifecycleError = {
     kind: string, code: string?, message: string, field: string?, projection: string?, start_seq: integer?, max_pruned_seq: integer?,
 }
-type PluginLifecycle = { state: string, error: PluginLifecycleError? }
-type PluginIntent = { removing: {string}?, projection_after: string?, active: boolean, generation: integer, seq: integer, attachment_id: string?, config: JsonObject, lifecycle: PluginLifecycle }
+type PluginLifecycle = { state: "pending" | "ready" | "failed" | "stale", error: PluginLifecycleError? }
+type PluginIntent = { removing: {string}?, projection_after: string?, active: boolean, generation: integer, seq: integer,
+    attachment_id: string?, config: JsonObject, lifecycle: PluginLifecycle, digest: string?, check_revisions: { [string]: integer }? }
 type PluginProjection = { kind: string, worker: string, input: string, revision: integer, events: { string } }
 type PluginProjectionState = { last_seq: integer, status: string, parked: boolean, bootstrapping: boolean, error: string? }
 -- What a provider resolves against: the catalog, the plugin's effective config

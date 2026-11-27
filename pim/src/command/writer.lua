@@ -7,8 +7,10 @@ local database = require("database")
 local defaults = require("defaults")
 local domain_items = require("domain_items")
 local failure = require("failure")
+local logger = require("logger"):named("kickside.pim.command.writer")
 local persist_types = require("persist_types")
 local pipeline = require("pipeline")
+local plugin_lifecycle = require("plugin_lifecycle")
 local policy = require("policy")
 local receipt_repo = require("receipt_repo")
 local security = require("security")
@@ -18,6 +20,15 @@ local types = require("types")
 local M = {}
 
 type Build = (persist_types.Executor, types.Catalog, integer, types.Policy) -> (types.Plan?, error?)
+
+function M.reconcile_plugins(catalog_id: string, current: types.Catalog?)
+    local err: error?
+    if not current then
+        current, err = database.with_db(function(db) return catalog_repo.get(db, catalog_id) end)
+    end
+    if current then err = plugin_lifecycle.stale(current) end
+    if err then logger:warn("plugin reconcile demand failed", { catalog_id = catalog_id, error = tostring(err) }) end
+end
 
 function M.require_access(catalog_id: string, access: integer): error?
     if not security.actor() then return errors.new({ details = { code = "authentication_required" }, kind = errors.PERMISSION_DENIED, message = "an authenticated actor is required" }) end
@@ -35,7 +46,7 @@ end
 -- run executes one command through the command pipeline under the
 -- head guard, giving the planner the catalog, thread head and deployment policy.
 function M.run(catalog_id: string, idempotency: types.Idempotency?, fingerprint: unknown, trace_context: types.TraceContext?,
-    build: Build, deadline: clock.Deadline?, source: string?): (types.CommandResult?, error?)
+    build: Build, deadline: clock.Deadline?, source: string?, lifecycle_batch: boolean?): (types.CommandResult?, error?)
     local base, oerr = defaults.read()
     if oerr or not base then return nil, oerr end
     local current, rerr = database.with_db(function(db)
@@ -43,6 +54,7 @@ function M.run(catalog_id: string, idempotency: types.Idempotency?, fingerprint:
     end)
     if rerr then return nil, rerr end
     if not current then return nil, failure.catalog_not_initialized() end
+    if not lifecycle_batch then M.reconcile_plugins(catalog_id, current) end
     local operating = policy.effective(base, current.compiled.policy)
     local c, cerr = threads.open()
     if not c then return nil, cerr end

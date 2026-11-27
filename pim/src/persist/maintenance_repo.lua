@@ -107,6 +107,15 @@ function M.catalogs(db: persist_types.Executor, dialect: string?, position: Posi
     return rows or {}, nil
 end
 
+function M.plugin_catalogs(ex: persist_types.Executor, after: string, limit: integer): ({ string }?, error?)
+    local rows, err = ex:query([[SELECT catalog_id FROM kickside_pim_catalog
+        WHERE catalog_id > $1 AND plugin_state NOT IN ('{}', '[]') ORDER BY catalog_id LIMIT $2]], { after, limit })
+    if err then return nil, failure.coded(err, "plugin_catalog_page_failed") end
+    local ids: { string } = {}
+    for _, row in ipairs(rows or {}) do ids[#ids + 1] = row.catalog_id :: string end
+    return ids, nil
+end
+
 type Cleanup = { catalog_id: string, cleaned: integer }
 M.Cleanup=Cleanup
 

@@ -50,6 +50,8 @@ local POSTGRES = {
         tombstone_floor_seq bigint NOT NULL,
         created_at text NOT NULL,
         updated_at text NOT NULL)]],
+    [[CREATE INDEX kickside_pim_catalog_plugins ON kickside_pim_catalog(catalog_id)
+        WHERE plugin_state NOT IN ('{}', '[]')]],
     [[CREATE TABLE kickside_pim_generation (
         catalog_id text NOT NULL,
         generation integer NOT NULL,
