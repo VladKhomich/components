@@ -261,7 +261,7 @@ entries:
     meta: { type: test, suite: kickside_pim, timeout: 300s, comment: "Term merge - inline rewrite, refusals, and the job beyond 500 products." }
     source: file://merge_test.lua
     method: run
-    modules: [sql, json, time, funcs]
+    modules: [sql, json, time, funcs, security]
     imports:
       derived_repo: kickside.pim.persist:derived_repo
       term_repo: kickside.pim.persist:term_repo
