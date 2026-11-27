@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local database = require("database")
+local clock = require("clock")
 local catalog_repo = require("catalog_repo")
 local pipeline = require("pipeline")
 local product_commands = require("product_commands")
@@ -79,8 +80,8 @@ function M.run(command: pipeline.Command): (unknown, error?)
         if revocation_timing == "before append" then
             local build = command.build
             local revoked = false
-            command.build = function(seq)
-                local attempt, err = build(seq)
+            command.build = function(seq, deadline)
+                local attempt, err = build(seq, deadline)
                 if attempt and not revoked then
                     revoke()
                     revoked = true
@@ -90,7 +91,7 @@ function M.run(command: pipeline.Command): (unknown, error?)
         else
             if revocation_timing == "during conflict review" then
                 local catalog = assert(database.with_db(function(db) return catalog_repo.get(db, catalog_id) end))
-                assert(command.build(catalog.applied_seq))
+                assert(command.build(catalog.applied_seq, clock.deadline(command.deadline_ms)))
             end
             revoke()
         end

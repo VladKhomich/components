@@ -1508,30 +1508,6 @@ entries:
       driver: kickside.pim.persist:fold_driver
       types: kickside.pim:types
 
-  - name: inventory_outputs
-    kind: contract.binding
-    meta:
-      class: [pim.catalog]
-      events:
-        input: []
-        output:
-          - { type: app:inventory.stock.changed, system_only: true }
-    contracts:
-      - contract: kickside.contract:component
-        methods:
-          get_status: kickside.core.threads:thread_status
-
-  - name: inventory.stock.changed
-    kind: registry.entry
-    meta:
-      type: kickside.core.threads.event
-      output_kind: app:inventory_outputs
-    schema:
-      type: object
-      required: [product_id]
-      properties:
-        product_id: { type: string }
-
   - name: pipeline_test
     kind: function.lua
     meta: { type: test, suite: kickside_pim, comment: "Command pipeline - idempotency, retry under expect, read-your-writes." }
@@ -2826,6 +2802,7 @@ entries:
     kind: library.lua
     source: file://conflict_fixture.lua
     imports:
+      clock: kickside.pim.persist:clock
       database: kickside.pim.persist:db
       catalog_repo: kickside.pim.persist:catalog_repo
       values: kickside.pim.domain:values

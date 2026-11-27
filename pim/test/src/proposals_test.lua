@@ -25,15 +25,12 @@ local function decide(h: fixture.Handle, id: string, decision: string): (types.D
     return out :: types.DecideResult?, err
 end
 
-local function stock_changed(h: fixture.Handle, product_id: string): integer
+local function append_unrelated_product(h: fixture.Handle): integer
     local before = catalog_fixture.catalog(h).applied_seq
-    local event, err = h.call("inventory_stock_changed", { product_id = product_id })
-    assert(event, tostring(err))
-    local settled = assert(h.call("settle", {}))
-    test.eq(settled.last_seq, before + 1)
-    test.eq(settled.last_seq, event.max_seq)
-    test.eq(catalog_fixture.catalog(h).applied_seq, before)
-    return event.max_seq
+    local out = assert(h.call("apply", { items = { { product = { sku = "OTHER" }, create = {} } } }))
+    test.eq(out.seq, before + 1)
+    test.eq(out.as_of, out.seq)
+    return out.seq
 end
 
 local function define()
@@ -148,13 +145,12 @@ local function define()
             test.eq(again.status, "accepted")
         end)
 
-        test.it("accepts after an Inventory-only append", function()
+        test.it("accepts a proposal after an unrelated catalog write", function()
             local h = fixture.catalog()
             fixture.boot(h)
-            local original = assert(h.call("get", { product = { sku = "RDG" } })) :: types.GetResult
             local proposed = assert(propose(h, { { product = { sku = "RDG" },
                 set = { { attr = "core.care", value = "approved" } } } }))
-            stock_changed(h, original.product.product_id)
+            append_unrelated_product(h)
             local accepted, err = decide(h, proposed.proposal_id, "accept")
             assert(accepted, tostring(err))
             test.eq(accepted.status, "accepted")
@@ -162,11 +158,11 @@ local function define()
             test.eq(after.values["core.care"].value, "approved")
         end)
 
-        test.it("commits and replays a keyed edit after an Inventory-only append", function()
+        test.it("commits and replays a keyed edit after an unrelated catalog write", function()
             local h = fixture.catalog()
             fixture.boot(h)
             local before = assert(h.call("get", { product = { sku = "RDG" } })) :: types.GetResult
-            local thread_seq = stock_changed(h, before.product.product_id)
+            local thread_seq = append_unrelated_product(h)
 
             local request = { idempotency = { namespace = "test", key = "after-stock" },
                 items = { { product = { sku = "RDG" }, expect_version = before.product.version,
@@ -179,11 +175,11 @@ local function define()
             test.is_true(replayed.replayed)
         end)
 
-        test.it("records and replays a keyed no-op after an Inventory-only append", function()
+        test.it("records and replays a keyed no-op after an unrelated catalog write", function()
             local h = fixture.catalog()
             fixture.boot(h)
             local before = assert(h.call("get", { product = { sku = "RDG" } })) :: types.GetResult
-            local thread_seq = stock_changed(h, before.product.product_id)
+            local thread_seq = append_unrelated_product(h)
             local request = { idempotency = { namespace = "test", key = "after-stock-noop" },
                 items = { { product = { sku = "RDG" }, expect_version = before.product.version } } }
             local out, err = h.call("apply", request)
