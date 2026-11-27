@@ -70,7 +70,7 @@ test('Work keeps component storage private throughout its source tree', async ()
 })
 
 test('orphan-prefix retention keeps component storage and deletion private', async () => {
-  const source = await readFile(resolve(root, 'src/persist/lifecycle.lua'), 'utf8')
+  const source = await readFile(resolve(root, 'src/persist/retention_repo.lua'), 'utf8')
   const release = source.slice(source.indexOf('function M.remove_prefix('))
   assert.doesNotMatch(release, /kickside_components|component\.system_delete/)
 })
