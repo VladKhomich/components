@@ -22,8 +22,6 @@ type PluginSelection = ReadStamp & { state: domain.PluginState }
 type PluginOptions = ReadStamp & { plugins: { domain.PluginView }, field_types: { domain.FieldTypeOption } }
 type PluginContext = domain.PluginContext
 type PluginContextRequest = { board_id: string, plugin: string }
-type PluginFeedRequest = PluginContextRequest & { attachment_id: string, projection_id: string, kind: string, token: string? }
-type PluginFeed = ReadStamp & { attachment_id: string, config: JsonObject, bootstrap: boolean, reset: boolean, generation: integer, changes: { ChangeItem }, token: string, done: boolean }
 type SchemaGetRequest = { budget: ReadBudget?, board_id: string, generation: integer?, check_plugins: boolean?, include_extensions: boolean? }
 type ConsumerPlacement = domain.ConsumerPlacement
 type SchemaPlugin = domain.PluginView
@@ -43,10 +41,7 @@ type TransitionView = domain.TransitionView
 type GetResult = domain.GetResult
 type ChangesCursor = { floor: integer?, access: string?, seq: integer, item_id: string, position: string? }
 type ChangesRequest = { budget: ReadBudget?, selection: domain.Where?, board_id: string, cursor: ChangesCursor?, limit: integer?, min_seq: integer? }
-type ChangeItem = { awaiting: AwaitingView?, gate: GateView?, rank: string?, life: string?,
-    item_id: string, op: string, updated_seq: integer, key: string?, type: string?, visit: integer?, process_generation: integer?, state: string | { [string]: string } | nil, category: string?, parent: string?,
-    comments_truncated: boolean?, comments: { domain.CommentRow }?, version: integer?, value_states: { [string]: string }?, values: { [string]: unknown }?,
-}
+type ChangeItem = domain.ChangeItem
 type FeedGap = { floor: integer }
 type ChangesResult = ReadStamp & { items: { ChangeItem }, next: ChangesCursor, has_more: boolean, gap: FeedGap? }
 type HistoryRequest = { budget: ReadBudget?, board_id: string, item: ItemRef?, before: string?, limit: integer?, min_seq: integer?, include: { string }? }
@@ -107,7 +102,7 @@ type Redactor = (string, unknown) -> (unknown, error?)
 type TransitionCandidate = { item: domain.Item, root: domain.Item, transition: domain.Transition, region: string? }
 type TransitionGroup = { candidates: { TransitionCandidate }, items: { domain.Item }, where: unknown, require: { string },
     model: domain.Model, process: domain.Process }
-return { AwaitingView = AwaitingView, GateView = GateView, ApprovalView = ApprovalView, StageRun = StageRun, StageRunsRequest = StageRunsRequest, StageRunsResult = StageRunsResult, JsonObject = JsonObject, PluginFeedRequest = PluginFeedRequest, PluginFeed = PluginFeed, PluginContext = PluginContext, PluginSelection = PluginSelection, PluginOptions = PluginOptions, PluginContextRequest = PluginContextRequest, TransitionCandidate = TransitionCandidate, TransitionGroup = TransitionGroup, Redactor = Redactor, BudgetUsage = BudgetUsage, ReadBudget = ReadBudget, ReadAllowance = ReadAllowance, SchemaPlugin = SchemaPlugin, QueryGroupRow = QueryGroupRow, QueryGroup = QueryGroup,
+return { AwaitingView = AwaitingView, GateView = GateView, ApprovalView = ApprovalView, StageRun = StageRun, StageRunsRequest = StageRunsRequest, StageRunsResult = StageRunsResult, JsonObject = JsonObject, PluginContext = PluginContext, PluginSelection = PluginSelection, PluginOptions = PluginOptions, PluginContextRequest = PluginContextRequest, TransitionCandidate = TransitionCandidate, TransitionGroup = TransitionGroup, Redactor = Redactor, BudgetUsage = BudgetUsage, ReadBudget = ReadBudget, ReadAllowance = ReadAllowance, SchemaPlugin = SchemaPlugin, QueryGroupRow = QueryGroupRow, QueryGroup = QueryGroup,
     Count = Count, RowResult = RowResult, TotalResult = TotalResult, Plan = Plan, BoundedPlan = BoundedPlan,
     MeasureColumn = MeasureColumn, MeasureValue = MeasureValue,
     GroupKey = GroupKey, GroupSeek = GroupSeek, GroupPosition = GroupPosition, GroupBucket = GroupBucket, GroupPage = GroupPage,

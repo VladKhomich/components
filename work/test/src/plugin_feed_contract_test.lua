@@ -38,6 +38,7 @@ function M.project(input: WorkerInput): { [string]: unknown }
         actor = assert(security.actor()):id(),
         mode = input.worker_input_mode,
         received_events = input.events ~= nil,
+        work_store_access = security.can("registry.get", "kickside.work.persist:store"),
     }
     if input.worker_input_mode == "cursor_only" then
         local request = { board_id = input.thread_id, plugin = config.plugin, attachment_id = config.attachment_id,
@@ -54,6 +55,9 @@ function M.project(input: WorkerInput): { [string]: unknown }
         end
     end
     if config.config.target then
+        local page, denied = board.call("plugin_feed", config.config.target)
+        observed.target_feed = page ~= nil
+        observed.target_code = denied and (denied:details() or {}).code
         local frame, err = board.call("inspect", config.config.target, FRAME)
         observed.frame = frame
         observed.frame_error = err and err:message()
@@ -117,6 +121,7 @@ local function define()
             test.eq(observed.actor, member.id)
             test.eq(observed.mode, "cursor_only")
             test.is_false(observed.received_events)
+            test.is_false(observed.work_store_access)
             assert(observed.page, observed.error)
             test.eq(observed.page.attachment_id, attachment)
             test.eq(observed.page.changes[1].item_id, item)
@@ -148,11 +153,17 @@ local function define()
             test.is_true(same(foreign_frame.request, target))
             test.eq(own_frame.actor, member.id)
             test.eq(foreign_frame.actor, member.id)
+            test.eq(own_frame.actor_meta.component_id, owner.id)
+            test.eq(foreign_frame.actor_meta.component_id, other.id)
             local distinct = false
             for _, field in ipairs({ "actor_meta", "policies", "context" }) do
                 distinct = distinct or not same(own_frame[field], foreign_frame[field])
             end
             test.is_true(distinct, "identical receiver authority: " .. assert(json.encode(own_frame)))
+            test.is_true(owned.observed.target_feed)
+            test.eq(foreign.observed.target_code, "plugin_projection_binding")
+            local _, own_events = projection(owner, EVENT_KIND)
+            test.eq(own_events.observed.target_code, "plugin_projection_binding")
         end)
 
         test.it("reads the committed append head through the public Threads contract", function()

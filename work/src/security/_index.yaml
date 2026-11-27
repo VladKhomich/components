@@ -96,6 +96,7 @@ entries:
     - kickside.work.service:plan_move
     - kickside.work.service:plan_schema
     - kickside.work.service:plugin_context
+    - kickside.work.service:plugin_feed
     - kickside.work.service:query
     - kickside.work.service:rename_view
     - kickside.work.service:report
@@ -129,6 +130,10 @@ entries:
     - funcs.call
     - funcs.security
     effect: allow
+- name: plugin_feed_db
+  kind: security.policy
+  meta: {private: true, service_only: true, producers: [kickside.work.service:plugin_feed]}
+  policy: {resources: [], actions: [db.get], effect: allow}
 - name: member_endpoints
   kind: security.policy
   meta:

@@ -164,6 +164,22 @@ entries:
     access_rows: kickside.work.persist:access_rows
     thread_reader: kickside.core.threads.persist:reader
     budget: kickside.work.read:budget
+- name: feed
+  kind: library.lua
+  meta: {private: true}
+  source: file://feed.lua
+  modules: [ctx, json, security]
+  imports:
+    access: kickside.work.read:access
+    budget: kickside.work.read:budget
+    domain: kickside.work:types
+    feeds: kickside.work.read:feeds
+    limits: kickside.work.settings:limits
+    manifests: kickside.work.domain:manifests
+    plugin_rows: kickside.work.persist:plugin_rows
+    threads: kickside.work.persist:threads
+    types: kickside.work.read:types
+    work: kickside.work:types
 - name: cursor_codec
   kind: library.lua
   source: file://cursor_codec.lua

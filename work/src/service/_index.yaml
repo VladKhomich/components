@@ -16,6 +16,8 @@ entries:
     reader: kickside.work.read:reader
     plugin_access: kickside.work.read:plugin_access
     feeds: kickside.work.read:feeds
+    feed: kickside.work.read:feed
+    work: kickside.work:types
     create: kickside.work.command:create
     locate: kickside.work.command:locate
     requests: kickside.work.service:requests
@@ -153,6 +155,13 @@ entries:
   source: file://board.lua
   method: get
   imports: *id001
+- name: plugin_feed
+  kind: function.lua
+  source: file://board.lua
+  method: plugin_feed
+  imports: *id001
+  security:
+    policies: [kickside.work.security:plugin_feed_db]
 - name: list_changes
   kind: function.lua
   meta:
@@ -214,6 +223,7 @@ entries:
       query: kickside.work.service:query
       count: kickside.work.service:count
       list_changes: kickside.work.service:list_changes
+      plugin_feed: kickside.work.service:plugin_feed
       list_history: kickside.work.service:list_history
       get_time_in_state: kickside.work.service:get_time_in_state
       list_links: kickside.work.service:list_links

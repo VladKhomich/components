@@ -287,6 +287,7 @@ type StateData = { stage_visit: integer?, visit: integer?, entered_at: string?, 
 type ProcessData = StateData & { stage_visits: { [string]: integer }?, region_data: { [string]: StateData }?, regions: { [string]: string }? }
 type Item = {
     move_id: string?,
+    moved_out: boolean?,
     findings: { Finding }?, work: ProcessData?,
     board_id: string, item_id: string, number: integer, type: string, state: string, category: string,
     process_generation: integer, visit: integer, parent_id: string?, path: string, rank: string?, version: integer,
@@ -368,6 +369,12 @@ type DeleteResult = { success: boolean }
 -- Public board read requests and results.
 type ReadStamp = { as_of: integer?, generation: integer? }
 type PluginContext = ReadStamp & { access: BoardAccess, attachment_id: string?, interface_version: integer, config: JsonObject?, lifecycle: PluginLifecycle, projections: { [string]: PluginProjectionState } }
+type ChangeItem = { awaiting: AwaitingView?, gate: GateView?, rank: string?, life: ("live" | "trashed" | "purged" | "moved")?,
+    item_id: string, op: string, updated_seq: integer, key: string?, type: string?, visit: integer?, process_generation: integer?, state: string | { [string]: string } | nil, category: string?, parent: string?,
+    comments_truncated: boolean?, comments: { CommentRow }?, version: integer?, value_states: { [string]: string }?, values: { [string]: unknown }?,
+}
+type PluginFeedRequest = { board_id: string, plugin: string, attachment_id: string, projection_id: string, kind: string, token: string? }
+type PluginFeed = ReadStamp & { attachment_id: string, config: JsonObject, bootstrap: boolean, reset: boolean, generation: integer, changes: { ChangeItem }, token: string, done: boolean }
 type ConsumerPlacement = { id: string, slot: string, tag: string?, title: string, order: integer, access: string, plugin: string, target: string }
 type SchemaView = ReadStamp & { pack: JsonObject?, outdated: boolean?, plugins: { PluginView }?, extensions: { ConsumerPlacement }?, declaration: Declaration, compiled: JsonObject, digest: string, key_prefix: string, migration_error: string? }
 type ApprovalView = { principal: PrincipalDecl, decision: string, at: string }
@@ -428,7 +435,8 @@ return { SearchMatch = SearchMatch, SearchResults = SearchResults, StageBindingR
     PatchStep = PatchStep, Target = Target, Receipt = Receipt, EventBody = EventBody, PatchEventBody = PatchEventBody, External = External, Event = Event,
     FoldBatch = FoldBatch, FoldResult = FoldResult, StageCheckpoint = StageCheckpoint, RawEvent = RawEvent, FoldEvent = FoldEvent, ProjectionRange = ProjectionRange, ProjectionBody = ProjectionBody,
     ProjectionInput = ProjectionInput, ComponentMeta = ComponentMeta, ComponentRow = ComponentRow,
-    ReadStamp = ReadStamp, PluginContext = PluginContext, ConsumerPlacement = ConsumerPlacement, SchemaView = SchemaView, ApprovalView = ApprovalView,
+    ReadStamp = ReadStamp, PluginContext = PluginContext, ChangeItem = ChangeItem, PluginFeedRequest = PluginFeedRequest, PluginFeed = PluginFeed,
+    ConsumerPlacement = ConsumerPlacement, SchemaView = SchemaView, ApprovalView = ApprovalView,
     GateView = GateView, AwaitingView = AwaitingView, ItemView = ItemView, LinkView = LinkView, CommentView = CommentView,
     StageRun = StageRun, TransitionView = TransitionView, GetResult = GetResult, Order = Order, BoardSelection = BoardSelection,
     CrossCursor = CrossCursor, ReadBudget = ReadBudget, QueryRequest = QueryRequest, MeasureValue = MeasureValue, QueryGroupRow = QueryGroupRow,

@@ -13,9 +13,9 @@ type Body = { worker_config: { plugin: string, input: string, attachment_id: str
 type Input = { thread_id: string, projection: { id: string, kind: string, body: Body }, range: { from_seq: integer, to_seq: integer }, events: { Map }?, worker_input_mode: string }
 type Feed = { config: { fail: boolean?, marker: string? }, changes: { Change }, token: string, done: boolean }
 function M.run(input: Input): (Map?, error?)
-    local projection_feed = require("projection_feed")
+    local board = require("board")
     local body = input.projection.body
-    local page, ferr = projection_feed.page({ board_id = input.thread_id, plugin = body.worker_config.plugin,
+    local page, ferr = board.call("plugin_feed", { board_id = input.thread_id, plugin = body.worker_config.plugin,
         attachment_id = body.worker_config.attachment_id, projection_id = input.projection.id,
         kind = input.projection.kind, token = body.token })
     if ferr or not page then return nil, ferr end

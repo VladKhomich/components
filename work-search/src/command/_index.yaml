@@ -12,8 +12,6 @@ entries:
     board_client: kickside.work:client
     db: kickside.work.search.persist:db
     index_repo: kickside.work.search.persist:index_repo
-    projection_feed: kickside.work.extensions:plugin_feed
-    reads: kickside.work.read:types
     text: kickside.work.search.domain:text
     types: kickside.work.search:types
     work: kickside.work:types

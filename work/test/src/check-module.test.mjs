@@ -175,7 +175,7 @@ test('operation descriptions and declaration enums match their owning dispatch s
   const { parseYamlDocuments } = await import(rulesPath)
   const [document] = await parseYamlDocuments([await readFile(resolve(root, 'src/contracts/board.yaml'), 'utf8')])
   const methods = Object.fromEntries(document.entries.find(entry => entry.name === 'board').methods.map(method => [method.name, JSON.parse(method.input_schemas[0].definition)]))
-  assert.equal(methods.plugin_feed, undefined)
+  assert.deepEqual(methods.plugin_feed.required, ['board_id', 'plugin', 'attachment_id', 'projection_id', 'kind'])
   assert.match(methods.update.properties.key_prefix.description, /prefix_immutable/)
   assert.equal(methods.get_time_in_state.properties.after?.type, 'integer')
   assert.match(methods.get_time_in_state.properties.field.description, /category/)

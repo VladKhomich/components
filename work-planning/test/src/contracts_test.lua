@@ -55,7 +55,7 @@ return { run = test.run_cases(function()
             local expected = {
                 ["kickside.work.planning:target_db"] = true,
                 ["kickside.work.planning.security:user_security_scope"] = true,
-                ["kickside.work.planning.capacity:user_security_scope"] = true,
+                ["kickside.work.planning.command:user_security_scope"] = true,
                 ["kickside.work.planning.api:api_router"] = true,
                 ["kickside.work.planning.api:user_security_scope"] = true,
             }

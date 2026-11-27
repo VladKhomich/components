@@ -15,7 +15,6 @@ local component_envelope = require("component_envelope")
 local threads = require("threads")
 local uuid = require("uuid")
 local json = require("json")
-local projection_feed = require("projection_feed")
 
 local M = {}
 
@@ -140,9 +139,16 @@ function M.run(input: unknown): (unknown, error?)
             projection_key = "kickside.work.plugin:" .. req.plugin })
         local projection = pair and pair.projection
         local body = projection and json.decode(projection.body)
-        return projection_feed.page({ board_id = id, plugin = req.plugin, kind = req.kind, token = req.token,
-            projection_id = req.projection_id or (projection and projection.id) or "",
-            attachment_id = req.attachment_id or (body and body.worker_config.attachment_id) or "" })
+        local request = { board_id = id, plugin = req.plugin, kind = req.kind, token = req.token,
+            projection_id = req.projection_id or (projection and projection.id) or "missing",
+            attachment_id = req.attachment_id or (body and body.worker_config.attachment_id) or "missing" }
+        local caller = assert(security.actor())
+        local meta = caller:meta()
+        meta.component_id = id
+        local actor = assert(security.new_actor(caller:id(), meta))
+        return funcs.new():with_actor(actor):with_context({ job_id = pair and pair.cursor.job_id or "missing" })
+            :call("app:work_call", { op = "contract_request",
+                request = { contract = "kickside.work:board", method = "plugin_feed", value = request } })
     end
     if op == "settle" then
         local threads, err = open("kickside.core:threads")

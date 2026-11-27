@@ -8,7 +8,7 @@ entries:
   modules: [json]
   imports:
     local_types: kickside.work.extensions:types
-    plugin_feed: kickside.work.extensions:plugin_feed
+    plugin_feed: kickside.work.read:feed
     threads: kickside.work.persist:threads
     types: kickside.work:types
 - name: plugin_projections
@@ -36,7 +36,6 @@ entries:
   source: file://types.lua
   imports:
     domain: kickside.work:types
-    reads: kickside.work.read:types
 - name: plugin_batch
   kind: function.lua
   security:
@@ -100,26 +99,3 @@ entries:
     resources: '*'
     actions: [registry.resolution.get]
     effect: allow
-- name: plugin_feed
-  kind: library.lua
-  source: file://plugin_feed.lua
-  modules: [json]
-  imports:
-    limits: kickside.work.settings:limits
-    access: kickside.work.read:access
-    budget: kickside.work.read:budget
-    domain: kickside.work:types
-    feeds: kickside.work.read:feeds
-    manifests: kickside.work.domain:manifests
-    plugin_rows: kickside.work.persist:plugin_rows
-    store: kickside.work.persist:store
-    types: kickside.work.read:types
-    local_types: kickside.work.extensions:types
-    schema: kickside.work.extensions:plugin_feed_schema
-    cursor_reader: kickside.core.projections.persist:reader
-- name: plugin_feed_schema
-  kind: library.lua
-  source: file://plugin_feed_schema.lua
-  modules: [json]
-  imports:
-    types: kickside.work:types

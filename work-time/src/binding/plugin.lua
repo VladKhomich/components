@@ -12,7 +12,7 @@ local function describe(): ({ [string]: unknown }, error?)
         projections = { {
                 kind = "kickside.work.time:items",
                 input = "state",
-                worker_ref = "func://kickside.work.time.projection:worker",
+                worker_ref = "func://kickside.work.time.command:feed",
             } },
         seams = { "kickside.work.time:logged_time" },
         tools = { "kickside.work.time.api:log_time", "kickside.work.time.api:edit_worklog", "kickside.work.time.api:delete_worklog", "kickside.work.time.api:list_worklogs", "kickside.work.time.api:time_totals" },

@@ -38,6 +38,7 @@ function M.apply(tx: sql.Transaction, dialect: string, board: types.Board, event
     batch_rows.held(batch, item.document, -1)
     item.document, item.work, item.findings = rules.retained(board, item.document), nil, nil
     item.life, item.life_at, item.move_id = "purged", body.at, nil
+    item.moved_out = true
     batch_rows.touch(batch, item, event.seq)
     local _, redirect_err = tx:execute([[UPDATE kickside_work_key_alias SET to_board_id = $1, to_item_id = $2
         WHERE to_board_id = $3 AND to_item_id = $4]], { body.moved_to.board, body.moved_to.item, board.board_id, item.item_id })

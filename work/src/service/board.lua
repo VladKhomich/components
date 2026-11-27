@@ -7,6 +7,8 @@ local apply_ops = require("apply_ops")
 local query = require("query")
 local reader = require("reader")
 local feeds = require("feeds")
+local feed = require("feed")
+local work = require("work")
 local create = require("create")
 local locate = require("locate")
 local requests = require("requests")
@@ -118,6 +120,12 @@ function M.apply(input: unknown): (commands.ApplyResult?, error?)
     if lerr or not id then return nil, lerr end
     request.board_id = id
     return apply_ops.apply(request)
+end
+
+function M.plugin_feed(input: unknown): (work.PluginFeed?, error?)
+    local err = requests.parse("plugin_feed", input)
+    if err then return nil, err end
+    return feed.page(input :: work.PluginFeedRequest)
 end
 
 function M.list_changes(input: unknown): (reads.ChangesResult?, error?)

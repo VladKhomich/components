@@ -103,14 +103,6 @@ for (const [path, replacements] of Object.entries(vocabulary.adapters)) {
   await output(path, schemas(await readFile(resolve(root, path), 'utf8'), replacements))
 }
 
-const feedToken = JSON.stringify(expand({ $work_ref: 'plugin_feed_token' }))
-await output('src/extensions/plugin_feed_schema.lua', `local json = require("json")
-local types = require("types")
-local M = {}
-M.token = assert(json.decode([==[${feedToken}]==])) :: types.JsonObject
-return M
-`)
-
 await output('src/operation_batch.lua', `-- Generated from src/contracts/vocabulary.json.
 return {
     operations = { ${operations.map(op => JSON.stringify(op)).join(', ')} },
@@ -150,6 +142,13 @@ return M
 function luaSchema(name) {
   return `assert(json.decode([==[${JSON.stringify(expand({ $work_ref: name }))}]==]))`
 }
+const feedPath = 'src/read/feed.lua'
+const feedSource = await readFile(resolve(root, feedPath), 'utf8')
+const feedSchema = /^local TOKEN_SCHEMA = .*$/m
+if (!feedSchema.test(feedSource)) throw new Error('Missing plugin feed token schema slot')
+await output(feedPath, feedSource.replace(feedSchema,
+  () => `local TOKEN_SCHEMA = ${luaSchema('plugin_feed_token')}`))
+
 await output('src/templates/schemas.lua', `local json = require("json")
 local shape = require("shape")
 local types = require("types")

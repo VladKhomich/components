@@ -3,7 +3,6 @@ local client = require("client")
 local work = require("work")
 local capacity_repo = require("capacity_repo")
 local planning_db = require("planning_db")
-local projection_feed = require("projection_feed")
 local M = {}
 local BATCH = 100
 
@@ -24,11 +23,12 @@ function M.run(input: Projection): (Result?, error?)
         or input.projection.kind ~= "kickside.work.planning:capacity_lifecycle" then
         return nil, errors.new({ kind = errors.INVALID, message = "Invalid Planning capacity projection." })
     end
-    local page, err = projection_feed.page({
+    local raw, err = client.call("plugin_feed", {
         board_id = input.thread_id, plugin = config.plugin, attachment_id = config.attachment_id,
         projection_id = input.projection.id, kind = input.projection.kind, token = body.token,
     })
-    if err or not page then return nil, err end
+    if not raw then return nil, err end
+    local page = raw :: work.PluginFeed
     if page.attachment_id ~= config.attachment_id then
         return nil, errors.new({ kind = errors.CONFLICT, message = "Planning attachment changed during the projection." })
     end

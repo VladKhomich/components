@@ -6,6 +6,7 @@ local UP: { string } = {
     [[CREATE TABLE kickside_work_time_attachment (
         attachment_id TEXT NOT NULL PRIMARY KEY,
         board_id TEXT NOT NULL,
+        feed_epoch BIGINT NOT NULL DEFAULT 0,
         retired_at_ms BIGINT,
         drained INTEGER NOT NULL DEFAULT 0 CHECK (drained IN (0, 1))
     )]],
@@ -16,6 +17,7 @@ local UP: { string } = {
         item_id TEXT NOT NULL,
         original_minutes BIGINT,
         estimate_seq BIGINT,
+        feed_epoch BIGINT NOT NULL DEFAULT 0,
         retired_at_ms BIGINT,
         drained INTEGER NOT NULL DEFAULT 0 CHECK (drained IN (0, 1)),
         PRIMARY KEY (attachment_id, item_id)

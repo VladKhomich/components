@@ -120,7 +120,7 @@ entries:
     - kickside.work.planning.api:roadmap
     projections:
     - kind: kickside.work.planning:capacity_lifecycle
-      worker_ref: func://kickside.work.planning.capacity:project
+      worker_ref: func://kickside.work.planning.command:feed
       input: state
     schema:
       provider: kickside.work.planning:schema_provider

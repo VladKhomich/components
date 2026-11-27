@@ -25,6 +25,13 @@ function M.lock(tx: sql.Transaction, attachment: string): (LockedPosition?, erro
     return { board_id = rows[1].board_id :: string, attachment_id = attachment, retired = rows[1].retired_at_ms ~= nil }, nil
 end
 
+function M.start_feed(tx: sql.Transaction, attachment: string): (integer?, error?)
+    local rows, err = tx:query([[UPDATE kickside_work_time_attachment SET feed_epoch = feed_epoch + 1
+        WHERE attachment_id = $1 RETURNING feed_epoch]], { attachment })
+    if err then return nil, err end
+    return tonumber(rows[1].feed_epoch) :: integer, nil
+end
+
 function M.retire(tx: sql.Transaction, attachment: string, board: string, now_ms: integer): (boolean?, error?)
     local _, err = tx:execute([[INSERT INTO kickside_work_time_attachment (attachment_id, board_id, retired_at_ms)
         VALUES ($1,$2,$3) ON CONFLICT (attachment_id) DO UPDATE SET retired_at_ms = excluded.retired_at_ms

@@ -22,3 +22,38 @@ entries:
     identity: kickside.execution:execution_identity
     planning_db: kickside.work.planning.persist:db
     types: kickside.work.planning:types
+- name: feed
+  kind: function.lua
+  meta: {type: projection.worker}
+  source: file://feed.lua
+  method: run
+  imports:
+    client: kickside.work:client
+    work: kickside.work:types
+    capacity_repo: kickside.work.planning.persist:capacity_repo
+    planning_db: kickside.work.planning.persist:db
+  security:
+    policies: [kickside.work.planning.security:db_access, kickside.work.planning.security:db_config_read]
+- name: worker_access
+  kind: security.policy
+  groups: [wippy.security:process]
+  policy:
+    resources: [kickside.work.planning.command:feed]
+    actions: [registry.get, funcs.call]
+    effect: allow
+- name: worker_discovery
+  kind: security.policy
+  groups: []
+  policy:
+    resources:
+    - kickside.work.planning.command:feed
+    - kickside.work.planning.security:db_access
+    - kickside.work.planning.security:db_config_read
+    actions: [registry.get]
+    effect: allow
+- name: user_security_scope
+  kind: ns.requirement
+  meta: {value_kind: security.scope}
+  default: kickside.security.groups:members
+  targets:
+  - {entry: 'kickside.work.planning.command:worker_discovery', path: '.groups +='}

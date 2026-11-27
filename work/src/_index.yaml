@@ -55,6 +55,8 @@ entries:
     path: .meta.target_db
   - entry: kickside.work.persist:config
     path: .meta.db_id
+  - entry: kickside.work.security:plugin_feed_db
+    path: .policy.resources
 - name: api_router
   kind: ns.requirement
   meta:

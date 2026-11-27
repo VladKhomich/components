@@ -94,6 +94,7 @@ function M.item(row: types.Row): (types.Item?, error?)
         { "number", "process_generation", "visit", "version", "created_seq", "updated_seq" }, { "document", "findings", "process_data" })
     if err or not checked then return nil, err end
     for _, name in ipairs({ "move_id", "parent_id", "rank", "life_at" }) do checked[name] = text(row[name]) end
+    checked.moved_out = int(row.moved_out) == 1
     checked.work, checked.process_data = checked.process_data, nil
     return checked :: types.Item, nil
 end

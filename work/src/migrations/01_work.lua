@@ -79,6 +79,7 @@ local POSTGRES = {
         type text NOT NULL,
         state text NOT NULL,
         move_id text,
+        moved_out integer NOT NULL DEFAULT 0,
         process_data text NOT NULL DEFAULT '{}',
         findings text NOT NULL DEFAULT '[]',
         category text NOT NULL,

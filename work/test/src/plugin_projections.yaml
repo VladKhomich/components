@@ -83,7 +83,7 @@ entries:
   method: run
   modules: [sql, security, ctx, json]
   imports: &fold_worker_imports
-    projection_feed: kickside.work.extensions:plugin_feed
+    board: kickside.work:client
     component: kickside.component:component
 - name: plugin_event_worker
   kind: function.lua

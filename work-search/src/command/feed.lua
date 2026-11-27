@@ -1,7 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local board_client = require("board_client")
-local reads = require("reads")
-local projection_feed = require("projection_feed")
 local db = require("db")
 local index_repo = require("index_repo")
 local text = require("text")
@@ -16,7 +14,7 @@ local function pending(code: string, message: string): error
     return errors.new({ kind = errors.UNAVAILABLE, retryable = true, message = message, details = { code = code } })
 end
 
-local function index_page(tx: db.Transaction, sqlite: boolean, target: types.Generation, page: reads.PluginFeed): error?
+local function index_page(tx: db.Transaction, sqlite: boolean, target: types.Generation, page: work.PluginFeed): error?
     local documents: { types.Document } = {}
     for _, change in ipairs(page.changes) do
         if change.op == "delete" then
@@ -55,13 +53,13 @@ local function run(input: types.ProjectionRequest): (types.ProjectionResult?, er
     local current = state.building or state.active
     local same = current and current.schema == schema.generation and current.scope == scope
         and current.registration == config.start_seq
-    local page: reads.PluginFeed? = nil
+    local page: work.PluginFeed? = nil
     if scope and not state.retired and (not state.building or same) then
-        local request: reads.PluginFeedRequest = { board_id = id, plugin = PLUGIN, kind = PROJECTION,
+        local request: work.PluginFeedRequest = { board_id = id, plugin = PLUGIN, kind = PROJECTION,
             attachment_id = attachment, projection_id = input.projection.id, token = same and state.token or nil }
-        local response, feed_err = projection_feed.page(request)
+        local response, feed_err = assert(board.plugin_feed)(board, request)
         if feed_err or not response then return nil, feed_err end
-        page = response :: reads.PluginFeed
+        page = response :: work.PluginFeed
         if page.generation ~= schema.generation or page.attachment_id ~= attachment then
             return nil, pending("search_projection_changed", "search projection source changed during the page read")
         end

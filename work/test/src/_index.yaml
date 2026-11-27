@@ -299,7 +299,6 @@ entries:
   - json
   imports: &work_call_imports
     threads: kickside.work.persist:threads
-    projection_feed: kickside.work.extensions:plugin_feed
     pack_rows: kickside.work.persist:operation_rows
     automations: kickside.automation:automation
     pack_views: kickside.work.service:pack_views
@@ -308,7 +307,14 @@ entries:
     api_access: kickside.work.api:access
     component_envelope: kickside.component:envelope
   security:
-    policies: [app:placement_fixture_discovery, app:operation_retirement_call, app:schemaless_fixture_call]
+    policies: [app:placement_fixture_discovery, app:operation_retirement_call, app:schemaless_fixture_call, app:feed_probe_frame]
+- name: feed_probe_frame
+  kind: security.policy
+  meta: {private: true, service_only: true, producers: [app:work_call]}
+  policy:
+    resources: ['*']
+    actions: [funcs.context, security.actor.create]
+    effect: allow
 - name: register_schemaless_board
   kind: function.lua
   source: file://work_call.lua
