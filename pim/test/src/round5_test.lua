@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local test=require("test")
 local portable=require("portable")
+local fs=require("fs")
 local policy=require("policy")
 local fixture=require("fixture")
 local catalog_fixture=require("catalog_fixture")
@@ -52,6 +53,28 @@ local function define()
             local large,lerr=h.call("propose",{items={{product={sku="RDG"},set={{attr="core.care",value=string.rep("x",1100)}}}}})
             test.is_nil(large);test.not_nil(lerr)
             assert(h.call("propose",request))
+        end)
+        test.it("refuses oversized portable product chunks before importing a row", function()
+            local source = fixture.catalog({ bare = true })
+            assert(source.call("apply", { items = { { product = { sku = "PORTABLE" }, create = {} } } }))
+            for _, content in ipairs({
+                string.rep(" ", portable.BYTES + 1),
+                string.rep(" ", portable.LINE_BYTES + 1),
+                string.rep("\n", portable.LINES + 1),
+            }) do
+                local exported, path = catalog_fixture.export(source.call)
+                test.is_true(exported.success)
+                local storage = assert(fs.get("app:exports"))
+                assert(storage:writefile(path .. "/data/products-000001.jsonl", content))
+                local h = fixture.catalog({ bare = true })
+                local result, err = h.call("portable", { method = "import_into",
+                    args = { storage_id = "app:exports", path = path } })
+                test.is_nil(err, tostring(err))
+                test.is_false(result.success)
+                test.eq(result.kind, errors.INVALID, json.encode(result))
+                test.eq(result.details.code, "import_chunk_limit")
+                test.eq(#assert(h.call("query", {})).items, 0)
+            end
         end)
         test.it("rejects depth and structural width before JSON decoding",function()
             test.not_nil(portable.structure(string.rep('[',25)..'0'..string.rep(']',25)))

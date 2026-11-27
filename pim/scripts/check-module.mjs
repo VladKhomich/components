@@ -34,13 +34,13 @@ async function exists(path) {
   try { await access(path); return true } catch { return false }
 }
 
-async function walk(directory) {
+async function walk(directory, includeSymlinks = false) {
   const out = []
   for (const item of await readdir(directory, { withFileTypes: true })) {
     if (item.isDirectory() && ['.git', '.wippy', '.local', 'node_modules'].includes(item.name)) continue
     const full = resolve(directory, item.name)
-    if (item.isDirectory()) out.push(...await walk(full))
-    else if (item.isFile()) out.push(full)
+    if (item.isDirectory()) out.push(...await walk(full, includeSymlinks))
+    else if (item.isFile() || (includeSymlinks && item.isSymbolicLink())) out.push(full)
   }
   return out
 }
@@ -90,12 +90,13 @@ for (const entry of installed) {
 
 const sourceFiles = await walk(resolve(root, 'src'))
 const shippedLua = new Map()
-for (const file of sourceFiles.filter(path => path.endsWith('.lua'))) {
+const adminSources = await walk(resolve(root, '../pim-admin/src'))
+for (const file of [...sourceFiles, ...adminSources].filter(path => path.endsWith('.lua'))) {
   shippedLua.set(await readFile(file, 'utf8'), relative(root, file))
 }
 for (const harness of ['test', '../pim-admin/test']) {
   const harnessRoot = resolve(root, harness)
-  const harnessFiles = await walk(harnessRoot)
+  const harnessFiles = await walk(harnessRoot, true)
   for (const file of harnessFiles.filter(path => path.endsWith('.lua'))) {
     const original = shippedLua.get(await readFile(file, 'utf8'))
     if (original) report(`${relative(root, file)} duplicates ${original}`)

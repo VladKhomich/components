@@ -52,7 +52,7 @@ local function seed_catalog(db: unknown, source: string, id: string, compiled: s
     assert(result.rows_affected == 1, "retention fixture catalog was not seeded: " .. id)
 end
 
-local function settings(): types.Policy
+local function deployed_policy(): types.Policy
     local service = assert(assert(contract.get("kickside.settings:settings")):open())
     local result = assert(service:get_namespace({ namespace = "kickside.pim" }))
     assert(result.success)
@@ -64,7 +64,7 @@ local function define()
         test.it("retains an active catalog at the minimum budget under sustained global work and teardown", function()
             local h = fixture.catalog({ bare = true })
             local db = assert(database.open())
-            local original = settings().maintenance_rows
+            local original = deployed_policy().maintenance_rows
             local settings = assert(assert(contract.get("kickside.settings:settings")):open())
             local function set_rows(value: integer)
                 local answer, err = settings:set({ namespace = "kickside.pim", key = "maintenance_rows",
@@ -110,7 +110,7 @@ local function define()
         test.it("shares the visit limit between queued teardowns and ordinary catalog retention", function()
             local h = fixture.catalog({ bare = true })
             local db = assert(database.open())
-            local cap = settings().maintenance_catalogs
+            local cap = deployed_policy().maintenance_catalogs
             test.eq(cap, 10)
             local tx = assert(db:begin())
             execute(tx, series(8) .. [[INSERT INTO kickside_pim_catalog(catalog_id,generation,compiled,digest,layout_digest,item_table,
@@ -148,7 +148,7 @@ local function define()
             local h = fixture.catalog({ bare = true })
             local db = assert(database.open())
             local settings = assert(assert(contract.get("kickside.settings:settings")):open())
-            local original = settings()
+            local original = deployed_policy()
             local function change(key: string, value: integer)
                 local result, err = settings:set({ namespace = "kickside.pim", key = key, value = value, actor_id = "harness" })
                 assert(result and result.success, tostring(err or (result and result.error)))
@@ -201,7 +201,7 @@ local function define()
             local h = fixture.catalog({ bare = true })
             local db = assert(database.open())
             local settings = assert(assert(contract.get("kickside.settings:settings")):open())
-            local original = settings().maintenance_catalogs
+            local original = deployed_policy().maintenance_catalogs
             local function set_cap(value: integer)
                 local result, err = settings:set({ namespace = "kickside.pim", key = "maintenance_catalogs", value = value, actor_id = "harness" })
                 assert(result and result.success, tostring(err or (result and result.error)))
@@ -303,7 +303,7 @@ local function define()
             seed_catalog(db, h.id, prefix .. "04", encoded)
 
             local settings = assert(assert(contract.get("kickside.settings:settings")):open())
-            local original = settings().maintenance_catalogs
+            local original = deployed_policy().maintenance_catalogs
             local function set_cap(value: integer)
                 local result, err = settings:set({ namespace = "kickside.pim", key = "maintenance_catalogs",
                     value = value, actor_id = "harness" })

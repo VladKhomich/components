@@ -50,7 +50,7 @@ local function define()
                 } } } } })
                 test.is_nil(result)
                 test.eq(assert(err):details().code,
-                id == "kickside.pim.types:missing" and "unknown_type" or "plugin_seam_unowned", id)
+                id == "app:probe_text_type" and "plugin_seam_unowned" or "unknown_type", id)
             end
         end)
     end)

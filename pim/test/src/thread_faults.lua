@@ -11,16 +11,20 @@ type Fault = { mode: string, declaration: types.JsonObject?, request: types.Json
 function M.arm(id: string, mode: string, declaration: types.JsonObject?, request: types.JsonObject?)
     local cache = assert(store.get("app:thread_faults"))
     local _, err = cache:set(id, { mode = mode, declaration = declaration, request = request }, 60)
+    cache:release()
     assert(not err, tostring(err))
 end
 
 local function take(id: string, modes: { [string]: boolean }): Fault?
     local cache = assert(store.get("app:thread_faults"))
     local fault, err = cache:get(id)
-    if err and err:kind() == errors.NOT_FOUND then return nil end
-    assert(not err, tostring(err))
-    if not fault or not modes[fault.mode] then return nil end
+    if err or not fault or not modes[fault.mode] then
+        cache:release()
+        assert(not err or err:kind() == errors.NOT_FOUND, tostring(err))
+        return nil
+    end
     local _, delete_err = cache:delete(id)
+    cache:release()
     assert(not delete_err, tostring(delete_err))
     return fault :: Fault
 end
@@ -50,6 +54,13 @@ function M.append(input)
         M.arm(input.thread_id, "catch_up")
     end
     return out, err
+end
+
+function M.ensure(input)
+    if take(input.component_id, { ensure = true }) then
+        return nil, errors.new({ kind = errors.UNAVAILABLE, retryable = true, message = "fixture thread initialization refused" })
+    end
+    return native():ensure_thread(input)
 end
 
 function M.find(input)

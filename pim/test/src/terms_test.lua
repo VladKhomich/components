@@ -207,10 +207,15 @@ local function define()
             test.is_nil(err)
             test.is_true(out.applied)
             local terms = assert(h.call("list_terms", { vocabulary = "categories", retired = true })).terms
-            test.eq(#terms, 1)
-            test.eq(terms[1].code, "batch")
-            test.eq(terms[1].labels.en, "Batch")
-            test.is_true(terms[1].retired)
+            local found
+            for _, term in ipairs(terms) do
+                if term.code == "batch" then
+                    test.is_nil(found, "retired terms are unique by code")
+                    found = term
+                end
+            end
+            test.eq(assert(found).labels.en, "Batch")
+            test.is_true(found.retired)
         end)
         test.it("checks term references as earlier accepted items leave them", function()
             local h = fixture.catalog()

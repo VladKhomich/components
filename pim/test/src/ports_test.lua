@@ -7,8 +7,7 @@ local steps = require("steps")
 local database = require("database")
 local types = require("types")
 
--- every_event drives one catalog through every command kind, so its thread
--- holds each catalog event type at least once.
+-- Drive the public commands through their catalog binding.
 local function every_event(h: fixture.Handle)
     assert(h.call("apply_schema", { declaration = { plugins = { { use = "app:strict_plugin" } } },plugin_configs={["app:strict_plugin"]={endpoint="before"}} }))
     assert(h.call("configure_plugin", { plugin = "app:strict_plugin", config = { endpoint="after" } }))
@@ -163,13 +162,16 @@ local function define()
             test.is_nil(registry.get("kickside.pim.events:product_checked_port"))
         end)
 
-        test.it("emits a schema-valid body for every public catalog event", function()
+        test.it("emits schema-valid public events from catalog commands and retention", function()
             local h = fixture.catalog()
             every_event(h)
             local binding = assert(registry.get("kickside.pim.binding:catalog"))
             local declared: { [string]: boolean } = {}
             for _, o in ipairs(binding.meta.events.output) do
-                if not assert(registry.get(o.type)).meta.internal then declared[o.type] = true end
+                -- The installed plugin revision cases exercise the reconciliation event.
+                if o.type ~= "kickside.pim.events:plugin.rebuild" and not assert(registry.get(o.type)).meta.internal then
+                    declared[o.type] = true
+                end
             end
             local page = assert(h.call("events", {}))
             local rows: { types.RawEvent } = page.events

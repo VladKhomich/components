@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
--- Edge cases of PIM's small modules: narrowing, clock, bulk, shape, the
--- declaration merge helpers and the thread client's error paths.
+-- Edge cases in narrowing, shapes and declaration merging.
 local test = require("test")
 local json = require("json")
 local declaration = require("declaration")
@@ -11,6 +10,13 @@ local types = require("types")
 
 type Map = { [string]: unknown }
 type Named = { name: string }
+
+local function key(e: Named): string? return e.name end
+
+local function attribute(unique: boolean): types.Attribute
+    return { id = 1, code = "a", aspect = "x", type = "t", form = "text", scope = {}, cardinality = "one", index = "none", unique = unique,
+        config = {}, status = "active", index_contexts = {} }
+end
 
 local function define()
     test.describe("narrow", function()

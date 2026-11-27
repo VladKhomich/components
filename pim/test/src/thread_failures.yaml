@@ -11,6 +11,7 @@ entries:
     imports:
       fixture: app:fixture
       faults: app:thread_faults_lib
+      identity: kickside.pim.domain:identity
       test: wippy.test:test
 
   - name: thread_faults
@@ -23,7 +24,7 @@ entries:
         default: true
         methods:
           create: kickside.core.threads:create_method
-          ensure_thread: kickside.core.threads:ensure_thread_method
+          ensure_thread: app:thread_ensure
           emit: kickside.core.threads:emit_method
           purge: kickside.core.threads:purge_method
           find: app:thread_find
@@ -99,6 +100,14 @@ entries:
     kind: function.lua
     source: file://thread_faults.lua
     method: cursor
+    modules: *thread_modules
+    imports: *thread_imports
+    security: {policies: [app:thread_fault_store]}
+
+  - name: thread_ensure
+    kind: function.lua
+    source: file://thread_faults.lua
+    method: ensure
     modules: *thread_modules
     imports: *thread_imports
     security: {policies: [app:thread_fault_store]}

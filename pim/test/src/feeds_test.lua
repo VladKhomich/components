@@ -111,6 +111,30 @@ local function define()
             test.eq(deleted[victim.product_id].op, "delete")
         end)
 
+        test.it("pages all changes sharing one sequence in product ID order", function()
+            local h = fixture.catalog()
+            fixture.boot(h)
+            local _, cursor = drain(h, nil)
+            local result = assert(h.call("apply", { items = { {
+                product = { sku = "RDG" }, expect_version = "any",
+                set = { { attr = "core.name", ctx = { locale = "en" }, value = "Shared sequence" } },
+            } } }))
+            local previous = ""
+            local count = 0
+            repeat
+                local page = assert(h.call("list_changes", { cursor = cursor, limit = 2 }))
+                for _, item in ipairs(page.items) do
+                    test.eq(item.updated_seq, result.seq)
+                    test.is_true(item.product_id > previous, "change cursor returned an out-of-order or duplicate product")
+                    previous = item.product_id
+                    count = count + 1
+                end
+                cursor = page.next
+                if not page.has_more then break end
+            until count >= 10
+            test.eq(count, 9)
+        end)
+
         test.it("holds the feed below a running rebuild's schema change", function()
             local h = fixture.catalog()
             fixture.boot(h)

@@ -8,6 +8,7 @@ local M = {}
 function M.arm(actor_id: string, mode: string)
     local cache = assert(store.get("app:settings_faults"))
     local _, err = cache:set(actor_id, mode, 30)
+    cache:release()
     assert(not err, tostring(err))
 end
 
@@ -18,11 +19,12 @@ function M.get_namespace(input)
         local cache = assert(store.get("app:settings_faults"))
         local err
         mode, err = cache:get(actor:id())
-        if err and err:kind() ~= errors.NOT_FOUND then return nil, err end
         if mode then
             local _, delete_err = cache:delete(actor:id())
-            if delete_err then return nil, delete_err end
+            err = delete_err
         end
+        cache:release()
+        if err and err:kind() ~= errors.NOT_FOUND then return nil, err end
     end
     if mode == "unreadable" then return { success = false, error = "settings read fails" }, nil end
     if mode == "native" then

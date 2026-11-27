@@ -264,9 +264,10 @@ entries:
     source: file://consumer_plugin_test.lua
     method: run
     meta: { type: test, suite: kickside_pim, timeout: 300s }
-    modules: [registry, sql, time, funcs, json, channel, fs, contract]
+    modules: [registry, sql, time, funcs, json, channel, fs, contract, uuid]
     imports:
       test: wippy.test:test
+      jobs: kickside.core.jobs:jobs
       fixture: app:fixture
       agent_cases: app:agent_plugin_cases
       prune: kickside.core.retention:prune

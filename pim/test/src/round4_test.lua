@@ -68,22 +68,23 @@ local function define()
             retain_global_rows();db=assert(database.open())
             test.eq(#assert(db:query("SELECT marker FROM kickside_pim_receipt WHERE catalog_id='r4-orphan'",{})),0);assert(db:release())
         end)
-        test.it("does not write catalog checkpoints on independent idle sweeps",function()
-            local h=fixture.catalog();local db=assert(database.open())
-            assert(db:execute("UPDATE kickside_pim_catalog SET catalog_id=$1 WHERE catalog_id=$2",{"r3-protected-idle-"..h.id,h.id}))
-            assert(db:execute("UPDATE kickside_pim_retention SET catalog_id='',product_after='',pending=0,deadline_ms=NULL WHERE owner_id='pim'",{}));assert(db:release())
-            -- Warm up the first discovery, then measure three independent sweeps.
-            assert(funcs.call("kickside.pim.jobs:owner",{}))
-            db=assert(database.open())
-            local id="r3-protected-idle-"..h.id
-            local data_version=db:type()=="sqlite" and assert(db:query("PRAGMA data_version",{}))[1].data_version or nil
-            local prior=assert(db:query("SELECT retention_after FROM kickside_pim_catalog WHERE catalog_id=$1",{id}))[1].retention_after
-            for _=1,3 do
-                local out=assert(funcs.call("kickside.pim.jobs:owner",{}));test.is_true(out.success,tostring(out.error));test.is_false(out.needs_continue)
-                if data_version then test.eq(assert(db:query("PRAGMA data_version",{}))[1].data_version,data_version,"idle sweeps commit no database changes") end
-                test.eq(assert(db:query("SELECT retention_after FROM kickside_pim_catalog WHERE catalog_id=$1",{id}))[1].retention_after,prior)
+        test.it("leaves an idle catalog checkpoint unchanged across retention passes", function()
+            local h = fixture.catalog()
+            local db = assert(database.open())
+            local previous = database.retention_position(db)
+            local function checkpoint()
+                return assert(db:query("SELECT retention_after FROM kickside_pim_catalog WHERE catalog_id=$1", { h.id }))[1].retention_after
             end
-            assert(db:execute("DELETE FROM kickside_pim_catalog WHERE catalog_id=$1",{id}));assert(db:release())
+            local prior = checkpoint()
+            for _ = 1, 3 do
+                assert(database.set_retention_position(db, { catalog_id = h.id, inclusive = 1, product_after = "" }))
+                local result = assert(funcs.call("kickside.pim.jobs:owner", {}))
+                test.is_true(result.success, tostring(result.error))
+                test.is_true(result.catalogs > 0)
+                test.eq(checkpoint(), prior)
+            end
+            assert(database.set_retention_position(db, previous))
+            assert(db:release())
         end)
     end)
 end

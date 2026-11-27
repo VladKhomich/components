@@ -32,6 +32,7 @@ entries:
           - { code: media, type: 'kickside.pim.types:asset', cardinality: list }
           - { code: depot, type: 'kickside.pim.types:link', index: key, config: { target: app.location } }
           - code: packages
+            type: 'kickside.pim.types:record'
             cardinality: list
             config:
               members:

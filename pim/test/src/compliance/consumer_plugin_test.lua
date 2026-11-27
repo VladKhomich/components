@@ -11,6 +11,8 @@ local channel = require("channel")
 local prune = require("prune")
 local fs = require("fs")
 local funcs = require("funcs")
+local jobs = require("jobs")
+local uuid = require("uuid")
 
 type Map = { [string]: unknown }
 local PLUGIN = "app.compliance:plugin"
@@ -443,7 +445,7 @@ local function define()
             test.is_nil(idle_plugin_job(h.id).scheduled_at)
         end)
 
-        test.it("demands only stale catalogs during boot reconcile", function()
+        test.it("advances stale catalogs only during the reconciliation job", function()
             prepare_tables()
             local stale, current = fixture.catalog({ bare = true }), fixture.catalog({ bare = true })
             activate(stale)
@@ -451,7 +453,14 @@ local function define()
             call(current, "apply_schema", { declaration = { plugins = { { use = PEER } } } })
             local before = idle_plugin_job(current.id)
             changed_description(version(2), function()
-                call(stale, "demand_plugin_job")
+                local sweep = uuid.v4()
+                local job = assert(jobs.enqueue({ namespace = "pim", scope = "plugins_reconcile", key = sweep,
+                    owner_locator = { kind = "installation", id = "kickside.pim" },
+                    job_type = "kickside.pim.jobs:plugins_reconcile", immutable_payload = { sweep = sweep, after = "" } }))
+                await(function()
+                    local state = assert(jobs.get_job(job.id))
+                    return state.status == "done" and state
+                end, "plugin reconciliation job did not finish")
                 settle(stale, REPLICA)
                 test.is_true(ready(stale, REPLICA).last_seq > first)
                 test.eq(idle_plugin_job(current.id).wake_generation, before.wake_generation)
@@ -490,13 +499,16 @@ local function define()
                 put(h, "CHECK-REMOVED", "EU-326")
                 settle(h, REPLICA)
                 test.eq(plugin(h).lifecycle.state, "ready")
-                local revisions
+                local kind = "kickside.pim.events:plugin.rebuild"
+                local schema = assert(registry.get(kind)).data.schema
+                local rebuilt
                 for _, event in ipairs(fixture.events(h)) do
-                    if event.type == "kickside.pim.events:plugin.rebuild" and event.body.checks_only then
-                        revisions = event.body.check_revisions
-                    end
+                    if event.type == kind and event.body.checks_only then rebuilt = event.body end
                 end
-                test.eq(assert(json.encode(revisions)), "{}")
+                local body = assert(rebuilt)
+                local valid, err = json.validate(schema, body)
+                test.is_true(valid, tostring(err))
+                test.eq(assert(json.encode(body.check_revisions)), "{}")
             end)
         end)
 
