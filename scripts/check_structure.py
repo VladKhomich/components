@@ -769,6 +769,20 @@ def dependents(m, peers):
     return [p for p in peers if m.component and m.component in p.dependencies]
 
 
+def pim_event_port_binding(m, entry, ref, line, key, peers):
+    """PIM exposes its catalog component kind to a plugin's event port."""
+    if (ref != "kickside.pim.binding:catalog" or key != "binding"
+            or entry.kind != "registry.entry" or entry.meta_type() != "kickside.automation.port"
+            or entry.data.get("binding") != ref or line != line_of(entry.data, "binding")):
+        return False
+    owner = owning_peer("kickside.pim.binding", peers)
+    if owner is None or owner.component not in m.dependencies or ref not in owner.by_id:
+        return False
+    event_id = entry.data.get("event")
+    event = m.by_id.get(event_id) if isinstance(event_id, str) else None
+    return event is not None and event.kind == "registry.entry" and event.meta_type() == "kickside.core.threads.event"
+
+
 def check_s6(m, peers):
     seen = set()
     named = dependents(m, peers)
@@ -800,6 +814,8 @@ def check_s6(m, peers):
                                f"requirement {e.id} targets an entry of {whose}", "requirement target")
         for s, line, key in walk_strings(e.data):
             if key in PROSE_KEYS:
+                continue
+            if pim_event_port_binding(m, e, s, line, key, peers):
                 continue
             if REF_RE.fullmatch(s):
                 check_ref(e.yaml_rel, line, s, key, "reference")

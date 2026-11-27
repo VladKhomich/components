@@ -69,6 +69,25 @@ def fixture(name):
 
 
 class StructureCheckTest(unittest.TestCase):
+    def test_pim_event_port_allows_only_the_documented_catalog_binding_field(self):
+        repo = Path(HERE).parent
+        with TemporaryDirectory(dir=repo, prefix=".pim-port-") as directory:
+            plugin = Path(directory) / "third-plugin"
+            shutil.copytree(repo / "pim/test/plugins/third-plugin", plugin)
+            peers = [repo / "pim"]
+            clean = check_structure.run(plugin, peer_dirs=peers)
+            self.assertEqual([str(f) for f in clean.findings], [])
+
+            events = plugin / "src/events/_index.yaml"
+            events.write_text(events.read_text().replace("type: kickside.automation.port", "type: other.port"))
+            bad = check_structure.run(plugin, peer_dirs=peers)
+            self.assertEqual([f.rule for f in bad.findings], ["S6"])
+
+            events.write_text(events.read_text().replace("type: other.port", "type: kickside.automation.port")
+                              .replace("event: example.third.events:sample.recorded", "event: example.third.events:absent"))
+            bad = check_structure.run(plugin, peer_dirs=peers)
+            self.assertEqual([f.rule for f in bad.findings], ["S6"])
+
     def test_pim_structure_target_enforces_findings(self):
         repo = Path(HERE).parent
         with TemporaryDirectory(dir=repo, prefix=".pim-structure-") as directory:

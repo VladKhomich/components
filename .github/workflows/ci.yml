@@ -350,6 +350,7 @@ jobs:
             mkdir -p "$TMPDIR"
             make -C pim setup
             make -C pim lint strict check pack
+            make -C pim test-bare
             cd pim/test
             mkdir -p .wippy
             ./run.sh 2>&1 | tee .wippy-test.log
@@ -529,7 +530,7 @@ jobs:
       if: ${{ matrix.module == 'pim' && matrix.engine == 'sqlite' }}
       run: |
         python3 -B scripts/test_check_structure.py
-        make -C pim structure
+        make -C pim structure plugin-structure
     - name: Build, lint and Lua module tests
       env:
         PGPORT: '5433'
