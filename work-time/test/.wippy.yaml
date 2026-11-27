@@ -32,15 +32,20 @@ vars:
 profiles:
   without-planning:
     disable:
-      entries: ['app:dep.planning']
-      meta:
-        type: [test_support]
+      entries:
+      - app:dep.planning
+      - kickside.work.planning:sprint_reference
+      - 'kickside.work.planning:time_test_sprint_*'
   combined:
     workspace:
       replacements:
         kickside/work-planning: ../../work-planning
     disable:
-      entries: ['app:work_time_sprint_reference_test', 'app:work_time_estimate_failure_test', 'app:work_time_estimate_malformed_test']
+      entries:
+      - 'app:work_time_sprint_reference_test'
+      - 'app:work_time_estimate_failure_test'
+      - 'app:work_time_estimate_malformed_test'
+      - 'kickside.work.planning:time_test_sprint_*'
       meta:
         type: [test_support] # Omit the simulated Planning capability from the dependency harness.
     override:
@@ -54,7 +59,12 @@ profiles:
       replacements:
         kickside/work-planning: ../../work-planning
     disable:
-      entries: ['app:work_time_sprint_reference_test', 'app:work_time_combined_integration_test', 'app:work_time_combined_stress_test', 'app:work_time_estimate_malformed_test']
+      entries:
+      - 'app:work_time_sprint_reference_test'
+      - 'app:work_time_combined_integration_test'
+      - 'app:work_time_combined_stress_test'
+      - 'app:work_time_estimate_malformed_test'
+      - 'kickside.work.planning:time_test_sprint_*'
       meta:
         type: [test_support]
     override:
@@ -73,7 +83,12 @@ profiles:
         kickside/work: ../../work
         kickside/work-planning: ../../work-planning
     disable:
-      entries: ['app:work_time_sprint_reference_test', 'app:work_time_combined_integration_test', 'app:work_time_combined_stress_test', 'app:work_time_estimate_failure_test']
+      entries:
+      - 'app:work_time_sprint_reference_test'
+      - 'app:work_time_combined_integration_test'
+      - 'app:work_time_combined_stress_test'
+      - 'app:work_time_estimate_failure_test'
+      - 'kickside.work.planning:time_test_sprint_*'
       meta:
         type: [test_support]
     override:
