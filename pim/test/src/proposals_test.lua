@@ -8,7 +8,7 @@ local fixture = require("fixture")
 local json = require("json")
 local database = require("database")
 local types = require("types")
-local requests = require("requests")
+local faults = require("faults")
 local catalog_fixture = require("catalog_fixture")
 
 type Map = { [string]: unknown }
@@ -43,7 +43,8 @@ local function define()
                 expected_generation = assert(h.call("get_schema", {})).generation,
                 items = { { product = { sku = "RDG" }, expect_version = product.version,
                     set = { { attr = "core.care", value = "Agent edit" } } } } }
-            local out, err = h.call("interrupt_submission", { request = request })
+            faults.arm(h.id, "acknowledgement")
+            local out, err = h.call("propose", request)
             test.is_nil(out)
             test.eq(assert(err):kind(), errors.UNAVAILABLE)
             assert(h.call("settle", {}))
@@ -75,7 +76,8 @@ local function define()
                 { method = "plan_schema", request = { declaration = { plugins = { { use = "app:plugin" } } } , plugin_configs = { ["app:plugin"] = { blob = blob } } } },
             }
             for _, case in ipairs(cases) do
-                local err = requests.parse(case.method, case.request)
+                local h = fixture.catalog({ bare = true })
+                local _, err = h.call(case.method, case.request)
                 test.not_nil(err)
                 if err then
                     test.eq(err:kind(), errors.INVALID)
@@ -439,11 +441,13 @@ local function define()
                 local prior_version = version(h, "RDG")
                 local prior = (assert(h.call("list_proposals", {})) :: types.ProposalsResult).proposals[1]
 
-                local out, err = h.call("decide_with_source_revocation", {
-                    request = { proposal_id = p.proposal_id, decision = "accept" },
-                    declaration = { sources = { { id = "erp", writes = { "core", "logistics" }, principals = { "another-reviewer" } } } },
-                    timing = scenario.timing,
-                })
+                local declaration = { sources = { { id = "erp", writes = { "core", "logistics" }, principals = { "another-reviewer" } } } }
+                if scenario.timing == "during conflict review" then
+                    assert(h.call("apply_schema", { declaration = declaration }))
+                else
+                    faults.arm(h.id, scenario.timing == "before append" and "revoke_on_append" or "revoke_before_read", declaration)
+                end
+                local out, err = h.call("decide", { proposal_id = p.proposal_id, decision = "accept" })
                 test.is_nil(out)
                 test.eq(assert(err):details().code, "schema_generation_conflict")
                 test.eq(version(h, "RDG"), prior_version)
@@ -487,8 +491,8 @@ local function define()
             local p = assert(propose(h, { { product = { sku = "RDG" },
                 set = { { attr = "core.care", value = "Interrupted" } } } }))
             local before = version(h, "RDG")
-            local out, err = h.call("interrupt_decision", { phase = "append",
-                request = { proposal_id = p.proposal_id, decision = "accept" } })
+            faults.arm(h.id, "append")
+            local out, err = h.call("decide", { proposal_id = p.proposal_id, decision = "accept" })
             test.is_nil(out)
             test.eq(assert(err):kind(), errors.UNAVAILABLE)
             test.eq(version(h, "RDG"), before)
@@ -504,8 +508,8 @@ local function define()
             local p = assert(propose(h, { { product = { sku = "RDG" },
                 set = { { attr = "core.care", value = "Committed" } } } }))
             local before = version(h, "RDG")
-            local out, err = h.call("interrupt_decision", { phase = "projection",
-                request = { proposal_id = p.proposal_id, decision = "accept" } })
+            faults.arm(h.id, "acknowledgement")
+            local out, err = h.call("decide", { proposal_id = p.proposal_id, decision = "accept" })
             test.is_nil(out)
             test.eq(assert(err):kind(), errors.UNAVAILABLE, tostring(err))
             local accepted = assert(decide(h, p.proposal_id, "accept"))

@@ -1,20 +1,24 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local test = require("test")
-local seams = require("seams")
-local plugins = require("plugins")
+local fixture = require("fixture")
+local contract = require("contract")
+local plugin_shape = require("plugin_shape")
 
 local function define()
     test.describe("seams", function()
         test.it("lists all built-in types without plugin descriptions", function()
-            local options = assert(seams.find())
-            test.eq(#options, 15)
-            for _, entry in ipairs(options) do
-                test.is_true(entry.id:find("^kickside%.pim%.types:") ~= nil, entry.id)
+            local h = fixture.catalog({ bare = true })
+            local options = assert(h.call("schema_options", {}))
+            local count = 0
+            for _, entry in ipairs(options.types) do
+                if entry.id:find("^kickside%.pim%.types:") then count = count + 1 end
             end
+            test.eq(count, 15)
         end)
 
         test.it("reads contributed types and checks from a plugin description", function()
-            local description = assert(plugins.load("app:seam_fixture"))
+            local binding = assert(assert(contract.get("kickside.pim:plugin")):open("app:seam_fixture"))
+            local description = assert(plugin_shape.describe("app:seam_fixture", assert(binding:describe({}))))
             local types_by_id = {}
             for _, entry in ipairs(description.types) do types_by_id[entry.id] = entry end
             local text = assert(types_by_id["app:probe_text_type"])
@@ -39,11 +43,14 @@ local function define()
         end)
 
         test.it("keeps the built-in registry reader scoped to PIM types", function()
-            test.eq(assert(seams.load("kickside.pim.types:text")).form, "text")
+            local h = fixture.catalog({ bare = true })
             for _, id in ipairs({ "app:probe_text_type", "app:probe_check", "kickside.pim.types:missing" }) do
-                local value, err = seams.load(id)
-                test.is_nil(value, id)
-                test.eq(assert(err):details().code, "unknown_type", id)
+                local result, err = h.call("plan_schema", { declaration = { aspects = { { namespace = "test", attributes = {
+                    { code = "value", type = id },
+                } } } } })
+                test.is_nil(result)
+                test.eq(assert(err):details().code,
+                id == "kickside.pim.types:missing" and "unknown_type" or "plugin_seam_unowned", id)
             end
         end)
     end)

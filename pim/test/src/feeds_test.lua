@@ -9,13 +9,12 @@ local fixture = require("fixture")
 local scoped = require("scoped")
 local database = require("database")
 local types = require("types")
-local persist_types = require("persist_types")
 local time = require("time")
 local scoped = require("scoped")
 
 local OLD = "2000-01-01T00:00:00Z"
 
-local function exec(statement: string, params: persist_types.SqlParams)
+local function exec(statement: string, params: { unknown })
     local db = assert(database.open())
     local _, err = db:execute(statement, params)
     db:release()

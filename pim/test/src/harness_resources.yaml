@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: "1.0"
+namespace: app
+
+entries:
+  - name: database
+    kind: library.lua
+    source: file://database.lua
+    modules: [sql, json]
+
+  - name: harness_clock
+    kind: library.lua
+    source: file://harness_clock.lua
+    modules: [time]

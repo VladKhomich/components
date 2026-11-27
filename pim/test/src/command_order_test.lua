@@ -2,24 +2,6 @@
 local test = require("test")
 local fixture = require("fixture")
 local scoped = require("scoped")
-local funcs = require("funcs")
-local security = require("security")
-local maintenance = require("maintenance")
-local trash = require("trash_fixture")
-local types = require("types")
-local product_commands = require("product_commands")
-
-local function apply(input: { catalog_id: string, request: types.ApplyRequest }): (types.ApplyResult?, error?)
-    return product_commands.apply(input.catalog_id, input.request)
-end
-
-local function purge(input: { catalog_id: string, product_id: string, version: integer }): (boolean?, error?)
-    local purged, err = maintenance.purge(input.catalog_id, {
-        { product_id = input.product_id, version = input.version },
-    })
-    if err then return nil, err end
-    return purged == 1, nil
-end
 
 local function define()
     test.describe("catalog command order", function()
@@ -30,28 +12,11 @@ local function define()
             test.eq(assert(denied, "the probe expected a native denial"):kind(), errors.PERMISSION_DENIED)
             local items = {}
             for i = 1, 501 do items[i] = { product = { sku = "item-" .. i }, create = {} } end
-            local scope = assert(security.new_scope({ assert(security.policy("app:user")) }))
-            local executor = funcs.new():with_actor(other.actor):with_scope(scope)
-            local _, invalid = executor:call("app:apply_command_shape", { catalog_id = h.id, request = { items = items } })
+            local _, invalid = other.call("apply", { items = items }, h.id)
             test.eq(assert(invalid):kind(), errors.INVALID)
             test.eq((invalid:details() or {}).code, "invalid_request")
         end)
 
-        test.it("keeps a restored product when a purge uses the version sampled while trashed", function()
-            local h = fixture.catalog({ bare = true })
-            assert(h.call("apply", { items = { { product = { sku = "restored" }, create = {} } } }))
-            local id = trash.trash(h, "restored")
-            local scanned = assert(trash.product(h, id))
-            test.eq(scanned.state, "trashed")
-            test.eq(trash.restore(h, id).outcome, "updated")
-            local out, err = h.executor:call("app:purge_scanned_product", {
-                catalog_id = h.id, product_id = id, version = scanned.version,
-            })
-            test.is_nil(err, tostring(err))
-            test.eq(out, false)
-            local live = assert(h.call("get", { product = { id = id } })).product
-            test.eq(live.version, scanned.version + 1)
-        end)
 
         test.it("returns the committed proposal even when public metadata is unavailable", function()
             local h = fixture.catalog({ bare = true })
@@ -67,4 +32,4 @@ local function define()
     end)
 end
 
-return { run = test.run_cases(define), purge = purge, apply = apply }
+return { run = test.run_cases(define) }

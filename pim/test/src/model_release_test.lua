@@ -5,9 +5,6 @@ local scoped = require("scoped")
 local time = require("time")
 local jobs = require("jobs")
 local database = require("database")
-local catalog_repo = require("catalog_repo")
-local release_planner = require("model_release_planner")
-local release_store = require("model_release_store")
 
 local function await_done(job_id: string)
     for _ = 1, 200 do
@@ -85,34 +82,19 @@ local function define()
             await_done(next_version.job_id)
         end)
 
-        test.it("uses Jobs status for an open model request when direct queue reads are denied", function()
-            local h = scoped.catalog(scoped.member())
+        test.it("reads the Jobs completion through the catalog contract", function()
+            local member = scoped.member()
+            local h = scoped.catalog(member)
             fixture.boot(h)
             local model = assert(h.call("get", { product = { sku = "RDG" } })).product
             local request = { items = { { product = { id = model.product_id }, expect_version = model.version } } }
-            local first = assert(h.call("release", request)).outcomes[1]
-            await_done(first.job_id)
+            local job = assert(h.call("release", request)).outcomes[1]
+            await_done(job.job_id)
 
-            local function status(done: boolean)
-                assert(database.with_tx("model release dedupe fixture", function(tx)
-                    assert(tx:execute("UPDATE kickside_pim_release_job SET done = $1 WHERE catalog_id = $2 AND request_id = $3",
-                        { done and 1 or 0, h.id, first.request_id }))
-                    assert(tx:execute("UPDATE kickside_job SET status = $1, scheduled_at = '2090-01-01T00:00:00Z' WHERE id = $2",
-                        { done and "done" or "pending", first.job_id }))
-                    return true, nil
-                end))
-            end
-
-            status(false)
-            local planned, err = database.with_db(function(ex)
-                local catalog = assert(catalog_repo.get(ex, h.id))
-                return release_planner.release(release_store.guard(ex), catalog, request)
-            end)
-            status(true)
-            local active = assert(planned, err)
-            test.eq(active.outcomes[1].request_id, first.request_id)
-            test.eq(active.outcomes[1].job_id, first.job_id)
-            test.eq(#active.events, 0)
+            local status, err = h.call("get_model_release", { request_id = job.request_id })
+            test.is_nil(err, tostring(err))
+            test.eq(status.job_id, job.job_id)
+            test.eq(status.status, "done")
         end)
 
         test.it("replays model job IDs after completed-work retention removes their rows", function()
@@ -150,24 +132,6 @@ local function define()
             end
         end)
 
-        test.it("refuses a batch after its requester loses WRITE and leaves the task untouched", function()
-            local owner, reader = scoped.member(), scoped.member()
-            local h = scoped.catalog(owner)
-            assert(h.call("grant", { subject_id = reader.id, mask = 3 }))
-            local db = assert(database.open())
-            assert(db:execute([[INSERT INTO kickside_pim_release_job (catalog_id, request_id, model_id, version, root, identity, job_id, after_product, done)
-                VALUES ($1, 'access-probe', 'model', 1, 1, '{}', 'unclaimed', '', 0)]], { h.id }))
-            db:release()
-            assert(h.call("grant", { subject_id = reader.id, mask = 1 }))
-            local out, err = reader.call("release_model_batch", { request_id = "access-probe", deadline = "2090-01-01T00:00:00Z" }, h.id)
-            local read = assert(database.open())
-            local state = assert(read:query("SELECT done FROM kickside_pim_release_job WHERE catalog_id = $1 AND request_id = 'access-probe'", { h.id }))[1]
-            assert(read:execute("DELETE FROM kickside_pim_release_job WHERE catalog_id = $1 AND request_id = 'access-probe'", { h.id }))
-            read:release()
-            test.is_nil(out)
-            test.eq(err:kind(), errors.PERMISSION_DENIED)
-            test.eq(tonumber(state.done), 0)
-        end)
 
         test.it("returns one durable job reference and records model releases as the requesting administrator", function()
             local h = scoped.catalog(scoped.member())

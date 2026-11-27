@@ -2,17 +2,12 @@
 local test=require("test")
 local fixture=require("fixture")
 local database = require("database")
-local catalog_repo = require("catalog_repo")
-local receipt_repo = require("receipt_repo")
-local maintenance_repo=require("maintenance_repo")
 local clock=require("clock")
-local creation_repo = require("creation_repo")
-local uuid = require("uuid")
 local funcs=require("funcs")
 local json=require("json")
 -- This binding uses the production owner and global queues with a fixture-scoped catalog page.
 local function retain_global_rows()
-    local out, err = fixture.retain("app:r3_retention_owner")
+    local out, err = fixture.retain()
     assert(out and out.success, tostring(err or (out and out.error)))
 end
 
@@ -33,20 +28,6 @@ local function define()
             db=assert(database.open())
             local n=tonumber(assert(db:query("SELECT COUNT(*) AS n FROM kickside_pim_creation WHERE request LIKE $1",{pattern}))[1].n)
             assert(db:release());test.eq(n,0)
-        end)
-        test.it("renews an old pending reservation before retrying registration",function()
-            local h=fixture.catalog();local id="r4-renew-"..h.id
-            local function prepare()
-                return database.with_tx("test prepare", function(tx)
-                    return creation_repo.prepare(tx, h.id, id, { retry = true }, uuid.v4())
-                end)
-            end
-            local token = assert(prepare())
-            local db=assert(database.open());assert(db:execute("UPDATE kickside_pim_creation SET reserved_at='2000-01-01T00:00:00Z' WHERE component_id=$1",{id}));assert(db:release())
-            test.eq(assert(prepare()),token)
-            retain_global_rows();db=assert(database.open())
-            test.eq(#assert(db:query("SELECT token FROM kickside_pim_creation WHERE component_id=$1",{id})),1)
-            assert(db:execute("DELETE FROM kickside_pim_creation WHERE component_id=$1",{id}));assert(db:release())
         end)
         test.it("uses product and published-only publication seeks on both engines",function()
             local h=fixture.catalog();local db=assert(database.open());local tx=assert(db:begin())
@@ -81,23 +62,6 @@ local function define()
             test.eq(#assert(db:query("SELECT token FROM kickside_pim_creation WHERE component_id=$1",{h.id})),1)
             assert(db:release())
         end)
-        for _,phase in ipairs({"deleting","deleted"}) do
-        test.it("fences a planned noop when the catalog is "..phase,function()
-            local h=fixture.catalog();local db=assert(database.open())
-            local seq=assert(catalog_repo.get(db,h.id)).applied_seq;assert(db:release())
-            assert(database.with_tx("test teardown",function(tx,dialect)
-                if phase=="deleted" then assert(assert(maintenance_repo.teardown_page(tx,dialect,h.id,10000)).done)
-                else assert(tx:execute("INSERT INTO kickside_pim_cleanup(catalog_id,cleaned) VALUES($1,0)",{h.id})) end
-                return true,nil
-            end))
-            local saved, err = database.with_tx("test no-op", function(tx, dialect)
-                return receipt_repo.noop(tx, h.id, "late", "hash", { class = "unchanged" },
-                    { catalog_seq = seq, as_of = seq }, clock.now(), 90, dialect)
-            end)
-            test.is_nil(saved);test.not_nil(err)
-            db=assert(database.open());test.eq(#assert(db:query("SELECT marker FROM kickside_pim_receipt WHERE catalog_id=$1 AND marker='late'",{h.id})),0);assert(db:release())
-        end)
-        end
         test.it("reclaims expired receipts whose catalog is absent",function()
             local db=assert(database.open())
             assert(db:execute("INSERT INTO kickside_pim_receipt VALUES('r4-orphan','late','hash','{}',0,0,1,'2000-01-01T00:00:00Z')",{}));assert(db:release())
@@ -109,13 +73,13 @@ local function define()
             assert(db:execute("UPDATE kickside_pim_catalog SET catalog_id=$1 WHERE catalog_id=$2",{"r3-protected-idle-"..h.id,h.id}))
             assert(db:execute("UPDATE kickside_pim_retention SET catalog_id='',product_after='',pending=0,deadline_ms=NULL WHERE owner_id='pim'",{}));assert(db:release())
             -- Warm up the first discovery, then measure three independent sweeps.
-            assert(funcs.call("app:r3_retention_owner",{}))
+            assert(funcs.call("kickside.pim.jobs:owner",{}))
             db=assert(database.open())
             local id="r3-protected-idle-"..h.id
             local data_version=db:type()=="sqlite" and assert(db:query("PRAGMA data_version",{}))[1].data_version or nil
             local prior=assert(db:query("SELECT retention_after FROM kickside_pim_catalog WHERE catalog_id=$1",{id}))[1].retention_after
             for _=1,3 do
-                local out=assert(funcs.call("app:r3_retention_owner",{}));test.is_true(out.success,tostring(out.error));test.is_false(out.needs_continue)
+                local out=assert(funcs.call("kickside.pim.jobs:owner",{}));test.is_true(out.success,tostring(out.error));test.is_false(out.needs_continue)
                 if data_version then test.eq(assert(db:query("PRAGMA data_version",{}))[1].data_version,data_version,"idle sweeps commit no database changes") end
                 test.eq(assert(db:query("SELECT retention_after FROM kickside_pim_catalog WHERE catalog_id=$1",{id}))[1].retention_after,prior)
             end

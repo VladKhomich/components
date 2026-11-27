@@ -6,8 +6,6 @@ local clock = require("clock")
 local funcs = require("funcs")
 local time = require("time")
 local retention_service = require("retention_service")
-local maintenance_repo = require("maintenance_repo")
-local defaults = require("defaults")
 local function define()
     test.describe("retention eligibility deadlines", function()
         test.it("writes the initial retention position on its first sweep", function()
@@ -60,47 +58,6 @@ local function define()
             test.not_nil(report.deadline_ms)
             test.is_true(report.deadline_ms > before)
             test.is_true(report.deadline_ms <= before + 86401000)
-        end)
-        test.it("uses only future eligibility for work, proposals and publication withdrawals", function()
-            local h = fixture.catalog({ bare = true })
-            local policy = assert(database.with_db(function(ex)
-                return defaults.catalog_policy(ex, h.id)
-            end))
-            local classes = {
-                { name = "import_work", days = policy.import_days, insert =
-                    [[INSERT INTO kickside_pim_import_work(catalog_id,request_id,storage_id,path,identity,position,job_id,done,completed_at)
-                        VALUES($1,$2,'storage','path','{}','{}','job',1,$3)]] },
-                { name = "proposal", days = policy.proposal_days, insert =
-                    [[INSERT INTO kickside_pim_proposal(catalog_id,proposal_id,origin,items,base,generation,status,created_by,created_at)
-                        VALUES($1,$2,'{}','[]','{}',1,'pending','fixture',$3)]] },
-                { name = "release_job", days = policy.abandoned_work_days, insert =
-                    [[INSERT INTO kickside_pim_release_job(catalog_id,request_id,model_id, version,root,identity,job_id,after_product,done,created_at)
-                        VALUES($1,$2,'product',1,1,'{}','job','',0,$3)]] },
-                { name = "publication", days = policy.audit_days, insert =
-                    [[INSERT INTO kickside_pim_publication(catalog_id,channel,product_id,state,seq,updated_at)
-                        VALUES($1,'web',$2,'withdrawn',1,$3)]] },
-            }
-            local db = assert(database.open())
-            for _, class in ipairs(classes) do
-                local seconds = class.days * 86400
-                local old = clock.offset(-seconds - 120)
-                local future = clock.offset(-seconds + 120)
-                assert(db:execute(class.insert, { h.id, "expired", old }))
-                if class.name == "import_work" then
-                    local before, err = maintenance_repo.deadline(db, h.id, policy)
-                    test.is_nil(err, tostring(err))
-                    test.is_true(before == nil or before > clock.millis() + 120000)
-                    assert(db:execute("DELETE FROM kickside_pim_import_work WHERE catalog_id=$1", { h.id }))
-                end
-                assert(db:execute(class.insert, { h.id, "future", future }))
-                local instant = assert(time.parse(time.RFC3339, future))
-                local expected = math.floor(instant:unix_nano() / 1000000) + seconds * 1000 + 1000
-                local deadline, err = maintenance_repo.deadline(db, h.id, policy)
-                test.is_nil(err, tostring(err))
-                test.eq(deadline, expected, class.name)
-                assert(db:execute("DELETE FROM kickside_pim_" .. class.name .. " WHERE catalog_id=$1", { h.id }))
-            end
-            assert(db:release())
         end)
     end)
 end

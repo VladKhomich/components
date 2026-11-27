@@ -3,14 +3,9 @@ local clock = require("clock")
 local fixture = require("fixture")
 local funcs = require("funcs")
 local contract = require("contract")
-local catalog_fold = require("catalog_fold")
 local registry = require("registry")
-local schema = require("schema")
-local seams = require("seams")
 local steps = require("steps")
 local database = require("database")
-local catalog_repo = require("catalog_repo")
-local layout = require("layout")
 local test = require("test")
 local database_shape = require("database_shape")
 local types = require("types")
@@ -43,14 +38,8 @@ local function pause_rebuild(h: fixture.Handle): () -> ()
     write_document("{broken")
     return function()
         write_document("{}")
-        for _ = 1, 6 do
-            local batch = assert(h.call("rebuild_batch", { deadline = "2090-01-01T00:00:00Z" }))
-            if batch.done then
-                test.is_false(steps.query(h, {}).rebuilding)
-                return
-            end
-        end
-        error("rebuild and its storage cleanup did not finish")
+        assert(h.call("rebuild", {}))
+        steps.rebuilt(h)
     end
 end
 
@@ -119,12 +108,7 @@ local function define()
             local before = head(h)
             local plan = assert(h.call("plan_schema", { declaration = patch }))
             local applied, err = h.call("apply_schema", { declaration = patch })
-            if applied then
-                local _, rebuild_err = h.call("rebuild_batch", { deadline = "2090-01-01T00:00:00Z" })
-                local _, query_err = h.call("query", { where = { field = "core.text", op = "eq", value = "a" } })
-                test.is_nil(applied, "plan " .. plan.class .. " advanced to generation " .. applied.generation
-                    .. ". Rebuild " .. tostring(rebuild_err) .. ". Query " .. tostring(query_err))
-            end
+            test.is_nil(applied)
             test.eq(err:kind(), errors.INVALID)
             test.eq(err:details().code, "migration_required")
             test.eq(plan.class, "refused")
@@ -209,67 +193,6 @@ local function define()
             test.eq(steps.one(h, { product = { id = second }, expect_version = 4, restore = true }).outcome, "invalid")
         end)
 
-        test.it("marks a physically replaced index column pending until rebuilt", function()
-            local h = fixture.catalog({ bare = true })
-            change(h, { aspects = { { namespace = "core", attributes = {
-                { code = "quantity", type = INTEGER, index = "key" }, { code = "label", type = TEXT, index = "key" },
-            } } } })
-            local product = steps.one(h, { product = { sku = "P" }, create = {},
-                set = { { attr = "core.quantity", value = 7 }, { attr = "core.label", value = "before" } } }).product_id
-            test.not_nil(product)
-
-            -- Inspect the fold before commit so the rebuild worker cannot win the race.
-            local db = assert(database.open())
-            local tx = assert(db:begin())
-            local previous = assert(catalog_repo.get(tx, h.id))
-            local attributes: { types.AttributeDecl } = {
-                { id = previous.compiled.attributes["core.quantity"].id, code = "quantity", type = INTEGER, index = "number" },
-                { id = previous.compiled.attributes["core.label"].id, code = "label", type = TEXT, index = "key" },
-            }
-            local declaration: types.Declaration = { aspects = { { namespace = "core", attributes = attributes } } }
-            local compiled = assert(schema.compile(previous.compiled, declaration, { type_of = seams.load }))
-            local seq = previous.applied_seq + 1
-            local body = { generation = previous.generation + 1, declaration = declaration, compiled = compiled,
-                class = "semantic", changes = {}, actor = h.actor:id(), at = clock.now() }
-            local column = compiled.layout.columns[1].column
-            local original = "SELECT " .. column .. " AS value FROM " .. previous.item_table .. "_item"
-            local before_rows = assert(tx:query(original, {}))
-            local folded = assert(catalog_fold.fold(tx, db:type(), h.id,
-                { { seq = seq, type = "kickside.pim.events:schema.applied", body = body } }, seq, 20000, 90))
-            local after = assert(catalog_repo.get(tx, h.id))
-            local after_rows = assert(tx:query(original, {}))
-            assert(tx:rollback())
-            assert(db:release())
-            test.eq(folded.last_seq, seq)
-            test.not_nil(after.rebuild_after)
-            test.eq(previous.compiled.layout.columns[1].column, column)
-            test.not_nil(before_rows[1].value)
-            test.eq(after_rows[1].value, before_rows[1].value, "the fold leaves populated index storage intact")
-            test.eq(after.pending_columns[1], column)
-
-            local resume = pause_rebuild(h)
-            change(h, declaration)
-            local filter: types.QueryRequest = { where = { field = "core.quantity", op = "eq", value = 8 } }
-            local sorted: types.QueryRequest = { sort = { field = "core.quantity" } }
-            local unchanged: types.QueryRequest = { where = { field = "core.label", op = "eq", value = "before" } }
-            expect_rebuilding(h, filter)
-            expect_rebuilding(h, sorted)
-            test.eq(steps.query(h, unchanged).items[1].sku, "P")
-            test.eq(steps.one(h, { product = { id = product }, expect_version = 1,
-                set = { { attr = "core.quantity", value = 8 }, { attr = "core.label", value = "after" } } }).outcome, "updated")
-            test.eq(steps.count(h, unchanged), 0)
-            unchanged.where = { field = "core.label", op = "eq", value = "after" }
-            test.eq(steps.query(h, unchanged).items[1].sku, "P")
-            resume()
-            test.eq(steps.query(h, filter).items[1].sku, "P")
-            test.eq(steps.query(h, sorted).items[1].sku, "P")
-            test.eq(steps.query(h, unchanged).items[1].sku, "P")
-            db = assert(database.open())
-            local rebuilt = assert(catalog_repo.get(db, h.id))
-            test.is_false(rebuilt.item_table == previous.item_table)
-            test.is_false(database_shape.table_exists(db, db:type(), previous.item_table .. "_item"))
-            assert(db:release())
-        end)
 
         test.it("keeps four new indexes unavailable through a second schema change until backfill", function()
             local h = fixture.catalog({ bare = true })

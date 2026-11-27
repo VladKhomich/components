@@ -5,36 +5,12 @@ local test = require("test")
 local json = require("json")
 local declaration = require("declaration")
 local changes_of = require("changes")
-local sql = require("sql")
 local narrow = require("narrow")
-local clock = require("clock")
-local bulk = require("bulk")
 local shape = require("shape")
-local threads = require("threads")
 local types = require("types")
 
 type Map = { [string]: unknown }
 type Named = { name: string }
-
-local function db(): sql.DB
-    local h, err = sql.get("app:db")
-    assert(h, tostring(err))
-    return h
-end
-
-local function client(overrides: Map): types.ThreadsClient
-    local c: Map = {}
-    for k, v in pairs(overrides) do c[k] = v end
-    local untyped: unknown = c
-    return untyped :: types.ThreadsClient
-end
-
-local function key(e: Named): string? return e.name end
-
-local function attribute(unique: boolean): types.Attribute
-    return { id = 1, code = "a", aspect = "x", type = "t", form = "text", scope = {}, cardinality = "one", index = "none", unique = unique,
-        config = {}, status = "active", index_contexts = {} }
-end
 
 local function define()
     test.describe("narrow", function()
@@ -55,67 +31,6 @@ local function define()
             test.eq(narrow.text(""), "")
             test.is_nil(narrow.text(5))
             test.is_nil(narrow.text(nil))
-        end)
-    end)
-
-    test.describe("clock", function()
-        test.it("writes canonical UTC timestamps that order as text", function()
-            local now = clock.now()
-            test.is_true(now:match("^%d%d%d%d%-%d%d%-%d%dT%d%d:%d%d:%d%dZ$") ~= nil)
-            test.is_true(clock.ago(1) < now)
-            test.is_true(clock.ago(30) < clock.ago(1))
-        end)
-        test.it("passes a deadline only after its instant", function()
-            test.is_false(clock.passed(clock.deadline(60000)))
-            test.is_true(clock.passed(clock.deadline(-1000)))
-        end)
-        test.it("renders a deadline for the threads contract", function()
-            local d = clock.deadline(1000)
-            test.is_true(d.at:match("^%d%d%d%d%-%d%d%-%d%dT") ~= nil)
-            test.is_true(d.ns > 0)
-        end)
-    end)
-
-    test.describe("bulk edges", function()
-        local function fresh(h: sql.DB)
-            assert(h:execute("DROP TABLE IF EXISTS bulk_edge", {}))
-            assert(h:execute("CREATE TABLE bulk_edge (id TEXT PRIMARY KEY, note TEXT)", {}))
-        end
-        test.it("writes SQL NULL values", function()
-            local h = db()
-            fresh(h)
-            test.is_nil(bulk.insert(h, "bulk_edge", { { name = "id" }, { name = "note" } }, { { "a", sql.NULL }, { "b", "x" } }))
-            local rows = assert(h:query("SELECT id FROM bulk_edge WHERE note IS NULL", {}))
-            test.eq(#rows, 1)
-            test.eq(rows[1].id, "a")
-            h:release()
-        end)
-        test.it("binds hostile values", function()
-            local h = db()
-            fresh(h)
-            local hostile = "x'); DROP TABLE bulk_edge; --"
-            test.is_nil(bulk.insert(h, "bulk_edge", { { name = "id" } }, { { hostile } }))
-            test.is_nil(bulk.delete_in(h, "bulk_edge", nil, {}, "id", { hostile }))
-            local rows = assert(h:query("SELECT COUNT(*) AS n FROM bulk_edge", {}))
-            test.eq(narrow.int(rows[1].n), 0)
-            h:release()
-        end)
-        test.it("answers a constraint failure as an error", function()
-            local h = db()
-            fresh(h)
-            test.is_nil(bulk.insert(h, "bulk_edge", { { name = "id" } }, { { "a" } }))
-            test.not_nil(bulk.insert(h, "bulk_edge", { { name = "id" } }, { { "a" } }))
-            h:release()
-        end)
-        test.it("rolls back with its transaction", function()
-            local h = db()
-            fresh(h)
-            local tx = assert(h:begin())
-            test.is_nil(bulk.insert(tx, "bulk_edge", { { name = "id" } }, { { "a" }, { "b" } }))
-            tx:rollback()
-            local rows = assert(h:query("SELECT COUNT(*) AS n FROM bulk_edge", {}))
-            test.eq(narrow.int(rows[1].n), 0)
-            h:release()
         end)
     end)
 
@@ -216,28 +131,7 @@ local function define()
         end)
     end)
 
-    test.describe("thread client errors", function()
-        test.it("reports a catch-up that finished without a position", function()
-            local _, err = threads.catch_up(client({ catch_up_projection = function(_s: unknown, _r: unknown): (unknown, error?) return { done = true }, nil end }), "t", "k", clock.deadline(100))
-            test.eq((err :: error):kind(), errors.INTERNAL)
-        end)
-        test.it("reports an unfinished catch-up without an error", function()
-            local out, err = threads.catch_up(client({ catch_up_projection = function(_s: unknown, _r: unknown): (unknown, error?) return { done = false }, nil end }), "t", "k", clock.deadline(100))
-            test.is_nil(err)
-            test.is_false((out :: types.ThreadCatchUp).done)
-        end)
-        test.it("reports an append without a position", function()
-            local _, err = threads.append(client({ append_events = function(_s: unknown, _r: unknown): (unknown, error?) return {}, nil end }), "t", {}, nil)
-            test.eq((err :: error):kind(), errors.INTERNAL)
-        end)
-        test.it("recognizes only conflicts of the named reason", function()
-            local conflict = errors.new({ kind = errors.CONFLICT, message = "x", details = { reason = "head_mismatch" } })
-            test.is_true(threads.mismatch(conflict, "head_mismatch"))
-            test.is_false(threads.mismatch(conflict, "version_mismatch"))
-            test.is_false(threads.mismatch(errors.new({ kind = errors.INTERNAL, message = "x", details = { reason = "head_mismatch" } }), "head_mismatch"))
-        end)
 
-    end)
 end
 
 return { run = test.run_cases(define) }

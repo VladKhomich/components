@@ -1,28 +1,27 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local test = require("test")
-local maintenance_repo = require("maintenance_repo")
-local defaults = require("defaults")
 local contract = require("contract")
-local persist_types = require("persist_types")
+local types = require("types")
+local contract = require("contract")
+local types = require("types")
 local fixture = require("fixture")
 local database = require("database")
-local catalog_repo = require("catalog_repo")
 local funcs = require("funcs")
 local json = require("json")
 
-local function execute(db, statement: string, params: persist_types.SqlParams?)
+local function execute(db, statement: string, params: { unknown }?)
     local result, err = db:execute(statement, params or {})
     assert(result, tostring(err))
     return result
 end
 
-local function query(db, statement: string, params: persist_types.SqlParams?): { persist_types.Row }
+local function query(db, statement: string, params: { unknown }?): { { [string]: unknown } }
     local rows, err = db:query(statement, params or {})
     assert(rows, tostring(err))
     return rows
 end
 
-local function count(db, statement: string, params: persist_types.SqlParams?): integer
+local function count(db, statement: string, params: { unknown }?): integer
     return assert(math.tointeger(tonumber(query(db, statement, params)[1].n)))
 end
 
@@ -33,18 +32,18 @@ local function owner()
 end
 
 local function reset_position(db)
-    assert(maintenance_repo.advance(db, { catalog_id = "", inclusive = 0, product_after = "" }))
+    assert(database.set_retention_position(db, { catalog_id = "", inclusive = 0, product_after = "" }))
 end
 
 local function start_at(db, catalog_id: string)
-    assert(maintenance_repo.advance(db, { catalog_id = catalog_id, inclusive = 1, product_after = "" }))
+    assert(database.set_retention_position(db, { catalog_id = catalog_id, inclusive = 1, product_after = "" }))
 end
 
 local function series(last: integer): string
     return "WITH RECURSIVE nums(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM nums WHERE n<" .. last .. ") "
 end
 
-local function seed_catalog(db: persist_types.Executor, source: string, id: string, compiled: string)
+local function seed_catalog(db: unknown, source: string, id: string, compiled: string)
     local result = execute(db, [[WITH source AS (SELECT * FROM kickside_pim_catalog WHERE catalog_id=$1)
         INSERT INTO kickside_pim_catalog(catalog_id,generation,compiled,digest,layout_digest,item_table,
         applied_seq,product_count,item_count,trashed_count,tombstone_floor_seq,created_at,updated_at)
@@ -53,12 +52,19 @@ local function seed_catalog(db: persist_types.Executor, source: string, id: stri
     assert(result.rows_affected == 1, "retention fixture catalog was not seeded: " .. id)
 end
 
+local function settings(): types.Policy
+    local service = assert(assert(contract.get("kickside.settings:settings")):open())
+    local result = assert(service:get_namespace({ namespace = "kickside.pim" }))
+    assert(result.success)
+    return result.values :: types.Policy
+end
+
 local function define()
     test.describe("retention sweep budget", function()
         test.it("retains an active catalog at the minimum budget under sustained global work and teardown", function()
             local h = fixture.catalog({ bare = true })
             local db = assert(database.open())
-            local original = assert(defaults.read()).maintenance_rows
+            local original = settings().maintenance_rows
             local settings = assert(assert(contract.get("kickside.settings:settings")):open())
             local function set_rows(value: integer)
                 local answer, err = settings:set({ namespace = "kickside.pim", key = "maintenance_rows",
@@ -104,7 +110,7 @@ local function define()
         test.it("shares the visit limit between queued teardowns and ordinary catalog retention", function()
             local h = fixture.catalog({ bare = true })
             local db = assert(database.open())
-            local cap = assert(defaults.read()).maintenance_catalogs
+            local cap = settings().maintenance_catalogs
             test.eq(cap, 10)
             local tx = assert(db:begin())
             execute(tx, series(8) .. [[INSERT INTO kickside_pim_catalog(catalog_id,generation,compiled,digest,layout_digest,item_table,
@@ -142,7 +148,7 @@ local function define()
             local h = fixture.catalog({ bare = true })
             local db = assert(database.open())
             local settings = assert(assert(contract.get("kickside.settings:settings")):open())
-            local original = assert(defaults.read())
+            local original = settings()
             local function change(key: string, value: integer)
                 local result, err = settings:set({ namespace = "kickside.pim", key = key, value = value, actor_id = "harness" })
                 assert(result and result.success, tostring(err or (result and result.error)))
@@ -195,7 +201,7 @@ local function define()
             local h = fixture.catalog({ bare = true })
             local db = assert(database.open())
             local settings = assert(assert(contract.get("kickside.settings:settings")):open())
-            local original = assert(defaults.read()).maintenance_catalogs
+            local original = settings().maintenance_catalogs
             local function set_cap(value: integer)
                 local result, err = settings:set({ namespace = "kickside.pim", key = "maintenance_catalogs", value = value, actor_id = "harness" })
                 assert(result and result.success, tostring(err or (result and result.error)))
@@ -227,12 +233,12 @@ local function define()
                 for i, id in ipairs({ first, second }) do
                     local sweep = owner()
                     test.is_true(sweep.needs_continue)
-                    test.eq(assert(maintenance_repo.position(db)).catalog_id, id)
+                    test.eq(assert(database.retention_position(db)).catalog_id, id)
                     test.eq(remaining(active), 1)
                     test.eq(remaining(deleting), 120 - 50 * (i - 1))
 
                     test.eq(owner().catalogs, 1)
-                    test.eq(assert(maintenance_repo.position(db)).catalog_id, id)
+                    test.eq(assert(database.retention_position(db)).catalog_id, id)
                     test.eq(remaining(deleting), 120 - 50 * i)
                 end
                 test.eq(owner().catalogs, 1)
@@ -251,7 +257,7 @@ local function define()
             local h=fixture.catalog()
             local db=assert(database.open())
             local early,later="0-fair-a-"..h.id,"0-fair-b-"..h.id
-            local compiled=assert(catalog_repo.get(db,h.id)).compiled
+            local compiled=assert(database.catalog(db,h.id)).compiled
             compiled.policy={audit_days=1,trash_days=1,tombstone_days=1}
             local encoded = assert(json.encode(compiled))
             local seed = assert(db:begin())
@@ -286,8 +292,8 @@ local function define()
         test.it("visits each catalog once per sweep round in byte order", function()
             local h = fixture.catalog({ bare = true })
             local db = assert(database.open())
-            local saved_position = assert(maintenance_repo.position(db))
-            local encoded = assert(json.encode(assert(catalog_repo.get(db, h.id)).compiled))
+            local saved_position = assert(database.retention_position(db))
+            local encoded = assert(json.encode(assert(database.catalog(db, h.id)).compiled))
             local prefix = "00000000-0000-4000-8000-0000000070"
             local expected = { prefix .. "-1", prefix .. "01", prefix .. "02", prefix .. "03" }
             for _, id in ipairs(expected) do
@@ -297,7 +303,7 @@ local function define()
             seed_catalog(db, h.id, prefix .. "04", encoded)
 
             local settings = assert(assert(contract.get("kickside.settings:settings")):open())
-            local original = assert(defaults.read()).maintenance_catalogs
+            local original = settings().maintenance_catalogs
             local function set_cap(value: integer)
                 local result, err = settings:set({ namespace = "kickside.pim", key = "maintenance_catalogs",
                     value = value, actor_id = "harness" })
@@ -312,13 +318,13 @@ local function define()
                 local checkpoints: { string } = {}
                 for i = 1, #expected do
                     visits = visits + owner().catalogs
-                    checkpoints[i] = assert(maintenance_repo.position(db)).catalog_id
+                    checkpoints[i] = assert(database.retention_position(db)).catalog_id
                 end
                 rounds[round] = table.concat(checkpoints, ",")
             end
             set_cap(original)
             execute(db, "DELETE FROM kickside_pim_catalog WHERE catalog_id LIKE $1", { prefix .. "%" })
-            assert(maintenance_repo.advance(db, saved_position))
+            assert(database.set_retention_position(db, saved_position))
             assert(db:release())
 
             test.eq(visits, 2 * #expected)
@@ -331,8 +337,8 @@ local function define()
             local h = fixture.catalog()
             local db = assert(database.open())
             local first = "z-retention-001"
-            local saved_position = assert(maintenance_repo.position(db))
-            local compiled = assert(catalog_repo.get(db, h.id)).compiled
+            local saved_position = assert(database.retention_position(db))
+            local compiled = assert(database.catalog(db, h.id)).compiled
             compiled.policy = { audit_days = 1, trash_days = 1, tombstone_days = 1 }
             local encoded = assert(json.encode(compiled))
             local tx = assert(db:begin())
@@ -361,7 +367,7 @@ local function define()
                     test.is_true(out.deleted <= 500, "overall retention row budget")
                     test.is_true(out.catalogs <= 10, "catalog page budget")
                     local read = assert(database.open())
-                    local position = assert(maintenance_repo.position(read))
+                    local position = assert(database.retention_position(read))
                     local current = position.catalog_id .. ":" .. tostring(position.inclusive)
                     if previous and previous ~= current then advanced = true end
                     previous = current
@@ -371,7 +377,7 @@ local function define()
                     if out.needs_continue and position.catalog_id == "" then
                         position.catalog_id = first
                         position.inclusive = 1
-                        assert(maintenance_repo.advance(read, position))
+                        assert(database.set_retention_position(read, position))
                     end
                     assert(read:release())
                     if not out.needs_continue then
@@ -386,7 +392,7 @@ local function define()
             local cleanup = assert(database.open())
             execute(cleanup, "DELETE FROM kickside_pim_change WHERE catalog_id LIKE 'z-retention-%'")
             execute(cleanup, "DELETE FROM kickside_pim_catalog WHERE catalog_id LIKE 'z-retention-%'")
-            assert(maintenance_repo.advance(cleanup, saved_position))
+            assert(database.set_retention_position(cleanup, saved_position))
             assert(cleanup:release())
             assert(ran, tostring(err))
         end)

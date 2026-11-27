@@ -1,16 +1,29 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local fixture = require("fixture")
 local database = require("database")
-local catalog_repo = require("catalog_repo")
-local catalog_fold = require("catalog_fold")
 local uuid = require("uuid")
 local types = require("types")
 local json = require("json")
+local jobs = require("jobs")
+local time = require("time")
 local M = {}
 type Map = { [string]: unknown }
+function M.delete(h: fixture.Handle)
+    local result, err = h.call("delete_component", {})
+    assert(result and result.success, tostring(err or (result and result.error)))
+    local job_id = assert(result.job_id)
+    for _ = 1, 600 do
+        local job = assert(jobs.get_job(job_id))
+        if job.status == "done" then return end
+        assert(job.status ~= "dead" and job.status ~= "cancelled", tostring(job.last_error))
+        time.sleep("50ms")
+    end
+    error("component deletion job did not finish")
+end
+
 function M.catalog(h: fixture.Handle): types.CatalogState
     local db = assert(database.open())
-    local c = assert(catalog_repo.get(db, h.id))
+    local c = assert(database.catalog(db, h.id))
     db:release()
     return c
 end
@@ -26,15 +39,6 @@ end
 function M.kind(err: unknown): string?
     if err == nil then return nil end
     return (err :: error):kind()
-end
-
-function M.fold(h: fixture.Handle, events: { types.RawEvent }, to_seq: integer, budget: integer): (catalog_fold.FoldResult?, error?)
-    local db = assert(database.open())
-    local tx = assert(db:begin())
-    local out, err = catalog_fold.fold(tx, db:type(), h.id, events, to_seq, budget, 90)
-    tx:rollback()
-    db:release()
-    return out, err
 end
 
 function M.export(call: fixture.Call): (Map, string)

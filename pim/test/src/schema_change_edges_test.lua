@@ -2,8 +2,6 @@
 local test = require("test")
 local fixture = require("fixture")
 local steps = require("steps")
-local database = require("database")
-local term_repo = require("term_repo")
 
 type Map = { [string]: unknown }
 
@@ -51,15 +49,7 @@ local function define()
             local patch = { remove = { vocabularies = { "labels" } } }
             local plan, plan_err = h.call("plan_schema", { declaration = patch })
             local applied, err = h.call("apply_schema", { declaration = patch })
-            if applied then
-                local db = assert(database.open())
-                local term, term_err = term_repo.get(db, h.id, "labels", "blue")
-                assert(db:release())
-                assert(not term_err, tostring(term_err))
-                local links = assert(h.call("list_links", { kind = "term", target = "labels:blue" }))
-                test.is_nil(applied, "generation " .. applied.generation .. " left " .. #links.items
-                    .. " live reference(s) to labels:blue. Term exists " .. tostring(term ~= nil))
-            end
+            test.is_nil(applied)
             test.is_nil(plan)
             test.eq((plan_err :: error):kind(), errors.INVALID)
             test.eq((err :: error):kind(), errors.INVALID)

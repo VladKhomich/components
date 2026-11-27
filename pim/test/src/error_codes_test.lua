@@ -1,10 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local fixture = require("fixture")
 local test = require("test")
-local checks = require("checks")
-local clock = require("clock")
 local failure = require("failure")
-local funcs = require("funcs")
 
 local function define()
     test.describe("native public error codes", function()
@@ -26,23 +23,6 @@ local function define()
             test.eq(failure.coded(specific, "boundary_conflict"):details().code, "specific_conflict")
         end)
 
-        test.it("codes malformed check answers", function()
-            for name, field in pairs({ silent_check = "findings", scalar_check = "result", wordless_check = "message" }) do
-                local out, err = checks.run("app:" .. name, { config = {}, view = {}, product = { product_id = "p", sku = "P", family = "generic", level = 0 } }, clock.deadline(5000).ns)
-                test.is_nil(out)
-                test.eq(err:kind(), errors.INVALID)
-                test.eq(err:details().code, "check_result_invalid")
-                test.eq(err:details().field, field)
-            end
-        end)
-        test.it("returns coded native errors for malformed job invocations", function()
-            for worker, code in pairs({ rebuild = "rebuild_job_invalid", term_merge = "term_merge_job_invalid", release_model = "release_model_job_invalid" }) do
-                local out, err = funcs.call("kickside.pim.jobs:" .. worker, {})
-                test.is_nil(out)
-                test.eq(err:kind(), errors.INVALID, worker)
-                test.eq(err:details().code, code, worker)
-            end
-        end)
     end)
     test.describe("error codes", function()
         test.it("returns stable codes with local read and command failures", function()

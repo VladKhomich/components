@@ -1,9 +1,8 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
-local threads=require("threads")
-local M={}
-function M.run(input)
-    local c,err=threads.open()
-    if err then return nil,err end
-    return threads.retire_subjects(c, input.catalog_id, { "p:absent" })
+local contract = require("contract")
+local function run(input)
+    return assert(assert(contract.get("kickside.core:threads")):open()):retire_subjects({
+        thread_id = input.catalog_id, subjects = { "p:absent" },
+    })
 end
-return M
+return { run = run }

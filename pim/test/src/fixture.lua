@@ -5,7 +5,6 @@ local funcs = require("funcs")
 local uuid = require("uuid")
 local actors = require("actors")
 local database = require("database")
-local maintenance_repo = require("maintenance_repo")
 
 local json = require("json")
 local types = require("types")
@@ -146,16 +145,16 @@ function M.boot(h: Handle): unknown
 end
 
 -- retain drains the retention owner's bounded continuation protocol.
-function M.retain(owner: string?): (unknown, error?)
+function M.retain(): (unknown, error?)
     local db = assert(database.open())
-    assert(maintenance_repo.advance(db, { catalog_id = "", inclusive = 0, product_after = "" }))
+    assert(database.set_retention_position(db, { catalog_id = "", inclusive = 0, product_after = "" }))
     db:release()
     local deleted = 0
     local first_error: error? = nil
     local blocked={}
     local needs_continue = false
     for _ = 1, 1000 do
-        local out, err = funcs.call(owner or "kickside.pim.jobs:owner", {})
+        local out, err = funcs.call("kickside.pim.jobs:owner", {})
         if err then return nil, err end
         if out.error and not first_error then first_error = out.error end
         for _,item in ipairs(out.blocked or {}) do blocked[#blocked+1]=item end

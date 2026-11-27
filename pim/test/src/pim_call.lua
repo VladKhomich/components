@@ -7,10 +7,6 @@ local security = require("security")
 local funcs = require("funcs")
 local component = require("component")
 
-local merge_fixture = require("merge_fixture")
-local conflict_fixture = require("conflict_fixture")
-local conflict_product = require("conflict_product")
-local conflict_proposal = require("conflict_proposal")
 local catalog_client = require("catalog_client")
 local jobs = require("jobs")
 local M = {}
@@ -44,27 +40,6 @@ function M.run(input: unknown): (unknown, error?)
         if err then return nil, err end
         return invoke(service :: Service, op, req)
     end
-    if op == "apply_conflicted" then
-        conflict_fixture.configure(id, req.changed_generation == true)
-        return conflict_product.apply(id, req.request)
-    end
-    if op == "apply_with_interleaved_guarded_receipt" then
-        conflict_fixture.interleave_guarded_receipt(id, req.request)
-        return conflict_product.apply(id, req.request)
-    end
-    if op == "decide_with_source_revocation" then
-        conflict_fixture.revoke_source(id, req.declaration, req.timing)
-        return conflict_proposal.decide(id, req.request)
-    end
-    if op == "interrupt_decision" then
-        conflict_fixture.interrupt_command(req.phase)
-        return conflict_proposal.decide(id, req.request)
-    end
-    if op == "interrupt_submission" then
-        conflict_fixture.interrupt_command("acknowledgement")
-        return conflict_proposal.propose(id, req.request)
-    end
-    if op == "plan_fold_merge" then return merge_fixture.plan(id, req.source) end
     if op == "batch" then
         local service, open_err = catalog_client.open()
         if open_err then return nil, open_err end
@@ -105,7 +80,7 @@ function M.run(input: unknown): (unknown, error?)
         local client = open("kickside.core:threads")
         for n=1,200 do
             local _,err=invoke(client,"register_projection",{thread_id=id,kind=string.format("aaa:padding_%03d",n),
-                worker_ref="func://kickside.pim.persist:projection",worker_input_mode="prefetch_events",start_seq=0,events={input={{type="app:padding"}}}})
+                worker_ref="func://app:plugin_projection_worker",worker_input_mode="prefetch_events",start_seq=0,events={input={{type="app:padding"}}}})
             if err then return nil,err end
         end
         return true,nil
@@ -152,7 +127,7 @@ function M.run(input: unknown): (unknown, error?)
     if op == "component_meta" then
         local rows, err = component.query({ component_ids = { id }, include = { meta = true }, limit = 1 })
         if err then return nil, err end
-        return rows[1].meta, nil
+        return rows[1] and rows[1].meta, nil
     end
     if op == "catalog_registrations" then
         local ids = {}
@@ -167,17 +142,6 @@ function M.run(input: unknown): (unknown, error?)
     end
     if op == "delete_component" then
         return assert(component.get_service()):delete({ component_id = id })
-    end
-    if op == "delete_catalog_rows" then
-        return funcs.new():with_context({ component_id = id }):call("kickside.pim.binding:delete_func", {})
-    end
-    if op == "rebuild_batch" then
-        req.catalog_id = id
-        return funcs.call("kickside.pim.jobs:rebuild_batch", req)
-    end
-    if op == "release_model_batch" then
-        req.catalog_id = id
-        return funcs.call("kickside.pim.jobs:release_model_batch", req)
     end
     if op == "pull_products" or op == "pull_proposals" then
         req.config = req.config or {}

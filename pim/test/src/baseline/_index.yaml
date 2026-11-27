@@ -113,3 +113,11 @@ entries:
         - kickside.users.env:default_group_id
       actions: env.get
       effect: allow
+
+  - name: fixture_contracts
+    kind: security.policy
+    groups: [app.security:user]
+    policy:
+      resources: [app:fixture_threads, app:fixture_settings]
+      actions: [contract.open, contract.call]
+      effect: allow

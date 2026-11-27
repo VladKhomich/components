@@ -4,6 +4,7 @@
 -- per attribute per command as the caller, and a function that fails makes
 -- the command unavailable.
 local test = require("test")
+local faults = require("faults")
 local fixture = require("fixture")
 local steps = require("steps")
 local types = require("types")
@@ -45,9 +46,13 @@ local function define()
             test.it(changed and "prepares again against the winning schema after a generation conflict" or "keeps preparation after a head conflict in the same generation", function()
                 local h = coded(4)
                 reset_calls()
-                local out, err = h.call("apply_conflicted", { changed_generation = changed, request = { items = {
+                local declaration = changed and { aspects = { { namespace = "ids", attributes = {
+                    { code = "code", type = CODE, index = "key", config = { length = 3 } },
+                } } } } or nil
+                faults.arm(h.id, "conflict", declaration)
+                local out, err = h.call("apply", { items = {
                     { product = { sku = "CONFLICTED" }, create = {}, set = { { attr = "ids.code", value = "abcd" } } },
-                } } })
+                } })
                 test.is_nil(err, tostring(err))
                 test.eq(#calls("normalize"), changed and 2 or 1)
                 test.eq(#calls("validate"), changed and 2 or 1)

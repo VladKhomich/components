@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- Idempotency keys: replay, conflicts, namespaces and what is stored.
 local test = require("test")
+local faults = require("faults")
 local fixture = require("fixture")
 local database = require("database")
 local types = require("types")
@@ -116,7 +117,8 @@ local function define()
             local generation = assert(h.call("get_schema", {})).schema_generation
             local request = { expected_generation = generation, items = { create("CONCURRENT-GUARDED") },
                 idempotency = { namespace = "ui", key = "concurrent-guarded" } }
-            local duplicate, duplicate_err = h.call("apply_with_interleaved_guarded_receipt", { request = request })
+            faults.arm(h.id, "guarded_winner", { vocabularies = { { code = "concurrent_schema" } } }, request)
+            local duplicate, duplicate_err = h.call("apply", request)
             local control = assert(h.call("apply", request))
             test.is_true(control.replayed, "ordinary retry must see the committed matching receipt")
             test.eq(control.outcomes[1].outcome, "created")

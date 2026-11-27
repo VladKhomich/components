@@ -12,7 +12,6 @@ local types = require("types")
 local function every_event(h: fixture.Handle)
     assert(h.call("apply_schema", { declaration = { plugins = { { use = "app:strict_plugin" } } },plugin_configs={["app:strict_plugin"]={endpoint="before"}} }))
     assert(h.call("configure_plugin", { plugin = "app:strict_plugin", config = { endpoint="after" } }))
-    assert(h.executor:call("app:plugin_rebuild", { catalog_id = h.id, plugin = "app:strict_plugin" }))
     fixture.boot(h)
     local proposal = assert(h.call("propose", { items = { { product = { sku = "RDG" },
         set = { { attr = "core.care", value = "Proposed care" } } } } })) :: types.ProposeResult

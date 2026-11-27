@@ -7,7 +7,6 @@ local test = require("test")
 local fixture = require("fixture")
 local steps = require("steps")
 local database = require("database")
-local catalog_repo = require("catalog_repo")
 local types = require("types")
 local json = require("json")
 local base64 = require("base64")
@@ -149,8 +148,8 @@ local function define()
 
         local function orphan(h: fixture.Handle)
             local db = assert(database.open())
-            local catalog = assert(catalog_repo.get(db, h.id))
-            local declaration = assert(catalog_repo.declaration(db, h.id, catalog.generation))
+            local catalog = assert(database.catalog(db, h.id))
+            local declaration = assert(h.call("get_schema", {})).declaration
             db:release()
             declaration.plugins = { { use = "app:uninstalled" } }
             local compiled = catalog.compiled

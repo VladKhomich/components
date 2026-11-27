@@ -9,56 +9,18 @@ entries:
     method: run
     modules: [funcs, time, security, registry]
     imports:
+      faults: app:thread_faults_lib
       test: wippy.test:test
       scoped: app:scoped
       fixture: app:fixture
       trash_fixture: app:trash_fixture
-      database: kickside.pim.persist:db
+      database: app:database
       jobs: kickside.core.jobs:jobs
   - name: retirement_member_call
     kind: function.lua
     source: file://retirement_member_call.lua
     method: run
-    imports: {threads: 'kickside.pim.command:threads'}
-  - name: retirement_ambiguous_threads
-    kind: library.lua
-    source: file://retirement_ambiguous_threads.lua
-    imports: {threads: 'kickside.pim.command:threads'}
-  - name: retirement_ambiguous_owner
-    kind: function.lua
-    meta:
-      type: kickside.retention.owner
-      comment: Purges trash past its window, prunes change history and tombstones past theirs, and advances each catalog's tombstone floor.
-    source: file://retirement_ambiguous_owner.lua
-    method: run
-    modules: [json]
-    security:
-      actor: { id: system:kickside.pim.retention }
-      policies: [kickside.pim.security:module_runtime, kickside.pim.security:retention_db_access, kickside.pim.security:purge_output_publish, kickside.pim.security:catalog_delete_report, kickside.pim.security:subject_retirement]
-    imports:
-      product_repo: kickside.pim.persist:product_repo
-      assets: kickside.pim.jobs:assets
-      references: kickside.pim.domain:references
-      failure: kickside.pim.domain:failure
-      cleanup: kickside.pim.jobs:cleanup
-      history: kickside.pim.persist:history_repo
-      clock: kickside.pim.time:clock
-      database: kickside.pim.persist:db
-      component: kickside.component:component
-      creation_repo: kickside.pim.persist:creation_repo
-      maintenance: kickside.pim.command:maintenance
-      codec: kickside.pim.persist:codec
-      catalog_repo: kickside.pim.persist:catalog_repo
-      release_repo: kickside.pim.persist:release_repo
-      receipt_repo: kickside.pim.persist:receipt_repo
-      maintenance_repo: kickside.pim.persist:maintenance_repo
-      threads: app:retirement_ambiguous_threads
-      policy: kickside.pim.domain:policy
-      defaults: kickside.pim.read:settings
-      types: kickside.pim:types
-      persist_types: kickside.pim.persist:types
-
-
+    modules: [contract]
   - name: retirement_probe_call
     kind: security.policy
     policy:

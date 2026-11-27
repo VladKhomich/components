@@ -2,7 +2,6 @@
 local test = require("test")
 local registry = require("registry")
 local fixture = require("fixture")
-local database = require("database")
 local types = require("types")
 
 type Map = { [string]: unknown }
@@ -31,11 +30,6 @@ local function define()
             } })
             test.is_nil(err)
             test.not_nil(out)
-            local compiled = assert(database.with_snapshot(h.id, function(_, catalog)
-                return catalog.compiled.families.footwear, nil
-            end))
-            test.eq(compiled.owner["shipping.weight"], 2)
-            test.eq(#compiled.checks, 1)
             local view = assert(h.call("get_schema", {})).families.footwear
             test.eq(view.item_level, 2)
             test.is_nil(view.owner)

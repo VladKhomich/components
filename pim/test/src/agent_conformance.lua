@@ -1,12 +1,10 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- Registry conformance forces every contract addition to choose its agent role.
-local plugins = require("plugins")
 local registry = require("registry")
 local security = require("security")
 local json = require("json")
 local test = require("test")
 local consts = require("consts")
-local requests = require("requests")
 local M = {}
 type Map = { [string]: unknown }
 
@@ -82,10 +80,7 @@ local function declarations(method: string, schema: Map)
     end
     if method == "query" then
         M.enum(properties.status :: Map, consts.STATUSES, "query product status")
-        test.is_nil(requests.parse("query", { where = { ["and"] = {
-            { field = "core.name", op = "contains", value = "name" },
-            { ["not"] = { field = "core.name", op = "is_null", value = true } },
-        } } }), "recursive filter declarations validate after contract normalization")
+
     end
     if method == "release" or method == "withdraw" or method == "propose" then
         local valid = json.validate(schema, { items = { {} } })
@@ -116,11 +111,6 @@ function M.check(inventory_states: Map?)
     for _, trait in ipairs(assert(registry.find({ ["meta.type"] = "agent.trait" }))) do
         if tostring(trait.id):match("^kickside%.pim%.") then
             for _, id in ipairs(trait.data.tools or {}) do declared[id] = true end
-        end
-    end
-    for _, entry in ipairs(assert(plugins.list())) do
-        if entry.described then
-            for _, tool in ipairs(entry.described.tools) do declared[tool.id] = true end
         end
     end
     local aliases: { [string]: string } = {}

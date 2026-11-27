@@ -204,7 +204,17 @@ local function define()
                 config = { catalog_id = h.id, timeout_ms = 5000 },
             }))
             test.eq(active.status, "matched")
-            local matched, err = (h.executor :: funcs.Executor):call("app:block_cursor_wait", { catalog_id = h.id, cursor = active.cursor })
+            local pending = assert((h.executor :: funcs.Executor):async(target("wait_for_product"), {
+                input = { product = { sku = "RDG-moss-40" }, cursor = active.cursor,
+                    min_seq = active.cursor.seq + 1, predicate = { status = "draft" } },
+                config = { catalog_id = h.id, timeout_ms = 5000 },
+            }))
+            assert(h.call("apply", { items = {
+                { product = { sku = "RDG-moss-40" }, expect_version = "any", status = "draft" },
+            } }))
+            assert(pending:response():receive())
+            local response, err = pending:result()
+            local matched = assert(response, tostring(err)):data()
             test.is_nil(err, tostring(err))
             test.eq(matched.status, "matched")
             test.eq(matched.product.sku, "RDG-moss-40")
@@ -216,12 +226,13 @@ local function define()
             local owner, writer = scoped.member(), scoped.member()
             local h = scoped.catalog(owner)
             assert(h.call("grant", { subject_id = writer.id, mask = 2 }))
-            local scope = writer.scope:with(assert(security.policy("app:caller_only")))
-            local out, err = funcs.new():with_actor(writer.actor):with_scope(scope):call("app:block_cursor_wait", {
-                catalog_id = h.id, cursor = { seq = 0, product_id = "" }, denied = true,
-            })
-            test.is_nil(err, tostring(err))
-            test.eq(out, "catalog_access_denied")
+            local out, err = writer.call("wait_for_product", {
+                product = { sku = "RDG-moss-40" }, cursor = { seq = 0, product_id = "" },
+                predicate = { status = "draft" },
+            }, h.id)
+            test.is_nil(out)
+            test.eq(assert(err):kind(), errors.PERMISSION_DENIED)
+            test.eq(err:details().code, "catalog_access_denied")
         end)
     end)
 end

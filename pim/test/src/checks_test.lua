@@ -7,7 +7,6 @@ local test = require("test")
 local fixture = require("fixture")
 local steps = require("steps")
 local database = require("database")
-local catalog_repo = require("catalog_repo")
 local types = require("types")
 
 type Map = { [string]: unknown }
@@ -100,7 +99,7 @@ local function define()
             local h = fixture.catalog()
             fixture.boot(h)
             local db = assert(database.open())
-            local catalog = assert(catalog_repo.get(db, h.id))
+            local catalog = assert(database.catalog(db, h.id))
             local column: string? = nil
             for _, c in ipairs(catalog.compiled.layout.flags) do if c.ctx == "web" then column = c.column end end
             local id = assert(steps.get(h, "RDG-moss-40")).product.product_id

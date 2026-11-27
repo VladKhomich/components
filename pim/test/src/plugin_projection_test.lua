@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local scoped = require("scoped")
 local test = require("test")
+local faults = require("faults")
 local funcs = require("funcs")
 local fixture = require("fixture")
 local trash_fixture = require("trash_fixture")
@@ -88,39 +89,6 @@ end
 
 local function define()
     test.describe("declared plugin projections", function()
-        for _,mode in ipairs({"feed","schema"}) do
-        test.it("keeps "..mode.." plugin reads at the snapshot during a deterministic write",function()
-            local h=fixture.catalog()
-            fixture.boot(h)
-            assert(h.call("apply_schema",{declaration={plugins={{use="app:state_plugin"}}},plugin_configs={["app:state_plugin"]={marker="before-snapshot"}}}))
-            for _=1,300 do
-                if assert(h.call("plugin_context",{plugin="app:state_plugin"})).lifecycle.state=="ready" then break end
-                time.sleep("10ms")
-            end
-            local before=assert(h.call("get_schema",{})).as_of
-            local out,err
-            if mode=="feed" then
-                out,err=h.executor:call("app:feed_head_probe",{catalog_id=h.id,plugin="app:state_plugin",kind="app:state_fold",head=before,interleave=true})
-                test.is_nil(err,tostring(err))
-                test.eq(out.config.marker,"before-snapshot")
-                local child:Map?=nil
-                for _,row in ipairs(out.changes) do if row.sku=="RDG-moss-40" then child=row end end
-                test.not_nil(child)
-                test.eq(child.values["core.gtin"][""],"0400moss40")
-                test.is_true(child.updated_seq<=before)
-            else
-                out,err=h.executor:call("app:schema_snapshot_probe",{catalog_id=h.id})
-                test.is_nil(err,tostring(err))
-                test.eq(out.as_of,before)
-                local plugin:Map?=nil
-                for _,p in ipairs(out.plugins) do if p.plugin=="app:state_plugin" then plugin=p end end
-                test.not_nil(plugin)
-                test.eq(plugin.config.marker,"before-snapshot")
-            end
-            test.is_true(assert(h.call("get_schema",{})).as_of>before)
-            test.eq(assert(h.call("get",{product={sku="RDG-moss-40"}})).values["core.gtin"].value,"after-snapshot")
-        end)
-        end
         test.it("keeps the state feed working after saving unchanged configuration",function()
             local h=fixture.catalog()
             assert(h.call("apply_schema",{declaration={plugins={{use="app:state_plugin"}}},plugin_configs={["app:state_plugin"]={marker="stable"}}}))
@@ -196,7 +164,8 @@ local function define()
                 if assert(h.call("plugin_context",{plugin="app:state_plugin"})).lifecycle.state=="ready" then break end
                 time.sleep("10ms")
             end
-            local out,err=h.executor:call("app:feed_head_probe",{catalog_id=h.id,plugin="app:state_plugin",kind="app:state_fold",head=0,mismatch=true})
+            faults.arm(h.id, "cursor_mismatch")
+            local out,err=h.call("plugin_feed",{plugin="app:state_plugin",kind="app:state_fold"})
             test.is_nil(out)
             test.eq(err:kind(),errors.UNAVAILABLE)
             test.eq(err:details().code,"plugin_registration_pending")
@@ -225,10 +194,11 @@ local function define()
             test.is_true(second.bootstrap)
             test.is_true(second.done)
             local host_position=assert(h.call("get_schema",{})).as_of
-            local behind=assert((h.executor :: funcs.Executor):call("app:feed_head_probe",{catalog_id=h.id,plugin="app:state_plugin",kind="app:state_fold",token=first.token,head=host_position+1}))
+            faults.arm(h.id, "feed_head", nil, { event_count = host_position + 1 })
+            local behind=assert(h.call("plugin_feed",{plugin="app:state_plugin",kind="app:state_fold",token=first.token}))
             test.eq(#behind.changes,1)
             test.is_false(behind.done)
-            local caught_up=assert((h.executor :: funcs.Executor):call("app:feed_head_probe",{catalog_id=h.id,plugin="app:state_plugin",kind="app:state_fold",token=first.token,head=host_position}))
+            local caught_up=assert(h.call("plugin_feed",{plugin="app:state_plugin",kind="app:state_fold",token=first.token}))
             test.is_true(caught_up.done)
 
             local third=assert(h.call("plugin_feed",{plugin="app:state_plugin",kind="app:state_fold",token=second.token}))

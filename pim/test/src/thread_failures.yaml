@@ -8,7 +8,97 @@ entries:
     meta: {type: test, suite: kickside_pim}
     source: file://thread_failures_test.lua
     method: run
-    modules: [sql]
     imports:
       fixture: app:fixture
+      faults: app:thread_faults_lib
       test: wippy.test:test
+
+  - name: thread_faults
+    kind: store.memory
+
+  - name: fixture_threads
+    kind: contract.binding
+    contracts:
+      - contract: kickside.core:threads
+        default: true
+        methods:
+          create: kickside.core.threads:create_method
+          ensure_thread: kickside.core.threads:ensure_thread_method
+          emit: kickside.core.threads:emit_method
+          purge: kickside.core.threads:purge_method
+          find: app:thread_find
+          upsert: kickside.core.threads:upsert_method
+          update: kickside.core.threads:update_method
+          delete: kickside.core.threads:delete_method
+          list: kickside.core.threads:list_method
+          list_events: kickside.core.threads:list_events_method
+          retire_subjects: app:thread_retire
+          prune_boundary: kickside.core.threads:prune_boundary_method
+          find_event_by_external: kickside.core.threads:find_event_by_external_method
+          append_events: app:thread_append
+          append_event: kickside.core.threads:append_event_method
+          list_children: kickside.core.threads:list_children_method
+          list_edges: kickside.core.threads:list_edges_method
+          list_classes: kickside.core.threads:list_classes_method
+          register_projection: kickside.core.threads:register_projection_method
+          list_projections: kickside.core.threads:list_projections_method
+          get_projection_cursor: app:thread_cursor
+          catch_up_projection: app:thread_catch_up
+          pause_projection: kickside.core.threads:pause_projection_method
+          resume_projection: kickside.core.threads:resume_projection_method
+          remove_projection: kickside.core.threads:remove_projection_method
+
+  - name: thread_fault_store
+    kind: security.policy
+    policy:
+      effect: allow
+      resources: [app:thread_faults]
+      actions: [store.get, store.key.get, store.key.set, store.key.delete]
+
+  - name: thread_faults_lib
+    kind: library.lua
+    source: file://thread_faults.lua
+    modules: &thread_modules [contract, store, json]
+    imports: &thread_imports
+      client: kickside.pim:client
+      types: kickside.pim:types
+
+  - name: thread_append
+    kind: function.lua
+    source: file://thread_faults.lua
+    method: append
+    modules: *thread_modules
+    imports: *thread_imports
+    security: {policies: [app:thread_fault_store]}
+
+  - name: thread_find
+    kind: function.lua
+    source: file://thread_faults.lua
+    method: find
+    modules: *thread_modules
+    imports: *thread_imports
+    security: {policies: [app:thread_fault_store]}
+
+  - name: thread_catch_up
+    kind: function.lua
+    source: file://thread_faults.lua
+    method: catch_up
+    modules: *thread_modules
+    imports: *thread_imports
+    security: {policies: [app:thread_fault_store]}
+
+  - name: thread_retire
+    kind: function.lua
+    source: file://thread_faults.lua
+    method: retire
+    modules: *thread_modules
+    imports: *thread_imports
+    security: {policies: [app:thread_fault_store]}
+
+  - name: thread_cursor
+    kind: function.lua
+    source: file://thread_faults.lua
+    method: cursor
+    modules: *thread_modules
+    imports: *thread_imports
+    security: {policies: [app:thread_fault_store]}

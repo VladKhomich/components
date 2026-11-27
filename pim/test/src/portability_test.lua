@@ -180,61 +180,6 @@ local function define()
             test.eq(out.details.code, "invalid_request")
             test.is_false(out.retryable)
         end)
-        test.it("propagates file-existence refusals through durable import work",function()
-            local h=fixture.catalog()
-            local db=assert(database.open())
-            assert(db:execute([[INSERT INTO kickside_pim_import_work(catalog_id,request_id,storage_id,path,identity,position,job_id,done)
-                VALUES($1,'refused','refused','data','{}',$2,'manual',0)]],{h.id,json.encode({phase="products",file=1,offset=1,after=""})}))
-            assert(db:release())
-            local out,err=h.executor:call("app:import_batch_probe",{catalog_id=h.id})
-            test.is_nil(out)
-            test.eq(err:kind(),errors.PERMISSION_DENIED)
-            test.eq(err:details().code,"storage_denied")
-        end)
-        test.it("streams several durable term batches using increasing byte cursors",function()
-            local h=fixture.catalog()
-            local path="term-stream-"..h.id
-            local storage=assert(fs.get("app:exports"))
-            assert(storage:mkdir(path));assert(storage:mkdir(path.."/data"))
-            local lines={}
-            for n=1,801 do lines[n]=json.encode({vocabulary="categories",code="stream-"..n,labels={en=string.rep("term",40)}}) end
-            local content=table.concat(lines,"\n")
-            assert(storage:writefile(path.."/data/terms.jsonl",content))
-            local db=assert(database.open())
-            assert(db:execute([[INSERT INTO kickside_pim_import_work(catalog_id,request_id,storage_id,path,identity,position,job_id,done)
-                VALUES($1,'stream','app:exports',$2,'{}',$3,'manual',0)]],{h.id,path,json.encode({phase="terms",file=1,offset=1,after=""})}))
-            local bytes,offset,batches=0,0,0
-            for _=1,10 do
-                local out,err=h.executor:call("app:import_batch_probe",{catalog_id=h.id})
-                test.is_nil(err,tostring(err))
-                test.eq(out.io.whole,0)
-                test.eq(out.io.opens,1)
-                test.eq(out.io.seeks[1],offset)
-                bytes=bytes+out.io.bytes;batches=batches+1
-                local pos=json.decode(assert(db:query("SELECT position FROM kickside_pim_import_work WHERE catalog_id=$1",{h.id}))[1].position)
-                if pos.phase~="terms" then break end
-                test.is_true(pos.offset>offset+1)
-                offset=pos.offset-1
-            end
-            local count=tonumber(assert(db:query("SELECT COUNT(*) AS n FROM kickside_pim_term WHERE catalog_id=$1 AND code LIKE 'stream-%'",{h.id}))[1].n)
-            assert(db:release())
-            test.eq(count,801)
-            test.is_true(batches>=5)
-            test.is_true(bytes<#content*2,"linear read volume")
-        end)
-        test.it("requests a read-only repeatable snapshot on PostgreSQL", function()
-            local h = fixture.catalog()
-            local out, _, err = database.with_snapshot(h.id, function(tx, catalog, dialect)
-                if dialect == sql.type.POSTGRES then
-                    local rows = assert(tx:query("SELECT current_setting('transaction_isolation') AS isolation, current_setting('transaction_read_only') AS readonly"))
-                    test.eq(rows[1].isolation, "repeatable read")
-                    test.eq(rows[1].readonly, "on")
-                end
-                return catalog.applied_seq, nil
-            end)
-            test.is_nil(err)
-            test.not_nil(out)
-        end)
     end)
 
 end

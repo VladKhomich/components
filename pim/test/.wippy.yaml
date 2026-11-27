@@ -10,6 +10,44 @@ registry:
   enable_history: true
   history_type: memory
 override:
+  kickside.settings:settings_binding:contracts:
+    - contract: kickside.settings:settings
+      default: false
+      methods:
+        get: kickside.settings:get
+        set: kickside.settings:set
+        unset: kickside.settings:unset
+        list: kickside.settings:list
+        get_namespace: kickside.settings:get_namespace
+  kickside.core:threads_binding:contracts:
+    - contract: kickside.core:threads
+      default: false
+      methods:
+        create: kickside.core.threads:create_method
+        ensure_thread: kickside.core.threads:ensure_thread_method
+        emit: kickside.core.threads:emit_method
+        purge: kickside.core.threads:purge_method
+        find: kickside.core.threads:find_method
+        upsert: kickside.core.threads:upsert_method
+        update: kickside.core.threads:update_method
+        delete: kickside.core.threads:delete_method
+        list: kickside.core.threads:list_method
+        list_events: kickside.core.threads:list_events_method
+        retire_subjects: kickside.core.threads:retire_subjects_method
+        prune_boundary: kickside.core.threads:prune_boundary_method
+        find_event_by_external: kickside.core.threads:find_event_by_external_method
+        append_events: kickside.core.threads:append_events_method
+        append_event: kickside.core.threads:append_event_method
+        list_children: kickside.core.threads:list_children_method
+        list_edges: kickside.core.threads:list_edges_method
+        list_classes: kickside.core.threads:list_classes_method
+        register_projection: kickside.core.threads:register_projection_method
+        list_projections: kickside.core.threads:list_projections_method
+        get_projection_cursor: kickside.core.threads:get_projection_cursor_method
+        catch_up_projection: kickside.core.threads:catch_up_projection_method
+        pause_projection: kickside.core.threads:pause_projection_method
+        resume_projection: kickside.core.threads:resume_projection_method
+        remove_projection: kickside.core.threads:remove_projection_method
   kickside.core.retention.service:sweeper.service:lifecycle.auto_start: false
 disable:
   entries: [app:pim_bare_test]

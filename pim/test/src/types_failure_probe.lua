@@ -1,1 +1,0 @@
-../../src/plugins/attribute_types.lua
