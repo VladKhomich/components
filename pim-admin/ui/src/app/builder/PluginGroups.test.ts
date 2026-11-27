@@ -6,6 +6,17 @@ import { createSchema, pluginFixture } from '../../test/fixtures'
 
 const options = { types: [], scopes: [], plugins: [], checks: [], link_kinds: [], ui_apps: [], packs: [] }
 
+it('shows when an enabled plugin has a newer description', () => {
+  const schema = createSchema()
+  const plugin = { ...pluginFixture('app:stock'), title: 'Stock', active: true, lifecycle: { state: 'stale' as const } }
+  schema.plugins = [plugin]
+  const w = mount(BuilderPlugins, { props: { draft: { plugins: [{ use: plugin.plugin }] }, schema,
+    options: { ...options, plugins: [plugin] } } })
+  try {
+    expect(w.get('.pim-plugin-state').text()).toBe('Update pending')
+  } finally { w.unmount() }
+})
+
 it('groups plugins by purpose with enabled plugins first and states what each needs', () => {
   const schema = createSchema()
   const plugins = [
