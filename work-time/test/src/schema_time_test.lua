@@ -153,7 +153,7 @@ local function define()
             local indexes = {}
             for _, row in ipairs(rows or {}) do indexes[row.name] = true end
             local missing_table: string? = nil
-            for _, name in ipairs({ "attachment", "item", "worklog", "receipt", "total", "daily", "mark" }) do
+            for _, name in ipairs({ "attachment", "item", "worklog", "total", "daily", "mark" }) do
                 local _, table_err = db:query("SELECT attachment_id FROM kickside_work_time_" .. name .. " LIMIT 1", {})
                 if table_err then
                     missing_table = name
@@ -167,7 +167,7 @@ local function define()
             test.is_nil(missing_table)
             for _, name in ipairs({
                 "attachment_retired", "item_retired", "worklog_item_date", "worklog_person_date", "worklog_board_date",
-                "worklog_expiry", "receipt_item", "receipt_expiry", "daily_person_date",
+                "worklog_expiry", "daily_person_date",
                 "daily_sprint_date", "daily_board_date",
             }) do
                 test.is_true(indexes["kickside_work_time_" .. name] == true, "missing index " .. name)

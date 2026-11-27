@@ -62,14 +62,18 @@ local function setup(admin: scoped.Session, holder: scoped.Session?): (fixture.H
         } }
     end
     local board = scoped.board(admin, declaration)
-    if holder then assert(board.call("grant", { subject_id = holder.id, mask = 3 })) end
-    return board, activate(board)
+    local attachment = activate(board)
+    if holder then
+        assert(board.call("grant", { subject_id = holder.id, mask = 3 }))
+        assert(admin.call("grant", { subject_id = holder.id, mask = 3 }, attachment))
+    end
+    return board, attachment
 end
 
 local function mutation(actor: scoped.Session, board: fixture.Handle, method: string, args: Map): (Map?, error?)
     args.board_id = board.id
     local out, err = funcs.new():with_actor(actor.actor):with_scope(actor.scope)
-        :call("kickside.work.time.worklogs:" .. method, args)
+        :call("kickside.work.time.command:" .. method, args)
     return out :: Map?, err
 end
 

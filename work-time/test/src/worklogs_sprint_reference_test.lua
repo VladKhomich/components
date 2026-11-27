@@ -67,7 +67,7 @@ end
 
 local function invoke(session, action, request)
     local exec = funcs.new():with_actor(session.actor):with_scope(session.scope)
-    local future = assert(exec:async("kickside.work.time.worklogs:" .. action, request))
+    local future = assert(exec:async("kickside.work.time.command:" .. action, request))
     local timeout = time.after("5s")
     local response = future:response()
     local done = channel.select({ response:case_receive(), timeout:case_receive() })
@@ -112,7 +112,7 @@ local function interleaved_totals(change)
         time_original_minutes = 60 })
     invoke(admin, "create", { board_id = board.id, item = item, key = "interleaved-report", minutes = 20, work_date = day })
     return funcs.new():with_actor(admin.actor):with_scope(admin.scope):with_context({ time_sprint_report_interleave = change })
-        :call("kickside.work.time.api:handle_totals", { board_id = board.id, sprint = sprint, group_by = "sprint", from = day, to = day })
+        :call("kickside.work.time.binding:handle_totals", { board_id = board.id, sprint = sprint, group_by = "sprint", from = day, to = day })
 end
 
 M.run = test.run_cases(function()
