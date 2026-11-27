@@ -380,8 +380,9 @@ local function define()
         test.it("returns verified results when the candidate budget is spent", function()
             local admin = session(true)
             local id = create(admin, declaration(TEXT))
-            local item = apply(admin, id, { op = "create", type = "issue", values = { title = "Commonword" } }).item
+            local item = apply(admin, id, { op = "create", type = "issue", values = { title = "Commonword commonword commonword commonword" } }).item
             local found = indexed(admin, id, "commonword", 1)[1]
+            apply(admin, id, { op = "create", type = "issue", values = { title = "Unrelated" } })
             local db = assert(search_db.open())
             local sqlite = db:type() == sql.type.SQLITE
             local active = assert(db:query("SELECT generation_id FROM kickside_work_search_row WHERE item_id=$1", { item }))[1].generation_id
@@ -389,7 +390,7 @@ local function define()
             -- Seed stale lexical candidates without issuing thousands of Work commands.
             assert(tx:execute([[WITH RECURSIVE counter(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM counter WHERE n<2600)
                 INSERT INTO kickside_work_search_row (generation_id,item_id,item_key,source_seq,content)
-                SELECT $1,'stale-'||n,'STALE-'||n,1,'commonword' FROM counter]], { active }))
+                SELECT $1,'stale-'||n,'STALE-'||n,1,'commonword many unrelated words in this document' FROM counter]], { active }))
             if sqlite then
                 assert(tx:execute([[INSERT INTO kickside_work_search_fts (rowid,content,scope_token)
                     SELECT row_id,content,$1 FROM kickside_work_search_row WHERE generation_id=$2 AND item_id <> $3]],

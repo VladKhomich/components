@@ -14,7 +14,7 @@ local VERIFICATION_LIMIT = 2500
 local function resolve_ids(request: types.ResolverRequest, selected: types.Selection): (types.Resolution?, error?)
     local board, open_err = board_client.open()
     if open_err or not board then return nil, open_err end
-    local raw, err = board:plugin_context({ board_id = request.board_id, plugin = PLUGIN })
+    local raw, err = assert(board.plugin_context)(board, { board_id = request.board_id, plugin = PLUGIN })
     if err or not raw then return nil, err end
     local context = raw :: work.PluginContext
     local attachment = context.attachment_id
@@ -29,12 +29,13 @@ local function resolve_ids(request: types.ResolverRequest, selected: types.Selec
         return index_repo.candidates(tx, sqlite, attachment, selected.generation, selected.scope, request.query, VERIFICATION_LIMIT + 1)
     end)
     if index_err or not rows then return nil, index_err end
+    local query = assert(board.query)
     local ids: { string } = {}
     for first = 1, math.min(#rows, VERIFICATION_LIMIT), VERIFICATION_BATCH do
         local last = math.min(#rows, VERIFICATION_LIMIT, first + VERIFICATION_BATCH - 1)
         local candidates: { string } = {}
         for i = first, last do candidates[#candidates + 1] = rows[i].item_id end
-        local raw_page, read_err = board:query({ board_id = request.board_id, min_seq = selected.as_of,
+        local raw_page, read_err = query(board, { board_id = request.board_id, min_seq = selected.as_of,
             where = { field = "id", op = "in", value = candidates }, limit = #candidates, budget = { deadline = deadline } })
         if read_err and read_err:kind() == errors.TIMEOUT then return { ids = ids, incomplete = true }, nil end
         if read_err or not raw_page then return nil, read_err end
@@ -43,7 +44,7 @@ local function resolve_ids(request: types.ResolverRequest, selected: types.Selec
             return nil, errors.new({ kind = errors.UNAVAILABLE, retryable = true, message = "Work changed while verifying search candidates",
                 details = { code = "search_snapshot_changed" } })
         end
-        if page.reindexing or page.after then
+        if page.reindexing or (page.after and not page.incomplete) then
             return nil, errors.new({ kind = errors.UNAVAILABLE, retryable = true, message = "Work Search could not verify its candidate page",
                 details = { code = "search_verification_pending" } })
         end
