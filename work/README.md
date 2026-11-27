@@ -23,7 +23,7 @@ Board discovery, saved-view listing and pack fleet listing page by offset over l
 
 A successful `create` always establishes an initial schema generation. Omitting `declaration` creates an empty declaration with prefix `W` followed by the first nine hexadecimal characters of the deterministic board ID, uppercased. Work checks the first declaration and whether its prefix is already held before registering the board. The versioned claim on schema apply arbitrates concurrent registrations with the same prefix. Existing schema-less boards and interrupted initializations can apply their first declaration at expected generation 0.
 
-The board contract covers board and schema administration, pack installation, item commands, queries, history, plugin configuration, bulk operations and moves. [Methods and request schemas](src/contracts/board.yaml)
+The board contract covers board and schema administration, pack installation, item commands, queries, history, plugin configuration, bulk operations and moves. [Methods and request schemas](src/_index.yaml)
 
 Board list entries and item get/explain results include independent `access: {read, write, delete, admin}` booleans for the caller. Item delete, restore and cross-board moves also require WRITE and pass the ordinary command checks. Explain includes the database planner’s selected index names and `budget: {rows_scanned, rows_remaining, deadline_remaining_ms}`; it plans without scanning item rows. Each HTTP operation owns a handler and endpoint entry. Shared model types live at `kickside.work:types`.
 
