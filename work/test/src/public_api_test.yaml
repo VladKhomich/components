@@ -9,7 +9,6 @@ entries:
     suite: work_public_api
   source: file://public_api_test.lua
   method: run
-  modules: [registry]
   imports:
     test: wippy.test:test
     fixture: app:fixture

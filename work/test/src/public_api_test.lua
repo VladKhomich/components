@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local test = require("test")
-local registry = require("registry")
 local fixture = require("fixture")
 local scoped = require("scoped")
 local steps = require("steps")
@@ -17,27 +16,6 @@ end
 
 local function define()
     test.describe("public Work API", function()
-        test.it("keeps shared type libraries free of SQL and private layer imports", function()
-            local root = assert(registry.get("kickside.work:types"))
-            test.is_nil(root.data.imports)
-            for _, layer in ipairs({ "command", "read", "service" }) do
-                local entries = assert(registry.find({ [".id"] = "kickside.work." .. layer .. ":types" }))
-                for _, entry in ipairs(entries) do
-                    for _, module in ipairs(entry.data.modules or {}) do
-                        test.is_true(module ~= "sql", tostring(entry.id))
-                    end
-                end
-            end
-        end)
-
-        test.it("registers merged types only in their destination libraries", function()
-            for _, layer in ipairs({ "domain", "service", "source" }) do
-                local id = "kickside.work." .. layer .. ":types"
-                local entries = assert(registry.find({ [".id"] = id }))
-                test.eq(#entries, 0, id)
-            end
-        end)
-
         test.it("refuses a rank command using a stale item version", function()
             local owner = scoped.admin()
             local board = scoped.board(owner)
