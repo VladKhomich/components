@@ -43,11 +43,11 @@ entries:
     actions:
     - funcs.call
     effect: allow
-- name: without_schema
+- name: without_schema_write
   kind: security.policy
   policy:
-    resources: [kickside.pim.api:apply_schema.endpoint, get_schema]
-    actions: [access, contract.call]
+    resources: [kickside.pim.api:apply_schema.endpoint]
+    actions: [access]
     effect: deny
 - name: without_admin_view
   kind: security.policy
