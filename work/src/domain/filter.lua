@@ -157,7 +157,7 @@ local function leaf(c: types.FilterCompilation, n: { [string]: unknown }): (type
     if op == "is_state" then
         if not target.state_column then return nil, invalid(label .. " requires a declared indexed field") end
         if n.value ~= "absent" and n.value ~= "cleared" and n.value ~= "provided" then return nil, invalid(label .. " takes absent, cleared or provided") end
-        return { kind = "state", column = target.state_column, value = n.value }, nil
+        return { kind = "state", column = target.state_column, value = n.value :: string }, nil
     end
     if (RANGE[op] or op == "between") and target.order then target = target.order end
     local list, err = leaf_values(c, target, op, label, n.value)
@@ -220,7 +220,7 @@ local function node(c: types.FilterCompilation, raw: unknown, depth: integer, ho
     end
     local list = n[connective]
     if type(list) ~= "table" or #(list :: { unknown }) == 0 then return nil, invalid(connective .. " needs a list of nodes") end
-    local children: { types.Predicate } = {}
+    local children: { types.PredicateChild } = {}
     for i, child in ipairs(list :: { unknown }) do
         local inner, err = node(c, child, depth + 1, hop)
         if err or not inner then return nil, err end

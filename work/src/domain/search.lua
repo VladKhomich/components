@@ -213,7 +213,7 @@ end
 function M.predicate(reader: types.Reader, text: unknown, resolve: types.Resolver): (types.Predicate?, error?)
     local folded, ferr = folded_match(text)
     if ferr or not folded then return nil, ferr end
-    local parts: { types.Predicate } = {}
+    local parts: { types.PredicateChild } = {}
     for _, id in ipairs(reader.search or {}) do
         local meta, err = scope_meta(reader, id)
         if err or not meta then return nil, err end

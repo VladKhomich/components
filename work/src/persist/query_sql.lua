@@ -127,34 +127,25 @@ local function history(asked: types.HistoryPredicate, env: storage.PredicateRend
     return { sql = "(" .. table.concat(parts, " OR ") .. ")", args = args, residual = true }
 end
 
-local render: (types.Predicate, storage.PredicateRender, string, integer) -> (types.Condition?, error?)
-
-local function quantified(node: types.RelationPredicate, env: storage.PredicateRender, target: string, hop: integer,
-    statement: string, args: { unknown }): (types.Condition?, error?)
-    local q = node.q
-    if env.visibility then
-        local visibility, err = env.visibility(target)
-        if err or not visibility then return nil, err end
+local function quantified(q: string, statement: string, args: { unknown }, visibility: types.Condition?, inner: types.Condition?): types.Condition
+    if visibility then
         statement = statement .. " AND (" .. visibility.sql .. ")"
         for _, arg in ipairs(visibility.args) do args[#args + 1] = arg end
     end
-    local incomplete: boolean? = nil
-    if node.where then
-        local inner, err = render(node.where, env, target, hop)
-        if err or not inner then return nil, err end
-        incomplete = inner.incomplete
-        if incomplete and q ~= "some" then return { sql = "1=0", args = {}, incomplete = true, residual = true }, nil end
+    if inner then
         statement = statement .. (q == "every" and " AND ((" .. inner.sql .. ") IS NOT TRUE)" or " AND (" .. inner.sql .. ")")
         for _, arg in ipairs(inner.args) do args[#args + 1] = arg end
     end
-    return { sql = (q == "some" and "EXISTS (" or "NOT EXISTS (") .. statement .. ")", args = args, incomplete = incomplete, residual = true }, nil
+    return { sql = (q == "some" and "EXISTS (" or "NOT EXISTS (") .. statement .. ")", args = args,
+        incomplete = inner and inner.incomplete, residual = true }
 end
 
-local function relation(node: types.RelationPredicate, env: storage.PredicateRender, row: string, hop: integer): (types.Condition?, error?)
-    local target = "t" .. hop
+local function relation(node: types.RelationPredicate, env: storage.PredicateRender, row: string, hop: integer,
+    target: string, visibility: types.Condition?, inner: types.Condition?): types.Condition
+    local q = node.q
     if node.children then
-        return quantified(node, env, target, hop, "SELECT 1 FROM " .. env.names.item .. " " .. target .. " WHERE "
-            .. target .. ".parent_id = " .. row .. ".item_id AND " .. target .. ".life = 'live'", {})
+        return quantified(q, "SELECT 1 FROM " .. env.names.item .. " " .. target .. " WHERE "
+            .. target .. ".parent_id = " .. row .. ".item_id AND " .. target .. ".life = 'live'", {}, visibility, inner)
     end
     local link = node.relation :: types.Relation
     local me = row .. ".item_id"
@@ -190,16 +181,15 @@ local function relation(node: types.RelationPredicate, env: storage.PredicateRen
     local statement = "SELECT 1 FROM kickside_work_link " .. l .. " JOIN " .. env.names.item .. " " .. target .. " ON " .. target .. ".item_id = " .. other
         .. " WHERE " .. local_links .. " AND " .. kind .. " = ? AND " .. target .. ".life = ?"
     local_args[#local_args + 1], local_args[#local_args + 2] = link.id, "live"
-    local result, err = quantified(node, env, target, hop, statement, local_args)
-    if err or not result then return nil, err end
-    if node.q == "some" or result.incomplete then return result, nil end
+    local result = quantified(q, statement, local_args, visibility, inner)
+    if q == "some" then return result end
     local unknown_end = "SELECT 1 FROM kickside_work_link " .. l .. " WHERE " .. foreign_links .. " AND " .. kind .. " = ?"
     for _, arg in ipairs(foreign_args) do local_args[#local_args + 1] = arg end
     local_args[#local_args + 1] = link.id
-    return { sql = "(" .. result.sql .. " AND NOT EXISTS (" .. unknown_end .. "))", args = local_args, residual = true }, nil
+    return { sql = "(" .. result.sql .. " AND NOT EXISTS (" .. unknown_end .. "))", args = local_args, residual = true }
 end
 
-function render(node: types.Predicate, env: storage.PredicateRender, row: string, hop: integer): (types.Condition?, error?)
+local function render(node: types.Predicate, env: storage.PredicateRender, row: string, hop: integer): (types.Condition?, error?)
     local position = env.dialect == "postgres" and "strpos" or "instr"
     if node.kind == "column" or node.kind == "id" then
         return column_condition(row .. "." .. node.column, node.op, node.values, node.upper, position), nil
@@ -208,13 +198,30 @@ function render(node: types.Predicate, env: storage.PredicateRender, row: string
     elseif node.kind == "state" then
         return { sql = row .. "." .. node.column .. " = ?", args = { node.value } }, nil
     elseif node.kind == "member" then
-        if #node.keys == 0 then return { sql = "1=0", args = {} }, nil end
-        if node.set then return set_condition(env.names.set, row, node.column, "in", node.keys), nil end
-        return { sql = row .. "." .. node.column .. " IN (" .. marks(#node.keys) .. ")", args = node.keys }, nil
+        local keys = node.keys
+        if #keys == 0 then return { sql = "1=0", args = {} }, nil end
+        if node.set then return set_condition(env.names.set, row, node.column, "in", keys), nil end
+        return { sql = row .. "." .. node.column .. " IN (" .. marks(#keys) .. ")", args = keys }, nil
     elseif node.kind == "history" then
         return history(node, env, row), nil
     elseif node.kind == "relation" then
-        return relation(node, env, row, hop + 1)
+        local target = "t" .. (hop + 1)
+        local visibility: types.Condition? = nil
+        if env.visibility then
+            local condition, err = env.visibility(target)
+            if err or not condition then return nil, err end
+            visibility = condition
+        end
+        local inner: types.Condition? = nil
+        if node.where then
+            local condition, err = render(node.where :: types.Predicate, env, target, hop + 1)
+            if err or not condition then return nil, err end
+            if condition.incomplete and node.q ~= "some" then
+                return { sql = "1=0", args = {}, incomplete = true, residual = true }, nil
+            end
+            inner = condition
+        end
+        return relation(node, env, row, hop + 1, target, visibility, inner), nil
     elseif node.kind == "awaiting" then
         local awaiting = env.awaiting :: (string) -> (types.Condition?, error?)
         local condition, err = awaiting(row)
@@ -222,8 +229,9 @@ function render(node: types.Predicate, env: storage.PredicateRender, row: string
         condition.residual = true
         return condition, nil
     elseif node.kind == "match" then
-        local statement = #node.ids == 0 and "1 = 0" or row .. ".item_id IN (" .. marks(#node.ids, ",") .. ")"
-        return { sql = statement, args = node.ids, incomplete = node.incomplete }, nil
+        local ids = node.ids
+        local statement = #ids == 0 and "1 = 0" or row .. ".item_id IN (" .. marks(#ids, ",") .. ")"
+        return { sql = statement, args = ids, incomplete = node.incomplete }, nil
     elseif node.kind == "scope" then
         local scope = node.scope
         local columns: { string } = {}
@@ -236,7 +244,7 @@ function render(node: types.Predicate, env: storage.PredicateRender, row: string
             .. scope.item_column .. " = " .. row .. ".item_id AND (" .. table.concat(columns, " OR ") .. "))"
         return { sql = statement, args = args, residual = true }, nil
     elseif node.kind == "not" then
-        local inner, err = render(node.child, env, row, hop)
+        local inner, err = render(node.child :: types.Predicate, env, row, hop)
         if err or not inner then return nil, err end
         if inner.incomplete then return { sql = "1=0", args = {}, incomplete = true }, nil end
         return { sql = "((" .. inner.sql .. ") IS NOT TRUE)", args = inner.args, residual = true }, nil
@@ -246,7 +254,7 @@ function render(node: types.Predicate, env: storage.PredicateRender, row: string
     local residual = false
     local incomplete: boolean? = nil
     for i, child in ipairs(node.children) do
-        local inner, err = render(child, env, row, hop)
+        local inner, err = render(child :: types.Predicate, env, row, hop)
         if err or not inner then return nil, err end
         parts[i] = inner.sql
         for _, value in ipairs(inner.args) do args[#args + 1] = value end
@@ -277,7 +285,7 @@ function M.visibility(board: types.Board, dialect: string): types.VisibilityCond
         if not connective then
             local predicate, err = predicates.compile(board.compiled, board.board_id, actor, raw)
             if err or not predicate then return nil, unavailable("visibility cannot compile") end
-            local leaf, render_err = M.render(predicate, { names = names, dialect = dialect, board_id = board.board_id, alias = alias })
+            local leaf, render_err = render(predicate, { names = names, dialect = dialect, board_id = board.board_id }, alias, 0)
             if render_err or not leaf then return nil, unavailable("visibility cannot compile") end
             remaining = remaining - #leaf.args
             if remaining < 0 then return nil, unavailable("visibility exceeds its bound of 4096 parameters") end

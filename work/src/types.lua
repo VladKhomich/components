@@ -82,12 +82,15 @@ type Condition = { sql: string, args: { unknown }, residual: boolean?, item_row:
 type VisibilityCondition = (string) -> (Condition?, error?)
 type FilterEnvironment = { reader: Reader, relations: { [string]: Relation }, resolve: Resolver }
 type FilterCompilation = { reader: Reader, relations: { [string]: Relation }, resolve: Resolver, leaves: integer, values: integer }
+type PredicateKind = "and" | "or" | "not" | "awaiting" | "column" | "id" | "set" | "state" | "member" | "match" | "scope" | "history" | "relation"
+-- Each edge refers to a node produced by the same compiler.
+type PredicateChild = { kind: PredicateKind }
 type HistoryPredicate = { kind: "history", field_id: integer, intervals: boolean?, by: string?, from: string?, to: string?,
     held: string?, before: string?, after: string? }
-type RelationPredicate = { kind: "relation", q: string, children: boolean?, relation: Relation?, dir: string?, where: Predicate? }
+type RelationPredicate = { kind: "relation", q: string, children: boolean?, relation: Relation?, dir: string?, where: PredicateChild? }
 type Predicate =
-    { kind: "and" | "or", children: { Predicate } }
-    | { kind: "not", child: Predicate }
+    { kind: "and" | "or", children: { PredicateChild } }
+    | { kind: "not", child: PredicateChild }
     | { kind: "awaiting" }
     | { kind: "column" | "id" | "set", column: string, op: string, values: { ColumnValue }, upper: string? }
     | { kind: "state", column: string, value: string }
@@ -505,7 +508,7 @@ return {
     Sort = Sort, Cursor = Cursor, Measure = Measure, Memberships = Memberships,
     ColumnTarget = ColumnTarget, Resolver = Resolver, Condition = Condition, VisibilityCondition = VisibilityCondition,
     FilterEnvironment = FilterEnvironment, FilterCompilation = FilterCompilation, Predicate = Predicate,
-    HistoryPredicate = HistoryPredicate, RelationPredicate = RelationPredicate,
+    PredicateChild = PredicateChild, HistoryPredicate = HistoryPredicate, RelationPredicate = RelationPredicate,
     ScopeProjection = ScopeProjection, ScopeQuery = ScopeQuery, Scope = Scope, ScopeFilter = ScopeFilter,
     PluginSchemaSource = PluginSchemaSource, PluginSchema = PluginSchema, ResolveContext = ResolveContext,
     PluginProjection = PluginProjection, PluginError = PluginError, PluginProblem = PluginProblem,
