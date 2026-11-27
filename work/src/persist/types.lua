@@ -49,6 +49,7 @@ type SubtreeMember = { item_id: string, parent_id: string? }
 type Seed = { id: string, seq: integer, event_no: integer }
 -- Count counts the matches up to cap + 1, before any page or cursor applies.
 type Count = { statement: string, args: { unknown }, cap: integer, beyond: string?, beyond_args: { unknown }? }
+type TotalResult = { total: integer, estimated: boolean }
 type RowResult = { rows: { domain.Row }, inspected: integer?, scan_cursor: domain.Cursor? }
 -- Plan is the built page statement and its count.
 type BoundedPlan = { scans: { sql.SelectBuilder }, scan: integer, dialect: string, sort_count: integer,
@@ -76,6 +77,6 @@ return {
     Executor = Executor, Column = Column,
     ProjectionOutput = ProjectionOutput, MetaInput = MetaInput, Published = Published, OwnedTable = OwnedTable,
     Cleanup = Cleanup, ReindexBatch = ReindexBatch, StageRun = StageRun, SubtreeMember = SubtreeMember, Seed = Seed,
-    Count = Count, RowResult = RowResult, BoundedPlan = BoundedPlan,
+    Count = Count, TotalResult = TotalResult, RowResult = RowResult, BoundedPlan = BoundedPlan,
     GroupSeek = GroupSeek, Plan = Plan, GroupKey = GroupKey, Database = Database, Transaction = Transaction,
 }

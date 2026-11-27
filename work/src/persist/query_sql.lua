@@ -630,7 +630,8 @@ function M.plan(t: types.GeneratedTable, dialect: string, board_id: string, q: s
     -- An EXISTS join lets the planner start from the whole fixed item table.
     board_conditions[#board_conditions + 1] = { sql = "(SELECT 1 FROM kickside_work_item r WHERE "
         .. table.concat(item_row, " AND ") .. ") = 1", args = item_args }
-    local clauses = { table.unpack(board_conditions) }
+    local clauses: { types.Condition } = {}
+    for i, condition in ipairs(board_conditions) do clauses[i] = condition end
     for _, predicate in ipairs(predicates) do
         clauses[#clauses + 1] = predicate
         residual = residual or predicate.residual == true
@@ -714,7 +715,8 @@ function M.plan(t: types.GeneratedTable, dialect: string, board_id: string, q: s
         local outer = order_by(apply(sql.builder.select(table.unpack(selection)), predicates), spec.sorts)
         plan.bounded = { scans = scans, scan = q.scan :: integer, dialect = dialect, sort_count = #spec.sorts,
             statement = function(walk: sql.SelectBuilder, scan: integer, matches: integer): (string, { unknown })
-                return bounded(walk, outer:limit(matches), scan)
+                local statement, args = bounded(walk, outer:limit(matches), scan)
+                return statement, args
             end }
     end
     return plan, nil
@@ -789,7 +791,7 @@ end
 
 -- total runs the plan's count: the exact number of matches up to its cap. Past the
 -- cap it answers the cap with estimated set.
-function M.total(db: storage.Executor, count: storage.Count): (types.TotalResult?, error?)
+function M.total(db: storage.Executor, count: storage.Count): (storage.TotalResult?, error?)
     local rows, err = db:query(count.statement, count.args)
     if err then return nil, err end
     local n = rows and rows[1] and codec.int(rows[1].n)

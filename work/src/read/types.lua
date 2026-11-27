@@ -2,7 +2,6 @@
 local domain = require("domain")
 local storage = require("storage")
 
-type TotalResult = { total: integer, estimated: boolean }
 type PluginSelection = domain.ReadStamp & { state: domain.PluginState }
 type PluginFeedToken = { projection_id: string, start_seq: integer, bootstrapping: boolean, cursor: domain.ChangesCursor? }
 type ProjectionRegistration = { projection: { id: string, body: string | domain.JsonObject }, cursor: { job_id: string? } }
@@ -32,7 +31,7 @@ type AdmittedScope = { scope: domain.Scope, where: { [string]: { [string]: unkno
 
 return {
     AdmittedScope = AdmittedScope,
-    TotalResult = TotalResult, PluginSelection = PluginSelection, PluginFeedToken = PluginFeedToken,
+    PluginSelection = PluginSelection, PluginFeedToken = PluginFeedToken,
     ProjectionRegistration = ProjectionRegistration, ProjectionBody = ProjectionBody, ReferenceOrder = ReferenceOrder,
     BoardAdmission = BoardAdmission, CrossAdmission = CrossAdmission, QueryPage = QueryPage,
     ReadAllowance = ReadAllowance, GroupPosition = GroupPosition, GroupBucket = GroupBucket, GroupPage = GroupPage,
