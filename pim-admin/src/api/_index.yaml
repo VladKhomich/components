@@ -2,12 +2,18 @@
 version: '1.0'
 namespace: kickside.pim.admin.api
 entries:
+- name: request
+  kind: library.lua
+  source: file://request.lua
+  modules: [http, security]
+  imports:
+    http_errors: kickside.contract:http_errors
+    error_envelope: kickside.contract:error_envelope
 - name: principals
   kind: function.lua
   source: file://principals.lua
   method: post
   modules:
-  - http
   - contract
   - security
   - json
@@ -15,7 +21,7 @@ entries:
     types: kickside.pim.admin:types
     catalog_client: kickside.pim:client
     component: kickside.component:component
-    http_errors: kickside.contract:http_errors
+    http_request: kickside.pim.admin.api:request
 - name: principals.endpoint
   kind: http.endpoint
   method: POST
@@ -25,12 +31,9 @@ entries:
   kind: function.lua
   source: file://defaults.lua
   method: get
-  modules:
-  - http
-  - security
   imports:
     catalog_client: kickside.pim:client
-    http_errors: kickside.contract:http_errors
+    http_request: kickside.pim.admin.api:request
 - name: defaults.endpoint
   kind: http.endpoint
   method: GET
