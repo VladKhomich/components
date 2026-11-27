@@ -39,7 +39,7 @@ function M.ensure(board_id: string, row: domain.PluginAttachment, manifest: stri
             private_context = { board_id = board_id, plugin = row.plugin, config = row.config },
             meta = { title = row.plugin },
             additional_access = actor and { { subject_id = actor, subject_type = "user",
-                access_mask = component.ACCESS.ADMIN | component.ACCESS.READ } } or nil,
+                access_mask = component.ACCESS.ADMIN | component.ACCESS.READ | component.ACCESS.WRITE } } or nil,
         }, board_id, manifest or row.plugin)
         return component_envelope.error_of(registered :: component_types.ServiceEnvelope, "register")
     end

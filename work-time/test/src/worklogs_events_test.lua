@@ -234,7 +234,6 @@ local function define()
             total(20, 1, 0)
             test.eq(#daily(), 1)
             test.eq(rows("SELECT seq FROM kickside_work_time_mark WHERE attachment_id = $1", attachment)[1].seq, 5)
-            test.eq(#rows("SELECT entry_id FROM kickside_work_time_receipt WHERE attachment_id = $1", attachment), 0)
         end)
 
         test.it("rolls back all state and its mark when a batch cannot be applied", function()

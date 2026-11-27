@@ -99,10 +99,6 @@ local function seed(db, board, attachment, items, sprint, now)
         (attachment_id, board_id, item_id, person_id, entry_id, version, minutes, work_date, sprint_id, request_hash, created_on, last_seq)
         SELECT $1, $2, item_id, person_id, entry_id, 1, 5, work_date, NULLIF(sprint_id, ''), 'fixture', $3, 0
         FROM work_time_stress_seed]], { attachment, board.id, date(now, 0) }))
-    assert(tx:execute([[INSERT INTO kickside_work_time_receipt
-        (attachment_id, person_id, request_key, request_hash, item_id, entry_id, creation_version, created_on)
-        SELECT $1, person_id, entry_id, 'fixture', item_id, entry_id, 1, $2 FROM work_time_stress_seed]],
-        { attachment, date(now, 0) }))
     assert(tx:execute([[INSERT INTO kickside_work_time_total (attachment_id, board_id, item_id, minutes, entry_count)
         SELECT $1, $2, item_id, COUNT(*) * 5, COUNT(*) FROM work_time_stress_seed GROUP BY item_id
         ON CONFLICT (attachment_id, item_id) DO UPDATE SET
@@ -152,8 +148,7 @@ end
 
 local function plans(db, subject, today, cutoff)
     local attachment = subject.attachment
-    for _, table_name in ipairs({ "kickside_work_time_worklog", "kickside_work_time_daily",
-        "kickside_work_time_receipt" }) do
+    for _, table_name in ipairs({ "kickside_work_time_worklog", "kickside_work_time_daily" }) do
         assert(db:execute("ANALYZE " .. table_name, {}))
     end
     plan(db, "hot item cursor", [[SELECT work_date, entry_id FROM kickside_work_time_worklog
@@ -220,10 +215,10 @@ local function drain(admin, db, subjects, now)
         local response, write_err = pending:result()
         assert(response and response:data(), steps.detail(write_err))
         writes = writes + 1
-        removed = removed + result.deleted // 2
+        removed = removed + result.deleted
     end
     local seconds = (time.now():unix_nano() - start) / 1e9
-    logger:info(string.format("V1 retention %d entries and receipts in %.2fs, %.1f entries/s, %d concurrent writes",
+    logger:info(string.format("V1 retention %d entries in %.2fs, %.1f entries/s, %d concurrent writes",
         removed, seconds, removed / seconds, writes))
     test.eq(removed, expected)
     for _, subject in ipairs(subjects) do
@@ -231,7 +226,6 @@ local function drain(admin, db, subjects, now)
         local expected_count = TOTAL // BOARD_COUNT - EXPIRED_PER_BOARD + writes // #subjects
         test.eq(count(db, "kickside_work_time_worklog", "attachment_id = $1 AND work_date < $2",
             { subject.attachment, cutoff }), 0)
-        test.eq(count(db, "kickside_work_time_receipt", "attachment_id = $1", args), expected_count)
         for _, aggregate in ipairs({ "daily", "total" }) do
             local row = assert(db:query("SELECT SUM(entry_count) AS n, SUM(minutes) AS minutes FROM kickside_work_time_"
                 .. aggregate .. " WHERE attachment_id = $1", args))[1]
