@@ -81,6 +81,7 @@ type Resolver = (string, { [string]: string }?) -> (ColumnTarget?, error?)
 type Condition = { sql: string, args: { unknown }, residual: boolean?, item_row: boolean?, incomplete: boolean? }
 type VisibilityCondition = (string) -> (Condition?, error?)
 type FilterEnvironment = { reader: Reader, relations: { [string]: Relation }, resolve: Resolver }
+type FilterCompilation = { reader: Reader, relations: { [string]: Relation }, resolve: Resolver, leaves: integer, values: integer }
 type HistoryPredicate = { kind: "history", field_id: integer, intervals: boolean?, by: string?, from: string?, to: string?,
     held: string?, before: string?, after: string? }
 type RelationPredicate = { kind: "relation", q: string, children: boolean?, relation: Relation?, dir: string?, where: Predicate? }
@@ -503,7 +504,7 @@ return {
     IndexRow = IndexRow, SearchMatch = SearchMatch, SearchResults = SearchResults, Reader = Reader, Where = Where,
     Sort = Sort, Cursor = Cursor, Measure = Measure, Memberships = Memberships,
     ColumnTarget = ColumnTarget, Resolver = Resolver, Condition = Condition, VisibilityCondition = VisibilityCondition,
-    FilterEnvironment = FilterEnvironment, Predicate = Predicate,
+    FilterEnvironment = FilterEnvironment, FilterCompilation = FilterCompilation, Predicate = Predicate,
     HistoryPredicate = HistoryPredicate, RelationPredicate = RelationPredicate,
     ScopeProjection = ScopeProjection, ScopeQuery = ScopeQuery, Scope = Scope, ScopeFilter = ScopeFilter,
     PluginSchemaSource = PluginSchemaSource, PluginSchema = PluginSchema, ResolveContext = ResolveContext,

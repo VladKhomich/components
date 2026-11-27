@@ -12,9 +12,6 @@ local M = {}
 -- LIMITS bound one tree: nesting, leaves, and values across all leaves.
 M.LIMITS = { depth = 6, leaves = 64, values = 500 }
 
-type Compilation = { reader: types.Reader, relations: { [string]: types.Relation }, resolve: types.Resolver,
-    leaves: integer, values: integer }
-
 local RANGE: { [string]: boolean } = { lt = true, lte = true, gt = true, gte = true }
 local LEAF_KEYS: { [string]: boolean } = { field = true, ctx = true, op = true, value = true }
 
@@ -37,7 +34,7 @@ local function stored(target: types.ColumnTarget, raw: unknown): (types.ColumnVa
     return values.key(target.shape.form, value :: types.Scalar, target.shape.config)
 end
 
-local function one(c: Compilation, target: types.ColumnTarget, label: string, raw: unknown): (types.ColumnValue?, error?)
+local function one(c: types.FilterCompilation, target: types.ColumnTarget, label: string, raw: unknown): (types.ColumnValue?, error?)
     local resolved, oerr = operands.resolve(c.reader, raw)
     if oerr then return nil, oerr end
     if resolved == nil then return nil, invalid(label .. " needs a value") end
@@ -49,7 +46,7 @@ local function one(c: Compilation, target: types.ColumnTarget, label: string, ra
     return v, nil
 end
 
-local function many(c: Compilation, target: types.ColumnTarget, label: string, raw: unknown): ({ types.ColumnValue }?, error?)
+local function many(c: types.FilterCompilation, target: types.ColumnTarget, label: string, raw: unknown): ({ types.ColumnValue }?, error?)
     local resolved, err = operands.resolve(c.reader, raw)
     if err then return nil, err end
     if type(resolved) ~= "table" or #(resolved :: { unknown }) == 0 then return nil, invalid(label .. " needs a list of values") end
@@ -65,7 +62,7 @@ end
 
 -- text_operand checks a contains or starts_with operand: a non-empty string in
 -- the field's own key form, so a case-insensitive field matches as it stores.
-local function text_operand(c: Compilation, target: types.ColumnTarget, label: string, raw: unknown): (types.ColumnValue?, error?)
+local function text_operand(c: types.FilterCompilation, target: types.ColumnTarget, label: string, raw: unknown): (types.ColumnValue?, error?)
     if target.set or target.kind ~= "key" or target.shape.form ~= "text" then return nil, invalid(label .. " applies to single text fields") end
     if type(raw) ~= "string" or raw == "" then return nil, invalid(label .. " needs non-empty text") end
     return one(c, target, label, raw)
@@ -84,7 +81,7 @@ local function prefix_end(prefix: string): string?
     return nil
 end
 
-local function leaf_values(c: Compilation, target: types.ColumnTarget, op: string, label: string, raw: unknown): ({ types.ColumnValue }?, error?)
+local function leaf_values(c: types.FilterCompilation, target: types.ColumnTarget, op: string, label: string, raw: unknown): ({ types.ColumnValue }?, error?)
     if op == "is_null" then
         if type(raw) ~= "boolean" then return nil, invalid(label .. " takes true or false") end
         return { raw }, nil
@@ -114,7 +111,7 @@ local function leaf_values(c: Compilation, target: types.ColumnTarget, op: strin
     return { value }, nil
 end
 
-local function member_of(c: Compilation, target: types.ColumnTarget, label: string, raw: unknown): (types.Predicate?, error?)
+local function member_of(c: types.FilterCompilation, target: types.ColumnTarget, label: string, raw: unknown): (types.Predicate?, error?)
     if not target.principal then return nil, invalid(label .. " applies to principal fields") end
     local resolved, err = operands.resolve(c.reader, raw)
     if err then return nil, err end
@@ -142,7 +139,7 @@ local function member_of(c: Compilation, target: types.ColumnTarget, label: stri
     return { kind = "member", column = target.column, set = target.set, keys = keys }, nil
 end
 
-local function leaf(c: Compilation, n: { [string]: unknown }): (types.Predicate?, error?)
+local function leaf(c: types.FilterCompilation, n: { [string]: unknown }): (types.Predicate?, error?)
     for k in pairs(n) do
         if not LEAF_KEYS[k] then return nil, invalid("filter leaf has unknown key " .. tostring(k)) end
     end
@@ -170,7 +167,7 @@ local function leaf(c: Compilation, n: { [string]: unknown }): (types.Predicate?
         upper = op == "starts_with" and prefix_end(list[1] :: string) or nil }, nil
 end
 
-local function node(c: Compilation, raw: unknown, depth: integer, hop: integer): (types.Predicate?, error?)
+local function node(c: types.FilterCompilation, raw: unknown, depth: integer, hop: integer): (types.Predicate?, error?)
     if depth > M.LIMITS.depth then return nil, invalid("a filter tree nests at most " .. M.LIMITS.depth .. " levels") end
     if type(raw) ~= "table" then return nil, invalid("a filter node must be an object") end
     local n = raw :: { [string]: unknown }
