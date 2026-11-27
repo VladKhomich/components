@@ -4,7 +4,7 @@ local fixture = require("fixture")
 local database = require("database")
 local catalog_repo = require("catalog_repo")
 local values = require("values")
-local worker = require("worker")
+local budget = require("budget")
 local jobs_fixture = require("jobs_fixture")
 local clock = require("clock")
 
@@ -92,13 +92,20 @@ local function define()
         test.it("rearms after twenty batches and resumes the remaining batch in the next execution", function()
             jobs_fixture.reset(nil)
             jobs_fixture.done_after(21)
-            local input = { job = { id = "job", lease_token = "lease", execution_seq = 1, deadline = clock.offset(600) }, payload = { catalog_id = "catalog" } }
-            local first, ferr = worker.run(input)
+            local job = { id = "job", lease_token = "lease", execution_seq = 1, deadline = clock.offset(600) }
+            local deadline = assert(budget.deadline(job.deadline))
+            local operating = { job_batches = 20, command_deadline_ms = 5000 }
+            local payload = { catalog_id = "catalog", deadline = job.deadline }
+            local function run()
+                return budget.run(job, deadline, operating, {}, "kickside.pim.jobs:rebuild_batch",
+                    "kickside.pim.jobs:rebuild", payload, { rebuilt = true })
+            end
+            local first, ferr = run()
             test.is_nil(ferr, tostring(ferr))
             test.is_true(first.self_completed)
             test.eq(jobs_fixture.calls, 20)
             test.eq(jobs_fixture.completed, 1)
-            local second, serr = worker.run(input)
+            local second, serr = run()
             test.is_nil(serr, tostring(serr))
             test.is_true(second.rebuilt)
             test.eq(jobs_fixture.calls, 21)

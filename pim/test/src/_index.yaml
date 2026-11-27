@@ -2262,19 +2262,35 @@ entries:
     imports:
       fixture: app:job_boundary_fixture
 
+  - name: job_budget_probe
+    kind: library.lua
+    source: file://job_budget_probe.lua
+    modules: [time]
+    imports: &job_budget_imports
+      clock: kickside.pim.time:clock
+      component: kickside.component:component
+      execution_identity: app:job_execution_identity_fixture
+      failure: kickside.pim.domain:failure
+      jobs: app:job_boundary_fixture
+      types: kickside.pim:types
+
+  - name: job_budget_with_live_identity
+    kind: library.lua
+    source: file://job_budget_probe.lua
+    modules: [time]
+    imports:
+      <<: *job_budget_imports
+      execution_identity: kickside.execution:execution_identity
+
   - name: term_merge_boundary_probe
     kind: library.lua
     source: file://term_merge_boundary_probe.lua
     imports:
       defaults: kickside.pim.read:settings
-      error_envelope: kickside.contract:error_envelope
-      budget: kickside.pim.jobs:budget
-      clock: kickside.pim.time:clock
+      budget: app:job_budget_probe
       consts: kickside.pim.domain:consts
-      jobs: app:job_boundary_fixture
       database: app:job_store_fixture
       merge_repo: app:job_merge_rows_fixture
-      execution_identity: app:job_execution_identity_fixture
       product_commands: kickside.pim.command:product_commands
       types: kickside.pim:types
 
@@ -2693,37 +2709,6 @@ entries:
       merge_repo: kickside.pim.persist:merge_repo
       types: kickside.pim:types
 
-  - name: job_component_fixture
-    kind: library.lua
-    source: file://job_component_fixture.lua
-    imports:
-      component: kickside.component:component
-      fixture: app:job_boundary_fixture
-
-  - name: rebuild_progress_probe
-    kind: library.lua
-    source: file://rebuild_progress_probe.lua
-    modules: [funcs, logger]
-    imports:
-      product_repo: kickside.pim.persist:product_repo
-      defaults: kickside.pim.read:settings
-      jobs: app:job_boundary_fixture
-      budget: kickside.pim.jobs:budget
-      failure: kickside.pim.domain:failure
-      component: app:job_component_fixture
-      execution_identity: app:job_execution_identity_fixture
-      consts: kickside.pim.domain:consts
-      clock: kickside.pim.time:clock
-      database: kickside.pim.persist:db
-      catalog_repo: kickside.pim.persist:catalog_repo
-      rebuild_repo: kickside.pim.persist:rebuild_repo
-      document: kickside.pim.domain:document
-      evaluate: kickside.pim.domain:evaluate
-      fold_checks: kickside.pim.persist:fold_checks
-      item_index: kickside.pim.persist:item_index
-      types: kickside.pim:types
-      persist_types: kickside.pim.persist:types
-
   - name: rebuild_progress_test
     kind: function.lua
     meta: { type: test, suite: kickside_pim, timeout: 300s }
@@ -2735,7 +2720,7 @@ entries:
       database: kickside.pim.persist:db
       catalog_repo: kickside.pim.persist:catalog_repo
       values: kickside.pim.domain:values
-      worker: app:rebuild_progress_probe
+      budget: app:job_budget_probe
       jobs_fixture: app:job_boundary_fixture
       clock: kickside.pim.time:clock
 
@@ -2854,12 +2839,8 @@ entries:
         - kickside.pim.security:merge_defer
     imports:
       defaults: kickside.pim.read:settings
-      error_envelope: kickside.contract:error_envelope
-      budget: kickside.pim.jobs:budget
-      clock: kickside.pim.time:clock
+      budget: app:job_budget_with_live_identity
       consts: kickside.pim.domain:consts
-      jobs: app:job_boundary_fixture
-      execution_identity: kickside.execution:execution_identity
       database: kickside.pim.persist:db
       merge_repo: kickside.pim.persist:merge_repo
       product_commands: kickside.pim.command:product_commands

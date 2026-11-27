@@ -32,7 +32,17 @@ end
 function M.read(): (types.Policy?, error?)
     local values, err = M.namespace(NAMESPACE)
     if err or not values then return nil, err end
-    return policy.deployment(values)
+    for key in pairs(policy.KEYS) do
+        local value = values[key]
+        local bad = M.check(key, value)
+        if bad then
+            return nil, errors.new({ kind = value == nil and errors.UNAVAILABLE or errors.INTERNAL,
+                retryable = value == nil, message = bad,
+                details = { code = value == nil and "settings_unavailable" or "settings_value_invalid",
+                    namespace = NAMESPACE, key = key } })
+        end
+    end
+    return policy.effective(values :: types.Policy), nil
 end
 
 function M.catalog_policy(ex: persist_types.Executor, catalog_id: string): (types.Policy?, error?)

@@ -45,9 +45,6 @@ function M.counts(): (integer,integer,integer) return removed,ensured,rebuilt en
 M.ACCESS={WRITE=2}
 function M.validate_access(_id: string,_mask: integer): (boolean,error?) return true,nil end
 function M.get(_tx: unknown,_id: string,_dialect: string?): (types.CatalogState?,error?) return current,nil end
-function M.with_db<T>(fn: (persist_types.Executor) -> (T?, error?)): (T?, error?)
-    return fn({} :: persist_types.Executor)
-end
 function M.with_tx<T>(_what: string,fn: (persist_types.Executor,string)->(T?,error?)): (T?,error?)
     return fn({execute=function() writes=writes+1;return true,nil end} :: persist_types.Executor,"sqlite")
 end
@@ -85,7 +82,13 @@ local function client(): unknown
     }
 end
 function M.open(): (unknown,error?) return client(),nil end
-function M.release(db: unknown,err: error?): error? return database.release(db,err) end
+function M.with_db<T>(fn: (persist_types.Executor) -> (T?, error?)): (T?, error?)
+    local db = client() :: persist_types.Executor
+    local result, err = fn(db)
+    local release_err = database.release(db, err)
+    if release_err then return nil, release_err end
+    return result, nil
+end
 function M.ensure(_catalog: string,_plugin: string,_manifest: string,_generation: integer,_kind: string,_title: string?,_config: unknown): (string?,boolean?,error?)
     if mode=="transient" then return nil,nil,errors.new({kind=errors.UNAVAILABLE,retryable=true,message="offline",details={code="attachment_offline"}}) end
     if mode=="deterministic" then return nil,nil,errors.new({kind=errors.INVALID,retryable=false,message="invalid",details={code="attachment_bad"}}) end

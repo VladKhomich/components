@@ -133,7 +133,6 @@ type PluginSchema = { fragment: JsonObject, version: string?, digest: string }
 -- Contributions declared by a plugin.
 type ToolDirectory = { find: (ToolDirectory, { id: string }) -> (JsonObject?, error?) }
 type PluginTool = { id: string, access: "read" | "write" }
-type PluginProjectionDeclaration = { kind: string, worker: string, input: "state" | "events", revision: integer, events: { string }? }
 type PluginType = { id: string, title: string, form: string, indexes: { string }?, target: string?, config_schema: JsonObject?, functions: string? }
 type PluginCheck = { id: string, title: string, revision: integer }
 type ScopeFilter = { type: "text" | "integer", ops: { string } }

@@ -1,10 +1,8 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- Job dependencies expose executed work and lease completion to boundary tests.
 local types = require("types")
-local sql = require("sql")
 local database = require("database")
 local M = { calls = 0, completed = 0, request = nil :: unknown }
-M.with_db = database.with_db
 local source: error? = nil
 local release_error: error? = nil
 local done_after = 1
@@ -35,8 +33,10 @@ function M.run_as(_identity: unknown, _target: string, request: unknown, _option
     if source then return nil, source end
     return { remaining = 0, done = M.calls >= done_after }, nil
 end
-function M.open(): (sql.DB?, error?)
-    return { release = function() return release_error == nil, release_error end } :: sql.DB, nil
+function M.with_db(fn)
+    local out, err = database.with_db(fn)
+    if err or release_error then return nil, err or release_error end
+    return out, nil
 end
 function M.get(_db: unknown, _catalog_id: string, _vocabulary: string, _from: string): (types.Merge?, error?)
     return { catalog_id = "catalog", vocabulary = "v", from = "a", into = "b", identity = {}, requested_by = "actor", created_at = "now" }, nil

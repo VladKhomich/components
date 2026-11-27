@@ -17,9 +17,6 @@ end
 function M.enough(deadline: types.Deadline, milliseconds: integer): boolean
     return time.now():unix_nano() + milliseconds * time.MILLISECOND < deadline.ns
 end
-function M.lease(job: types.Job): types.Lease
-    return { token = job.lease_token, execution_seq = job.execution_seq }
-end
 function M.identity(catalog_id: string): (unknown, error?)
     local context, err = component.get_private_context(catalog_id)
     if err then return nil, failure.coded(err, "catalog_identity_unavailable") end
@@ -37,7 +34,7 @@ end
 function M.run<T>(job: types.Job, deadline: types.Deadline, operating: types.Policy,
     identity: unknown, binding: string, owner: string, payload: types.JsonObject,
     finished: T, wake: boolean?): (T | types.SelfCompleted | nil, error?)
-    local lease = M.lease(job)
+    local lease = { token = job.lease_token, execution_seq = job.execution_seq }
     for _ = 1, operating.job_batches do
         if not M.enough(deadline, operating.command_deadline_ms) then break end
         local valid, lease_err = jobs.lease_valid(job.id, lease)
