@@ -59,7 +59,7 @@ end
 
 local function plugin_job(catalog_id: string): Map
     local db = assert(sql.get("app:db"))
-    local rows, err = db:query([[SELECT j.demand_generation, j.ack_generation, j.scheduled_at, c.plugin_state
+    local rows, err = db:query([[SELECT j.status, j.execution_seq, j.wake_generation, j.scheduled_at, c.plugin_state
         FROM kickside_pim_catalog c JOIN kickside_job j ON j.owner_id = c.catalog_id
         WHERE c.catalog_id = $1 AND j.job_type = 'kickside.pim.jobs:plugins']], { catalog_id })
     assert(db:release())
@@ -121,7 +121,7 @@ end
 local function idle_plugin_job(catalog_id: string): Map
     return await(function()
         local job = plugin_job(catalog_id)
-        return job.demand_generation == job.ack_generation and job
+        return job.status == "pending" and tonumber(job.execution_seq) > 0 and job
     end, "plugin slot did not acknowledge demand")
 end
 
@@ -426,7 +426,8 @@ local function define()
                 end
                 local after = plugin_job(h.id)
                 test.eq(after.plugin_state, before.plugin_state)
-                test.eq(after.demand_generation, before.demand_generation)
+                test.eq(after.wake_generation, before.wake_generation)
+                test.eq(after.execution_seq, before.execution_seq)
                 test.eq(after.scheduled_at, before.scheduled_at)
             end)
         end)
@@ -451,7 +452,7 @@ local function define()
                 assert(job, tostring(err))
                 settle(stale, REPLICA)
                 test.is_true(ready(stale, REPLICA).last_seq > first)
-                test.eq(idle_plugin_job(current.id).demand_generation, before.demand_generation)
+                test.eq(idle_plugin_job(current.id).wake_generation, before.wake_generation)
             end)
         end)
 
