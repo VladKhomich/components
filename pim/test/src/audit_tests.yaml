@@ -22,7 +22,7 @@ entries:
       read_threads: kickside.pim.read:threads
       plugins: app:lifecycle_audit_plugins
       plugin_shape: kickside.pim.domain:plugin_shape
-      lifecycle_calls: app:lifecycle_audit_plugins
+      lifecycle_calls: app:lifecycle_audit_calls
       database: app:lifecycle_audit_store
       catalog_repo: app:lifecycle_audit_catalog_repo
       attachments: app:lifecycle_audit_attachments
@@ -96,6 +96,11 @@ entries:
       catalog_repo: kickside.pim.persist:catalog_repo
 
   - name: lifecycle_audit_attachments
+    kind: library.lua
+    source: file://lifecycle_audit_alias.lua
+    imports: {fixture: 'app:lifecycle_audit_fixture'}
+
+  - name: lifecycle_audit_calls
     kind: library.lua
     source: file://lifecycle_audit_alias.lua
     imports: {fixture: 'app:lifecycle_audit_fixture'}
