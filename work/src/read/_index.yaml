@@ -172,7 +172,6 @@ entries:
   imports:
     access: kickside.work.read:access
     budget: kickside.work.read:budget
-    domain: kickside.work:types
     feeds: kickside.work.read:feeds
     limits: kickside.work.settings:limits
     manifests: kickside.work.domain:manifests

@@ -2,7 +2,6 @@
 local access = require("access")
 local feeds = require("feeds")
 local budget = require("budget")
-local domain = require("domain")
 local manifests = require("manifests")
 local plugin_rows = require("plugin_rows")
 local threads = require("threads")
@@ -16,9 +15,9 @@ local limits = require("limits")
 local M = {}
 local TOKEN_SCHEMA = assert(json.decode([==[{"type":"object","required":["projection_id","start_seq","bootstrapping"],"additionalProperties":false,"properties":{"projection_id":{"type":"string"},"start_seq":{"type":"integer"},"bootstrapping":{"type":"boolean"},"cursor":{"type":"object","properties":{"seq":{"type":"integer","minimum":0,"description":"Last sequence from WorkListChanges.next; preserve unchanged, or start with zero."},"item_id":{"type":"string","description":"Visible anchor item id from WorkListChanges.next, or an empty string; preserve unchanged."},"position":{"type":"string","maxLength":128,"description":"Opaque scan anchor when the last examined item was hidden; preserve unchanged."},"access":{"type":"string","description":"Access fingerprint from WorkListChanges.next; preserve unchanged to detect visibility changes."},"floor":{"type":"integer","minimum":0,"description":"Feed floor admitted at bootstrap; preserve the returned value unchanged."}},"additionalProperties":false,"required":["seq","item_id"],"description":"Continuation returned by the previous page of this method; omit to start at the beginning and reuse unchanged with the same filters."}}}]==]))
 type Token = { projection_id: string, start_seq: integer, bootstrapping: boolean, cursor: types.ChangesCursor? }
-type Registration = { projection: { id: string, body: string | domain.JsonObject }, cursor: { job_id: string? } }
+type Registration = { projection: { id: string, body: string | work.JsonObject }, cursor: { job_id: string? } }
 type Body = { meta: { worker_ref: string }?, worker_config: {
-    board_id: string, plugin: string, attachment_id: string, config: domain.JsonObject, start_seq: integer, input: string,
+    board_id: string, plugin: string, attachment_id: string, config: work.JsonObject, start_seq: integer, input: string,
 }? }
 
 function M.decode(token: string): (Token?, error?)
@@ -55,7 +54,7 @@ function M.page(request: work.PluginFeedRequest): (work.PluginFeed?, error?)
     if type(body) == "string" then
         local decoded, err = json.decode(body)
         if err then return nil, err end
-        body = decoded :: domain.JsonObject
+        body = decoded :: work.JsonObject
     end
     local registration = body :: Body
     local config = registration.worker_config
@@ -68,7 +67,7 @@ function M.page(request: work.PluginFeedRequest): (work.PluginFeed?, error?)
     local allowance, allowance_err = budget.start()
     if allowance_err or not allowance then return nil, allowance_err end
     return access.projection_snapshot(request.board_id, allowance,
-        function(tx: types.Executor, board: domain.Board, dialect: string): (work.PluginFeed?, error?)
+        function(tx: types.Executor, board: work.Board, dialect: string): (work.PluginFeed?, error?)
             local row, rerr = plugin_rows.active(tx, request.board_id, request.plugin)
             if rerr then return nil, rerr end
             if not row then
