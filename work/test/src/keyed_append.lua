@@ -26,17 +26,19 @@ function M.append_events(input: domain.ThreadRequest): (unknown, error?)
     if not writes then return client:append_events(input) end
     local board_id: string? = nil
     local schema = false
+    local bulk_progress = false
     for _, write in ipairs(writes) do
         local first = write.events[1]
         if first and first.type:match("^kickside%.work%.events:") and not first.type:match(":prefix%.") then
             board_id = board_id or write.thread_id
             for _, event in ipairs(write.events) do
                 local key = event.body and event.body.command_key
+                if event.type == "kickside.work.events:bulk.progress" then bulk_progress = true end
                 if event.type == "kickside.work.events:schema.applied" or key and key:match("^schema/") then schema = true end
             end
         end
     end
-    if not board_id then return client:append_events(input) end
+    if not board_id or bulk_progress then return client:append_events(input) end
     local injected = retention.before_append(board_id, writes)
     if injected then return nil, injected end
     if schema then
