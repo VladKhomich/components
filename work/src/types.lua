@@ -82,6 +82,11 @@ type Condition = { sql: string, args: { unknown }, residual: boolean?, item_row:
 type VisibilityCondition = (string) -> (Condition?, error?)
 type FilterEnvironment = { reader: Reader, relations: { [string]: Relation }, resolve: Resolver }
 type FilterCompilation = { reader: Reader, relations: { [string]: Relation }, resolve: Resolver, leaves: integer, values: integer }
+type ScopeProjection = { plugin: string, kind: string }
+type ScopeFilter = { column: string, type: string, ops: { [string]: boolean } }
+type Scope = { id: string, table: string, board_column: string, item_column: string, filters: { [string]: ScopeFilter }, access: string, match: { string }, projection: ScopeProjection? }
+type ScopeQuery = { id: string, where: { [string]: { [string]: unknown } } }
+
 type PredicateKind = "and" | "or" | "not" | "awaiting" | "column" | "id" | "set" | "state" | "member" | "match" | "scope" | "history" | "relation"
 -- Each edge refers to a node produced by the same compiler.
 type PredicateChild = { kind: PredicateKind }
@@ -96,14 +101,9 @@ type Predicate =
     | { kind: "state", column: string, value: string }
     | { kind: "member", column: string, set: boolean, keys: { string } }
     | { kind: "match", ids: { string }, incomplete: boolean? }
-    | { kind: "scope", scope: Scope, text: string }
+    | { kind: "scope", scope: { table: string, board_column: string, item_column: string, match: { string } }, text: string }
     | HistoryPredicate
     | RelationPredicate
-
-type ScopeProjection = { plugin: string, kind: string }
-type ScopeFilter = { column: string, type: string, ops: { [string]: boolean } }
-type Scope = { id: string, table: string, board_column: string, item_column: string, filters: { [string]: ScopeFilter }, access: string, match: { string }, projection: ScopeProjection? }
-type ScopeQuery = { id: string, where: { [string]: { [string]: unknown } } }
 
 -- Where a plugin's schema fragment comes from: a static template in the manifest or a
 -- kickside.work:schema_provider binding.

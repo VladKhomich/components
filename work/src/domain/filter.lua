@@ -81,36 +81,6 @@ local function prefix_end(prefix: string): string?
     return nil
 end
 
-local function leaf_values(c: types.FilterCompilation, target: types.ColumnTarget, op: string, label: string, raw: unknown): ({ types.ColumnValue }?, error?)
-    if op == "is_null" then
-        if type(raw) ~= "boolean" then return nil, invalid(label .. " takes true or false") end
-        return { raw }, nil
-    end
-    if target.set then
-        if op ~= "has" and op ~= "in" and op ~= "nin" then
-            return nil, invalid(label .. ": sets filter by has, in, nin or is_null")
-        end
-    elseif RANGE[op] or op == "between" then
-        if target.kind ~= "number" and target.shape.form ~= "time" then return nil, invalid(label .. " applies to ordered fields") end
-    elseif op ~= "eq" and op ~= "neq" and op ~= "in" and op ~= "nin" and op ~= "starts_with" and op ~= "contains" then
-        return nil, invalid("unknown filter op " .. op)
-    end
-    if op == "in" or op == "nin" or op == "between" then
-        local list, err = many(c, target, label, raw)
-        if err or not list then return nil, err end
-        if op == "between" then
-            if #list ~= 2 then return nil, invalid(label .. " takes [low, high]") end
-            if list[1] > list[2] then return nil, invalid(label .. " takes [low, high] in order") end
-        end
-        return list, nil
-    end
-    local value: types.ColumnValue?, err: error?
-    if op == "starts_with" or op == "contains" then value, err = text_operand(c, target, label, raw)
-    else value, err = one(c, target, label, raw) end
-    if err or value == nil then return nil, err end
-    return { value }, nil
-end
-
 local function member_of(c: types.FilterCompilation, target: types.ColumnTarget, label: string, raw: unknown): (types.Predicate?, error?)
     if not target.principal then return nil, invalid(label .. " applies to principal fields") end
     local resolved, err = operands.resolve(c.reader, raw)
@@ -160,8 +130,36 @@ local function leaf(c: types.FilterCompilation, n: { [string]: unknown }): (type
         return { kind = "state", column = target.state_column, value = n.value :: string }, nil
     end
     if (RANGE[op] or op == "between") and target.order then target = target.order end
-    local list, err = leaf_values(c, target, op, label, n.value)
-    if err or not list then return nil, err end
+    local list: { types.ColumnValue }
+    if op == "is_null" then
+        if type(n.value) ~= "boolean" then return nil, invalid(label .. " takes true or false") end
+        list = { n.value :: boolean }
+    else
+        if target.set then
+            if op ~= "has" and op ~= "in" and op ~= "nin" then
+                return nil, invalid(label .. ": sets filter by has, in, nin or is_null")
+            end
+        elseif RANGE[op] or op == "between" then
+            if target.kind ~= "number" and target.shape.form ~= "time" then return nil, invalid(label .. " applies to ordered fields") end
+        elseif op ~= "eq" and op ~= "neq" and op ~= "in" and op ~= "nin" and op ~= "starts_with" and op ~= "contains" then
+            return nil, invalid("unknown filter op " .. op)
+        end
+        if op == "in" or op == "nin" or op == "between" then
+            local normalized, err = many(c, target, label, n.value)
+            if err or not normalized then return nil, err end
+            if op == "between" then
+                if #normalized ~= 2 then return nil, invalid(label .. " takes [low, high]") end
+                if normalized[1] > normalized[2] then return nil, invalid(label .. " takes [low, high] in order") end
+            end
+            list = normalized
+        else
+            local value: types.ColumnValue?, err: error?
+            if op == "starts_with" or op == "contains" then value, err = text_operand(c, target, label, n.value)
+            else value, err = one(c, target, label, n.value) end
+            if err or value == nil then return nil, err end
+            list = { value }
+        end
+    end
     local kind = target.set and "set" or target.column == "item_id" and "id" or "column"
     return { kind = kind, column = target.column, op = op, values = list,
         upper = op == "starts_with" and prefix_end(list[1] :: string) or nil }, nil
@@ -216,7 +214,7 @@ local function node(c: types.FilterCompilation, raw: unknown, depth: integer, ho
     if connective == "not" then
         local inner, err = node(c, n["not"], depth + 1, hop)
         if err or not inner then return nil, err end
-        return { kind = "not", child = inner }, nil
+        return { kind = "not", child = inner :: types.PredicateChild }, nil
     end
     local list = n[connective]
     if type(list) ~= "table" or #(list :: { unknown }) == 0 then return nil, invalid(connective .. " needs a list of nodes") end

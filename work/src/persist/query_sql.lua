@@ -201,7 +201,7 @@ local function render(node: types.Predicate, env: storage.PredicateRender, row: 
         local keys = node.keys
         if #keys == 0 then return { sql = "1=0", args = {} }, nil end
         if node.set then return set_condition(env.names.set, row, node.column, "in", keys), nil end
-        return { sql = row .. "." .. node.column .. " IN (" .. marks(#keys) .. ")", args = keys }, nil
+        return column_condition(row .. "." .. node.column, "in", keys, nil, position), nil
     elseif node.kind == "history" then
         return history(node, env, row), nil
     elseif node.kind == "relation" then
