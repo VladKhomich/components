@@ -190,7 +190,7 @@ function M.batch(input: { catalog_id: string }, rebuild: Rebuild): ({ done: bool
             if plugin then
                 local _, config_err = plugin_shape.config(plugin, nil, intent.config)
                 err = config_err
-                revisions = table.create(0, #plugin.checks)
+                revisions = table.create(0, math.max(1, #plugin.checks))
                 for _, check in ipairs(plugin.checks) do (revisions :: Revisions)[check.id] = check.revision end
             end
         end
