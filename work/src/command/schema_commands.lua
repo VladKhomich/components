@@ -142,7 +142,7 @@ local function compile_schema(db: sql.DB, board_id: string, generation: integer,
         local previous_plugin: domain.PluginDecl? = nil
         for _, old in ipairs(current and current.plugins or {}) do if old.use == plugin.use then previous_plugin = old end end
         if previous_plugin then plugin.attachment_id = previous_plugin.attachment_id
-        else plugin.attachment_id = attachment_identity.attachment_id(board_id, plugin.use, generation) end
+        else plugin.attachment_id = attachment_identity.attachment_id(board_id, plugin.use :: string, generation) end
     end
     return { compiled = built, config_changes = config_changes }, nil
 end
