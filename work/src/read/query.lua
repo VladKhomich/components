@@ -390,7 +390,7 @@ function M.page(request: types.QueryRequest, context: types.ReadContext?, check:
         if page and search_ids and search_ids.incomplete then
             page.incomplete, page.groups, page.group_after = true, nil, nil
         end
-        return page, err
+        return page :: types.QueryPage?, err
     end, shared)
     if read_err or not result then return nil, read_err end
     local err = peers.page(result, peers.redactor(catalog))
