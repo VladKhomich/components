@@ -48,6 +48,7 @@ profiles:
       - 'app:work_time_sprint_reference_test'
       - 'app:work_time_estimate_failure_test'
       - 'app:work_time_estimate_malformed_test'
+      - 'kickside.work.planning:time_test_sprint_reference_binding'
       meta:
         type: [test_support] # Omit the simulated Planning capability from the dependency harness.
   failing-estimates:
@@ -57,6 +58,7 @@ profiles:
       - 'app:work_time_combined_integration_test'
       - 'app:work_time_combined_stress_test'
       - 'app:work_time_estimate_malformed_test'
+      - 'kickside.work.planning:time_test_sprint_reference_binding'
       meta:
         type: [test_support]
     override:
@@ -71,6 +73,7 @@ profiles:
       - 'app:work_time_combined_integration_test'
       - 'app:work_time_combined_stress_test'
       - 'app:work_time_estimate_failure_test'
+      - 'kickside.work.planning:time_test_sprint_reference_binding'
       meta:
         type: [test_support]
     override:
