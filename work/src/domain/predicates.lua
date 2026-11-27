@@ -79,7 +79,7 @@ function M.rebind(raw: unknown, recorded: types.Model, live: types.Model): (unkn
     local bound: { [string]: unknown } = {}
     for key, value in pairs(node) do
         if key == "field" and type(value) == "string" then
-            local historical = not M.builtin(value) and recorded.fields[value] or nil
+            local historical = not identifiers.builtin_column(value) and recorded.fields[value] or nil
             local field = historical and live.by_id[historical.id]
             if historical and not field then return nil, target_invalid("unknown_field", value, "retired process field " .. value) end
             value = field and ("@field:" .. field.id) or value

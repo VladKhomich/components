@@ -341,7 +341,7 @@ function M.page(request: domain.QueryRequest, context: types.ReadContext?, check
     if verr then return nil, verr end
     local listing: boolean? = nil
     if includes(request.include, "transitions") then
-        local writable, err = resolve.writable(request.board_id)
+        local writable, err = access.writable(request.board_id)
         if err then return nil, err end
         listing = writable
     end

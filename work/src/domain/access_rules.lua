@@ -200,8 +200,7 @@ function M.resolver(board: types.Board, base: types.Resolver, doc: types.Documen
         local visibility = board.compiled.visibility
         if (code == "parent" or code == "path_under") and visibility and not (visibility.bypass == "admin" and board.caller and board.caller.admin) then return nil, M.denied(code) end
         local id = bound and identifiers.field_id(code) or nil
-        local builtin = code == "key" or code == "path_under" or identifiers.system_column(code) ~= nil
-        local field = id and board.model.by_id[id] or (not (bound and builtin) and board.model.fields[code] or nil)
+        local field = id and board.model.by_id[id] or (not (bound and identifiers.builtin_column(code)) and board.model.fields[code] or nil)
         if field and not M.field(board, field, "read", doc) then return nil, M.denied(field.code) end
         return base(code, ctx)
     end

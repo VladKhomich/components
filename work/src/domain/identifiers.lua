@@ -9,6 +9,10 @@ function M.system_column(code: string): string?
     return SYSTEM[code]
 end
 
+function M.builtin_column(code: string): boolean
+    return SYSTEM[code] ~= nil or code == "key" or code == "path_under"
+end
+
 function M.field_id(code: string): integer?
     local id = code:match("^@field:(%d+)$")
     return id and math.tointeger(tonumber(id)) or nil
