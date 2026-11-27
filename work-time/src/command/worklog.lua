@@ -42,6 +42,12 @@ local function item_changed(): error
         details = { code = "time_item_changed" } })
 end
 
+local function external_part(value: string): string
+    return (value:gsub("[^%w%-.~_]", function(byte: string): string
+        return ("%%%02X"):format(byte:byte())
+    end))
+end
+
 local function replay(attachment: string, key: string, digest: string): (types.Result?, error?)
     local raw, err = funcs.call(THREADS, { method = "receipt", attachment = attachment, external_id = key })
     local event = raw and (raw :: Receipt).event
@@ -114,7 +120,7 @@ local function run(raw: unknown, operation: string): (types.Result?, error?)
         local hash_err: error?
         digest, hash_err = canonical_json.hash(input.fingerprint_input(request))
         if hash_err or not digest then return nil, hash_err end
-        key = "create/" .. person .. "/" .. request.key
+        key = "create/" .. external_part(person) .. "/" .. external_part(request.key)
         local existing, receipt_err = replay(attachment, key, digest)
         if receipt_err or existing then return existing, receipt_err end
     end
@@ -219,9 +225,13 @@ local function run(raw: unknown, operation: string): (types.Result?, error?)
     if crossed then events[#events + 1] = { type = OVER, role = "system", body = signal, external = external } end
     local result, append_err = funcs.call(THREADS, { method = "append", attachment = attachment, subject = subject,
         version = head.subject_version, events = events })
-    if key and digest and ((append_err and append_err:kind() == errors.CONFLICT) or (result and (result :: Appended).duplicates > 0)) then
+    local duplicate = result and (result :: Appended).duplicates > 0
+    if key and digest and (duplicate or (append_err and append_err:kind() == errors.CONFLICT)) then
         local existing, receipt_err = replay(attachment, key, digest)
         if receipt_err or existing then return existing, receipt_err end
+        if duplicate then
+            return nil, problem(errors.CONFLICT, "worklog_receipt_missing", "Worklog creation receipt is unavailable")
+        end
     end
     if append_err and append_err:kind() == errors.CONFLICT and (append_err:details() or {}).reason == "version_mismatch" then
         return nil, item_changed()
