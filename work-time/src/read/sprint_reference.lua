@@ -45,8 +45,9 @@ function M.report(board_id: string, sprint_id: string, limit: integer): (Sprint?
     if not client then return nil, err or unavailable() end
     local report, failure = client:report({ board_id = board_id, sprint_id = sprint_id, limit = limit })
     local report_err = failure :: error?
-    if inactive(report_err) or not report and not report_err then return nil, unavailable() end
+    if inactive(report_err) then return nil, unavailable() end
     if report_err then return nil, report_err end
+    if not report or report.available == false then return nil, unavailable() end
     return report :: Sprint, nil
 end
 

@@ -30,6 +30,11 @@ vars:
   pg_username: kickside
   pg_password: kickside
 profiles:
+  without-planning:
+    disable:
+      entries: ['app:dep.planning']
+      meta:
+        type: [test_support]
   combined:
     workspace:
       replacements:

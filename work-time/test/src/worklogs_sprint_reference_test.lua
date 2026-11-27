@@ -44,6 +44,9 @@ end
 
 function M.report(request)
     local context, context_err = board_client.call("plugin_context", { board_id = request.board_id, plugin = PLANNING })
+    if context_err and context_err:kind() == errors.NOT_FOUND and (context_err:details() or {}).code == "plugin_inactive" then
+        return { available = false }
+    end
     if not context then return nil, context_err end
     local result, err = board_client.call("query", {
         board_id = request.board_id, limit = math.min(request.limit, 50),
