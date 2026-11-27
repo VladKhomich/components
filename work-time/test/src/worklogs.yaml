@@ -9,6 +9,7 @@ entries:
   method: run
   modules: [funcs, sql, time, json]
   imports:
+    component: kickside.component:component
     test: wippy.test:test
     scoped: app:scoped
     steps: app:steps
