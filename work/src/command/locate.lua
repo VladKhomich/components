@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local board_display = require("board_display")
 -- The boards a caller can read, and the rule that picks one: an explicit id,
 -- otherwise the caller's only readable board.
 local component = require("component")
@@ -14,7 +15,6 @@ local principals = require("principals")
 local reads = require("reads")
 local job_rows = require("job_rows")
 local sql = require("sql")
-local trim = require("text").trim
 local M = {}
 
 -- counts reads one aggregate statement for the caller's bounded board page.
@@ -96,14 +96,6 @@ function M.counts(out: { domain.BoardSummary }): error?
     return nil
 end
 
-local function display(meta: command_types.ComponentMeta): domain.BoardMeta
-    local title = trim(meta.title)
-    return { title = title ~= "" and title or "Board",
-        description = type(meta.description) == "string" and meta.description or "",
-        icon = type(meta.icon) == "string" and meta.icon or "",
-        ui_app = type(meta.ui_app) == "string" and meta.ui_app or "" }
-end
-
 -- readable returns a bounded page of readable boards in component id order.
 function M.readable(limit: integer?, offset: integer?, ui_app: string?): ({ domain.BoardSummary }?, error?)
     local rows, err = component.query({ impl_ids = { consts.BOARD_IMPL }, access_mask = (component.ACCESS.READ :: integer),
@@ -119,7 +111,7 @@ function M.readable(limit: integer?, offset: integer?, ui_app: string?): ({ doma
             local grants, gerr = access.describe(row.access_level)
             if gerr or not grants then return nil, gerr end
             local meta = row.meta or {}
-            local properties = display(meta)
+            local properties = board_display.display(meta)
             out[#out + 1] = { board_id = id, access = grants, title = properties.title, description = properties.description, icon = properties.icon,
                 ui_app = properties.ui_app ~= "" and properties.ui_app or nil,
                 key_prefix = type(meta.key_prefix) == "string" and meta.key_prefix or nil,
@@ -137,7 +129,7 @@ function M.metadata(board_id: string, mask: integer): (domain.BoardMeta?, error?
     if err then return nil, err :: error end
     local row = rows and (rows :: { command_types.ComponentRow })[1]
     if not row then return nil, errors.new({ kind = errors.PERMISSION_DENIED, message = "board metadata access denied", details = { code = "board_access_denied" } }) end
-    return display(row.meta or {}), nil
+    return board_display.display(row.meta or {}), nil
 end
 
 -- resolve answers the board a request addresses.

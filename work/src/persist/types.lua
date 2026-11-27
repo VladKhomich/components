@@ -31,15 +31,12 @@ type ProjectionBody = { [string]: unknown }
 type ProjectionInput = {
     thread_id: string?, range: ProjectionRange?, events: { RawEvent }?, projection: { body: ProjectionBody? }?,
 }
-type Write = {
-    group: string, thread_id: string?, events: { domain.Event }, ops: { integer }, expect_subject: string?, expect_version: integer?, expect_head: integer?,
-    expect_schema_version: integer?, guards: { [string]: integer }?, caller_expect: boolean,
-}
 type PathMove = { previous: string, path: string }
 type SubtreeStats = { size: integer, depth: integer }
 type Executor = Database | sql.Transaction
-type OperationRow = { deadline: domain.Deadline?, board_id: string, operation_id: string, kind: string, request_hash: string,
-    actor_id: string, actor_context: string, data: domain.Row, status: string, processed: integer, counts: { [string]: integer }, error_code: string?, job_id: string }
+type OperationRow = domain.OperationProgress & {
+    deadline: domain.Deadline?, board_id: string, request_hash: string, actor_id: string, actor_context: string,
+}
 -- Column names an inserted column; expr wraps its placeholder (the "%s").
 type Column = { name: string, expr: string? }
 type Finder = { find: (self: Finder, request: { [string]: unknown }) -> (unknown, error?) }
@@ -74,7 +71,7 @@ return {
     CommentPosition = CommentPosition, LinkPosition = LinkPosition, IntervalRow = IntervalRow, ChangeRow = ChangeRow,
     RawEvent = RawEvent, FoldEvent = FoldEvent, FoldResult = FoldResult, StageCheckpoint = StageCheckpoint,
     FoldBatch = FoldBatch, ProjectionRange = ProjectionRange, ProjectionBody = ProjectionBody,
-    ProjectionInput = ProjectionInput, Write = Write, PathMove = PathMove, SubtreeStats = SubtreeStats,
+    ProjectionInput = ProjectionInput, PathMove = PathMove, SubtreeStats = SubtreeStats,
     Executor = Executor, OperationRow = OperationRow, Column = Column, Finder = Finder,
     ProjectionOutput = ProjectionOutput, MetaInput = MetaInput, Published = Published, OwnedTable = OwnedTable,
     Cleanup = Cleanup, ReindexBatch = ReindexBatch, StageRun = StageRun, SubtreeMember = SubtreeMember, Seed = Seed,

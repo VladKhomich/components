@@ -333,8 +333,8 @@ local function define()
         end)
 
         test.it("reads scope values strictly by declared type", function()
-            local int: read_types.ScopeFilter = { column = "c", type = "integer", ops = {} }
-            local text: read_types.ScopeFilter = { column = "c", type = "text", ops = {} }
+            local int: types.ScopeFilter = { column = "c", type = "integer", ops = {} }
+            local text: types.ScopeFilter = { column = "c", type = "text", ops = {} }
             test.eq(scopes.value(int, 5), 5)
             test.is_nil(scopes.value(int, 5.5))
             test.is_nil(scopes.value(int, "5"))

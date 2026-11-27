@@ -43,6 +43,7 @@ entries:
   source: file://rows.lua
   modules: [sql, time]
   imports:
+    retention_rules: kickside.work.domain:retention
     storage_types: kickside.work.persist:types
     codec: kickside.work.persist:row_decode
     jobs: kickside.core.jobs:jobs

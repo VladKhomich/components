@@ -17,6 +17,8 @@ local registry_values = require("registry_values")
 local row_decode = require("row_decode")
 local rules = require("rules")
 local schema = require("schema")
+local plugins = require("plugins")
+local defaults = require("defaults")
 local schema_commands = require("schema_commands")
 local sql = require("sql")
 local M = {}
@@ -127,7 +129,9 @@ local function inspect(db: sql.Transaction, board: domain.Board, id: string, spe
     end
     local base = pack_catalog.declaration(board.pack_base :: domain.PackData)
     base.key_prefix = board.key_prefix
-    local baseline, err = schema.compile(nil, base, 1)
+    local chosen, activation_err = plugins.compile(base.plugins, defaults.namespace)
+    if activation_err or not chosen then return nil, activation_err end
+    local baseline, err = schema.compile(nil, base, 1, chosen)
     if err or not baseline then return nil, err end
     local path = rules.diff(baseline, board.compiled, spec, false)
     if path then return refusing(path, board.generation), nil end

@@ -1,10 +1,9 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- The adapter sends guarded subject batches in one Core thread transaction.
-local storage_types = require("storage_types")
 local domain = require("domain")
 local M = {}
 
-function M.writes(c: domain.ThreadClient, board_id: string, writes: { storage_types.Write }): (integer?, error?)
+function M.writes(c: domain.ThreadClient, board_id: string, writes: { domain.Write }): (integer?, error?)
     local list: { { [string]: unknown } } = {}
     local heads: { [string]: integer } = {}
     for _, write in ipairs(writes) do

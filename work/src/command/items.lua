@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
-local storage_types = require("storage_types")
+local plan_rules = require("plan_rules")
 local consts = require("consts")
 local rollup_rows = require("rollup_rows")
 local store = require("store")
@@ -21,39 +21,39 @@ local item_tree = require("item_tree")
 local item_comments = require("item_comments")
 -- Rank prepare validates neighbor identities; the fold chooses the order key.
 
-local function plan_rank(ctx: types.PrepareContext, op: domain.Op): types.OpPlan
+local function plan_rank(ctx: types.PrepareContext, op: domain.Op): domain.OpPlan
     local item, err = M.locate(ctx, op.item)
-    if err or not item then return err or M.invalid("item_required", "item required", "item") end
-    local conflict = M.stale(op, item)
+    if err or not item then return err or plan_rules.invalid("item_required", "item required", "item") end
+    local conflict = plan_rules.stale(op, item)
     if conflict then return conflict end
-    if item.life ~= "live" then return M.invalid("item_trashed", "rank requires a live item", "item") end
+    if item.life ~= "live" then return plan_rules.invalid("item_trashed", "rank requires a live item", "item") end
     local neighbors: { [string]: string } = {}
     for _, name in ipairs({ "after", "before" }) do
         local value = op.after
         if name == "before" then value = op.before end
         if value ~= nil then
             if type(value) ~= "string" or value == "" or value == item.item_id then
-                return M.invalid("invalid_neighbor", "rank neighbors name other live items on this board", name)
+                return plan_rules.invalid("invalid_neighbor", "rank neighbors name other live items on this board", name)
             end
             local neighbor, nerr = M.locate(ctx, value)
             if nerr then
                 if nerr.status == "unavailable" then return nerr end
-                return M.invalid("invalid_neighbor", "rank neighbor is unavailable", name)
+                return plan_rules.invalid("invalid_neighbor", "rank neighbor is unavailable", name)
             end
-            if not neighbor or neighbor.life ~= "live" then return M.invalid("invalid_neighbor", "rank neighbor is unavailable", name) end
+            if not neighbor or neighbor.life ~= "live" then return plan_rules.invalid("invalid_neighbor", "rank neighbor is unavailable", name) end
             neighbors[name] = value
         end
     end
-    if neighbors.after and neighbors.after == neighbors.before then return M.invalid("invalid_neighbor", "rank neighbors are distinct", "before") end
+    if neighbors.after and neighbors.after == neighbors.before then return plan_rules.invalid("invalid_neighbor", "rank neighbors are distinct", "before") end
     -- Rank keeps its own subject. Fence the projection used to check the item version.
     if op.expect_version ~= nil then ctx.head_guard = ctx.board.applied_seq end
-    return { status = "applied", group = M.FREE, item = item.item_id, version = item.version,
-        events = { M.event(consts.EVENTS.ITEM_RANKED, "rank", { item = item.item_id, after = neighbors.after, before = neighbors.before }) } }
+    return { status = "applied", group = plan_rules.FREE, item = item.item_id, version = item.version,
+        events = { plan_rules.event(consts.EVENTS.ITEM_RANKED, "rank", { item = item.item_id, after = neighbors.after, before = neighbors.before }) } }
 end
 
-local HANDLERS: { [string]: (types.PrepareContext, domain.Op) -> types.OpPlan } = {
+local HANDLERS: { [string]: (types.PrepareContext, domain.Op) -> domain.OpPlan } = {
     approve = approval.plan,
-    report = function(ctx: types.PrepareContext, op: domain.Op): types.OpPlan
+    report = function(ctx: types.PrepareContext, op: domain.Op): domain.OpPlan
         return op.completion and report.complete(ctx, op) or report.plan(ctx, op)
     end,
     advance = process_context.advance,
@@ -64,10 +64,10 @@ local HANDLERS: { [string]: (types.PrepareContext, domain.Op) -> types.OpPlan } 
     parent = item_tree.plan_parent,
     rank = plan_rank,
     comment = item_comments.plan_comment,
-    link = function(ctx: types.PrepareContext, op: domain.Op): types.OpPlan return item_tree.plan_link(ctx, op, true) end,
-    unlink = function(ctx: types.PrepareContext, op: domain.Op): types.OpPlan return item_tree.plan_link(ctx, op, false) end,
-    delete = function(ctx: types.PrepareContext, op: domain.Op): types.OpPlan return item_tree.plan_life(ctx, op, true) end,
-    restore = function(ctx: types.PrepareContext, op: domain.Op): types.OpPlan return item_tree.plan_life(ctx, op, false) end,
+    link = function(ctx: types.PrepareContext, op: domain.Op): domain.OpPlan return item_tree.plan_link(ctx, op, true) end,
+    unlink = function(ctx: types.PrepareContext, op: domain.Op): domain.OpPlan return item_tree.plan_link(ctx, op, false) end,
+    delete = function(ctx: types.PrepareContext, op: domain.Op): domain.OpPlan return item_tree.plan_life(ctx, op, true) end,
+    restore = function(ctx: types.PrepareContext, op: domain.Op): domain.OpPlan return item_tree.plan_life(ctx, op, false) end,
 }
 
 function M.operation_names(): { string }
@@ -77,10 +77,10 @@ function M.operation_names(): { string }
 end
 
 -- plan_op plans one op.
-local function plan_op(ctx: types.PrepareContext, op: domain.Op): types.OpPlan
+local function plan_op(ctx: types.PrepareContext, op: domain.Op): domain.OpPlan
     local handler = HANDLERS[op.op]
     if not handler then
-        return M.invalid("unsupported_op", "op " .. tostring(op.op) .. " is not available")
+        return plan_rules.invalid("unsupported_op", "op " .. tostring(op.op) .. " is not available")
     end
     ctx.head_guard = nil
     local plan = handler(ctx, op)
@@ -88,13 +88,13 @@ local function plan_op(ctx: types.PrepareContext, op: domain.Op): types.OpPlan
         local item = ctx.items[plan.item]
         if item and item.life == "live" then
             local definition, perr, model = store.process(ctx.db, ctx.board, item)
-            if perr or not definition or not model then return M.failed(perr :: error) end
+            if perr or not definition or not model then return plan_rules.failed(perr :: error) end
             local settled, ferr, err = flow.settle(ctx.board, item, definition, model, when.run(ctx, model))
-            if err then return M.failed(err) end
-            if ferr then return M.refused(plan.group, ferr) end
+            if err then return plan_rules.failed(err) end
+            if ferr then return plan_rules.refused(plan.group, ferr) end
             if #(settled or {}) > 0 then
                 plan.guards = plan.guards or {}
-                plan.guards[M.item_group(item.item_id)] = ctx.base[item.item_id]
+                plan.guards[plan_rules.item_group(item.item_id)] = ctx.base[item.item_id]
                 for _, event in ipairs(settled or {}) do plan.events[#plan.events + 1] = event end
                 plan.version = item.version
             end
@@ -103,7 +103,7 @@ local function plan_op(ctx: types.PrepareContext, op: domain.Op): types.OpPlan
     return plan
 end
 
-local function admit_patches(ctx: types.PrepareContext, plan: types.OpPlan): types.OpPlan
+local function admit_patches(ctx: types.PrepareContext, plan: domain.OpPlan): domain.OpPlan
     for _, event in ipairs(plan.events) do
         local patch = event.body.patch or {}
         if not ctx.importing then
@@ -114,7 +114,7 @@ local function admit_patches(ctx: types.PrepareContext, plan: types.OpPlan): typ
             local field = ctx.board.model.by_id[step.f]
             if field and step.v ~= nil then
                 local err = fields.validate(field, step.v :: domain.Value)
-                if err then return M.invalid("invalid_value", err:message(), field.code) end
+                if err then return plan_rules.invalid("invalid_value", err:message(), field.code) end
             end
         end
     end
@@ -122,14 +122,14 @@ local function admit_patches(ctx: types.PrepareContext, plan: types.OpPlan): typ
     return plan
 end
 
-local function wip(ctx: types.PrepareContext, before: types.PrepareContext, plan: types.OpPlan): types.OpPlan
+local function wip(ctx: types.PrepareContext, before: types.PrepareContext, plan: domain.OpPlan): domain.OpPlan
     if plan.status ~= "applied" then return plan end
     local policies = ctx.board.compiled.policy.wip
     for state, rule in pairs(policies or {}) do
         local delta, previous = 0, 0
         for id, item in pairs(ctx.items) do
             local old, err = store.item(ctx.db, ctx.board.board_id, id)
-            if err then return M.failed(err) end
+            if err then return plan_rules.failed(err) end
             local held = old and old.life == "live" and process.holds_state(old, state) and 1 or 0
             delta = delta + (item.life == "live" and process.holds_state(item, state) and 1 or 0) - held
             local prior = before.items[id] or old
@@ -137,11 +137,11 @@ local function wip(ctx: types.PrepareContext, before: types.PrepareContext, plan
         end
         if delta > previous then
             local exceeds, err = store.exceeds_wip(ctx.db, ctx.board.board_id, state, rule.limit, delta)
-            if err then return M.failed(err) end
+            if err then return plan_rules.failed(err) end
             if rule.hard then plan.head = ctx.board.applied_seq end
             if exceeds then
-                local finding = M.finding("wip_limit", "state " .. state .. " exceeds WIP limit " .. rule.limit)
-                if rule.hard then return M.refused(plan.group, finding) end
+                local finding = plan_rules.finding("wip_limit", "state " .. state .. " exceeds WIP limit " .. rule.limit)
+                if rule.hard then return plan_rules.refused(plan.group, finding) end
                 plan.findings = plan.findings or {}
                 plan.findings[#plan.findings + 1] = finding
             end
@@ -150,7 +150,7 @@ local function wip(ctx: types.PrepareContext, before: types.PrepareContext, plan
     return plan
 end
 
-local function admit_rollups(work: types.PrepareContext, plan: types.OpPlan): types.OpPlan
+local function admit_rollups(work: types.PrepareContext, plan: domain.OpPlan): domain.OpPlan
     if plan.status ~= "applied" then return plan end
     local dependent = false
     for _, field in ipairs(work.board.compiled.fields) do if field.rollup then dependent = true end end
@@ -165,12 +165,12 @@ local function admit_rollups(work: types.PrepareContext, plan: types.OpPlan): ty
             affected[#affected + 1] = seeds
         end
         local err = rollup_rows.admit(work.db, work.dialect, work.board, affected, consts.LIMITS.fold_rows, work.links)
-        if err then return M.failed(err) end
+        if err then return plan_rules.failed(err) end
     end
     return plan
 end
 
-function M.plan_op(ctx: types.PrepareContext, op: domain.Op): types.OpPlan
+function M.plan_op(ctx: types.PrepareContext, op: domain.Op): domain.OpPlan
     local work = M.fork(ctx)
     local plan = plan_op(work, op)
     local route = plan.route
@@ -200,48 +200,6 @@ function M.plan_op(ctx: types.PrepareContext, op: domain.Op): types.OpPlan
     end
     if plan.status == "applied" or plan.status == "unchanged" then M.adopt(ctx, work) end
     return plan
-end
-
--- writes groups the planned events into appends: ops without an existing subject
--- share one write, every existing item or comment gets its own with the
--- version it expects.
-function M.writes(plans: { types.OpPlan }, indices: { integer }, ops: { domain.Op }): { storage_types.Write }
-    local out: { storage_types.Write } = {}
-    local by_group: { [string]: storage_types.Write } = {}
-    for _, i in ipairs(indices) do
-        local plan = plans[i]
-        if #plan.events > 0 then
-            local write = by_group[plan.group]
-            if not write then
-                write = { group = plan.group, events = {}, ops = {}, caller_expect = false }
-                if plan.group ~= M.FREE then
-                    write.expect_subject = plan.group
-                    write.expect_version = plan.expected
-                end
-                by_group[plan.group] = write
-                out[#out + 1] = write
-            end
-            if plan.head then write.expect_head = plan.head end
-            if plan.schema_version ~= nil then write.expect_schema_version = plan.schema_version end
-            if plan.guards then
-                write.guards = write.guards or {}
-                for subject, version in pairs(plan.guards) do write.guards[subject] = version end
-            end
-            local caller_version = ops[i].op == "comment" and ops[i].expect_comment_version or ops[i].expect_version
-            if caller_version ~= nil and write.expect_subject and #write.ops == 0 then
-                write.caller_expect = true
-            end
-            for _, e in ipairs(plan.events) do write.events[#write.events + 1] = e end
-            write.ops[#write.ops + 1] = i
-        end
-    end
-    for _, write in ipairs(out) do
-        write.ops = {}
-        for _, i in ipairs(indices) do
-            if M.group_of(ops[i]) == write.group then write.ops[#write.ops + 1] = i end
-        end
-    end
-    return out
 end
 
 return M

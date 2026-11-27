@@ -117,6 +117,8 @@ entries:
   method: plan
   modules: [registry, sql]
   imports: &transition_adoption_imports
+    defaults: kickside.work.settings:defaults
+    plugins: kickside.work.domain:plugins
     codec: kickside.work.read:cursor_codec
     clock: kickside.work.domain:clock
     commands: kickside.work.command:types

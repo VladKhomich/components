@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local plan_rules = require("plan_rules")
 local identifiers = require("identifiers")
-local storage_types = require("storage_types")
 local sql = require("sql")
 local uuid = require("uuid")
 local component = require("component")
@@ -31,7 +31,7 @@ local function refused(plan: domain.MovePlan, code: string, message: string): do
     plan.findings[#plan.findings + 1] = { code = code, message = message }
     return plan
 end
-local function mapped(plan: domain.MovePlan, result: types.OpPlan): boolean
+local function mapped(plan: domain.MovePlan, result: domain.OpPlan): boolean
     if result.status == "applied" or result.status == "unchanged" then return true end
     plan.allowed = false
     for _, finding in ipairs(result.findings or {}) do plan.findings[#plan.findings + 1] = finding end
@@ -155,7 +155,7 @@ local function build(tx: sql.Transaction, source: domain.Board, target: domain.B
     end
     return plan, nil
 end
-function M.prepare(plan: domain.MovePlan, operation_id: string?): ({ storage_types.Write }?, error?)
+function M.prepare(plan: domain.MovePlan, operation_id: string?): ({ domain.Write }?, error?)
     local deadline, deadline_err = limits.deadline("command_deadline_ms")
     if deadline_err or not deadline then return nil, deadline_err end
     local covered, cerr = receipts.covered(plan.to_board, deadline)
@@ -179,7 +179,7 @@ function M.prepare(plan: domain.MovePlan, operation_id: string?): ({ storage_typ
     if not board then return nil, errors.new({ kind = errors.NOT_FOUND, message = "move target is absent", details = { code = "move_board_not_found" } }) end
     plan.target_seq = math.max(board.applied_seq, covered)
     for _, result in ipairs(planned) do if not mapped(plan, result) then return {}, nil end end
-    return items.writes(planned, indices, ops), nil
+    return plan_rules.writes(planned, indices, ops), nil
 end
 function M.plan(request: domain.MoveRequest): (domain.MovePlan?, error?)
     local aerr = M.access(request)

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local operation_status = require("operation_status")
 local storage_types = require("storage_types")
 local consts = require("consts")
 local planner = require("planner")
@@ -21,7 +22,7 @@ function M.plan(request: domain.MoveRequest): (domain.MovePlan?, error?)
     return plan, nil
 end
 local function surface(owner: storage_types.OperationRow): (domain.OperationStatus?, error?)
-    local status = rows.status(owner)
+    local status = operation_status.status(owner)
     local plan = owner.data.plan :: domain.MovePlan
     local ids: { string } = {}
     for _, id in ipairs(status.items or {}) do
@@ -60,7 +61,7 @@ function M.start(request: domain.MoveRequest): (domain.OperationStatus?, error?)
     local aerr = writer.owner_access(owner.board_id, owner.actor_id)
     if aerr then return nil, aerr end
     local plan = owner.data.plan :: domain.MovePlan
-    local writes: { storage_types.Write } = {}
+    local writes: { domain.Write } = {}
     for _, item in ipairs(plan.items) do
         local event: domain.Event = { type = consts.EVENTS.MOVE_PREPARED, subject = "i:" .. item.from,
             body = { item = item.from, operation_id = owner.operation_id } }

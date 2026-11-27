@@ -64,7 +64,7 @@ function M.write(req: types.LaunchRequest): types.WorkflowResult
     local board, berr = store.board(db, board_id)
     if board and not berr then berr = principals.resolve(board) end
     local target: types.ProcessTarget? = nil
-    local refusal: types.OpPlan? = nil
+    local refusal: domain.OpPlan? = nil
     if board and not berr then
         target, refusal = report.current(prepare.context(db, board, writer.actor_id(), writer.stamp_now(), db:type()),
             { op = "report", item = token.item, visit = token.visit, attempt = token.attempt })

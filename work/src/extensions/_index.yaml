@@ -17,6 +17,7 @@ entries:
   method: run
   modules: [json]
   imports:
+    defaults: kickside.work.settings:defaults
     append: kickside.work.persist:append
     limits: kickside.work.settings:limits
     local_types: kickside.work.extensions:types
@@ -25,7 +26,7 @@ entries:
     attachments: kickside.work.service:attachments
     store: kickside.work.persist:store
     plugin_rows: kickside.work.persist:plugin_rows
-    plugins: kickside.work.read:plugins
+    plugins: kickside.work.domain:plugins
     jobs: kickside.core.jobs:jobs
     consts: kickside.work.domain:consts
     types: kickside.work:types
@@ -47,6 +48,7 @@ entries:
   method: batch
   modules: [json]
   imports:
+    defaults: kickside.work.settings:defaults
     append: kickside.work.persist:append
     limits: kickside.work.settings:limits
     local_types: kickside.work.extensions:types
@@ -55,7 +57,7 @@ entries:
     attachments: kickside.work.service:attachments
     store: kickside.work.persist:store
     plugin_rows: kickside.work.persist:plugin_rows
-    plugins: kickside.work.read:plugins
+    plugins: kickside.work.domain:plugins
     jobs: kickside.core.jobs:jobs
     consts: kickside.work.domain:consts
     types: kickside.work:types

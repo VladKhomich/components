@@ -17,7 +17,7 @@ entries:
     scoped: app:scoped
     steps: app:steps
     operations: app:operation_steps
-    prepare: kickside.work.command:prepare_context
+    plans: kickside.work.domain:plans
     outcomes: kickside.work.domain:outcomes
     store: kickside.work.persist:store
 

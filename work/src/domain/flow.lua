@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local plan_rules = require("plan_rules")
 -- Process execution in prepare: takes a transition on a working copy of an item - effects, requirements,
 -- the new state and visit - and follows the auto transitions the new state leaves by.
 local consts = require("consts")
@@ -10,10 +11,6 @@ local types = require("types")
 local declaration = require("declaration")
 
 local M = {}
-
-local function finding(code: string, message: string, field: string?): types.Finding
-    return { code = code, message = message, field = field }
-end
 
 -- copy returns a working copy of an item: a transition changes the copy, and the caller adopts it on success.
 function M.copy(item: types.Item): types.Item
@@ -50,16 +47,16 @@ local function effect_steps(board: types.Board, model: types.Model, doc: types.D
     for _, e in ipairs(t.set) do
         local recorded = model.fields[e.field]
         local f = board.model.by_id[recorded.id]
-        if not f then return nil, finding("unknown_field", "transition " .. t.id .. " sets field " .. e.field .. ", which the board no longer declares", e.field) end
+        if not f then return nil, plan_rules.finding("unknown_field", "transition " .. t.id .. " sets field " .. e.field .. ", which the board no longer declares", e.field) end
         if touched[f.id] then
-            return nil, finding("effect_field", "field " .. f.code .. " is set by transition " .. t.id, f.code)
+            return nil, plan_rules.finding("effect_field", "field " .. f.code .. " is set by transition " .. t.id, f.code)
         end
         local step: types.PatchStep? = nil
         if e.op == "clear" then
             step = document.remove_step(doc, f.id, "clear")
         else
             local value, err = effect_value(f, model, doc, e, run)
-            if err then return nil, finding("invalid_value", tostring(err), f.code) end
+            if err then return nil, plan_rules.finding("invalid_value", tostring(err), f.code) end
             if value == nil then
                 step = document.remove_step(doc, f.id, "unset")
             else
@@ -76,7 +73,7 @@ end
 
 local function required(model: types.Model, state: types.State, doc: types.Document): types.Finding?
     for _, key in ipairs(state.require) do
-        if not present(model, doc, key) then return finding("required_field", "state " .. state.id .. " needs " .. key, key) end
+        if not present(model, doc, key) then return plan_rules.finding("required_field", "state " .. state.id .. " needs " .. key, key) end
     end
     return nil
 end
@@ -106,10 +103,10 @@ end
 local function admit(board: types.Board, item: types.Item, transition: types.Transition, run: types.Run): (types.Finding?, error?)
     local allowed, err = run.check(item, transition.when)
     if err then return nil, err end
-    if not allowed then return finding("when_failed", "exhaustion transition condition fails"), nil end
+    if not allowed then return plan_rules.finding("when_failed", "exhaustion transition condition fails"), nil end
     local admitted, findings, gerr = run.guard(board, item, transition, transition.guards)
     if gerr then return nil, gerr end
-    if not admitted then return findings[1] or finding("guard_denied", "exhaustion transition guard denies entry"), nil end
+    if not admitted then return findings[1] or plan_rules.finding("guard_denied", "exhaustion transition guard denies entry"), nil end
     return nil, nil
 end
 
@@ -135,7 +132,7 @@ function M.take(board: types.Board, item: types.Item, t: types.Transition, steps
         if err or refused then return nil, refused, err end
         target = process.state_of(p, t.to)
     end
-    if not target then return nil, finding("unknown_state", "transition " .. t.id .. " goes to state " .. t.to .. ", which the process no longer declares") end
+    if not target then return nil, plan_rules.finding("unknown_state", "transition " .. t.id .. " goes to state " .. t.to .. ", which the process no longer declares") end
     local doc: types.Document = {}
     for k, v in pairs(item.document) do doc[k] = v end
     local effects, ferr = effect_steps(board, model, doc, t, steps, run)
@@ -145,7 +142,7 @@ function M.take(board: types.Board, item: types.Item, t: types.Transition, steps
     for _, s in ipairs(effects) do patch[#patch + 1] = s end
     for _, key in ipairs(t.require) do
         if not present(model, doc, key) then
-            return nil, finding("required_field", "transition " .. t.id .. " needs " .. key, key)
+            return nil, plan_rules.finding("required_field", "transition " .. t.id .. " needs " .. key, key)
         end
     end
     local entry_err = M.entry(model, target, doc, p)
@@ -304,7 +301,7 @@ function M.settle(board: types.Board, item: types.Item, p: types.Process, model:
         end
         if not candidate then return events, nil, nil end
         if budget.steps >= consts.LIMITS.auto_steps then
-            return nil, finding("auto_chain_too_long", "auto transitions " .. table.concat(chain, " -> ") .. " -> " .. candidate.to .. " exceed " .. consts.LIMITS.auto_steps .. " steps"), nil
+            return nil, plan_rules.finding("auto_chain_too_long", "auto transitions " .. table.concat(chain, " -> ") .. " -> " .. candidate.to .. " exceed " .. consts.LIMITS.auto_steps .. " steps"), nil
         end
         if exhausted then
             local refused, err = admit(board, region and process.region(item, region, p) or item, candidate, run)

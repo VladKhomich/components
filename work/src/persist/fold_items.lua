@@ -13,7 +13,7 @@ local fold_batch = require("fold_batch")
 local document = require("document")
 local intervals = require("intervals")
 local process = require("process")
-local schema = require("schema")
+local plans = require("plans")
 local fold_rollup = require("fold_rollup")
 local fold_process = require("fold_process")
 
@@ -222,11 +222,11 @@ local function apply_parented(tx: storage.Executor, board: types.Board, event: s
         if perr then return perr end
         if not parent or parent.life ~= "live" then reason = "parent_trashed"
         else
-            if not item_type or not schema.parent_allowed(item_type, parent.type) then reason = "parent_type" end
+            if not item_type or not plans.parent_allowed(item_type, parent.type) then reason = "parent_type" end
             if parent.path:find("/" .. item.item_id .. "/", 1, true) then reason = "cycle" end
             path = parent.path .. item.item_id .. "/"
         end
-    elseif item_type and not schema.parent_allowed(item_type, nil) then
+    elseif item_type and not plans.parent_allowed(item_type, nil) then
         reason = "parent_required"
     end
     local _, depth = path:gsub("/", "")

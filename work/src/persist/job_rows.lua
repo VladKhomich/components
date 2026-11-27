@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local rebuild_rules = require("rebuild_rules")
 local storage = require("storage")
 -- Job demand, population scans and progress updates.
 local sql = require("sql")
@@ -115,20 +116,13 @@ function M.rebuilding(tx: storage.Executor, board: domain.Board, used: { [string
     local rows, err = M.rebuilds(tx, board.board_id)
     if err then return false, err end
     for _, row in ipairs(rows or {}) do
-        local blocked = false
+        local state: domain.JsonObject? = nil
         if row.job_type == "reindex" then
-            local decoded_4, decode_err = store.stored(row.key, {} :: domain.JsonObject)
+            local decode_err: error?
+            state, decode_err = store.stored(row.key, {} :: domain.JsonObject)
             if decode_err then return false, decode_err end
-            local decoded_4 = decoded_4 :: domain.JsonObject
-            local state = decoded_4
-            if state.fields == nil then blocked = true
-            else
-                for _, code in ipairs(state.fields :: { string }) do if used[code] then blocked = true end end
-            end
-        else
-            for _, f in ipairs(board.compiled.fields) do if (f.rollup or f.formula) and used[f.code] then blocked = true end end
         end
-        if blocked then
+        if rebuild_rules.blocked(row.job_type, state, board.compiled.fields, used) then
             if row.status == "failed" then
                 return false, errors.new({ kind = errors.UNAVAILABLE, retryable = false, message = store.text(row.error) or "board rebuild failed",
                     details = { code = "rebuild_failed" } })

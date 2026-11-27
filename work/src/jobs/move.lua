@@ -33,7 +33,7 @@ function M.batch(owner: storage_types.OperationRow): (boolean?, error?)
     if source_err then return nil, source_err end
     local ierr = incoming(owner, plan)
     if ierr then return nil, ierr end
-    local writes: { storage_types.Write } = {}
+    local writes: { domain.Write } = {}
     for _, item in ipairs(plan.items) do
         local event: domain.Event = { type = consts.EVENTS.ITEM_MOVED_OUT, subject = "i:" .. item.from,
             body = { item = item.from, operation_id = owner.operation_id, old_key = item.old_key, moved_to = { board = plan.to_board, item = item.item } } }

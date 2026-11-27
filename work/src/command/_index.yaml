@@ -16,7 +16,7 @@ entries:
     comment: Prepare - turns ops into events against the projection, with per-item expectations.
   source: file://items.lua
   imports:
-    storage_types: kickside.work.persist:types
+    plan_rules: kickside.work.domain:plans
     references: kickside.work.command:references
     domain: kickside.work:types
     rollup_rows: kickside.work.persist:rollup_rows
@@ -75,9 +75,8 @@ entries:
   modules:
   - funcs
   - sql
-  - hash
   imports:
-    storage_types: kickside.work.persist:types
+    attachment_identity: kickside.work.domain:identity
     limits: kickside.work.settings:limits
     layout: kickside.work.domain:layout
     jobs: kickside.core.jobs:jobs
@@ -127,8 +126,8 @@ entries:
   source: file://apply_ops.lua
   modules: [uuid]
   imports:
+    plan_rules: kickside.work.domain:plans
     identifiers: kickside.work.domain:identifiers
-    storage_types: kickside.work.persist:types
     limits: kickside.work.settings:limits
     principals: kickside.work.read:principals
     rules: kickside.work.domain:access_rules
@@ -137,7 +136,6 @@ entries:
     store: kickside.work.persist:store
     threads: kickside.work.persist:threads
     append: kickside.work.persist:append
-    items: kickside.work.command:items
     prepare_snapshot: kickside.work.command:prepare_snapshot
     failure: kickside.work.domain:failure
     writer: kickside.work.command:writer
@@ -152,8 +150,8 @@ entries:
     comment: The boards a caller can read and the rule that picks one.
   source: file://locate.lua
   imports:
+    board_display: kickside.work.domain:board_meta
     command_types: kickside.work.command:types
-    text: kickside.work.domain:text
     job_rows: kickside.work.persist:job_rows
     reads: kickside.work.read:types
     store: kickside.work.persist:store
@@ -227,6 +225,7 @@ entries:
   source: file://configure.lua
   modules: [funcs]
   imports:
+    defaults: kickside.work.settings:defaults
     storage_types: kickside.work.persist:types
     limits: kickside.work.settings:limits
     manifests: kickside.work.domain:manifests
@@ -245,9 +244,9 @@ entries:
   kind: library.lua
   source: file://prepare_context.lua
   imports:
+    plan_rules: kickside.work.domain:plans
     identity: kickside.execution:execution_identity
     storage_types: kickside.work.persist:types
-    schema: kickside.work.domain:schema
     failure: kickside.work.domain:failure
     access_rows: kickside.work.persist:access_rows
     rules: kickside.work.domain:access_rules
@@ -265,6 +264,7 @@ entries:
   - security
   - uuid
   imports:
+    plan_rules: kickside.work.domain:plans
     transition_rules: kickside.work.domain:transition_rules
     seams: kickside.work.domain:seams
     rules: kickside.work.domain:access_rules
@@ -282,6 +282,7 @@ entries:
   kind: library.lua
   source: file://item_tree.lua
   imports:
+    plan_rules: kickside.work.domain:plans
     identifiers: kickside.work.domain:identifiers
     rules: kickside.work.domain:access_rules
     references: kickside.work.command:references
@@ -298,6 +299,7 @@ entries:
   modules:
   - uuid
   imports:
+    plan_rules: kickside.work.domain:plans
     consts: kickside.work.domain:consts
     domain: kickside.work:types
     store: kickside.work.persist:store
@@ -307,6 +309,7 @@ entries:
   kind: library.lua
   source: file://process_context.lua
   imports:
+    plan_rules: kickside.work.domain:plans
     seams: kickside.work.domain:seams
     store: kickside.work.persist:store
     process: kickside.work.domain:process
@@ -321,6 +324,7 @@ entries:
   modules:
   - funcs
   imports:
+    plan_rules: kickside.work.domain:plans
     consts: kickside.work.domain:consts
     process: kickside.work.domain:process
     approvals: kickside.work.domain:approvals
@@ -332,6 +336,7 @@ entries:
   kind: library.lua
   source: file://process_report.lua
   imports:
+    plan_rules: kickside.work.domain:plans
     canonical_json: kickside.contract:canonical_json
     process: kickside.work.domain:process
     flow: kickside.work.domain:flow
@@ -346,6 +351,7 @@ entries:
   kind: library.lua
   source: file://process_timer.lua
   imports:
+    plan_rules: kickside.work.domain:plans
     flow: kickside.work.domain:flow
     report: kickside.work.command:process_report
     consts: kickside.work.domain:consts
@@ -357,6 +363,7 @@ entries:
   kind: library.lua
   source: file://references.lua
   imports:
+    plan_rules: kickside.work.domain:plans
     component: kickside.component:component
     fields: kickside.work.domain:fields
     values: kickside.work.domain:values
@@ -369,6 +376,7 @@ entries:
   kind: library.lua
   source: file://bulk.lua
   imports:
+    operation_status: kickside.work.domain:operations
     storage_types: kickside.work.persist:types
     work_types: kickside.work:types
     limits: kickside.work.settings:limits
@@ -394,8 +402,8 @@ entries:
   kind: library.lua
   source: file://move_plan.lua
   imports:
+    plan_rules: kickside.work.domain:plans
     identifiers: kickside.work.domain:identifiers
-    storage_types: kickside.work.persist:types
     limits: kickside.work.settings:limits
     peers: kickside.work.read:peers
     domain: kickside.work:types
@@ -421,6 +429,7 @@ entries:
   kind: library.lua
   source: file://move.lua
   imports:
+    operation_status: kickside.work.domain:operations
     storage_types: kickside.work.persist:types
     peers: kickside.work.read:peers
     threads: kickside.work.persist:threads

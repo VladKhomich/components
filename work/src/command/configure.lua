@@ -4,6 +4,7 @@ local storage_types = require("storage_types")
 local manifests = require("manifests")
 local funcs = require("funcs")
 local plugins = require("plugins")
+local defaults = require("defaults")
 local schema_commands = require("schema_commands")
 local plugin_rows = require("plugin_rows")
 local threads = require("threads")
@@ -27,7 +28,7 @@ function M.configure_plugin(request: domain.ConfigureRequest): (domain.Configure
     local config = request.config
     local affects_schema = config ~= nil and manifest.schema and manifest.schema.provider ~= nil
     if config ~= nil and not affects_schema then
-        local _, cerr = plugins.effective(manifest, config)
+        local _, cerr = plugins.effective(manifest, defaults.namespace, config)
         if cerr then return nil, cerr end
     end
     local snapshot, snapshot_err = access.with_snapshot(request.board_id, nil, function(tx: storage_types.Executor, board: domain.Board, _dialect: string): (types.ConfigureSelection?, error?)

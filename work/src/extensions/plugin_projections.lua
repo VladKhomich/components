@@ -6,6 +6,7 @@ local attachments = require("attachments")
 local store = require("store")
 local plugin_rows = require("plugin_rows")
 local plugins = require("plugins")
+local defaults = require("defaults")
 local types = require("types")
 local local_types = require("local_types")
 local component = require("component")
@@ -26,7 +27,7 @@ local function converge(board_id: string, row: types.PluginState, settings: type
     if row.active then
         local plugin, err = manifests.load(row.plugin)
         if err or not plugin then return nil, err end
-        local effective, cerr = plugins.effective(plugin, row.config)
+        local effective, cerr = plugins.effective(plugin, defaults.namespace, row.config)
         if cerr or not effective then return nil, cerr end
         config, projections = effective, plugin.projections
         manifest, actor = plugin.manifest, plugin.attachment_actor

@@ -29,14 +29,6 @@ local function valid_id(id: unknown): boolean
     return type(id) == "string" and id:match(consts.ID_PATTERN) ~= nil and #id <= 40
 end
 
-function M.parent_allowed(item_type: types.ItemType, parent_type: string?): boolean
-    if #item_type.parent_types == 0 then return parent_type == nil end
-    for _, allowed in ipairs(item_type.parent_types) do
-        if allowed == (parent_type or false) then return true end
-    end
-    return false
-end
-
 -- model indexes a compiled schema.
 function M.model(compiled: types.Compiled): types.Model
     local m: types.Model = { compiled = compiled, fields = {}, by_id = {}, item_types = {}, relations = {}, processes = {} }
@@ -324,7 +316,7 @@ end
 
 -- compile turns a declaration into the model of the given generation, keeping the ids of the fields prev
 -- already holds. It checks meaning; the contract checked shape.
-function M.compile(prev: types.Compiled?, decl: types.Declaration, generation: integer, configs: { [string]: types.JsonObject }?, defaults: types.JsonObject?): (types.Compiled?, error?)
+function M.compile(prev: types.Compiled?, decl: types.Declaration, generation: integer, chosen: { types.PluginDecl }, defaults: types.JsonObject?): (types.Compiled?, error?)
     if not M.valid_prefix(decl.key_prefix) then
         return nil, invalid("key_prefix must be " .. consts.KEY_PREFIX_MIN .. " to " .. consts.KEY_PREFIX_MAX .. " characters of A-Z and 0-9, starting with a letter")
     end
@@ -346,8 +338,6 @@ function M.compile(prev: types.Compiled?, decl: types.Declaration, generation: i
     if formula_err then return nil, formula_err end
     local rollup_err = rollup.compile(fields, decl, relations)
     if rollup_err then return nil, rollup_err end
-    local chosen, activation_err = plugins.compile(decl.plugins, configs)
-    if activation_err then return nil, activation_err end
     local seen_scopes: { [string]: boolean } = {}
     for _, id in ipairs(decl.scopes or {}) do
         if seen_scopes[id] then

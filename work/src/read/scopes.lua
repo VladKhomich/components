@@ -6,35 +6,15 @@ local registry_values = require("registry_values")
 local registry = require("registry")
 local sql = require("sql")
 local search_text = require("search_text")
+local search = require("search")
 local types = require("types")
 local read_types = require("read_types")
 local cursor_reader = require("cursor_reader")
 
 local M = {}
 
-M.TYPE = "kickside.work.scope"
-
--- Value types a scope filter column may declare, and the ops each may take.
-local OPS: { [string]: boolean } = { eq = true, ["in"] = true, lt = true, lte = true, gt = true, gte = true }
-local VALUE_TYPES: { [string]: boolean } = { text = true, integer = true }
-local ACCESS: { [string]: boolean } = { read = true, write = true, admin = true }
-
 local function invalid(message: string): error
     return errors.new({ details = { code = "unknown_scope" }, kind = errors.INVALID, message = message })
-end
-
-local function identifier(v: unknown): string?
-    if type(v) ~= "string" then return nil end
-    if not v:match("^[a-z_][a-z0-9_]*$") or #v > 63 then return nil end
-    return v
-end
-
-function M.projection(id: string, meta: { [string]: unknown }): (types.ScopeProjection?, error?)
-    if meta.projection == nil then return nil, nil end
-    if type(meta.projection) ~= "string" or meta.projection == "" or type(meta.plugin) ~= "string" or meta.plugin == "" then
-        return nil, invalid(id .. " projection names a kind on its owning plugin")
-    end
-    return { plugin = meta.plugin, kind = meta.projection }, nil
 end
 
 -- Read the cursor in the same snapshot as the index it fences.
@@ -51,55 +31,11 @@ function M.fence(tx: sql.DB | sql.Transaction, board_id: string, projection: typ
     return nil
 end
 
--- load reads and checks the scope entry id.
-function M.load(id: string): (read_types.Scope?, error?)
+function M.load(id: string): (types.Scope?, error?)
     local entry, err = registry.get(id)
     if err and err:kind() ~= errors.NOT_FOUND then return nil, err end
     if not entry then return nil, invalid("unknown scope " .. id) end
-    local meta = registry_values.canonical(entry.meta)
-    if type(meta) ~= "table" then return nil, invalid(id .. " is not a work scope") end
-    local m = meta :: { [string]: unknown }
-    if m.type ~= M.TYPE then return nil, invalid(id .. " is not a work scope") end
-    local projection, perr = M.projection(id, m)
-    if perr then return nil, perr end
-    local table_name, board_column, item_column = identifier(m.table), identifier(m.board_column), identifier(m.item_column)
-    if not table_name or not board_column or not item_column then
-        return nil, invalid(id .. " declares table, board_column and item_column as identifiers")
-    end
-    local access = m.access == nil and "read" or m.access
-    if type(access) ~= "string" or not ACCESS[access] then return nil, invalid(id .. " access is read, write or admin") end
-    if type(m.filters) ~= "table" then return nil, invalid(id .. " declares no filters") end
-    local filters: { [string]: read_types.ScopeFilter } = {}
-    for name, raw in pairs(m.filters :: { [unknown]: unknown }) do
-        local key = identifier(name)
-        if not key or type(raw) ~= "table" then return nil, invalid(id .. " filter " .. tostring(name) .. " is malformed") end
-        local f = raw :: { [string]: unknown }
-        local column = identifier(f.column)
-        local value_type = f.type
-        if not column or type(value_type) ~= "string" or not VALUE_TYPES[value_type] or type(f.ops) ~= "table" then
-            return nil, invalid(id .. " filter " .. key .. " needs a column, a type of text or integer, and ops")
-        end
-        local ops: { [string]: boolean } = {}
-        for _, op in ipairs(f.ops :: { unknown }) do
-            if type(op) ~= "string" or not OPS[op] then return nil, invalid(id .. " filter " .. key .. " names unknown op " .. tostring(op)) end
-            ops[op] = true
-        end
-        filters[key] = { column = column, type = value_type, ops = ops }
-    end
-    local match: { string } = {}
-    if m.match ~= nil then
-        if type(m.match) ~= "table" or #m.match == 0 or #m.match > 16 then
-            return nil, invalid("match declares 1..16 text columns")
-        end
-        local seen: { [string]: boolean } = {}
-        for _, raw in ipairs(m.match) do
-            local column = identifier(raw)
-            if not column or seen[column] then return nil, invalid("match columns are distinct identifiers") end
-            match[#match + 1], seen[column] = column, true
-        end
-    end
-    return { id = id, table = table_name, board_column = board_column, item_column = item_column, filters = filters,
-        access = access, match = match, projection = projection }, nil
+    return search.parse_scope(id, registry_values.canonical(entry.meta))
 end
 
 -- write_search replaces one plugin-owned search projection row. The plugin
@@ -150,7 +86,7 @@ function M.admit(r: types.Reader, queries: { types.ScopeQuery }?): ({ read_types
 end
 
 -- value checks one filter value against the column's declared type.
-function M.value(f: read_types.ScopeFilter, raw: unknown): types.ColumnValue?
+function M.value(f: types.ScopeFilter, raw: unknown): types.ColumnValue?
     if f.type == "integer" then
         if type(raw) == "number" then return math.tointeger(raw) end
         return nil

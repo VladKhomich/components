@@ -10,6 +10,7 @@ entries:
   source: file://scopes.lua
   modules: [registry, sql]
   imports:
+    search: kickside.work.domain:search
     read_types: kickside.work.read:types
     search_text: kickside.work.domain:search_text
     registry_values: kickside.work.domain:registry_values
@@ -401,6 +402,7 @@ entries:
   source: file://plugins.lua
   modules: [registry]
   imports:
+    defaults: kickside.work.settings:defaults
     manifests: kickside.work.domain:manifests
     declarations: kickside.work.domain:plugins
     states: kickside.work.extensions:plugin_projection_state

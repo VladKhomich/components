@@ -81,7 +81,6 @@ entries:
   source: file://retention_append.lua
   modules: [sql, funcs, time]
   imports:
-    storage_types: kickside.work.persist:types
     append: kickside.work.persist:append
     domain: kickside.work:types
     clock: kickside.work.domain:clock

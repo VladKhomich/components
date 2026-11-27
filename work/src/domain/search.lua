@@ -6,13 +6,79 @@ local registry = require("registry")
 local contract = require("contract")
 local plugins = require("plugins")
 local manifests = require("manifests")
-local scopes = require("scopes")
 local types = require("types")
 local rules = require("rules")
 local M = {}
 
 local function invalid(code: string, message: string): error
     return errors.new({ kind = errors.INVALID, message = message, details = { code = code } })
+end
+
+M.TYPE = "kickside.work.scope"
+
+-- Value types a scope filter column may declare, and the ops each may take.
+local OPS: { [string]: boolean } = { eq = true, ["in"] = true, lt = true, lte = true, gt = true, gte = true }
+local VALUE_TYPES: { [string]: boolean } = { text = true, integer = true }
+local ACCESS: { [string]: boolean } = { read = true, write = true, admin = true }
+
+local function identifier(v: unknown): string?
+    if type(v) ~= "string" then return nil end
+    if not v:match("^[a-z_][a-z0-9_]*$") or #v > 63 then return nil end
+    return v
+end
+
+function M.projection(id: string, meta: { [string]: unknown }): (types.ScopeProjection?, error?)
+    if meta.projection == nil then return nil, nil end
+    if type(meta.projection) ~= "string" or meta.projection == "" or type(meta.plugin) ~= "string" or meta.plugin == "" then
+        return nil, invalid("unknown_scope", id .. " projection names a kind on its owning plugin")
+    end
+    return { plugin = meta.plugin, kind = meta.projection }, nil
+end
+
+function M.parse_scope(id: string, meta: unknown): (types.Scope?, error?)
+    if type(meta) ~= "table" then return nil, invalid("unknown_scope", id .. " is not a work scope") end
+    local m = meta :: { [string]: unknown }
+    if m.type ~= M.TYPE then return nil, invalid("unknown_scope", id .. " is not a work scope") end
+    local projection, perr = M.projection(id, m)
+    if perr then return nil, perr end
+    local table_name, board_column, item_column = identifier(m.table), identifier(m.board_column), identifier(m.item_column)
+    if not table_name or not board_column or not item_column then
+        return nil, invalid("unknown_scope", id .. " declares table, board_column and item_column as identifiers")
+    end
+    local access = m.access == nil and "read" or m.access
+    if type(access) ~= "string" or not ACCESS[access] then return nil, invalid("unknown_scope", id .. " access is read, write or admin") end
+    if type(m.filters) ~= "table" then return nil, invalid("unknown_scope", id .. " declares no filters") end
+    local filters: { [string]: types.ScopeFilter } = {}
+    for name, raw in pairs(m.filters :: { [unknown]: unknown }) do
+        local key = identifier(name)
+        if not key or type(raw) ~= "table" then return nil, invalid("unknown_scope", id .. " filter " .. tostring(name) .. " is malformed") end
+        local f = raw :: { [string]: unknown }
+        local column = identifier(f.column)
+        local value_type = f.type
+        if not column or type(value_type) ~= "string" or not VALUE_TYPES[value_type] or type(f.ops) ~= "table" then
+            return nil, invalid("unknown_scope", id .. " filter " .. key .. " needs a column, a type of text or integer, and ops")
+        end
+        local ops: { [string]: boolean } = {}
+        for _, op in ipairs(f.ops :: { unknown }) do
+            if type(op) ~= "string" or not OPS[op] then return nil, invalid("unknown_scope", id .. " filter " .. key .. " names unknown op " .. tostring(op)) end
+            ops[op] = true
+        end
+        filters[key] = { column = column, type = value_type, ops = ops }
+    end
+    local match: { string } = {}
+    if m.match ~= nil then
+        if type(m.match) ~= "table" or #m.match == 0 or #m.match > 16 then
+            return nil, invalid("unknown_scope", "match declares 1..16 text columns")
+        end
+        local seen: { [string]: boolean } = {}
+        for _, raw in ipairs(m.match) do
+            local column = identifier(raw)
+            if not column or seen[column] then return nil, invalid("unknown_scope", "match columns are distinct identifiers") end
+            match[#match + 1], seen[column] = column, true
+        end
+    end
+    return { id = id, table = table_name, board_column = board_column, item_column = item_column, filters = filters,
+        access = access, match = match, projection = projection }, nil
 end
 
 -- A shared lexical index may use only fields readable by every board reader.
@@ -39,7 +105,7 @@ function M.validate_scope(compiled: types.Compiled, id: string): error?
     local entry, err = registry.get(id)
     if err or not entry then return err end
     local meta = registry_values.canonical(entry.meta or {})
-    local projection, perr = scopes.projection(id, meta)
+    local projection, perr = M.projection(id, meta)
     if perr then return perr end
     if projection then
         local manifest, merr = manifests.load(projection.plugin)
@@ -63,7 +129,7 @@ local function scope_meta(reader: types.Reader, id: string): ({ [string]: unknow
     local entry, rerr = registry.get(id)
     if rerr then return nil, rerr end
     local meta = registry_values.canonical(entry and entry.meta or {})
-    if meta.type ~= scopes.TYPE then return nil, invalid("unknown_scope", id .. " is not a scope") end
+    if meta.type ~= M.TYPE then return nil, invalid("unknown_scope", id .. " is not a scope") end
     local access = meta.access or "read"
     if access ~= "read" and access ~= "write" and access ~= "admin" then
         return nil, invalid("unknown_scope", "search scope access is read, write or admin")
@@ -72,7 +138,7 @@ local function scope_meta(reader: types.Reader, id: string): ({ [string]: unknow
         return nil, errors.new({ kind = errors.PERMISSION_DENIED, message = "search scope access denied", details = { code = "scope_access_denied" } })
     end
     if reader.scope_fence and (meta.resolve_ids ~= nil or meta.match ~= nil) then
-        local projection, perr = scopes.projection(id, meta)
+        local projection, perr = M.projection(id, meta)
         if perr then return nil, perr end
         if projection then
             local pending = reader.scope_fence(projection)
@@ -185,7 +251,7 @@ function M.compile(reader: types.Reader, alias: string, text: unknown, position:
                 local _, ferr = resolve(code)
                 if ferr then return nil, ferr end
             end
-            local scope, serr = scopes.load(id)
+            local scope, serr = M.parse_scope(id, meta)
             if serr or not scope then return nil, serr end
             residual = true
             local columns: { string } = {}

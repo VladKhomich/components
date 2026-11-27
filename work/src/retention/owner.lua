@@ -41,7 +41,7 @@ end
 local SLOT_BUDGET = 105
 
 local function retain(client: domain.ThreadClient, board_id: string, limit: integer, after: string,
-    expired: { domain.Row }, window: domain.EventWindow, cutoffs: types.Cutoffs): (types.BoardPage?, error?)
+    expired: { domain.Row }, window: domain.EventWindow, cutoffs: domain.RetentionCutoffs): (types.BoardPage?, error?)
     local purged = 0
     for _, item in ipairs(expired) do
         local id, ierr = store.need(item, "item_id")
@@ -77,7 +77,7 @@ local function retain(client: domain.ThreadClient, board_id: string, limit: inte
     return { removed = purged + pruned.removed, spent = spent, after = continuation }, nil
 end
 
-local function visit(client: domain.ThreadClient, state: types.Visit, limit: integer,
+local function visit(client: domain.ThreadClient, state: domain.RetentionVisit, limit: integer,
     eligibility: types.Eligibility): (types.BoardPage?, error?)
     local board_id = state.board_id
     if not eligibility.due and not state.after and state.boundary <= state.floor then
@@ -177,8 +177,8 @@ function M.run(_input: unknown): types.Result
         if list_err then return { success = false, error = list_err } end
         for _, entry in ipairs(components or {}) do deleting[entry.component_id] = entry.deleting_at ~= nil end
     end
-    local visits: { types.Visit } = {}
-    local states: { [string]: types.Visit } = {}
+    local visits: { domain.RetentionVisit } = {}
+    local states: { [string]: domain.RetentionVisit } = {}
     local cached: { [integer]: string } = {}
     for _, id in ipairs(ids) do
         if not deleting[id] then

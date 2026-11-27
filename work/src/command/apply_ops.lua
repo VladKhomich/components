@@ -1,16 +1,15 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local plan_rules = require("plan_rules")
 local identifiers = require("identifiers")
 -- The item command path. Item commands validate against the projection and append with one expectation per
 -- existing item (the subject version), so edits to different items never conflict. Success waits until the
 -- projection covers the append, so callers read their own writes.
-local storage_types = require("storage_types")
 local consts = require("consts")
 local uuid = require("uuid")
 local clock = require("clock")
 local store = require("store")
 local threads = require("threads")
 local append = require("append")
-local items = require("items")
 local failure = require("failure")
 local writer = require("writer")
 local receipts = require("receipts")
@@ -32,7 +31,7 @@ local function status_of(err: error): string
     return "unavailable"
 end
 
-local function outcome_of(i: integer, plan: types.OpPlan): domain.Outcome
+local function outcome_of(i: integer, plan: domain.OpPlan): domain.Outcome
     return { op = i, status = plan.status, item = plan.item, version = plan.version, comment = plan.comment, findings = plan.findings, error = plan.error }
 end
 
@@ -88,9 +87,9 @@ local function roll_back(outcome: domain.Outcome)
     outcome.rolled_back = true
 end
 
-local function conflict_outcomes(outcomes: { domain.Outcome }, write: storage_types.Write, plans: { types.OpPlan })
+local function conflict_outcomes(outcomes: { domain.Outcome }, write: domain.Write, plans: { domain.OpPlan })
     for _, i in ipairs(write.ops) do
-        local o = outcome_of(i, plans[i] :: types.OpPlan)
+        local o = outcome_of(i, plans[i] :: domain.OpPlan)
         o.status = "conflict"
         o.version = nil
         local subject = o.comment and "comment" or "item"
@@ -116,7 +115,7 @@ local function groups_of(ops: { domain.Op }, indices: { integer }): ({ string },
     local groups: { [string]: { integer } } = {}
     local order: { string } = {}
     for _, i in ipairs(indices) do
-        local g = items.group_of(ops[i])
+        local g = plan_rules.group_of(ops[i])
         if not groups[g] then
             groups[g] = {}
             order[#order + 1] = g
@@ -163,7 +162,7 @@ local function run_atomic(ctx: types.ApplyContext, provider: types.AtomicProvide
         local outcomes: { domain.Outcome } = {}
         local failed = false
         for i = 1, #ops do
-            outcomes[i] = outcome_of(i, plans[i] :: types.OpPlan)
+            outcomes[i] = outcome_of(i, plans[i] :: domain.OpPlan)
             if plans[i].status ~= "applied" and plans[i].status ~= "unchanged" then failed = true end
         end
         local hit, recovery_err = receipts.atomic_apply(ctx)
@@ -185,7 +184,7 @@ local function run_atomic(ctx: types.ApplyContext, provider: types.AtomicProvide
             end
             return finish(ctx, outcomes, false, nil, nil)
         end
-        local writes: { storage_types.Write } = items.writes(plans, all, ops)
+        local writes: { domain.Write } = plan_rules.writes(plans, all, ops)
         if #writes == 0 then return finish(ctx, outcomes, false, nil, nil) end
         for _, w in ipairs(writes) do
             -- The covered cursor includes sibling outputs the item projection skips.
@@ -264,25 +263,25 @@ local function run_independent(ctx: types.ApplyContext): (domain.ApplyResult?, e
         local recovery_err = recover()
         if recovery_err then return nil, recovery_err end
         if #pending == 0 then break end
-        local writes: { storage_types.Write } = items.writes(plans, pending, ctx.ops)
+        local writes: { domain.Write } = plan_rules.writes(plans, pending, ctx.ops)
         local in_write: { [integer]: boolean } = {}
         for _, w in ipairs(writes) do
             for _, i in ipairs(w.ops) do in_write[i] = true end
         end
         local retry: { integer } = {}
         for _, i in ipairs(pending) do
-            if not in_write[i] then outcomes[i] = outcome_of(i, plans[i] :: types.OpPlan) end
+            if not in_write[i] then outcomes[i] = outcome_of(i, plans[i] :: domain.OpPlan) end
         end
         for _, raw_write in ipairs(writes) do
-            local w = raw_write :: storage_types.Write
+            local w = raw_write :: domain.Write
             local w_outcomes: { domain.Outcome } = {}
-            for _, i in ipairs(w.ops) do w_outcomes[#w_outcomes + 1] = outcome_of(i, plans[i] :: types.OpPlan) end
+            for _, i in ipairs(w.ops) do w_outcomes[#w_outcomes + 1] = outcome_of(i, plans[i] :: domain.OpPlan) end
             for _, raw in ipairs(w.events) do
                 local event = raw :: domain.Event
                 receipts.decorate(event, actor, at, ctx.source, ctx.request.origin, ctx.request.trace_context)
                 event.body.audit = board.compiled.policy.audit
             end
-            local batch, claimed = receipts.seal_group(ctx, w, w_outcomes, w.group == items.FREE)
+            local batch, claimed = receipts.seal_group(ctx, w, w_outcomes, w.group == plan_rules.FREE)
             local max_seq, aerr = append.writes(ctx.c, ctx.board_id, batch)
             local committed = not aerr
             if claimed and not aerr then ctx.claim_version = (ctx.claim_version :: integer) + 1 end

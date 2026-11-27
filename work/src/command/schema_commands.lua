@@ -1,11 +1,10 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local attachment_identity = require("attachment_identity")
 -- Schema commands: plan a declaration against the board, apply it as the next generation (claiming key prefixes
 -- on the registry) and wake a parked follow migration. All need ADMIN on the board.
-local storage_types = require("storage_types")
 local funcs = require("funcs")
 local jobs = require("jobs")
 local sql = require("sql")
-local hash = require("hash")
 local consts = require("consts")
 local clock = require("clock")
 local store = require("store")
@@ -122,7 +121,7 @@ local function compile_schema(db: sql.DB, board_id: string, generation: integer,
     end
     if request.declaration.plugins ~= nil or next(request.plugin_configs or {}) ~= nil then
         local previous = snapshot.declaration
-        local resolved, err = plugins.compile(effective.plugins, configs, board_id, previous and previous.plugins)
+        local resolved, err = plugins.compile(effective.plugins, defaults.namespace, configs, board_id, previous and previous.plugins)
         if err then return nil, err end
         effective.plugins = resolved
         for _, plugin in ipairs(effective.plugins or {}) do plugin.attachment_kind = nil end
@@ -133,17 +132,16 @@ local function compile_schema(db: sql.DB, board_id: string, generation: integer,
     if compose_err or not composed or not owners then return nil, compose_err end
     local settings, setting_err = defaults.read()
     if setting_err or not settings then return nil, setting_err end
-    local built, cerr = schema.compile(current, composed, generation, configs, settings :: domain.JsonObject)
+    local chosen, activation_err = plugins.compile(composed.plugins, defaults.namespace, configs)
+    if activation_err or not chosen then return nil, activation_err end
+    local built, cerr = schema.compile(current, composed, generation, chosen, settings :: domain.JsonObject)
     if cerr or not built then return nil, cerr end
     plugin_schema.stamp(built, owners)
     for _, plugin in ipairs(built.plugins or {}) do
         local previous_plugin: domain.PluginDecl? = nil
         for _, old in ipairs(current and current.plugins or {}) do if old.use == plugin.use then previous_plugin = old end end
         if previous_plugin then plugin.attachment_id = previous_plugin.attachment_id
-        else
-            local digest = tostring(hash.sha256(board_id .. "\0" .. plugin.use .. "\0" .. generation))
-            plugin.attachment_id = digest:sub(1, 8) .. "-" .. digest:sub(9, 12) .. "-5" .. digest:sub(14, 16) .. "-8" .. digest:sub(18, 20) .. "-" .. digest:sub(21, 32)
-        end
+        else plugin.attachment_id = attachment_identity.attachment_id(board_id, plugin.use, generation) end
     end
     return { compiled = built, config_changes = config_changes }, nil
 end
@@ -433,7 +431,7 @@ function M.apply_schema(request: domain.SchemaRequest, frozen: types.SchemaPlan?
             return { generation = plan.generation, class = "unchanged", changes = {}, as_of = head }, nil
         end
         local result: domain.SchemaResult = { generation = plan.generation, class = plan.class, changes = plan.changes }
-        local claim: storage_types.Write? = nil
+        local claim: domain.Write? = nil
         local claim_version: integer? = nil
         if plan.claim then
             local kerr: error?
@@ -458,8 +456,8 @@ function M.apply_schema(request: domain.SchemaRequest, frozen: types.SchemaPlan?
             events[#events + 1] = change
         end
         events[#events + 1] = event
-        local write: storage_types.Write = { group = "schema", events = events, ops = {}, expect_head = head, caller_expect = false }
-        local writes: { storage_types.Write } = plan.unchanged and {} or { write }
+        local write: domain.Write = { group = "schema", events = events, ops = {}, expect_head = head, caller_expect = false }
+        local writes: { domain.Write } = plan.unchanged and {} or { write }
         if marker and hashed and plan.unchanged then
             local receipt = receipts.claim(board_id, marker, hashed, result :: domain.JsonObject, head)
             receipt.expect_head = head

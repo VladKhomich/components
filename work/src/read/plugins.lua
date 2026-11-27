@@ -3,6 +3,7 @@
 local registry = require("registry")
 local manifests = require("manifests")
 local declarations = require("declarations")
+local defaults = require("defaults")
 local states = require("states")
 local types = require("types")
 local M = {}
@@ -13,8 +14,6 @@ function M.failure(err: error): types.PluginError
     return { kind = err:kind(), code = code, message = err:message(),
         floor = code == "plugin_projection_gap" and details.floor :: integer? or nil }
 end
-
-M.effective = declarations.effective
 
 function M.list(board_id: string, desired: { types.PluginState }, activations: { types.PluginDecl }, historical: boolean?, options: boolean?): ({ types.PluginView }?, error?)
     local entries, err = registry.find({ [".kind"] = "registry.entry", ["meta.type"] = manifests.TYPE })
@@ -57,7 +56,7 @@ function M.list(board_id: string, desired: { types.PluginState }, activations: {
             view.version, view.digest = activation.schema and activation.schema.version, activation.schema and activation.schema.digest
             if row and row.attachment_id == activation.attachment_id then
                 view.lifecycle = row.lifecycle
-                if plugin then view.config, perr = M.effective(plugin, row.config) end
+                if plugin then view.config, perr = declarations.effective(plugin, defaults.namespace, row.config) end
             else view.lifecycle = { state = "pending" } end
         end
         if perr then

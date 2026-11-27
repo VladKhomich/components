@@ -28,12 +28,10 @@ type TransitionCandidate = { item: domain.Item, root: domain.Item, transition: d
 type TransitionGroup = { candidates: { TransitionCandidate }, items: { domain.Item }, where: unknown, require: { string },
     model: domain.Model, process: domain.Process }
 
-type ScopeFilter = { column: string, type: string, ops: { [string]: boolean } }
-type Scope = { id: string, table: string, board_column: string, item_column: string, filters: { [string]: ScopeFilter }, access: string, match: { string }, projection: domain.ScopeProjection? }
-type AdmittedScope = { scope: Scope, where: { [string]: { [string]: unknown } } }
+type AdmittedScope = { scope: domain.Scope, where: { [string]: { [string]: unknown } } }
 
 return {
-    ScopeFilter = ScopeFilter, Scope = Scope, AdmittedScope = AdmittedScope,
+    AdmittedScope = AdmittedScope,
     TotalResult = TotalResult, PluginSelection = PluginSelection, PluginFeedToken = PluginFeedToken,
     ProjectionRegistration = ProjectionRegistration, ProjectionBody = ProjectionBody, ReferenceOrder = ReferenceOrder,
     BoardAdmission = BoardAdmission, CrossAdmission = CrossAdmission, QueryPage = QueryPage,

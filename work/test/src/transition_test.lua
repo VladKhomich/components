@@ -59,7 +59,7 @@ local function define()
         test.it("preserves group and service principals in actor effects", function()
             local schema = require("schema")
             local flow = require("flow")
-            local compiled = assert(schema.compile(nil, fixture.workflow("ACT"), 1))
+            local compiled = assert(schema.compile(nil, fixture.workflow("ACT"), 1, {}))
             local board = { model = schema.model(compiled), compiled = compiled } :: domain.Board
             local p = board.model.processes.delivery
             for _, kind in ipairs({ "group", "service" }) do

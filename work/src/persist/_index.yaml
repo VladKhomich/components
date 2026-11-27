@@ -119,7 +119,7 @@ entries:
   - sql
   imports:
     identifiers: kickside.work.domain:identifiers
-    schema: kickside.work.domain:schema
+    plans: kickside.work.domain:plans
     rules: kickside.work.domain:access_rules
     fold_rank: kickside.work.persist:fold_rank
     fold_process: kickside.work.persist:fold_process
@@ -284,7 +284,6 @@ entries:
     comment: Appends writes on one or more threads in a single atomic call.
   source: file://append.lua
   imports:
-    storage_types: kickside.work.persist:types
     domain: kickside.work:types
 - name: lifecycle
   kind: library.lua
@@ -321,6 +320,7 @@ entries:
   - sql
   - funcs
   imports:
+    rebuild_rules: kickside.work.domain:rebuilds
     clock: kickside.work.domain:clock
     store: kickside.work.persist:store
     domain: kickside.work:types

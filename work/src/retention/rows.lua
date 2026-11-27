@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local retention_rules = require("retention_rules")
 local storage_types = require("storage_types")
 local types = require("types")
 -- Retention positions and bounded collection of board-owned rows.
@@ -108,43 +109,16 @@ function M.next_deadline(db: sql.DB | sql.Transaction): (integer?, error?)
     return rows and rows[1] and store.int(rows[1].retention_due_ms), err
 end
 
-local function cutoffs(effective: domain.Policy, event_ms: integer?, snapshot: domain.Deadline,
-    cached: { [integer]: string }): (types.Cutoffs?, { [string]: integer }?, error?)
-    local windows = {
-        trash = (effective.trash_days :: integer) * 86400000,
-        tombstone = (effective.tombstone_days :: integer) * 86400000,
-        audit = (effective.audit_days :: integer) * 86400000,
-        interval = (effective.interval_days :: integer) * 86400000,
-        event = event_ms,
-    }
-    local cut: { [string]: string } = {}
-    for name, ms in pairs(windows) do
-        local at = cached[ms]
-        if not at then
-            local shifted, err = clock.shift(snapshot, -ms)
-            if err or not shifted then return nil, nil, err end
-            at = shifted
-            cached[ms] = at
-        end
-        cut[name] = at
-    end
-    return cut :: types.Cutoffs, windows, nil
-end
-
 function M.prepare(row: domain.Row, base: domain.Policy, snapshot: domain.Deadline,
-    cached: { [integer]: string }): (types.Visit?, error?)
+    cached: { [integer]: string }): (domain.RetentionVisit?, error?)
     local compiled, err = codec.compiled(row.compiled)
     if err or not compiled then return nil, err end
     local effective, effective_err = policy.effective(base :: domain.JsonObject, compiled.policy_overrides)
     if effective_err or not effective then return nil, effective_err end
     local event_ms, window_err = policy.event_window_ms(row)
     if window_err then return nil, window_err end
-    local cut, windows, cut_err = cutoffs(effective, event_ms, snapshot, cached)
-    if cut_err or not cut or not windows then return nil, cut_err end
-    local boundary = store.int(row.boundary)
-    if boundary == nil then return nil, errors.new({ kind = errors.NOT_FOUND, message = "Work board thread not found" }) end
-    return { board_id = row.board_id :: string, floor = row.tombstone_floor_seq :: integer, boundary = boundary,
-        after = store.text(row.retention_after), cutoffs = cut, windows = windows }, nil
+    return retention_rules.prepare(row.board_id :: string, row.tombstone_floor_seq :: integer, store.int(row.boundary),
+        store.text(row.retention_after), effective, event_ms, snapshot, cached)
 end
 
 function M.record_floor(db: sql.DB | sql.Transaction, board_id: string, floor: integer): error?
@@ -326,7 +300,7 @@ function M.collect(board_id: string, limit: integer): (types.Pruned?, error?)
 end
 
 
-function M.prune(board_id: string, limit: integer, cursor: string?, cuts: types.Cutoffs): (types.Pruned?, error?)
+function M.prune(board_id: string, limit: integer, cursor: string?, cuts: domain.RetentionCutoffs): (types.Pruned?, error?)
     local collected, collection_err = M.collect(board_id,limit)
     if collection_err or not collected then return nil,collection_err end
     if collected.more then collected.cursor = cursor; return collected,nil end
@@ -553,9 +527,9 @@ function M.eligibility_statement(dialect: string): string
         table.concat(future, ", ") .. " FROM " .. source
 end
 
-function M.eligibility(db: sql.DB, visits: { types.Visit }): ({ [string]: types.Eligibility }?, error?)
+function M.eligibility(db: sql.DB, visits: { domain.RetentionVisit }): ({ [string]: types.Eligibility }?, error?)
     local params: { domain.Row } = {}
-    local by_id: { [string]: types.Visit } = {}
+    local by_id: { [string]: domain.RetentionVisit } = {}
     for i, visit in ipairs(visits) do
         local cut = visit.cutoffs
         params[i] = { board_id = visit.board_id, floor = math.max(visit.floor, visit.boundary),

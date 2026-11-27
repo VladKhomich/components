@@ -20,14 +20,7 @@ type ReviewedSchema = {
     head: integer, fingerprint: string,
     plan: (db: storage.Database, snapshot: SchemaSnapshot) -> (SchemaPlan?, error?),
 }
--- OpPlan is the planned result of one op: its status, the events it appends and
--- the write group they join. Ops of one group share one write and one expect.
-type OpPlan = {
-    error: domain.CommandError?, status: string, events: { domain.Event }, group: string, item: string?, comment: string?, version: integer?, findings: { domain.Finding }?,
-    guards: { [string]: integer }?, expected: integer?, head: integer?, schema_version: integer?,
-    route: { id: string, model: domain.Model, region: string? }?,
-}
-type Planned = { plans: { OpPlan }, writes: { storage.Write }, ok: boolean }
+type Planned = { plans: { domain.OpPlan }, writes: { domain.Write }, ok: boolean }
 type TransitionAuthority = { owner: string, operation: domain.Op }
 type PrepareContext = {
     transition_authority: TransitionAuthority?,
@@ -77,7 +70,7 @@ return {
     AtomicPreparation = AtomicPreparation,
     AtomicProvider = AtomicProvider, SchemaSnapshot = SchemaSnapshot, ReferenceNarrowing = ReferenceNarrowing,
     FieldDrop = FieldDrop, FieldRemovalScan = FieldRemovalScan, SchemaPlan = SchemaPlan,
-    ReviewedSchema = ReviewedSchema, OpPlan = OpPlan, Planned = Planned, TransitionAuthority = TransitionAuthority,
+    ReviewedSchema = ReviewedSchema, Planned = Planned, TransitionAuthority = TransitionAuthority,
     PrepareContext = PrepareContext, Durable = Durable, ApplyContext = ApplyContext,
     ConfigureSelection = ConfigureSelection, Job = Job, Input = Input, ProcessTarget = ProcessTarget,
     PackExecution = PackExecution, StoredPackPlan = StoredPackPlan, SyncRequest = SyncRequest,

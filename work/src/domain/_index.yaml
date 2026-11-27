@@ -219,7 +219,6 @@ entries:
     registry_values: kickside.work.domain:registry_values
     manifests: kickside.work.domain:manifests
     types: kickside.work:types
-    defaults: kickside.work.settings:defaults
     shape: kickside.work.domain:shape
 - name: access_rules
   kind: library.lua
@@ -298,7 +297,6 @@ entries:
     registry_values: kickside.work.domain:registry_values
     plugins: kickside.work.domain:plugins
     manifests: kickside.work.domain:manifests
-    scopes: kickside.work.read:scopes
     types: kickside.work:types
 - name: pack_catalog
   kind: library.lua
@@ -396,10 +394,43 @@ entries:
     comment: Process execution in prepare - transitions, effects, requirements and auto chains.
   source: file://flow.lua
   imports:
+    plan_rules: kickside.work.domain:plans
     durations: kickside.work.domain:process_time
     declaration: kickside.work.domain:declaration
     consts: kickside.work.domain:consts
     document: kickside.work.domain:document
     fields: kickside.work.domain:fields
     process: kickside.work.domain:process
+    types: kickside.work:types
+- name: plans
+  kind: library.lua
+  source: file://plans.lua
+  imports:
+    consts: kickside.work.domain:consts
+    types: kickside.work:types
+- name: board_meta
+  kind: library.lua
+  source: file://board_meta.lua
+  imports:
+    text: kickside.work.domain:text
+    types: kickside.work:types
+- name: identity
+  kind: library.lua
+  source: file://identity.lua
+  modules: [hash]
+- name: operations
+  kind: library.lua
+  source: file://operations.lua
+  imports:
+    types: kickside.work:types
+- name: rebuilds
+  kind: library.lua
+  source: file://rebuilds.lua
+  imports:
+    types: kickside.work:types
+- name: retention
+  kind: library.lua
+  source: file://retention.lua
+  imports:
+    clock: kickside.work.domain:clock
     types: kickside.work:types

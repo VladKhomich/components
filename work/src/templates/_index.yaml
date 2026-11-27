@@ -171,7 +171,7 @@ entries:
     automation_policy: kickside.automation:runtime_policy
     delivery_identity: kickside.automation:delivery_identity
     values: kickside.work.domain:values
-    data_error: kickside.work.source:data_error
+    data_error: kickside.work.domain:data_error
 - name: schemas
   kind: library.lua
   source: file://schemas.lua

@@ -3,7 +3,6 @@
 -- job under the execution identity the board component holds. Each configured batch moves items that run an older
 -- definition: one item.migrated event per item, appended with the item's version as the expectation, which
 -- stamps the item's process generation in the fold. An item that changed meanwhile is read again by the next batch.
-local storage_types = require("storage_types")
 local security = require("security")
 local sql = require("sql")
 local time = require("time")
@@ -146,7 +145,7 @@ function M.batch(request: types.BatchRequest): (types.BatchResult?, error?)
     local actor = (security.actor() :: security.Actor):id()
     local at = time.now():utc():format(STAMP)
     local result: types.BatchResult = { candidates = 0, moved = 0, stranded = 0 }
-    local writes: { storage_types.Write } = {}
+    local writes: { domain.Write } = {}
     local room = settings.migration_batch
     for _, p in ipairs(board.compiled.processes) do
         if p.migration == "follow" and room > 0 then
@@ -178,7 +177,7 @@ function M.batch(request: types.BatchRequest): (types.BatchResult?, error?)
         end
         local subject = threads.mismatch(aerr, "version_mismatch") and (aerr:details() or {}).subject or nil
         if type(subject) ~= "string" then return nil, errors.wrap(aerr, "migration append failed") end
-        local kept: { storage_types.Write } = {}
+        local kept: { domain.Write } = {}
         for _, w in ipairs(writes) do
             if w.expect_subject ~= subject then kept[#kept + 1] = w end
         end

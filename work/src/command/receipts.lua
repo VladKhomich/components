@@ -60,7 +60,7 @@ function M.subject(key: string): string
     return "command:" .. tostring(hash.sha256(key)):sub(1, 2)
 end
 
-function M.claim(board_id: string, key: string, hashed: string, result: domain.JsonObject, head: integer?, version: integer?): storage_types.Write
+function M.claim(board_id: string, key: string, hashed: string, result: domain.JsonObject, head: integer?, version: integer?): domain.Write
     return { group = "command", events = { { type = consts.EVENTS.COMMAND_RECORDED,
         subject = M.subject(key), body = { command_key = key, receipt = { request_hash = hashed, result = result } } } },
         ops = {}, expect_head = head, expect_subject = version and M.subject(key) or nil, expect_version = version, caller_expect = false }
@@ -192,13 +192,13 @@ function M.group_receipts(ctx: types.ApplyContext, groups: { string }): ({ [stri
     return covered, read_err
 end
 
-local function claim_write(ctx: types.ApplyContext, result: domain.JsonObject): storage_types.Write
+local function claim_write(ctx: types.ApplyContext, result: domain.JsonObject): domain.Write
     local write = M.claim(ctx.board_id, ctx.base :: string, ctx.hashed, result, nil, ctx.claim_version)
     M.decorate(write.events[1], writer.actor_id(), writer.stamp_now(), ctx.source, ctx.request.origin, ctx.request.trace_context)
     return write
 end
 
-function M.seal_group(ctx: types.ApplyContext, write: storage_types.Write, outcomes: { domain.Outcome }, free: boolean): ({ storage_types.Write }, boolean)
+function M.seal_group(ctx: types.ApplyContext, write: domain.Write, outcomes: { domain.Outcome }, free: boolean): ({ domain.Write }, boolean)
     if not ctx.base then return { write }, false end
     M.mark(write.events, ctx.base .. "/" .. write.group, {
         request_hash = ctx.hashed, result = { outcomes = outcomes } :: domain.JsonObject,
@@ -208,7 +208,7 @@ function M.seal_group(ctx: types.ApplyContext, write: storage_types.Write, outco
     return { write }, false
 end
 
-function M.seal_atomic(ctx: types.ApplyContext, writes: { storage_types.Write }, outcomes: { domain.Outcome })
+function M.seal_atomic(ctx: types.ApplyContext, writes: { domain.Write }, outcomes: { domain.Outcome })
     if not ctx.base then return end
     for _, write in ipairs(writes) do
         M.mark(write.events, ctx.base .. "/" .. write.group)

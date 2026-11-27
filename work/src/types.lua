@@ -96,6 +96,8 @@ type RelationScope = { reader: Reader, alias: string, hop: integer, item_table: 
 type HistoryAsked = { target: ColumnTarget, by: string?, from: string?, to: string?, held: string?, before: string?, after: string? }
 
 type ScopeProjection = { plugin: string, kind: string }
+type ScopeFilter = { column: string, type: string, ops: { [string]: boolean } }
+type Scope = { id: string, table: string, board_column: string, item_column: string, filters: { [string]: ScopeFilter }, access: string, match: { string }, projection: ScopeProjection? }
 type ScopeQuery = { id: string, where: { [string]: { [string]: unknown } } }
 
 -- Where a plugin's schema fragment comes from: a static template in the manifest or a
@@ -468,7 +470,28 @@ type GuardCheck = (Board, Item, Transition?, { string }?) -> (boolean, { Finding
 type Run = { actor: string, at: string, principal: PrincipalDecl?, principal_error: error?,
     check: WhenCheck, guard: GuardCheck, budget: AutoBudget }
 
+-- OpPlan is the planned result of one op: its status, the events it appends and
+-- the write group they join. Ops of one group share one write and one expect.
+type OpPlan = {
+    error: CommandError?, status: string, events: { Event }, group: string, item: string?, comment: string?, version: integer?, findings: { Finding }?,
+    guards: { [string]: integer }?, expected: integer?, head: integer?, schema_version: integer?,
+    route: { id: string, model: Model, region: string? }?,
+}
+type Write = {
+    group: string, thread_id: string?, events: { Event }, ops: { integer }, expect_subject: string?, expect_version: integer?, expect_head: integer?,
+    expect_schema_version: integer?, guards: { [string]: integer }?, caller_expect: boolean,
+}
+
+type OperationProgress = { operation_id: string, kind: string, data: Row, status: string,
+    processed: integer, counts: { [string]: integer }, error_code: string?, job_id: string }
+
+type RetentionCutoffs = { trash: string, tombstone: string, audit: string, interval: string, event: string? }
+type RetentionVisit = { board_id: string, floor: integer, boundary: integer, after: string?, cutoffs: RetentionCutoffs, windows: { [string]: integer } }
+
 return {
+    RetentionCutoffs = RetentionCutoffs, RetentionVisit = RetentionVisit,
+    OperationProgress = OperationProgress,
+    OpPlan = OpPlan, Write = Write,
     Run = Run, AutoBudget = AutoBudget, WhenCheck = WhenCheck,
     Json = Json, JsonObject = JsonObject, CommandError = CommandError, Row = Row, Dec = Dec, Quantity = Quantity,
     Ref = Ref, Record = Record, Scalar = Scalar, Value = Value, FieldConfig = FieldConfig, MemberSpec = MemberSpec,
@@ -480,7 +503,7 @@ return {
     ColumnTarget = ColumnTarget, Resolver = Resolver, Condition = Condition, VisibilityCondition = VisibilityCondition,
     FilterOptions = FilterOptions, FilterEnvironment = FilterEnvironment, FilterCompilation = FilterCompilation,
     RelationScope = RelationScope, HistoryAsked = HistoryAsked,
-    ScopeProjection = ScopeProjection, ScopeQuery = ScopeQuery,
+    ScopeProjection = ScopeProjection, ScopeQuery = ScopeQuery, Scope = Scope, ScopeFilter = ScopeFilter,
     PluginSchemaSource = PluginSchemaSource, PluginSchema = PluginSchema, ResolveContext = ResolveContext,
     PluginProjection = PluginProjection, PluginError = PluginError, PluginProblem = PluginProblem,
     PluginLifecycle = PluginLifecycle, PluginProjectionState = PluginProjectionState, PluginView = PluginView,
