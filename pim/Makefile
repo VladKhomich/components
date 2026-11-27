@@ -5,14 +5,17 @@ VERSION ?= 0.1.0
 SHELL := bash
 .SHELLFLAGS := -o pipefail -ec
 WIPPY_ARGS ?=
+PLUGIN_PLATFORM = $(if $(STRUCTURE_PLATFORM),--platform "$(STRUCTURE_PLATFORM)")
 
 .PHONY: setup lockrefresh lint typecheck strict check check-module structure plugin-structure test test-bare test-pg pack verify release-check
 setup:
+	$(WIPPY) install
 	cd test && $(WIPPY) install
 lockrefresh:
+	$(WIPPY) update
 	cd test && $(WIPPY) update
 lint:
-	cd test && $(WIPPY) lint $(WIPPY_ARGS)
+	cd test && $(WIPPY) lint --ns kickside.pim --ns 'kickside.pim.*' --ns 'example.*' $(WIPPY_ARGS)
 strict: typecheck
 typecheck:
 	cd test && $(WIPPY) lint --strict-any --level warning --ns 'kickside.pim.*' --ns kickside.pim
@@ -25,10 +28,10 @@ check-module:
 structure:
 	node scripts/check-module.mjs --structure-only
 plugin-structure:
-	python3 -B ../scripts/check_structure.py test/plugins/example-shelf --peer . --greenfield example-shelf
-	python3 -B ../scripts/check_structure.py test/plugins/third-plugin --peer . --greenfield third-plugin
-	python3 -B ../scripts/check_structure.py test/plugins/cap-consumer --peer . --peer test/plugins/cap-provider
-	python3 -B ../scripts/check_structure.py test/plugins/cap-provider --peer . --peer test/plugins/cap-consumer
+	python3 -B ../scripts/check_structure.py test/plugins/example-shelf --peer . --greenfield example-shelf $(PLUGIN_PLATFORM)
+	python3 -B ../scripts/check_structure.py test/plugins/third-plugin --peer . --greenfield third-plugin $(PLUGIN_PLATFORM)
+	python3 -B ../scripts/check_structure.py test/plugins/cap-consumer --peer . --peer test/plugins/cap-provider $(PLUGIN_PLATFORM)
+	python3 -B ../scripts/check_structure.py test/plugins/cap-provider --peer . --peer test/plugins/cap-consumer $(PLUGIN_PLATFORM)
 	if grep -ERn 'example(\.(shelf|third|cap)[:.]|/(shelf|third-plugin|cap-consumer|cap-provider))|app\.compliance[:.]' src; then exit 1; else test $$? -eq 1; fi
 test:
 	cd test && WIPPY="$(WIPPY)" ./run.sh $(WIPPY_ARGS)

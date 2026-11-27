@@ -79,11 +79,14 @@ class StructureCheckTest(unittest.TestCase):
             self.assertEqual([str(f) for f in clean.findings], [])
 
             events = plugin / "src/events/_index.yaml"
-            events.write_text(events.read_text().replace("type: kickside.automation.port", "type: other.port"))
+            source = events.read_text()
+            events.write_text(source.replace("binding: example.third.binding:attachment",
+                                             "binding: kickside.pim.binding:catalog")
+                              .replace("type: kickside.automation.port", "type: other.port"))
             bad = check_structure.run(plugin, peer_dirs=peers)
             self.assertEqual([f.rule for f in bad.findings], ["S6"])
 
-            events.write_text(events.read_text().replace("type: other.port", "type: kickside.automation.port")
+            events.write_text(source.replace("binding: example.third.binding:attachment", "binding: kickside.pim.binding:catalog")
                               .replace("event: example.third.events:sample.recorded", "event: example.third.events:absent"))
             bad = check_structure.run(plugin, peer_dirs=peers)
             self.assertEqual([f.rule for f in bad.findings], ["S6"])
@@ -122,7 +125,29 @@ class StructureCheckTest(unittest.TestCase):
         m = check_structure.run(fixture("bad"), greenfield=["bad"], peer_dirs=[fixture("bad-plugin")])
         got = {(f.rule, f.file, f.line) for f in m.findings}
         self.assertEqual(got, EXPECTED_BAD)
-        self.assertEqual({f.rule for f in m.findings}, set(check_structure.RULES))
+        self.assertEqual({f.rule for f in m.findings}, set(check_structure.RULES) - {"S17"})
+
+    def test_platform_privacy_reports_private_function_references(self):
+        repo = Path(HERE).parent
+        with TemporaryDirectory(dir=repo, prefix=".s17-") as directory:
+            root = Path(directory)
+            platform = root / "platform"
+            namespace = platform / "src"
+            namespace.mkdir(parents=True)
+            (namespace / "_index.yaml").write_text(
+                'version: "1.0"\nnamespace: kplat.test\nentries:\n'
+                '  - name: callback\n    kind: function.lua\n    meta: {private: true}\n',
+                encoding="utf-8",
+            )
+            module = root / "good"
+            shutil.copytree(fixture("good"), module)
+            source = module / "src/api/list.lua"
+            with source.open("a", encoding="utf-8") as handle:
+                handle.write('\nlocal callback = "kplat.test:callback"\n')
+            checked = check_structure.run(module, platform=[platform])
+            findings = [f for f in checked.findings if f.rule == "S17"]
+            self.assertEqual(len(findings), 1)
+            self.assertIn("meta.private: true", str(findings[0]))
 
     def test_s10_applies_only_to_greenfield_modules(self):
         m = check_structure.run(fixture("bad"))

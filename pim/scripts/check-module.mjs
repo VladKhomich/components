@@ -12,6 +12,7 @@ function checkStructure() {
   const checker = resolve(root, '../scripts/check_structure.py')
   const peer = resolve(root, '../pim-admin')
   const args = ['-B', checker, root, '--greenfield', 'pim', '--peer', peer]
+  if (process.env.STRUCTURE_PLATFORM) args.push('--platform', process.env.STRUCTURE_PLATFORM)
   console.log('PIM structure check')
   const { error, status, signal } = spawnSync('python3', args, { stdio: 'inherit' })
   if (error) throw error
