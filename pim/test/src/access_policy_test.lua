@@ -5,6 +5,8 @@ local security = require("security")
 local http_client = require("http_client")
 local gateway = require("gateway")
 
+local SECURITY = "kickside.pim.security:"
+
 local ENDPOINTS = {
     ["kickside.pim.api:configure_plugin.endpoint"] = true,
     ["kickside.pim.api:list.endpoint"] = true,
@@ -37,9 +39,71 @@ local ENDPOINTS = {
 
 local function define()
     test.describe("module access", function()
+        test.it("discovers only the catalog, traits, tools, blocks, and integration bindings and ports", function()
+            local policy = assert(security.policy(SECURITY .. "module_access"))
+            local actor = security.new_actor("discovery-probe", {})
+            local found = 0
+            for _, entry in ipairs(assert(registry.find({}))) do
+                local id = tostring(entry.id)
+                if id:match("^kickside%.pim[:.]") then
+                    local discoverable = id == "kickside.pim:catalog" or id == "kickside.pim.binding:catalog_service"
+                        or (id:match("^kickside%.pim%.traits:") and id ~= "kickside.pim.traits:pim_tool")
+                        or (id:match("^kickside%.pim%.blocks:") and entry.kind == "registry.entry")
+                        or id:match("^kickside%.pim%.events:.*_port$")
+                        or (id:match("^kickside%.pim%.sink:") and
+                            (entry.kind == "contract.binding" or id:match("_port$")))
+                    if discoverable then found = found + 1 end
+                    for _, action in ipairs({ "registry.get", "registry.find" }) do
+                        test.eq(policy:evaluate(actor, action, id), discoverable and "allow" or "undefined", id)
+                    end
+                    test.eq(policy:evaluate(actor, "funcs.call", id), "undefined", id)
+                end
+            end
+            test.eq(found, 62)
+        end)
+
+        test.it("dispatches the catalog contract without authorizing direct calls to its methods", function()
+            local policy = assert(security.policy(SECURITY .. "module_runtime"))
+            local catalog = assert(registry.get("kickside.pim:catalog"))
+            local actor = security.new_actor("runtime-probe", {})
+            test.eq(policy:evaluate(actor, "contract.get", "kickside.pim:catalog"), "allow")
+            test.eq(policy:evaluate(actor, "contract.open", "kickside.pim.binding:catalog_service"), "allow")
+            local binding = assert(registry.get("kickside.pim.binding:catalog_service"))
+            local methods = binding.data.contracts[1].methods
+            local count = 0
+            for name, id in pairs(methods) do
+                count = count + 1
+                test.eq(policy:evaluate(actor, "contract.call", name), "allow", name)
+                test.eq(policy:evaluate(actor, "funcs.call", id), "undefined", id)
+            end
+            test.eq(count, 32, tostring(catalog.id))
+            for _, id in ipairs({ "kickside.pim.persist:catalog_repo", "kickside.pim.events:product.checked",
+                "kickside.pim.api:apply.endpoint", "kickside.pim:family_check" }) do
+                for _, action in ipairs({ "registry.get", "registry.find", "contract.get", "contract.call", "funcs.call" }) do
+                    test.eq(policy:evaluate(actor, action, id), "undefined", id .. " " .. action)
+                end
+            end
+        end)
+
+        test.it("separates member job discovery from platform dispatch", function()
+            local jobs = assert(security.policy(SECURITY .. "job_declarations"))
+            local callbacks = assert(security.policy(SECURITY .. "platform_callbacks"))
+            local actor = security.new_actor("jobs-probe", {})
+            for _, name in ipairs({ "rebuild", "term_merge", "release_model", "plugins", "plugins_reconcile", "checks", "import" }) do
+                local id = "kickside.pim.jobs:" .. name
+                test.eq(jobs:evaluate(actor, "registry.get", id), "allow", id)
+                test.eq(jobs:evaluate(actor, "funcs.call", id), "undefined", id)
+                test.eq(callbacks:evaluate(actor, "funcs.call", id), "allow", id)
+            end
+            test.eq(jobs:evaluate(actor, "registry.get", "kickside.pim.jobs:plugins_batch"), "undefined")
+            test.eq(callbacks:evaluate(actor, "funcs.call", "kickside.pim.binding:apply"), "undefined")
+        end)
+
         test.it("admits exactly the listed endpoint identities", function()
-            local policy_id = "kickside.pim.security:pim_endpoint_access"
+            local policy_id = SECURITY .. "member_endpoints"
             local declaration = assert(registry.get(policy_id))
+            test.is_true(declaration.meta.private)
+            test.eq(#declaration.data.policy.resources, 27)
             local listed = {}
             for _, id in ipairs(declaration.data.policy.resources) do
                 listed[id] = true
@@ -61,6 +125,18 @@ local function define()
             local scope = assert(registry.get("kickside.pim.security:user_security_scope"))
             test.eq(scope.meta.value_kind, "security.scope")
             test.eq(scope.data.default, "kickside.security.groups:members")
+            local bundle = assert(registry.get(SECURITY .. "module_access"))
+            test.eq(bundle.meta.includes, { SECURITY .. "module_runtime", SECURITY .. "job_declarations",
+                SECURITY .. "member_endpoints" })
+            local expected_targets = { module_access = true, module_runtime = true, job_declarations = true,
+                member_endpoints = true }
+            for _, target in ipairs(scope.data.targets) do
+                local name = target.entry:match("^kickside%.pim%.security:(.+)$")
+                test.is_true(expected_targets[name], target.entry)
+                test.eq(target.path, ".groups +=")
+                expected_targets[name] = nil
+            end
+            test.is_nil(next(expected_targets))
             local expected = { ["kickside.pim:api_router"] = "http.router", ["kickside.pim:target_db"] = "db.sql" }
             for id, kind in pairs(expected) do
                 local requirement = assert(registry.get(id))

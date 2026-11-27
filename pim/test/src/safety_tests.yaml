@@ -8,7 +8,7 @@ entries:
     meta: { type: test, suite: kickside_pim }
     source: file://authority_test.lua
     method: run
-    modules: [funcs, security, registry]
+    modules: [funcs, security, registry, contract]
     imports:
       test: wippy.test:test
       fixture: app:fixture

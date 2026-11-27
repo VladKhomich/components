@@ -8,6 +8,7 @@ local catalog_repo = require("catalog_repo")
 local security = require("security")
 local registry = require("registry")
 local values = require("values")
+local contract = require("contract")
 local M = {}
 local callbacks = {
     "kickside.pim.persist:projection", "kickside.pim.binding:projection_committed",
@@ -22,6 +23,37 @@ local function call(member: scoped.Session, scope: security.Scope, id: string, i
 end
 local function define()
     test.describe("platform callback authority", function()
+        test.it("admits plugin opens through the declared binding and job frames", function()
+            local frames = {
+                binding = { "create", "plan_schema", "apply_schema", "configure_plugin", "update", "apply",
+                    "propose", "decide", "release", "query", "explain", "get_schema", "schema_options",
+                    "plugin_context", "plugin_feed", "import_into", "trait_build", "trait_build_reads",
+                    "adopt_asset", "rebuild", "withdraw" },
+                jobs = { "plugins_batch", "plugins_reconcile", "checks_batch", "term_merge_batch",
+                    "release_model_batch", "import_batch" },
+            }
+            local session = scoped.member()
+            for namespace, names in pairs(frames) do
+                for _, name in ipairs(names) do
+                    local id = "kickside.pim." .. namespace .. ":" .. name
+                    local frame = assert(registry.get(id)).data.security
+                    local groups, policies = {}, {}
+                    for _, group in ipairs(frame.groups or {}) do groups[group] = true end
+                    for _, policy in ipairs(frame.policies or {}) do policies[policy] = true end
+                    test.is_true(groups["kickside.pim.security:plugins"] == true, id)
+                    test.is_true(policies["kickside.pim.security:plugin_calls"] == true, id)
+                    local scope = assert(security.named_scope("kickside.pim.security:plugins"))
+                        :with(assert(security.policy("kickside.pim.security:plugin_calls")))
+                    local plugin = assert(contract.get("kickside.pim:plugin"))
+                    local binding, err = plugin:with_actor(session.actor):with_scope(scope):open("app:shelf_plugin")
+                    test.is_nil(err, id .. " " .. tostring(err))
+                    test.not_nil(binding, id)
+                end
+            end
+            local plain = assert(registry.get("kickside.pim.binding:list_history")).data.security
+            test.is_nil(plain)
+        end)
+
         test.it("grants catalog metadata authority through an exact platform entry", function()
             local entry = assert(registry.get("kickside.pim.security:catalog_public_meta"))
             test.is_true(entry.meta.service_only)
@@ -101,27 +133,20 @@ local function define()
                 test.eq(values.canonical(assert(h.call("plugin_projections", {}))), values.canonical(projections))
             end)
         end
-        test.it("requires tool access to discover traits and invoke their builders", function()
+        test.it("requires tool access to invoke discoverable traits and their builders", function()
             local member = scoped.member()
             local enabled = member.scope:with(assert(security.policy("kickside.pim.security:tool_access")))
             for _, id in ipairs({ "kickside.pim.traits:pim_readonly", "kickside.pim.traits:pim_trait", "kickside.pim.traits:pim_admin", "kickside.pim.binding:trait_build", "kickside.pim.binding:trait_build_reads" }) do
                 for _, action in ipairs({ "registry.get", "registry.find", "funcs.call" }) do
-                    test.is_true(member.scope:evaluate(member.actor, action, id) ~= "allow", id .. " " .. action)
+                    local discovery = action ~= "funcs.call" and id:match("^kickside%.pim%.traits:")
+                    test.eq(member.scope:evaluate(member.actor, action, id), discovery and "allow" or "undefined", id .. " " .. action)
                     test.eq(enabled:evaluate(member.actor, action, id), "allow")
                 end
-                local hidden, denied = call(member, member.scope, id, {}, "registry.get")
-                test.is_nil(hidden)
-                test.eq(denied:kind(), errors.PERMISSION_DENIED)
                 local entry, err = call(member, enabled, id, {}, "registry.get")
                 test.is_nil(err, tostring(err))
                 test.eq(tostring(entry.id), id)
             end
-            local hidden, denied = call(member, member.scope, "", {}, "registry.find")
-            test.is_nil(denied, tostring(denied))
-            for _, entry in ipairs(hidden) do
-                test.is_nil(tostring(entry.id):match("^kickside%.pim%.traits:"))
-            end
-            local visible, err = call(member, enabled, "", {}, "registry.find")
+            local visible, err = call(member, member.scope, "", {}, "registry.find")
             test.is_nil(err, tostring(err))
             local count = 0
             for _, entry in ipairs(visible) do
@@ -131,9 +156,7 @@ local function define()
         end)
         test.it("grants tools independently of member contract access", function()
             local member = scoped.member()
-            for _, action in ipairs({ "registry.get", "registry.find", "funcs.call" }) do
-                test.is_true(member.scope:evaluate(member.actor, action, "kickside.pim.traits:get_schema") ~= "allow")
-            end
+            test.eq(member.scope:evaluate(member.actor, "funcs.call", "kickside.pim.traits:get_schema"), "undefined")
             local h = scoped.catalog(member)
             local view, verr = h.call("get_schema", {})
             test.is_nil(verr, tostring(verr))

@@ -212,7 +212,7 @@ local function define()
     test.describe("discovery", function()
         test.it("shows PIM's declarations to members and hides them from outsiders", function()
             local member, outsider = scoped.member(), scoped.outsider()
-            for _, id in ipairs({ "kickside.pim.binding:catalog", "kickside.pim.events:product_created_port", "kickside.pim:catalog" }) do
+            for _, id in ipairs({ "kickside.pim.binding:catalog_service", "kickside.pim.events:product_created_port", "kickside.pim:catalog" }) do
                 test.eq(member.scope:evaluate(member.actor, "registry.get", id), "allow", id)
                 test.is_false(outsider.scope:evaluate(outsider.actor, "registry.get", id) == "allow", id)
             end
@@ -241,6 +241,8 @@ local function define()
             grant(h, outsider, ADMIN)
             test.eq(outsider.http("GET", "", nil).status, 403)
             test.eq(outsider.http("POST", "", { idempotency_key = "x", title = "x" }).status, 403)
+            test.eq(outsider.http("GET", "/" .. h.id .. "/summary").status, 403)
+            test.eq(outsider.http("POST", "/" .. h.id .. "/plugins/configure", { plugin = "app:shelf_plugin" }).status, 403)
             for _, method in ipairs(access_cases.methods()) do
                 test.eq(outsider.invoke(h.id, method, access_cases.REQUESTS[method]).status, 403, method)
             end
