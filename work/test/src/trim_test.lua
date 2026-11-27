@@ -6,7 +6,8 @@ local trim = require("trim_text").trim
 local function define_tests()
     test.describe("Whitespace trimming", function()
         test.it("registers the shared trim library in the domain", function()
-            test.not_nil(registry.get("kickside.work.domain:text"))
+            local entry = registry.get("kickside.work.domain:text")
+            test.not_nil(entry)
         end)
         test.it("preserves the full long body and its internal whitespace", function()
             local body = "# Report\n" .. string.rep("word ", 16000) .. "end"
