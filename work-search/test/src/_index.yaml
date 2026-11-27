@@ -295,3 +295,17 @@ entries:
     value: app:api
   - name: wippy.views:env_storage
     value: app:env_storage
+- name: search_verification_query
+  kind: function.lua
+  source: file://verification_probe.lua
+  method: query
+  modules: [ctx, funcs]
+  imports:
+    client: kickside.work:client
+- name: search_verification_probe_access
+  kind: security.policy
+  groups: [kickside.security.groups:members]
+  policy:
+    resources: [app:search_verification_query]
+    actions: [funcs.call]
+    effect: allow

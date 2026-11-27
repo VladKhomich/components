@@ -367,7 +367,7 @@ local function define()
             test.eq(indexed(member, id, "roadmap", 1)[1].id, own)
         end)
 
-        test.it("reports a broad active generation before verifying Work candidates", function()
+        test.it("returns verified results when the candidate budget is spent", function()
             local admin = session(true)
             local id = create(admin, declaration(TEXT))
             local item = apply(admin, id, { op = "create", type = "issue", values = { title = "Commonword" } }).item
@@ -377,7 +377,7 @@ local function define()
             local active = assert(db:query("SELECT generation_id FROM kickside_work_search_row WHERE item_id=$1", { item }))[1].generation_id
             local tx = assert(db:begin())
             -- Seed stale lexical candidates without issuing thousands of Work commands.
-            assert(tx:execute([[WITH RECURSIVE counter(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM counter WHERE n<2000)
+            assert(tx:execute([[WITH RECURSIVE counter(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM counter WHERE n<2600)
                 INSERT INTO kickside_work_search_row (generation_id,item_id,item_key,source_seq,content)
                 SELECT $1,'stale-'||n,'STALE-'||n,1,'commonword' FROM counter]], { active }))
             if sqlite then
@@ -388,15 +388,22 @@ local function define()
                     WHERE kickside_work_search_fts MATCH $1]], {
                     'scope_token : "' .. index.lexical_scope_token(active) .. '" AND content : commonword',
                 }))
-                test.eq(matches[1].n, 2001)
+                test.eq(matches[1].n, 2601)
             end
             assert(tx:commit())
             db:release()
 
-            local result, err = admin("query", { where = { match = "commonword" } }, id)
-            test.is_nil(result)
-            test.eq(err:kind(), errors.UNAVAILABLE)
-            test.eq(err:details().code, "search_verification_budget")
+            local where = { match = "commonword" }
+            local result = checked(admin("query", { where = where }, id))
+            test.eq(#result.items, 1)
+            test.eq(result.items[1].id, item)
+            test.eq(result.incomplete, true)
+            local count = checked(admin("count", { where = where }, id))
+            test.eq(count.total, 1)
+            test.eq(count.incomplete, true)
+            local inverse = checked(admin("query", { where = { ["not"] = where } }, id))
+            test.eq(#inverse.items, 0)
+            test.eq(inverse.incomplete, true)
             test.eq(indexed(admin, id, found.key:lower(), 1)[1].id, item)
         end)
 
@@ -421,7 +428,7 @@ local function define()
             test.eq(#indexed(holder, id, "sphalerite", 0), 0)
         end)
 
-        test.it("applies item visibility before the lexical candidate cap", function()
+        test.it("finds the visible match beside 2,001 hidden matches", function()
             local owner, owner_id = session(true)
             local reader, reader_id = session(false)
             local schema = declaration(TEXT)
@@ -457,9 +464,24 @@ local function define()
             local answer = checked(reader("query", { where = { match = "tourmaline" } }, id))
             test.eq(#answer.items, 1)
             test.eq(answer.items[1].id, public)
-            local denied, err = owner("query", { where = { match = "tourmaline" } }, id)
-            test.is_nil(denied)
-            test.eq(err:details().code, "search_verification_budget")
+            test.is_true(answer.incomplete ~= true)
+            local owner_page = checked(owner("query", { where = { match = "tourmaline" } }, id))
+            test.eq(owner_page.incomplete, true)
+        end)
+
+        test.it("rejects a board write between lexical lookup and id verification", function()
+            local admin, admin_id = session(true)
+            local id = create(admin, declaration(TEXT))
+            local item = apply(admin, id, { op = "create", type = "issue", values = { title = "Beryl" } }).item
+            indexed(admin, id, "beryl", 1)
+            local scope = assert(security.named_scope("app.security:work_admin"))
+            local caller = funcs.new():with_actor(actors.admin(admin_id))
+                :with_scope(scope:with(assert(security.policy("app:caller_only"))))
+                :with_context({ search_interleave_item = item })
+            local page, err = caller:call("app:work_call",
+                { op = "query", board_id = id, request = { where = { match = "beryl" } } })
+            test.is_nil(page)
+            test.eq(assert(err):details().code, "search_snapshot_changed")
         end)
 
         test.it("checks live board access and visibility and preserves Work ordering across pages", function()
