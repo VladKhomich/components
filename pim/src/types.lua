@@ -555,11 +555,10 @@ type PortableResult = { success: boolean, error: string?, kind: string?, message
 type ImportPosition = { phase: string, file: integer, offset: integer, after: string }
 type ImportMapping = { old_id: string, sku: string, refs: { ExportedValue } }
 type ImportCheckpoint = { mappings: { ImportMapping }, next: ImportPosition }
-type FrozenImport = ImportCheckpoint & (
-    { method: "schema", request: SchemaRequest }
-    | { method: "items", request: ApplyRequest }
-    | { method: "advance", request: {} | ApplyRequest }
-)
+type SchemaImport = ImportCheckpoint & { method: "schema", request: SchemaRequest }
+type ItemsImport = ImportCheckpoint & { method: "items", request: ApplyRequest }
+type AdvanceImport = ImportCheckpoint & { method: "advance", request: {} | ApplyRequest }
+type FrozenImport = SchemaImport | ItemsImport | AdvanceImport
 type ImportWork = {
     catalog_id: string, request_id: string, storage_id: string, path: string,
     identity: JsonObject, position: ImportPosition, batch: FrozenImport?, job_id: string, done: integer,
