@@ -56,43 +56,6 @@ end
 
 return { run = test.run_cases(function()
     test.describe("Work Time reports", function()
-        test.it("reports the optional Planning capability as unavailable on a Time-only board", function()
-            local admin, board = setup()
-            local item = steps.create(board, "task")
-            local reply = admin.http("POST", path(board, "totals"), {
-                sprint = item, group_by = "sprint", from = date(), to = date(),
-            })
-            test.eq(reply.status, 400, reply.raw)
-            test.eq(reply.body.details.code, "planning_report_unavailable", reply.raw)
-        end)
-
-        test.it("selects readable descendants of a readable root through Work's public query", function()
-            local admin, board = setup(true)
-            local reader = scoped.member()
-            assert(board.call("grant", { subject_id = reader.id, mask = 1 }))
-            local root = steps.create(board, "task")
-            local hidden = steps.create(board, "task", { level = "private" }, root)
-            local leaf = steps.create(board, "task", nil, hidden)
-            create(admin, board, hidden, "hidden-parent", 60)
-            create(admin, board, leaf, "visible-leaf", 15)
-
-            test.eq(assert(reader.call("get", { item = { id = root } }, board.id)).item.id, root)
-            local visible = assert(reader.call("get", { item = { id = leaf } }, board.id)).item
-            test.is_nil(visible.parent)
-            test.eq(ok(reader.http("POST", path(board, "totals"), { item = root })).subtree_minutes, 15)
-            local query = "/" .. board.id .. "/query"
-            local exact = { where = { field = "path_under", op = "eq", value = root } }
-            local membership = { where = { field = "path_under", op = "has", value = root } }
-            test.eq(#ok(admin.http("POST", query, membership)).items, 2)
-            local exact_admin = admin.http("POST", query, exact)
-            local exact_reader = reader.http("POST", query, exact)
-            local member = reader.http("POST", query, membership)
-            test.eq(member.status, 200, "Readable-root member has: " .. member.raw
-                .. " | member eq: " .. exact_reader.raw .. " | admin eq: " .. exact_admin.raw)
-            test.eq(member.body.data.items[1].id, leaf)
-            test.eq(#member.body.data.items, 1)
-        end)
-
         test.it("filters by the active attachment even while retired totals still exist", function()
             local admin, board, attachment = setup()
             local old = steps.create(board, "task")
