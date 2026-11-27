@@ -9,63 +9,69 @@ local fixture = require("fixture")
 local meta = require("meta")
 
 local function define()
-    test.it("rolls back writes when a transaction callback returns an error", function()
-        local owner = uuid.v4()
-        local failure = errors.new({kind = errors.INVALID, message = "rollback probe", details = {code = "rollback_probe"}})
-        local result, err = db.with_tx(function(tx: sql.Transaction): (boolean?, error?)
-            assert(tx:execute([[INSERT INTO kickside_work_retention
-                (owner_id, orphan_after, board_after, inclusive, board_scan) VALUES ($1, '', '', 0, 'all')]], {owner}))
-            return true, failure
+    test.describe("Work persistence", function()
+        test.it("rolls back writes when a transaction callback returns an error", function()
+            local owner = uuid.v4()
+            local failure = errors.new({kind = errors.INVALID, message = "rollback probe", details = {code = "rollback_probe"}})
+            local result, err = db.with_tx(function(tx: sql.Transaction): (boolean?, error?)
+                assert(tx:execute([[INSERT INTO kickside_work_retention
+                    (owner_id, orphan_after, board_after, inclusive, board_scan) VALUES ($1, '', '', 0, 'all')]], {owner}))
+                return true, failure
+            end)
+            test.is_nil(result)
+            test.eq(assert(err):details().code, "rollback_probe")
+            local connection = assert(db.open())
+            local rows, query_err = connection:query("SELECT owner_id FROM kickside_work_retention WHERE owner_id = $1", {owner})
+            connection:release()
+            test.is_nil(query_err)
+            test.eq(#assert(rows), 0)
         end)
-        test.is_nil(result)
-        test.eq(assert(err):details().code, "rollback_probe")
-        local connection = assert(db.open())
-        local rows, query_err = connection:query("SELECT owner_id FROM kickside_work_retention WHERE owner_id = $1", {owner})
-        connection:release()
-        test.is_nil(query_err)
-        test.eq(#assert(rows), 0)
-    end)
 
-    test.it("rejects an expired snapshot before running its callback", function()
-        local called = false
-        local result, err = db.with_snapshot(clock.deadline(0), function(_tx: sql.Transaction): (boolean?, error?)
-            called = true
-            return true, nil
+        test.it("rejects an expired snapshot before running its callback", function()
+            local called = false
+            local result, err = db.with_snapshot(clock.deadline(0), function(_tx: sql.Transaction): (boolean?, error?)
+                called = true
+                return true, nil
+            end)
+            test.is_nil(result)
+            test.eq(assert(err):kind(), errors.TIMEOUT)
+            test.eq(err:details().code, "read_deadline")
+            test.is_false(called)
         end)
-        test.is_nil(result)
-        test.eq(assert(err):kind(), errors.TIMEOUT)
-        test.eq(err:details().code, "read_deadline")
-        test.is_false(called)
     end)
 end
 
 local function configuration()
-    test.it("returns a native unavailable error when the database requirement is unset", function()
-        local config = assert(registry.get("kickside.work.persist:config"))
-        local id, err = db.db_id()
-        if type(config.meta.db_id) == "string" and config.meta.db_id ~= "" then
-            test.is_nil(err)
-            test.eq(id, config.meta.db_id)
-        else
-            test.is_nil(id)
-            test.eq(assert(err):kind(), errors.UNAVAILABLE)
-            test.eq(err:details().code, "database_unavailable")
-        end
-    end)
+    test.describe("Work database configuration", function()
+        test.it("returns a native unavailable error when the database requirement is unset", function()
+            local config = assert(registry.get("kickside.work.persist:config"))
+            local id, err = db.db_id()
+            if type(config.meta.db_id) == "string" and config.meta.db_id ~= "" then
+                test.is_nil(err)
+                test.eq(id, config.meta.db_id)
+            else
+                test.is_nil(id)
+                test.eq(assert(err):kind(), errors.UNAVAILABLE)
+                test.eq(err:details().code, "database_unavailable")
+            end
+        end)
 
+    end)
 end
 
 local function publication()
-    test.it("keeps a board update committed when publishing metadata is denied", function()
-        local board = fixture.board({bare = true})
-        local updated, err = board.call("update", {title = "Committed title"})
-        local connection = assert(db.open())
-        local row, read_err = meta.get(connection, board.id)
-        connection:release()
-        test.is_nil(read_err)
-        test.eq(assert(row).title, "Committed title")
-        test.is_nil(err)
-        test.eq(updated.status, "updated")
+    test.describe("Work metadata publication", function()
+        test.it("keeps a board update committed when publishing metadata is denied", function()
+            local board = fixture.board({bare = true})
+            local updated, err = board.call("update", {title = "Committed title"})
+            local connection = assert(db.open())
+            local row, read_err = meta.get(connection, board.id)
+            connection:release()
+            test.is_nil(read_err)
+            test.eq(assert(row).title, "Committed title")
+            test.is_nil(err)
+            test.eq(updated.status, "updated")
+        end)
     end)
 end
 
