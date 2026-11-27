@@ -483,11 +483,10 @@ entries:
 - name: process_deadline_batch
   kind: function.lua
   source: file://process_deadline_batch.lua
-  modules: [sql]
   method: advance_batch
   imports:
     storage: kickside.work.persist:types
-    item_repo: kickside.work.persist:item_repo
+    item_repo: app:deadline_item_repo_probe
     board_repo: kickside.work.persist:board_repo
     database: kickside.work.persist:db
     outcomes: kickside.work.domain:outcomes
@@ -495,7 +494,6 @@ entries:
     execution_identity: kickside.execution:execution_identity
     process: kickside.work.domain:process
     apply_ops: app:deadline_apply_probe
-    store: app:deadline_store_probe
     jobs: kickside.core.jobs:jobs
     deadline: kickside.work.jobs:deadline
     clock: kickside.work.domain:clock
@@ -517,16 +515,15 @@ entries:
   version: '*'
   component: wippy/agent
 
-- name: deadline_store_probe
+- name: deadline_item_repo_probe
   kind: library.lua
   source: |
-    local domain=require("domain")
-    local M={}
-    function M.open() return {release=function(_self: unknown) return true,nil end},nil end
-    function M.item(_db: unknown,_board: string,_id: string): (domain.Item?,error?)
-        return ({life="live"} :: unknown) :: domain.Item,nil
+    local domain = require("domain")
+    local M = {}
+    function M.get(_db: unknown, _board: string, _id: string): (domain.Item?, error?)
+        return ({life = "live"} :: unknown) :: domain.Item, nil
     end
-    return M :: any
+    return M
   imports:
     domain: kickside.work:types
 
