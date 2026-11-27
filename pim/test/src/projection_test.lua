@@ -118,12 +118,16 @@ local function define()
     end)
 
     test.describe("public meta", function()
-        test.it("reports nothing published for a thread without a catalog", function()
-            for _, fn in ipairs({ "kickside.pim.binding:publish_meta", "kickside.pim.binding:projection_committed" }) do
-                local out, err = funcs.call(fn, { thread_id = uuid.v4() })
-                test.is_nil(err, fn)
-                test.eq(out.published, false, fn)
-            end
+        test.it("reports a missing catalog and leaves projection notification best-effort", function()
+            local input = { thread_id = uuid.v4() }
+            local out, err = funcs.call("kickside.pim.binding:publish_meta", input)
+            test.is_nil(out)
+            test.eq(assert(err):kind(), errors.NOT_FOUND)
+            test.eq(err:details().code, "catalog_not_found")
+
+            local hint, hint_err = funcs.call("kickside.pim.binding:projection_committed", input)
+            test.is_nil(hint_err, tostring(hint_err))
+            test.is_false(assert(hint).published)
         end)
 
         test.it("keeps a committed fold successful when public meta publication fails", function()
