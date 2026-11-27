@@ -96,8 +96,10 @@ function M.list(catalog_id: string, states: { [string]: types.PluginIntent }, co
         local details = problem and problem:details() or {}
         local installed = details.code ~= "plugin_not_admitted" and details.code ~= "unknown_plugin"
         if installed or active or state then
+            local lifecycle: types.PluginLifecycle = { state = active and "pending" or "ready" }
+            if state then lifecycle = state.lifecycle end
             local view: types.PluginOption = { plugin = id, installed = installed, active = active, requires = {}, tools = {}, placements = {},
-                lifecycle = state and state.lifecycle or { state = active and "pending" or "ready" },
+                lifecycle = lifecycle,
                 attachment_id = state and state.attachment_id, config = state and state.config, projections = {}, config_schema = {} }
             if plugin then
                 view.interface_version = plugin.interface_version
@@ -172,8 +174,9 @@ function M.context(catalog_id: string, plugin: string): (types.PluginContext?, e
     local binding, berr = registry.get("kickside.pim.binding:catalog")
     if berr then return nil, berr end
     local retention = (binding :: { meta: { retention: { event_days: integer } } }).meta.retention
-    return { attachment_id = state.attachment_id, config = state.config,
-        lifecycle = plugin_shape.stale(state, declaration) and { state = "stale" } or state.lifecycle,
+    local lifecycle = state.lifecycle
+    if plugin_shape.stale(state, declaration) then lifecycle = { state = "stale" } end
+    return { attachment_id = state.attachment_id, config = state.config, lifecycle = lifecycle,
         projections = projections or {}, retention = { event_days = retention.event_days } }, nil
 end
 

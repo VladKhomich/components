@@ -74,6 +74,7 @@ local function converge(catalog_id: string, id: string, intent: types.PluginInte
         end
     end
     intent.projection_after = page.projections_has_more and page.projections_cursor or nil
+    if not intent.active and page.projections_has_more then return false, nil end
     local function detach(attachment_id: string): error?
         return lifecycle_calls.detached(id, catalog_id, attachment_id)
     end
@@ -85,7 +86,6 @@ local function converge(catalog_id: string, id: string, intent: types.PluginInte
     end
     if #removing > 0 then return false, nil end
     if not intent.active then
-        if page.projections_has_more then return false, nil end
         local err = intent.attachment_id and attachments.remove(intent.attachment_id, detach)
         return not err, err
     end

@@ -758,19 +758,19 @@ configured by writing registry entries.
   desired plugin state in the same transaction and enrolls a host lifecycle job
   (platform Jobs, leased, idempotent, resumable). The host projection acknowledges
   its batch independently of plugin outcomes. The job creates and removes
-  attachments, registers and removes plugin projections, and writes `lifecycle`
-  per plugin. A plugin whose declaration is invalid or missing is left as it is
+  attachments, calls `attached` before projection registration, and records
+  lifecycle progress per plugin. A plugin whose declaration is invalid or missing is left as it is
   (nothing is torn down on an invalid declaration) and reported `failed` with
   its `problem`; every other plugin and the host continue. Convergence validates
-  stored configuration against the installed manifest before applying it. The
-  periodic pass revisits failed active declarations after package and configuration changes.
+  stored configuration against the installed description before applying it.
 - Catalog deletion tears down every attachment through the same lifecycle.
 - Plugin teardown (`deletable` binding of the attachment) deletes the plugin's
   rows in bounded primary-key pages and answers the platform's native
   continuation while rows remain; the attachment association is removed last.
-  Deactivation refuses with `plugin_cleanup_unavailable` when the attachment's
-  deletion binding is absent. Restore the package that provides the binding
-  before deactivating the plugin.
+  Deactivation stops the projections and calls `detached` before Component
+  deletion. If the plugin is unavailable or the attachment's deletion binding
+  is missing, cleanup stays pending with `plugin_cleanup_unavailable`. Reconcile
+  can continue after the package is restored.
 
 The attachment is owned by the catalog (`owner` meta = `catalog_id`). Its
 credentials (`credential_schema`) are stripped on export; its execution
@@ -783,13 +783,13 @@ Reactivation carries earlier attachment deletion obligations forward until the
 public Component delete operation accepts them. A new attachment resets every
 projection even when configuration and revision are unchanged. Retryable lifecycle
 failures stay pending and reach Jobs as native errors; deterministic plugin
-failures isolate. Removal uses stored attachment and projection identities without
-requiring a loadable manifest. A bounded plugin scan reconciles ready registrations
-every five minutes; revision changes append a host rebuild fact through the exact
-producer policy on `plugins_batch`. Read-only entries hold no producer capability.
-An unchanged lifecycle pass does not rewrite attachment owner/configuration,
-catalog plugin state or the plugin scan position; an actual change still converges
-through the same owner operations.
+failures isolate. The job records the converged description digest and the
+check revisions. Catalog commands compare that digest and demand the existing
+job slot when it changes. Reads report `stale` without changing the intent or
+the slot. A bootloader queues a bounded keyset sweep with the same comparison.
+Projection changes append a rebuild fact through `plugins_batch`; check revision
+changes request a check rescan, preserving projection cursors when only the
+checks changed.
 
 ### 3.10 Where plugin data lives
 
