@@ -32,10 +32,7 @@ function M.batch(request: types.RecomputeRequest): (types.RecomputeResult?, erro
         return index_rows.backfill(tx, dialect, board_id, settings.rebuild_batch, settings.storage_batch)
     end)
     if err or not result then return nil, err end
-    if result.completed then
-        local publish_err = job_rows.publish(board_id)
-        if publish_err then return nil, publish_err end
-    end
+    if result.completed then job_rows.publish(board_id) end
     return { done = result.done }, nil
 end
 

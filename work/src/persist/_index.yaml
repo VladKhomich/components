@@ -256,6 +256,7 @@ entries:
   modules:
   - sql
   - funcs
+  - logger
   imports:
     rebuild_rules: kickside.work.domain:rebuilds
     clock: kickside.work.domain:clock

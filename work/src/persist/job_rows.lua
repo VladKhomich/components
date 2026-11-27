@@ -8,6 +8,7 @@ local database = require("database")
 local codec = require("codec")
 local domain = require("domain")
 local funcs = require("funcs")
+local logger = require("logger")
 local clock = require("clock")
 local M = {}
 
@@ -84,9 +85,9 @@ function M.finish_rebuild(db: storage.Executor, board_id: string, job_id: string
     return rows ~= nil and rows[1] ~= nil, nil
 end
 
-function M.publish(board_id: string): error?
+function M.publish(board_id: string)
     local _, err = funcs.call("kickside.work.command:publish_meta", { thread_id = board_id })
-    return err
+    if err then logger:warn("Work board metadata publication failed", { board_id = board_id, error = tostring(err) }) end
 end
 
 function M.complete(board_id: string, job_id: string, kind: string, key: unknown): (boolean, error?)
@@ -95,7 +96,8 @@ function M.complete(board_id: string, job_id: string, kind: string, key: unknown
     local done, derr = M.finish_rebuild(db, board_id, job_id, kind, key)
     db:release()
     if derr or not done then return done, derr end
-    return true, M.publish(board_id)
+    M.publish(board_id)
+    return true, nil
 end
 
 function M.record(board_id: string, job_id: string, status: string, message: string?): error?
@@ -106,7 +108,8 @@ function M.record(board_id: string, job_id: string, status: string, message: str
         { status, message or sql.NULL, status == "failed" and clock.now() or sql.NULL, board_id, job_id })
     db:release()
     if rerr then return rerr end
-    return M.publish(board_id)
+    M.publish(board_id)
+    return nil
 end
 
 -- rebuilds reads the durable demand and failure state for query admission and public meta.

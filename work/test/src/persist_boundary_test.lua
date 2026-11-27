@@ -46,7 +46,10 @@ local function configuration()
         test.it("returns a native unavailable error when the database requirement is unset", function()
             local config = assert(registry.get("kickside.work.persist:config"))
             local id, err = db.db_id()
-            if type(config.meta.db_id) == "string" and config.meta.db_id ~= "" then
+            local test_entry = assert(registry.get("app:persist_configuration_test"))
+            local unset = type(config.meta.db_id) ~= "string" or config.meta.db_id == ""
+            test.eq(unset, test_entry.meta.expect_unset == true)
+            if not unset then
                 test.is_nil(err)
                 test.eq(id, config.meta.db_id)
             else
@@ -55,7 +58,6 @@ local function configuration()
                 test.eq(err:details().code, "database_unavailable")
             end
         end)
-
     end)
 end
 
