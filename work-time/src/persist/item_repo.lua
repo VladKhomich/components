@@ -7,7 +7,7 @@ local M = {}
 
 function M.fence(tx: sql.Transaction, attachment: string, item: string): (Fence?, error?)
     local rows, err = tx:query([[INSERT INTO kickside_work_time_item (attachment_id, item_id, feed_epoch)
-        SELECT attachment_id, $2, feed_epoch FROM kickside_work_time_attachment WHERE attachment_id = $1
+        SELECT $1, $2, feed_epoch FROM kickside_work_time_attachment WHERE attachment_id = $1
         ON CONFLICT (attachment_id, item_id) DO UPDATE SET item_id = excluded.item_id
         WHERE kickside_work_time_item.retired_at_ms IS NULL RETURNING original_minutes]], { attachment, item })
     if err then return nil, err end
@@ -17,7 +17,7 @@ end
 
 function M.set_estimate(tx: sql.Transaction, attachment: string, item: string, original: unknown, seq: integer): (boolean?, error?)
     local _, err = tx:execute([[INSERT INTO kickside_work_time_item (attachment_id, item_id, original_minutes, estimate_seq, feed_epoch)
-        SELECT attachment_id, $2, $3, $4, feed_epoch FROM kickside_work_time_attachment WHERE attachment_id = $1
+        SELECT $1, $2, $3, $4, feed_epoch FROM kickside_work_time_attachment WHERE attachment_id = $1
         ON CONFLICT (attachment_id, item_id) DO UPDATE
         SET original_minutes = excluded.original_minutes, estimate_seq = excluded.estimate_seq
         WHERE kickside_work_time_item.retired_at_ms IS NULL
@@ -51,11 +51,11 @@ end
 
 function M.observe(tx: sql.Transaction, attachment: string, item: string, epoch: integer?, original: unknown, seq: integer?): (boolean?, error?)
     local rows, err = tx:query([[UPDATE kickside_work_time_item
-        SET feed_epoch = COALESCE($3, feed_epoch),
-            original_minutes = CASE WHEN $4 >= COALESCE(estimate_seq, 0) THEN $5 ELSE original_minutes END,
-            estimate_seq = CASE WHEN $4 >= COALESCE(estimate_seq, 0) THEN $4 ELSE estimate_seq END
-        WHERE attachment_id = $1 AND item_id = $2 AND retired_at_ms IS NULL RETURNING estimate_seq]],
-        { attachment, item, epoch or sql.NULL, seq or sql.NULL, original or sql.NULL })
+        SET feed_epoch = COALESCE($1, feed_epoch),
+            original_minutes = CASE WHEN $2 >= COALESCE(estimate_seq, 0) THEN $3 ELSE original_minutes END,
+            estimate_seq = CASE WHEN $2 >= COALESCE(estimate_seq, 0) THEN $2 ELSE estimate_seq END
+        WHERE attachment_id = $4 AND item_id = $5 AND retired_at_ms IS NULL RETURNING estimate_seq]],
+        { epoch or sql.NULL, seq or sql.NULL, original or sql.NULL, attachment, item })
     if err then return nil, err end
     return seq ~= nil and rows[1] ~= nil and tonumber(rows[1].estimate_seq) == seq, nil
 end
