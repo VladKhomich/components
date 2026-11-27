@@ -21,6 +21,35 @@ local function call(member: scoped.Session, scope: security.Scope, id: string, i
 end
 local function define()
     test.describe("platform callback authority", function()
+        test.it("runs catalog fixtures with member access and denies direct dispatch", function()
+            local owner = fixture.catalog()
+            local catalog, err = owner.call("get_catalog", {})
+            test.is_nil(err, tostring(err))
+            test.eq(catalog.catalog_id, owner.id)
+            local result, denied = owner.executor:call("app:direct_call", {
+                id = "kickside.pim.binding:get_catalog", input = { catalog_id = owner.id },
+            })
+            test.is_nil(result)
+            test.eq(assert(denied):kind(), errors.PERMISSION_DENIED)
+        end)
+
+        test.it("keeps wildcard and private PIM policies off harness frames", function()
+            local private = { ["app:user"] = true }
+            for _, entry in ipairs(assert(registry.find({ [".kind"] = "security.policy" }))) do
+                local id = tostring(entry.id)
+                if id:match("^kickside%.pim%.security:") and entry.meta.private then private[id] = true end
+            end
+            for _, entry in ipairs(assert(registry.find({ [".kind"] = "function.lua" }))) do
+                local id = tostring(entry.id)
+                if id:match("^app[:.]") or id:match("^example%.") then
+                    local frame = entry.data.security or {}
+                    for _, policy in ipairs(frame.policies or {}) do
+                        test.is_nil(private[policy], id .. " uses " .. policy)
+                    end
+                end
+            end
+        end)
+
         test.it("admits plugin opens through the declared binding and job frames", function()
             local frames = {
                 binding = { "create", "plan_schema", "apply_schema", "configure_plugin", "update", "apply",
