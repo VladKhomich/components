@@ -68,7 +68,7 @@ function M.subtree(db: sql.DB | sql.Transaction, board_id: string, moves: { stor
     return { size = decoded_2, depth = codec.int(row.depth) or depth }, nil
 end
 
-function M.descendants(db: sql.DB | sql.Transaction, board_id: string, moves: { storage.PathMove }, path: string, limit: integer): ({ domain.Item }?, error?)
+function M.descendants(db: sql.DB | sql.Transaction, board_id: string, moves: { storage.PathMove }, path: string, limit: integer, per: integer): ({ domain.Item }?, error?)
     local params: storage.SqlParams = { board_id }
     local clauses = { "p0 AS (SELECT item_id, path FROM kickside_work_item WHERE board_id = $1)" }
     local current = "p0"
@@ -92,7 +92,7 @@ function M.descendants(db: sql.DB | sql.Transaction, board_id: string, moves: { 
         local decoded_1 = decoded_1 :: string
         ids[#ids + 1] = decoded_1
     end
-    return store.items(db, board_id, ids)
+    return store.items(db, board_id, ids, per)
 end
 
 function M.link(db: sql.DB | sql.Transaction, board_id: string, from: string, type_id: string, to_board: string, to_id: string): ({ domain.Row }?, error?)

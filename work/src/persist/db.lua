@@ -37,8 +37,8 @@ function M.with_db<T>(run: (sql.DB, string) -> (T?, error?)): (T?, error?)
     return result, nil
 end
 
-function M.read_snapshot(tx: sql.Transaction, deadline: types.Deadline?, dialect: string?): error?
-    if not dialect or dialect == sql.type.POSTGRES then
+function M.read_snapshot(tx: sql.Transaction, deadline: types.Deadline?, dialect: string): error?
+    if dialect == sql.type.POSTGRES then
         local _, err = tx:execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY", {})
         if err then return err end
     end
@@ -47,7 +47,7 @@ function M.read_snapshot(tx: sql.Transaction, deadline: types.Deadline?, dialect
     if remaining < 1 then
         return errors.new({ kind = errors.TIMEOUT, message = "read deadline passed", details = { code = "read_deadline" } })
     end
-    if not dialect or dialect == sql.type.POSTGRES then
+    if dialect == sql.type.POSTGRES then
         local _, err = tx:execute("SET LOCAL statement_timeout = '" .. remaining .. "ms'", {})
         return err
     end

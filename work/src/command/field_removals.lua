@@ -27,7 +27,7 @@ local function page(db: sql.DB, board_id: string, item_type: string?, state: str
 end
 
 local function scan(db: sql.DB, board_id: string, targets: { domain.FieldRemoval }, choices: { [string]: string },
-    found: types.FieldRemovalScan, deadline: domain.Deadline, size: integer): error?
+    found: types.FieldRemovalScan, deadline: domain.Deadline, size: integer, per: integer): error?
     local state, after = "", ""
     local item_type = targets[1].item_type
     while true do
@@ -54,7 +54,7 @@ local function scan(db: sql.DB, board_id: string, targets: { domain.FieldRemoval
             if key_err or not key then return key_err end
             state = key
         end
-        local items, item_err = store.items(db, board_id, ids)
+        local items, item_err = store.items(db, board_id, ids, per)
         if item_err or not items then return item_err end
         for _, item in ipairs(items) do
             if item.life ~= "purged" then
@@ -124,7 +124,7 @@ function M.review(db: sql.DB, board: domain.Board, proposed: domain.Model, usage
         if err or not settings then return nil, nil, false, err end
         local deadline = clock.deadline(settings.command_deadline_ms)
         for _, group in pairs(groups) do
-            local scan_err = scan(db, board.board_id, group, choices, found, deadline, settings.rebuild_batch)
+            local scan_err = scan(db, board.board_id, group, choices, found, deadline, settings.rebuild_batch, settings.storage_batch)
             if scan_err then return nil, nil, false, scan_err end
         end
     end

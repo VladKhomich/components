@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local storage_types = require("storage_types")
+local limits = require("limits")
 local peers = require("peers")
 local reference_page = require("reference_page")
 local groups = require("groups")
@@ -252,13 +253,15 @@ local function read_page(tx: storage_types.Executor, board: domain.Board, plan: 
     end
     include(flat)
     groups.include_rows(grouped, include)
+    local settings, settings_err = limits.read()
+    if settings_err or not settings then return nil, settings_err end
     local by_id: { [string]: domain.ItemView } = {}
     local include_gate, include_awaiting = includes(request.include, "gate"), includes(request.include, "awaiting")
     -- Group pages can select more than one ordinary page of documents.
     for first = 1, #ids, 200 do
         local batch: { string } = {}
         for i = first, math.min(first + 199, #ids) do batch[#batch + 1] = ids[i] end
-        local loaded, lerr = store.items(tx, board.board_id, batch)
+        local loaded, lerr = store.items(tx, board.board_id, batch, settings.storage_batch)
         if lerr or not loaded then return nil, lerr end
         for _, item in ipairs(loaded) do
             local view, verr = item_view.render(tx, board, item, include_gate, include_awaiting)
@@ -434,7 +437,9 @@ function M.select_for_edit(request: domain.QueryRequest, scope: domain.Where, fi
         if #rows > plan.take then return { members = {}, over_limit = true }, nil end
         local ids: { string } = {}
         for _, row in ipairs(rows) do ids[#ids + 1] = row.item_id :: string end
-        local items, items_err = store.items(tx, board.board_id, ids)
+        local settings, settings_err = limits.read()
+        if settings_err or not settings then return nil, settings_err end
+        local items, items_err = store.items(tx, board.board_id, ids, settings.storage_batch)
         if items_err or not items then return nil, items_err end
         if #items ~= #ids then
             return nil, errors.new({ kind = errors.INTERNAL, message = "Selection index names a missing item.", details = { code = "row_corrupt" } })

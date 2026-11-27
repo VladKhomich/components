@@ -47,12 +47,14 @@ local function fill_keys(board_id: string, outcomes: { domain.Outcome }, replaye
             ids[#ids + 1] = o.item
         end
     end
+    local settings, settings_err = limits.read()
+    if settings_err or not settings then return settings_err end
     if #ids == 0 then return nil end
     local db, err = database.open()
     if not db then return err end
     local board, berr = store.board(db, board_id)
     local rows, rerr
-    if board then rows, rerr = store.items(db, board_id, ids) end
+    if board then rows, rerr = store.items(db, board_id, ids, settings.storage_batch) end
     db:release()
     if board and not berr and not rerr then berr = principals.resolve(board) end
     if berr or not board then return berr end

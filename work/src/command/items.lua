@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local plan_rules = require("plan_rules")
+local limits = require("limits")
 local consts = require("consts")
 local rollup_rows = require("rollup_rows")
 local store = require("store")
@@ -164,7 +165,9 @@ local function admit_rollups(work: types.PrepareContext, plan: domain.OpPlan): d
             if event.body.previous then seeds[event.body.previous] = 1 end
             affected[#affected + 1] = seeds
         end
-        local err = rollup_rows.admit(work.db, work.dialect, work.board, affected, consts.LIMITS.fold_rows, work.links)
+        local settings, err = limits.read()
+        if err then return plan_rules.failed(err) end
+        err = rollup_rows.admit(work.db, work.dialect, work.board, affected, consts.LIMITS.fold_rows, work.links, assert(settings).storage_batch)
         if err then return plan_rules.failed(err) end
     end
     return plan

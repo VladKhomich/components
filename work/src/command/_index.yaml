@@ -16,6 +16,7 @@ entries:
     comment: Prepare - turns ops into events against the projection, with per-item expectations.
   source: file://items.lua
   imports:
+    limits: kickside.work.settings:limits
     plan_rules: kickside.work.domain:plans
     references: kickside.work.command:references
     domain: kickside.work:types
@@ -290,6 +291,7 @@ entries:
   kind: library.lua
   source: file://item_tree.lua
   imports:
+    limits: kickside.work.settings:limits
     plan_rules: kickside.work.domain:plans
     identifiers: kickside.work.domain:identifiers
     rules: kickside.work.domain:access_rules

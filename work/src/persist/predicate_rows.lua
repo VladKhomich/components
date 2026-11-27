@@ -12,7 +12,6 @@ local tables = require("tables")
 local access_rows = require("access_rows")
 local working_rows = require("working_rows")
 local failure = require("failure")
-local limits = require("limits")
 local M = {}
 
 -- Key resolution adds retained prefixes to the shared field predicates.
@@ -97,14 +96,11 @@ function M.point(tx: sql.DB | sql.Transaction, board: domain.Board, item: domain
     return matched[item.item_id] == true, nil
 end
 
-function M.filter(tx: sql.Transaction, board: domain.Board, rows: { domain.Item }, where: unknown, dialect: string): ({ domain.Item }?, error?)
+function M.filter(tx: sql.Transaction, board: domain.Board, rows: { domain.Item }, where: unknown, dialect: string, per: integer): ({ domain.Item }?, error?)
     local fragment, err = M.compile(tx, board, where, nil, dialect)
     if err or not fragment then return nil, err end
     local out: { domain.Item } = {}
     local matched: { [string]: boolean } = {}
-    local settings,settings_err=limits.read()
-    if settings_err or not settings then return nil,settings_err end
-    local per=settings.storage_batch
     for first = 1, #rows, per do
         local marks: { string } = {}
         local args: { unknown } = {}

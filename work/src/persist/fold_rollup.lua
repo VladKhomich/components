@@ -110,7 +110,7 @@ function M.pending(batch: storage_types.FoldBatch): integer
     return n
 end
 
-local function sources(tx: sql.Transaction, board: types.Board, item: types.Item, r: types.Rollup): ({ types.Item }?, error?)
+local function sources(tx: sql.Transaction, board: types.Board, item: types.Item, r: types.Rollup, per: integer): ({ types.Item }?, error?)
     local rows: { types.Row }?, err: error?
     if r.of == "children" then
         rows, err = tx:query([[SELECT item_id FROM kickside_work_item WHERE board_id = $1 AND parent_id = $2 AND life = 'live'
@@ -130,18 +130,18 @@ local function sources(tx: sql.Transaction, board: types.Board, item: types.Item
         local decoded_3 = decoded_3 :: string
         ids[#ids + 1] = decoded_3
     end
-    return store.items(tx, board.board_id, ids)
+    return store.items(tx, board.board_id, ids, per)
 end
 
 function M.finish(tx: sql.Transaction, board: types.Board, batch: storage_types.FoldBatch, dialect: string): error?
     local err = fold_batch.flush(tx, batch)
     if err then return err end
     if batch.observed and next(batch.observed) then
-        local expanded, eerr = rollup_rows.expand(tx, dialect, board, batch.observed)
+        local expanded, eerr = rollup_rows.expand(tx, dialect, board, batch.observed, batch.per)
         if eerr or not expanded then return eerr end
         local ids: { string } = {}
         for id in pairs(expanded) do ids[#ids + 1] = id end
-        local items, ierr = store.items(tx, board.board_id, ids)
+        local items, ierr = store.items(tx, board.board_id, ids, batch.per)
         if ierr then return ierr end
         for _, item in ipairs(items or {}) do
             batch.cache[item.item_id] = item
@@ -166,13 +166,13 @@ function M.finish(tx: sql.Transaction, board: types.Board, batch: storage_types.
             if r then
                 local rows = rows_by[r.of]
                 if not rows then
-                    rows, err = sources(tx, board, item, r)
+                    rows, err = sources(tx, board, item, r, batch.per)
                     if err or not rows then return err end
                     rows_by[r.of] = rows
                 end
                 local selected = rows
                 if r.where ~= nil then
-                    local filtered, ferr = conditions.filter(tx, board, rows, r.where, dialect)
+                    local filtered, ferr = conditions.filter(tx, board, rows, r.where, dialect, batch.per)
                     if ferr or not filtered then return ferr end
                     selected = filtered
                 end
@@ -222,7 +222,7 @@ function M.demand(tx: sql.Transaction, dialect: string, board: types.Board, resu
         trace_context = trace_context, immutable_payload = { board_id = board.board_id } })
     if err then return err end
     local id = job and codec.text(job.id)
-    if not id then return fold_batch.corrupt("recompute enqueue returned no job id") end
+    if not id then return codec.corrupt("recompute enqueue returned no job id") end
     err = fold_batch.exec(tx, [[INSERT INTO kickside_work_job (board_id, job_id, job_type, key, status, error)
         VALUES ($1, $2, 'recompute', $3, 'pending', NULL) ON CONFLICT (board_id, job_id) DO UPDATE SET
         key = excluded.key, status = 'pending', error = NULL]],
@@ -233,7 +233,7 @@ end
 
 function M.apply_recomputed(tx: sql.Transaction, board: types.Board, event: storage_types.FoldEvent, batch: storage_types.FoldBatch): error?
     local range = event.body.recompute
-    if not range then return fold_batch.corrupt("recompute event lacks range") end
+    if not range then return codec.corrupt("recompute event lacks range") end
     if range.generation ~= board.generation then return nil end
     local jobs_rows, jerr = tx:query("SELECT key FROM kickside_work_job WHERE board_id = $1 AND job_type = 'recompute'", { board.board_id })
     if jerr then return jerr end

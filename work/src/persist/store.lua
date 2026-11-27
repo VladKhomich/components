@@ -7,7 +7,6 @@ local schema = require("schema")
 local tables = require("tables")
 local types = require("types")
 
-local limits = require("limits")
 local M = {}
 
 local codec = require("codec")
@@ -163,11 +162,8 @@ function M.prefixes(db: storage.Executor, board_id: string): ({ string }?, error
 end
 
 -- items reads the given items of a board, one statement per chunk.
-function M.items(db: storage.Executor, board_id: string, ids: { string }): ({ types.Item }?, error?)
+function M.items(db: storage.Executor, board_id: string, ids: { string }, per: integer): ({ types.Item }?, error?)
     local out: { types.Item } = {}
-    local settings,settings_err=limits.read()
-    if settings_err or not settings then return nil,settings_err end
-    local per = settings.storage_batch
     for first = 1, #ids, per do
         local params: storage.SqlParams = { board_id }
         local marks: { string } = {}

@@ -31,7 +31,7 @@ function M.demand(tx: sql.Transaction, dialect: string, board_id: string, result
         trace_context = trace_context, immutable_payload = { board_id = board_id } })
     if err then return err end
     local id = job and codec.text(job.id)
-    if not id then return fold_batch.corrupt("rebalance enqueue returned no job id") end
+    if not id then return codec.corrupt("rebalance enqueue returned no job id") end
     err = fold_batch.exec(tx, [[INSERT INTO kickside_work_job (board_id, job_id, job_type, key, status, error)
         VALUES ($1, $2, 'rebalance', $3, 'pending', NULL) ON CONFLICT (board_id, job_id) DO UPDATE SET
         status = CASE WHEN kickside_work_job.status = 'done' THEN 'pending' ELSE kickside_work_job.status END,
@@ -104,7 +104,7 @@ end
 function M.apply_rebalanced(tx: sql.Transaction, board: types.Board, event: storage_types.FoldEvent, batch: storage_types.FoldBatch): error?
     local range, count = event.body.range, event.body.count
     if not range or not count or count < 1 or count > consts.MAX_REBALANCE_BATCH or range.offset < 0 or range.total < 1
-        or (range.direction ~= "left" and range.direction ~= "right") then return fold_batch.corrupt("rank.rebalanced range is malformed") end
+        or (range.direction ~= "left" and range.direction ~= "right") then return codec.corrupt("rank.rebalanced range is malformed") end
     local err = fold_batch.flush(tx, batch)
     if err then return err end
     local total, cerr = store.count(tx, "SELECT COUNT(*) AS n FROM kickside_work_item WHERE board_id = $1", { board.board_id })

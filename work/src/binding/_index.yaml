@@ -18,6 +18,7 @@ entries:
   modules:
   - ctx
   imports:
+    limits: kickside.work.settings:limits
     lifecycle: kickside.work.persist:lifecycle
     lifecycle_report: kickside.core.lifecycle:report
     types: kickside.work:types

@@ -61,15 +61,7 @@ function M.counts(out: { domain.BoardSummary }): error?
     if #statements == 0 then return nil end
     local n = 0
     local statement = table.concat(statements, " UNION ALL "):gsub("%?", function(): string n = n + 1; return "$" .. n end)
-    db, err = database.open()
-    if not db then return err end
-    local tx, terr = db:begin()
-    if terr or not tx then db:release(); return terr end
-    local function counted_page(): ({ domain.Row }?, error?)
-        if dialect == sql.type.POSTGRES then
-            local serr = database.read_snapshot(tx)
-            if serr then return nil, serr end
-        end
+    local counted, cerr = database.with_snapshot(nil, function(tx: sql.Transaction): ({ domain.Row }?, error?)
         for _, board in pairs(boards) do
             local used: { [string]: boolean } = {}
             if board.compiled.visibility then used[board.compiled.visibility.field] = true end
@@ -79,9 +71,7 @@ function M.counts(out: { domain.BoardSummary }): error?
                 message = "discovery counts await visibility indexes", details = { code = "projection_pending" } }) end
         end
         return tx:query(statement, args)
-    end
-    local counted, cerr = counted_page()
-    tx:rollback(); db:release()
+    end)
     if cerr then return cerr end
     for _, row in ipairs(counted or {}) do
         local id, ierr = codec.need(row, "board_id")

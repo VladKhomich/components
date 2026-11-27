@@ -19,7 +19,7 @@ local M = {}
 -- Generated rows follow every item row changed by a fold, including subtree writes.
 
 local function write_batch(tx: sql.Transaction, board: types.Board, ids: { string }, per: integer): error?
-    local items, err = store.items(tx, board.board_id, ids)
+    local items, err = store.items(tx, board.board_id, ids, per)
     if err or not items then return err end
     local l = tables.layout(board.compiled)
     local rows: { types.IndexRow } = {}
@@ -75,7 +75,7 @@ function M.demand(tx: sql.Transaction, dialect: string, board: types.Board, resu
         trace_context = trace_context, immutable_payload = { board_id = board.board_id } })
     if err then return err end
     local id = job and codec.text(job.id)
-    if not id then return fold_batch.corrupt("reindex enqueue returned no job id") end
+    if not id then return codec.corrupt("reindex enqueue returned no job id") end
     err = fold_batch.exec(tx, [[INSERT INTO kickside_work_job (board_id, job_id, job_type, key, status, error)
         VALUES ($1, $2, 'reindex', $3, 'pending', NULL) ON CONFLICT (board_id, job_id) DO UPDATE SET
         key = excluded.key, status = 'pending', error = NULL]],
@@ -100,7 +100,7 @@ function M.backfill(tx: sql.Transaction, dialect: string, board_id: string, limi
     if decode_err then return nil, decode_err end
     local state = state :: types.JsonObject
     if type(state.after) ~= "string" or state.generation ~= board.generation then
-        return nil, fold_batch.corrupt("reindex demand does not match the current generation")
+        return nil, codec.corrupt("reindex demand does not match the current generation")
     end
     local job_id, id_err = codec.need(job, "job_id")
     if id_err or not job_id then return nil, id_err end

@@ -268,7 +268,7 @@ local function plan_schema(db: sql.DB, snapshot: types.SchemaSnapshot, board_id:
                 local decoded_1 = decoded_1 :: string
                 ids[#ids + 1] = decoded_1
             end
-            local items, ierr = store.items(db, board_id, ids)
+            local items, ierr = store.items(db, board_id, ids, settings.storage_batch)
             if ierr then return nil, ierr end
             local matches: { [string]: boolean } = {}
             for _, item in ipairs(items or {}) do

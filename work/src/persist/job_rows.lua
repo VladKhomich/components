@@ -29,7 +29,7 @@ local function type_ids(board: domain.Board, p: domain.Process): { string }
 end
 
 -- stale lists up to limit items that run an older definition of p and sit in a state the process declares or maps.
-function M.stale(db: storage.Executor, board: domain.Board, p: domain.Process, limit: integer, dialect: string): ({ domain.Item }?, error?)
+function M.stale(db: storage.Executor, board: domain.Board, p: domain.Process, limit: integer, dialect: string, per: integer): ({ domain.Item }?, error?)
     local types_of = type_ids(board, p)
     if #types_of == 0 then return {}, nil end
     local params: storage.SqlParams = { board.board_id, p.generation, p.id }
@@ -52,7 +52,7 @@ function M.stale(db: storage.Executor, board: domain.Board, p: domain.Process, l
         local decoded_1 = decoded_1 :: string
         ids[#ids + 1] = decoded_1
     end
-    return store.items(db, board.board_id, ids)
+    return store.items(db, board.board_id, ids, per)
 end
 
 function M.pending(db: storage.Executor, board_id: string, recompute: boolean?): ({ domain.Row }?, error?)

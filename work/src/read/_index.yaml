@@ -223,6 +223,7 @@ entries:
   modules:
   - security
   imports:
+    limits: kickside.work.settings:limits
     storage_types: kickside.work.persist:types
     groups: kickside.work.read:groups
     reference_page: kickside.work.read:reference_page

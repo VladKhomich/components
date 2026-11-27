@@ -28,12 +28,12 @@ M.apply_ranked, M.apply_rebalanced = fold_rank.apply_ranked, fold_rank.apply_reb
 local function apply_created(tx: sql.Transaction, board: types.Board, event: storage.FoldEvent, batch: storage.FoldBatch, result: storage.FoldResult, dialect: string): error?
     local body = event.body
     local item_id, type_id = body.item, body.type
-    if not item_id or not type_id or not body.state or not body.patch then return fold_batch.corrupt("item.created event is incomplete") end
+    if not item_id or not type_id or not body.state or not body.patch then return codec.corrupt("item.created event is incomplete") end
     local item_type = board.model.item_types[type_id]
-    if not item_type then return fold_batch.corrupt("item.created names unknown item type " .. type_id) end
+    if not item_type then return codec.corrupt("item.created names unknown item type " .. type_id) end
     local proc = board.model.processes[item_type.process]
     local state = proc and process.state_of(proc, body.state)
-    if not state then return fold_batch.corrupt("item.created names unknown state " .. body.state) end
+    if not state then return codec.corrupt("item.created names unknown state " .. body.state) end
     local path = "/" .. item_id .. "/"
     if body.parent then
         local parent, err = fold_batch.load(tx, board.board_id, batch, body.parent)
@@ -94,7 +94,7 @@ local function enter(tx: storage.Executor, board: types.Board, event: storage.Fo
     local proc, perr = store.process(tx, board, item)
     if perr or not proc then return perr end
     local target = process.state_of(proc, state_id)
-    if not target then return fold_batch.corrupt("entered state is absent from recorded process") end
+    if not target then return codec.corrupt("entered state is absent from recorded process") end
     local previous, previous_state = item.category, item.state
     item.state = state_id
     if item.visit ~= visit then
@@ -116,10 +116,10 @@ local function apply_transitioned(tx: sql.Transaction, board: types.Board, event
     local found, err = fold_batch.load(tx, board.board_id, batch, body.item)
     if err or not found then return err end
     local item: types.Item = found
-    if not body.from or not body.to or not body.visit or not body.patch then return fold_batch.corrupt("item.transitioned event is incomplete") end
+    if not body.from or not body.to or not body.visit or not body.patch then return codec.corrupt("item.transitioned event is incomplete") end
     fold_batch.patch(batch, item.document, body.patch)
     if body.region then
-        if not item.work or not item.work.regions or item.work.regions[body.region] ~= body.from then return fold_batch.corrupt("transition names an inactive region state") end
+        if not item.work or not item.work.regions or item.work.regions[body.region] ~= body.from then return codec.corrupt("transition names an inactive region state") end
         local p, perr = store.process(tx, board, item)
         if perr or not p then return perr end
         local previous = item.category
@@ -149,7 +149,7 @@ local function apply_migrated(tx: sql.Transaction, board: types.Board, event: st
     local found, err = fold_batch.load(tx, board.board_id, batch, body.item)
     if err or not found then return err end
     local item: types.Item = found
-    if not body.from_generation or not body.to_generation or not body.state_map then return fold_batch.corrupt("item.migrated event is incomplete") end
+    if not body.from_generation or not body.to_generation or not body.state_map then return codec.corrupt("item.migrated event is incomplete") end
     item.process_generation = body.to_generation
     local from_state = item.state
     local to_state = body.state_map[from_state] or from_state
@@ -211,7 +211,7 @@ local function apply_parented(tx: storage.Executor, board: types.Board, event: s
     local rows, qerr = tx:query([[SELECT COUNT(*) AS n FROM kickside_work_item
         WHERE board_id = $1 AND path LIKE $2]], { board.board_id, item.path .. "%" })
     if qerr then return qerr end
-    if not rows or not rows[1] then return fold_batch.corrupt("subtree count has no row") end
+    if not rows or not rows[1] then return codec.corrupt("subtree count has no row") end
     local decoded_3, decode_err = codec.need_int(rows[1], "n")
     if decode_err then return decode_err end
     local decoded_3 = decoded_3 :: integer
@@ -261,7 +261,7 @@ local function apply_parented(tx: storage.Executor, board: types.Board, event: s
         WHERE board_id = $5 AND path LIKE $6 AND item_id <> $7]], { path, #old_path + 1, event.seq, event.body.at or "", board.board_id, old_path .. "%", item.item_id })
     if uerr then return errors.wrap(uerr, "subtree move failed") end
     local rewritten = affected and math.tointeger(affected.rows_affected)
-    if not rewritten then return fold_batch.corrupt("subtree update returned no row count") end
+    if not rewritten then return codec.corrupt("subtree update returned no row count") end
     batch.rows = batch.rows + rewritten
     fold_batch.record(batch, board.board_id, event, "i:" .. item.item_id, "parent", nil, previous, body.parent)
     batch.rows = batch.rows + 1
@@ -273,7 +273,7 @@ local function apply_link(tx: storage.Executor, board: types.Board, event: stora
     local item, err = fold_batch.load(tx, board.board_id, batch, body.item)
     if err or not item then return err end
     local type_id, target = body.type, body.target
-    if not type_id or not target then return fold_batch.corrupt("link event is incomplete") end
+    if not type_id or not target then return codec.corrupt("link event is incomplete") end
     local relation = board.model.relations[type_id]
     local symmetric = relation ~= nil and relation.symmetric
     local from, to_board, to_id = identifiers.link_endpoints(board.board_id, item.item_id, target, symmetric)
@@ -337,7 +337,7 @@ M.apply_life = apply_life
 function M.apply_purged(tx: storage.Executor, board: types.Board, event: storage.FoldEvent, batch: storage.FoldBatch): error?
     local item, err = fold_batch.load(tx, board.board_id, batch, event.body.item)
     if err or not item then return err end
-    if item.life ~= "trashed" then return fold_batch.corrupt("purge names an item outside trash") end
+    if item.life ~= "trashed" then return codec.corrupt("purge names an item outside trash") end
     fold_batch.held(batch, item.document, -1)
     item.document = rules.retained(board, item.document)
     item.work, item.findings = nil, nil
@@ -356,7 +356,7 @@ local EV = consts.EVENTS
 local function apply_comment(tx: storage.Executor, board: types.Board, event: storage.FoldEvent, batch: storage.FoldBatch): error?
     local body = event.body
     local id = body.comment
-    if not id or not body.item then return fold_batch.corrupt("comment event is incomplete") end
+    if not id or not body.item then return codec.corrupt("comment event is incomplete") end
     local err: error?
     if event.type == EV.COMMENT_ADDED then
         err = fold_batch.exec(tx, [[INSERT INTO kickside_work_comment (board_id, comment_id, item_id, body, mentions, author, version, deleted, created_at, edited_at)

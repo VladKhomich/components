@@ -7,7 +7,6 @@ local database = require("database")
 local codec = require("codec")
 local generated = require("generated")
 local tables = require("tables")
-local limits = require("limits")
 local M = {}
 
 
@@ -48,10 +47,7 @@ function M.page(tx: sql.DB | sql.Transaction, name: string, keys: string, where:
 end
 
 
-function M.delete(board_id: string): (local_types.Cleanup?, error?)
-    local settings, settings_err = limits.read()
-    if settings_err or not settings then return nil, settings_err end
-    local bound = settings.cleanup_batch
+function M.delete(board_id: string, bound: integer): (local_types.Cleanup?, error?)
     return database.with_tx(function(tx: sql.Transaction, dialect: string): (local_types.Cleanup?, error?)
         local board, berr = store.board(tx, board_id, dialect)
         if berr then return nil, berr end

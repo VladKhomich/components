@@ -155,10 +155,8 @@ function M.read(db: sql.DB, board_id: string, ops: { domain.Op }, indices: { int
     end
     local tx, err = db:begin()
     if err or not tx then return nil, {}, err end
-    if db:type() == sql.type.POSTGRES then
-        local ierr = database.read_snapshot(tx, deadline)
-        if ierr then tx:rollback(); return nil, {}, ierr end
-    end
+    local isolation_err = database.read_snapshot(tx, deadline, db:type())
+    if isolation_err then tx:rollback(); return nil, {}, isolation_err end
     local board, berr = M.board(tx, board_id, admitted, settings, db:type())
     local plans: { domain.OpPlan } = {}
     if board and not berr then

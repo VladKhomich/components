@@ -6,7 +6,6 @@ local types = require("types")
 local consts = require("consts")
 
 local working_rows = require("working_rows")
-local limits = require("limits")
 local M = {}
 
 -- Relation predicates propagate source changes through their declared hop depth.
@@ -98,12 +97,9 @@ local function seeds(changed: { [string]: integer }, event_no: integer): { local
     return out
 end
 
-function M.expand(tx: sql.DB | sql.Transaction, dialect: string, board: types.Board, changed: { [string]: integer }): ({ [string]: integer }?, error?)
+function M.expand(tx: sql.DB | sql.Transaction, dialect: string, board: types.Board, changed: { [string]: integer }, per: integer): ({ [string]: integer }?, error?)
     local all = seeds(changed, 1)
     local found: { [string]: integer } = {}
-    local settings,settings_err=limits.read()
-    if settings_err or not settings then return nil,settings_err end
-    local per=settings.storage_batch
     for first = 1, #all, per do
         local batch: { local_types.Seed } = {}
         for i = first, math.min(first + per - 1, #all) do batch[#batch + 1] = all[i] end
@@ -121,10 +117,7 @@ function M.expand(tx: sql.DB | sql.Transaction, dialect: string, board: types.Bo
 end
 
 -- admit bounds each event independently in configured storage batches.
-function M.admit(tx: sql.DB | sql.Transaction, dialect: string, board: types.Board, events: { { [string]: integer } }, limit: integer, links: { [string]: boolean }): error?
-    local settings,settings_err=limits.read()
-    if settings_err or not settings then return settings_err end
-    local per=settings.storage_batch
+function M.admit(tx: sql.DB | sql.Transaction, dialect: string, board: types.Board, events: { { [string]: integer } }, limit: integer, links: { [string]: boolean }, per: integer): error?
     for first = 1, #events, per do
         local batch: { local_types.Seed } = {}
         for i = first, math.min(first + per - 1, #events) do

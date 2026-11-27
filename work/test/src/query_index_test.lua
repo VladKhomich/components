@@ -228,7 +228,7 @@ local function define()
             local third = steps.create(h, "task", { estimate = 9 })
             steps.one(h, { op = "set", item = first, values = { estimate = 11 } })
             local events = steps.events(h)
-            local removed = assert(lifecycle.delete(h.id))
+            local removed = assert(lifecycle.delete(h.id, 100))
             test.is_true(removed.success)
 
             local db = assert(database.open())

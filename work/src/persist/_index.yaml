@@ -39,7 +39,6 @@ entries:
   - sql
   imports:
     identifiers: kickside.work.domain:identifiers
-    limits: kickside.work.settings:limits
     schema: kickside.work.domain:schema
     types: kickside.work:types
     storage: kickside.work.persist:types
@@ -217,7 +216,6 @@ entries:
   modules:
   - sql
   imports:
-    limits: kickside.work.settings:limits
     local_types: kickside.work.persist:types
     working_rows: kickside.work.persist:working_rows
     codec: kickside.work.persist:codec
@@ -229,7 +227,6 @@ entries:
   modules:
   - sql
   imports:
-    limits: kickside.work.settings:limits
     local_types: kickside.work.persist:types
     store: kickside.work.persist:store
     database: kickside.work.persist:db
@@ -244,7 +241,6 @@ entries:
   - sql
   imports:
     storage_types: kickside.work.persist:types
-    limits: kickside.work.settings:limits
     failure: kickside.work.domain:failure
     store: kickside.work.persist:store
     codec: kickside.work.persist:codec
@@ -405,6 +401,7 @@ entries:
   kind: library.lua
   source: file://fold_moves.lua
   imports:
+    codec: kickside.work.persist:codec
     identifiers: kickside.work.domain:identifiers
     storage_types: kickside.work.persist:types
     rules: kickside.work.domain:access_rules

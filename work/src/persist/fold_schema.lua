@@ -28,7 +28,7 @@ local function start_migration(tx: sql.Transaction, dialect: string, board_id: s
         trace_context = trace_context, immutable_payload = { board_id = board_id } })
     if jerr then return nil, errors.wrap(jerr, "migration enqueue failed") end
     local job_id = job and codec.text(job.id)
-    if not job_id then return nil, fold_batch.corrupt("migration enqueue returned no job id") end
+    if not job_id then return nil, codec.corrupt("migration enqueue returned no job id") end
     local err = fold_batch.exec(tx, [[INSERT INTO kickside_work_job (board_id, job_id, job_type, key, status, error)
         VALUES ($1, $2, 'migration', $3, 'pending', NULL)
         ON CONFLICT (board_id, job_id) DO UPDATE SET status = 'pending', error = NULL]],
@@ -41,7 +41,7 @@ local function apply_schema(tx: sql.Transaction, dialect: string, board: types.B
     local body = event.body
     local compiled = body.compiled
     local declaration = body.declaration
-    if not compiled or not declaration or not body.generation or not body.digest then return nil, fold_batch.corrupt("schema event is incomplete") end
+    if not compiled or not declaration or not body.generation or not body.digest then return nil, codec.corrupt("schema event is incomplete") end
     local previous = board and board.compiled
     local needs_recompute, recompute_err = rollup.changed(previous, compiled)
     if recompute_err then return nil, recompute_err end

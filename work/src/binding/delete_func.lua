@@ -2,6 +2,7 @@
 -- Component teardown runs after the platform commits its deletion fence. The lifecycle
 -- report lets the reaper remove the components the board owns, such as plugin attachments.
 local ctx = require("ctx")
+local limits = require("limits")
 local lifecycle = require("lifecycle")
 local lifecycle_report = require("lifecycle_report")
 local types = require("types")
@@ -12,7 +13,9 @@ function M.handle(_request: unknown): (types.DeleteResult?, error?)
     if type(board_id) ~= "string" or board_id == "" then
         return nil, errors.new({ kind = errors.INVALID, message = "component_id required", details = { code = "component_id_required" } })
     end
-    local deleted, err = lifecycle.delete(board_id)
+    local settings, settings_err = limits.read()
+    if settings_err or not settings then return nil, settings_err end
+    local deleted, err = lifecycle.delete(board_id, settings.cleanup_batch)
     if err or not deleted then return nil, err end
     if not deleted.success then
         return nil, errors.new({ kind = errors.CONFLICT, retryable = true, message = "board cleanup has another bounded page",

@@ -116,16 +116,16 @@ local function define()
                 statements[#statements+1]=statement;return {},nil
             end}
             local until_at=clock.deadline(10000)
-            test.is_nil(database.read_snapshot(tx :: any,until_at))
+            test.is_nil(database.read_snapshot(tx :: any, until_at, sql.type.POSTGRES))
             local milliseconds=statements[2]:match("(%d+)ms")
             test.not_nil(milliseconds,"statement timeout consumes the effective allowance")
             local timeout=tonumber(milliseconds)
             test.not_nil(timeout);test.is_true(timeout>9000 and timeout<=10000)
             statements={}
-            test.is_nil(database.read_snapshot(tx :: any,clock.deadline(25)))
+            test.is_nil(database.read_snapshot(tx :: any, clock.deadline(25), sql.type.POSTGRES))
             timeout=tonumber(statements[2]:match("(%d+)ms"))
             test.is_true(timeout>=1 and timeout<=25)
-            local err=database.read_snapshot(tx :: any,clock.deadline(-1))
+            local err=database.read_snapshot(tx :: any, clock.deadline(-1), sql.type.POSTGRES)
             test.not_nil(err);test.eq(err:kind(),errors.TIMEOUT)
         end)
         test.it("runs a three second PostgreSQL read with a raised setting and honors a shorter caller deadline",function()
@@ -147,7 +147,7 @@ local function define()
                 test.is_true(#params<=2,"one board binding and one item per statement")
                 return {},nil
             end}
-            local items,err=store.items(db :: any,h.id,{"a","b","c"})
+            local items,err=store.items(db :: any,h.id,{"a","b","c"},assert(limits.read()).storage_batch)
             test.is_nil(err,tostring(err));test.eq(#items,0);test.eq(calls,3)
         end)
         test.it("uses settings for projection registration discovery and removal pages",function()

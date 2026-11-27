@@ -26,7 +26,7 @@ end
 
 local function arm_state(tx: sql.Transaction, dialect: string, board: types.Board, item: types.Item, p: types.Process, model: types.Model, trace_context: types.TraceContext?): error?
     local state = process.state_of(p, item.state)
-    if not state then return fold_batch.corrupt("entered state is absent from the recorded process") end
+    if not state then return codec.corrupt("entered state is absent from the recorded process") end
     local work = item.work :: types.ProcessData
     for _, timer in ipairs(state.timers or {}) do
         local deadline, derr = durations.deadline(timer, item, model, work.entered_at :: string)

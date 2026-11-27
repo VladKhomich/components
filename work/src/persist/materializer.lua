@@ -39,12 +39,12 @@ local HISTORY_COLUMNS: { storage.Column } = { { name = "board_id" }, { name = "s
 
 local function decode(raw: storage.RawEvent): (storage.FoldEvent?, error?)
     local seq = math.tointeger(tonumber(raw.seq))
-    if not seq then return nil, fold_batch.corrupt("event without a seq") end
+    if not seq then return nil, codec.corrupt("event without a seq") end
     local body: unknown = raw.body
     if type(body) == "string" then body = json.decode(body) end
     local t = raw.type
     if t ~= EV.PLUGIN_REBUILD and t ~= EV.BOARD_UPDATED and t ~= EV.COMMAND_RECORDED and t ~= EV.PLUGIN_CONFIGURED and t ~= EV.SCHEMA_APPLIED and t ~= EV.ITEM_RANKED and t ~= EV.RANK_REBALANCED and t ~= EV.ROLLUPS_RECOMPUTED and t ~= consts.EVENTS.BULK_PROGRESS and not MOVE_EVENTS[t] and not ITEM_EVENTS[t] and not COMMENT_EVENTS[t] then return nil, nil end
-    if type(body) ~= "table" then return nil, fold_batch.corrupt("event " .. seq .. " (" .. t .. ") has a malformed body") end
+    if type(body) ~= "table" then return nil, codec.corrupt("event " .. seq .. " (" .. t .. ") has a malformed body") end
     -- Work is the only writer of these event types (declared outputs of its
     -- binding); each body has the shape its planner built.
     return { id = raw.id, trace_context = raw.trace_context, seq = seq, type = t, body = body :: types.EventBody }, nil
@@ -77,7 +77,7 @@ function M.fold(tx: sql.Transaction, dialect: string, per: integer, board_id: st
             if id and not seen[id] then ids[#ids + 1] = id; seen[id] = true end
         end
     end
-    local held, load_err = store.items(tx, board_id, ids)
+    local held, load_err = store.items(tx, board_id, ids, per)
     if load_err then return nil, load_err end
     for _, item in ipairs(held or {}) do batch.cache[item.item_id] = item end
     for _, event in ipairs(parsed) do
@@ -100,7 +100,7 @@ function M.fold(tx: sql.Transaction, dialect: string, per: integer, board_id: st
                 err = board_meta.fold(tx, board_id, event)
                 batch.rows = batch.rows + 1
             elseif event.type == EV.COMMAND_RECORDED then
-                if not event.body.receipt or not event.body.command_key then return nil, fold_batch.corrupt("command receipt is incomplete") end
+                if not event.body.receipt or not event.body.command_key then return nil, codec.corrupt("command receipt is incomplete") end
             elseif event.type == consts.EVENTS.BULK_PROGRESS then
                 batch.rows = batch.rows + 1
             elseif MOVE_EVENTS[event.type] and board then
@@ -109,7 +109,7 @@ function M.fold(tx: sql.Transaction, dialect: string, per: integer, board_id: st
                 board, err = fold_schema.apply_schema(tx, dialect, board, board_id, event, batch, result)
                 if board then board.caller, board.caller_error = caller, caller_error end
             elseif not board then
-                err = fold_batch.corrupt("board event before its schema")
+                err = codec.corrupt("board event before its schema")
             elseif event.type == EV.PLUGIN_REBUILD then
                 err = plugin_rows.rebuild(tx, board_id, event)
                 if not err then result.plugin_job, err = plugin_rows.enroll(tx, dialect, board_id) end

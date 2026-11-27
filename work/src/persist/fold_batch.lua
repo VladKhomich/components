@@ -19,10 +19,6 @@ function M.exec(tx: storage.Executor, statement: string, params: storage.SqlPara
     return err
 end
 
-function M.corrupt(message: string): error
-    return errors.new({ details = { code = "row_corrupt" }, kind = errors.INTERNAL, message = message })
-end
-
 -- record appends one change row for the event being folded.
 function M.record(batch: storage.FoldBatch, board_id: string, event: storage.FoldEvent, subject: string, kind: string, field_id: integer?, before: unknown, after: unknown)
     local n = (batch.written[event.seq] or 0) + 1
@@ -108,10 +104,10 @@ function M.flush(tx: storage.Executor, batch: storage.FoldBatch): error?
 end
 
 function M.load(tx: storage.Executor, board_id: string, batch: storage.FoldBatch, item_id: string?): (types.Item?, error?)
-    if not item_id then return nil, M.corrupt("event names no item") end
+    if not item_id then return nil, codec.corrupt("event names no item") end
     local item, err = store.load(tx, board_id, batch.cache, item_id)
     if err then return nil, err end
-    if not item then return nil, M.corrupt("event names unknown item " .. item_id) end
+    if not item then return nil, codec.corrupt("event names unknown item " .. item_id) end
     return item, nil
 end
 

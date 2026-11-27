@@ -201,19 +201,14 @@ function M.plan(request: domain.MoveRequest): (domain.MovePlan?, error?)
     if perr then db:release(); return nil, perr end
     local settings, settings_err = defaults.read()
     if settings_err or not settings then db:release(); return nil, settings_err end
-    local tx, berr = db:begin()
-    if berr or not tx then db:release(); return nil, berr end
-    if db:type() == sql.type.POSTGRES then
-        local ierr = database.read_snapshot(tx, deadline)
-        if ierr then tx:rollback(); db:release(); return nil, ierr end
-    end
-    local source_snapshot, source_err = snapshot.board(tx, request.board_id, source, settings, db:type())
-    local target_snapshot, target_err = snapshot.board(tx, request.to_board, target, settings, db:type())
-    if source_err or target_err or not source_snapshot or not target_snapshot then
-        tx:rollback(); db:release(); return nil, source_err or target_err
-    end
-    local plan, err = build(tx, source_snapshot, target_snapshot, request, db:type(), covered)
-    tx:rollback(); db:release()
+    db:release()
+    local plan, err = database.with_snapshot(deadline, function(tx: sql.Transaction, dialect: string): (domain.MovePlan?, error?)
+        local source_snapshot, source_err = snapshot.board(tx, request.board_id, source, settings, dialect)
+        if source_err or not source_snapshot then return nil, source_err end
+        local target_snapshot, target_err = snapshot.board(tx, request.to_board, target, settings, dialect)
+        if target_err or not target_snapshot then return nil, target_err end
+        return build(tx, source_snapshot, target_snapshot, request, dialect, covered)
+    end)
     if err or not plan or not plan.allowed then return plan :: domain.MovePlan?, err end
     local _, perr = M.prepare(plan :: domain.MovePlan, nil)
     if perr then return nil, perr end

@@ -40,14 +40,14 @@ function M.pause(id: string, paused: boolean)
     end
     db:release()
 end
-function M.delete(id: string): (unknown, error?)
+function M.delete(id: string, bound: integer): (unknown, error?)
     local db = assert(sql.get("app:db"))
     assert(db:execute("CREATE TABLE IF NOT EXISTS app_work_cleanup_pause (board_id TEXT PRIMARY KEY)", {}))
     local paused = assert(db:query("SELECT board_id FROM app_work_cleanup_pause WHERE board_id=$1", { id }))
     db:release()
     if #paused > 0 then return { success = false, deleted = 0 }, nil end
     local before, _, fenced = snapshot(id)
-    local result, err = lifecycle.delete(id)
+    local result, err = lifecycle.delete(id, bound)
     if err then return nil, err end
     local after, shell = snapshot(id)
     local db = assert(sql.get("app:db"))

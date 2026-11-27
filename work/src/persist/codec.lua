@@ -20,28 +20,32 @@ local function text(v: unknown): string?
     return nil
 end
 
-local function corrupt(column: string): error
+local function missing(column: string): error
     return errors.new({ kind = errors.INTERNAL, message = "work row lacks " .. column, details = { code = "row_corrupt", column = column } })
+end
+
+function M.corrupt(message: string): error
+    return errors.new({ kind = errors.INTERNAL, message = message, details = { code = "row_corrupt" } })
 end
 
 -- need reads a required text column; a missing one means a corrupt row.
 local function need(row: types.Row?, column: string): (string?, error?)
     local v = row and row[column]
-    if type(v) ~= "string" then return nil, corrupt(column) end
+    if type(v) ~= "string" then return nil, missing(column) end
     return v, nil
 end
 
 -- need_int reads a required integer column.
 local function need_int(row: types.Row?, column: string): (integer?, error?)
     local v = row and int(row[column])
-    if v == nil then return nil, corrupt(column) end
+    if v == nil then return nil, missing(column) end
     return v, nil
 end
 
 -- stored decodes a JSON column the module owns.
 local function stored<T>(v: unknown, default: T): (T?, error?)
     if v == nil or v == sql.NULL then return default, nil end
-    if type(v) ~= "string" or v == "" then return nil, corrupt("json") end
+    if type(v) ~= "string" or v == "" then return nil, missing("json") end
     local value, err = json.decode(v)
     if err then return nil, error_envelope.wrap(err, "work row holds malformed JSON", { code = "row_corrupt" }) end
     if value == nil then return default, nil end
@@ -66,7 +70,7 @@ function M.object(row: types.Row, texts: { string }, integers: { string }, docum
     for _, name in ipairs(documents) do
         local value, err = stored(row[name], nil)
         if err then return nil, err end
-        if type(value) ~= "table" then return nil, corrupt(name) end
+        if type(value) ~= "table" then return nil, missing(name) end
         out[name] = value
     end
     return out, nil
@@ -76,15 +80,15 @@ end
 function M.compiled(raw: unknown): (types.Compiled?, error?)
     local value, err = stored(raw, nil)
     if err then return nil, err end
-    if type(value) ~= "table" then return nil, corrupt("compiled") end
+    if type(value) ~= "table" then return nil, missing("compiled") end
     local object = value :: types.Row
     for _, name in ipairs({ "fields", "item_types", "relation_types", "processes" }) do
-        if type(object[name]) ~= "table" then return nil, corrupt("compiled." .. name) end
+        if type(object[name]) ~= "table" then return nil, missing("compiled." .. name) end
         for _, entry in pairs(object[name] :: types.Row) do
-            if type(entry) ~= "table" then return nil, corrupt("compiled." .. name) end
+            if type(entry) ~= "table" then return nil, missing("compiled." .. name) end
             local key = name == "fields" and "code" or "id"
-            if type((entry :: types.Row)[key]) ~= "string" then return nil, corrupt("compiled." .. name .. "." .. key) end
-            if name == "fields" and int((entry :: types.Row).id) == nil then return nil, corrupt("compiled.fields.id") end
+            if type((entry :: types.Row)[key]) ~= "string" then return nil, missing("compiled." .. name .. "." .. key) end
+            if name == "fields" and int((entry :: types.Row).id) == nil then return nil, missing("compiled.fields.id") end
         end
     end
     return value :: types.Compiled, nil
@@ -116,7 +120,7 @@ function M.encode(v: unknown): unknown
 end
 
 function M.board(row: types.Row): (types.Board?, error?)
-    local compiled, decode_err = codec.compiled(row.compiled)
+    local compiled, decode_err = M.compiled(row.compiled)
     if decode_err then return nil, decode_err end
     if not compiled then return nil, errors.new({ details = { code = "row_corrupt" }, kind = errors.INTERNAL, message = "board row has no compiled model" }) end
     local schema_version, version_err = need_int(row, "schema_version")

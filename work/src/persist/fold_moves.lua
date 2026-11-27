@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local codec = require("codec")
 local identifiers = require("identifiers")
 local storage_types = require("storage_types")
 local consts = require("consts")
@@ -30,9 +31,9 @@ function M.apply(tx: sql.Transaction, dialect: string, board: types.Board, event
         local _, werr = jobs.wake_tx(tx, "work:" .. (body.operation_id :: string), dialect)
         return werr
     end
-    if item.move_id ~= body.operation_id or not body.moved_to then return batch_rows.corrupt("moved_out names another reservation") end
+    if item.move_id ~= body.operation_id or not body.moved_to then return codec.corrupt("moved_out names another reservation") end
     if rollups.active(board) then
-        local affected, aerr = rollup_rows.expand(tx, dialect, board, { [item.item_id] = event.seq })
+        local affected, aerr = rollup_rows.expand(tx, dialect, board, { [item.item_id] = event.seq }, batch.per)
         if aerr or not affected then return aerr end
         batch.observed = batch.observed or {}
         for id, seq in pairs(affected) do batch.observed[id] = math.max(batch.observed[id] or 0, seq) end

@@ -150,7 +150,7 @@ function M.batch(request: types.BatchRequest): (types.BatchResult?, error?)
     local room = settings.migration_batch
     for _, p in ipairs(board.compiled.processes) do
         if p.migration == "follow" and room > 0 then
-            local found, serr = job_rows.stale(db, board, p, room, db:type())
+            local found, serr = job_rows.stale(db, board, p, room, db:type(), settings.storage_batch)
             if serr or not found then
                 db:release()
                 return nil, serr
