@@ -537,7 +537,6 @@ entries:
     private: true
     service_only: true
     producers:
-    - kickside.work.jobs:owner
     - kickside.work.service:bulk
     - kickside.work.service:plan_move
     - kickside.work.service:move

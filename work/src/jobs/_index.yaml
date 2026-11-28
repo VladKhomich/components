@@ -392,7 +392,6 @@ entries:
     - kickside.work.security:subject_retirement
     - kickside.work.security:prune_boundary_read
     - kickside.work.security:retention_output_publish
-    - kickside.work.security:sync_call
   imports:
     read_threads: kickside.work.read:threads
     limits: kickside.work.settings:limits

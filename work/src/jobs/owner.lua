@@ -23,9 +23,9 @@ local M = {}
 -- A native slot page can remove 100 runs, its slot and the Work owner row.
 local SLOT_BUDGET = 105
 
-local function retain(board_id: string, limit: integer, after: string,
+local function retain(client: domain.ThreadClient, board_id: string, limit: integer, after: string,
     expired: { domain.Row }, state: domain.RetentionVisit): (types.BoardPage?, error?)
-    local purged, err = maintenance.purge_items(board_id, expired)
+    local purged, err = maintenance.purge_items(client, board_id, expired)
     if err or not purged then return nil, err end
     local spent = #expired
     if limit - spent < SLOT_BUDGET then return { removed = purged, spent = spent, after = after }, nil end
@@ -48,7 +48,7 @@ local function retain(board_id: string, limit: integer, after: string,
     return { removed = purged + pruned.removed, spent = spent, after = continuation }, nil
 end
 
-local function visit(state: domain.RetentionVisit, limit: integer,
+local function visit(client: domain.ThreadClient, state: domain.RetentionVisit, limit: integer,
     eligibility: storage.Eligibility): (types.BoardPage?, error?)
     local board_id = state.board_id
     if not eligibility.due and not state.after and state.boundary <= state.floor then
@@ -63,7 +63,7 @@ local function visit(state: domain.RetentionVisit, limit: integer,
     local expired, trash_err = item_repo.expired_trash(db, board_id, state.cutoffs.trash, limit)
     db:release()
     if trash_err then return nil, trash_err end
-    local page, retain_err = retain(board_id, limit, state.after or "", expired or {}, state)
+    local page, retain_err = retain(client, board_id, limit, state.after or "", expired or {}, state)
     if retain_err or not page then return nil, retain_err end
     page.deadline_ms = eligibility.deadline_ms
     return page, nil
@@ -184,7 +184,7 @@ function M.run(_input: unknown): types.Result
         local row = selected[id]
         local page: types.BoardPage = { removed = 0, spent = 0 }
         if state then
-            local collected, rerr = visit(state, left, eligibility[id] :: storage.Eligibility)
+            local collected, rerr = visit(client, state, left, eligibility[id] :: storage.Eligibility)
             if rerr or not collected then visit_err = rerr; break end
             page = collected
         end

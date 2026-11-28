@@ -721,6 +721,7 @@ entries:
   kind: library.lua
   source: file://maintenance.lua
   imports:
+    clock: kickside.work.domain:clock
     codec: kickside.work.persist:codec
     database: kickside.work.persist:db
     registry: kickside.work.command:prefix_registry

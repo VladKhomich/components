@@ -2,6 +2,7 @@
 local consts = require("consts")
 local types = require("types")
 local writer = require("writer")
+local clock = require("clock")
 local codec = require("codec")
 local database = require("database")
 local registry = require("registry")
@@ -44,7 +45,7 @@ function M.release_prefix(c: types.ThreadClient, prefix: string, claim_version: 
     return true, nil
 end
 
-function M.purge_items(board_id: string, expired: { types.Row }): (integer?, error?)
+function M.purge_items(client: types.ThreadClient, board_id: string, expired: { types.Row }): (integer?, error?)
     local purged = 0
     for _, item in ipairs(expired) do
         local id, err = codec.need(item, "item_id")
@@ -53,9 +54,9 @@ function M.purge_items(board_id: string, expired: { types.Row }): (integer?, err
         if version_err or not version then return nil, version_err end
         local subject = "i:" .. id
         local event: types.Event = { type = consts.EVENTS.ITEM_PURGED, subject = subject,
-            body = { item = id, source = "retention" } }
-        local _, append_err = writer.system(board_id, nil, { { group = subject, ops = {}, events = { event },
-            expect_subject = subject, expect_version = version, caller_expect = false } }, {})
+            body = { item = id, actor = writer.actor_id(), at = clock.now(), source = "retention" } }
+        local _, append_err = threads.append(client, board_id, { { group = subject, ops = {}, events = { event },
+            expect_subject = subject, expect_version = version, caller_expect = false } })
         if append_err and not threads.mismatch(append_err, "version_mismatch") then return nil, append_err end
         if not append_err then purged = purged + 1 end
     end
