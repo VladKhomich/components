@@ -14,6 +14,8 @@ local revision = require("revision")
 local clock = require("clock")
 local core_prune = require("core_prune")
 local operations = require("operations")
+local funcs = require("funcs")
+local jobs = require("jobs")
 type Map = { [string]: unknown }
 local PLUGIN = "app:folding_plugin"
 
@@ -71,6 +73,34 @@ local function projection(h: fixture.Handle, kind: string): (string, Map)
     error("projection is missing: " .. kind)
 end
 
+local function lifecycle_jobs(h: fixture.Handle): { Map }
+    return assert(jobs.list_owner_jobs({ kind = "component", id = h.id }, { job_type = "kickside.work.jobs:plugins" })) :: { Map }
+end
+
+local function attachment_rows(h: fixture.Handle): { Map }
+    local db = assert(sql.get("app:db"))
+    local found, err = db:query("SELECT plugin, lifecycle, progress, revision, applied_revision FROM kickside_work_plugin WHERE board_id = $1 ORDER BY plugin", { h.id })
+    db:release()
+    assert(not err, steps.detail(err))
+    return found :: { Map }
+end
+
+local function updated_projection(h: fixture.Handle, trigger: () -> ())
+    local notice = assert(events.subscribe("work.fixture.lifecycle", "feed." .. h.id))
+    trigger()
+    local state = view(h).projections["app:updated_fold"]
+    if not state or state.bootstrapping then
+        local inbox = notice:channel()
+        local deadline = assert(time.after("8s"))
+        local selected = channel.select({ inbox:case_receive(), deadline:case_receive() })
+        test.eq(selected.channel, inbox, "the new projection processes the board feed")
+    end
+    notice:close()
+    local caught = steps.call(h, "contract_request", { contract = "kickside.core:threads", method = "catch_up_projection",
+        value = { thread_id = h.id, kind = "app:updated_fold", projection_key = "kickside.work.plugin:" .. PLUGIN } })
+    test.is_true(caught.done)
+end
+
 local function plugin_view(h: fixture.Handle, id: string, method: string): Map
     for _, entry in ipairs(assert(h.call(method, {})).plugins) do
         if entry.plugin == id then return entry :: Map end
@@ -106,33 +136,60 @@ local function define()
             original = original or previous
         end
 
-        test.it("reconciles existing attachments when a plugin update replaces a projection", function()
-            local boards = { fixture.board(), fixture.board() }
-            local attachments_before, heads = {}, {}
-            for i, h in ipairs(boards) do
-                activate(h, true, { marker = "saved" })
-                local item = steps.create(h, "task")
-                ready(h, false)
-                attachments_before[i] = view(h).attachment_id
-                heads[i] = assert(steps.get(h, item)).item.updated_seq
-            end
-
-            revise(PLUGIN, function(meta)
+        local function replace_projection()
+            original = revision.revise(PLUGIN, function(meta)
                 meta.capabilities.projections = { { kind = "app:updated_fold", worker = "app:plugin_projection_worker", input = "state" } }
-            end)
+            end, true)
+        end
 
-            for i, h in ipairs(boards) do
-                steps.wait_for("updated projection catches up on the existing attachment", function(): boolean
-                    local state = view(h).projections["app:updated_fold"]
-                    return state ~= nil and state.error == nil and not state.bootstrapping and state.last_seq >= heads[i]
-                end)
-                local _, body = projection(h, "app:updated_fold")
-                test.eq(body.worker_config.attachment_id, attachments_before[i])
-                test.eq(body.worker_config.config.marker, "saved")
-                for _, p in ipairs(assert(h.call("plugin_projections", {})).projections) do
-                    test.is_true(p.kind ~= "app:item_fold")
-                end
+        test.it("reports a changed describe as stale without touching lifecycle rows or jobs", function()
+            local h = fixture.board()
+            activate(h, true)
+            ready(h, false)
+            local before = attachment_rows(h)
+            local enrolled = lifecycle_jobs(h)
+            replace_projection()
+            test.eq(view(h).lifecycle.state, "stale")
+            test.eq(attachment_rows(h), before)
+            local after = lifecycle_jobs(h)
+            test.eq(#after, #enrolled)
+            test.eq(after[1].execution_seq, enrolled[1].execution_seq)
+            test.eq(after[1].wake_control_pending, enrolled[1].wake_control_pending)
+        end)
+
+        test.it("reconciles an existing attachment on the next board command", function()
+            local h = fixture.board()
+            activate(h, true, { marker = "saved" })
+            steps.create(h, "task")
+            ready(h, false)
+            local attachment = view(h).attachment_id
+            replace_projection()
+            updated_projection(h, function() steps.create(h, "task") end)
+            local _, body = projection(h, "app:updated_fold")
+            test.eq(body.worker_config.attachment_id, attachment)
+            test.eq(body.worker_config.config.marker, "saved")
+            for _, p in ipairs(assert(h.call("plugin_projections", {})).projections) do
+                test.is_true(p.kind ~= "app:item_fold")
             end
+        end)
+
+        test.it("boots one sweep and enrolls only boards with changed descriptions", function()
+            local changed, unchanged = fixture.board(), fixture.board()
+            activate(changed, true)
+            ready(changed, false)
+            steps.call(unchanged, "apply_schema", { declaration = { plugins = { { use = "app:work_plugin" } } } })
+            steps.call(unchanged, "direct", { target = "kickside.work.jobs:plugins_batch", input = { board_id = unchanged.id } })
+            local before = attachment_rows(unchanged)
+            local baseline = lifecycle_jobs(unchanged)
+            replace_projection()
+            updated_projection(changed, function()
+                local result, err = funcs.call("kickside.work.jobs:plugins_boot")
+                assert(result and not err, steps.detail(err))
+            end)
+            test.eq(attachment_rows(unchanged), before)
+            local after = lifecycle_jobs(unchanged)
+            test.eq(#after, #baseline)
+            test.eq(after[1].execution_seq, baseline[1].execution_seq)
         end)
 
         test.it("lets a board admin resync an active plugin through HTTP", function()

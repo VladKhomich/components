@@ -167,6 +167,8 @@ it('keeps an attachment pending until Work reports lifecycle completion', async 
   view.plugins = [{ plugin: 'app:plugin', installed: true, active: true, requires: [], tools: [], lifecycle: { state: 'pending' }, projections: {}, attachment_id: 'attachment' }]
   const w = mount(PluginsEditor, { props: { boardId: 'b', draft: view.declaration, schema: view, options: [{ plugin: 'app:plugin', installed: true, active: false, requires: [], tools: [], lifecycle: { state: 'ready' as const }, projections: {}, title: 'Enhancement', config_schema: {} }], configs: {} } })
   await flushPromises(); expect(w.text()).toContain('Setting up')
+  await w.setProps({ schema: { ...view, plugins: [{ ...view.plugins![0], lifecycle: { state: 'stale' } }] } })
+  expect(w.get('.work-plugin-state').text()).toBe('Update pending')
   await w.setProps({ schema: { ...view, plugins: [{ ...view.plugins![0], lifecycle: { state: 'ready' } }] } })
   expect(w.get('.work-plugin-state').text()).toBe('Enabled'); w.unmount()
 })
