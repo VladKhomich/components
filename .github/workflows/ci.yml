@@ -401,7 +401,7 @@ jobs:
             database="ci_${GITHUB_RUN_ID}_${GITHUB_RUN_ATTEMPT}_pim_admin"
             createdb "$database"
             trap 'dropdb "$database"' EXIT
-            make -C pim-admin test-pg PIM_ADMIN_PG_PORT="$PGPORT" WIPPY_ARGS="--set vars.pg_database=$database --set vars.pg_host=127.0.0.1"
+            make -C pim-admin test WIPPY_ARGS="--profile postgres --set vars.pg_database=$database --set vars.pg_host=127.0.0.1 --set vars.pg_port=$PGPORT"
             make -C pim-admin pack
         - module: work-admin
           engine: sqlite
