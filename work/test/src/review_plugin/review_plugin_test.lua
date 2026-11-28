@@ -38,7 +38,7 @@ local function create(h: fixture.Handle, title: string, risk: integer): string
     return steps.create(h, "change", { title = title, risk = risk })
 end
 
-local function settled(h: fixture.Handle, seq: integer, kind: string?, ready: boolean?)
+local function settled(h: fixture.Handle, seq: integer, kind: string?, ready: boolean?): integer
     local expected = kind or REGISTER
     local deadline = time.now():utc():add(60 * time.SECOND)
     steps.wait_for("Change Review projection registration", function(): boolean
@@ -55,6 +55,7 @@ local function settled(h: fixture.Handle, seq: integer, kind: string?, ready: bo
     test.is_true(caught.done)
     local p = active(h).projections[expected]
     test.is_true(not p.parked and not p.bootstrapping and p.last_seq >= seq)
+    return caught.ticks :: integer
 end
 
 local function body(h: fixture.Handle, kind: string): Map
@@ -120,6 +121,7 @@ local function define()
             local id = create(h, "Replace the load balancer", 4)
             local seq = call(h, "get", { item = { id = id } }).as_of :: integer
             settled(h, seq)
+            test.eq(settled(h, seq), 0)
             settled(h, seq, AUDIT)
             test.eq(body(h, AUDIT).created, 1)
             test.eq(call(h, "query", { where = operand({ value = 4 }) }).items[1].id, id)

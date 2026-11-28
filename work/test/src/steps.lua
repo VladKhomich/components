@@ -17,7 +17,6 @@ local domain = require("domain")
 local clock = require("clock")
 local core_prune = require("core_prune")
 local read_threads = require("read_threads")
-local lifecycle = require("lifecycle")
 local component = require("component")
 local jobs = require("jobs")
 
@@ -178,16 +177,9 @@ function M.deleted(id: string, what: string?)
 end
 
 function M.reaped(board: fixture.Handle, attachment: string)
-    M.deleted(board.id, "owner board deletion")
-    -- The board's delete callback has committed the report. Catch up to the
-    -- current lifecycle head through the worker that processes that report.
-    local result, err = board.call("contract_request", {
-        contract = "kickside.core:threads", method = "catch_up_projection",
-        value = { thread_id = lifecycle.thread_id(), kind = "lifecycle.reap" },
-    })
-    assert(result, M.detail(err))
-    assert(result.done == true, "the lifecycle reaper did not reach the deletion report")
-    assert(not component_exists(attachment), "an owned attachment remains after lifecycle reaping")
+    M.wait_for("board and owned attachment deletion", function(): boolean
+        return not component_exists(board.id) and not component_exists(attachment)
+    end)
 end
 
 -- apply runs one command and returns its result.

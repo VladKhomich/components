@@ -291,7 +291,6 @@ entries:
     core_prune: kickside.core.retention:prune
     read_threads: kickside.work.read:threads
     clock: kickside.work.domain:clock
-    lifecycle: kickside.core.lifecycle:consts
     component: kickside.component:component
     jobs: kickside.core.jobs:jobs
 - name: work_call
