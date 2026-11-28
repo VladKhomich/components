@@ -47,11 +47,11 @@ local function define()
             local h = fixture.board()
             local d = fixture.declaration(h.prefix)
             local title = string.rep("\1", 128 * 1024)
-            d.fields[1].title = title
+            d.processes[1].name = title
             assert(h.call("apply_schema", { declaration = d }))
             print("schema.applied encoded bytes", measured(h, "schema.applied"))
             local before = #steps.events(h)
-            d.fields[1].title = title .. "\1"
+            d.processes[1].name = title .. "\1"
             local _, err = h.call("apply_schema", { declaration = d, key = "over-limit" })
             test.not_nil(err)
             test.eq(assert(err):kind(), errors.INVALID)
