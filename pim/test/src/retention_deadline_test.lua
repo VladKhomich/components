@@ -53,11 +53,13 @@ local function define()
             assert(h.call("apply_schema", { declaration = { policy = { trash_days = 1 } } }))
             assert(h.call("apply", { items = { { product = { sku = "FUTURE" }, create = { family = "generic" } } } }))
             assert(h.call("apply", { items = { { product = { sku = "FUTURE" }, expect_version = "any", delete = true } } }))
-            local before = math.floor(time.now():unix_nano() / 1000000)
+            local stamp
+            for _, event in ipairs(fixture.events(h)) do
+                if event.type == "kickside.pim.events:product.deleted" then stamp = event.body.at end
+            end
+            local deleted_at = assert(time.parse(time.RFC3339, assert(stamp), time.utc))
             local report = assert(fixture.retain())
-            test.not_nil(report.deadline_ms)
-            test.is_true(report.deadline_ms > before)
-            test.is_true(report.deadline_ms <= before + 86401000)
+            test.eq(report.deadline_ms, math.floor(deleted_at:unix_nano() / time.MILLISECOND) + 86401000)
         end)
     end)
 end

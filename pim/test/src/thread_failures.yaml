@@ -8,6 +8,7 @@ entries:
     meta: {type: test, suite: kickside_pim}
     source: file://thread_failures_test.lua
     method: run
+    modules: [process, channel, time]
     imports:
       fixture: app:fixture
       faults: app:thread_faults_lib
@@ -59,7 +60,7 @@ entries:
   - name: thread_faults_lib
     kind: library.lua
     source: file://thread_faults.lua
-    modules: &thread_modules [contract, store, json]
+    modules: &thread_modules [contract, store, json, time]
     imports: &thread_imports
       client: kickside.pim:client
       types: kickside.pim:types
@@ -68,7 +69,7 @@ entries:
     kind: function.lua
     source: file://thread_faults.lua
     method: append
-    modules: *thread_modules
+    modules: [contract, store, json, time, process, channel]
     imports: *thread_imports
     security: {policies: [app:thread_fault_store]}
 
@@ -84,7 +85,7 @@ entries:
     kind: function.lua
     source: file://thread_faults.lua
     method: catch_up
-    modules: *thread_modules
+    modules: [contract, store, json, time, process, channel]
     imports: *thread_imports
     security: {policies: [app:thread_fault_store]}
 
@@ -108,13 +109,32 @@ entries:
     source: file://thread_faults.lua
     method: register
     modules: [contract, store, json, process]
-    imports: *thread_imports
-    security: {policies: [app:thread_fault_store]}
+    imports:
+      client: kickside.pim:client
+      types: kickside.pim:types
+      lifecycle_trace: app:plugin_lifecycle_trace_lib
+    security: {policies: [app:thread_fault_store, app:plugin_lifecycle_trace_access]}
 
   - name: thread_ensure
     kind: function.lua
     source: file://thread_faults.lua
     method: ensure
     modules: *thread_modules
+    imports: *thread_imports
+    security: {policies: [app:thread_fault_store]}
+
+  - name: fixture_scope_resolver
+    kind: contract.binding
+    contracts:
+      - contract: kickside.contract:scope_resolver
+        default: true
+        methods:
+          resolve: app:fixture_resolve_scope
+
+  - name: fixture_resolve_scope
+    kind: function.lua
+    source: file://thread_faults.lua
+    method: resolve_scope
+    modules: [contract, store, json, channel, process, time]
     imports: *thread_imports
     security: {policies: [app:thread_fault_store]}

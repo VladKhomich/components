@@ -5,6 +5,7 @@ local steps = require("steps")
 local catalog_fixture = require("catalog_fixture")
 local types = require("types")
 local time = require("time")
+local faults = require("faults")
 
 local CHECK = "app:weight_check"
 local LEAF = "RDG-moss-40"
@@ -61,6 +62,32 @@ local function define()
             test.not_nil(checked(h, leaf, current.applied_seq))
             steps.checked(h)
             test.eq(#readiness(h), 0)
+        end)
+
+        test.it("skips a checked append when the catalog head advances during evaluation", function()
+            local h = setup()
+            steps.checked(h)
+            local current = assert(h.call("get_schema", {})).as_of
+            local product = assert(steps.get(h, LEAF)).product
+            faults.arm(h.id, "stale_check", nil, { items = { {
+                product = { id = product.product_id }, expect_version = product.version, set = {
+                    { attr = "logistics.net_weight", value = "3" },
+                },
+            } } })
+            assert(steps.set(h, "RDG", "core.care", "Requires a new check").outcome == "updated")
+            steps.checked(h)
+            local updated = assert(steps.get(h, LEAF)).product
+            test.eq(updated.version, product.version + 1)
+            test.eq(readiness(h)[1].code, "too_heavy")
+            local changes = 0
+            for _, event in ipairs(fixture.events(h)) do
+                local body = event.body :: types.JsonObject
+                if event.seq > current and body.product_id == product.product_id then
+                    if event.type == CHECKED then test.eq(body.version, updated.version) end
+                    if event.type == CHANGED then changes = changes + 1 end
+                end
+            end
+            test.eq(changes, 1)
         end)
     end)
 end

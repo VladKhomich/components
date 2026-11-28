@@ -137,6 +137,12 @@ function M.run(input: unknown): (unknown, error?)
     if op == "delete_component" then
         return assert(component.get_service()):delete({ component_id = id })
     end
+    if op == "deletable" then
+        return invoke(open("kickside.contract:deletable", "kickside.pim.binding:catalog", { component_id = id }), "delete", req)
+    end
+    if op == "register_component" then
+        return assert(component.get_service()):register(req)
+    end
     if op == "pull_products" or op == "pull_proposals" then
         req.config = req.config or {}
         req.config.catalog_id = id

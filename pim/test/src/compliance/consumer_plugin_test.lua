@@ -426,7 +426,9 @@ local function define()
             local before = idle_plugin_job(h.id)
             changed_description(version(2), function()
                 test.eq(plugin(h).lifecycle.state, "stale")
-                test.eq(call(h, "plugin_context", { plugin = PLUGIN }).lifecycle.state, "stale")
+                local context = call(h, "plugin_context", { plugin = PLUGIN })
+                test.eq(context.lifecycle.state, "stale")
+                test.is_nil(context.projections[REPLICA], "progress from the old revision stays hidden")
                 for _, option in ipairs(call(h, "schema_options").plugins) do
                     if option.plugin == PLUGIN then test.eq(option.lifecycle.state, "stale") end
                 end

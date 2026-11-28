@@ -41,6 +41,30 @@ class QueryPlans(unittest.TestCase):
         plan = str(self.db.execute("EXPLAIN QUERY PLAN " + query, named(("catalog", "00100"))).fetchall())
         self.assertIn("catalog_id=? AND product_id=?", plan)
         print("release publication lookup plan:", plan)
+
+    def test_trash_retention_seeks_and_excludes_the_exact_cutoff(self):
+        source = (ROOT / "src/persist/product_repo.lua").read_text()
+        query = re.search(r"function M.trashed.*?db:query\(\[\[(.*?)\]\]", source, re.S).group(1)
+        before, edge, after = "2026-11-25T12:00:00Z", "2026-11-25T12:00:01Z", "2026-11-25T12:00:02Z"
+        self.db.executemany(
+            """INSERT INTO kickside_pim_product
+               (catalog_id,product_id,sku,root_id,family,level,is_item,state,status,version,document,source_seq,
+                created_seq,updated_seq,state_at)
+               VALUES('catalog',?1,?1,?1,'generic',0,1,?2,'active',1,'{}','{}',1,1,?3)""",
+            [("earlier-a", "trashed", before), ("earlier-b", "trashed", before),
+             ("at-edge", "trashed", edge), ("later", "trashed", after), ("other-state", "purged", before)],
+        )
+        first = named(("catalog", edge, "", "", 1))
+        second = named(("catalog", edge, before, "earlier-a", 10))
+        next_second = named(("catalog", after, before, "earlier-b", 10))
+        self.assertEqual(self.db.execute(query, first).fetchall(), [("earlier-a", 1, before)])
+        self.assertEqual(self.db.execute(query, second).fetchall(), [("earlier-b", 1, before)])
+        self.assertEqual(self.db.execute(query, next_second).fetchall(), [("at-edge", 1, edge)])
+        for params in (first, second, next_second):
+            plan = str(self.db.execute("EXPLAIN QUERY PLAN " + query, params).fetchall())
+            self.assertIn("kickside_pim_product_retention", plan)
+            self.assertNotIn("TEMP B-TREE", plan)
+            print("trash retention keyset plan:", plan)
     def test_model_release_seeks_only_open_requests_for_the_version(self):
         source = (ROOT / "src/persist/release_job_repo.lua").read_text()
         query = re.search(r"function M.active.*?ex:query\(\[\[(.*?)\]\]", source, re.S).group(1)

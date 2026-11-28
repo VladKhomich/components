@@ -17,6 +17,10 @@ local fs = require("fs")
 local funcs = require("funcs")
 local security = require("security")
 local uuid = require("uuid")
+local channel = require("channel")
+local faults = require("faults")
+local process = require("process")
+local trash_fixture = require("trash_fixture")
 
 type Map = { [string]: unknown }
 
@@ -163,6 +167,44 @@ local function age_asset(h: fixture.Handle, asset: string)
 end
 
 local function media_cases()
+
+    test.it("refuses to adopt a personal upload after retention fences its reservation", function()
+        local owner = scoped.member()
+        local h = catalog(owner)
+        local source = upload(owner, "expired-adoption.png", "image/png", PNG)
+        local topic = "asset_materialized:" .. h.id
+        local ready = assert(process.listen(topic))
+        faults.arm(h.id, "asset_adoption", nil, { pid = tostring(process.pid()), topic = topic })
+        local executor = funcs.new():with_actor(owner.actor):with_scope(owner.scope:with(assert(security.policy("app:caller_only"))))
+        local adoption = assert(executor:async("app:pim_call", { op = "adopt_asset", catalog_id = h.id, request = { upload_id = source } }))
+        local selected = channel.select({ ready:case_receive(), time.after("10s"):case_receive() })
+        process.unlisten(ready)
+        assert(selected.channel == ready, "the adoption reservation did not reach the catalog projection")
+        local version
+        for _, event in ipairs(fixture.events(h)) do
+            if event.type == "kickside.pim.events:asset.reserved" then version = event.body.asset_id end
+        end
+        age_asset(h, assert(version))
+        trash_fixture.run_owner(h)
+        assert(process.send(selected.value, topic, true))
+        local response = adoption:response()
+        local completed = channel.select({ response:case_receive(), time.after("10s"):case_receive() })
+        assert(completed.channel == response, "the adoption did not finish")
+        local result, err = adoption:result()
+        test.is_nil(result)
+        test.eq(assert(err):kind(), errors.CONFLICT)
+        test.eq(err:details().code, "asset_reservation_unavailable")
+        local reaped = false
+        for _, event in ipairs(fixture.events(h)) do
+            if event.type == "kickside.pim.events:assets.reaping" then
+                test.eq(event.body.ids[1], version)
+                reaped = true
+            end
+        end
+        test.is_true(reaped)
+        outcome(create(h, "ADOPTION-FENCED", { media_value(version) }), "invalid", "invalid_reference")
+        test.eq(send_media(owner, "GET", "/uploads/" .. source .. "/raw").body, PNG)
+    end)
 
     test.it("refuses an asset reference after the reap fence wins", function()
         local owner = scoped.member()

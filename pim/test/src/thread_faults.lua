@@ -15,7 +15,7 @@ function M.arm(id: string, mode: string, declaration: types.JsonObject?, request
     assert(not err, tostring(err))
 end
 
-local function take(id: string, modes: { [string]: boolean }): Fault?
+function M.take(id: string, modes: { [string]: boolean }): Fault?
     local cache = assert(store.get("app:thread_faults"))
     local fault, err = cache:get(id)
     if err or not fault or not modes[fault.mode] then
@@ -38,11 +38,42 @@ local function change(id: string, declaration: types.JsonObject)
     assert(catalog:apply_schema({ catalog_id = id, declaration = declaration }))
 end
 
+local function rendezvous(reply: types.JsonObject)
+    local process = require("process")
+    local resume = assert(process.listen(reply.topic))
+    assert(process.send(reply.pid, reply.topic, tostring(process.pid())))
+    local timeout = require("time").after("10s")
+    local selected = require("channel").select({ resume:case_receive(), timeout:case_receive() })
+    process.unlisten(resume)
+    assert(selected.channel == resume, "test did not release the fixture call")
+end
+
 function M.append(input)
-    local fault = take(input.thread_id, { append = true, acknowledgement = true, conflict = true, revoke_on_append = true })
+    local first = input.events[1]
+    if first and first.type == "kickside.pim.events:product.purged" then
+        local fault = M.take(input.thread_id, { restore_during_purge = true })
+        if fault then rendezvous(assert(fault.request)) end
+    end
+    if first and first.type == "kickside.pim.events:product.checked" then
+        local fault = M.take(input.thread_id, { stale_check = true })
+        if fault then
+            local catalog = assert(client.open())
+            local request = assert(fault.request)
+            request.catalog_id = input.thread_id
+            local edit = assert(catalog:apply(request))
+            assert(edit.outcomes[1].outcome == "updated", json.encode(edit))
+        end
+    end
+    local fault = M.take(input.thread_id, { append = true, acknowledgement = true, conflict = true,
+        revoke_on_append = true, contention = true, asset_adoption = first and first.type == "kickside.pim.events:asset.reserved" })
     if fault then
         if fault.mode == "append" then
             return nil, errors.new({ kind = errors.UNAVAILABLE, retryable = true, message = "fixture append refused" })
+        end
+        if fault.mode == "contention" then
+            require("time").after("120ms"):receive()
+            return nil, errors.new({ kind = errors.CONFLICT, message = "fixture head moved through the command deadline",
+                details = { reason = "head_mismatch" } })
         end
         if fault.mode == "conflict" or fault.mode == "revoke_on_append" then
             if fault.declaration then change(input.thread_id, fault.declaration) end
@@ -53,18 +84,34 @@ function M.append(input)
     if not err and fault and fault.mode == "acknowledgement" then
         M.arm(input.thread_id, "catch_up")
     end
+    if not err and fault and fault.mode == "asset_adoption" then
+        M.arm(input.thread_id, "asset_materialized", nil, fault.request)
+    end
     return out, err
 end
 
+function M.resolve_scope(input)
+    if input.deferred_owner == "kickside.pim.jobs:release_model" then
+        local fault = M.take(input.execution_root.record_id, { release_scope = true })
+        if fault then rendezvous(assert(fault.request)) end
+    end
+    local definition, err = contract.get("kickside.contract:scope_resolver")
+    if err then return nil, err end
+    local resolver, open_err = definition:open("kickside.users:scope_resolver_binding")
+    if open_err then return nil, open_err end
+    return resolver:resolve(input)
+end
+
+
 function M.ensure(input)
-    if take(input.component_id, { ensure = true }) then
+    if M.take(input.component_id, { ensure = true }) then
         return nil, errors.new({ kind = errors.UNAVAILABLE, retryable = true, message = "fixture thread initialization refused" })
     end
     return native():ensure_thread(input)
 end
 
 function M.find(input)
-    local fault = take(input.thread_id, { revoke_before_read = true, guarded_winner = true, feed_head = true })
+    local fault = M.take(input.thread_id, { revoke_before_read = true, guarded_winner = true, feed_head = true })
     if fault then
         if fault.mode == "feed_head" then return fault.request, nil end
         if fault.request then
@@ -80,10 +127,15 @@ function M.find(input)
 end
 
 function M.catch_up(input)
-    if take(input.thread_id, { catch_up = true }) then
-        return nil, errors.new({ kind = errors.UNAVAILABLE, retryable = true, message = "fixture catch-up refused" })
+    if M.take(input.thread_id, { catch_up = true }) then
+        return { done = false }, nil
     end
-    return native():catch_up_projection(input)
+    local result, err = native():catch_up_projection(input)
+    if result and result.done and input.kind == "kickside.pim:catalog_model" then
+        local fault = M.take(input.thread_id, { asset_materialized = true })
+        if fault then rendezvous(assert(fault.request)) end
+    end
+    return result, err
 end
 
 function M.cursor(input)
@@ -99,9 +151,12 @@ function M.cursor(input)
 end
 
 function M.register(input)
+    if input.kind == "app:product_fold" then
+        require("lifecycle_trace").record(input.thread_id, input.reset and "reset" or "register")
+    end
     local out, err = native():register_projection(input)
     if out and not err and input.kind == "app:state_fold" then
-        local fault = take(input.thread_id, { projection_registered = true })
+        local fault = M.take(input.thread_id, { projection_registered = true })
         if fault then
             local reply = assert(fault.request)
             local sent, send_err = require("process").send(reply.pid, reply.topic, true)
@@ -113,7 +168,7 @@ end
 
 function M.retire(input)
     local out, err = native():retire_subjects(input)
-    if not err and take(input.thread_id, { retirement_reply = true }) then
+    if not err and M.take(input.thread_id, { retirement_reply = true }) then
         return nil, errors.new({ kind = errors.UNAVAILABLE, retryable = true, message = "fixture loses retirement acknowledgement" })
     end
     return out, err

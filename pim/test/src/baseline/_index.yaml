@@ -69,7 +69,7 @@ entries:
     meta: {type: app.security.policy_binding, surface: app.runtime.data, intent: trusted_product_runtime}
     groups: [app.security:user]
     policy:
-      resources: [app:db, app:uploads, app:exports, kickside.models:cache, app:cache]
+      resources: [app:db, app:uploads, app:exports, app:refused_import, kickside.models:cache, app:cache]
       actions: [db.get, fs.get, store.get, store.info, store.key.get, store.key.list, store.key.set, store.key.delete, store.key.has]
       effect: allow
 
@@ -87,7 +87,7 @@ entries:
     meta: {type: app.security.policy_binding, surface: app.runtime.identity, intent: trusted_product_runtime}
     groups: [app.security:user]
     policy:
-      resources: [kickside.users:scope_resolver_binding, kickside.users.binding:scope_resolver_func]
+      resources: [kickside.users:scope_resolver_binding, kickside.users.binding:scope_resolver_func, app:fixture_scope_resolver, app:fixture_resolve_scope]
       actions: [contract.get, contract.open, funcs.call]
       effect: allow
 

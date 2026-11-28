@@ -328,14 +328,19 @@ entries:
     meta: { comment: Harness realtime notify recording each delivery. }
     source: file://realtime_fake.lua
     method: notify
-    modules: [sql]
+    modules: [sql, process]
+    imports:
+      faults: app:thread_faults_lib
+    security: {policies: [app:thread_fault_store]}
 
   - name: realtime_broadcast
     kind: function.lua
     meta: { comment: Harness realtime broadcast; catalogs only notify their readers. }
     source: file://realtime_fake.lua
     method: broadcast
-    modules: [sql]
+    modules: [sql, process]
+    imports:
+      faults: app:thread_faults_lib
 
   - name: realtime_binding
     kind: contract.binding
@@ -1343,6 +1348,11 @@ entries:
     directory: ./.wippy/exports
     auto_init: true
 
+  - name: refused_import
+    kind: fs.directory
+    directory: ./fixtures/refused-import
+    link_policy: owner_safe
+
   - name: portability_test
     kind: function.lua
     meta: { type: test, suite: kickside_pim, timeout: 300s, comment: Export and import. }
@@ -1350,10 +1360,20 @@ entries:
     method: run
     modules: [json, uuid, sql, fs]
     imports:
+      job_wait: app:job_wait
       steps: app:steps
       test: wippy.test:test
       fixture: app:fixture
       database: app:database
+
+  - name: portable_snapshot_test
+    kind: function.lua
+    meta: {type: test, suite: kickside_pim}
+    source: file://portable_snapshot_test.lua
+    method: run
+    imports:
+      fixture: app:fixture
+      test: wippy.test:test
 
   - name: contract_test
     kind: function.lua
@@ -2089,7 +2109,9 @@ entries:
     meta: { type: test, suite: kickside_pim, timeout: 300s }
     source: file://model_release_test.lua
     method: run
+    modules: [channel, process, time]
     imports:
+      faults: app:thread_faults_lib
       job_wait: app:job_wait
       database: app:database
       test: wippy.test:test
@@ -2221,6 +2243,7 @@ entries:
     method: run
     modules: [time]
     imports: &checks_stamp_imports
+      faults: app:thread_faults_lib
       clock: app:harness_clock
       test: wippy.test:test
       fixture: app:fixture
@@ -2381,8 +2404,9 @@ entries:
     meta: { type: test, suite: kickside_pim, timeout: 300s, comment: "Trash, restore, purge, tombstones and change-history retention." }
     source: file://trash_retention_test.lua
     method: run
-    modules: [funcs, json]
+    modules: [funcs, json, channel, process, time]
     imports:
+      faults: app:thread_faults_lib
       trash_fixture: app:trash_fixture
       steps: app:steps
       test: wippy.test:test
@@ -2395,7 +2419,7 @@ entries:
   - name: trash_fixture
     kind: library.lua
     source: file://trash_fixture.lua
-    modules: [funcs]
+    modules: [funcs, channel, time]
     imports:
       fixture: app:fixture
       database: app:database
@@ -2436,6 +2460,7 @@ entries:
     method: run
     modules: [funcs, sql, json, security, process]
     imports:
+      lifecycle_trace: app:plugin_lifecycle_trace_lib
       job_wait: app:job_wait
       faults: app:thread_faults_lib
       scoped: app:scoped
@@ -2464,8 +2489,37 @@ entries:
         methods:
           describe: app:folding_plugin_describe
           validate_config: app:plugin_fixture_ok
-          attached: app:plugin_fixture_ok
-          detached: app:plugin_fixture_ok
+          attached: app:folding_plugin_attached
+          detached: app:folding_plugin_detached
+
+  - name: plugin_lifecycle_trace
+    kind: store.memory
+
+  - name: plugin_lifecycle_trace_access
+    kind: security.policy
+    policy:
+      effect: allow
+      resources: [app:plugin_lifecycle_trace]
+      actions: [store.get, store.key.get, store.key.set]
+
+  - name: plugin_lifecycle_trace_lib
+    kind: library.lua
+    source: file://plugin_lifecycle_trace.lua
+    modules: [store]
+
+  - name: folding_plugin_attached
+    kind: function.lua
+    source: file://plugin_lifecycle_trace.lua
+    method: attached
+    modules: [store]
+    security: {policies: [app:plugin_lifecycle_trace_access]}
+
+  - name: folding_plugin_detached
+    kind: function.lua
+    source: file://plugin_lifecycle_trace.lua
+    method: detached
+    modules: [store]
+    security: {policies: [app:plugin_lifecycle_trace_access]}
 
   - name: folding_plugin_describe
     kind: function.lua
@@ -2529,8 +2583,10 @@ entries:
     source: file://plugin_attachment_delete.lua
     method: delete
     modules: [ctx, sql]
+    security: {policies: [app:plugin_lifecycle_trace_access]}
     imports:
       component: kickside.component:component
+      lifecycle_trace: app:plugin_lifecycle_trace_lib
 
   - name: agent_conformance
     kind: library.lua
@@ -2619,7 +2675,7 @@ entries:
     meta: {title: Plugin fixtures, surface: app, intent: module_access}
     groups: [kickside.security.groups:members]
     policy:
-      resources: [app:empty_plugin_attachment, app:incomplete_tool]
+      resources: [app:empty_plugin_attachment, app:incomplete_tool, app:plugin_attachment]
       actions: [registry.get, registry.find]
       effect: allow
 

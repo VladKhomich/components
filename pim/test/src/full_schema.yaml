@@ -154,8 +154,10 @@ entries:
     meta: { type: test, suite: kickside_pim, timeout: 300s }
     source: file://full_schema_media_test.lua
     method: run
-    modules: [json, registry, time, sql, base64, hash, http_client, fs, funcs, uuid, security]
+    modules: [json, registry, time, sql, base64, hash, http_client, fs, funcs, uuid, security, channel, process]
     imports:
+      faults: app:thread_faults_lib
+      trash_fixture: app:trash_fixture
       database: app:database
       test: wippy.test:test
       fixture: app:fixture

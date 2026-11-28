@@ -7,6 +7,7 @@ local database = require("database")
 local json = require("json")
 local uuid = require("uuid")
 local sql = require("sql")
+local job_wait = require("job_wait")
 
 type Map = { [string]: unknown }
 
@@ -14,6 +15,75 @@ local version = steps.version
 
 local function define()
     test.describe("portability", function()
+        for _, bound in ipairs({
+            { name = "an overlong line", tail = "x" .. string.rep(" ", 1048576) .. "\n" },
+            { name = "too many lines", tail = string.rep("\n", 1000) },
+        }) do
+            test.it("refuses a product chunk with " .. bound.name .. " before decoding", function()
+                local target = fixture.catalog({ bare = true })
+                local path = "line-limit-" .. target.id
+                local storage = assert(fs.get("app:exports"))
+                assert(storage:mkdir(path))
+                assert(storage:mkdir(path .. "/data"))
+                assert(storage:writefile(path .. "/data/schema.json", "{}"))
+                assert(storage:writefile(path .. "/data/terms.jsonl", ""))
+                assert(storage:writefile(path .. "/data/products-000001.jsonl", "malformed\n" .. bound.tail))
+                local result = assert(target.call("portable", { method = "import_into",
+                    args = { storage_id = "app:exports", path = path } }))
+                test.is_false(result.success)
+                test.eq(result.kind, errors.INVALID)
+                test.eq(result.details.code, "import_chunk_limit")
+            end)
+        end
+
+        test.it("propagates a file-existence refusal instead of treating the product chunk as absent", function()
+            local target = fixture.catalog({ bare = true })
+            local result = assert(target.call("portable", { method = "import_into",
+                args = { storage_id = "app:refused_import", path = "sample" } }))
+            test.is_false(result.success, json.encode(result))
+            test.eq(result.kind, errors.PERMISSION_DENIED)
+            test.not_nil(tostring(result.error):find("products-000001.jsonl", 1, true))
+        end)
+
+        test.it("imports terms across several durable byte cursors without skipping rows", function()
+            local target = fixture.catalog({ bare = true })
+            local policy = { job_batches = 1, import_rows = 200 }
+            assert(target.call("apply_schema", { declaration = { policy = policy } }))
+            local path = "term-pages-" .. target.id
+            local storage = assert(fs.get("app:exports"))
+            assert(storage:mkdir(path))
+            assert(storage:mkdir(path .. "/data"))
+            assert(storage:writefile(path .. "/data/schema.json",
+                json.encode({ policy = policy, vocabularies = { { code = "stream" } } })))
+            local lines = {}
+            for n = 1, 401 do
+                lines[n] = json.encode({ vocabulary = "stream", code = string.format("term-%03d", n),
+                    labels = { en = "Term " .. n } })
+            end
+            assert(storage:writefile(path .. "/data/terms.jsonl", table.concat(lines, "\n")))
+            local request = { method = "import_into", args = { storage_id = "app:exports", path = path } }
+            local queued = assert(target.call("portable", request))
+            test.is_false(queued.success, json.encode(queued))
+            test.eq(queued.details.code, "import_pending", json.encode(queued))
+            test.eq(job_wait.settled(queued.details.job_id, 30).status, "done")
+            local result = assert(target.call("portable", request))
+            test.is_true(result.success, json.encode(result))
+
+            local exported = assert(target.call("portable", { method = "export",
+                args = { storage_id = "app:exports", path = path .. "-roundtrip" } }))
+            test.is_true(exported.success, json.encode(exported))
+            test.eq(exported.manifest.counts.terms, #lines)
+            local restored = assert(storage:readfile(path .. "-roundtrip/data/terms.jsonl"))
+            local n = 0
+            for line in restored:gmatch("[^\n]+") do
+                n = n + 1
+                local term = assert(json.decode(line))
+                test.eq(term.code, string.format("term-%03d", n))
+                test.eq(term.labels.en, "Term " .. n)
+            end
+            test.eq(n, #lines)
+        end)
+
         test.it("replays a completed import as the same durable one shot",function()
             local source=fixture.catalog()
             test.eq(steps.one(source,{product={sku="ONCE"},create={}}).outcome,"created")

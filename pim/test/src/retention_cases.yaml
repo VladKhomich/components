@@ -26,7 +26,7 @@ entries:
     source: file://creation_retention_test.lua
     method: run
     meta: {type: test, suite: kickside_pim, timeout: 180s}
-    modules: [funcs, json, uuid]
+    modules: [funcs, json, uuid, time]
     imports:
       test: wippy.test:test
       fixture: app:fixture

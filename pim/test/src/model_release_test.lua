@@ -5,6 +5,10 @@ local scoped = require("scoped")
 local job_wait = require("job_wait")
 local jobs = require("jobs")
 local database = require("database")
+local channel = require("channel")
+local faults = require("faults")
+local process = require("process")
+local time = require("time")
 
 local function queue_fixture(catalog_id: string, scheduled_at: string?): string
     local db = assert(database.open())
@@ -72,6 +76,37 @@ local function define()
             test.eq(next_version.outcome, "queued")
             test.is_true(next_version.job_id ~= job.job_id, "versions of the same model have separate active jobs")
             test.eq(job_wait.settled(next_version.job_id, 10).status, "done")
+        end)
+
+        test.it("refuses the queued model release when its requester loses WRITE", function()
+            local h = fixture.catalog()
+            fixture.boot(h)
+            local requester, id = fixture.user(h)
+            assert(h.call("grant", { subject_id = id, mask = 11 }))
+            local model = assert(h.call("get", { product = { sku = "RDG" } })).product
+            local topic = "release_scope:" .. h.id
+            local resolving = assert(process.listen(topic))
+            faults.arm(h.id, "release_scope", nil, { pid = tostring(process.pid()), topic = topic })
+            local queued = assert(requester("release", {
+                items = { { product = { id = model.product_id }, expect_version = model.version, channels = { "web" } } },
+            })).outcomes[1]
+            test.eq(queued.outcome, "queued")
+
+            local selected = channel.select({ resolving:case_receive(), time.after("10s"):case_receive() })
+            process.unlisten(resolving)
+            assert(selected.channel == resolving, "the worker did not reach live scope resolution")
+            local grant = assert(h.call("grant", { subject_id = id, mask = 9 }))
+            assert(process.send(selected.value, topic, true))
+            test.is_true(grant.success)
+            local job = job_wait.settled(queued.job_id, 10)
+            test.eq(job.status, "dead")
+            test.not_nil(tostring(job.last_error):find("Component not found or access denied", 1, true), tostring(job.last_error))
+            local _, denied = requester("apply", { items = { { product = { sku = "DENIED" }, create = {} } } })
+            test.eq(assert(denied):kind(), errors.PERMISSION_DENIED)
+            local status = assert(requester("get_model_release", { request_id = queued.request_id }))
+            test.eq(status.status, "failed")
+            test.is_nil(status.after_product)
+            test.eq(#assert(h.call("list_publications", { channel = "web" })).items, 0)
         end)
 
         test.it("reads the Jobs completion through the catalog contract", function()

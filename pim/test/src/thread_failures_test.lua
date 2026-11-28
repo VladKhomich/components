@@ -3,6 +3,9 @@ local fixture = require("fixture")
 local identity = require("identity")
 local faults = require("faults")
 local test = require("test")
+local channel = require("channel")
+local process = require("process")
+local time = require("time")
 
 local function define()
     test.describe("Threads failures through catalog commands", function()
@@ -21,6 +24,71 @@ local function define()
             local committed = assert(h.call("apply", request))
             test.eq(committed.outcomes[1].outcome, "created")
             test.eq(assert(h.call("apply", request)).seq, committed.seq)
+        end)
+
+        test.it("refuses to adopt a catalog registered without PIM creation provenance", function()
+            local h = fixture.catalog({ bare = true })
+            local key = "precreated"
+            local id = assert(identity.catalog_id(h.actor:id(), key))
+            local registered = assert(h.call("register_component", {
+                component_id = id,
+                impl_id = "kickside.pim.binding:catalog",
+                meta = { title = "Precreated" },
+            }))
+            test.is_true(registered.success, tostring(registered.error))
+            local created, err = h.call("create", { idempotency_key = key, title = "Precreated" })
+            test.is_nil(created)
+            test.eq(assert(err):kind(), errors.CONFLICT)
+            test.eq(err:details().code, "idempotency_conflict")
+        end)
+
+        test.it("replays a product command whose committed append lost its projection acknowledgement", function()
+            local h = fixture.catalog()
+            faults.arm(h.id, "acknowledgement")
+            local request = {
+                idempotency = { namespace = "test", key = "projection-replay" },
+                items = { { product = { sku = "ACK" }, create = {} } },
+            }
+            local result, err = h.call("apply", request)
+            test.is_nil(result)
+            test.eq(assert(err):kind(), errors.UNAVAILABLE)
+            test.eq(err:details().code, "projection_behind")
+            test.is_true(err:retryable())
+            local replay = assert(h.call("apply", request))
+            test.is_true(replay.replayed)
+            test.eq(replay.outcomes[1].outcome, "created")
+            local product = assert(h.call("get", { product = { sku = "ACK" } })).product
+            test.eq(product.version, 1)
+            test.eq(product.product_id, replay.outcomes[1].product_id)
+        end)
+
+        test.it("returns retryable busy after a conflicting append outlasts the command deadline", function()
+            local h = fixture.catalog()
+            assert(h.call("apply_schema", { declaration = { policy = { command_deadline_ms = 100 } } }))
+            faults.arm(h.id, "contention")
+            local request = { items = { { product = { sku = "BUSY" }, create = {} } } }
+            local result, err = h.call("apply", request)
+            test.is_nil(result)
+            test.eq(assert(err):kind(), errors.UNAVAILABLE)
+            test.eq(err:details().code, "busy")
+            test.is_true(err:retryable())
+            local _, missing = h.call("get", { product = { sku = "BUSY" } })
+            test.eq(assert(missing):kind(), errors.NOT_FOUND)
+            test.eq(assert(h.call("apply", request)).outcomes[1].outcome, "created")
+        end)
+
+        test.it("acknowledges a committed product even when publishing its metadata fails", function()
+            local h = fixture.catalog()
+            local topic = "meta_refused:" .. h.id
+            local publication = assert(process.listen(topic))
+            faults.arm(h.id, "meta_refused", nil, { pid = tostring(process.pid()), topic = topic })
+            local written = assert(h.call("apply", { items = { { product = { sku = "META" }, create = {} } } }))
+            local observed = channel.select({ publication:case_receive(), time.after("10s"):case_receive() })
+            process.unlisten(publication)
+            test.eq(observed.channel, publication, "realtime refused the committed metadata notification")
+            test.eq(written.outcomes[1].outcome, "created")
+            test.eq(assert(h.call("get", { product = { sku = "META" } })).product.product_id, written.outcomes[1].product_id)
+            test.eq(tonumber(assert(h.call("component_meta", {})).product_count), 1)
         end)
 
         test.it("keeps a registered catalog unusable when initial Threads setup fails", function()

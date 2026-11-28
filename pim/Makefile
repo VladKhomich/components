@@ -7,7 +7,7 @@ SHELL := bash
 WIPPY_ARGS ?=
 PLUGIN_PLATFORM = $(if $(STRUCTURE_PLATFORM),--platform "$(STRUCTURE_PLATFORM)")
 
-.PHONY: setup lockrefresh lint typecheck strict check check-module structure plugin-structure test test-bare test-pg pack verify release-check
+.PHONY: setup lockrefresh lint typecheck strict check check-module structure plugin-structure test test-bare test-pg test-pg-snapshot pack verify release-check
 setup:
 	$(WIPPY) install
 	cd test && $(WIPPY) install
@@ -43,6 +43,8 @@ test-bare:
 test-pg:
 	cd test && WIPPY="$(WIPPY)" PGPORT="$(or $(PIM_PG_PORT),$(PGPORT))" bash ../../test-support/postgres.sh kickside_test_pim \
 		bash -ec './run.sh --profile postgres --set "vars.pg_host=$$PGHOST" --set "vars.pg_port=$$PGPORT" --set "vars.pg_database=$$PGDATABASE" "$$@"' bash $(WIPPY_ARGS)
+test-pg-snapshot:
+	cd test && WIPPY="$(WIPPY)" bash postgres-snapshot.sh
 pack:
 	mkdir -p .wippy
 	cd test && $(WIPPY) pack --module kickside/pim ../.wippy/pim.wapp

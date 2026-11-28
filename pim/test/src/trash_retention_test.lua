@@ -10,6 +10,10 @@ local fixture = require("fixture")
 local database = require("database")
 local types = require("types")
 local clock = require("clock")
+local channel = require("channel")
+local faults = require("faults")
+local process = require("process")
+local time = require("time")
 
 local OLD = "2000-01-01T00:00:00Z"
 
@@ -209,20 +213,24 @@ local function define()
             local h = fixture.catalog()
             fixture.boot(h)
             local id = trash(h, "RDG-moss-40")
-            local stale = (product(h, id) :: types.Product).version
+            exec("UPDATE kickside_pim_product SET state_at = $1 WHERE catalog_id = $2 AND product_id = $3", { OLD, h.id, id })
+            local topic = "restore_during_purge:" .. h.id
+            local appending = assert(process.listen(topic))
+            faults.arm(h.id, "restore_during_purge", nil, { pid = tostring(process.pid()), topic = topic })
+            local pass = trash_fixture.start_owner(h)
+            local selected = channel.select({ appending:case_receive(), time.after("10s"):case_receive() })
+            process.unlisten(appending)
+            assert(selected.channel == appending, "the owner did not attempt to purge the eligible product")
             local restored = restore(h, id)
+            assert(process.send(selected.value, topic, true))
             test.eq(restored.outcome, "updated")
-            local current = (product(h, id) :: types.Product).version
-            exec("UPDATE kickside_pim_product SET state = 'trashed', state_at = $1, version = $2 WHERE catalog_id = $3 AND product_id = $4",
-                { "2000-01-01T00:00:00Z", stale, h.id, id })
-            local out = run_owner(h)
+            local out = trash_fixture.finish_owner(h, pass)
             test.is_true(out.needs_continue == true)
-            exec("UPDATE kickside_pim_product SET state = 'live', state_at = NULL, version = $1 WHERE catalog_id = $2 AND product_id = $3", { current, h.id, id })
-            local db = assert(database.open())
-            local purged = assert(db:query("SELECT COUNT(*) AS n FROM kickside_event WHERE thread_id = $1 AND type = $2", { h.id, "kickside.pim.events:product.purged" }))
-            db:release()
-            test.eq(math.tointeger(purged[1].n), 0)
-            test.eq((product(h, id) :: types.Product).state, "live")
+            local live = assert(h.call("get", { product = { id = id } })).product
+            test.eq(live.version, restored.version)
+            for _, event in ipairs(fixture.events(h)) do
+                test.is_false(event.type == "kickside.pim.events:product.purged")
+            end
         end)
 
 
