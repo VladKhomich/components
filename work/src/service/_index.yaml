@@ -275,6 +275,7 @@ entries:
   kind: library.lua
   source: file://attachments.lua
   imports:
+    values: kickside.work.domain:values
     child_registration: kickside.component.binding:child_registration
     domain: kickside.work:types
     teardown: kickside.component.persist:teardown
