@@ -312,7 +312,9 @@ local function define()
             sweep()
             assert_empty(active)
             local committed = { id = board.id, prefix = board.prefix,
-                call = function() error("committed removal does not read the global lifecycle cursor") end }
+                call = function(_method: string, _input: unknown): (unknown, error?)
+                    error("committed removal does not read the global lifecycle cursor")
+                end }
             steps.reaped(committed, active)
         end)
 
