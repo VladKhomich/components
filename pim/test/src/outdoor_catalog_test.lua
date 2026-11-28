@@ -221,6 +221,7 @@ local function define()
             test.is_true(update.success, json.encode(update))
             test.eq(update.result, "updated")
             test.eq(update.dest_ref.product_id, ids[SKU])
+            steps.checked(h)
             local before = #fixture.events(h)
             test.eq(json.encode(sink(supplier, "corrected-barcode", delivery)), json.encode(update))
             local stale = sink(supplier, SKU .. ":1", { sku = SKU, parent_sku = MOSS, seq = 1, status = "draft",
