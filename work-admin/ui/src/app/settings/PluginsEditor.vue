@@ -30,7 +30,7 @@ const invalid = ref(new Set<string>())
 const configVersions = ref<Record<string, number>>({})
 const schemaForm = useTag('wc-schema-form')
 const validationMessages = ref<Record<string, string>>({})
-const severities = { Enabled: 'success', Available: 'secondary', 'Setting up': 'info', 'Catching up': 'info', 'Turns on when applied': 'info', 'Turns off when applied': 'info' } as const
+const severities = { Enabled: 'success', Available: 'secondary', 'Setting up': 'info', 'Update pending': 'info', 'Catching up': 'info', 'Turns on when applied': 'info', 'Turns off when applied': 'info' } as const
 const rows = computed(() => props.options.map(plugin => {
   const current = state(plugin.plugin)
   const issue = pluginIssue(plugin, current)
@@ -38,7 +38,7 @@ const rows = computed(() => props.options.map(plugin => {
   const enabled = current?.active === true
   const status = chosen && invalid.value.has(plugin.plugin) ? 'Needs configuration'
     : chosen !== enabled ? chosen ? 'Turns on when applied' : 'Turns off when applied'
-    : issue?.status ?? (enabled ? current.lifecycle.state !== 'ready' ? 'Setting up' : catchingUp(current) ? 'Catching up' : 'Enabled' : 'Available')
+    : issue?.status ?? (enabled ? current.lifecycle.state === 'stale' ? 'Update pending' : current.lifecycle.state !== 'ready' ? 'Setting up' : catchingUp(current) ? 'Catching up' : 'Enabled' : 'Available')
   const severity: string = severities[status as keyof typeof severities] ?? (issue?.kind === 'missing' || issue?.kind === 'manifest' ? 'danger' : 'warn')
   const title = plugin.installed === false ? 'Unavailable plugin' : plugin.title || 'Unnamed plugin'
   const configurable = chosen && hasConfig(plugin) && issue?.kind !== 'manifest' && issue?.kind !== 'missing'

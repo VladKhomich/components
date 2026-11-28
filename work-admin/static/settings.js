@@ -1,9 +1,9 @@
-import { defineComponent as ye, useModel as Bl, openBlock as n, createBlock as J, unref as d, withCtx as j, createVNode as y, createTextVNode as W, toDisplayString as D, renderSlot as Be, mergeModels as zl, computed as F, resolveDynamicComponent as Va, normalizeProps as wi, guardReactiveProps as $i, createSlots as xa, createElementVNode as s, normalizeClass as dt, createElementBlock as f, Fragment as _, renderList as ue, createCommentVNode as I, inject as _a, useId as gt, useSlots as Uo, watch as Ve, Transition as jl, withDirectives as vt, vShow as Vt, ref as B, onBeforeUnmount as wt, onMounted as Sa, onUnmounted as ql, resolveComponent as Eo, withKeys as je, withModifiers as Pe, nextTick as mt, normalizeStyle as Vi, watchEffect as Oo, provide as Ro, reactive as xi } from "vue";
+import { defineComponent as ye, useModel as Bl, openBlock as n, createBlock as J, unref as d, withCtx as j, createVNode as y, createTextVNode as W, toDisplayString as D, renderSlot as Be, mergeModels as zl, computed as F, resolveDynamicComponent as Va, normalizeProps as wi, guardReactiveProps as $i, createSlots as xa, createElementVNode as s, normalizeClass as dt, createElementBlock as f, Fragment as _, renderList as ue, createCommentVNode as I, inject as _a, useId as gt, useSlots as Ao, watch as Ve, Transition as jl, withDirectives as vt, vShow as Vt, ref as B, onBeforeUnmount as wt, onMounted as Sa, onUnmounted as ql, resolveComponent as Eo, withKeys as je, withModifiers as Pe, nextTick as mt, normalizeStyle as Vi, watchEffect as Oo, provide as Ro, reactive as xi } from "vue";
 import { e as Rt, u as Po, a as Ci, b as Si, c as Ti, d as Ii } from "./mount-BjEzswH5.js";
 import "pinia";
 import Di from "primevue/accordion";
-import Ai from "primevue/accordioncontent";
-import Ui from "primevue/accordionheader";
+import Ui from "primevue/accordioncontent";
+import Ai from "primevue/accordionheader";
 import Ei from "primevue/accordionpanel";
 import Oi from "primevue/listbox";
 import { m as Ba, g as ro, s as ge, h as Ri, t as Ke, d as Pi, i as Xt, j as Oe, k as He, n as Kt, r as uo, w as Et, f as rt, l as ia, o as nt, q as No, v as Mo, x as Nt, y as Fo, c as Wl, z as el, e as Ga, A as Ta, B as Ni, C as Ha, D as Tl, E as Mi, F as ta, G as Fi, H as Li, _ as Il, I as co, J as Bi, K as zi, L as Lo, M as ji, N as qi, u as Wi, a as Ki, p as Gi, O as aa, P as Hi, Q as vo, R as Ji, S as vl, T as Yi, U as Xi, V as fo, W as Zi, X as Qi } from "./usePackDiscovery-BegvP3gm.js";
@@ -32,22 +32,22 @@ function jt(e, a, t) {
     u.push(S);
     let V = u.length - 1;
     for (; V; ) {
-      const A = V - 1 >> 1;
-      if (u[A].priority <= S.priority) break;
-      u[V] = u[A], V = A;
+      const U = V - 1 >> 1;
+      if (u[U].priority <= S.priority) break;
+      u[V] = u[U], V = U;
     }
     u[V] = S;
   }
   function h() {
     const S = u[0], V = u.pop();
     if (u.length) {
-      let A = 0;
-      for (; A * 2 + 1 < u.length; ) {
-        let E = A * 2 + 1;
+      let U = 0;
+      for (; U * 2 + 1 < u.length; ) {
+        let E = U * 2 + 1;
         if (E + 1 < u.length && u[E + 1].priority < u[E].priority && E++, V.priority <= u[E].priority) break;
-        u[A] = u[E], A = E;
+        u[U] = u[E], U = E;
       }
-      u[A] = V;
+      u[U] = V;
     }
     return S;
   }
@@ -58,7 +58,7 @@ function jt(e, a, t) {
   }
   const p = /* @__PURE__ */ new Map(), k = /* @__PURE__ */ new Map();
   for (; u.length; ) {
-    const S = h(), V = Math.floor(S.key / 2), A = S.key % 2;
+    const S = h(), V = Math.floor(S.key / 2), U = S.key % 2;
     if (S.cost !== i.get(S.key)) continue;
     if (V === v) {
       const Z = [];
@@ -74,7 +74,7 @@ function jt(e, a, t) {
       if (p.has(Z) || p.set(Z, !t.some((R) => fl(ce, R))), !p.get(Z)) continue;
       const ve = `${Math.min(V, Z)}:${Math.max(V, Z)}`;
       if (k.has(ve) || k.set(ve, !t.some((R) => an(E, ce, R))), !k.get(ve)) continue;
-      const me = S.cost + Math.abs(E.x - ce.x) + Math.abs(E.y - ce.y) + (A === se ? 0 : 18), oe = Z * 2 + se;
+      const me = S.cost + Math.abs(E.x - ce.x) + Math.abs(E.y - ce.y) + (U === se ? 0 : 18), oe = Z * 2 + se;
       me >= (i.get(oe) ?? 1 / 0) || (i.set(oe, me), c.set(oe, S.key), C({ key: oe, cost: me, priority: me + b(ce) }));
     }
   }
@@ -113,10 +113,10 @@ function ln(e, a = {}, t = { width: 1400, height: 480 }) {
   const l = t.direction ?? (t.width < 750 || Ba(e).length > 8 ? "TB" : "LR"), o = t.direction === "LR" && Ba(e).length > 6, r = new ro.graphlib.Graph({ multigraph: !0 });
   r.setGraph({ rankdir: l, ranker: "network-simplex", acyclicer: "greedy", nodesep: 32, edgesep: 32, ranksep: 24, marginx: 32, marginy: 32 }), r.setDefaultEdgeLabel(() => ({}));
   const v = Ba(e), m = new Map(v.map((w, x) => [w.id, x])), g = e.states.map((w) => {
-    const x = (e.transitions ?? []).filter((T) => T.from === "any" && T.to === w.id), P = la(ge(w), o ? 13 : 28), O = la(Ri(w, e), o ? 13 : 28), H = x.flatMap((T) => la(Ke(T) + " works from any state")), ne = a.policy?.wip?.[w.id]?.limit, U = ne === void 0 ? 0 : ca(" · limit " + ne), $ = Math.max(o ? 122 : 168, ...P.map((T) => ca(T) + 58), ...O.map((T, X) => ca(T) + 32 + (X === O.length - 1 ? U : 0)), ...H.map((T) => ca(T) + 32)), K = Math.max(80, 42 + P.length * 18 + O.length * 16 + H.length * 18);
+    const x = (e.transitions ?? []).filter((T) => T.from === "any" && T.to === w.id), P = la(ge(w), o ? 13 : 28), O = la(Ri(w, e), o ? 13 : 28), H = x.flatMap((T) => la(Ke(T) + " works from any state")), ne = a.policy?.wip?.[w.id]?.limit, A = ne === void 0 ? 0 : ca(" · limit " + ne), $ = Math.max(o ? 122 : 168, ...P.map((T) => ca(T) + 58), ...O.map((T, X) => ca(T) + 32 + (X === O.length - 1 ? A : 0)), ...H.map((T) => ca(T) + 32)), K = Math.max(80, 42 + P.length * 18 + O.length * 16 + H.length * 18);
     return r.setNode(w.id, { width: $ + (l === "LR" ? 36 : 0), height: K + (l === "TB" ? 36 : 0) }), { state: w, x: 0, y: 0, width: $, height: K, title: P, caption: O, badges: x, row: m.has(w.id) ? 0 : 1 };
   }), i = new Set(g.map((w) => w.state.id)), c = (e.transitions ?? []).flatMap((w) => w.from === "any" ? [] : w.from.filter((x) => i.has(x) && i.has(w.to)).map((x) => {
-    const P = `${w.id}-${x}`, O = la(Ke(w), o ? 12 : 28), H = Math.max(o ? 60 : 72, ...O.map((U) => ca(U) + 24)), ne = Math.max(24, O.length * 16 + 10);
+    const P = `${w.id}-${x}`, O = la(Ke(w), o ? 12 : 28), H = Math.max(o ? 60 : 72, ...O.map((A) => ca(A) + 24)), ne = Math.max(24, O.length * 16 + 10);
     return { transition: w, from: x, key: P, lines: O, width: H, height: ne };
   })), u = /* @__PURE__ */ new Set(), C = /* @__PURE__ */ new Set(), h = new Set(c.filter((w) => w.from === w.transition.to || w.transition.to === e.initial || ["completed", "canceled"].includes(g.find((x) => x.state.id === w.from).state.category)).map((w) => w.key));
   function b(w) {
@@ -144,43 +144,43 @@ function ln(e, a = {}, t = { width: 1400, height: 480 }) {
   if (!g.length) return { nodes: g, edges: [], parallels: [], main: v, direction: l, width: 320, height: 160 };
   ro.layout(r);
   for (const w of g) Object.assign(w, { x: r.node(w.state.id).x, y: r.node(w.state.id).y });
-  const k = l === "TB", S = c.filter((w) => !h.has(w.key)).map((w) => r.edge({ v: w.from, w: w.transition.to, name: w.key })), V = [...g, ...S], A = Math.max(...V.map((w) => w.x + w.width / 2)), E = Math.max(...V.map((w) => w.y + w.height / 2)), q = (w) => g.find((x) => x.state.id === w), le = c.filter((w) => h.has(w.key)).sort((w, x) => {
+  const k = l === "TB", S = c.filter((w) => !h.has(w.key)).map((w) => r.edge({ v: w.from, w: w.transition.to, name: w.key })), V = [...g, ...S], U = Math.max(...V.map((w) => w.x + w.width / 2)), E = Math.max(...V.map((w) => w.y + w.height / 2)), q = (w) => g.find((x) => x.state.id === w), le = c.filter((w) => h.has(w.key)).sort((w, x) => {
     const P = k ? "y" : "x";
     return Math.abs(q(w.from)[P] - q(w.transition.to)[P]) - Math.abs(q(x.from)[P] - q(x.transition.to)[P]);
   }), Z = /* @__PURE__ */ new Map(), se = Math.max(0, ...le.map((w) => w.width));
   let ce = E + 32;
   for (const [w, x] of le.entries()) {
-    const P = q(x.from), O = q(x.transition.to), H = k ? A + 16 + se + 28 + w * 18 : ce + x.height / 2, ne = k ? A + 16 + se / 2 : (P.x + O.x) / 2;
-    let U = k ? P.y + P.height / 2 + 18 : H;
+    const P = q(x.from), O = q(x.transition.to), H = k ? U + 16 + se + 28 + w * 18 : ce + x.height / 2, ne = k ? U + 16 + se / 2 : (P.x + O.x) / 2;
+    let A = k ? P.y + P.height / 2 + 18 : H;
     if (k) for (const $ of [...Z.values()].sort((K, T) => K.y - T.y))
-      U + x.height / 2 + 10 > $.y - $.height / 2 - 10 && U - x.height / 2 - 10 < $.y + $.height / 2 + 10 && (U = $.y + $.height / 2 + 24 + x.height / 2);
-    Z.set(x.key, { x: ne, y: U, corridor: H, height: x.height }), ce = H + x.height / 2 + 24;
+      A + x.height / 2 + 10 > $.y - $.height / 2 - 10 && A - x.height / 2 - 10 < $.y + $.height / 2 + 10 && (A = $.y + $.height / 2 + 24 + x.height / 2);
+    Z.set(x.key, { x: ne, y: A, corridor: H, height: x.height }), ce = H + x.height / 2 + 24;
   }
   const ve = c.map((w) => ({ ...w, ...Z.get(w.key) ?? r.edge({ v: w.from, w: w.transition.to, name: w.key }) })), me = (w, x) => ({ x: w.x - w.width / 2 - x, y: w.y - w.height / 2 - x, width: w.width + x * 2, height: w.height + x * 2 }), oe = [...g.map((w) => me(w, 12)), ...ve.map((w) => me(w, 10))], R = (w, x) => ({
     start: k ? { x: w.x, y: w.y + w.height / 2 } : { x: w.x + w.width / 2, y: w.y },
     end: k ? { x: x.x, y: x.y - x.height / 2 } : { x: x.x - x.width / 2, y: x.y }
   }), te = (w, x) => k ? { x: w.x, y: w.y + x } : { x: w.x + x, y: w.y }, M = ve.map((w) => {
-    const x = g.find((Ce) => Ce.state.id === w.from), P = g.find((Ce) => Ce.state.id === w.transition.to), { start: O, end: H } = R(x, P), ne = h.has(w.key), U = te(O, 18), $ = te(H, -18), K = (ne || !k ? w.width : w.height) / 2 + 10, T = ne ? { x: w.x + (k ? -K : K), y: w.y } : te(w, -K), X = ne ? { x: w.x + (k ? K : -K), y: w.y } : te(w, K);
+    const x = g.find((Ce) => Ce.state.id === w.from), P = g.find((Ce) => Ce.state.id === w.transition.to), { start: O, end: H } = R(x, P), ne = h.has(w.key), A = te(O, 18), $ = te(H, -18), K = (ne || !k ? w.width : w.height) / 2 + 10, T = ne ? { x: w.x + (k ? -K : K), y: w.y } : te(w, -K), X = ne ? { x: w.x + (k ? K : -K), y: w.y } : te(w, K);
     let de;
     if (ne) {
-      const { corridor: Ce } = Z.get(w.key), Ge = k ? { x: Ce, y: w.y } : { x: U.x, y: Ce }, Ze = k ? { x: Ce, y: $.y } : { x: $.x, y: Ce };
+      const { corridor: Ce } = Z.get(w.key), Ge = k ? { x: Ce, y: w.y } : { x: A.x, y: Ce }, Ze = k ? { x: Ce, y: $.y } : { x: $.x, y: Ce };
       de = k ? [
-        [O, ...jt(U, T, oe)],
+        [O, ...jt(A, T, oe)],
         [X, Ge, Ze, ...jt(Ze, $, oe), H]
       ] : [
-        [O, ...jt(U, Ge, oe), T],
+        [O, ...jt(A, Ge, oe), T],
         [X, ...jt(Ze, $, oe), H]
       ];
     } else de = [
-      [O, ...jt(U, T, oe)],
+      [O, ...jt(A, T, oe)],
       [...jt(X, $, oe), H]
     ];
     const $e = ne ? "return" : m.get(w.transition.to) === (m.get(w.from) ?? -2) + 1 ? "main" : "forward";
     return { ...w, points: de.flat(), segments: de, path: de.map(Pa).join(" "), type: $e, targetOffset: 0 };
   }), ae = p.map((w) => {
-    const x = g.find((U) => U.state.id === w.state.id), P = g.find((U) => U.state.id === w.region.initial), { start: O, end: H } = R(x, P), ne = [O, ...jt(te(O, 18), te(H, -18), oe), H];
+    const x = g.find((A) => A.state.id === w.state.id), P = g.find((A) => A.state.id === w.region.initial), { start: O, end: H } = R(x, P), ne = [O, ...jt(te(O, 18), te(H, -18), oe), H];
     return { state: w.state, key: w.key, points: ne, path: Pa(ne) };
-  }), ke = [...g.flatMap((w) => [{ x: w.x - w.width / 2, y: w.y - w.height / 2 }, { x: w.x + w.width / 2, y: w.y + w.height / 2 }]), ...M.flatMap((w) => [...w.points, { x: w.x - w.width / 2, y: w.y - w.height / 2 }, { x: w.x + w.width / 2, y: w.y + w.height / 2 }]), ...ae.flatMap((w) => w.points)], Ae = 32 - Math.min(...ke.map((w) => w.x)), Ue = 32 - Math.min(...ke.map((w) => w.y)), G = Math.max(...ke.map((w) => w.x)) + Ae + 32, L = Math.max(...ke.map((w) => w.y)) + Ue + 32, N = (w) => ({ x: w.x + Ae, y: w.y + Ue });
+  }), ke = [...g.flatMap((w) => [{ x: w.x - w.width / 2, y: w.y - w.height / 2 }, { x: w.x + w.width / 2, y: w.y + w.height / 2 }]), ...M.flatMap((w) => [...w.points, { x: w.x - w.width / 2, y: w.y - w.height / 2 }, { x: w.x + w.width / 2, y: w.y + w.height / 2 }]), ...ae.flatMap((w) => w.points)], Ue = 32 - Math.min(...ke.map((w) => w.x)), Ae = 32 - Math.min(...ke.map((w) => w.y)), G = Math.max(...ke.map((w) => w.x)) + Ue + 32, L = Math.max(...ke.map((w) => w.y)) + Ae + 32, N = (w) => ({ x: w.x + Ue, y: w.y + Ae });
   for (const w of g) Object.assign(w, N(w));
   for (const w of M)
     Object.assign(w, N(w)), w.segments = w.segments.map((x) => x.map(N)), w.points = w.segments.flat(), w.path = w.segments.map(Pa).join(" ");
@@ -210,13 +210,13 @@ const Me = /* @__PURE__ */ ye({
           value: "content"
         }, {
           default: j(() => [
-            y(d(Ui), { class: "kx-disclosure-toggle" }, {
+            y(d(Ai), { class: "kx-disclosure-toggle" }, {
               default: j(() => [
                 W(D(e.label), 1)
               ]),
               _: 1
             }),
-            y(d(Ai), { pt: {
+            y(d(Ui), { pt: {
               transition: { name: "kx-disclosure-motion" },
               contentWrapper: { class: "kx-disclosure-content" }
             } }, {
@@ -479,7 +479,7 @@ const Zt = (e) => `/api/v1/work/boards/${encodeURIComponent(e)}`, mo = (e) => ({
 }, xn = { class: "work-definition-lead" }, Cn = ["title"], Sn = {
   key: 0,
   class: "work-definition-description"
-}, Tn = { class: "work-definition-details" }, In = { class: "work-definition-code" }, Dn = ["title"], An = { class: "work-definition-kind" }, Un = {
+}, Tn = { class: "work-definition-details" }, In = { class: "work-definition-code" }, Dn = ["title"], Un = { class: "work-definition-kind" }, An = {
   key: 0,
   class: "work-definition-kind-label"
 }, En = { class: "work-definition-kind-value" }, On = { class: "work-definition-flags" }, Rn = { class: "work-definition-usage" }, Pn = { class: "work-definition-actions" }, Nn = ["inert"], Hl = /* @__PURE__ */ ye({
@@ -501,7 +501,7 @@ const Zt = (e) => `/api/v1/work/boards/${encodeURIComponent(e)}`, mo = (e) => ({
   setup(e) {
     const a = e, t = Bl(e, "open");
     a.initialOpen && (t.value = !0);
-    const l = Uo(), o = _a(tl, void 0);
+    const l = Ao(), o = _a(tl, void 0);
     function r(m) {
       return !!a.routeSection && !!a.routeId && m === a.routeSection + "/" + a.routeId;
     }
@@ -546,13 +546,13 @@ const Zt = (e) => `/api/v1/work/boards/${encodeURIComponent(e)}`, mo = (e) => ({
               title: e.code
             }, D(e.code), 9, Dn)) : I("", !0)
           ]),
-          s("span", An, [
+          s("span", Un, [
             e.kind ? (n(), J(d(Xe), {
               key: 0,
               severity: "secondary"
             }, {
               default: j(() => [
-                e.kindLabel ? (n(), f("span", Un, D(e.kindLabel) + ":", 1)) : I("", !0),
+                e.kindLabel ? (n(), f("span", An, D(e.kindLabel) + ":", 1)) : I("", !0),
                 s("span", En, D(e.kind), 1)
               ]),
               _: 1
@@ -736,10 +736,10 @@ const Jn = { class: "work-field-control" }, Yn = ["id"], Xn = {
       const w = t.modelValue;
       return w && typeof w == "object" && "ref" in w && Array.isArray(w.ref) ? String(w.ref[1] ?? "") : "";
     }), i = F(() => t.disabled || uo(t.field)), c = B(!1), u = B(!1), C = B(!1), h = B(""), b = B(""), p = B([]), k = ia(), S = B([]);
-    let V = 0, A;
+    let V = 0, U;
     const E = /* @__PURE__ */ new Set();
     Ve(v, (w) => {
-      S.value = A ?? w.map((x, P) => S.value[P] ?? V++), A = void 0;
+      S.value = U ?? w.map((x, P) => S.value[P] ?? V++), U = void 0;
     }, { immediate: !0 });
     function q(w) {
       l("update:modelValue", w);
@@ -752,10 +752,10 @@ const Jn = { class: "work-field-control" }, Yn = ["id"], Xn = {
       x ? E.delete(w) : E.add(w), l("validity", !E.size);
     }
     function se(w) {
-      E.delete(S.value[w]), l("validity", !E.size), A = S.value.filter((x, P) => P !== w), q(v.value.filter((x, P) => P !== w));
+      E.delete(S.value[w]), l("validity", !E.size), U = S.value.filter((x, P) => P !== w), q(v.value.filter((x, P) => P !== w));
     }
     function ce() {
-      A = [...S.value, V++], q([...v.value, t.field.form === "bool" ? !1 : t.field.form === "record" ? {} : ""]);
+      U = [...S.value, V++], q([...v.value, t.field.form === "bool" ? !1 : t.field.form === "record" ? {} : ""]);
     }
     function ve(w) {
       const x = w.detail, P = x?.principal_id ?? x?.id;
@@ -794,13 +794,13 @@ const Jn = { class: "work-field-control" }, Yn = ["id"], Xn = {
     function ke(w) {
       q(w ? ae.value ? w : new Date(w).toISOString() : void 0);
     }
-    const Ae = F(() => {
+    const Ue = F(() => {
       if (typeof t.modelValue != "string") return "";
       if (ae.value) return t.modelValue.slice(0, 10);
       const w = new Date(t.modelValue);
       return Number.isNaN(w.getTime()) ? "" : new Date(w.getTime() - w.getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
     });
-    function Ue(w) {
+    function Ae(w) {
       q(w.detail?.ref);
     }
     function G(w) {
@@ -834,8 +834,8 @@ const Jn = { class: "work-field-control" }, Yn = ["id"], Xn = {
         if (H(() => {
           ne = !1;
         }), x.value = !1, P) {
-          const U = await Rt(P);
-          ne && (x.value = U);
+          const A = await Rt(P);
+          ne && (x.value = A);
         }
       }, { immediate: !0 });
     return ql(() => {
@@ -923,7 +923,7 @@ const Jn = { class: "work-field-control" }, Yn = ["id"], Xn = {
           kind: e.field.config?.target ?? e.field.type,
           value: JSON.stringify(e.modelValue ?? null),
           readonly: i.value || void 0,
-          onChange: Ue
+          onChange: Ae
         }, null, 40, ["board-id", "kind", "value", "readonly"])) : e.field.type === "option" ? (n(), J(d(pe), {
           key: 4,
           placeholder: "Not set",
@@ -963,7 +963,7 @@ const Jn = { class: "work-field-control" }, Yn = ["id"], Xn = {
           key: 8,
           id: o.value,
           type: ae.value ? "date" : "datetime-local",
-          value: Ae.value,
+          value: Ue.value,
           disabled: i.value,
           onInput: x[4] || (x[4] = (O) => ke(O.target.value))
         }, null, 8, ["id", "type", "value", "disabled"])) : e.field.type === "principal" ? (n(), f("div", {
@@ -1199,28 +1199,28 @@ const Jn = { class: "work-field-control" }, Yn = ["id"], Xn = {
         const M = Number(te);
         !Number.isNaN(M) && M !== oe && R.add(String(M > oe ? M - 1 : M));
       }
-      p.value = R, l("validity", R.size === 0), A({ [v.value]: u.value.filter((te, M) => M !== oe) });
+      p.value = R, l("validity", R.size === 0), U({ [v.value]: u.value.filter((te, M) => M !== oe) });
     }
     function V(oe) {
       l("update:modelValue", oe);
     }
-    function A(oe) {
+    function U(oe) {
       V({ ...t.modelValue, ...oe });
     }
     function E(oe) {
       V(oe === "field" ? b() : oe === "and" || oe === "or" ? { [oe]: [b()] } : oe === "not" ? { not: b() } : oe === "history" ? { history: { field: "state", changed: !0 } } : oe === "match" ? { match: "" } : oe === "children" ? { children: !0, q: "some", where: b() } : { rel: t.schema.compiled.relation_types?.[0]?.id ?? "", dir: "outward", q: "some", where: b() });
     }
     function q(oe, R) {
-      A({ [v.value]: u.value.map((te, M) => M === oe ? R : te) });
+      U({ [v.value]: u.value.map((te, M) => M === oe ? R : te) });
     }
     function le(oe, R) {
       const te = { ...i.value };
-      R === void 0 ? (delete te[oe], k(oe, !0)) : te[oe] = R, A({ history: te });
+      R === void 0 ? (delete te[oe], k(oe, !0)) : te[oe] = R, U({ history: te });
     }
     function Z(oe) {
       p.value.clear(), l("validity", !0);
       const R = { ...i.value };
-      delete R.was, delete R.changed, delete R.from, delete R.to, R[oe] = oe === "changed" ? !0 : "", A({ history: R });
+      delete R.was, delete R.changed, delete R.from, delete R.to, R[oe] = oe === "changed" ? !0 : "", U({ history: R });
     }
     const se = { code: "actor", form: "text" }, ce = { code: "at", form: "time" }, ve = F(() => Array.isArray(i.value.during) ? i.value.during : []);
     function me(oe, R) {
@@ -1282,7 +1282,7 @@ const Jn = { class: "work-field-control" }, Yn = ["id"], Xn = {
             size: "small",
             severity: "secondary",
             disabled: r.value >= 6,
-            onClick: R[1] || (R[1] = (M) => A({ [v.value]: [...u.value, b()] })),
+            onClick: R[1] || (R[1] = (M) => U({ [v.value]: [...u.value, b()] })),
             outlined: ""
           }, {
             icon: j(() => [
@@ -1300,7 +1300,7 @@ const Jn = { class: "work-field-control" }, Yn = ["id"], Xn = {
           "model-value": d(nt)(e.modelValue.not),
           path: o.value + ".not",
           depth: r.value + 1,
-          "onUpdate:modelValue": R[2] || (R[2] = (M) => A({ not: M })),
+          "onUpdate:modelValue": R[2] || (R[2] = (M) => U({ not: M })),
           onValidity: R[3] || (R[3] = (M) => k("nested", M))
         }, null, 8, ["board-id", "schema", "model-value", "path", "depth"])) : v.value === "field" ? (n(), f(_, { key: 2 }, [
           s("div", bs, [
@@ -1309,7 +1309,7 @@ const Jn = { class: "work-field-control" }, Yn = ["id"], Xn = {
               y(d(pe), {
                 "aria-label": o.value + " field",
                 "model-value": e.modelValue.field,
-                "onUpdate:modelValue": R[4] || (R[4] = (M) => A({ field: M, op: "eq", value: void 0 })),
+                "onUpdate:modelValue": R[4] || (R[4] = (M) => U({ field: M, op: "eq", value: void 0 })),
                 appendTo: "self",
                 optionLabel: "label",
                 optionValue: "value",
@@ -1322,7 +1322,7 @@ const Jn = { class: "work-field-control" }, Yn = ["id"], Xn = {
               y(d(pe), {
                 "aria-label": o.value + " operator",
                 "model-value": e.modelValue.op,
-                "onUpdate:modelValue": R[5] || (R[5] = (M) => A({ op: M, value: M === "is_null" ? !0 : void 0 })),
+                "onUpdate:modelValue": R[5] || (R[5] = (M) => U({ op: M, value: M === "is_null" ? !0 : void 0 })),
                 appendTo: "self",
                 optionLabel: "label",
                 optionValue: "value",
@@ -1336,7 +1336,7 @@ const Jn = { class: "work-field-control" }, Yn = ["id"], Xn = {
             "model-value": e.modelValue.value,
             multiple: ["in", "nin", "between"].includes(String(e.modelValue.op)),
             label: o.value + " value",
-            "onUpdate:modelValue": R[6] || (R[6] = (M) => A({ value: M })),
+            "onUpdate:modelValue": R[6] || (R[6] = (M) => U({ value: M })),
             onValidity: R[7] || (R[7] = (M) => k("value", M))
           }, null, 8, ["board-id", "field", "model-value", "multiple", "label"])
         ], 64)) : v.value === "match" ? (n(), f("label", ys, [
@@ -1344,7 +1344,7 @@ const Jn = { class: "work-field-control" }, Yn = ["id"], Xn = {
           y(d(Ie), {
             "aria-label": o.value + " search",
             value: e.modelValue.match,
-            onInput: R[8] || (R[8] = (M) => A({ match: M.target.value }))
+            onInput: R[8] || (R[8] = (M) => U({ match: M.target.value }))
           }, null, 8, ["aria-label", "value"])
         ])) : v.value === "history" ? (n(), f(_, { key: 4 }, [
           s("div", ks, [
@@ -1446,7 +1446,7 @@ const Jn = { class: "work-field-control" }, Yn = ["id"], Xn = {
                 R[29] || (R[29] = W("Relation", -1)),
                 y(d(pe), {
                   "model-value": e.modelValue.rel,
-                  "onUpdate:modelValue": R[16] || (R[16] = (M) => A({ rel: M })),
+                  "onUpdate:modelValue": R[16] || (R[16] = (M) => U({ rel: M })),
                   appendTo: "self",
                   optionLabel: "label",
                   optionValue: "value",
@@ -1458,7 +1458,7 @@ const Jn = { class: "work-field-control" }, Yn = ["id"], Xn = {
                 R[30] || (R[30] = W("Direction", -1)),
                 y(d(pe), {
                   "model-value": e.modelValue.dir,
-                  "onUpdate:modelValue": R[17] || (R[17] = (M) => A({ dir: M })),
+                  "onUpdate:modelValue": R[17] || (R[17] = (M) => U({ dir: M })),
                   appendTo: "self",
                   optionLabel: "label",
                   optionValue: "value",
@@ -1471,7 +1471,7 @@ const Jn = { class: "work-field-control" }, Yn = ["id"], Xn = {
               R[31] || (R[31] = W("Quantifier", -1)),
               y(d(pe), {
                 "model-value": e.modelValue.q,
-                "onUpdate:modelValue": R[18] || (R[18] = (M) => A({ q: M })),
+                "onUpdate:modelValue": R[18] || (R[18] = (M) => U({ q: M })),
                 appendTo: "self",
                 options: ["some", "every", "none"]
               }, null, 8, ["model-value"])
@@ -1483,7 +1483,7 @@ const Jn = { class: "work-field-control" }, Yn = ["id"], Xn = {
             "model-value": d(nt)(e.modelValue.where),
             path: o.value + ".where",
             depth: r.value + 1,
-            "onUpdate:modelValue": R[19] || (R[19] = (M) => A({ where: M })),
+            "onUpdate:modelValue": R[19] || (R[19] = (M) => U({ where: M })),
             onValidity: R[20] || (R[20] = (M) => k("nested", M))
           }, null, 8, ["board-id", "schema", "model-value", "path", "depth"])
         ], 64))
@@ -1539,7 +1539,7 @@ const Jn = { class: "work-field-control" }, Yn = ["id"], Xn = {
   key: 0,
   class: "kx-err",
   role: "alert"
-}, As = ["aria-label"], Us = { class: "work-field-label" }, Es = {
+}, Us = ["aria-label"], As = { class: "work-field-label" }, Es = {
   key: 0,
   class: "work-chips"
 }, Os = ["kinds"], Rs = {
@@ -1571,7 +1571,7 @@ const Jn = { class: "work-field-control" }, Yn = ["id"], Xn = {
         class: "work-stack work-tight work-principals-picker",
         "aria-label": e.label
       }, [
-        s("h4", Us, D(e.label), 1),
+        s("h4", As, D(e.label), 1),
         v.value.length ? (n(), f("div", Es, [
           (n(!0), f(_, null, ue(v.value, (h, b) => (n(), J(d(Xe), {
             key: h.kind + h.id,
@@ -1601,7 +1601,7 @@ const Jn = { class: "work-field-control" }, Yn = ["id"], Xn = {
           kinds: e.kinds ?? "user,group",
           onConfigChanged: c
         }, null, 40, Os)) : (n(), f("p", Rs, "People and group picker is unavailable."))
-      ], 8, As)
+      ], 8, Us)
     ], 64));
   }
 }), Ps = { class: "work-stack work-tight" }, Ko = /* @__PURE__ */ ye({
@@ -1867,13 +1867,13 @@ function Hs(e) {
   var a = Gs(e, "string");
   return typeof a == "symbol" ? a : a + "";
 }
-function Al(e) {
+function Ul(e) {
   "@babel/helpers - typeof";
-  return Al = typeof Symbol == "function" && typeof Symbol.iterator == "symbol" ? function(a) {
+  return Ul = typeof Symbol == "function" && typeof Symbol.iterator == "symbol" ? function(a) {
     return typeof a;
   } : function(a) {
     return a && typeof Symbol == "function" && a.constructor === Symbol && a !== Symbol.prototype ? "symbol" : typeof a;
-  }, Al(e);
+  }, Ul(e);
 }
 var Js = "1.15.7";
 function Ct(e) {
@@ -2220,8 +2220,8 @@ function tr(e) {
       cancelable: !0
     }) : (p = document.createEvent("Event"), p.initEvent(l, !0, !0)), p.to = v || t, p.from = m || t, p.item = o || t, p.clone = r, p.oldIndex = g, p.newIndex = i, p.oldDraggableIndex = c, p.newDraggableIndex = u, p.originalEvent = C, p.pullMode = h ? h.lastPutMode : void 0;
     var V = kt(kt({}, b), Da.getEventProperties(l, a));
-    for (var A in V)
-      p[A] = V[A];
+    for (var U in V)
+      p[U] = V[U];
     t && t.dispatchEvent(p), k[S] && k[S].call(a, p);
   }
 }
@@ -2235,7 +2235,7 @@ var ar = ["evt"], tt = function(a, t) {
     nextEl: Gt,
     lastDownEl: za,
     cloneEl: Fe,
-    cloneHidden: Ut,
+    cloneHidden: At,
     dragStarted: fa,
     putSortable: Ye,
     activeSortable: be.active,
@@ -2243,14 +2243,14 @@ var ar = ["evt"], tt = function(a, t) {
     oldIndex: oa,
     oldDraggableIndex: ka,
     newIndex: it,
-    newDraggableIndex: At,
+    newDraggableIndex: Ut,
     hideGhostForTarget: li,
     unhideGhostForTarget: oi,
     cloneNowHidden: function() {
-      Ut = !0;
+      At = !0;
     },
     cloneNowShown: function() {
-      Ut = !1;
+      At = !1;
     },
     dispatchSortableEvent: function(m) {
       et({
@@ -2270,10 +2270,10 @@ function et(e) {
     oldIndex: oa,
     oldDraggableIndex: ka,
     newIndex: it,
-    newDraggableIndex: At
+    newDraggableIndex: Ut
   }, e));
 }
-var ie, Le, we, Ne, Gt, za, Fe, Ut, oa, it, ka, At, Na, Ye, ea = !1, Ya = !1, Xa = [], qt, ct, gl, hl, ko, wo, fa, _t, wa, $a = !1, Ma = !1, ja, _e, bl = [], Ul = !1, Za = [], al = typeof document < "u", Fa = Zl, $o = Ia || Tt ? "cssFloat" : "float", lr = al && !Go && !Zl && "draggable" in document.createElement("div"), ei = (function() {
+var ie, Le, we, Ne, Gt, za, Fe, At, oa, it, ka, Ut, Na, Ye, ea = !1, Ya = !1, Xa = [], qt, ct, gl, hl, ko, wo, fa, _t, wa, $a = !1, Ma = !1, ja, _e, bl = [], Al = !1, Za = [], al = typeof document < "u", Fa = Zl, $o = Ia || Tt ? "cssFloat" : "float", lr = al && !Go && !Zl && "draggable" in document.createElement("div"), ei = (function() {
   if (al) {
     if (Tt)
       return !1;
@@ -2321,7 +2321,7 @@ var ie, Le, we, Ne, Gt, za, Fe, Ut, oa, it, ka, At, Na, Ye, ea = !1, Ya = !1, Xa
     };
   }
   var l = {}, o = a.group;
-  (!o || Al(o) != "object") && (o = {
+  (!o || Ul(o) != "object") && (o = {
     name: o
   }), l.name = o.name, l.checkPull = t(o.pull, !0), l.checkPut = t(o.put), l.revertClone = o.revertClone, a.group = l;
 }, li = function() {
@@ -2594,9 +2594,9 @@ be.prototype = /** @lends Sortable.prototype */
   // Returns true - if no further action is needed (either inserted or another condition)
   _onDragOver: function(a) {
     var t = this.el, l = a.target, o, r, v, m = this.options, g = m.group, i = be.active, c = Na === g, u = m.sort, C = Ye || i, h, b = this, p = !1;
-    if (Ul) return;
-    function k(Ae, Ue) {
-      tt(Ae, b, kt({
+    if (Al) return;
+    function k(Ue, Ae) {
+      tt(Ue, b, kt({
         evt: a,
         isOwner: c,
         axis: h ? "vertical" : "horizontal",
@@ -2610,26 +2610,26 @@ be.prototype = /** @lends Sortable.prototype */
         onMove: function(L, N) {
           return La(Ne, t, ie, o, L, qe(L), a, N);
         },
-        changed: A
-      }, Ue));
+        changed: U
+      }, Ae));
     }
     function S() {
       k("dragOverAnimationCapture"), b.captureAnimationState(), b !== C && C.captureAnimationState();
     }
-    function V(Ae) {
+    function V(Ue) {
       return k("dragOverCompleted", {
-        insertion: Ae
-      }), Ae && (c ? i._hideClone() : i._showClone(b), b !== C && (ot(ie, Ye ? Ye.options.ghostClass : i.options.ghostClass, !1), ot(ie, m.ghostClass, !0)), Ye !== b && b !== be.active ? Ye = b : b === be.active && Ye && (Ye = null), C === b && (b._ignoreWhileAnimating = l), b.animateAll(function() {
+        insertion: Ue
+      }), Ue && (c ? i._hideClone() : i._showClone(b), b !== C && (ot(ie, Ye ? Ye.options.ghostClass : i.options.ghostClass, !1), ot(ie, m.ghostClass, !0)), Ye !== b && b !== be.active ? Ye = b : b === be.active && Ye && (Ye = null), C === b && (b._ignoreWhileAnimating = l), b.animateAll(function() {
         k("dragOverAnimationComplete"), b._ignoreWhileAnimating = null;
-      }), b !== C && (C.animateAll(), C._ignoreWhileAnimating = null)), (l === ie && !ie.animated || l === t && !l.animated) && (_t = null), !m.dragoverBubble && !a.rootEl && l !== document && (ie.parentNode[at]._isOutsideThisEl(a.target), !Ae && Wt(a)), !m.dragoverBubble && a.stopPropagation && a.stopPropagation(), p = !0;
+      }), b !== C && (C.animateAll(), C._ignoreWhileAnimating = null)), (l === ie && !ie.animated || l === t && !l.animated) && (_t = null), !m.dragoverBubble && !a.rootEl && l !== document && (ie.parentNode[at]._isOutsideThisEl(a.target), !Ue && Wt(a)), !m.dragoverBubble && a.stopPropagation && a.stopPropagation(), p = !0;
     }
-    function A() {
-      it = st(ie), At = st(ie, m.draggable), et({
+    function U() {
+      it = st(ie), Ut = st(ie, m.draggable), et({
         sortable: b,
         name: "change",
         toEl: t,
         newIndex: it,
-        newDraggableIndex: At,
+        newDraggableIndex: Ut,
         originalEvent: a
       });
     }
@@ -2645,13 +2645,13 @@ be.prototype = /** @lends Sortable.prototype */
         if (E === ie)
           return V(!1);
         if (E && t === a.target && (l = E), l && (r = qe(l)), La(Ne, t, ie, o, l, r, a, !!l) !== !1)
-          return S(), E && E.nextSibling ? t.insertBefore(ie, E.nextSibling) : t.appendChild(ie), Le = t, A(), V(!0);
+          return S(), E && E.nextSibling ? t.insertBefore(ie, E.nextSibling) : t.appendChild(ie), Le = t, U(), V(!0);
       } else if (E && dr(a, h, this)) {
         var q = ra(t, 0, m, !0);
         if (q === ie)
           return V(!1);
         if (l = q, r = qe(l), La(Ne, t, ie, o, l, r, a, !1) !== !1)
-          return S(), t.insertBefore(ie, q), Le = t, A(), V(!0);
+          return S(), t.insertBefore(ie, q), Le = t, U(), V(!0);
       } else if (l.parentNode === t) {
         r = qe(l);
         var le = 0, Z, se = ie.parentNode !== t, ce = !or(ie.animated && ie.toRect || o, l.animated && l.toRect || r, h), ve = h ? "top" : "left", me = bo(l, "top", "top") || bo(ie, "top", "top"), oe = me ? me.scrollTop : void 0;
@@ -2670,7 +2670,7 @@ be.prototype = /** @lends Sortable.prototype */
         ae = le === 1;
         var ke = La(Ne, t, ie, o, l, r, a, ae);
         if (ke !== !1)
-          return (ke === 1 || ke === -1) && (ae = ke === 1), Ul = !0, setTimeout(rr, 30), S(), ae && !M ? t.appendChild(ie) : l.parentNode.insertBefore(ie, ae ? M : l), me && Zo(me, 0, oe - me.scrollTop), Le = ie.parentNode, Z !== void 0 && !Ma && (ja = Math.abs(Z - qe(l)[ve])), A(), V(!0);
+          return (ke === 1 || ke === -1) && (ae = ke === 1), Al = !0, setTimeout(rr, 30), S(), ae && !M ? t.appendChild(ie) : l.parentNode.insertBefore(ie, ae ? M : l), me && Zo(me, 0, oe - me.scrollTop), Le = ie.parentNode, Z !== void 0 && !Ma && (ja = Math.abs(Z - qe(l)[ve])), U(), V(!0);
       }
       if (t.contains(ie))
         return V(!1);
@@ -2687,9 +2687,9 @@ be.prototype = /** @lends Sortable.prototype */
   },
   _onDrop: function(a) {
     var t = this.el, l = this.options;
-    if (it = st(ie), At = st(ie, l.draggable), tt("drop", this, {
+    if (it = st(ie), Ut = st(ie, l.draggable), tt("drop", this, {
       evt: a
-    }), Le = ie && ie.parentNode, it = st(ie), At = st(ie, l.draggable), be.eventCanceled) {
+    }), Le = ie && ie.parentNode, it = st(ie), Ut = st(ie, l.draggable), be.eventCanceled) {
       this._nulling();
       return;
     }
@@ -2732,7 +2732,7 @@ be.prototype = /** @lends Sortable.prototype */
       name: "sort",
       toEl: Le,
       originalEvent: a
-    })), be.active && ((it == null || it === -1) && (it = oa, At = ka), et({
+    })), be.active && ((it == null || it === -1) && (it = oa, Ut = ka), et({
       sortable: this,
       name: "end",
       toEl: Le,
@@ -2740,7 +2740,7 @@ be.prototype = /** @lends Sortable.prototype */
     }), this.save()))), this._nulling();
   },
   _nulling: function() {
-    tt("nulling", this), Ne = ie = Le = we = Gt = Fe = za = Ut = qt = ct = fa = it = At = oa = ka = _t = wa = Ye = Na = be.dragged = be.ghost = be.clone = be.active = null;
+    tt("nulling", this), Ne = ie = Le = we = Gt = Fe = za = At = qt = ct = fa = it = Ut = oa = ka = _t = wa = Ye = Na = be.dragged = be.ghost = be.clone = be.active = null;
     var a = this.el;
     Za.forEach(function(t) {
       a.contains(t) && (t.checked = !0);
@@ -2823,9 +2823,9 @@ be.prototype = /** @lends Sortable.prototype */
     }), this._onDrop(), this._disableDelayedDragEvents(), Xa.splice(Xa.indexOf(this.el), 1), this.el = a = null;
   },
   _hideClone: function() {
-    if (!Ut) {
+    if (!At) {
       if (tt("hideClone", this), be.eventCanceled) return;
-      he(Fe, "display", "none"), this.options.removeCloneOnHide && Fe.parentNode && Fe.parentNode.removeChild(Fe), Ut = !0;
+      he(Fe, "display", "none"), this.options.removeCloneOnHide && Fe.parentNode && Fe.parentNode.removeChild(Fe), At = !0;
     }
   },
   _showClone: function(a) {
@@ -2833,9 +2833,9 @@ be.prototype = /** @lends Sortable.prototype */
       this._hideClone();
       return;
     }
-    if (Ut) {
+    if (At) {
       if (tt("showClone", this), be.eventCanceled) return;
-      ie.parentNode == Ne && !this.options.group.revertClone ? Ne.insertBefore(Fe, ie) : Gt ? Ne.insertBefore(Fe, Gt) : Ne.appendChild(Fe), this.options.group.revertClone && this.animate(ie, Fe), he(Fe, "display", ""), Ut = !1;
+      ie.parentNode == Ne && !this.options.group.revertClone ? Ne.insertBefore(Fe, ie) : Gt ? Ne.insertBefore(Fe, Gt) : Ne.appendChild(Fe), this.options.group.revertClone && this.animate(ie, Fe), he(Fe, "display", ""), At = !1;
     }
   }
 };
@@ -2853,7 +2853,7 @@ function yl(e) {
   e.draggable = !1;
 }
 function rr() {
-  Ul = !1;
+  Al = !1;
 }
 function dr(e, a, t) {
   var l = qe(ra(t.el, 0, t.options, !0)), o = _o(t.el, t.options, we), r = 10;
@@ -3003,9 +3003,9 @@ var $l = Xo(function(e, a, t, l) {
     Ol !== t && (Ol = t, Wa(), ma = a.scroll, c = a.scrollFn, ma === !0 && (ma = Ot(t, !0)));
     var u = 0, C = ma;
     do {
-      var h = C, b = qe(h), p = b.top, k = b.bottom, S = b.left, V = b.right, A = b.width, E = b.height, q = void 0, le = void 0, Z = h.scrollWidth, se = h.scrollHeight, ce = he(h), ve = h.scrollLeft, me = h.scrollTop;
-      h === g ? (q = A < Z && (ce.overflowX === "auto" || ce.overflowX === "scroll" || ce.overflowX === "visible"), le = E < se && (ce.overflowY === "auto" || ce.overflowY === "scroll" || ce.overflowY === "visible")) : (q = A < Z && (ce.overflowX === "auto" || ce.overflowX === "scroll"), le = E < se && (ce.overflowY === "auto" || ce.overflowY === "scroll"));
-      var oe = q && (Math.abs(V - o) <= v && ve + A < Z) - (Math.abs(S - o) <= v && !!ve), R = le && (Math.abs(k - r) <= v && me + E < se) - (Math.abs(p - r) <= v && !!me);
+      var h = C, b = qe(h), p = b.top, k = b.bottom, S = b.left, V = b.right, U = b.width, E = b.height, q = void 0, le = void 0, Z = h.scrollWidth, se = h.scrollHeight, ce = he(h), ve = h.scrollLeft, me = h.scrollTop;
+      h === g ? (q = U < Z && (ce.overflowX === "auto" || ce.overflowX === "scroll" || ce.overflowX === "visible"), le = E < se && (ce.overflowY === "auto" || ce.overflowY === "scroll" || ce.overflowY === "visible")) : (q = U < Z && (ce.overflowX === "auto" || ce.overflowX === "scroll"), le = E < se && (ce.overflowY === "auto" || ce.overflowY === "scroll"));
+      var oe = q && (Math.abs(V - o) <= v && ve + U < Z) - (Math.abs(S - o) <= v && !!ve), R = le && (Math.abs(k - r) <= v && me + E < se) - (Math.abs(p - r) <= v && !!me);
       if (!ze[u])
         for (var te = 0; te <= u; te++)
           ze[te] || (ze[te] = {});
@@ -3286,10 +3286,10 @@ const hr = { class: "work-stack work-tight work-option-builder" }, br = { class:
       r.value.length ? I("", !0) : (n(), f("p", Ir, "Add the choices people can select for this field."))
     ]));
   }
-}), Ar = {
+}), Ur = {
   class: "work-stack",
   "aria-label": "Fields editor"
-}, Ur = { class: "work-form-actions work-wrap" }, Er = { class: "work-stack work-tight" }, Or = {
+}, Ar = { class: "work-form-actions work-wrap" }, Er = { class: "work-stack work-tight" }, Or = {
   key: 0,
   class: "work-settings-card work-muted"
 }, Rr = { class: "work-muted work-small" }, Pr = {
@@ -3344,7 +3344,7 @@ const hr = { class: "work-stack work-tight work-option-builder" }, br = { class:
         }
       }
     }
-    const p = Object.entries({ text: "Text", int: "Whole number", dec: "Decimal number", quantity: "Measurement", bool: "Yes or no", time: "Date or time", ref: "Reference", record: "Structured data", option: "Choice", principal: "Person or group", item: "Work item", rank: "Order", rich_text: "Formatted text", formula: "Formula", rollup: "Related item calculation", counter: "Counter" }).map(([G, L]) => ({ value: G, label: L })), k = [{ label: "None", value: "none" }, { label: "Exact matches", value: "key" }, { label: "Numeric ranges", value: "number" }], S = ["int", "dec", "quantity"], V = F(() => new Map(t.installedTypes?.map((G) => [G.id, G]))), A = F(() => [...p, ...(t.installedTypes ?? []).map((G) => ({ value: G.id, label: G.title }))]), E = {}, q = Po("wc-schema-form");
+    const p = Object.entries({ text: "Text", int: "Whole number", dec: "Decimal number", quantity: "Measurement", bool: "Yes or no", time: "Date or time", ref: "Reference", record: "Structured data", option: "Choice", principal: "Person or group", item: "Work item", rank: "Order", rich_text: "Formatted text", formula: "Formula", rollup: "Related item calculation", counter: "Counter" }).map(([G, L]) => ({ value: G, label: L })), k = [{ label: "None", value: "none" }, { label: "Exact matches", value: "key" }, { label: "Numeric ranges", value: "number" }], S = ["int", "dec", "quantity"], V = F(() => new Map(t.installedTypes?.map((G) => [G.id, G]))), U = F(() => [...p, ...(t.installedTypes ?? []).map((G) => ({ value: G.id, label: G.title }))]), E = {}, q = Po("wc-schema-form");
     Ve(() => o.value.some((G) => se(G)), (G) => {
       G && q.load();
     }, { immediate: !0 });
@@ -3404,7 +3404,7 @@ const hr = { class: "work-stack work-tight work-option-builder" }, br = { class:
     function ke() {
       r.value = "text", v.value = g.value ? [g.value.id] : [];
     }
-    function Ae(G) {
+    function Ue(G) {
       const L = G.normalize("NFKD").replace(/\p{Mark}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, ""), N = (/^[a-z]/.test(L) ? L : `field_${L || "new"}`).slice(0, 40);
       let w = N, x = 2;
       for (; o.value.some((O) => O.code === w); ) {
@@ -3414,11 +3414,11 @@ const hr = { class: "work-stack work-tight work-option-builder" }, br = { class:
       const P = { code: w, title: G, form: "text", cardinality: "one" };
       oe(P, r.value), (t.draft.fields ??= []).push(P);
       for (const O of t.draft.item_types ?? []) v.value.includes(O.id) && O.fields.push(w);
-      g.value && !v.value.includes(g.value.id) && l("update:itemType", ""), Ue.value = w, l("created");
+      g.value && !v.value.includes(g.value.id) && l("update:itemType", ""), Ae.value = w, l("created");
     }
-    const Ue = B("");
-    return (G, L) => (n(), f("section", Ar, [
-      s("div", Ur, [
+    const Ae = B("");
+    return (G, L) => (n(), f("section", Ur, [
+      s("div", Ar, [
         y(d(pe), {
           "model-value": g.value?.id ?? "",
           "aria-label": "Filter fields by item type",
@@ -3436,7 +3436,7 @@ const hr = { class: "work-stack work-tight work-option-builder" }, br = { class:
           regular: "",
           "open-on-entry": e.createForItemType,
           onOpen: ke,
-          onAdd: Ae,
+          onAdd: Ue,
           onCancel: L[3] || (L[3] = (N) => l("cancel-creation"))
         }, {
           default: j(() => [
@@ -3447,7 +3447,7 @@ const hr = { class: "work-stack work-tight work-option-builder" }, br = { class:
                 "onUpdate:modelValue": L[1] || (L[1] = (N) => r.value = N),
                 "aria-label": "New field kind",
                 appendTo: "self",
-                options: A.value,
+                options: U.value,
                 optionLabel: "label",
                 optionValue: "value"
               }, null, 8, ["modelValue", "options"])
@@ -3473,7 +3473,7 @@ const hr = { class: "work-stack work-tight work-option-builder" }, br = { class:
             "route-section": "fields",
             "route-id": N.code,
             title: d(He)(N),
-            "initial-open": Ue.value === N.code,
+            "initial-open": Ae.value === N.code,
             kind: Z(N)?.title || d(p).find((x) => x.value === le(N))?.label || d(Oe)(le(N)),
             key: N.id ?? w,
             class: "work-field-row work-reorder-entry work-stack"
@@ -3576,7 +3576,7 @@ const hr = { class: "work-stack work-tight work-option-builder" }, br = { class:
                     "model-value": le(N),
                     "onUpdate:modelValue": (x) => oe(N, x),
                     appendTo: "self",
-                    options: A.value,
+                    options: U.value,
                     optionLabel: "label",
                     optionValue: "value"
                   }, null, 8, ["model-value", "onUpdate:modelValue", "options"])
@@ -3823,12 +3823,12 @@ const hr = { class: "work-stack work-tight work-option-builder" }, br = { class:
     const t = e, l = a, o = F(() => t.draft.item_types ?? []), r = B(""), v = B(""), m = B("");
     function g(k) {
       const S = k.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, ""), V = /^[a-z]/.test(S) ? S : "type_" + (S || "new");
-      let A = V.slice(0, 40), E = 2;
-      for (; o.value.some((q) => q.id === A); ) {
+      let U = V.slice(0, 40), E = 2;
+      for (; o.value.some((q) => q.id === U); ) {
         const q = "_" + E++;
-        A = V.slice(0, 40 - q.length) + q;
+        U = V.slice(0, 40 - q.length) + q;
       }
-      return A;
+      return U;
     }
     function i(k) {
       const S = g(k);
@@ -3837,7 +3837,7 @@ const hr = { class: "work-stack work-tight work-option-builder" }, br = { class:
     function c(k, S) {
       const V = k.id;
       k.id = S;
-      for (const A of o.value) A.parent_types && (A.parent_types = A.parent_types.map((E) => E === V ? S : E));
+      for (const U of o.value) U.parent_types && (U.parent_types = U.parent_types.map((E) => E === V ? S : E));
     }
     function u(k, S) {
       k.fields = S, k.inherit && (k.inherit = k.inherit.filter((V) => S.includes(V)));
@@ -3873,14 +3873,14 @@ const hr = { class: "work-stack work-tight work-option-builder" }, br = { class:
         count: o.value.length
       }, {
         default: j(() => [
-          (n(!0), f(_, null, ue(o.value, (V, A) => (n(), J(Hl, {
+          (n(!0), f(_, null, ue(o.value, (V, U) => (n(), J(Hl, {
             "route-section": "items",
             "route-id": V.id,
             "initial-open": r.value === V.id,
             title: V.title || d(Oe)(V.id),
             "kind-label": "Workflow",
             kind: e.draft.processes?.find((E) => E.id === V.process)?.name || d(Oe)(V.process),
-            key: A,
+            key: U,
             class: "work-type-card"
           }, {
             usage: j(() => [
@@ -4059,7 +4059,7 @@ const xd = ["onKeydown"], Cd = {
   key: 0,
   class: "work-process-instruction",
   role: "status"
-}, Sd = ["viewBox"], Td = ["id"], Id = ["d", "marker-end"], Dd = ["aria-label", "aria-pressed", "aria-keyshortcuts", "onKeydown", "onFocus", "onClick"], Ad = ["d"], Ud = ["d", "marker-end"], Ed = ["x", "y", "width", "height"], Od = ["x", "y"], Rd = ["x", "dy"], Pd = ["aria-label", "aria-pressed", "onClick", "onKeydown", "onFocus", "onPointerup"], Nd = ["x", "y", "width", "height"], Md = ["cx", "cy"], Fd = ["x", "y"], Ld = ["x", "dy"], Bd = ["x", "y"], zd = ["x", "dy"], jd = {
+}, Sd = ["viewBox"], Td = ["id"], Id = ["d", "marker-end"], Dd = ["aria-label", "aria-pressed", "aria-keyshortcuts", "onKeydown", "onFocus", "onClick"], Ud = ["d"], Ad = ["d", "marker-end"], Ed = ["x", "y", "width", "height"], Od = ["x", "y"], Rd = ["x", "dy"], Pd = ["aria-label", "aria-pressed", "onClick", "onKeydown", "onFocus", "onPointerup"], Nd = ["x", "y", "width", "height"], Md = ["cx", "cy"], Fd = ["x", "y"], Ld = ["x", "dy"], Bd = ["x", "y"], zd = ["x", "dy"], jd = {
   key: 0,
   class: "work-limit-text"
 }, qd = ["aria-label", "aria-pressed", "aria-keyshortcuts", "onFocus", "onKeydown", "onClick"], Wd = ["x", "y"], Kd = ["x", "dy"], Gd = ["cx", "cy", "aria-label", "aria-pressed", "onFocus", "onPointerdown", "onClick", "onKeydown"], Hd = ["d"], Jd = {
@@ -4089,7 +4089,7 @@ const xd = ["onKeydown"], Cd = {
     }), V = F(() => ({
       width: c.value,
       height: u.value ? Math.max(C.value, Math.ceil(h.value.height * S.value)) : C.value
-    })), A = F(() => h.value.nodes.filter(($) => $.x - $.width / 2 >= p.value.x && $.x + $.width / 2 <= p.value.x + V.value.width / b.value && $.y - $.height / 2 >= p.value.y && $.y + $.height / 2 <= p.value.y + V.value.height / b.value).length);
+    })), U = F(() => h.value.nodes.filter(($) => $.x - $.width / 2 >= p.value.x && $.x + $.width / 2 <= p.value.x + V.value.width / b.value && $.y - $.height / 2 >= p.value.y && $.y + $.height / 2 <= p.value.y + V.value.height / b.value).length);
     function E() {
       u.value = !1;
       const $ = Vd(h.value, V.value, l.process.initial);
@@ -4126,7 +4126,7 @@ const xd = ["onKeydown"], Cd = {
       l.fitOnOpen ? Z() : E();
     }
     Ve(() => l.process.id, () => {
-      Ue(), me();
+      Ae(), me();
     }, { flush: "post" });
     function oe($) {
       if ($.target !== m.value) return;
@@ -4161,14 +4161,14 @@ const xd = ["onKeydown"], Cd = {
         T[(X + de + T.length) % T.length]?.focus();
       }
     }
-    function Ae($, K) {
+    function Ue($, K) {
       l.selectedTransition === K && o("removeTransition", $);
     }
-    function Ue() {
+    function Ae() {
       v.value = "", i = void 0, L.clear(), N = 0;
     }
     function G() {
-      Ue(), o("clear");
+      Ae(), o("clear");
     }
     const L = /* @__PURE__ */ new Map();
     let N = 0;
@@ -4213,7 +4213,7 @@ const xd = ["onKeydown"], Cd = {
         }), ne.observe(g.value);
       }
     }), wt(() => ne?.disconnect()), a({ fit: Z, focus: () => m.value?.focus(), zoomIn: () => se(1.2), zoomOut: () => se(1 / 1.2) });
-    function U($) {
+    function A($) {
       return $.category === "completed" ? "check" : $.category === "canceled" ? "x" : $.id === l.process.initial ? "arrow-bar-to-right" : { gate: "shield-check", automated: "bolt", parallel: "arrows-split" }[$.kind ?? ""] ?? "user";
     }
     return ($, K) => (n(), f("section", {
@@ -4230,7 +4230,7 @@ const xd = ["onKeydown"], Cd = {
       onPointermove: x,
       onPointerup: O,
       onPointerleave: P,
-      onPointercancel: Ue,
+      onPointercancel: Ae,
       onWheel: H
     }, [
       v.value ? (n(), f("p", Cd, "Choose the next stop. Escape cancels.")) : I("", !0),
@@ -4275,8 +4275,8 @@ const xd = ["onKeydown"], Cd = {
           "aria-pressed": e.selectedTransition === T.transition,
           "aria-keyshortcuts": e.selectedTransition === T.transition ? "Delete Backspace" : void 0,
           onKeydown: [
-            je((X) => Ae(X, T.transition), ["delete"]),
-            je((X) => Ae(X, T.transition), ["backspace"]),
+            je((X) => Ue(X, T.transition), ["delete"]),
+            je((X) => Ue(X, T.transition), ["backspace"]),
             je(Pe((X) => o("transition", T.transition, X.currentTarget), ["prevent"]), ["enter"]),
             je(Pe((X) => o("transition", T.transition, X.currentTarget), ["prevent"]), ["space"])
           ],
@@ -4286,12 +4286,12 @@ const xd = ["onKeydown"], Cd = {
           s("path", {
             d: T.path,
             class: "work-edge-hit"
-          }, null, 8, Ad),
+          }, null, 8, Ud),
           s("path", {
             d: T.path,
             class: "work-edge-line",
             "marker-end": `url(#${d(r)}-arrow)`
-          }, null, 8, Ud),
+          }, null, 8, Ad),
           s("rect", {
             x: T.x - T.width / 2,
             y: T.y - T.height / 2,
@@ -4340,7 +4340,7 @@ const xd = ["onKeydown"], Cd = {
             class: "work-stop-ring"
           }, null, 8, Md),
           y(d(fe), {
-            icon: "tabler:" + U(T.state),
+            icon: "tabler:" + A(T.state),
             x: T.x - T.width / 2 + 15,
             y: T.y - T.height / 2 + 18,
             width: "14",
@@ -4381,8 +4381,8 @@ const xd = ["onKeydown"], Cd = {
             "aria-keyshortcuts": e.selectedTransition === X ? "Delete Backspace" : void 0,
             onFocus: ($e) => ce(T),
             onKeydown: [
-              je(($e) => Ae($e, X), ["delete"]),
-              je(($e) => Ae($e, X), ["backspace"]),
+              je(($e) => Ue($e, X), ["delete"]),
+              je(($e) => Ue($e, X), ["backspace"]),
               je(Pe(($e) => o("transition", X, $e.currentTarget), ["stop", "prevent"]), ["enter"]),
               je(Pe(($e) => o("transition", X, $e.currentTarget), ["stop", "prevent"]), ["space"])
             ],
@@ -4425,8 +4425,8 @@ const xd = ["onKeydown"], Cd = {
           class: "work-connect-ghost"
         }, null, 8, Hd)) : I("", !0)
       ], 12, Sd)),
-      A.value < e.process.states.length ? (n(), f("div", Jd, [
-        s("span", null, D(A.value) + " of " + D(e.process.states.length) + " states in view · Pan to see more", 1),
+      U.value < e.process.states.length ? (n(), f("div", Jd, [
+        s("span", null, D(U.value) + " of " + D(e.process.states.length) + " states in view · Pan to see more", 1),
         u.value ? I("", !0) : (n(), J(d(Q), {
           key: 0,
           label: "Fit map",
@@ -4817,10 +4817,10 @@ const So = (e) => `/api/v1/workflows/${encodeURIComponent(e)}/versions`, Fl = {
 }, Iu = {
   key: 4,
   class: "work-stack work-tight"
-}, Du = ["value", "aria-busy", "disabled"], Au = {
+}, Du = ["value", "aria-busy", "disabled"], Uu = {
   value: "",
   disabled: ""
-}, Uu = ["value"], Eu = {
+}, Au = ["value"], Eu = {
   key: 5,
   class: "work-muted work-small",
   role: "status"
@@ -4838,32 +4838,32 @@ const So = (e) => `/api/v1/workflows/${encodeURIComponent(e)}/versions`, Fl = {
     }
     b();
     async function p() {
-      const A = ++h, E = c.value, q = t.modelValue;
+      const U = ++h, E = c.value, q = t.modelValue;
       if (m.value = !!E, g.value = "", v.value = [], !!E)
         try {
           const [le] = await Promise.all([Fl.versions(E), !i.value && q ? Fl.check(q) : Promise.resolve()]);
-          if (A !== h) return;
+          if (U !== h) return;
           if (v.value = le.filter((Z) => Number.isInteger(Z.version) && Z.version > 0), !i.value && q && !v.value.some((Z) => Z.version === q.version)) throw new Error("The published version is unavailable.");
         } catch (le) {
-          A === h && (g.value = rt(le, "Could not read published Flow."));
+          U === h && (g.value = rt(le, "Could not read published Flow."));
         } finally {
-          A === h && (m.value = !1);
+          U === h && (m.value = !1);
         }
     }
-    Ve([c, () => t.modelValue?.version, i], p, { immediate: !0 }), Ve(i, (A) => l("validity", !A), { immediate: !0 });
-    function k(A) {
-      const E = A.detail?.flow_ref;
+    Ve([c, () => t.modelValue?.version, i], p, { immediate: !0 }), Ve(i, (U) => l("validity", !U), { immediate: !0 });
+    function k(U) {
+      const E = U.detail?.flow_ref;
       E?.kind !== "flow" || !E.id || (i.value = !0, r.value = E.id);
     }
-    function S(A) {
-      !c.value || !v.value.some((E) => E.version === A) || (l("update:modelValue", { kind: "flow", id: c.value, version: A }), i.value = !1, r.value = "");
+    function S(U) {
+      !c.value || !v.value.some((E) => E.version === U) || (l("update:modelValue", { kind: "flow", id: c.value, version: U }), i.value = !1, r.value = "");
     }
     function V() {
       l("update:modelValue", void 0), i.value = !1, r.value = "";
     }
     return wt(() => {
       h++, l("validity", !0);
-    }), (A, E) => (n(), f("section", $u, [
+    }), (U, E) => (n(), f("section", $u, [
       E[4] || (E[4] = s("h4", { class: "work-field-label" }, "What runs", -1)),
       e.modelValue ? I("", !0) : (n(), f("p", Vu, "No Flow bound. This stage keeps its existing external execution contract.")),
       g.value ? (n(), f("div", xu, [
@@ -4905,11 +4905,11 @@ const So = (e) => `/api/v1/workflows/${encodeURIComponent(e)}/versions`, Fl = {
           disabled: m.value || !!g.value,
           onChange: E[0] || (E[0] = (q) => S(Number(q.target.value)))
         }, [
-          s("option", Au, D(m.value ? "Loading versions…" : "Choose a published version"), 1),
+          s("option", Uu, D(m.value ? "Loading versions…" : "Choose a published version"), 1),
           (n(!0), f(_, null, ue(v.value, (q) => (n(), f("option", {
             key: q.version,
             value: q.version
-          }, "v" + D(q.version), 9, Uu))), 128))
+          }, "v" + D(q.version), 9, Au))), 128))
         ], 40, Du)
       ])) : I("", !0),
       i.value ? (n(), f("p", Eu, "Choose a published version to finish selecting the Flow.")) : I("", !0),
@@ -5017,7 +5017,7 @@ const Pu = { class: "work-stack work-tight" }, Nu = {
           optionLabel: "label",
           optionValue: "value",
           appendTo: "self",
-          "onUpdate:modelValue": V[0] || (V[0] = (A) => k(A))
+          "onUpdate:modelValue": V[0] || (V[0] = (U) => k(U))
         }, null, 8, ["model-value", "aria-label", "disabled"])
       ], 32),
       v.value || e.modelValue && !d(ga)(e.modelValue) ? (n(), f("span", Nu, D(v.value || `Unsupported duration: ${e.modelValue}`), 1)) : I("", !0)
@@ -5328,7 +5328,7 @@ const Pu = { class: "work-stack work-tight" }, Nu = {
       }
       if (!S || !Array.isArray(t.approvals.from)) return;
       const V = { kind: k.type ?? k.kind ?? "user", id: S };
-      k.label && r(V, k.label), t.approvals.from.some((A) => A.id === S && A.kind === V.kind) || t.approvals.from.push(V);
+      k.label && r(V, k.label), t.approvals.from.some((U) => U.id === S && U.kind === V.kind) || t.approvals.from.push(V);
     }
     function b(p) {
       Array.isArray(t.approvals.from) && t.approvals.from.splice(p, 1);
@@ -5375,7 +5375,7 @@ const Pu = { class: "work-stack work-tight" }, Nu = {
                 text: "",
                 severity: "secondary",
                 size: "small",
-                onClick: (A) => b(V)
+                onClick: (U) => b(V)
               }, {
                 default: j(() => [
                   y(d(fe), {
@@ -5417,7 +5417,7 @@ const Pu = { class: "work-stack work-tight" }, Nu = {
 }, cc = { class: "work-process-kind" }, vc = { class: "work-stack" }, fc = { class: "work-row" }, mc = { class: "work-row" }, pc = { class: "work-row" }, gc = { class: "work-stack work-tight" }, hc = { class: "work-row" }, bc = { class: "work-stack work-tight" }, yc = { class: "work-row" }, kc = { class: "work-row" }, wc = { class: "work-stack work-tight" }, $c = { class: "work-stack" }, Vc = { class: "work-row" }, xc = { class: "work-row" }, Cc = { class: "work-stack work-tight" }, Sc = { class: "work-stack work-tight" }, Tc = {
   key: 0,
   class: "work-row"
-}, Ic = { class: "work-stack" }, Dc = { class: "work-stack work-tight" }, Ac = { class: "work-row" }, Uc = /* @__PURE__ */ ye({
+}, Ic = { class: "work-stack" }, Dc = { class: "work-stack work-tight" }, Uc = { class: "work-row" }, Ac = /* @__PURE__ */ ye({
   __name: "StateSettings",
   props: {
     state: {},
@@ -5763,7 +5763,7 @@ const Pu = { class: "work-stack work-tight" }, Nu = {
               }, null, 8, ["model-value"])
             ]),
             !e.state.kind || e.state.kind === "human" || e.state.kind === "parallel" ? (n(), f(_, { key: 0 }, [
-              s("label", Ac, [
+              s("label", Uc, [
                 y(d(lt), {
                   "model-value": !!e.state.awaiting,
                   "aria-label": "Awaiting people",
@@ -6106,10 +6106,10 @@ const Pu = { class: "work-stack work-tight" }, Nu = {
               v.value ? (n(), J(d(Ie), {
                 key: 1,
                 modelValue: V.name,
-                "onUpdate:modelValue": (A) => V.name = A,
+                "onUpdate:modelValue": (U) => V.name = U,
                 class: "work-process-name",
                 "aria-label": "State name",
-                onBlur: S[0] || (S[0] = (A) => v.value = !1)
+                onBlur: S[0] || (S[0] = (U) => v.value = !1)
               }, null, 8, ["modelValue", "onUpdate:modelValue"])) : (n(), J(Gl, {
                 key: 0,
                 class: "work-process-state-title",
@@ -6140,51 +6140,51 @@ const Pu = { class: "work-stack work-tight" }, Nu = {
             ])) : I("", !0),
             s("p", Hc, D(d(Li)(V, e.draft)), 1),
             e.processCounts ? (n(), f("p", Jc, D(e.processCounts[V.id] ?? 0) + " " + D(e.processCounts[V.id] === 1 ? "item" : "items") + " currently here", 1)) : I("", !0),
-            y(Uc, {
+            y(Ac, {
               state: V,
               process: e.process,
               draft: e.draft,
               "board-id": e.boardId,
-              onKind: (A) => o("kind", V, A),
-              onValidity: (A, E) => o("validity", A.includes("duration:") ? A : e.process.id + ":" + V.id + ":" + A, E)
+              onKind: (U) => o("kind", V, U),
+              onValidity: (U, E) => o("validity", U.includes("duration:") ? U : e.process.id + ":" + V.id + ":" + U, E)
             }, null, 8, ["state", "process", "draft", "board-id", "onKind", "onValidity"]),
             s("label", Yc, [
               S[5] || (S[5] = W("Phase", -1)),
               y(d(pe), {
                 "aria-label": "Phase",
                 modelValue: V.category,
-                "onUpdate:modelValue": (A) => V.category = A,
+                "onUpdate:modelValue": (U) => V.category = U,
                 appendTo: "self",
                 optionLabel: "label",
                 optionValue: "value",
-                options: ["triage", "backlog", ...d(Mo)].map((A) => ({ label: d(Nt)(A), value: A }))
+                options: ["triage", "backlog", ...d(Mo)].map((U) => ({ label: d(Nt)(U), value: U }))
               }, null, 8, ["modelValue", "onUpdate:modelValue", "options"])
             ]),
             s("div", Xc, [
               m.value ? (n(), f(_, { key: 1 }, [
                 y(d(pe), {
                   modelValue: g.value,
-                  "onUpdate:modelValue": S[2] || (S[2] = (A) => g.value = A),
+                  "onUpdate:modelValue": S[2] || (S[2] = (U) => g.value = U),
                   "aria-label": "Next state",
                   placeholder: "Choose the next state",
                   appendTo: "self",
                   optionLabel: "label",
                   optionValue: "value",
-                  options: e.process.states.filter((A) => A !== V).map((A) => ({ label: d(ge)(A), value: A.id }))
+                  options: e.process.states.filter((U) => U !== V).map((U) => ({ label: d(ge)(U), value: U.id }))
                 }, null, 8, ["modelValue", "options"]),
                 s("div", Zc, [
                   y(d(Q), {
                     label: "Add transition",
                     size: "small",
                     disabled: !g.value,
-                    onClick: (A) => o("connect", V.id, g.value, d(i))
+                    onClick: (U) => o("connect", V.id, g.value, d(i))
                   }, null, 8, ["disabled", "onClick"]),
                   y(d(Q), {
                     label: "Cancel",
                     severity: "secondary",
                     text: "",
                     size: "small",
-                    onClick: S[3] || (S[3] = (A) => b(!1))
+                    onClick: S[3] || (S[3] = (U) => b(!1))
                   })
                 ])
               ], 64)) : (n(), J(d(Q), {
@@ -6195,7 +6195,7 @@ const Pu = { class: "work-stack work-tight" }, Nu = {
                 size: "small",
                 "aria-expanded": "false",
                 disabled: e.process.states.length < 2,
-                onClick: S[1] || (S[1] = (A) => b(!0))
+                onClick: S[1] || (S[1] = (U) => b(!0))
               }, {
                 icon: j(() => [
                   y(d(fe), {
@@ -6212,7 +6212,7 @@ const Pu = { class: "work-stack work-tight" }, Nu = {
                 severity: "danger",
                 text: "",
                 size: "small",
-                onClick: (A) => o("remove-state", V)
+                onClick: (U) => o("remove-state", V)
               }, {
                 icon: j(() => [
                   y(d(fe), { icon: "tabler:trash" })
@@ -6232,7 +6232,7 @@ const Pu = { class: "work-stack work-tight" }, Nu = {
                 severity: "danger",
                 text: "",
                 size: "small",
-                onClick: (A) => o("remove-transition", V)
+                onClick: (U) => o("remove-transition", V)
               }, {
                 icon: j(() => [
                   y(d(fe), { icon: "tabler:trash" })
@@ -6252,7 +6252,7 @@ const Pu = { class: "work-stack work-tight" }, Nu = {
                 _: 1
               })
             ]),
-            s("p", ev, D(V.from === "any" ? "Any state" : V.from.map((A) => d(ge)(e.process.states.find((E) => E.id === A))).join(", ")) + " → " + D(d(ge)(e.process.states.find((A) => A.id === V.to))), 1),
+            s("p", ev, D(V.from === "any" ? "Any state" : V.from.map((U) => d(ge)(e.process.states.find((E) => E.id === U))).join(", ")) + " → " + D(d(ge)(e.process.states.find((U) => U.id === V.to))), 1),
             y(ri, {
               transition: V,
               process: e.process,
@@ -6264,7 +6264,7 @@ const Pu = { class: "work-stack work-tight" }, Nu = {
               S[7] || (S[7] = W("Name", -1)),
               y(d(Ie), {
                 modelValue: V.name,
-                "onUpdate:modelValue": (A) => V.name = A,
+                "onUpdate:modelValue": (U) => V.name = U,
                 placeholder: d(Ke)(V),
                 "aria-label": "Transition name"
               }, null, 8, ["modelValue", "onUpdate:modelValue", "placeholder"])
@@ -6275,7 +6275,7 @@ const Pu = { class: "work-stack work-tight" }, Nu = {
               draft: e.draft,
               "board-id": e.boardId,
               guards: e.guards,
-              onValidity: (A, E) => o("validity", e.process.id + ":transition-" + V.id + ":" + A, E)
+              onValidity: (U, E) => o("validity", e.process.id + ":transition-" + V.id + ":" + U, E)
             }, null, 8, ["transition", "process", "draft", "board-id", "guards", "onValidity"])
           ], 64))), 128))
         ], 40, Wc)) : I("", !0)
@@ -6314,16 +6314,16 @@ const Pu = { class: "work-stack work-tight" }, Nu = {
     Ve(() => t.createForItemType, (P, O) => {
       !P && !O || (m.value = "", v.value = !!P);
     }, { immediate: !0 });
-    const u = B(), C = B(), h = B(), b = B(), p = B(), k = B(), S = /* @__PURE__ */ new WeakMap(), V = F(() => r.value.find((P) => P.id === g.value) ?? r.value[0]), A = F(() => {
+    const u = B(), C = B(), h = B(), b = B(), p = B(), k = B(), S = /* @__PURE__ */ new WeakMap(), V = F(() => r.value.find((P) => P.id === g.value) ?? r.value[0]), U = F(() => {
       const P = u.value, O = V.value, H = P && S.get(P);
       if (!P || !O || !H) return;
-      const { entry: ne, continuation: U } = H;
+      const { entry: ne, continuation: A } = H;
       if (!O.transitions?.includes(ne) || ne.to !== P.id) return;
       const $ = [
         ne.from === "any" ? "Any state" : ne.from.map((K) => ge(O.states.find((T) => T.id === K))).join(", "),
         ge(P)
       ];
-      return U && O.transitions.includes(U) && (U.from === "any" || U.from.includes(P.id)) && $.push(ge(O.states.find((K) => K.id === U.to))), $.join(" → ");
+      return A && O.transitions.includes(A) && (A.from === "any" || A.from.includes(P.id)) && $.push(ge(O.states.find((K) => K.id === A.to))), $.join(" → ");
     }), E = B(!1);
     function q(P) {
       E.value = !0, c.value = P;
@@ -6358,10 +6358,10 @@ const Pu = { class: "work-stack work-tight" }, Nu = {
         O?.[0]?.startsWith("workflow/") && se();
         return;
       }
-      const [H, ne, U] = P.slice(9).split("."), $ = r.value.find((X) => X.id === H);
+      const [H, ne, A] = P.slice(9).split("."), $ = r.value.find((X) => X.id === H);
       if (!$ || V.value !== $ && (g.value = $.id, await mt(), o?.selected.value !== P))
         return;
-      const K = ne === "state" ? $.states.find((X) => X.id === U) : void 0, T = ne === "transition" ? $.transitions?.find((X) => X.id === U) : void 0;
+      const K = ne === "state" ? $.states.find((X) => X.id === A) : void 0, T = ne === "transition" ? $.transitions?.find((X) => X.id === A) : void 0;
       K === u.value && T === C.value || (se(), u.value = K, C.value = T);
     }, { immediate: !0, flush: "post" });
     const R = F(() => {
@@ -6375,14 +6375,14 @@ const Pu = { class: "work-stack work-tight" }, Nu = {
     function ae() {
       const P = m.value.trim();
       if (!P) return;
-      const O = P.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "") || "process", H = (/^[a-z]/.test(O) ? O : "process_" + O).slice(0, 40), ne = r.value.some((U) => U.id === H) ? ta(H, r.value) : H;
+      const O = P.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "") || "process", H = (/^[a-z]/.test(O) ? O : "process_" + O).slice(0, 40), ne = r.value.some((A) => A.id === H) ? ta(H, r.value) : H;
       (t.draft.processes ??= []).push({ id: ne, name: P, initial: "todo", states: [{ id: "todo", name: "To do", category: "unstarted" }], transitions: [] }), g.value = ne, m.value = "", v.value = !1, l("created", ne);
     }
     function ke() {
       v.value = !1, l("cancel-creation");
     }
-    async function Ae(P, O) {
-      const H = { id: ta("state", P.states), name: "New state", category: "started" }, ne = Ba(P), U = ne.at(-1), $ = u.value ?? (U?.category === "completed" ? ne.at(-2) : U), K = $ ? P.states.indexOf($) : -1, T = $ ? K + 1 : P.states.length, X = $ && P.transitions?.filter((Ce) => Ce.from !== "any" && Ce.from.length === 1 && Ce.from[0] === $.id && !co(P, Ce).length), de = X?.find((Ce) => Ce.default) ?? X?.find((Ce) => P.states.findIndex((Ge) => Ge.id === Ce.to) > K);
+    async function Ue(P, O) {
+      const H = { id: ta("state", P.states), name: "New state", category: "started" }, ne = Ba(P), A = ne.at(-1), $ = u.value ?? (A?.category === "completed" ? ne.at(-2) : A), K = $ ? P.states.indexOf($) : -1, T = $ ? K + 1 : P.states.length, X = $ && P.transitions?.filter((Ce) => Ce.from !== "any" && Ce.from.length === 1 && Ce.from[0] === $.id && !co(P, Ce).length), de = X?.find((Ce) => Ce.default) ?? X?.find((Ce) => P.states.findIndex((Ge) => Ge.id === Ce.to) > K);
       P.states.splice(T, 0, H);
       const $e = P.states[T];
       if ($ && $.category !== "completed" && $.category !== "canceled") {
@@ -6399,27 +6399,27 @@ const Pu = { class: "work-stack work-tight" }, Nu = {
       }
       me($e, O), await p.value?.editName();
     }
-    function Ue(P, O) {
+    function Ae(P, O) {
       const H = S.get(P), ne = H?.continuation;
       !ne || H.automatic || ne.from === "any" || ne.from.length !== 1 || ne.from[0] !== P.id || (O === "gate" ? (ne.auto = !0, ne.default = !0) : (delete ne.auto, delete ne.default));
     }
     function G(P, O, H) {
       const ne = V.value;
       if (!ne || !O || P === O) return;
-      const U = ne.transitions ??= [], $ = `to_${O}`;
+      const A = ne.transitions ??= [], $ = `to_${O}`;
       let K = $.slice(0, 40), T = 2;
-      for (; U.some((de) => de.id === K); ) {
+      for (; A.some((de) => de.id === K); ) {
         const de = `_${T++}`;
         K = $.slice(0, 40 - de.length) + de;
       }
       const X = { id: K, name: `To ${ge(ne.states.find((de) => de.id === O)).toLowerCase()}`, from: [P], to: O };
-      U.push(X), oe(X, H);
+      A.push(X), oe(X, H);
     }
     function L(P, O) {
       const H = u.value ?? P.states.find(($) => $.id === P.initial) ?? P.states[0], ne = P.states.find(($) => $.id !== H?.id);
       if (!H || !ne) return;
-      const U = { id: ta("transition", P.transitions ?? []), name: "To " + ge(ne), from: [H.id], to: ne.id };
-      (P.transitions ??= []).push(U), oe(U, O);
+      const A = { id: ta("transition", P.transitions ?? []), name: "To " + ge(ne), from: [H.id], to: ne.id };
+      (P.transitions ??= []).push(A), oe(A, O);
     }
     async function N(P) {
       const O = V.value, H = O?.transitions?.indexOf(P) ?? -1;
@@ -6491,7 +6491,7 @@ const Pu = { class: "work-stack work-tight" }, Nu = {
             label: "Add state",
             severity: "secondary",
             outlined: "",
-            onClick: O[1] || (O[1] = (H) => Ae(V.value, H.currentTarget))
+            onClick: O[1] || (O[1] = (H) => Ue(V.value, H.currentTarget))
           }, {
             icon: j(() => [
               y(d(fe), { icon: "tabler:plus" })
@@ -6620,11 +6620,11 @@ const Pu = { class: "work-stack work-tight" }, Nu = {
           error: i.value,
           "selected-state": u.value,
           "selected-transition": C.value,
-          "inserted-route": A.value,
+          "inserted-route": U.value,
           "process-counts": R.value,
           onClose: ce,
           onFocusEditor: ve,
-          onKind: Ue,
+          onKind: Ae,
           onConnect: G,
           onRemoveState: O[11] || (O[11] = (H) => w(V.value, H)),
           onRemoveTransition: N,
@@ -6680,7 +6680,7 @@ const Pu = { class: "work-stack work-tight" }, Nu = {
               label: "Clear limit for removed state " + (ne + 1),
               severity: "secondary",
               text: "",
-              onClick: (U) => delete e.draft.policy.wip[H]
+              onClick: (A) => delete e.draft.policy.wip[H]
             }, null, 8, ["label", "onClick"]))), 128)),
             y(d(Q), {
               label: "Remove workflow",
@@ -6810,7 +6810,7 @@ const Pu = { class: "work-stack work-tight" }, Nu = {
 }, Iv = { class: "work-settings-grid" }, Dv = {
   key: 0,
   class: "work-chips"
-}, Av = { class: "work-stack work-tight" }, Uv = { class: "work-relation-preview work-small" }, Ev = {
+}, Uv = { class: "work-stack work-tight" }, Av = { class: "work-relation-preview work-small" }, Ev = {
   key: 0,
   class: "work-muted"
 }, Ov = {
@@ -6844,9 +6844,9 @@ const Pu = { class: "work-stack work-tight" }, Nu = {
     function u(b) {
       const p = b.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, ""), k = (/^[a-z]/.test(p) ? p : "link_" + (p || "new")).slice(0, 40);
       let S = k, V = 2;
-      for (; t.value.some((A) => A.id === S); ) {
-        const A = "_" + V++;
-        S = k.slice(0, 40 - A.length) + A;
+      for (; t.value.some((U) => U.id === S); ) {
+        const U = "_" + V++;
+        S = k.slice(0, 40 - U.length) + U;
       }
       return S;
     }
@@ -6970,7 +6970,7 @@ const Pu = { class: "work-stack work-tight" }, Nu = {
                         size: "small",
                         label: V + " ×",
                         "aria-label": "Remove target type " + V,
-                        onClick: (A) => o(k, "to_types", k.to_types?.filter((E) => E !== V) ?? [])
+                        onClick: (U) => o(k, "to_types", k.to_types?.filter((E) => E !== V) ?? [])
                       }, null, 8, ["label", "aria-label", "onClick"]))), 128))
                     ])) : I("", !0),
                     y(Ca, {
@@ -6989,7 +6989,7 @@ const Pu = { class: "work-stack work-tight" }, Nu = {
                 label: "Advanced link settings"
               }, {
                 default: j(() => [
-                  s("label", Av, [
+                  s("label", Uv, [
                     p[6] || (p[6] = W("Identifier ", -1)),
                     y(d(Ie), {
                       modelValue: k.id,
@@ -7002,7 +7002,7 @@ const Pu = { class: "work-stack work-tight" }, Nu = {
                 ]),
                 _: 2
               }, 1024),
-              s("p", Uv, [
+              s("p", Av, [
                 p[7] || (p[7] = s("strong", null, "This item", -1)),
                 W(" " + D(k.outward || "relates to") + " ", 1),
                 p[8] || (p[8] = s("strong", null, "another item", -1)),
@@ -7079,7 +7079,7 @@ const Pu = { class: "work-stack work-tight" }, Nu = {
   }),
   emits: ["update:open"],
   setup(e) {
-    const a = e, t = Bl(e, "open"), l = Uo(), o = gt(), r = B(t.value);
+    const a = e, t = Bl(e, "open"), l = Ao(), o = gt(), r = B(t.value);
     return Ve(t, (v) => {
       v && (r.value = !0);
     }), (v, m) => (n(), f("article", {
@@ -7223,7 +7223,7 @@ const ef = {
 }, Sf = {
   key: 3,
   class: "work-muted work-small"
-}, Tf = { class: "work-stack work-tight" }, If = { key: 0 }, Df = { key: 1 }, Af = { key: 2 }, Uf = { key: 3 }, To = /* @__PURE__ */ ye({
+}, Tf = { class: "work-stack work-tight" }, If = { key: 0 }, Df = { key: 1 }, Uf = { key: 2 }, Af = { key: 3 }, To = /* @__PURE__ */ ye({
   __name: "PluginsEditor",
   props: {
     boardId: {},
@@ -7238,104 +7238,104 @@ const ef = {
   },
   emits: ["configured", "refresh", "review", "upgrade", "validity"],
   setup(e, { emit: a }) {
-    const t = e, l = a, o = B(""), r = B(""), v = B(""), m = B({}), g = _a(tl, void 0), i = B(/* @__PURE__ */ new Set()), c = B({}), u = Po("wc-schema-form"), C = B({}), h = { Enabled: "success", Available: "secondary", "Setting up": "info", "Catching up": "info", "Turns on when applied": "info", "Turns off when applied": "info" }, b = F(() => t.options.map((U) => {
-      const $ = te(U.plugin), K = Qv(U, $), T = ae(U.plugin), X = $?.active === !0, de = T && i.value.has(U.plugin) ? "Needs configuration" : T !== X ? T ? "Turns on when applied" : "Turns off when applied" : K?.status ?? (X ? $.lifecycle.state !== "ready" ? "Setting up" : R($) ? "Catching up" : "Enabled" : "Available"), $e = h[de] ?? (K?.kind === "missing" || K?.kind === "manifest" ? "danger" : "warn"), Ce = U.installed === !1 ? "Unavailable plugin" : U.title || "Unnamed plugin", Ge = T && oe(U) && K?.kind !== "manifest" && K?.kind !== "missing", Ze = ve(U.plugin).length > 0 && (T || X);
-      return { plugin: U, current: $, issue: K, chosen: T, enabled: X, status: de, severity: $e, title: Ce, configurable: Ge, filtered: Ze, needs: se(U), usedBy: ce(U.plugin) };
-    })), p = F(() => _v(b.value, (U) => U.plugin.category, (U) => U.enabled)), k = F(() => !!o.value || t.disabled), S = F(() => k.value || t.activationLocked), V = {}, A = F(() => JSON.stringify({
-      board_item_types: (t.draft.item_types ?? []).map((U) => ({ value: U.id, label: U.title || Oe(U.id) }))
+    const t = e, l = a, o = B(""), r = B(""), v = B(""), m = B({}), g = _a(tl, void 0), i = B(/* @__PURE__ */ new Set()), c = B({}), u = Po("wc-schema-form"), C = B({}), h = { Enabled: "success", Available: "secondary", "Setting up": "info", "Update pending": "info", "Catching up": "info", "Turns on when applied": "info", "Turns off when applied": "info" }, b = F(() => t.options.map((A) => {
+      const $ = te(A.plugin), K = Qv(A, $), T = ae(A.plugin), X = $?.active === !0, de = T && i.value.has(A.plugin) ? "Needs configuration" : T !== X ? T ? "Turns on when applied" : "Turns off when applied" : K?.status ?? (X ? $.lifecycle.state === "stale" ? "Update pending" : $.lifecycle.state !== "ready" ? "Setting up" : R($) ? "Catching up" : "Enabled" : "Available"), $e = h[de] ?? (K?.kind === "missing" || K?.kind === "manifest" ? "danger" : "warn"), Ce = A.installed === !1 ? "Unavailable plugin" : A.title || "Unnamed plugin", Ge = T && oe(A) && K?.kind !== "manifest" && K?.kind !== "missing", Ze = ve(A.plugin).length > 0 && (T || X);
+      return { plugin: A, current: $, issue: K, chosen: T, enabled: X, status: de, severity: $e, title: Ce, configurable: Ge, filtered: Ze, needs: se(A), usedBy: ce(A.plugin) };
+    })), p = F(() => _v(b.value, (A) => A.plugin.category, (A) => A.enabled)), k = F(() => !!o.value || t.disabled), S = F(() => k.value || t.activationLocked), V = {}, U = F(() => JSON.stringify({
+      board_item_types: (t.draft.item_types ?? []).map((A) => ({ value: A.id, label: A.title || Oe(A.id) }))
     }));
-    Ve(() => b.value.some((U) => U.configurable), (U) => {
-      U && u.load();
+    Ve(() => b.value.some((A) => A.configurable), (A) => {
+      A && u.load();
     }, { immediate: !0 });
     const E = F(() => {
-      const U = t.filters;
-      return U ? (t.draft.scopes ?? []).filter(($) => !U.some((K) => K.id === $ && t.options.some((T) => T.plugin === K.plugin))) : [];
-    }), q = F(() => t.draft.plugins?.filter((U) => !t.options.some(($) => $.plugin === U.use)) ?? []), le = F(() => !t.activationLocked && b.value.some((U) => U.chosen !== U.enabled));
-    function Z(U) {
-      return t.options.find(($) => $.plugin === U)?.title || "Another plugin";
+      const A = t.filters;
+      return A ? (t.draft.scopes ?? []).filter(($) => !A.some((K) => K.id === $ && t.options.some((T) => T.plugin === K.plugin))) : [];
+    }), q = F(() => t.draft.plugins?.filter((A) => !t.options.some(($) => $.plugin === A.use)) ?? []), le = F(() => !t.activationLocked && b.value.some((A) => A.chosen !== A.enabled));
+    function Z(A) {
+      return t.options.find(($) => $.plugin === A)?.title || "Another plugin";
     }
-    function se(U) {
-      return U.requires.map(Z);
+    function se(A) {
+      return A.requires.map(Z);
     }
-    function ce(U) {
+    function ce(A) {
       return [
-        ...t.pack?.requires.includes(U) ? [t.pack.title] : [],
-        ...t.options.filter(($) => $.requires.includes(U) && ae($.plugin)).map(($) => $.title || "Another plugin")
+        ...t.pack?.requires.includes(A) ? [t.pack.title] : [],
+        ...t.options.filter(($) => $.requires.includes(A) && ae($.plugin)).map(($) => $.title || "Another plugin")
       ];
     }
-    function ve(U) {
-      return (t.filters ?? []).filter(($) => $.plugin === U);
+    function ve(A) {
+      return (t.filters ?? []).filter(($) => $.plugin === A);
     }
-    function me(U, $) {
-      const K = new Set(ve(U).map((de) => de.id)), T = t.draft.scopes ?? [], X = [...T.filter((de) => !K.has(de)), ...$];
+    function me(A, $) {
+      const K = new Set(ve(A).map((de) => de.id)), T = t.draft.scopes ?? [], X = [...T.filter((de) => !K.has(de)), ...$];
       (X.length !== T.length || X.some((de) => !T.includes(de))) && (t.draft.scopes = X);
     }
-    function oe(U) {
-      return !!U.config_schema && Wl(U.config_schema).length > 0;
+    function oe(A) {
+      return !!A.config_schema && Wl(A.config_schema).length > 0;
     }
-    function R(U) {
-      return Object.values(U.projections).some(($) => !$.parked && ($.bootstrapping || $.last_seq < t.schema.as_of));
+    function R(A) {
+      return Object.values(A.projections).some(($) => !$.parked && ($.bootstrapping || $.last_seq < t.schema.as_of));
     }
-    function te(U) {
-      return t.schema.plugins?.find(($) => $.plugin === U);
+    function te(A) {
+      return t.schema.plugins?.find(($) => $.plugin === A);
     }
-    function M(U) {
-      return te(U)?.active === !0;
+    function M(A) {
+      return te(A)?.active === !0;
     }
-    function ae(U) {
-      return t.draft.plugins?.some(($) => $.use === U) === !0;
+    function ae(A) {
+      return t.draft.plugins?.some(($) => $.use === A) === !0;
     }
-    function ke(U, $) {
-      return m.value[U] ?? !!$;
+    function ke(A, $) {
+      return m.value[A] ?? !!$;
     }
-    function Ae(U, $) {
-      m.value[U] = $, g?.choose("plugins", U, $);
+    function Ue(A, $) {
+      m.value[A] = $, g?.choose("plugins", A, $);
     }
-    Ve(() => g?.selected.value, (U, $) => {
-      for (const [K, T] of [[$, !1], [U, !0]])
+    Ve(() => g?.selected.value, (A, $) => {
+      for (const [K, T] of [[$, !1], [A, !0]])
         K?.startsWith("plugins/") && (m.value[K.slice(8)] = T);
     }, { immediate: !0 });
-    function Ue(U, $) {
+    function Ae(A, $) {
       const K = t.draft.plugins ?? [];
-      $ && !ae(U) && (t.draft.plugins = [...K, { use: U }], t.options.some((T) => T.plugin === U && oe(T)) && Ae(U, !0)), $ || (t.draft.plugins = K.filter((T) => T.use !== U), delete t.configs[U], i.value.delete(U), l("validity", U, !0), me(U, []));
+      $ && !ae(A) && (t.draft.plugins = [...K, { use: A }], t.options.some((T) => T.plugin === A && oe(T)) && Ue(A, !0)), $ || (t.draft.plugins = K.filter((T) => T.use !== A), delete t.configs[A], i.value.delete(A), l("validity", A, !0), me(A, []));
     }
-    function G(U, $) {
-      Ue(U, !1), l("review", $.currentTarget);
+    function G(A, $) {
+      Ae(A, !1), l("review", $.currentTarget);
     }
-    function L(U) {
-      return t.configs[U] ?? te(U)?.config ?? V;
+    function L(A) {
+      return t.configs[A] ?? te(A)?.config ?? V;
     }
-    function N(U, $) {
-      v.value = "", t.configs[U] = $;
+    function N(A, $) {
+      v.value = "", t.configs[A] = $;
     }
-    function w(U) {
-      delete t.configs[U], c.value[U] = (c.value[U] ?? 0) + 1;
+    function w(A) {
+      delete t.configs[A], c.value[A] = (c.value[A] ?? 0) + 1;
     }
-    function x(U, $) {
-      C.value[U.plugin] = zi(U.config_schema ?? {}, $.errors), P(U.plugin, $.valid);
+    function x(A, $) {
+      C.value[A.plugin] = zi(A.config_schema ?? {}, $.errors), P(A.plugin, $.valid);
     }
-    function P(U, $) {
-      $ ? i.value.delete(U) : i.value.add(U), l("validity", U, $ || !ae(U) || M(U) && !t.configs[U]);
+    function P(A, $) {
+      $ ? i.value.delete(A) : i.value.add(A), l("validity", A, $ || !ae(A) || M(A) && !t.configs[A]);
     }
-    function O(U) {
-      for (const $ of Object.values(te(U)?.projections ?? {})) {
+    function O(A) {
+      for (const $ of Object.values(te(A)?.projections ?? {})) {
         const K = to($);
         if (K) return K;
       }
     }
-    async function H(U) {
+    async function H(A) {
       await Bo.confirm({
         header: "Reset background updates?",
         message: "The plugin rebuilds its data from current items or replays retained events.",
         acceptLabel: "Reset background updates",
         rejectLabel: "Cancel"
-      }) && await ne(U);
+      }) && await ne(A);
     }
-    async function ne(U) {
+    async function ne(A) {
       if (!k.value) {
-        o.value = U, r.value = "", v.value = "";
+        o.value = A, r.value = "", v.value = "";
         try {
-          await Jt.configure(t.boardId, U), v.value = "Plugin recovery started.", l("configured");
+          await Jt.configure(t.boardId, A), v.value = "Plugin recovery started.", l("configured");
         } catch ($) {
           r.value = rt($, "Could not recover the plugin.");
         } finally {
@@ -7343,7 +7343,7 @@ const ef = {
         }
       }
     }
-    return (U, $) => (n(), f("section", ef, [
+    return (A, $) => (n(), f("section", ef, [
       r.value ? (n(), f("div", tf, D(r.value), 1)) : I("", !0),
       v.value ? (n(), f("p", af, D(v.value), 1)) : I("", !0),
       le.value ? (n(), f("p", lf, "Plugin changes take effect after you review and apply them.")) : I("", !0),
@@ -7441,7 +7441,7 @@ const ef = {
             "expand-label": It || Ft ? "Configure" : "Details",
             "keep-mounted": $e,
             open: ke(T.plugin, de),
-            "onUpdate:open": (xe) => Ae(T.plugin, xe)
+            "onUpdate:open": (xe) => Ue(T.plugin, xe)
           }, xa({
             status: j(() => [
               y(d(Xe), {
@@ -7512,7 +7512,7 @@ const ef = {
                   disabled: k.value || void 0,
                   schema: JSON.stringify(T.config_schema),
                   config: JSON.stringify(L(T.plugin)),
-                  choices: A.value,
+                  choices: U.value,
                   onConfigChanged: (xe) => N(T.plugin, d(Ga)(xe)),
                   onValidityChanged: (xe) => x(T, d(Ga)(xe)),
                   onVnodeBeforeUnmount: (xe) => x(T, { valid: !0, errors: {} })
@@ -7569,13 +7569,13 @@ const ef = {
                       $[13] || ($[13] = s("dt", null, "Active schema version", -1)),
                       s("dd", null, D(X.version), 1)
                     ])) : I("", !0),
-                    T.installed ? (n(), f("div", Af, [...$[14] || ($[14] = [
+                    T.installed ? (n(), f("div", Uf, [...$[14] || ($[14] = [
                       s("dt", null, "Configuration tool", -1),
                       s("dd", null, [
                         s("code", null, "WorkConfigurePlugin")
                       ], -1)
                     ])])) : I("", !0),
-                    T.tools.length ? (n(), f("div", Uf, [
+                    T.tools.length ? (n(), f("div", Af, [
                       $[15] || ($[15] = s("dt", null, "Plugin tools", -1)),
                       s("dd", null, [
                         (n(!0), f(_, null, ue(T.tools, (xe) => (n(), f("code", {
@@ -7612,7 +7612,7 @@ const ef = {
                   "model-value": $e,
                   "aria-label": "Enable " + Ze,
                   disabled: S.value || !!T.problem && !$e,
-                  "onUpdate:modelValue": (xe) => Ue(T.plugin, xe)
+                  "onUpdate:modelValue": (xe) => Ae(T.plugin, xe)
                 }, null, 8, ["model-value", "aria-label", "disabled", "onUpdate:modelValue"])
               ]),
               key: "1"
@@ -8056,11 +8056,11 @@ const ef = {
 }, Cm = { class: "work-row" }, Sm = { class: "work-row" }, Tm = { class: "work-row work-board-title" }, Im = {
   key: 1,
   class: "work-identity-actions"
-}, Dm = ["title"], Am = {
+}, Dm = ["title"], Um = {
   key: 2,
   class: "kx-err work-inline",
   role: "alert"
-}, Um = {
+}, Am = {
   key: 3,
   class: "work-muted work-small",
   role: "status"
@@ -8079,7 +8079,7 @@ const ef = {
       { id: "", title: "Default app" },
       ...t.boardApps ?? [],
       ...t.board?.ui_app && !t.boardApps?.some((R) => R.id === t.board?.ui_app) ? [{ id: t.board.ui_app, title: t.boardApps ? "Unavailable app" : "Configured board app", disabled: !0 }] : []
-    ]), A = F(() => V.value.find((R) => R.id === i.value)?.title), E = F(() => !!t.boardApps?.length || !!t.board?.ui_app), q = F(() => ({
+    ]), U = F(() => V.value.find((R) => R.id === i.value)?.title), E = F(() => !!t.boardApps?.length || !!t.board?.ui_app), q = F(() => ({
       title: t.board?.title ?? "",
       icon: t.board?.icon ?? "",
       description: t.board?.description ?? "",
@@ -8157,7 +8157,7 @@ const ef = {
           "onUpdate:modelValue": te[1] || (te[1] = (M) => i.value = M),
           "aria-labelledby": d(k),
           options: V.value,
-          placeholder: A.value,
+          placeholder: U.value,
           optionLabel: "title",
           optionValue: "id",
           optionDisabled: "disabled",
@@ -8349,8 +8349,8 @@ const ef = {
           title: e.subtitle || e.board?.description
         }, D(e.subtitle || e.board?.description), 9, Dm)) : I("", !0)
       ], 64)),
-      C.value ? (n(), f("p", Am, D(C.value), 1)) : I("", !0),
-      h.value ? (n(), f("p", Um, D(h.value), 1)) : I("", !0)
+      C.value ? (n(), f("p", Um, D(C.value), 1)) : I("", !0),
+      h.value ? (n(), f("p", Am, D(h.value), 1)) : I("", !0)
     ]));
   }
 }), Om = { class: "work-ia-section work-ia-general" }, Rm = {
@@ -8414,11 +8414,11 @@ const ef = {
       let V = !0;
       S(() => V = !1);
       try {
-        const A = await Promise.all(Array.from(
+        const U = await Promise.all(Array.from(
           { length: Math.min(3, Math.max(0, p - 1)) },
           (E, q) => Et.schema(b, p - q - 1)
         ));
-        V && (v.value = A, g = b + "/" + p);
+        V && (v.value = U, g = b + "/" + p);
       } catch {
         V && (m.value = !0);
       }
@@ -8443,8 +8443,8 @@ const ef = {
         const E = p.fields?.filter((q) => !k.fields?.some((le) => le.code === q.code)) ?? [];
         E.length === 1 && S.push("Added " + He(E[0]));
       }
-      const A = V.filter(([, E, q]) => i(E) !== i(q)).map(([E]) => E).filter((E) => E !== "Fields" || !S.length);
-      return A.length && S.push(A.join(", ") + " updated"), S.length ? S : ["Board setup updated"];
+      const U = V.filter(([, E, q]) => i(E) !== i(q)).map(([E]) => E).filter((E) => E !== "Fields" || !S.length);
+      return U.length && S.push(U.join(", ") + " updated"), S.length ? S : ["Board setup updated"];
     }
     const u = B(!1), C = F(() => {
       if (!v.value || a.schema.generation < 1) return [];
@@ -8625,7 +8625,7 @@ const ef = {
   tombstone_days: "Keep deletion records",
   interval_days: "Keep state history"
 };
-function Ao(e, a) {
+function Uo(e, a) {
   if (a === void 0) return "Application default";
   if (e === "audit") return Oe(String(a));
   if (e === "stage_timeout") {
@@ -8639,7 +8639,7 @@ function Ao(e, a) {
   return String(a);
 }
 function Zm(e, a) {
-  const t = e.policy ?? {}, l = a.policy ?? {}, o = Object.keys(Do).flatMap((m) => t[m] === l[m] ? [] : [`${Do[m]} · ${We(Ao(m, t[m]), Ao(m, l[m]))}`]), r = (m) => m ? `${m.limit}${m.hard ? " (hard limit)" : ""}` : "No limit", v = /* @__PURE__ */ new Set([...Object.keys(t.wip ?? {}), ...Object.keys(l.wip ?? {})]);
+  const t = e.policy ?? {}, l = a.policy ?? {}, o = Object.keys(Do).flatMap((m) => t[m] === l[m] ? [] : [`${Do[m]} · ${We(Uo(m, t[m]), Uo(m, l[m]))}`]), r = (m) => m ? `${m.limit}${m.hard ? " (hard limit)" : ""}` : "No limit", v = /* @__PURE__ */ new Set([...Object.keys(t.wip ?? {}), ...Object.keys(l.wip ?? {})]);
   for (const m of v) {
     const g = r(t.wip?.[m]), i = r(l.wip?.[m]);
     if (g === i) continue;
@@ -8736,11 +8736,11 @@ function ep(e, a, t, l) {
   if (!i) return { title: ha[r] ?? "Board settings changed", details: [] };
   const c = `${He(i)} · ${r.startsWith("renamed from ") ? "Field key" : ha[r] ?? "Field settings changed"}`;
   if (r.startsWith("options.")) {
-    const u = g?.options ?? [], C = m?.options ?? [], h = u.findIndex((A) => A.id === v), b = C.findIndex((A) => A.id === v), p = u[h], k = C[b], S = k?.label || p?.label || "Untitled choice", V = p && k && p.label !== k.label ? [] : [S];
+    const u = g?.options ?? [], C = m?.options ?? [], h = u.findIndex((U) => U.id === v), b = C.findIndex((U) => U.id === v), p = u[h], k = C[b], S = k?.label || p?.label || "Untitled choice", V = p && k && p.label !== k.label ? [] : [S];
     if (p && k) {
       p.label !== k.label && V.push(We(p.label || "Untitled choice", k.label || "Untitled choice")), p.category !== k.category && V.push(`Category · ${We(p.category ? Nt(p.category) : "None", k.category ? Nt(k.category) : "None")}`);
-      const A = p.order ?? h + 1, E = k.order ?? b + 1;
-      A !== E && V.push(`Order · ${We(A, E)}`), p.color !== k.color && V.push(`Color · ${We(p.color ?? "Default", k.color ?? "Default")}`);
+      const U = p.order ?? h + 1, E = k.order ?? b + 1;
+      U !== E && V.push(`Order · ${We(U, E)}`), p.color !== k.color && V.push(`Color · ${We(p.color ?? "Default", k.color ?? "Default")}`);
     }
     return { title: c, details: V };
   }
@@ -8782,24 +8782,24 @@ const tp = {
     pluginConfigs: {}
   },
   setup(e) {
-    const a = e, t = {}, l = F(() => a.original ?? t), o = F(() => a.declaration ?? t), r = F(() => (a.plugins ?? []).flatMap((A) => {
-      if (!A.config_schema) return [];
-      const E = a.pluginConfigs?.[A.plugin], q = !l.value.plugins?.some((Z) => Z.use === A.plugin) && o.value.plugins?.some((Z) => Z.use === A.plugin);
+    const a = e, t = {}, l = F(() => a.original ?? t), o = F(() => a.declaration ?? t), r = F(() => (a.plugins ?? []).flatMap((U) => {
+      if (!U.config_schema) return [];
+      const E = a.pluginConfigs?.[U.plugin], q = !l.value.plugins?.some((Z) => Z.use === U.plugin) && o.value.plugins?.some((Z) => Z.use === U.plugin);
       if (!E && !q) return [];
-      const le = Wl(A.config_schema).map((Z) => {
+      const le = Wl(U.config_schema).map((Z) => {
         const se = E?.[Z.key];
-        return A.plugin === "kickside.work.planning:plugin" && Z.key === "issue_types" ? { title: "Plan these item types", value: (Array.isArray(se) ? se.map((ve) => o.value.item_types?.find((me) => me.id === ve)?.title || Oe(ve)) : []).join(", ") || "Uses default" } : se === void 0 ? { title: Z.title, value: "Uses default" } : Z.schema.writeOnly || Z.schema.format === "password" || typeof se == "object" ? { title: Z.title, value: "Set" } : { title: Z.title, value: typeof se == "boolean" ? se ? "On" : "Off" : String(se) };
+        return U.plugin === "kickside.work.planning:plugin" && Z.key === "issue_types" ? { title: "Plan these item types", value: (Array.isArray(se) ? se.map((ve) => o.value.item_types?.find((me) => me.id === ve)?.title || Oe(ve)) : []).join(", ") || "Uses default" } : se === void 0 ? { title: Z.title, value: "Uses default" } : Z.schema.writeOnly || Z.schema.format === "password" || typeof se == "object" ? { title: Z.title, value: "Set" } : { title: Z.title, value: typeof se == "boolean" ? se ? "On" : "Off" : String(se) };
       });
-      return le.length ? [{ id: A.plugin, title: A.title || A.plugin, fields: le }] : [];
-    })), v = F(() => (o.value.processes ?? []).flatMap((A) => A.states.flatMap((E) => {
+      return le.length ? [{ id: U.plugin, title: U.title || U.plugin, fields: le }] : [];
+    })), v = F(() => (o.value.processes ?? []).flatMap((U) => U.states.flatMap((E) => {
       const q = E.run?.flow_ref;
-      return q ? [{ key: A.id + ":" + E.id, process: A.name || "Untitled process", state: ge(E), reference: q }] : [];
+      return q ? [{ key: U.id + ":" + E.id, process: U.name || "Untitled process", state: ge(E), reference: q }] : [];
     }))), m = B(/* @__PURE__ */ new Map());
-    Ve(v, async (A, E, q) => {
+    Ve(v, async (U, E, q) => {
       const le = /* @__PURE__ */ new Map();
       m.value = le;
       let Z = !0;
-      q(() => Z = !1), await Promise.all([...new Set(A.map((se) => se.reference.id))].map(async (se) => {
+      q(() => Z = !1), await Promise.all([...new Set(U.map((se) => se.reference.id))].map(async (se) => {
         try {
           const ce = (await Fl.title(se))?.trim();
           Z && ce && !ji(ce) && m.value.set(se, ce);
@@ -8808,17 +8808,17 @@ const tp = {
         }
       }));
     }, { immediate: !0 });
-    const g = F(() => [l.value, o.value].flatMap((A) => (A.visibility?.levels ?? []).flatMap((E) => E.holders.flatMap((q) => "group" in q ? [{ kind: "group", id: q.group }] : "user" in q ? [{ kind: "user", id: q.user }] : [])))), i = Lo(() => a.boardId ?? "", g);
-    function c(A) {
-      if ("user" in A) return i.label({ kind: "user", id: A.user });
-      if ("group" in A) return i.label({ kind: "group", id: A.group });
-      if ("field" in A) {
-        const E = o.value.fields?.find((q) => q.code === A.field) ?? l.value.fields?.find((q) => q.code === A.field);
+    const g = F(() => [l.value, o.value].flatMap((U) => (U.visibility?.levels ?? []).flatMap((E) => E.holders.flatMap((q) => "group" in q ? [{ kind: "group", id: q.group }] : "user" in q ? [{ kind: "user", id: q.user }] : [])))), i = Lo(() => a.boardId ?? "", g);
+    function c(U) {
+      if ("user" in U) return i.label({ kind: "user", id: U.user });
+      if ("group" in U) return i.label({ kind: "group", id: U.group });
+      if ("field" in U) {
+        const E = o.value.fields?.find((q) => q.code === U.field) ?? l.value.fields?.find((q) => q.code === U.field);
         return E ? He(E) : "People from a field";
       }
       return "Service";
     }
-    const u = (A) => A.map((E) => {
+    const u = (U) => U.map((E) => {
       const q = ep(E, l.value, o.value, c);
       if (E.what === "plugins") {
         const le = new Set(l.value.plugins?.map((se) => se.use)), Z = new Set(o.value.plugins?.map((se) => se.use));
@@ -8830,9 +8830,9 @@ const tp = {
         return { change: E, title: (le?.title || "Plugin") + " settings changed", details: [] };
       }
       return { change: E, ...q };
-    }), C = F(() => u(a.plan?.changes.filter((A) => A.class !== "refused" && A.what !== "field.remove") ?? [])), h = F(() => u(a.plan?.refused.filter((A) => A.what !== "field.remove") ?? [])), b = F(() => {
-      const A = a.plan?.migration;
-      return !A || !h.value.length ? A : h.value.every((E) => E.change.what === "options.remove") ? "Add a new field with the choices you want to keep. Copy existing values into it before removing the old field." : h.value.every((E) => E.change.what === "state.remove") ? "Choose where existing items should move before removing their state." : A;
+    }), C = F(() => u(a.plan?.changes.filter((U) => U.class !== "refused" && U.what !== "field.remove") ?? [])), h = F(() => u(a.plan?.refused.filter((U) => U.what !== "field.remove") ?? [])), b = F(() => {
+      const U = a.plan?.migration;
+      return !U || !h.value.length ? U : h.value.every((E) => E.change.what === "options.remove") ? "Add a new field with the choices you want to keep. Copy existing values into it before removing the old field." : h.value.every((E) => E.change.what === "state.remove") ? "Choose where existing items should move before removing their state." : U;
     }), p = {
       unchanged: ["No changes", "secondary"],
       cosmetic: ["Labels or settings", "secondary"],
@@ -8840,12 +8840,12 @@ const tp = {
       semantic: ["Affects existing items", "warn"],
       refused: ["Blocked", "danger"],
       initial: ["First setup", "secondary"]
-    }, k = (A) => p[A]?.[0] ?? "Review needed", S = (A) => p[A]?.[1] ?? "secondary";
-    function V(A) {
-      const { detail: E, ...q } = A;
-      return el(A.what === "invalid" || A.what.startsWith("views.") || A.what.startsWith("automation") ? A : q);
+    }, k = (U) => p[U]?.[0] ?? "Review needed", S = (U) => p[U]?.[1] ?? "secondary";
+    function V(U) {
+      const { detail: E, ...q } = U;
+      return el(U.what === "invalid" || U.what.startsWith("views.") || U.what.startsWith("automation") ? U : q);
     }
-    return (A, E) => e.plan ? (n(), f("section", tp, [
+    return (U, E) => e.plan ? (n(), f("section", tp, [
       !e.plan.changes.length && !e.plan.refused.length && !e.configCount && !e.packReview ? (n(), f("p", ap, "No changes to apply.")) : (n(), f(_, { key: 1 }, [
         s("header", lp, [
           E[0] || (E[0] = s("h3", null, "Impact on this board", -1)),
@@ -8882,7 +8882,7 @@ const tp = {
           ]))), 128)),
           E[3] || (E[3] = s("p", { class: "work-muted work-small" }, "New entries use these exact published versions. Before replacing a binding, stop new entries, let existing runs and deliveries finish, pause the old launcher, save, then resume entries.", -1))
         ])) : I("", !0),
-        Be(A.$slots, "default"),
+        Be(U.$slots, "default"),
         h.value.length ? (n(), f("h3", dp, "Blocked changes")) : I("", !0),
         (n(!0), f(_, null, ue(h.value, (q, le) => (n(), J(d(zo), {
           key: le,
@@ -9073,69 +9073,69 @@ const tp = {
   }
 });
 function $p(e) {
-  const { schema: a, configs: t, busy: l } = e, { packs: o, loading: r, error: v, load: m, reset: g } = Wi(), i = F(() => o.value.filter(Ki)), c = F(() => o.value.map(Gi)), u = B(!1), C = B(""), h = F(() => c.value.find((U) => U.id === C.value && !U.disabled)), b = B(), p = B(), k = B(), S = B(!1), V = B(""), A = B(), E = B(""), q = F(() => A.value?.result), le = F(() => !!q.value && q.value.status !== "done"), Z = F(() => !!b.value || e.schemaDirty()), se = F(() => !l.value && !Z.value && !e.migrationPending() && !le.value), ce = F(() => S.value ? p.value : void 0), ve = F(() => !!ce.value && !!k.value && JSON.stringify(k.value.request) === JSON.stringify(b.value)), me = F(() => e.canReview() && !e.migrationPending() && !l.value && ve.value && ce.value?.class !== "refused" && !ce.value?.refused.length && p.value?.conflicts.every((U) => !!b.value?.resolutions?.[U.path])), oe = F(() => i.value.find((U) => U.id === b.value?.pack)?.plugins.filter((U) => !a.value?.plugins?.some(($) => $.plugin === U.plugin && $.active)).map((U) => ({ use: U.plugin })) ?? []), R = F(() => i.value.find((U) => U.id === a.value?.pack?.id)?.title || "Installed pack"), te = F(() => i.value.find((U) => U.id === a.value?.pack?.id)), M = F(() => !v.value && !!a.value?.outdated && c.value.some((U) => U.id === a.value?.pack?.id && !U.disabled)), ae = F(() => v.value ? "Reload packs to check available upgrades." : le.value ? "Finish the current pack installation before upgrading." : M.value ? Z.value ? "Discard the current draft before upgrading." : e.migrationPending() ? "Finish the current migration before upgrading." : l.value ? "Wait for the current request to finish." : void 0 : "Install an available version of this pack to upgrade."), ke = ia();
-  function Ae() {
+  const { schema: a, configs: t, busy: l } = e, { packs: o, loading: r, error: v, load: m, reset: g } = Wi(), i = F(() => o.value.filter(Ki)), c = F(() => o.value.map(Gi)), u = B(!1), C = B(""), h = F(() => c.value.find((A) => A.id === C.value && !A.disabled)), b = B(), p = B(), k = B(), S = B(!1), V = B(""), U = B(), E = B(""), q = F(() => U.value?.result), le = F(() => !!q.value && q.value.status !== "done"), Z = F(() => !!b.value || e.schemaDirty()), se = F(() => !l.value && !Z.value && !e.migrationPending() && !le.value), ce = F(() => S.value ? p.value : void 0), ve = F(() => !!ce.value && !!k.value && JSON.stringify(k.value.request) === JSON.stringify(b.value)), me = F(() => e.canReview() && !e.migrationPending() && !l.value && ve.value && ce.value?.class !== "refused" && !ce.value?.refused.length && p.value?.conflicts.every((A) => !!b.value?.resolutions?.[A.path])), oe = F(() => i.value.find((A) => A.id === b.value?.pack)?.plugins.filter((A) => !a.value?.plugins?.some(($) => $.plugin === A.plugin && $.active)).map((A) => ({ use: A.plugin })) ?? []), R = F(() => i.value.find((A) => A.id === a.value?.pack?.id)?.title || "Installed pack"), te = F(() => i.value.find((A) => A.id === a.value?.pack?.id)), M = F(() => !v.value && !!a.value?.outdated && c.value.some((A) => A.id === a.value?.pack?.id && !A.disabled)), ae = F(() => v.value ? "Reload packs to check available upgrades." : le.value ? "Finish the current pack installation before upgrading." : M.value ? Z.value ? "Discard the current draft before upgrading." : e.migrationPending() ? "Finish the current migration before upgrading." : l.value ? "Wait for the current request to finish." : void 0 : "Install an available version of this pack to upgrade."), ke = ia();
+  function Ue() {
     k.value = void 0;
   }
-  function Ue() {
-    ke(), Ae(), S.value = !1;
+  function Ae() {
+    ke(), Ue(), S.value = !1;
   }
   function G() {
-    b.value = void 0, p.value = void 0, Ue();
+    b.value = void 0, p.value = void 0, Ae();
   }
   function L() {
-    G(), g(), A.value = void 0, E.value = "";
+    G(), g(), U.value = void 0, E.value = "";
   }
   function N() {
     V.value = "";
   }
-  Ve(t, (U) => {
-    b.value && (Object.keys(U).length ? b.value.plugin_configs = aa(U) : delete b.value.plugin_configs);
+  Ve(t, (A) => {
+    b.value && (Object.keys(A).length ? b.value.plugin_configs = aa(A) : delete b.value.plugin_configs);
   }, { deep: !0, flush: "sync" });
   async function w() {
     if (!b.value || l.value || !e.canReview()) return;
-    const U = ke(), $ = aa(b.value), K = JSON.stringify(b.value);
+    const A = ke(), $ = aa(b.value), K = JSON.stringify(b.value);
     l.value = !0, N(), e.clearSaved();
     try {
       const T = await Hi($, (X) => Jt.packPlan(e.boardId(), X));
-      if (!U() || K !== JSON.stringify(b.value)) return;
+      if (!A() || K !== JSON.stringify(b.value)) return;
       p.value = T.plan, S.value = !0, b.value = T.request, k.value = { request: aa(T.request), key: crypto.randomUUID() };
     } catch (T) {
-      U() && (Ae(), V.value = rt(T, "Could not review the pack."));
+      A() && (Ue(), V.value = rt(T, "Could not review the pack."));
     } finally {
       l.value = !1;
     }
   }
   async function x() {
     if (!a.value?.pack || !se.value || !M.value) return;
-    const U = i.value.find(($) => $.id === a.value?.pack?.id);
-    U && (b.value = vo(U, a.value.generation), e.openReview(), await w());
+    const A = i.value.find(($) => $.id === a.value?.pack?.id);
+    A && (b.value = vo(A, a.value.generation), e.openReview(), await w());
   }
   async function P() {
-    const U = i.value.find(($) => $.id === C.value);
-    !a.value || !U || !h.value || !se.value || r.value || (b.value = vo(U, a.value.generation), u.value = !1, e.openReview(), await w());
+    const A = i.value.find(($) => $.id === C.value);
+    !a.value || !A || !h.value || !se.value || r.value || (b.value = vo(A, a.value.generation), u.value = !1, e.openReview(), await w());
   }
-  async function O(U, $, K) {
-    const T = e.boardId(), X = await Jt.packApply(T, U, $);
-    e.boardId() === T && (A.value = { request: U, key: $, result: X, draft: K }, await e.applied(X.generation, K));
+  async function O(A, $, K) {
+    const T = e.boardId(), X = await Jt.packApply(T, A, $);
+    e.boardId() === T && (U.value = { request: A, key: $, result: X, draft: K }, await e.applied(X.generation, K));
   }
   async function H() {
     if (!me.value || !k.value) return !1;
     l.value = !0, N();
     try {
       return await O(aa(k.value.request), k.value.key, e.draftSnapshot()), !0;
-    } catch (U) {
-      return V.value = rt(U, "Could not apply the pack upgrade."), !1;
+    } catch (A) {
+      return V.value = rt(A, "Could not apply the pack upgrade."), !1;
     } finally {
       l.value = !1;
     }
   }
   async function ne() {
-    const U = A.value;
-    if (!(!U || !le.value || l.value || !e.authorized())) {
+    const A = U.value;
+    if (!(!A || !le.value || l.value || !e.authorized())) {
       l.value = !0, E.value = "";
       try {
-        await O(U.request, U.key, U.draft);
+        await O(A.request, A.key, A.draft);
       } catch ($) {
         E.value = rt($, "Could not continue the pack installation.");
       } finally {
@@ -9171,8 +9171,8 @@ function $p(e) {
     review: w,
     apply: H,
     continueInstallation: ne,
-    changed: Ae,
-    invalidate: Ue,
+    changed: Ue,
+    invalidate: Ae,
     clearReviewError: N,
     clear: G,
     reset: L
@@ -9189,11 +9189,11 @@ const Vp = { class: "work-section-layout" }, xp = { class: "kx-main" }, Cp = ["a
   key: 3,
   class: "kx-loading",
   role: "status"
-}, Ap = {
+}, Up = {
   key: 4,
   class: "work-notice",
   role: "alert"
-}, Up = {
+}, Ap = {
   key: 5,
   class: "work-settings-body"
 }, Ep = {
@@ -9305,7 +9305,7 @@ const Vp = { class: "work-section-layout" }, xp = { class: "kx-main" }, Cp = ["a
       (Y === "items" ? Se?.item_types?.some((Ee) => Ee.id === z) : Y === "fields" ? Se?.fields?.some((Ee) => Ee.code === z) : Y === "links" ? Se?.relation_types?.some((Ee) => Ee.id === z) : Y === "plugins" ? L.value?.schema_options.plugins.some((Ee) => Ee.plugin === z) : Y === "workflow" && Se?.processes?.some((Ee) => Ee.states.some((Re) => Ee.id + ".state." + Re.id === z) || Ee.transitions?.some((Re) => Ee.id + ".transition." + Re.id === z))) && S(h.value, ee ? z : "");
     }
     Ro(tl, { selected: p, choose: V });
-    function A(Y) {
+    function U(Y) {
       if (Y === c.value.value) {
         bi();
         return;
@@ -9346,30 +9346,30 @@ const Vp = { class: "work-section-layout" }, xp = { class: "kx-main" }, Cp = ["a
     }
     const M = B(/* @__PURE__ */ new Set(["General"]));
     Ve(h, (Y) => M.value.add(Y));
-    const ae = B(), ke = B(), Ae = B(), Ue = B({}), G = B({}), L = B(), N = B(!1), w = B(!0), x = B(!1), P = B(""), O = B(""), H = F(() => Ue.value.processes ?? []), ne = F(() => N.value && ae.value ? [
-      { heading: Ae.value?.title || "Board settings", items: [{ value: "General", label: "General", icon: "tabler:settings" }] },
+    const ae = B(), ke = B(), Ue = B(), Ae = B({}), G = B({}), L = B(), N = B(!1), w = B(!0), x = B(!1), P = B(""), O = B(""), H = F(() => Ae.value.processes ?? []), ne = F(() => N.value && ae.value ? [
+      { heading: Ue.value?.title || "Board settings", items: [{ value: "General", label: "General", icon: "tabler:settings" }] },
       ...C
-    ] : []), U = B(), $ = B(!1), K = ia();
+    ] : []), A = B(), $ = B(!1), K = ia();
     async function T(Y) {
       const z = K();
       $.value = !1;
       try {
         const ee = await Et.stateCounts(Y);
-        z() && (U.value = ee);
+        z() && (A.value = ee);
       } catch {
-        z() && ($.value = !0, U.value = void 0);
+        z() && ($.value = !0, A.value = void 0);
       }
     }
     Ve(h, (Y) => {
       N.value && Y === "Workflow" && T(t.boardId);
     });
-    const X = B(), de = B(), $e = B(""), Ce = B({}), Ge = B(!1), Ze = F(() => re.request ? [] : Ji(X.value)), It = F(() => Ze.value.every((Y) => Y.resolution !== "keep") && (!Ze.value.some((Y) => Y.resolution === "drop") || Ge.value)), Ft = B([]), Qe = B(!1), Lt = B(0), xe = B(/* @__PURE__ */ new Set()), Dt = B(), ao = ia(), ll = ia(), ht = F(() => vl(Ue.value, ae.value?.declaration ?? {})), lo = F(() => xe.value.size > 0 || !!ae.value && (JSON.stringify(ht.value) !== JSON.stringify(vl(ae.value.declaration, ae.value.declaration)) || Object.keys(G.value).length > 0)), Aa = F(() => !!ke.value?.migration_error || Ae.value?.status === "migrating"), $t = F(() => !!ae.value && !!ke.value && ae.value.generation !== ke.value.generation), ol = () => N.value && !$t.value && !xe.value.size, re = xi($p({
+    const X = B(), de = B(), $e = B(""), Ce = B({}), Ge = B(!1), Ze = F(() => re.request ? [] : Ji(X.value)), It = F(() => Ze.value.every((Y) => Y.resolution !== "keep") && (!Ze.value.some((Y) => Y.resolution === "drop") || Ge.value)), Ft = B([]), Qe = B(!1), Lt = B(0), xe = B(/* @__PURE__ */ new Set()), Dt = B(), ao = ia(), ll = ia(), ht = F(() => vl(Ae.value, ae.value?.declaration ?? {})), lo = F(() => xe.value.size > 0 || !!ae.value && (JSON.stringify(ht.value) !== JSON.stringify(vl(ae.value.declaration, ae.value.declaration)) || Object.keys(G.value).length > 0)), Ua = F(() => !!ke.value?.migration_error || Ue.value?.status === "migrating"), $t = F(() => !!ae.value && !!ke.value && ae.value.generation !== ke.value.generation), ol = () => N.value && !$t.value && !xe.value.size, re = xi($p({
       boardId: () => t.boardId,
       schema: ae,
       configs: G,
       busy: x,
       schemaDirty: () => lo.value,
-      migrationPending: () => Aa.value,
+      migrationPending: () => Ua.value,
       canReview: ol,
       authorized: () => N.value,
       draftSnapshot: i,
@@ -9393,16 +9393,16 @@ const Vp = { class: "work-section-layout" }, xp = { class: "kx-main" }, Cp = ["a
           canUpgrade: re.upgradeAvailable && re.canManage,
           upgradeReason: re.upgradeReason
         };
-    }), Bt = F(() => re.request ? re.plan : X.value), il = F(() => re.request ? re.reviewError : me.value), nl = F(() => [...Ft.value, ...Bt.value?.refused ?? []]), Ua = F(() => !!re.request || lo.value), sl = F(() => Ua.value && !(re.inProgress && re.request)), rl = B(!1), oo = F(() => Ua.value || rl.value);
+    }), Bt = F(() => re.request ? re.plan : X.value), il = F(() => re.request ? re.reviewError : me.value), nl = F(() => [...Ft.value, ...Bt.value?.refused ?? []]), Aa = F(() => !!re.request || lo.value), sl = F(() => Aa.value && !(re.inProgress && re.request)), rl = B(!1), oo = F(() => Aa.value || rl.value);
     Ve(oo, (Y) => l("dirty-change", Y), { immediate: !0, flush: "sync" });
-    const ui = F(() => (!da.value.renamed.length || Ea.value) && ol() && !x.value && !Qe.value && !Aa.value && X.value && (X.value.changes.length > 0 || Object.keys(G.value).length > 0) && X.value.class !== "refused" && !X.value.refused.length && It.value && de.value?.matches(ht.value, ae.value?.generation ?? -1, G.value, Ce.value)), io = F(() => re.request ? re.canApply : ui.value), no = F(() => re.request ? re.isReviewed : !!X.value), Ea = B(!1), da = F(() => {
+    const ui = F(() => (!da.value.renamed.length || Ea.value) && ol() && !x.value && !Qe.value && !Ua.value && X.value && (X.value.changes.length > 0 || Object.keys(G.value).length > 0) && X.value.class !== "refused" && !X.value.refused.length && It.value && de.value?.matches(ht.value, ae.value?.generation ?? -1, G.value, Ce.value)), io = F(() => re.request ? re.canApply : ui.value), no = F(() => re.request ? re.isReviewed : !!X.value), Ea = B(!1), da = F(() => {
       const Y = ae.value?.declaration, z = [], ee = [];
       for (const Se of H.value) {
         const Je = Y?.item_types?.filter((Re) => Re.process === Se.id) ?? [], Ee = Y?.processes?.find((Re) => Re.id === Se.id);
         for (const Re of Ee?.states ?? []) {
           const Yt = Se.states.find((zt) => zt.id === Re.id);
           if (Yt && Yt.name === Re.name) continue;
-          const cl = [...Bt.value?.refused ?? [], ...Bt.value?.changes ?? []].find((zt) => zt.code === "process " + Se.id && zt.detail === Re.id && ["state.remove", "state.map"].includes(zt.what))?.count ?? Je.reduce((zt, ki) => zt + (U.value?.[ki.id]?.[Re.id] ?? 0), 0);
+          const cl = [...Bt.value?.refused ?? [], ...Bt.value?.changes ?? []].find((zt) => zt.code === "process " + Se.id && zt.detail === Re.id && ["state.remove", "state.map"].includes(zt.what))?.count ?? Je.reduce((zt, ki) => zt + (A.value?.[ki.id]?.[Re.id] ?? 0), 0);
           cl && (Yt ? ee.push({ process: Se, state: Re, name: ge(Yt), count: cl }) : z.push({ process: Se, state: Re, count: cl }));
         }
       }
@@ -9424,14 +9424,14 @@ const Vp = { class: "work-section-layout" }, xp = { class: "kx-main" }, Cp = ["a
     function fi(Y, z) {
       Ce.value = { ...Ce.value, [Y]: z }, Ge.value = !1, bt(), Oa();
     }
-    Ve(Ua, (Y) => {
+    Ve(Aa, (Y) => {
       Y && (O.value = "");
     });
     function ua(Y, z) {
       z ? xe.value.delete(Y) : xe.value.add(Y), bt();
     }
     function dl(Y) {
-      re.clear(), Z.value = void 0, Lt.value++, ae.value = Y, Ue.value = aa(Y.declaration), G.value = {}, xe.value.clear(), bt();
+      re.clear(), Z.value = void 0, Lt.value++, ae.value = Y, Ae.value = aa(Y.declaration), G.value = {}, xe.value.clear(), bt();
     }
     async function ut(Y = !1) {
       const z = ao();
@@ -9441,13 +9441,13 @@ const Vp = { class: "work-section-layout" }, xp = { class: "kx-main" }, Cp = ["a
           throw Re;
         }), Et.options(t.boardId), Et.boards()]);
         if (!z()) return;
-        if (N.value = Se.access.admin, L.value = Se, Ae.value = Je.find((Re) => Re.board_id === t.boardId), !N.value) {
-          ae.value = void 0, Ue.value = {}, bt();
+        if (N.value = Se.access.admin, L.value = Se, Ue.value = Je.find((Re) => Re.board_id === t.boardId), !N.value) {
+          ae.value = void 0, Ae.value = {}, bt();
           return;
         }
         P.value = "";
         const Ee = Xi(ee);
-        ke.value = Ee, m !== void 0 && Ee.generation >= m ? (m = void 0, g === i() && dl(Ee), g = "") : (Y || !ae.value || !Ua.value && Ee.generation !== ae.value.generation) && dl(Ee), $t.value && bt(), await re.load(z), z() && h.value === "Workflow" && T(t.boardId);
+        ke.value = Ee, m !== void 0 && Ee.generation >= m ? (m = void 0, g === i() && dl(Ee), g = "") : (Y || !ae.value || !Aa.value && Ee.generation !== ae.value.generation) && dl(Ee), $t.value && bt(), await re.load(z), z() && h.value === "Workflow" && T(t.boardId);
       } catch (ee) {
         if (!z()) return;
         ee instanceof Tl && (ee.status === 403 || ee.kind?.toLowerCase() === "permission_denied") && (N.value = !1), bt(), P.value = rt(ee, "Could not load board settings.");
@@ -9521,7 +9521,7 @@ const Vp = { class: "work-section-layout" }, xp = { class: "kx-main" }, Cp = ["a
     async function Ra(Y, z) {
       if (!ae.value || !N.value || x.value || Qe.value) return "Wait for the current change to finish.";
       if ($t.value) return "Discard the stale draft before removing a definition.";
-      const ee = ae.value.generation, Se = JSON.stringify(ht.value), Je = aa(Ue.value);
+      const ee = ae.value.generation, Se = JSON.stringify(ht.value), Je = aa(Ae.value);
       Ta(Je, Y, z), Qe.value = !0;
       try {
         const Ee = await Jt.plan(t.boardId, fo(vl(Je, ae.value.declaration), ee, G.value));
@@ -9546,7 +9546,7 @@ const Vp = { class: "work-section-layout" }, xp = { class: "kx-main" }, Cp = ["a
       m = void 0, ke.value && dl(ke.value), O.value = "", P.value = "", R();
     }
     Ve(() => t.boardId, () => {
-      rl.value = !1, m = void 0, re.reset(), ae.value = void 0, ke.value = void 0, Ae.value = void 0, G.value = {}, xe.value.clear(), K(), U.value = void 0, le.value = "", Z.value = void 0, M.value = /* @__PURE__ */ new Set(["General"]), k("General"), R(), N.value = !1, w.value = !0, ut(!0);
+      rl.value = !1, m = void 0, re.reset(), ae.value = void 0, ke.value = void 0, Ue.value = void 0, G.value = {}, xe.value.clear(), K(), A.value = void 0, le.value = "", Z.value = void 0, M.value = /* @__PURE__ */ new Set(["General"]), k("General"), R(), N.value = !1, w.value = !0, ut(!0);
     }), Ve([() => t.route, () => t.boardId], ([Y]) => {
       if (Y === void 0) return;
       const [z, ee] = Y.split("/"), Se = Object.keys(b).find((Ee) => b[Ee] === z) ?? "General";
@@ -9576,7 +9576,7 @@ const Vp = { class: "work-section-layout" }, xp = { class: "kx-main" }, Cp = ["a
           value: h.value,
           groups: ne.value,
           "leading-item": c.value,
-          "onUpdate:value": A
+          "onUpdate:value": U
         }, null, 8, ["value", "groups", "leading-item"]),
         s("div", xp, [
           s("div", {
@@ -9615,7 +9615,7 @@ const Vp = { class: "work-section-layout" }, xp = { class: "kx-main" }, Cp = ["a
                     key: 1,
                     busy: x.value,
                     "discard-disabled": Qe.value,
-                    "review-disabled": Qe.value || Aa.value || $t.value || xe.value.size > 0,
+                    "review-disabled": Qe.value || Ua.value || $t.value || xe.value.size > 0,
                     onDiscard: yi,
                     onReview: te
                   }, null, 8, ["busy", "discard-disabled", "review-disabled"])) : I("", !0)
@@ -9633,8 +9633,8 @@ const Vp = { class: "work-section-layout" }, xp = { class: "kx-main" }, Cp = ["a
               })
             ])) : I("", !0),
             O.value ? (n(), f("p", Ip, D(O.value), 1)) : I("", !0),
-            w.value ? (n(), f("p", Dp, "Loading board settings…")) : !N.value && !P.value ? (n(), f("p", Ap, "Ask a board administrator to grant you access to these settings.")) : I("", !0),
-            N.value && ae.value ? (n(), f("div", Up, [
+            w.value ? (n(), f("p", Dp, "Loading board settings…")) : !N.value && !P.value ? (n(), f("p", Up, "Ask a board administrator to grant you access to these settings.")) : I("", !0),
+            N.value && ae.value ? (n(), f("div", Ap, [
               re.result ? (n(), f("section", Ep, [
                 re.inProgress ? (n(), f("p", Op, [
                   z[28] || (z[28] = W("Pack installation status ", -1)),
@@ -9659,7 +9659,7 @@ const Vp = { class: "work-section-layout" }, xp = { class: "kx-main" }, Cp = ["a
                 ])) : I("", !0)
               ])) : I("", !0),
               $t.value ? (n(), f("p", Fp, "Someone saved new settings while you were editing. Discard this draft to load their changes.")) : I("", !0),
-              Aa.value ? (n(), f("div", Lp, [
+              Ua.value ? (n(), f("div", Lp, [
                 s("p", null, D(ke.value?.migration_error ? "Updating existing items paused." : "Updating existing items…"), 1),
                 ke.value?.migration_error ? (n(), J(Me, {
                   key: 0,
@@ -9680,9 +9680,9 @@ const Vp = { class: "work-section-layout" }, xp = { class: "kx-main" }, Cp = ["a
                 }, null, 8, ["disabled"])) : I("", !0)
               ])) : I("", !0),
               vt(y(Xm, {
-                draft: Ue.value,
+                draft: Ae.value,
                 schema: ke.value ?? ae.value,
-                board: Ae.value,
+                board: Ue.value,
                 active: h.value === "General",
                 "board-apps": L.value?.board_apps,
                 "draft-form": d(r),
@@ -9717,7 +9717,7 @@ const Vp = { class: "work-section-layout" }, xp = { class: "kx-main" }, Cp = ["a
                   M.value.has("Item types") ? vt((n(), J(kd, {
                     key: 0,
                     class: "work-ia-section",
-                    draft: Ue.value,
+                    draft: Ae.value,
                     "guard-removal": Ra,
                     issues: nl.value,
                     onCreateField: z[6] || (z[6] = (ee, Se) => se("Fields", ee, Se)),
@@ -9730,7 +9730,7 @@ const Vp = { class: "work-section-layout" }, xp = { class: "kx-main" }, Cp = ["a
                     class: "work-ia-section",
                     "board-id": e.boardId,
                     "installed-types": L.value?.installed_types,
-                    draft: Ue.value,
+                    draft: Ae.value,
                     "guard-removal": Ra,
                     issues: nl.value,
                     "item-type": le.value,
@@ -9745,7 +9745,7 @@ const Vp = { class: "work-section-layout" }, xp = { class: "kx-main" }, Cp = ["a
                   M.value.has("Links") ? vt((n(), J(Rv, {
                     key: 2,
                     class: "work-ia-section",
-                    draft: Ue.value,
+                    draft: Ae.value,
                     "guard-removal": Ra
                   }, null, 8, ["draft"])), [
                     [Vt, h.value === "Links"]
@@ -9761,10 +9761,10 @@ const Vp = { class: "work-section-layout" }, xp = { class: "kx-main" }, Cp = ["a
                     ])) : I("", !0),
                     y(fv, {
                       "board-id": e.boardId,
-                      draft: Ue.value,
+                      draft: Ae.value,
                       "guard-removal": Ra,
                       issues: nl.value,
-                      counts: U.value,
+                      counts: A.value,
                       "count-types": ae.value.declaration.item_types,
                       guards: L.value?.guards,
                       "create-for-item-type": Z.value?.section === "Workflow",
@@ -9780,8 +9780,8 @@ const Vp = { class: "work-section-layout" }, xp = { class: "kx-main" }, Cp = ["a
                     key: 4,
                     active: h.value === "Access",
                     "board-id": e.boardId,
-                    draft: Ue.value,
-                    board: Ae.value,
+                    draft: Ae.value,
+                    board: Ue.value,
                     busy: x.value,
                     onValidity: z[15] || (z[15] = (ee) => ua("visibility", ee))
                   }, null, 8, ["active", "board-id", "draft", "board", "busy"])), [
@@ -9790,7 +9790,7 @@ const Vp = { class: "work-section-layout" }, xp = { class: "kx-main" }, Cp = ["a
                   M.value.has("Plugins") ? vt((n(), f("section", Wp, [
                     y(To, {
                       "board-id": e.boardId,
-                      draft: Ue.value,
+                      draft: Ae.value,
                       schema: ke.value ?? ae.value,
                       options: L.value?.schema_options.plugins ?? [],
                       filters: L.value?.filters,
@@ -9822,7 +9822,7 @@ const Vp = { class: "work-section-layout" }, xp = { class: "kx-main" }, Cp = ["a
                   s("div", Kp, [
                     s("header", null, [
                       z[32] || (z[32] = s("h2", null, "Review changes", -1)),
-                      s("p", Gp, D(Ae.value?.title), 1)
+                      s("p", Gp, D(Ue.value?.title), 1)
                     ]),
                     s("div", {
                       class: "work-review-content work-stack",
