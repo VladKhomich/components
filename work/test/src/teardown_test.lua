@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- Deletable teardown and the public meta a board publishes after its projection commits.
 local test = require("test")
-local time = require("time")
+local component = require("component")
 local fixture = require("fixture")
 local steps = require("steps")
 local database = require("database")
@@ -56,15 +56,11 @@ local function define()
             end
             assert(h.call("delete", {}))
             steps.wait_for("committed deletion fence", function(): boolean
-                local db = assert(database.open())
-                local rows = assert(db:query("SELECT component_id FROM kickside_components WHERE component_id = $1 AND deleting_at IS NOT NULL", { h.id }))
-                db:release()
-                return #rows == 1 or rows_of(h.id, "kickside_work_board") == 0
-            end)
-            steps.wait_for("bounded teardown", function(): boolean
-                return rows_of(h.id, "kickside_work_board") == 0
+                local found = assert(component.list_system({ component_ids = { h.id }, limit = 1 }))[1]
+                return not found or found.deleting_at ~= nil
             end)
             steps.deleted(h.id)
+            test.eq(rows_of(h.id, "kickside_work_board"), 0)
             local pages = observer.pages(h.id)
             test.is_true(#pages > 10, "cleanup pages: " .. #pages)
             local removed = 0
@@ -164,13 +160,13 @@ local function define()
         test.it("tears a board down on the trusted system delete path", function()
             local h = fixture.board()
             steps.create(h, "task", { title = "T" })
-            local released, err
-            steps.wait_for("system delete", function(): boolean
-                released, err = funcs.call("app:system_delete", { board_id = h.id })
-                return not (err and err:details().wait_for == "deletion_job")
-            end)
-            test.is_nil(err, steps.detail(err))
-            test.is_true(released)
+            local released, err = funcs.call("app:system_delete", { board_id = h.id })
+            if err then
+                test.eq(err:details().wait_for, "deletion_job")
+                steps.deleted(h.id)
+            else
+                test.is_true(released)
+            end
             local repeated, repeat_err = funcs.call("app:system_delete", { board_id = h.id })
             test.is_nil(repeat_err, steps.detail(repeat_err))
             test.is_true(repeated)
@@ -186,12 +182,11 @@ local function define()
             local done = steps.create(h, "task", { title = "T" })
             steps.one(h, { op = "delete", item = done })
             local summary
-            for _ = 1, 50 do
+            steps.wait_for_meta(h.id, "public board counts", function()
                 local boards = assert(h.call("list", {})).boards
                 summary = boards[1]
-                if summary.item_count == 2 and summary.status == "ready" then break end
-                time.sleep("100ms")
-            end
+                return summary.item_count == 2 and summary.status == "ready"
+            end, "5s")
             test.eq(summary.board_id, h.id)
             test.eq(summary.key_prefix, h.prefix)
             test.eq(summary.item_count, 2)

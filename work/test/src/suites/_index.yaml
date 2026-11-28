@@ -136,7 +136,6 @@ entries:
   method: run
   modules:
   - json
-  - time
   imports:
     authorization_probe: app:authorization_probe
     test: wippy.test:test
@@ -252,9 +251,9 @@ entries:
   method: run
   modules:
   - sql
-  - time
   - funcs
   imports:
+    component: kickside.component:component
     observer: app:cleanup_observer
     test: wippy.test:test
     fixture: app:fixture
@@ -331,7 +330,6 @@ entries:
   - json
   - funcs
   - security
-  - time
   imports:
     test: wippy.test:test
     fixture: app:fixture

@@ -3,7 +3,6 @@
 -- through the HTTP endpoints and through the board contract.
 local test = require("test")
 local json = require("json")
-local time = require("time")
 local funcs = require("funcs")
 local security = require("security")
 local fixture = require("fixture")
@@ -255,8 +254,9 @@ local function define()
                 if transition.to == "todo" then transition.to = "backlog" end
             end
             test.eq(data(admin.http("POST", route(h, "apply_schema"), { declaration = declaration }), "apply_schema").generation, 2)
-            steps.wait_for("the migration", function() return rows.stale(h.id) == 0 end)
-            steps.wait_for("the job record", function() return rows.job(h.id).status == "done" end)
+            steps.migrated(h)
+            test.eq(rows.stale(h.id), 0)
+            test.eq(rows.job(h.id).status, "done")
             test.eq((assert(steps.get(h, ids[1])).item :: Map).state, "backlog")
             test.eq(rows.scalar("SELECT COUNT(*) AS n FROM kickside_work_change WHERE board_id = $1 AND kind = 'migration'", { h.id }), 3)
         end)
@@ -266,11 +266,10 @@ local function define()
             local h = scoped.board(admin)
             steps.create(h, "task", { title = "T" })
             local summary
-            for _ = 1, 50 do
+            steps.wait_for_meta(h.id, "public board counts", function()
                 summary = (assert(admin.call("list", {})) :: Map).boards[1]
-                if summary.item_count == 1 and summary.status == "ready" then break end
-                time.sleep("100ms")
-            end
+                return summary.item_count == 1 and summary.status == "ready"
+            end, "5s")
             test.eq(summary.board_id, h.id)
             test.eq(summary.item_count, 1)
             test.eq(summary.status, "ready")

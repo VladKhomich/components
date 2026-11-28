@@ -258,7 +258,8 @@ local function define()
                 end
                 local applied, err = h.call("apply_schema", { declaration = decl })
                 assert(applied, steps.detail(err))
-                steps.wait_for("follow migration", function() return rows.stale(h.id) == 0 end)
+                steps.migrated(h)
+                test.eq(rows.stale(h.id), 0)
 
                 local current = state(h, item)
                 if scenario == "regional" then

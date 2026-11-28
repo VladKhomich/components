@@ -43,14 +43,14 @@ entries:
   meta: {type: kickside.work.guard, plugin: 'app.review_plugin:plugin', reads: [title, risk]}
   source: file://hooks.lua
   method: guard
-  modules: [time]
+  modules: [channel]
   imports: {types: 'kickside.work:types'}
 - name: threshold
   kind: function.lua
   meta: {type: kickside.work.operand, plugin: 'app.review_plugin:plugin'}
   source: file://hooks.lua
   method: operand
-  modules: [time]
+  modules: [channel]
   imports: {types: 'kickside.work:types'}
 - name: schema
   kind: contract.binding
@@ -61,7 +61,7 @@ entries:
   kind: function.lua
   source: file://hooks.lua
   method: provide
-  modules: [time]
+  modules: [channel]
   imports: {types: 'kickside.work:types'}
 - name: register
   kind: registry.entry

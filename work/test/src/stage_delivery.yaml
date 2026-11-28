@@ -19,6 +19,7 @@ entries:
   method: run
   modules: [funcs, contract, security, sql]
   imports:
+    automation: kickside.automation:automation
     component: kickside.component:component
     identifiers: kickside.work.domain:identifiers
     probe: app:stage_delivery_probe

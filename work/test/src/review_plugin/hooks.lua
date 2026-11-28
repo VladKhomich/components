@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
-local time = require("time")
+local channel = require("channel")
 local types = require("types")
 local M = {}
 local GUARD = "app.review_plugin:review"
@@ -10,7 +10,7 @@ local function fault(mode: unknown): (unknown, error?)
         return nil, errors.new({ kind = errors.TIMEOUT, message = "review lookup timed out" })
     end
     if mode == "never" then
-        while true do time.sleep("1s") end
+        channel.new(0):receive()
     end
     if mode == "wrong" then return true, nil end
     if mode == "large" then return string.rep("x", 65537), nil end

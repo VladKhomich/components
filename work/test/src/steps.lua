@@ -19,6 +19,7 @@ local core_prune = require("core_prune")
 local read_threads = require("read_threads")
 local lifecycle = require("lifecycle")
 local component = require("component")
+local jobs = require("jobs")
 
 local M = {}
 
@@ -131,11 +132,11 @@ function M.wait_for(what: string, check: () -> boolean)
     assert(ready, "timed out waiting for " .. what)
 end
 
-function M.wait_for_meta(id: string, what: string, check: () -> boolean)
+function M.wait_for_meta(id: string, what: string, check: () -> boolean, budget: string?)
     local name = "work.fixture.realtime.component." .. id
     local inbox = assert(process.listen(name))
     assert(process.registry.register(name))
-    local deadline = time.after("60s")
+    local deadline = time.after(budget or "60s")
     local timed_out = false
     while not check() do
         local selected = channel.select({ inbox:case_receive(), deadline:case_receive() })
@@ -155,6 +156,15 @@ function M.rebuilt(h: fixture.Handle, kind: string)
         generation = generation or M.call(h, "get_schema", {}).generation
         local meta = M.call(h, "get_meta", {}).meta
         return tonumber(meta.generation) == generation and meta.status == "ready"
+    end)
+end
+
+function M.migrated(h: fixture.Handle)
+    M.wait_for("migration completion", function(): boolean
+        local found = assert(jobs.list_owner_jobs({ kind = "component", id = h.id },
+            { job_type = "kickside.work.jobs:migrate" }, 1))
+        local job = found[1]
+        return job ~= nil and job.status == "pending" and job.scheduled_at == nil and job.last_error == nil
     end)
 end
 

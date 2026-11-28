@@ -34,7 +34,9 @@ function M.before_append(board_id: string, writes: { {events: {domain.Event}, ex
                 local rows = assert(db:query("SELECT fired,wait_until FROM app_work_retention_restore WHERE board_id=$1 AND item_id=$2", { board_id, event.body.item }))
                 db:release()
                 if rows[1] and type(rows[1].wait_until) == "string" then
-                    while clock.now() <= rows[1].wait_until do time.sleep("20ms") end
+                    local boundary = assert(time.parse(time.RFC3339, rows[1].wait_until)):add(time.NANOSECOND)
+                    local remaining = boundary:sub(time.now()):nanoseconds()
+                    if remaining > 0 then time.after(remaining):receive() end
                 elseif rows[1] and tonumber(rows[1].fired) == 0 then
                     local _, err = funcs.call("app:trusted_append", { thread_id = board_id,
                         expect = { subject = event.subject, version = write.expect and write.expect.version },

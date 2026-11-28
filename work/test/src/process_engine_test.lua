@@ -621,7 +621,8 @@ local function define()
             d.processes[1].transitions[2] = { id = "passed", from = { "build" }, to = "done" }
             d.processes[1].map = { doing = "build" }
             assert(h.call("apply_schema", { declaration = d }))
-            steps.wait_for("stage migration", function() return rows.stale(h.id) == 0 end)
+            steps.migrated(h)
+            test.eq(rows.stale(h.id), 0)
             test.eq(event_count(h, "stage.entered"), 1)
             test.eq(assert(h.call("report", { item = id, visit = 3, attempt = 1, outcome = "passed" })).outcomes[1].status, "applied")
             test.eq(view(h, id).state, "done")
@@ -684,7 +685,8 @@ local function define()
             d.processes[1].migration = "follow"
             d.processes[1].transitions[1].id = "begin"
             assert(h.call("apply_schema", { declaration = d }))
-            steps.wait_for("new follow migration", function() return rows.job(h.id).status == "done" end)
+            steps.migrated(h)
+            test.eq(rows.job(h.id).status, "done")
             test.eq(view(h, old).process_generation, 1)
             test.eq(steps.one(h, { op = "transition", item = old, transition = "start" }).status, "applied")
             local fresh = steps.create(h, "task")

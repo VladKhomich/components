@@ -71,7 +71,11 @@ local function launch(h,e,generation)
         automation_ref={kind="automation",id=launcher,revision=generation or 1},identity_key="delivery",idempotency_key="delivery/"..(generation or 1)}})
 end
 local function reports(h,item)
-    return rows.scalar("SELECT COUNT(*) AS n FROM kickside_work_stage_run WHERE board_id=$1 AND item_id=$2 AND outcome IS NOT NULL",{h.id,item})
+    local count = 0
+    for _, run in ipairs(steps.call(h, "list_stage_runs", { item = { id = item } }).stage_runs) do
+        if run.outcome then count = count + 1 end
+    end
+    return count
 end
 local function define()
     test.describe("Work stage delivery and completion",function()
@@ -106,8 +110,7 @@ local function define()
             assert(actor(h, { op = "resume_work_projection" }))
             test.eq(projected, 0, "the committed stage must be absent from the paused projection")
             steps.wait_for("stage entry projection", function()
-                return rows.scalar("SELECT COUNT(*) AS n FROM kickside_work_stage_run WHERE board_id = $1 AND item_id = $2",
-                    { h.id, entry.item }) == 1
+                return #steps.call(h, "list_stage_runs", { item = { id = entry.item } }).stage_runs == 1
             end)
             local recovered = assert(launch(h, entry))
             test.is_true(recovered.success)
@@ -360,8 +363,14 @@ local function define()
             local launcher = assert(binding(h, { op = "launcher_id" }))
             assert(binding(h, { op = "resume_launcher" }))
             steps.wait_for("durable stage delivery while the item is trashed", function()
-                return rows.scalar("SELECT COUNT(*) AS n FROM kickside_trigger_item_ledger WHERE owner_id = $1 AND state = 'retrying'",
-                    { launcher }) == 1
+                local history, err = actor(h, { op = "delivery_history", launcher_id = launcher })
+                assert(history, steps.detail(err))
+                local pending = {}
+                for _, delivery in ipairs(history.entries) do
+                    if delivery.state == "retrying" then pending[delivery.identity_key] = true end
+                end
+                local first = next(pending)
+                return first ~= nil and next(pending, first) == nil
             end)
             test.eq(rows.scalar("SELECT COUNT(*) AS n FROM workflow_runs WHERE workflow_id = $1", { ref.id }), 0)
             test.eq(steps.one(h, { op = "restore", item = entry.item }).status, "applied")
@@ -516,7 +525,7 @@ local function define()
             local launcher=assert(binding(h,{op="launcher"}))
             local out,err=actor(h,{op="teardown"})
             if err then test.eq(err:details().code,"stage_launcher_delete_pending",tostring(err)) end
-            steps.wait_for("owned launcher deletion",function() return rows.scalar("SELECT COUNT(*) AS n FROM kickside_components WHERE component_id=$1",{launcher.id})==0 end)
+            steps.deleted(launcher.id, "owned launcher deletion")
             assert(actor(h,{op="teardown"}))
             steps.deleted(h.id)
         end)
