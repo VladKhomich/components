@@ -431,13 +431,13 @@ entries:
     timeout: 300s
   source: file://../process_engine_test.lua
   method: run
-  modules:
-  - time
+  modules: [time, channel]
   imports:
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps
     rows: app:rows
+    jobs: kickside.core.jobs:jobs
 - name: process_regions_test
   kind: function.lua
   meta:
