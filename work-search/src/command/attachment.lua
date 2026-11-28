@@ -9,9 +9,9 @@ function M.attached(input: { board_id: string, attachment_id: string }): (boolea
     end)
 end
 
-function M.detached(input: { attachment_id: string }): (boolean?, error?)
+function M.detached(input: { board_id: string, attachment_id: string }): (boolean?, error?)
     return db.with_tx(function(tx): (boolean?, error?)
-        local state, err = index_repo.lock_state(tx, input.attachment_id)
+        local state, err = index_repo.lock_state(tx, input.attachment_id, input.board_id)
         if err then return nil, err end
         if not state or state.deleting then return true, nil end
         state.deleting = true

@@ -25,10 +25,14 @@ function M.attach(tx: db.Transaction, attachment: string, board: string): (boole
     return not err or nil, err
 end
 
-function M.lock_state(tx: db.Transaction, attachment_id: string): (types.State?, error?)
+function M.lock_state(tx: db.Transaction, attachment_id: string, board_id: string?): (types.State?, error?)
     local rows, err = tx:query([[UPDATE kickside_work_search_state SET board_id=board_id
-        WHERE attachment_id=$1 RETURNING state]], { attachment_id })
+        WHERE attachment_id=$1 RETURNING board_id, state]], { attachment_id })
     if err or not rows or not rows[1] then return nil, err end
+    if board_id and rows[1].board_id ~= board_id then
+        return nil, errors.new({ kind = errors.CONFLICT, message = "search attachment belongs to a different board",
+            details = { code = "search_attachment_mismatch" } })
+    end
     local state, decode_err = json.decode(rows[1].state :: string)
     return state :: types.State?, decode_err
 end

@@ -66,7 +66,7 @@ local function run(input: types.ProjectionRequest): (types.ProjectionResult?, er
     end
 
     return db.with_tx(function(tx: db.Transaction, sqlite: boolean): (types.ProjectionResult?, error?)
-        local held, lock_err = index_repo.lock_state(tx, attachment)
+        local held, lock_err = index_repo.lock_state(tx, attachment, id)
         if lock_err then return nil, lock_err end
         if not held or held.deleting or held.revision ~= state.revision then
             return nil, pending("search_projection_changed", "search projection changed before the page committed")
