@@ -69,7 +69,7 @@ local function define()
             steps.checked(h)
             local current = assert(h.call("get_schema", {})).as_of
             local product = assert(steps.get(h, LEAF)).product
-            faults.arm(h.id, "stale_check", nil, { items = { {
+            faults.arm(h.id .. ":" .. product.product_id, "stale_check", nil, { items = { {
                 product = { id = product.product_id }, expect_version = product.version, set = {
                     { attr = "logistics.net_weight", value = "3" },
                 },

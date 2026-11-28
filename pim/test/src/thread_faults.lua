@@ -55,7 +55,7 @@ function M.append(input)
         if fault then rendezvous(assert(fault.request)) end
     end
     if first and first.type == "kickside.pim.events:product.checked" then
-        local fault = M.take(input.thread_id, { stale_check = true })
+        local fault = M.take(input.thread_id .. ":" .. first.body.product_id, { stale_check = true })
         if fault then
             local catalog = assert(client.open())
             local request = assert(fault.request)
