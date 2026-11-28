@@ -73,13 +73,15 @@ function M.filter(ex: storage_types.Executor, board: domain.Board, rows: { domai
 end
 
 function M.check(ex: storage_types.Executor, board: domain.Board, recorded: domain.Model, item: domain.Item,
-    where: unknown, actor: string?, dialect: string, working: storage_types.WorkingState, on_peer: () -> ()): (boolean, error?)
+    where: unknown, actor: string?, dialect: string, working: storage_types.WorkingState?, on_peer: (() -> ())?): (boolean, error?)
     if where == nil then return true, nil end
     local rebound, bind_err = predicates.rebind(where, recorded, board.model)
     if bind_err then return false, bind_err end
-    local peer, err = predicates.inspect(rebound, {}, 1)
-    if err then return false, err end
-    if peer then on_peer() end
+    if on_peer then
+        local peer, err = predicates.inspect(rebound, {}, 1)
+        if err then return false, err end
+        if peer then on_peer() end
+    end
     return M.point(ex, board, item, rebound, actor, dialect, working, true)
 end
 

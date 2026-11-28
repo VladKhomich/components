@@ -1,17 +1,16 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
-local storage_types = require("storage_types")
-local work_types = require("work_types")
-local access = require("access")
+local time = require("time")
 local clock = require("clock")
-local M = {}
-function M.run(input: { board_id: string, elapsed_ms: integer, caller_ms: integer? }): (work_types.ReadStamp?, error?)
-    clock.reset()
-    local asked = input.caller_ms and { deadline = clock.deadline(input.caller_ms).at } or nil
-    local result, err = access.with_snapshot(input.board_id, nil, function(_tx: storage_types.Executor, _board: unknown, _dialect: string): (work_types.ReadStamp?, error?)
-        clock.advance(input.elapsed_ms)
-        return {}, nil
-    end, nil, asked)
-    clock.clear()
-    return result, err
+local budget = require("budget")
+
+local function run(input: { elapsed_ms: integer, caller_ms: integer? }): (boolean?, error?)
+    local now = time.now():utc()
+    local asked = input.caller_ms and { deadline = clock.deadline(input.caller_ms, now).at } or nil
+    local allowance, err = budget.start(asked, now)
+    if err or not allowance then return nil, err end
+    local expired = budget.check(allowance, now:add(input.elapsed_ms * time.MILLISECOND))
+    if expired then return nil, expired end
+    return true, nil
 end
-return M
+
+return { run = run }

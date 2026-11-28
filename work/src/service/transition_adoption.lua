@@ -11,7 +11,7 @@ local domain = require("domain")
 local failure = require("failure")
 local writer = require("writer")
 local limits = require("limits")
-local locate = require("locate")
+local boards = require("boards")
 local pack_catalog = require("pack_catalog")
 local plugin_rows = require("plugin_rows")
 local receipts = require("receipts")
@@ -151,7 +151,7 @@ end
 
 function M.plan(request: unknown): (domain.TransitionAdoptionResult?, error?)
     if type(request) ~= "table" or not text(request.board_id) or not text(request.selector) then return nil, invalid() end
-    local board_id, err = locate.resolve(request.board_id :: string)
+    local board_id, err = boards.resolve(request.board_id :: string)
     if err or not board_id then return nil, err end
     local err = writer.require_access(board_id, writer.admin_access())
     if err then return nil, err end

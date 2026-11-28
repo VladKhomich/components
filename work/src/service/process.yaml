@@ -11,7 +11,7 @@ entries:
   imports: &process_imports
     apply_ops: kickside.work.command:apply_ops
     process_report: kickside.work.command:process_report
-    locate: kickside.work.command:locate
+    boards: kickside.work.read:boards
     requests: kickside.work.service:requests
     commands: kickside.work:types
   security:

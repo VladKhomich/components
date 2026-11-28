@@ -13,13 +13,16 @@ entries:
     apply_ops: kickside.work.command:apply_ops
     query: kickside.work.read:query
     cross_board: kickside.work.read:cross_board
-    reader: kickside.work.read:reader
+    schema: kickside.work.read:schema
+    items: kickside.work.read:items
+    history: kickside.work.read:history
+    stage_runs: kickside.work.read:stage_runs
     plugin_access: kickside.work.read:plugin_access
     feeds: kickside.work.read:feeds
     feed: kickside.work.read:feed
     work: kickside.work:types
     create: kickside.work.command:create
-    locate: kickside.work.command:locate
+    boards: kickside.work.read:boards
     requests: kickside.work.service:requests
     related: kickside.work.read:related
     configure: kickside.work.command:configure
@@ -104,7 +107,7 @@ entries:
     apply_ops: kickside.work.command:apply_ops
     commands: kickside.work:types
     failure: kickside.work.domain:failure
-    locate: kickside.work.command:locate
+    boards: kickside.work.read:boards
     requests: kickside.work.service:requests
   security:
     policies:
@@ -131,7 +134,7 @@ entries:
     failure: kickside.work.domain:failure
     writer: kickside.work.command:writer
     limits: kickside.work.settings:limits
-    locate: kickside.work.command:locate
+    boards: kickside.work.read:boards
     pack_catalog: kickside.work.domain:pack_catalog
     plugin_rows: kickside.work.persist:plugin_repo
     receipts: kickside.work.command:receipts

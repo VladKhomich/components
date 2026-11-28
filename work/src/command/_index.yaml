@@ -33,7 +33,6 @@ entries:
     consts: kickside.work.domain:consts
     types: kickside.work.command:types
     fields: kickside.work.domain:fields
-    when: kickside.work.command:when
     item_fields: kickside.work.command:item_fields
     item_tree: kickside.work.command:item_tree
     item_comments: kickside.work.command:item_comments
@@ -162,28 +161,6 @@ entries:
     domain: kickside.work:types
     types: kickside.work.command:types
     defaults: kickside.work.settings:defaults
-- name: locate
-  kind: library.lua
-  meta:
-    comment: The boards a caller can read and the rule that picks one.
-  source: file://locate.lua
-  imports:
-    query_sql: kickside.work.persist:query_sql
-    storage: kickside.work.persist:types
-    item_index: kickside.work.persist:item_index
-    board_repo: kickside.work.persist:board_repo
-    board_display: kickside.work.domain:board_meta
-    text: kickside.work.domain:text
-    command_types: kickside.work.command:types
-    board_meta: kickside.work.read:board_meta
-    reads: kickside.work.read:types
-    database: kickside.work.persist:db
-    codec: kickside.work.persist:codec
-    principals: kickside.work.read:principals
-    access: kickside.work.read:access
-    component: kickside.component:component
-    consts: kickside.work.domain:consts
-    domain: kickside.work:types
 - name: ui_app
   kind: library.lua
   source: file://ui_app.lua
@@ -212,14 +189,6 @@ entries:
     catalog: kickside.work.domain:pack_catalog
     planner: kickside.work.command:pack_plan
     ui_app: kickside.work.command:ui_app
-- name: when
-  kind: library.lua
-  source: file://when.lua
-  imports:
-    seams: kickside.work.domain:seams
-    conditions: kickside.work.persist:conditions
-    domain: kickside.work:types
-    types: kickside.work.command:types
 - name: prepare_snapshot
   kind: library.lua
   source: file://prepare_snapshot.lua
@@ -267,6 +236,8 @@ entries:
   kind: library.lua
   source: file://prepare_context.lua
   imports:
+    conditions: kickside.work.persist:conditions
+    seams: kickside.work.domain:seams
     item_repo: kickside.work.persist:item_repo
     plan_rules: kickside.work.domain:plans
     identity: kickside.execution:execution_identity
@@ -298,7 +269,6 @@ entries:
     types: kickside.work.command:types
     document: kickside.work.domain:document
     fields: kickside.work.domain:fields
-    when: kickside.work.command:when
     process: kickside.work.domain:process
     prepare_context: kickside.work.command:prepare_context
 - name: item_tree
@@ -339,7 +309,6 @@ entries:
     seams: kickside.work.domain:seams
     process: kickside.work.domain:process
     flow: kickside.work.domain:flow
-    when: kickside.work.command:when
     prepare_context: kickside.work.command:prepare_context
     types: kickside.work.command:types
     domain: kickside.work:types
@@ -467,7 +436,7 @@ entries:
     text: kickside.work.domain:text
     failure: kickside.work.domain:failure
     writer: kickside.work.command:writer
-    locate: kickside.work.command:locate
+    boards: kickside.work.read:boards
     receipts: kickside.work.command:receipts
     clock: kickside.work.domain:clock
     consts: kickside.work.domain:consts

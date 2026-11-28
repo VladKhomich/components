@@ -1,12 +1,12 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
-local board_display = require("board_display")
 -- The boards a caller can read, and the rule that picks one: an explicit id,
 -- otherwise the caller's only readable board.
+local board_display = require("board_display")
 local component = require("component")
 local access = require("access")
 local consts = require("consts")
 local domain = require("domain")
-local command_types = require("command_types")
+local component_types = require("component_types")
 
 local database = require("database")
 local codec = require("codec")
@@ -81,7 +81,7 @@ function M.readable(limit: integer?, offset: integer?, ui_app: string?): ({ doma
     local out: { domain.BoardSummary } = {}
     for _, raw in ipairs(type(rows) == "table" and (rows :: { unknown }) or {}) do
         if type(raw) ~= "table" then return nil, errors.new({ details = { code = "row_corrupt" }, kind = errors.INTERNAL, message = "board component row is malformed" }) end
-        local row = raw :: command_types.ComponentRow
+        local row = raw :: component_types.ComponentRow
         local id = trim(row.component_id)
         if id ~= "" then
             local grants, gerr = access.describe(row.access_level)
@@ -103,7 +103,7 @@ function M.metadata(board_id: string, mask: integer): (domain.BoardMeta?, error?
     local rows, err = component.query({ component_ids = { board_id }, impl_ids = { consts.BOARD_IMPL }, access_mask = mask,
         include = { meta = true }, limit = 1 })
     if err then return nil, err :: error end
-    local row = rows and (rows :: { command_types.ComponentRow })[1]
+    local row = rows and (rows :: { component_types.ComponentRow })[1]
     if not row then return nil, errors.new({ kind = errors.PERMISSION_DENIED, message = "board metadata access denied", details = { code = "board_access_denied" } }) end
     return board_display.display(row.meta or {}), nil
 end

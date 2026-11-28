@@ -1,119 +1,42 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
-local item_repo = require("item_repo")
-local alias_repo = require("alias_repo")
-local schema_repo = require("schema_repo")
-local job_repo = require("job_repo")
-local comment_repo = require("comment_repo")
-local interval_repo = require("interval_repo")
-local storage_types = require("storage_types")
-local pack_catalog = require("pack_catalog")
-local budget = require("budget")
-local stage_runs = require("stage_runs")
-local locate = require("locate")
-local interval_views = require("interval_views")
-local history = require("history")
-local transitions = require("transitions")
-local json = require("json")
-local time = require("time")
 local access = require("access")
-local consts = require("consts")
-local fields = require("fields")
-local database = require("database")
+local alias_repo = require("alias_repo")
+local boards = require("boards")
+local budget = require("budget")
 local codec = require("codec")
-local link_repo = require("link_repo")
+local comment_repo = require("comment_repo")
+local consts = require("consts")
+local database = require("database")
 local domain = require("domain")
-local types = require("types")
-
-local defaults = require("defaults")
-local policy = require("policy")
-local plugin_rows = require("plugin_rows")
-local manifests = require("manifests")
-local plugin_schema = require("plugin_schema")
-local plugins = require("plugins")
-local consumer_extensions = require("consumer_extensions")
+local fields = require("fields")
+local interval_repo = require("interval_repo")
+local interval_views = require("interval_views")
+local item_repo = require("item_repo")
+local item_view = require("item_view")
+local json = require("json")
+local link_repo = require("link_repo")
 local peers = require("peers")
-
 local rules = require("rules")
+local stage_runs = require("stage_runs")
+local storage_types = require("storage_types")
+local time = require("time")
+local transitions = require("transitions")
+local types = require("types")
 local visibility_repo = require("visibility_repo")
+
 local M = {}
 
-local views = require("item_view")
-local render, find = views.render, views.find
-
-local function get_schema(request: domain.SchemaGetRequest, context: types.ReadContext): (domain.SchemaView?, error?)
-    local unsupported = access.non_item(request)
-    if unsupported then return nil, unsupported end
-    local grants: domain.BoardAccess? = nil
-    if request.include_extensions and request.generation == nil then
-        local effective, err = access.effective(request.board_id)
-        if err or not effective then return nil, err end
-        grants = effective
-        context.admitted[request.board_id] = true
-    end
-    local settings, serr = defaults.read()
-    if serr or not settings then return nil, serr end
-    local result, err = access.with_snapshot(request.board_id, nil, function(tx: storage_types.Executor, board: domain.Board, _dialect: string): (domain.SchemaView?, error?)
-        local generation = request.generation or board.generation
-        local row, err = schema_repo.generation(tx, board.board_id, generation)
-        if err then return nil, err end
-        if not row then return nil, errors.new({ details = { code = "generation_not_found" }, kind = errors.NOT_FOUND, message = "board has no generation " .. generation }) end
-        local compiled: domain.JsonObject = json.decode(json.encode(row.compiled)) :: domain.JsonObject
-        if request.generation == nil then
-            local effective, eerr = policy.effective(settings :: domain.JsonObject, row.declaration.policy)
-            if eerr then return nil, eerr end
-            compiled.policy = effective
-        end
-        local desired, derr = plugin_rows.list(tx, board.board_id)
-        if derr then return nil, derr end
-        local selected, perr = plugins.list(board.board_id, desired or {}, row.compiled.plugins or {}, request.generation ~= nil)
-        if perr then return nil, perr end
-        local extensions: { domain.ConsumerPlacement }? = nil
-        if grants then
-            local listed, lerr = consumer_extensions.list(board, grants, selected or {})
-            if lerr then return nil, lerr end
-            extensions = listed
-        end
-        local parked, perr = job_repo.parked_migration(tx, board.board_id)
-        if perr then return nil, perr end
-        return { pack = row.pack, plugins = selected, extensions = extensions, declaration = row.declaration, compiled = compiled, digest = row.digest, key_prefix = row.compiled.key_prefix,
-            migration_error = parked and parked.error or nil }, nil
-    end, context)
-    if err or not result then return nil, err end
-    local result = result :: domain.SchemaView
-    if request.generation == nil then plugins.projections(request.board_id, result.plugins or {}) end
-    if request.check_plugins then
-        for _, plugin in ipairs((result.plugins or {}) :: { domain.PluginView }) do
-            if plugin.active and plugin.config and not plugin.problem then
-                local manifest, merr = manifests.load(plugin.plugin)
-                local current = nil
-                for _, entry in ipairs(result.declaration.plugins or {}) do if entry.use == plugin.plugin then current = entry.schema end end
-                local resolved: domain.PluginSchema?
-                local rerr = merr
-                if manifest then resolved, rerr = manifests.resolve_schema(manifest, { board_id = request.board_id, config = plugin.config, current = current }) end
-                if resolved and not rerr then rerr = plugin_schema.check(resolved.fragment) end
-                if rerr then
-                    local failure = plugins.failure(rerr)
-                    failure.source = "schema_provider"
-                    plugin.lifecycle = { state = "failed", error = failure }
-                else plugin.outdated = (resolved and resolved.digest or nil) ~= plugin.digest or (resolved and resolved.version or nil) ~= plugin.version end
-            end
-        end
-    end
-    if result.pack then
-        local outdated, perr = pack_catalog.outdated(result.pack.id :: string, result.pack.version :: string, result.pack.digest :: string)
-        if perr then return nil, perr end
-        result.outdated = outdated
-    end
-    return { pack = result.pack, outdated = result.outdated, plugins = result.plugins, extensions = result.extensions, declaration = result.declaration, compiled = result.compiled, digest = result.digest,
-        key_prefix = result.key_prefix, migration_error = result.migration_error, as_of = result.as_of,
-        generation = request.generation or result.generation } :: domain.SchemaView, nil
-end
+local render, find = item_view.render, item_view.find
 
 local function has(include: { string }?, name: string): boolean
     for _, n in ipairs(include or {}) do
         if n == name then return true end
     end
     return false
+end
+
+local function not_found(): error
+    return errors.new({ kind = errors.NOT_FOUND, message = "item not found", details = { code = "item_not_found" } })
 end
 
 local function get(request: domain.GetRequest, board_id: string, ref: domain.ItemRef, context: types.ReadContext): (domain.GetResult?, error?)
@@ -127,14 +50,14 @@ local function get(request: domain.GetRequest, board_id: string, ref: domain.Ite
     end
     local grants, gerr = access.effective(board_id)
     if gerr or not grants then return nil, gerr end
-    local metadata, merr = locate.metadata(board_id, 1)
+    local metadata, merr = boards.metadata(board_id, 1)
     if merr or not metadata then return nil, merr end
     local catalog: { [string]: domain.Field } = {}
     local result, err = access.with_snapshot(board_id, request.min_seq, function(tx: storage_types.Executor, board: domain.Board, _dialect: string): (domain.GetResult?, error?)
         catalog = peers.catalog(board)
         local item, err = find(tx, board, ref)
         if err then return nil, err end
-        if not item then return nil, errors.new({ kind = errors.NOT_FOUND, message = "item not found", details = { code = "item_not_found" } }) end
+        if not item then return nil, not_found() end
         local view, verr = render(tx, board, item, true)
         if verr or not view then return nil, verr end
         local out: domain.GetResult = { item = view, access = grants, title = metadata.title, description = metadata.description,
@@ -223,10 +146,6 @@ local function get(request: domain.GetRequest, board_id: string, ref: domain.Ite
     return result, nil
 end
 
-local function not_found(): error
-    return errors.new({ kind = errors.NOT_FOUND, message = "item not found", details = { code = "item_not_found" } })
-end
-
 -- A supplied board is the origin of the key. Only an omitted board allows global lookup.
 local function get_by_key(request: domain.GetRequest, context: types.ReadContext): (domain.GetResult?, error?)
     local origin = request.board_id
@@ -238,10 +157,9 @@ local function get_by_key(request: domain.GetRequest, context: types.ReadContext
     if unsupported then return nil, unsupported end
     local key = request.item.key
     if key == nil or key == "" then return nil, access.invalid("item needs an id or a key") end
-    local db, err = database.open()
-    if not db then return nil, err end
-    local item, ierr = alias_repo.resolve_key(db, key, origin)
-    db:release()
+    local item, ierr = database.with_db(function(db: storage_types.Database): (domain.Item?, error?)
+        return alias_repo.resolve_key(db, key, origin)
+    end)
     if ierr then return nil, ierr end
     if not item then return nil, not_found() end
     local out, gerr = get(request, item.board_id, { id = item.item_id }, context)
@@ -260,7 +178,7 @@ local function get_time_in_state(request: domain.TimeInStateRequest, context: ty
         catalog = peers.catalog(board)
         local item, err = find(tx, board, request.item)
         if err then return nil, err end
-        if not item then return nil, errors.new({ kind = errors.NOT_FOUND, message = "item not found", details = { code = "item_not_found" } }) end
+        if not item then return nil, not_found() end
         local name = request.field or "state"
         local interval = name
         if name ~= "state" and name ~= "category" then
@@ -305,22 +223,15 @@ local function get_time_in_state(request: domain.TimeInStateRequest, context: ty
     return result :: domain.TimeInStateResult, nil
 end
 
-M.find = find
-
-function M.get_schema(request: domain.SchemaGetRequest): (domain.SchemaView?, error?)
-    return budget.run(request, function(context: types.ReadContext): (domain.SchemaView?, error?) return get_schema(request, context) end)
-end
 function M.get(request: domain.GetRequest, board_id: string): (domain.GetResult?, error?)
     return budget.run(request, function(context: types.ReadContext): (domain.GetResult?, error?) return get(request, board_id, request.item, context) end)
 end
 function M.get_by_key(request: domain.GetRequest): (domain.GetResult?, error?)
     return budget.run(request, function(context: types.ReadContext): (domain.GetResult?, error?) return get_by_key(request, context) end)
 end
-M.list_history = history.list_history
 
 function M.get_time_in_state(request: domain.TimeInStateRequest): (domain.TimeInStateResult?, error?)
     return budget.run(request, function(context: types.ReadContext): (domain.TimeInStateResult?, error?) return get_time_in_state(request, context) end)
 end
 
-M.list_stage_runs = stage_runs.list
 return M

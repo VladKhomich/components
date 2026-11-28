@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local requests = require("requests")
-local locate = require("locate")
+local boards = require("boards")
 local bulk = require("bulk")
 local move = require("move")
 local types = require("types")
@@ -9,7 +9,7 @@ local function run<Request, Result>(method: string, input: unknown, call: (Reque
     local err = requests.parse(method, input)
     if err then return nil, err end
     local request = input :: types.Row
-    local id, lerr = locate.resolve(request.board_id :: string?)
+    local id, lerr = boards.resolve(request.board_id :: string?)
     if lerr or not id then return nil, lerr end
     request.board_id = id
     return call(request :: Request)

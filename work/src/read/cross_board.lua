@@ -9,7 +9,7 @@ local principals = require("principals")
 local database = require("database")
 local storage = require("storage")
 local consts = require("consts")
-local locate = require("locate")
+local boards = require("boards")
 local query = require("query")
 local predicates = require("predicates")
 local domain = require("domain")
@@ -25,7 +25,7 @@ end
 
 function M.selection(selection: domain.BoardSelection): ({ string }?, error?)
     if selection == "readable" then
-        local boards, err = locate.readable(51)
+        local boards, err = boards.readable(51)
         if err or not boards then return nil, err end
         if #boards > 50 then return nil, invalid("cross-board query cap is 50 boards") end
         local ids: { string } = {}
@@ -287,7 +287,7 @@ function M.query(request: domain.QueryRequest, columns: { string }?): (domain.Qu
         return run(request, columns)
     end
     if request.cross_after ~= nil then return nil, access.invalid("cross_after requires boards") end
-    local id, err = locate.resolve(request.board_id)
+    local id, err = boards.resolve(request.board_id)
     if err or not id then return nil, err end
     request.board_id = id
     return query.query(request)

@@ -731,7 +731,6 @@ entries:
     - kickside.work.command:item_fields
     - kickside.work.command:item_tree
     - kickside.work.command:items
-    - kickside.work.command:locate
     - kickside.work.command:move
     - kickside.work.command:move_plan
     - kickside.work.command:pack_plan
@@ -748,7 +747,6 @@ entries:
     - kickside.work.command:schema_commands
     - kickside.work.command:types
     - kickside.work.command:update
-    - kickside.work.command:when
     - kickside.work.domain:access_rules
     - kickside.work.domain:approvals
     - kickside.work.domain:changes
@@ -915,6 +913,7 @@ entries:
     - kickside.work.events:stage_reported_port
     - kickside.work.events:timer_fired_port
     - kickside.work.read:access
+    - kickside.work.read:boards
     - kickside.work.read:budget
     - kickside.work.read:consumer_board
     - kickside.work.read:consumer_extensions
@@ -929,7 +928,8 @@ entries:
     - kickside.work.read:plugins
     - kickside.work.read:principals
     - kickside.work.read:query
-    - kickside.work.read:reader
+    - kickside.work.read:schema
+    - kickside.work.read:items
     - kickside.work.read:related
     - kickside.work.read:resolve_memberships
     - kickside.work.read:resolve_principal

@@ -6,7 +6,8 @@ local json = require("json")
 -- Bounded relation and comment pages over a committed board snapshot.
 local access = require("access")
 local cursor_codec = require("cursor_codec")
-local reader = require("reader")
+local item_view = require("item_view")
+local values = require("values")
 local link_repo = require("link_repo")
 local codec = require("codec")
 local peers = require("peers")
@@ -28,19 +29,19 @@ local function list_links(request: domain.LinksRequest, context: types.ReadConte
     local out, err = access.with_snapshot(request.board_id, request.min_seq, function(tx: storage_types.Executor, board: domain.Board, _dialect: string): (domain.LinksResult?, error?)
         local item: domain.Item? = nil
         if request.item then
-            local found, ferr = reader.find(tx, board, request.item)
+            local found, ferr = item_view.find(tx, board, request.item)
             if ferr then return nil, ferr end
             if not found then return nil, errors.new({ kind = errors.NOT_FOUND, message = "item not found", details = { code = "item_not_found" } }) end
             item = found
         end
         if request.target and request.target.board == board.board_id then
-            local target, verr = reader.find(tx, board, { id = request.target.item })
+            local target, verr = item_view.find(tx, board, { id = request.target.item })
             if verr then return nil, verr end
             if not target then return nil, errors.new({ kind = errors.NOT_FOUND, message = "item not found", details = { code = "item_not_found" } }) end
         end
         local selector = request.target and { "target", request.target.board, request.target.item }
             or { direction, (item :: domain.Item).item_id }
-        local binding = "kickside.work.links.v1\0" .. board.board_id .. "\0" .. (codec.encode(selector) :: string)
+        local binding = "kickside.work.links.v1\0" .. board.board_id .. "\0" .. values.canonical(selector)
         local after: storage_types.LinkPosition? = nil
         if request.after then
             local decoded, derr = cursor_codec.open(request.after, binding)
@@ -83,7 +84,7 @@ local function list_links(request: domain.LinksRequest, context: types.ReadConte
                 local position: storage_types.LinkPosition = { seq = seq, board_id = board_id, from_id = from_id,
                     type = relation_type, to_board_id = to_board_id, to_id = to_id }
                 local seal_err: error?
-                next_cursor, seal_err = cursor_codec.seal(codec.encode(position) :: string, binding)
+                next_cursor, seal_err = cursor_codec.seal(values.canonical(position), binding)
                 if seal_err then return nil, seal_err end
             end
         end
@@ -119,7 +120,7 @@ local function list_comments(request: domain.CommentsRequest, context: types.Rea
         after = { created_at = cursor.created_at, comment_id = cursor.comment_id }
     end
     return access.with_snapshot(request.board_id, request.min_seq, function(tx: storage_types.Executor, board: domain.Board, _dialect: string): (domain.CommentsResult?, error?)
-        local item, ierr = reader.find(tx, board, request.item)
+        local item, ierr = item_view.find(tx, board, request.item)
         if ierr then return nil, ierr end
         if not item then return nil, errors.new({ kind = errors.NOT_FOUND, message = "item not found", details = { code = "item_not_found" } }) end
         local rows, rerr = comment_repo.list(tx, board.board_id, item.item_id, limit + 1, after)
@@ -133,7 +134,7 @@ local function list_comments(request: domain.CommentsRequest, context: types.Rea
         local next_cursor: string? = nil
         if #rows > limit then
             local last = rows[limit]
-            next_cursor = codec.encode({ created_at = last.created_at, comment_id = last.comment_id }) :: string
+            next_cursor = values.canonical({ created_at = last.created_at, comment_id = last.comment_id })
         end
         return { comments = comments, after = next_cursor }, nil
     end, context)

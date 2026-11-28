@@ -3,7 +3,7 @@ local apply_ops = require("apply_ops")
 local commands = require("commands")
 local funcs = require("funcs")
 local failure = require("failure")
-local locate = require("locate")
+local boards = require("boards")
 local registry = require("registry")
 local requests = require("requests")
 
@@ -32,7 +32,7 @@ local function run(input: unknown): (commands.ApplyResult?, error?)
         end
     end
     if not transition then return nil, failure.invalid("transition command must prepare exactly one transition") end
-    local board_id, locate_err = locate.resolve(request.board_id)
+    local board_id, locate_err = boards.resolve(request.board_id)
     if locate_err or not board_id then return nil, locate_err end
     request.board_id = board_id
     return apply_ops.apply(request, nil, nil, { owner = entry.id, operation = transition })

@@ -3,12 +3,14 @@ local item_repo = require("item_repo")
 local plan_rules = require("plan_rules")
 local storage_types = require("storage_types")
 local component = require("component")
+local conditions = require("conditions")
 local consts = require("consts")
 local domain = require("domain")
 local link_repo = require("link_repo")
 local types = require("types")
 local flow = require("flow")
 local identity = require("identity")
+local seams = require("seams")
 
 local rules = require("rules")
 local visibility_repo = require("visibility_repo")
@@ -115,6 +117,15 @@ function M.context(db: storage_types.Executor, board: domain.Board, actor: strin
         comments = {}, comment_base = {}, links = {}, moves = {}, access = {}, actor = actor, now = now }
 end
 
+
+function M.run(ctx: types.PrepareContext, recorded: domain.Model): domain.Run
+    local function check(item: domain.Item, where: unknown): (boolean, error?)
+        return conditions.check(ctx.db, ctx.board, recorded, item, where, ctx.actor, ctx.dialect,
+            { items = ctx.items, links = ctx.links }, function() ctx.head_guard = ctx.board.applied_seq end)
+    end
+    return { actor = ctx.actor, at = ctx.now, principal = ctx.principal, principal_error = ctx.principal_error,
+        check = check, guard = seams.guard, budget = ctx.auto }
+end
 
 local function copy<T>(value: T): T
     local out: { [unknown]: unknown } = {}

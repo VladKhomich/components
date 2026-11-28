@@ -8,9 +8,9 @@ local M = {}
 
 local STAMP = "2006-01-02T15:04:05.000000000Z"
 
--- deadline is the instant ms milliseconds from now.
-function M.deadline(ms: integer): types.Deadline
-    local instant = time.now():utc():add(ms * time.MILLISECOND)
+-- deadline offsets the clock or a captured instant.
+function M.deadline(ms: integer, now: time.Time?): types.Deadline
+    local instant = (now or time.now()):utc():add(ms * time.MILLISECOND)
     return { at = instant:format(STAMP), ns = instant:unix_nano() }
 end
 
@@ -22,8 +22,8 @@ function M.shift(snapshot: types.Deadline, ms: integer): (string?, error?)
 end
 
 -- passed reports whether the deadline is behind us.
-function M.passed(d: types.Deadline): boolean
-    return time.now():unix_nano() >= d.ns
+function M.passed(d: types.Deadline, now: time.Time?): boolean
+    return (now or time.now()):unix_nano() >= d.ns
 end
 
 -- now is the canonical RFC3339 UTC timestamp.

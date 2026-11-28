@@ -71,7 +71,6 @@ override:
   # Functional suites assert data semantics; deadline tests select their own budget.
   kickside.work.settings:read_deadline_ms:default: 60000
   kickside.work.settings:command_deadline_ms:default: 60000
-  kickside.work.read:budget:imports.clock: app:read_budget_clock
   kickside.work.retention:rows:imports.threads: app:retirement_threads
   kickside.work.command:apply_ops:imports.receipts: app:receipt_probe
   kickside.work.jobs:pack_commands:imports.schema_commands: app:pack_schema_probe
@@ -82,7 +81,6 @@ override:
   kickside.work.jobs:bulk:imports.identity: app:deferred_probe
   kickside.work.jobs:migrate_batch:imports.component: app:authorization_probe
   kickside.work.command:prepare_snapshot:imports.component: app:authorization_probe
-  kickside.work.read:query:imports.component: app:authorization_probe
   kickside.work.retention:owner:imports.clock: app:retention_clock
   kickside.work.retention:rows:imports.clock: app:retention_clock
   kickside.work.binding:board:contracts:

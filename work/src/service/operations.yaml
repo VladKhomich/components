@@ -8,7 +8,7 @@ entries:
   method: bulk
   imports:
     requests: kickside.work.service:requests
-    locate: kickside.work.command:locate
+    boards: kickside.work.read:boards
     bulk: kickside.work.command:bulk
     move: kickside.work.command:move
     types: kickside.work:types
@@ -24,7 +24,7 @@ entries:
   method: bulk_status
   imports:
     requests: kickside.work.service:requests
-    locate: kickside.work.command:locate
+    boards: kickside.work.read:boards
     bulk: kickside.work.command:bulk
     move: kickside.work.command:move
     types: kickside.work:types
@@ -34,7 +34,7 @@ entries:
   method: cancel_bulk
   imports:
     requests: kickside.work.service:requests
-    locate: kickside.work.command:locate
+    boards: kickside.work.read:boards
     bulk: kickside.work.command:bulk
     move: kickside.work.command:move
     types: kickside.work:types
@@ -44,7 +44,7 @@ entries:
   method: plan_move
   imports:
     requests: kickside.work.service:requests
-    locate: kickside.work.command:locate
+    boards: kickside.work.read:boards
     bulk: kickside.work.command:bulk
     move: kickside.work.command:move
     types: kickside.work:types
@@ -58,7 +58,7 @@ entries:
   method: move
   imports:
     requests: kickside.work.service:requests
-    locate: kickside.work.command:locate
+    boards: kickside.work.read:boards
     bulk: kickside.work.command:bulk
     move: kickside.work.command:move
     types: kickside.work:types
@@ -73,7 +73,7 @@ entries:
   method: move_status
   imports:
     requests: kickside.work.service:requests
-    locate: kickside.work.command:locate
+    boards: kickside.work.read:boards
     bulk: kickside.work.command:bulk
     move: kickside.work.command:move
     types: kickside.work:types

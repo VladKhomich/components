@@ -3,7 +3,6 @@ local schema_repo = require("schema_repo")
 local plan_rules = require("plan_rules")
 local process = require("process")
 local flow = require("flow")
-local when = require("when")
 local seams = require("seams")
 local M = require("prepare_context")
 local types = require("types")
@@ -18,7 +17,7 @@ end
 function C.settle(ctx: types.PrepareContext, item: domain.StateItem, events: { domain.Event }, p: domain.Process, model: domain.Model): domain.OpPlan
     process.sync(item)
     item = item.root or item
-    local settled, finding, err = flow.settle(ctx.board, item, p, model, when.run(ctx, model))
+    local settled, finding, err = flow.settle(ctx.board, item, p, model, M.run(ctx, model))
     if err then return plan_rules.failed(err) end
     if finding then return plan_rules.refused(plan_rules.item_group(item.item_id), finding) end
     for _, e in ipairs(settled or {}) do events[#events + 1] = e end
@@ -29,7 +28,7 @@ function C.take(ctx: types.PrepareContext, item: domain.StateItem, p: domain.Pro
     local transition: domain.Transition? = nil
     for _, t in ipairs(process.leaving(p, item.state, false)) do if t.id == id then transition = t end end
     if not transition then return plan_rules.invalid("process_transition_missing", "state has no transition " .. id) end
-    local run = when.run(ctx, model)
+    local run = M.run(ctx, model)
     local allowed, err = run.check(item, transition.when)
     if err then return plan_rules.failed(err) end
     if not allowed then return plan_rules.result("denied", plan_rules.item_group(item.item_id), "when_failed", "transition condition fails") end

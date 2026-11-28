@@ -115,32 +115,34 @@ function M.with_snapshot<T: domain.ReadStamp>(board_id: string, min_seq: integer
     if aerr then return nil, aerr end
     local deadline_err = not (context and context.partial) and budget.check(allowance)
     if deadline_err then return nil, deadline_err end
-    local db, err = database.open()
-    if not db then return nil, err end
-    local admitted, perr = board_repo.get(db, board_id)
-    if admitted and not perr and not (context and context.partial and budget.expired(allowance)) then
-        perr = memberships.prepare(db, admitted, where, nil, allowance.deadline, allowance.remaining)
-    end
-    if perr then db:release(); return nil, perr end
-    if not admitted then db:release(); return nil, errors.new({ details = { code = "board_schema_missing" }, kind = errors.NOT_FOUND, message = "board has no schema" }) end
-    local aerr = principals.resolve(admitted, context)
-    if aerr then db:release(); return nil, aerr end
-    -- Partial query/count callbacks return their empty incomplete result when
-    -- exhausted. Admission metadata supplies its position without opening a
-    -- data snapshot whose statement timeout could no longer be enabled.
-    if context and context.partial and budget.expired(allowance) then
-        if min_seq and admitted.applied_seq < min_seq then
-            db:release()
-            return nil, errors.new({ kind = errors.UNAVAILABLE, retryable = true, message = "board has not reached seq " .. min_seq,
-                details = { code = "projection_pending", min_seq = min_seq, applied_seq = admitted.applied_seq } })
+    local exhausted, partial = false, nil :: T?
+    local admitted, err = database.with_db(function(db: storage.Database, dialect: string): (domain.Board?, error?)
+        local board, err = board_repo.get(db, board_id)
+        if err then return nil, err end
+        if not board then
+            return nil, errors.new({ details = { code = "board_schema_missing" }, kind = errors.NOT_FOUND, message = "board has no schema" })
         end
-        local result, err = fn(db, admitted, db:type())
-        db:release()
-        if err or not result then return nil, err end
-        result.as_of, result.generation = admitted.applied_seq, admitted.generation
-        return result, nil
-    end
-    db:release()
+        if not (context and context.partial and budget.expired(allowance)) then
+            local err = memberships.prepare(db, board, where, nil, allowance.deadline, allowance.remaining)
+            if err then return nil, err end
+        end
+        local err = principals.resolve(board, context)
+        if err then return nil, err end
+        -- An exhausted query returns its position without opening a data snapshot.
+        if context and context.partial and budget.expired(allowance) then
+            if min_seq and board.applied_seq < min_seq then
+                return nil, errors.new({ kind = errors.UNAVAILABLE, retryable = true, message = "board has not reached seq " .. min_seq,
+                    details = { code = "projection_pending", min_seq = min_seq, applied_seq = board.applied_seq } })
+            end
+            exhausted = true
+            partial, err = fn(db, board, dialect)
+            if err then return nil, err end
+            if partial then partial.as_of, partial.generation = board.applied_seq, board.generation end
+        end
+        return board, nil
+    end)
+    if err or not admitted then return nil, err end
+    if exhausted then return partial, nil end
     if prepare then
         local err = prepare(admitted)
         if err then return nil, err end

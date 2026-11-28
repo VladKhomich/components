@@ -5,7 +5,7 @@ local logger = require("logger")
 local database = require("database")
 local failure = require("failure")
 local writer = require("writer")
-local locate = require("locate")
+local boards = require("boards")
 local trim = require("text").trim
 local read_threads = require("read_threads")
 local threads = require("threads")
@@ -37,7 +37,7 @@ function M.update(request: domain.UpdateRequest): (domain.UpdateResult?, error?)
     local previous, perr = board_repo.get_meta(db, request.board_id)
     db:release()
     if perr then return nil, perr end
-    if not previous then previous, perr = locate.metadata(request.board_id, writer.admin_access()) end
+    if not previous then previous, perr = boards.metadata(request.board_id, writer.admin_access()) end
     if perr or not previous then return nil, perr end
     local metadata: domain.BoardMeta = { title = title or previous.title,
         description = request.description or previous.description,

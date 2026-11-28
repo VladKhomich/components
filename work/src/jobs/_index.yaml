@@ -42,7 +42,6 @@ entries:
     process: kickside.work.domain:process
     flow: kickside.work.domain:flow
     prepare_context: kickside.work.command:prepare_context
-    when: kickside.work.command:when
     principals: kickside.work.read:principals
     component: kickside.component:component
     consts: kickside.work.domain:consts

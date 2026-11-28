@@ -5,12 +5,15 @@
 local schema_commands = require("schema_commands")
 local apply_ops = require("apply_ops")
 local query = require("query")
-local reader = require("reader")
+local schema = require("schema")
+local items = require("items")
+local history = require("history")
+local stage_runs = require("stage_runs")
 local feeds = require("feeds")
 local feed = require("feed")
 local work = require("work")
 local create = require("create")
-local locate = require("locate")
+local boards = require("boards")
 local requests = require("requests")
 local related = require("related")
 local configure = require("configure")
@@ -37,35 +40,35 @@ function M.list(input: unknown): (work.ListResult?, error?)
     if err then return nil, err end
     local request = input :: work.ListRequest
     local limit, after = request.limit or 50, request.after or 0
-    local boards, berr = locate.readable(limit + 1, after, request.ui_app)
-    if berr or not boards then return nil, berr end
-    local more = #boards > limit
-    if more then table.remove(boards) end
+    local page, berr = boards.readable(limit + 1, after, request.ui_app)
+    if berr or not page then return nil, berr end
+    local more = #page > limit
+    if more then table.remove(page) end
     if request.include_counts ~= false then
-        local cerr = locate.counts(boards)
+        local cerr = boards.counts(page)
         if cerr then return nil, cerr end
     end
-    return { boards = boards, next = more and (after + limit) or nil }, nil
+    return { boards = page, next = more and (after + limit) or nil }, nil
 end
 
 function M.get(input: unknown): (work.GetResult?, error?)
     local err = requests.parse("get", input)
     if err then return nil, err end
     local request = input :: work.GetRequest
-    if request.item.key ~= nil and request.item.key ~= "" then return reader.get_by_key(request) end
-    local id, lerr = locate.resolve(request.board_id)
+    if request.item.key ~= nil and request.item.key ~= "" then return items.get_by_key(request) end
+    local id, lerr = boards.resolve(request.board_id)
     if lerr or not id then return nil, lerr end
-    return reader.get(request, id)
+    return items.get(request, id)
 end
 
 function M.get_schema(input: unknown): (work.SchemaView?, error?)
     local err = requests.parse("get_schema", input)
     if err then return nil, err end
     local request = input :: work.SchemaGetRequest
-    local id, lerr = locate.resolve(request.board_id)
+    local id, lerr = boards.resolve(request.board_id)
     if lerr or not id then return nil, lerr end
     request.board_id = id
-    return reader.get_schema(request)
+    return schema.get_schema(request)
 end
 
 function M.plugin_context(input: unknown): (work.PluginContext?, error?)
@@ -84,7 +87,7 @@ function M.plan_schema(input: unknown): (work.SchemaPlanResult?, error?)
     local err = requests.parse("plan_schema", input)
     if err then return nil, err end
     local request = input :: work.SchemaRequest
-    local id, lerr = locate.resolve(request.board_id)
+    local id, lerr = boards.resolve(request.board_id)
     if lerr or not id then return nil, lerr end
     request.board_id = id
     return schema_commands.plan_schema(request)
@@ -94,7 +97,7 @@ function M.apply_schema(input: unknown): (work.SchemaResult?, error?)
     local err = requests.parse("apply_schema", input)
     if err then return nil, err end
     local request = input :: work.SchemaRequest
-    local id, lerr = locate.resolve(request.board_id)
+    local id, lerr = boards.resolve(request.board_id)
     if lerr or not id then return nil, lerr end
     request.board_id = id
     return schema_commands.apply_schema(request)
@@ -104,7 +107,7 @@ function M.resume_migration(input: unknown): (work.ResumeMigrationResult?, error
     local err = requests.parse("resume_migration", input)
     if err then return nil, err end
     local request = input :: work.ResumeMigrationRequest
-    local id, lerr = locate.resolve(request.board_id)
+    local id, lerr = boards.resolve(request.board_id)
     if lerr or not id then return nil, lerr end
     request.board_id = id
     return schema_commands.resume_migration(request)
@@ -114,7 +117,7 @@ function M.apply(input: unknown): (work.ApplyResult?, error?)
     local err = requests.parse("apply", input)
     if err then return nil, err end
     local request = input :: work.ApplyRequest
-    local id, lerr = locate.resolve(request.board_id)
+    local id, lerr = boards.resolve(request.board_id)
     if lerr or not id then return nil, lerr end
     request.board_id = id
     return apply_ops.apply(request)
@@ -130,7 +133,7 @@ function M.list_changes(input: unknown): (work.ChangesResult?, error?)
     local err = requests.parse("list_changes", input)
     if err then return nil, err end
     local request = input :: work.ChangesRequest
-    local id, lerr = locate.resolve(request.board_id)
+    local id, lerr = boards.resolve(request.board_id)
     if lerr or not id then return nil, lerr end
     request.board_id = id
     return feeds.list_changes(request)
@@ -140,20 +143,20 @@ function M.list_history(input: unknown): (work.HistoryResult?, error?)
     local err = requests.parse("list_history", input)
     if err then return nil, err end
     local request = input :: work.HistoryRequest
-    local id, lerr = locate.resolve(request.board_id)
+    local id, lerr = boards.resolve(request.board_id)
     if lerr or not id then return nil, lerr end
     request.board_id = id
-    return reader.list_history(request)
+    return history.list_history(request)
 end
 
 function M.get_time_in_state(input: unknown): (work.TimeInStateResult?, error?)
     local err = requests.parse("get_time_in_state", input)
     if err then return nil, err end
     local request = input :: work.TimeInStateRequest
-    local id, lerr = locate.resolve(request.board_id)
+    local id, lerr = boards.resolve(request.board_id)
     if lerr or not id then return nil, lerr end
     request.board_id = id
-    return reader.get_time_in_state(request)
+    return items.get_time_in_state(request)
 end
 
 function M.query(input: unknown): (work.QueryResult?, error?)
@@ -166,7 +169,7 @@ function M.count(input: unknown): (work.CountResult?, error?)
     local err = requests.parse("count", input)
     if err then return nil, err end
     local request = input :: work.QueryRequest
-    local id, lerr = locate.resolve(request.board_id)
+    local id, lerr = boards.resolve(request.board_id)
     if lerr or not id then return nil, lerr end
     request.board_id = id
     return query.count(request)
@@ -176,7 +179,7 @@ function M.list_links(input: unknown): (work.LinksResult?, error?)
     local err = requests.parse("list_links", input)
     if err then return nil, err end
     local request = input :: work.LinksRequest
-    local id, lerr = locate.resolve(request.board_id)
+    local id, lerr = boards.resolve(request.board_id)
     if lerr or not id then return nil, lerr end
     request.board_id = id
     return related.list_links(request)
@@ -186,7 +189,7 @@ function M.list_comments(input: unknown): (work.CommentsResult?, error?)
     local err = requests.parse("list_comments", input)
     if err then return nil, err end
     local request = input :: work.CommentsRequest
-    local id, lerr = locate.resolve(request.board_id)
+    local id, lerr = boards.resolve(request.board_id)
     if lerr or not id then return nil, lerr end
     request.board_id = id
     return related.list_comments(request)
@@ -196,17 +199,17 @@ function M.list_stage_runs(input: unknown): (work.StageRunsResult?, error?)
     local err = requests.parse("list_stage_runs", input)
     if err then return nil, err end
     local request = input :: work.StageRunsRequest
-    local id, lerr = locate.resolve(request.board_id)
+    local id, lerr = boards.resolve(request.board_id)
     if lerr or not id then return nil, lerr end
     request.board_id = id
-    return reader.list_stage_runs(request)
+    return stage_runs.list(request)
 end
 
 function M.explain(input: unknown): (work.ExplainResult?, error?)
     local err = requests.parse("explain", input)
     if err then return nil, err end
     local request = input :: work.QueryRequest
-    local id, lerr = locate.resolve(request.board_id)
+    local id, lerr = boards.resolve(request.board_id)
     if lerr or not id then return nil, lerr end
     request.board_id = id
     return query.explain(request)
@@ -216,7 +219,7 @@ function M.configure_plugin(input: unknown): (work.ConfigureResult?, error?)
     local err = requests.parse("configure_plugin", input)
     if err then return nil, err end
     local request = input :: work.ConfigureRequest
-    local id, lerr = locate.resolve(request.board_id)
+    local id, lerr = boards.resolve(request.board_id)
     if lerr or not id then return nil, lerr end
     request.board_id = id
     return configure.configure_plugin(request)
