@@ -36,6 +36,7 @@ entries:
     registry: kickside.work.command:prefix_registry
     domain: kickside.work:types
     types: kickside.work.retention:types
+    storage: kickside.work.persist:types
     lifecycle: kickside.work.persist:retention_repo
 
 - name: rows

@@ -11,6 +11,7 @@ local threads = require("threads")
 local domain = require("domain")
 local registry = require("registry")
 local types = require("types")
+local storage = require("storage")
 local security = require("security")
 
 local limits = require("limits")
@@ -79,7 +80,7 @@ local function retain(client: domain.ThreadClient, board_id: string, limit: inte
 end
 
 local function visit(client: domain.ThreadClient, state: domain.RetentionVisit, limit: integer,
-    eligibility: types.Eligibility): (types.BoardPage?, error?)
+    eligibility: storage.Eligibility): (types.BoardPage?, error?)
     local board_id = state.board_id
     if not eligibility.due and not state.after and state.boundary <= state.floor then
         return { removed = 0, spent = 0, deadline_ms = eligibility.deadline_ms }, nil
@@ -189,7 +190,7 @@ function M.run(_input: unknown): types.Result
             visits[#visits + 1], states[id] = state, state
         end
     end
-    local eligibility: { [string]: types.Eligibility } = {}
+    local eligibility: { [string]: storage.Eligibility } = {}
     if #visits > 0 then
         db, err = database.open()
         if not db then return { success = false, error = err } end
@@ -208,7 +209,7 @@ function M.run(_input: unknown): types.Result
         local row = selected[id]
         local page: types.BoardPage = { removed = 0, spent = 0 }
         if state then
-            local collected, rerr = visit(client, state, left, eligibility[id] :: types.Eligibility)
+            local collected, rerr = visit(client, state, left, eligibility[id] :: storage.Eligibility)
             if rerr or not collected then visit_err = rerr; break end
             page = collected
         end

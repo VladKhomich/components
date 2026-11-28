@@ -10,7 +10,6 @@ local domain = require("domain")
 local operation_expiry = require("operation_expiry")
 local M = {}
 
-type Eligibility = { due: boolean, deadline_ms: integer? }
 
 
 local TABLES: { local_types.OwnedTable } = {
@@ -169,7 +168,7 @@ function M.eligibility_statement(dialect: string): string
         table.concat(future, ", ") .. " FROM " .. source
 end
 
-function M.eligibility(db: local_types.Executor, dialect: string, visits: { domain.RetentionVisit }): ({ [string]: Eligibility }?, error?)
+function M.eligibility(db: local_types.Executor, dialect: string, visits: { domain.RetentionVisit }): ({ [string]: local_types.Eligibility }?, error?)
     local params: { domain.Row } = {}
     local by_id: { [string]: domain.RetentionVisit } = {}
     for i, visit in ipairs(visits) do
@@ -181,7 +180,7 @@ function M.eligibility(db: local_types.Executor, dialect: string, visits: { doma
     local rows, err = db:query(M.eligibility_statement(dialect), { codec.encode(params) })
     if err then return nil, err end
     local classes = age_classes(dialect)
-    local result: { [string]: Eligibility } = {}
+    local result: { [string]: local_types.Eligibility } = {}
     for _, row in ipairs(rows or {}) do
         local board_id = row.board_id :: string
         local earliest: integer? = nil

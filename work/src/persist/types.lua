@@ -66,7 +66,10 @@ type PredicateRender = { names: domain.GeneratedNames, dialect: string, board_id
 type ItemQuery = { scan: integer?, live_only: boolean?, groups: { string }?, measures: { domain.Measure }?,
     sorts: { domain.Sort }?, after: domain.Cursor?, count: integer? }
 
+type Eligibility = { due: boolean, deadline_ms: integer? }
+
 return {
+    Eligibility = Eligibility,
     ItemQuery = ItemQuery, PredicateRender = PredicateRender,
     SqlParams = SqlParams, WorkingState = WorkingState, OperationPosition = OperationPosition, LinkRow = LinkRow,
     InboundLink = InboundLink, RebalanceState = RebalanceState,

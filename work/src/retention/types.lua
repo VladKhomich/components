@@ -7,11 +7,10 @@ type Result = { success: boolean, deadline_ms: integer?, deleted: integer?, need
 type Position = { board_after: string, inclusive: integer, board_scan: string, board_through: string?,
     discovery_turn: integer, pending_page_budget: integer }
 type Checkpoint = { board_id: string, applied_seq: integer, after: string?, due_ms: integer? }
-type Eligibility = { due: boolean, deadline_ms: integer? }
 type BoardPage = { removed: integer, spent: integer, after: string?, deadline_ms: integer? }
 type VisibilityPosition = {seq: integer, item: string}
-type Collection = {name: string, keys: string, where: string, order: string?, protection: string?, age: string?, before: (string | integer)?}
+type Collection = {name: string, keys: string, where: string, order: string?, protection: string?, age: string?, before: string | integer | nil}
 type CollectionPosition = {name: string, after: {unknown}}
 type Pruned = { removed: integer, more: boolean, spent: integer?, examined: integer?, cursor: string? }
 return { Collection = Collection, CollectionPosition = CollectionPosition, VisibilityPosition = VisibilityPosition, Position = Position,
-    Checkpoint = Checkpoint, Eligibility = Eligibility, BoardPage = BoardPage, Pruned = Pruned, Blocked = Blocked, Result = Result }
+    Checkpoint = Checkpoint, BoardPage = BoardPage, Pruned = Pruned, Blocked = Blocked, Result = Result }
