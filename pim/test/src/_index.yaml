@@ -76,6 +76,12 @@ entries:
       comment: Test database; the postgres profile replaces it.
     file: ./.wippy/pim-test.sqlite
 
+  - name: migration_db
+    kind: db.sql.sqlite
+    file: ':memory:'
+    foreign_keys: true
+    pool: { max_open: 1, max_idle: 1 }
+
   - name: env_storage
     kind: env.storage.file
     meta:
@@ -2181,7 +2187,7 @@ entries:
     meta: { type: test, suite: a_initial_schema, timeout: 300s }
     source: file://migration_shape_test.lua
     method: run
-    modules: [registry]
+    modules: [funcs, registry, sql]
     imports:
       database_shape: app:database_shape
       test: wippy.test:test

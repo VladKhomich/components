@@ -185,3 +185,11 @@ profiles:
       app:db:options.sslmode: disable
       app:db:pool.max_open: 16
       app:db:pool.max_idle: 8
+      app:migration_db:kind: db.sql.postgres
+      app:migration_db:host: ${pg_host}
+      app:migration_db:port: ${pg_port}
+      app:migration_db:database: ${pg_database}
+      app:migration_db:username: ${pg_username}
+      app:migration_db:password: ${pg_password}
+      app:migration_db:options.sslmode: disable
+      app:migration_db:options.search_path: pim_migration
