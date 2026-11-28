@@ -23,7 +23,8 @@ local function define()
             test.is_nil(raw)
             test.eq(denial:kind(), errors.PERMISSION_DENIED)
 
-            local plan = assert(blocks.plan({ block_id = WAIT, config = {} }))
+            local plan = blocks.plan({ block_id = WAIT, config = {} })
+            assert(plan)
             local caller = funcs.new():with_actor(reader.actor):with_scope(reader.scope)
             local result, err = caller:call(assert(plan.config.func_id), {
                 input = { board_id = h.id, item = item, state = "doing" }, config = { timeout_ms = 500 },
