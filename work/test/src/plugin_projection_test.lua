@@ -104,27 +104,6 @@ local function unchanged_rows(h: fixture.Handle, before: { Map })
     end
 end
 
-local function updated_projection(h: fixture.Handle, kind: string, revision: integer, trigger: () -> ())
-    local notice = assert(events.subscribe("work.fixture.lifecycle", "feed." .. h.id))
-    trigger()
-    local state = view(h).projections[kind]
-    local current = false
-    if state and not state.bootstrapping and state.last_seq > 0 then
-        local _, body = projection(h, kind)
-        current = body.worker_config.revision == revision
-    end
-    if not current then
-        local inbox = notice:channel()
-        local deadline = assert(time.after("8s"))
-        local selected = channel.select({ inbox:case_receive(), deadline:case_receive() })
-        test.eq(selected.channel, inbox, "the new projection processes the board feed")
-    end
-    notice:close()
-    local caught = steps.call(h, "contract_request", { contract = "kickside.core:threads", method = "catch_up_projection",
-        value = { thread_id = h.id, kind = kind, projection_key = "kickside.work.plugin:" .. PLUGIN } })
-    test.is_true(caught.done)
-end
-
 local function plugin_view(h: fixture.Handle, id: string, method: string): Map
     for _, entry in ipairs(assert(h.call(method, {})).plugins) do
         if entry.plugin == id then return entry :: Map end
@@ -160,7 +139,8 @@ local function define()
             end
         end)
 
-        local function settle_lifecycle(h: fixture.Handle, trigger: () -> ())
+        local function wait_for_settlement(h: fixture.Handle, owner_kind: string, trigger: () -> (),
+                committed: () -> boolean, message: string)
             -- Core's retention listener is disabled in this harness.
             local inbox = assert(process.listen(LEASE_TOPIC))
             assert(process.registry.register(LEASE_LISTENER, nil, process.registry.CONSISTENT))
@@ -168,24 +148,43 @@ local function define()
                 assert(process.registry.unregister(LEASE_LISTENER, process.registry.CONSISTENT))
                 process.unlisten(inbox)
             end
-            local previous = lifecycle_jobs(h)[1]
-            local sequence = previous and previous.execution_seq or 0
             trigger()
             local deadline = assert(time.after("8s"))
-            while true do
-                local job = lifecycle_jobs(h)[1]
-                if job and job.execution_seq > sequence and job.status == "pending" and job.scheduled_at == nil then
-                    break
-                end
+            while not committed() do
                 repeat
                     local selected = channel.select({ inbox:case_receive(), deadline:case_receive() })
-                    assert(selected.channel == inbox, "the board plugin job settles: " .. json.encode(job or {}))
+                    assert(selected.channel == inbox, message)
                     local notice = selected.value :: Map
-                    if notice.owner_locator.kind == "component" and notice.owner_locator.id == h.id then break end
+                    local owner = notice.owner_locator
+                    if owner and owner.kind == owner_kind and owner.id == h.id then break end
                 until false
             end
             stop_listening()
             stop_listening = nil
+        end
+
+        local function settle_lifecycle(h: fixture.Handle, trigger: () -> ())
+            local sequence = 0
+            wait_for_settlement(h, "component", function()
+                local previous = lifecycle_jobs(h)[1]
+                sequence = previous and previous.execution_seq or 0
+                trigger()
+            end, function()
+                local job = lifecycle_jobs(h)[1]
+                return job ~= nil and job.execution_seq > sequence and job.status == "pending" and job.scheduled_at == nil
+            end, "the board plugin job settles")
+        end
+
+        local function updated_projection(h: fixture.Handle, kind: string, revision: integer, trigger: () -> ())
+            wait_for_settlement(h, "thread", trigger, function()
+                local state = view(h).projections[kind]
+                if not state or state.bootstrapping or state.last_seq == 0 then return false end
+                local _, body = projection(h, kind)
+                return body.worker_config.revision == revision
+            end, "the new projection processes the board feed")
+            local caught = steps.call(h, "contract_request", { contract = "kickside.core:threads", method = "catch_up_projection",
+                value = { thread_id = h.id, kind = kind, projection_key = "kickside.work.plugin:" .. PLUGIN } })
+            test.is_true(caught.done)
         end
 
         local function revise(id: string, update: (Map) -> ())

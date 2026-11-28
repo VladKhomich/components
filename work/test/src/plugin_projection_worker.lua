@@ -90,11 +90,6 @@ function M.run(input: Input): (Map?, error?)
     local _, cerr = tx:commit()
     local _, rerr = db:release()
     if cerr or rerr then return nil, cerr or rerr end
-    if feed.done and (input.projection.kind == "app:updated_fold" or body.worker_config.revision == 2 or feed.config.marker == "lifecycle-proof") then
-        local events = require("events")
-        local _, notify_err = events.send("work.fixture.lifecycle", "feed." .. input.thread_id, input.thread_id)
-        if notify_err then return nil, notify_err end
-    end
     body.token = feed.token
     local output: Map = { worker_config = body.worker_config, token = body.token,
         observed_mode = input.worker_input_mode, received_events = input.events ~= nil }
