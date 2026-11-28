@@ -310,6 +310,9 @@ local function define()
             steps.reaped(board, active)
             sweep()
             assert_empty(active)
+            local committed = table.clone(board)
+            committed.call = function() error("committed removal does not read the global lifecycle cursor") end
+            steps.reaped(committed, active)
         end)
 
         test.it("drains expired rows in bounded batches and returns the next UTC deadline", function()
