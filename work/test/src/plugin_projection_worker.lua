@@ -72,7 +72,7 @@ function M.run(input: Input): (Map?, error?)
     local _, cerr = tx:commit()
     local _, rerr = db:release()
     if cerr or rerr then return nil, cerr or rerr end
-    if feed.done and (input.projection.kind == "app:updated_fold" or body.worker_config.revision == 2) then
+    if feed.done and (input.projection.kind == "app:updated_fold" or body.worker_config.revision == 2 or feed.config.marker == "lifecycle-proof") then
         local events = require("events")
         local _, notify_err = events.send("work.fixture.lifecycle", "feed." .. input.thread_id, input.thread_id)
         if notify_err then return nil, notify_err end

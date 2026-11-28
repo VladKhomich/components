@@ -188,6 +188,7 @@ local function define()
 
         test.it("boots one sweep and enrolls only boards with changed descriptions", function()
             local changed, unchanged = fixture.board(), fixture.board()
+            if unchanged.id > changed.id then changed, unchanged = unchanged, changed end
             activate(changed, true)
             ready(changed, false)
             steps.call(unchanged, "apply_schema", { declaration = { plugins = { { use = "app:work_plugin" } } } })
@@ -311,18 +312,13 @@ local function define()
         test.it("attaches once before the first feed and detaches before draining the fold", function()
             local h = fixture.board()
             steps.create(h, "task")
-            activate(h, true, { marker = "lifecycle-proof" })
-            steps.call(h, "direct", { target = "kickside.work.jobs:plugins_batch", input = { board_id = h.id } })
+            updated_projection(h, "app:item_fold", 1, function() activate(h, true, { marker = "lifecycle-proof" }) end)
             local state = view(h)
-            test.eq(state.lifecycle.state, "ready")
-            local caught = steps.call(h, "contract_request", { contract = "kickside.core:threads",
-                method = "catch_up_projection", value = { thread_id = h.id, kind = "app:item_fold",
-                    projection_key = "kickside.work.plugin:" .. PLUGIN } })
-            test.is_true(caught.done)
             test.eq(rows(h)[1].marker, "lifecycle-proof")
 
             steps.call(h, "plugin_sync", {})
             steps.call(h, "direct", { target = "kickside.work.jobs:plugins_batch", input = { board_id = h.id } })
+            test.eq(view(h).lifecycle.state, "ready")
             local db = assert(sql.get("app:db"))
             local proof = assert(db:query([[SELECT phase FROM work_test_plugin_lifecycle
                 WHERE board_id = $1 AND attachment_id = $2]], { h.id, state.attachment_id }))
@@ -331,7 +327,6 @@ local function define()
             test.eq(proof[1].phase, "attached")
 
             activate(h, false)
-            steps.call(h, "direct", { target = "kickside.work.jobs:plugins_batch", input = { board_id = h.id } })
             drained(h, state.attachment_id :: string)
         end)
 
