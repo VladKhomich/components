@@ -10,20 +10,22 @@ bash ../../test-support/postgres.sh kickside_test_pim_snapshot bash -ec '
         --set "vars.pg_database=$PGDATABASE" app:portable_snapshot_test
 '
 
+# The pinned server prefixes each statement with its backend PID.
 awk '
-    { line = tolower($0) }
+    $4 !~ /^\[[0-9]+\]$/ || $5 != "LOG:" { next }
+    { pid = $4; line = tolower($0) }
     line ~ /statement: begin/ {
-        snapshot[$3] = line ~ /begin isolation level repeatable read read only/
-        delete declaration[$3]
+        snapshot[pid] = line ~ /begin isolation level repeatable read read only/
+        delete declaration[pid]
     }
     line ~ /statement: (commit|rollback)/ {
-        delete snapshot[$3]
-        delete declaration[$3]
+        delete snapshot[pid]
+        delete declaration[pid]
     }
-    snapshot[$3] && line ~ /select declaration, compiled from kickside_pim_generation/ {
-        declaration[$3] = 1
+    snapshot[pid] && line ~ /select declaration, compiled from kickside_pim_generation/ {
+        declaration[pid] = 1
     }
-    declaration[$3] && line ~ /select p.product_id, p.sku, p.family, p.level, p.status, p.document/ {
+    declaration[pid] && line ~ /select p.product_id, p.sku, p.family, p.level, p.status, p.document/ {
         print "Export reads its declaration and products in one PostgreSQL read-only repeatable-read transaction"
         found = 1
         exit
