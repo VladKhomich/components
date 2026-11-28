@@ -25,7 +25,7 @@ entries:
     meta: { type: test, suite: kickside_work_admin, timeout: 300s }
     source: file://mcp_transport_test.lua
     method: run
-    modules: [http_client, json, uuid, registry, time]
+    modules: [http_client, json, uuid, registry, time, process, channel]
     imports:
       test: wippy.test:test
       session: app:session

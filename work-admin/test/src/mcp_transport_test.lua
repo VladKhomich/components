@@ -6,10 +6,29 @@ local json = require("json")
 local uuid = require("uuid")
 local registry = require("registry")
 local time = require("time")
+local process = require("process")
+local channel = require("channel")
 local mcp_migration_fault = require("mcp_migration_fault")
 local http_client = require("http_client")
 local gateway = require("gateway")
 local NS = "kickside.work.traits:"
+
+local function wait_for_job(board_id: string, budget: string, check: () -> boolean)
+    local listener = "kickside.core.jobs:lease_release_listener"
+    local inbox = assert(process.listen("kickside.jobs.lease_released"))
+    assert(process.registry.register(listener, nil, process.registry.CONSISTENT))
+    local deadline = time.after(budget)
+    local ready = check()
+    while not ready do
+        local selected = channel.select({ inbox:case_receive(), deadline:case_receive() })
+        if selected.channel == deadline then break end
+        local owner = selected.value.owner_locator
+        if owner and owner.kind == "component" and owner.id == board_id then ready = check() end
+    end
+    assert(process.registry.unregister(listener, process.registry.CONSISTENT))
+    process.unlisten(inbox)
+    assert(ready, "timed out waiting for the Work job on " .. board_id)
+end
 
 local function create(owner: session.Session, declaration: unknown?): string
     local created = owner.post("/work/boards", {
@@ -220,12 +239,11 @@ local function cases()
             } }
             test.is_true(call("WorkPlanMove", move).allowed)
             local moved = call("WorkMove", move)
-            local status = call("WorkMoveStatus", { move_id = moved.move_id })
-            for attempt = 1, 40 do
-                if status.status == "done" then break end
-                time.sleep("100ms")
+            local status
+            wait_for_job(id, "4s", function()
                 status = call("WorkMoveStatus", { move_id = moved.move_id })
-            end
+                return status.status == "done"
+            end)
             test.eq(status.status, "done", json.encode(status))
             local reads = 0
             wait_for_job(id, "4s", function()
@@ -305,22 +323,20 @@ local function cases()
             })
             test.eq(applied.generation, 2)
             local parked
-            for attempt = 1, 80 do
+            wait_for_job(id, "8s", function()
                 parked = call("WorkGetSchema").migration_error
-                if parked then break end
-                time.sleep("100ms")
-            end
+                return parked ~= nil
+            end)
             mcp_migration_fault.clear(id)
             test.not_nil(parked)
             local resumed = call("WorkResumeMigration")
             test.is_true(resumed.resumed)
             test.not_nil(resumed.job_id)
             local state
-            for attempt = 1, 80 do
+            wait_for_job(id, "8s", function()
                 state = call("WorkGetItem", { item = { id = item } }).item.state
-                if state == "queued" then break end
-                time.sleep("100ms")
-            end
+                return state == "queued"
+            end)
             test.eq(state, "queued")
         end)
         test.it("executes every published static Work tool with schema-valid output", function()

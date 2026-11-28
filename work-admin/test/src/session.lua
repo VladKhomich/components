@@ -13,7 +13,6 @@ local http_client = require("http_client")
 local gateway = require("gateway")
 local actors = require("actors")
 local test = require("test")
-local time = require("time")
 
 local M = {}
 
@@ -90,15 +89,9 @@ end
 function M.admin(): Session
     local actor = actors.admin((uuid.v4()))
     local session = open(actor, members(actor))
-    -- Core provisions the registry asynchronously after migrations.
-    local deadline = time.now():add(5 * time.SECOND)
-    repeat
-        local version, err = session.call("prefix_registry_ready", {})
-        if version ~= nil then return session end
-        if not err or (err:details() or {}).code ~= "registry_denied" then error(err or "prefix registry returned no version") end
-        time.sleep("50ms")
-    until time.now():unix_nano() >= deadline:unix_nano()
-    error("Work prefix registry was not provisioned")
+    local version, err = session.call("prefix_registry_ready", {})
+    assert(version ~= nil, tostring(err or "Work prefix registry was not provisioned"))
+    return session
 end
 
 function M.member(work_tools: boolean?): Session

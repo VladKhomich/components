@@ -258,7 +258,6 @@ entries:
   - json
   - http_client
   - contract
-  - time
   imports: &id002
     gateway: app:gateway_url
     actors: app:actors
