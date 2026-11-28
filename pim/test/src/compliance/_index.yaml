@@ -270,6 +270,7 @@ entries:
       test: wippy.test:test
       jobs: kickside.core.jobs:jobs
       fixture: app:fixture
+      steps: app:steps
       agent_cases: app:agent_plugin_cases
       prune: kickside.core.retention:prune
       scoped: app:scoped

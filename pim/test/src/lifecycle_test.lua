@@ -3,7 +3,6 @@ local test = require("test")
 local fixture = require("fixture")
 local steps = require("steps")
 local database = require("database")
-local time = require("time")
 
 local catalog_fixture = require("catalog_fixture")
 local catalog = catalog_fixture.catalog
@@ -112,13 +111,10 @@ local function define()
 
         test.it("publishes catalog counters, generation and status after a fold", function()
             local h = fixture.catalog()
+            local published = fixture.watch_meta(h, 9, 1, "ready")
             local out = fixture.boot(h)
-            local meta: { [string]: string } = {}
-            for _ = 1, 100 do
-                meta = assert(h.call("component_meta", {}))
-                if tonumber(meta.product_count) == 9 then break end
-                time.after("50ms"):receive()
-            end
+            published()
+            local meta = assert(h.call("component_meta", {}))
             test.is_nil(meta.last_event_seq)
             test.eq(h.call("get_catalog", {}).last_event_seq, out.as_of)
             test.eq(tonumber(meta.product_count), 9)
@@ -136,9 +132,8 @@ local function define()
             fixture.boot(b)
             local product = assert(steps.get(a, "RDG-moss-40")).product
             test.is_true(steps.one(a, { product = { id = product.product_id }, expect_version = product.version, delete = true }).trashed)
-            test.is_true(assert(fixture.retain()).success)
-            test.eq(tonumber(assert(a.call("component_meta", {})).trashed_count), 1)
-            test.eq(tonumber(assert(b.call("component_meta", {})).trashed_count), 0)
+            test.eq(catalog(a).trashed_count, 1)
+            test.eq(catalog(b).trashed_count, 0)
             test.eq(#assert(b.call("query", {})).items, 6)
         end)
     end)

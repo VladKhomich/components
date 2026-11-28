@@ -4,7 +4,7 @@ local time = require("time")
 
 local M = {}
 
-function M.settled(id: string, timeout: number): table
+function M.settled(id: string, timeout: number, idle_slot: boolean?): table
     local deadline = time.now():add(math.floor(timeout * time.SECOND))
     local last = "missing"
     repeat
@@ -12,7 +12,7 @@ function M.settled(id: string, timeout: number): table
         assert(not err, tostring(err))
         if job then
             last = job.status
-            local parked = job.slot and last == "pending" and not job.scheduled_at
+            local parked = idle_slot == true and job.slot and last == "pending" and not job.scheduled_at
                 and job.wake_control_pending ~= true and job.wake_control_pending ~= 1
             local terminal = last == "done" or last == "dead" or last == "cancelled"
             if (terminal or parked) and time.now():before(deadline) then return job end

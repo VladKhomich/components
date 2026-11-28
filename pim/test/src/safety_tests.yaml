@@ -21,11 +21,10 @@ entries:
     meta: { type: test, suite: a_retention_deadlines, timeout: 30s }
     source: file://retention_deadline_test.lua
     method: run
-    modules: [registry, time]
+    modules: [registry]
     imports:
       test: wippy.test:test
-      fixture: app:fixture
-      database: app:database
+      policy: kickside.pim.domain:policy
 
   - name: settings_faults
     kind: store.memory

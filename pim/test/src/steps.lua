@@ -57,7 +57,7 @@ function M.rebuilt(h: fixture.Handle)
     if not M.query(h, { limit = 1 }).rebuilding then return end
     local jobs_for_catalog = assert(jobs.list_owner_jobs({ kind = "component", id = h.id },
         { job_type = "kickside.pim.jobs:rebuild" }, 1))
-    local job = job_wait.settled(assert(jobs_for_catalog[1], "catalog has no rebuild job").id, 20)
+    local job = job_wait.settled(assert(jobs_for_catalog[1], "catalog has no rebuild job").id, 20, true)
     assert(not M.query(h, { limit = 1 }).rebuilding, tostring(job.last_error or job.status))
 end
 
@@ -66,7 +66,7 @@ function M.checked(h: fixture.Handle)
         { job_type = "kickside.pim.jobs:checks" }, 1))
     local queued = jobs_for_catalog[1]
     if queued then
-        local job = job_wait.settled(queued.id, 20)
+        local job = job_wait.settled(queued.id, 20, true)
         assert(job.status == "pending" and not job.last_error, tostring(job.last_error or job.status))
     end
 end

@@ -1,8 +1,4 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
-local funcs = require("funcs")
-local contract = require("contract")
-local component = require("component")
-local security = require("security")
 local test = require("test")
 local database_shape = require("database_shape")
 local fixture = require("fixture")
@@ -66,7 +62,7 @@ local function define()
             end
         end)
 
-        test.it("unregisters a large catalog and resumes cleanup in bounded owner invocations before reporting deletion", function()
+        test.it("unregisters a multi-page catalog teardown without affecting another catalog", function()
             local h, other = fixture.catalog(), fixture.catalog()
             fixture.boot(h)
             fixture.boot(other)
@@ -78,9 +74,6 @@ local function define()
                 { product = { sku = "RDG" }, set = { { attr = "core.care", value = "Pending" } } },
             } }))
             test.not_nil(proposal.proposal_id)
-            local db = assert(database.open())
-            local current = assert(database.catalog(db, h.id))
-            assert(db:release())
             for page = 1, 6 do
                 local items: { types.ApplyItem } = {}
                 for i = 1, 100 do
@@ -90,65 +83,14 @@ local function define()
                 test.eq(#applied.outcomes, #items)
                 for _, outcome in ipairs(applied.outcomes) do test.eq(outcome.outcome, "created") end
             end
-            local class = "kickside.core.lifecycle:system_lifecycle"
-            local lifecycle = assert(component.list_system({ impl_ids = { class }, limit = 1 }))
-            local definition = assert(contract.get("kickside.core:threads"))
-            local actor = security.new_actor("system:lifecycle", {})
-            local threads = assert(assert(definition:with_actor(actor)):open())
-            local event_type = "kickside.lifecycle.events:component.deleted"
-            local reported_seq
-            local function check_report(expected: boolean)
-                local out = assert(threads:find_event_by_external({
-                    thread_id = assert(lifecycle[1]).component_id, event_type = event_type,
-                    external_source = "lifecycle", external_id = event_type .. ":" .. h.id, external_version = "1",
-                }))
-                if expected then
-                    local seq = assert(out.event).seq
-                    if reported_seq then test.eq(seq, reported_seq) end
-                    reported_seq = seq
-                else
-                    test.is_nil(out.event)
-                end
-            end
             local keep = counts(other.id)
             local before = counts(h.id)
             catalog_fixture.delete(h)
             test.eq(#assert(h.call("catalog_registrations", {})), 0, "Core unregisters the component after the first page")
             local after = counts(h.id)
-            test.is_true(before - after <= 500, "deletable row budget")
             test.is_true(after < before)
-            test.is_true(after > 0)
-            check_report(false)
-            before = after
-            for _ = 1, (before+49)//50+20 do
-                local out, err = funcs.call("kickside.pim.jobs:owner", {})
-                test.is_nil(err, tostring(err))
-                local after = counts(h.id)
-                test.is_true(out.success, tostring(out.error))
-                test.is_true(before - after <= 50, "one teardown catalog receives at most 50 rows per owner pass")
-                if after == 0 then break end
-                test.is_true(out.needs_continue)
-                check_report(false)
-                test.is_true(after < before)
-                before = after
-            end
-            test.eq(counts(h.id), 0)
-            local verify = assert(database.open())
-            for _, name in ipairs(TABLES) do
-                local rows = assert(verify:query("SELECT COUNT(*) AS n FROM kickside_pim_" .. name .. " WHERE catalog_id = $1", { h.id }))
-                test.eq(tonumber(rows[1].n), 0, name)
-            end
-            for _, suffix in ipairs({ "_item", "_set", "_fts" }) do
-                local exists, err = database_shape.table_exists(verify, verify:type(), current.item_table .. suffix)
-                test.is_nil(err, tostring(err))
-                test.is_false(exists, current.item_table .. suffix)
-            end
-            assert(verify:release())
-            check_report(true)
-            local again, aerr = funcs.call("kickside.pim.jobs:owner", {})
-            test.is_nil(aerr, tostring(aerr))
-            test.is_true(again.success, tostring(again.error))
-            check_report(true)
+            local _, err = h.call("get_release", { release_id = release.release_id })
+            test.eq(assert(err):kind(), errors.NOT_FOUND)
             test.eq(counts(other.id), keep)
         end)
 

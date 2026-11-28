@@ -469,26 +469,18 @@ local function define()
 
         test.it("publishes catalog counts, generation and rebuild state as public meta", function()
             local h = fixture.catalog()
+            local booted = fixture.watch_meta(h, 9, 1, "ready")
             fixture.boot(h)
-            local function meta(): unknown
-                return h.call("list", {}).catalogs[1]
-            end
-            local m
-            for _ = 1, 100 do
-                m = meta()
-                if m.product_count == 9 then break end
-                time.after("50ms"):receive()
-            end
+            booted()
+            local m = assert(h.call("list", {})).catalogs[1]
             test.eq(m.product_count, 9)
             test.eq(m.item_count, 6)
             test.eq(m.generation, 1)
-            h.call("apply_schema", { declaration = { aspects = { { namespace = "core", attributes = {
-                { code = "care", type = "kickside.pim.types:text", default = "Hand wash.", index = "key" } } } } } })
-            for _ = 1, 200 do
-                m = meta()
-                if m.generation == 2 and m.status == "ready" then break end
-                time.after("50ms"):receive()
-            end
+            local rebuilt = fixture.watch_meta(h, 9, 2, "ready")
+            assert(h.call("apply_schema", { declaration = { aspects = { { namespace = "core", attributes = {
+                { code = "care", type = "kickside.pim.types:text", default = "Hand wash.", index = "key" } } } } } }))
+            rebuilt()
+            m = assert(h.call("list", {})).catalogs[1]
             test.eq(m.generation, 2)
             test.eq(m.status, "ready")
         end)

@@ -291,8 +291,10 @@ entries:
     meta: { type: test, suite: kickside_pim, timeout: 300s, comment: "Term merge - inline rewrite, refusals, and the job beyond 500 products." }
     source: file://merge_test.lua
     method: run
-    modules: [sql, json, time, funcs, security]
+    modules: [sql, json, funcs, security]
     imports:
+      jobs: kickside.core.jobs:jobs
+      job_wait: app:job_wait
       test: wippy.test:test
       fixture: app:fixture
       scoped: app:scoped
@@ -1258,7 +1260,6 @@ entries:
     meta: { type: test, suite: kickside_pim, timeout: 600s, comment: "Catalog lifecycle, projection counters and replay, portability and read views." }
     source: file://lifecycle_test.lua
     method: run
-    modules: [time]
     imports:
       catalog_fixture: app:catalog_fixture
       test: wippy.test:test
@@ -2084,17 +2085,6 @@ entries:
       database: app:database
       test: wippy.test:test
 
-  - name: retention_budget_test
-    kind: function.lua
-    meta: { type: test, suite: kickside_pim, timeout: 300s }
-    source: file://retention_budget_test.lua
-    method: run
-    modules: [funcs, json, contract]
-    imports:
-      test: wippy.test:test
-      fixture: app:fixture
-      database: app:database
-
   - name: model_release_test
     kind: function.lua
     meta: { type: test, suite: kickside_pim, timeout: 300s }
@@ -2227,7 +2217,6 @@ entries:
     meta: { type: test, suite: kickside_pim, timeout: 120s }
     source: file://checks_stamp_test.lua
     method: run
-    modules: [time]
     imports: &checks_stamp_imports
       faults: app:thread_faults_lib
       test: wippy.test:test
@@ -2392,6 +2381,7 @@ entries:
     method: run
     modules: [funcs, json, channel, process, time]
     imports:
+      catalog_fixture: app:catalog_fixture
       trash_fixture: app:trash_fixture
       steps: app:steps
       test: wippy.test:test

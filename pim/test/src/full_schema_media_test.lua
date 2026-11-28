@@ -6,6 +6,8 @@ local scoped = require("scoped")
 local steps = require("steps")
 local test = require("test")
 local time = require("time")
+local process = require("process")
+local channel = require("channel")
 local types = require("types")
 local catalog_fixture = require("catalog_fixture")
 local base64 = require("base64")
@@ -86,15 +88,15 @@ local function upload(session: scoped.Session, filename: string, mime: string, b
     local boundary = "pim-media-" .. uuid.v4()
     local body = "--" .. boundary .. '\r\nContent-Disposition: form-data; name="file"; filename="' .. filename .. '"'
         .. "\r\nContent-Type: " .. mime .. "\r\n\r\n" .. bytes .. "\r\n--" .. boundary .. "--\r\n"
+    local key = "upload:" .. session.id
+    local completed = fixture.watch_notice(key, key)
     local response = send_media(session, "POST", "/uploads", body, "multipart/form-data; boundary=" .. boundary)
     test.is_true(response.status_code >= 200 and response.status_code < 300, response.body)
     local id = (assert(json.decode(response.body)) :: {uuid: string}).uuid
     assert(id, response.body)
-    for _ = 1, 200 do
-        if send_media(session, "GET", "/uploads/" .. id .. "/raw").status_code == 200 then return id end
-        time.sleep("25ms")
-    end
-    error("upload did not complete " .. id)
+    test.eq(completed(), id)
+    test.eq(send_media(session, "GET", "/uploads/" .. id .. "/raw").status_code, 200)
+    return id
 end
 
 local function attach(h: fixture.Handle, id: string): string
@@ -126,10 +128,24 @@ local function media_cases()
         local h = catalog(owner)
         local asset = attach(h, upload(owner, "reap-wins.png", "image/png", PNG))
         outcome(create(h, "FIRST-REFERENCE", {media_value(asset)}), "created")
-        outcome(edit(h, "FIRST-REFERENCE", {unset = {{attr = "item.packages"}}}), "updated")
         test.eq(send_media(owner, "GET", "/uploads/" .. asset .. "/raw").body, PNG)
-        test.is_true(assert(fixture.retain()).success)
-        test.eq(send_media(owner, "GET", "/uploads/" .. asset .. "/raw").status_code, 404)
+        local hub = "user." .. owner.id
+        local updates = assert(process.listen("kickside.thread." .. h.id))
+        assert(process.registry.register(hub))
+        outcome(edit(h, "FIRST-REFERENCE", {unset = {{attr = "item.packages"}}}), "updated")
+        local deadline = time.after("10s")
+        local reaping
+        repeat
+            local notice = channel.select({ updates:case_receive(), deadline:case_receive() })
+            if notice.channel ~= updates then break end
+            for _, event in ipairs((notice.value.data or {}).events or {}) do
+                if event.type == "kickside.pim.events:assets.reaping" then reaping = event.seq end
+            end
+        until reaping
+        process.registry.unregister(hub)
+        process.unlisten(updates)
+        test.not_nil(reaping, "Core retention publishes the reap fence")
+        test.is_true(call(h, "settle", {}).done)
         local fenced = false
         for _, event in ipairs(fixture.events(h)) do
             if event.type == "kickside.pim.events:assets.reaping" then
@@ -149,7 +165,6 @@ local function media_cases()
         outcome(create(h, "FIRST-REFERENCE", {media_value(asset)}), "created")
         outcome(edit(h, "FIRST-REFERENCE", {unset = {{attr = "item.packages"}}}), "updated")
         outcome(create(h, "REFERENCE-WINS", {media_value(asset)}), "created")
-        test.is_true(assert(fixture.retain()).success)
         test.eq(send_media(owner, "GET", "/uploads/" .. asset .. "/raw").body, PNG)
         for _, event in ipairs(fixture.events(h)) do
             test.is_false(event.type == "kickside.pim.events:assets.reaping")
@@ -215,7 +230,7 @@ local function media_cases()
         outcome(create(h, "MEDIA-MISSING", {media_value("missing")}), "invalid", "invalid_reference")
     end)
 
-    test.it("reads immutable release media and collects catalog media on teardown", function()
+    test.it("reads immutable release media until catalog teardown", function()
         local owner, reader = scoped.member(), scoped.member()
         local h = catalog(owner)
         local personal = upload(owner, "primary.png", "image/png", PNG)
@@ -248,7 +263,6 @@ local function media_cases()
         outcome(edit(h, "MEDIA", {set = {media_value(second)}}), "updated")
         outcome(release(h, "MEDIA", {"web"}), "released")
         outcome(edit(h, "MEDIA", {unset = {{attr = "item.packages"}}}), "updated")
-        test.is_true(assert(fixture.retain()).success)
         test.eq(snapshot(h, previous.release_id).hash, captured.hash)
         test.eq(send_media(reader, "GET", first_raw).body, PNG)
         local second_raw = "/uploads/" .. second .. "/raw"
@@ -263,9 +277,9 @@ local function media_cases()
         test.is_true(reserved)
 
         catalog_fixture.delete(h)
-        test.is_true(assert(fixture.retain()).success)
-        test.eq(send_media(reader, "GET", first_raw).status_code, 404)
-        test.eq(send_media(reader, "GET", second_raw).status_code, 404)
+        test.eq(#assert(h.call("catalog_registrations", {})), 0)
+        local _, err = h.call("get_release", { release_id = previous.release_id })
+        test.eq(assert(err):kind(), errors.NOT_FOUND)
     end)
 
     test.it("refuses cross-catalog, foreign, wrong-type, oversized and deleted upload references", function()

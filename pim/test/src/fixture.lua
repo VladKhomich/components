@@ -152,25 +152,20 @@ function M.boot(h: Handle): unknown
     return out
 end
 
--- retain drains the retention owner's bounded continuation protocol.
-function M.retain(): (unknown, error?)
-    local deleted = 0
-    local blocked={}
-    local needs_continue = false
-    for _ = 1, 1000 do
-        local out, err = funcs.call("kickside.pim.jobs:owner", {})
-        if err then return nil, err end
-        if not out.success then return nil, out.error end
-        for _,item in ipairs(out.blocked or {}) do blocked[#blocked+1]=item end
-        deleted = deleted + out.deleted
-        needs_continue = needs_continue or out.needs_continue == true
-        if out.sweep_complete then
-            out.deleted, out.needs_continue = deleted, needs_continue
-            out.blocked=blocked
-            return out, nil
-        end
+function M.watch_notice(key: string, topic: string): () -> unknown
+    local notices = assert(process.listen(topic))
+    faults.arm(key, "meta_observed", nil, { pid = tostring(process.pid()), topic = topic })
+    return function()
+        local observed = channel.select({ notices:case_receive(), time.after("10s"):case_receive() })
+        process.unlisten(notices)
+        assert(observed.channel == notices, "missing realtime notice for " .. key)
+        return observed.value
     end
-    return nil, errors.new({ kind = errors.TIMEOUT, message = "retention sweep does not complete", details = { code = "retention_test_timeout" } })
+end
+
+function M.watch_meta(h: Handle, count: integer, generation: integer, status: string): () -> unknown
+    local key = table.concat({ h.id, h.actor:id(), count, generation, status }, ":")
+    return M.watch_notice(key, "component." .. h.id)
 end
 
 function M.hold_rebuild(handle: Handle): () -> (() -> ())
@@ -206,7 +201,7 @@ function M.await_plugin_job(handle: Handle, timeout: integer, deleting_attachmen
     local deadline = time.now():add(timeout * time.SECOND)
     local found = assert(jobs.list_owner_jobs({ kind = "component", id = handle.id },
         { job_type = "kickside.pim.jobs:plugins" }, 1))
-    local job = job_wait.settled(assert(found[1], "catalog has no plugin job").id, timeout)
+    local job = job_wait.settled(assert(found[1], "catalog has no plugin job").id, timeout, true)
     assert(job.status == "pending", tostring(job.last_error or job.status))
     if deleting_attachment then
         local deletions = assert(jobs.list_owner_jobs({ kind = "component", id = deleting_attachment },

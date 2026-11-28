@@ -4,7 +4,6 @@ local fixture = require("fixture")
 local steps = require("steps")
 local catalog_fixture = require("catalog_fixture")
 local types = require("types")
-local time = require("time")
 local faults = require("faults")
 
 local CHECK = "app:weight_check"
@@ -27,14 +26,10 @@ local function readiness(h: fixture.Handle): { types.Finding }
 end
 
 local function checked(h: fixture.Handle, id: string, after: integer): types.CheckedBody?
-    local until_at = time.now():unix_nano() + 20 * time.SECOND
-    repeat
-        for _, event in ipairs(fixture.events(h)) do
-            local body = event.body :: types.JsonObject
-            if event.type == CHECKED and (tonumber(event.seq) or 0) > after and body.product_id == id then return body :: types.CheckedBody end
-        end
-        time.after("50ms"):receive()
-    until time.now():unix_nano() >= until_at
+    for _, event in ipairs(fixture.events(h)) do
+        local body = event.body :: types.JsonObject
+        if event.type == CHECKED and event.seq > after and body.product_id == id then return body :: types.CheckedBody end
+    end
     return nil
 end
 
@@ -59,8 +54,8 @@ local function define()
             local current = catalog_fixture.catalog(h)
             local leaf = assert(steps.get(h, LEAF)).product.product_id
             test.eq(steps.set(h, "RDG", "core.care", "From the model").outcome, "updated")
-            test.not_nil(checked(h, leaf, current.applied_seq))
             steps.checked(h)
+            test.not_nil(checked(h, leaf, current.applied_seq))
             test.eq(#readiness(h), 0)
         end)
 

@@ -3,6 +3,7 @@ local test = require("test")
 local contract = require("contract")
 local fixture = require("fixture")
 local scoped = require("scoped")
+local steps = require("steps")
 local agent_cases = require("agent_cases")
 local registry = require("registry")
 local sql = require("sql")
@@ -108,28 +109,18 @@ local function put(h: fixture.Handle, sku: string, value: string?): Map
     return call(h, "apply", { items = { item(sku, value) } }).outcomes[1]
 end
 
-local function await(read: () -> unknown, description: string): Map
-    for _ = 1, 250 do
-        local value = read()
-        if value then return value :: Map end
-        time.sleep("20ms")
-    end
-    error(description)
-end
-
 local function idle_plugin_job(catalog_id: string): Map
-    return await(function()
-        local job = plugin_job(catalog_id)
-        return job.status == "pending" and tonumber(job.execution_seq) > 0 and job
-    end, "plugin slot did not acknowledge demand")
+    local job = job_wait.settled(plugin_job(catalog_id).id, 5, true)
+    test.eq(job.status, "pending")
+    test.is_true(tonumber(job.execution_seq) > 0)
+    return job
 end
 
 local function ready(h: fixture.Handle, kind: string): Map
-    return await(function()
-        local state = plugin(h)
-        assert(state.lifecycle.state ~= "failed", tostring(state.lifecycle.error and state.lifecycle.error.message))
-        return state.lifecycle.state == "ready" and state.projections[kind]
-    end, "projection was not registered: " .. kind)
+    fixture.await_plugin_job(h, 5)
+    local state = plugin(h)
+    test.eq(state.lifecycle.state, "ready", tostring(state.lifecycle.error and state.lifecycle.error.message))
+    return assert(state.projections[kind], "projection was not registered: " .. kind)
 end
 
 local function settle(h: fixture.Handle, kind: string)
@@ -368,10 +359,11 @@ local function define()
             test.eq(count(h.id), 1)
             call(h, "configure_plugin", { plugin = PLUGIN, config = { region = "EU", crash = true } })
             test.eq(put(h, "SECOND", "EU-101").outcome, "created")
-            local parked = await(function()
-                local projection = plugin(h).projections[REPLICA]
-                return projection and projection.parked and projection
-            end, "state worker did not park")
+            ready(h, REPLICA)
+            local _, refused = h.call("settle", { kind = REPLICA, projection_key = KEY })
+            test.eq(assert(refused):kind(), errors.CONFLICT)
+            local parked = assert(plugin(h).projections[REPLICA])
+            test.is_true(parked.parked)
             test.not_nil(parked.error)
             test.eq(count(h.id), 1)
             settle(h, EVENTS)
@@ -397,11 +389,9 @@ local function define()
                 test.eq(count(h.id), 2)
             end)
             call(h, "apply", { items = { item("AFTER-DOWNGRADE", "EU-323") } })
-            local downgraded = await(function()
-                local view = plugin(h)
-                local state = view.projections[REPLICA]
-                return state and state.last_seq > first + 1 and state
-            end, "downgraded projection did not reset")
+            settle(h, REPLICA)
+            local downgraded = ready(h, REPLICA)
+            test.is_true(downgraded.last_seq > first + 1)
             test.is_false(downgraded.parked)
             changed_description(version(1, 2), function()
                 local state = plugin(h)
@@ -474,13 +464,13 @@ local function define()
             description.checks[1].revision = description.checks[1].revision + 1
             changed_description(description, function()
                 put(h, "CHECK-AFTER", "EU-325")
-                await(function()
-                    for _, event in ipairs(fixture.events(h)) do
-                        if event.type == "kickside.pim.events:product.checked" and tonumber(event.seq) > before
-                            and event.body.product_id == original.product_id then return event end
-                    end
-                    return nil
-                end, "the existing product did not receive a new check stamp")
+                steps.checked(h)
+                local stamp
+                for _, event in ipairs(fixture.events(h)) do
+                    if event.type == "kickside.pim.events:product.checked" and event.seq > before
+                        and event.body.product_id == original.product_id then stamp = event end
+                end
+                test.not_nil(stamp, "the existing product did not receive a new check stamp")
             end)
         end)
 
@@ -676,10 +666,9 @@ local function define()
             assert(pruned, tostring(err))
             test.is_true(pruned.max_pruned_seq >= activation.seq)
             call(h, "demand_plugin_job")
-            local failed = await(function()
-                local state = plugin(h).lifecycle
-                return state.state == "failed" and state
-            end, "an unavailable registration start was not reported")
+            fixture.await_plugin_job(h, 5)
+            local failed = plugin(h).lifecycle
+            test.eq(failed.state, "failed")
             test.eq(failed.error.code, "plugin_projection_history_pruned")
             test.eq(failed.error.projection, REPLICA)
             test.eq(failed.error.start_seq, activation.seq)
@@ -699,7 +688,7 @@ local function define()
             settle(h, REPLICA)
             changed_description(version(1, 2), function()
                 local demand = call(h, "demand_plugin_job")
-                local job = job_wait.settled(demand.id, 5)
+                local job = job_wait.settled(demand.id, 5, true)
                 test.eq(job.status, "pending")
                 test.is_nil(job.scheduled_at)
                 test.eq(plugin(h).problem.code, "plugin_interface_version_unsupported")
@@ -725,10 +714,9 @@ local function define()
             changed_description(meta, function()
                 local before = call(h, "get_schema").as_of
                 call(h, "demand_plugin_job")
-                local failed = await(function()
-                    local state = plugin(h)
-                    return state.lifecycle.error and state
-                end, "the catalog did not report incompatible stored configuration")
+                fixture.await_plugin_job(h, 5)
+                local failed = plugin(h)
+                test.eq(failed.lifecycle.state, "failed")
                 test.eq(failed.problem.code, "plugin_config_invalid")
                 test.eq(failed.problem.field, "issuer")
                 test.eq(failed.lifecycle.error.field, "issuer")
@@ -763,6 +751,7 @@ local function define()
             put(h, "PERSISTENT", "EU-801")
             call(h, "update", { ui_app = UI })
             settle(h, REPLICA)
+            local attachment = assert(call(h, "plugin_context", { plugin = PLUGIN }).attachment_id)
             local _, in_use = h.call("apply_schema", { declaration = { remove = { plugins = { PLUGIN } } } })
             test.not_nil(in_use)
             local query = { where = { field = "compliance.certificate", op = "eq", value = "EU-801" },
@@ -799,7 +788,8 @@ local function define()
                 test.eq(count(h.id), 1)
             end)
             call(h, "apply", { items = { item("AFTER-RESTORE") } })
-            await(function() return count(h.id) == 0 and {} end, "the restored plugin did not clean its replica")
+            fixture.await_plugin_job(h, 5, attachment)
+            test.eq(count(h.id), 0)
             local _, stale = h.call("query", query)
             test.not_nil(stale)
         end)
@@ -809,6 +799,7 @@ local function define()
             activate(h)
             put(h, "UNINSTALLED", "EU-802")
             settle(h, REPLICA)
+            local attachment = assert(call(h, "plugin_context", { plugin = PLUGIN }).attachment_id)
             local request = { declaration = {
                 families = { { code = "supplier_item", aspects = { "base" },
                     requirements = { { id = "web", require = { "base.label" } } } } },
@@ -830,7 +821,8 @@ local function define()
                 end)
             end)
             call(h, "apply", { items = { item("AFTER-RESTORE") } })
-            await(function() return count(h.id) == 0 and {} end, "restored binding did not clean its replica")
+            fixture.await_plugin_job(h, 5, attachment)
+            test.eq(count(h.id), 0)
         end)
         test.it("describes an admitted plugin once per installed registry revision across commands", function()
             local h = fixture.catalog({ bare = true })

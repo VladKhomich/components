@@ -37,17 +37,17 @@ local function wait_for(h: fixture.Handle, parked: boolean): Map
     local plugin = view(h)
     assert(plugin.lifecycle.state == "ready", json.encode(plugin.lifecycle))
     local projection = assert(plugin.projections[KIND]) :: Map
-    if not projection.parked then
-        local caught, err = h.call("settle", { kind = KIND, projection_key = "kickside.pim.plugin:" .. PLUGIN, max_ticks = 2 })
-        if parked then
-            test.eq(assert(err):kind(), errors.CONFLICT)
-        else
-            assert(caught and caught.done, tostring(err))
-        end
-        projection = assert(view(h).projections[KIND]) :: Map
-        if caught then test.is_true((projection.last_seq :: integer) >= caught.event_count) end
+    local caught, err = h.call("settle", { kind = KIND, projection_key = "kickside.pim.plugin:" .. PLUGIN, max_ticks = 2 })
+    if parked then
+        test.is_nil(caught)
+        test.eq(assert(err):kind(), errors.CONFLICT)
+    else
+        test.is_nil(err)
+        test.is_true(assert(caught).done)
     end
+    projection = assert(view(h).projections[KIND]) :: Map
     test.eq(projection.parked, parked, json.encode(projection))
+    if caught then test.is_true((projection.last_seq :: integer) >= caught.event_count) end
     return projection
 end
 
@@ -353,7 +353,6 @@ local function define()
             test.is_nil(ordinary.gap)
 
             test.eq(trash_fixture.trash(h, sku), victim)
-            test.is_true(assert(fixture.retain()).success)
             local continuation = pull()
             test.is_nil(continuation.gap)
             test.is_true(continuation.bootstrap)

@@ -51,9 +51,4 @@ function M.product(db, catalog_id: string, id: string)
     return row
 end
 
-function M.retention_position(db)
-    local rows = assert(db:query("SELECT * FROM kickside_pim_retention WHERE owner_id = 'pim'", {}))
-    return assert(rows[1], "retention did not persist a checkpoint")
-end
-
 return M

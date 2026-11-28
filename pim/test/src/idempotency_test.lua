@@ -182,12 +182,11 @@ local function define()
             test.is_true(rerun.replayed)
         end)
 
-        test.it("keeps fresh receipt keys reserved across a retention sweep", function()
+        test.it("keeps fresh receipt keys reserved on replay", function()
             local h = fixture.catalog({ bare = true })
             local first = assert(apply(h, { create("ORIGINAL") }, "expiry", "event"))
             local unchanged = { { product = { sku = "ORIGINAL" }, expect_version = 1, status = "active" } }
             test.is_nil(assert(apply(h, unchanged, "expiry", "noop")).seq)
-            test.is_true(assert(fixture.retain()).success)
             test.is_true(assert(apply(h, { create("ORIGINAL") }, "expiry", "event")).replayed)
             test.is_true(assert(apply(h, unchanged, "expiry", "noop")).replayed)
             local reused, conflict = apply(h, { create("REUSED") }, "expiry", "event")

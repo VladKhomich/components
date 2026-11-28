@@ -10,7 +10,8 @@ local steps = require("steps")
 local types = require("types")
 local sql = require("sql")
 local json = require("json")
-local time = require("time")
+local jobs = require("jobs")
+local job_wait = require("job_wait")
 
 type Map = { [string]: unknown }
 
@@ -181,13 +182,10 @@ local function define()
             test.eq(out.outcome, "updated", json.encode(out))
             test.eq(out.rewritten, 500)
             test.eq(out.deferred, 20)
-            local remaining = -1
-            for _ = 1, 600 do
-                remaining = count(h, "core.category", "hiking")
-                if remaining == 0 and pending_rows(h.id) == 0 then break end
-                time.after("50ms"):receive()
-            end
-            test.eq(remaining, 0)
+            local queued = assert(jobs.list_owner_jobs({ kind = "component", id = h.id },
+                { job_type = "kickside.pim.jobs:term_merge" }, 1))
+            test.eq(job_wait.settled(assert(queued[1]).id, 30).status, "done")
+            test.eq(count(h, "core.category", "hiking"), 0)
             test.eq(pending_rows(h.id), 0)
             test.eq((h.call("query", { where = { field = "core.category", op = "eq", value = "footwear" }, limit = 1, count = true }) :: Map).total, 520)
             local db = assert(database.open())
