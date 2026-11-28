@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local fixture = require("fixture")
+local catalog_fixture = require("catalog_fixture")
 local identity = require("identity")
 local faults = require("faults")
 local test = require("test")
@@ -28,15 +29,14 @@ local function define()
 
         test.it("refuses to adopt a catalog registered without PIM creation provenance", function()
             local h = fixture.catalog({ bare = true })
-            local key = "precreated"
-            local id = assert(identity.catalog_id(h.actor:id(), key))
+            catalog_fixture.delete(h)
             local registered = assert(h.call("register_component", {
-                component_id = id,
+                component_id = h.id,
                 impl_id = "kickside.pim.binding:catalog",
-                meta = { title = "Precreated" },
+                meta = { title = "Fixture catalog" },
             }))
             test.is_true(registered.success, tostring(registered.error))
-            local created, err = h.call("create", { idempotency_key = key, title = "Precreated" })
+            local created, err = h.call("create", { idempotency_key = "fixture", title = "Fixture catalog" })
             test.is_nil(created)
             test.eq(assert(err):kind(), errors.CONFLICT)
             test.eq(err:details().code, "idempotency_conflict")
@@ -64,10 +64,12 @@ local function define()
 
         test.it("returns retryable busy after a conflicting append outlasts the command deadline", function()
             local h = fixture.catalog()
-            assert(h.call("apply_schema", { declaration = { policy = { command_deadline_ms = 100 } } }))
-            faults.arm(h.id, "contention")
+            local deadline_ms = 2000
+            assert(h.call("apply_schema", { declaration = { policy = { command_deadline_ms = deadline_ms } } }))
+            faults.arm(h.id, "contention", nil, { duration = tostring(deadline_ms) .. "ms" })
             local request = { items = { { product = { sku = "BUSY" }, create = {} } } }
             local result, err = h.call("apply", request)
+            test.is_nil(faults.take(h.id, { contention = true }), "the command reached the contested append")
             test.is_nil(result)
             test.eq(assert(err):kind(), errors.UNAVAILABLE)
             test.eq(err:details().code, "busy")

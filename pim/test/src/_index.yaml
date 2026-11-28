@@ -328,7 +328,7 @@ entries:
     meta: { comment: Harness realtime notify recording each delivery. }
     source: file://realtime_fake.lua
     method: notify
-    modules: [sql, process]
+    modules: [process]
     imports:
       faults: app:thread_faults_lib
     security: {policies: [app:thread_fault_store]}
@@ -338,9 +338,6 @@ entries:
     meta: { comment: Harness realtime broadcast; catalogs only notify their readers. }
     source: file://realtime_fake.lua
     method: broadcast
-    modules: [sql, process]
-    imports:
-      faults: app:thread_faults_lib
 
   - name: realtime_binding
     kind: contract.binding
@@ -1380,8 +1377,9 @@ entries:
     meta: { type: test, suite: kickside_pim, timeout: 300s, comment: "The catalog contract - create, list, schema plan, history, min_seq and decisions." }
     source: file://contract_test.lua
     method: run
-    modules: [registry, time, sql, json]
+    modules: [registry, time, json, channel, process]
     imports:
+      faults: app:thread_faults_lib
       catalog_client: kickside.pim:client
       shape: kickside.pim.domain:shape
       consts: kickside.pim.domain:consts

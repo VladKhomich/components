@@ -11,6 +11,7 @@ entries:
     modules: [process, channel, time]
     imports:
       fixture: app:fixture
+      catalog_fixture: app:catalog_fixture
       faults: app:thread_faults_lib
       identity: kickside.pim.domain:identity
       test: wippy.test:test

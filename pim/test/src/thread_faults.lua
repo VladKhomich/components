@@ -71,7 +71,7 @@ function M.append(input)
             return nil, errors.new({ kind = errors.UNAVAILABLE, retryable = true, message = "fixture append refused" })
         end
         if fault.mode == "contention" then
-            require("time").after("120ms"):receive()
+            require("time").after(assert(fault.request).duration):receive()
             return nil, errors.new({ kind = errors.CONFLICT, message = "fixture head moved through the command deadline",
                 details = { reason = "head_mismatch" } })
         end

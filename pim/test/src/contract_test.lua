@@ -2,7 +2,9 @@
 local test = require("test")
 local json = require("json")
 local types = require("types")
-local sql = require("sql")
+local channel = require("channel")
+local faults = require("faults")
+local process = require("process")
 local fixture = require("fixture")
 local steps = require("steps")
 local database = require("database")
@@ -490,24 +492,33 @@ local function define()
             test.eq(m.status, "ready")
         end)
 
-        test.it("notifies catalog readers of committed public counts on the catalog topic", function()
+        test.it("notifies each catalog reader of committed public counts on the catalog topic", function()
             local h = fixture.catalog()
             fixture.boot(h)
+            local _, first_reader = fixture.user(h)
+            local _, second_reader = fixture.user(h)
+            for _, id in ipairs({ first_reader, second_reader }) do
+                test.is_true(assert(h.call("grant", { subject_id = id, mask = 1 })).success)
+            end
+            local topic = "component." .. h.id
+            local notices = assert(process.listen(topic))
+            local pending = {}
+            for _, id in ipairs({ h.actor:id(), first_reader, second_reader }) do
+                pending[id] = true
+                faults.arm(h.id .. ":" .. id .. ":10", "meta_observed", nil, { pid = tostring(process.pid()), topic = topic })
+            end
             local out = assert(h.call("apply", { items = { { product = { sku = "LIVE" }, create = { family = "footwear" } } } }))
             test.eq(out.outcomes[1].outcome, "created")
-            local found = false
-            for _ = 1, 100 do
-                local db = assert(sql.get("app:db"))
-                local rows = db:query([[SELECT event, product_count FROM pim_realtime_notices WHERE user_id = $1 AND topic = $2]],
-                    { h.actor:id(), "component." .. h.id })
-                db:release()
-                for _, r in ipairs(rows or {}) do
-                    if r.event == "component.meta.changed" and tonumber(r.product_count) == 10 then found = true end
-                end
-                if found then break end
-                time.after("50ms"):receive()
+            local deadline = time.after("10s")
+            for _ = 1, 3 do
+                local observed = channel.select({ notices:case_receive(), deadline:case_receive() })
+                if observed.channel ~= notices then break end
+                test.eq(observed.value.topic, topic)
+                test.is_true(pending[observed.value.user_id])
+                pending[observed.value.user_id] = nil
             end
-            test.is_true(found)
+            process.unlisten(notices)
+            test.is_nil(next(pending), "every reader receives the new count")
         end)
 
         test.it("keeps one decision per proposal", function()
