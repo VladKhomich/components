@@ -136,41 +136,26 @@ local function define()
             assert(ok, tostring(err))
         end)
 
-        test.it("preserves command replay for the board's stored event window", function()
+        test.it("expires a receipt at the Core prune boundary before Work collects its row", function()
             local board = fixture.board()
             local ops = { { op = "create", type = "task", values = { title = "One item" } } }
-            local options = { key = "audit-window-retry" }
+            local options = { key = "boundary-retry" }
             local original = assert(steps.apply(board, ops, options))
             test.eq(original.outcomes[1].status, "applied")
             local db = assert(database.open())
-            assert(db:execute("UPDATE kickside_retention_policy SET event_hot_retention_days=365 WHERE thread_id=$1", { board.id }))
-            test.eq(assert(fixture.count(db, "SELECT COUNT(*) AS n FROM kickside_retention_policy WHERE thread_id=$1 AND event_hot_retention_days=365", { board.id })), 1)
-            assert(db:execute("UPDATE kickside_work_receipt SET at=$1 WHERE board_id=$2", { clock.offset(-120 * 86400), board.id }))
-            steps.ensure_retention_position(db)
-            assert(db:execute("UPDATE kickside_work_retention SET orphan_after='~',board_after=$1,inclusive=1,board_scan='all',board_through=NULL,discovery_turn=0 WHERE owner_id='work'", { board.id }))
-            db:release()
-            steps.retention_sweep()
             local retry = assert(steps.apply(board, ops, options))
             test.eq(retry.outcomes[1].item, original.outcomes[1].item, "a retry above the prune boundary must replay")
-            test.eq(assert(board.call("count", {})).total, 1)
-
-            db = assert(database.open())
-            assert(db:execute("UPDATE kickside_retention_policy SET event_hot_retention_days=7,enabled=FALSE WHERE thread_id=$1", { board.id }))
-            db:release()
-            steps.retention_sweep()
-            test.eq(assert(steps.apply(board, ops, options)).outcomes[1].item, original.outcomes[1].item)
-
-            db = assert(database.open())
-            assert(db:execute("UPDATE kickside_retention_policy SET enabled=TRUE WHERE thread_id=$1", { board.id }))
-            db:release()
-            steps.retention_sweep()
-            test.eq(assert(steps.apply(board, ops, options)).outcomes[1].item, original.outcomes[1].item)
-
-            db = assert(database.open())
             test.eq(steps.prune_events(db, board.id), original.seq)
             db:release()
-            steps.retention_sweep(function(): boolean return count("kickside_work_receipt", board.id) == 0 end)
-            test.is_true(assert(steps.apply(board, ops, options)).outcomes[1].item ~= original.outcomes[1].item)
+            local _, err = board.call("apply", { ops = ops, key = options.key, replay_only = true })
+            test.eq(assert(err):details().code, "replay_unavailable")
+            test.eq(steps.call(board, "count", {}).total, 1)
+            local later = assert(steps.apply(board, ops, { key = "above-boundary" }))
+            steps.retention_sweep(function(): boolean
+                return count("kickside_work_receipt", board.id, " AND command_key = 'boundary-retry'") == 0
+            end)
+            local retained = assert(steps.apply(board, ops, { key = "above-boundary" }))
+            test.eq(retained.outcomes[1].item, later.outcomes[1].item)
         end)
 
         test.it("replays a retained receipt beyond the inherited Core policy age", function()
