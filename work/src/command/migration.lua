@@ -25,6 +25,7 @@ local principals = require("principals")
 
 local receipts = require("receipts")
 local limits = require("limits")
+local writer = require("writer")
 local M = {}
 
 local STAMP = "2006-01-02T15:04:05.000000000Z"
@@ -172,11 +173,12 @@ function M.batch(request: types.BatchRequest): (types.BatchResult?, error?)
     db:release()
     result.candidates = #writes
     while #writes > 0 do
-        local _, aerr = threads.append(c, board_id, writes)
+        local seq, _, aerr = writer.commit(c, board_id, writes, until_at)
         if not aerr then
             result.moved = #writes
             break
         end
+        if seq then return nil, aerr end
         local subject = threads.mismatch(aerr, "version_mismatch") and (aerr:details() or {}).subject or nil
         if type(subject) ~= "string" then return nil, errors.wrap(aerr, "migration append failed") end
         local kept: { domain.Write } = {}

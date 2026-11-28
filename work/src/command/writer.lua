@@ -376,6 +376,13 @@ function M.run(command: types.Command, plan: (types.PlanContext) -> (types.Write
     return run_atomic(ctx, plan)
 end
 
+function M.commit(client: domain.ThreadClient, board_id: string, writes: { domain.Write }, deadline: domain.Deadline): (integer?, integer?, error?)
+    local seq, err = threads.append(client, board_id, writes)
+    if err then return nil, nil, err end
+    local as_of, cover_err = receipts.covered(board_id, deadline, seq)
+    return seq, as_of, cover_err
+end
+
 -- A keyed phase carries a receipt. Snapshot checks fence their own head.
 function M.system(board_id: string, key: string?, writes: { domain.Write }, result: domain.JsonObject, boundary: domain.Deadline?): (domain.JsonObject?, error?)
     local until_at, deadline_err = limits.deadline("command_deadline_ms")
@@ -397,9 +404,9 @@ function M.system(board_id: string, key: string?, writes: { domain.Write }, resu
     end
     local c, err = read_threads.open()
     if err or not c then return nil, err end
-    local seq, aerr = threads.append(c, board_id, writes)
+    local seq, _, aerr = M.commit(c, board_id, writes, until_at)
     if aerr then
-        if not key then return nil, aerr end
+        if seq or not key then return nil, aerr end
         local _, uerr = receipts.covered(board_id, until_at)
         if uerr then return nil, uerr end
         local replayed, rerr = receipts.replay(board_id, key)
@@ -407,8 +414,6 @@ function M.system(board_id: string, key: string?, writes: { domain.Write }, resu
         if replayed then return replayed.receipt.result, nil end
         return nil, aerr
     end
-    local _, uerr = receipts.covered(board_id, until_at, seq)
-    if uerr then return nil, uerr end
     return result, nil
 end
 

@@ -89,12 +89,12 @@ end
 -- apply_schema(request) appends the declaration as the next generation, expecting
 -- the thread head. Needs ADMIN.
 function M.apply_schema(request: domain.SchemaRequest, frozen: types.SchemaPlan?, boundary: domain.Deadline?, reviewed: types.ReviewedSchema?): (domain.SchemaResult?, error?)
-    local context, trace_err = receipts.trace(request.trace_context, "work.schema")
-    if trace_err then return nil, trace_err end
-    request.trace_context = context
     local board_id = request.board_id
     local access_err = writer.require_access(board_id, writer.admin_access())
     if access_err then return nil, access_err end
+    local context, trace_err = receipts.trace(request.trace_context, "work.schema")
+    if trace_err then return nil, trace_err end
+    request.trace_context = context
     local c, cerr = read_threads.open()
     if not c then return nil, cerr end
     local until_at, deadline_err = limits.deadline("command_deadline_ms")
@@ -193,16 +193,15 @@ function M.apply_schema(request: domain.SchemaRequest, frozen: types.SchemaPlan?
             table.insert(writes, 1, receipt)
         end
         if claim then table.insert(writes, 1, claim) end
-        local max_seq, aerr = threads.append(c, board_id, writes)
+        local max_seq, as_of, aerr = writer.commit(c, board_id, writes, until_at)
         if aerr then
+            if max_seq then return nil, aerr end
             local stored, rerr = replay()
             if rerr or stored then return stored, rerr end
             if reviewed and threads.mismatch(aerr, "head_mismatch") then return nil, failure.head_changed("Board head changed. Review the schema change again.") end
             if plan.claim and threads.mismatch(aerr, "version_mismatch") then return nil, registry.taken(plan.compiled.key_prefix) end
             if not threads.mismatch(aerr, "head_mismatch") and not threads.mismatch(aerr, "version_mismatch") then return nil, errors.wrap(aerr, "board append failed") end
         else
-            local as_of, done_err = receipts.covered(board_id, until_at, max_seq)
-            if done_err or not as_of then return nil, done_err end
             result.seq = max_seq
             result.as_of = as_of
             return result, nil

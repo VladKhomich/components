@@ -64,14 +64,6 @@ function M.finish(token: types.Token, outcome: string, run_id: string?, rejectio
     return { success = true, result = one.status == "applied" and "updated" or "noop" }, nil
 end
 
-local function write_run(request: types.LaunchRequest): (types.WorkflowResult?, error?)
-    local definition, err = contract.get("kickside.data:writable")
-    if err or not definition then return nil, err end
-    local sink, open_err = definition:open("kickside.workflows:run")
-    if open_err or not sink then return nil, open_err end
-    local written, write_err = sink:write(request)
-    return written :: types.WorkflowResult?, write_err :: error?
-end
 local function pending(message: string): types.WorkflowResult
     return { success = false, error = { code = "provider_unavailable", message = message, retriable = true, scope = "flow", retry_after_ms = 2000 } }
 end
@@ -133,7 +125,11 @@ function M.launch(req: types.LaunchRequest): types.WorkflowResult
     local ref = delivery.flow_ref
     local key, kerr = hash.sha256(values.canonical({ board_id, token.item, token.visit, token.attempt }))
     if kerr then return pending(tostring(kerr)) end
-    local result, err = write_run({ config = { flow_ref = ref,
+    local definition, definition_err = contract.get("kickside.data:writable")
+    if definition_err or not definition then return pending(tostring(definition_err)) end
+    local sink, open_err = definition:open("kickside.workflows:run")
+    if open_err or not sink then return pending(tostring(open_err)) end
+    local result, err = sink:write({ config = { flow_ref = ref,
         completion = { component_id = board_id, token_fields = { "board_id", "item", "visit", "attempt" } } },
         input = { board_id = board_id, item = token.item, state = delivery.state, visit = token.visit, attempt = token.attempt },
         sink_op = "create", origin = origin, automation_ref = automation,

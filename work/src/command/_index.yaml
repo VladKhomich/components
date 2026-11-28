@@ -712,6 +712,7 @@ entries:
     item_repo: kickside.work.persist:item_repo
     deadline: kickside.work.command:deadline
     receipts: kickside.work.command:receipts
+    writer: kickside.work.command:writer
 - name: deadline
   kind: library.lua
   source: file://deadline.lua
