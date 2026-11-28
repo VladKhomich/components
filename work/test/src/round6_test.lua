@@ -132,7 +132,8 @@ local function define()
                 assert(h.call("set_setting",{namespace="kickside.work",key=key,value=value}).success)
             end
             local db=assert(database.open())
-            test.is_true(steps.prune_events(db, h.id) >= 1)
+            local boundary = steps.prune_events(db, h.id)
+            test.is_true(boundary >= 1)
             local tx=assert(db:begin())
             for i=1,410 do
                 assert(tx:execute([[INSERT INTO kickside_work_receipt (board_id,command_key,request_hash,principal,at,result,seq)
@@ -153,7 +154,7 @@ local function define()
             local done=operations.finished(h,started.bulk_id)
             test.eq(done.status,"done");test.eq(done.processed,7)
             local progress={}
-            for _,event in ipairs(steps.events(h)) do
+            for _,event in ipairs(steps.events(h, boundary + 1)) do
                 if event.type=="kickside.work.events:bulk.progress" then progress[#progress+1]=event.body.processed end
             end
             test.eq(#progress,3);test.eq(progress[1],3);test.eq(progress[2],6);test.eq(progress[3],7)

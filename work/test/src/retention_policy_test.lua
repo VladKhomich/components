@@ -488,7 +488,7 @@ local function define()
             test.eq(#steps.events(h), before + 2)
         end)
 
-        test.it("indexes every retained row class by board and eligibility timestamp", function()
+        test.it("indexes each retained row class by board and collection position", function()
             local db = assert(database.open())
             local query = db:type() == "postgres" and "SELECT indexname AS name, indexdef AS definition FROM pg_indexes WHERE schemaname = current_schema()"
                 or "SELECT name, sql AS definition FROM sqlite_master WHERE type = 'index' AND sql IS NOT NULL"
@@ -502,7 +502,7 @@ local function define()
                 { name = "change_at", column = "at" },
                 { name = "interval_expiry", column = "ended_at", predicate = "ended_at" },
                 { name = "generation_expiry", column = "applied_at" },
-                { name = "receipt_expiry", column = "at" },
+                { name = "receipt_expiry", column = "seq, command_key" },
                 { name = "approval_age", column = "at" },
                 { name = "stage_run_age", column = "(coalesce(finished, started)" },
                 { name = "job_failed", column = "failed_at", predicate = "failed" },

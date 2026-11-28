@@ -45,7 +45,6 @@ type WritePlan = {
     as_of: integer, outcomes: { domain.Outcome }, writes: { domain.Write },
     audit: string?, refused: boolean?, fence_head: boolean?,
 }
-type Plan = (PlanContext) -> (WritePlan?, error?)
 type ApplyContext = {
     command: Command, actor: string, at: string, c: domain.ThreadClient, board_id: string,
     claimed: boolean?, claim_version: integer?, prune_boundary: integer?, generation: string, base: string?, until_at: domain.Deadline,
@@ -82,7 +81,7 @@ return {
     FieldDrop = FieldDrop, FieldRemovalScan = FieldRemovalScan, SchemaPlan = SchemaPlan,
     ReviewedSchema = ReviewedSchema, Planned = Planned, TransitionAuthority = TransitionAuthority,
     PrepareContext = PrepareContext, Durable = Durable, ApplyContext = ApplyContext,
-    Command = Command, PlanContext = PlanContext, WritePlan = WritePlan, Plan = Plan,
+    Command = Command, PlanContext = PlanContext, WritePlan = WritePlan,
     ConfigureSelection = ConfigureSelection, Job = Job, Input = Input, ProcessTarget = ProcessTarget,
     PackExecution = PackExecution, StoredPackPlan = StoredPackPlan, SyncRequest = SyncRequest,
 }

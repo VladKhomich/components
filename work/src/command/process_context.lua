@@ -15,8 +15,9 @@ function C.run(ctx: types.PrepareContext, recorded: domain.Model): domain.Run
         return conditions.check(ctx.db, ctx.board, recorded, item, where, ctx.actor, ctx.dialect,
             { items = ctx.items, links = ctx.links }, function() ctx.head_guard = ctx.board.applied_seq end)
     end
-    return { actor = ctx.actor, at = ctx.now, principal = ctx.principal, principal_error = ctx.principal_error,
+    local run: domain.Run = { actor = ctx.actor, at = ctx.now, principal = ctx.principal, principal_error = ctx.principal_error,
         check = check, guard = seams.guard, budget = ctx.auto }
+    return run
 end
 
 function C.done(ctx: types.PrepareContext, item: domain.StateItem, group: string, events: { domain.Event }): domain.OpPlan

@@ -182,7 +182,7 @@ local function groups_of(keys: { string }, indices: { integer }): ({ string }, {
     return order, groups
 end
 
-local function run_atomic(ctx: types.ApplyContext, plan: types.Plan): (domain.ApplyResult?, error?)
+local function run_atomic(ctx: types.ApplyContext, plan: (types.PlanContext) -> (types.WritePlan?, error?)): (domain.ApplyResult?, error?)
     local expected_head = ctx.command.expected_head
     for _ = 1, consts.LIMITS.prepare_retries + 1 do
         if clock.passed(ctx.until_at) then break end
@@ -244,7 +244,7 @@ local function run_atomic(ctx: types.ApplyContext, plan: types.Plan): (domain.Ap
     return nil, failure.busy()
 end
 
-local function run_independent(ctx: types.ApplyContext, plan: types.Plan, keys: { string }): (domain.ApplyResult?, error?)
+local function run_independent(ctx: types.ApplyContext, plan: (types.PlanContext) -> (types.WritePlan?, error?), keys: { string }): (domain.ApplyResult?, error?)
     local pending: { integer } = {}
     for i = 1, #keys do pending[i] = i end
     local outcomes: { domain.Outcome } = {}
@@ -342,7 +342,7 @@ local function run_independent(ctx: types.ApplyContext, plan: types.Plan, keys: 
     return finish(ctx, outcomes, wrote or replayed, last_append, (replayed and not wrote) and true or nil)
 end
 
-function M.run(command: types.Command, plan: types.Plan): (domain.ApplyResult?, error?)
+function M.run(command: types.Command, plan: (types.PlanContext) -> (types.WritePlan?, error?)): (domain.ApplyResult?, error?)
     local actor = security.actor()
     if not actor then return nil, missing_actor() end
     local board_id, resolve_err = command.board_id, nil :: error?

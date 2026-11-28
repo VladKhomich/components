@@ -181,8 +181,8 @@ function M.version(h: fixture.Handle, id: string): integer
 end
 
 -- events lists the board's events with decoded bodies, oldest first.
-function M.events(h: fixture.Handle): { Map }
-    local page = assert(h.call("events", {}))
+function M.events(h: fixture.Handle, from_seq: integer?): { Map }
+    local page = assert(h.call("events", { from_seq = from_seq }))
     local out: { Map } = {}
     for i, e in ipairs(page.events) do
         local body = e.body
