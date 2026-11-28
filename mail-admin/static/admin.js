@@ -4,7 +4,7 @@ import "pinia";
 import { e as o } from "./element-y3HJ4Nny.js";
 import { define as r } from "@wippy-fe/proxy";
 const t = o(
-  () => import("./mount-dNrBwIsa.js").then((e) => e.config),
+  () => import("./mount-C0t95G-S.js").then((e) => e.config),
   { type: "object", properties: { route: { type: "string", default: "" } } }
 );
 async function a() {
