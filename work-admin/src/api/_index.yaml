@@ -2,13 +2,6 @@
 version: '1.0'
 namespace: kickside.work.admin.api
 entries:
-  - name: catalog
-    kind: library.lua
-    source: file://catalog.lua
-    modules: [registry]
-    imports:
-      types: kickside.work.admin:types
-      ui_app: kickside.work.command:ui_app
   - name: options
     kind: function.lua
     source: file://options.lua
@@ -17,10 +10,8 @@ entries:
     imports:
       types: kickside.work.admin:types
       board_client: kickside.work:client
-      catalog: kickside.work.admin.api:catalog
       component: kickside.component:component
       http_errors: kickside.contract:http_errors
-      plugins: kickside.work.domain:plugins
   - name: options.endpoint
     kind: http.endpoint
     method: GET

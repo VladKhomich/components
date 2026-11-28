@@ -18,7 +18,7 @@ function M.failure(err: error): types.PluginError
         floor = code == "plugin_projection_gap" and details.floor :: integer? or nil }
 end
 
-function M.list(board_id: string, desired: { types.PluginState }, activations: { types.PluginDecl }, historical: boolean?, options: boolean?): ({ types.PluginView }?, error?)
+function M.list(board_id: string, desired: { types.PluginState }, activations: { types.PluginDecl }, historical: boolean?, options: boolean?): ({ types.PluginView }?, error?, { [string]: { [string]: boolean } }?)
     local installed, err = contract.find_implementations("kickside.work:plugin")
     if err then return nil, err end
     local ids: { [string]: boolean } = {}
@@ -28,9 +28,10 @@ function M.list(board_id: string, desired: { types.PluginState }, activations: {
     for _, row in ipairs(desired) do owned[row.plugin] = row end
     for _, entry in ipairs(activations) do active[entry.use] = entry; ids[entry.use] = true end
     local out: { types.PluginView } = {}
+    local seams: { [string]: { [string]: boolean } } = {}
     for id in pairs(ids) do
         local activation, row = active[id], owned[id]
-        local plugin, perr = catalog.load(id)
+        local plugin, perr, known_config_schema = catalog.load(id)
         local code = perr and (perr:details() or {}).code
         local admitted = code ~= "plugin_not_admitted" and code ~= "unknown_plugin"
         if admitted or activation then
@@ -40,7 +41,13 @@ function M.list(board_id: string, desired: { types.PluginState }, activations: {
                 view.interface_version = plugin.interface_version
                 view.title, view.description, view.icon, view.category = plugin.title, plugin.description, plugin.icon, plugin.category
                 view.requires, view.tools = plugin.requires, plugin_rules.tool_ids(plugin.tools)
-                if options then view.config_schema = plugin.config_schema end
+                if options then
+                    view.config_schema = plugin.config_schema
+                    seams[id] = {}
+                    for _, seam in ipairs(plugin.seams) do seams[id][seam] = true end
+                end
+            elseif options then
+                view.config_schema = known_config_schema
             end
             if row and not activation and not historical then
                 view.lifecycle, view.attachment_id = row.lifecycle, row.attachment_id
@@ -66,7 +73,7 @@ function M.list(board_id: string, desired: { types.PluginState }, activations: {
         if a.active ~= b.active then return a.active end
         return a.plugin < b.plugin
     end)
-    return out, nil
+    return out, nil, seams
 end
 function M.projection_states(board_id: string, plugin: types.Plugin): { [string]: types.PluginProjectionState }
     local out: { [string]: types.PluginProjectionState } = table.create(0, 1)

@@ -414,7 +414,10 @@ type MoveRequest = { board_id: string, item: string, to_board: string, key: stri
 type MoveItem = { from: string, item: string, type: string, state: string, parent: string?, values: Row, clear: { string }, version: integer, old_key: string }
 type MoveLink = { item: string, type: string, target: Target }
 type MovePlan = { from_board: string?, allowed: boolean, findings: { Finding }, items: { MoveItem }, links: { MoveLink }, source_seq: integer?, target_seq: integer?, to_board: string, item: string?, target_digest: string? }
-type PluginOptions = ReadStamp & { plugins: { PluginView }, field_types: { FieldTypeOption } }
+type AuthoringChoice = { id: string, title: string, plugin: string, description: string?, reads: { string }, filters: JsonObject? }
+type UIAppOption = { id: string, title: string }
+type PluginOptions = ReadStamp & { plugins: { PluginView }, field_types: { FieldTypeOption },
+    guards: { AuthoringChoice }, scopes: { AuthoringChoice }, ui_apps: { UIAppOption } }
 type PluginContextRequest = { board_id: string, plugin: string }
 type SchemaGetRequest = { budget: ReadBudget?, board_id: string, generation: integer?, check_plugins: boolean?, include_extensions: boolean? }
 type ItemRef = { id: string?, key: string? }
@@ -566,7 +569,7 @@ return {
     ConfigureRequest = ConfigureRequest, ConfigureResult = ConfigureResult, BulkRequest = BulkRequest,
     OperationLocator = OperationLocator, OperationStatus = OperationStatus, MoveMap = MoveMap,
     MoveRequest = MoveRequest, MoveItem = MoveItem, MoveLink = MoveLink, MovePlan = MovePlan,
-    PluginOptions = PluginOptions, PluginContextRequest = PluginContextRequest, SchemaGetRequest = SchemaGetRequest,
+    PluginOptions = PluginOptions, AuthoringChoice = AuthoringChoice, UIAppOption = UIAppOption, PluginContextRequest = PluginContextRequest, SchemaGetRequest = SchemaGetRequest,
     ItemRef = ItemRef, GetRequest = GetRequest, StageRunsRequest = StageRunsRequest, StageRunsResult = StageRunsResult,
     ChangesCursor = ChangesCursor, ChangesRequest = ChangesRequest, FeedGap = FeedGap, ChangesResult = ChangesResult,
     HistoryRequest = HistoryRequest, IntervalView = IntervalView, HistoryEntry = HistoryEntry,

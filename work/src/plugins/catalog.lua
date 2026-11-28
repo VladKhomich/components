@@ -15,22 +15,22 @@ local function invalid(code: string, message: string): error
     return errors.new({ kind = errors.INVALID, message = message, details = { code = code } })
 end
 
-function M.load(id: string): (types.Plugin?, error?)
+function M.load(id: string): (types.Plugin?, error?, types.JsonObject?)
     local client, oerr = call.open(id)
     if oerr or not client then return nil, oerr end
     local raw, err = client:describe(table.create(0, 1))
     if err then return nil, err end
-    local plugin, perr = plugin_rules.describe(id, raw)
-    if perr or not plugin then return nil, perr end
+    local plugin, perr, schema = plugin_rules.describe(id, raw)
+    if perr or not plugin then return nil, perr, schema end
     local attachment, aerr = registry.get(plugin.attachment)
     if aerr and aerr:kind() ~= errors.NOT_FOUND then return nil, aerr end
     if not attachment or attachment.kind ~= "contract.binding" then
         return nil, invalid("plugin_invalid", id .. " attachment must name a component binding")
     end
-    local schema, serr = plugin_schema.parse(id, (raw :: types.PluginDescription).capabilities
+    local source, serr = plugin_schema.parse(id, (raw :: types.PluginDescription).capabilities
         and (raw :: types.PluginDescription).capabilities.schema)
     if serr then return nil, serr end
-    plugin.schema = schema
+    plugin.schema = source
     return plugin, nil
 end
 

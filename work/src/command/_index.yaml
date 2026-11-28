@@ -184,10 +184,6 @@ entries:
     types: kickside.work.command:types
     text: kickside.work.domain:text
     defaults: kickside.work.settings:defaults
-- name: ui_app
-  kind: library.lua
-  source: file://ui_app.lua
-  modules: [registry]
 - name: create
   kind: library.lua
   meta:
@@ -211,7 +207,7 @@ entries:
     packs: kickside.work.command:packs
     catalog: kickside.work.plugins:packs
     planner: kickside.work.command:pack_plan
-    ui_app: kickside.work.command:ui_app
+    ui_app: kickside.work.plugins:ui_apps
 - name: prepare
   kind: library.lua
   source: file://prepare.lua
@@ -462,7 +458,7 @@ entries:
     types: kickside.work.command:types
     domain: kickside.work:types
     database: kickside.work.persist:db
-    ui_app: kickside.work.command:ui_app
+    ui_app: kickside.work.plugins:ui_apps
   modules:
   - funcs
   - logger

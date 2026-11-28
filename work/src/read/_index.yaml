@@ -413,6 +413,7 @@ entries:
   kind: library.lua
   source: file://plugin_access.lua
   imports:
+    authoring: kickside.work.plugins:authoring
     defaults: kickside.work.settings:defaults
     storage_types: kickside.work.persist:types
     access: kickside.work.read:access

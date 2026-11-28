@@ -62,3 +62,14 @@ entries:
     shape: kickside.work.domain:shape
     catalog: kickside.work.plugins:catalog
     declaration: kickside.work.domain:declaration
+- name: ui_apps
+  kind: library.lua
+  source: file://ui_apps.lua
+  modules: [registry]
+- name: authoring
+  kind: library.lua
+  source: file://authoring.lua
+  modules: [registry]
+  imports:
+    types: kickside.work:types
+    ui_app: kickside.work.plugins:ui_apps

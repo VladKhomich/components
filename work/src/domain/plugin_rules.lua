@@ -140,7 +140,7 @@ function M.tool_ids(tools: { types.PluginTool }): { string }
     return ids
 end
 
-function M.describe(id: string, raw: unknown): (types.Plugin?, error?)
+function M.describe(id: string, raw: unknown): (types.Plugin?, error?, types.JsonObject?)
     if type(raw) ~= "table" then return nil, invalid(id .. " must describe an object") end
     local m = registry_values.canonical(raw) :: types.JsonObject
     local namespace = id:match("^([^:]+):")
@@ -187,7 +187,7 @@ function M.describe(id: string, raw: unknown): (types.Plugin?, error?)
     local declared_tools, terr = M.tool_list(id, capabilities.tools)
     if terr then return nil, terr end
     local declared, perr = projections(id, capabilities.projections)
-    if perr then return nil, perr end
+    if perr then return nil, perr, schema end
     return { id = id, manifest = m.manifest :: string, attachment = m.attachment :: string,
         attachment_actor = m.attachment_actor :: string?, interface_version = M.INTERFACE_VERSION,
         title = m.title :: string?, description = m.description :: string?, icon = m.icon :: string?, category = m.category :: string?,

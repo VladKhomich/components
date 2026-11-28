@@ -6,12 +6,9 @@ local M = {}
 
 local MAX_CHOICES = 200
 type IdSet = { [string]: boolean }
+type Choices = { guards: { types.AuthoringChoice }, scopes: { types.AuthoringChoice }, ui_apps: { types.UIAppOption } }
 type Label = { id: string, title: string }
-type RuleKind = { kind: string, name: string, target: { types.Rule } }
-
-function M.empty(): types.Catalog
-    return { guards = table.create(1, 0), scopes = table.create(1, 0), board_apps = table.create(1, 0) }
-end
+type RuleKind = { kind: string, name: string, target: { types.AuthoringChoice } }
 
 local function limit_error(kind: string): error
     return errors.new({ kind = errors.UNAVAILABLE, message = "Work Admin discovery exceeds the installed " .. kind .. " limit",
@@ -36,24 +33,7 @@ local function nonblank(value: unknown): boolean
     return type(value) == "string" and value:match("%S") ~= nil
 end
 
-local function seam_ids(owner: string): (IdSet?, error?)
-    local manifest, err = registry.get(owner)
-    if err and err:kind() ~= errors.NOT_FOUND and err:kind() ~= errors.PERMISSION_DENIED then return nil, err end
-    local meta = manifest and manifest.meta or {}
-    local ids: IdSet = {}
-    if not manifest or manifest.kind ~= "registry.entry" or meta.type ~= "kickside.work.plugin" or meta.interface_version ~= 1 then
-        return ids, nil
-    end
-    local seams = meta.seams
-    if type(seams) ~= "table" then return ids, nil end
-    if #seams > MAX_CHOICES then return nil, limit_error("plugin seams") end
-    for _, id in ipairs(seams :: { unknown }) do
-        if type(id) == "string" then ids[id] = true end
-    end
-    return ids, nil
-end
-
-local function rule(entry: registry.Entry, owner: string): types.Rule
+local function rule(entry: registry.Entry, owner: string, kind: string): types.AuthoringChoice
     local meta = entry.meta or {}
     local name = entry.id:match("([^:]+)$") or entry.id
     local title = nonblank(meta.title) and meta.title :: string or name:gsub("[_%.%-]+", " "):gsub("^%l", string.upper)
@@ -66,16 +46,8 @@ local function rule(entry: registry.Entry, owner: string): types.Rule
         description = type(meta.description) == "string" and meta.description or nil }
 end
 
-function M.load(options: types.PluginOptions?): (types.Catalog?, error?)
-    local out = M.empty()
-    local admitted: IdSet = {}
-    local seams: { [string]: IdSet } = {}
-    if options then
-        if #options.plugins > MAX_CHOICES then return nil, limit_error("plugins") end
-        for _, plugin in ipairs(options.plugins) do
-            if plugin.installed and not plugin.problem then admitted[plugin.plugin] = true end
-        end
-    end
+function M.list(seams: { [string]: IdSet }): (Choices?, error?)
+    local out: Choices = { guards = table.create(1, 0), scopes = table.create(1, 0), ui_apps = table.create(1, 0) }
     local rules: { RuleKind } = {
         { kind = "function.lua", name = "guard", target = out.guards },
         { kind = "registry.entry", name = "scope", target = out.scopes },
@@ -85,15 +57,8 @@ function M.load(options: types.PluginOptions?): (types.Catalog?, error?)
         if err then return nil, err end
         for _, entry in ipairs(found or {}) do
             local owner = (entry.meta or {}).plugin
-            if type(owner) == "string" and (not options or admitted[owner]) then
-                local ids = seams[owner]
-                if not ids then
-                    local listed, load_err = seam_ids(owner)
-                    if load_err or not listed then return nil, load_err end
-                    ids = listed
-                    seams[owner] = ids
-                end
-                if ids[entry.id] then spec.target[#spec.target + 1] = rule(entry, owner) end
+            if type(owner) == "string" and seams[owner] and seams[owner][entry.id] then
+                spec.target[#spec.target + 1] = rule(entry, owner, spec.name)
             end
         end
         table.sort(spec.target, ordered)
@@ -102,10 +67,10 @@ function M.load(options: types.PluginOptions?): (types.Catalog?, error?)
     if err then return nil, err end
     for _, entry in ipairs(apps or {}) do
         if ui_app.valid_entry(entry) then
-            out.board_apps[#out.board_apps + 1] = { id = entry.id, title = (entry.meta or {}).title :: string }
+            out.ui_apps[#out.ui_apps + 1] = { id = entry.id, title = (entry.meta or {}).title :: string }
         end
     end
-    table.sort(out.board_apps, ordered)
+    table.sort(out.ui_apps, ordered)
     return out, nil
 end
 
