@@ -34,9 +34,11 @@ function M.reconcile(boot: boolean?, after_seq: integer?): (boolean?, error?)
     return queued, nil
 end
 
-local function snapshot(ex: database.Executor): (types.LiveSnapshot?, error?)
+local function snapshot(ex: database.Executor, marker: integer?): (types.LiveSnapshot?, error?)
     local before, err = state.get(ex)
     if err then return nil, err end
+    -- Replayed jobs only need the singleton sequence when this overlay is current.
+    if marker and marker >= before.template_seq then return nil, nil end
     local rows, read_err = reader.live_rows(ex)
     if read_err then return nil, read_err end
     local after, mark_err = state.get(ex)
@@ -55,18 +57,19 @@ local function attempt(min_seq: integer?): (boolean?, error?)
         return nil, errors.new({kind = errors.INTERNAL, message = "Mail live overlay is unavailable",
             details = {code = "mail_library_overlay_missing"}})
     end
-    local listed, list_err = overlay:entries()
-    if list_err then return nil, list_err end
-    local entries = listed :: {types.JetEntry}
-    local marker = live.published(entries)
-    local value, read_err = database.with_db(snapshot)
+    local marker, marker_err = live.marker(overlay)
+    if marker_err then return nil, marker_err end
+    local data, read_err = database.with_db(function(ex: database.Executor): (types.LiveSnapshot?, error?)
+        return snapshot(ex, marker)
+    end)
     if read_err then return nil, read_err end
-    local data = value :: types.LiveSnapshot
+    if not data then return false, nil end
     if min_seq and data.projected_seq < min_seq then return false, nil end
-    if marker and marker >= data.seq then return false, nil end
     local declared, declaration_err = originals.list()
     if declaration_err then return nil, declaration_err end
-    return live.publish(overlay, entries, data.rows, declared :: types.OriginalMap, data.seq)
+    local listed, list_err = overlay:entries()
+    if list_err then return nil, list_err end
+    return live.publish(overlay, listed :: {types.JetEntry}, data.rows, declared :: types.OriginalMap, data.seq)
 end
 
 function M.publish(min_seq: integer?): (boolean?, error?)
