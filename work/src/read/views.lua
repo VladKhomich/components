@@ -102,8 +102,8 @@ function M.run(request: domain.RunViewRequest): (domain.QueryResult?, error?)
         return nil, errors.new({ kind = errors.UNAVAILABLE, message = "saved view type is unavailable",
             details = { code = "view_type_unavailable", view_type = view.type } })
     end
-    if view.boards then
-        if request.min_seq ~= nil then return nil, invalid("min_seq requires a single-board view") end
+    if view.boards and request.min_seq ~= nil then
+        return nil, failure.invalid("min_seq requires a single-board view", { code = "invalid_view" })
     end
     -- The top-level item cursor continues the flat page of a grouped view.
     local grouped = request.after == nil
