@@ -5,7 +5,7 @@ entries:
 - name: board
   kind: library.lua
   source: file://board.lua
-  modules: [contract]
+  modules: [contract, json]
   imports:
     client: kickside.work:client
     types: kickside.work.planning:types

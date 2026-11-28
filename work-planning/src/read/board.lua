@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local client = require("client")
 local contract = require("contract")
+local json = require("json")
 local types = require("types")
 local work = require("work")
 local M = {}
@@ -73,7 +74,7 @@ function M.estimates(board_id: string): (types.EstimateFields?, error?)
     if not capability then return nil, open_err end
     local result, field_err = capability:fields({ board_id = board_id })
     if field_err then return nil, field_err :: error end
-    if type(result) == "table" and next(result) == nil then return nil, nil end
+    if type(result) == "table" and next(result) == nil and json.encode(result) == "{}" then return nil, nil end
     if type(result) ~= "table" or type(result.original) ~= "string" or result.original == ""
         or type(result.remaining) ~= "string" or result.remaining == "" then
         return nil, M.problem(errors.INTERNAL, "time_estimates_invalid", "Work Time returned invalid estimate fields.")
