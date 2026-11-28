@@ -152,6 +152,15 @@ local function define()
             test.is_true(committed.done)
             test.eq(caught_up(board, target), 0)
         end)
+        test.it("reads an already-ready Time attachment without a job notice", function()
+            local board, attachment = setup(scoped.admin())
+            local reads = 0
+            steps.wait_for(board.id, "the committed Time attachment", function()
+                reads = reads + 1
+                return steps.call(board, "plugin_context", { plugin = PLUGIN }).attachment_id == attachment
+            end)
+            test.eq(reads, 1)
+        end)
         test.it("signals observed estimate transitions and coalesces a crossing reversed in one apply", function()
             local admin = scoped.admin()
             local board, attachment = setup(admin)
