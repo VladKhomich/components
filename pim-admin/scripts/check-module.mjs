@@ -63,6 +63,16 @@ for (const view of entries.filter(entry => entry.meta?.type === 'view.component'
   assert(view.meta.announced && view.meta.auto_register)
   assert(existsSync(resolve(root, 'static', view.meta.entry_point)))
 }
+const entryFiles = entries.filter(entry => entry.meta?.type === 'view.component').map(entry => entry.meta.entry_point)
+for (const file of entryFiles) {
+  const bundle = read('static/' + file)
+  assert(bundle.includes('import.meta.url') && /export\s*\{[^}]*\bwebComponent\b/.test(bundle), `${file} keeps its own URL and webComponent export`)
+  assert(/import\("\.\/[^"]+\.js"\)/.test(bundle), `${file} loads its root lazily`)
+}
+for (const chunk of readdirSync(resolve(root, 'static')).filter(name => name.endsWith('.js'))) {
+  const imports = [...read('static/' + chunk).matchAll(/(?:from|import)\s*\(?\s*"\.\/([^"]+)"/g)].map(match => match[1])
+  assert(!imports.some(name => entryFiles.includes(name)), `${chunk} imports an entry file`)
+}
 for (const name of ['index.js', 'product.js', 'layout.js', 'history.js']) assert(!existsSync(resolve(root, 'static', name)), name)
 const harness = parse(read('test/.wippy.yaml'))
 assert.equal(harness.workspace.replacements['kickside/pim-admin'], '..')

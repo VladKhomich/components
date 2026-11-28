@@ -20,6 +20,8 @@
 :host { display: block; height: 100%; min-height: 0; font-family: var(--kx-font-body); }
 
 :host > div { height: 100%; min-height: 0; }
+/* The loader takes the viewport height as an only child, so it is held to this surface. */
+wippy-loading, wippy-error { height: 100%; }
 .pim-page { height: 100%; overflow-y: auto; padding-bottom: 32px; }
 .pim-stack { display: grid; gap: 14px; }
 .pim-card-body { padding: 10px 18px; }
