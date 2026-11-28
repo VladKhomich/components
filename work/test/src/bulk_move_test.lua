@@ -5,7 +5,6 @@ local steps = require("steps")
 local sql = require("sql")
 local registry = require("registry")
 local json = require("json")
-local defaults = require("defaults")
 local jobs = require("jobs")
 local clock = require("clock")
 local operations = require("operations")
@@ -349,7 +348,9 @@ local function define()
             assert(db:execute("UPDATE kickside_work_key_alias SET at = '2000-01-01T00:00:00.000000000Z' WHERE board_id = $1", { b.id }))
             assert(db:execute("UPDATE kickside_work_item SET life_at = '2000-01-01T00:00:00.000000000Z' WHERE board_id = $1", { b.id }))
             db:release()
-            steps.retention_prune(b.id, assert(defaults.read()), 1000)
+            steps.retention_sweep(function(): boolean
+                return steps.count_rows("kickside_work_item", b.id) == 0
+            end)
             test.eq(call(a, "get", { item = { key = old } }).item.id, last.item)
         end)
         test.it("coalesces incoming links when old and new move endpoints name the same item", function()
@@ -529,12 +530,9 @@ local function define()
             assert(db:execute("UPDATE kickside_work_key_alias SET at = '2000-01-01T00:00:00.000000000Z' WHERE board_id = $1", { a.id }))
             assert(db:execute("UPDATE kickside_work_item SET life_at = '2000-01-01T00:00:00.000000000Z' WHERE board_id = $1", { a.id }))
             db:release()
-            steps.wait_for("alias retention", function(): boolean
-                steps.retention_prune(a.id, assert(defaults.read()), 1000)
-                local handle = assert(sql.get("app:db"))
-                local rows = assert(handle:query("SELECT COUNT(*) AS n FROM kickside_work_key_alias WHERE board_id = $1", { a.id }))
-                handle:release()
-                return tonumber(rows[1].n) == 0
+            steps.retention_sweep(function(): boolean
+                return steps.count_rows("kickside_work_key_alias", a.id) == 0
+                    and steps.count_rows("kickside_work_item", a.id) == 0
             end)
             local _, err = a.call("get", { item = { key = key } })
             test.not_nil(err)
