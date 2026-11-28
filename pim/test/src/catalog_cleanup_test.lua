@@ -128,7 +128,7 @@ local function define()
             local function receipts()
                 return catalog_fixture.count_rows("SELECT COUNT(*) AS n FROM kickside_pim_receipt WHERE catalog_id=$1", { h.id })
             end
-            test.eq(receipts(), 6)
+            test.eq(receipts(), 6, "the initial teardown page leaves receipts behind the generated rows")
             local expiry = assert(database.with_db(function(db)
                 local rows = assert(db:query("SELECT MAX(expires_at) AS expires_at FROM kickside_pim_receipt WHERE catalog_id=$1", { h.id }))
                 return rows[1].expires_at, nil
@@ -158,12 +158,12 @@ local function define()
                     test.eq(cleanup.catalogs, 1)
                     test.is_true(cleanup.deleted <= 20)
                     test.eq(position().catalog_id, current.catalog_id, "cleanup keeps the active checkpoint")
-                    test.is_true(counts(h.id, item_table) < before_cleanup)
+                    test.is_true(counts(h.id, item_table) < before_cleanup, "the cleanup turn drains one page")
                     alternated = true
                     break
                 end
             end
-            test.is_true(alternated)
+            test.is_true(alternated, "one-visit passes alternate an active checkpoint with cleanup")
             retention.drain(now, { maintenance_rows = 40, maintenance_catalogs = 2 })
             test.is_true(assert(other.call("settle", {})).done)
             test.eq(assert(trash_fixture.product(other, victim)).state, "purged")

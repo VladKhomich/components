@@ -47,7 +47,7 @@ entries:
     modules: [contract, time]
     security:
       actor: { id: system:kickside.pim.retention }
-      policies: [kickside.pim.security:catalog_registry, kickside.pim.security:module_runtime, kickside.pim.security:retention_db_access, kickside.pim.security:purge_output_publish, kickside.pim.security:catalog_delete_report, kickside.pim.security:subject_retirement, kickside.pim.security:upload_reap_call, kickside.pim.security:upload_reap]
+      policies: [app:job_fixture_database, app:retention_fixture_events, app:retention_fixture_subjects, app:retention_fixture_reports, app:retention_fixture_upload_call, app:retention_fixture_upload_reap]
     imports:
       database: app:database
       owner: kickside.pim.jobs:retention
@@ -66,3 +66,37 @@ entries:
       database: app:database
       catalog_repo: kickside.pim.persist:catalog_repo
       maintenance_repo: kickside.pim.persist:maintenance_repo
+  - name: retention_fixture_events
+    kind: security.policy
+    policy:
+      resources: [kickside.pim.events:product.purged, kickside.pim.events:assets.reaping]
+      actions: [registry.get, threads.output.publish]
+      effect: allow
+  - name: retention_fixture_subjects
+    kind: security.policy
+    policy:
+      resources: pim.catalog
+      actions: threads.subjects.retire
+      effect: allow
+  - name: retention_fixture_reports
+    kind: security.policy
+    policy:
+      resources: kickside.core.lifecycle:report
+      actions: lifecycle.report.publish
+      effect: allow
+  - name: retention_fixture_upload_call
+    kind: security.policy
+    policy:
+      resources: kickside.uploads:reap_component_upload
+      actions: funcs.call
+      effect: allow
+  - name: retention_fixture_upload_reap
+    kind: security.policy
+    policy:
+      resources: '*'
+      actions: uploads.asset.reap
+      effect: allow
+      conditions:
+        - field: meta.impl_id
+          operator: eq
+          value: kickside.pim.binding:catalog
