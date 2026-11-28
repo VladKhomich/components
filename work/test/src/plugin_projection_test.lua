@@ -228,9 +228,9 @@ local function define()
             steps.call(h, "direct", { target = "kickside.work.jobs:plugins_batch", input = { board_id = h.id } })
             local state = view(h)
             test.eq(state.lifecycle.state, "ready")
-            local projection_id = projection(h, "app:item_fold")
             local caught = steps.call(h, "contract_request", { contract = "kickside.core:threads",
-                method = "catch_up_projection", value = { thread_id = h.id, projection_id = projection_id } })
+                method = "catch_up_projection", value = { thread_id = h.id, kind = "app:item_fold",
+                    projection_key = "kickside.work.plugin:" .. PLUGIN } })
             test.is_true(caught.done)
             test.eq(rows(h)[1].marker, "lifecycle-proof")
 
