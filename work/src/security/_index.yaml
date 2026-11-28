@@ -132,6 +132,10 @@ entries:
   kind: security.policy
   meta: {private: true, service_only: true, producers: [kickside.work.service:plugin_feed]}
   policy: {resources: [], actions: [db.get], effect: allow}
+- name: plugin_reconcile_db
+  kind: security.policy
+  meta: {private: true, service_only: true, producers: [kickside.work.jobs:plugins_reconcile]}
+  policy: {resources: [], actions: [db.get], effect: allow}
 - name: member_endpoints
   kind: security.policy
   meta:
@@ -472,6 +476,7 @@ entries:
   policy:
     resources:
     - kickside.work.jobs:plugins
+    - kickside.work.jobs:plugins_reconcile
     - kickside.work.jobs:plugins_batch
     - kickside.work.command:publish_meta
     - kickside.work.jobs:migrate
@@ -848,7 +853,7 @@ entries:
     - kickside.work.jobs:plugins_batch
     - kickside.work.jobs:plugin_projections
     - kickside.work.command:plugin_rebuild
-    - kickside.work.extensions:types
+    - kickside.work.jobs:plugins_reconcile
     - kickside.work.jobs:advance
     - kickside.work.jobs:advance_batch
     - kickside.work.jobs:bulk

@@ -6,6 +6,8 @@ local consts = require("consts")
 local database = require("database")
 local defaults = require("defaults")
 local json = require("json")
+local jobs = require("jobs")
+local logger = require("logger")
 local local_types = require("local_types")
 local plugin_call = require("plugin_call")
 local plugin_rows = require("plugin_rows")
@@ -13,6 +15,7 @@ local read_threads = require("read_threads")
 local registry = require("registry")
 local threads = require("threads")
 local types = require("types")
+local uuid = require("uuid")
 local values = require("values")
 local M = {}
 
@@ -24,6 +27,41 @@ end
 
 local PREFIX = "kickside.work.plugin:"
 
+function M.stale(board_id: string): error?
+    local rows, err = database.with_db(function(db) return plugin_rows.list(db, board_id, nil, nil, true) end)
+    if err or not rows then return err end
+    local changed: { { row: types.PluginState, digest: string } } = {}
+    for _, row in ipairs(rows) do
+        local plugin, describe_err = catalog.load(row.plugin)
+        if describe_err and describe_err:kind() ~= errors.INVALID and describe_err:kind() ~= errors.PERMISSION_DENIED then
+            logger:warn("Work plugin description unavailable", { plugin = row.plugin, error = tostring(describe_err) })
+        end
+        local digest = plugin and plugin.described_digest
+        if digest and digest ~= row.described_digest and (row.described_digest ~= "" or row.lifecycle.state ~= "pending") then
+            changed[#changed + 1] = { row = row, digest = digest }
+        end
+    end
+    if #changed == 0 then return nil end
+    local token, token_err = uuid.v4()
+    if token_err or not token then return token_err end
+    local job, refresh_err = database.with_tx(function(tx, dialect)
+        local updated = false
+        for _, entry in ipairs(changed) do
+            local enrolled, err = plugin_rows.refresh(tx, board_id, entry.row, entry.digest, token)
+            if err then return nil, err end
+            updated = updated or enrolled == true
+        end
+        if updated then return plugin_rows.enroll(tx, dialect, board_id) end
+        return nil, nil
+    end)
+    if refresh_err then return refresh_err end
+    if job then
+        local _, wake_err = jobs.nudge_workers()
+        if wake_err then logger:warn("Work plugin job wake failed", { board_id = board_id, error = tostring(wake_err) }) end
+    end
+    return nil
+end
+
 function M.converge(board_id: string, row: types.PluginState, settings: types.OperationalLimits): (boolean?, error?)
     local projections: { types.PluginProjection } = {}
     local config: types.JsonObject? = nil
@@ -32,6 +70,10 @@ function M.converge(board_id: string, row: types.PluginState, settings: types.Op
     if row.active then
         local plugin, err = catalog.load(row.plugin)
         if err or not plugin then return nil, err end
+        if plugin.described_digest and row.described_digest ~= plugin.described_digest then
+            row.described_digest = plugin.described_digest
+            row.progress = {}
+        end
         local effective, cerr = catalog.effective(plugin, defaults.namespace, row.config)
         if cerr or not effective then return nil, cerr end
         config, projections = effective, plugin.projections
@@ -45,7 +87,7 @@ function M.converge(board_id: string, row: types.PluginState, settings: types.Op
         for _, p in ipairs(projections) do expected[p.kind] = true end
         local raw, lerr = client:list_projections({ thread_id = board_id, limit = settings.plugin_discovery_batch, projections_cursor = progress.projection_after })
         if lerr then return nil, lerr end
-        local page = raw :: local_types.Page
+        local page = raw :: local_types.PluginProjectionPage
         for _, p in ipairs(page.projections) do
             if p.projection_key == PREFIX .. row.plugin and not expected[p.kind] then
                 local _, rerr = client:remove_projection({ thread_id = board_id, projection_id = p.id })
@@ -96,12 +138,13 @@ function M.converge(board_id: string, row: types.PluginState, settings: types.Op
     for index = first, math.min(#projections, first + settings.plugin_projection_batch - 1) do
         local p = projections[index]
         local mode = p.input == "state" and "cursor_only" or "prefetch_events"
-        local previous: local_types.Config? = nil
+        local previous: local_types.PluginProjectionConfig? = nil
+        local worker: string? = nil
         local parked = false
         local raw, perr = client:get_projection_cursor({ thread_id = board_id, kind = p.kind, projection_key = PREFIX .. row.plugin })
         if perr and perr:kind() ~= errors.NOT_FOUND then return nil, perr end
         if raw then
-            local pair = raw :: local_types.Pair
+            local pair = raw :: local_types.PluginProjectionRegistration
             parked = pair.cursor.status == "invalid"
             local body = pair.projection.body
             if type(body) == "string" then
@@ -109,17 +152,19 @@ function M.converge(board_id: string, row: types.PluginState, settings: types.Op
                 if jerr then return nil, jerr end
                 body = decoded
             end
-            local definition = body :: local_types.Body
+            local definition = body :: local_types.PluginProjectionBody
             previous = definition.worker_config
+            worker = definition.meta and definition.meta.worker_ref
         end
-        local changed = previous ~= nil and (not values.equal(previous.config, config) or previous.revision ~= p.revision)
+        local changed = previous ~= nil and (not values.equal(previous.config, config) or previous.revision ~= p.revision
+            or (p.start_seq ~= nil and p.start_seq ~= previous.start_seq))
         local reset = changed or parked
         if previous and reset and (changed or p.input == "state") and previous.start_seq == row.revision then
             local _, rerr = client:append_events({ writes = { { thread_id = board_id, events = { { type = consts.EVENTS.PLUGIN_REBUILD,
                 subject = "plugin:" .. row.plugin, body = { plugin = row.plugin } } } } } })
             return rerr == nil, rerr
         end
-        if not previous or reset or previous.input ~= p.input then
+        if not previous or reset or previous.input ~= p.input or worker ~= "func://" .. p.worker then
             local start_seq = previous and not reset and previous.start_seq or p.start_seq or row.revision
             if previous and parked and not changed and p.input == "events" then start_seq = previous.start_seq end
             local events: { { type: string } } = {}
@@ -151,7 +196,7 @@ function M.converge(board_id: string, row: types.PluginState, settings: types.Op
     return (progress.registered or 0) >= #projections, nil
 end
 
-function M.rebuild(request: local_types.Rebuild & { board_id: string }): (local_types.BatchResult?, error?)
+function M.rebuild(request: local_types.PluginRebuild): ({ seq: integer? }?, error?)
     local board_id = request.board_id
     local _, aerr = component.validate_access(board_id, component.ACCESS.ADMIN)
     if aerr then return nil, aerr end

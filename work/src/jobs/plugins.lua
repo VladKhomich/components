@@ -1,16 +1,18 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local component = require("component")
+local clock = require("clock")
 local database = require("database")
+local deadline = require("deadline")
 local jobs = require("jobs")
 local limits = require("limits")
-local local_types = require("local_types")
 local lifecycle_command = require("lifecycle_command")
 local plugin_rows = require("plugin_rows")
 local plugins = require("plugins")
 local types = require("types")
+local uuid = require("uuid")
 local M = {}
 
-function M.batch(input: { board_id: string }): (local_types.BatchResult?, error?)
+function M.batch(input: { board_id: string }): ({ done: boolean, inspected: integer }?, error?)
     local settings, settings_err = limits.read()
     if settings_err or not settings then return nil, settings_err end
     local _, aerr = component.validate_access(input.board_id, component.ACCESS.WRITE)
@@ -42,21 +44,55 @@ end
 function M.run(input: { board_id: string }): (boolean?, error?)
     local _, aerr = component.validate_access(input.board_id, component.ACCESS.ADMIN)
     if aerr then return nil, aerr end
-    local db, oerr = database.open()
-    if oerr or not db then return nil, oerr end
-    local tx, terr = db:begin()
-    if terr or not tx then db:release(); return nil, terr end
-    local _, uerr = plugin_rows.reset(tx, input.board_id)
-    local job_id, jerr = nil, uerr
-    if not jerr then job_id, jerr = plugin_rows.enroll(tx, db:type(), input.board_id) end
-    if jerr then tx:rollback(); db:release(); return nil, jerr end
-    local _, cerr = tx:commit()
-    local _, rerr = db:release()
-    if cerr or rerr then return nil, cerr or rerr end
+    local job_id, err = database.with_tx(function(tx, dialect)
+        local _, reset_err = plugin_rows.reset(tx, input.board_id)
+        if reset_err then return nil, reset_err end
+        return plugin_rows.enroll(tx, dialect, input.board_id)
+    end)
+    if err then return nil, err end
     if job_id then
         local _, werr = jobs.wake_job(job_id, { control = true, ensure_due = true })
         if werr then return nil, werr end
     end
     return true, nil
+end
+
+local function enqueue(sweep: string, after: string): (unknown, error?)
+    return jobs.enqueue({ namespace = "kickside.work", scope = "plugins_boot", key = sweep .. ":" .. after,
+        owner_locator = { kind = "installation", id = "kickside.work" }, job_type = "kickside.work.jobs:plugins_reconcile",
+        immutable_payload = { sweep = sweep, after = after } })
+end
+
+function M.boot(): (unknown, error?)
+    local sweep, err = uuid.v4()
+    if err or not sweep then return nil, err end
+    return enqueue(sweep, "")
+end
+
+function M.reconcile(input: { job: { deadline: string? }?, payload: { sweep: string, after: string }? }): ({ done: boolean }?, error?)
+    local payload = input.payload
+    if not input.job or not payload then
+        return nil, errors.new({ kind = errors.INVALID, message = "Plugin reconcile job is malformed.", details = { code = "plugin_job_invalid" } })
+    end
+    local bound, berr = deadline.bound(input.job.deadline)
+    if berr or not bound then return nil, berr end
+    local page, err = database.with_db(function(db) return plugin_rows.boards(db, payload.after, 21) end)
+    if err or not page then return nil, err end
+    local after = payload.after
+    for i = 1, math.min(20, #page) do
+        if clock.passed(bound) then break end
+        local board_id = page[i].board_id :: string
+        local stale_err = lifecycle_command.stale(board_id)
+        if stale_err then return nil, stale_err end
+        after = board_id
+    end
+    if #page > 0 and after ~= page[#page].board_id then
+        if after == payload.after then
+            return nil, errors.new({ kind = errors.TIMEOUT, retryable = true, message = "Plugin reconcile page exhausted its deadline.", details = { code = "job_deadline" } })
+        end
+        local _, next_err = enqueue(payload.sweep, after)
+        if next_err then return nil, next_err end
+    end
+    return { done = true }, nil
 end
 return M

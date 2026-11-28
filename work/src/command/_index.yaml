@@ -67,6 +67,7 @@ entries:
     rules: kickside.work.domain:access_rules
     consts: kickside.work.domain:consts
     plan_rules: kickside.work.domain:plans
+    plugin_lifecycle: kickside.work.command:plugin_lifecycle
 - name: sync
   kind: function.lua
   meta:
@@ -133,6 +134,7 @@ entries:
   source: file://schema_commands.lua
   modules: [funcs]
   imports:
+    plugin_lifecycle: kickside.work.command:plugin_lifecycle
     board_repo: kickside.work.persist:board_repo
     schema_repo: kickside.work.persist:schema_repo
     job_repo: kickside.work.persist:job_repo
@@ -237,6 +239,7 @@ entries:
   source: file://configure.lua
   modules: [funcs]
   imports:
+    plugin_lifecycle: kickside.work.command:plugin_lifecycle
     read_threads: kickside.work.read:threads
     threads: kickside.work.command:threads
     defaults: kickside.work.settings:defaults
@@ -740,7 +743,7 @@ entries:
 - name: plugin_lifecycle
   kind: library.lua
   source: file://plugin_lifecycle.lua
-  modules: [json, registry]
+  modules: &plugin_lifecycle_modules [json, logger, registry, uuid]
   imports: &plugin_lifecycle_imports
     attachments: kickside.work.command:attachments
     catalog: kickside.work.plugins:catalog
@@ -748,7 +751,8 @@ entries:
     consts: kickside.work.domain:consts
     database: kickside.work.persist:db
     defaults: kickside.work.settings:defaults
-    local_types: kickside.work.extensions:types
+    local_types: kickside.work.command:types
+    jobs: kickside.core.jobs:jobs
     plugin_call: kickside.work.plugins:call
     plugin_rows: kickside.work.persist:plugin_repo
     read_threads: kickside.work.read:threads
@@ -760,7 +764,7 @@ entries:
   meta: {private: true}
   source: file://plugin_lifecycle.lua
   method: rebuild
-  modules: [json, registry]
+  modules: *plugin_lifecycle_modules
   imports: *plugin_lifecycle_imports
   security:
     policies: [kickside.work.security:plugin_rebuild_output_publish, kickside.work.security:prune_boundary_read]

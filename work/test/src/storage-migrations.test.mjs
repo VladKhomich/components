@@ -56,7 +56,7 @@ test('Work creates and drops the final schema with an empty retention position',
       "described_digest text NOT NULL DEFAULT ''",
       'CREATE INDEX kickside_work_key_alias_endpoint ON kickside_work_key_alias (board_id, item_id, key)',
       'CREATE INDEX kickside_work_key_alias_destination ON kickside_work_key_alias (to_board_id, to_item_id)',
-      'CREATE INDEX kickside_work_plugin_active ON kickside_work_plugin (plugin, board_id) WHERE active = 1',
+      'CREATE INDEX kickside_work_plugin_active ON kickside_work_plugin (board_id, plugin) WHERE active = 1',
     ]) {
       assert.ok(up.join('\n').toLowerCase().includes(ddl.toLowerCase()), `${engine} DDL must contain ${ddl}`)
     }

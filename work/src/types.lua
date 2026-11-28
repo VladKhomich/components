@@ -139,7 +139,7 @@ type PluginClient = {
     attached: (PluginClient, PluginActivation) -> (boolean?, error?),
     detached: (PluginClient, PluginDetachment) -> (boolean?, error?),
 }
-type Plugin = { manifest: string, attachment_actor: string?, interface_version: integer, tools: { PluginTool }, projections: { PluginProjection }, id: string, title: string?, description: string?, icon: string?, category: string?, settings: string?, attachment: string, config_schema: JsonObject, schema: PluginSchemaSource?, requires: { string }, seams: { string } }
+type Plugin = { manifest: string, attachment_actor: string?, interface_version: integer, tools: { PluginTool }, projections: { PluginProjection }, id: string, title: string?, description: string?, icon: string?, category: string?, settings: string?, attachment: string, config_schema: JsonObject, schema: PluginSchemaSource?, requires: { string }, seams: { string }, described_digest: string? }
 -- ProviderResult is what a schema_provider binding answers.
 type ProviderResult = { fragment: JsonObject, version: string? }
 type Provider = { resolve: (self: Provider, request: JsonObject) -> (unknown, error?) }
@@ -196,7 +196,7 @@ type PluginDecl = { schema: PluginSchema?, use: string, attachment_kind: string?
 type PluginPhase = "new" | "attached" | "detached"
 type PluginProgress = { projection_after: string?, scanned: boolean?, registered: integer?, refresh: string? }
 type PluginAttachment = { plugin: string, attachment_id: string, impl_id: string, config: JsonObject }
-type PluginState = { plugin: string, attachment_id: string, impl_id: string, config: JsonObject, phase: PluginPhase, active: boolean, revision: integer, applied_revision: integer, lifecycle: PluginLifecycle, progress: PluginProgress, stored_progress: string? }
+type PluginState = { plugin: string, attachment_id: string, impl_id: string, config: JsonObject, phase: PluginPhase, active: boolean, revision: integer, applied_revision: integer, lifecycle: PluginLifecycle, progress: PluginProgress, stored_progress: string?, described_digest: string }
 type StateMaps = { [string]: { [string]: string } }
 type RemoveDecl = { fields: { string }?, item_types: { string }?, processes: { string }?, relation_types: { string }?, visibility: boolean? }
 type Declaration = {

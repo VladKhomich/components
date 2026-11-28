@@ -7,6 +7,7 @@ local registry_values = require("registry_values")
 local registry = require("registry")
 local shape = require("shape")
 local types = require("types")
+local hash = require("hash")
 local M = {}
 
 local FIELD_TYPE = "kickside.work.type"
@@ -30,6 +31,9 @@ function M.load(id: string, listed: boolean?): (types.Plugin?, error?, types.Jso
     local source, serr = plugin_schema.parse(id, (raw :: types.PluginDescription).capabilities
         and (raw :: types.PluginDescription).capabilities.schema)
     if serr then return nil, serr end
+    local digest, herr = hash.sha256(values.canonical(raw))
+    if herr or not digest then return nil, herr end
+    plugin.described_digest = tostring(digest)
     plugin.schema = source
     return plugin, nil
 end

@@ -2,6 +2,7 @@
 local board_repo = require("board_repo")
 local schema_repo = require("schema_repo")
 local job_repo = require("job_repo")
+local plugin_lifecycle = require("plugin_lifecycle")
 local funcs = require("funcs")
 local jobs = require("jobs")
 local storage = require("storage")
@@ -109,6 +110,8 @@ function M.apply_schema(request: domain.SchemaRequest, frozen: types.SchemaPlan?
             expected_generation = request.expected_generation, source = request.source or "api", origin = request.origin,
             plugin_configs = request.plugin_configs, resolutions = request.resolutions, reviewed = reviewed and reviewed.fingerprint })
     end
+    local stale_err = plugin_lifecycle.stale(board_id)
+    if stale_err then return nil, stale_err end
     local function replay(): (domain.SchemaResult?, error?)
         if not marker or not hashed then return nil, nil end
         local found, ferr = receipts.replay(board_id, marker)

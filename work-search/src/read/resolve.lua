@@ -19,7 +19,7 @@ local function resolve_ids(request: types.ResolverRequest, selected: types.Selec
     local context = raw :: work.PluginContext
     local attachment = context.attachment_id
     local projection = context.projections[PROJECTION]
-    if not attachment or context.lifecycle.state == "failed" or (projection and projection.parked) then
+    if not attachment or context.lifecycle.state == "failed" or context.lifecycle.state == "stale" or (projection and projection.parked) then
         return nil, errors.new({ kind = errors.UNAVAILABLE, message = "Work Search projection is unavailable",
             details = { code = "search_unavailable" } })
     end

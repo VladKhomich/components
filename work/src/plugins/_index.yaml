@@ -13,6 +13,7 @@ entries:
   source: file://catalog.lua
   modules:
   - registry
+  - hash
   imports:
     registry_values: kickside.work.domain:registry_values
     call: kickside.work.plugins:call

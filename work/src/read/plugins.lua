@@ -11,6 +11,13 @@ local read_types = require("read_types")
 local types = require("types")
 local M = {}
 
+function M.lifecycle(row: types.PluginState, plugin: types.Plugin): types.PluginLifecycle
+    if plugin.described_digest ~= row.described_digest and (row.described_digest ~= "" or row.lifecycle.state ~= "pending") then
+        return { state = "stale" }
+    end
+    return row.lifecycle
+end
+
 function M.failure(err: error): types.PluginError
     local details = err:details()
     local code = details and details.code :: string?
@@ -60,7 +67,10 @@ function M.list(board_id: string, desired: { types.PluginState }, activations: {
                 view.version, view.digest = activation.schema and activation.schema.version, activation.schema and activation.schema.digest
                 if row and row.attachment_id == activation.attachment_id then
                     view.lifecycle = row.lifecycle
-                    if plugin then view.config, perr = catalog.effective(plugin, defaults.namespace, row.config) end
+                    if plugin then
+                        view.config, perr = catalog.effective(plugin, defaults.namespace, row.config)
+                        if not historical and not perr then view.lifecycle = M.lifecycle(row, plugin) end
+                    end
                 else view.lifecycle = { state = "pending" } end
             end
             if perr and (activation or not row or historical) then

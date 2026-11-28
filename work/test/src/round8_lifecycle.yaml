@@ -10,7 +10,7 @@ entries:
 - name: round8_plugin_lifecycle
   kind: library.lua
   source: file://round8_plugin_lifecycle.lua
-  modules: [json, registry]
+  modules: [json, logger, registry, uuid]
   imports:
     attachments: app:round8_attachment_fixture
     catalog: app:round8_catalog_fixture
@@ -18,7 +18,8 @@ entries:
     consts: kickside.work.domain:consts
     database: kickside.work.persist:db
     defaults: kickside.work.settings:defaults
-    local_types: kickside.work.extensions:types
+    local_types: kickside.work.command:types
+    jobs: kickside.core.jobs:jobs
     plugin_call: kickside.work.plugins:call
     plugin_rows: kickside.work.persist:plugin_repo
     read_threads: app:round8_threads_fixture

@@ -50,6 +50,12 @@ type ApplyContext = {
     claimed: boolean?, claim_version: integer?, prune_boundary: integer?, generation: string, base: string?, until_at: domain.Deadline,
 }
 type ConfigureSelection = { schema_version: integer, as_of: integer?, generation: integer?, plugin: domain.PluginState }
+type PluginProjectionConfig = { config: domain.JsonObject, input: string, start_seq: integer, revision: integer }
+type PluginProjectionRegistration = { projection: { body: unknown }, cursor: { status: string } }
+type PluginProjectionBody = { worker_config: PluginProjectionConfig, meta: { worker_ref: string }? }
+type PluginProjectionPage = { projections: { { id: string, kind: string, projection_key: string } },
+    projections_has_more: boolean, projections_cursor: string? }
+type PluginRebuild = { board_id: string, plugin: string, schema_version: integer, trace_context: domain.TraceContext? }
 type Job = { id: string, lease_token: string, execution_seq: integer, deadline: string? }
 type Input = { job: Job, payload: domain.OperationLocator }
 type ProcessTarget = { model: domain.Model, item: domain.StateItem, definition: domain.Process, state: domain.State }
@@ -87,5 +93,7 @@ return {
     PrepareContext = PrepareContext, Durable = Durable, ApplyContext = ApplyContext,
     Command = Command, PlanContext = PlanContext, WritePlan = WritePlan,
     ConfigureSelection = ConfigureSelection, Job = Job, Input = Input, ProcessTarget = ProcessTarget,
+    PluginProjectionConfig = PluginProjectionConfig, PluginProjectionRegistration = PluginProjectionRegistration,
+    PluginProjectionBody = PluginProjectionBody, PluginProjectionPage = PluginProjectionPage, PluginRebuild = PluginRebuild,
     PackExecution = PackExecution, StoredPackPlan = StoredPackPlan, SyncRequest = SyncRequest,
 }

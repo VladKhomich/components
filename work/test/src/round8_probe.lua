@@ -15,7 +15,7 @@ get_projection_cursor=function(_self: unknown,_input: unknown) return nil,nil en
 register_projection=function(_self: unknown,_input: unknown) registered=registered+1;return true,nil end},nil end
 function M.row(): types.PluginState
     return { plugin = "fixture", active = not inactive, config = {}, revision = 1, applied_revision = 0,
-        progress = {}, attachment_id = "fixture", impl_id = "app:fixture", phase = "attached", lifecycle = { state = "pending" } }
+        progress = {}, attachment_id = "fixture", impl_id = "app:fixture", phase = "attached", lifecycle = { state = "pending" }, described_digest = "" }
 end
 function M.load(_id: string)
     local projections={}

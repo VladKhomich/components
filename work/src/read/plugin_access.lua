@@ -31,7 +31,7 @@ function M.context(request: domain.PluginContextRequest): (domain.PluginContext?
         local config, cerr = catalog.effective(manifest, defaults.namespace, state.config)
         if cerr or not config then return nil, cerr end
         return { as_of = selected.as_of, generation = selected.generation, access = grants,
-            attachment_id = state.attachment_id, interface_version = manifest.interface_version, config = config, lifecycle = state.lifecycle,
+            attachment_id = state.attachment_id, interface_version = manifest.interface_version, config = config, lifecycle = plugins.lifecycle(state, manifest),
             projections = plugins.projection_states(request.board_id, manifest) }, nil
     end)
 end

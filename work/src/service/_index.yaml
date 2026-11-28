@@ -46,7 +46,9 @@ entries:
   method: update
   imports: *id001
   security:
+    groups: [kickside.work.security:plugins]
     policies:
+    - kickside.work.security:plugin_dispatch
     - kickside.work.security:sync_call
     - kickside.work.security:board_output_publish
 - name: list
