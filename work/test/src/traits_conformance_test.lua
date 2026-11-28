@@ -26,6 +26,8 @@ local EXCLUDED = {
     ["consumer_board.get_schema"] = "Consumer presentation discovery adds no agent tool.",
     ["plugin.describe"] = "The host discovers plugin and attachment declarations through this callback.",
     ["plugin.validate_config"] = "Work calls this provider callback during board plugin configuration.",
+    ["plugin.attached"] = "Only Work's lifecycle job initializes an attachment before feed delivery.",
+    ["plugin.detached"] = "Only Work's lifecycle job fences an attachment before Component teardown.",
     ["schema_provider.resolve"] = "Provider seam resolves declarations during schema preparation.",
     ["search_resolver.resolve_ids"] = "Provider seam resolves search candidates during reads.",
 }
