@@ -339,8 +339,11 @@ jobs:
             mkdir -p "$TMPDIR"
             make -C work-time setup lint test
             make -C work-time test TEST_ARGS="--profile combined work_time_combined"
+            make -C work-time test TEST_ARGS="--profile without-planning work_time_reports"
+            make -C work-time test TEST_ARGS="--profile without-provider-policies work_time_without_provider_policies"
             make -C work-time test TEST_ARGS="--profile combined --profile failing-estimates work_time_estimate_failure"
             make -C work-time test TEST_ARGS="--profile combined --profile malformed-estimates work_time_estimate_malformed"
+            make -C work-time test TEST_ARGS="--profile malformed-estimates --profile array-estimates work_time_estimate_malformed"
             version=$(jq -r '."work-time" // "0.1.0"' .release-please-manifest.json)
             wippy publish --config work-time --version "$version" --dry-run --create --module-visibility public --module-type plugin
         - module: work-time
@@ -354,15 +357,24 @@ jobs:
             combined="${database}_combined"
             failing="${database}_failing"
             malformed="${database}_malformed"
+            no_planning="${database}_no_planning"
+            no_policy="${database}_no_policy"
+            array_estimates="${database}_array_estimates"
             createdb "$database"
-            trap 'dropdb --if-exists "$malformed"; dropdb --if-exists "$failing"; dropdb --if-exists "$combined"; dropdb "$database"' EXIT
+            trap 'for name in "$array_estimates" "$no_policy" "$no_planning" "$malformed" "$failing" "$combined" "$database"; do dropdb --if-exists "$name"; done' EXIT
             createdb "$combined"
             createdb "$failing"
             createdb "$malformed"
+            createdb "$no_planning"
+            createdb "$no_policy"
+            createdb "$array_estimates"
             make -C work-time test TEST_ARGS="--profile postgres --set vars.pg_database=$database --set vars.pg_host=127.0.0.1 --set vars.pg_port=$PGPORT"
             make -C work-time test TEST_ARGS="--profile combined --profile postgres --set vars.pg_database=$combined --set vars.pg_host=127.0.0.1 --set vars.pg_port=$PGPORT work_time_combined"
+            make -C work-time test TEST_ARGS="--profile without-planning --profile postgres --set vars.pg_database=$no_planning --set vars.pg_host=127.0.0.1 --set vars.pg_port=$PGPORT work_time_reports"
+            make -C work-time test TEST_ARGS="--profile without-provider-policies --profile postgres --set vars.pg_database=$no_policy --set vars.pg_host=127.0.0.1 --set vars.pg_port=$PGPORT work_time_without_provider_policies"
             make -C work-time test TEST_ARGS="--profile combined --profile failing-estimates --profile postgres --set vars.pg_database=$failing --set vars.pg_host=127.0.0.1 --set vars.pg_port=$PGPORT work_time_estimate_failure"
             make -C work-time test TEST_ARGS="--profile combined --profile malformed-estimates --profile postgres --set vars.pg_database=$malformed --set vars.pg_host=127.0.0.1 --set vars.pg_port=$PGPORT work_time_estimate_malformed"
+            make -C work-time test TEST_ARGS="--profile malformed-estimates --profile array-estimates --profile postgres --set vars.pg_database=$array_estimates --set vars.pg_host=127.0.0.1 --set vars.pg_port=$PGPORT work_time_estimate_malformed"
         - module: work-search
           engine: sqlite
           commands: |
