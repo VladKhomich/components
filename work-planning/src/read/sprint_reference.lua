@@ -10,10 +10,16 @@ local M = {}
 
 type Resolve = { board_id: string, item: string, work_date: string, sprint_id: string? }
 type Report = { board_id: string, sprint_id: string, limit: integer }
-type Result = { items: { string }, as_of: integer, coverage: string, unit: types.CapacityUnit, points_field: string? }
+type Result = { available: true, items: { string }, as_of: integer, coverage: string,
+    unit: types.CapacityUnit, points_field: string? }
+type Unavailable = { available: false }
 M.Resolve = Resolve
 M.Report = Report
 M.Result = Result
+
+local function inactive(err: error?): boolean
+    return err ~= nil and errors.is(err, errors.NOT_FOUND) and (err:details() or {}).code == "plugin_inactive"
+end
 
 local function candidate(request: Resolve, id: string, as_of: integer?): (string?, error?)
     local found, err = board.sprint(request.board_id, id, as_of)
@@ -29,6 +35,7 @@ function M.resolve(request: Resolve): ({ sprint_id: string? }?, error?)
         return nil, board.problem(errors.INVALID, "planning_invalid_date", "Work date must be an ISO calendar date.")
     end
     local context, err = board.context(request.board_id)
+    if inactive(err) then return table.create(0, 1), nil end
     if not context then return nil, err end
     local item, read_err = board.get(request.board_id, request.item, context.as_of)
     if not item then return nil, read_err end
@@ -50,8 +57,9 @@ function M.resolve(request: Resolve): ({ sprint_id: string? }?, error?)
     return result, nil
 end
 
-function M.report(request: Report): (Result?, error?)
+function M.report(request: Report): ((Result | Unavailable)?, error?)
     local context, err = board.context(request.board_id)
+    if inactive(err) then return { available = false }, nil end
     if not context then return nil, err end
     local schema, schema_err = board.schema(request.board_id, context.as_of)
     if not schema then return nil, schema_err end
@@ -63,7 +71,7 @@ function M.report(request: Report): (Result?, error?)
     end)
     if not capacity then return nil, capacity_err end
     local fields = mapping.workload(schema.compiled :: work.Compiled, (context.config or {}) :: types.Config)
-    local result: Result = { items = {}, as_of = at, coverage = "complete", unit = capacity.unit or "minutes",
+    local result: Result = { available = true, items = {}, as_of = at, coverage = "complete", unit = capacity.unit or "minutes",
         points_field = capacity.unit == "points" and fields.points or nil }
     if not fields.sprint then return result, nil end
 

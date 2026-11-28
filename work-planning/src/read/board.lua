@@ -69,18 +69,13 @@ function M.estimates(board_id: string): (types.EstimateFields?, error?)
     if errors.is(err, errors.NOT_FOUND) or errors.is(err, errors.PERMISSION_DENIED) then return nil, nil end
     if not definition then return nil, err end
     local capability, open_err = definition:open()
-    if open_err then return nil, open_err end
-    if not capability then
-        return nil, M.problem(errors.UNAVAILABLE, "time_estimates_unavailable", "Work Time estimates cannot open.")
-    end
+    if errors.is(open_err, errors.NOT_FOUND) or errors.is(open_err, errors.PERMISSION_DENIED) then return nil, nil end
+    if not capability then return nil, open_err end
     local result, field_err = capability:fields({ board_id = board_id })
-    if field_err then
-        if errors.is(field_err, errors.NOT_FOUND) and (field_err:details() or {}).code == "plugin_inactive" then
-            return nil, nil
-        end
-        return nil, field_err :: error
-    end
-    if type(result) ~= "table" or type(result.original) ~= "string" or type(result.remaining) ~= "string" then
+    if field_err then return nil, field_err :: error end
+    if type(result) == "table" and next(result) == nil then return nil, nil end
+    if type(result) ~= "table" or type(result.original) ~= "string" or result.original == ""
+        or type(result.remaining) ~= "string" or result.remaining == "" then
         return nil, M.problem(errors.INTERNAL, "time_estimates_invalid", "Work Time returned invalid estimate fields.")
     end
     return { original = result.original, remaining = result.remaining }, nil

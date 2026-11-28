@@ -184,7 +184,7 @@ entries:
       definition: '{"type":"object","properties":{"board_id":{"type":"string","minLength":1,"maxLength":255},"sprint_id":{"type":"string","minLength":1,"maxLength":255},"limit":{"type":"integer","minimum":1,"maximum":4096}},"required":["board_id","sprint_id","limit"],"additionalProperties":false}'
     output_schemas:
     - format: application/schema+json
-      definition: '{"type":"object","properties":{"items":{"type":"array","items":{"type":"string","minLength":1,"maxLength":255},"minItems":0,"maxItems":4096},"as_of":{"type":"integer","minimum":0},"coverage":{"type":"string","enum":["complete","limited"]},"unit":{"type":"string","enum":["minutes","points"]},"points_field":{"type":"string","minLength":1,"maxLength":255}},"required":["items","as_of","coverage","unit"],"additionalProperties":false}'
+      definition: '{"type":"object","properties":{"available":{"type":"boolean"},"items":{"type":"array","items":{"type":"string","minLength":1,"maxLength":255},"minItems":0,"maxItems":4096},"as_of":{"type":"integer","minimum":0},"coverage":{"type":"string","enum":["complete","limited"]},"unit":{"type":"string","enum":["minutes","points"]},"points_field":{"type":"string","minLength":1,"maxLength":255}},"required":["available"],"anyOf":[{"properties":{"available":{"const":true}},"required":["items","as_of","coverage","unit"]},{"properties":{"available":{"const":false}},"maxProperties":1}],"additionalProperties":false}'
 - name: sprint_reference_binding
   kind: contract.binding
   contracts:

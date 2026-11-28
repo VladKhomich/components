@@ -89,7 +89,11 @@ for (const op of publicMethods) transports += `  - {entry: '${api}:${op.method}.
 
 let contractHandlers = ''
 for (const op of operations) {
-  const security = op.storage ? `  security:\n    policies: [${namespace}.security:db_access, ${namespace}.security:db_config_read]\n` : ''
+  const policies = op.storage ? [`${namespace}.security:db_access`, `${namespace}.security:db_config_read`] : []
+  const usesEstimates = op.method === 'check_capacity' || op.method === 'workload'
+  if (usesEstimates) policies.push(`${namespace}.security:estimate_fields_consumer`)
+  const security = policies.length ? `  security:\n    policies: [${policies.join(', ')}]\n` +
+    (usesEstimates ? '    groups: [kickside.work.time.security:estimate_fields_providers]\n' : '') : ''
   const imports = contractHandlers ? '  imports: *contract_imports' : `  imports: &contract_imports
     capacity: ${namespace}.command:capacity
     capacity_reads: ${namespace}.read:capacity
@@ -142,8 +146,8 @@ ${security}`
   }
 }
 
-const contractIds = ['planning', 'planning_binding', 'sprint_reference', 'sprint_reference_binding'].map(name => namespace + ':' + name)
-const handlers = operations.map(op => binding + ':handle_' + op.method)
+const contractIds = ['planning', 'planning_binding'].map(name => namespace + ':' + name)
+const handlers = publicMethods.map(op => binding + ':handle_' + op.method)
 const tools = publicMethods.map(op => api + ':' + op.method)
 const endpoints = publicMethods.map(op => api + ':' + op.method + '.endpoint')
 transports += `- name: contract_access

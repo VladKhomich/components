@@ -15,7 +15,8 @@ end
 
 local function resolve(admin, board, item, interleave)
     return funcs.new():with_actor(admin.actor):with_scope(admin.scope):with_context(interleave)
-        :call("kickside.work.planning.binding:handle_resolve", { board_id = board.id, item = item, work_date = "2026-11-10" })
+        :call("app:planning_capability", { method = "resolve",
+            request = { board_id = board.id, item = item, work_date = "2026-11-10" } })
 end
 
 return { run = test.run_cases(function()

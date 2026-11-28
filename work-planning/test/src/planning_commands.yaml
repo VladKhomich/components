@@ -18,6 +18,9 @@ entries:
   source: file://planning_commands.lua
   method: call_capability
   modules: [contract, funcs, json, registry]
+  security:
+    groups: [kickside.work.planning.security:sprint_reference_providers]
+    policies: [app:planning_capability_dispatch]
   imports:
     test: wippy.test:test
     scoped: app:scoped
@@ -27,3 +30,6 @@ entries:
   kind: security.policy
   groups: [app.security:work_test, app.security:work_admin, kickside.security.groups:members]
   policy: {resources: ['app:planning_capability'], actions: [funcs.call], effect: allow}
+- name: planning_capability_dispatch
+  kind: security.policy
+  policy: {resources: ['kickside.work.planning:sprint_reference', resolve, report], actions: [contract.get, contract.call], effect: allow}
