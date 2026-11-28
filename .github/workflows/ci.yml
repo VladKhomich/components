@@ -546,6 +546,9 @@ jobs:
         else
           bash -eo pipefail -c "$MODULE_COMMANDS"
         fi
+    - name: Verify PostgreSQL export snapshot
+      if: ${{ matrix.module == 'pim' && matrix.engine == 'postgres' }}
+      run: make -C pim test-pg-snapshot
     - name: Upload PostgreSQL server log
       if: ${{ failure() && matrix.engine == 'postgres' }}
       uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
