@@ -51,11 +51,22 @@ local function register(support)
         fixtures.await_sync_idle()
         item.html, item.expected_revision = "{{ block body() }}New HTML{{ end }}", saved.revision
         item.preview_id = review({message = item.name, resources = {item}})
-        local id = "kickside.mail.projection:message." .. item.name .. ".html"
-        local changes = assert(registry.overlay(OWNER)):changes()
-        assert(changes:delete(id))
+        -- An overlay ownership conflict is permanent. Exercise exhausted transient
+        -- publication with a retryable worker error and the real Jobs scheduler.
+        local worker = "kickside.mail.jobs:library_sync"
+        local snapshot = assert(registry.snapshot())
+        local original = assert(snapshot:get(worker))
+        state.originals = {original}
+        local failing = assert(snapshot:get(worker))
+        failing.data.source = [[
+            return {run = function()
+                return nil, errors.new({kind = errors.UNAVAILABLE, retryable = true,
+                    message = "Publication temporarily unavailable"})
+            end}
+        ]]
+        local changes = snapshot:changes()
+        assert(changes:update(failing))
         assert(changes:apply())
-        publication_fault({id = id, kind = "registry.entry", meta = {}, data = {}}, "app.mail_library:publisher_collision")
         local result, err = fixtures.call(nil, "update", item)
         assert(result, tostring(err))
         test.eq(result.revision, assert(call("get", item)).revision)
@@ -75,7 +86,10 @@ local function register(support)
             return job and job.status == "dead" and job.attempts == 3
         end, "Library sync did not exhaust three failed publications")
         local exhausted = assert(fixtures.sync_job(result.seq))
-        clear_publication_fault()
+        local restore = assert(registry.snapshot()):changes()
+        assert(restore:update(original))
+        assert(restore:apply())
+        state.originals = {}
         fixtures.await_live(result.seq)
         local next_job = assert(fixtures.sync_job(result.seq, exhausted.id))
         test.is_true(next_job.execution_seq > 0)
