@@ -285,7 +285,12 @@ local function define()
             rejected(h, "apply_schema", removal, "migration_required")
             test.eq(steps.one(h, { op = "create", type = "task", values = { title = "Unrelated work" } }).status, "applied")
             call(unused, "apply_schema", removal)
-            steps.deleted(attachment)
+            call(unused, "direct", { target = "kickside.work.jobs:plugins_batch", input = { board_id = unused.id } })
+            local pending = active(unused)
+            test.is_false(pending.active)
+            test.eq(pending.attachment_id, attachment)
+            test.eq(pending.lifecycle.state, "pending")
+            test.eq(pending.lifecycle.error and pending.lifecycle.error.code, "plugin_cleanup_unavailable")
             for _, projection in ipairs(call(unused, "plugin_projections", {}).projections) do
                 test.is_true(projection.projection_key ~= "kickside.work.plugin:" .. PLUGIN)
             end
