@@ -13,7 +13,7 @@ local callbacks = {
     "kickside.pim.jobs:plugins_batch","kickside.pim.jobs:import","kickside.pim.jobs:import_batch",
     "kickside.pim.jobs:rebuild",
     "kickside.pim.jobs:term_merge", "kickside.pim.jobs:release_model",
-    "kickside.pim.jobs:owner", "kickside.pim.binding:delete_func", "kickside.pim.migrations:01_catalog", "kickside.pim.jobs:rebuild_batch", "kickside.pim.jobs:checks", "kickside.pim.jobs:checks_batch", "kickside.pim.jobs:term_merge_batch", "kickside.pim.jobs:release_model_batch",
+    "kickside.pim.binding:delete_func", "kickside.pim.migrations:01_catalog", "kickside.pim.jobs:rebuild_batch", "kickside.pim.jobs:checks", "kickside.pim.jobs:checks_batch", "kickside.pim.jobs:term_merge_batch", "kickside.pim.jobs:release_model_batch",
 }
 local function call(member: scoped.Session, scope: security.Scope, id: string, input: unknown, action: string?): (unknown, error?)
     local caller = assert(security.policy("app:caller_only"))
@@ -26,6 +26,8 @@ local function define()
             local catalog, err = owner.call("get_catalog", {})
             test.is_nil(err, tostring(err))
             test.eq(catalog.catalog_id, owner.id)
+            local member = scoped.member()
+            test.is_false(member.scope:evaluate(member.actor, "funcs.call", "kickside.pim.jobs:owner") == "allow")
             local result, denied = owner.executor:call("app:direct_call", {
                 id = "kickside.pim.binding:get_catalog", input = { catalog_id = owner.id },
             })

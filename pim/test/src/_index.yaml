@@ -2063,9 +2063,7 @@ entries:
     meta: { type: test, suite: kickside_pim, timeout: 300s }
     source: file://catalog_cleanup_test.lua
     method: run
-    modules: [funcs, contract, security]
     imports:
-      component: kickside.component:component
       types: kickside.pim:types
       catalog_fixture: app:catalog_fixture
       database_shape: app:database_shape

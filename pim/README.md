@@ -157,10 +157,12 @@ accept 1–106751 days, consistently in settings and catalog declarations.
 
 ### Harness retention coverage
 
-The catalog harness tests retention cutoffs and asset lease eligibility at a
-supplied instant in the domain cases. Integration cases use real commands to
-exercise fresh rows, catalog teardown, and assets that become due when their
-last product reference is removed. The reap-first adoption race is unreachable
-without a public seam to expire the fixed 15-minute reservation while adoption
+The domain cases cover sweep checkpoints, retention cutoffs and asset lease
+eligibility at a supplied instant. The harness starts Core retention through
+its normal service declaration. Removing the last product reference makes an
+asset due, and the catalog's Threads topic signals the committed reap fence.
+Core does not publish a retention pass-completion signal for physical storage
+collection or teardown cleanup after unregister. The reap-first adoption race
+is unreachable without a public seam to expire the fixed 15-minute reservation while adoption
 is paused. The minimum day-based policies also put age-driven purge, subject
 retirement, and expiry-driven feed gaps outside the harness's bounded runs.

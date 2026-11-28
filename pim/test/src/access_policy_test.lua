@@ -127,10 +127,11 @@ local function define()
             local process = assert(security.named_scope("wippy.security:process"))
                 :without(assert(security.policy("wippy.security:general")))
             local actor = security.new_actor("unrelated-process", {})
+            test.is_false(process:evaluate(actor, "funcs.call", "kickside.pim.jobs:owner") == "allow")
             local callbacks = {
                 "kickside.pim.persist:projection", "kickside.pim.binding:projection_committed",
                 "kickside.pim.binding:delete_func", "kickside.pim.migrations:01_catalog",
-                "kickside.pim.jobs:owner", "kickside.pim.jobs:plugins_boot", "kickside.pim.jobs:plugins_reconcile",
+                "kickside.pim.jobs:plugins_boot", "kickside.pim.jobs:plugins_reconcile",
                 "example.shelf.binding:stock_worker", "example.shelf.binding:delete", "example.shelf.migrations:01_shelf",
                 "example.third.binding:sample_worker", "example.third.binding:feed_worker",
                 "example.third.binding:delete", "example.third.migrations:01_inspection",
