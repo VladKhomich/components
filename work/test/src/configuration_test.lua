@@ -212,7 +212,9 @@ local function define()
             steps.reaped(h, attachment)
             test.eq(attachment_rows.count(attachment), 0)
             local committed = { id = h.id, prefix = h.prefix, actor = h.actor, executor = h.executor,
-                call = function() error("committed removal does not read the global lifecycle cursor") end }
+                call = function(_method: string, _input: unknown): (unknown, error?)
+                    error("committed removal does not read the global lifecycle cursor")
+                end }
             steps.reaped(committed, attachment)
         end)
 

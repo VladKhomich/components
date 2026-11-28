@@ -14,7 +14,8 @@ local function define()
             local reads = 0
             steps.wait_for("the committed board title", function()
                 reads = reads + 1
-                test.eq(process.registry.lookup("work.fixture.realtime", process.registry.LOCAL), process.pid())
+                local pid = assert(process.pid())
+                test.eq(process.registry.lookup("work.fixture.realtime", process.registry.LOCAL), pid)
                 return steps.call(h, "get_meta", {}).meta.title == "Already committed"
             end)
             test.eq(reads, 1)

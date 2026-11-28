@@ -112,7 +112,7 @@ local function define()
             test.is_false(waiting.needs_continue)
             test.eq(life(h, id), "trashed")
             test.eq(waiting.deadline_ms, future.ns // 1000000 + 1)
-            local remaining = waiting.deadline_ms - (clock.deadline(0).ns // 1000000)
+            local remaining = assert(tonumber(waiting.deadline_ms)) - (clock.deadline(0).ns // 1000000)
             if remaining > 0 then time.after(remaining * time.MILLISECOND):receive() end
             local _, done = steps.retention_sweep(function(): boolean return life(h, id) == "purged" end)
             if done.needs_continue == true then _, done = steps.retention_sweep() end
