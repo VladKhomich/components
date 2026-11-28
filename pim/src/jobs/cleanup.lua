@@ -9,18 +9,18 @@ local M = {}
 type Page = { catalog_id: string, cleaned: boolean, deleted: integer }
 type Result = { spent: integer, deadline_ms: integer?, deleted: integer, catalogs: integer, needs_continue: boolean, blocked: {{component_id:string,error:error}} }
 
-function M.report(catalog_id: string): error?
+function M.report(catalog_id: string, db: persist_types.Database?): error?
     local reported, err = lifecycle_report.component_deleted(catalog_id)
     if err then return errors.wrap(err, "catalog delete report") end
     if not reported then return errors.new({ kind = errors.INTERNAL, message = "catalog delete report returns no result", details = { code = "internal" } }) end
     local _, ferr = database.with_tx("catalog cleanup report", function(tx: persist_types.Executor, _dialect: string): (boolean?, error?)
         return maintenance_repo.finish_cleanup(tx, catalog_id)
-    end)
+    end, db)
     return ferr
 end
 
-function M.run(limit: integer, catalog_limit: integer): (Result?,error?)
-    local candidates,err=database.with_db(function(db): ({maintenance_repo.Cleanup}?,error?) return maintenance_repo.cleanup_page(db,catalog_limit+1) end)
+function M.run(db: persist_types.Database, limit: integer, catalog_limit: integer, now: string): (Result?,error?)
+    local candidates,err=maintenance_repo.cleanup_page(db, catalog_limit + 1)
     if err or not candidates then return nil,err end
     local deleted,visited,spent=0,0,0
     local blocked: {{component_id:string,error:error}}={}
@@ -32,9 +32,9 @@ function M.run(limit: integer, catalog_limit: integer): (Result?,error?)
         visited=visited+1
         local _,aerr=database.with_tx("cleanup attempt",function(tx: persist_types.Executor,_dialect: string): (boolean?,error?)
             return maintenance_repo.attempt_cleanup(tx, selected.catalog_id)
-        end)
+        end, db)
         if aerr then return nil,aerr end
-        local media, media_err = assets.collect(selected.catalog_id, math.min(10, limit-spent), true)
+        local media, media_err = assets.collect(db, selected.catalog_id, math.min(10, limit-spent), now, true)
         if media_err or not media then return nil, media_err end
         deleted = deleted + media.deleted
         spent = spent + media.spent
@@ -57,9 +57,9 @@ function M.run(limit: integer, catalog_limit: integer): (Result?,error?)
                     if qerr then return nil,qerr end
                 end
                 return {catalog_id=selected.catalog_id,cleaned=cleaned,deleted=rows_removed},nil
-            end)
+            end, db)
             if page then deleted=deleted+page.deleted;spent=spent+page.deleted;more=more or not page.cleaned end
-            if not perr and page and page.cleaned then perr=M.report(page.catalog_id) end
+            if not perr and page and page.cleaned then perr=M.report(page.catalog_id, db) end
             if perr then blocked[#blocked+1]={component_id=selected.catalog_id,error=perr} end
         end
     end

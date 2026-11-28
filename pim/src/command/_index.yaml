@@ -187,7 +187,6 @@ entries:
     kind: library.lua
     source: file://maintenance.lua
     imports:
-      clock: kickside.pim.time:clock
       consts: kickside.pim.domain:consts
       persist_types: kickside.pim.persist:types
       types: kickside.pim:types

@@ -129,11 +129,11 @@ function M.unpin_release(db: persist_types.Executor, catalog: string, release_id
 end
 
 type Due = {ids: {string}, head: integer?}
-function M.due(db: persist_types.Executor, catalog: string, limit: integer): (Due?, error?)
+function M.due(db: persist_types.Executor, catalog: string, limit: integer, now: string): (Due?, error?)
     local rows, err = db:query([[SELECT a.asset_id, c.applied_seq FROM kickside_pim_asset AS a
         JOIN kickside_pim_catalog AS c ON c.catalog_id=a.catalog_id
         WHERE a.catalog_id=$1 AND a.reaping=0 AND a.due_at IS NOT NULL AND a.due_at <= $2
-        ORDER BY a.due_at, a.asset_id LIMIT $3]], {catalog, clock.now(), limit})
+        ORDER BY a.due_at, a.asset_id LIMIT $3]], {catalog, now, limit})
     if err then return nil, failure.coded(err, "internal") end
     local ids: {string} = {}
     for _, row in ipairs(rows or {}) do ids[#ids + 1] = row.asset_id :: string end
@@ -141,10 +141,10 @@ function M.due(db: persist_types.Executor, catalog: string, limit: integer): (Du
     return {ids = ids, head = head}, nil
 end
 
-function M.deadline(db: persist_types.Executor, catalog: string): (integer?, error?)
+function M.deadline(db: persist_types.Executor, catalog: string, now: string): (integer?, error?)
     local rows, err = db:query([[SELECT due_at FROM kickside_pim_asset
         WHERE catalog_id=$1 AND reaping=0 AND due_at IS NOT NULL AND due_at > $2
-        ORDER BY due_at,asset_id LIMIT 1]], {catalog, clock.now()})
+        ORDER BY due_at,asset_id LIMIT 1]], {catalog, now})
     if err then return nil, failure.coded(err, "internal") end
     if not rows or not rows[1] then return nil, nil end
     local at, parse_err = time.parse(time.RFC3339, rows[1].due_at :: string)

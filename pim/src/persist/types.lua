@@ -5,7 +5,8 @@ local types = require("types")
 
 -- A database handle or an open transaction; statements run on either.
 type Transaction = sql.Transaction
-type Executor = sql.DB | Transaction
+type Database = sql.DB
+type Executor = Database | Transaction
 
 -- SQL parameter lists and result rows; rows are narrowed field by field.
 type SqlParams = { unknown }
@@ -24,6 +25,7 @@ type TermRefRow = { product_id: string, attribute_id: integer, ctx: string, path
 type Condition = { sql: string, args: { unknown } }
 
 return {
+    Database = Database,
     Executor = Executor,
     Transaction = Transaction,
     SqlParams = SqlParams,

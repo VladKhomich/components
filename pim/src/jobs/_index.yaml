@@ -9,12 +9,22 @@ entries:
       private: true
       type: kickside.retention.owner
       comment: Purges trash past its window, prunes change history and tombstones past theirs, and advances each catalog's tombstone floor.
-    source: file://owner.lua
+    source: file://owner_entry.lua
     method: run
-    modules: [json, time]
+    modules: [time]
     security:
       actor: { id: system:kickside.pim.retention }
       policies: [kickside.pim.security:catalog_registry, kickside.pim.security:module_runtime, kickside.pim.security:retention_db_access, kickside.pim.security:purge_output_publish, kickside.pim.security:catalog_delete_report, kickside.pim.security:subject_retirement, kickside.pim.security:upload_reap_call, kickside.pim.security:upload_reap]
+    imports:
+      database: kickside.pim.persist:db
+      defaults: kickside.pim.read:settings
+      owner: kickside.pim.jobs:retention
+
+  - name: retention
+    kind: library.lua
+    meta: {private: true}
+    source: file://owner.lua
+    modules: [json, time]
     imports:
       assets: kickside.pim.jobs:assets
       references: kickside.pim.domain:references
@@ -34,7 +44,6 @@ entries:
       product_repo: kickside.pim.persist:product_repo
       threads: kickside.pim.command:threads
       policy: kickside.pim.domain:policy
-      defaults: kickside.pim.read:settings
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types
 
@@ -278,7 +287,6 @@ entries:
       failure: kickside.pim.domain:failure
       policy: kickside.pim.domain:policy
       asset_repo: kickside.pim.persist:asset_repo
-      clock: kickside.pim.time:clock
       database: kickside.pim.persist:db
       maintenance: kickside.pim.command:maintenance
       consts: kickside.pim.domain:consts

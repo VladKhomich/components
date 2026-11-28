@@ -12,7 +12,6 @@ local maintenance_repo = require("maintenance_repo")
 local product_repo = require("product_repo")
 local threads = require("threads")
 local policy = require("policy")
-local defaults = require("defaults")
 local types = require("types")
 local persist_types = require("persist_types")
 
@@ -35,12 +34,13 @@ type Pruned = { removed: integer, spent:integer, more: boolean, tombstones: {mai
 type Cursor={trash:string?,next:integer?,archives:{[string]:maintenance_repo.Cursor},cycle:string?,complete:{[string]:boolean}?}
 
 type Result = { success: boolean, deleted: integer?, catalogs: integer?, needs_continue: boolean?, sweep_complete: boolean?, deadline_ms: integer?, error: error?,blocked: {{component_id:string,error:error}}? }
+M.Result = Result
 
 
 type Reclaimed = { removed: integer, examined: integer, more: boolean }
 
-local function reclaim_creations(limit: integer, before: string): (Reclaimed?, error?)
-    local candidates, err = database.with_db(function(ex) return creation_repo.stale(ex, before, limit) end)
+local function reclaim_creations(db: persist_types.Database, limit: integer, before: string): (Reclaimed?, error?)
+    local candidates, err = creation_repo.stale(db, before, limit)
     if err or not candidates then return nil, err end
     if #candidates == 0 then return { removed = 0, examined = 0, more = false }, nil end
 
@@ -59,12 +59,12 @@ local function reclaim_creations(limit: integer, before: string): (Reclaimed?, e
             if expired then removed = removed + 1 end
         end
         return { removed = removed, examined = #candidates, more = #candidates == limit }, nil
-    end)
+    end, db)
 end
 
 -- Each row class receives a share, including classes whose oldest rows are
 -- protected. The catalog lock is shared with projection folding.
-local function prune(catalog_id:string,cutoffs:{ [string]: string },limit:integer,cursor:Cursor,had_cursor:boolean): (Pruned?,error?)
+local function prune(db: persist_types.Database, catalog_id:string,cutoffs:{ [string]: string },limit:integer,cursor:Cursor,had_cursor:boolean): (Pruned?,error?)
     return database.with_tx("retention",function(tx:persist_types.Executor,dialect:string): (Pruned?,error?)
         local catalog,cerr=catalog_repo.get(tx,catalog_id,dialect)
         if cerr then return nil,cerr end
@@ -131,11 +131,11 @@ local function prune(catalog_id:string,cutoffs:{ [string]: string },limit:intege
         local _,uerr=catalog_repo.set_retention_cursor(tx, catalog_id, encoded)
         if uerr then return nil,uerr end
         return out,nil
-    end)
+    end, db)
 end
 
 type Retained = { removed: integer, spent: integer, more: boolean, skipped: boolean?, deadline_ms: integer?, asset_error: error? }
-local function retain(base:types.Policy,catalog_id:string,r:persist_types.Row,limit:integer,cycle:string,now:integer): (Retained?,error?)
+local function retain(db: persist_types.Database, base:types.Policy,catalog_id:string,r:persist_types.Row,limit:integer,cycle:string,now:integer,now_at: string): (Retained?,error?)
     local decoded,derr=codec.decode_row(r,{compiled="json"})
     if derr or not decoded then return nil,derr end
     local effective=policy.effective(base,((decoded.compiled :: types.Compiled).policy :: types.PolicyOverrides))
@@ -150,25 +150,21 @@ local function retain(base:types.Policy,catalog_id:string,r:persist_types.Row,li
     local had_cursor=cursor.trash~=nil or next(cursor.archives)~=nil
     if cursor.cycle~=cycle then cursor.cycle=cycle;cursor.complete={} end
     cursor.complete=cursor.complete or {}
-    local deadline, qerr = database.with_db(function(db)
-        return maintenance_repo.deadline(db, catalog_id, effective, cutoffs)
-    end)
+    local deadline, qerr = maintenance_repo.deadline(db, catalog_id, effective, cutoffs)
     if qerr then return nil,qerr end
-    local media, media_err = assets.retain(catalog_id, math.min(10, (limit - MIN_RETENTION_ROWS) // 2))
+    local media, media_err = assets.retain(db, catalog_id, math.min(10, (limit - MIN_RETENTION_ROWS) // 2), now_at)
     if media_err or not media then return nil, media_err end
     if media.deadline_ms then deadline = deadline and math.min(deadline, media.deadline_ms) or media.deadline_ms end
     limit = limit - media.spent
     local share=math.max(1,limit//2)
-    local rows, scan_err = database.with_db(function(ex)
-        return product_repo.trashed(ex, catalog_id, cutoffs.trash :: string, share, cursor.trash)
-    end)
+    local rows, scan_err = product_repo.trashed(db, catalog_id, cutoffs.trash :: string, share, cursor.trash)
     if scan_err or not rows then return nil, scan_err end
-    local purged, purge_err = maintenance.purge(catalog_id, rows)
+    local purged, purge_err = maintenance.purge(catalog_id, rows, now_at)
     if purge_err or not purged then return nil, purge_err end
     local spent = #rows
     local last = rows[spent]
     cursor.trash = spent == share and json.encode({ at = last.state_at, id = last.product_id }) or nil
-    local pruned,prerr=prune(catalog_id,cutoffs,limit-spent,cursor,had_cursor)
+    local pruned,prerr=prune(db,catalog_id,cutoffs,limit-spent,cursor,had_cursor)
     if prerr or not pruned then return nil,prerr end
     local tombs=pruned.tombstones or {}
     if #tombs>0 then
@@ -189,7 +185,7 @@ local function retain(base:types.Policy,catalog_id:string,r:persist_types.Row,li
             if cerr then return nil,cerr end
             if not catalog then return 0,nil end
             return maintenance_repo.prune_tombstones(tx,catalog_id,tombs,catalog.tombstone_floor_seq)
-        end)
+        end, db)
         if derr or not removed then return nil,derr end
         pruned.removed=pruned.removed+removed
     end
@@ -197,33 +193,25 @@ local function retain(base:types.Policy,catalog_id:string,r:persist_types.Row,li
         more=spent==share or pruned.more or media.more,skipped=purged<spent,deadline_ms=deadline,asset_error=media.error},nil
 end
 
-function M.run(_input:unknown): Result
-    local base,serr=defaults.read()
-    if serr or not base then return {success=false,error=serr} end
+function M.sweep(db: persist_types.Database, base: types.Policy, now: integer): Result
     local BATCH, CATALOGS = base.maintenance_rows, base.maintenance_catalogs
     local global_share=math.min(50,BATCH//4)
-    local now = time.now():unix()
     local now_at = time.unix(now, 0):utc():format(time.RFC3339)
     local cutoff = policy.cutoffs(base, now).pending_creation
     local creation_before = time.unix(cutoff, 0):utc():format(time.RFC3339)
-    local reclaimed, reclaim_err = reclaim_creations(global_share, creation_before)
+    local reclaimed, reclaim_err = reclaim_creations(db, global_share, creation_before)
     if reclaim_err or not reclaimed then return { success = false, error = reclaim_err } end
     local expired, expire_err = database.with_tx("global receipt expiry", function(tx)
         return receipt_repo.expire_orphans(tx, global_share, now_at)
-    end)
+    end, db)
     if expire_err or not expired then return {success=false,error=expire_err} end
     local expire_more = expired == global_share
-    local scan, scan_err = database.with_db(function(db, dialect)
-        local deadline, deadline_err = maintenance_repo.global_deadline(db, base.pending_creation_days, creation_before, now_at)
-        if deadline_err then return nil, deadline_err end
-        local position, position_err = maintenance_repo.position(db)
-        if position_err or not position then return nil, position_err end
-        local rows, read_err = maintenance_repo.catalogs(db, dialect, position, CATALOGS + 1)
-        if read_err then return nil, read_err end
-        return { deadline = deadline, position = position, page = rows or {} }, nil
-    end)
-    if scan_err or not scan then return { success = false, error = scan_err } end
-    local global_deadline, position, page = scan.deadline, scan.position, scan.page
+    local global_deadline, deadline_err = maintenance_repo.global_deadline(db, base.pending_creation_days, creation_before, now_at)
+    if deadline_err then return { success = false, error = deadline_err } end
+    local position, position_err = maintenance_repo.position(db)
+    if position_err or not position then return { success = false, error = position_err } end
+    local page, scan_err = maintenance_repo.catalogs(db, db:type(), position, CATALOGS + 1)
+    if scan_err or not page then return { success = false, error = scan_err } end
     local spent=reclaimed.examined+expired
     local cleanup_limit=BATCH-spent
     local cleanup_catalogs=CATALOGS
@@ -235,7 +223,7 @@ function M.run(_input:unknown): Result
             cleanup_limit=math.min(BATCH//2,cleanup_limit-MIN_RETENTION_ROWS)
         end
     end
-    local cleaned,cerr=cleanup.run(cleanup_limit,cleanup_catalogs)
+    local cleaned,cerr=cleanup.run(db,cleanup_limit,cleanup_catalogs,now_at)
     if cerr or not cleaned then return {success=false,error=cerr} end
     local blocked=cleaned.blocked
     local deleted=reclaimed.removed+expired+cleaned.deleted
@@ -261,7 +249,7 @@ function M.run(_input:unknown): Result
         last_catalog_id=catalog_id
         if teardown==0 then
             local limit=math.min(50,BATCH-spent)
-            local retained,rerr=retain(base,catalog_id,row,limit,cycle,now)
+            local retained,rerr=retain(db,base,catalog_id,row,limit,cycle,now,now_at)
             visited=visited+1
             if rerr then
                 blocked[#blocked+1]={component_id=catalog_id,error=rerr}
@@ -278,12 +266,12 @@ function M.run(_input:unknown): Result
     end
     local next_position, more, next_deadline = policy.sweep_position(position, {
         last_catalog_id = last_catalog_id, scan_more = scan_more, backlog = backlog,
-        deferred = deferred or cleaned.needs_continue, cycle = cycle, deadline_ms = deadline, now_ms = clock.millis(),
+        deferred = deferred or cleaned.needs_continue, cycle = cycle, deadline_ms = deadline, now_ms = now * 1000,
         cleanup_turn = CATALOGS == 1 and last_catalog_id ~= nil and cleaned.needs_continue and 1 or 0,
     })
     local _,aerr=database.with_tx("retention position",function(tx:persist_types.Executor,_dialect:string): (boolean?,error?)
         return maintenance_repo.advance(tx,next_position)
-    end)
+    end, db)
     if aerr then return {success=false,deleted=deleted,catalogs=visited,error=aerr} end
     return {success=true,blocked=blocked,deleted=deleted,catalogs=visited,needs_continue=more,sweep_complete=not more,deadline_ms=next_deadline}
 end

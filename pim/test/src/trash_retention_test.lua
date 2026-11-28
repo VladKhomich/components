@@ -12,6 +12,9 @@ local history = require("history")
 local faults = require("faults")
 local json = require("json")
 local time = require("time")
+local funcs = require("funcs")
+local process = require("process")
+local channel = require("channel")
 
 local DAY = retention.DAY
 
@@ -66,7 +69,10 @@ local function define()
         test.it("keeps a purge tombstone through its window and refuses restore", function()
             local h = fixture.catalog()
             assert(h.call("apply_schema", { declaration = { policy = { trash_days = 1, tombstone_days = 1, audit_days = 365 } } }))
-            assert(h.call("apply", { items = { { product = { sku = "victim" }, create = {} } } }))
+            assert(h.call("apply", { items = {
+                { product = { sku = "victim" }, create = {} },
+                { product = { sku = "survivor" }, create = {} },
+            } }))
             local early = assert(h.call("list_changes", {})).next
             local id = trash_fixture.trash(h, "victim")
             retention.drain(time.now():unix() + 2 * DAY)
@@ -117,11 +123,30 @@ local function define()
             assert(h.call("apply", { items = { { product = { sku = "race" }, create = {} } } }))
             local id = trash_fixture.trash(h, "race")
             local before = assert(trash_fixture.product(h, id))
-            faults.arm(h.id, "restore_during_purge", nil, {
-                actor_id = h.actor:id(),
-                items = { { product = { id = id }, expect_version = before.version, restore = true } },
-            })
-            retention.drain(time.now():unix() + 2 * DAY)
+            local topic = "restore_during_purge:" .. h.id
+            local appending = assert(process.listen(topic))
+            faults.arm(h.id, "restore_during_purge", nil, { pid = tostring(process.pid()), topic = topic })
+            local now = time.now():unix() + 2 * DAY
+            local pass = assert(funcs.new():async("app:retention_pass", { now = now }))
+            local response = pass:response()
+            local selected = channel.select({ appending:case_receive(), response:case_receive(), time.after("30s"):case_receive() })
+            while selected.channel == response do
+                local payload, err = pass:result()
+                local out = assert(payload, tostring(err)):data()
+                assert(out.needs_continue, "retention completed without attempting the purge")
+                pass = assert(funcs.new():async("app:retention_pass", { now = now }))
+                response = pass:response()
+                selected = channel.select({ appending:case_receive(), response:case_receive(), time.after("30s"):case_receive() })
+            end
+            process.unlisten(appending)
+            assert(selected.channel == appending, "retention did not attempt the purge")
+            local restored = trash_fixture.restore(h, id)
+            assert(process.send(selected.value, topic, true))
+            test.eq(restored.outcome, "updated")
+            local resumed = channel.select({ response:case_receive(), time.after("10s"):case_receive() })
+            assert(resumed.channel == response, "the sweep did not return")
+            local payload, err = pass:result()
+            test.is_true(assert(payload, tostring(err)):data().needs_continue)
             local live = assert(h.call("get", { product = { id = id } })).product
             test.eq(live.version, before.version + 1)
             test.eq(live.state, "live")

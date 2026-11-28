@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local asset_repo = require("asset_repo")
-local clock = require("clock")
 local funcs = require("funcs")
 local consts = require("consts")
 local failure = require("failure")
@@ -13,14 +12,14 @@ local persist_types = require("persist_types")
 local M = {}
 type Collected = { deleted: integer, spent: integer, more: boolean, deadline_ms: integer?, error: error? }
 
-function M.collect(catalog: string, limit: integer, teardown: boolean?): (Collected?, error?)
-    local rows, err = database.with_db(function(db: persist_types.Executor) return asset_repo.collectable(db, catalog, limit + 1, teardown) end)
+function M.collect(db: persist_types.Database, catalog: string, limit: integer, now: string, teardown: boolean?): (Collected?, error?)
+    local rows, err = asset_repo.collectable(db, catalog, limit + 1, teardown)
     if err or not rows then return nil, err end
     local out: Collected = {deleted = 0, spent = 0, more = #rows > limit}
     for i = 1, math.min(#rows, limit) do
         local row = rows[i]
         local due = row.due_at :: string?
-        if teardown and tonumber(row.adopting) == 1 and due and not policy.asset_reap_due(due, clock.now()) then
+        if teardown and tonumber(row.adopting) == 1 and due and not policy.asset_reap_due(due, now) then
             local at, parse_err = time.parse(time.RFC3339, due)
             if parse_err or not at then return nil, parse_err end
             local until_ms = at:unix_nano() // 1000000
@@ -38,7 +37,7 @@ function M.collect(catalog: string, limit: integer, teardown: boolean?): (Collec
             else
                 local _, forget_err = database.with_tx("retire collected asset", function(tx: persist_types.Executor)
                     return asset_repo.forget(tx, catalog, id)
-                end)
+                end, db)
                 if forget_err then return nil, forget_err end
                 out.deleted = out.deleted + 1
             end
@@ -47,18 +46,16 @@ function M.collect(catalog: string, limit: integer, teardown: boolean?): (Collec
     return out, nil
 end
 
-function M.retain(catalog: string, limit: integer): (Collected?, error?)
+function M.retain(db: persist_types.Database, catalog: string, limit: integer, now: string): (Collected?, error?)
     if limit < 1 then return {deleted = 0, spent = 0, more = false}, nil end
-    local collected, collect_err = M.collect(catalog, limit)
+    local collected, collect_err = M.collect(db, catalog, limit, now)
     if collect_err or not collected then return nil, collect_err end
     if collected.spent >= limit then
         collected.more = true
         return collected, nil
     end
     local capacity = limit - collected.spent
-    local candidates, scan_err = database.with_db(function(db: persist_types.Executor)
-        return asset_repo.due(db, catalog, capacity)
-    end)
+    local candidates, scan_err = asset_repo.due(db, catalog, capacity, now)
     if scan_err or not candidates then return nil, scan_err end
     if #candidates.ids > 0 then
         local _, reap_err = maintenance.reap_assets(catalog, candidates.ids, candidates.head :: integer)
@@ -66,7 +63,7 @@ function M.retain(catalog: string, limit: integer): (Collected?, error?)
         collected.more = true
         collected.spent = collected.spent + #candidates.ids
     end
-    local deadline, deadline_err = database.with_db(function(db: persist_types.Executor) return asset_repo.deadline(db, catalog) end)
+    local deadline, deadline_err = asset_repo.deadline(db, catalog, now)
     if deadline_err then return nil, deadline_err end
     collected.deadline_ms = deadline
     return collected, nil

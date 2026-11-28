@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
-local clock = require("clock")
 local codec = require("codec")
 local consts = require("consts")
 local persist_types = require("persist_types")
@@ -9,9 +8,8 @@ local writer = require("writer")
 
 local M = {}
 
-function M.purge(catalog_id: string, rows: { persist_types.Row }): (integer?, error?)
+function M.purge(catalog_id: string, rows: { persist_types.Row }, at: string): (integer?, error?)
     local purged = 0
-    local at = clock.now()
     local actor = writer.actor_id()
     for _, row in ipairs(rows) do
         local product_id, id_err = codec.need(row, "product_id")

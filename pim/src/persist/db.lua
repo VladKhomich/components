@@ -53,12 +53,14 @@ function M.with_db<T>(fn: (sql.DB, string) -> (T?, error?)): (T?, error?)
     return result, nil
 end
 
-function M.with_tx<T>(what: string, fn: (sql.Transaction, string) -> (T?, error?)): (T?, error?)
-    local db, err = M.open()
+function M.with_tx<T>(what: string, fn: (sql.Transaction, string) -> (T?, error?), executor: sql.DB?): (T?, error?)
+    local db, err = executor, nil
+    if not db then db, err = M.open() end
     if err or not db then return nil, err end
     local tx, begin_err = db:begin()
     if begin_err then
-        return nil, M.release(db, errors.wrap(begin_err, what .. " begin failed"))
+        local wrapped = errors.wrap(begin_err, what .. " begin failed")
+        return nil, executor and wrapped or M.release(db, wrapped)
     end
     local result, write_err = fn(tx, db:type())
     if write_err then
@@ -67,8 +69,8 @@ function M.with_tx<T>(what: string, fn: (sql.Transaction, string) -> (T?, error?
         local _, commit_err = tx:commit()
         if commit_err then write_err = errors.wrap(commit_err, what .. " commit failed") end
     end
-    local release_err = M.release(db, write_err)
-    if release_err then return nil, release_err end
+    if not executor then write_err = M.release(db, write_err) end
+    if write_err then return nil, write_err end
     return result, nil
 end
 
