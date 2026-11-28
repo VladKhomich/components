@@ -126,8 +126,10 @@ entries:
   kind: function.lua
   source: file://plugin_projection_worker.lua
   method: detached
-  modules: *fold_worker_modules
+  modules: [sql, security, ctx, json, events, channel, time]
   imports: *fold_worker_imports
+  security:
+    policies: [app:fold_lifecycle_events]
 - name: folding_plugin_custody
   kind: registry.entry
   meta: {type: kickside.work.attachment, attachment: 'app:fold_attachment'}

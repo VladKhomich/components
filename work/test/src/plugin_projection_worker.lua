@@ -22,10 +22,28 @@ function M.attached(input: { board_id: string, attachment_id: string }): (boolea
 end
 
 function M.detached(input: { board_id: string, attachment_id: string }): (boolean?, error?)
+    local component = require("component")
+    local events = require("events")
+    local context = assert(component.get_private_context(input.attachment_id))
+    local hold = context.config.marker == "lifecycle-proof-held"
     local db = assert(sql.get("app:db"))
     assert(not lifecycle(db))
-    local _, err = db:execute("INSERT INTO work_test_plugin_lifecycle VALUES ($1,$2,'detached')", { input.board_id, input.attachment_id })
+    local params = { input.board_id, input.attachment_id }
+    local _, err = db:execute("INSERT INTO work_test_plugin_lifecycle VALUES ($1,$2,'detached')", params)
+    local first = hold and not err and #assert(db:query([[SELECT phase FROM work_test_plugin_lifecycle
+        WHERE board_id = $1 AND attachment_id = $2 AND phase = 'detached']], params)) == 1
     db:release()
+    if first then
+        local release = assert(events.subscribe("work.fixture.lifecycle", "release." .. input.attachment_id))
+        assert(events.send("work.fixture.lifecycle", "detached." .. input.attachment_id, input.attachment_id))
+        local channel = require("channel")
+        local time = require("time")
+        local inbox = release:channel()
+        local deadline = assert(time.after("8s"))
+        local selected = channel.select({ inbox:case_receive(), deadline:case_receive() })
+        release:close()
+        assert(selected.channel == inbox, "test releases the leased detach callback")
+    end
     return not err or nil, err
 end
 
@@ -49,7 +67,7 @@ function M.run(input: Input): (Map?, error?)
     if err or not db then return nil, err end
     local derr = ensure(db)
     if derr then db:release(); return nil, derr end
-    if feed.config.marker == "lifecycle-proof" then
+    if feed.config.marker == "lifecycle-proof" or feed.config.marker == "lifecycle-proof-held" then
         assert(not lifecycle(db))
         local proof, perr = db:query([[SELECT phase FROM work_test_plugin_lifecycle
             WHERE board_id = $1 AND attachment_id = $2 AND phase = 'attached']], { input.thread_id, body.worker_config.attachment_id })
@@ -107,7 +125,8 @@ function M.delete(): ({ success: boolean }?, error?)
     if derr or not db then return nil, derr end
     local cerr = ensure(db)
     if cerr then db:release(); return nil, cerr end
-    if context.config.marker == "lifecycle-proof" then
+    local proof_required = context.config.marker == "lifecycle-proof" or context.config.marker == "lifecycle-proof-held"
+    if proof_required then
         assert(not lifecycle(db))
         local attachment = ctx.get("component_id") :: string
         local proof = assert(db:query([[SELECT phase FROM work_test_plugin_lifecycle
@@ -117,7 +136,7 @@ function M.delete(): ({ success: boolean }?, error?)
     local _, werr = db:execute("DELETE FROM work_test_plugin_fold WHERE board_id = $1", { context.board_id })
     local _, rerr = db:release()
     if werr or rerr then return nil, werr or rerr end
-    if context.config.marker == "lifecycle-proof" then
+    if proof_required then
         local attachment = ctx.get("component_id") :: string
         local events = require("events")
         local _, notify_err = events.send("work.fixture.lifecycle", "teardown." .. attachment, attachment)
