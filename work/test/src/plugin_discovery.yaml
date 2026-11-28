@@ -28,12 +28,12 @@ entries:
   kind: contract.binding
   contracts:
   - contract: kickside.work:plugin
-    methods: {describe: 'app:discovery_describe', validate_config: 'app:discovery_validate'}
+    methods: {describe: 'app:discovery_describe', validate_config: 'app:discovery_validate', attached: 'app:accept_plugin_config', detached: 'app:accept_plugin_config'}
 - name: unjoined_plugin
   kind: contract.binding
   contracts:
   - contract: kickside.work:plugin
-    methods: {describe: 'app:discovery_describe', validate_config: 'app:discovery_validate'}
+    methods: {describe: 'app:discovery_describe', validate_config: 'app:discovery_validate', attached: 'app:accept_plugin_config', detached: 'app:accept_plugin_config'}
 - name: discovery_plugin_open
   kind: security.policy
   meta: {private: true}

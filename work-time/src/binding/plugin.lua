@@ -66,4 +66,10 @@ local function validate_config(): boolean
     return true
 end
 
-return { describe = describe, validate_config = validate_config }
+local attachment = require("attachment")
+
+local function detached(input: { attachment_id: string }): (boolean?, error?)
+    return attachment.retire(input.attachment_id)
+end
+
+return { describe = describe, validate_config = validate_config, attached = attachment.attached, detached = detached }

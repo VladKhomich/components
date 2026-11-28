@@ -6,10 +6,13 @@ entries:
   kind: function.lua
   source: file://plugin.lua
   method: describe
+  imports: &attachment_imports
+    attachment: kickside.work.planning.command:attachment
 - name: plugin_validate_config
   kind: function.lua
   source: file://plugin.lua
   method: validate_config
+  imports: *attachment_imports
 - name: delete_attachment
   kind: function.lua
   meta: {private: true}
@@ -17,10 +20,8 @@ entries:
   method: delete
   modules: [ctx]
   imports:
-    attachment_repo: kickside.work.planning.persist:attachment_repo
-    capacity_repo: kickside.work.planning.persist:capacity_repo
+    attachment_command: kickside.work.planning.command:attachment
     component: kickside.component:component
-    planning_db: kickside.work.planning.persist:db
   security:
     policies: [kickside.work.planning.security:db_access, kickside.work.planning.security:db_config_read]
 
@@ -88,3 +89,18 @@ entries:
   security:
     policies: [kickside.work.planning.security:db_access, kickside.work.planning.security:db_config_read]
 # END GENERATED CONTRACT HANDLERS
+- name: plugin_attached
+  kind: function.lua
+  meta: {private: true}
+  source: file://plugin.lua
+  method: attached
+  security:
+    policies: &attachment_access [kickside.work.planning.security:db_access, kickside.work.planning.security:db_config_read]
+  imports: *attachment_imports- name: plugin_detached
+  kind: function.lua
+  meta: {private: true}
+  source: file://plugin.lua
+  method: detached
+  security:
+    policies: *attachment_access
+  imports: *attachment_imports

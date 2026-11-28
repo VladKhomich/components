@@ -51,7 +51,7 @@ entries:
   kind: contract.binding
   contracts:
   - contract: kickside.work:plugin
-    methods: {describe: 'kickside.work.time.binding:plugin_describe', validate_config: 'kickside.work.time.binding:plugin_validate_config'}
+    methods: {describe: 'kickside.work.time.binding:plugin_describe', validate_config: 'kickside.work.time.binding:plugin_validate_config', attached: 'kickside.work.time.binding:plugin_attached', detached: 'kickside.work.time.binding:plugin_detached'}
 - name: attachment_manifest
   kind: registry.entry
   meta: {type: kickside.work.attachment, attachment: 'kickside.work.time:attachment'}
@@ -82,7 +82,7 @@ entries:
     methods: {get_status: 'kickside.core.threads:thread_status'}
   - contract: kickside.contract:deletable
     context_required: [component_id]
-    methods: {delete: 'kickside.work.time.retention:delete_attachment'}
+    methods: {delete: 'kickside.work.time.binding:delete_attachment'}
 - name: schema_provider
   kind: contract.binding
   contracts:

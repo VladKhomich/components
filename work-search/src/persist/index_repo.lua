@@ -19,23 +19,16 @@ function M.delete_state(tx: db.Transaction, attachment_id: string): (boolean?, e
     return result ~= nil, err
 end
 
--- A fold and teardown serialize on the attachment state row.
-function M.lock_state(tx: db.Transaction, attachment_id: string, board_id: string?): (types.State?, error?)
-    local rows, err
-    if board_id then
-        rows, err = tx:query([[INSERT INTO kickside_work_search_state (attachment_id, board_id, state)
-            VALUES ($1,$2,'{}') ON CONFLICT (attachment_id) DO UPDATE SET board_id=excluded.board_id
-            WHERE kickside_work_search_state.board_id=excluded.board_id RETURNING state]], { attachment_id, board_id })
-    else
-        rows, err = tx:query([[UPDATE kickside_work_search_state SET board_id=board_id
-            WHERE attachment_id=$1 RETURNING state]], { attachment_id })
-    end
-    if err then return nil, err end
-    if not rows or not rows[1] then
-        if not board_id then return nil, nil end
-        return nil, errors.new({ kind = errors.CONFLICT, message = "search attachment belongs to a different board",
-            details = { code = "search_attachment_mismatch" } })
-    end
+function M.attach(tx: db.Transaction, attachment: string, board: string): (boolean?, error?)
+    local _, err = tx:execute([[INSERT INTO kickside_work_search_state (attachment_id, board_id, state)
+        VALUES ($1,$2,'{}') ON CONFLICT (attachment_id) DO NOTHING]], { attachment, board })
+    return not err or nil, err
+end
+
+function M.lock_state(tx: db.Transaction, attachment_id: string): (types.State?, error?)
+    local rows, err = tx:query([[UPDATE kickside_work_search_state SET board_id=board_id
+        WHERE attachment_id=$1 RETURNING state]], { attachment_id })
+    if err or not rows or not rows[1] then return nil, err end
     local state, decode_err = json.decode(rows[1].state :: string)
     return state :: types.State?, decode_err
 end

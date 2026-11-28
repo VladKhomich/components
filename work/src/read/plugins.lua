@@ -27,6 +27,9 @@ function M.list(board_id: string, desired: { types.PluginState }, activations: {
     for _, id in ipairs(installed or {}) do ids[id] = true end
     for _, row in ipairs(desired) do owned[row.plugin] = row end
     for _, entry in ipairs(activations) do active[entry.use] = entry; if ids[entry.use] == nil then ids[entry.use] = false end end
+    if not historical then
+        for id in pairs(owned) do if ids[id] == nil then ids[id] = false end end
+    end
     local out: { types.PluginView } = {}
     local seams: { [string]: { [string]: boolean } } = {}
     for id in pairs(ids) do
@@ -34,7 +37,7 @@ function M.list(board_id: string, desired: { types.PluginState }, activations: {
         local plugin, perr, known_config_schema = catalog.load(id, ids[id])
         local code = perr and (perr:details() or {}).code
         local admitted = code ~= "plugin_not_admitted" and code ~= "unknown_plugin"
-        if admitted or activation then
+        if admitted or activation or (row and not historical) then
             local view: types.PluginView = { plugin = id, installed = admitted, active = activation ~= nil,
                 requires = {}, tools = {}, projections = table.create(0, 1), lifecycle = { state = "ready" } }
             if plugin then
@@ -60,7 +63,7 @@ function M.list(board_id: string, desired: { types.PluginState }, activations: {
                     if plugin then view.config, perr = catalog.effective(plugin, defaults.namespace, row.config) end
                 else view.lifecycle = { state = "pending" } end
             end
-            if perr then
+            if perr and (activation or not row or historical) then
                 view.lifecycle = { state = "failed", error = M.failure(perr) }
                 if perr:kind() == errors.INVALID or code == "plugin_not_admitted" then
                     view.problem = { code = perr:details().code :: string, message = perr:message() }

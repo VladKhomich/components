@@ -6,7 +6,7 @@ entries:
   kind: contract.binding
   contracts:
   - contract: kickside.work:plugin
-    methods: {describe: 'kickside.work.templates:plugin_describe', validate_config: 'kickside.work.templates:plugin_validate_config'}
+    methods: {describe: 'kickside.work.templates:plugin_describe', validate_config: 'kickside.work.templates:plugin_validate_config', attached: 'kickside.work.templates:plugin_validate_config', detached: 'kickside.work.templates:plugin_validate_config'}
 - name: plugin_describe
   kind: function.lua
   source: file://plugin.lua

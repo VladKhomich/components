@@ -737,16 +737,30 @@ entries:
     limits: kickside.work.settings:limits
     clock: kickside.work.domain:clock
     types: kickside.work:types
+- name: plugin_lifecycle
+  kind: library.lua
+  source: file://plugin_lifecycle.lua
+  modules: [json, registry]
+  imports: &plugin_lifecycle_imports
+    attachments: kickside.work.command:attachments
+    catalog: kickside.work.plugins:catalog
+    component: kickside.component:component
+    consts: kickside.work.domain:consts
+    database: kickside.work.persist:db
+    defaults: kickside.work.settings:defaults
+    local_types: kickside.work.extensions:types
+    plugin_call: kickside.work.plugins:call
+    plugin_rows: kickside.work.persist:plugin_repo
+    read_threads: kickside.work.read:threads
+    threads: kickside.work.command:threads
+    types: kickside.work:types
+    values: kickside.work.domain:values
 - name: plugin_rebuild
   kind: function.lua
   meta: {private: true}
-  source: file://plugin_rebuild.lua
-  method: run
-  imports:
-    component: kickside.component:component
-    consts: kickside.work.domain:consts
-    threads: kickside.work.command:threads
-    read_threads: kickside.work.read:threads
-    local_types: kickside.work.extensions:types
+  source: file://plugin_lifecycle.lua
+  method: rebuild
+  modules: [json, registry]
+  imports: *plugin_lifecycle_imports
   security:
     policies: [kickside.work.security:plugin_rebuild_output_publish, kickside.work.security:prune_boundary_read]

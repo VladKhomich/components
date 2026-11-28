@@ -17,3 +17,9 @@ entries:
     work: kickside.work:types
   security:
     policies: [kickside.work.search.security:db_config_access, kickside.work.search.security:db_access]
+- name: attachment
+  kind: library.lua
+  source: file://attachment.lua
+  imports:
+    db: kickside.work.search.persist:db
+    index_repo: kickside.work.search.persist:index_repo

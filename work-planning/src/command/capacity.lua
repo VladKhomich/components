@@ -2,6 +2,7 @@
 local board = require("board")
 local capacity = require("capacity")
 local types = require("types")
+local attachment_repo = require("attachment_repo")
 local capacity_repo = require("capacity_repo")
 local identity = require("identity")
 local planning_db = require("planning_db")
@@ -33,6 +34,8 @@ function M.set_capacity(request: Request): (Result?, error?)
     local attachment = context.attachment_id :: string
     local expected = request.expected_version
     return planning_db.with_tx(function(tx: planning_db.Transaction): (Result?, error?)
+        local _, fence_err = attachment_repo.fence(tx, attachment, request.board_id)
+        if fence_err then return nil, fence_err end
         local version, write_err = capacity_repo.upsert_header(tx, {
             attachment_id = attachment, board_id = request.board_id, sprint_id = request.sprint_id,
             unit = request.unit, version = expected + 1,

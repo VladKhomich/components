@@ -215,6 +215,22 @@ entries:
     output_schemas:
     - format: application/schema+json
       definition: '{"type":"boolean"}'
+  - name: attached
+    description: Initialize a registered attachment before its first projection delivery.
+    input_schemas:
+    - format: application/schema+json
+      definition: '{"type":"object","required":["board_id","attachment_id","config"],"properties":{"board_id":{"type":"string","minLength":1},"attachment_id":{"type":"string","minLength":1},"config":{"type":"object"}},"additionalProperties":false}'
+    output_schemas:
+    - format: application/schema+json
+      definition: '{"type":"boolean"}'
+  - name: detached
+    description: Fence an inactive attachment before Component teardown.
+    input_schemas:
+    - format: application/schema+json
+      definition: '{"type":"object","required":["board_id","attachment_id"],"properties":{"board_id":{"type":"string","minLength":1},"attachment_id":{"type":"string","minLength":1}},"additionalProperties":false}'
+    output_schemas:
+    - format: application/schema+json
+      definition: '{"type":"boolean"}'
 - name: board
   kind: contract.definition
   meta:

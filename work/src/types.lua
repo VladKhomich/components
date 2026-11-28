@@ -131,9 +131,13 @@ type PluginView = { plugin: string, interface_version: integer?, title: string?,
     version: string?, digest: string?, outdated: boolean? }
 type PluginTool = { id: string, access: "read" | "write" }
 type PluginDescription = { capabilities: { schema: unknown?, tools: { PluginTool }? }? }
+type PluginDetachment = { board_id: string, attachment_id: string }
+type PluginActivation = PluginDetachment & { config: JsonObject }
 type PluginClient = {
     describe: (PluginClient, JsonObject) -> (PluginDescription?, error?),
     validate_config: (PluginClient, JsonObject) -> (boolean?, error?),
+    attached: (PluginClient, PluginActivation) -> (boolean?, error?),
+    detached: (PluginClient, PluginDetachment) -> (boolean?, error?),
 }
 type Plugin = { manifest: string, attachment_actor: string?, interface_version: integer, tools: { PluginTool }, projections: { PluginProjection }, id: string, title: string?, description: string?, icon: string?, category: string?, settings: string?, attachment: string, config_schema: JsonObject, schema: PluginSchemaSource?, requires: { string }, seams: { string } }
 -- ProviderResult is what a schema_provider binding answers.
@@ -189,9 +193,10 @@ type OperationalLimits = { storage_batch: integer, plugin_projection_batch: inte
 type PolicyDecl = { stage_timeout: string?, stage_max_visits: integer?, comments_per_item: integer?, wip: Wip?, audit: string?, audit_days: integer?, trash_days: integer?, tombstone_days: integer?, interval_days: integer? }
 type PluginOwners = { [string]: { [string]: string } }
 type PluginDecl = { schema: PluginSchema?, use: string, attachment_kind: string?, attachment_id: string? }
+type PluginPhase = "new" | "attached" | "detached" | "cleanup_blocked"
 type PluginProgress = { projection_after: string?, scanned: boolean?, registered: integer?, refresh: string? }
 type PluginAttachment = { plugin: string, attachment_id: string, impl_id: string, config: JsonObject }
-type PluginState = { plugin: string, attachment_id: string, impl_id: string, config: JsonObject, active: boolean, revision: integer, applied_revision: integer, lifecycle: PluginLifecycle, progress: PluginProgress, stored_progress: string? }
+type PluginState = { plugin: string, attachment_id: string, impl_id: string, config: JsonObject, phase: PluginPhase, active: boolean, revision: integer, applied_revision: integer, lifecycle: PluginLifecycle, progress: PluginProgress, stored_progress: string? }
 type StateMaps = { [string]: { [string]: string } }
 type RemoveDecl = { fields: { string }?, item_types: { string }?, processes: { string }?, relation_types: { string }?, visibility: boolean? }
 type Declaration = {
@@ -545,6 +550,7 @@ return {
     Wip = Wip, StateDecl = StateDecl, EffectDecl = EffectDecl, TransitionDecl = TransitionDecl,
     ProcessDecl = ProcessDecl, OperationalLimits = OperationalLimits,
     PolicyDecl = PolicyDecl, PluginOwners = PluginOwners, PluginDecl = PluginDecl, PluginProgress = PluginProgress,
+    PluginActivation = PluginActivation, PluginDetachment = PluginDetachment, PluginPhase = PluginPhase,
     PluginAttachment = PluginAttachment, PluginState = PluginState, StateMaps = StateMaps, RemoveDecl = RemoveDecl,
     Declaration = Declaration, Option = Option, Rollup = Rollup, RecomputeRange = RecomputeRange, Field = Field,
     ItemType = ItemType, Relation = Relation, State = State, Effect = Effect, Transition = Transition,

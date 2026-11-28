@@ -52,7 +52,7 @@ entries:
   kind: contract.binding
   contracts:
   - contract: kickside.work:plugin
-    methods: {describe: 'app:describe_feed_contract_plugin', validate_config: 'app:accept_plugin_config'}
+    methods: {describe: 'app:describe_feed_contract_plugin', validate_config: 'app:accept_plugin_config', attached: 'app:accept_plugin_config', detached: 'app:accept_plugin_config'}
 - name: describe_feed_contract_plugin
   kind: function.lua
   source: file://plugin_descriptions.lua
@@ -96,7 +96,7 @@ entries:
   kind: contract.binding
   contracts:
   - contract: kickside.work:plugin
-    methods: {describe: 'app:describe_event_projection_plugin', validate_config: 'app:accept_plugin_config'}
+    methods: {describe: 'app:describe_event_projection_plugin', validate_config: 'app:accept_plugin_config', attached: 'app:accept_plugin_config', detached: 'app:accept_plugin_config'}
 - name: describe_event_projection_plugin
   kind: function.lua
   source: file://plugin_descriptions.lua
@@ -108,7 +108,7 @@ entries:
   kind: contract.binding
   contracts:
   - contract: kickside.work:plugin
-    methods: {describe: 'app:describe_folding_plugin', validate_config: 'app:accept_plugin_config'}
+    methods: {describe: 'app:describe_folding_plugin', validate_config: 'app:accept_plugin_config', attached: 'app:fold_attached', detached: 'app:fold_detached'}
 - name: describe_folding_plugin
   kind: function.lua
   source: file://plugin_descriptions.lua
@@ -143,7 +143,7 @@ entries:
   kind: contract.binding
   contracts:
   - contract: kickside.work:plugin
-    methods: {describe: 'app:describe_missing_worker_plugin', validate_config: 'app:accept_plugin_config'}
+    methods: {describe: 'app:describe_missing_worker_plugin', validate_config: 'app:accept_plugin_config', attached: 'app:accept_plugin_config', detached: 'app:accept_plugin_config'}
 - name: describe_missing_worker_plugin
   kind: function.lua
   source: file://plugin_descriptions.lua
@@ -155,7 +155,7 @@ entries:
   kind: contract.binding
   contracts:
   - contract: kickside.work:plugin
-    methods: {describe: 'app:describe_wrong_worker_plugin', validate_config: 'app:accept_plugin_config'}
+    methods: {describe: 'app:describe_wrong_worker_plugin', validate_config: 'app:accept_plugin_config', attached: 'app:accept_plugin_config', detached: 'app:accept_plugin_config'}
 - name: describe_wrong_worker_plugin
   kind: function.lua
   source: file://plugin_descriptions.lua
@@ -186,7 +186,7 @@ entries:
   kind: contract.binding
   contracts:
   - contract: kickside.work:plugin
-    methods: {describe: 'app:describe_credential_plugin', validate_config: 'app:accept_plugin_config'}
+    methods: {describe: 'app:describe_credential_plugin', validate_config: 'app:accept_plugin_config', attached: 'app:accept_plugin_config', detached: 'app:accept_plugin_config'}
 - name: describe_credential_plugin
   kind: function.lua
   source: file://plugin_descriptions.lua
@@ -208,7 +208,7 @@ entries:
   kind: contract.binding
   contracts:
   - contract: kickside.work:plugin
-    methods: {describe: 'app:describe_contract_plugin', validate_config: 'app:accept_plugin_config'}
+    methods: {describe: 'app:describe_contract_plugin', validate_config: 'app:accept_plugin_config', attached: 'app:accept_plugin_config', detached: 'app:accept_plugin_config'}
 - name: describe_contract_plugin
   kind: function.lua
   source: file://plugin_descriptions.lua
@@ -231,7 +231,7 @@ entries:
   kind: contract.binding
   contracts:
   - contract: kickside.work:plugin
-    methods: {describe: 'app:describe_mapped_requires_plugin', validate_config: 'app:accept_plugin_config'}
+    methods: {describe: 'app:describe_mapped_requires_plugin', validate_config: 'app:accept_plugin_config', attached: 'app:accept_plugin_config', detached: 'app:accept_plugin_config'}
 - name: describe_mapped_requires_plugin
   kind: function.lua
   source: file://plugin_descriptions.lua
@@ -243,7 +243,7 @@ entries:
   kind: contract.binding
   contracts:
   - contract: kickside.work:plugin
-    methods: {describe: 'app:describe_mapped_seams_plugin', validate_config: 'app:accept_plugin_config'}
+    methods: {describe: 'app:describe_mapped_seams_plugin', validate_config: 'app:accept_plugin_config', attached: 'app:accept_plugin_config', detached: 'app:accept_plugin_config'}
 - name: describe_mapped_seams_plugin
   kind: function.lua
   source: file://plugin_descriptions.lua
@@ -255,7 +255,7 @@ entries:
   kind: contract.binding
   contracts:
   - contract: kickside.work:plugin
-    methods: {describe: 'app:describe_false_revision_plugin', validate_config: 'app:accept_plugin_config'}
+    methods: {describe: 'app:describe_false_revision_plugin', validate_config: 'app:accept_plugin_config', attached: 'app:accept_plugin_config', detached: 'app:accept_plugin_config'}
 - name: describe_false_revision_plugin
   kind: function.lua
   source: file://plugin_descriptions.lua
@@ -297,7 +297,7 @@ entries:
   kind: contract.binding
   contracts:
   - contract: kickside.work:plugin
-    methods: {describe: 'app:describe_numeric_category_plugin', validate_config: 'app:accept_plugin_config'}
+    methods: {describe: 'app:describe_numeric_category_plugin', validate_config: 'app:accept_plugin_config', attached: 'app:accept_plugin_config', detached: 'app:accept_plugin_config'}
 - name: describe_numeric_category_plugin
   kind: function.lua
   source: file://plugin_descriptions.lua

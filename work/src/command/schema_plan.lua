@@ -88,7 +88,12 @@ local function compile_schema(db: storage.Database, board_id: string, generation
     local listed: { [string]: boolean } = {}
     for _, entry in ipairs(effective.plugins or {}) do listed[entry.use] = true end
     for _, row in ipairs(configured or {}) do
-        if row.active then configs[row.plugin] = row.config end
+        if row.active then
+            configs[row.plugin] = row.config
+        elseif listed[row.plugin] and row.revision > row.applied_revision then
+            return nil, errors.new({ kind = errors.CONFLICT, retryable = true, message = "The previous plugin attachment is being removed.",
+                details = { code = "cleanup_pending", plugin = row.plugin } })
+        end
     end
     for id, config in pairs(request.plugin_configs or {}) do
         if not listed[id] then return nil, failure.invalid("configuration names an unlisted plugin", { code = "plugin_unlisted" }) end

@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local client = require("client")
 local work = require("work")
+local attachment_repo = require("attachment_repo")
 local capacity_repo = require("capacity_repo")
 local planning_db = require("planning_db")
 local M = {}
@@ -66,6 +67,8 @@ function M.run(input: Projection): (Result?, error?)
     end
     if #retired > 0 then
         local _, fold_err = planning_db.with_tx(function(tx: planning_db.Transaction): (boolean?, error?)
+            local _, fence_err = attachment_repo.fence(tx, page.attachment_id, input.thread_id)
+            if fence_err then return nil, fence_err end
             return capacity_repo.retire_sprints(tx, page.attachment_id, retired)
         end)
         if fold_err then return nil, fold_err end

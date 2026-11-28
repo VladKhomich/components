@@ -9,13 +9,13 @@ local jobs = require("jobs")
 local values = require("values")
 local M = {}
 local function decode(raw: domain.Row): (domain.PluginState?, error?)
-    local row, err = codec.object(raw, { "plugin", "attachment_id", "impl_id" },
+    local row, err = codec.object(raw, { "plugin", "attachment_id", "impl_id", "phase" },
         { "active", "revision", "applied_revision" }, { "config", "lifecycle", "progress" })
     if err or not row then return nil, err end
     return { plugin = row.plugin :: string, attachment_id = row.attachment_id :: string,
         revision = row.revision :: integer, applied_revision = row.applied_revision :: integer,
         impl_id = row.impl_id :: string, config = row.config :: domain.JsonObject, active = row.active == 1,
-        lifecycle = row.lifecycle :: domain.PluginLifecycle, progress = row.progress :: domain.PluginProgress,
+        phase = row.phase :: domain.PluginPhase, lifecycle = row.lifecycle :: domain.PluginLifecycle, progress = row.progress :: domain.PluginProgress,
         stored_progress = raw.progress :: string }, nil
 end
 
@@ -26,7 +26,7 @@ function M.active(tx: storage.Executor, board_id: string, plugin: string): (doma
 end
 
 function M.list(tx: storage.Executor, board_id: string, pending: boolean?, limit: integer?): ({ domain.PluginState }?, error?)
-    local where = pending and " AND revision > applied_revision" or ""
+    local where = pending and " AND revision > applied_revision AND phase <> 'cleanup_blocked'" or ""
     local params: storage.SqlParams = {board_id}
     if limit then params[2]=limit end
     local rows, err = tx:query("SELECT * FROM kickside_work_plugin WHERE board_id = $1" .. where .. " ORDER BY plugin" .. (limit and " LIMIT $2" or ""), params)
@@ -59,7 +59,7 @@ function M.sync(tx: storage.Executor, board_id: string, compiled: domain.Compile
         if not old or not old.active or old.attachment_id ~= plugin.attachment_id then
             local _, perr = tx:execute([[INSERT INTO kickside_work_plugin (board_id, plugin, attachment_id, impl_id, config, active, revision, applied_revision)
                 VALUES ($1, $2, $3, $4, $5, 1, $6, 0) ON CONFLICT (board_id, plugin) DO UPDATE SET active = 1,
-                config = excluded.config, attachment_id = excluded.attachment_id, impl_id = excluded.impl_id, revision = excluded.revision, applied_revision = 0, lifecycle = '{"state":"pending"}', progress = '{}']],
+                config = excluded.config, attachment_id = excluded.attachment_id, impl_id = excluded.impl_id, revision = excluded.revision, applied_revision = 0, phase = 'new', lifecycle = '{"state":"pending"}', progress = '{}']],
                 { board_id, plugin.use, plugin.attachment_id, plugin.attachment_kind, json.encode(config or {}), seq })
             if perr then return nil, perr end
         elseif config and not values.equal(old.config, config) then
@@ -83,17 +83,23 @@ function M.rebuild(tx: storage.Executor, board_id: string, event: storage.FoldEv
     local _, err = tx:execute([[UPDATE kickside_work_plugin SET revision = $1, lifecycle = '{"state":"pending"}', progress = '{}' WHERE board_id = $2 AND plugin = $3 AND active = 1]], { event.seq, board_id, event.body.plugin })
     return not err, err
 end
-function M.finish(db: storage.Executor, board_id: string, row: domain.PluginState, lifecycle: domain.PluginLifecycle): (unknown?, error?)
-    local query = "UPDATE kickside_work_plugin SET lifecycle = $1, progress = $2, applied_revision = $3 WHERE board_id = $4 AND plugin = $5 AND revision = $6 AND progress = $7"
+function M.phase(ex: storage.Executor, board_id: string, row: domain.PluginState, phase: domain.PluginPhase): (unknown?, error?)
+    return ex:execute([[UPDATE kickside_work_plugin SET phase = $1
+        WHERE board_id = $2 AND plugin = $3 AND attachment_id = $4 AND phase = $5]],
+        { phase, board_id, row.plugin, row.attachment_id, row.phase })
+end
+
+function M.finish(db: storage.Executor, board_id: string, row: domain.PluginState, lifecycle: domain.PluginLifecycle, blocked: boolean): (unknown?, error?)
+    local query = "UPDATE kickside_work_plugin SET lifecycle = $1, progress = $2, applied_revision = $3, phase = $4 WHERE board_id = $5 AND plugin = $6 AND revision = $7 AND progress = $8"
     if not row.active and lifecycle.state == "ready" then query = "DELETE FROM kickside_work_plugin WHERE revision = $1 AND board_id = $2 AND plugin = $3" end
     local params: storage.SqlParams = { json.encode(lifecycle), json.encode(row.progress),
-        lifecycle.state == "pending" and row.applied_revision or row.revision, board_id, row.plugin, row.revision, row.stored_progress }
+        lifecycle.state == "pending" and row.applied_revision or row.revision, blocked and "cleanup_blocked" or row.phase, board_id, row.plugin, row.revision, row.stored_progress }
     if not row.active and lifecycle.state == "ready" then params = { row.revision, board_id, row.plugin } end
     return db:execute(query, params)
 end
 
 function M.reset(tx: storage.Executor, board_id: string): (unknown?, error?)
-    return tx:execute([[UPDATE kickside_work_plugin SET applied_revision = 0, progress = '{}', lifecycle = '{"state":"pending"}' WHERE board_id = $1]], { board_id })
+    return tx:execute([[UPDATE kickside_work_plugin SET applied_revision = 0, phase = CASE WHEN phase = 'cleanup_blocked' THEN 'attached' ELSE phase END, progress = '{}', lifecycle = '{"state":"pending"}' WHERE board_id = $1]], { board_id })
 end
 
 local function enqueue(tx: sql.Transaction, dialect: string, board_id: string): (string?, error?)
@@ -113,14 +119,14 @@ end
 
 function M.refresh_page(tx: sql.Transaction, dialect: string, plugin: string, after: string, limit: integer, refresh: string): ({ next: string?, enrolled: boolean }?, error?)
     local rows, err = tx:query([[SELECT board_id FROM kickside_work_plugin
-        WHERE plugin = $1 AND active = 1 AND board_id > $2 ORDER BY board_id LIMIT $3]], { plugin, after, limit })
+        WHERE plugin = $1 AND (active = 1 OR phase = 'cleanup_blocked') AND board_id > $2 ORDER BY board_id LIMIT $3]], { plugin, after, limit })
     if err or not rows then return nil, err end
     local enrolled = false
     for _, row in ipairs(rows) do
         local board_id = row.board_id :: string
         -- A new refresh token fences a lifecycle batch holding progress from the old manifest.
-        local updated, uerr = tx:query([[UPDATE kickside_work_plugin SET applied_revision = 0, progress = $1, lifecycle = '{"state":"pending"}'
-            WHERE board_id = $2 AND plugin = $3 AND active = 1 RETURNING board_id]], { refresh, board_id, plugin })
+        local updated, uerr = tx:query([[UPDATE kickside_work_plugin SET applied_revision = 0, phase = CASE WHEN phase = 'cleanup_blocked' THEN 'attached' ELSE phase END, progress = $1, lifecycle = '{"state":"pending"}'
+            WHERE board_id = $2 AND plugin = $3 AND (active = 1 OR phase = 'cleanup_blocked') RETURNING board_id]], { refresh, board_id, plugin })
         if uerr then return nil, uerr end
         if updated and updated[1] then
             local _, jerr = enqueue(tx, dialect, board_id)

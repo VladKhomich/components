@@ -450,32 +450,26 @@ entries:
   kind: function.lua
   source: file://plugins.lua
   method: run
-  modules: [json]
   imports: &plugin_batch_imports
-    read_threads: kickside.work.read:threads
-    defaults: kickside.work.settings:defaults
+    component: kickside.component:component
+    database: kickside.work.persist:db
+    jobs: kickside.core.jobs:jobs
+    lifecycle_command: kickside.work.command:plugin_lifecycle
     limits: kickside.work.settings:limits
     local_types: kickside.work.extensions:types
-    catalog: kickside.work.plugins:catalog
-    attachments: kickside.work.command:attachments
-    database: kickside.work.persist:db
     plugin_rows: kickside.work.persist:plugin_repo
     plugins: kickside.work.read:plugins
-    jobs: kickside.core.jobs:jobs
-    consts: kickside.work.domain:consts
     types: kickside.work:types
-    component: kickside.component:component
-    values: kickside.work.domain:values
 - name: plugins_batch
   kind: function.lua
   security:
     groups: [kickside.work.security:plugins]
     policies:
     - kickside.work.security:plugin_dispatch
+    - kickside.work.security:plugin_lifecycle_call
     - kickside.work.security:plugin_rebuild_output_publish
     - kickside.work.security:prune_boundary_read
     - kickside.component:attachment_seal_access
   source: file://plugins.lua
   method: batch
-  modules: [json]
   imports: *plugin_batch_imports

@@ -1,119 +1,14 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
--- Leased lifecycle batches converge one plugin independently of its neighbours.
-local read_threads = require("read_threads")
-local catalog = require("catalog")
-local attachments = require("attachments")
+local component = require("component")
 local database = require("database")
+local jobs = require("jobs")
+local limits = require("limits")
+local local_types = require("local_types")
+local lifecycle_command = require("lifecycle_command")
 local plugin_rows = require("plugin_rows")
 local plugins = require("plugins")
-local defaults = require("defaults")
 local types = require("types")
-local local_types = require("local_types")
-local component = require("component")
-local json = require("json")
-local values = require("values")
-local jobs = require("jobs")
-local consts = require("consts")
-local limits = require("limits")
 local M = {}
-local PREFIX = "kickside.work.plugin:"
-
-local function converge(board_id: string, row: types.PluginState, settings: types.OperationalLimits): (boolean?, error?)
-    local projections: { types.PluginProjection } = {}
-    local config: types.JsonObject? = nil
-    local manifest: string?
-    local actor: string?
-    if row.active then
-        local plugin, err = catalog.load(row.plugin)
-        if err or not plugin then return nil, err end
-        local effective, cerr = catalog.effective(plugin, defaults.namespace, row.config)
-        if cerr or not effective then return nil, cerr end
-        config, projections = effective, plugin.projections
-        manifest, actor = plugin.manifest, plugin.attachment_actor
-    end
-    local client, err = read_threads.open()
-    if err or not client then return nil, err end
-    local progress = row.progress
-    if not progress.scanned then
-        local expected: { [string]: boolean } = {}
-        for _, p in ipairs(projections) do expected[p.kind] = true end
-        local raw, lerr = client:list_projections({ thread_id = board_id, limit = settings.plugin_discovery_batch, projections_cursor = progress.projection_after })
-        if lerr then return nil, lerr end
-        local page = raw :: local_types.Page
-        for _, p in ipairs(page.projections) do
-            if p.projection_key == PREFIX .. row.plugin and not expected[p.kind] then
-                local _, rerr = client:remove_projection({ thread_id = board_id, projection_id = p.id })
-                if rerr then return nil, rerr end
-            end
-        end
-        progress.projection_after = page.projections_has_more and page.projections_cursor or nil
-        if page.projections_has_more then return false, nil end
-        progress.scanned = true
-    end
-    if not row.active then
-        local rerr = attachments.remove(board_id, row)
-        return rerr == nil, rerr
-    end
-    local aerr = attachments.ensure(board_id, row, manifest, actor)
-    if aerr then return nil, aerr end
-    local first = (progress.registered or 0) + 1
-    for index = first, math.min(#projections, first + settings.plugin_projection_batch - 1) do
-        local p = projections[index]
-        local mode = p.input == "state" and "cursor_only" or "prefetch_events"
-        local previous: local_types.Config? = nil
-        local parked = false
-        local raw, perr = client:get_projection_cursor({ thread_id = board_id, kind = p.kind, projection_key = PREFIX .. row.plugin })
-        if perr and perr:kind() ~= errors.NOT_FOUND then return nil, perr end
-        if raw then
-            local pair = raw :: local_types.Pair
-            parked = pair.cursor.status == "invalid"
-            local body = pair.projection.body
-            if type(body) == "string" then
-                local decoded, jerr = json.decode(body)
-                if jerr then return nil, jerr end
-                body = decoded
-            end
-            local definition = body :: local_types.Body
-            previous = definition.worker_config
-        end
-        local changed = previous ~= nil and (not values.equal(previous.config, config) or previous.revision ~= p.revision)
-        local reset = changed or parked
-        if previous and reset and (changed or p.input == "state") and previous.start_seq == row.revision then
-            local _, rerr = client:append_events({ writes = { { thread_id = board_id, events = { { type = consts.EVENTS.PLUGIN_REBUILD,
-                subject = "plugin:" .. row.plugin, body = { plugin = row.plugin } } } } } })
-            return rerr == nil, rerr
-        end
-        if not previous or reset or previous.input ~= p.input then
-            local start_seq = previous and not reset and previous.start_seq or p.start_seq or row.revision
-            if previous and parked and not changed and p.input == "events" then start_seq = previous.start_seq end
-            local events: { { type: string } } = {}
-            if p.input == "state" then
-                for _, event_type in pairs(consts.EVENTS) do events[#events + 1] = { type = event_type } end
-            else
-                for _, event_type in ipairs(p.events) do events[#events + 1] = { type = event_type } end
-            end
-            local _, rerr = client:register_projection({ thread_id = board_id, kind = p.kind, projection_key = PREFIX .. row.plugin,
-                worker_ref = "func://" .. p.worker, worker_input_mode = mode,
-                events = { input = events }, start_seq = start_seq - 1, reset = reset,
-                worker_config = { plugin = row.plugin, board_id = board_id, attachment_id = row.attachment_id, config = config,
-                    input = p.input, revision = p.revision, start_seq = start_seq } })
-            if rerr then
-                if p.input == "events" and rerr:kind() == errors.CONFLICT then
-                    -- Core checks retention atomically when it installs the cursor. Read the floor only to describe a refusal.
-                    local boundary, berr = client:prune_boundary({ thread_id = board_id })
-                    if berr then return nil, berr end
-                    if boundary and start_seq <= boundary.max_pruned_seq then
-                        return nil, errors.new({ kind = errors.CONFLICT, message = "event projection start is below retained history",
-                            details = { code = "plugin_projection_gap", floor = boundary.max_pruned_seq + 1 } })
-                    end
-                end
-                return nil, rerr
-            end
-        end
-        progress.registered = index
-    end
-    return (progress.registered or 0) >= #projections, nil
-end
 
 function M.batch(input: { board_id: string }): (local_types.BatchResult?, error?)
     local settings, settings_err = limits.read()
@@ -128,13 +23,16 @@ function M.batch(input: { board_id: string }): (local_types.BatchResult?, error?
     local pending = #(rows or {}) > settings.plugin_batch
     for i = 1, math.min(#(rows or {}), settings.plugin_batch) do
         local row = rows[i]
-        local complete, err = converge(input.board_id, row, settings)
+        local complete, err = lifecycle_command.converge(input.board_id, row, settings)
         pending = pending or (not complete and not err)
-        local lifecycle: types.PluginLifecycle = { state = complete and "ready" or "pending" }
-        if err then lifecycle = { state = "failed", error = plugins.failure(err) } end
+        local failure = err and plugins.failure(err)
+        local blocked = failure ~= nil and failure.code == "plugin_cleanup_unavailable"
+        local lifecycle: types.PluginLifecycle = {
+            state = complete and "ready" or (failure and not blocked and "failed" or "pending"), error = failure,
+        }
         if lifecycle.state ~= "pending" then row.progress = {} end
         local _, ferr = database.with_db(function(db)
-            return plugin_rows.finish(db, input.board_id, row, lifecycle)
+            return plugin_rows.finish(db, input.board_id, row, lifecycle, blocked)
         end)
         if ferr then return nil, ferr end
     end

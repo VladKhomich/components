@@ -22,16 +22,4 @@ entries:
     estimate: kickside.work.time.domain:estimate
   security:
     actor: {id: 'system:kickside.work.time.retention'}
-    policies: &storage [kickside.work.time.security:db_config_access, kickside.work.time.security:db_access]
-- name: delete_attachment
-  kind: function.lua
-  meta: {private: true}
-  source: file://teardown.lua
-  method: delete
-  modules: [ctx, time]
-  imports:
-    component: kickside.component:component
-    storage: kickside.work.time.persist:db
-    attachment_repo: kickside.work.time.persist:attachment_repo
-  security:
-    policies: *storage
+    policies: [kickside.work.time.security:db_config_access, kickside.work.time.security:db_access]

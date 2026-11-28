@@ -96,3 +96,10 @@ entries:
     resources: [kickside.work.time.security:db_config_access, kickside.work.time.security:db_access, kickside.work.time.security:worklog_threads_call]
     actions: [registry.get]
     effect: allow
+- name: attachment
+  kind: library.lua
+  source: file://attachment.lua
+  modules: [time]
+  imports:
+    attachment_repo: kickside.work.time.persist:attachment_repo
+    storage: kickside.work.time.persist:db

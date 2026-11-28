@@ -14,11 +14,14 @@ entries:
   kind: function.lua
   source: file://plugin.lua
   method: describe
+  imports: &attachment_imports
+    attachment: kickside.work.time.command:attachment
   modules: [json]
 - name: plugin_validate_config
   kind: function.lua
   source: file://plugin.lua
   method: validate_config
+  imports: *attachment_imports
   modules: [json]
 # BEGIN generated from src/domain/vocabulary.json
 - name: handle_create
@@ -86,3 +89,27 @@ entries:
   security:
     policies: [kickside.work.time.security:db_config_access, kickside.work.time.security:db_access]
 # END generated
+- name: plugin_attached
+  kind: function.lua
+  meta: {private: true}
+  source: file://plugin.lua
+  method: attached
+  security:
+    policies: &attachment_access [kickside.work.time.security:db_config_access, kickside.work.time.security:db_access]
+  imports: *attachment_imports- name: plugin_detached
+  kind: function.lua
+  meta: {private: true}
+  source: file://plugin.lua
+  method: detached
+  security:
+    policies: *attachment_access
+  imports: *attachment_imports
+- name: delete_attachment
+  kind: function.lua
+  meta: {private: true}
+  source: file://teardown.lua
+  method: delete
+  modules: [ctx]
+  imports: *attachment_imports
+  security:
+    policies: *attachment_access

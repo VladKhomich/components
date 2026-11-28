@@ -18,10 +18,12 @@ local function association(board_id: string, row: domain.PluginAttachment): (com
     return existing, nil
 end
 
-function M.remove(board_id: string, row: domain.PluginAttachment): error?
+function M.remove(board_id: string, row: domain.PluginAttachment, before_delete: () -> error?): error?
     local existing, aerr = association(board_id, row)
     if aerr then return aerr end
     if not existing then return nil end
+    local derr = before_delete()
+    if derr then return derr end
     local _, err = component.system_delete(row.attachment_id)
     if err and not (err:kind() == errors.CONFLICT and (err:details() or {}).cleanup_pending == true) then return err :: error end
     return nil
