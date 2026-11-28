@@ -92,6 +92,7 @@ entries:
     limits: kickside.work.settings:limits
     component: kickside.component:component
     consts: kickside.work:consts
+    storage: kickside.work.persist:types
     store: kickside.work.persist:store
     threads: kickside.work.persist:threads
     append: kickside.work.persist:append
@@ -423,6 +424,7 @@ entries:
     limits: kickside.work.settings:limits
     component: kickside.component:component
     consts: kickside.work:consts
+    storage: kickside.work.persist:types
     store: kickside.work.persist:store
     threads: kickside.work.persist:threads
     append: kickside.work.persist:append
