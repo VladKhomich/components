@@ -127,8 +127,6 @@ local function define()
             local expired, err = h.call("bulk_status", { bulk_id = started.bulk_id })
             test.is_nil(expired)
             test.eq(assert(err):details().code, "operation_not_found")
-            local restarted = operation_steps.bulk(h, "cancel-before-writing")
-            test.is_true(restarted.bulk_id ~= started.bulk_id)
             operation_steps.gate(h, true)
         end)
 

@@ -77,7 +77,8 @@ function M.prune(board_id: string, limit: integer, cursor: string?, cuts: domain
         return retention.prune_page(tx, dialect, board_id, limit - removed, cursor, cuts, boundary)
     end)
     if prune_err or not pruned then return nil, prune_err end
-    pruned.spent = (pruned.spent or pruned.removed) + removed
+    local spent = pruned.spent or pruned.removed
+    pruned.spent = (spent :: integer) + removed
     pruned.removed = pruned.removed + removed
     pruned.more = pruned.more or more
     return pruned, nil
