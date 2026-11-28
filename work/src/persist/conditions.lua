@@ -25,7 +25,7 @@ function M.compile(tx: storage_types.Executor, board: domain.Board, where: unkno
     return query_sql.render(node, { names = generated.names(board.board_id), dialect = dialect, board_id = board.board_id })
 end
 
-function M.matching(tx: storage_types.Executor, board: domain.Board, items: { domain.Item }, where: unknown, actor: string?, dialect: string, working: storage_types.WorkingState?, deny_unreadable: boolean?, bound: boolean?): ({ [string]: boolean }?, error?)
+function M.matching(tx: storage_types.Executor, board: domain.Board, items: { domain.Item }, where: unknown, actor: string?, dialect: string, working: storage_types.WorkingState?, deny_unreadable: boolean?, bound: boolean?, hooks: domain.PredicateHooks): ({ [string]: boolean }?, error?)
     if #items == 0 then return {}, nil end
     local used: { [string]: boolean } = {}
     local _, ierr = predicates.inspect(where, used, 1)
@@ -46,7 +46,7 @@ function M.matching(tx: storage_types.Executor, board: domain.Board, items: { do
         if allowed then eligible[#eligible + 1] = item.item_id end
     end
     if #eligible == 0 then return {}, nil end
-    local node, err = predicates.compile(board.compiled, board.board_id, actor, where, base)
+    local node, err = predicates.compile(board.compiled, board.board_id, actor, where, base, hooks)
     if err or not node then return nil, err end
     local fragment, ferr = query_sql.render(node, { names = generated.names(board.board_id), dialect = dialect, board_id = board.board_id,
         visibility = query_sql.visibility(board, dialect) })
@@ -59,8 +59,8 @@ function M.matching(tx: storage_types.Executor, board: domain.Board, items: { do
     return item_index.match(tx, board.board_id, fragment, eligible, overlay)
 end
 
-function M.point(tx: storage_types.Executor, board: domain.Board, item: domain.Item, where: unknown, actor: string?, dialect: string, working: storage_types.WorkingState?, bound: boolean?): (boolean, error?)
-    local matched, err = M.matching(tx, board, { item }, where, actor, dialect, working, true, bound)
+function M.point(tx: storage_types.Executor, board: domain.Board, item: domain.Item, where: unknown, actor: string?, dialect: string, working: storage_types.WorkingState?, bound: boolean?, hooks: domain.PredicateHooks): (boolean, error?)
+    local matched, err = M.matching(tx, board, { item }, where, actor, dialect, working, true, bound, hooks)
     if err or not matched then return false, err end
     return matched[item.item_id] == true, nil
 end
@@ -73,7 +73,7 @@ function M.filter(ex: storage_types.Executor, board: domain.Board, rows: { domai
 end
 
 function M.check(ex: storage_types.Executor, board: domain.Board, recorded: domain.Model, item: domain.Item,
-    where: unknown, actor: string?, dialect: string, working: storage_types.WorkingState?, on_peer: (() -> ())?): (boolean, error?)
+    where: unknown, actor: string?, dialect: string, working: storage_types.WorkingState?, on_peer: (() -> ())?, hooks: domain.PredicateHooks): (boolean, error?)
     if where == nil then return true, nil end
     local rebound, bind_err = predicates.rebind(where, recorded, board.model)
     if bind_err then return false, bind_err end
@@ -82,7 +82,7 @@ function M.check(ex: storage_types.Executor, board: domain.Board, recorded: doma
         if err then return false, err end
         if peer then on_peer() end
     end
-    return M.point(ex, board, item, rebound, actor, dialect, working, true)
+    return M.point(ex, board, item, rebound, actor, dialect, working, true, hooks)
 end
 
 return M

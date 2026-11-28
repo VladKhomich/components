@@ -2,6 +2,10 @@
 version: '1.0'
 namespace: kickside.work.planning.binding
 entries:
+- name: plugin_describe
+  kind: function.lua
+  source: file://plugin.lua
+  method: describe
 - name: delete_attachment
   kind: function.lua
   meta: {private: true}

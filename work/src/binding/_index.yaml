@@ -61,8 +61,8 @@ entries:
       - kickside.work.binding:create_view
       - kickside.work.jobs:operation_batch
     root_attachment_producers:
-      kickside.work.plugin:
-      - kickside.work.extensions:plugin_batch
+      kickside.work.attachment:
+      - kickside.work.jobs:plugins_batch
     mutation: closed
     thread: {class: work.board}
     class:
@@ -213,6 +213,9 @@ entries:
     board_client: kickside.work:client
     data_error: kickside.work.domain:data_error
     domain: kickside.work:types
+  security:
+    groups: [kickside.work.security:plugins]
+    policies: [kickside.work.security:plugin_dispatch]
 - name: pull_changes
   kind: function.lua
   source: file://sources.lua
@@ -236,6 +239,9 @@ entries:
     board_client: kickside.work:client
     data_error: kickside.work.domain:data_error
     writable_sink: kickside.data:writable_sink
+  security:
+    groups: [kickside.work.security:plugins]
+    policies: [kickside.work.security:plugin_dispatch]
 - name: projection_committed
   kind: function.lua
   meta:
@@ -269,6 +275,9 @@ entries:
     schema: kickside.work.read:schema
     requests: kickside.work.service:requests
     types: kickside.work:types
+  security:
+    groups: [kickside.work.security:plugins]
+    policies: [kickside.work.security:plugin_dispatch]
 - name: consumer_board
   kind: contract.binding
   contracts:
@@ -298,7 +307,9 @@ entries:
   modules: [ctx]
   imports: *stage_imports
   security:
+    groups: [kickside.work.security:plugins]
     policies:
+    - kickside.work.security:plugin_dispatch
     - kickside.work.security:sync_call
     - kickside.work.security:prune_boundary_read
     - kickside.work.security:apply_output_publish
@@ -348,7 +359,8 @@ entries:
   method: run
   imports: *view_imports
   security:
-    policies: [kickside.work.security:search_invocation, kickside.work.security:projection_cursor_call]
+    groups: [kickside.work.security:plugins]
+    policies: [kickside.work.security:plugin_dispatch, kickside.work.security:search_invocation, kickside.work.security:projection_cursor_call]
 
 
 - name: get_view
@@ -385,7 +397,9 @@ entries:
     commands: kickside.work.command:process_commands
     types: kickside.work:types
   security:
+    groups: [kickside.work.security:plugins]
     policies:
+    - kickside.work.security:plugin_dispatch
     - kickside.work.security:sync_call
     - kickside.work.security:prune_boundary_read
     - kickside.work.security:apply_output_publish
@@ -397,7 +411,9 @@ entries:
   method: report
   imports: *process_imports
   security:
+    groups: [kickside.work.security:plugins]
     policies:
+    - kickside.work.security:plugin_dispatch
     - kickside.work.security:sync_call
     - kickside.work.security:prune_boundary_read
     - kickside.work.security:apply_output_publish

@@ -4,7 +4,7 @@ local storage_types = require("storage_types")
 local access = require("access")
 local budget = require("budget")
 local rows = require("rows")
-local manifests = require("manifests")
+local catalog = require("catalog")
 local plugins = require("plugins")
 local declarations = require("declarations")
 local defaults = require("defaults")
@@ -25,7 +25,7 @@ function M.context(request: domain.PluginContextRequest): (domain.PluginContext?
             return nil, errors.new({ kind = errors.NOT_FOUND, message = "plugin is inactive", details = { code = "plugin_inactive", plugin = request.plugin } })
         end, context)
         if err or not selected then return nil, err end
-        local manifest, merr = manifests.load(request.plugin)
+        local manifest, merr = catalog.load(request.plugin)
         if merr or not manifest then return nil, merr end
         local state = selected.state
         local config, cerr = declarations.effective(manifest, defaults.namespace, state.config)

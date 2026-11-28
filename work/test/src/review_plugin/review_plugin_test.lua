@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local test = require("test")
 local registry = require("registry")
+local revision = require("revision")
 local funcs = require("funcs")
 local json = require("json")
 local time = require("time")
@@ -80,12 +81,17 @@ local function define()
             end
         end)
         local function revise(id: string, edit: ((Map) -> ())?)
-            originals[id] = originals[id] or assert(registry.get(id))
+            local entry = assert(registry.get(id))
+            originals[id] = originals[id] or entry
+            if entry.kind == "contract.binding" and edit then
+                revision.revise(id, edit)
+                return
+            end
             local changes = assert(registry.snapshot()):changes()
             if edit then
-                local current = assert(registry.get(id))
-                edit(current.meta :: Map)
-                changes:update(current)
+                local updated = assert(registry.get(id))
+                edit(updated.meta :: Map)
+                changes:update(updated)
             else changes:delete(id) end
             assert(changes:apply())
         end
@@ -327,7 +333,7 @@ local function define()
             local attachment = active(h).attachment_id
             local prior = body(h, REGISTER).token
             for _, revision in ipairs({ 2, 1 }) do
-                revise(PLUGIN, function(meta) meta.projections[1].revision = revision end)
+                revise(PLUGIN, function(meta) meta.capabilities.projections[1].revision = revision end)
                 assert(h.call("plugin_sync", {}))
                 steps.wait_for("state projection revision " .. revision, function(): boolean
                     local got = body(h, REGISTER)
@@ -352,7 +358,7 @@ local function define()
             local gap = assert(core_prune.prune_thread(db, h.id, { cutoff = clock.offset(86400) }))
             db:release()
             local floor = gap.max_pruned_seq + 1
-            revise(PLUGIN, function(meta) meta.projections[2].start_seq = floor - 1 end)
+            revise(PLUGIN, function(meta) meta.capabilities.projections[2].start_seq = floor - 1 end)
             enable(h)
             steps.wait_for("Change Review retention gap", function(): boolean return active(h).lifecycle.state == "failed" end)
             local failure = active(h).lifecycle.error
@@ -363,7 +369,7 @@ local function define()
             local seq = call(h, "get", { item = { id = item } }).as_of :: integer
             settled(h, seq)
             test.eq(call(h, "query", { where = { match = "retained" }, min_seq = seq }).items[1].id, item)
-            revise(PLUGIN, function(meta) meta.projections[2].start_seq = floor end)
+            revise(PLUGIN, function(meta) meta.capabilities.projections[2].start_seq = floor end)
             assert(h.call("plugin_sync", {}))
             settled(h, seq, AUDIT, true)
             test.eq(active(h).lifecycle.state, "ready")
@@ -419,7 +425,7 @@ local function define()
             enable(h)
             local view = call(h, "get_schema", {})
             settled(h, view.as_of :: integer)
-            revise(PLUGIN, function(meta) meta.schema = { provider = NS .. "missing_provider" } end)
+            revise(PLUGIN, function(meta) meta.capabilities.schema = { provider = NS .. "missing_provider" } end)
             local checked = call(h, "get_schema", { check_plugins = true }) :: PluginSchema
             for _, plugin in ipairs(checked.plugins) do
                 if plugin.plugin == PLUGIN then

@@ -9,15 +9,21 @@ local function describe(): ({ [string]: unknown }, error?)
         icon = "tabler:clock",
         category = "Time tracking",
         attachment = "kickside.work.time:attachment",
-        projections = { {
+        capabilities = {
+            projections = { {
                 kind = "kickside.work.time:items",
                 input = "state",
-                worker_ref = "func://kickside.work.time.command:feed",
+                worker = "kickside.work.time.command:feed",
             } },
-        seams = { "kickside.work.time:logged_time" },
-        tools = { "kickside.work.time.api:log_time", "kickside.work.time.api:edit_worklog", "kickside.work.time.api:delete_worklog", "kickside.work.time.api:list_worklogs", "kickside.work.time.api:time_totals" },
-        schema = {
-            provider = "kickside.work.time:schema_provider",
+            seams = { "kickside.work.time:logged_time" },
+            tools = {
+                { id = "kickside.work.time.api:log_time", access = "write" },
+                { id = "kickside.work.time.api:edit_worklog", access = "write" },
+                { id = "kickside.work.time.api:delete_worklog", access = "write" },
+                { id = "kickside.work.time.api:list_worklogs", access = "read" },
+                { id = "kickside.work.time.api:time_totals", access = "read" },
+            },
+            schema = { provider = "kickside.work.time:schema_provider" },
         },
         config_schema = {
             ["type"] = "object",

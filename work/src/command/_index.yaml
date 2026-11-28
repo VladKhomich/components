@@ -56,7 +56,7 @@ entries:
     limits: kickside.work.settings:limits
     domain: kickside.work:types
     receipts: kickside.work.command:receipts
-    seams: kickside.work.domain:seams
+    seams: kickside.work.plugins:seams
     types: kickside.work.command:types
     database: kickside.work.persist:db
     board_repo: kickside.work.persist:board_repo
@@ -209,7 +209,7 @@ entries:
     domain: kickside.work:types
     identifiers: kickside.work.domain:identifiers
     packs: kickside.work.command:packs
-    catalog: kickside.work.domain:pack_catalog
+    catalog: kickside.work.plugins:packs
     planner: kickside.work.command:pack_plan
     ui_app: kickside.work.command:ui_app
 - name: prepare
@@ -246,8 +246,8 @@ entries:
     defaults: kickside.work.settings:defaults
     storage_types: kickside.work.persist:types
     limits: kickside.work.settings:limits
-    manifests: kickside.work.domain:manifests
-    plugins: kickside.work.domain:plugins
+    catalog: kickside.work.plugins:catalog
+    plugins: kickside.work.plugins:catalog
     schema_commands: kickside.work.command:schema_commands
     plugin_rows: kickside.work.persist:plugin_repo
     receipts: kickside.work.command:receipts
@@ -284,7 +284,7 @@ entries:
     schema_repo: kickside.work.persist:schema_repo
     plan_rules: kickside.work.domain:plans
     transition_rules: kickside.work.domain:transition_rules
-    seams: kickside.work.domain:seams
+    seams: kickside.work.plugins:seams
     rules: kickside.work.domain:access_rules
     flow: kickside.work.domain:flow
     consts: kickside.work.domain:consts
@@ -327,10 +327,11 @@ entries:
   kind: library.lua
   source: file://process_context.lua
   imports:
+    search: kickside.work.plugins:search
     conditions: kickside.work.persist:conditions
     schema_repo: kickside.work.persist:schema_repo
     plan_rules: kickside.work.domain:plans
-    seams: kickside.work.domain:seams
+    seams: kickside.work.plugins:seams
     process: kickside.work.domain:process
     flow: kickside.work.domain:flow
     prepare_context: kickside.work.command:prepare_context
@@ -472,7 +473,7 @@ entries:
   modules: []
   imports:
     commands: kickside.work.command:types
-    catalog: kickside.work.domain:pack_catalog
+    catalog: kickside.work.plugins:packs
     merge: kickside.work.domain:pack_merge
     schema_commands: kickside.work.command:schema_commands
     writer: kickside.work.command:writer
@@ -654,7 +655,9 @@ entries:
     domain: kickside.work:types
     types: kickside.work.command:types
     plugin_schema: kickside.work.domain:plugin_schema
-    plugins: kickside.work.domain:plugins
+    seams: kickside.work.plugins:seams
+    search: kickside.work.plugins:search
+    plugins: kickside.work.plugins:catalog
     defaults: kickside.work.settings:defaults
     plugin_rows: kickside.work.persist:plugin_repo
     fields: kickside.work.domain:fields
@@ -739,3 +742,16 @@ entries:
     limits: kickside.work.settings:limits
     clock: kickside.work.domain:clock
     types: kickside.work:types
+- name: plugin_rebuild
+  kind: function.lua
+  meta: {private: true}
+  source: file://plugin_rebuild.lua
+  method: run
+  imports:
+    component: kickside.component:component
+    consts: kickside.work.domain:consts
+    threads: kickside.work.command:threads
+    read_threads: kickside.work.read:threads
+    local_types: kickside.work.extensions:types
+  security:
+    policies: [kickside.work.security:plugin_rebuild_output_publish, kickside.work.security:prune_boundary_read]

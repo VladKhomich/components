@@ -3,61 +3,89 @@ version: '1.0'
 namespace: app
 entries:
 - name: secret_anyOf
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:plugin
+    methods: {describe: 'app:describe_secret_anyOf'}
+- name: describe_secret_anyOf
+  kind: function.lua
+  source: file://plugin_descriptions.lua
+  method: secret_anyOf
+- name: secret_anyOf_custody
   kind: registry.entry
-  meta:
-    type: kickside.work.plugin
-    interface_version: 1
-    attachment: app:work_attachment
-    config_schema: {"type": "object", "properties": {"payload": {"anyOf": [{"type": "string", "format": "password"}]}}, "$defs": {"private": {"type": "string", "format": "password"}, "loop": {"$ref": "#/$defs/loop"}}}
-
+  meta: {type: kickside.work.attachment, attachment: 'app:work_attachment'}
 - name: secret_oneOf
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:plugin
+    methods: {describe: 'app:describe_secret_oneOf'}
+- name: describe_secret_oneOf
+  kind: function.lua
+  source: file://plugin_descriptions.lua
+  method: secret_oneOf
+- name: secret_oneOf_custody
   kind: registry.entry
-  meta:
-    type: kickside.work.plugin
-    interface_version: 1
-    attachment: app:work_attachment
-    config_schema: {"type": "object", "properties": {"payload": {"oneOf": [{"type": "string", "format": "password"}]}}, "$defs": {"private": {"type": "string", "format": "password"}, "loop": {"$ref": "#/$defs/loop"}}}
-
+  meta: {type: kickside.work.attachment, attachment: 'app:work_attachment'}
 - name: secret_allOf
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:plugin
+    methods: {describe: 'app:describe_secret_allOf'}
+- name: describe_secret_allOf
+  kind: function.lua
+  source: file://plugin_descriptions.lua
+  method: secret_allOf
+- name: secret_allOf_custody
   kind: registry.entry
-  meta:
-    type: kickside.work.plugin
-    interface_version: 1
-    attachment: app:work_attachment
-    config_schema: {"type": "object", "properties": {"payload": {"allOf": [{"type": "string", "format": "password"}]}}, "$defs": {"private": {"type": "string", "format": "password"}, "loop": {"$ref": "#/$defs/loop"}}}
-
+  meta: {type: kickside.work.attachment, attachment: 'app:work_attachment'}
 - name: secret_items
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:plugin
+    methods: {describe: 'app:describe_secret_items'}
+- name: describe_secret_items
+  kind: function.lua
+  source: file://plugin_descriptions.lua
+  method: secret_items
+- name: secret_items_custody
   kind: registry.entry
-  meta:
-    type: kickside.work.plugin
-    interface_version: 1
-    attachment: app:work_attachment
-    config_schema: {"type": "object", "properties": {"payload": {"items": {"type": "string", "format": "password"}}}, "$defs": {"private": {"type": "string", "format": "password"}, "loop": {"$ref": "#/$defs/loop"}}}
-
+  meta: {type: kickside.work.attachment, attachment: 'app:work_attachment'}
 - name: secret_additionalProperties
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:plugin
+    methods: {describe: 'app:describe_secret_additionalProperties'}
+- name: describe_secret_additionalProperties
+  kind: function.lua
+  source: file://plugin_descriptions.lua
+  method: secret_additionalProperties
+- name: secret_additionalProperties_custody
   kind: registry.entry
-  meta:
-    type: kickside.work.plugin
-    interface_version: 1
-    attachment: app:work_attachment
-    config_schema: {"type": "object", "properties": {"payload": {"additionalProperties": {"type": "string", "format": "password"}}}, "$defs": {"private": {"type": "string", "format": "password"}, "loop": {"$ref": "#/$defs/loop"}}}
-
+  meta: {type: kickside.work.attachment, attachment: 'app:work_attachment'}
 - name: secret_ref
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:plugin
+    methods: {describe: 'app:describe_secret_ref'}
+- name: describe_secret_ref
+  kind: function.lua
+  source: file://plugin_descriptions.lua
+  method: secret_ref
+- name: secret_ref_custody
   kind: registry.entry
-  meta:
-    type: kickside.work.plugin
-    interface_version: 1
-    attachment: app:work_attachment
-    config_schema: {"type": "object", "properties": {"payload": {"$ref": "#/$defs/private"}}, "$defs": {"private": {"type": "string", "format": "password"}, "loop": {"$ref": "#/$defs/loop"}}}
-
+  meta: {type: kickside.work.attachment, attachment: 'app:work_attachment'}
 - name: secret_recursive
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:plugin
+    methods: {describe: 'app:describe_secret_recursive'}
+- name: describe_secret_recursive
+  kind: function.lua
+  source: file://plugin_descriptions.lua
+  method: secret_recursive
+- name: secret_recursive_custody
   kind: registry.entry
-  meta:
-    type: kickside.work.plugin
-    interface_version: 1
-    attachment: app:work_attachment
-    config_schema: {"type": "object", "properties": {"payload": {"$ref": "#/$defs/loop"}}, "$defs": {"private": {"type": "string", "format": "password"}, "loop": {"$ref": "#/$defs/loop"}}}
-
+  meta: {type: kickside.work.attachment, attachment: 'app:work_attachment'}
 - name: attachment_rows
   kind: library.lua
   source: file://plugin_attachment.lua

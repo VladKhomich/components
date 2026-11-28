@@ -24,12 +24,17 @@ entries:
     fixture: app:fixture
     test: wippy.test:test
 - name: time_test_scope_plugin
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:plugin
+    methods: {describe: 'app:describe_time_test_scope_plugin'}
+- name: describe_time_test_scope_plugin
+  kind: function.lua
+  source: file://plugin_descriptions.lua
+  method: time_test_scope_plugin
+- name: time_test_scope_plugin_custody
   kind: registry.entry
-  meta:
-    type: kickside.work.plugin
-    interface_version: 1
-    attachment: app:time_test_scope_attachment
-    seams: [app:time_test_scope]
+  meta: {type: kickside.work.attachment, attachment: 'app:time_test_scope_attachment'}
 - name: time_test_scope_attachment
   kind: contract.binding
   meta: {class: [time_test_scope], placement: {parents: [root], fixed: true}}

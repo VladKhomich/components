@@ -3,27 +3,17 @@ version: '1.0'
 namespace: app.review_plugin
 entries:
 - name: plugin
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:plugin
+    methods: {describe: 'app.review_plugin:describe_plugin'}
+- name: describe_plugin
+  kind: function.lua
+  source: file://plugin_descriptions.lua
+  method: plugin
+- name: plugin_custody
   kind: registry.entry
-  meta:
-    type: kickside.work.plugin
-    interface_version: 1
-    title: Change Review
-    description: Review operational changes by risk, with a searchable register and approval audit.
-    attachment: app.review_plugin:attachment
-    schema: {provider: 'app.review_plugin:schema'}
-    seams: [app.review_plugin:risk, app.review_plugin:review, app.review_plugin:threshold, app.review_plugin:register, app.review_plugin:exact]
-    tools: [app.review_plugin:changes]
-    config_schema:
-      type: object
-      additionalProperties: false
-      properties:
-        threshold: {type: integer, minimum: 1, maximum: 10}
-    projections:
-    - {kind: 'app.review_plugin:register', input: state, worker_ref: 'func://app.review_plugin:state'}
-    - kind: app.review_plugin:audit
-      input: events
-      worker_ref: func://app.review_plugin:events
-      events: [kickside.work.events:item.created]
+  meta: {type: kickside.work.attachment, attachment: 'app.review_plugin:attachment'}
 - name: attachment
   kind: contract.binding
   meta:
@@ -200,14 +190,17 @@ entries:
     traits: []
     starter: {items: [], default: false}
 - name: competing_plugin
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:plugin
+    methods: {describe: 'app.review_plugin:describe_competing_plugin'}
+- name: describe_competing_plugin
+  kind: function.lua
+  source: file://plugin_descriptions.lua
+  method: competing_plugin
+- name: competing_plugin_custody
   kind: registry.entry
-  meta:
-    type: kickside.work.plugin
-    interface_version: 1
-    attachment: app.review_plugin:attachment
-    schema:
-      template:
-        fields: [{code: risk, form: int}]
+  meta: {type: kickside.work.attachment, attachment: 'app.review_plugin:attachment'}
 - name: worker_access
   kind: security.policy
   groups: [wippy.security:process]
@@ -222,6 +215,7 @@ entries:
   method: run
   modules: [registry, funcs, json, channel, time, sql, http_client]
   imports:
+    revision: app:plugin_revision
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps

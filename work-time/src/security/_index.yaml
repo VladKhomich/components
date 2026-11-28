@@ -60,6 +60,6 @@ entries:
   meta: {private: true}
   groups: [kickside.work.security:plugins]
   policy:
-    resources: [kickside.work.time:plugin]
+    resources: [kickside.work.time:plugin, kickside.work.time:schema_provider]
     actions: [contract.open]
     effect: allow

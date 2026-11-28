@@ -1,8 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- Leased lifecycle batches converge one plugin independently of its neighbours.
 local read_threads = require("read_threads")
-local threads = require("threads")
-local manifests = require("manifests")
+local catalog = require("catalog")
 local attachments = require("attachments")
 local database = require("database")
 local plugin_rows = require("plugin_rows")
@@ -26,7 +25,7 @@ local function converge(board_id: string, row: types.PluginState, settings: type
     local manifest: string?
     local actor: string?
     if row.active then
-        local plugin, err = manifests.load(row.plugin)
+        local plugin, err = catalog.load(row.plugin)
         if err or not plugin then return nil, err end
         local effective, cerr = declarations.effective(plugin, defaults.namespace, row.config)
         if cerr or not effective then return nil, cerr end
@@ -95,7 +94,7 @@ local function converge(board_id: string, row: types.PluginState, settings: type
                 for _, event_type in ipairs(p.events) do events[#events + 1] = { type = event_type } end
             end
             local _, rerr = client:register_projection({ thread_id = board_id, kind = p.kind, projection_key = PREFIX .. row.plugin,
-                worker_ref = p.worker_ref, worker_input_mode = mode,
+                worker_ref = "func://" .. p.worker, worker_input_mode = mode,
                 events = { input = events }, start_seq = start_seq - 1, reset = reset,
                 worker_config = { plugin = row.plugin, board_id = board_id, attachment_id = row.attachment_id, config = config,
                     input = p.input, revision = p.revision, start_seq = start_seq } })
@@ -117,23 +116,7 @@ local function converge(board_id: string, row: types.PluginState, settings: type
     return (progress.registered or 0) >= #projections, nil
 end
 
-local function rebuild(board_id: string, request: local_types.Rebuild): (local_types.BatchResult?, error?)
-    local _, aerr = component.validate_access(board_id, component.ACCESS.ADMIN)
-    if aerr then return nil, aerr end
-    local client, err = read_threads.open()
-    if err or not client then return nil, err end
-    local subject = "plugin:" .. request.plugin
-    local seq, serr = threads.append(client, board_id, { { group = subject, ops = {}, caller_expect = true,
-        expect_subject = "schema", expect_version = request.schema_version, events = { {
-            type = consts.EVENTS.PLUGIN_REBUILD, subject = subject, trace_context = request.trace_context,
-            body = { plugin = request.plugin },
-        } } } })
-    if serr then return nil, serr end
-    return { seq = seq }, nil
-end
-
-function M.batch(input: { board_id: string, rebuild: local_types.Rebuild? }): (local_types.BatchResult?, error?)
-    if input.rebuild then return rebuild(input.board_id, input.rebuild) end
+function M.batch(input: { board_id: string }): (local_types.BatchResult?, error?)
     local settings, settings_err = limits.read()
     if settings_err or not settings then return nil, settings_err end
     local _, aerr = component.validate_access(input.board_id, component.ACCESS.WRITE)
@@ -166,7 +149,7 @@ function M.run(input: { board_id: string }): (boolean?, error?)
     if oerr or not db then return nil, oerr end
     local tx, terr = db:begin()
     if terr or not tx then db:release(); return nil, terr end
-    local _, uerr = tx:execute([[UPDATE kickside_work_plugin SET applied_revision = 0, progress = '{}', lifecycle = '{"state":"pending"}' WHERE board_id = $1]], { input.board_id })
+    local _, uerr = plugin_rows.reset(tx, input.board_id)
     local job_id, jerr = nil, uerr
     if not jerr then job_id, jerr = plugin_rows.enroll(tx, db:type(), input.board_id) end
     if jerr then tx:rollback(); db:release(); return nil, jerr end

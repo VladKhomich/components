@@ -3,20 +3,25 @@ version: '1.0'
 namespace: kickside.work.templates
 entries:
 - name: plugin
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:plugin
+    methods: {describe: 'kickside.work.templates:plugin_describe'}
+- name: plugin_describe
+  kind: function.lua
+  source: file://plugin.lua
+  method: describe
+- name: attachment_manifest
   kind: registry.entry
-  meta:
-    type: kickside.work.plugin
-    interface_version: 1
-    title: Work Templates
-    description: Saves reusable item presets so people can create common items in one step.
-    icon: tabler:template
-    category: Templates
-    attachment: kickside.work.templates:attachment
-    tools:
-    - kickside.work.templates:tool_list
-    - kickside.work.templates:tool_publish
-    - kickside.work.templates:tool_archive
-    - kickside.work.templates:tool_instantiate
+  meta: {type: kickside.work.attachment, attachment: 'kickside.work.templates:attachment'}
+- name: work_plugin
+  kind: security.policy
+  meta: {private: true}
+  groups: [kickside.work.security:plugins]
+  policy:
+    resources: [kickside.work.templates:plugin]
+    actions: [contract.open]
+    effect: allow
 - name: attachment
   kind: contract.binding
   meta:

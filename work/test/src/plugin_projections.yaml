@@ -49,18 +49,17 @@ entries:
   modules: [ctx, json, security]
   imports: *feed_contract_imports
 - name: feed_contract_plugin
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:plugin
+    methods: {describe: 'app:describe_feed_contract_plugin'}
+- name: describe_feed_contract_plugin
+  kind: function.lua
+  source: file://plugin_descriptions.lua
+  method: feed_contract_plugin
+- name: feed_contract_plugin_custody
   kind: registry.entry
-  meta:
-    type: kickside.work.plugin
-    interface_version: 1
-    attachment: app:fold_attachment
-    config_schema: { type: object, properties: { other_attachment: { type: string }, target: { type: object } }, additionalProperties: false }
-    projections:
-    - { kind: 'app:feed_contract_state', worker_ref: 'func://app:feed_contract_worker', input: state }
-    - kind: app:feed_contract_events
-      worker_ref: func://app:feed_contract_worker
-      input: events
-      events: [kickside.work.events:item.created]
+  meta: {type: kickside.work.attachment, attachment: 'app:fold_attachment'}
 - name: plugin_projection_test
   kind: function.lua
   meta: { type: test, suite: kickside_work, timeout: 120s }
@@ -68,6 +67,7 @@ entries:
   method: run
   modules: [sql, registry, json]
   imports:
+    revision: app:plugin_revision
     component: kickside.component:component
     test: wippy.test:test
     fixture: app:fixture
@@ -93,28 +93,29 @@ entries:
   modules: [sql, security, ctx, json]
   imports: *fold_worker_imports
 - name: event_projection_plugin
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:plugin
+    methods: {describe: 'app:describe_event_projection_plugin'}
+- name: describe_event_projection_plugin
+  kind: function.lua
+  source: file://plugin_descriptions.lua
+  method: event_projection_plugin
+- name: event_projection_plugin_custody
   kind: registry.entry
-  meta:
-    type: kickside.work.plugin
-    interface_version: 1
-    attachment: app:fold_attachment
-    projections:
-    - kind: app:event_fold
-      worker_ref: func://app:plugin_event_worker
-      input: events
-      events: [kickside.work.events:item.created]
+  meta: {type: kickside.work.attachment, attachment: 'app:fold_attachment'}
 - name: folding_plugin
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:plugin
+    methods: {describe: 'app:describe_folding_plugin'}
+- name: describe_folding_plugin
+  kind: function.lua
+  source: file://plugin_descriptions.lua
+  method: folding_plugin
+- name: folding_plugin_custody
   kind: registry.entry
-  meta:
-    type: kickside.work.plugin
-    interface_version: 1
-    attachment: app:fold_attachment
-    seams: [app:fold_scope]
-    config_schema: { type: object, properties: { fail: { type: boolean }, marker: { type: string } }, additionalProperties: false }
-    projections:
-    - kind: app:item_fold
-      worker_ref: func://app:plugin_projection_worker
-      input: state
+  meta: {type: kickside.work.attachment, attachment: 'app:fold_attachment'}
 - name: fold_scope
   kind: registry.entry
   meta:
@@ -129,21 +130,29 @@ entries:
       seq: { column: seq, type: integer, ops: [eq] }
       marker: { column: marker, type: text, ops: [eq] }
 - name: missing_worker_plugin
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:plugin
+    methods: {describe: 'app:describe_missing_worker_plugin'}
+- name: describe_missing_worker_plugin
+  kind: function.lua
+  source: file://plugin_descriptions.lua
+  method: missing_worker_plugin
+- name: missing_worker_plugin_custody
   kind: registry.entry
-  meta:
-    type: kickside.work.plugin
-    interface_version: 1
-    attachment: app:fold_attachment
-    projections:
-    - { kind: app:missing_fold, worker_ref: 'func://app:absent_worker', input: events, events: [] }
+  meta: {type: kickside.work.attachment, attachment: 'app:fold_attachment'}
 - name: wrong_worker_plugin
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:plugin
+    methods: {describe: 'app:describe_wrong_worker_plugin'}
+- name: describe_wrong_worker_plugin
+  kind: function.lua
+  source: file://plugin_descriptions.lua
+  method: wrong_worker_plugin
+- name: wrong_worker_plugin_custody
   kind: registry.entry
-  meta:
-    type: kickside.work.plugin
-    interface_version: 1
-    attachment: app:fold_attachment
-    projections:
-    - { kind: app:wrong_fold, worker_ref: 'func://app:work_call', input: events, events: [] }
+  meta: {type: kickside.work.attachment, attachment: 'app:fold_attachment'}
 - name: fold_attachment
   kind: contract.binding
   meta:
@@ -164,12 +173,17 @@ entries:
   modules: [ctx, sql, security, json]
   imports: *fold_worker_imports
 - name: credential_plugin
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:plugin
+    methods: {describe: 'app:describe_credential_plugin'}
+- name: describe_credential_plugin
+  kind: function.lua
+  source: file://plugin_descriptions.lua
+  method: credential_plugin
+- name: credential_plugin_custody
   kind: registry.entry
-  meta:
-    type: kickside.work.plugin
-    interface_version: 1
-    attachment: app:credential_attachment
-    config_schema: { type: object, properties: { marker: { type: string } }, additionalProperties: false }
+  meta: {type: kickside.work.attachment, attachment: 'app:credential_attachment'}
 - name: credential_attachment
   kind: contract.binding
   meta:
@@ -181,28 +195,17 @@ entries:
     methods:
       get_status: kickside.core.threads:thread_status
 - name: contract_plugin
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:plugin
+    methods: {describe: 'app:describe_contract_plugin'}
+- name: describe_contract_plugin
+  kind: function.lua
+  source: file://plugin_descriptions.lua
+  method: contract_plugin
+- name: contract_plugin_custody
   kind: registry.entry
-  meta:
-    type: kickside.work.plugin
-    interface_version: 1
-    title: Contract
-    description: Contract fixture
-    icon: puzzle
-    category: Testing
-    attachment: app:fold_attachment
-    config_schema:
-      type: object
-      properties:
-        nested:
-          type: object
-          properties: { token: { type: string }, count: { type: integer } }
-          required: [token, count]
-          additionalProperties: false
-      required: [nested]
-      additionalProperties: false
-    projections:
-    - { kind: app:state, worker_ref: 'func://app:plugin_projection_worker', input: state, revision: 2 }
-    - { kind: app:events, worker_ref: 'func://app:plugin_projection_worker', input: events, events: [kickside.work.events:item.purged] }
+  meta: {type: kickside.work.attachment, attachment: 'app:fold_attachment'}
 - name: plugin_lifecycle_test
   kind: function.lua
   meta: { type: test, suite: kickside_work, timeout: 120s }
@@ -215,28 +218,41 @@ entries:
     fixture: app:fixture
 
 - name: mapped_requires_plugin
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:plugin
+    methods: {describe: 'app:describe_mapped_requires_plugin'}
+- name: describe_mapped_requires_plugin
+  kind: function.lua
+  source: file://plugin_descriptions.lua
+  method: mapped_requires_plugin
+- name: mapped_requires_plugin_custody
   kind: registry.entry
-  meta:
-    type: kickside.work.plugin
-    interface_version: 1
-    attachment: app:fold_attachment
-    requires: { hidden: app:work_plugin }
+  meta: {type: kickside.work.attachment, attachment: 'app:fold_attachment'}
 - name: mapped_seams_plugin
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:plugin
+    methods: {describe: 'app:describe_mapped_seams_plugin'}
+- name: describe_mapped_seams_plugin
+  kind: function.lua
+  source: file://plugin_descriptions.lua
+  method: mapped_seams_plugin
+- name: mapped_seams_plugin_custody
   kind: registry.entry
-  meta:
-    type: kickside.work.plugin
-    interface_version: 1
-    attachment: app:fold_attachment
-    seams: { hidden: app:text_type }
+  meta: {type: kickside.work.attachment, attachment: 'app:fold_attachment'}
 - name: false_revision_plugin
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:plugin
+    methods: {describe: 'app:describe_false_revision_plugin'}
+- name: describe_false_revision_plugin
+  kind: function.lua
+  source: file://plugin_descriptions.lua
+  method: false_revision_plugin
+- name: false_revision_plugin_custody
   kind: registry.entry
-  meta:
-    type: kickside.work.plugin
-    interface_version: 1
-    attachment: app:fold_attachment
-    projections:
-    - { kind: app:false_revision, worker_ref: 'func://app:plugin_projection_worker', input: state, revision: false }
-
+  meta: {type: kickside.work.attachment, attachment: 'app:fold_attachment'}
 - name: plugin_worker_callbacks
   kind: security.policy
   groups: [wippy.security:process]
@@ -268,9 +284,14 @@ entries:
     actions: [registry.get, contract.get, contract.open]
     effect: allow
 - name: numeric_category_plugin
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:plugin
+    methods: {describe: 'app:describe_numeric_category_plugin'}
+- name: describe_numeric_category_plugin
+  kind: function.lua
+  source: file://plugin_descriptions.lua
+  method: numeric_category_plugin
+- name: numeric_category_plugin_custody
   kind: registry.entry
-  meta:
-    type: kickside.work.plugin
-    interface_version: 1
-    category: 3
-    attachment: app:fold_attachment
+  meta: {type: kickside.work.attachment, attachment: 'app:fold_attachment'}

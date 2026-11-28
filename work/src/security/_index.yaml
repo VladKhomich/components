@@ -51,10 +51,8 @@ entries:
     - kickside.work.binding:registry
     - kickside.work.binding:view
     - kickside.work.binding:wait
-    - kickside.work.domain:validate_tool
-    - kickside.work.extensions:plugin_projections
+    - kickside.work.jobs:plugin_projections
     - kickside.work.command:publish_meta
-    - kickside.work.plugins:catalog
     - kickside.work.binding:consumer_board
     - kickside.work.binding:consumer_get_schema
     - kickside.work.read:resolve_memberships
@@ -426,20 +424,20 @@ entries:
     resources: [kickside.work:search_resolver]
     actions: [kickside.work.search.resolve]
     effect: allow
-- name: plugin_catalog
-  kind: security.policy
-  meta: {private: true, service_only: true}
-  policy:
-    resources: [kickside.work:plugin, describe]
-    actions: [contract.get, contract.implementations, contract.call]
-    effect: allow
-- name: plugin_admission
+- name: plugins_base
   kind: security.policy
   meta: {private: true}
   groups: [kickside.work.security:plugins]
   policy:
     resources: [kickside.work:plugin]
-    actions: [contract.get, contract.implementations]
+    actions: [kickside.work.plugins.noop]
+    effect: allow
+- name: plugin_dispatch
+  kind: security.policy
+  meta: {private: true, service_only: true}
+  policy:
+    resources: [kickside.work:plugin, kickside.work:schema_provider, describe, validate_config, resolve]
+    actions: [contract.get, contract.implementations, contract.call]
     effect: allow
 - name: view_public_meta
   kind: security.policy
@@ -467,7 +465,7 @@ entries:
   policy:
     resources:
     - kickside.work.jobs:plugins
-    - kickside.work.extensions:plugin_batch
+    - kickside.work.jobs:plugins_batch
     - kickside.work.command:publish_meta
     - kickside.work.jobs:migrate
     - kickside.work.jobs:migrate_batch
@@ -511,24 +509,12 @@ entries:
     actions: funcs.call
     effect: allow
 
-- name: plugin_batch_call
+- name: plugin_rebuild_call
   kind: security.policy
   meta: { private: true, service_only: true, producers: [kickside.work.service:configure_plugin] }
   policy:
-    resources: [kickside.work.extensions:plugin_batch]
+    resources: [kickside.work.command:plugin_rebuild]
     actions: [funcs.call, funcs.security]
-    effect: allow
-
-- name: tool_reference_read
-  kind: security.policy
-  meta:
-    private: true
-    service_only: true
-    producers:
-    - kickside.work.domain:validate_tool
-  policy:
-    resources: '*'
-    actions: registry.get
     effect: allow
 
 - name: sync_call
@@ -633,7 +619,7 @@ entries:
     service_only: true
     producers:
     - kickside.work.jobs:owner
-    - kickside.work.extensions:plugin_batch
+    - kickside.work.jobs:plugins_batch
     - kickside.work.service:list_changes
     - kickside.work.service:plugin_feed
     - kickside.work.binding:wait
@@ -800,13 +786,12 @@ entries:
     - kickside.work.domain:formula
     - kickside.work.domain:identifiers
     - kickside.work.domain:layout
-    - kickside.work.domain:manifests
     - kickside.work.domain:operands
     - kickside.work.domain:outcomes
-    - kickside.work.domain:pack_catalog
+    - kickside.work.plugins:packs
     - kickside.work.domain:pack_merge
     - kickside.work.domain:plugin_schema
-    - kickside.work.domain:plugins
+    - kickside.work.templates:attachment_manifest
     - kickside.work.domain:policy
     - kickside.work.domain:predicates
     - kickside.work.domain:process
@@ -818,10 +803,9 @@ entries:
     - kickside.work.domain:registry_values
     - kickside.work.domain:rollup
     - kickside.work.domain:schema
-    - kickside.work.domain:seams
-    - kickside.work.domain:search
+    - kickside.work.plugins:seams
+    - kickside.work.plugins:search
     - kickside.work.domain:shape
-    - kickside.work.domain:validate_tool
     - kickside.work.domain:values
     - kickside.work.events:approval.recorded
     - kickside.work.events:board.updated
@@ -854,8 +838,9 @@ entries:
     - kickside.work.events:stage.progressed
     - kickside.work.events:stage.reported
     - kickside.work.events:timer.fired
-    - kickside.work.extensions:plugin_batch
-    - kickside.work.extensions:plugin_projections
+    - kickside.work.jobs:plugins_batch
+    - kickside.work.jobs:plugin_projections
+    - kickside.work.command:plugin_rebuild
     - kickside.work.extensions:types
     - kickside.work.jobs:advance
     - kickside.work.jobs:advance_batch
@@ -1320,7 +1305,7 @@ entries:
     effect: allow
 - name: plugin_rebuild_output_publish
   kind: security.policy
-  meta: { private: true, service_only: true, producers: [kickside.work.extensions:plugin_batch] }
+  meta: { private: true, service_only: true, producers: [kickside.work.jobs:plugins_batch, kickside.work.command:plugin_rebuild] }
   policy:
     resources: [kickside.work.events:plugin.rebuild]
     actions: threads.output.publish

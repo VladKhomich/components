@@ -5,15 +5,17 @@ local plan_rules = require("plan_rules")
 local process = require("process")
 local flow = require("flow")
 local seams = require("seams")
+local search = require("search")
 local M = require("prepare_context")
 local types = require("types")
 local domain = require("domain")
 local C = {}
+local hooks = { operand = seams.operand, search = search.predicate }
 
 function C.run(ctx: types.PrepareContext, recorded: domain.Model): domain.Run
     local function check(item: domain.Item, where: unknown): (boolean, error?)
         return conditions.check(ctx.db, ctx.board, recorded, item, where, ctx.actor, ctx.dialect,
-            { items = ctx.items, links = ctx.links }, function() ctx.head_guard = ctx.board.applied_seq end)
+            { items = ctx.items, links = ctx.links }, function() ctx.head_guard = ctx.board.applied_seq end, hooks)
     end
     local run: domain.Run = { actor = ctx.actor, at = ctx.now, principal = ctx.principal, principal_error = ctx.principal_error,
         check = check, guard = seams.guard, budget = ctx.auto }

@@ -248,10 +248,14 @@ entries:
   - funcs
   imports:
     test: wippy.test:test
-    manifests: kickside.work.domain:manifests
-    plugins: kickside.work.domain:plugins
+    manifests: kickside.work.plugins:catalog
+    plugins: kickside.work.plugins:catalog
+    rules: kickside.work.domain:plugin_rules
     plugin_views: kickside.work.read:plugins
     types: kickside.work:types
+  security:
+    groups: [kickside.work.security:plugins]
+    policies: [kickside.work.security:plugin_dispatch]
 - name: filter_test
   kind: function.lua
   meta:

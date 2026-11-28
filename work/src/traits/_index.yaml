@@ -119,23 +119,24 @@ entries:
   kind: function.lua
   source: file://plugin_tools.lua
   method: working
-  modules:
-  - registry
+  modules: [contract]
   imports:
     types: kickside.work.traits:types
     board_client: kickside.work:client
-    manifests: kickside.work.domain:manifests
+    domain: kickside.work:types
 - name: build_readonly
   kind: function.lua
   source: file://plugin_tools.lua
   method: reads_only
-  modules:
-  - registry
+  modules: [contract]
   imports:
     types: kickside.work.traits:types
     board_client: kickside.work:client
-    manifests: kickside.work.domain:manifests
+    domain: kickside.work:types
 # BEGIN generated tools
+  security:
+    groups: [kickside.work.security:plugins]
+    policies: [kickside.work.security:plugin_dispatch]
 - name: list_boards
   kind: function.lua
   meta:

@@ -36,7 +36,6 @@ entries:
   source: file://operands.lua
   imports:
     durations: kickside.work.domain:process_time
-    seams: kickside.work.domain:seams
     clock: kickside.work.domain:clock
     types: kickside.work:types
 - name: filter_history
@@ -63,26 +62,9 @@ entries:
   imports:
     values: kickside.work.domain:values
     operands: kickside.work.domain:operands
-    search: kickside.work.domain:search
     filter_history: kickside.work.domain:filter_history
     filter_relation: kickside.work.domain:filter_relation
     types: kickside.work:types
-- name: manifests
-  kind: library.lua
-  meta:
-    comment: Plugin manifests - load a kickside.work.plugin declaration, check board config, compute effective config, resolve
-      the plugin's schema from its template or provider.
-  source: file://manifests.lua
-  modules:
-  - funcs
-  - registry
-  imports:
-    plugin_schema: kickside.contract:plugin_schema
-    worker: kickside.core.projections.persist:worker
-    registry_values: kickside.work.domain:registry_values
-    shape: kickside.work.domain:shape
-    types: kickside.work:types
-    values: kickside.work.domain:values
 - name: fields
   kind: library.lua
   meta:
@@ -133,7 +115,6 @@ entries:
   - hash
   imports:
     transition_rules: kickside.work.domain:transition_rules
-    seams: kickside.work.domain:seams
     formula: kickside.work.domain:formula
     consts: kickside.work.domain:consts
     process: kickside.work.domain:process
@@ -141,10 +122,8 @@ entries:
     values: kickside.work.domain:values
     types: kickside.work:types
     rollup: kickside.work.domain:rollup
-    plugins: kickside.work.domain:plugins
     policy: kickside.work.domain:policy
     access_rules: kickside.work.domain:access_rules
-    search: kickside.work.domain:search
     fields: kickside.work.domain:fields
 - name: declaration
   kind: library.lua
@@ -212,17 +191,6 @@ entries:
     durations: kickside.work.domain:process_time
     consts: kickside.work.domain:consts
     types: kickside.work:types
-- name: plugins
-  kind: library.lua
-  source: file://plugins.lua
-  modules:
-  - registry
-  - security
-  imports:
-    registry_values: kickside.work.domain:registry_values
-    manifests: kickside.work.domain:manifests
-    types: kickside.work:types
-    shape: kickside.work.domain:shape
 - name: access_rules
   kind: library.lua
   source: file://access_rules.lua
@@ -268,54 +236,11 @@ entries:
     values: kickside.work.domain:values
     document: kickside.work.domain:document
     types: kickside.work:types
-- name: seams
-  kind: library.lua
-  source: file://seams.lua
-  modules:
-  - channel
-  - funcs
-  - registry
-  - security
-  - time
-  imports:
-    registry_values: kickside.work.domain:registry_values
-    rules: kickside.work.domain:access_rules
-    plugins: kickside.work.domain:plugins
-    fields: kickside.work.domain:fields
-    values: kickside.work.domain:values
-    types: kickside.work:types
 - name: search_text
   kind: library.lua
   source: file://search_text.lua
   imports:
     casefold: kickside.core:casefold
-- name: search
-  kind: library.lua
-  source: file://search.lua
-  modules:
-  - registry
-  - contract
-  imports:
-    search_text: kickside.work.domain:search_text
-    rules: kickside.work.domain:access_rules
-    registry_values: kickside.work.domain:registry_values
-    plugins: kickside.work.domain:plugins
-    manifests: kickside.work.domain:manifests
-    types: kickside.work:types
-- name: pack_catalog
-  kind: library.lua
-  source: file://pack_catalog.lua
-  modules:
-  - registry
-  - hash
-  - json
-  imports:
-    registry_values: kickside.work.domain:registry_values
-    domain: kickside.work:types
-    values: kickside.work.domain:values
-    shape: kickside.work.domain:shape
-    manifests: kickside.work.domain:manifests
-    declaration: kickside.work.domain:declaration
 - name: pack_merge
   kind: library.lua
   source: file://pack_merge.lua
@@ -333,18 +258,6 @@ entries:
 - name: registry_values
   kind: library.lua
   source: file://registry_values.lua
-
-- name: validate_tool
-  kind: function.lua
-  meta:
-    private: true
-    comment: Validates an installed tool reference without exposing its metadata or invocation authority.
-  source: file://tool_reference.lua
-  method: validate
-  modules: [registry]
-  security:
-    policies:
-    - kickside.work.security:tool_reference_read
 
 - name: approvals
   kind: library.lua
@@ -437,4 +350,11 @@ entries:
   source: file://retention.lua
   imports:
     clock: kickside.work.domain:clock
+    types: kickside.work:types
+- name: plugin_rules
+  kind: library.lua
+  source: file://plugin_rules.lua
+  imports:
+    registry_values: kickside.work.domain:registry_values
+    shape: kickside.work.domain:shape
     types: kickside.work:types

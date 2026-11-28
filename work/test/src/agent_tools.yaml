@@ -43,19 +43,23 @@ entries:
   modules:
   - registry
   imports:
+    revision: app:plugin_revision
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps
     values: kickside.work.domain:values
 - name: trait_plugin
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:plugin
+    methods: {describe: 'app:describe_trait_plugin'}
+- name: describe_trait_plugin
+  kind: function.lua
+  source: file://plugin_descriptions.lua
+  method: trait_plugin
+- name: trait_plugin_custody
   kind: registry.entry
-  meta:
-    type: kickside.work.plugin
-    interface_version: 1
-    attachment: app:fold_attachment
-    tools:
-    - app:trait_plugin_read
-    - app:trait_plugin_write
+  meta: {type: kickside.work.attachment, attachment: 'app:fold_attachment'}
 - name: trait_plugin_read
   kind: function.lua
   source: file://trait_plugin_tool.lua

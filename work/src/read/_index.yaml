@@ -10,9 +10,9 @@ entries:
   source: file://scopes.lua
   modules: [registry, sql]
   imports:
-    search: kickside.work.domain:search
+    search: kickside.work.plugins:search
     read_types: kickside.work.read:types
-    search_text: kickside.work.domain:search_text
+    search_text: kickside.work.plugins:search_text
     registry_values: kickside.work.domain:registry_values
     types: kickside.work:types
     threads: kickside.work.read:threads
@@ -60,9 +60,9 @@ entries:
   imports:
     rules: kickside.work.domain:access_rules
     predicates: kickside.work.domain:predicates
-    plugins: kickside.work.domain:plugins
+    plugins: kickside.work.plugins:catalog
     scopes: kickside.work.read:scopes
-    search: kickside.work.domain:search
+    search: kickside.work.plugins:search
     domain: kickside.work:types
 - name: boards
   kind: library.lua
@@ -97,8 +97,8 @@ entries:
     defaults: kickside.work.settings:defaults
     domain: kickside.work:types
     job_repo: kickside.work.persist:job_repo
-    manifests: kickside.work.domain:manifests
-    pack_catalog: kickside.work.domain:pack_catalog
+    catalog: kickside.work.plugins:catalog
+    pack_catalog: kickside.work.plugins:packs
     plugin_rows: kickside.work.persist:plugin_repo
     plugin_schema: kickside.work.domain:plugin_schema
     plugins: kickside.work.read:plugins
@@ -197,7 +197,7 @@ entries:
     budget: kickside.work.read:budget
     feeds: kickside.work.read:feeds
     limits: kickside.work.settings:limits
-    manifests: kickside.work.domain:manifests
+    catalog: kickside.work.plugins:catalog
     plugin_rows: kickside.work.persist:plugin_repo
     types: kickside.work.read:types
     work: kickside.work:types
@@ -235,6 +235,7 @@ entries:
   modules:
   - security
   imports:
+    seams: kickside.work.plugins:seams
     query_sql: kickside.work.persist:query_sql
     item_index: kickside.work.persist:item_index
     item_repo: kickside.work.persist:item_repo
@@ -252,7 +253,7 @@ entries:
     database: kickside.work.persist:db
     codec: kickside.work.persist:codec
     predicates: kickside.work.domain:predicates
-    search: kickside.work.domain:search
+    search: kickside.work.plugins:search
     scope_sql: kickside.work.read:select
     generated: kickside.work.persist:generated
     filter: kickside.work.domain:filter
@@ -263,7 +264,7 @@ entries:
     types: kickside.work.read:types
     board_meta: kickside.work.read:board_meta
     scopes: kickside.work.read:scopes
-    plugins: kickside.work.domain:plugins
+    plugins: kickside.work.plugins:catalog
     component: kickside.component:component
 - name: related
   kind: library.lua
@@ -358,6 +359,7 @@ entries:
   source: file://transitions.lua
   modules: [security]
   imports:
+    search: kickside.work.plugins:search
     schema_repo: kickside.work.persist:schema_repo
     item_index: kickside.work.persist:item_index
     storage_types: kickside.work.persist:types
@@ -365,7 +367,7 @@ entries:
     flow: kickside.work.domain:flow
     identity: kickside.execution:execution_identity
     clock: kickside.work.domain:clock
-    seams: kickside.work.domain:seams
+    seams: kickside.work.plugins:seams
     process: kickside.work.domain:process
     conditions: kickside.work.persist:conditions
     predicates: kickside.work.domain:predicates
@@ -398,11 +400,12 @@ entries:
 - name: plugins
   kind: library.lua
   source: file://plugins.lua
-  modules: [json, registry]
+  modules: [json, contract]
   imports:
+    plugin_rules: kickside.work.domain:plugin_rules
     defaults: kickside.work.settings:defaults
-    manifests: kickside.work.domain:manifests
-    declarations: kickside.work.domain:plugins
+    catalog: kickside.work.plugins:catalog
+    declarations: kickside.work.plugins:catalog
     feed: kickside.work.read:feed
     read_types: kickside.work.read:types
     threads: kickside.work.read:threads
@@ -416,9 +419,9 @@ entries:
     access: kickside.work.read:access
     budget: kickside.work.read:budget
     rows: kickside.work.persist:plugin_repo
-    manifests: kickside.work.domain:manifests
+    catalog: kickside.work.plugins:catalog
     plugins: kickside.work.read:plugins
-    declarations: kickside.work.domain:plugins
+    declarations: kickside.work.plugins:catalog
     component: kickside.component:component
     types: kickside.work.read:types
     domain: kickside.work:types

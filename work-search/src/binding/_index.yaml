@@ -2,6 +2,10 @@
 version: '1.0'
 namespace: kickside.work.search.binding
 entries:
+- name: plugin_describe
+  kind: function.lua
+  source: file://plugin.lua
+  method: describe
 - name: resolve_ids
   kind: function.lua
   source: file://resolver.lua

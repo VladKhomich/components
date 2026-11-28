@@ -6,6 +6,7 @@ local storage_types = require("storage_types")
 local process = require("process")
 local transition_rules = require("transition_rules")
 local seams = require("seams")
+local search = require("search")
 local conditions = require("conditions")
 local predicates = require("predicates")
 local flow = require("flow")
@@ -15,6 +16,7 @@ local security = require("security")
 local domain = require("domain")
 local types = require("types")
 local M = {}
+local hooks = { operand = seams.operand, search = search.predicate }
 
 function M.list(tx: storage_types.Executor, board: domain.Board, items: { domain.Item }, dialect: string, writable: boolean): ({ [string]: { domain.TransitionView } }?, error?)
     local out: { [string]: { domain.TransitionView } } = {}
@@ -82,7 +84,7 @@ function M.list(tx: storage_types.Executor, board: domain.Board, items: { domain
     for _, group in ipairs(groups) do
         local matches: { [string]: boolean }? = nil
         if group.where ~= nil then
-            local selected, err = conditions.matching(tx, board, group.items, group.where, actor, dialect, nil, nil, true)
+            local selected, err = conditions.matching(tx, board, group.items, group.where, actor, dialect, nil, nil, true, hooks)
             if err or not selected then return nil, err end
             matches = selected
         end
@@ -94,7 +96,7 @@ function M.list(tx: storage_types.Executor, board: domain.Board, items: { domain
                 if admitted and now then
                     local principal, principal_err = identity.principal_of_key(actor)
                     local function check(item: domain.Item, where: unknown): (boolean, error?)
-                        return conditions.check(tx, board, group.model, item, where, actor, dialect, nil, nil)
+                        return conditions.check(tx, board, group.model, item, where, actor, dialect, nil, nil, hooks)
                     end
                     local run: domain.Run = { actor = actor :: string, at = now, principal = principal :: domain.PrincipalDecl?,
                         principal_error = principal_err :: error?, check = check, guard = seams.guard, budget = { steps = 0, chain = {} } }

@@ -1,0 +1,72 @@
+-- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+
+local function describe(): { [string]: unknown }
+    return {
+        interface_version = 1,
+        title = "Work Planning",
+        description = "Adds sprints and milestones so people can plan items into time-boxed cycles.",
+        icon = "tabler:calendar",
+        category = "Planning and tracking",
+        attachment = "kickside.work.planning:attachment",
+        config_schema = {
+            ["type"] = "object",
+            properties = {
+                issue_types = {
+                    ["type"] = "array",
+                    title = "Plan these item types",
+                    description = "Selected item types get Current sprint and Milestone fields.",
+                    maxItems = 49,
+                    uniqueItems = true,
+                    items = {
+                        ["type"] = "string",
+                        pattern = "^[a-z][a-z0-9_]{0,39}$",
+                        ["not"] = { enum = { "issue", "sprint", "milestone" } },
+                        ["x-choices"] = "board_item_types",
+                    },
+                },
+                epic_types = {
+                    ["type"] = "array",
+                    description = "Existing epic types to extend with the Planning start date.",
+                    maxItems = 49,
+                    uniqueItems = true,
+                    items = { ["type"] = "string", pattern = "^[a-z][a-z0-9_]{0,39}$" },
+                },
+                epic_due_field = {
+                    ["type"] = "string",
+                    description = "Existing indexed date field on configured epic types. Omit to use Planning end.",
+                    pattern = "^[a-z][a-z0-9_]{0,39}$",
+                },
+                points_field = {
+                    ["type"] = "string",
+                    description = "Indexed numeric estimate field for points planning. Omit to use story_points where declared.",
+                    pattern = "^[a-z][a-z0-9_]{0,39}$",
+                },
+            },
+            additionalProperties = false,
+        },
+        manifest = "kickside.work.planning:attachment_manifest",
+        capabilities = {
+            seams = { "kickside.work.planning:date_order" },
+            schema = { provider = "kickside.work.planning:schema_provider" },
+            projections = {
+                {
+                    kind = "kickside.work.planning:capacity_lifecycle",
+                    input = "state",
+                    worker = "kickside.work.planning.command:feed",
+                },
+            },
+            tools = {
+                { id = "kickside.work.planning:plan_close", access = "write" },
+                { id = "kickside.work.planning:close", access = "write" },
+                { id = "kickside.work.planning.api:plan_sprint", access = "write" },
+                { id = "kickside.work.planning.api:move_dates", access = "write" },
+                { id = "kickside.work.planning.api:check_capacity", access = "read" },
+                { id = "kickside.work.planning.api:set_capacity", access = "write" },
+                { id = "kickside.work.planning.api:workload", access = "read" },
+                { id = "kickside.work.planning.api:roadmap", access = "read" },
+            },
+        },
+    }
+end
+
+return { describe = describe }

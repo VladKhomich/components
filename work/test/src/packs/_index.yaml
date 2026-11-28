@@ -460,29 +460,17 @@ entries:
     requires: []
     starter: {items: [], default: false}
 - name: numeric_plugin
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:plugin
+    methods: {describe: 'app:describe_numeric_plugin'}
+- name: describe_numeric_plugin
+  kind: function.lua
+  source: file://plugin_descriptions.lua
+  method: numeric_plugin
+- name: numeric_plugin_custody
   kind: registry.entry
-  meta:
-    type: kickside.work.plugin
-    interface_version: 1
-    attachment: app:work_attachment
-    schema:
-      template:
-        fields:
-        - code: plugin_priority
-          type: option
-          options: [{id: normal, order: 1}]
-        item_types: [{id: task, fields: [plugin_priority]}]
-        processes:
-        - id: plugin_review
-          initial: review
-          states:
-          - id: review
-            category: started
-            kind: gate
-            release_when:
-              approvals: {min: 1, from: {group: 'kickside.security.groups:members'}}
-          transitions: []
-
+  meta: {type: kickside.work.attachment, attachment: 'app:work_attachment'}
 - name: pack_configurable
   kind: contract.definition
   methods:

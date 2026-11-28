@@ -2,12 +2,64 @@
 version: '1.0'
 namespace: kickside.work.plugins
 entries:
+- name: call
+  kind: library.lua
+  source: file://call.lua
+  modules: [channel, contract, funcs, time]
+  imports:
+    types: kickside.work:types
 - name: catalog
-  kind: function.lua
-  meta: {private: true}
+  kind: library.lua
   source: file://catalog.lua
-  method: run
-  modules: [contract]
-  security:
-    groups: [kickside.work.security:plugins]
-    policies: [kickside.work.security:plugin_catalog]
+  modules:
+  - registry
+  imports:
+    registry_values: kickside.work.domain:registry_values
+    call: kickside.work.plugins:call
+    plugin_rules: kickside.work.domain:plugin_rules
+    plugin_schema: kickside.contract:plugin_schema
+    values: kickside.work.domain:values
+    types: kickside.work:types
+    shape: kickside.work.domain:shape
+- name: seams
+  kind: library.lua
+  source: file://seams.lua
+  modules:
+  - registry
+  - security
+  imports:
+    call: kickside.work.plugins:call
+    registry_values: kickside.work.domain:registry_values
+    rules: kickside.work.domain:access_rules
+    plugins: kickside.work.plugins:catalog
+    fields: kickside.work.domain:fields
+    values: kickside.work.domain:values
+    types: kickside.work:types
+- name: search
+  kind: library.lua
+  source: file://search.lua
+  modules:
+  - registry
+  - contract
+  imports:
+    search_text: kickside.work.domain:search_text
+    rules: kickside.work.domain:access_rules
+    registry_values: kickside.work.domain:registry_values
+    plugins: kickside.work.plugins:catalog
+    catalog: kickside.work.plugins:catalog
+    types: kickside.work:types
+- name: packs
+  kind: library.lua
+  source: file://packs.lua
+  modules:
+  - registry
+  - hash
+  - json
+  imports:
+    plugin_rules: kickside.work.domain:plugin_rules
+    registry_values: kickside.work.domain:registry_values
+    domain: kickside.work:types
+    values: kickside.work.domain:values
+    shape: kickside.work.domain:shape
+    catalog: kickside.work.plugins:catalog
+    declaration: kickside.work.domain:declaration

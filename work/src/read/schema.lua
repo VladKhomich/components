@@ -6,7 +6,7 @@ local defaults = require("defaults")
 local domain = require("domain")
 local job_repo = require("job_repo")
 local json = require("json")
-local manifests = require("manifests")
+local catalog = require("catalog")
 local pack_catalog = require("pack_catalog")
 local plugin_rows = require("plugin_rows")
 local plugin_schema = require("plugin_schema")
@@ -61,12 +61,12 @@ local function get_schema(request: domain.SchemaGetRequest, context: types.ReadC
     if request.check_plugins then
         for _, plugin in ipairs((result.plugins or {}) :: { domain.PluginView }) do
             if plugin.active and plugin.config and not plugin.problem then
-                local manifest, merr = manifests.load(plugin.plugin)
+                local manifest, merr = catalog.load(plugin.plugin)
                 local current = nil
                 for _, entry in ipairs(result.declaration.plugins or {}) do if entry.use == plugin.plugin then current = entry.schema end end
                 local resolved: domain.PluginSchema?
                 local rerr = merr
-                if manifest then resolved, rerr = manifests.resolve_schema(manifest, { board_id = request.board_id, config = plugin.config, current = current }) end
+                if manifest then resolved, rerr = catalog.resolve_schema(manifest, { board_id = request.board_id, config = plugin.config, current = current }) end
                 if resolved and not rerr then rerr = plugin_schema.check(resolved.fragment) end
                 if rerr then
                     local failure = plugins.failure(rerr)

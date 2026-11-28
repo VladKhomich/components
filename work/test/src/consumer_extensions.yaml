@@ -57,8 +57,17 @@ entries:
   groups: [app.security:work_admin]
   policy: { resources: ['app:consumer_private_manifest'], actions: [registry.get, registry.find], effect: allow }
 - name: consumer_private_manifest
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:plugin
+    methods: {describe: 'app:describe_consumer_private_manifest'}
+- name: describe_consumer_private_manifest
+  kind: function.lua
+  source: file://plugin_descriptions.lua
+  method: consumer_private_manifest
+- name: consumer_private_manifest_custody
   kind: registry.entry
-  meta: { type: kickside.work.plugin, interface_version: 1, attachment: 'app:work_attachment' }
+  meta: {type: kickside.work.attachment, attachment: 'app:work_attachment'}
 - name: consumer_card
   kind: registry.entry
   meta: { type: kickside.work.ui.card, tag: fixture-badge, title: Badge, type_ref: task, plugin: 'app:work_plugin', order: -5 }

@@ -24,20 +24,13 @@ entries:
   kind: registry.entry
   meta: { private: true }
 - name: plugin
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:plugin
+    methods: {describe: 'kickside.work.search.binding:plugin_describe'}
+- name: attachment_manifest
   kind: registry.entry
-  meta:
-    type: kickside.work.plugin
-    interface_version: 1
-    title: Work Search
-    description: Lets people find items by key, title or description.
-    icon: tabler:search
-    category: Search
-    attachment: kickside.work.search:attachment
-    seams: [kickside.work.search:text, kickside.work.search:key]
-    projections:
-    - kind: kickside.work.search:items
-      worker_ref: func://kickside.work.search.command:feed
-      input: state
+  meta: {type: kickside.work.attachment, attachment: kickside.work.search:attachment}
 - name: text
   kind: registry.entry
   meta:

@@ -24,6 +24,7 @@ local domain = require("domain")
 local types = require("types")
 local predicates = require("predicates")
 local search = require("search")
+local seams = require("seams")
 local scopes = require("scopes")
 local plugins = require("plugins")
 local component = require("component")
@@ -111,7 +112,7 @@ end
 
 local function search_reader(board: domain.Board, grants: { [string]: boolean }?): domain.Reader
     local actor = security.actor()
-    return { board_id = board.board_id, actor = actor and actor:id(), search = board.compiled.scopes,
+    return { hooks = { operand = seams.operand, search = search.predicate }, board_id = board.board_id, actor = actor and actor:id(), search = board.compiled.scopes,
         search_model = board.compiled, plugins = board.compiled.plugins,
         allows = function(level: string): boolean return level == "read" or (grants ~= nil and grants[level] == true) end }
 end

@@ -97,7 +97,7 @@ local function define()
             local board = fixture.board()
             local plugin = "app:missing_worker_plugin"
             steps.call(board, "apply_schema", { declaration = { plugins = { { use = plugin } } } })
-            steps.call(board, "direct", { target = "kickside.work.extensions:plugin_batch", input = { board_id = board.id } })
+            steps.call(board, "direct", { target = "kickside.work.jobs:plugins_batch", input = { board_id = board.id } })
             local view = assert(option(board, plugin))
             test.eq(view.lifecycle.state, "failed")
             test.eq(view.lifecycle.error.kind, errors.NOT_FOUND)

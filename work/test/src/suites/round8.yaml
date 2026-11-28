@@ -40,9 +40,8 @@ entries:
   imports:
     limits: app:round8_limits
     local_types: kickside.work.extensions:types
-    threads: kickside.work.command:threads
     read_threads: app:round8_threads
-    manifests: app:round8_manifests
+    catalog: app:round8_manifests
     attachments: app:round8_attachments
     database: app:round8_store
     plugin_rows: app:round8_plugin_rows

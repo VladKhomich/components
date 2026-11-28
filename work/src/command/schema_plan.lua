@@ -11,6 +11,8 @@ local consts = require("consts")
 local clock = require("clock")
 local graph_repo = require("graph_repo")
 local schema = require("schema")
+local search = require("search")
+local seams = require("seams")
 local declaration = require("declaration")
 local changes = require("changes")
 local field_removals = require("field_removals")
@@ -110,7 +112,10 @@ local function compile_schema(db: storage.Database, board_id: string, generation
     if setting_err or not settings then return nil, setting_err end
     local chosen, activation_err = plugins.compile(composed.plugins, defaults.namespace, configs)
     if activation_err or not chosen then return nil, activation_err end
-    local built, cerr = schema.compile(current, composed, generation, chosen, settings :: domain.JsonObject)
+    local built, cerr = schema.compile(current, composed, generation, chosen, {
+        field = plugins.field, seam = plugins.seam, guards = seams.validate, scope = search.validate_scope,
+        predicates = { operand = seams.operand, search = search.predicate },
+    }, settings :: domain.JsonObject)
     if cerr or not built then return nil, cerr end
     plugin_schema.stamp(built, owners)
     local activations: { domain.PluginDecl } = built.plugins or {}

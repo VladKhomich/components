@@ -2,7 +2,6 @@
 -- Validate query predicates and normalize their operands.
 local values = require("values")
 local operands = require("operands")
-local search = require("search")
 local filter_history = require("filter_history")
 local filter_relation = require("filter_relation")
 local types = require("types")
@@ -189,7 +188,8 @@ local function node(c: types.FilterCompilation, raw: unknown, depth: integer, ho
             if next(n, next(n)) ~= nil then return nil, invalid("match stands alone in its node") end
             if c.leaves < 1 then return nil, invalid("too many filter leaves") end
             c.leaves = c.leaves - 1
-            return search.predicate(c.reader, n.match, c.resolve)
+            if not c.reader.hooks then return nil, invalid("search is unavailable in this predicate") end
+            return c.reader.hooks.search(c.reader, n.match, c.resolve)
         end
         if n.history ~= nil then
             if next(n, next(n)) ~= nil then return nil, invalid("a history condition stands alone in its node") end

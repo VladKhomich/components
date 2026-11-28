@@ -9,7 +9,7 @@ local uuid = require("uuid")
 local jobs = require("jobs")
 local limits = require("limits")
 local types = require("types")
-local manifests = require("manifests")
+local contract = require("contract")
 local migration_runner = require("migration_runner")
 local plugin_rows = require("plugin_rows")
 local database = require("database")
@@ -24,12 +24,14 @@ local function catalog(): (types.Catalog, types.Migrations)
     for _, module in ipairs(state.resolution and state.resolution.modules or {}) do
         versions[module.name] = module.version
     end
+    local bindings: { [string]: boolean } = {}
+    for _, id in ipairs(assert(contract.find_implementations("kickside.work:plugin"))) do bindings[id] = true end
     local current: types.Catalog = {}
     local migrations: types.Migrations = {}
     for _, entry in ipairs(state.entries) do
         local owner = entry.registry.owner
-        if entry.kind == "registry.entry" and entry.meta.type == manifests.TYPE then
-            current[entry.meta.binding or entry.id] = { meta = entry.meta, data = entry.data, owner = owner, version = versions[owner] }
+        if bindings[tostring(entry.id)] then
+            current[entry.id] = { meta = entry.meta, data = entry.data, owner = owner, version = versions[owner] }
         elseif owner ~= "" and entry.meta.type == "migration" and type(entry.meta.target_db) == "string" then
             local target = entry.meta.target_db :: string
             migrations[owner] = migrations[owner] or {}

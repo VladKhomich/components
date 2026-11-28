@@ -1,1 +1,1 @@
-../../src/extensions/plugin_projections.lua
+../../src/jobs/plugins.lua

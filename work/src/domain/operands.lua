@@ -4,7 +4,6 @@
 -- time at that offset from now, in weeks, days, hours, minutes and seconds.
 -- Months and years vary in length, so they are refused.
 local clock = require("clock")
-local seams = require("seams")
 local durations = require("durations")
 local types = require("types")
 
@@ -31,7 +30,10 @@ function M.resolve(reader: types.Reader, raw: unknown): (unknown, error?)
     local name = operand_name(t)
     if not name then return raw, nil end
     if next(t, name) ~= nil then return nil, invalid("an operand holds one key") end
-    if name == "$operand" then return seams.operand(reader, t[name]) end
+    if name == "$operand" then
+        if not reader.hooks then return nil, invalid("plugin operands are unavailable in this predicate") end
+        return reader.hooks.operand(reader, t[name])
+    end
     if name == "$actor" then
         if t[name] ~= "id" then return nil, invalid("$actor takes id") end
         if not reader.actor then return nil, invalid("$actor needs an identified reader") end

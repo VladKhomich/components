@@ -5,7 +5,7 @@ local registry_values = require("registry_values")
 local registry = require("registry")
 local contract = require("contract")
 local plugins = require("plugins")
-local manifests = require("manifests")
+local catalog = require("catalog")
 local types = require("types")
 local rules = require("rules")
 local M = {}
@@ -108,7 +108,7 @@ function M.validate_scope(compiled: types.Compiled, id: string): error?
     local projection, perr = M.projection(id, meta)
     if perr then return perr end
     if projection then
-        local manifest, merr = manifests.load(projection.plugin)
+        local manifest, merr = catalog.load(projection.plugin)
         if merr or not manifest then return merr end
         local declared = false
         for _, candidate in ipairs(manifest.projections) do

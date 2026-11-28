@@ -20,23 +20,17 @@ entries:
     session: app:session
     fixture: app:fixture
 - name: ui_plugin
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:plugin
+    methods: {describe: 'app:describe_ui_plugin'}
+- name: describe_ui_plugin
+  kind: function.lua
+  source: file://plugin_descriptions.lua
+  method: ui_plugin
+- name: ui_plugin_custody
   kind: registry.entry
-  meta:
-    type: kickside.work.plugin
-    interface_version: 1
-    title: Board enhancements
-    tools:
-    - kickside.work.traits:get_schema
-    attachment: app:ui_attachment
-    seams: [app:score_type, app:admin_check, app:admin_filter, app:hidden_check, app:hidden_filter]
-    config_schema:
-      type: object
-      properties:
-        threshold:
-          type: integer
-          minimum: 1
-          default: 1
-      additionalProperties: false
+  meta: {type: kickside.work.attachment, attachment: 'app:ui_attachment'}
 - name: admin_check
   kind: function.lua
   meta:
@@ -84,20 +78,17 @@ entries:
   kind: registry.entry
   meta: {type: kickside.work.ui.app, title: Hidden app, icon: 'tabler:rocket', component: hidden-board}
 - name: malformed_ui_plugin
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:plugin
+    methods: {describe: 'app:describe_malformed_ui_plugin'}
+- name: describe_malformed_ui_plugin
+  kind: function.lua
+  source: file://plugin_descriptions.lua
+  method: malformed_ui_plugin
+- name: malformed_ui_plugin_custody
   kind: registry.entry
-  meta:
-    type: kickside.work.plugin
-    interface_version: 1
-    title: Invalid enhancement
-    attachment: app:ui_attachment
-    config_schema:
-      type: object
-      properties:
-        amount:
-          type: integer
-    projections:
-    - kind: app:malformed_projection
-      input: unsupported
+  meta: {type: kickside.work.attachment, attachment: 'app:ui_attachment'}
 - name: ui_attachment
   kind: contract.binding
   meta:

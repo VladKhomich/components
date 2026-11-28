@@ -2,6 +2,7 @@
 local function describe(): { [string]: unknown }
     return { manifest = "app:discovery_custody", attachment = "app:work_attachment",
         title = "Discovery fixture", interface_version = 1,
+        config_schema = { type = "object", properties = { mode = { type = "string" } }, additionalProperties = false },
         capabilities = { tools = {
             { id = "app:trait_plugin_read", access = "read" },
             { id = "app:trait_plugin_write", access = "write" },

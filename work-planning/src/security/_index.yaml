@@ -25,7 +25,7 @@ entries:
   policy:
     resources:
     - kickside.work.planning:pack
-    - kickside.work.planning:plugin
+    - kickside.work.planning:attachment_manifest
     - kickside.work.planning:date_order
     - kickside.work.planning:attachment
     - kickside.work.planning:schema_provider
@@ -106,4 +106,12 @@ entries:
   policy:
     resources: [kickside.work.planning:db_config]
     actions: [registry.get]
+    effect: allow
+- name: work_plugin
+  kind: security.policy
+  meta: {private: true}
+  groups: [kickside.work.security:plugins]
+  policy:
+    resources: [kickside.work.planning:plugin, kickside.work.planning:schema_provider]
+    actions: [contract.open]
     effect: allow

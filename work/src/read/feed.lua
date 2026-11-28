@@ -3,7 +3,7 @@ local storage_types = require("storage_types")
 local access = require("access")
 local feeds = require("feeds")
 local budget = require("budget")
-local manifests = require("manifests")
+local catalog = require("catalog")
 local plugin_rows = require("plugin_rows")
 local read_threads = require("read_threads")
 local security = require("security")
@@ -79,7 +79,7 @@ function M.page(request: work.PluginFeedRequest): (work.PluginFeed?, error?)
                     return nil, errors.new({ kind = errors.NOT_FOUND, message = "plugin is inactive", details = { code = "plugin_inactive" } })
                 end
                 if row.attachment_id ~= request.attachment_id then return nil, binding_mismatch() end
-                local manifest, merr = manifests.load(request.plugin)
+                local manifest, merr = catalog.load(request.plugin)
                 if merr or not manifest then return nil, merr end
                 for _, projection in ipairs(manifest.projections) do
                     if projection.kind == request.kind and projection.input == "state" then

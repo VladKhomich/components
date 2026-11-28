@@ -511,6 +511,7 @@ entries:
   - json
   - registry
   imports:
+    revision: app:plugin_revision
     board_repo: kickside.work.persist:board_repo
     test: wippy.test:test
     scoped: app:scoped

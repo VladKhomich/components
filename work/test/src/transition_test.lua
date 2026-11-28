@@ -59,7 +59,13 @@ local function define()
         test.it("preserves group and service principals in actor effects", function()
             local schema = require("schema")
             local flow = require("flow")
-            local compiled = assert(schema.compile(nil, fixture.workflow("ACT"), 1, {}))
+            local compiled = assert(schema.compile(nil, fixture.workflow("ACT"), 1, {}, {
+                field = function() error("unexpected plugin field") end,
+                seam = function() error("unexpected plugin seam") end,
+                guards = function() return nil end,
+                scope = function() error("unexpected plugin scope") end,
+                predicates = { operand = function() error("unexpected operand") end, search = function() error("unexpected search") end },
+            }))
             local board = { model = schema.model(compiled), compiled = compiled } :: domain.Board
             local p = board.model.processes.delivery
             for _, kind in ipairs({ "group", "service" }) do

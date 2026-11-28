@@ -11,7 +11,7 @@ entries:
   - { entry: 'kickside.work.search.security:module_runtime', path: '.groups +=' }
   - { entry: 'kickside.work.search.security:worker_discovery', path: '.groups +=' }
   - { entry: 'kickside.work.search.security:pack_trait_discovery', path: '.groups +=' }
-  - { entry: 'kickside.work.search.security:work_plugin', path: '.groups +=' }
+  - { entry: 'kickside.work.search.security:resolver_call', path: '.groups +=' }
 - name: db_config_access
   kind: security.policy
   meta: { private: true, service_only: true }
@@ -50,7 +50,7 @@ entries:
     includes: [kickside.work.search.security:module_runtime]
   policy:
     resources:
-    - kickside.work.search:plugin
+    - kickside.work.search:attachment_manifest
     - kickside.work.search:text
     - kickside.work.search:key
     - kickside.work.search:attachment
@@ -79,7 +79,15 @@ entries:
     resources: [kickside.work.search.traits:search, kickside.work.search.traits:admin]
     actions: [registry.get, registry.find]
     effect: allow
-- name: work_plugin
+- name: resolver_call
   kind: security.policy
   groups: []
   policy: { resources: [resolve_ids], actions: [contract.call], effect: allow }
+- name: work_plugin
+  kind: security.policy
+  meta: {private: true}
+  groups: [kickside.work.security:plugins]
+  policy:
+    resources: [kickside.work.search:plugin, kickside.work.search:resolver]
+    actions: [contract.open]
+    effect: allow

@@ -35,7 +35,7 @@ local function define()
         test.it("grants exact framework calls for both plugin lifecycle entrypoints", function()
             local entry = assert(registry.get("kickside.work.security:framework_callbacks"))
             local policy = entry.data.policy
-            for _, id in ipairs({ "kickside.work.jobs:plugins", "kickside.work.extensions:plugin_batch" }) do
+            for _, id in ipairs({ "kickside.work.jobs:plugins", "kickside.work.jobs:plugins_batch" }) do
                 local found = false
                 for _, resource in ipairs(policy.resources) do if resource == id then found = true end end
                 test.is_true(found,id)

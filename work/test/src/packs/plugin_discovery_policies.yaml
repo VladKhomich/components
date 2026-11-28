@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: '1.0'
+namespace: app
+entries:
+- name: fixture_plugin_open
+  kind: security.policy
+  meta: {private: true}
+  groups: [kickside.work.security:plugins]
+  policy:
+    resources: [app:numeric_plugin]
+    actions: [contract.open]
+    effect: allow
+- name: fixture_plugin_custody
+  kind: security.policy
+  groups: [kickside.security.groups:members, wippy.security:process]
+  policy:
+    resources: [app:numeric_plugin_custody]
+    actions: [registry.get]
+    effect: allow

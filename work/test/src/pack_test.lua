@@ -2,6 +2,7 @@
 local board_repo = require("board_repo")
 local test = require("test")
 local registry = require("registry")
+local revision = require("revision")
 local reconcile = require("reconcile")
 local scoped = require("scoped")
 local fixture = require("fixture")
@@ -256,13 +257,9 @@ local function define()
             test.is_nil(err, steps.detail(err)); test.not_nil(result)
             test.eq(field(schema(admin, h.id).compiled, "plugin_priority").options[1].order, 1)
             test.eq(schema(admin, h.id).compiled.processes[2].states[1].release_when.approvals.min, 1)
-            local entry = assert(registry.get("app:numeric_plugin"))
-            local original = { id = tostring(entry.id), kind = entry.kind, meta = entry.meta, data = entry.data }
-            originals[#originals + 1] = original
-            local changed = assert(json.decode(json.encode(original)))
-            changed.meta.schema.template.processes[1].states[1].release_when.approvals.min = 1.5
-            local changes = assert(registry.snapshot()):changes()
-            changes:update(changed :: registry.Entry); assert(changes:apply())
+            originals[#originals + 1] = revision.revise("app:numeric_plugin", function(described)
+                described.capabilities.schema.template.processes[1].states[1].release_when.approvals.min = 1.5
+            end)
             result, err = admin.call("apply_schema", { declaration = { plugins = { { use = "app:numeric_plugin" } } } }, h.id)
             test.is_nil(result); test.eq(err:kind(), errors.INVALID)
             test.eq(err:details().code, "approval_min_invalid")
@@ -503,15 +500,14 @@ local function define()
         test.it("freezes resolved plugin schema and required initial configuration in the pack owner", function()
             local admin = scoped.admin()
             local id = empty(admin)
-            for _, name in ipairs({ "app:kanban_pack", "app:schema_provider" }) do
-                local entry = assert(registry.get(name))
-                originals[#originals + 1] = { id = tostring(entry.id), kind = entry.kind, meta = entry.meta, data = entry.data }
-                local changed = assert(json.decode(json.encode(originals[#originals])))
-                if name == "app:kanban_pack" then changed.data.requires = { "app:schema_provider" }
-                else changed.meta.config_schema.required = { "extra" } end
-                local changes = assert(registry.snapshot()):changes()
-                changes:update(changed); assert(changes:apply())
-            end
+            local entry = assert(registry.get("app:kanban_pack"))
+            originals[#originals + 1] = { id = tostring(entry.id), kind = entry.kind, meta = entry.meta, data = entry.data }
+            entry.data.requires = { "app:schema_provider" }
+            local changes = assert(registry.snapshot()):changes()
+            changes:update(entry); assert(changes:apply())
+            originals[#originals + 1] = revision.revise("app:schema_provider", function(described)
+                described.config_schema.required = { "extra" }
+            end)
             provider.seed(id, { fields = { { code = "frozen_score", form = "int" } }, item_types = { { id = "task", fields = { "frozen_score" } } } })
             probe.set_pause(id, "before_schema")
             local request = { board_id = id, pack = "app:kanban_pack", expected_generation = 0, key = "frozen", starter = false,

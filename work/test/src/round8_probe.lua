@@ -21,7 +21,7 @@ function M.list(_db: unknown,_board: string,_pending: boolean,_limit: integer)
 end
 function M.load(_id: string)
     local projections={}
-    for i=1,25 do projections[i]={kind="fixture" .. i,input="state",worker_ref="fixture",revision="1"} end
+    for i=1,25 do projections[i]={kind="fixture" .. i,input="state",worker="app:fixture",revision="1"} end
     return {projections=projections},nil
 end
 function M.effective(_plugin: unknown,_load_defaults: unknown,_config: unknown) return {},nil end

@@ -54,7 +54,7 @@ entries:
     methods: {describe: 'kickside.work.time.binding:plugin_describe'}
 - name: attachment_manifest
   kind: registry.entry
-  meta: {type: kickside.work.plugin, attachment: 'kickside.work.time:attachment', binding: 'kickside.work.time:plugin'}
+  meta: {type: kickside.work.attachment, attachment: 'kickside.work.time:attachment'}
 - name: attachment
   kind: contract.binding
   meta:

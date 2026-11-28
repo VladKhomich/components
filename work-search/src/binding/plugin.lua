@@ -1,0 +1,25 @@
+-- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+
+local function describe(): { [string]: unknown }
+    return {
+        interface_version = 1,
+        title = "Work Search",
+        description = "Lets people find items by key, title or description.",
+        icon = "tabler:search",
+        category = "Search",
+        attachment = "kickside.work.search:attachment",
+        manifest = "kickside.work.search:attachment_manifest",
+        capabilities = {
+            seams = { "kickside.work.search:text", "kickside.work.search:key" },
+            projections = {
+                {
+                    kind = "kickside.work.search:items",
+                    input = "state",
+                    worker = "kickside.work.search.command:feed",
+                },
+            },
+        },
+    }
+end
+
+return { describe = describe }

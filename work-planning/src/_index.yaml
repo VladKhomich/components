@@ -99,60 +99,13 @@ entries:
     traits: []
     starter: {items: [], default: false}
 - name: plugin
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:plugin
+    methods: {describe: 'kickside.work.planning.binding:plugin_describe'}
+- name: attachment_manifest
   kind: registry.entry
-  meta:
-    type: kickside.work.plugin
-    interface_version: 1
-    title: Work Planning
-    description: Adds sprints and milestones so people can plan items into time-boxed cycles.
-    icon: tabler:calendar
-    category: Planning and tracking
-    attachment: kickside.work.planning:attachment
-    seams: ['kickside.work.planning:date_order']
-    tools:
-    - kickside.work.planning:plan_close
-    - kickside.work.planning:close
-    - kickside.work.planning.api:plan_sprint
-    - kickside.work.planning.api:move_dates
-    - kickside.work.planning.api:check_capacity
-    - kickside.work.planning.api:set_capacity
-    - kickside.work.planning.api:workload
-    - kickside.work.planning.api:roadmap
-    projections:
-    - kind: kickside.work.planning:capacity_lifecycle
-      worker_ref: func://kickside.work.planning.command:feed
-      input: state
-    schema:
-      provider: kickside.work.planning:schema_provider
-    config_schema:
-      type: object
-      properties:
-        issue_types:
-          type: array
-          title: Plan these item types
-          description: Selected item types get Current sprint and Milestone fields.
-          maxItems: 49
-          uniqueItems: true
-          items:
-            type: string
-            pattern: '^[a-z][a-z0-9_]{0,39}$'
-            not: {enum: [issue, sprint, milestone]}
-            x-choices: board_item_types
-        epic_types:
-          type: array
-          description: Existing epic types to extend with the Planning start date.
-          maxItems: 49
-          uniqueItems: true
-          items: {type: string, pattern: '^[a-z][a-z0-9_]{0,39}$'}
-        epic_due_field:
-          type: string
-          description: Existing indexed date field on configured epic types. Omit to use Planning end.
-          pattern: '^[a-z][a-z0-9_]{0,39}$'
-        points_field:
-          type: string
-          description: Indexed numeric estimate field for points planning. Omit to use story_points where declared.
-          pattern: '^[a-z][a-z0-9_]{0,39}$'
-      additionalProperties: false
+  meta: {type: kickside.work.attachment, attachment: kickside.work.planning:attachment}
 - name: date_order
   kind: function.lua
   meta:

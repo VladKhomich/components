@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- Plugin configuration is validated at the attachment and recorded on the board thread.
 local storage_types = require("storage_types")
-local manifests = require("manifests")
+local catalog = require("catalog")
 local funcs = require("funcs")
 local plugins = require("plugins")
 local defaults = require("defaults")
@@ -23,14 +23,10 @@ function M.configure_plugin(request: domain.ConfigureRequest): (domain.Configure
     if trace_err then return nil, trace_err end
     local aerr = writer.require_access(request.board_id, writer.admin_access())
     if aerr then return nil, aerr end
-    local manifest, merr = manifests.load(request.plugin)
+    local manifest, merr = catalog.load(request.plugin)
     if merr or not manifest then return nil, merr end
     local config = request.config
     local affects_schema = config ~= nil and manifest.schema and manifest.schema.provider ~= nil
-    if config ~= nil and not affects_schema then
-        local _, cerr = plugins.effective(manifest, defaults.namespace, config)
-        if cerr then return nil, cerr end
-    end
     local snapshot, snapshot_err = access.with_snapshot(request.board_id, nil, function(tx: storage_types.Executor, board: domain.Board, _dialect: string): (types.ConfigureSelection?, error?)
         local plugin, rerr = plugin_rows.active(tx, board.board_id, request.plugin)
         if rerr then return nil, rerr end
@@ -38,6 +34,12 @@ function M.configure_plugin(request: domain.ConfigureRequest): (domain.Configure
         return nil, errors.new({ kind = errors.NOT_FOUND, message = "plugin is inactive", details = { code = "plugin_inactive", plugin = request.plugin } })
     end, { admitted = { [request.board_id] = true }, holders = {} })
     if snapshot_err or not snapshot then return nil, snapshot_err end
+    if config ~= nil then
+        local effective, cerr = plugins.effective(manifest, defaults.namespace, config)
+        if cerr or not effective then return nil, cerr end
+        local invalid = catalog.validate_config(request.plugin, effective)
+        if invalid then return nil, invalid end
+    end
     if config ~= nil and affects_schema then
         local applied, err = schema_commands.apply_schema({
             board_id = request.board_id, declaration = {}, expected_generation = snapshot.generation,
@@ -51,8 +53,8 @@ function M.configure_plugin(request: domain.ConfigureRequest): (domain.Configure
     local selected = snapshot.plugin
     local seq, err
     if config == nil then
-        local result, rerr = funcs.call("kickside.work.extensions:plugin_batch", { board_id = request.board_id,
-            rebuild = { plugin = request.plugin, schema_version = snapshot.schema_version, trace_context = trace_context } })
+        local result, rerr = funcs.call("kickside.work.command:plugin_rebuild", { board_id = request.board_id,
+            plugin = request.plugin, schema_version = snapshot.schema_version, trace_context = trace_context })
         if rerr then return nil, rerr end
         seq = (result :: { seq: integer }).seq
     else

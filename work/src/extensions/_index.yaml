@@ -2,70 +2,20 @@
 version: '1.0'
 namespace: kickside.work.extensions
 entries:
-- name: plugin_projections
-  kind: function.lua
-  source: file://plugin_projections.lua
-  method: run
-  modules: [json]
-  imports:
-    read_threads: kickside.work.read:threads
-    threads: kickside.work.command:threads
-    defaults: kickside.work.settings:defaults
-    limits: kickside.work.settings:limits
-    local_types: kickside.work.extensions:types
-    manifests: kickside.work.domain:manifests
-    attachments: kickside.work.command:attachments
-    database: kickside.work.persist:db
-    plugin_rows: kickside.work.persist:plugin_repo
-    plugins: kickside.work.read:plugins
-    declarations: kickside.work.domain:plugins
-    jobs: kickside.core.jobs:jobs
-    consts: kickside.work.domain:consts
-    types: kickside.work:types
-    component: kickside.component:component
-    values: kickside.work.domain:values
 - name: types
   kind: library.lua
   source: file://types.lua
   imports:
     domain: kickside.work:types
-- name: plugin_batch
-  kind: function.lua
-  security:
-    policies:
-    - kickside.work.security:plugin_rebuild_output_publish
-    - kickside.work.security:prune_boundary_read
-    - kickside.component:attachment_seal_access
-  source: file://plugin_projections.lua
-  method: batch
-  modules: [json]
-  imports:
-    read_threads: kickside.work.read:threads
-    threads: kickside.work.command:threads
-    defaults: kickside.work.settings:defaults
-    limits: kickside.work.settings:limits
-    local_types: kickside.work.extensions:types
-    manifests: kickside.work.domain:manifests
-    attachments: kickside.work.command:attachments
-    database: kickside.work.persist:db
-    plugin_rows: kickside.work.persist:plugin_repo
-    plugins: kickside.work.read:plugins
-    declarations: kickside.work.domain:plugins
-    jobs: kickside.core.jobs:jobs
-    consts: kickside.work.domain:consts
-    types: kickside.work:types
-    component: kickside.component:component
-    values: kickside.work.domain:values
 - name: plugin_updates
   kind: process.lua
   meta: { private: true }
   source: file://plugin_updates.lua
   method: run
-  modules: [channel, events, json, process, registry, time, uuid]
+  modules: [channel, contract, events, json, process, registry, time, uuid]
   imports:
     jobs: kickside.core.jobs:jobs
     limits: kickside.work.settings:limits
-    manifests: kickside.work.domain:manifests
     migration_runner: wippy.migration:runner
     plugin_rows: kickside.work.persist:plugin_repo
     database: kickside.work.persist:db
@@ -85,6 +35,7 @@ entries:
     auto_start: true
     security:
       groups: [wippy.security:process, kickside.work.extensions:plugin_updates_group]
+      policies: [kickside.work.security:plugin_dispatch]
 - name: plugin_update_resolution
   kind: security.policy
   meta: { private: true }

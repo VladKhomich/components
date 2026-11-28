@@ -1,0 +1,55 @@
+-- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+
+local M = {}
+
+function M.settings_plugin(): { [string]: unknown }
+    return {
+        interface_version = 1,
+        attachment = "app:ui_attachment",
+        manifest = "app:settings_plugin_custody",
+        capabilities = {
+            seams = {
+                "app:settings_integer_field",
+                "app:settings_reference_field",
+                "app:settings_quantity_field",
+            },
+        },
+    }
+end
+
+function M.ui_plugin(): { [string]: unknown }
+    return {
+        interface_version = 1,
+        title = "Board enhancements",
+        attachment = "app:ui_attachment",
+        config_schema = {
+            ["type"] = "object",
+            properties = { threshold = { ["type"] = "integer", minimum = 1, default = 1 } },
+            additionalProperties = false,
+        },
+        manifest = "app:ui_plugin_custody",
+        capabilities = {
+            seams = {
+                "app:score_type",
+                "app:admin_check",
+                "app:admin_filter",
+                "app:hidden_check",
+                "app:hidden_filter",
+            },
+            tools = { { id = "kickside.work.traits:get_schema", access = "read" } },
+        },
+    }
+end
+
+function M.malformed_ui_plugin(): { [string]: unknown }
+    return {
+        interface_version = 1,
+        title = "Invalid enhancement",
+        attachment = "app:ui_attachment",
+        config_schema = { ["type"] = "object", properties = { amount = { ["type"] = "integer" } } },
+        manifest = "app:malformed_ui_plugin_custody",
+        capabilities = { projections = { { kind = "app:malformed_projection", input = "unsupported" } } },
+    }
+end
+
+return M

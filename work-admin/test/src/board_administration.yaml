@@ -13,12 +13,17 @@ entries:
       session: app:session
       fixture: app:fixture
   - name: settings_plugin
+    kind: contract.binding
+    contracts:
+    - contract: kickside.work:plugin
+      methods: {describe: 'app:describe_settings_plugin'}
+  - name: describe_settings_plugin
+    kind: function.lua
+    source: file://plugin_descriptions.lua
+    method: settings_plugin
+  - name: settings_plugin_custody
     kind: registry.entry
-    meta:
-      type: kickside.work.plugin
-      interface_version: 1
-      attachment: app:ui_attachment
-      seams: [app:settings_integer_field, app:settings_reference_field, app:settings_quantity_field]
+    meta: {type: kickside.work.attachment, attachment: 'app:ui_attachment'}
   - name: settings_integer_field
     kind: registry.entry
     meta:

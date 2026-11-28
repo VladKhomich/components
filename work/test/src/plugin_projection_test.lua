@@ -7,6 +7,7 @@ local json = require("json")
 local component = require("component")
 local scoped = require("scoped")
 local registry = require("registry")
+local revision = require("revision")
 local clock = require("clock")
 local core_prune = require("core_prune")
 local operations = require("operations")
@@ -87,12 +88,8 @@ local function define()
         end)
 
         local function revise(id: string, update: (Map) -> ())
-            original = assert(registry.get(id))
-            local revised = assert(registry.get(id))
-            update(revised.meta :: Map)
-            local changes = assert(registry.snapshot()):changes()
-            changes:update(revised)
-            assert(changes:apply())
+            local previous = revision.revise(id, update)
+            original = original or previous
         end
 
         test.it("reconciles existing attachments when a plugin update replaces a projection", function()
@@ -107,7 +104,7 @@ local function define()
             end
 
             revise(PLUGIN, function(meta)
-                meta.projections = { { kind = "app:updated_fold", worker_ref = "func://app:plugin_projection_worker", input = "state" } }
+                meta.capabilities.projections = { { kind = "app:updated_fold", worker = "app:plugin_projection_worker", input = "state" } }
             end)
 
             for i, h in ipairs(boards) do
@@ -170,8 +167,8 @@ local function define()
             steps.one(h, { op = "set", item = item, values = { title = "second retained edit" } })
             local second_seq = assert(steps.get(h, item)).item.updated_seq
             revise(plugin, function(meta)
-                meta.projections[1].start_seq = first_seq
-                meta.projections[1].events = { "kickside.work.events:item.changed" }
+                meta.capabilities.projections[1].start_seq = first_seq
+                meta.capabilities.projections[1].events = { "kickside.work.events:item.changed" }
             end)
             local applied = assert(h.call("apply_schema", { declaration = { plugins = { { use = plugin } } } }))
             steps.wait_for("event projection catches up", function(): boolean
@@ -204,7 +201,7 @@ local function define()
             db:release()
             local pruned = boundary.max_pruned_seq
             test.is_true(pruned >= item_seq)
-            revise(plugin, function(meta) meta.projections[1].start_seq = pruned end)
+            revise(plugin, function(meta) meta.capabilities.projections[1].start_seq = pruned end)
             assert(h.call("apply_schema", { declaration = { plugins = { { use = plugin } } } }))
             steps.wait_for("event projection registration settles", function(): boolean
                 return plugin_view(h, plugin, "get_schema").lifecycle.state ~= "pending"
@@ -216,11 +213,7 @@ local function define()
             test.eq(failed.error.floor, pruned + 1)
             for _, p in ipairs(assert(h.call("plugin_projections", {})).projections) do test.is_true(p.kind ~= kind) end
 
-            local revised = assert(registry.get(plugin))
-            revised.meta.projections[1].start_seq = pruned + 1
-            local changes = assert(registry.snapshot()):changes()
-            changes:update(revised)
-            assert(changes:apply())
+            revise(plugin, function(meta) meta.capabilities.projections[1].start_seq = pruned + 1 end)
             assert(h.call("plugin_sync", {}))
             steps.wait_for("the first retained sequence is accepted", function(): boolean
                 return plugin_view(h, plugin, "get_schema").lifecycle.state == "ready"
@@ -269,13 +262,7 @@ local function define()
             local found = assert(component.list_system({ component_ids = { attachment }, limit = 1 }))
             test.eq(#found, 1)
 
-            original = assert(registry.get(PLUGIN))
-            local revised = assert(registry.get(PLUGIN))
-            local config_schema = revised.meta.config_schema :: Map
-            config_schema.required = { "marker" }
-            local changes = assert(registry.snapshot()):changes()
-            changes:update(revised)
-            assert(changes:apply())
+            revise(PLUGIN, function(described) described.config_schema.required = { "marker" } end)
             local active = view(h)
             test.eq((active.lifecycle :: Map).error.code, "plugin_config_invalid")
 
@@ -447,7 +434,7 @@ local function define()
             end
             test.not_nil(found); test.is_true(found.installed); test.eq(found.active, false)
             test.not_nil(found.config_schema)
-            test.eq(malformed.problem.code, "plugin_projection_invalid")
+            test.is_true(malformed.installed); test.is_nil(malformed.problem)
             local _, inactive = h.call("contract_request", { contract = "kickside.work:board", method = "plugin_context", value = { board_id = h.id, plugin = PLUGIN } })
             test.not_nil(inactive); test.eq(inactive:kind(), errors.NOT_FOUND); test.eq(inactive:details().code, "plugin_inactive")
             activate(h, true, { marker = "configured" })
@@ -799,32 +786,23 @@ local function define()
             test.eq(#matched.items, 1)
             test.eq(matched.items[1].id, item)
         end)
-        test.it("refuses missing and wrong-kind workers before changing the schema", function()
-            local h = fixture.board()
-            for id, code in pairs({ ["app:missing_worker_plugin"] = "plugin_projection_invalid", ["app:wrong_worker_plugin"] = "plugin_projection_invalid" }) do
-                for _, method in ipairs({ "plan_schema", "apply_schema" }) do
-                    local _, err = h.call(method, { declaration = { plugins = { { use = id } } } })
-                    test.not_nil(err)
-                    test.eq(err:kind(), errors.INVALID)
-                    test.eq(err:details().code, code)
-                end
+        test.it("records Threads registration failures for missing and wrong-kind workers", function()
+            for id, kind in pairs({ ["app:missing_worker_plugin"] = errors.NOT_FOUND, ["app:wrong_worker_plugin"] = errors.INVALID }) do
+                local h = fixture.board()
+                steps.call(h, "apply_schema", { declaration = { plugins = { { use = id } } } })
+                steps.call(h, "direct", { target = "kickside.work.jobs:plugins_batch", input = { board_id = h.id } })
+                local failed = plugin_view(h, id, "schema_options").lifecycle
+                test.eq(failed.state, "failed")
+                test.eq(failed.error.kind, kind)
             end
-            test.eq(assert(h.call("get_schema", {})).generation, 1)
         end)
         test.it("isolates a declaration that becomes malformed from host progress and other plugins", function()
             local h = fixture.board()
             activate(h, true)
             ready(h, false)
-            local original = assert(h.call("declaration", { id = PLUGIN }))
-            local updated = assert(h.call("declaration", { id = PLUGIN }))
-            updated.meta.projections[1].input = "invalid"
-            local registry = require("registry")
-            local changes = assert(registry.snapshot()):changes()
-            changes:update(updated); assert(changes:apply())
+            revise(PLUGIN, function(described) described.capabilities.projections[1].input = "invalid" end)
             local item = steps.create(h, "task", { title = "host continues" })
             local _, sync_err = h.call("plugin_sync", {})
-            changes = assert(registry.snapshot()):changes()
-            changes:update(original); assert(changes:apply())
             test.is_nil(sync_err)
             test.eq(assert(steps.get(h, item)).item.values.title, "host continues")
             test.eq(#attachments(h), 1)
@@ -834,7 +812,7 @@ local function define()
             steps.create(h, "task", {})
             activate(h, true)
             ready(h, false)
-            revise(PLUGIN, function(meta) meta.projections[1].revision = 2 end)
+            revise(PLUGIN, function(meta) meta.capabilities.projections[1].revision = 2 end)
             steps.wait_for("revision rebuild", function(): boolean return #rows(h) == 1 and tonumber(rows(h)[1].deliveries) == 2 end)
             local events = assert(h.call("events", {})).events
             local rebuilt = 0

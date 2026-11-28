@@ -1,0 +1,53 @@
+-- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+
+local M = {}
+
+function M.plugin(): { [string]: unknown }
+    return {
+        interface_version = 1,
+        title = "Change Review",
+        description = "Review operational changes by risk, with a searchable register and approval audit.",
+        attachment = "app.review_plugin:attachment",
+        config_schema = {
+            ["type"] = "object",
+            additionalProperties = false,
+            properties = { threshold = { ["type"] = "integer", minimum = 1, maximum = 10 } },
+        },
+        manifest = "app.review_plugin:plugin_custody",
+        capabilities = {
+            seams = {
+                "app.review_plugin:risk",
+                "app.review_plugin:review",
+                "app.review_plugin:threshold",
+                "app.review_plugin:register",
+                "app.review_plugin:exact",
+            },
+            schema = { provider = "app.review_plugin:schema" },
+            projections = {
+                {
+                    kind = "app.review_plugin:register",
+                    input = "state",
+                    worker = "app.review_plugin:state",
+                },
+                {
+                    kind = "app.review_plugin:audit",
+                    input = "events",
+                    events = { "kickside.work.events:item.created" },
+                    worker = "app.review_plugin:events",
+                },
+            },
+            tools = { { id = "app.review_plugin:changes", access = "read" } },
+        },
+    }
+end
+
+function M.competing_plugin(): { [string]: unknown }
+    return {
+        interface_version = 1,
+        attachment = "app.review_plugin:attachment",
+        manifest = "app.review_plugin:competing_plugin_custody",
+        capabilities = { schema = { template = { fields = { { code = "risk", form = "int" } } } } },
+    }
+end
+
+return M

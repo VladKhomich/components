@@ -35,12 +35,14 @@ return { run = test.run_cases(function()
             local definition = assert(contract.get("kickside.work:plugin"))
             local binding = assert(definition:open(PLUGIN))
             local plugin = assert(binding:describe(table.create(0, 1)))
-            test.eq(#plugin.tools, 5)
-            for _, id in ipairs(plugin.tools) do
+            test.eq(#plugin.capabilities.tools, 5)
+            for _, tool in ipairs(plugin.capabilities.tools) do
+                local id = tool.id
                 local entry = assert(registry.get(id))
                 local spec = assert(aliases[entry.name or id:match(":(.*)$")])
                 test.eq(entry.meta.llm_alias, spec[2])
                 test.eq(entry.meta.mcp.required_scopes[1], spec[3])
+                test.eq("state." .. tool.access, spec[3])
                 test.eq(values.canonical(assert(json.decode(entry.meta.input_schema))), values.canonical(schemas[spec[1]].input))
             end
             for method, examples in pairs(fixtures) do

@@ -1,18 +1,11 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local registry_values = require("registry_values")
-local funcs = require("funcs")
 -- Plugin declarations define admission, effective configuration and declared seams.
-local plugin_schema = require("plugin_schema")
-local registry = require("registry")
-local worker = require("worker")
 local shape = require("shape")
 local types = require("types")
-local values = require("values")
 
 local M = {}
 
-M.TYPE = "kickside.work.plugin"
-M.PROVIDER = "kickside.work:schema_provider"
 M.INTERFACE_VERSION = 1
 
 local EMPTY_SCHEMA: types.JsonObject = { type = "object", additionalProperties = false }
@@ -109,21 +102,9 @@ local function projections(plugin: string, raw: unknown): ({ types.PluginProject
                 return nil, invalid_projection("plugin_projection_invalid", plugin, "start_seq is a positive integer for event projections")
             end
         end
-        local ref = p.worker_ref
-        local id = type(ref) == "string" and (ref :: string):match("^func://(.+)$") or nil
-        if not id then return nil, invalid_projection("plugin_projection_invalid", plugin, "plugin workers require a func:// reference") end
-        local entry, err = registry.get(id)
-        if err and err:kind() ~= errors.NOT_FOUND then return nil, errors.wrap(err, "plugin worker lookup") end
-        if not entry then return nil, invalid_projection("plugin_projection_invalid", plugin, "plugin projection worker is missing") end
-        if not entry.meta or entry.meta.type ~= "projection.worker" then
-            return nil, invalid_projection("plugin_projection_invalid", plugin, "plugin worker must declare projection.worker")
-        end
-        local binding, perr = worker.parse(ref :: string, true)
-        if perr or not binding then return nil, invalid_projection("plugin_projection_invalid", plugin, "plugin worker reference is invalid") end
-        local _, verr = worker.validate(binding, false)
-        if verr then
-            if verr:kind() ~= errors.INVALID then return nil, verr end
-            return nil, invalid_projection("plugin_projection_invalid", plugin, "plugin projection worker declaration is invalid")
+        local worker = p.worker
+        if type(worker) ~= "string" or not worker:match("^[^:%s]+:[^:%s]+$") then
+            return nil, invalid_projection("plugin_projection_invalid", plugin, "plugin workers require an exact entry id")
         end
         if p.input == "events" and type(p.events) ~= "table" then return nil, invalid_projection("plugin_projection_invalid", plugin, "projection events must be a list") end
         local events: { string } = {}
@@ -134,64 +115,44 @@ local function projections(plugin: string, raw: unknown): ({ types.PluginProject
         end
         for _, event in ipairs((p.events or {}) :: { string }) do events[#events + 1] = event end
         kinds[p.kind :: string] = true
-        out[#out + 1] = { kind = p.kind :: string, worker_ref = ref :: string, input = p.input :: string,
+        out[#out + 1] = { kind = p.kind :: string, worker = worker, input = p.input :: string,
             revision = math.tointeger(revision) :: integer, events = events, start_seq = start_seq }
     end
     return out, nil
 end
 
-local function tools(plugin: string, raw: unknown): ({ string }?, error?)
-    local function invalid_tool(): error
-        return errors.new({ kind = errors.INVALID, message = "plugin tools must name registered tools", details = { code = "plugin_tool_invalid", plugin = plugin } })
-    end
+function M.tool_list(plugin: string, raw: unknown): ({ types.PluginTool }?, error?)
     if raw == nil then return {}, nil end
-    if type(raw) ~= "table" then return nil, invalid_tool() end
-    local out: { string } = {}
-    for key, id in pairs(raw :: { [unknown]: unknown }) do
-        if type(key) ~= "number" or key % 1 ~= 0 or key < 1 or key > #(raw :: { unknown }) or type(id) ~= "string" or id == "" then
-            return nil, invalid_tool()
+    for key, tool in pairs(type(raw) == "table" and raw :: { [unknown]: unknown } or { raw }) do
+        if type(raw) ~= "table" or type(key) ~= "number" or math.tointeger(key) == nil or key < 1 or key > #(raw :: { unknown })
+            or type(tool) ~= "table" or type(tool.id) ~= "string" or not tool.id:match("^[^:%s]+:[^:%s]+$")
+            or (tool.access ~= "read" and tool.access ~= "write") then
+            return nil, errors.new({ kind = errors.INVALID, message = "plugin tools require an exact id and read or write access",
+                details = { code = "plugin_tool_invalid", plugin = plugin } })
         end
     end
-    for _, id in ipairs(raw :: { string }) do
-        local _, err = funcs.call("kickside.work.domain:validate_tool", { plugin = plugin, tool = id })
-        if err then return nil, err end
-        out[#out + 1] = id
-    end
-    return out, nil
+    return raw :: { types.PluginTool }, nil
 end
 
--- load reads the manifest id.
-function M.load(id: string): (types.Plugin?, error?)
-    local entry, err = registry.get(id)
-    if err and err:kind() ~= errors.NOT_FOUND then return nil, err end
-    local meta: unknown
-    local manifest: string?
-    local actor: string?
-    if entry and entry.kind == "contract.binding" then
-        local described, describe_err = funcs.call("kickside.work.plugins:catalog", { id = id })
-        if describe_err then return nil, describe_err end
-        meta = described
-        if type(meta) ~= "table" then return nil, invalid(id .. " must describe an object") end
-        local info = meta :: { [string]: unknown }
-        local namespace = id:match("^([^:]+):")
-        if type(info.manifest) ~= "string" or info.manifest == id or info.manifest:match("^([^:]+):") ~= namespace then
-            return nil, invalid(id .. " custody manifest must be in its own namespace")
-        end
-        manifest = info.manifest
-        if info.attachment_actor ~= nil then
-            if type(info.attachment_actor) ~= "string" or not namespace
-                or info.attachment_actor:sub(1, #namespace + 8) ~= "system:" .. namespace .. "." then
-                return nil, invalid(id .. " attachment actor must be owned by the plugin")
-            end
-            actor = info.attachment_actor
-        end
-    elseif entry and entry.kind == "registry.entry" and entry.meta.type == M.TYPE and entry.meta.binding == nil then
-        meta = registry_values.canonical(entry.meta)
-    else
-        return nil, errors.new({ kind = errors.INVALID, message = "unknown plugin " .. id, details = { code = "unknown_plugin", plugin = id } })
+function M.tool_ids(tools: { types.PluginTool }): { string }
+    local ids: { string } = {}
+    for _, tool in ipairs(tools) do ids[#ids + 1] = tool.id end
+    return ids
+end
+
+function M.describe(id: string, raw: unknown): (types.Plugin?, error?)
+    if type(raw) ~= "table" then return nil, invalid(id .. " must describe an object") end
+    local m = registry_values.canonical(raw) :: types.JsonObject
+    local namespace = id:match("^([^:]+):")
+    if type(m.manifest) ~= "string" or m.manifest == id or m.manifest:match("^([^:]+):") ~= namespace then
+        return nil, invalid(id .. " custody manifest must be in its own namespace")
     end
-    if type(meta) ~= "table" then return nil, invalid(id .. " is not a plugin") end
-    local m = meta :: { [string]: unknown }
+    if m.attachment_actor ~= nil and (type(m.attachment_actor) ~= "string" or not namespace
+        or m.attachment_actor:sub(1, #namespace + 8) ~= "system:" .. namespace .. ".") then
+        return nil, invalid(id .. " attachment actor must be owned by the plugin")
+    end
+    if m.capabilities ~= nil and type(m.capabilities) ~= "table" then return nil, invalid(id .. " capabilities must be an object") end
+    local capabilities = (m.capabilities or {}) :: types.JsonObject
     if m.interface_version ~= M.INTERFACE_VERSION then
         return nil, errors.new({ kind = errors.INVALID, message = id .. " requires an unsupported plugin interface version",
             details = { code = "plugin_interface_version_unsupported", plugin = id } })
@@ -206,45 +167,32 @@ function M.load(id: string): (types.Plugin?, error?)
         if inspection_err then return nil, inspection_err end
         if leak then return nil, invalid(id .. " declares secret " .. leak .. "; secrets belong in its attachment or a connection") end
     end
-    for _, field in ipairs({ "title", "description", "icon", "category", "settings", "attachment" }) do
+    for _, field in ipairs({ "title", "description", "icon", "category", "settings_namespace", "attachment" }) do
         if m[field] ~= nil and type(m[field]) ~= "string" then return nil, invalid(id .. " " .. field .. " must be a string") end
     end
     if type(m.attachment) ~= "string" or m.attachment == "" then return nil, invalid(id .. " attachment is required") end
-    local attachment, aerr = registry.get(m.attachment :: string)
-    if aerr and aerr:kind() ~= errors.NOT_FOUND then return nil, aerr end
-    if not attachment or attachment.kind ~= "contract.binding" then return nil, invalid(id .. " attachment must name a component binding") end
     local lists: { [string]: { string } } = { requires = {}, seams = {} }
     for key, list in pairs(lists) do
-        if m[key] ~= nil and type(m[key]) ~= "table" then return nil, invalid(id .. " " .. key .. " is a list of ids") end
-        for index in pairs((m[key] or {}) :: { [unknown]: unknown }) do
-            if type(index) ~= "number" or index % 1 ~= 0 or index < 1 or index > #(m[key] :: { unknown }) then
+        if capabilities[key] ~= nil and type(capabilities[key]) ~= "table" then return nil, invalid(id .. " " .. key .. " is a list of ids") end
+        for index in pairs((capabilities[key] or {}) :: { [unknown]: unknown }) do
+            if type(index) ~= "number" or index % 1 ~= 0 or index < 1 or index > #(capabilities[key] :: { unknown }) then
                 return nil, invalid(id .. " " .. key .. " is a list of ids")
             end
         end
-        for _, value in ipairs((m[key] or {}) :: { unknown }) do
+        for _, value in ipairs((capabilities[key] or {}) :: { unknown }) do
             if type(value) ~= "string" or value == "" then return nil, invalid(id .. " " .. key .. " is a list of ids") end
             list[#list + 1] = value
         end
     end
-    local declared_tools, terr = tools(id, m.tools)
+    local declared_tools, terr = M.tool_list(id, capabilities.tools)
     if terr then return nil, terr end
-    local source, serr = plugin_schema.parse(id, m.schema)
-    if serr then return nil, serr end
-    local declared, perr = projections(id, m.projections)
+    local declared, perr = projections(id, capabilities.projections)
     if perr then return nil, perr end
-    return { manifest = manifest, attachment_actor = actor, interface_version = M.INTERFACE_VERSION, tools = declared_tools :: { string }, projections = declared :: { types.PluginProjection }, id = id, title = m.title :: string?, description = m.description :: string?, icon = m.icon :: string?, category = m.category :: string?, settings = m.settings :: string?,
-        attachment = m.attachment :: string?, config_schema = schema, schema = source, requires = lists.requires :: { string }, seams = lists.seams :: { string } }, nil
-end
-
-function M.implementations(): ({ string }?, error?)
-    local ids, err = funcs.call("kickside.work.plugins:catalog", table.create(0, 1))
-    return ids :: { string }?, err
-end
-
--- Resolve the schema for this board in the caller's context.
-function M.resolve_schema(p: types.Plugin, ctx: types.ResolveContext): (types.PluginSchema?, error?)
-    return plugin_schema.resolve(p.id, p.schema, M.PROVIDER,
-        { board_id = ctx.board_id, plugin = p.id, config = ctx.config, current = ctx.current }, values.canonical)
+    return { id = id, manifest = m.manifest :: string, attachment = m.attachment :: string,
+        attachment_actor = m.attachment_actor :: string?, interface_version = M.INTERFACE_VERSION,
+        title = m.title :: string?, description = m.description :: string?, icon = m.icon :: string?, category = m.category :: string?,
+        settings = m.settings_namespace :: string?, config_schema = schema, requires = lists.requires, seams = lists.seams,
+        tools = declared_tools :: { types.PluginTool }, projections = declared :: { types.PluginProjection } }, nil
 end
 
 -- Effective configuration overlays board values on deployment values.

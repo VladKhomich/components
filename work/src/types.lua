@@ -63,7 +63,11 @@ type IndexRow = { id: string, system: { [string]: ColumnValue }, values: { [stri
 -- holds an access level (read, write, admin) there; actor is who it reads as, for $actor operands.
 type SearchMatch = { ids: { string }, incomplete: boolean? }
 type SearchResults = { scopes: { [string]: { [string]: SearchMatch } }, incomplete: boolean? }
-type Reader = { search_model: Compiled?, search_definition: boolean?, search_ids: SearchResults?,
+type PredicateHooks = {
+    operand: (Reader, unknown) -> (unknown, error?),
+    search: (Reader, unknown, Resolver) -> (Predicate?, error?),
+}
+type Reader = { hooks: PredicateHooks?, search_model: Compiled?, search_definition: boolean?, search_ids: SearchResults?,
     awaiting: ((string) -> (Condition?, error?))?, scope_fence: ((ScopeProjection) -> error?)?,
     search: { string }?, board_id: string, actor: string?, plugins: { PluginDecl }?, allows: (string) -> boolean }
 -- Where is a filter tree as requested; kickside.work.domain:filter reads it.
@@ -116,7 +120,7 @@ type PluginSchema = { fragment: JsonObject, version: string?, digest: string }
 -- What a provider resolves against: the board, the plugin's effective config and the copy the board holds.
 type ResolveContext = { board_id: string, config: JsonObject, current: PluginSchema? }
 -- Plugin is a loaded manifest.
-type PluginProjection = { kind: string, worker_ref: string, input: string, revision: integer, events: { string }, start_seq: integer? }
+type PluginProjection = { kind: string, worker: string, input: string, revision: integer, events: { string }, start_seq: integer? }
 type PluginError = { kind: string, code: string?, message: string, floor: integer?, source: string? }
 type PluginProblem = { code: string, message: string, field: string? }
 type PluginLifecycle = { state: string, error: PluginError? }
@@ -125,7 +129,13 @@ type PluginView = { plugin: string, interface_version: integer?, title: string?,
     attachment_id: string?, config: JsonObject?, config_schema: JsonObject?, requires: { string }, tools: { string },
     lifecycle: PluginLifecycle, projections: { [string]: PluginProjectionState }, problem: PluginProblem?,
     version: string?, digest: string?, outdated: boolean? }
-type Plugin = { manifest: string?, attachment_actor: string?, interface_version: integer, tools: { string }, projections: { PluginProjection }, id: string, title: string?, description: string?, icon: string?, category: string?, settings: string?, attachment: string?, config_schema: JsonObject, schema: PluginSchemaSource?, requires: { string }, seams: { string } }
+type PluginTool = { id: string, access: "read" | "write" }
+type PluginDescription = { capabilities: { schema: unknown?, tools: { PluginTool }? }? }
+type PluginClient = {
+    describe: (PluginClient, JsonObject) -> (PluginDescription?, error?),
+    validate_config: (PluginClient, JsonObject) -> (boolean?, error?),
+}
+type Plugin = { manifest: string, attachment_actor: string?, interface_version: integer, tools: { PluginTool }, projections: { PluginProjection }, id: string, title: string?, description: string?, icon: string?, category: string?, settings: string?, attachment: string, config_schema: JsonObject, schema: PluginSchemaSource?, requires: { string }, seams: { string } }
 -- ProviderResult is what a schema_provider binding answers.
 type ProviderResult = { fragment: JsonObject, version: string? }
 type Provider = { resolve: (self: Provider, request: JsonObject) -> (unknown, error?) }
@@ -506,7 +516,7 @@ return {
     ValueShape = ValueShape, Deadline = Deadline, ThreadRequest = ThreadRequest, ThreadClient = ThreadClient,
     CatchUp = CatchUp, ThreadExpect = ThreadExpect, ColumnValue = ColumnValue, LayoutColumn = LayoutColumn,
     Layout = Layout, SystemColumn = SystemColumn, GeneratedNames = GeneratedNames, GeneratedTable = GeneratedTable,
-    IndexRow = IndexRow, SearchMatch = SearchMatch, SearchResults = SearchResults, Reader = Reader, Where = Where,
+    IndexRow = IndexRow, SearchMatch = SearchMatch, SearchResults = SearchResults, PredicateHooks = PredicateHooks, Reader = Reader, Where = Where,
     Sort = Sort, Cursor = Cursor, Measure = Measure, Memberships = Memberships,
     QuerySort = QuerySort, MeasureColumn = MeasureColumn, QueryColumns = QueryColumns,
     ColumnTarget = ColumnTarget, Resolver = Resolver, Condition = Condition, VisibilityCondition = VisibilityCondition,
@@ -516,7 +526,7 @@ return {
     PluginSchemaSource = PluginSchemaSource, PluginSchema = PluginSchema, ResolveContext = ResolveContext,
     PluginProjection = PluginProjection, PluginError = PluginError, PluginProblem = PluginProblem,
     PluginLifecycle = PluginLifecycle, PluginProjectionState = PluginProjectionState, PluginView = PluginView,
-    Plugin = Plugin, ProviderResult = ProviderResult, Provider = Provider, FieldType = FieldType,
+    Plugin = Plugin, PluginTool = PluginTool, PluginDescription = PluginDescription, PluginClient = PluginClient, ProviderResult = ProviderResult, Provider = Provider, FieldType = FieldType,
     FieldTypeOption = FieldTypeOption, Finding = Finding, OptionDecl = OptionDecl, Holder = Holder,
     FieldAccess = FieldAccess, FieldEdit = FieldEdit, Visibility = Visibility, AccessCaller = AccessCaller,
     FieldDecl = FieldDecl, ItemTypeDecl = ItemTypeDecl, RelationDecl = RelationDecl, PrincipalDecl = PrincipalDecl,
