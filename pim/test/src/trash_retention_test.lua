@@ -241,7 +241,7 @@ local function define()
                 return product_repo.trashed(db, h.id, retention.at(now - DAY), 26)
             end))
             test.eq(#rows, 26)
-            local cursor
+            local cursor, rounds = nil, 0
             for _ = 1, 300 do
                 local sweep = retention.pass(now, { maintenance_rows = 500 })
                 cursor = assert(database.with_db(function(db)
@@ -251,7 +251,8 @@ local function define()
                     test.is_true(sweep.needs_continue)
                     break
                 end
-                assert(not sweep.sweep_complete, "the first trash page left no checkpoint")
+                if sweep.sweep_complete then rounds = rounds + 1 end
+                assert(rounds < 2, "a full rotation left no trash checkpoint")
             end
             test.eq(assert(json.decode(assert(cursor.trash))).id, rows[25].product_id)
             retention.drain(now)

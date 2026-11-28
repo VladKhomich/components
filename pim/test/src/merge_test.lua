@@ -192,9 +192,10 @@ local function define()
             local after = assert(h.call("get_schema", {})).as_of
             local pending = pending_rows(h.id)
             resume()
+            test.eq(pending, 1, "the deferred merge holds its original destination")
             test.eq(retargeted.outcome, "conflict")
+            test.eq(retargeted.findings[1].code, "term_merge_conflict")
             test.eq(after, before)
-            test.eq(pending, 1)
             local queued = assert(jobs.list_owner_jobs({ kind = "component", id = h.id },
                 { job_type = "kickside.pim.jobs:term_merge" }, 1))
             test.eq(job_wait.settled(assert(queued[1]).id, 30).status, "done")

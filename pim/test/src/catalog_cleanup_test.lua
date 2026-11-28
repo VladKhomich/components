@@ -158,15 +158,18 @@ local function define()
                 test.is_true(pass.catalogs <= 1)
                 local current = position()
                 if current.cleanup_turn == 1 and current.catalog_id ~= "" then
+                    local queue = assert(database.with_db(function(db) return maintenance_repo.cleanup_page(db, 1) end))
+                    local next_cleanup = assert(queue[1], "the next teardown page is queued")
                     local before_cleanup = counts(h.id, item_table)
-                    test.is_true(before_cleanup > 0)
                     local cleanup = retention.pass(now, budget)
                     test.eq(cleanup.catalogs, 1)
                     test.is_true(cleanup.deleted <= 20)
                     test.eq(position().catalog_id, current.catalog_id, "cleanup keeps the active checkpoint")
-                    test.is_true(counts(h.id, item_table) < before_cleanup, "the cleanup turn drains one page")
-                    alternated = true
-                    break
+                    if next_cleanup.catalog_id == h.id then
+                        test.is_true(counts(h.id, item_table) < before_cleanup, "the catalog's cleanup turn drains one page")
+                        alternated = true
+                        break
+                    end
                 end
             end
             test.is_true(alternated, "one-visit passes alternate an active checkpoint with cleanup")

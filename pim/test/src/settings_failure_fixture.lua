@@ -18,8 +18,10 @@ function M.get_namespace(input)
     local identity = actor and actor:meta().execution_identity
     if identity and input.namespace == "kickside.pim" then
         local modes = { pause_deferred_settings = true, refuse_deferred_settings = true }
-        local deferred = faults.take("actor:" .. actor:id(), modes)
-        if not deferred and identity.component_id and security.can("funcs.call", "kickside.pim.binding:publish_meta") then
+        local deferred
+        if not identity.component_id then
+            deferred = faults.take("actor:" .. actor:id(), modes)
+        elseif security.can("funcs.call", "kickside.pim.binding:publish_meta") then
             deferred = faults.take(identity.component_id, modes)
         end
         if deferred and deferred.mode == "pause_deferred_settings" then faults.rendezvous(assert(deferred.request)) end
