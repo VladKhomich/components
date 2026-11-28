@@ -9,6 +9,7 @@ local security = require("security")
 
 local PLUGIN = "kickside.work.planning:plugin"
 local PACK = "kickside.work.planning:pack"
+local PROJECTION = "kickside.work.planning:capacity_lifecycle"
 
 local function report(caller, method, input)
     local policy = assert(security.policy("app:capacity_test_call"))
@@ -73,6 +74,20 @@ local function task(h, sprint, person, estimate, visibility)
         assignee = person and { kind = "user", id = person }, estimate = estimate, visibility_level = visibility })
 end
 
+local function caught_up(h): integer
+    local target = steps.call(h, "plugin_context", { plugin = PLUGIN }).as_of
+    local result = steps.call(h, "contract_request", {
+        contract = "kickside.core:threads", method = "catch_up_projection",
+        value = { thread_id = h.id, kind = PROJECTION, projection_key = "kickside.work.plugin:" .. PLUGIN,
+            target_seq = target, max_ticks = 40 },
+    })
+    test.is_true(result.done)
+    local cursor = steps.call(h, "plugin_context", { plugin = PLUGIN }).projections[PROJECTION]
+    test.is_false(cursor.bootstrapping)
+    test.is_true(cursor.last_seq >= target)
+    return result.ticks
+end
+
 local function define()
     test.describe("Planning capacity reads", function()
         test.it("observes an already committed capacity projection target without a wake", function()
@@ -81,7 +96,7 @@ local function define()
             local context = steps.call(h, "plugin_context", { plugin = PLUGIN })
             local result = steps.call(h, "contract_request", {
                 contract = "kickside.core:threads", method = "catch_up_projection",
-                value = { thread_id = h.id, kind = "kickside.work.planning:capacity_lifecycle",
+                value = { thread_id = h.id, kind = PROJECTION,
                     projection_key = "kickside.work.plugin:" .. PLUGIN, target_seq = context.as_of, max_ticks = 40 },
             })
             test.is_true(result.done)
@@ -204,7 +219,8 @@ local function define()
                 assert(h.call("settle", {}))
                 return steps.count_rows("kickside_work_item", h.id, " AND life = 'purged'") == 1
             end)
-            steps.wait_for("Planning retires purged sprint capacity", function() return count_capacity(id) == 0 end)
+            caught_up(h)
+            test.eq(count_capacity(id), 0)
             test.eq(steps.count_rows("kickside_work_item", h.id, " AND life = 'purged'"), 1)
         end)
 
@@ -220,27 +236,22 @@ local function define()
                 assert(status.status ~= "failed", "sprint move failed")
                 return status.status == "done"
             end)
-            steps.wait_for("Planning retires moved sprint capacity", function() return count_capacity(id) == 0 end)
+            caught_up(source)
+            test.eq(count_capacity(id), 0)
         end)
 
         test.it("keeps restorable capacity when the lifecycle feed resets", function()
             local h = board(scoped.admin())
             local sprint = steps.create(h, "sprint", { planning_name = "Sprint" })
             local id = capacity(h, sprint, "points")
-            local kind = "kickside.work.planning:capacity_lifecycle"
-            local function caught_up()
-                local context = assert(h.call("plugin_context", { plugin = PLUGIN }))
-                local cursor = context.projections[kind]
-                return cursor and not cursor.bootstrapping and cursor.last_seq == context.as_of
-            end
             test.eq(steps.one(h, { op = "delete", item = sprint }).status, "applied")
-            steps.wait_for("Planning sees the trashed sprint", caught_up)
+            caught_up(h)
 
             local db = assert(database.open())
             assert(db:execute("UPDATE kickside_work_board SET tombstone_floor_seq = applied_seq + 1 WHERE board_id = $1", { h.id }))
             assert(db:release())
             task(h, nil, nil, nil)
-            steps.wait_for("Planning catches up after the feed reset", caught_up)
+            caught_up(h)
             test.eq(count_capacity(id), 2)
         end)
 
