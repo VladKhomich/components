@@ -62,6 +62,66 @@ local function define()
             test.eq(write.outcomes[1].status, "denied")
         end)
 
+        test.it("restricts a fragment-owned sprint reference without replacing its definition", function()
+            local admin, member = scoped.admin(), scoped.member()
+            local h = scoped.board(admin)
+            local plugin = "app:schema_provider"
+            local code = "planning_sprint"
+            provider.seed(h.id, {
+                fields = { { code = code, type = "item", config = { item_type = "sprint" }, index = "key", track = true } },
+                item_types = {
+                    { id = "sprint", process = "delivery", fields = { "title" } },
+                    { id = "task", fields = { code } },
+                },
+            })
+            local activated = activate(admin, h, plugin)
+            test.eq(activated.status, 200, activated.raw)
+            local membership = assert(field(h, code))
+            test.eq(membership.plugin, plugin)
+
+            local restriction = { write = { { user = admin.id } } }
+            local sprint = steps.create(h, "sprint", { title = "Sprint" })
+            local task = steps.create(h, "task", { title = "Task", [code] = { board = h.id, item = sprint } })
+            assert(h.call("grant", { subject_id = member.id, mask = 3 }))
+
+            for _, with_id in ipairs({ false, true }) do
+                local access = { write = restriction.write, read = with_id and restriction.write or nil }
+                local request = { declaration = { fields = { { id = with_id and membership.id or nil, code = code, access = access } } } }
+                for _, method in ipairs({ "plan_schema", "apply_schema" }) do
+                    local reply = admin.http("POST", "/" .. h.id .. "/" .. method, request)
+                    test.eq(reply.status, 200, reply.raw)
+                end
+                local compiled = assert(field(h, code))
+                test.eq(compiled.id, membership.id)
+                test.eq(compiled.plugin, plugin)
+                test.eq(compiled.type, "item")
+                test.eq(compiled.config.item_type, "sprint")
+                local denied = assert(member.call("apply", { ops = { { op = "set", item = task, clear = { code } } } }, h.id))
+                test.eq(denied.outcomes[1].status, "denied", json.encode(denied))
+                test.eq(assert(steps.get(h, task)).item.values[code].item, sprint)
+
+                local applied = assert(member.call("apply", {
+                    ops = { { op = "set", item = task, values = { title = "Edited task" } } },
+                }, h.id))
+                if not with_id then
+                    test.eq(applied.outcomes[1].status, "applied", json.encode(applied))
+                end
+            end
+            local redacted = member.http("POST", "/" .. h.id .. "/get", { item = { id = task } })
+            test.eq(redacted.status, 200, redacted.raw)
+            test.is_nil(redacted.body.data.item.values[code])
+            for _, with_id in ipairs({ false, true }) do
+                local reply = admin.http("POST", "/" .. h.id .. "/apply_schema", {
+                    declaration = { fields = { { id = with_id and membership.id or nil, code = code, form = "text", access = restriction } } },
+                })
+                test.eq(reply.status, 400, reply.raw)
+                test.eq(reply.body.details.code, "plugin_schema_collision", reply.raw)
+            end
+            local applied = steps.one(h, { op = "set", item = task, clear = { code } })
+            test.eq(applied.status, "applied", json.encode(applied))
+            test.is_nil(assert(steps.get(h, task)).item.values[code])
+        end)
+
         test.it("pins provider answers refreshes named plugins and backfills new indexes", function()
             local admin = scoped.admin()
             local h = scoped.board(admin)
