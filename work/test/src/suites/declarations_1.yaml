@@ -338,7 +338,6 @@ entries:
     fixture: app:fixture
     steps: app:steps
     database: kickside.work.persist:db
-    lifecycle: kickside.work.persist:retention_repo
     rows: kickside.work.persist:retention_repo
     policy: kickside.work.domain:policy
     jobs: kickside.core.jobs:jobs

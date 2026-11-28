@@ -653,19 +653,19 @@ for n in range(20000):
   ('job',dict(job_id=key,status='failed',failed_at='2099')),
  ]:insert('kickside_work_'+name,dict(board_id='future',**values))
 metrics=[]
-cut=dict(trash='2026',tombstone='2026',audit='2026',interval='2026',event='2026',floor=-1,boundary=0)
+cut=dict(trash='2026',tombstone='2026',audit='2026',interval='2026',floor=-1,boundary=0)
 args=[json.dumps([dict(cut,board_id='future'),dict(cut,board_id='empty')])]
 for analyzed in (False,True):
  if analyzed:db.execute('ANALYZE')
  plan=db.execute('EXPLAIN QUERY PLAN '+query,args).fetchall()
  seeks=[p[3] for p in plan if p[3].startswith('SEARCH kickside_work')]
- assert len(seeks)==30,(len(seeks),plan)
+ assert len(seeks)==27,(len(seeks),plan)
  assert not any('TEMP B-TREE' in p[3] or p[3].startswith('SCAN kickside_work') for p in plan),plan
  ticks=[0]
  def tick():ticks[0]+=1;return 0
  db.set_progress_handler(tick,1);rows=db.execute(query,args).fetchall();db.set_progress_handler(None,0)
- assert rows[0]==('future',0,*(['2099']*8), '2099-01-01T00:00:00.000000000Z',*(['2099']*3)),rows[0]
- assert rows[1]==('empty',0,*([None]*12)),rows[1]
+ assert rows[0]==('future',0,*(['2099']*6), '2099-01-01T00:00:00.000000000Z',*(['2099']*3)),rows[0]
+ assert rows[1]==('empty',0,*([None]*10)),rows[1]
  assert ticks[0]<2500,(ticks,plan)
  metrics.append([analyzed,ticks[0]])
 print(json.dumps(metrics))

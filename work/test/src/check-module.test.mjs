@@ -48,7 +48,7 @@ async function luaFiles(directory) {
 
 test('retention uses the owner callback without a subscriber or notification authority', async () => {
   const { parseYamlDocuments } = await import(rulesPath)
-  for (const path of ['src/_index.yaml', 'src/persist/_index.yaml', 'src/jobs/_index.yaml', 'src/retention/_index.yaml']) {
+  for (const path of ['src/_index.yaml', 'src/persist/_index.yaml', 'src/jobs/_index.yaml']) {
     const [document] = await parseYamlDocuments([await readFile(resolve(root, path), 'utf8')])
     for (const entry of document.entries) {
       assert.notEqual(entry.name, 'process_host', path)
@@ -76,7 +76,7 @@ test('orphan-prefix retention keeps component storage and deletion private', asy
 })
 
 test('retention leaves deletion continuation to the platform job', async () => {
-  const source = await readFile(resolve(root, 'src/retention/owner.lua'), 'utf8')
+  const source = await readFile(resolve(root, 'src/jobs/owner.lua'), 'utf8')
   assert.doesNotMatch(source, /system_delete|rows\.pending/)
 })
 
