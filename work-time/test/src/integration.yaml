@@ -75,10 +75,15 @@ entries:
     end
     return { run = run }
   method: run
+- name: array_estimate_fields
+  kind: function.lua
+  source: |
+    return { run = function(): { string } return {} end }
+  method: run
 - name: fail_estimate_fields_access
   kind: security.policy
   groups: [kickside.security.groups:members]
   policy:
-    resources: [app:fail_estimate_fields, app:malformed_estimate_fields]
+    resources: [app:fail_estimate_fields, app:malformed_estimate_fields, app:array_estimate_fields]
     actions: [contract.call, funcs.call]
     effect: allow

@@ -96,6 +96,12 @@ profiles:
       - contract: kickside.work.time:estimate_fields
         default: true
         methods: {fields: 'app:malformed_estimate_fields'}
+  array-estimates:
+    override:
+      kickside.work.time:estimate_fields_binding:contracts:
+      - contract: kickside.work.time:estimate_fields
+        default: true
+        methods: {fields: 'app:array_estimate_fields'}
   postgres:
     override:
       app:db:kind: db.sql.postgres
