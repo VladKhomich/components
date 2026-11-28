@@ -44,16 +44,16 @@ local function call(select_method: (types.Catalog) -> unknown, input: types.Json
 end
 
 local function begin(): (http.Response?, http.Request?)
-    local res, req = http.response(), http.request({max_body=types.LIMITS.request_bytes})
+    local res, req = http.response(), http.request({ max_body = types.LIMITS.request_bytes })
     if not res or not req then return nil, nil end
     res:set_content_type(http.CONTENT.JSON)
     return res, req
 end
 
 local function body_of(req: http.Request): (types.JsonObject?, error?)
-    local raw,read_err=req:body()
-    if read_err then return nil,read_err end
-    local text=raw or ""
+    local raw, read_err = req:body()
+    if read_err then return nil, read_err end
+    local text = raw or ""
     if text == "" then return {}, nil end
     local decoded, err = json.decode(text)
     if err or type(decoded) ~= "table" or (decoded :: { unknown })[1] ~= nil then
