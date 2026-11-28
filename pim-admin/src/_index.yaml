@@ -149,7 +149,7 @@ entries:
   order: 40
   render: component
   component_tag: kickside-pim-admin
-  access: kickside.pim.admin:admin
+  access: kickside.pim.admin.api:defaults.endpoint
 - name: dep.kickside.component
   kind: ns.dependency
   version: '*'

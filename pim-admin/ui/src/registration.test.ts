@@ -18,7 +18,7 @@ it('mounts exactly the admin and settings components on System with both host in
     expect(view.events).not.toHaveProperty('dirty-changed')
   }
   expect(views.find((view: { name: string }) => view.name === 'catalog_settings').props.properties).toMatchObject({ 'catalog-id': { type: 'string' }, embedded: { type: 'boolean' } })
-  expect(entries.find((entry: { name: string }) => entry.name === 'settings_tab')).toMatchObject({ component_tag: 'kickside-pim-admin', access: 'kickside.pim.admin:admin' })
+  expect(entries.find((entry: { name: string }) => entry.name === 'settings_tab')).toMatchObject({ component_tag: 'kickside-pim-admin', access: 'kickside.pim.admin.api:defaults.endpoint' })
   expect(entries.some((entry: { meta?: { type?: string } }) => entry.meta?.type === 'ui.nav_item')).toBe(false)
 })
 
