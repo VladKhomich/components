@@ -213,7 +213,8 @@ local function run_atomic(ctx: types.ApplyContext, plan: types.Plan): (domain.Ap
             return finish(ctx, outcomes, false, nil, nil)
         end
         if #writes == 0 then return finish(ctx, outcomes, false, nil, nil) end
-        for _, w in ipairs(writes) do
+        for _, write in ipairs(writes) do
+            local w = write :: domain.Write
             -- The covered cursor includes sibling outputs the item projection skips.
             if not w.thread_id or w.thread_id == ctx.board_id then
                 -- A provider's admission describes this prepared board snapshot.
