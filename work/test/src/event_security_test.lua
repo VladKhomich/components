@@ -40,14 +40,14 @@ local function define()
                 { type = "item.transitioned", subject = "i:" .. item, body = { item = item, state = "forged", actor = member.id } },
                 { type = "item.checked", subject = "board", body = { item = item, findings = {} } },
             }) do
-                local before = rows.scalar("SELECT MAX(seq) AS n FROM kickside_event WHERE thread_id = $1", { h.id })
+                local before = #steps.events(h)
                 local out, err = member.call("append", { thread_id = h.id, events = {
                     { type = "kickside.work.events:" .. event.type, subject = event.subject, body = event.body },
                 } }, h.id)
                 test.is_nil(out, event.type)
                 test.not_nil(err, event.type)
                 test.eq((err :: error):kind(), errors.PERMISSION_DENIED, steps.detail(err))
-                test.eq(rows.scalar("SELECT MAX(seq) AS n FROM kickside_event WHERE thread_id = $1", { h.id }), before)
+                test.eq(#steps.events(h), before)
             end
             assert(h.call("settle", {}))
             test.eq(rows.scalar("SELECT generation AS n FROM kickside_work_board WHERE board_id = $1", { h.id }), 1)

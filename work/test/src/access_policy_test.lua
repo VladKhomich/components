@@ -171,7 +171,7 @@ local function define()
         test.it("reserves every output for its service-only producer frame", function()
             local holders: { [string]: integer } = {}
             local members = assert(security.named_scope("kickside.security.groups:members"))
-            local names = { "schema", "apply", "migration", "rebalance", "recompute", "retention", "plugin", "operations", "board", "plugin_rebuild" }
+            local names = { "schema", "apply", "check", "migration", "rebalance", "recompute", "retention", "plugin", "operations", "board", "plugin_rebuild" }
             for _, name in ipairs(names) do
                 local id = "kickside.work.security:" .. name .. "_output_publish"
                 local entry = assert(registry.get(id))
@@ -208,7 +208,7 @@ local function define()
                     holders[event.type] = nil
                 end
             end
-            test.eq(count, 32)
+            test.eq(count, 33)
             test.is_nil(next(holders))
         end)
 

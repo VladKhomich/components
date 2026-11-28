@@ -1187,7 +1187,7 @@ entries:
     producers:
     - kickside.work.jobs:advance_batch
   policy:
-    resources: kickside.work.events:item.checked
+    resources: [kickside.work.events:item.checked]
     actions: threads.output.publish
     effect: allow
 - name: migration_output_publish
