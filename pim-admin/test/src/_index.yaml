@@ -61,7 +61,7 @@ entries:
     comment: Persists harness users so deferred projections resolve their principals.
   source: file://actors.lua
   modules:
-  - sql
+  - contract
   - security
 - name: realtime_notify
   kind: function.lua
