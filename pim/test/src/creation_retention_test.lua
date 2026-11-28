@@ -101,6 +101,8 @@ local function define()
                 test.not_nil(plan:find("kickside_pim_publication_product", 1, true), plan)
                 test.not_nil(plan:find("product_id =", 1, true), plan)
             end
+            -- This probe checks that the ordered partial-index seek is available.
+            if not sqlite then assert(tx:execute("SET LOCAL enable_bitmapscan=off", {})) end
             local channel = json.encode(assert(tx:query(explain .. [[SELECT product_id FROM kickside_pim_publication
                 WHERE catalog_id=$1 AND channel=$2 AND state='published' ORDER BY product_id LIMIT $3]],
                 { h.id, "web", 50 })))
