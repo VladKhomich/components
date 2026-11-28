@@ -310,8 +310,8 @@ local function define()
             steps.reaped(board, active)
             sweep()
             assert_empty(active)
-            local committed = table.clone(board)
-            committed.call = function() error("committed removal does not read the global lifecycle cursor") end
+            local committed = { id = board.id, prefix = board.prefix,
+                call = function() error("committed removal does not read the global lifecycle cursor") end }
             steps.reaped(committed, active)
         end)
 

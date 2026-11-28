@@ -211,8 +211,8 @@ local function define()
             test.not_nil(assert(h.call("delete", {})))
             steps.reaped(h, attachment)
             test.eq(attachment_rows.count(attachment), 0)
-            local committed = table.clone(h)
-            committed.call = function() error("committed removal does not read the global lifecycle cursor") end
+            local committed = { id = h.id, prefix = h.prefix, actor = h.actor, executor = h.executor,
+                call = function() error("committed removal does not read the global lifecycle cursor") end }
             steps.reaped(committed, attachment)
         end)
 
