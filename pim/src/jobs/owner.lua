@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- One callback budget covers global work, catalog teardown and active retention.
 local time = require("time")
-local clock = require("clock")
 local history = require("history")
 local database = require("database")
 local codec = require("codec")
@@ -196,11 +195,13 @@ local function retain(db: persist_types.Database, base:types.Policy, catalog_id:
         more = spent == share or pruned.more or media.more, skipped = purged < spent, deadline_ms = deadline, asset_error = media.error }, nil
 end
 
-function M.sweep(db: persist_types.Database, base: types.Policy, now: integer): jobs_types.OwnerResult
+function M.sweep(db: persist_types.Database, base: types.Policy, now: time.Time): jobs_types.OwnerResult
     local batch, catalogs = base.maintenance_rows, base.maintenance_catalogs
     local global_share = math.min(50, batch // 4)
-    local now_at = time.unix(now, 0):utc():format(time.RFC3339)
-    local cutoff = policy.cutoffs(base, now).pending_creation
+    local seconds = now:unix()
+    local instant = now:unix_nano()
+    local now_at = now:utc():format(time.RFC3339)
+    local cutoff = policy.cutoffs(base, seconds).pending_creation
     local creation_before = time.unix(cutoff, 0):utc():format(time.RFC3339)
     local reclaimed, reclaim_err = reclaim_creations(db, global_share, creation_before)
     if reclaim_err or not reclaimed then return { success = false, error = reclaim_err } end
@@ -235,7 +236,7 @@ function M.sweep(db: persist_types.Database, base: types.Policy, now: integer): 
     local scan_limit = catalogs - visited
     -- Keep one archive scan cycle across installation pages and repeat sweeps.
     -- The singleton's former product cursor is unused by per-catalog trash scans.
-    local cycle = position.product_after ~= "" and position.product_after or tostring(clock.deadline(0).ns)
+    local cycle = position.product_after ~= "" and position.product_after or tostring(instant)
     local last_catalog_id: string? = nil
     local deadline = position.deadline_ms
     if global_deadline then deadline = deadline and math.min(deadline, global_deadline) or global_deadline end
@@ -255,7 +256,7 @@ function M.sweep(db: persist_types.Database, base: types.Policy, now: integer): 
         last_catalog_id = catalog_id
         if teardown == 0 then
             local limit = math.min(50, batch - spent)
-            local retained, rerr = retain(db, base, catalog_id, row, limit, cycle, now, now_at)
+            local retained, rerr = retain(db, base, catalog_id, row, limit, cycle, seconds, now_at)
             visited = visited + 1
             if rerr then
                 blocked[#blocked + 1] = { component_id = catalog_id, error = rerr }
@@ -273,7 +274,7 @@ function M.sweep(db: persist_types.Database, base: types.Policy, now: integer): 
     end
     local next_position, more, next_deadline = policy.sweep_position(position, {
         last_catalog_id = last_catalog_id, scan_more = scan_more, backlog = backlog,
-        deferred = deferred or cleaned.needs_continue, cycle = cycle, deadline_ms = deadline, now_ms = now * 1000,
+        deferred = deferred or cleaned.needs_continue, cycle = cycle, deadline_ms = deadline, now_ms = instant // 1000000,
         cleanup_turn = catalogs == 1 and last_catalog_id ~= nil and cleaned.needs_continue and 1 or 0,
     })
     local _, aerr = database.with_tx("retention position", function(tx: persist_types.Executor, _dialect: string): (boolean?, error?)

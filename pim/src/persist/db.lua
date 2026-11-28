@@ -60,7 +60,7 @@ function M.with_tx<T>(what: string, fn: (sql.Transaction, string) -> (T?, error?
     local tx, begin_err = db:begin()
     if begin_err then
         local wrapped = errors.wrap(begin_err, what .. " begin failed")
-        return nil, executor and wrapped or M.release(db, wrapped)
+        return nil, executor and failure.coded(wrapped, "internal") or M.release(db, wrapped)
     end
     local result, write_err = fn(tx, db:type())
     if write_err then
@@ -69,7 +69,11 @@ function M.with_tx<T>(what: string, fn: (sql.Transaction, string) -> (T?, error?
         local _, commit_err = tx:commit()
         if commit_err then write_err = errors.wrap(commit_err, what .. " commit failed") end
     end
-    if not executor then write_err = M.release(db, write_err) end
+    if executor then
+        if write_err then write_err = failure.coded(write_err, "internal") end
+    else
+        write_err = M.release(db, write_err)
+    end
     if write_err then return nil, write_err end
     return result, nil
 end
