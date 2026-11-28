@@ -47,7 +47,13 @@ local function define()
                     local row = { attachment_id = attachment, plugin = desired_plugin, impl_id = desired_impl, config = original.config,
                         active = active == 1, revision = held.revision + 1, applied_revision = held.applied_revision, lifecycle = { state = "pending" } }
                     local err
-                    if active == 1 then err = attachments.ensure(desired_board, row) else err = attachments.remove(desired_board, row) end
+                    if active == 1 then
+                        err = attachments.ensure(desired_board, row)
+                    else
+                        err = attachments.remove(desired_board, row, function()
+                            error("detach ran before the attachment association was verified")
+                        end)
+                    end
                     local db = assert(sql.get("app:db"))
                     local pending = assert(db:query("SELECT applied_revision FROM kickside_work_plugin WHERE board_id = $1 AND plugin = $2", { desired_board, desired_plugin }))[1]
                     assert(db:execute("UPDATE kickside_work_plugin SET board_id = $1, plugin = $2, impl_id = $3, active = 1, revision = $4 WHERE board_id = $5 AND plugin = $6",

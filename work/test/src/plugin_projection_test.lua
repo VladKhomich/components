@@ -259,7 +259,7 @@ local function define()
 
             activate(h, false)
             steps.call(h, "direct", { target = "kickside.work.jobs:plugins_batch", input = { board_id = h.id } })
-            drained(h, state.attachment_id)
+            drained(h, state.attachment_id :: string)
         end)
 
         test.it("keeps an uninstalled plugin pending until its cleanup can run", function()

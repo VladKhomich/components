@@ -648,10 +648,10 @@ print(json.dumps(metrics))
 test('round 8 plugin probe executes the current production callback source', async () => {
   const {readFile}=await import('node:fs/promises')
   const {parseYamlDocuments}=await import('../../../scripts/module-rules.mjs')
-  const [fixture]=await parseYamlDocuments([await readFile(resolve(root,'test/src/suites/round8.yaml'),'utf8')])
-  const source=await readFile(resolve(root,'src/jobs/plugins.lua'),'utf8')
-  assert.equal(fixture.entries.find(e=>e.name==='round8_plugin_batch').source,'file://../round8_plugin_batch.lua')
-  assert.equal(await readFile(resolve(root,'test/src/round8_plugin_batch.lua'),'utf8'),source)
+  const [fixture]=await parseYamlDocuments([await readFile(resolve(root,'test/src/round8_lifecycle.yaml'),'utf8')])
+  const source=await readFile(resolve(root,'src/command/plugin_lifecycle.lua'),'utf8')
+  assert.equal(fixture.entries.find(e=>e.name==='round8_plugin_lifecycle').source,'file://round8_plugin_lifecycle.lua')
+  assert.equal(await readFile(resolve(root,'test/src/round8_plugin_lifecycle.lua'),'utf8'),source)
 })
 
 

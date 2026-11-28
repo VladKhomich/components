@@ -83,7 +83,7 @@ entries:
   meta: { type: projection.worker }
   source: file://plugin_projection_worker.lua
   method: run
-  modules: [sql, security, ctx, json]
+  modules: &fold_worker_modules [sql, security, ctx, json, events]
   imports: &fold_worker_imports
     board: kickside.work:client
     component: kickside.component:component
@@ -92,7 +92,7 @@ entries:
   meta: { type: projection.worker }
   source: file://plugin_projection_worker.lua
   method: events
-  modules: [sql, security, ctx, json]
+  modules: *fold_worker_modules
   imports: *fold_worker_imports
 - name: event_projection_plugin
   kind: contract.binding
@@ -119,12 +119,14 @@ entries:
   kind: function.lua
   source: file://plugin_projection_worker.lua
   method: attached
-  modules: [sql, security, json]
+  modules: *fold_worker_modules
+  imports: *fold_worker_imports
 - name: fold_detached
   kind: function.lua
   source: file://plugin_projection_worker.lua
   method: detached
-  modules: [sql, security, json]
+  modules: *fold_worker_modules
+  imports: *fold_worker_imports
 - name: folding_plugin_custody
   kind: registry.entry
   meta: {type: kickside.work.attachment, attachment: 'app:fold_attachment'}
@@ -182,7 +184,7 @@ entries:
   kind: function.lua
   source: file://plugin_projection_worker.lua
   method: delete
-  modules: [ctx, sql, security, json, events]
+  modules: *fold_worker_modules
   imports: *fold_worker_imports
   security:
     policies: [app:fold_lifecycle_events]

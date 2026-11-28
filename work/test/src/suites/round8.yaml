@@ -26,67 +26,7 @@ entries:
     defaults: kickside.work.settings:defaults
     clock: kickside.work.domain:clock
     probe: app:round8_probe
-    plugin_batch: app:round8_plugin_batch
-- name: round8_probe
-  kind: library.lua
-  source: file://../round8_probe.lua
-  imports:
-    limits: kickside.work.settings:limits
-- name: round8_plugin_batch
-  kind: library.lua
-  source: file://../round8_plugin_batch.lua
-  modules:
-  - json
-  imports:
-    limits: app:round8_limits
-    local_types: kickside.work.extensions:types
-    read_threads: app:round8_threads
-    catalog: app:round8_manifests
-    attachments: app:round8_attachments
-    database: app:round8_store
-    plugin_rows: app:round8_plugin_rows
-    plugins: kickside.work.read:plugins
-    defaults: kickside.work.settings:defaults
-    jobs: kickside.core.jobs:jobs
-    consts: kickside.work.domain:consts
-    types: kickside.work:types
-    component: app:round8_component
-    values: kickside.work.domain:values
-- name: round8_threads
-  kind: library.lua
-  source: 'local probe=require("probe"); return probe :: any'
-  imports:
-    probe: app:round8_probe
-- name: round8_manifests
-  kind: library.lua
-  source: 'local probe=require("probe"); return probe :: any'
-  imports:
-    probe: app:round8_probe
-- name: round8_attachments
-  kind: library.lua
-  source: 'local probe=require("probe"); return probe :: any'
-  imports:
-    probe: app:round8_probe
-- name: round8_store
-  kind: library.lua
-  source: 'local probe=require("probe"); return probe :: any'
-  imports:
-    probe: app:round8_probe
-- name: round8_plugin_rows
-  kind: library.lua
-  source: 'local probe=require("probe"); return probe :: any'
-  imports:
-    probe: app:round8_probe
-- name: round8_component
-  kind: library.lua
-  source: 'local probe=require("probe"); return probe :: any'
-  imports:
-    probe: app:round8_probe
-- name: round8_limits
-  kind: library.lua
-  source: 'local probe=require("probe"); return probe :: any'
-  imports:
-    probe: app:round8_probe
+    lifecycle_command: app:round8_plugin_lifecycle
 - name: round8_read_budget
   kind: function.lua
   source: file://../round8_read_budget.lua

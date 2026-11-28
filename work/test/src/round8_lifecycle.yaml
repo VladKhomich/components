@@ -1,0 +1,34 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: '1.0'
+namespace: app
+entries:
+- name: round8_probe
+  kind: library.lua
+  source: file://round8_probe.lua
+  imports:
+    types: kickside.work:types
+- name: round8_plugin_lifecycle
+  kind: library.lua
+  source: file://round8_plugin_lifecycle.lua
+  modules: [json, registry]
+  imports:
+    attachments: app:round8_attachment_fixture
+    catalog: app:round8_attachment_fixture
+    component: kickside.component:component
+    consts: kickside.work.domain:consts
+    database: kickside.work.persist:db
+    defaults: kickside.work.settings:defaults
+    local_types: kickside.work.extensions:types
+    plugin_call: kickside.work.plugins:call
+    plugin_rows: kickside.work.persist:plugin_repo
+    read_threads: app:round8_attachment_fixture
+    threads: kickside.work.command:threads
+    types: kickside.work:types
+    values: kickside.work.domain:values
+- name: round8_attachment_fixture
+  kind: library.lua
+  source: |
+    local probe = require("probe")
+    return probe :: any
+  imports:
+    probe: app:round8_probe

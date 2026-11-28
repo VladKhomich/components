@@ -1,0 +1,1 @@
+../../src/command/plugin_lifecycle.lua
