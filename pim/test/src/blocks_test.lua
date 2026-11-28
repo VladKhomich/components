@@ -107,7 +107,7 @@ local function define()
             local other = fixture.catalog()
             local _, denied = (other.executor :: funcs.Executor):call(target("get_product"), { input = { product = { sku = "RDG" } }, config = { catalog_id = h.id } })
             test.not_nil(denied)
-            test.is_true((denied :: error):kind() == errors.PERMISSION_DENIED or (denied :: error):kind() == errors.NOT_FOUND, tostring(denied))
+            test.eq((denied :: error):kind(), errors.PERMISSION_DENIED, tostring(denied))
         end)
 
         test.it("lowers the published product wait with its configured catalog and deadline", function()

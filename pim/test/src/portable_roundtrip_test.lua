@@ -133,7 +133,9 @@ local function define()
                 local call, id = fixture.user(h)
                 h.call("grant", { subject_id = id, mask = case[2] })
                 local out, err = call("portable", { method = case[3], args = { storage_id = "app:exports", path = case[3] == "export" and ("e-" .. uuid.v4()) or path, id_map = {} } })
-                test.is_true(err ~= nil or (out :: Map).success == false, json.encode(out))
+                test.is_nil(err)
+                test.is_false((out :: Map).success)
+                test.eq((out :: Map).kind, errors.PERMISSION_DENIED)
             end)
         end
 
