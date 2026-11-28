@@ -3,7 +3,6 @@
 local contract = require("contract")
 local catalog = require("catalog")
 local plugin_rules = require("plugin_rules")
-local declarations = require("declarations")
 local defaults = require("defaults")
 local threads = require("threads")
 local json = require("json")
@@ -51,7 +50,7 @@ function M.list(board_id: string, desired: { types.PluginState }, activations: {
                 view.version, view.digest = activation.schema and activation.schema.version, activation.schema and activation.schema.digest
                 if row and row.attachment_id == activation.attachment_id then
                     view.lifecycle = row.lifecycle
-                    if plugin then view.config, perr = declarations.effective(plugin, defaults.namespace, row.config) end
+                    if plugin then view.config, perr = catalog.effective(plugin, defaults.namespace, row.config) end
                 else view.lifecycle = { state = "pending" } end
             end
             if perr then

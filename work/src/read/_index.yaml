@@ -405,7 +405,6 @@ entries:
     plugin_rules: kickside.work.domain:plugin_rules
     defaults: kickside.work.settings:defaults
     catalog: kickside.work.plugins:catalog
-    declarations: kickside.work.plugins:catalog
     feed: kickside.work.read:feed
     read_types: kickside.work.read:types
     threads: kickside.work.read:threads
@@ -421,7 +420,6 @@ entries:
     rows: kickside.work.persist:plugin_repo
     catalog: kickside.work.plugins:catalog
     plugins: kickside.work.read:plugins
-    declarations: kickside.work.plugins:catalog
     component: kickside.component:component
     types: kickside.work.read:types
     domain: kickside.work:types

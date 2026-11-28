@@ -247,7 +247,6 @@ entries:
     storage_types: kickside.work.persist:types
     limits: kickside.work.settings:limits
     catalog: kickside.work.plugins:catalog
-    plugins: kickside.work.plugins:catalog
     schema_commands: kickside.work.command:schema_commands
     plugin_rows: kickside.work.persist:plugin_repo
     receipts: kickside.work.command:receipts

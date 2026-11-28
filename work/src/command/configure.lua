@@ -3,7 +3,6 @@
 local storage_types = require("storage_types")
 local catalog = require("catalog")
 local funcs = require("funcs")
-local plugins = require("plugins")
 local defaults = require("defaults")
 local schema_commands = require("schema_commands")
 local plugin_rows = require("plugin_rows")
@@ -35,7 +34,7 @@ function M.configure_plugin(request: domain.ConfigureRequest): (domain.Configure
     end, { admitted = { [request.board_id] = true }, holders = {} })
     if snapshot_err or not snapshot then return nil, snapshot_err end
     if config ~= nil then
-        local effective, cerr = plugins.effective(manifest, defaults.namespace, config)
+        local effective, cerr = catalog.effective(manifest, defaults.namespace, config)
         if cerr or not effective then return nil, cerr end
         local invalid = catalog.validate_config(request.plugin, effective)
         if invalid then return nil, invalid end

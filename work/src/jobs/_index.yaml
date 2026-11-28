@@ -459,7 +459,6 @@ entries:
     database: kickside.work.persist:db
     plugin_rows: kickside.work.persist:plugin_repo
     plugins: kickside.work.read:plugins
-    declarations: kickside.work.plugins:catalog
     jobs: kickside.core.jobs:jobs
     consts: kickside.work.domain:consts
     types: kickside.work:types

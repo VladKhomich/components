@@ -45,7 +45,6 @@ entries:
     search_text: kickside.work.domain:search_text
     rules: kickside.work.domain:access_rules
     registry_values: kickside.work.domain:registry_values
-    plugins: kickside.work.plugins:catalog
     catalog: kickside.work.plugins:catalog
     types: kickside.work:types
 - name: packs

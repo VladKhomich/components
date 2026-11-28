@@ -46,7 +46,6 @@ entries:
     database: app:round8_store
     plugin_rows: app:round8_plugin_rows
     plugins: kickside.work.read:plugins
-    declarations: app:round8_plugins
     defaults: kickside.work.settings:defaults
     jobs: kickside.core.jobs:jobs
     consts: kickside.work.domain:consts
@@ -74,11 +73,6 @@ entries:
   imports:
     probe: app:round8_probe
 - name: round8_plugin_rows
-  kind: library.lua
-  source: 'local probe=require("probe"); return probe :: any'
-  imports:
-    probe: app:round8_probe
-- name: round8_plugins
   kind: library.lua
   source: 'local probe=require("probe"); return probe :: any'
   imports:

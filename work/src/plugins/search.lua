@@ -4,7 +4,6 @@ local registry_values = require("registry_values")
 -- Resolve search predicates under the caller's authority.
 local registry = require("registry")
 local contract = require("contract")
-local plugins = require("plugins")
 local catalog = require("catalog")
 local types = require("types")
 local rules = require("rules")
@@ -124,7 +123,7 @@ function M.validate_scope(compiled: types.Compiled, id: string): error?
 end
 
 local function scope_meta(reader: types.Reader, id: string): ({ [string]: unknown }?, error?)
-    local err = plugins.seam(id, reader.plugins, false, "scope")
+    local err = catalog.seam(id, reader.plugins, false, "scope")
     if err then return nil, err end
     local entry, rerr = registry.get(id)
     if rerr then return nil, rerr end

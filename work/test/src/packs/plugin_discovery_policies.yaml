@@ -2,7 +2,7 @@
 version: '1.0'
 namespace: app
 entries:
-- name: fixture_plugin_open
+- name: pack_fixture_plugin_open
   kind: security.policy
   meta: {private: true}
   groups: [kickside.work.security:plugins]
@@ -10,7 +10,7 @@ entries:
     resources: [app:numeric_plugin]
     actions: [contract.open]
     effect: allow
-- name: fixture_plugin_custody
+- name: pack_fixture_plugin_custody
   kind: security.policy
   groups: [kickside.security.groups:members, wippy.security:process]
   policy:
