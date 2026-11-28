@@ -85,12 +85,17 @@ local function log(actor: scoped.Session, board: fixture.Handle, item: string, k
     return out
 end
 
-local function caught_up(board: fixture.Handle, min_seq: integer)
-    steps.wait_for("Time projection to reach " .. min_seq, function()
-        local state = steps.call(board, "plugin_context", { plugin = PLUGIN }).projections[PROJECTION]
-        assert(state and not state.parked, tostring(state and state.error))
-        return state.last_seq >= min_seq and not state.bootstrapping
-    end)
+local function caught_up(board: fixture.Handle, min_seq: integer): integer
+    local result = steps.call(board, "catch_up_projection", {
+        thread_id = board.id, kind = PROJECTION, projection_key = "kickside.work.plugin:" .. PLUGIN,
+        target_seq = min_seq, deadline = time.now():utc():add(60 * time.SECOND):format(time.RFC3339),
+        max_ticks = 1000,
+    })
+    test.is_true(result.done)
+    local state = steps.call(board, "plugin_context", { plugin = PLUGIN }).projections[PROJECTION]
+    assert(state and not state.parked, tostring(state and state.error))
+    test.is_true(state.last_seq >= min_seq and not state.bootstrapping)
+    return result.ticks :: integer
 end
 
 local function estimate_events(attachment: string): { Map }
