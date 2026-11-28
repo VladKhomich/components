@@ -81,7 +81,7 @@ function M.products(db: persist_types.Executor, catalog: string, product_ids: {s
 end
 
 
-function M.drop_attribute(db: persist_types.Executor, catalog: string, attr: integer, limit: integer): (persist_types.Dropped?, error?)
+function M.drop_attribute(db: persist_types.Executor, catalog: string, attr: integer, limit: integer): (persist_types.RowPage?, error?)
     local selected = [[SELECT product_id,ctx,path,kind,target FROM kickside_pim_ref WHERE catalog_id=$1
         AND attribute_id=$2 ORDER BY product_id,ctx,path LIMIT $3]]
     local rows, err = db:query(selected, {catalog, attr, math.max(limit, 1)})

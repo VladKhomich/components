@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local handles = require("handles")
-local funcs = require("funcs")
 local failure = require("failure")
 local time = require("time")
 local channel = require("channel")

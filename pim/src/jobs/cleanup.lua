@@ -22,7 +22,7 @@ function M.run(db: persist_types.Database, limit: integer, catalog_limit: intege
     local candidates,err=maintenance_repo.cleanup_page(db, catalog_limit + 1)
     if err or not candidates then return nil,err end
     local deleted,visited,spent=0,0,0
-    local blocked: {{component_id:string,error:error}}={}
+    local blocked: { jobs_types.BlockedCatalog }={}
     local more=#candidates>catalog_limit
     local deadline: integer?
     for i=1,math.min(#candidates,catalog_limit) do

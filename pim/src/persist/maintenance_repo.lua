@@ -9,7 +9,6 @@ local time = require("time")
 local clock = require("clock")
 local types = require("types")
 local persist_types = require("persist_types")
-local policy = require("policy")
 
 local M = {}
 

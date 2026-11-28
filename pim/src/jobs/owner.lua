@@ -29,7 +29,8 @@ local M = {}
 -- A half share for trash still leaves a full four-unit tombstone retirement.
 local MIN_RETENTION_ROWS = 8
 
-local function reclaim_creations(db: persist_types.Database, limit: integer, before: string): (jobs_types.Reclaimed?, error?)
+local function reclaim_creations(db: persist_types.Database, limit: integer, before: string):
+    (jobs_types.Reclaimed?, error?)
     local candidates, err = creation_repo.stale(db, before, limit)
     if err or not candidates then return nil, err end
     if #candidates == 0 then return { removed = 0, examined = 0, more = false }, nil end
@@ -137,7 +138,8 @@ end
 local function retain(db: persist_types.Database, base:types.Policy, catalog_id: string, r: persist_types.Row, limit: integer, cycle: string, now: integer, now_at: string): (jobs_types.Retained?, error?)
     local decoded, derr = codec.decode_row(r, { compiled = "json" })
     if derr or not decoded then return nil, derr end
-    local effective = policy.effective(base, ((decoded.compiled :: types.Compiled).policy :: types.PolicyOverrides))
+    local compiled = decoded.compiled :: types.Compiled
+    local effective = policy.effective(base, compiled.policy)
     local cutoffs: { [string]: string } = {}
     for class, seconds in pairs(policy.cutoffs(effective, now)) do
         cutoffs[class] = time.unix(seconds, 0):utc():format(time.RFC3339)

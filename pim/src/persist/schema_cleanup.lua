@@ -8,7 +8,7 @@ local types = require("types")
 local persist_types = require("persist_types")
 local M = {}
 
-function M.run(tx: persist_types.Executor, catalog: types.CatalogState, event: types.SchemaEvent, budget: integer): (persist_types.Result?, error?)
+function M.run(tx: persist_types.Executor, catalog: types.CatalogState, event: types.SchemaEvent, budget: integer): (persist_types.RowPage?, error?)
     local before, after = catalog.compiled, event.body.compiled
     local catalog_id = catalog.catalog_id
     local spent = 0

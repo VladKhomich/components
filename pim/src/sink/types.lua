@@ -32,7 +32,6 @@ return {
     SourcesResult = SourcesResult,
     Publication = Publication,
     WriteConfig = WriteConfig,
-    Input = Input,
     WriteRequest = WriteRequest,
     WriteResult = WriteResult,
     Details = Details,

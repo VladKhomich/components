@@ -24,7 +24,7 @@ type TermRefRow = { product_id: string, attribute_id: integer, ctx: string, path
 -- Condition is a clause over alias i (generated row) and r (product row).
 type Condition = { sql: string, args: { unknown } }
 
-type Dropped = { rows: integer, more: boolean }
+type RowPage = { rows: integer, more: boolean }
 type Due = {ids: {string}, head: integer?}
 type Column = { name: string, expr: string? }
 type FoldResult = { rebuild_job: string?, jobs: { string }, last_seq: integer }
@@ -83,15 +83,13 @@ type Reference = { request_id: string, job_id: string? }
 type Task = { request_id: string, model_id: string, root: integer, identity: types.JsonObject, channels: { string }?,
     trace_context: types.TraceContext?, job_id: string, after_product: string, batch: types.ReleaseRequest?, done: integer }
 type Publication = { channel: string, release_id: string?, state: string, seq: integer }
-type Withdrawn = { rows: integer, more: boolean }
-type Result = { rows: integer, more: boolean }
 type Term = { vocabulary: string, code: string, parent: string?, retired: integer, labels: { [string]: string } }
 type Fragment = Condition & { equality_column: string? }
 type Environment = { reader: types.Reader, set_table: string, position: string, resolve: types.Resolver }
 type Compilation = { reader: types.Reader, set_table: string, position: string, resolve: types.Resolver, leaves: integer, values: integer }
 
 return {
-    Dropped = Dropped,
+    RowPage = RowPage,
     Due = Due,
     Column = Column,
     FoldResult = FoldResult,
@@ -130,8 +128,6 @@ return {
     Reference = Reference,
     Task = Task,
     Publication = Publication,
-    Withdrawn = Withdrawn,
-    Result = Result,
     Term = Term,
     Fragment = Fragment,
     Environment = Environment,

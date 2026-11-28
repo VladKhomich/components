@@ -149,7 +149,7 @@ end
 
 
 function M.withdraw_channel(tx: persist_types.Executor, catalog_id: string, channel: string, seq: integer, at: string?,
-    limit: integer): (persist_types.Withdrawn?, error?)
+    limit: integer): (persist_types.RowPage?, error?)
     local rows, err = tx:query([[SELECT product_id FROM kickside_pim_publication WHERE catalog_id = $1 AND channel = $2
         AND state = 'published' ORDER BY product_id LIMIT $3]], { catalog_id, channel, math.max(limit, 1) })
     if err then return nil, failure.coded(err, "internal") end

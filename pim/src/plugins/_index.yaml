@@ -42,7 +42,7 @@ entries:
     meta:
       comment: Runs admitted family check bindings.
     source: file://checks.lua
-    modules: [funcs, time, channel]
+    modules: [time, channel]
     imports:
       plugins_types: kickside.pim.plugins:types
       handles: kickside.pim.plugins:handles

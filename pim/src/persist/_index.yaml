@@ -341,7 +341,6 @@ entries:
     source: file://maintenance_repo.lua
     modules: [sql, time]
     imports:
-      policy: kickside.pim.domain:policy
       asset_repo: kickside.pim.persist:asset_repo
       catalog_repo: kickside.pim.persist:catalog_repo
       layout: kickside.pim.persist:layout
