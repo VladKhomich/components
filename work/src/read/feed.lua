@@ -83,7 +83,7 @@ function M.page(request: work.PluginFeedRequest): (work.PluginFeed?, error?)
                 if merr or not manifest then return nil, merr end
                 for _, projection in ipairs(manifest.projections) do
                     if projection.kind == request.kind and projection.input == "state" then
-                        if not registration.meta or registration.meta.worker_ref ~= projection.worker_ref then return nil, binding_mismatch() end
+                        if not registration.meta or registration.meta.worker_ref ~= "func://" .. projection.worker then return nil, binding_mismatch() end
                         return feeds.projection_page(tx, board, dialect, cursor, settings.plugin_discovery_batch, allowance)
                     end
                 end
