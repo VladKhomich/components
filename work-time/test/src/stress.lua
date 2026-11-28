@@ -41,7 +41,7 @@ local function activate(board, type_id, combined)
     steps.call(board, "apply_schema", { declaration = { plugins = plugins },
         plugin_configs = { [TIME] = { item_types = { type_id } } } })
     local attachment
-    steps.wait_for("Time attachment readiness", function()
+    steps.wait_for(board.id, "Time attachment readiness", function()
         local plugin = steps.call(board, "plugin_context", { plugin = TIME })
         attachment = plugin.attachment_id
         return plugin.lifecycle.state == "ready"

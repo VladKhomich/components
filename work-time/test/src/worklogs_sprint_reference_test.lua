@@ -99,7 +99,7 @@ local function setup(entry_visibility, points)
         plugin_configs = { [TIME] = { item_types = { "issue" }, entry_visibility = entry_visibility } },
     })
     test.eq(reply.status, 200, reply.raw)
-    steps.wait_for("Time attachment ready", function()
+    steps.wait_for(board.id, "Time attachment ready", function()
         local plugin = steps.call(board, "plugin_context", { plugin = TIME })
         return plugin.lifecycle.state == "ready"
     end)

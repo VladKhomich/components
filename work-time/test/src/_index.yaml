@@ -303,8 +303,9 @@ entries:
 - name: steps
   kind: library.lua
   source: file://steps.lua
-  modules: [funcs, json, sql, time]
+  modules: [funcs, json, time, process, channel]
   imports:
     domain: kickside.work:types
     fixture: app:fixture
     lifecycle: kickside.core.lifecycle:consts
+    component: kickside.component:component

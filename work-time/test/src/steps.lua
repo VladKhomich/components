@@ -2,8 +2,10 @@
 -- Typed shortcuts for harness tests: one-op commands and item reads.
 local funcs = require("funcs")
 local json = require("json")
-local sql = require("sql")
 local time = require("time")
+local channel = require("channel")
+local process = require("process")
+local component = require("component")
 local domain = require("domain")
 local fixture = require("fixture")
 local lifecycle = require("lifecycle")
@@ -26,13 +28,21 @@ function M.call(h: fixture.Handle, method: string, input: unknown): Map
     return out :: Map
 end
 
--- wait_for polls a condition every 100ms for a minute and fails the test with what it waited for.
-function M.wait_for(what: string, check: () -> boolean)
-    for _ = 1, 600 do
-        if check() then return end
-        time.sleep("100ms")
+function M.wait_for(owner_id: string, what: string, check: () -> boolean)
+    local listener = "kickside.core.jobs:lease_release_listener"
+    local inbox = assert(process.listen("kickside.jobs.lease_released"))
+    assert(process.registry.register(listener, nil, process.registry.CONSISTENT))
+    local deadline = time.after("60s")
+    local ready = check()
+    while not ready do
+        local selected = channel.select({ inbox:case_receive(), deadline:case_receive() })
+        if selected.channel == deadline then break end
+        local owner = selected.value.owner_locator
+        if owner and owner.kind == "component" and owner.id == owner_id then ready = check() end
     end
-    error("timed out waiting for " .. what, 0)
+    assert(process.registry.unregister(listener, process.registry.CONSISTENT))
+    process.unlisten(inbox)
+    assert(ready, "timed out waiting for " .. what)
 end
 
 -- A board behind the retention cursor becomes visible in the next complete sweep.
@@ -49,15 +59,11 @@ function M.retention_sweep(check: () -> boolean)
 end
 
 local function component_exists(id: string): boolean
-    local db = assert(sql.get("app:db"))
-    local rows, err = db:query("SELECT component_id FROM kickside_components WHERE component_id = $1", { id })
-    db:release()
-    assert(rows and not err, M.detail(err))
-    return #rows ~= 0
+    return #assert(component.list_system({ component_ids = { id }, limit = 1 })) ~= 0
 end
 
 function M.deleted(id: string, what: string?)
-    M.wait_for(what or "component deletion", function(): boolean return not component_exists(id) end)
+    M.wait_for(id, what or "component deletion", function(): boolean return not component_exists(id) end)
 end
 
 function M.reaped(board: fixture.Handle, attachment: string)

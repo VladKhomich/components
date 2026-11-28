@@ -33,7 +33,7 @@ local function setup(restricted, entry_visibility)
         plugin_configs = { [PLUGIN] = { item_types = { "task" }, entry_visibility = entry_visibility or "all" } },
     }))
     local attachment
-    steps.wait_for("Time attachment ready", function()
+    steps.wait_for(board.id, "Time attachment ready", function()
         local plugin = steps.call(board, "get_schema", {}).plugins[1]
         attachment = plugin.attachment_id
         return plugin.lifecycle.state == "ready"

@@ -16,7 +16,7 @@ local function define()
             })
             test.eq(reply.status, 200, reply.raw)
             local projection: steps.PluginView? = nil
-            steps.wait_for("Time attachment ready", function()
+            steps.wait_for(board.id, "Time attachment ready", function()
                 local options = steps.call(board, "schema_options", {})
                 for _, plugin in ipairs(options.plugins) do
                     if plugin.plugin == PLUGIN and plugin.lifecycle.state == "ready" then

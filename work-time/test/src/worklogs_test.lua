@@ -35,7 +35,7 @@ local function setup(rounding: integer?, restricted: boolean?): (scoped.Session,
     })
     test.eq(activated.status, 200, activated.raw)
     local attachment: string? = nil
-    steps.wait_for("Time attachment ready", function()
+    steps.wait_for(board.id, "Time attachment ready", function()
         local schema = steps.call(board, "get_schema", {})
         local plugin = schema.plugins[1]
         attachment = plugin.attachment_id

@@ -59,7 +59,7 @@ return { run = test.run_cases(function()
                 plugin_configs = { [PLUGIN] = { item_types = { "task" } } },
             })
             test.eq(applied.status, 200, applied.raw)
-            steps.wait_for("Time attachment ready", function()
+            steps.wait_for(board.id, "Time attachment ready", function()
                 return steps.call(board, "plugin_context", { plugin = PLUGIN }).lifecycle.state == "ready"
             end)
             local item = steps.create(board, "task")
@@ -123,7 +123,7 @@ return { run = test.run_cases(function()
                 plugin_configs = { [PLUGIN] = { item_types = { "task" } } },
             })
             test.eq(active.status, 200, active.raw)
-            steps.wait_for("Time attachment ready", function()
+            steps.wait_for(board.id, "Time attachment ready", function()
                 return steps.call(board, "plugin_context", { plugin = PLUGIN }).lifecycle.state == "ready"
             end)
             local item = steps.create(board, "task", { time_original_minutes = -1, time_remaining_minutes = -2 })

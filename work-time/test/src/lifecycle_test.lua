@@ -39,7 +39,7 @@ local function activate(board: fixture.Handle, rounding: integer?): string
         plugin_configs = { [PLUGIN] = { item_types = { "task" }, rounding_minutes = rounding or 1 } },
     })
     local attachment: string?
-    steps.wait_for("Time attachment readiness", function()
+    steps.wait_for(board.id, "Time attachment readiness", function()
         local schema = steps.call(board, "get_schema", {})
         for _, plugin in ipairs(schema.plugins) do
             if plugin.plugin == PLUGIN and plugin.lifecycle.state == "ready" then
@@ -237,7 +237,7 @@ local function define()
                 item = item, to_board = destination.id, key = "retire",
                 map = { type = {}, state = {}, fields = {}, relations = {} },
             })
-            steps.wait_for("move to finish", function()
+            steps.wait_for(board.id, "move to finish", function()
                 local status = steps.call(board, "move_status", { move_id = moved.move_id })
                 assert(status.status ~= "failed", json.encode(status))
                 return status.status == "done"

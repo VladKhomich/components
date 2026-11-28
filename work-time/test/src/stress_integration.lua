@@ -34,7 +34,7 @@ local function setup(admin, with_time)
     end
     steps.call(board, "apply_schema", { declaration = declaration, plugin_configs = config })
     for _, plugin in ipairs(with_time and { PLANNING, TIME } or { PLANNING }) do
-        steps.wait_for(plugin .. " ready", function()
+        steps.wait_for(board.id, plugin .. " ready", function()
             return steps.call(board, "plugin_context", { plugin = plugin }).lifecycle.state == "ready"
         end)
     end
