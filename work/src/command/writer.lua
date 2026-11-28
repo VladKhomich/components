@@ -283,17 +283,19 @@ local function run_independent(ctx: types.ApplyContext, plan: types.Plan, keys: 
         if #pending == 0 then break end
         local remaining: { [integer]: boolean } = {}
         for _, i in ipairs(pending) do remaining[i] = true end
-        local writes = selected.writes
+        local writes: { domain.Write } = {}
         local in_write: { [integer]: boolean } = {}
-        for _, w in ipairs(writes) do
-            if remaining[w.ops[1]] then for _, i in ipairs(w.ops) do in_write[i] = true end end
+        for _, w in ipairs(selected.writes) do
+            if #w.ops == 0 or remaining[w.ops[1]] then
+                writes[#writes + 1] = w
+                for _, i in ipairs(w.ops) do in_write[i] = true end
+            end
         end
         local retry: { integer } = {}
         for _, i in ipairs(pending) do
             if not in_write[i] then outcomes[i] = selected.outcomes[i] end
         end
         for _, w in ipairs(writes) do
-            if not remaining[w.ops[1]] then continue end
             local w_outcomes: { domain.Outcome } = {}
             for _, i in ipairs(w.ops) do w_outcomes[#w_outcomes + 1] = selected.outcomes[i] end
             stamp(w, ctx, selected.audit)
@@ -356,7 +358,8 @@ function M.run(command: types.Command, plan: types.Plan): (domain.ApplyResult?, 
     if not until_at then return nil, deadline_err end
     if command.deadline and command.deadline.ns < until_at.ns then until_at = command.deadline end
     if clock.passed(until_at) then return nil, failure.busy() end
-    local boundary, boundary_err: integer?, error?
+    local boundary: integer?
+    local boundary_err: error?
     if command.key then
         boundary, boundary_err = read_threads.prune_boundary(board_id)
         if boundary == nil then return nil, boundary_err end
