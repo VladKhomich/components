@@ -40,12 +40,20 @@ end
 
 local function settled(h: fixture.Handle, seq: integer, kind: string?, ready: boolean?)
     local expected = kind or REGISTER
-    steps.wait_for("Change Review " .. expected .. " through " .. seq, function(): boolean
+    steps.wait_for("Change Review projection registration", function(): boolean
         local plugin = active(h)
         if ready and plugin.lifecycle.state ~= "ready" then return false end
         local p = plugin.projections[expected]
-        return p ~= nil and not p.parked and not p.bootstrapping and p.last_seq >= seq
+        return p ~= nil and p.error == nil
     end)
+    local caught = call(h, "contract_request", {
+        contract = "kickside.core:threads", method = "catch_up_projection",
+        value = { thread_id = h.id, kind = expected, projection_key = "kickside.work.plugin:" .. PLUGIN,
+            target_seq = seq, max_ticks = 40 },
+    })
+    test.is_true(caught.done)
+    local p = active(h).projections[expected]
+    test.is_true(not p.parked and not p.bootstrapping and p.last_seq >= seq)
 end
 
 local function body(h: fixture.Handle, kind: string): Map
@@ -179,15 +187,15 @@ local function define()
             end
             local core = steps.create(h, "task", { title = "Core still writes" })
             local seq = call(h, "get", { item = { id = core } }).as_of :: integer
-            steps.wait_for("other plugin core-item fold", function(): boolean
-                local schema = call(h, "get_schema", {}) :: PluginSchema
-                for _, plugin in ipairs(schema.plugins) do
-                    if plugin.plugin == "app:folding_plugin" then
-                        return plugin.projections["app:item_fold"].last_seq >= seq
-                    end
-                end
-                return false
+            steps.wait_for("other plugin registration", function(): boolean
+                return call(h, "plugin_context", { plugin = "app:folding_plugin" }).lifecycle.state == "ready"
             end)
+            local caught = call(h, "contract_request", {
+                contract = "kickside.core:threads", method = "catch_up_projection",
+                value = { thread_id = h.id, kind = "app:item_fold", projection_key = "kickside.work.plugin:app:folding_plugin",
+                    target_seq = seq, max_ticks = 40 },
+            })
+            test.is_true(caught.done)
             test.eq(#call(h, "query", {}).items, 3)
         end)
 
@@ -343,8 +351,9 @@ local function define()
                 steps.wait_for("state projection revision " .. revision, function(): boolean
                     local got = body(h, REGISTER)
                     local health = active(h).projections[REGISTER]
-                    return got.worker_config.revision == revision and not health.bootstrapping and not health.parked
+                    return got.worker_config.revision == revision and health.error == nil
                 end)
+                settled(h, call(h, "get_schema", {}).as_of :: integer, REGISTER, true)
                 rejected(h, "projection_feed_probe", { plugin = PLUGIN, kind = REGISTER, token = prior }, "invalid_request")
                 local projected = body(h, REGISTER)
                 test.is_true(projected.pages >= 2)

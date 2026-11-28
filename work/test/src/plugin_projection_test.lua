@@ -54,18 +54,6 @@ local function drained(h: fixture.Handle, attachment: string)
     test.eq(#rows(h), 0, "attachment teardown drains the plugin fold")
 end
 
-local function ready(h: fixture.Handle, parked: boolean): Map
-    local captured: Map = {}
-    steps.wait_for("plugin projection state", function(): boolean
-        local plugin = view(h)
-        local p = plugin.projections["app:item_fold"]
-        if type(p) ~= "table" then return false end
-        captured = p :: Map
-        return plugin.lifecycle.state == "ready" and captured.parked == parked
-            and (parked or (not captured.bootstrapping and captured.last_seq > 0))
-    end)
-    return captured
-end
 local function activate(h: fixture.Handle, active: boolean, config: Map?)
     local request: Map = { declaration = { plugins = active and { { use = PLUGIN } } or {} } }
     if config then request.plugin_configs = { [PLUGIN] = config } end
@@ -109,6 +97,40 @@ local function plugin_view(h: fixture.Handle, id: string, method: string): Map
         if entry.plugin == id then return entry :: Map end
     end
     error("plugin is missing: " .. id)
+end
+
+local function covered(h: fixture.Handle, plugin: string, kind: string, seq: integer?): Map
+    local result, err = h.call("contract_request", {
+        contract = "kickside.core:threads", method = "catch_up_projection",
+        value = { thread_id = h.id, kind = kind, projection_key = "kickside.work.plugin:" .. plugin,
+            target_seq = seq, max_ticks = 40 },
+    })
+    assert(result and result.done, steps.detail(err))
+    return result :: Map
+end
+
+local function ready(h: fixture.Handle, parked: boolean): Map
+    steps.wait_for("plugin projection registration", function(): boolean
+        return view(h).lifecycle.state == "ready"
+    end)
+    local kind = "app:item_fold"
+    if parked then
+        local current = view(h).projections[kind]
+        if not current.parked then
+            local result, err = h.call("contract_request", {
+                contract = "kickside.core:threads", method = "catch_up_projection",
+                value = { thread_id = h.id, kind = kind, projection_key = "kickside.work.plugin:" .. PLUGIN, max_ticks = 40 },
+            })
+            test.is_nil(result)
+            test.not_nil(err)
+        end
+    else
+        covered(h, PLUGIN, kind)
+    end
+    local state = view(h).projections[kind]
+    test.eq(state.parked, parked)
+    if not parked then test.is_true(not state.bootstrapping and state.last_seq > 0) end
+    return state :: Map
 end
 
 local function credential_attachment(id: string): Map
@@ -265,9 +287,7 @@ local function define()
             test.eq(reply.status, 200, reply.raw)
             test.eq(reply.body.data.attachment_id, view(h).attachment_id)
             local seq = reply.body.data.seq :: integer
-            steps.wait_for("board admin resync catches up", function(): boolean
-                return view(h).projections["app:item_fold"].last_seq >= seq
-            end)
+            covered(h, PLUGIN, "app:item_fold", seq)
             local after, body = projection(h, "app:item_fold")
             test.eq(after, id)
             test.eq(body.worker_config.config.marker, "saved")
@@ -302,9 +322,10 @@ local function define()
                 meta.capabilities.projections[1].events = { "kickside.work.events:item.changed" }
             end)
             local applied = assert(h.call("apply_schema", { declaration = { plugins = { { use = plugin } } } }))
-            steps.wait_for("event projection catches up", function(): boolean
-                return plugin_view(h, plugin, "get_schema").projections[kind].last_seq >= applied.seq
+            steps.wait_for("event projection registration", function(): boolean
+                return plugin_view(h, plugin, "get_schema").lifecycle.state == "ready"
             end)
+            covered(h, plugin, kind, applied.seq)
             local id, body = projection(h, kind)
             local patches = body.patches or {}
             test.eq(#patches, 2)
@@ -358,6 +379,7 @@ local function define()
             updated_projection(h, "app:item_fold", 1, function() activate(h, true, { marker = "lifecycle-proof" }) end)
             local state = view(h)
             test.eq(rows(h)[1].marker, "lifecycle-proof")
+            test.eq(covered(h, PLUGIN, "app:item_fold", state.projections["app:item_fold"].last_seq).ticks, 0)
 
             settle_lifecycle(h, function() steps.call(h, "plugin_sync", {}) end)
             test.eq(view(h).lifecycle.state, "ready")
@@ -503,9 +525,7 @@ local function define()
             local item = steps.create(h, "task", { title = "before convergence" })
             ready(h, false)
             local configured = assert(h.call("configure_plugin", { plugin = PLUGIN, config = {} }))
-            steps.wait_for("unchanged configuration reaches the state cursor", function(): boolean
-                return view(h).projections["app:item_fold"].last_seq >= configured.seq
-            end)
+            covered(h, PLUGIN, "app:item_fold", configured.seq)
             local before = ready(h, false)
             local _, body = projection(h, "app:item_fold")
             test.is_true(body.worker_config.start_seq < configured.seq)
@@ -514,8 +534,9 @@ local function define()
             test.is_false(body.received_events)
 
             steps.one(h, { op = "set", item = item, values = { title = "after convergence" } })
-            steps.wait_for("converged state worker follows changes", function(): boolean return #rows(h) == 2 end)
-            steps.wait_for("converged state cursor", function(): boolean return view(h).projections["app:item_fold"].last_seq > before.last_seq end)
+            covered(h, PLUGIN, "app:item_fold")
+            test.eq(#rows(h), 2)
+            test.is_true(view(h).projections["app:item_fold"].last_seq > before.last_seq)
             local _, latest = projection(h, "app:item_fold")
             test.eq(latest.observed_mode, "cursor_only")
             test.is_false(latest.received_events)
@@ -527,17 +548,13 @@ local function define()
             local plugin = "app:event_projection_plugin"
             local kind = "app:event_fold"
             steps.create(h, "task", { title = "before subscription" })
-            local function cursor(): integer
-                local out = assert(h.call("get_schema", {}))
-                for _, p in ipairs(out.plugins) do
-                    if p.plugin == plugin and p.projections[kind] then return p.projections[kind].last_seq end
-                end
-                return 0
-            end
             assert(h.call("apply_schema", { declaration = { plugins = { { use = plugin } } } }))
             local item = steps.create(h, "task", { title = "selected" })
             local seq = assert(steps.get(h, item)).item.updated_seq
-            steps.wait_for("selected event delivery", function(): boolean return cursor() >= seq end)
+            steps.wait_for("event projection registration", function(): boolean
+                return plugin_view(h, plugin, "get_schema").lifecycle.state == "ready"
+            end)
+            covered(h, plugin, kind, seq)
             local _, body = projection(h, kind)
             test.eq(body.meta.worker_input_mode, "prefetch_events")
             test.eq(body.observed_mode, "prefetch_events")
@@ -545,7 +562,7 @@ local function define()
             test.eq(body.delivered[1], "kickside.work.events:item.created")
             steps.one(h, { op = "set", item = item, values = { title = "unselected" } })
             local later = assert(steps.get(h, item)).item.updated_seq
-            steps.wait_for("cursor passes unselected fact", function(): boolean return cursor() >= later end)
+            covered(h, plugin, kind, later)
             local _, after = projection(h, kind)
             test.eq(#after.delivered, 1)
             test.eq(after.delivered[1], body.delivered[1])
@@ -558,20 +575,16 @@ local function define()
             local item = steps.create(h, "task", { title = "before activation" })
             steps.create(h, "task", { title = "another existing item" })
             activate(h, true)
-            local dispatched: Map = {}
-            steps.wait_for("native member callback", function(): boolean
-                local plugin = view(h)
-                dispatched = plugin.projections["app:item_fold"] or {}
-                return plugin.lifecycle.state == "ready" and (dispatched.parked or (dispatched.last_seq or 0) > 0)
-            end)
+            local dispatched = ready(h, false)
             test.is_false(dispatched.parked, tostring(dispatched.error))
-            ready(h, false)
             test.eq(#rows(h), 2)
             for _, row in ipairs(rows(h)) do test.eq(row.actor_id, member.id) end
             steps.one(h, { op = "set", item = item, values = { title = "after activation" } })
-            steps.wait_for("member worker follows change", function(): boolean return #rows(h) == 3 end)
+            covered(h, PLUGIN, "app:item_fold")
+            test.eq(#rows(h), 3)
             steps.one(h, { op = "delete", item = item })
-            steps.wait_for("member worker follows delete", function(): boolean return #rows(h) == 4 end)
+            covered(h, PLUGIN, "app:item_fold")
+            test.eq(#rows(h), 4)
             test.eq(rows(h)[4].event_type, "delete")
             local out, denied = member.call("direct", { target = "app:plugin_projection_worker", input = {} })
             test.is_nil(out); test.eq(denied:kind(), errors.PERMISSION_DENIED)
@@ -633,10 +646,13 @@ local function define()
             test.eq(rows(h)[1].actor_id, h.actor:id())
             test.eq(view(h).lifecycle.state, "ready")
             steps.one(h, { op = "set", item = item, values = { title = "after activation" } })
-            steps.wait_for("followed change", function(): boolean return #rows(h) == 2 end)
+            covered(h, PLUGIN, "app:item_fold")
+            test.eq(#rows(h), 2)
             test.eq(rows(h)[2].event_type, "upsert")
+            local attachment = view(h).attachment_id :: string
             activate(h, false)
-            steps.wait_for("attachment teardown", function(): boolean return #attachments(h) == 0 end)
+            steps.deleted(attachment, "attachment teardown")
+            test.eq(#attachments(h), 0)
             test.eq(view(h).active, false)
             test.is_nil(view(h).projections["app:item_fold"])
             local listing = assert(h.call("plugin_projections", {}))
@@ -816,8 +832,10 @@ local function define()
             ready(h, false)
             local _, original = projection(h, "app:item_fold")
             test.eq(rows(h)[1].marker, "initial")
-            assert(h.call("configure_plugin", { plugin = PLUGIN, config = { marker = "reconfigured" } }))
-            steps.wait_for("config replay", function(): boolean return #rows(h) > 0 and rows(h)[1].marker == "reconfigured" end)
+            updated_projection(h, "app:item_fold", original.worker_config.revision + 1, function()
+                assert(h.call("configure_plugin", { plugin = PLUGIN, config = { marker = "reconfigured" } }))
+            end)
+            test.eq(rows(h)[1].marker, "reconfigured")
             local _, stale = h.call("projection_feed_probe", { plugin = PLUGIN, kind = "app:item_fold", token = original.token })
             test.eq(stale:kind(), errors.INVALID)
             test.eq(#rows(h), 1)
@@ -833,7 +851,7 @@ local function define()
             local configured = assert(h.call("configure_plugin", { plugin = PLUGIN, config = {} }))
             test.is_true(configured.seq > applied.seq)
             assert(h.call("plugin_sync", {}))
-            steps.wait_for("unrelated schema projection", function(): boolean return view(h).projections["app:item_fold"].last_seq >= configured.seq end)
+            covered(h, PLUGIN, "app:item_fold", configured.seq)
             local after = view(h).projections["app:item_fold"]
             test.is_true(after.last_seq >= before.last_seq)
             assert(h.call("plugin_sync", {}))
@@ -883,9 +901,7 @@ local function define()
             local visible = assert(holder.call("get", { item = { id = item } }, h.id))
             test.eq(visible.item.values.estimate, 50)
             steps.one(h, { op = "comment", item = public, body = "Advance the state feed" })
-            steps.wait_for("plugin projection to acknowledge the restricted edit", function(): boolean
-                return view(h).projections["app:item_fold"].last_seq >= visible.as_of
-            end)
+            covered(h, PLUGIN, "app:item_fold", visible.as_of)
 
             local request = { scopes = scopes, min_seq = visible.as_of }
             local matches = assert(holder.call("query", request, h.id)).items
@@ -929,9 +945,7 @@ local function define()
             end
             assert(h.call("configure_plugin", { plugin = PLUGIN, config = {} }))
             ready(h, false)
-            steps.wait_for("plugin scope projection acknowledgement", function(): boolean
-                return view(h).projections["app:item_fold"].last_seq >= seq
-            end)
+            covered(h, PLUGIN, "app:item_fold", seq)
             local page = assert(member.call("query", { scopes = { scope }, min_seq = seq }, h.id))
             test.eq(#page.items, 1)
             test.eq(page.items[1].id, item)

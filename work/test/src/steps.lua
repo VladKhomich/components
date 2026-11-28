@@ -18,6 +18,7 @@ local clock = require("clock")
 local core_prune = require("core_prune")
 local read_threads = require("read_threads")
 local lifecycle = require("lifecycle")
+local component = require("component")
 
 local M = {}
 
@@ -109,13 +110,25 @@ function M.retention_sweep(check: (() -> boolean)?, invoke: (() -> Map)?): (inte
     end
 end
 
--- wait_for polls a condition every 100ms for a minute and fails the test with what it waited for.
 function M.wait_for(what: string, check: () -> boolean)
-    for _ = 1, 600 do
-        if check() then return end
-        time.sleep("100ms")
+    local meta = "work.fixture.realtime"
+    local lease = "kickside.core.jobs:lease_release_listener"
+    local updates = assert(process.listen(meta))
+    local releases = assert(process.listen("kickside.jobs.lease_released"))
+    assert(process.registry.register(meta))
+    assert(process.registry.register(lease, nil, process.registry.CONSISTENT))
+    local deadline = time.after("60s")
+    local ready = check()
+    while not ready do
+        local selected = channel.select({ updates:case_receive(), releases:case_receive(), deadline:case_receive() })
+        if selected.channel == deadline then break end
+        ready = check()
     end
-    error("timed out waiting for " .. what, 0)
+    assert(process.registry.unregister(lease, process.registry.CONSISTENT))
+    assert(process.registry.unregister(meta))
+    process.unlisten(updates)
+    process.unlisten(releases)
+    assert(ready, "timed out waiting for " .. what)
 end
 
 function M.wait_for_meta(id: string, what: string, check: () -> boolean)
@@ -146,10 +159,7 @@ function M.rebuilt(h: fixture.Handle, kind: string)
 end
 
 local function component_exists(id: string): boolean
-    local db = assert(sql.get("app:db"))
-    local rows = assert(db:query("SELECT component_id FROM kickside_components WHERE component_id = $1", { id }))
-    db:release()
-    return #rows ~= 0
+    return #assert(component.list_system({ component_ids = { id }, limit = 1 })) ~= 0
 end
 
 -- deleted waits until the component deletion job has removed the component.

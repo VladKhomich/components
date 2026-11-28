@@ -112,9 +112,8 @@ local function define()
             test.is_false(waiting.needs_continue)
             test.eq(life(h, id), "trashed")
             test.eq(waiting.deadline_ms, future.ns // 1000000 + 1)
-            steps.wait_for("owner eligibility deadline", function(): boolean
-                return clock.deadline(0).ns // 1000000 >= waiting.deadline_ms
-            end)
+            local remaining = waiting.deadline_ms - (clock.deadline(0).ns // 1000000)
+            if remaining > 0 then time.after(remaining * time.MILLISECOND):receive() end
             local _, done = steps.retention_sweep(function(): boolean return life(h, id) == "purged" end)
             if done.needs_continue == true then _, done = steps.retention_sweep() end
             test.is_false(done.needs_continue)
@@ -232,7 +231,6 @@ local function define()
             local pid,err=process.spawn_monitored(NAME,"app:processes")
             test.is_nil(err,steps.detail(err))
             child=pid
-            steps.wait_for("retention startup",function(): boolean return process.registry.lookup(NAME,process.registry.CONSISTENT)~=nil end)
             local d=fixture.declaration(fixture.fresh_prefix())
             d.policy={trash_days=0}
             local h=fixture.board({declaration=d})
@@ -244,7 +242,7 @@ local function define()
             local db=assert(database.open())
             test.eq(assert(item_repo.get(db,h.id,id)).life,"trashed")
             db:release()
-            steps.wait_for("future scheduled purge",function(): boolean
+            steps.wait_for_meta(h.id, "future scheduled purge",function(): boolean
                 assert(h.call("settle",{}))
                 local db=assert(database.open())
                 local item=assert(item_repo.get(db,h.id,id))

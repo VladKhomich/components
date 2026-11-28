@@ -292,6 +292,7 @@ entries:
     read_threads: kickside.work.read:threads
     clock: kickside.work.domain:clock
     lifecycle: kickside.core.lifecycle:consts
+    component: kickside.component:component
 - name: work_call
   kind: function.lua
   meta:
