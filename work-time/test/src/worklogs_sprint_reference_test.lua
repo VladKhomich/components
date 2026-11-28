@@ -20,6 +20,9 @@ local PLANNING = "kickside.work.planning:plugin"
 -- call frame, the same connection boundary used by the installed capability.
 function M.resolve(request)
     local context, context_err = board_client.call("plugin_context", { board_id = request.board_id, plugin = PLANNING })
+    if context_err and context_err:kind() == errors.NOT_FOUND and (context_err:details() or {}).code == "plugin_inactive" then
+        return table.create(0, 1)
+    end
     if not context then return nil, context_err end
     local result, err = board_client.call("get", { board_id = request.board_id, item = { id = request.item } })
     if err then return nil, err end
@@ -68,7 +71,7 @@ function M.report(request)
         test.eq(written.outcomes[1].status, "applied")
     end
     local points = sprint.item.values.planning_name == "Points"
-    return { items = items, as_of = result.as_of, coverage = result.after and "limited" or "complete",
+    return { available = true, items = items, as_of = result.as_of, coverage = result.after and "limited" or "complete",
         unit = points and "points" or "minutes", points_field = points and "story_points" or nil }
 end
 

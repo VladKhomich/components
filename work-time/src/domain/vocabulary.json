@@ -267,9 +267,9 @@
           "$time_ref": "id"
         }
       },
-      "required": [
-        "original",
-        "remaining"
+      "anyOf": [
+        { "required": ["original", "remaining"] },
+        { "maxProperties": 0 }
       ],
       "additionalProperties": false
     },

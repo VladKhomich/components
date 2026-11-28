@@ -57,11 +57,14 @@ function M.summary(input: unknown): (types.SummaryResult?, error?)
     return summary.summary(request.board_id, request.items)
 end
 
-function M.estimate_fields(input: unknown): ({ original: string, remaining: string }?, error?)
+function M.estimate_fields(input: unknown): ({ original: string?, remaining: string? }?, error?)
     local err = M.validate("estimate_fields", input)
     if err then return nil, err end
     local request = input :: { board_id: string }
     local context, read_err = board.context(request.board_id)
+    if read_err and errors.is(read_err, errors.NOT_FOUND) and (read_err:details() or {}).code == "plugin_inactive" then
+        return table.create(0, 1), nil
+    end
     if not context then return nil, read_err end
     return { original = estimate.ORIGINAL, remaining = estimate.REMAINING }, nil
 end

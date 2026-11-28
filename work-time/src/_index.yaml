@@ -200,7 +200,7 @@ entries:
       definition: '{"type":"object","properties":{"board_id":{"type":"string","minLength":1,"maxLength":255}},"required":["board_id"],"additionalProperties":false}'
     output_schemas:
     - format: application/schema+json
-      definition: '{"type":"object","properties":{"original":{"type":"string","minLength":1,"maxLength":255},"remaining":{"type":"string","minLength":1,"maxLength":255}},"required":["original","remaining"],"additionalProperties":false}'
+      definition: '{"type":"object","properties":{"original":{"type":"string","minLength":1,"maxLength":255},"remaining":{"type":"string","minLength":1,"maxLength":255}},"anyOf":[{"required":["original","remaining"]},{"maxProperties":0}],"additionalProperties":false}'
 - name: estimate_fields_binding
   kind: contract.binding
   contracts:

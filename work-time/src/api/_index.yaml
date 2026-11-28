@@ -199,7 +199,7 @@ entries:
   meta: {private: true}
   groups: []
   policy:
-    resources: ['kickside.work.time:time', 'kickside.work.time:time_binding', 'kickside.work.time:estimate_fields', 'kickside.work.time:estimate_fields_binding', 'kickside.work.time.binding:handle_create', 'kickside.work.time.binding:handle_edit', 'kickside.work.time.binding:handle_delete', 'kickside.work.time.binding:handle_list', 'kickside.work.time.binding:handle_totals', 'kickside.work.time.binding:handle_summary', 'kickside.work.time.binding:handle_estimate_fields', 'kickside.work.time.api:log_time', 'kickside.work.time.api:edit_worklog', 'kickside.work.time.api:delete_worklog', 'kickside.work.time.api:list_worklogs', 'kickside.work.time.api:time_totals']
+    resources: ['kickside.work.time:time', 'kickside.work.time:time_binding', 'kickside.work.time.binding:handle_create', 'kickside.work.time.binding:handle_edit', 'kickside.work.time.binding:handle_delete', 'kickside.work.time.binding:handle_list', 'kickside.work.time.binding:handle_totals', 'kickside.work.time.binding:handle_summary', 'kickside.work.time.api:log_time', 'kickside.work.time.api:edit_worklog', 'kickside.work.time.api:delete_worklog', 'kickside.work.time.api:list_worklogs', 'kickside.work.time.api:time_totals']
     actions: [registry.get, registry.find, contract.get, contract.open, contract.call, funcs.call]
     effect: allow
 - name: endpoint_access

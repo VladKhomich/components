@@ -24,10 +24,3 @@ entries:
     steps: app:steps
     test: wippy.test:test
   modules: [channel, ctx, funcs, json, sql, time]
-- name: time_test_sprint_reference_access
-  kind: security.policy
-  groups: [kickside.security.groups:members]
-  policy:
-    resources: [kickside.work.planning:sprint_reference, kickside.work.planning:time_test_sprint_reference_binding, kickside.work.planning:time_test_sprint_reference, kickside.work.planning:time_test_sprint_report]
-    actions: [registry.get, contract.get, contract.open, contract.call, funcs.call]
-    effect: allow

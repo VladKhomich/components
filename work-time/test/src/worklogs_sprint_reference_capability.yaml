@@ -2,6 +2,14 @@
 version: '1.0'
 namespace: kickside.work.planning
 entries:
+- name: time_test_sprint_reference_provider
+  kind: security.policy
+  meta: {type: test_support}
+  groups: [kickside.work.planning.security:sprint_reference_providers]
+  policy:
+    resources: [kickside.work.planning:time_test_sprint_reference_binding]
+    actions: [contract.open]
+    effect: allow
 - name: time_test_sprint_reference_binding
   kind: contract.binding
   meta: {type: test_support}

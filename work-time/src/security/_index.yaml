@@ -63,3 +63,18 @@ entries:
     resources: [kickside.work.time:plugin, kickside.work.time:schema_provider]
     actions: [contract.open]
     effect: allow
+- name: estimate_fields_provider
+  kind: security.policy
+  meta: {private: true}
+  groups: [kickside.work.time.security:estimate_fields_providers]
+  policy:
+    resources: [kickside.work.time:estimate_fields_binding]
+    actions: [contract.open]
+    effect: allow
+- name: sprint_reference_consumer
+  kind: security.policy
+  meta: {private: true, service_only: true}
+  policy:
+    resources: [kickside.work.planning:sprint_reference, resolve, report]
+    actions: [contract.get, contract.call]
+    effect: allow

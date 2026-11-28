@@ -108,8 +108,8 @@ for (const op of operations) {
     types: ${namespace}:types
     names: ${namespace}.read:names`}
   security:
-    policies: [${storagePolicies.join(', ')}]
-`
+    policies: [${[...storagePolicies, ...(op.method === 'totals' ? [namespace + '.security:sprint_reference_consumer'] : [])].join(', ')}]
+${op.method === 'totals' ? '    groups: [kickside.work.planning.security:sprint_reference_providers]\n' : ''}`
 }
 await writeBlock('src/binding/_index.yaml', handlers)
 for (const op of operations) {
@@ -152,8 +152,8 @@ for (const op of operations) {
 `
   }
 }
-const contractResources = [namespace + ':time', namespace + ':time_binding', namespace + ':estimate_fields',
-  namespace + ':estimate_fields_binding', ...operations.filter(op => op.output).map(op => binding + ':handle_' + op.method)]
+const contractResources = [namespace + ':time', namespace + ':time_binding',
+  ...methods.map(op => binding + ':handle_' + op.method)]
 transports += `- name: transport_access
   kind: security.policy
   meta: {private: true}
