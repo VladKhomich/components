@@ -2,6 +2,7 @@
 local test = require("test")
 local blocks = require("blocks")
 local funcs = require("funcs")
+local registry = require("registry")
 local fixture = require("fixture")
 local scoped = require("scoped")
 local steps = require("steps")
@@ -10,6 +11,35 @@ local WAIT = "kickside.work.blocks:wait_for_item"
 
 local function define()
     test.describe("Work Blocks", function()
+        test.it("resolves the wait cursor for a board reader without exposing the Core cursor", function()
+            local h = scoped.board(scoped.admin(), fixture.workflow(fixture.fresh_prefix()))
+            local item = steps.create(h, "task", { title = "Target" })
+            local reader = scoped.member()
+            assert(h.call("grant", { subject_id = reader.id, mask = 1 }))
+            local raw, denial = reader.call("contract_request", {
+                contract = "kickside.core:threads", method = "get_projection_cursor",
+                value = { thread_id = h.id, kind = "kickside.work:board_model" },
+            })
+            test.is_nil(raw)
+            test.eq(denial:kind(), errors.PERMISSION_DENIED)
+
+            local plan = assert(blocks.plan({ block_id = WAIT, config = {} }))
+            local caller = funcs.new():with_actor(reader.actor):with_scope(reader.scope)
+            local result, err = caller:call(plan.config.func_id, {
+                input = { board_id = h.id, item = item, state = "doing" }, config = { timeout_ms = 500 },
+            })
+            assert(result, steps.detail(err))
+            test.eq(result.status, "timed_out")
+            test.eq(result.cursor.seq, assert(reader.call("get", { item = { id = item } }, h.id)).as_of)
+
+            local cursor_entry = "kickside.work.read:projection_cursor"
+            local entry = assert(registry.get(cursor_entry))
+            test.eq(entry.kind, "function.lua")
+            local cursor, direct_denial = caller:call(cursor_entry, { board_id = h.id, kind = "kickside.work:board_model" })
+            test.is_nil(cursor)
+            test.eq(direct_denial:kind(), errors.PERMISSION_DENIED)
+        end)
+
         test.it("offers public tools as virtual Blocks", function()
             local catalog = assert(blocks.catalog())
             for _, name in ipairs({"find_items","get_item","apply","transition","comment","report",

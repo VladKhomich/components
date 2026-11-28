@@ -5,6 +5,7 @@ local json = require("json")
 local fixture = require("fixture")
 local steps = require("steps")
 local database = require("database")
+local scoped = require("scoped")
 type Map = { [string]: unknown }
 local function pull(h: fixture.Handle, name: string, config: Map?, cursor: unknown, limit: integer?): Map
     local c: Map = { board_id = h.id }
@@ -15,6 +16,27 @@ local function pull(h: fixture.Handle, name: string, config: Map?, cursor: unkno
 end
 local function define()
     test.describe("Work pullable sources", function()
+        test.it("serves a feed to a board reader while Core refuses the prune boundary", function()
+            local h = scoped.board(scoped.admin())
+            local item = steps.create(h, "task", { title = "Visible" })
+            local reader = scoped.member()
+            assert(h.call("grant", { subject_id = reader.id, mask = 1 }))
+            local boundary, denial = reader.call("contract_request", {
+                contract = "kickside.core:threads", method = "prune_boundary", value = { thread_id = h.id },
+            })
+            test.is_nil(boundary)
+            test.eq(denial:kind(), errors.PERMISSION_DENIED)
+
+            local first, err = reader.call("list_changes", {}, h.id)
+            assert(first, steps.detail(err))
+            test.eq(#first.items, 1)
+            test.eq(first.items[1].item_id, item)
+            test.eq(first.next.floor, 0)
+            local resumed = assert(reader.call("list_changes", { cursor = first.next }, h.id))
+            test.eq(#resumed.items, 0)
+            test.is_nil(resumed.gap)
+        end)
+
         test.it("advances durable feed documents for comment creation edits and deletion", function()
             local schema
             for _, method in ipairs(assert(registry.get("kickside.work:board")).data.methods) do
