@@ -9,6 +9,7 @@ local uuid = require("uuid")
 local document = require("document")
 local fields = require("fields")
 local process = require("process")
+local process_context = require("process_context")
 local security = require("security")
 local transition_rules = require("transition_rules")
 local seams = require("seams")
@@ -139,7 +140,7 @@ local function plan_create(ctx: types.PrepareContext, op: domain.Op): domain.OpP
     if entry_err then return plan_rules.refused(plan_rules.FREE, entry_err) end
     local field, verr = fields.document(board.compiled.fields, virtual.document)
     if verr then return plan_rules.invalid("invalid_value", verr:message(), field) end
-    local settled, ferr, werr = flow.settle(board, virtual, p, board.model, M.run(ctx, board.model))
+    local settled, ferr, werr = flow.settle(board, virtual, p, board.model, process_context.run(ctx, board.model))
     if werr then return plan_rules.failed(werr) end
     if ferr then return plan_rules.refused(plan_rules.FREE, ferr) end
     for _, e in ipairs(settled :: { domain.Event }) do events[#events + 1] = e end
@@ -171,7 +172,7 @@ local function plan_set(ctx: types.PrepareContext, op: domain.Op): domain.OpPlan
     end
     local p, process_err, model = schema_repo.process(ctx.db, ctx.board, item)
     if process_err or not p or not model then return plan_rules.failed(process_err :: error) end
-    local settled, ferr, werr = flow.settle(ctx.board, work, p, model, M.run(ctx, model))
+    local settled, ferr, werr = flow.settle(ctx.board, work, p, model, process_context.run(ctx, model))
     if werr then return plan_rules.failed(werr) end
     if ferr then return plan_rules.refused(group, ferr) end
     local missing = flow.active_requirements(model, work, p)
@@ -231,7 +232,7 @@ local function plan_transition(ctx: types.PrepareContext, op: domain.Op): domain
     local allowed = t.any
     for _, s in ipairs(t.from) do if s == source then allowed = true end end
     if not allowed then return plan_rules.result("invalid", group, "transition_not_allowed", "transition " .. t.id .. " does not leave state " .. source, "transition") end
-    local run = M.run(ctx, model)
+    local run = process_context.run(ctx, model)
     local active = op.region and process.region(item, op.region, p) or item
     local permitted, werr = run.check(active, t.when)
     if werr then return plan_rules.failed(werr) end

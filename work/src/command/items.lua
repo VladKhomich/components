@@ -92,7 +92,7 @@ local function plan_op(ctx: types.PrepareContext, op: domain.Op): domain.OpPlan
         if item and item.life == "live" then
             local definition, perr, model = schema_repo.process(ctx.db, ctx.board, item)
             if perr or not definition or not model then return plan_rules.failed(perr :: error) end
-            local settled, ferr, err = flow.settle(ctx.board, item, definition, model, M.run(ctx, model))
+            local settled, ferr, err = flow.settle(ctx.board, item, definition, model, process_context.run(ctx, model))
             if err then return plan_rules.failed(err) end
             if ferr then return plan_rules.refused(plan.group, ferr) end
             if #(settled or {}) > 0 then

@@ -82,7 +82,7 @@ local function get_schema(request: domain.SchemaGetRequest, context: types.ReadC
         result.outdated = outdated
     end
     result.generation = request.generation or result.generation
-    return result, nil
+    return result :: domain.SchemaView, nil
 end
 
 function M.get_schema(request: domain.SchemaGetRequest): (domain.SchemaView?, error?)

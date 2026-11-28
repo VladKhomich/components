@@ -236,8 +236,6 @@ entries:
   kind: library.lua
   source: file://prepare_context.lua
   imports:
-    conditions: kickside.work.persist:conditions
-    seams: kickside.work.domain:seams
     item_repo: kickside.work.persist:item_repo
     plan_rules: kickside.work.domain:plans
     identity: kickside.execution:execution_identity
@@ -258,6 +256,7 @@ entries:
   - security
   - uuid
   imports:
+    process_context: kickside.work.command:process_context
     schema_repo: kickside.work.persist:schema_repo
     plan_rules: kickside.work.domain:plans
     transition_rules: kickside.work.domain:transition_rules
@@ -304,6 +303,7 @@ entries:
   kind: library.lua
   source: file://process_context.lua
   imports:
+    conditions: kickside.work.persist:conditions
     schema_repo: kickside.work.persist:schema_repo
     plan_rules: kickside.work.domain:plans
     seams: kickside.work.domain:seams

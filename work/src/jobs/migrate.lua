@@ -20,6 +20,7 @@ local domain = require("domain")
 local process = require("process")
 local flow = require("flow")
 local prepare = require("prepare_context")
+local process_context = require("process_context")
 local principals = require("principals")
 
 local receipts = require("receipts")
@@ -108,7 +109,7 @@ local function migration_events(db: storage.Database, board: domain.Board, item:
     work.category = process.category(p, work)
     local ctx = prepare.context(db, board, actor, at, db:type())
     ctx.items[item.item_id], ctx.base[item.item_id] = work, item.version
-    local settled, finding, err = flow.settle(board, work, p, board.model, prepare.run(ctx, board.model))
+    local settled, finding, err = flow.settle(board, work, p, board.model, process_context.run(ctx, board.model))
     if err then return nil, err end
     if finding then return nil, errors.new({ kind = errors.INVALID, message = finding.message, details = { code = finding.code, field = finding.field } }) end
     for _, event in ipairs(settled or {}) do events[#events + 1] = event end

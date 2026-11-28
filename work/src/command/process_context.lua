@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local schema_repo = require("schema_repo")
+local conditions = require("conditions")
 local plan_rules = require("plan_rules")
 local process = require("process")
 local flow = require("flow")
@@ -9,6 +10,15 @@ local types = require("types")
 local domain = require("domain")
 local C = {}
 
+function C.run(ctx: types.PrepareContext, recorded: domain.Model): domain.Run
+    local function check(item: domain.Item, where: unknown): (boolean, error?)
+        return conditions.check(ctx.db, ctx.board, recorded, item, where, ctx.actor, ctx.dialect,
+            { items = ctx.items, links = ctx.links }, function() ctx.head_guard = ctx.board.applied_seq end)
+    end
+    return { actor = ctx.actor, at = ctx.now, principal = ctx.principal, principal_error = ctx.principal_error,
+        check = check, guard = seams.guard, budget = ctx.auto }
+end
+
 function C.done(ctx: types.PrepareContext, item: domain.StateItem, group: string, events: { domain.Event }): domain.OpPlan
     process.sync(item)
     return M.done(ctx, item.root or item, group, events)
@@ -17,7 +27,7 @@ end
 function C.settle(ctx: types.PrepareContext, item: domain.StateItem, events: { domain.Event }, p: domain.Process, model: domain.Model): domain.OpPlan
     process.sync(item)
     item = item.root or item
-    local settled, finding, err = flow.settle(ctx.board, item, p, model, M.run(ctx, model))
+    local settled, finding, err = flow.settle(ctx.board, item, p, model, C.run(ctx, model))
     if err then return plan_rules.failed(err) end
     if finding then return plan_rules.refused(plan_rules.item_group(item.item_id), finding) end
     for _, e in ipairs(settled or {}) do events[#events + 1] = e end
@@ -28,7 +38,7 @@ function C.take(ctx: types.PrepareContext, item: domain.StateItem, p: domain.Pro
     local transition: domain.Transition? = nil
     for _, t in ipairs(process.leaving(p, item.state, false)) do if t.id == id then transition = t end end
     if not transition then return plan_rules.invalid("process_transition_missing", "state has no transition " .. id) end
-    local run = M.run(ctx, model)
+    local run = C.run(ctx, model)
     local allowed, err = run.check(item, transition.when)
     if err then return plan_rules.failed(err) end
     if not allowed then return plan_rules.result("denied", plan_rules.item_group(item.item_id), "when_failed", "transition condition fails") end
