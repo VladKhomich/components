@@ -48,7 +48,7 @@ function M.prepare_claims(incoming: types.Declaration, previous: types.Compiled?
         local prior = (field.id and by_id[field.id]) or by_code[field.code]
         if prior then
             if not declaration.access_only(field) or field.code ~= prior.code or (field.id and field.id ~= prior.id) then
-                return nil, collision("fields", field.code, prior.plugin :: string, "board")
+                return nil, collision("fields", tostring(field.id or prior.code), prior.plugin :: string, "board")
             end
             field.id = nil
         end
