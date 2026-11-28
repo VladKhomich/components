@@ -433,6 +433,7 @@ entries:
   method: run
   modules:
   - json
+  - process
   imports:
     test: wippy.test:test
     scoped: app:scoped
