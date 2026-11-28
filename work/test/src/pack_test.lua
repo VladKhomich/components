@@ -500,11 +500,10 @@ local function define()
         test.it("freezes resolved plugin schema and required initial configuration in the pack owner", function()
             local admin = scoped.admin()
             local id = empty(admin)
-            local entry = assert(registry.get("app:kanban_pack"))
-            originals[#originals + 1] = { id = tostring(entry.id), kind = entry.kind, meta = entry.meta, data = entry.data }
-            entry.data.requires = { "app:schema_provider" }
-            local changes = assert(registry.snapshot()):changes()
-            changes:update(entry); assert(changes:apply())
+            originals[#originals + 1] = assert(registry.get(PACK))
+            local changed = assert(registry.get(PACK))
+            changed.data.requires = { "app:schema_provider" }
+            put(changed)
             originals[#originals + 1] = revision.revise("app:schema_provider", function(described)
                 described.config_schema.required = { "extra" }
             end)
