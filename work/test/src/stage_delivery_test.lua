@@ -18,7 +18,7 @@ end
 local function setup(opts)
     opts=opts or {}
     local h=fixture.board({bare=true})
-    local ref=assert(binding(h,{op="flow",crash=opts.crash}))
+    local ref=assert(binding(h,{op="flow",crash=opts.crash,schema=opts.schema}))
     local d={key_prefix=h.prefix,fields={},item_types={{id="task",process="p",fields={}}},processes={{id="p",initial="ready",migration=opts.follow and "follow" or "pin",states={
         {id="ready",category="unstarted"},
         {id="build",category="started",kind="automated",run={stage="Build",flow_ref=ref,on_pass="passed",on_fail="failed",on_cancel="canceled",retry=opts.retry and {max=2,backoff=opts.backoff or "PT0.1S"} or nil}},
@@ -198,6 +198,15 @@ local function define()
             test.eq(runs[1].outcome,"failed")
             test.eq(runs[1].outputs.error,"flow_launch_rejected")
             test.eq(assert(h.call("get",{item={id=e.item}})).item.state,"failed")
+        end)
+        test.it("closes the stage when the real Flow rejects its Start input", function()
+            local h, entry = setup({ real = true, manual = true,
+                schema = { type = "object", required = { "custom" } } })
+            test.is_true(assert(launch(h, entry)).success)
+            local run = assert(h.call("list_stage_runs", { item = { id = entry.item } })).stage_runs[1]
+            test.eq(run.outcome, "failed")
+            test.eq(run.outputs.error, "flow_launch_rejected")
+            test.eq(assert(h.call("get", { item = { id = entry.item } })).item.state, "failed")
         end)
         test.it("launches a bound attempt when the delivery omits its Flow reference", function()
             local h, entry, ref = setup()

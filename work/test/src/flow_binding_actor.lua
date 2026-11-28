@@ -95,6 +95,12 @@ function M.run(input)
     if input.op == "occupy" then
         return assert(component.get_service()):register({ component_id = id, impl_id = "app:pack_automation", parent_id = input.board_id })
     end
+    if input.op == "move_launcher" then
+        local result, err = assert(component.get_service()):set_placement({ component_id = id, parent_id = input.parent_id })
+        if err then return nil, err end
+        assert(result.success, json.encode(result))
+        return true
+    end
     if input.op == "delete_flow" then return repo.delete(input.id) end
     if input.op == "block" then return input end
     return nil, errors.new({ kind = errors.INVALID, message = "unknown binding fixture operation" })
