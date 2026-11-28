@@ -11,6 +11,7 @@ local database = require("database")
 local codec = require("codec")
 local operation_steps = require("operation_steps")
 local clock = require("clock")
+local core_prune = require("core_prune")
 
 type Map = { [string]: unknown }
 
@@ -135,20 +136,28 @@ local function define()
             test.is_true(result.deadline_ms > 0)
         end)
 
-        test.it("drains keyed receipts with the board event retention window", function()
+        test.it("keeps old receipts until Core prunes their events and then drains them", function()
             local h = fixture.board()
-            for i = 1, 5 do assert(steps.apply(h, { { op = "create", type = "task" } }, { key = "expires-" .. i })) end
+            local ops = { { op = "create", type = "task" } }
+            local first = assert(steps.apply(h, ops, { key = "retained" }))
             local db = assert(database.open())
             assert(db:execute("UPDATE kickside_work_receipt SET at = '2000-01-01T00:00:00.000000000Z' WHERE board_id = $1", { h.id }))
-            assert(db:execute("UPDATE kickside_work_retention SET board_after = (SELECT MAX(board_id) FROM kickside_work_board), inclusive = 0, board_scan='all', board_through=NULL,discovery_turn=0 WHERE owner_id = 'work'", {}))
             db:release()
-            drain(function(): boolean return steps.count_rows("kickside_work_receipt", h.id) == 0 end)
+
+            drain()
+            local replay = assert(steps.apply(h, ops, { key = "retained" }))
+            test.is_true(replay.replayed)
+            test.eq(replay.seq, first.seq)
+
             db = assert(database.open())
-            local receipts = assert(db:query("SELECT COUNT(*) AS n FROM kickside_work_receipt WHERE board_id = $1", { h.id }))
+            local pruned, err = core_prune.prune_thread(db, h.id, { cutoff = clock.offset(86400) })
             db:release()
-            test.eq(tonumber(receipts[1].n), 0)
-            test.eq(assert(steps.apply(h, { { op = "create", type = "task" } }, { key = "expires-1" })).outcomes[1].status, "applied")
-            test.eq(assert(h.call("count", {})).total, 6)
+            test.is_nil(err)
+            test.eq(assert(pruned).max_pruned_seq, first.seq)
+            drain(function(): boolean return steps.count_rows("kickside_work_receipt", h.id) == 0 end)
+            local fresh = assert(steps.apply(h, ops, { key = "retained" }))
+            test.is_true(fresh.seq > first.seq)
+            test.eq(assert(h.call("count", {})).total, 2)
         end)
 
         test.it("releases the prefixes of a deleted board so another board claims them and its keys resolve", function()
