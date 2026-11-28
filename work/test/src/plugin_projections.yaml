@@ -7,7 +7,7 @@ entries:
   meta: { type: test, suite: kickside_work }
   source: file://plugin_feed_contract_test.lua
   method: run
-  modules: [ctx, json, security]
+  modules: [ctx, json, security, time]
   imports: &feed_contract_imports
     test: wippy.test:test
     fixture: app:fixture

@@ -65,26 +65,42 @@ function M.project(input: WorkerInput): { [string]: unknown }
     return { patch = { observed = observed }, last_seq = input.range.to_seq }
 end
 
+local function covered(h: fixture.Handle, state_seq: integer, event_seq: integer): (string, integer)
+    local time = require("time")
+    local deadline = time.now():utc():add(60 * time.SECOND)
+    steps.wait_for("public feed projection registration", function(): boolean
+        local context = steps.call(h, "plugin_context", { plugin = PLUGIN })
+        assert(context.lifecycle.state ~= "failed", assert(json.encode(context.lifecycle)))
+        return context.lifecycle.state == "ready" and context.projections[KIND] ~= nil and context.projections[EVENT_KIND] ~= nil
+    end, deadline)
+    local ticks = 0
+    local targets = { [KIND] = state_seq, [EVENT_KIND] = event_seq }
+    for kind, seq in pairs(targets) do
+        local caught = steps.call(h, "contract_request", {
+            contract = "kickside.core:threads", method = "catch_up_projection",
+            value = { thread_id = h.id, kind = kind, projection_key = "kickside.work.plugin:" .. PLUGIN,
+                target_seq = seq, deadline = deadline:format("2006-01-02T15:04:05.000000000Z") },
+        })
+        test.is_true(caught.done)
+        ticks = ticks + (caught.ticks :: integer)
+    end
+    local context = steps.call(h, "plugin_context", { plugin = PLUGIN })
+    for kind, seq in pairs(targets) do
+        local cursor = context.projections[kind]
+        test.is_true(not cursor.parked and cursor.last_seq >= seq)
+    end
+    return assert(context.attachment_id) :: string, ticks
+end
+
 local function activate(h: fixture.Handle, config: { [string]: unknown }?): string
-    local applied = assert(h.call("apply_schema", {
+    local applied = steps.call(h, "apply_schema", {
         declaration = { plugins = { { use = PLUGIN } } },
         plugin_configs = { [PLUGIN] = config or {} },
-    }))
+    })
     local created = steps.create(h, "task")
-    local seq = assert(steps.get(h, created)).item.updated_seq
-    local context
-    steps.wait_for("public feed projection registration", function(): boolean
-        context = assert(h.call("plugin_context", { plugin = PLUGIN }))
-        assert(context.lifecycle.state ~= "failed", assert(json.encode(context.lifecycle)))
-        local projection = context.projections[KIND]
-        local events = context.projections[EVENT_KIND]
-        if projection and events then
-            assert(not projection.parked and not events.parked, assert(json.encode(context.projections)))
-            return projection.last_seq >= applied.seq and events.last_seq >= seq
-        end
-        return false
-    end)
-    return assert(context.attachment_id) :: string
+    local seq = assert(steps.get(h, created)).item.updated_seq :: integer
+    local attachment = covered(h, applied.seq :: integer, seq)
+    return attachment
 end
 
 local function projection(h: fixture.Handle, kind: string): (string, { [string]: unknown })
@@ -115,6 +131,10 @@ local function define()
             local h = fixture.board({ actor = member.actor })
             local item = steps.create(h, "task")
             local attachment = activate(h, { other_attachment = other_attachment })
+            local cursors = steps.call(h, "plugin_context", { plugin = PLUGIN }).projections
+            local committed, ticks = covered(h, cursors[KIND].last_seq, cursors[EVENT_KIND].last_seq)
+            test.eq(committed, attachment)
+            test.eq(ticks, 0)
             local _, body = projection(h, KIND)
             local observed = body.observed
             assert(observed, "Core did not invoke the state worker")
