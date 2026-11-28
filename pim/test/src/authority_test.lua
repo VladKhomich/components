@@ -35,7 +35,11 @@ local function define()
             test.eq(assert(denied):kind(), errors.PERMISSION_DENIED)
         end)
 
-        test.it("keeps wildcard and private PIM policies off harness frames", function()
+        test.it("limits private PIM grants to the shipped retention scope", function()
+            local owner = assert(registry.get("kickside.pim.jobs:owner")).data.security
+            local sweep = assert(registry.get("app:retention_pass")).data.security
+            test.eq(table.concat(sweep.policies, ","), table.concat(owner.policies, ","))
+            test.is_nil(sweep.groups)
             local private = { ["app:user"] = true }
             for _, entry in ipairs(assert(registry.find({ [".kind"] = "security.policy" }))) do
                 local id = tostring(entry.id)
@@ -43,7 +47,7 @@ local function define()
             end
             for _, entry in ipairs(assert(registry.find({ [".kind"] = "function.lua" }))) do
                 local id = tostring(entry.id)
-                if id:match("^app[:.]") or id:match("^example%.") then
+                if id ~= "app:retention_pass" and (id:match("^app[:.]") or id:match("^example%.")) then
                     local frame = entry.data.security or {}
                     for _, policy in ipairs(frame.policies or {}) do
                         test.is_nil(private[policy], id .. " uses " .. policy)
