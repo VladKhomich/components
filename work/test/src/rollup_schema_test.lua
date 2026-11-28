@@ -8,6 +8,7 @@ local rollup_fixture = require("rollup_fixture")
 local reindex = require("reindex")
 local steps = require("steps")
 local database = require("database")
+local jobs = require("jobs")
 type Map = { [string]: unknown }
 
 local function define()
@@ -133,6 +134,33 @@ local function define()
             reindex.release()
             steps.rebuilt(h, "recompute")
             test.eq(((assert(steps.get(h, parent)).item :: Map).values :: Map).total, 11)
+        end)
+
+        test.it("holds an option-order recompute until its index generation commits", function()
+            local declaration = fixture.declaration(fixture.fresh_prefix())
+            table.insert(declaration.item_types[1].fields, "total")
+            table.insert(declaration.fields, {
+                code = "total", type = "rollup", form = "int", of = "children", fn = "sum", field = "priority",
+            })
+            local h = fixture.board({ declaration = declaration })
+            local parent = steps.create(h, "epic")
+            steps.create(h, "story", { priority = "p0" }, parent)
+            steps.create(h, "story", { priority = "p4" }, parent)
+            reindex.hold(h.id)
+            steps.call(h, "apply_schema", { expected_generation = 1, declaration = {
+                fields = { { code = "priority", type = "option", options = {
+                    { id = "p0", order = 4 }, { id = "p4", order = 9 },
+                }, index = "number", track = true } },
+            } })
+            local found, err = jobs.list_owner_jobs({ kind = "component", id = h.id },
+                { job_type = "kickside.work.jobs:recompute" })
+            reindex.release()
+            assert(found, steps.detail(err))
+            test.eq(#found, 1)
+            test.is_nil(found[1].scheduled_at, "recompute is runnable before the index generation commits")
+            test.eq(found[1].execution_seq, 0)
+            steps.rebuilt(h, "recompute")
+            test.eq(((assert(steps.get(h, parent)).item :: Map).values :: Map).total, 13)
         end)
 
         test.it("backfills new and changed rollups and option order through identity-free slot events", function()
