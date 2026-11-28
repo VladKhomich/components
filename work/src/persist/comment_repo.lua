@@ -66,8 +66,8 @@ function M.edit(tx: storage_types.Executor, board_id: string, id: string, body: 
 end
 
 function M.remove(tx: storage_types.Executor, board_id: string, id: string, at: string, seq: integer): (boolean, error?)
-    local _, err = tx:execute([[UPDATE kickside_work_comment SET deleted = $4, body = '', mentions = '[]', version = version + 1, edited_at = $1
-        WHERE board_id = $2 AND comment_id = $3]], { at, board_id, id, seq })
+    local _, err = tx:execute([[UPDATE kickside_work_comment SET deleted = $1, body = '', mentions = '[]', version = version + 1, edited_at = $2
+        WHERE board_id = $3 AND comment_id = $4]], { seq, at, board_id, id })
     return err == nil, err
 end
 
