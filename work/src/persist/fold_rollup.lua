@@ -199,9 +199,10 @@ end
 -- Schema backfill demands a board slot; range events advance its generation cursor.
 
 function M.demand(tx: sql.Transaction, dialect: string, board: types.Board, result: storage_types.FoldResult, trace_context: types.TraceContext?): error?
-    local err: error?
-    result.recompute_job, err = job_repo.demand(tx, dialect, board.board_id, "recompute", consts.RECOMPUTE_JOB,
-        json.encode({ generation = board.generation, after = "" }), trace_context)
+    local deferred = result.reindex_job ~= nil
+    local job_id, err = job_repo.demand(tx, dialect, board.board_id, "recompute", consts.RECOMPUTE_JOB,
+        json.encode({ generation = board.generation, after = "" }), trace_context, deferred)
+    if not deferred then result.recompute_job = job_id end
     return err
 end
 

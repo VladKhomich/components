@@ -28,9 +28,10 @@ function M.record(db: storage.Executor, board_id: string, job_id: string, status
         { status, message or sql.NULL, failed_at or sql.NULL, board_id, job_id })
 end
 
-function M.demand(tx: sql.Transaction, dialect: string, board_id: string, kind: string, job_type: string, key: string, trace: domain.TraceContext?): (string?, error?)
+function M.demand(tx: sql.Transaction, dialect: string, board_id: string, kind: string, job_type: string,
+    key: string, trace: domain.TraceContext?, deferred: boolean?): (string?, error?)
     local job, err = jobs.enqueue_tx(tx, dialect, { namespace = "kickside.work", scope = kind, key = board_id,
-        owner_locator = { kind = "component", id = board_id }, slot = true, demand = true, job_type = job_type,
+        owner_locator = { kind = "component", id = board_id }, slot = true, parked = deferred, demand = not deferred, job_type = job_type,
         trace_context = trace, immutable_payload = { board_id = board_id } })
     if err then return nil, err end
     local id = job and codec.text(job.id)

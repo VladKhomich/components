@@ -51,6 +51,16 @@ function M.backfill(tx: sql.Transaction, dialect: string, board_id: string, limi
     if #ids == 0 then
         local done, finish_err = job_repo.finish_rebuild(tx, board_id, job_id, "reindex", job.key)
         if finish_err then return nil, finish_err end
+        if done then
+            local pending, pending_err = job_repo.state(tx, board_id, "recompute", true)
+            if pending_err then return nil, pending_err end
+            if pending and pending[1] then
+                local key, key_err = codec.need(pending[1], "key")
+                if key_err or not key then return nil, key_err end
+                local _, demand_err = job_repo.demand(tx, dialect, board_id, "recompute", consts.RECOMPUTE_JOB, key)
+                if demand_err then return nil, demand_err end
+            end
+        end
         return { done = done, completed = done }, nil
     end
     local _, err = item_index.write(tx, board, ids, per)
