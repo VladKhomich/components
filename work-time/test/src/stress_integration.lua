@@ -115,34 +115,36 @@ local run = test.run_cases(function()
 end)
 
 local run_without_provider_policies = test.run_cases(function()
-    test.it("turns off both capabilities when their provider policies are removed", function()
-        local admin = scoped.admin()
-        local board = setup(admin, true)
-        local now = time.now():utc()
-        local today = day(now, 0)
-        local sprint = steps.create(board, "sprint", { planning_name = "Current",
-            planning_start = day(now, -2), planning_end = day(now, 2) })
-        test.eq(steps.one(board, { op = "transition", item = sprint, transition = "start" }).status, "applied")
-        local issue = steps.create(board, "issue", { title = "Issue", planning_sprint = { board = board.id, item = sprint },
-            time_original_minutes = 90, time_remaining_minutes = 60 })
-        ok(planning(admin, "set_capacity", { board_id = board.id, sprint_id = sprint,
-            expected_version = 0, unit = "minutes", rows = { { person = admin.id, amount = 120 } } }))
-        local report = ok(planning(admin, "check_capacity", { board_id = board.id, sprint_id = sprint }))
-        test.is_false(report.estimates_available)
-        test.eq(report.total.capacity, 120)
+    test.describe("optional capability provider policies", function()
+        test.it("turns off both capabilities when their provider policies are removed", function()
+            local admin = scoped.admin()
+            local board = setup(admin, true)
+            local now = time.now():utc()
+            local today = day(now, 0)
+            local sprint = steps.create(board, "sprint", { planning_name = "Current",
+                planning_start = day(now, -2), planning_end = day(now, 2) })
+            test.eq(steps.one(board, { op = "transition", item = sprint, transition = "start" }).status, "applied")
+            local issue = steps.create(board, "issue", { title = "Issue", planning_sprint = { board = board.id, item = sprint },
+                time_original_minutes = 90, time_remaining_minutes = 60 })
+            ok(planning(admin, "set_capacity", { board_id = board.id, sprint_id = sprint,
+                expected_version = 0, unit = "minutes", rows = { { person = admin.id, amount = 120 } } }))
+            local report = ok(planning(admin, "check_capacity", { board_id = board.id, sprint_id = sprint }))
+            test.is_false(report.estimates_available)
+            test.eq(report.total.capacity, 120)
 
-        local route = "/" .. board.id .. "/time/"
-        local logged = ok(admin.http("POST", route .. "worklogs", {
-            item = issue, key = "without-sprint", minutes = 30, work_date = today,
-        }))
-        local listing = ok(admin.http("GET", route .. "worklogs?item=" .. issue))
-        test.eq(listing.entries[1].id, logged.id)
-        test.is_nil(listing.entries[1].sprint)
-        local unavailable = admin.http("POST", route .. "totals", {
-            group_by = "sprint", sprint = sprint, from = today, to = today,
-        })
-        test.eq(unavailable.status, 400, unavailable.raw)
-        test.eq(unavailable.body.details.code, "planning_report_unavailable", unavailable.raw)
+            local route = "/" .. board.id .. "/time/"
+            local logged = ok(admin.http("POST", route .. "worklogs", {
+                item = issue, key = "without-sprint", minutes = 30, work_date = today,
+            }))
+            local listing = ok(admin.http("GET", route .. "worklogs?item=" .. issue))
+            test.eq(listing.entries[1].id, logged.id)
+            test.is_nil(listing.entries[1].sprint)
+            local unavailable = admin.http("POST", route .. "totals", {
+                group_by = "sprint", sprint = sprint, from = today, to = today,
+            })
+            test.eq(unavailable.status, 400, unavailable.raw)
+            test.eq(unavailable.body.details.code, "planning_report_unavailable", unavailable.raw)
+        end)
     end)
 end)
 
