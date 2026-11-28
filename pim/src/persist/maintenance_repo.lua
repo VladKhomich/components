@@ -338,7 +338,7 @@ end
 local function generated_page(tx: persist_types.Executor, dialect: string, t: persist_types.Table, limit: integer): (persist_types.TeardownPage?, error?)
     local names = t.names
     local remaining = limit
-    local generated: { persist_types.Table } = { { name = names.set, keys = "product_id, col, value_key" }, { name = names.item, keys = "product_id" } }
+    local generated: { persist_types.CleanupTable } = { { name = names.set, keys = "product_id, col, value_key" }, { name = names.item, keys = "product_id" } }
     if dialect ~= sql.type.POSTGRES and #t.layout.search > 0 then
         generated[#generated + 1] = { name = names.fts, keys = "rowid" }
     end
