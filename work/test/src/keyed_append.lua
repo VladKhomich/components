@@ -5,6 +5,7 @@ local delivery = require("delivery_probe")
 local binding = require("binding_probe")
 local retention = require("retention_probe")
 local reindex = require("reindex_probe")
+local move = require("move_probe")
 local contract = require("contract")
 local sql = require("sql")
 local domain = require("domain")
@@ -27,6 +28,7 @@ function M.append_events(input: domain.ThreadRequest): (unknown, error?)
     local board_id: string? = nil
     local schema = false
     local bulk_progress = false
+    local move_phase: string? = nil
     for _, write in ipairs(writes) do
         local first = write.events[1]
         if first and first.type:match("^kickside%.work%.events:") and not first.type:match(":prefix%.") then
@@ -34,11 +36,18 @@ function M.append_events(input: domain.ThreadRequest): (unknown, error?)
             for _, event in ipairs(write.events) do
                 local key = event.body and event.body.command_key
                 if event.type == "kickside.work.events:bulk.progress" then bulk_progress = true end
+                if event.type == "kickside.work.events:item.move_prepared" or event.type == "kickside.work.events:item.moved_out" then
+                    move_phase = event.type
+                end
                 if event.type == "kickside.work.events:schema.applied" or key and key:match("^schema/") then schema = true end
             end
         end
     end
     if not board_id or bulk_progress then return client:append_events(input) end
+    if move_phase then
+        local refused = move.before_append(board_id, move_phase)
+        if refused then return nil, refused end
+    end
     local injected = retention.before_append(board_id, writes)
     if injected then return nil, injected end
     if schema then

@@ -323,7 +323,7 @@ function M.apply_purged(tx: storage.Executor, board: types.Board, event: storage
     if item.life ~= "trashed" then return codec.corrupt("purge names an item outside trash") end
     fold_batch.held(batch, item.document, -1)
     item.document = rules.retained(board, item.document)
-    item.work, item.findings = nil, nil
+    item.work, item.findings, item.formula_findings = nil, nil, nil
     item.life = "purged"
     item.life_at = event.body.at
     fold_batch.touch(batch, item, event.seq)

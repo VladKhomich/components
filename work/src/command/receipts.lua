@@ -11,7 +11,8 @@ local types = require("types")
 
 local database = require("database")
 local trace = require("trace")
-local writer = require("writer")
+local security = require("security")
+local clock = require("clock")
 local policy = require("policy")
 local repository = require("repository")
 local uuid = require("uuid")
@@ -28,7 +29,7 @@ function M.command(board_id: string, key: string): (types.Durable?, error?)
     return database.with_db(function(db: storage_types.Database): (types.Durable?, error?)
         local window, err = policy.event_window(db, board_id)
         if err or not window then return nil, err end
-        return repository.get(db, board_id, key, writer.actor_id(), window.before)
+        return repository.get(db, board_id, key, (security.actor() :: security.Actor):id(), window.before)
     end)
 end
 
@@ -171,7 +172,7 @@ end
 
 local function claim_write(ctx: types.ApplyContext, result: domain.JsonObject): domain.Write
     local write = M.claim(ctx.board_id, ctx.base :: string, ctx.hashed, result, nil, ctx.claim_version)
-    M.decorate(write.events[1], writer.actor_id(), writer.stamp_now(), ctx.source, ctx.request.origin, ctx.request.trace_context)
+    M.decorate(write.events[1], (security.actor() :: security.Actor):id(), clock.now(), ctx.source, ctx.request.origin, ctx.request.trace_context)
     return write
 end
 

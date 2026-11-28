@@ -102,6 +102,8 @@ function M.item(row: types.Row): (types.Item?, error?)
     for _, name in ipairs({ "move_id", "parent_id", "rank", "life_at" }) do checked[name] = text(row[name]) end
     checked.moved_out = int(row.moved_out) == 1
     checked.work, checked.process_data = checked.process_data, nil
+    local findings = checked.findings :: { invariant: { types.Finding }?, formula: { types.Finding }? }
+    checked.findings, checked.formula_findings = findings.invariant, findings.formula
     return checked :: types.Item, nil
 end
 

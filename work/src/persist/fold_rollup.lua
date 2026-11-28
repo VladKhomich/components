@@ -4,7 +4,6 @@ local item_repo = require("item_repo")
 local schema_repo = require("schema_repo")
 local storage_types = require("storage_types")
 local values = require("values")
-local seams = require("seams")
 local process = require("process")
 local formula = require("formula")
 local sql = require("sql")
@@ -35,21 +34,11 @@ function M.filtered(board: types.Board): boolean
     return false
 end
 
-local function checks(tx: sql.DB | sql.Transaction, board: types.Board, item: types.Item): ({ string }?, error?)
-    if item.life == "purged" then return {}, nil end
+local function checks(tx: sql.DB | sql.Transaction, board: types.Board, item: types.Item): (boolean, error?)
+    if item.life == "purged" then return false, nil end
     local definition, err = schema_repo.process(tx, board, item)
-    if err or not definition then return nil, err end
-    local state = process.state_of(definition, item.state)
-    local ids: { string } = {}
-    local function collect(active: types.State?)
-        for _, id in ipairs(active and active.invariants or {}) do ids[#ids + 1] = id end
-    end
-    collect(state)
-    for _, region in ipairs(state and state.regions or {}) do
-        local active = process.region(item, region.id, definition)
-        collect(process.state_of(definition, active.state))
-    end
-    return ids, nil
+    if err or not definition then return false, err end
+    return #process.invariants(definition, item) > 0, nil
 end
 
 function M.active(board: types.Board): boolean
@@ -64,13 +53,12 @@ function M.mark(tx: sql.DB | sql.Transaction, board: types.Board, batch: storage
     if not id then return nil end
     local item, err = item_repo.load(tx, board.board_id, batch.cache, id)
     if err then return err end
-    local invariants: { string } = {}
+    local invariants = false
     if item and item.life ~= "purged" then
-        local ids, err = checks(tx, board, item)
-        if err or not ids then return err end
-        invariants = ids
+        invariants, err = checks(tx, board, item)
+        if err then return err end
     end
-    if item and item.life ~= "purged" and (carries(board, item.type) or #invariants > 0) then
+    if item and item.life ~= "purged" and (carries(board, item.type) or invariants or #(item.findings or {}) > 0) then
         batch.affected = batch.affected or {}
         batch.affected[id] = math.max(batch.affected[id] or 0, seq)
     end
@@ -84,9 +72,9 @@ function M.observe(tx: sql.Transaction, board: types.Board, batch: storage_types
     local item, err = item_repo.load(tx, board.board_id, batch.cache, id)
     if err or not item then return err end
     if not M.active(board) then
-        local ids, ierr = checks(tx, board, item)
-        if ierr or not ids then return ierr end
-        if #ids == 0 then return nil end
+        local invariants, ierr = checks(tx, board, item)
+        if ierr then return ierr end
+        if not invariants and #(item.findings or {}) == 0 then return nil end
     end
     batch.observed = batch.observed or {}
     batch.observed[id] = event.seq
@@ -184,24 +172,20 @@ function M.finish(tx: sql.Transaction, board: types.Board, batch: storage_types.
             end
         end
         local patches, findings = formula.evaluate(board, item)
-        local ids, ierr = checks(tx, board, item)
-        if ierr or not ids then return ierr end
-        if #ids > 0 then
-            local allowed, declared, err = seams.guard(board, item, nil, ids)
-            if err then findings[#findings + 1] = { code = "guard_unavailable", message = err:message() }
-            elseif not allowed then
-                for _, finding in ipairs(declared or {}) do findings[#findings + 1] = finding end
-            end
-        end
         if #patches > 0 then fold_batch.patch(batch, item.document, patches); changed = true end
-        if not values.equal(item.findings or {}, findings) then item.findings = findings; changed = true end
+        if not values.equal(item.formula_findings or {}, findings) then item.formula_findings = findings; changed = true end
+        local seq = batch.affected[id] :: integer
         if changed then
-            local seq = batch.affected[id] :: integer
             if seq >= item.updated_seq then
                 item.updated_at = (batch.times and batch.times[seq]) or item.updated_at
             end
             item.updated_seq = math.max(item.updated_seq, seq)
             batch.dirty[id] = true
+        end
+        local stamped = batch.stamped and batch.stamped[id] or 0
+        local recheck, check_err = checks(tx, board, item)
+        if check_err then return check_err end
+        if changed or (stamped < seq and (recheck or #(item.findings or {}) > 0)) then
             local aerr = fold_process.advance(tx, dialect, board.board_id, id, batch.trace_context)
             if aerr then return aerr end
         end

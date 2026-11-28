@@ -31,6 +31,7 @@ local ITEM_EVENTS: { [string]: boolean } = {
     [EV.ITEM_CREATED] = true, [EV.ITEM_CHANGED] = true, [EV.ITEM_TRANSITIONED] = true, [EV.ITEM_MIGRATED] = true, [EV.ITEM_PARENTED] = true,
     [EV.ITEM_LINKED] = true,
     [EV.ITEM_UNLINKED] = true, [EV.ITEM_PURGED] = true, [EV.ITEM_DELETED] = true, [EV.ITEM_RESTORED] = true,
+    [EV.ITEM_CHECKED] = true,
 }
 local MOVE_EVENTS: { [string]: boolean } = { [consts.EVENTS.MOVE_PREPARED] = true,
     [consts.EVENTS.ITEM_MOVED_IN] = true, [consts.EVENTS.ITEM_MOVED_OUT] = true }
@@ -52,11 +53,10 @@ end
 -- fold(tx, dialect, board_id, events, to_seq, row_budget) folds one prefetched
 -- batch. It stops after the event that brings the batch to row_budget rows and
 -- reports that event as last_seq; the rest of the batch is delivered again.
-function M.fold(tx: sql.Transaction, dialect: string, per: integer, board_id: string, events: { storage.RawEvent }, to_seq: integer, row_budget: integer, caller: types.AccessCaller?, caller_error: error?): (storage.FoldResult?, error?)
+function M.fold(tx: sql.Transaction, dialect: string, per: integer, board_id: string, events: { storage.RawEvent }, to_seq: integer, row_budget: integer): (storage.FoldResult?, error?)
     local loaded, err = board_repo.get(tx, board_id, dialect)
     local board: types.Board? = loaded
     if err then return nil, err end
-    if board then board.caller, board.caller_error = caller, caller_error end
     local result: storage.FoldResult = { last_seq = to_seq }
     local metadata, meta_err = board_repo.get_meta(tx, board_id)
     if meta_err then return nil, meta_err end
@@ -105,7 +105,6 @@ function M.fold(tx: sql.Transaction, dialect: string, per: integer, board_id: st
                 err = fold_moves.apply(tx, dialect, board, event, batch, result)
             elseif event.type == EV.SCHEMA_APPLIED then
                 board, err = fold_schema.apply_schema(tx, dialect, board, board_id, event, batch, result)
-                if board then board.caller, board.caller_error = caller, caller_error end
             elseif not board then
                 err = codec.corrupt("board event before its schema")
             elseif event.type == EV.PLUGIN_REBUILD then
@@ -150,11 +149,23 @@ function M.fold(tx: sql.Transaction, dialect: string, per: integer, board_id: st
                 err = fold_items.apply_life(tx, board, event, batch, true, dialect)
             elseif event.type == EV.ITEM_RESTORED then
                 err = fold_items.apply_life(tx, board, event, batch, false, dialect)
-            else
+            elseif event.type ~= EV.ITEM_CHECKED then
                 err = fold_items.apply_comment(tx, board, event, batch)
             end
             if err then return nil, errors.wrap(err, "fold of event " .. tostring(event.seq) .. " failed") end
-            if board and event.type ~= EV.BOARD_UPDATED and event.type ~= EV.PLUGIN_CONFIGURED and event.type ~= EV.SCHEMA_APPLIED and event.type ~= EV.ROLLUPS_RECOMPUTED then
+            if event.body.findings then
+                local item, read_err = fold_batch.load(tx, board_id, batch, event.body.item)
+                if read_err or not item then return nil, read_err end
+                item.findings = event.body.findings
+                batch.dirty[item.item_id] = true
+                batch.stamped = batch.stamped or {}
+                batch.stamped[item.item_id] = event.seq
+                if event.type == EV.ITEM_CHECKED then
+                    item.updated_seq, item.updated_at = event.seq, batch.at
+                    batch.rows = batch.rows + 1
+                end
+            end
+            if board and event.type ~= EV.ITEM_CHECKED and event.type ~= EV.BOARD_UPDATED and event.type ~= EV.PLUGIN_CONFIGURED and event.type ~= EV.SCHEMA_APPLIED and event.type ~= EV.ROLLUPS_RECOMPUTED then
                 err = fold_rollup.observe(tx, board, batch, event)
                 if err then return nil, err end
             end

@@ -234,7 +234,8 @@ local ITEM_UPSERT = [[ ON CONFLICT (board_id, item_id) DO UPDATE SET state = exc
 local function item_row(item: types.Item): storage.SqlParams
     return { item.board_id, item.item_id, item.number, item.type, item.state, item.category, item.process_generation, item.visit,
         item.parent_id or sql.NULL, item.path, item.rank or sql.NULL, item.version, item.life, item.life_at or sql.NULL,
-        next(item.document) == nil and "{}" or json.encode(item.document), item.created_seq, item.updated_seq, item.created_at or "", item.updated_at or "", codec.encode(item.work or {}), codec.encode(item.findings or {}), item.move_id or sql.NULL, item.life == "purged" and 1 or 0, item.moved_out and 1 or 0 }
+        next(item.document) == nil and "{}" or json.encode(item.document), item.created_seq, item.updated_seq, item.created_at or "", item.updated_at or "", codec.encode(item.work or {}),
+        codec.encode({ invariant = item.findings, formula = item.formula_findings }), item.move_id or sql.NULL, item.life == "purged" and 1 or 0, item.moved_out and 1 or 0 }
 end
 
 function M.upsert_many(tx: storage.Executor, items: { types.Item }, per: integer): (unknown?, error?)

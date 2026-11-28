@@ -5,7 +5,6 @@ local planner = require("planner")
 local writer = require("writer")
 local uuid = require("uuid")
 local operation_commands = require("operation_commands")
-local events = require("events")
 local receipts = require("receipts")
 local domain = require("domain")
 local peers = require("peers")
@@ -61,7 +60,7 @@ function M.start(request: domain.MoveRequest): (domain.OperationStatus?, error?)
             body = { item = item.from, operation_id = owner.operation_id } }
         writes[#writes + 1] = { group = event.subject, events = { event }, ops = {}, caller_expect = false, expect_head = plan.source_seq }
     end
-    local _, perr = events.append(owner.board_id, "move/" .. owner.operation_id .. "/prepared", writes, {})
+    local _, perr = writer.system(owner.board_id, "move/" .. owner.operation_id .. "/prepared", writes, {})
     if perr then
         -- The phase append checked for a committed receipt before returning the conflict.
         if threads.mismatch(perr, "head_mismatch") then

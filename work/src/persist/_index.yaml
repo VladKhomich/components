@@ -240,14 +240,11 @@ entries:
   method: run
   modules: [logger, sql]
   imports:
-    board_repo: kickside.work.persist:board_repo
     limits: kickside.work.settings:limits
-    principals: kickside.work.read:principals
     consts: kickside.work.domain:consts
     jobs: kickside.core.jobs:jobs
     database: kickside.work.persist:db
     board_fold: kickside.work.persist:board_fold
-    types: kickside.work:types
     storage: kickside.work.persist:types
 - name: fold_rollup
   kind: library.lua
@@ -261,7 +258,6 @@ entries:
     schema_repo: kickside.work.persist:schema_repo
     item_repo: kickside.work.persist:item_repo
     storage_types: kickside.work.persist:types
-    seams: kickside.work.domain:seams
     process: kickside.work.domain:process
     values: kickside.work.domain:values
     formula: kickside.work.domain:formula

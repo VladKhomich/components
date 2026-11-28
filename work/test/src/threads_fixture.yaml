@@ -16,6 +16,7 @@ entries:
     binding_probe: app:binding_probe
     retention_probe: app:retention_append
     reindex_probe: app:reindex_threads
+    move_probe: app:move_phase_probe
     domain: kickside.work:types
 - name: fixture_catch_up_projection
   kind: function.lua

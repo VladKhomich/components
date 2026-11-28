@@ -85,6 +85,8 @@ entries:
         system_only: true
       - type: kickside.work.events:item.changed
         system_only: true
+      - type: kickside.work.events:item.checked
+        system_only: true
       - type: kickside.work.events:item.transitioned
         system_only: true
       - type: kickside.work.events:item.migrated
@@ -147,6 +149,7 @@ entries:
         - type: kickside.work.events:schema.applied
         - type: kickside.work.events:item.created
         - type: kickside.work.events:item.changed
+        - type: kickside.work.events:item.checked
         - type: kickside.work.events:item.transitioned
         - type: kickside.work.events:item.migrated
         - type: kickside.work.events:item.ranked

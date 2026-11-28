@@ -41,7 +41,7 @@ function M.apply(tx: sql.Transaction, dialect: string, board: types.Board, event
         for id, seq in pairs(affected) do batch.observed[id] = math.max(batch.observed[id] or 0, seq) end
     end
     batch_rows.held(batch, item.document, -1)
-    item.document, item.work, item.findings = rules.retained(board, item.document), nil, nil
+    item.document, item.work, item.findings, item.formula_findings = rules.retained(board, item.document), nil, nil, nil
     item.life, item.life_at, item.move_id = "purged", body.at, nil
     item.moved_out = true
     batch_rows.touch(batch, item, event.seq)

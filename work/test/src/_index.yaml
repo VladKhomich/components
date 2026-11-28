@@ -494,6 +494,12 @@ entries:
     execution_identity: kickside.execution:execution_identity
     process: kickside.work.domain:process
     apply_ops: app:deadline_apply_probe
+    schema_repo: kickside.work.persist:schema_repo
+    principals: kickside.work.read:principals
+    writer: kickside.work.command:writer
+    threads: kickside.work.command:threads
+    consts: kickside.work.domain:consts
+    values: kickside.work.domain:values
     jobs: kickside.core.jobs:jobs
     deadline: kickside.work.jobs:deadline
     clock: kickside.work.domain:clock

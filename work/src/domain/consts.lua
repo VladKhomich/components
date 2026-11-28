@@ -60,6 +60,7 @@ M.EVENTS = {
     COMMENT_ADDED = NS .. "comment.added",
     COMMENT_EDITED = NS .. "comment.edited",
     COMMENT_DELETED = NS .. "comment.deleted",
+    ITEM_CHECKED = NS .. "item.checked",
     PREFIX_CLAIMED = NS .. "prefix.claimed",
     PREFIX_RELEASED = NS .. "prefix.released",
 }
@@ -123,6 +124,9 @@ M.LIMITS = {
     comments = 200,
     children = 200,
     comment_bytes = 65536,
+    event_text_bytes = 128 * 1024,
+    -- Reserve space in the Threads row for its event envelope.
+    event_body_bytes = 3 * 1024 * 1024,
     fold_rows = 5000,
     prepare_retries = 3,
 }

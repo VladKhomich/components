@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
-local board_repo = require("board_repo")
 local storage = require("storage")
 -- Board projection worker: folds each prefetched batch in one transaction.
 -- Batches can be delivered again before the cursor advances; the fold skips events
@@ -8,12 +7,10 @@ local jobs = require("jobs")
 local logger = require("logger")
 local database = require("database")
 local board_fold = require("board_fold")
-local types = require("types")
 local sql = require("sql")
 local consts = require("consts")
 local limits = require("limits")
 
-local principals = require("principals")
 local M = {}
 
 -- run folds one batch. The projection body is returned untouched: it carries the
@@ -30,24 +27,8 @@ function M.run(raw: unknown): (storage.ProjectionOutput?, error?)
     if not to_seq then return nil, errors.new({ details = { code = "invalid_projection" }, kind = errors.INVALID, message = "projection input missing range" }) end
     local settings, settings_err = limits.read()
     if settings_err or not settings then return nil, settings_err end
-    local db, err = database.open()
-    if not db then return nil, err end
-    local previous, previous_err = board_repo.get(db, board_id)
-    if previous_err then db:release(); return nil, previous_err end
-    local compiled = previous and previous.compiled
-    for _, event in ipairs(input.events or {}) do
-        if event.type == consts.EVENTS.SCHEMA_APPLIED then
-            local parsed, err = board_fold.decode(event)
-            if err then db:release(); return nil, err end
-            if parsed and parsed.body.compiled then compiled = parsed.body.compiled end
-        end
-    end
-    local caller: types.AccessCaller? = nil
-    local caller_error: error? = nil
-    if compiled and #(compiled.plugins or {}) > 0 then caller, caller_error = principals.for_board(board_id, compiled) end
-    db:release()
     local folded, fold_err = database.with_tx(function(tx: sql.Transaction, dialect: string): (storage.FoldResult?, error?)
-        return board_fold.fold(tx, dialect, settings.storage_batch, board_id, input.events or {}, to_seq, consts.LIMITS.fold_rows, caller, caller_error)
+        return board_fold.fold(tx, dialect, settings.storage_batch, board_id, input.events or {}, to_seq, consts.LIMITS.fold_rows)
     end)
     if fold_err or not folded then return nil, fold_err end
     local wakes = { folded.plugin_job or "", folded.reindex_job or "", folded.migration_job or "",

@@ -238,6 +238,12 @@ entries:
     execution_identity: kickside.execution:execution_identity
     process: kickside.work.domain:process
     apply_ops: kickside.work.command:apply_ops
+    schema_repo: kickside.work.persist:schema_repo
+    principals: kickside.work.read:principals
+    writer: kickside.work.command:writer
+    threads: kickside.work.command:threads
+    consts: kickside.work.domain:consts
+    values: kickside.work.domain:values
     database: kickside.work.persist:db
     jobs: kickside.core.jobs:jobs
     deadline: kickside.work.jobs:deadline
@@ -278,6 +284,7 @@ entries:
     policies:
     - kickside.work.security:sync_call
     - kickside.work.security:apply_output_publish
+    - kickside.work.security:check_output_publish
 - name: bulk_commands
   kind: library.lua
   source: file://bulk.lua
@@ -286,7 +293,7 @@ entries:
     limits: kickside.work.settings:limits
     apply_ops: kickside.work.command:apply_ops
     operation_commands: kickside.work.command:operations
-    events: kickside.work.command:operation_events
+    events: kickside.work.command:writer
   modules: []
 - name: move_commands
   kind: library.lua
@@ -294,7 +301,7 @@ entries:
   imports:
     planner: kickside.work.command:move_plan
     operation_commands: kickside.work.command:operations
-    events: kickside.work.command:operation_events
+    events: kickside.work.command:writer
     receipts: kickside.work.command:receipts
     domain: kickside.work:types
     consts: kickside.work.domain:consts

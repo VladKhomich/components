@@ -38,6 +38,7 @@ entries:
     item_tree: kickside.work.command:item_tree
     item_comments: kickside.work.command:item_comments
     prepare_context: kickside.work.command:prepare_context
+    writer: kickside.work.command:writer
 - name: writer
   kind: library.lua
   meta:
@@ -50,6 +51,12 @@ entries:
     component: kickside.component:component
     clock: kickside.work.domain:clock
     failure: kickside.work.domain:failure
+    read_threads: kickside.work.read:threads
+    threads: kickside.work.command:threads
+    limits: kickside.work.settings:limits
+    domain: kickside.work:types
+    receipts: kickside.work.command:receipts
+    seams: kickside.work.domain:seams
 - name: receipts
   kind: library.lua
   meta:
@@ -59,10 +66,11 @@ entries:
   - hash
   - uuid
   - funcs
+  - security
   imports:
     storage_types: kickside.work.persist:types
     repository: kickside.work.persist:receipt_repo
-    writer: kickside.work.command:writer
+    clock: kickside.work.domain:clock
     policy: kickside.work.domain:policy
     consts: kickside.work.domain:consts
     values: kickside.work.domain:values
@@ -403,18 +411,6 @@ entries:
     database: kickside.work.persist:db
     repository: kickside.work.persist:operation_repo
     operation_commands: kickside.work.command:operations
-- name: operation_events
-  kind: library.lua
-  source: file://operation_events.lua
-  imports:
-    read_threads: kickside.work.read:threads
-    threads: kickside.work.command:threads
-    limits: kickside.work.settings:limits
-    domain: kickside.work:types
-    receipts: kickside.work.command:receipts
-    writer: kickside.work.command:writer
-    clock: kickside.work.domain:clock
-    consts: kickside.work.domain:consts
 - name: move_plan
   kind: library.lua
   source: file://move_plan.lua
@@ -455,7 +451,6 @@ entries:
     domain: kickside.work:types
     planner: kickside.work.command:move_plan
     operation_commands: kickside.work.command:operations
-    events: kickside.work.command:operation_events
     receipts: kickside.work.command:receipts
     consts: kickside.work.domain:consts
     writer: kickside.work.command:writer
@@ -531,7 +526,10 @@ entries:
 - name: threads
   kind: library.lua
   source: file://threads.lua
+  modules: [json]
   imports:
+    consts: kickside.work.domain:consts
+    failure: kickside.work.domain:failure
     read_threads: kickside.work.read:threads
     codec: kickside.work.persist:codec
     types: kickside.work:types

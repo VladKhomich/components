@@ -37,8 +37,7 @@ entries:
   modules:
   - sql
   imports:
-    events: kickside.work.command:operation_events
-    apply_ops: kickside.work.command:apply_ops
+    work: kickside.work:client
 - name: move_admission_probe
   kind: library.lua
   source: file://move_admission_probe.lua
@@ -86,5 +85,5 @@ entries:
   source: file://bulk_progress_probe.lua
   modules: [sql, time]
   imports:
-    events: kickside.work.command:operation_events
+    events: kickside.work.command:writer
     domain: kickside.work:types

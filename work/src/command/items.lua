@@ -13,6 +13,7 @@ local fields = require("fields")
 local when = require("when")
 local process = require("process")
 local references = require("references")
+local writer = require("writer")
 
 local M = require("prepare_context")
 local item_fields = require("item_fields")
@@ -202,6 +203,25 @@ function M.plan_op(ctx: types.PrepareContext, op: domain.Op): domain.OpPlan
         end
     else
         plan = admit_rollups(work, wip(work, ctx, admit_patches(work, plan)))
+    end
+    if plan.status == "applied" and op.op ~= "comment" then
+        local checked: { [string]: boolean } = {}
+        for i = #plan.events, 1, -1 do
+            local event = plan.events[i]
+            local id = event.body.item
+            local item = id and work.items[id]
+            if item and not checked[id] and event.type ~= consts.EVENTS.ITEM_RANKED then
+                checked[id] = true
+                local definition, err = schema_repo.process(work.db, work.board, item)
+                if err or not definition then return plan_rules.failed(err :: error) end
+                local ids = process.invariants(definition, item)
+                if #ids > 0 or #(item.findings or {}) > 0 then
+                    item.findings = writer.invariants(work.board, item, ids)
+                    event.body.findings = item.findings
+                    if #ids > 0 then plan.head = work.board.applied_seq end
+                end
+            end
+        end
     end
     if plan.status == "applied" or plan.status == "unchanged" then M.adopt(ctx, work) end
     return plan

@@ -25,7 +25,7 @@ type StageCheckpoint = { item_id: string, visit: integer, attempt: integer, prog
 type FoldBatch = { per: integer, trace_context: domain.TraceContext?,
     checkpoints: { [string]: StageCheckpoint }?,
     intervals: { SqlParams }?, interval_ends: { SqlParams }?, at: string?, times: { [integer]: string }?, cache: { [string]: domain.Item }, dirty: { [string]: boolean }, history: { SqlParams }, rows: integer,
-    observed: { [string]: integer }?, affected: { [string]: integer }?, rank_end: string?, written: { [integer]: integer }, board_id: string, usage: { [integer]: integer },
+    observed: { [string]: integer }?, affected: { [string]: integer }?, stamped: { [string]: integer }?, rank_end: string?, written: { [integer]: integer }, board_id: string, usage: { [integer]: integer },
 }
 type ProjectionRange = { from_seq: integer?, to_seq: integer? }
 type ProjectionBody = { [string]: unknown }

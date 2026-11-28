@@ -18,7 +18,7 @@ local function incoming(owner: domain.OperationRow, plan: domain.MovePlan): erro
     if not plan.allowed then return errors.new({ kind = errors.INVALID, message = "move target refuses the plan", details = { code = plan.findings[1].code, findings = plan.findings } }) end
     -- The target head keeps the mapped schema, hierarchy and relation population at its prepared position.
     for _, write in ipairs(writes) do write.expect_head = plan.target_seq end
-    local _, aerr = events.append(plan.to_board, key, writes, {}, owner.deadline)
+    local _, aerr = events.system(plan.to_board, key, writes, {}, owner.deadline)
     return aerr
 end
 
@@ -39,7 +39,7 @@ function M.batch(owner: domain.OperationRow): (boolean?, error?)
         writes[#writes + 1] = { group = event.subject, events = { event }, ops = {}, caller_expect = false,
             expect_subject = event.subject, expect_version = item.version + 1 }
     end
-    local _, oerr = events.append(owner.board_id, "move/" .. owner.operation_id .. "/out", writes, {}, owner.deadline)
+    local _, oerr = events.system(owner.board_id, "move/" .. owner.operation_id .. "/out", writes, {}, owner.deadline)
     if oerr then return nil, oerr end
     owner.processed = #plan.items
     owner.counts.applied = #plan.items

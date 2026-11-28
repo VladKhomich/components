@@ -58,8 +58,8 @@ local function plan_comment(ctx: types.PrepareContext, op: domain.Op): domain.Op
         end
         ctx.head_guard = ctx.board.applied_seq
         ctx.child_delta[slot] = (ctx.child_delta[slot] or 0) + 1
-        if type(op.body) ~= "string" or op.body == "" or #op.body > consts.LIMITS.comment_bytes then
-            return plan_rules.invalid("invalid_body", "comment body is 1 to " .. consts.LIMITS.comment_bytes .. " bytes", "body")
+        if type(op.body) ~= "string" or op.body == "" then
+            return plan_rules.invalid("invalid_body", "comment body is required", "body")
         end
         local id = uuid.v4()
         local plan: domain.OpPlan = { status = "applied", events = { plan_rules.event(EV.COMMENT_ADDED, "c:" .. id,
@@ -98,8 +98,8 @@ local function plan_comment(ctx: types.PrepareContext, op: domain.Op): domain.Op
         plan.events = { plan_rules.event(EV.COMMENT_DELETED, group, { comment = id, item = item.item_id }) }
         return plan
     end
-    if type(op.body) ~= "string" or op.body == "" or #op.body > consts.LIMITS.comment_bytes then
-        return plan_rules.result("invalid", group, "invalid_body", "comment body is 1 to " .. consts.LIMITS.comment_bytes .. " bytes", "body")
+    if type(op.body) ~= "string" or op.body == "" then
+        return plan_rules.result("invalid", group, "invalid_body", "comment body is required", "body")
     end
     if op.body == comment.body and same_mentions(mentions, comment.mentions) then
         plan.status = "unchanged"

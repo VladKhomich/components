@@ -734,7 +734,6 @@ entries:
     - kickside.work.command:locate
     - kickside.work.command:move
     - kickside.work.command:move_plan
-    - kickside.work.command:operation_events
     - kickside.work.command:pack_plan
     - kickside.work.command:pack_resources
     - kickside.work.command:packs
@@ -1178,6 +1177,17 @@ entries:
     - kickside.work.events:stage.reported
     - kickside.work.events:approval.recorded
     - kickside.work.events:timer.fired
+    actions: threads.output.publish
+    effect: allow
+- name: check_output_publish
+  kind: security.policy
+  meta:
+    private: true
+    service_only: true
+    producers:
+    - kickside.work.jobs:advance_batch
+  policy:
+    resources: kickside.work.events:item.checked
     actions: threads.output.publish
     effect: allow
 - name: migration_output_publish

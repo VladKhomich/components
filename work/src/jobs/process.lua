@@ -13,6 +13,12 @@ local clock = require("clock")
 local types = require("types")
 local domain = require("domain")
 local outcomes = require("outcomes")
+local schema_repo = require("schema_repo")
+local principals = require("principals")
+local writer = require("writer")
+local threads = require("threads")
+local consts = require("consts")
+local values = require("values")
 local M = {}
 
 local function current_deadline(item: domain.Item?, input: types.ProcessRequest): string?
@@ -45,12 +51,45 @@ local function batch(input: types.ProcessRequest, timer: boolean): (types.Proces
         local refusal = outcomes.error(out.status, out.findings, out.error)
         if refusal then return nil, refusal end
     end
+    if not timer then
+        local request, err = database.with_snapshot(until_at, function(tx: storage.Transaction): ({ board: domain.Board, item: domain.Item, ids: { string } }?, error?)
+            local board, berr = board_repo.get(tx, input.board_id)
+            if berr or not board then return nil, berr end
+            local item, ierr = item_repo.get(tx, input.board_id, input.item)
+            if ierr or not item or item.life == "purged" then return nil, ierr end
+            local definition, perr = schema_repo.process(tx, board, item)
+            if perr or not definition then return nil, perr end
+            local ids = process.invariants(definition, item)
+            if #ids == 0 and #(item.findings or {}) == 0 then return nil, nil end
+            return { board = board, item = item, ids = ids }, nil
+        end)
+        if err then return nil, err end
+        if request then
+            local board, item = request.board, request.item
+            board.caller_error = principals.resolve(board)
+            local findings = writer.invariants(board, item, request.ids)
+            if not values.equal(item.findings or {}, findings) then
+                local event: domain.Event = { type = consts.EVENTS.ITEM_CHECKED, subject = "board", body = { item = item.item_id, findings = findings },
+                    trace_context = input.trace_context }
+                local _, append_err = writer.system(input.board_id, nil,
+                    { { group = "board", events = { event }, ops = {}, expect_head = board.applied_seq, caller_expect = false } }, {}, until_at)
+                if append_err then
+                    if threads.mismatch(append_err, "head_mismatch") then
+                        return nil, errors.new({ kind = errors.CONFLICT, message = "board changed during invariant evaluation",
+                            retryable = true, details = { code = "head_changed" } })
+                    end
+                    return nil, append_err
+                end
+            end
+        end
+        return { record = { status = "completed" } }, nil
+    end
     local db, err = database.open()
     if not db then return nil, err end
     local item, ierr = item_repo.get(db, input.board_id, input.item)
     db:release()
     if ierr then return nil, ierr end
-    return { rearm = timer and current_deadline(item, input) or nil, settle = timer and item ~= nil and item.life == "trashed",
+    return { rearm = current_deadline(item, input), settle = item ~= nil and item.life == "trashed",
         record = { status = "completed" } }, nil
 end
 
