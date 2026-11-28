@@ -9,6 +9,7 @@ local contract = require("contract")
 local http_client = require("http_client")
 local funcs = require("funcs")
 local gateway = require("gateway")
+local settings_fixture = require("settings_fixture")
 
 local function catalog(owner: session.Session): string
     local response = owner.post("/pim/catalogs", { title = "Administration", idempotency_key = uuid.v4(),
@@ -320,17 +321,8 @@ local function cases()
         test.it("returns an HTTP error envelope when deployment policy defaults are unavailable", function()
             local owner = session.admin()
             local id = catalog(owner)
-            local revision = assert(registry.current_version())
-            local entry = assert(registry.get("kickside.settings:get_namespace"))
-            local data = {}
-            for key, value in pairs(entry.data) do data[key] = value end
-            data.source = "return { get_namespace = function() return { success = false } end }"
-            local changes = assert(registry.snapshot()):changes()
-            changes:update({ id = entry.id, kind = entry.kind, meta = entry.meta, data = data })
-            test.is_nil(select(2, changes:apply()))
-            local ok, reply = pcall(owner.get, "/pim-admin/catalogs/" .. id .. "/policy_defaults")
-            test.is_nil(select(2, registry.apply_version(revision)))
-            assert(ok, tostring(reply))
+            settings_fixture.arm(owner.id, "unavailable")
+            local reply = owner.get("/pim-admin/catalogs/" .. id .. "/policy_defaults")
             test.eq(reply.status, 503)
             test.is_false(reply.body.success)
             test.not_nil(reply.body.error)
@@ -339,17 +331,8 @@ local function cases()
         test.it("does not read a Settings key hidden from a catalog administrator", function()
             local owner = session.admin()
             local id = catalog(owner)
-            local revision = assert(registry.current_version())
-            local entry = assert(registry.get("kickside.pim.settings:audit_days"))
-            local data: { [string]: unknown } = {}
-            for key, value in pairs(entry.data) do data[key] = value end
-            data.read_access = "admin"
-            local changes = assert(registry.snapshot()):changes()
-            changes:update({ id = entry.id, kind = entry.kind, meta = entry.meta, data = data })
-            test.is_nil(select(2, changes:apply()))
-            local ok, result, err = pcall(owner.call, "policy_defaults", {}, id)
-            test.is_nil(select(2, registry.apply_version(revision)))
-            assert(ok, tostring(result))
+            settings_fixture.arm(owner.id, "hidden")
+            local result, err = owner.call("policy_defaults", {}, id)
             test.is_nil(result)
             test.eq(assert(err):kind(), errors.UNAVAILABLE)
             test.eq(assert(err):details().code, "settings_unavailable")

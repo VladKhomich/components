@@ -125,3 +125,11 @@ entries:
       resources: [kickside.pim:catalog]
       actions: registry.get
       effect: allow
+
+  - name: fixture_settings
+    kind: security.policy
+    groups: [app.security:user]
+    policy:
+      resources: [app:fixture_settings]
+      actions: [contract.open, contract.call]
+      effect: allow
