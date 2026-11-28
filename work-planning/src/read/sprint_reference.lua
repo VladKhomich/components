@@ -13,6 +13,7 @@ type Report = { board_id: string, sprint_id: string, limit: integer }
 type Result = { available: true, items: { string }, as_of: integer, coverage: string,
     unit: types.CapacityUnit, points_field: string? }
 type Unavailable = { available: false }
+type Outcome = Result | Unavailable
 M.Resolve = Resolve
 M.Report = Report
 M.Result = Result
@@ -57,7 +58,7 @@ function M.resolve(request: Resolve): ({ sprint_id: string? }?, error?)
     return result, nil
 end
 
-function M.report(request: Report): ((Result | Unavailable)?, error?)
+function M.report(request: Report): (Outcome?, error?)
     local context, err = board.context(request.board_id)
     if inactive(err) then return { available = false }, nil end
     if not context then return nil, err end
