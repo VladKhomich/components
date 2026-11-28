@@ -21,9 +21,4 @@ function M.fault(board_id: string, mask: integer): error?
     return nil
 end
 
-function M.validate_access(board_id: string, mask: integer): (unknown, error?)
-    local err = M.fault(board_id, mask)
-    if err then return nil, err end
-    return component.validate_access(board_id, mask)
-end
 return M
