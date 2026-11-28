@@ -16,8 +16,11 @@ local core_prune = require("core_prune")
 local operations = require("operations")
 local funcs = require("funcs")
 local jobs = require("jobs")
+local process = require("process")
 type Map = { [string]: unknown }
 local PLUGIN = "app:folding_plugin"
+local LEASE_LISTENER = "kickside.core.jobs:lease_release_listener"
+local LEASE_TOPIC = "kickside.jobs.lease_released"
 
 local function view(h: fixture.Handle): Map
     local out, err = h.call("get_schema", {})
@@ -28,6 +31,14 @@ end
 local function rows(h: fixture.Handle): { Map }
     local db = assert(sql.get("app:db"))
     local out, err = db:query("SELECT seq, event_type, actor_id, marker, deliveries FROM work_test_plugin_fold WHERE board_id = $1 ORDER BY seq", { h.id })
+    db:release()
+    assert(not err, steps.detail(err))
+    return out :: { Map }
+end
+local function callbacks(h: fixture.Handle, attachment: string): { Map }
+    local db = assert(sql.get("app:db"))
+    local out, err = db:query([[SELECT phase FROM work_test_plugin_lifecycle
+        WHERE board_id = $1 AND attachment_id = $2 ORDER BY phase]], { h.id, attachment })
     db:release()
     assert(not err, steps.detail(err))
     return out :: { Map }
@@ -134,7 +145,12 @@ end
 local function define()
     test.describe("declared plugin projections", function()
         local original: registry.Entry?
+        local stop_listening: (() -> ())?
         test.after_each(function()
+            if stop_listening then
+                stop_listening()
+                stop_listening = nil
+            end
             operations.cleanup()
             if original then
                 local changes = assert(registry.snapshot()):changes()
@@ -143,6 +159,34 @@ local function define()
                 original = nil
             end
         end)
+
+        local function settle_lifecycle(h: fixture.Handle, trigger: () -> ())
+            -- Core's retention listener is disabled in this harness.
+            local inbox = assert(process.listen(LEASE_TOPIC))
+            assert(process.registry.register(LEASE_LISTENER, nil, process.registry.CONSISTENT))
+            stop_listening = function()
+                assert(process.registry.unregister(LEASE_LISTENER, process.registry.CONSISTENT))
+                process.unlisten(inbox)
+            end
+            local previous = lifecycle_jobs(h)[1]
+            local sequence = previous and previous.execution_seq or 0
+            trigger()
+            local deadline = assert(time.after("8s"))
+            while true do
+                local job = lifecycle_jobs(h)[1]
+                if job and job.execution_seq > sequence and job.status == "pending" and job.scheduled_at == nil then
+                    break
+                end
+                repeat
+                    local selected = channel.select({ inbox:case_receive(), deadline:case_receive() })
+                    assert(selected.channel == inbox, "the board plugin job settles: " .. json.encode(job or {}))
+                    local notice = selected.value :: Map
+                    if notice.owner_locator.kind == "component" and notice.owner_locator.id == h.id then break end
+                until false
+            end
+            stop_listening()
+            stop_listening = nil
+        end
 
         local function revise(id: string, update: (Map) -> ())
             local previous = revision.revise(id, update)
@@ -191,8 +235,9 @@ local function define()
             if unchanged.id > changed.id then changed, unchanged = unchanged, changed end
             activate(changed, true)
             ready(changed, false)
-            steps.call(unchanged, "apply_schema", { declaration = { plugins = { { use = "app:work_plugin" } } } })
-            steps.call(unchanged, "direct", { target = "kickside.work.jobs:plugins_batch", input = { board_id = unchanged.id } })
+            settle_lifecycle(unchanged, function()
+                steps.call(unchanged, "apply_schema", { declaration = { plugins = { { use = "app:work_plugin" } } } })
+            end)
             local before = attachment_rows(unchanged)
             local baseline = lifecycle_jobs(unchanged)
             replace_projection()
@@ -316,13 +361,9 @@ local function define()
             local state = view(h)
             test.eq(rows(h)[1].marker, "lifecycle-proof")
 
-            steps.call(h, "plugin_sync", {})
-            steps.call(h, "direct", { target = "kickside.work.jobs:plugins_batch", input = { board_id = h.id } })
+            settle_lifecycle(h, function() steps.call(h, "plugin_sync", {}) end)
             test.eq(view(h).lifecycle.state, "ready")
-            local db = assert(sql.get("app:db"))
-            local proof = assert(db:query([[SELECT phase FROM work_test_plugin_lifecycle
-                WHERE board_id = $1 AND attachment_id = $2]], { h.id, state.attachment_id }))
-            db:release()
+            local proof = callbacks(h, state.attachment_id :: string)
             test.eq(#proof, 1)
             test.eq(proof[1].phase, "attached")
 
@@ -341,8 +382,7 @@ local function define()
             changes:delete(PLUGIN)
             assert(changes:apply())
 
-            activate(h, false)
-            steps.call(h, "direct", { target = "kickside.work.jobs:plugins_batch", input = { board_id = h.id } })
+            settle_lifecycle(h, function() activate(h, false) end)
             local pending = view(h)
             test.eq(pending.active, false)
             test.eq(pending.lifecycle.state, "pending")
@@ -360,14 +400,19 @@ local function define()
             original = nil
             local detached = assert(events.subscribe("work.fixture.lifecycle", "detached." .. attachment))
             steps.call(h, "plugin_sync", {})
-            local inbox = detached:channel()
-            local deadline = assert(time.after("8s"))
-            local selected = channel.select({ inbox:case_receive(), deadline:case_receive() })
+            if #callbacks(h, attachment) == 1 then
+                local inbox = detached:channel()
+                local deadline = assert(time.after("8s"))
+                local selected = channel.select({ inbox:case_receive(), deadline:case_receive() })
+                test.eq(selected.channel, inbox, "the leased detach callback reaches the gate")
+            end
             detached:close()
-            test.eq(selected.channel, inbox, "the leased callback enters before the direct batch")
-            steps.call(h, "direct", { target = "kickside.work.jobs:plugins_batch", input = { board_id = h.id } })
+            test.eq(#rows(h), 1, "teardown waits for the detached callback to return")
             assert(events.send("work.fixture.lifecycle", "release." .. attachment, attachment))
             drained(h, attachment)
+            local proof = callbacks(h, attachment)
+            test.eq(#proof, 2)
+            test.eq(proof[2].phase, "detached")
         end)
 
         test.it("detaches an active plugin after a valid manifest revision requires new config", function()
@@ -382,13 +427,9 @@ local function define()
             local active = view(h)
             test.eq((active.lifecycle :: Map).error.code, "plugin_config_invalid")
 
-            local result, err = h.call("apply_schema", { declaration = { plugins = {} } })
-            assert(result, steps.detail(err))
-            steps.wait_for("plugin deactivation lifecycle", function()
-                local entry = view(h)
-                return entry.active == false and (entry.lifecycle :: Map).state ~= "pending"
-            end)
+            settle_lifecycle(h, function() activate(h, false) end)
             local inactive = view(h)
+            test.eq(inactive.active, false)
             test.eq((inactive.lifecycle :: Map).state, "ready", json.encode(inactive.lifecycle))
             steps.deleted(attachment)
             for _, projection in ipairs(assert(h.call("plugin_projections", {})).projections) do
@@ -905,8 +946,9 @@ local function define()
         test.it("records Threads registration failures for missing and wrong-kind workers", function()
             for id, kind in pairs({ ["app:missing_worker_plugin"] = errors.NOT_FOUND, ["app:wrong_worker_plugin"] = errors.INVALID }) do
                 local h = fixture.board()
-                steps.call(h, "apply_schema", { declaration = { plugins = { { use = id } } } })
-                steps.call(h, "direct", { target = "kickside.work.jobs:plugins_batch", input = { board_id = h.id } })
+                settle_lifecycle(h, function()
+                    steps.call(h, "apply_schema", { declaration = { plugins = { { use = id } } } })
+                end)
                 local failed = plugin_view(h, id, "schema_options").lifecycle
                 test.eq(failed.state, "failed")
                 test.eq(failed.error.kind, kind)

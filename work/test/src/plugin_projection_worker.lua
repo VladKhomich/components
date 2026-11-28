@@ -26,15 +26,13 @@ function M.detached(input: { board_id: string, attachment_id: string }): (boolea
     local events = require("events")
     local context = assert(component.get_private_context(input.attachment_id))
     local hold = context.config.marker == "lifecycle-proof-held"
+    local release = hold and assert(events.subscribe("work.fixture.lifecycle", "release." .. input.attachment_id)) or nil
     local db = assert(sql.get("app:db"))
     assert(not lifecycle(db))
     local params = { input.board_id, input.attachment_id }
     local _, err = db:execute("INSERT INTO work_test_plugin_lifecycle VALUES ($1,$2,'detached')", params)
-    local first = hold and not err and #assert(db:query([[SELECT phase FROM work_test_plugin_lifecycle
-        WHERE board_id = $1 AND attachment_id = $2 AND phase = 'detached']], params)) == 1
     db:release()
-    if first then
-        local release = assert(events.subscribe("work.fixture.lifecycle", "release." .. input.attachment_id))
+    if release and not err then
         assert(events.send("work.fixture.lifecycle", "detached." .. input.attachment_id, input.attachment_id))
         local channel = require("channel")
         local time = require("time")
@@ -43,6 +41,8 @@ function M.detached(input: { board_id: string, attachment_id: string }): (boolea
         local selected = channel.select({ inbox:case_receive(), deadline:case_receive() })
         release:close()
         assert(selected.channel == inbox, "test releases the leased detach callback")
+    elseif release then
+        release:close()
     end
     return not err or nil, err
 end
