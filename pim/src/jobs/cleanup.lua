@@ -30,7 +30,7 @@ function M.run(db: persist_types.Database, limit: integer, catalog_limit: intege
         local selected=candidates[i]
         visited=visited+1
         local _,aerr=database.with_tx("cleanup attempt",function(tx: persist_types.Executor,_dialect: string): (boolean?,error?)
-            return maintenance_repo.attempt_cleanup(tx, selected.catalog_id)
+            return maintenance_repo.attempt_cleanup(tx, selected.catalog_id, now)
         end, db)
         if aerr then return nil,aerr end
         local media, media_err = assets.collect(db, selected.catalog_id, math.min(10, limit-spent), now, true)

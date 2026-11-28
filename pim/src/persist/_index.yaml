@@ -345,7 +345,6 @@ entries:
       catalog_repo: kickside.pim.persist:catalog_repo
       layout: kickside.pim.persist:layout
       failure: kickside.pim.domain:failure
-      clock: kickside.pim.time:clock
       codec: kickside.pim.persist:codec
       types: kickside.pim:types
       persist_types: kickside.pim.persist:types

@@ -94,32 +94,6 @@ local function define()
             end
         end)
 
-        test.it("orders cleanup attempts by the supplied sweep instant", function()
-            local live = fixture.catalog({ bare = true })
-            local first, second = fixture.catalog({ bare = true }), fixture.catalog({ bare = true })
-            if first.id > second.id then first, second = second, first end
-            for _, h in ipairs({ first, second }) do
-                local _, missing = h.call("adopt_asset", { upload_id = uuid.v4() })
-                test.eq(assert(missing):details().code, "upload_not_found")
-                catalog_fixture.delete(h)
-            end
-
-            local function head()
-                local queue = assert(database.with_db(function(db) return maintenance_repo.cleanup_page(db, 1) end))
-                return assert(queue[1]).catalog_id
-            end
-            local now = time.now():unix()
-            local budget = { maintenance_catalogs = 2 }
-            test.eq(head(), first.id)
-            retention.pass(now, budget)
-            test.eq(head(), second.id)
-            retention.pass(now - retention.DAY, budget)
-            local next_id = head()
-            retention.drain(now + 3600)
-            test.eq(next_id, second.id)
-            test.eq(assert(live.call("get_catalog", {})).catalog_id, live.id)
-        end)
-
         test.it("unregisters a multi-page catalog teardown without affecting another catalog", function()
             local h, other = fixture.catalog(), fixture.catalog()
             fixture.boot(h)
@@ -208,6 +182,32 @@ local function define()
             local _, err = h.call("get_catalog", {})
             test.eq(assert(err):details().code, "catalog_not_found")
             test.eq(assert(other.call("get", { product = { sku = "RDG-moss-40" } })).product.product_id, live_product.product_id)
+        end)
+
+        test.it("orders cleanup attempts by the supplied sweep instant", function()
+            local live = fixture.catalog({ bare = true })
+            local first, second = fixture.catalog({ bare = true }), fixture.catalog({ bare = true })
+            if first.id > second.id then first, second = second, first end
+            for _, h in ipairs({ first, second }) do
+                local _, missing = h.call("adopt_asset", { upload_id = uuid.v4() })
+                test.eq(assert(missing):details().code, "upload_not_found")
+                catalog_fixture.delete(h)
+            end
+
+            local function head()
+                local queue = assert(database.with_db(function(db) return maintenance_repo.cleanup_page(db, 1) end))
+                return assert(queue[1]).catalog_id
+            end
+            local now = time.now():unix()
+            local budget = { maintenance_catalogs = 2 }
+            test.eq(head(), first.id)
+            retention.pass(now, budget)
+            test.eq(head(), second.id)
+            retention.pass(now - retention.DAY, budget)
+            local next_id = head()
+            retention.drain(now + 3600)
+            test.eq(next_id, second.id)
+            test.eq(assert(live.call("get_catalog", {})).catalog_id, live.id)
         end)
 
     end)

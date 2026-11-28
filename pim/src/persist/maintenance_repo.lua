@@ -6,7 +6,6 @@ local layout = require("layout")
 local codec = require("codec")
 local sql = require("sql")
 local time = require("time")
-local clock = require("clock")
 local types = require("types")
 local persist_types = require("persist_types")
 
@@ -132,8 +131,8 @@ function M.cleanup_page(db: persist_types.Executor, limit: integer): ({ persist_
     return out, nil
 end
 
-function M.attempt_cleanup(tx: persist_types.Executor, catalog_id: string): (boolean?, error?)
-    local _, err = tx:execute("UPDATE kickside_pim_cleanup SET attempted_at=$1 WHERE catalog_id=$2", { clock.deadline(0).at, catalog_id })
+function M.attempt_cleanup(tx: persist_types.Executor, catalog_id: string, now: string): (boolean?, error?)
+    local _, err = tx:execute("UPDATE kickside_pim_cleanup SET attempted_at=$1 WHERE catalog_id=$2", { now, catalog_id })
     if err then return nil, failure.coded(err, "internal") end
     return true, nil
 end
