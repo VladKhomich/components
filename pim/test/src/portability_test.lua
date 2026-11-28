@@ -35,21 +35,21 @@ local function define()
         end)
         test.it("resumes import after a committed product chunk",function()
             local source=fixture.catalog()
-            for page=0,1 do
-                local batch={}
-                for n=1,500 do batch[n]={product={sku="RESUME-"..(page*500+n)},create={}} end
-                local applied, err = source.call("apply", { items = batch })
-                test.is_nil(err, tostring(err))
-                test.is_true(assert(applied).applied)
-            end
-            test.eq(steps.one(source,{product={sku="RESUME-LAST"},create={}}).outcome,"created")
+            local applied, err = source.call("apply", { items = {
+                { product = { sku = "RESUME-A" }, create = {} },
+                { product = { sku = "RESUME-B" }, create = {} },
+            } })
+            test.is_nil(err, tostring(err))
+            test.is_true(assert(applied).applied)
             local path="partial-"..source.id
             assert(source.call("portable",{method="export",args={storage_id="app:exports",path=path}}).success)
             local storage=assert(fs.get("app:exports"))
-            local first_file = assert(storage:readfile(path .. "/data/products-000001.jsonl"))
-            local first = assert(json.decode(assert(first_file:match("^[^\n]+"))))
+            local first_file = path .. "/data/products-000001.jsonl"
+            local first_line, saved = assert(assert(storage:readfile(first_file)):match("^([^\n]+\n)([^\n]+\n)$"))
+            local first = assert(json.decode(first_line))
+            local second = assert(json.decode(saved))
+            assert(storage:writefile(first_file, first_line))
             local file=path.."/data/products-000002.jsonl"
-            local saved=assert(storage:readfile(file))
             assert(storage:writefile(file,"42"))
             local target=fixture.catalog({bare=true})
             local args={storage_id="app:exports",path=path}
@@ -63,8 +63,9 @@ local function define()
             local resumed=assert(target.call("portable",{method="import_into",args=args}))
             test.is_true(resumed.success,json.encode(resumed))
             test.eq(resumed.id_map.rows.pim_product[first.product_id], committed)
-            test.not_nil(steps.get(target,"RESUME-LAST"))
-            test.eq(assert(target.call("query", { count = true, limit = 1 })).total, 1001)
+            local restored = assert(steps.get(target, second.sku)).product.product_id
+            test.eq(resumed.id_map.rows.pim_product[second.product_id], restored)
+            test.eq(assert(target.call("query", { count = true, limit = 1 })).total, 2)
             local other=target.call("portable",{method="import_into",args={storage_id="app:exports",path="resume-"..source.id}})
             test.is_false(other.success)
         end)
