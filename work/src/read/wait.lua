@@ -51,9 +51,8 @@ local function await_change(waiter: table, observed: integer): (integer?, error?
 end
 
 local function follow(ctx: types.WaitContext): (types.WaitMatch?, error?)
-    local pair, cursor_err = threads.projection_cursor(ctx.board_id, consts.PROJECTION_KIND)
+    local cursor, cursor_err = threads.projection_cursor(ctx.board_id, consts.PROJECTION_KIND)
     if cursor_err and not errors.is(cursor_err, errors.NOT_FOUND) then return nil, cursor_err end
-    local cursor = pair and pair.cursor
     if not cursor or cursor.status ~= "active" then return nil, projection_unavailable() end
 
     local observed = (ctx.cursor :: domain.ChangesCursor).seq

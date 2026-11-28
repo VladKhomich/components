@@ -176,8 +176,8 @@ local function admit_rollups(work: types.PrepareContext, plan: domain.OpPlan): d
 end
 
 function M.plan_op(ctx: types.PrepareContext, op: domain.Op): domain.OpPlan
-    local work = M.fork(ctx)
-    local plan = plan_op(work, op)
+    local work: types.PrepareContext = M.fork(ctx)
+    local plan: domain.OpPlan = plan_op(work, op)
     local route = plan.route
     if route then
         -- Route admission uses a separate working copy so its failures leave the fact and its item CAS intact.
@@ -185,7 +185,7 @@ function M.plan_op(ctx: types.PrepareContext, op: domain.Op): domain.OpPlan
         local root = routed.items[plan.item :: string] :: domain.Item
         local definition = route.model.processes[route.model.item_types[root.type].process]
         local item = route.region and process.region(root, route.region, definition) or root
-        local routed_plan = process_context.route(routed, item :: domain.StateItem, definition, route.id, {}, route.model)
+        local routed_plan: domain.OpPlan = process_context.route(routed, item :: domain.StateItem, definition, route.id, {}, route.model)
         routed_plan = wip(routed, work, admit_patches(routed, routed_plan))
         if routed_plan.status == "applied" then
             local events: { domain.Event } = {}

@@ -7,7 +7,6 @@ type PluginFeedToken = { projection_id: string, start_seq: integer, bootstrappin
 type ProjectionRegistration = { projection: { id: string, body: string | domain.JsonObject }, cursor: { job_id: string?, last_seq: integer, status: string, last_error: unknown? } }
 type ProjectionRequest = { board_id: string, kind: string, projection_key: string? }
 type ProjectionPosition = { id: string, generation: integer, last_seq: integer, status: string }
-type ProjectionCursor = { cursor: ProjectionPosition }
 type ScopeFence = (domain.ScopeProjection) -> error?
 type ScopePosition = { projection: domain.ScopeProjection, cursor: ProjectionPosition }
 type WaitMatch = { id: string, state: string, version: integer }
@@ -41,7 +40,7 @@ type AdmittedScope = { scope: domain.Scope, where: { [string]: { [string]: unkno
 
 return {
     AdmittedScope = AdmittedScope, ScopeFence = ScopeFence, ScopePosition = ScopePosition,
-    ProjectionRequest = ProjectionRequest, ProjectionCursor = ProjectionCursor, ProjectionPosition = ProjectionPosition,
+    ProjectionRequest = ProjectionRequest, ProjectionPosition = ProjectionPosition,
     WaitMatch = WaitMatch, WaitObservation = WaitObservation, WaitResult = WaitResult, WaitContext = WaitContext,
     PluginSelection = PluginSelection, PluginFeedToken = PluginFeedToken,
     ProjectionRegistration = ProjectionRegistration, ProjectionBody = ProjectionBody, ReferenceOrder = ReferenceOrder,

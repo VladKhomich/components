@@ -19,9 +19,8 @@ local function invalid(message: string): error
 end
 
 function M.fence(board_id: string, projection: types.ScopeProjection, min_seq: integer): (read_types.ProjectionPosition?, error?)
-    local pair, err = threads.projection_cursor(board_id, projection.kind, "kickside.work.plugin:" .. projection.plugin)
+    local cursor, err = threads.projection_cursor(board_id, projection.kind, "kickside.work.plugin:" .. projection.plugin)
     if err and not errors.is(err, errors.NOT_FOUND) then return nil, err end
-    local cursor = pair and pair.cursor
     local last_seq = cursor and cursor.last_seq or 0
     if last_seq < min_seq then
         return nil, errors.new({ kind = errors.UNAVAILABLE, retryable = true, message = "plugin projection has not reached seq " .. min_seq,

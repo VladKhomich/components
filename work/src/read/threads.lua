@@ -28,10 +28,10 @@ function M.prune_boundary(board_id: string): (integer?, error?)
     return boundary and boundary.max_pruned_seq, read_err
 end
 
-function M.projection_cursor(board_id: string, kind: string, projection_key: string?): (read_types.ProjectionCursor?, error?)
+function M.projection_cursor(board_id: string, kind: string, projection_key: string?): (read_types.ProjectionPosition?, error?)
     local result, err = funcs.call("kickside.work.read:projection_cursor",
         { board_id = board_id, kind = kind, projection_key = projection_key })
-    return result :: read_types.ProjectionCursor?, err
+    return result :: read_types.ProjectionPosition?, err
 end
 
 return M

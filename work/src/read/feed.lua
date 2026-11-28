@@ -108,7 +108,7 @@ function M.page(request: work.PluginFeedRequest): (work.PluginFeed?, error?)
     local encoded, encode_err = json.encode(token)
     if encode_err or not encoded then return nil, encode_err end
     return { attachment_id = request.attachment_id, config = config.config, bootstrap = bootstrap, reset = reset,
-        generation = page.generation, changes = page.items, token = encoded,
+        generation = page.generation :: integer, changes = page.items, token = encoded,
         done = not page.has_more and position >= (head :: { event_count: integer }).event_count }, nil
 end
 
