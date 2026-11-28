@@ -415,7 +415,13 @@ entries:
   kind: security.policy
   policy:
     resources: ['*']
-    actions: [process.send, process.registry.lookup.local, process.registry.register.local, process.registry.unregister.local]
+    actions: [process.send]
+    effect: allow
+- name: fixture_gate_registry
+  kind: security.policy
+  policy:
+    resources: ['work.fixture.operation.*', 'work.fixture.reindex.*']
+    actions: [process.registry.register, process.registry.unregister]
     effect: allow
 - name: realtime_binding
   kind: contract.binding

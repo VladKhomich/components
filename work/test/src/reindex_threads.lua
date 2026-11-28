@@ -36,7 +36,7 @@ end
 
 function M.wait(board_id: string): error?
     local job_type = ctx.get("job_type")
-    if not REBUILD_JOBS[job_type] then return nil end
+    if type(job_type) ~= "string" or not REBUILD_JOBS[job_type] then return nil end
     local name = listener(board_id, job_type)
     local inbox = assert(process.listen(name))
     assert(process.registry.register(name))
