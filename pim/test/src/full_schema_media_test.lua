@@ -14,6 +14,11 @@ local hash = require("hash")
 local http_client = require("http_client")
 local funcs = require("funcs")
 local uuid = require("uuid")
+local asset_repo = require("asset_repo")
+local database = require("database")
+local retention = require("retention")
+local trash_fixture = require("trash_fixture")
+local time = require("time")
 
 type Map = { [string]: unknown }
 
@@ -217,7 +222,40 @@ local function media_cases()
         outcome(create(h, "MEDIA-MISSING", {media_value("missing")}), "invalid", "invalid_reference")
     end)
 
-    test.it("reads immutable release media until catalog teardown", function()
+    test.it("defers cleanup through an adoption lease without blocking healthy retention", function()
+        local owner = scoped.member()
+        local blocked = catalog(owner)
+        refused(blocked, "adopt_asset", { upload_id = uuid.v4() }, errors.NOT_FOUND, "upload_not_found")
+        local reservation
+        for _, event in ipairs(fixture.events(blocked)) do
+            if event.type == "kickside.pim.events:asset.reserved" then reservation = event.body end
+        end
+        local lease = assert(time.parse(time.RFC3339, assert(reservation).lease_until)):unix()
+        local function due(now)
+            return assert(database.with_db(function(db)
+                return asset_repo.due(db, blocked.id, 1, retention.at(now))
+            end)).ids
+        end
+        test.eq(#due(lease - 1), 0)
+        test.eq(due(lease)[1], reservation.asset_id)
+
+        local healthy = fixture.catalog()
+        assert(healthy.call("apply_schema", { declaration = { policy = { trash_days = 1 } } }))
+        assert(healthy.call("apply", { items = { { product = { sku = "keep-going" }, create = {} } } }))
+        local id = trash_fixture.trash(healthy, "keep-going")
+        catalog_fixture.delete(blocked)
+        local now = time.now():unix()
+        retention.drain(now)
+        test.eq(catalog_fixture.count_rows("SELECT COUNT(*) AS n FROM kickside_pim_cleanup WHERE catalog_id=$1", { blocked.id }), 1)
+        test.eq(catalog_fixture.count_rows("SELECT COUNT(*) AS n FROM kickside_pim_asset WHERE catalog_id=$1", { blocked.id }), 1)
+        retention.drain(now + 2 * retention.DAY)
+        test.is_true(assert(healthy.call("settle", {})).done)
+        test.eq(assert(trash_fixture.product(healthy, id)).state, "purged")
+        test.eq(catalog_fixture.count_rows("SELECT COUNT(*) AS n FROM kickside_pim_cleanup WHERE catalog_id=$1", { blocked.id }), 0)
+        test.eq(catalog_fixture.count_rows("SELECT COUNT(*) AS n FROM kickside_pim_asset WHERE catalog_id=$1", { blocked.id }), 0)
+    end)
+
+    test.it("collects replaced and deleted media after immutable releases lose their protection", function()
         local owner, reader = scoped.member(), scoped.member()
         local h = catalog(owner)
         local personal = upload(owner, "primary.png", "image/png", PNG)
@@ -263,6 +301,15 @@ local function media_cases()
         end
         test.is_true(reserved)
 
+        assert(h.call("apply_schema", { declaration = { policy = { audit_days = 1 } } }))
+        outcome(edit(h, "MEDIA", { delete = true }), "updated")
+        local expires = time.now():unix() + 2 * retention.DAY
+        retention.drain(expires)
+        test.is_true(assert(h.call("settle", {})).done)
+        retention.drain(expires)
+        test.eq(send_media(reader, "GET", first_raw).status_code, 404)
+        test.eq(send_media(reader, "GET", second_raw).status_code, 404)
+        test.eq(catalog_fixture.count_rows("SELECT COUNT(*) AS n FROM kickside_pim_asset WHERE catalog_id=$1", { h.id }), 0)
         catalog_fixture.delete(h)
         test.eq(#assert(h.call("catalog_registrations", {})), 0)
         local _, err = h.call("get_catalog", {})

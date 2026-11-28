@@ -380,17 +380,22 @@ local function define()
             retention.drain(purged_at + retention.DAY + 1)
             token = bootstrap_token
             local expired = pull()
-            test.not_nil(expired.gap)
-            test.eq(#expired.changes, 0)
+            local last = first.changes[#first.changes]
+            local public = assert(h.call("list_changes", { cursor = { seq = last.updated_seq, product_id = last.product_id } }))
+            local floor = assert(public.gap).floor
+            test.eq(assert(expired.gap).floor, floor)
+            test.is_true(expired.bootstrap)
+            test.eq(#expired.changes, 200)
             test.is_false(expired.done)
-
-            replica, token = {}, nil
-            for _ = 1, 3 do
-                local page = pull()
-                test.is_nil(page.gap)
-                commit(page)
-                if page.done then break end
-            end
+            test.eq(assert(pull().gap).floor, floor)
+            replica = {}
+            commit(expired)
+            local final = pull()
+            test.is_nil(final.gap)
+            test.is_true(final.bootstrap)
+            test.is_true(final.done)
+            test.eq(#final.changes, 1)
+            commit(final)
             test.is_nil(replica[victim])
             local rebuilt = 0
             for _ in pairs(replica) do rebuilt = rebuilt + 1 end

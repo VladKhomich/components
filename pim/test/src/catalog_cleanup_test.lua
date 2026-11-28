@@ -8,6 +8,7 @@ local database = require("database")
 local types = require("types")
 local retention = require("retention")
 local maintenance_repo = require("maintenance_repo")
+local receipt_repo = require("receipt_repo")
 local component = require("component")
 local contract = require("contract")
 local security = require("security")
@@ -121,6 +122,21 @@ local function define()
             test.is_true(after < before)
             test.is_true(after > 0)
             test.eq(reports(h.id), 0)
+            local function receipts()
+                return catalog_fixture.count_rows("SELECT COUNT(*) AS n FROM kickside_pim_receipt WHERE catalog_id=$1", { h.id })
+            end
+            test.eq(receipts(), 6)
+            local expiry = assert(database.with_db(function(db)
+                local rows = assert(db:query("SELECT MAX(expires_at) AS expires_at FROM kickside_pim_receipt WHERE catalog_id=$1", { h.id }))
+                return rows[1].expires_at, nil
+            end))
+            local at = assert(time.parse(time.RFC3339, expiry)):unix() + 1
+            assert(database.with_tx("expire receipts of unregistered catalog", function(tx)
+                return receipt_repo.expire_orphans(tx, 5000, retention.at(at))
+            end))
+            test.eq(receipts(), 0)
+            after = counts(h.id, item_table)
+
             local now = time.now():unix()
             local checkpoint
             for _ = 1, 300 do

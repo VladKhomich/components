@@ -144,10 +144,13 @@ local function define()
             local pass = assert(funcs.new():async("app:retention_pass", { now = now }))
             local response = pass:response()
             local selected = channel.select({ appending:case_receive(), response:case_receive(), time.after("30s"):case_receive() })
-            while selected.channel == response do
+            local rounds = 0
+            for _ = 1, 300 do
+                if selected.channel ~= response then break end
                 local payload, err = pass:result()
                 local out = assert(payload, tostring(err)):data()
-                assert(out.needs_continue, "retention completed without attempting the purge")
+                if out.sweep_complete then rounds = rounds + 1 end
+                assert(rounds < 2, "retention completed without attempting the purge")
                 pass = assert(funcs.new():async("app:retention_pass", { now = now }))
                 response = pass:response()
                 selected = channel.select({ appending:case_receive(), response:case_receive(), time.after("30s"):case_receive() })
@@ -167,6 +170,31 @@ local function define()
             for _, event in ipairs(fixture.events(h)) do
                 test.is_false(event.type == "kickside.pim.events:product.purged")
             end
+        end)
+
+        test.it("reports an isolated catalog failure and continues healthy retention", function()
+            local broken, healthy = fixture.catalog(), fixture.catalog()
+            local ids = {}
+            for i, h in ipairs({ broken, healthy }) do
+                assert(h.call("apply_schema", { declaration = { policy = { trash_days = 1 } } }))
+                assert(h.call("apply", { items = { { product = { sku = "isolation" }, create = {} } } }))
+                ids[i] = trash_fixture.trash(h, "isolation")
+            end
+            faults.arm(broken.id, "purge_refused")
+            local now = time.now():unix() + 2 * DAY
+            local fault
+            for _ = 1, 300 do
+                local pass = retention.pass(now)
+                for _, blocked in ipairs(pass.blocked) do
+                    if blocked.component_id == broken.id then fault = blocked.error end
+                end
+                if fault then break end
+            end
+            test.not_nil(tostring(assert(fault)):find("fixture refused kickside.pim.events:product.purged", 1, true))
+            test.eq(assert(trash_fixture.product(broken, ids[1])).state, "trashed")
+            retention.drain(now)
+            test.is_true(assert(healthy.call("settle", {})).done)
+            test.eq(assert(trash_fixture.product(healthy, ids[2])).state, "purged")
         end)
 
         test.it("persists a full trash page before sweeping the remaining keys", function()
@@ -209,7 +237,7 @@ local function define()
             assert(h.call("apply", { items = { { product = { sku = "history" }, create = {} } } }))
             test.eq(steps.set(h, "history", "core.gtin", "retention-gtin").outcome, "updated")
             local now = time.now():unix()
-            retention.drain(now + 364 * DAY)
+            retention.drain(now + 364 * DAY, { audit_days = 106751 })
             local function entries()
                 return assert(h.call("list_history", { limit = 100 })).entries
             end
@@ -223,7 +251,7 @@ local function define()
             test.eq(prune(now - DAY, 1), 0)
             test.eq(prune(now + DAY, 1), 1)
             test.eq(#entries(), before - 1)
-            retention.drain(now + 366 * DAY)
+            test.eq(prune(now + DAY, 100), before - 1)
             test.eq(#entries(), 0)
             test.eq(assert(steps.get(h, "history")).values["core.gtin"].value, "retention-gtin")
         end)

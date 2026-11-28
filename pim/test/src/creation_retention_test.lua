@@ -41,10 +41,12 @@ local function define()
             test.eq(renewed.token, original.token)
             test.is_true(renewed.reserved_at > original.reserved_at)
             local function expire(before)
-                return assert(database.with_tx("expire denied creation", function(tx)
+                local removed, err = database.with_tx("expire denied creation", function(tx)
                     local row = { component_id = renewed.component_id, token = renewed.token }
                     return creation_repo.expire(tx, row, false, before)
-                end))
+                end)
+                assert(not err, tostring(err))
+                return removed
             end
             test.is_false(expire(renewed.reserved_at))
             local now = assert(time.parse(time.RFC3339, renewed.reserved_at)):unix() + 1

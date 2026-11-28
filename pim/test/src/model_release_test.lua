@@ -8,6 +8,15 @@ local channel = require("channel")
 local faults = require("faults")
 local process = require("process")
 local time = require("time")
+local database = require("database")
+local maintenance_repo = require("maintenance_repo")
+local retention = require("retention")
+
+local function prune_work(h, class, before, limit)
+    return assert(database.with_tx("expire release work", function(tx)
+        return maintenance_repo.prune_class(tx, h.id, class, retention.at(before), limit)
+    end))
+end
 
 local function define()
     test.describe("model release jobs", function()
@@ -62,32 +71,33 @@ local function define()
             local requester, id = fixture.user(h)
             assert(h.call("grant", { subject_id = id, mask = 11 }))
             local model = assert(h.call("get", { product = { sku = "RDG" } })).product
-            local topic = "release_scope:" .. h.id
-            local resolving = assert(process.listen(topic))
-            faults.arm("actor:" .. id, "pause_deferred_settings", nil, { pid = tostring(process.pid()), topic = topic })
-            local queued = assert(requester("release", {
+            faults.arm(h.id, "pause_projection_on_release")
+            local queued, append_err = requester("release", {
                 items = { { product = { id = model.product_id }, expect_version = model.version, channels = { "web" } } },
-            })).outcomes[1]
-            test.eq(queued.outcome, "queued")
-
-            local selected = channel.select({ resolving:case_receive(), time.after("10s"):case_receive() })
-            process.unlisten(resolving)
-            assert(selected.channel == resolving, "the worker did not reach deferred settings")
+            })
+            test.is_nil(queued)
+            test.not_nil(append_err)
+            local events = fixture.events(h)
+            local request = events[#events]
+            test.eq(request.type, "kickside.pim.events:model.release_requested")
             local grant = assert(h.call("grant", { subject_id = id, mask = 9 }))
-            assert(process.send(selected.value, topic, true))
+            local projection = { kind = "kickside.pim:catalog_model" }
+            test.eq(assert(h.call("resume_plugin_projection", projection)).status, "active")
+            test.is_true(assert(h.call("settle", {})).done)
+            local stored = assert(h.call("get_model_release", { request_id = request.body.request_id }))
             test.is_true(grant.success)
-            local job = job_wait.settled(queued.job_id, 10)
+            local job = job_wait.settled(stored.job_id, 10)
             test.eq(job.status, "dead")
             test.not_nil(tostring(job.last_error):find("Component not found or access denied", 1, true), tostring(job.last_error))
             local _, denied = requester("apply", { items = { { product = { sku = "DENIED" }, create = {} } } })
             test.eq(assert(denied):kind(), errors.PERMISSION_DENIED)
-            local status = assert(requester("get_model_release", { request_id = queued.request_id }))
+            local status = assert(requester("get_model_release", { request_id = request.body.request_id }))
             test.eq(status.status, "failed")
             test.is_nil(status.after_product)
             test.eq(#assert(h.call("list_publications", { channel = "web" })).items, 0)
         end)
 
-        test.it("reports a terminal release worker failure through the catalog contract", function()
+        test.it("reports terminal worker failure and expires abandoned release work by creation age", function()
             local h = fixture.catalog()
             fixture.boot(h)
             local model = assert(h.call("get", { product = { sku = "RDG" } })).product
@@ -103,6 +113,13 @@ local function define()
             test.eq(status.job_id, queued.job_id)
             test.is_nil(status.after_product)
             test.eq(#assert(h.call("list_publications", { channel = "web" })).items, 0)
+            local now = time.now():unix()
+            test.eq(prune_work(h, "release_job", now + retention.DAY, 10).removed, 0)
+            test.eq(prune_work(h, "release_abandoned", now - retention.DAY, 10).removed, 0)
+            test.eq(prune_work(h, "release_abandoned", now + retention.DAY, 10).removed, 1)
+            local missing, err = h.call("get_model_release", { request_id = queued.request_id })
+            test.is_nil(missing)
+            test.eq(assert(err):details().code, "model_release_absent")
         end)
 
         test.it("reads the Jobs completion through the catalog contract", function()
@@ -120,7 +137,7 @@ local function define()
             test.eq(status.status, "done")
         end)
 
-        test.it("replays model job IDs after their jobs complete", function()
+        test.it("replays model job IDs after completed-work retention deletes the bounded pages", function()
             local h = scoped.catalog(scoped.member())
             fixture.boot(h)
             local items = {}
@@ -134,6 +151,18 @@ local function define()
             for i = 2, 3 do
                 test.eq(first.outcomes[i].outcome, "queued")
                 test.eq(job_wait.settled(first.outcomes[i].job_id, 10).status, "done")
+            end
+            local now = time.now():unix()
+            test.eq(prune_work(h, "release_abandoned", now + retention.DAY, 10).removed, 0)
+            test.eq(prune_work(h, "release_job", now - retention.DAY, 10).removed, 0)
+            local page = prune_work(h, "release_job", now + retention.DAY, 1)
+            test.eq(page.removed, 1)
+            test.is_true(page.more)
+            test.eq(prune_work(h, "release_job", now + retention.DAY, 10).removed, 1)
+            for i = 2, 3 do
+                local status, err = h.call("get_model_release", { request_id = first.outcomes[i].request_id })
+                test.is_nil(status)
+                test.eq(assert(err):details().code, "model_release_absent")
             end
             local replay, err = h.call("release", request)
             test.is_nil(err, tostring(err))

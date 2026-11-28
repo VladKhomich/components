@@ -37,15 +37,32 @@ entries:
     kind: library.lua
     source: file://retention_fixture.lua
     modules: [funcs, time]
+    imports:
+      database: app:database
+      maintenance_repo: kickside.pim.persist:maintenance_repo
   - name: retention_pass
     kind: function.lua
     source: file://retention_pass.lua
     method: run
+    modules: [contract, time]
     security:
       actor: { id: system:kickside.pim.retention }
       policies: [kickside.pim.security:catalog_registry, kickside.pim.security:module_runtime, kickside.pim.security:retention_db_access, kickside.pim.security:purge_output_publish, kickside.pim.security:catalog_delete_report, kickside.pim.security:subject_retirement, kickside.pim.security:upload_reap_call, kickside.pim.security:upload_reap]
     imports:
-      database: kickside.pim.persist:db
-      defaults: kickside.pim.read:settings
+      database: app:database
       owner: kickside.pim.jobs:retention
       policy: kickside.pim.domain:policy
+  - name: archive_retention_test
+    kind: function.lua
+    source: file://archive_retention_test.lua
+    method: run
+    meta: {type: test, suite: kickside_pim, timeout: 300s}
+    modules: [time]
+    imports:
+      test: wippy.test:test
+      fixture: app:fixture
+      steps: app:steps
+      retention: app:retention_fixture
+      database: app:database
+      catalog_repo: kickside.pim.persist:catalog_repo
+      maintenance_repo: kickside.pim.persist:maintenance_repo

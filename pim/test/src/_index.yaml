@@ -2072,6 +2072,7 @@ entries:
     method: run
     modules: [contract, security, json, time]
     imports:
+      receipt_repo: kickside.pim.persist:receipt_repo
       retention: app:retention_fixture
       maintenance_repo: kickside.pim.persist:maintenance_repo
       component: kickside.component:component
@@ -2101,6 +2102,9 @@ entries:
     method: run
     modules: [channel, process, time]
     imports:
+      database: app:database
+      maintenance_repo: kickside.pim.persist:maintenance_repo
+      retention: app:retention_fixture
       faults: app:thread_faults_lib
       job_wait: app:job_wait
       test: wippy.test:test

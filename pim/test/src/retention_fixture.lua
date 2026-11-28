@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local funcs = require("funcs")
 local time = require("time")
+local database = require("database")
+local maintenance_repo = require("maintenance_repo")
 local M = {}
 
 M.DAY = 86400
@@ -15,13 +17,18 @@ function M.pass(now: integer, policy: { [string]: integer }?)
 end
 
 function M.drain(now: integer, policy: { [string]: integer }?)
-    local blocked = {}
+    local start = assert(database.with_db(function(db) return maintenance_repo.position(db) end))
+    local complete = start.catalog_id == "" and 1 or 2
+    local result
     for _ = 1, 300 do
-        local result = M.pass(now, policy)
-        for _, item in ipairs(result.blocked) do blocked[#blocked + 1] = item end
-        if result.sweep_complete then return blocked end
+        result = M.pass(now, policy)
+        if result.sweep_complete then
+            complete = complete - 1
+            if complete == 0 then return end
+        end
     end
-    error("retention did not finish the sweep")
+    error("retention did not finish at " .. M.at(now) .. " (last page deleted "
+        .. tostring(result.deleted) .. " rows, visited " .. tostring(result.catalogs) .. " catalogs)")
 end
 
 return M

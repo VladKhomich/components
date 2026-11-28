@@ -123,9 +123,10 @@ local function define()
             local purged_at = time.now():unix() + 2 * DAY
             retention.drain(purged_at)
             test.is_true(assert(h.call("settle", {})).done)
+            local expires = purged_at + DAY + 1
+            test.eq(tombstones(h, expires)[1].product_id, id)
             faults.arm(h.id, "retirement_reply")
             local blocked
-            local expires = purged_at + DAY + 1
             for _ = 1, 300 do
                 local pass = retention.pass(expires)
                 for _, item in ipairs(pass.blocked) do
@@ -133,7 +134,7 @@ local function define()
                 end
                 if blocked then break end
             end
-            test.not_nil(tostring(assert(blocked)):find("fixture lost the retirement response", 1, true))
+            test.not_nil(tostring(assert(blocked, "retirement sweep did not report the ambiguous response")):find("fixture lost the retirement response", 1, true))
             test.eq(assert(trash_fixture.product(h, id)).state, "purged")
             test.eq(subject_reader(h)("p:" .. id), 0)
             retention.drain(expires)

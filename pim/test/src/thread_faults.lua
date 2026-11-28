@@ -89,8 +89,10 @@ function M.append(input)
         end
     end
     local threads = native()
-    if first and first.type == "kickside.pim.events:schema.applied"
-        and M.take(input.thread_id, { pause_projection_on_append = true }) then
+    if first and M.take(input.thread_id, {
+        pause_projection_on_schema = first.type == "kickside.pim.events:schema.applied",
+        pause_projection_on_release = first.type == "kickside.pim.events:model.release_requested",
+    }) then
         assert(threads:pause_projection({ thread_id = input.thread_id, kind = "kickside.pim:catalog_model" }))
     end
     local out, err = threads:append_events(input)

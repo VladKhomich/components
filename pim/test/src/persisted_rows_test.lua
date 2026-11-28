@@ -33,7 +33,7 @@ local function define()
                 { product = { sku = "RDG-moss-41" }, expect_version = 1, channels = { "web" } },
             } }))
             for _, outcome in ipairs(released.outcomes) do test.eq(outcome.outcome, "released") end
-            faults.arm(h.id, "pause_projection_on_append")
+            faults.arm(h.id, "pause_projection_on_schema")
             local result, append_err = h.call("apply_schema", { declaration = { remove = { channels = { "web" } } } })
             test.is_nil(result)
             test.not_nil(append_err)
