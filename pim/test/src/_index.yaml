@@ -2396,6 +2396,19 @@ entries:
       steps: app:steps
       values: kickside.pim.domain:values
 
+  - name: plugin_feed_retention_test
+    kind: function.lua
+    meta: { type: test, suite: b_retention, timeout: 120s }
+    source: file://plugin_feed_retention_test.lua
+    method: run
+    modules: [time]
+    imports:
+      fixture: app:fixture
+      retention: app:retention_fixture
+      test: wippy.test:test
+      trash_fixture: app:trash_fixture
+      types: kickside.pim:types
+
   - name: trash_retention_test
     kind: function.lua
     meta: { type: test, suite: b_retention, timeout: 300s, comment: "Trash, restore, purge, tombstones and change-history retention." }
@@ -2458,9 +2471,8 @@ entries:
     meta: { type: test, suite: kickside_pim, timeout: 120s }
     source: file://plugin_projection_test.lua
     method: run
-    modules: [funcs, sql, json, security, process, time]
+    modules: [funcs, sql, json, security, process]
     imports:
-      retention: app:retention_fixture
       lifecycle_trace: app:plugin_lifecycle_trace_lib
       job_wait: app:job_wait
       faults: app:thread_faults_lib
@@ -2469,7 +2481,6 @@ entries:
       component: kickside.component:component
       test: wippy.test:test
       fixture: app:fixture
-      trash_fixture: app:trash_fixture
       types: kickside.pim:types
 
   - name: plugin_projection_worker
