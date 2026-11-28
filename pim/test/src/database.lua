@@ -53,7 +53,7 @@ end
 
 function M.retention_position(db)
     local rows = assert(db:query("SELECT * FROM kickside_pim_retention WHERE owner_id = 'pim'", {}))
-    return rows[1] or { catalog_id = "", inclusive = 0, product_after = "", pending = 0, cleanup_turn = 0 }
+    return assert(rows[1], "retention did not persist a checkpoint")
 end
 
 return M
