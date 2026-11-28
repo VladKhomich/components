@@ -25,6 +25,7 @@ local types = require("types")
 local predicates = require("predicates")
 local search = require("search")
 local scopes = require("scopes")
+local plugins = require("plugins")
 local component = require("component")
 
 local failure = require("failure")
@@ -115,6 +116,14 @@ local function search_reader(board: domain.Board, grants: { [string]: boolean }?
         allows = function(level: string): boolean return level == "read" or (grants ~= nil and grants[level] == true) end }
 end
 
+local function admit_scopes(reader: domain.Reader, requested: { domain.ScopeQuery }?): ({ types.AdmittedScope }?, error?)
+    for _, scope in ipairs(requested or {}) do
+        local err = plugins.seam(scope.id, reader.plugins, false, "scope")
+        if err then return nil, err end
+    end
+    return scopes.admit(reader, requested)
+end
+
 local function with_query_snapshot<T: domain.ReadStamp>(request: domain.QueryRequest, grants: { [string]: boolean },
     fn: (storage_types.Executor, domain.Board, string, domain.SearchResults?, types.ScopeFence?) -> (T?, error?),
     context: types.ReadContext?, required_access: integer?): (T?, error?)
@@ -148,7 +157,7 @@ local function with_query_snapshot<T: domain.ReadStamp>(request: domain.QueryReq
                     kinds[projection.kind], positions[projection.plugin] = { projection = projection, cursor = cursor }, kinds
                     return nil
                 end
-                local _, err = scopes.admit(reader, request.scopes)
+                local _, err = admit_scopes(reader, request.scopes)
                 if err then return err end
             end
             if has_matches then
@@ -197,7 +206,7 @@ local function compile(tx: storage_types.Executor, dialect: string, board: domai
         if definition_only then return { sql = "1=0", args = {} }, nil end
         return query_sql.awaiting_condition(tx, board, actor:id(), alias)
     end
-    local admitted, admission_err = scopes.admit(caller, request.scopes)
+    local admitted, admission_err = admit_scopes(caller, request.scopes)
     if admission_err or not admitted then return nil, admission_err end
     local visible = query_sql.visibility(board, dialect)
     local visibility, verr = visible("i")

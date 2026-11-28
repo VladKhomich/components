@@ -25,7 +25,7 @@ local function define()
 
             local plan = assert(blocks.plan({ block_id = WAIT, config = {} }))
             local caller = funcs.new():with_actor(reader.actor):with_scope(reader.scope)
-            local result, err = caller:call(plan.config.func_id, {
+            local result, err = caller:call(assert(plan.config.func_id), {
                 input = { board_id = h.id, item = item, state = "doing" }, config = { timeout_ms = 500 },
             })
             assert(result, steps.detail(err))

@@ -10,7 +10,6 @@ local search = require("search")
 local types = require("types")
 local read_types = require("read_types")
 local threads = require("threads")
-local plugins = require("plugins")
 
 local M = {}
 
@@ -69,8 +68,6 @@ function M.admit(r: types.Reader, queries: { types.ScopeQuery }?): ({ read_types
     local out: { read_types.AdmittedScope } = {}
     for _, sq in ipairs(queries or {}) do
         if type(sq) ~= "table" or type(sq.id) ~= "string" then return nil, invalid("a scope query names its scope id") end
-        local seam_err = plugins.seam(sq.id, r.plugins or {}, false, "scope")
-        if seam_err then return nil, seam_err end
         local scope, err = M.load(sq.id)
         if err or not scope then return nil, err end
         if not r.allows(scope.access) then

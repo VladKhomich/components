@@ -16,7 +16,6 @@ entries:
     registry_values: kickside.work.domain:registry_values
     types: kickside.work:types
     threads: kickside.work.read:threads
-    plugins: kickside.work.domain:plugins
 - name: select
   kind: library.lua
   meta:
@@ -280,6 +279,7 @@ entries:
     types: kickside.work.read:types
     board_meta: kickside.work.read:board_meta
     scopes: kickside.work.read:scopes
+    plugins: kickside.work.domain:plugins
     component: kickside.component:component
 - name: related
   kind: library.lua
