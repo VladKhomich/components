@@ -157,12 +157,11 @@ accept 1–106751 days, consistently in settings and catalog declarations.
 
 ### Harness retention coverage
 
-The domain cases cover sweep checkpoints, retention cutoffs and asset lease
-eligibility at a supplied instant. The harness starts Core retention through
-its normal service declaration. Removing the last product reference makes an
-asset due, and the catalog's Threads topic signals the committed reap fence.
-Core does not publish a retention pass-completion signal for physical storage
-collection or teardown cleanup after unregister. The reap-first adoption race
-is unreachable without a public seam to expire the fixed 15-minute reservation while adoption
-is paused. The minimum day-based policies also put age-driven purge, subject
-retirement, and expiry-driven feed gaps outside the harness's bounded runs.
+SQLite and PostgreSQL cases create rows through catalog commands and exercise the
+shipped PIM repositories at exact cutoff boundaries. They run the same sweep as
+the Core retention entry with an explicit instant to verify purge, tombstone
+expiry, subject retirement, feed gaps, and multi-page teardown. PIM finds the
+committed asset reap fence through the catalog's Threads topic. The adoption
+race where a reap wins during the fixed 15-minute reservation remains covered
+by the domain lease rule. The harness exercises the plugin reset against the
+public Threads prune-boundary response.
