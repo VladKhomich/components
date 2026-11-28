@@ -170,7 +170,7 @@ local function define()
             test.eq(steps.one(h, { op = "set", item = item, values = { dynamic = 8 } }).status, "applied")
             local edit_as_of = steps.call(h, "get_schema", {}).as_of
             reindex.release()
-            steps.wait_for("plugin index backfill", function(): boolean
+            steps.wait_for_meta(h.id, "plugin index backfill", function(): boolean
                 local page = admin.http("POST", "/" .. h.id .. "/query", { where = { field = "dynamic", op = "eq", value = 8 } })
                 test.eq(page.status, 200)
                 if page.body.data.reindexing then test.eq(#page.body.data.items, 0); return false end

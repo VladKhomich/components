@@ -38,7 +38,7 @@ entries:
   method: catch_up_projection
   modules: [sql, contract]
   security:
-    policies: [app:fixture_threads_open]
+    policies: [app:fixture_threads_open, app:reindex_gate_events]
   imports: *threads_fixture_imports
 - name: fixture_find_thread
   kind: function.lua

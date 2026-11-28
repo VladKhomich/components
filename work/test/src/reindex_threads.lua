@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local sql = require("sql")
-local time = require("time")
+local events = require("events")
 local ctx = require("ctx")
 local M = {}
 
@@ -17,19 +17,26 @@ end
 
 function M.release()
     local db = open()
-    assert(db:execute("DELETE FROM work_test_reindex_gate", {}))
+    local released = assert(db:query("DELETE FROM work_test_reindex_gate RETURNING board_id", {}))
     db:release()
+    for _, row in ipairs(released) do
+        assert(events.send("work.fixture.reindex", row.board_id, row.board_id))
+    end
 end
 
 function M.wait(board_id: string): error?
     if type(ctx.get("job_id")) ~= "string" then return nil end
+    local notice = assert(events.subscribe("work.fixture.reindex", board_id))
+    local inbox = notice:channel()
     while true do
         local db = open()
         local rows, err = db:query("SELECT board_id FROM work_test_reindex_gate WHERE board_id=$1", { board_id })
         db:release()
-        if err then return err end
-        if not rows or not rows[1] then return nil end
-        time.sleep("10ms")
+        if err or not rows or not rows[1] then
+            notice:close()
+            return err
+        end
+        assert(inbox:receive())
     end
 end
 

@@ -407,6 +407,11 @@ entries:
   - json
   - security
   - events
+  security:
+    policies: [app:realtime_capture_events]
+- name: realtime_capture_events
+  kind: security.policy
+  policy: {resources: [work.fixture.realtime], actions: [events.send], effect: allow}
 - name: realtime_binding
   kind: contract.binding
   contracts:
