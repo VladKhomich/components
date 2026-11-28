@@ -40,16 +40,17 @@ end
 
 local function settled(h: fixture.Handle, seq: integer, kind: string?, ready: boolean?)
     local expected = kind or REGISTER
+    local deadline = time.now():utc():add(60 * time.SECOND)
     steps.wait_for("Change Review projection registration", function(): boolean
         local plugin = active(h)
         if ready and plugin.lifecycle.state ~= "ready" then return false end
         local p = plugin.projections[expected]
         return p ~= nil and p.error == nil
-    end)
+    end, deadline)
     local caught = call(h, "contract_request", {
         contract = "kickside.core:threads", method = "catch_up_projection",
         value = { thread_id = h.id, kind = expected, projection_key = "kickside.work.plugin:" .. PLUGIN,
-            target_seq = seq, max_ticks = 40 },
+            target_seq = seq, max_ticks = 40, deadline = deadline:format("2006-01-02T15:04:05.000000000Z") },
     })
     test.is_true(caught.done)
     local p = active(h).projections[expected]

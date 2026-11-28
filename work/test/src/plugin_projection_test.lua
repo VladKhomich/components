@@ -99,33 +99,36 @@ local function plugin_view(h: fixture.Handle, id: string, method: string): Map
     error("plugin is missing: " .. id)
 end
 
-local function covered(h: fixture.Handle, plugin: string, kind: string, seq: integer?): Map
+local function covered(h: fixture.Handle, plugin: string, kind: string, seq: integer?, deadline: time.Time?): Map
     local result, err = h.call("contract_request", {
         contract = "kickside.core:threads", method = "catch_up_projection",
         value = { thread_id = h.id, kind = kind, projection_key = "kickside.work.plugin:" .. plugin,
-            target_seq = seq, max_ticks = 40 },
+            target_seq = seq, max_ticks = 40,
+            deadline = deadline and deadline:format("2006-01-02T15:04:05.000000000Z") },
     })
     assert(result and result.done, steps.detail(err))
     return result :: Map
 end
 
 local function ready(h: fixture.Handle, parked: boolean): Map
+    local deadline = time.now():utc():add(60 * time.SECOND)
     steps.wait_for("plugin projection registration", function(): boolean
         return view(h).lifecycle.state == "ready"
-    end)
+    end, deadline)
     local kind = "app:item_fold"
     if parked then
         local current = view(h).projections[kind]
         if not current.parked then
             local result, err = h.call("contract_request", {
                 contract = "kickside.core:threads", method = "catch_up_projection",
-                value = { thread_id = h.id, kind = kind, projection_key = "kickside.work.plugin:" .. PLUGIN, max_ticks = 40 },
+                value = { thread_id = h.id, kind = kind, projection_key = "kickside.work.plugin:" .. PLUGIN, max_ticks = 40,
+                    deadline = deadline:format("2006-01-02T15:04:05.000000000Z") },
             })
             test.is_nil(result)
             test.not_nil(err)
         end
     else
-        covered(h, PLUGIN, kind)
+        covered(h, PLUGIN, kind, nil, deadline)
     end
     local state = view(h).projections[kind]
     test.eq(state.parked, parked)
@@ -322,10 +325,11 @@ local function define()
                 meta.capabilities.projections[1].events = { "kickside.work.events:item.changed" }
             end)
             local applied = assert(h.call("apply_schema", { declaration = { plugins = { { use = plugin } } } }))
+            local deadline = time.now():utc():add(60 * time.SECOND)
             steps.wait_for("event projection registration", function(): boolean
                 return plugin_view(h, plugin, "get_schema").lifecycle.state == "ready"
-            end)
-            covered(h, plugin, kind, applied.seq)
+            end, deadline)
+            covered(h, plugin, kind, applied.seq, deadline)
             local id, body = projection(h, kind)
             local patches = body.patches or {}
             test.eq(#patches, 2)
@@ -551,10 +555,11 @@ local function define()
             assert(h.call("apply_schema", { declaration = { plugins = { { use = plugin } } } }))
             local item = steps.create(h, "task", { title = "selected" })
             local seq = assert(steps.get(h, item)).item.updated_seq
+            local deadline = time.now():utc():add(60 * time.SECOND)
             steps.wait_for("event projection registration", function(): boolean
                 return plugin_view(h, plugin, "get_schema").lifecycle.state == "ready"
-            end)
-            covered(h, plugin, kind, seq)
+            end, deadline)
+            covered(h, plugin, kind, seq, deadline)
             local _, body = projection(h, kind)
             test.eq(body.meta.worker_input_mode, "prefetch_events")
             test.eq(body.observed_mode, "prefetch_events")
