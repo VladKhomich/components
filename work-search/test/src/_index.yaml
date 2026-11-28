@@ -283,8 +283,9 @@ entries:
   meta: { type: test, suite: kickside_work_search, timeout: 300s }
   source: file://search_test.lua
   method: run
-  modules: [contract, funcs, security, time, uuid, sql, json, hash]
+  modules: [contract, funcs, security, time, uuid, sql, json, hash, channel, process]
   imports:
+    component: kickside.component:component
     test: wippy.test:test
     actors: app:actors
     index: kickside.search_index:index

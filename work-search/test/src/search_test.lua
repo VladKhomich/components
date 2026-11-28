@@ -5,6 +5,9 @@ local funcs = require("funcs")
 local security = require("security")
 local uuid = require("uuid")
 local time = require("time")
+local process = require("process")
+local channel = require("channel")
+local component = require("component")
 local sql = require("sql")
 local json = require("json")
 local hash = require("hash")
@@ -16,6 +19,7 @@ local types = require("types")
 type Map = { [string]: unknown }
 type Call = (string, Map, string?) -> (unknown, error?)
 local PLUGIN = "kickside.work.search:plugin"
+local PROJECTION = "kickside.work.search:items"
 local TEXT = "kickside.work.search:text"
 local KEY = "kickside.work.search:key"
 local PACK = "kickside.work.search:issue_board"
@@ -64,12 +68,36 @@ local function apply(call: Call, id: string, op: Map): Map
     return outcome
 end
 
-local function wait_for(label: string, check: () -> boolean)
-    for _ = 1, 300 do
-        if check() then return end
-        time.sleep("100ms")
+local function wait_for(owner_id: string, label: string, deadline, check: () -> boolean)
+    local listener = "kickside.core.jobs:lease_release_listener"
+    local inbox = assert(process.listen("kickside.jobs.lease_released"))
+    assert(process.registry.register(listener, nil, process.registry.CONSISTENT))
+    local timer = time.after(deadline:sub(time.now()))
+    local ready = check()
+    while not ready do
+        local selected = channel.select({ inbox:case_receive(), timer:case_receive() })
+        if selected.channel == timer then break end
+        local owner = selected.value.owner_locator
+        if owner and owner.kind == "component" and owner.id == owner_id then ready = check() end
     end
-    error("timed out waiting for " .. label)
+    assert(process.registry.unregister(listener, process.registry.CONSISTENT))
+    process.unlisten(inbox)
+    assert(ready, "timed out waiting for " .. label)
+end
+
+local function await_search(call: Call, id: string): integer
+    local deadline = time.now():utc():add(30 * time.SECOND)
+    local context: Map
+    wait_for(id, "Search attachment readiness", deadline, function()
+        context = checked(call("plugin_context", { plugin = PLUGIN }, id))
+        return context.lifecycle.state == "ready"
+    end)
+    local result = checked(call("catch_up_projection", {
+        thread_id = id, kind = PROJECTION, projection_key = "kickside.work.plugin:" .. PLUGIN,
+        target_seq = context.as_of, deadline = deadline:format("2006-01-02T15:04:05.000000000Z"), max_ticks = 1000,
+    }, id))
+    test.is_true(result.done)
+    return result.ticks :: integer
 end
 
 local function find(call: Call, id: string, text: string): { Map }?
@@ -78,14 +106,10 @@ local function find(call: Call, id: string, text: string): { Map }?
     return checked(answer, err).items :: { Map }
 end
 
-local function indexed(call: Call, id: string, text: string, count: integer): { Map }
-    local items: { Map } = {}
-    wait_for("search for " .. text, function(): boolean
-        local page = find(call, id, text)
-        if not page or #page ~= count then return false end
-        items = page
-        return true
-    end)
+local function indexed(call: Call, id: string, text: string, count: integer, owner: Call?): { Map }
+    await_search(owner or call, id)
+    local items = assert(find(call, id, text), "Search cursor did not publish " .. text)
+    test.eq(#items, count, "search for " .. text)
     return items
 end
 
@@ -175,10 +199,8 @@ local function define()
             test.not_nil(context.attachment_id)
             local current = checked(admin("get_schema", {}, id))
             test.eq(current.declaration.scopes[1], KEY)
-            wait_for("key search initialization", function(): boolean
-                local held = state(context.attachment_id :: string)
-                return held ~= nil and held.active ~= nil
-            end)
+            await_search(admin, id)
+            test.not_nil(assert(state(context.attachment_id :: string)).active)
             local _, err = admin("plan_schema", { declaration = { scopes = { TEXT } } }, id)
             test.not_nil(err)
             test.eq(err:details().code, "search_field_restricted")
@@ -301,10 +323,11 @@ local function define()
             for _ = 1, 3 do
                 apply(admin, id, { op = "create", type = "issue", values = { title = "Granite" } })
             end
-            wait_for("replacement after feed gap", function(): boolean
-                local held = assert(state(attachment))
-                return held.active.id ~= original and held.retired == nil and held.building == nil
-            end)
+            await_search(admin, id)
+            local replacement = assert(state(attachment))
+            test.is_true(replacement.active.id ~= original)
+            test.is_nil(replacement.retired)
+            test.is_nil(replacement.building)
             test.eq(indexed(admin, id, "glacier", 1)[1].id, retained)
             indexed(admin, id, "granite", 3)
         end)
@@ -323,13 +346,16 @@ local function define()
             test.eq(result[1].key, prefix .. "-1")
             test.eq(#indexed(admin, id, "orchid", 0), 0)
             test.eq(#indexed(admin, id, original.key :: string, 0), 0)
-            wait_for("retirement of previous search generation", function(): boolean
-                local held = assert(state(attachment))
-                return held.active.id ~= old_generation and held.retired == nil and held.building == nil
-            end)
+            local current = assert(state(attachment))
+            test.is_true(current.active.id ~= old_generation)
+            test.is_nil(current.retired)
+            test.is_nil(current.building)
 
             checked(admin("apply_schema", { declaration = { scopes = {}, plugins = {} } }, id))
-            wait_for("search attachment cleanup", function(): boolean return state(attachment) == nil end)
+            wait_for(attachment, "Search attachment deletion", time.now():add(30 * time.SECOND), function()
+                return #assert(component.list_system({ component_ids = { attachment }, limit = 1 })) == 0
+            end)
+            test.is_nil(state(attachment))
             local _, err = admin("query", { where = { match = prefix .. "-1" } }, id)
             test.eq(err:details().code, "search_unavailable")
         end)
@@ -357,7 +383,7 @@ local function define()
             local id = create(admin, declaration(TEXT))
             checked(admin("grant", { subject_id = member_id, mask = 1 }, id))
             local own = apply(admin, id, { op = "create", type = "issue", values = { title = "Roadmap" } }).item
-            test.eq(indexed(member, id, "roadmap", 1)[1].id, own)
+            test.eq(indexed(member, id, "roadmap", 1, admin)[1].id, own)
             local foreign = "fixture-" .. id
             local db = assert(search_db.open())
             local sqlite = db:type() == sql.type.SQLITE
@@ -375,7 +401,7 @@ local function define()
             end
             assert(tx:commit())
             db:release()
-            test.eq(indexed(member, id, "roadmap", 1)[1].id, own)
+            test.eq(indexed(member, id, "roadmap", 1, admin)[1].id, own)
         end)
 
         test.it("returns verified results when the candidate budget is spent", function()
@@ -430,15 +456,15 @@ local function define()
             local id = create(owner, schema)
             checked(owner("grant", { subject_id = holder_id, mask = 7 }, id))
             local item = apply(holder, id, { op = "create", type = "issue", values = { title = "Peridot", audience = "private" } }).item
-            test.eq(indexed(holder, id, "peridot", 1)[1].id, item)
+            test.eq(indexed(holder, id, "peridot", 1, owner)[1].id, item)
             apply(holder, id, { op = "set", item = item, values = { title = "Sphalerite" } })
-            test.eq(indexed(holder, id, "sphalerite", 1)[1].id, item)
-            test.eq(#indexed(holder, id, "peridot", 0), 0)
+            test.eq(indexed(holder, id, "sphalerite", 1, owner)[1].id, item)
+            test.eq(#indexed(holder, id, "peridot", 0, owner), 0)
             test.eq(#indexed(owner, id, "sphalerite", 0), 0)
             local grouped = checked(owner("query", { where = { match = "sphalerite" }, group_by = "type" }, id))
             test.eq(#grouped.groups, 0)
             apply(holder, id, { op = "delete", item = item })
-            test.eq(#indexed(holder, id, "sphalerite", 0), 0)
+            test.eq(#indexed(holder, id, "sphalerite", 0, owner), 0)
         end)
 
         test.it("finds the visible match beside 2,001 hidden matches", function()
