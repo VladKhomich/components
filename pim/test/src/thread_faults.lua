@@ -60,6 +60,19 @@ function M.append(input)
             assert(edit.outcomes[1].outcome == "updated", json.encode(edit))
         end
     end
+    if first and first.type == "kickside.pim.events:product.purged" then
+        local fault = M.take(input.thread_id, { restore_during_purge = true })
+        if fault then
+            local request = assert(fault.request)
+            local security = require("security")
+            local actor = security.new_actor(request.actor_id, { user_id = request.actor_id,
+                status = "active", security_groups = { "kickside.security.groups:members" } })
+            local scope = assert(require("member_scope").resolve(actor)):with(assert(security.policy("app:caller_only")))
+            local restored = assert(require("funcs").new():with_actor(actor):with_scope(scope)
+                :call("app:pim_call", { op = "apply", catalog_id = input.thread_id, request = { items = request.items } }))
+            assert(restored.outcomes[1].outcome == "updated", json.encode(restored))
+        end
+    end
     local fault = M.take(input.thread_id, { append = true, acknowledgement = true, conflict = true,
         revoke_on_append = true, contention = true })
     if fault then

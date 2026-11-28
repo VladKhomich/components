@@ -1,36 +1,193 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
--- Trash, restore, purge and retention: a trashed product frees its keys, restore
--- revalidates at the head, and the retention owner purges past the window,
--- leaves tombstones, prunes them and the change history, and raises the floor.
 local test = require("test")
 local fixture = require("fixture")
 local catalog_fixture = require("catalog_fixture")
 local steps = require("steps")
 local trash_fixture = require("trash_fixture")
+local retention = require("retention")
+local database = require("database")
+local product_repo = require("product_repo")
+local maintenance_repo = require("maintenance_repo")
+local history = require("history")
+local faults = require("faults")
+local json = require("json")
+local time = require("time")
+
+local DAY = retention.DAY
 
 local function define()
-    test.describe("retention of fresh trash and history", function()
-        test.it("preserves restorable trash within its window", function()
+    test.describe("trash retention", function()
+        test.it("selects trash strictly before its cutoff and leaves live products alone", function()
             local h = fixture.catalog()
-            fixture.boot(h)
-            assert(h.call("apply_schema", { declaration = { policy = { trash_days = 1, tombstone_days = 1 } } }))
-            local id = trash_fixture.trash(h, "RDG-moss-40")
-            test.eq(catalog_fixture.catalog(h).trashed_count, 1)
-            test.is_nil(steps.get(h, "RDG-moss-40"))
-            test.eq(trash_fixture.restore(h, id).outcome, "updated")
-            test.eq(assert(steps.get(h, "RDG-moss-40")).product.product_id, id)
+            assert(h.call("apply", { items = {
+                { product = { sku = "victim" }, create = {} },
+                { product = { sku = "live" }, create = {} },
+            } }))
+            local id = trash_fixture.trash(h, "victim")
+            local trashed = assert(trash_fixture.product(h, id))
+            local at = assert(time.parse(time.RFC3339, trashed.state_at)):unix()
+            local function select_at(cutoff)
+                return assert(database.with_db(function(db)
+                    return product_repo.trashed(db, h.id, retention.at(cutoff), 5)
+                end))
+            end
+            test.eq(#select_at(at), 0)
+            local eligible = select_at(at + 1)
+            test.eq(#eligible, 1)
+            test.eq(eligible[1].product_id, id)
+            test.eq(tonumber(eligible[1].version), trashed.version)
         end)
 
-        test.it("retains recent history when audit zero selects the default window", function()
+        test.it("applies each catalog's trash window over the deployment default", function()
+            local fast, ordinary, slow = fixture.catalog(), fixture.catalog(), fixture.catalog()
+            assert(fast.call("apply_schema", { declaration = { policy = { trash_days = 1, tombstone_days = 10 } } }))
+            assert(slow.call("apply_schema", { declaration = { policy = { trash_days = 30 } } }))
+            local ids = {}
+            for i, h in ipairs({ fast, ordinary, slow }) do
+                assert(h.call("apply", { items = { { product = { sku = "victim" }, create = {} } } }))
+                ids[i] = trash_fixture.trash(h, "victim")
+            end
+            local now = time.now():unix()
+            retention.drain(now, { trash_days = 3 })
+            test.eq(catalog_fixture.catalog(fast).trashed_count, 1)
+            test.is_nil(steps.get(fast, "victim"))
+            retention.drain(now + 2 * DAY, { trash_days = 3 })
+            test.is_true(assert(fast.call("settle", {})).done)
+            test.eq(assert(trash_fixture.product(fast, ids[1])).state, "purged")
+            test.eq(assert(trash_fixture.product(ordinary, ids[2])).state, "trashed")
+            test.eq(assert(trash_fixture.product(slow, ids[3])).state, "trashed")
+            retention.drain(now + 4 * DAY, { trash_days = 3 })
+            test.is_true(assert(ordinary.call("settle", {})).done)
+            test.eq(assert(trash_fixture.product(ordinary, ids[2])).state, "purged")
+            test.eq(trash_fixture.restore(slow, ids[3]).outcome, "updated")
+            test.eq(assert(steps.get(slow, "victim")).product.product_id, ids[3])
+        end)
+
+        test.it("keeps a purge tombstone through its window and refuses restore", function()
             local h = fixture.catalog()
-            fixture.boot(h)
+            assert(h.call("apply_schema", { declaration = { policy = { trash_days = 1, tombstone_days = 1, audit_days = 365 } } }))
+            assert(h.call("apply", { items = { { product = { sku = "victim" }, create = {} } } }))
+            local early = assert(h.call("list_changes", {})).next
+            local id = trash_fixture.trash(h, "victim")
+            retention.drain(time.now():unix() + 2 * DAY)
+            test.is_true(assert(h.call("settle", {})).done)
+            local tomb = assert(trash_fixture.product(h, id))
+            test.eq(tomb.state, "purged")
+            test.is_nil(next(tomb.document))
+            test.eq(trash_fixture.restore(h, id).outcome, "invalid")
+            local purged_at = assert(time.parse(time.RFC3339, tomb.state_at)):unix()
+            local function tombstones(before)
+                return assert(database.with_db(function(db)
+                    return maintenance_repo.tombstones(db, h.id, retention.at(before), 1)
+                end))
+            end
+            test.eq(#tombstones(purged_at), 0)
+            test.eq(tombstones(purged_at + 1)[1].product_id, id)
+            local bootstrap = assert(h.call("list_changes", { cursor = { seq = 0, product_id = "" }, limit = 1 }))
+            test.is_nil(bootstrap.gap)
+            retention.drain(purged_at + DAY)
+            test.eq(assert(trash_fixture.product(h, id)).state, "purged")
+            retention.drain(purged_at + DAY + 1)
+            test.is_nil(trash_fixture.product(h, id))
+            local gap = assert(h.call("list_changes", { cursor = early }))
+            test.eq(assert(gap.gap).floor, tomb.updated_seq)
+            test.eq(#gap.items, 0)
+            test.is_false(gap.has_more)
+            test.eq(gap.next.seq, early.seq)
+            local stale = assert(h.call("list_changes", { cursor = bootstrap.next }))
+            test.eq(assert(stale.gap).floor, tomb.updated_seq)
+            local fresh = assert(h.call("list_changes", { cursor = { seq = 0, product_id = "" }, limit = 1 }))
+            test.is_nil(fresh.gap)
+            test.eq(fresh.next.expiry_floor, tomb.updated_seq)
+            local pull = assert(h.call("pull_products", { cursor = early }))
+            test.is_false(pull.success)
+            test.eq(pull.error.code, "cursor_expired")
+            test.is_false(pull.error.retriable)
+            local retained = assert(h.call("list_history", { product = { id = id } })).entries
+            test.eq(#retained, 3)
+            test.eq(retained[1].kind, "purged")
+            test.eq(retained[1].actor, "system:kickside.pim.retention")
+            test.eq(retained[2].kind, "deleted")
+            test.eq(retained[3].kind, "created")
+        end)
+
+        test.it("does not purge a product restored after the trash scan", function()
+            local h = fixture.catalog()
+            assert(h.call("apply_schema", { declaration = { policy = { trash_days = 1 } } }))
+            assert(h.call("apply", { items = { { product = { sku = "race" }, create = {} } } }))
+            local id = trash_fixture.trash(h, "race")
+            local before = assert(trash_fixture.product(h, id))
+            faults.arm(h.id, "restore_during_purge", nil, {
+                actor_id = h.actor:id(),
+                items = { { product = { id = id }, expect_version = before.version, restore = true } },
+            })
+            retention.drain(time.now():unix() + 2 * DAY)
+            local live = assert(h.call("get", { product = { id = id } })).product
+            test.eq(live.version, before.version + 1)
+            test.eq(live.state, "live")
+            for _, event in ipairs(fixture.events(h)) do
+                test.is_false(event.type == "kickside.pim.events:product.purged")
+            end
+        end)
+
+        test.it("persists a full trash page before sweeping the remaining keys", function()
+            local h = fixture.catalog()
+            assert(h.call("apply_schema", { declaration = { policy = { trash_days = 1, tombstone_days = 10 } } }))
+            local create, deletes = {}, {}
+            for i = 1, 26 do
+                local product = { sku = "trash-page-" .. i }
+                create[i] = { product = product, create = {} }
+                deletes[i] = { product = product, expect_version = 1, delete = true }
+            end
+            assert(h.call("apply", { items = create }))
+            assert(h.call("apply", { items = deletes }))
+            local now = time.now():unix() + 2 * DAY
+            local rows = assert(database.with_db(function(db)
+                return product_repo.trashed(db, h.id, retention.at(now - DAY), 26)
+            end))
+            test.eq(#rows, 26)
+            local cursor
+            for _ = 1, 300 do
+                local sweep = retention.pass(now, { maintenance_rows = 500 })
+                cursor = assert(database.with_db(function(db)
+                    return json.decode(assert(database.catalog(db, h.id)).retention_after)
+                end))
+                if cursor.trash then
+                    test.is_true(sweep.needs_continue)
+                    break
+                end
+                assert(not sweep.sweep_complete, "the first trash page left no checkpoint")
+            end
+            test.eq(assert(json.decode(assert(cursor.trash))).id, rows[25].product_id)
+            retention.drain(now)
+            test.is_true(assert(h.call("settle", {})).done)
+            test.eq(catalog_fixture.catalog(h).trashed_count, 0)
+        end)
+
+        test.it("prunes change history in bounded shares and leaves newer history alone", function()
+            local h = fixture.catalog()
             assert(h.call("apply_schema", { declaration = { policy = { audit_days = 0 } } }))
-            local product = assert(steps.get(h, "RDG-moss-40")).product
-            test.eq(steps.set(h, "RDG-moss-40", "core.gtin", "retention-gtin").outcome, "updated")
-            local changes = assert(h.call("list_history", { product = { id = product.product_id } }))
-            test.is_true(#changes.entries > 0)
-            local current = assert(steps.get(h, "RDG-moss-40"))
-            test.eq(current.values["core.gtin"].value, "retention-gtin")
+            assert(h.call("apply", { items = { { product = { sku = "history" }, create = {} } } }))
+            local product = assert(steps.get(h, "history")).product
+            test.eq(steps.set(h, "history", "core.gtin", "retention-gtin").outcome, "updated")
+            local now = time.now():unix()
+            retention.drain(now + 364 * DAY)
+            local function entries()
+                return assert(h.call("list_history", { product = { id = product.product_id } })).entries
+            end
+            local before = #entries()
+            test.is_true(before >= 2)
+            local function prune(cutoff, limit)
+                return assert(database.with_tx("prune history", function(tx)
+                    return history.prune(tx, h.id, retention.at(cutoff), limit)
+                end))
+            end
+            test.eq(prune(now - DAY, 1), 0)
+            test.eq(prune(now + DAY, 1), 1)
+            test.eq(#entries(), before - 1)
+            retention.drain(now + 366 * DAY)
+            test.eq(#entries(), 0)
+            test.eq(assert(steps.get(h, "history")).values["core.gtin"].value, "retention-gtin")
         end)
     end)
 end

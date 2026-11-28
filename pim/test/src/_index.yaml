@@ -2380,6 +2380,12 @@ entries:
     modules: [funcs, json, channel, process, time]
     imports:
       catalog_fixture: app:catalog_fixture
+      retention: app:retention_fixture
+      database: app:database
+      product_repo: kickside.pim.persist:product_repo
+      maintenance_repo: kickside.pim.persist:maintenance_repo
+      history: kickside.pim.persist:history_repo
+      faults: app:thread_faults_lib
       trash_fixture: app:trash_fixture
       steps: app:steps
       test: wippy.test:test
