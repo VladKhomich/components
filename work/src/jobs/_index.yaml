@@ -450,6 +450,7 @@ entries:
   kind: function.lua
   source: file://plugins.lua
   method: run
+  modules: &plugin_batch_modules [uuid]
   imports: &plugin_batch_imports
     clock: kickside.work.domain:clock
     component: kickside.component:component
@@ -473,19 +474,21 @@ entries:
     - kickside.component:attachment_seal_access
   source: file://plugins.lua
   method: batch
+  modules: *plugin_batch_modules
   imports: *plugin_batch_imports
 - name: plugins_boot
   kind: function.lua
   meta: { private: true, type: bootloader, requires: [wippy.migration:migration_bootloader] }
   source: file://plugins.lua
   method: boot
-  modules: [uuid]
+  modules: *plugin_batch_modules
   imports: *plugin_batch_imports
 - name: plugins_reconcile
   kind: function.lua
   meta: { private: true }
   source: file://plugins.lua
   method: reconcile
+  modules: *plugin_batch_modules
   imports: *plugin_batch_imports
   security:
     groups: [kickside.work.security:plugins]

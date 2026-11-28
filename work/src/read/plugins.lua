@@ -12,7 +12,7 @@ local types = require("types")
 local M = {}
 
 function M.lifecycle(row: types.PluginState, plugin: types.Plugin): types.PluginLifecycle
-    if plugin.described_digest ~= row.described_digest and (row.described_digest ~= "" or row.lifecycle.state ~= "pending") then
+    if row.described_digest ~= "" and plugin.described_digest ~= row.described_digest then
         return { state = "stale" }
     end
     return row.lifecycle
