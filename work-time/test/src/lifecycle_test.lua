@@ -135,6 +135,18 @@ end
 
 local function define()
     test.describe("Work Time projection and retention", function()
+        test.it("recognizes a Time projection target committed before the wait", function()
+            local board = setup(scoped.admin())
+            steps.create(board, "task")
+            local target = steps.call(board, "get_schema", {}).as_of
+            local committed = steps.call(board, "catch_up_projection", {
+                thread_id = board.id, kind = PROJECTION, projection_key = "kickside.work.plugin:" .. PLUGIN,
+                target_seq = target, deadline = time.now():utc():add(60 * time.SECOND):format(time.RFC3339),
+                max_ticks = 1000,
+            })
+            test.is_true(committed.done)
+            test.eq(caught_up(board, target), 0)
+        end)
         test.it("signals observed estimate transitions and coalesces a crossing reversed in one apply", function()
             local admin = scoped.admin()
             local board, attachment = setup(admin)
