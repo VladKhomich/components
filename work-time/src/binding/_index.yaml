@@ -19,6 +19,7 @@ entries:
   kind: function.lua
   source: file://plugin.lua
   method: validate_config
+  modules: [json]
 # BEGIN generated from src/domain/vocabulary.json
 - name: handle_create
   kind: function.lua

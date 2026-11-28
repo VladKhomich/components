@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local fixture = require("fixture")
+local contract = require("contract")
 local funcs = require("funcs")
 local json = require("json")
 local registry = require("registry")
@@ -164,7 +165,8 @@ return { run = test.run_cases(function()
 
         test.it("enforces input shapes and registers agent and read-scoped MCP tools", function()
             local member = scoped.member()
-            local manifest = assert(registry.get(PLANNING .. "plugin"))
+            local binding = assert(assert(contract.get("kickside.work:plugin")):open(PLANNING .. "plugin"))
+            local described = assert(binding:describe(table.create(0, 1)))
             local expected = { workload = "WorkReadWorkload", roadmap = "WorkReadRoadmap" }
             for method, invalid in pairs({ workload = { board_id = "board" }, roadmap = { board_id = "board", sprint_id = "sprint" } }) do
                 local reply = member.http("POST", ROUTE .. method, invalid)
@@ -176,8 +178,8 @@ return { run = test.run_cases(function()
 
                 local id = API .. method
                 local listed = false
-                for _, tool_id in ipairs(manifest.meta.tools) do
-                    if tool_id == id then listed = true end
+                for _, tool in ipairs(described.capabilities.tools) do
+                    if tool.id == id and tool.access == "read" then listed = true end
                 end
                 test.is_true(listed, id)
                 local entry = assert(registry.get(id))

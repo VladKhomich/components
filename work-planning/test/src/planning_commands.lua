@@ -290,17 +290,20 @@ local function define()
                 [API .. "check_capacity"] = { "WorkCheckSprintCapacity", "state.read" },
                 [API .. "set_capacity"] = { "WorkSetSprintCapacity", "state.write" },
             }
-            local manifest = assert(registry.get(PLUGIN))
-            for _, id in ipairs(manifest.meta.tools) do
+            local binding = assert(assert(contract.get("kickside.work:plugin")):open(PLUGIN))
+            local described = assert(binding:describe(table.create(0, 1)))
+            for _, tool in ipairs(described.capabilities.tools) do
+                local id = tool.id
                 local spec = expected[id]
                 if spec then
                     local entry = assert(registry.get(id))
                     test.eq(entry.meta.llm_alias, spec[1])
                     test.eq(entry.meta.mcp.required_scopes[1], spec[2])
+                    test.eq("state." .. tool.access, spec[2])
                     expected[id] = nil
                 end
             end
-            assert(next(expected) == nil, "Planning command tool is missing from the manifest")
+            assert(next(expected) == nil, "Planning command tool is missing from describe")
         end)
     end)
 end
