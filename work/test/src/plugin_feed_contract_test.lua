@@ -7,6 +7,7 @@ local json = require("json")
 local board = require("board")
 local ctx = require("ctx")
 local security = require("security")
+local time = require("time")
 
 local PLUGIN = "app:feed_contract_plugin"
 local KIND = "app:feed_contract_state"
@@ -66,7 +67,6 @@ function M.project(input: WorkerInput): { [string]: unknown }
 end
 
 local function covered(h: fixture.Handle, state_seq: integer, event_seq: integer): (string, integer)
-    local time = require("time")
     local deadline = time.now():utc():add(60 * time.SECOND)
     steps.wait_for("public feed projection registration", function(): boolean
         local context = steps.call(h, "plugin_context", { plugin = PLUGIN })
@@ -132,7 +132,7 @@ local function define()
             local item = steps.create(h, "task")
             local attachment = activate(h, { other_attachment = other_attachment })
             local cursors = steps.call(h, "plugin_context", { plugin = PLUGIN }).projections
-            local committed, ticks = covered(h, cursors[KIND].last_seq, cursors[EVENT_KIND].last_seq)
+            local committed, ticks = covered(h, cursors[KIND].last_seq :: integer, cursors[EVENT_KIND].last_seq :: integer)
             test.eq(committed, attachment)
             test.eq(ticks, 0)
             local _, body = projection(h, KIND)

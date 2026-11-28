@@ -19,7 +19,7 @@ entries:
   meta: { type: projection.worker }
   source: file://plugin_feed_contract_test.lua
   method: project
-  modules: [ctx, json, security]
+  modules: [ctx, json, security, time]
   imports: *feed_contract_imports
   security:
     policies: [app:frame_contract_access]
@@ -46,7 +46,7 @@ entries:
   kind: function.lua
   source: file://plugin_feed_contract_test.lua
   method: inspect
-  modules: [ctx, json, security]
+  modules: [ctx, json, security, time]
   imports: *feed_contract_imports
 - name: feed_contract_plugin
   kind: contract.binding
