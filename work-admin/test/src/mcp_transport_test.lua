@@ -227,6 +227,12 @@ local function cases()
                 status = call("WorkMoveStatus", { move_id = moved.move_id })
             end
             test.eq(status.status, "done", json.encode(status))
+            local reads = 0
+            wait_for_job(id, "4s", function()
+                reads = reads + 1
+                return call("WorkMoveStatus", { move_id = moved.move_id }).status == "done"
+            end)
+            test.eq(reads, 1)
             test.eq(call("WorkGetItem", { board_id = target, item = { id = status.item } }).item.id, status.item)
         end)
         test.it("runs schema and pack tools against their advertised output schemas", function()
