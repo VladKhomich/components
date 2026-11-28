@@ -390,21 +390,25 @@ local function define()
 
         test.it("requires write access to the sprint reference on every affected item", function()
             local owner, writer = scoped.admin(), scoped.member()
-            local board = create_board(owner)
-            local source = sprint(board, "sprint", true)
-            local member = issue(board, source)
+            local board = custom_board(owner)
+            assert(board.call("apply_schema", {
+                declaration = { plugins = { { use = PLUGIN } } },
+                plugin_configs = { [PLUGIN] = { issue_types = { "bug" } } },
+            }))
             local membership = assert(find(assert(board.call("get_schema", {})).compiled.fields, "planning_sprint", "code"))
             test.eq(membership.plugin, PLUGIN)
             assert(board.call("apply_schema", { declaration = { fields = {
                 { id = membership.id, code = "planning_sprint", access = { write = { { group = "app.security:work_admin" } } } },
             } } }))
+            local source = sprint(board, "sprint", true)
+            local member = steps.create(board, "bug", { planning_sprint = { board = board.id, item = source } })
             assert(board.call("grant", { subject_id = writer.id, mask = 3 }))
+            local result, err = planning(writer, "plan_close", { board_id = board.id, sprint_id = source })
+            test.is_nil(result)
+            test.eq(assert(err):details().code, "selection_restricted")
             local denied = assert(writer.call("apply", { ops = { { op = "set", item = member, clear = { "planning_sprint" } } } }, board.id))
             test.eq(denied.outcomes[1].status, "denied")
             test.eq(assert(steps.get(board, member)).item.values.planning_sprint.item, source)
-            local result, err = planning(writer, "plan_close", { board_id = board.id, sprint_id = source })
-            test.is_nil(result)
-            test.eq(err:details().code, "selection_restricted")
         end)
 
         test.it("refuses 200 unfinished members and closes at 199 after a Work bulk edit", function()
