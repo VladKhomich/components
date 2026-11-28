@@ -207,7 +207,7 @@ local function drain(admin, db, subjects, now)
             board_id = subject.board.id, item = subject.items[1], key = "concurrent-" .. i,
             minutes = 5, work_date = today,
         }))
-        local result, err = funcs.call("kickside.work.time.retention:owner", {})
+        local result, err = funcs.call("kickside.work.time.jobs:retention", {})
         assert(result and result.success, steps.detail(err or (result and result.error)))
         test.eq(result.deleted, BATCH, "one batch of expired worklogs")
         test.eq(result.needs_continue, i < expected // BATCH)

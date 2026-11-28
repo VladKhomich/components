@@ -120,7 +120,7 @@ local function assert_empty(attachment: string, item: string?)
 end
 
 local function sweep(): Map
-    local result, err = funcs.call("kickside.work.time.retention:owner", {})
+    local result, err = funcs.call("kickside.work.time.jobs:retention", {})
     assert(result and not err, steps.detail(err))
     local report = result :: Map
     assert(report.success, steps.detail(report.error))

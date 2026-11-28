@@ -1,13 +1,13 @@
 # SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 version: '1.0'
-namespace: kickside.work.time.retention
+namespace: kickside.work.time.jobs
 entries:
-- name: owner
+- name: retention
   kind: function.lua
   meta:
     type: kickside.retention.owner
     comment: Drains expired worklogs and retired Time scopes.
-  source: file://owner.lua
+  source: file://retention.lua
   method: run
   modules: [time]
   imports:

@@ -92,7 +92,7 @@ local function drain_scope(tx: storage.Transaction, position: types.Position, it
     end
     if #logs == BATCH then return deleted, nil end
 
-
+    local finish_err: error?
     if item then
         _, finish_err = item_repo.drain(tx, attachment, item)
     else
