@@ -135,7 +135,7 @@ local function define()
                     local tx, begin_err = db:begin()
                     if begin_err or not tx then return nil, begin_err end
                     local _, err = board_fold.fold(tx, dialect, 100, replay_board.id, events, events_head, 5000)
-                    local projected, read_err: domain.Item?, error?
+                    local projected: domain.Item?, read_err: error?
                     if not err then projected, read_err = item_repo.get(tx, replay_board.id, item) end
                     local _, rollback_err = tx:rollback()
                     return projected and projected.findings, err or read_err or rollback_err
@@ -168,7 +168,10 @@ local function define()
             test.eq(#steps.get(h, item).item.findings, 0)
             steps.create(h, "source", { points = 1 }, item)
             test.eq(steps.get(h, item).item.values.estimate, 1)
-            assert(h.call("worker_batch", { worker = "advance", item = item }))
+            local result, err = h.call("direct", {
+                target = "kickside.work.jobs:advance", input = { payload = { board_id = h.id, item = item }, job = {} },
+            })
+            assert(result, steps.detail(err))
             local checked = false
             for _, event in ipairs(steps.events(h)) do
                 if event.type == "kickside.work.events:item.checked" and event.body.item == item then

@@ -52,16 +52,14 @@ end
 function M.mark(tx: sql.DB | sql.Transaction, board: types.Board, batch: storage_types.FoldBatch, id: string?, seq: integer): error?
     if not id then return nil end
     local item, err = item_repo.load(tx, board.board_id, batch.cache, id)
-    if err then return err end
-    local invariants = false
-    if item and item.life ~= "purged" then
-        invariants, err = checks(tx, board, item)
+    if err or not item or item.life == "purged" then return err end
+    if not carries(board, item.type) and #(item.findings or {}) == 0 then
+        local needed, err = checks(tx, board, item)
         if err then return err end
+        if not needed then return nil end
     end
-    if item and item.life ~= "purged" and (carries(board, item.type) or invariants or #(item.findings or {}) > 0) then
-        batch.affected = batch.affected or {}
-        batch.affected[id] = math.max(batch.affected[id] or 0, seq)
-    end
+    batch.affected = batch.affected or {}
+    batch.affected[id] = math.max(batch.affected[id] or 0, seq)
     return nil
 end
 
@@ -86,7 +84,6 @@ function M.observe(tx: sql.Transaction, board: types.Board, batch: storage_types
     if event.type == consts.EVENTS.ITEM_PARENTED then
         err = M.mark(tx, board, batch, event.body.previous, event.seq)
     end
-    local target = event.body.target
     if not err and target and target.board == board.board_id then
         local relation = event.body.type and board.model.relations[event.body.type]
         if relation and relation.symmetric then err = M.mark(tx, board, batch, target.item, event.seq) end

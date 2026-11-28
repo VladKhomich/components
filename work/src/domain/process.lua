@@ -414,7 +414,6 @@ function M.initialize(item: types.Item, state: types.State, actor: string, at: s
     item.category = M.category(p, item)
 end
 
--- region exposes one active region to the same state evaluator.
 function M.invariants(definition: types.Process, item: types.Item): { string }
     local state = M.state_of(definition, item.state)
     local ids: { string } = {}
@@ -426,6 +425,7 @@ function M.invariants(definition: types.Process, item: types.Item): { string }
     return ids
 end
 
+-- region exposes one active region to the same state evaluator.
 function M.region(item: types.Item, id: string, p: types.Process?): types.StateItem
     local out: { [string]: unknown } = {}
     for key, value in pairs(item :: { [string]: unknown }) do out[key] = value end
