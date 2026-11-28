@@ -5,7 +5,4 @@ entries:
 - name: reindex_threads
   kind: library.lua
   source: file://reindex_threads.lua
-  modules: [sql, events, ctx]
-- name: reindex_gate_events
-  kind: security.policy
-  policy: {resources: [work.fixture.reindex], actions: [events.subscribe], effect: allow}
+  modules: [sql, process, ctx]

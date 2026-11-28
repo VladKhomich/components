@@ -1,8 +1,13 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local sql = require("sql")
-local events = require("events")
+local process = require("process")
 local ctx = require("ctx")
 local M = {}
+local REBUILD_JOBS = { ["kickside.work.jobs:reindex"] = true, ["kickside.work.jobs:recompute"] = true }
+
+local function listener(board_id: string, job_type: string): string
+    return "work.fixture.reindex." .. board_id .. "." .. job_type
+end
 
 local function open(): sql.DB
     local db = assert(sql.get("app:db"))
@@ -20,20 +25,28 @@ function M.release()
     local released = assert(db:query("DELETE FROM work_test_reindex_gate RETURNING board_id", {}))
     db:release()
     for _, row in ipairs(released) do
-        assert(events.send("work.fixture.reindex", row.board_id, row.board_id))
+        for job_type in pairs(REBUILD_JOBS) do
+            local name = listener(row.board_id, job_type)
+            local pid, err = process.registry.lookup(name, process.registry.LOCAL)
+            assert(not err or errors.is(err, errors.NOT_FOUND), tostring(err))
+            if pid then assert(process.send(pid, name)) end
+        end
     end
 end
 
 function M.wait(board_id: string): error?
-    if type(ctx.get("job_id")) ~= "string" then return nil end
-    local notice = assert(events.subscribe("work.fixture.reindex", board_id))
-    local inbox = notice:channel()
+    local job_type = ctx.get("job_type")
+    if not REBUILD_JOBS[job_type] then return nil end
+    local name = listener(board_id, job_type)
+    local inbox = assert(process.listen(name))
+    assert(process.registry.register(name))
     while true do
         local db = open()
         local rows, err = db:query("SELECT board_id FROM work_test_reindex_gate WHERE board_id=$1", { board_id })
         db:release()
         if err or not rows or not rows[1] then
-            notice:close()
+            assert(process.registry.unregister(name))
+            process.unlisten(inbox)
             return err
         end
         assert(inbox:receive())
