@@ -75,6 +75,18 @@ end
 
 local function define()
     test.describe("Planning capacity reads", function()
+        test.it("observes an already committed capacity projection target without a wake", function()
+            local h = board(scoped.admin())
+            steps.create(h, "sprint", { planning_name = "Sprint" })
+            local context = steps.call(h, "plugin_context", { plugin = PLUGIN })
+            local result = steps.call(h, "contract_request", {
+                contract = "kickside.core:threads", method = "catch_up_projection",
+                value = { thread_id = h.id, kind = "kickside.work.planning:capacity_lifecycle",
+                    projection_key = "kickside.work.plugin:" .. PLUGIN, target_seq = context.as_of, max_ticks = 40 },
+            })
+            test.is_true(result.done)
+            test.eq(caught_up(h), 0)
+        end)
         test.it("groups authorized sprint points and keeps zero, unset and unassigned capacity distinct", function()
             local admin, member = scoped.admin(), scoped.member()
             local h = board(admin)
