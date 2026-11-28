@@ -18,8 +18,7 @@ function M.delete(): Result
     end
     local actor = security.actor()
     if not actor then
-        return { success = false, error = errors.new({ kind = errors.PERMISSION_DENIED,
-            message = "component deletion requires an actor", details = { code = "authentication_required" } }) }
+        return { success = false, error = failure.authentication_required("component deletion requires an actor") }
     end
     if not execution_identity.is_maintenance_key(actor:id()) then
         local _, access_err = component.validate_access(catalog_id, component.ACCESS.DELETE)

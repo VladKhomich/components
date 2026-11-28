@@ -136,8 +136,7 @@ function M.system(catalog_id: string, events: { types.Event }, expect: types.Thr
     local caught, catch_err = threads.catch_up(client, catalog_id, consts.PROJECTION_KIND, deadline, seq)
     if catch_err then return nil, failure.coded(catch_err, "projection_behind") end
     if not caught or not caught.done then
-        return nil, errors.new({ kind = errors.UNAVAILABLE, retryable = true, details = { code = "projection_behind" },
-            message = "the projection did not reach the system event" })
+        return nil, failure.projection_behind("the projection did not reach the system event")
     end
     return seq, nil
 end

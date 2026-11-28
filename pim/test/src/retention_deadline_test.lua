@@ -12,7 +12,10 @@ local function define()
             local position = { catalog_id = "", inclusive = 0, product_after = "" }
             for _, id in ipairs({ "Catalog-A", "catalog-a", "catalog-z" }) do
                 local more = id ~= "catalog-z"
-                position = policy.sweep_position(position, id, more, false, "round", 1000, 500, 0)
+                position = policy.sweep_position(position, {
+                    last_catalog_id = id, scan_more = more, backlog = false, deferred = false,
+                    cycle = "round", deadline_ms = 1000, now_ms = 500, cleanup_turn = 0,
+                })
                 test.eq(position.catalog_id, more and id or "")
                 test.eq(position.inclusive, 0)
                 test.eq(position.product_after, more and "round" or "")
@@ -20,11 +23,14 @@ local function define()
         end)
         test.it("keeps future eligibility and resumes immediately at its deadline", function()
             local position = { catalog_id = "catalog-a", inclusive = 0, product_after = "" }
-            local saved, pending, deadline = policy.sweep_position(position, nil, false, false, "round", 1000, 999, 0)
+            local progress = { scan_more = false, backlog = false, deferred = false,
+                cycle = "round", deadline_ms = 1000, now_ms = 999, cleanup_turn = 0 }
+            local saved, pending, deadline = policy.sweep_position(position, progress)
             test.is_false(pending)
             test.eq(deadline, 1000)
             test.eq(saved.product_after, "")
-            saved, pending, deadline = policy.sweep_position(position, nil, false, false, "round", 1000, 1000, 0)
+            progress.now_ms = 1000
+            saved, pending, deadline = policy.sweep_position(position, progress)
             test.is_true(pending)
             test.is_nil(deadline)
             test.eq(saved.product_after, "round")

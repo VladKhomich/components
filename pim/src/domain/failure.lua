@@ -27,28 +27,7 @@ function M.catalog_not_initialized(): error
 end
 
 function M.unknown_source(source: string): error
-    function M.catalog_not_found(message: string?): error
-    return errors.new({ kind = errors.NOT_FOUND, message = message or "catalog not found", details = { code = "catalog_not_found" } })
-end
-
-function M.product_not_found(message: string?): error
-    return errors.new({ kind = errors.NOT_FOUND, message = message or "product not found", details = { code = "product_not_found" } })
-end
-
-function M.plugin_inactive(plugin: string): error
-    return errors.new({ kind = errors.NOT_FOUND, retryable = false, message = "plugin is inactive", details = { code = "plugin_inactive", plugin = plugin } })
-end
-
-function M.authentication_required(): error
-    return errors.new({ kind = errors.PERMISSION_DENIED, message = "authentication required", details = { code = "authentication_required" } })
-end
-
-function M.projection_behind(message: string, applied_seq: integer?): error
-    return errors.new({ kind = errors.UNAVAILABLE, retryable = true, message = message,
-        details = { code = "projection_behind", applied_seq = applied_seq } })
-end
-
-return M.invalid("unknown source " .. source, {code="unknown_source",source=source})
+    return M.invalid("unknown source " .. source, {code="unknown_source",source=source})
 end
 function M.catalog_not_found(message: string?): error
     return errors.new({ kind = errors.NOT_FOUND, message = message or "catalog not found", details = { code = "catalog_not_found" } })
@@ -62,8 +41,8 @@ function M.plugin_inactive(plugin: string): error
     return errors.new({ kind = errors.NOT_FOUND, retryable = false, message = "plugin is inactive", details = { code = "plugin_inactive", plugin = plugin } })
 end
 
-function M.authentication_required(): error
-    return errors.new({ kind = errors.PERMISSION_DENIED, message = "authentication required", details = { code = "authentication_required" } })
+function M.authentication_required(message: string?): error
+    return errors.new({ kind = errors.PERMISSION_DENIED, message = message or "authentication required", details = { code = "authentication_required" } })
 end
 
 function M.projection_behind(message: string, applied_seq: integer?): error

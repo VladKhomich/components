@@ -38,7 +38,7 @@ local function record(tx: persist_types.Executor, catalog_id: string, receipt: t
 end
 
 local function absent(): error
-    return errors.new({ kind = errors.NOT_FOUND, message = "catalog is absent or deleting", details = { code = "catalog_not_found" } })
+    return failure.catalog_not_found("catalog is absent or deleting")
 end
 
 -- The fold holds the catalog lock and writes the schema before its receipt.

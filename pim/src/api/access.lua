@@ -6,7 +6,6 @@
 local http = require("http")
 local json = require("json")
 local catalog_client = require("catalog_client")
-local security = require("security")
 local http_errors = require("http_errors")
 local http_params = require("http_params")
 
@@ -25,9 +24,9 @@ local function failure(err: error): (number, Envelope)
     return status, http_errors.response(err) :: Envelope
 end
 
-local function reject(res: http.Response, err: error, status: number?)
-    local classified, body = failure(err)
-    respond(res, status or classified, body)
+local function reject(res: http.Response, err: error)
+    local status, body = failure(err)
+    respond(res, status, body)
 end
 
 local function call(select_method: (types.Catalog) -> unknown, input: types.JsonObject): (number, Envelope)
@@ -48,10 +47,6 @@ local function begin(): (http.Response?, http.Request?)
     local res, req = http.response(), http.request({max_body=types.LIMITS.request_bytes})
     if not res or not req then return nil, nil end
     res:set_content_type(http.CONTENT.JSON)
-    if not security.actor() then
-        reject(res, errors.new({ kind = errors.PERMISSION_DENIED, message = "authentication required", details = { code = "authentication_required" } }), http.STATUS.UNAUTHORIZED)
-        return nil, nil
-    end
     return res, req
 end
 

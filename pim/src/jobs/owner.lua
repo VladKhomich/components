@@ -276,21 +276,15 @@ function M.run(_input:unknown): Result
             end
         end
     end
-    local next_position:maintenance_repo.Position=position
-    if not scan_more then
-        next_position={catalog_id="",inclusive=0,product_after=""}
-    elseif last_catalog_id then
-        next_position={catalog_id=last_catalog_id,inclusive=0,product_after=""}
-    end
-    local more=scan_more or backlog or deferred or cleaned.needs_continue
-    if deadline and deadline<=clock.millis() then deadline=nil;more=true end
-    next_position.product_after=more and cycle or ""
-    next_position.cleanup_turn=CATALOGS==1 and last_catalog_id~=nil and cleaned.needs_continue and 1 or 0
-    if scan_more then next_position.deadline_ms=deadline;next_position.pending=backlog and 1 or 0 end
+    local next_position, more, next_deadline = policy.sweep_position(position, {
+        last_catalog_id = last_catalog_id, scan_more = scan_more, backlog = backlog,
+        deferred = deferred or cleaned.needs_continue, cycle = cycle, deadline_ms = deadline, now_ms = clock.millis(),
+        cleanup_turn = CATALOGS == 1 and last_catalog_id ~= nil and cleaned.needs_continue and 1 or 0,
+    })
     local _,aerr=database.with_tx("retention position",function(tx:persist_types.Executor,_dialect:string): (boolean?,error?)
         return maintenance_repo.advance(tx,next_position)
     end)
     if aerr then return {success=false,deleted=deleted,catalogs=visited,error=aerr} end
-    return {success=true,blocked=blocked,deleted=deleted,catalogs=visited,needs_continue=more,sweep_complete=not more,deadline_ms=deadline}
+    return {success=true,blocked=blocked,deleted=deleted,catalogs=visited,needs_continue=more,sweep_complete=not more,deadline_ms=next_deadline}
 end
 return M

@@ -9,6 +9,7 @@ local time = require("time")
 local clock = require("clock")
 local types = require("types")
 local persist_types = require("persist_types")
+local policy = require("policy")
 
 local M = {}
 
@@ -61,8 +62,7 @@ function M.global_deadline(db: persist_types.Executor, pending_days: integer, cr
     return earliest, nil
 end
 
-type Position = { catalog_id: string, inclusive: integer, product_after: string, deadline_ms: integer?, pending: integer?, cleanup_turn: integer? }
-M.Position = Position
+type Position = policy.SweepPosition
 
 function M.position(db: persist_types.Executor): (Position?, error?)
     local rows, err = db:query("SELECT catalog_id, inclusive, product_after, deadline_ms, pending, cleanup_turn FROM kickside_pim_retention WHERE owner_id = 'pim'", {})

@@ -117,4 +117,27 @@ function M.asset_reap_due(due_at: string?, now: string): boolean
     return due_at ~= nil and due_at <= now
 end
 
+type SweepPosition = { catalog_id: string, inclusive: integer, product_after: string, deadline_ms: integer?, pending: integer?, cleanup_turn: integer? }
+M.SweepPosition = SweepPosition
+
+type SweepProgress = {
+    last_catalog_id: string?, scan_more: boolean, backlog: boolean, deferred: boolean,
+    cycle: string, deadline_ms: integer?, now_ms: integer, cleanup_turn: integer,
+}
+
+function M.sweep_position(position: SweepPosition, progress: SweepProgress): (SweepPosition, boolean, integer?)
+    local deadline = progress.deadline_ms
+    local more = progress.scan_more or progress.backlog or progress.deferred
+    if deadline and deadline <= progress.now_ms then deadline, more = nil, true end
+    local catalog_id = progress.last_catalog_id or position.catalog_id
+    return {
+        catalog_id = progress.scan_more and catalog_id or "",
+        inclusive = progress.scan_more and not progress.last_catalog_id and position.inclusive or 0,
+        product_after = more and progress.cycle or "",
+        deadline_ms = progress.scan_more and deadline or nil,
+        pending = progress.scan_more and progress.backlog and 1 or 0,
+        cleanup_turn = progress.cleanup_turn,
+    }, more, deadline
+end
+
 return M

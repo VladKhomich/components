@@ -7,7 +7,7 @@ entries:
     kind: library.lua
     meta: { comment: Shared JSON response and contract call of the catalog endpoints. }
     source: file://access.lua
-    modules: [http, json, security]
+    modules: [http, json]
     imports:
       types: kickside.pim:types
       catalog_client: kickside.pim:client

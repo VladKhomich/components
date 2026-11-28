@@ -270,7 +270,6 @@ function M.query(catalog_id: string, request: types.QueryRequest?): (types.Query
         end
         local columns: { types.Attribute }? = nil
         if q.columns ~= nil then
-            if #q.columns > types.LIMITS.columns then return nil, failure.invalid("at most " .. types.LIMITS.columns .. " columns") end
             columns = {}
             for _, code in ipairs(q.columns) do
                 local attr = compiled.attributes[code]
