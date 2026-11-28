@@ -45,14 +45,12 @@ end
 
 local function capability(actor, method, request)
     local exec = funcs.new():with_actor(actor.actor):with_scope(actor.scope)
-    local reply, err = exec:call("app:planning_capability", { method = method, request = request })
-    assert(reply, steps.detail(err))
-    return reply
+    return exec:call("app:planning_capability", { method = method, request = request })
 end
 
 local function call_capability(input)
     local definition = assert(contract.get("kickside.work.planning:sprint_reference"))
-    local client = assert(definition:open("kickside.work.planning:sprint_reference_binding"))
+    local client = assert(definition:open())
     return client[input.method](client, input.request)
 end
 
@@ -165,6 +163,21 @@ local function define()
             test.eq(get(h, target).version, 1)
         end)
 
+        test.it("reports empty sprint data for an inactive board while enforcing board access", function()
+            local admin, outsider = scoped.admin(), scoped.member()
+            local h = scoped.board(admin)
+            local request = { board_id = h.id, item = "item", work_date = "2026-01-01" }
+            local resolved, resolve_err = capability(admin, "resolve", request)
+            assert(resolved, steps.detail(resolve_err))
+            test.eq(json.encode(resolved), "{}")
+            local report, report_err = capability(admin, "report", { board_id = h.id, sprint_id = "sprint", limit = 1 })
+            assert(report, steps.detail(report_err))
+            test.eq(json.encode(report), '{"available":false}')
+            local denied, err = capability(outsider, "resolve", request)
+            test.is_nil(denied)
+            test.eq(assert(err):kind(), errors.PERMISSION_DENIED)
+        end)
+
         test.it("preserves the captured sprint on date correction and reports current visible membership", function()
             local admin = scoped.admin()
             local h = board(admin)
@@ -191,6 +204,7 @@ local function define()
             test.eq(json.encode(unallocated), "{}")
             request = { board_id = h.id, sprint_id = next_sprint, limit = 20 }
             local report = capability(admin, "report", request)
+            test.is_true(report.available)
             test.eq(report.coverage, "complete")
             test.eq(report.items[1], issue)
             test.eq(#report.items, 1)

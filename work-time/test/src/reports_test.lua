@@ -60,6 +60,10 @@ return { run = test.run_cases(function()
         test.it("reports the optional Planning capability as unavailable on a Time-only board", function()
             local admin, board = setup()
             local item = steps.create(board, "task")
+            local logged = create(admin, board, item, "without-sprint", 15)
+            local listing = ok(admin.http("GET", path(board, "worklogs?item=" .. item)))
+            test.eq(listing.entries[1].id, logged.id)
+            test.is_nil(listing.entries[1].sprint)
             local reply = admin.http("POST", path(board, "totals"), {
                 sprint = item, group_by = "sprint", from = date(), to = date(),
             })

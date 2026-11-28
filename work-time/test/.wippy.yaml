@@ -15,6 +15,7 @@ disable:
   - app:work_time_combined_stress_test
   - app:work_time_estimate_failure_test
   - app:work_time_estimate_malformed_test
+  - app:work_time_without_provider_policies_test
   - kickside.work.planning:sprint_reference_binding
 override:
   kickside.work.time.api:http_export:imports.client: app:work_time_export_fixture
@@ -48,9 +49,23 @@ profiles:
       - 'app:work_time_sprint_reference_test'
       - 'app:work_time_estimate_failure_test'
       - 'app:work_time_estimate_malformed_test'
+      - 'app:work_time_without_provider_policies_test'
       - 'kickside.work.planning:time_test_sprint_reference_binding'
       meta:
         type: [test_support] # Omit the simulated Planning capability from the dependency harness.
+  without-provider-policies:
+    disable:
+      entries:
+      - app:work_time_sprint_reference_test
+      - app:work_time_combined_integration_test
+      - app:work_time_combined_stress_test
+      - app:work_time_estimate_failure_test
+      - app:work_time_estimate_malformed_test
+      - kickside.work.planning:time_test_sprint_reference_binding
+      - kickside.work.planning.security:sprint_reference_provider
+      - kickside.work.time.security:estimate_fields_provider
+      meta:
+        type: [test_support]
   failing-estimates:
     disable:
       entries:
