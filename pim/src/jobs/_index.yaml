@@ -276,6 +276,7 @@ entries:
     modules: [time, funcs]
     imports:
       failure: kickside.pim.domain:failure
+      policy: kickside.pim.domain:policy
       asset_repo: kickside.pim.persist:asset_repo
       clock: kickside.pim.time:clock
       database: kickside.pim.persist:db

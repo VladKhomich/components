@@ -6,6 +6,7 @@ local consts = require("consts")
 local failure = require("failure")
 local database = require("database")
 local maintenance = require("maintenance")
+local policy = require("policy")
 local time = require("time")
 local persist_types = require("persist_types")
 
@@ -19,7 +20,7 @@ function M.collect(catalog: string, limit: integer, teardown: boolean?): (Collec
     for i = 1, math.min(#rows, limit) do
         local row = rows[i]
         local due = row.due_at :: string?
-        if teardown and tonumber(row.adopting) == 1 and due and due > clock.now() then
+        if teardown and tonumber(row.adopting) == 1 and due and not policy.asset_reap_due(due, clock.now()) then
             local at, parse_err = time.parse(time.RFC3339, due)
             if parse_err or not at then return nil, parse_err end
             local until_ms = at:unix_nano() // 1000000

@@ -113,4 +113,8 @@ function M.cutoffs(policy: RetentionWindows, now: integer): { [string]: integer 
     }
 end
 
+function M.asset_reap_due(due_at: string?, now: string): boolean
+    return due_at ~= nil and due_at <= now
+end
+
 return M
