@@ -11,7 +11,7 @@ entries:
     meta: { type: test, suite: kickside_pim }
     source: file://third_plugin_test.lua
     method: run
-    modules: [funcs, json, registry, sql, time]
+    modules: [funcs, json, registry, sql]
     imports:
       test: wippy.test:test
       fixture: app:fixture
@@ -46,7 +46,7 @@ entries:
     source: file://example_shelf_test.lua
     method: run
     meta: { type: test, suite: kickside_pim }
-    modules: [registry, sql, time, funcs, json]
+    modules: [registry, sql, funcs, json]
     imports:
       test: wippy.test:test
       fixture: app:fixture
@@ -136,6 +136,8 @@ entries:
     source: file://fixture.lua
     modules: [security, uuid, funcs, json]
     imports:
+      jobs: kickside.core.jobs:jobs
+      job_wait: app:job_wait
       types: kickside.pim:types
       database: app:database
       actors: app:actors
@@ -214,7 +216,6 @@ entries:
     meta: { type: test, suite: kickside_pim, timeout: 300s, comment: "Changes and publications feeds, release, schema, link, hierarchy and explain reads." }
     source: file://feeds_test.lua
     method: run
-    modules: [time]
     imports:
       scoped: app:scoped
       steps: app:steps
@@ -351,9 +352,9 @@ entries:
     kind: library.lua
     meta: { comment: Typed shortcuts for one-item commands and product reads in tests. }
     source: file://steps.lua
-    modules: [time]
     imports:
-      database: app:database
+      jobs: kickside.core.jobs:jobs
+      job_wait: app:job_wait
       types: kickside.pim:types
       fixture: app:fixture
 
@@ -1325,10 +1326,10 @@ entries:
       database: app:database
       types: kickside.pim:types
 
-  - name: milestone4_test
+  - name: checks_and_products_sink_test
     kind: function.lua
     meta: { type: test, suite: kickside_pim, timeout: 300s, comment: Family checks and the products sink. }
-    source: file://milestone4_test.lua
+    source: file://checks_and_products_sink_test.lua
     method: run
     modules: [json]
     imports:
@@ -2087,10 +2088,8 @@ entries:
     meta: { type: test, suite: kickside_pim, timeout: 300s }
     source: file://model_release_test.lua
     method: run
-    modules: [time]
     imports:
-
-
+      job_wait: app:job_wait
       database: app:database
       test: wippy.test:test
       fixture: app:fixture
@@ -2175,12 +2174,19 @@ entries:
       test: wippy.test:test
       database: app:database
 
+  - name: job_wait
+    kind: library.lua
+    source: file://job_wait.lua
+    modules: [time]
+    imports:
+      jobs: kickside.core.jobs:jobs
+
   - name: catalog_fixture
     kind: library.lua
     source: file://catalog_fixture.lua
-    modules: [json, uuid, time]
+    modules: [json, uuid]
     imports:
-      jobs: kickside.core.jobs:jobs
+      job_wait: app:job_wait
       fixture: app:fixture
       database: app:database
       types: kickside.pim:types
@@ -2407,8 +2413,8 @@ entries:
     meta: { type: test, suite: kickside_pim, timeout: 300s }
     source: file://job_attempts_test.lua
     method: run
-    modules: [time]
     imports:
+      job_wait: app:job_wait
       test: wippy.test:test
       fixture: app:fixture
       jobs: kickside.core.jobs:jobs
@@ -2427,8 +2433,9 @@ entries:
     meta: { type: test, suite: kickside_pim, timeout: 120s }
     source: file://plugin_projection_test.lua
     method: run
-    modules: [funcs, time, sql, json, security, process]
+    modules: [funcs, sql, json, security, process]
     imports:
+      job_wait: app:job_wait
       faults: app:thread_faults_lib
       scoped: app:scoped
       identity: kickside.pim.domain:identity
@@ -2584,10 +2591,10 @@ entries:
     method: malformed
     imports: {common: 'app:type_value_fixture'}
 
-  - name: audit_regressions_test
+  - name: catalog_maintenance_and_commands_test
     kind: function.lua
     meta: {type: test, suite: kickside_pim, timeout: 300s}
-    source: file://audit_regressions_test.lua
+    source: file://catalog_maintenance_and_commands_test.lua
     method: run
     modules: [json, funcs, registry]
     imports:
@@ -2685,8 +2692,10 @@ entries:
     meta: { type: test, suite: kickside_pim }
     source: file://plugin_discovery_test.lua
     method: run
-    modules: [contract, funcs, registry, security, time]
+    modules: [contract, funcs, registry, security]
     imports: &plugin_discovery_imports
+      fixture: app:fixture
+      job_wait: app:job_wait
       component: kickside.component:component
       execution_identity: kickside.execution:execution_identity
       scoped: app:scoped

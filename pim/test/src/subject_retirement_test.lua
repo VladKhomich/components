@@ -5,7 +5,7 @@ local fixture=require("fixture")
 local trash_fixture=require("trash_fixture")
 local database = require("database")
 local funcs=require("funcs")
-local jobs=require("jobs")
+local job_wait = require("job_wait")
 local time=require("time")
 local security=require("security")
 local registry=require("registry")
@@ -88,12 +88,8 @@ local function define()
             local model=assert(h.call("get",{product={sku="RDG"}})).product
             local queued=assert(h.call("release",{items={{product={id=model.product_id},expect_version=model.version}}}))
             local job_id=queued.outcomes[1].job_id;test.not_nil(job_id)
-            local done=false
-            for _=1,600 do
-                if assert(jobs.get_job(job_id)).status=="done" then done=true;break end
-                time.after("50ms"):receive()
-            end
-            test.is_true(done);test.not_nil(subjects(h)["model-release:"..model.product_id])
+            test.eq(job_wait.settled(job_id, 30).status, "done")
+            test.not_nil(subjects(h)["model-release:"..model.product_id])
             local db=assert(database.open())
             local rows=assert(db:query("SELECT product_id,version FROM kickside_pim_product WHERE catalog_id=$1 AND state='live' ORDER BY level DESC,product_id",{h.id}));assert(db:release())
             for _,row in ipairs(rows) do assert(h.call("apply",{items={{product={id=row.product_id},expect_version=tonumber(row.version),delete=true}}})) end

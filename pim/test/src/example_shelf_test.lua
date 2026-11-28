@@ -7,7 +7,6 @@ local funcs = require("funcs")
 local json = require("json")
 local registry = require("registry")
 local sql = require("sql")
-local time = require("time")
 
 local PLUGIN = "example.shelf.binding:plugin"
 local SCOPE = "example.shelf.binding:stocked"
@@ -26,14 +25,6 @@ local function shelf(h: fixture.Handle, method: string): Map
         if plugin.plugin == PLUGIN then return plugin end
     end
     error(PLUGIN .. " is absent from " .. method)
-end
-
-local function await(check: () -> boolean, message: string)
-    for _ = 1, 250 do
-        if check() then return end
-        time.sleep("20ms")
-    end
-    error(message)
 end
 
 local function rows(catalog_id: string): (integer, integer)
@@ -111,11 +102,8 @@ local function cases()
             local snapshot = call(h, "get_release", { release_id = release.release_id }).release.snapshot
             test.eq(snapshot.links["shelf.location:main"].label, "Main stockroom")
 
-            await(function()
-                local lifecycle = shelf(h, "get_schema").lifecycle
-                assert(lifecycle.state ~= "failed", tostring(lifecycle.error and lifecycle.error.message))
-                return lifecycle.state == "ready"
-            end, "shelf projection was not registered")
+            fixture.await_plugin_job(h, 5)
+            test.eq(shelf(h, "get_schema").lifecycle.state, "ready")
             local projection = call(h, "settle", { kind = KIND, projection_key = "kickside.pim.plugin:" .. PLUGIN })
             test.is_true(projection.done)
             test.eq(#call(h, "query").items, 2)
@@ -149,10 +137,10 @@ local function cases()
                 remove = { plugins = { PLUGIN }, scopes = { SCOPE } },
             } })
             test.is_false(shelf(h, "get_schema").active)
-            await(function()
-                local attached, projected = rows(h.id)
-                return attached == 0 and projected == 0
-            end, "detached must delete stock and deletable must delete the attachment row")
+            fixture.await_plugin_job(h, 5)
+            local attached, projected = rows(h.id)
+            test.eq(attached, 0)
+            test.eq(projected, 0)
         end)
     end)
 end

@@ -6,7 +6,7 @@ local clock=require("clock")
 local funcs=require("funcs")
 local json=require("json")
 local function define()
-    test.describe("round three review",function()
+    test.describe("model release retention and cleanup",function()
         test.it("finishes a fresh model release whose children are already published",function()
             local h=fixture.catalog();fixture.boot(h)
             local p=assert(h.call("get",{product={sku="RDG-moss-40"}})).product

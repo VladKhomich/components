@@ -13,7 +13,7 @@ local registry = require("registry")
 local json=require("json")
 
 local function define()
-    test.describe("audit regressions", function()
+    test.describe("catalog maintenance and commands", function()
         test.it("continues when retiring an expired child makes its parent collectable",function()
             local h=fixture.catalog()
             assert(h.call("apply_schema",{declaration={policy={audit_days=1}}}))

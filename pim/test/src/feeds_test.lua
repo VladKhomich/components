@@ -9,7 +9,6 @@ local fixture = require("fixture")
 local scoped = require("scoped")
 local database = require("database")
 local types = require("types")
-local time = require("time")
 local scoped = require("scoped")
 
 local OLD = "2000-01-01T00:00:00Z"
@@ -61,12 +60,9 @@ local function define()
             fixture.boot(h)
             local before = assert(h.call("list_changes", {})) :: types.ChangesResult
             assert(h.call("apply", { items = { { term = { vocabulary = "colors", code = "moss" }, labels = { en = "Updated color" } } } }))
-            local page: types.ChangesResult = assert(h.call("list_changes", { cursor = before.next })) :: types.ChangesResult
-            for _ = 1, 300 do
-                if not page.rebuilding then break end
-                time.sleep("10ms")
-                page = assert(h.call("list_changes", { cursor = before.next })) :: types.ChangesResult
-            end
+            steps.rebuilt(h)
+            local page = assert(h.call("list_changes", { cursor = before.next })) :: types.ChangesResult
+            test.is_false(page.rebuilding == true)
             local found = false
             for _, row in ipairs(page.items) do
                 if row.sku == "RDG-moss-40" then

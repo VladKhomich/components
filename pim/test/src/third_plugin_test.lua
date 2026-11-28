@@ -7,7 +7,6 @@ local funcs = require("funcs")
 local json = require("json")
 local registry = require("registry")
 local sql = require("sql")
-local time = require("time")
 
 local BINDING = "example.third.binding:"
 local PLUGIN = BINDING .. "plugin"
@@ -34,18 +33,6 @@ local function named(entries: { Map }, key: string, id: string): Map
         if entry[key] == id then return entry end
     end
     error(id .. " is absent from " .. key)
-end
-
-local function await_ready(h: fixture.Handle): Map
-    local deadline = time.now():add(time.parse_duration("5s"))
-    repeat
-        local plugin = named(call(h, "get_schema").plugins, "plugin", PLUGIN)
-        local lifecycle = plugin.lifecycle
-        assert(lifecycle.state ~= "failed", tostring(lifecycle.error and lifecycle.error.message))
-        if lifecycle.state == "ready" then return plugin end
-        time.sleep("20ms")
-    until not time.now():before(deadline)
-    error("inspection plugin did not become ready")
 end
 
 local function fixture_rows(catalog_id: string): (integer, integer)
@@ -90,7 +77,9 @@ local function cases()
             test.eq(assert(config_err):details().code, "plugin_config_invalid")
             test.is_false(named(call(h, "schema_options").plugins, "plugin", PLUGIN).active)
             call(h, "apply_schema", { declaration = declaration })
-            local plugin = await_ready(h)
+            fixture.await_plugin_job(h, 5)
+            local plugin = named(call(h, "get_schema").plugins, "plugin", PLUGIN)
+            test.eq(plugin.lifecycle.state, "ready")
             test.eq(plugin.placements[1].tag, assert(registry.get(VIEW)).meta.tag_name)
             test.eq(plugin.placements[1].slot, "panel")
             local context = call(h, "plugin_context", { plugin = PLUGIN })
@@ -178,13 +167,10 @@ local function cases()
                 remove = { plugins = { PLUGIN }, scopes = { SCOPE } },
             } })
             test.is_false(named(call(h, "get_schema").plugins, "plugin", PLUGIN).active)
-            local deadline = time.now():add(time.parse_duration("5s"))
-            repeat
-                attachments, samples = fixture_rows(h.id)
-                if attachments == 0 and samples == 0 then return end
-                time.sleep("20ms")
-            until not time.now():before(deadline)
-            error("inspection plugin rows remained after detach")
+            fixture.await_plugin_job(h, 5)
+            attachments, samples = fixture_rows(h.id)
+            test.eq(attachments, 0)
+            test.eq(samples, 0)
         end)
     end)
 end

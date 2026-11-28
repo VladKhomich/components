@@ -21,12 +21,12 @@ local function define()
             local patch = { vocabularies = { { code = "categories", hierarchical = false } } }
             local plan, plan_err = h.call("plan_schema", { declaration = patch })
             local result, err = h.call("apply_schema", { declaration = patch })
-            if result then
-                local terms = assert(h.call("list_terms", { vocabulary = "categories", parent = "footwear" })).terms
-                test.is_nil(result, "flat vocabulary still returns " .. #terms .. " child term(s)")
-            end
-            test.eq((err :: error):kind(), errors.INVALID)
-            test.is_true(plan_err ~= nil or plan.class == "refused")
+            test.is_nil(result)
+            test.eq(assert(err):kind(), errors.INVALID)
+            test.eq(err:details().code, "vocabulary_parent_links_exist")
+            test.is_nil(plan)
+            test.eq(assert(plan_err):kind(), errors.INVALID)
+            test.eq(plan_err:details().code, "vocabulary_parent_links_exist")
             test.eq(assert(h.call("get_schema", {})).as_of, before.as_of)
         end)
 

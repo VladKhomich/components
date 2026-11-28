@@ -4,11 +4,12 @@ local contract = require("contract")
 local execution_identity = require("execution_identity")
 local funcs = require("funcs")
 local jobs = require("jobs")
+local job_wait = require("job_wait")
+local fixture = require("fixture")
 local registry = require("registry")
 local security = require("security")
 local scoped = require("scoped")
 local test = require("test")
-local time = require("time")
 local types = require("types")
 
 local CONTRACT = "kickside.pim:plugin"
@@ -197,13 +198,8 @@ local function define()
             test.is_false(opened)
 
             assert(h.call("apply_schema", { declaration = { plugins = { { use = PLUGIN } } } }))
-            local context: types.PluginContext? = nil
-            for _ = 1, 300 do
-                context = assert(h.call("plugin_context", { plugin = PLUGIN })) :: types.PluginContext
-                if context.lifecycle.state ~= "pending" then break end
-                time.sleep("10ms")
-            end
-            local current_context = assert(context)
+            fixture.await_plugin_job(h, 3)
+            local current_context = assert(h.call("plugin_context", { plugin = PLUGIN })) :: types.PluginContext
             test.eq(current_context.lifecycle.state, "ready", current_context.lifecycle.error and current_context.lifecycle.error.message)
             test.not_nil(current_context.attachment_id)
             local _, invalid = h.call("configure_plugin", { plugin = PLUGIN, config = { bin = "closed" } })
@@ -230,14 +226,8 @@ local function define()
             local job = assert(jobs.enqueue({ namespace = "pim", scope = "plugin-admission-test", key = h.id,
                 owner_locator = { kind = "component", id = h.id }, thread_id = h.id,
                 job_type = "app:plugin_open_job", immutable_payload = { binding = PLUGIN, catalog_id = h.id }, max_attempts = 1 }))
-            local deadline = time.now():add(30 * time.SECOND)
-            while time.now():before(deadline) do
-                local state = assert(jobs.get_job(job.id))
-                if state.status == "done" then return end
-                assert(state.status ~= "dead", tostring(state.last_error))
-                time.sleep("50ms")
-            end
-            error("plugin admission probe job did not complete")
+            local state = job_wait.settled(job.id, 30)
+            test.eq(state.status, "done", tostring(state.last_error))
         end)
 
         test.it("refuses a custody manifest from another namespace", function()

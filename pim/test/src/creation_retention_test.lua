@@ -12,7 +12,7 @@ local function retain_global_rows()
 end
 
 local function define()
-    test.describe("Review 3 lifecycle and idle retention",function()
+    test.describe("catalog creation and receipt retention",function()
         test.it("reclaims aged reservations from denied catalog registrations",function()
             local h=fixture.catalog()
             local parent = "missing-parent-" .. h.id

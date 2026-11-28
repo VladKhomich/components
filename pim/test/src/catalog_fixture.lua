@@ -4,21 +4,14 @@ local database = require("database")
 local uuid = require("uuid")
 local types = require("types")
 local json = require("json")
-local jobs = require("jobs")
-local time = require("time")
+local job_wait = require("job_wait")
 local M = {}
 type Map = { [string]: unknown }
 function M.delete(h: fixture.Handle)
     local result, err = h.call("delete_component", {})
     assert(result and result.success, tostring(err or (result and result.error)))
-    local job_id = assert(result.job_id)
-    for _ = 1, 600 do
-        local job = assert(jobs.get_job(job_id))
-        if job.status == "done" then return end
-        assert(job.status ~= "dead" and job.status ~= "cancelled", tostring(job.last_error))
-        time.sleep("50ms")
-    end
-    error("component deletion job did not finish")
+    local job = job_wait.settled(assert(result.job_id), 30)
+    assert(job.status == "done", tostring(job.last_error or job.status))
 end
 
 function M.catalog(h: fixture.Handle): types.CatalogState

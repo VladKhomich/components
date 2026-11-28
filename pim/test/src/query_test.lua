@@ -220,16 +220,16 @@ local function define()
             for _, sku in ipairs({ "RDG-moss-41", "RDG-slate-42" }) do
                 steps.one(h, { product = { sku = sku }, expect_version = steps.version(h, sku), unset = { { attr = "logistics.net_weight" } } })
             end
+            local ties, nulls = { "RDG-moss-40", "RDG-slate-40" }, { "RDG-moss-41", "RDG-slate-42" }
+            for _, pair in ipairs({ ties, nulls }) do
+                if steps.get(h, pair[1]).product.product_id > steps.get(h, pair[2]).product.product_id then
+                    pair[1], pair[2] = pair[2], pair[1]
+                end
+            end
             local up = drain(h, { sort = { field = "logistics.net_weight" } }, 2)
-            test.eq(#up, 6)
-            test.is_true(distinct(up))
-            test.eq(up[1], "RDG-moss-40")
-            test.is_true(up[5] == "RDG-moss-41" or up[5] == "RDG-slate-42")
             local down = drain(h, { sort = { field = "logistics.net_weight", dir = "desc" } }, 2)
-            test.eq(#down, 6)
-            test.is_true(distinct(down))
-            test.eq(down[1], "RDG-moss-42")
-            test.is_true(down[6] == "RDG-moss-41" or down[6] == "RDG-slate-42")
+            test.eq(table.concat(up, ","), table.concat({ ties[1], ties[2], "RDG-slate-41", "RDG-moss-42", nulls[1], nulls[2] }, ","))
+            test.eq(table.concat(down, ","), table.concat({ "RDG-moss-42", "RDG-slate-41", ties[1], ties[2], nulls[1], nulls[2] }, ","))
         end)
 
         test.it("breaks sort ties by product id so pages never overlap", function()

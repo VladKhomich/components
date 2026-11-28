@@ -266,6 +266,7 @@ entries:
     meta: { type: test, suite: kickside_pim, timeout: 300s }
     modules: [registry, sql, time, funcs, json, channel, fs, contract, uuid]
     imports:
+      job_wait: app:job_wait
       test: wippy.test:test
       jobs: kickside.core.jobs:jobs
       fixture: app:fixture

@@ -15,7 +15,7 @@ entries:
       fixture: app:fixture
       trash_fixture: app:trash_fixture
       database: app:database
-      jobs: kickside.core.jobs:jobs
+      job_wait: app:job_wait
   - name: retirement_member_call
     kind: function.lua
     source: file://retirement_member_call.lua

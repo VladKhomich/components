@@ -2,17 +2,9 @@
 local test = require("test")
 local fixture = require("fixture")
 local scoped = require("scoped")
-local time = require("time")
+local job_wait = require("job_wait")
 local jobs = require("jobs")
 local database = require("database")
-
-local function await_done(job_id: string)
-    for _ = 1, 200 do
-        if assert(jobs.get_job(job_id)).status == "done" then return end
-        time.after("50ms"):receive()
-    end
-    test.eq(assert(jobs.get_job(job_id)).status, "done")
-end
 
 local function queue_fixture(catalog_id: string, scheduled_at: string?): string
     local db = assert(database.open())
@@ -41,7 +33,7 @@ local function define()
             test.not_nil(job.job_id)
             test.eq(first.outcomes[2].job_id, job.job_id, "a batch queues the same model version only once")
             test.eq(first.outcomes[2].request_id, job.request_id)
-            await_done(job.job_id)
+            test.eq(job_wait.settled(job.job_id, 10).status, "done")
 
             local function status(value: string)
                 local db = assert(database.open())
@@ -66,7 +58,7 @@ local function define()
             local later = assert(h.call("release", { items = { item } })).outcomes[1]
             test.not_nil(later.job_id)
             test.is_true(later.job_id ~= job.job_id, "a terminal job leaves the version free to release again")
-            await_done(later.job_id)
+            test.eq(job_wait.settled(later.job_id, 10).status, "done")
             local replay = assert(h.call("release", { items = { repeated },
                 idempotency = { namespace = "test", key = "pending" } }))
             test.is_true(replay.replayed)
@@ -79,7 +71,7 @@ local function define()
             status("done")
             test.eq(next_version.outcome, "queued")
             test.is_true(next_version.job_id ~= job.job_id, "versions of the same model have separate active jobs")
-            await_done(next_version.job_id)
+            test.eq(job_wait.settled(next_version.job_id, 10).status, "done")
         end)
 
         test.it("reads the Jobs completion through the catalog contract", function()
@@ -89,7 +81,7 @@ local function define()
             local model = assert(h.call("get", { product = { sku = "RDG" } })).product
             local request = { items = { { product = { id = model.product_id }, expect_version = model.version } } }
             local job = assert(h.call("release", request)).outcomes[1]
-            await_done(job.job_id)
+            test.eq(job_wait.settled(job.job_id, 10).status, "done")
 
             local status, err = h.call("get_model_release", { request_id = job.request_id })
             test.is_nil(err, tostring(err))
@@ -110,7 +102,7 @@ local function define()
             test.eq(first.outcomes[1].outcome, "released")
             for i = 2, 3 do
                 test.eq(first.outcomes[i].outcome, "queued")
-                await_done(first.outcomes[i].job_id)
+                test.eq(job_wait.settled(first.outcomes[i].job_id, 10).status, "done")
             end
             local db = assert(database.open())
             assert(db:execute("UPDATE kickside_pim_release_job SET completed_at='2000-01-01T00:00:00Z' WHERE catalog_id=$1", { h.id }))
@@ -160,27 +152,24 @@ local function define()
             local missing, missing_err = elsewhere.call("get_model_release", ref)
             test.is_nil(missing)
             test.eq(missing_err:kind(), errors.NOT_FOUND)
-            local count = 0
-            for _ = 1, 200 do
-                count = #assert(h.call("list_publications", { channel = "web" })).items
-                local job = assert(jobs.get_job(job_id))
-                if count == 5 and job.status == "done" then break end
-                time.after("50ms"):receive()
+            local job = job_wait.settled(job_id, 10)
+            test.eq(job.status, "done")
+            test.eq(job.job_type, "kickside.pim.jobs:release_model")
+            test.is_true(assert(h.call("settle", {})).done)
+            local releases = 0
+            for _, event in ipairs(fixture.events(h)) do
+                if event.type == "kickside.pim.events:product.released" then
+                    releases = releases + 1
+                    test.eq(assert(event.trace_context).trace_id, "model-trace")
+                    test.eq(event.trace_context.run_id, "model-run")
+                    test.eq(event.trace_context.correlation_key, "model-correlation")
+                end
             end
-            local db=assert(database.open())
-            local rows=assert(db:query("SELECT trace_id,run_id,correlation_key FROM kickside_event WHERE thread_id=$1 AND type=$2",{h.id,"kickside.pim.events:product.released"}))
-            for _,event in ipairs(rows) do
-                test.eq(event.trace_id,"model-trace")
-                test.eq(event.run_id,"model-run")
-                test.eq(event.correlation_key,"model-correlation")
-            end
-            assert(db:release())
-            test.eq(count, 5)
-            test.eq(assert(jobs.get_job(job_id)).status, "done")
+            test.eq(releases, 5)
+            test.eq(#assert(h.call("list_publications", { channel = "web" })).items, 5)
             local completed = assert(requester.call("get_model_release", ref, h.id))
             test.eq(completed.status, "done")
             test.not_nil(completed.after_product)
-            test.eq(assert(jobs.get_job(job_id)).job_type, "kickside.pim.jobs:release_model")
             test.eq(#assert(h.call("list_releases", { product = { sku = "RDG-moss-40" } })).releases, 0)
             local history = assert(h.call("list_history", { limit = 10 }))
             local released = 0
@@ -214,12 +203,8 @@ local function define()
             local job_id = queue_fixture(h.id, nil)
             local _, err = jobs.nudge_workers()
             test.is_nil(err, tostring(err))
-            local until_time = time.now():add(10 * time.SECOND)
+            test.eq(job_wait.settled(job_id, 10).status, "dead")
             local status = assert(h.call("get_model_release", { request_id = "release-status" }))
-            while status.status ~= "failed" and time.now():before(until_time) do
-                time.sleep("50ms")
-                status = assert(h.call("get_model_release", { request_id = "release-status" }))
-            end
             test.eq(status.status, "failed")
             test.eq(status.job_id, job_id)
             test.eq(status.after_product, "last-on-page")

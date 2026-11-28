@@ -4,8 +4,8 @@ local test = require("test")
 local faults = require("faults")
 local funcs = require("funcs")
 local fixture = require("fixture")
+local job_wait = require("job_wait")
 local trash_fixture = require("trash_fixture")
-local time = require("time")
 local sql = require("sql")
 local component = require("component")
 local types = require("types")
@@ -31,45 +31,28 @@ local function view(h: fixture.Handle): Map
     error("installed plugin appears in the schema")
 end
 
--- Lifecycle convergence may span several Jobs pages, followed by Component's
--- asynchronous deletion. This is a harness observation budget, not a promised
--- completion latency for either service.
 local function wait_removed(h: fixture.Handle)
-    for _ = 1, 600 do
-        if not attachment(h) then return end
-        local state = view(h).lifecycle
-        assert(state.state ~= "failed", json.encode(state))
-        time.sleep("50ms")
-    end
-    error("plugin attachment cleanup did not converge: " .. json.encode(view(h)))
+    fixture.await_plugin_job(h, 30)
+    assert(not attachment(h), json.encode(view(h)))
 end
 
 local function wait_for(h: fixture.Handle, parked: boolean): Map
-    local lifecycle
-    for _ = 1, 300 do
-        local plugin = view(h)
-        lifecycle = plugin.lifecycle
-        assert(lifecycle.state ~= "failed", json.encode(lifecycle))
-        local state = plugin.projections[KIND]
-        if lifecycle.state == "ready" and type(state) == "table" then
-            local p = state :: Map
-            if p.parked ~= true then
-                -- Ask Core to dispatch this cursor and observe its committed result.
-                local caught, err = h.call("settle", { kind = KIND, projection_key = "kickside.pim.plugin:" .. PLUGIN, max_ticks = 2 })
-                if parked then
-                    assert(err and err:kind() == errors.CONFLICT, tostring(err or "projection should park"))
-                else
-                    assert(caught and caught.done, tostring(err))
-                end
-                p = assert(view(h).projections[KIND]) :: Map
-                if caught then test.is_true((p.last_seq :: integer) >= caught.event_count) end
-            end
-            test.eq(p.parked, parked, json.encode(p))
-            return p
+    fixture.await_plugin_job(h, 3)
+    local plugin = view(h)
+    assert(plugin.lifecycle.state == "ready", json.encode(plugin.lifecycle))
+    local projection = assert(plugin.projections[KIND]) :: Map
+    if not projection.parked then
+        local caught, err = h.call("settle", { kind = KIND, projection_key = "kickside.pim.plugin:" .. PLUGIN, max_ticks = 2 })
+        if parked then
+            test.eq(assert(err):kind(), errors.CONFLICT)
+        else
+            assert(caught and caught.done, tostring(err))
         end
-        time.sleep("10ms")
+        projection = assert(view(h).projections[KIND]) :: Map
+        if caught then test.is_true((projection.last_seq :: integer) >= caught.event_count) end
     end
-    error("plugin projection registration did not become ready: " .. json.encode(lifecycle))
+    test.eq(projection.parked, parked, json.encode(projection))
+    return projection
 end
 
 local function rows(h: fixture.Handle): { Map }
@@ -93,10 +76,8 @@ local function define()
         test.it("keeps the state feed working after saving unchanged configuration",function()
             local h=fixture.catalog()
             assert(h.call("apply_schema",{declaration={plugins={{use="app:state_plugin"}}},plugin_configs={["app:state_plugin"]={marker="stable"}}}))
-            for _=1,300 do
-                if assert(h.call("plugin_context",{plugin="app:state_plugin"})).lifecycle.state=="ready" then break end
-                time.sleep("10ms")
-            end
+            fixture.await_plugin_job(h, 3)
+            test.eq(assert(h.call("plugin_context", { plugin = "app:state_plugin" })).lifecycle.state, "ready")
             local before=assert(h.call("get_schema",{})).as_of
             assert(h.call("configure_plugin",{plugin="app:state_plugin",config={marker="stable"}}))
             test.eq(assert(h.call("get_schema",{})).as_of,before)
@@ -110,12 +91,10 @@ local function define()
             assert(h.call("apply", { items = { { product = { sku = "STATE-1" }, create = { family = "footwear" } }, { product = { sku = "STATE-2" }, create = { family = "footwear" } } } }))
             local activated, err = h.call("apply_schema", { declaration = { plugins = { { use = "app:state_plugin" } } }, plugin_configs = { ["app:state_plugin"] = { marker = "state" } } })
             test.is_nil(err, tostring(err))
-            for _ = 1, 300 do
-                local current = assert(h.call("plugin_context", { plugin = "app:state_plugin" })) :: Map
-                assert(current.lifecycle.state ~= "failed", json.encode(current.lifecycle))
-                if current.lifecycle.state == "ready" then break end
-                time.sleep("10ms")
-            end
+            fixture.await_plugin_job(h, 3)
+            local current = assert(h.call("plugin_context", { plugin = "app:state_plugin" })) :: Map
+            test.eq(current.lifecycle.state, "ready", json.encode(current.lifecycle))
+            local projection = { kind = "app:state_fold", projection_key = "kickside.pim.plugin:app:state_plugin" }
             local function recorded(): Map?
                 local db = assert(sql.get("app:db"))
                 assert(db:execute("CREATE TABLE IF NOT EXISTS pim_test_plugin_state (catalog_id TEXT NOT NULL, product_id TEXT NOT NULL, body TEXT NOT NULL, PRIMARY KEY (catalog_id, product_id))", {}))
@@ -128,7 +107,7 @@ local function define()
                 end
                 return nil
             end
-            for _ = 1, 300 do if recorded() then break end; time.sleep("10ms") end
+            test.is_true(assert(h.call("settle", projection)).done)
             local first = assert(recorded(), "state bootstrap delivers the existing product")
             test.is_true(first.bootstrap)
             test.eq(first.change.op, "upsert")
@@ -137,22 +116,19 @@ local function define()
             test.eq(first.plugin, "app:state_plugin")
             test.not_nil(first.attachment_id)
             assert(h.call("apply", { items = { { product = { sku = "STATE-1" }, expect_version = "any", set = { { attr = "core.care", value = "changed" } } } } }))
-            for _ = 1, 300 do if recorded().change.values["core.care"][""] == "changed" then break end; time.sleep("10ms") end
+            test.is_true(assert(h.call("settle", projection)).done)
             test.eq(recorded().change.values["core.care"][""], "changed")
             assert(h.call("apply", { items = { { product = { sku = "STATE-1" }, expect_version = "any", delete = true } } }))
-            for _ = 1, 300 do if recorded().change.op == "delete" then break end; time.sleep("10ms") end
+            test.is_true(assert(h.call("settle", projection)).done)
             test.eq(recorded().change.op, "delete")
             local out, denied = funcs.new():with_actor(member.actor):with_scope(member.scope:with(assert(require("security").policy("app:caller_only")))):call("app:direct_call", { id="app:plugin_state_worker", input={} })
             test.is_nil(out)
             test.eq(denied:kind(), errors.PERMISSION_DENIED)
             assert(h.call("configure_plugin", { plugin="app:state_plugin", config={fail=true} }))
-            local parked: Map? = nil
-            for _ = 1, 300 do
-                local context = assert(h.call("plugin_context", {plugin="app:state_plugin"}))
-                parked = context.projections["app:state_fold"]
-                if parked and parked.parked then break end
-                time.sleep("10ms")
-            end
+            fixture.await_plugin_job(h, 3)
+            local _, blocked = h.call("settle", projection)
+            test.eq(assert(blocked):kind(), errors.CONFLICT)
+            local parked = assert(h.call("plugin_context", { plugin = "app:state_plugin" })).projections["app:state_fold"]
             test.is_true(parked.parked)
             test.not_nil(parked.error)
 
@@ -192,10 +168,8 @@ local function define()
             test.eq(inactive:kind(),errors.NOT_FOUND)
             test.eq(inactive:details().code,"plugin_inactive")
             assert(h.call("apply_schema",{declaration={plugins={{use="app:state_plugin"}}},plugin_configs={["app:state_plugin"]={marker="page"}}}))
-            for _=1,300 do
-                if assert(h.call("plugin_context",{plugin="app:state_plugin"})).lifecycle.state=="ready" then break end
-                time.sleep("10ms")
-            end
+            fixture.await_plugin_job(h, 3)
+            test.eq(assert(h.call("plugin_context", { plugin = "app:state_plugin" })).lifecycle.state, "ready")
             local first=assert(h.call("plugin_feed",{plugin="app:state_plugin",kind="app:state_fold"}))
             test.eq(#first.changes,200)
             test.is_true(first.bootstrap)
@@ -237,10 +211,8 @@ local function define()
             test.eq(denied:kind(),errors.PERMISSION_DENIED)
             local other=fixture.catalog()
             assert(other.call("apply_schema",{declaration={plugins={{use="app:state_plugin"}}},plugin_configs={["app:state_plugin"]={}}}))
-            for _=1,300 do
-                if assert(other.call("plugin_context",{plugin="app:state_plugin"})).lifecycle.state=="ready" then break end
-                time.sleep("10ms")
-            end
+            fixture.await_plugin_job(other, 3)
+            test.eq(assert(other.call("plugin_context", { plugin = "app:state_plugin" })).lifecycle.state, "ready")
             local _,foreign=other.call("plugin_feed",{plugin="app:state_plugin",kind="app:state_fold",token=second.token})
             test.eq(foreign:kind(),errors.INVALID)
             assert(h.call("apply",{items={{product={sku="PAGE-1"},expect_version="any",set={{attr="core.care",value="after gap"}}}}}))
@@ -273,10 +245,8 @@ local function define()
             end
             test.is_true(assert(h.call("apply", { items = items })).applied)
             assert(h.call("apply_schema", { declaration = { plugins = { { use = "app:state_plugin" } } } }))
-            for _ = 1, 300 do
-                if assert(h.call("plugin_context", { plugin = "app:state_plugin" })).lifecycle.state == "ready" then break end
-                time.sleep("10ms")
-            end
+            fixture.await_plugin_job(h, 3)
+            test.eq(assert(h.call("plugin_context", { plugin = "app:state_plugin" })).lifecycle.state, "ready")
 
             local replica: { [string]: boolean } = {}
             local token: string? = nil
@@ -433,7 +403,8 @@ local function define()
                 op="delete_component",catalog_id=before.component_id,request={}
             }))
             test.is_true(deleted.success)
-            wait_removed(h)
+            test.eq(job_wait.settled(assert(deleted.job_id), 30).status, "done")
+            test.is_nil(attachment(h))
             local reset = assert(h.call("configure_plugin", { plugin = PLUGIN, config = { fail = false }, reset = true }))
             test.not_nil(reset.seq)
             wait_for(h, false)
@@ -528,13 +499,8 @@ local function define()
                 test.is_nil(apply_err, tostring(apply_err))
                 test.eq(applied.generation, 2)
 
-                local lifecycle
-                for _ = 1, 300 do
-                    local context = assert(h.call("plugin_context", { plugin = declaration.plugin }))
-                    lifecycle = context.lifecycle
-                    if lifecycle.state == "failed" then break end
-                    time.sleep("10ms")
-                end
+                fixture.await_plugin_job(h, 3)
+                local lifecycle = assert(h.call("plugin_context", { plugin = declaration.plugin })).lifecycle
                 test.eq(lifecycle.state, "failed")
                 test.eq(lifecycle.error.kind, declaration.error_kind)
                 test.is_nil(lifecycle.error.code)

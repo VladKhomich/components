@@ -10,9 +10,9 @@ entries:
     imports:
       scoped: app:scoped
       test: wippy.test:test
-  - name: round3_test
+  - name: model_release_retention_test
     kind: function.lua
-    source: file://round3_test.lua
+    source: file://model_release_retention_test.lua
     method: run
     meta: {type: test, suite: kickside_pim, timeout: 180s}
     modules: [json, fs, funcs, time]
@@ -21,9 +21,9 @@ entries:
       fixture: app:fixture
       database: app:database
       clock: app:harness_clock
-  - name: round4_test
+  - name: creation_retention_test
     kind: function.lua
-    source: file://round4_test.lua
+    source: file://creation_retention_test.lua
     method: run
     meta: {type: test, suite: kickside_pim, timeout: 180s}
     modules: [funcs, json, uuid]

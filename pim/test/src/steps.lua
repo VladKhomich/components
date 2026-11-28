@@ -2,8 +2,8 @@
 -- Typed shortcuts for harness tests: one-item commands and product reads.
 local types = require("types")
 local fixture = require("fixture")
-local time = require("time")
-local database = require("database")
+local jobs = require("jobs")
+local job_wait = require("job_wait")
 
 local M = {}
 
@@ -53,32 +53,22 @@ function M.count(h: fixture.Handle, request: unknown): integer
     return #M.query(h, request).items
 end
 
--- rebuilt waits until the catalog's rebuild after a schema change finishes.
 function M.rebuilt(h: fixture.Handle)
-    for _ = 1, 400 do
-        local q, err = h.call("query", { limit = 1 })
-        assert(not err and q, tostring(err))
-        if q and not (q :: types.QueryResult).rebuilding then return end
-        time.after("50ms"):receive()
-    end
-    error("rebuild did not finish")
+    if not M.query(h, { limit = 1 }).rebuilding then return end
+    local jobs_for_catalog = assert(jobs.list_owner_jobs({ kind = "component", id = h.id },
+        { job_type = "kickside.pim.jobs:rebuild" }, 1))
+    local job = job_wait.settled(assert(jobs_for_catalog[1], "catalog has no rebuild job").id, 20)
+    assert(not M.query(h, { limit = 1 }).rebuilding, tostring(job.last_error or job.status))
 end
 
 function M.checked(h: fixture.Handle)
-    for _ = 1, 400 do
-        local pending, err = database.with_db(function(db): (boolean?, error?)
-            local rows, read_err = db:query([[SELECT 1 FROM kickside_pim_catalog c
-                WHERE c.catalog_id = $1 AND (c.checks_rescan_after IS NOT NULL OR EXISTS (
-                    SELECT 1 FROM kickside_pim_product p WHERE p.catalog_id = c.catalog_id AND p.check_due_seq IS NOT NULL))]],
-                { h.id })
-            if read_err then return nil, read_err end
-            return #rows > 0, nil
-        end)
-        assert(not err, tostring(err))
-        if not pending then return end
-        time.after("50ms"):receive()
+    local jobs_for_catalog = assert(jobs.list_owner_jobs({ kind = "component", id = h.id },
+        { job_type = "kickside.pim.jobs:checks" }, 1))
+    local queued = jobs_for_catalog[1]
+    if queued then
+        local job = job_wait.settled(queued.id, 20)
+        assert(job.status == "pending" and not job.last_error, tostring(job.last_error or job.status))
     end
-    error("interactive checks did not settle")
 end
 
 return M

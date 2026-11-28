@@ -3,7 +3,7 @@ local test = require("test")
 local fixture = require("fixture")
 local jobs = require("jobs")
 local database = require("database")
-local time = require("time")
+local job_wait = require("job_wait")
 
 local function define()
     test.describe("one-shot attempt bounds", function()
@@ -13,20 +13,10 @@ local function define()
                 owner_locator = { kind = "component", id = h.id }, thread_id = h.id,
                 job_type = "app:unavailable_job", immutable_payload = { catalog_id = h.id }, max_attempts = 2 })
             test.is_nil(err, tostring(err))
-            local terminal = false
-            local until_time = time.now():add(60 * time.SECOND)
-            while time.now():before(until_time) do
-                local state, serr = jobs.get_job(job.id)
-                test.is_nil(serr, tostring(serr))
-                if state.status == "dead" then
-                    test.eq(state.attempts, 2, "attempts: " .. tostring(state.last_error))
-                    test.eq(state.max_attempts, 2)
-                    terminal = true
-                    break
-                end
-                time.after("50ms"):receive()
-            end
-            test.is_true(terminal)
+            local state = job_wait.settled(job.id, 60)
+            test.eq(state.status, "dead")
+            test.eq(state.attempts, 2, "attempts: " .. tostring(state.last_error))
+            test.eq(state.max_attempts, 2)
             local db = assert(database.open())
             local runs, rerr = db:query("SELECT status FROM kickside_job_run WHERE job_id = $1 ORDER BY execution_seq", { job.id })
             test.is_nil(rerr, tostring(rerr))

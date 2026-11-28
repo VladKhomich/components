@@ -876,20 +876,14 @@ local function replay_and_extensions()
             where = { available = { gt = 10 }, location = { eq = "WAREHOUSE" } } } } })
         test.eq(#matched.items, 1)
         test.eq(matched.items[1].sku, LEAF)
-        for _ = 1, 300 do
-            local context = call(h, "plugin_context", { plugin = STATE_PLUGIN })
-            assert(context.lifecycle.state ~= "failed", json.encode(context.lifecycle))
-            if context.lifecycle.state == "ready" then
-                test.eq(context.config.marker, "full schema")
-                local feed = call(h, "plugin_feed", { plugin = STATE_PLUGIN, kind = "app:state_fold" })
-                test.is_nil(feed.gap)
-                test.is_true(feed.done)
-                test.eq(feed.config.marker, "full schema")
-                return
-            end
-            time.sleep("10ms")
-        end
-        error("state plugin did not become ready")
+        fixture.await_plugin_job(h, 3)
+        local context = call(h, "plugin_context", { plugin = STATE_PLUGIN })
+        test.eq(context.lifecycle.state, "ready", json.encode(context.lifecycle))
+        test.eq(context.config.marker, "full schema")
+        local feed = call(h, "plugin_feed", { plugin = STATE_PLUGIN, kind = "app:state_fold" })
+        test.is_nil(feed.gap)
+        test.is_true(feed.done)
+        test.eq(feed.config.marker, "full schema")
     end)
 end
 

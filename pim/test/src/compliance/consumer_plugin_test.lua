@@ -12,6 +12,7 @@ local prune = require("prune")
 local fs = require("fs")
 local funcs = require("funcs")
 local jobs = require("jobs")
+local job_wait = require("job_wait")
 local uuid = require("uuid")
 
 type Map = { [string]: unknown }
@@ -457,10 +458,7 @@ local function define()
                 local job = assert(jobs.enqueue({ namespace = "pim", scope = "plugins_reconcile", key = sweep,
                     owner_locator = { kind = "installation", id = "kickside.pim" },
                     job_type = "kickside.pim.jobs:plugins_reconcile", immutable_payload = { sweep = sweep, after = "" } }))
-                await(function()
-                    local state = assert(jobs.get_job(job.id))
-                    return state.status == "done" and state
-                end, "plugin reconciliation job did not finish")
+                test.eq(job_wait.settled(job.id, 5).status, "done")
                 settle(stale, REPLICA)
                 test.is_true(ready(stale, REPLICA).last_seq > first)
                 test.eq(idle_plugin_job(current.id).wake_generation, before.wake_generation)
@@ -703,10 +701,9 @@ local function define()
             settle(h, REPLICA)
             changed_description(version(1, 2), function()
                 local demand = call(h, "demand_plugin_job")
-                await(function()
-                    local job = assert(jobs.get_job(demand.id))
-                    return job.status == "pending" and job.scheduled_at == nil and job
-                end, "the plugin job did not settle the unsupported interface")
+                local job = job_wait.settled(demand.id, 5)
+                test.eq(job.status, "pending")
+                test.is_nil(job.scheduled_at)
                 test.eq(plugin(h).problem.code, "plugin_interface_version_unsupported")
             end)
             test.eq(plugin(h).lifecycle.state, "stale")

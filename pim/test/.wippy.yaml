@@ -75,32 +75,62 @@ profiles:
         - app:dep.example_shelf
         - app:dep.third_plugin
         - app:dep.cap_provider
-        # Inline plugin bindings in the integration harness.
+        # Inline implementations of the host extension contracts.
+        - app:actor_check
+        - app:bad_access_scope
+        - app:bad_op_scope
+        - app:bad_type_scope
         - app:bare_plugin
+        - app:broken_functions
         - app:catalog_shell
+        - app:code_functions
+        - app:config_check
         - app:config_plugin
+        - app:cost_scope
         - app:dynamic_plugin
+        - app:dynamic_provider
         - app:folding_plugin
+        - app:full_schema_category_check
+        - app:full_schema_functions
         - app:full_schema_plugin
+        - app:ghost_scope
+        - app:hostile_column_scope
+        - app:hostile_scope
         - app:incomplete_tool_plugin
         - app:invalid_catalog_shell
         - app:leaky_plugin
         - app:link_targets_plugin
         - app:location_contributor_plugin
+        - app:location_target
+        - app:malformed_check
         - app:malformed_projection_plugin
+        - app:malformed_type_functions
+        - app:managed_location_target
         - app:missing_worker_plugin
         - app:offline_plugin
+        - app:offline_provider
+        - app:offline_target
+        - app:outdoor_case_pack_check
         - app:probe_bad_link_kinds
         - app:probe_bad_requires
         - app:probe_bare_plugin
+        - app:probe_broken_functions
+        - app:probe_check
+        - app:probe_code_functions
+        - app:probe_denied_functions
         - app:probe_failing_plugin
+        - app:probe_failing_provider
         - app:probe_fields_plugin
+        - app:probe_fields_provider
+        - app:probe_hostile
         - app:probe_leaky_plugin
         - app:probe_listed_plugin
         - app:probe_malformed_plugin
+        - app:probe_malformed_provider
         - app:probe_numeric_category_plugin
         - app:probe_owned_plugin
         - app:probe_public_recursive
+        - app:probe_raising_functions
         - app:probe_secret_additional
         - app:probe_secret_allof
         - app:probe_secret_anyof
@@ -114,6 +144,8 @@ profiles:
         - app:probe_secret_tuple
         - app:probe_secret_uri_ref
         - app:probe_shelf_plugin
+        - app:probe_stock
+        - app:probe_stock_admin
         - app:probe_string_template_plugin
         - app:probe_two_sources_plugin
         - app:probe_unattached_plugin
@@ -121,16 +153,25 @@ profiles:
         - app:probe_version_future_plugin
         - app:probe_version_one_plugin
         - app:probe_version_string_plugin
+        - app:raising_check
         - app:rebuild_check_plugin
+        - app:rebuild_readiness_check
+        - app:scalar_check
         - app:scoped_worker_plugin
         - app:seam_contributor_plugin
         - app:seam_fixture
         - app:seam_owner_plugin
         - app:shelf_plugin
         - app:shelf_replacement_plugin
+        - app:silent_check
         - app:state_plugin
+        - app:status_check
+        - app:stock_scope
         - app:strict_plugin
         - app:unknown_tool_plugin
+        - app:weight_check
+        - app:wordless_check
+        - app:wrong_column_scope
         - app:wrong_tool_plugin
         - app:wrong_worker_plugin
         - app:zones_plugin

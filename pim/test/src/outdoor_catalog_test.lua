@@ -5,7 +5,6 @@ local registry = require("registry")
 local scoped = require("scoped")
 local steps = require("steps")
 local test = require("test")
-local time = require("time")
 local types = require("types")
 
 type Map = { [string]: unknown }
@@ -128,13 +127,8 @@ end
 local function activate_plugin(h: fixture.Handle)
     call_as(h.call, "apply_schema", { declaration = { plugins = { { use = PLUGIN } } },
         plugin_configs = { [PLUGIN] = { marker = "outdoor" } } })
-    for _ = 1, 300 do
-        local context = call_as(h.call, "plugin_context", { plugin = PLUGIN })
-        if context.lifecycle.state == "ready" then return end
-        assert(context.lifecycle.state ~= "failed", json.encode(context.lifecycle))
-        time.sleep("10ms")
-    end
-    error("outdoor catalog state plugin did not become ready")
+    fixture.await_plugin_job(h, 3)
+    test.eq(call_as(h.call, "plugin_context", { plugin = PLUGIN }).lifecycle.state, "ready")
 end
 
 local function assert_port_samples(h: fixture.Handle, events: { types.RawEvent })

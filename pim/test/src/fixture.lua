@@ -6,6 +6,8 @@ local uuid = require("uuid")
 local actors = require("actors")
 local database = require("database")
 local member_scope = require("member_scope")
+local jobs = require("jobs")
+local job_wait = require("job_wait")
 
 local json = require("json")
 local types = require("types")
@@ -185,6 +187,13 @@ function M.events(h: Handle): { types.RawEvent }
         end
     end
     return events
+end
+
+function M.await_plugin_job(handle: Handle, timeout: integer)
+    local found = assert(jobs.list_owner_jobs({ kind = "component", id = handle.id },
+        { job_type = "kickside.pim.jobs:plugins" }, 1))
+    local job = job_wait.settled(assert(found[1], "catalog has no plugin job").id, timeout)
+    assert(job.status == "pending", tostring(job.last_error or job.status))
 end
 
 function M.plugins(handle: Handle): { [string]: types.PluginView }
