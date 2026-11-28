@@ -4,7 +4,7 @@ local move = require("move")
 local M = {}
 function M.run(input)
     if input.op == "receipt" then
-        local result, err = receipts.command(input.board_id,input.key)
+        local result, err = receipts.replay(input.board_id, input.key)
         if err then return nil,err end
         return { found = result ~= nil }, nil
     end

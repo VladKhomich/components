@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local access = require("access")
+local component = require("component")
+local component_types = require("component_types")
 local cross_board = require("cross_board")
 local domain = require("domain")
 local failure = require("failure")
@@ -12,6 +14,27 @@ local shape = require("shape")
 local storage_types = require("storage_types")
 
 local M = {}
+local KIND = "kickside.work.binding:view"
+
+local function view_denied(): error
+    return errors.new({ kind = errors.PERMISSION_DENIED, message = "view access denied", details = { code = "access_denied" } })
+end
+
+local function selection_error(view: domain.View): error?
+    if not view.boards then return nil end
+    local _, err = cross_board.selection(view.boards)
+    if err and err:kind() == errors.PERMISSION_DENIED then return view_denied() end
+    return err
+end
+
+function M.load(view_id: string, mask: integer): (domain.ViewContext?, error?)
+    local rows, err = component.query({ component_ids = { view_id }, impl_ids = { KIND }, limit = 1 })
+    if err then return nil, err :: error end
+    if not rows or #rows ~= 1 then return nil, view_denied() end
+    local context, cerr = component.get_context(view_id, mask)
+    if cerr or not context then return nil, cerr :: error? end
+    return context :: domain.ViewContext, nil
+end
 
 local function validate_fields(view: domain.View, model: domain.Model, requires: domain.ViewRequirements?): error?
     local resolve = predicates.targets(model.compiled)
@@ -65,4 +88,84 @@ function M.validate(board_id: string, view: domain.View, proposed: domain.Compil
     return verr
 end
 
+function M.run(request: domain.RunViewRequest): (domain.QueryResult?, error?)
+    local context, err = M.load(request.view_id, component.ACCESS.READ :: integer)
+    if err or not context then return nil, err end
+    local view = context.view
+    local aerr = access.admit(context.board_id)
+    if aerr then return nil, aerr end
+    local meta, merr = view_type(view.type)
+    if merr then return nil, merr end
+    if not meta then
+        local serr = selection_error(view)
+        if serr then return nil, serr end
+        return nil, errors.new({ kind = errors.UNAVAILABLE, message = "saved view type is unavailable",
+            details = { code = "view_type_unavailable", view_type = view.type } })
+    end
+    if view.boards then
+        if request.min_seq ~= nil then return nil, invalid("min_seq requires a single-board view") end
+    end
+    -- The top-level item cursor continues the flat page of a grouped view.
+    local grouped = request.after == nil
+    local result, qerr = cross_board.query({ group_by = grouped and view.group_by or nil, sub_group_by = grouped and view.sub_group_by or nil,
+        board_id = context.board_id, where = view.where, order = view.order, scopes = view.scopes, boards = view.boards,
+        limit = request.limit, after = request.after, cross_after = request.cross_after, group_after = request.group_after,
+        group_limit = request.group_limit, measures = request.measures, min_seq = request.min_seq }, view.columns or {})
+    if view.boards and qerr and qerr:kind() == errors.PERMISSION_DENIED then return nil, view_denied() end
+    return result, qerr
+end
+-- get exposes presentation only after both component ACLs admit the caller.
+function M.get(request: { view_id: string }): (domain.SavedView?, error?)
+    local context, err = M.load(request.view_id, component.ACCESS.READ :: integer)
+    if err or not context then return nil, err end
+    local _, aerr = component.validate_access(context.board_id, component.ACCESS.READ)
+    if aerr then return nil, aerr :: error end
+    local selected_err = selection_error(context.view)
+    if selected_err then return nil, selected_err end
+    local rows, rerr = component.query({ component_ids = { request.view_id }, include = { meta = true }, limit = 1 })
+    if rerr then return nil, rerr :: error end
+    local row = rows and rows[1]
+    if not row then return nil, view_denied() end
+    local meta = row.meta or {}
+    return { view_id = request.view_id, board_id = context.board_id, title = meta.title or "View", view = context.view }, nil
+end
+
+function M.list(request: domain.ListViewsRequest): (domain.ViewList?, error?)
+    local _, aerr = component.validate_access(request.board_id, component.ACCESS.READ)
+    if aerr then return nil, aerr :: error end
+    local offset = request.after == nil and 0 or math.tointeger(tonumber(request.after))
+    if not offset or offset < 0 then return nil, failure.invalid("after is a view-list cursor", { code = "invalid_view" }) end
+    local limit = request.limit or 100
+    local rows, err = component.query({ impl_ids = { KIND }, access_mask = component.ACCESS.READ :: integer,
+        meta = { board_id = request.board_id }, include = { meta = false },
+        order_by = { field = "created_at", direction = "ASC" }, offset = offset, limit = limit + 1 })
+    if err or not rows then return nil, err :: error? end
+    local ids: { string } = {}
+    for i = 1, math.min(#rows, limit) do ids[i] = rows[i].component_id end
+    local views: { domain.ViewListEntry } = {}
+    if #ids == 0 then return { views = views }, nil end
+    -- Component gates batch private-context reads separately. Hydrate only the admitted page.
+    local page, perr = component.list_system({ component_ids = ids, impl_ids = { KIND },
+        include = { meta = true, private_context = true }, limit = #ids })
+    if perr or not page then return nil, perr :: error? end
+    local by_id: { [string]: component_types.ComponentRow } = {}
+    for _, row in ipairs(page) do by_id[row.component_id] = row end
+    for _, id in ipairs(ids) do
+        local row = by_id[id]
+        if not row then return nil, access.changed() end
+        local held = row.private_context :: domain.ViewContext?
+        if not held or held.board_id ~= request.board_id then
+            return nil, errors.new({ kind = errors.INTERNAL, message = "view board reference does not match its index", details = { code = "row_corrupt" } })
+        end
+        local selected_err = selection_error(held.view)
+        if selected_err then
+            if selected_err:kind() ~= errors.PERMISSION_DENIED and selected_err:kind() ~= errors.INVALID then return nil, selected_err end
+            views[#views + 1] = { view_id = id, board_id = held.board_id, status = "unavailable" }
+        else
+            local meta = row.meta or {}
+            views[#views + 1] = { view_id = id, board_id = held.board_id, title = meta.title or "View", view = held.view }
+        end
+    end
+    return { views = views, after = #rows > limit and tostring(offset + limit) or nil }, nil
+end
 return M

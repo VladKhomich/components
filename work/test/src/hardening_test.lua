@@ -202,7 +202,7 @@ local function define()
             db = assert(database.open()); assert(db:execute("DELETE FROM kickside_work_job WHERE board_id=$1", { h.id })); db:release()
         end)
 
-        test.it("keeps pending move phase receipts past the ordinary replay window", function()
+        test.it("keeps pending move phase receipts at the Core prune boundary", function()
             local h, target = fixture.board(), fixture.board()
             operations.grant(h, target); operations.gate(h, false)
             local id = steps.create(h, "task")
@@ -213,7 +213,7 @@ local function define()
                 return tonumber(rows[1].arrived) == 1
             end)
             local db = assert(database.open())
-            assert(db:execute("UPDATE kickside_work_receipt SET at='2000-01-01T00:00:00.000000000Z' WHERE command_key LIKE $1", { "move/" .. started.move_id .. "/%" }))
+            test.is_true(steps.prune_events(db, target.id) > 0)
             db:release()
             local imported=assert(target.call("query",{})).items[1].id
             steps.one(target,{op="set",item=imported,values={title="Edited after import"}})

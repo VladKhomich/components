@@ -148,6 +148,7 @@ local function define()
             end
             local db = assert(database.open())
             local boundary = steps.prune_events(db, hot.id)
+            local existing = fixture.count(db, "SELECT COUNT(*) AS n FROM kickside_work_receipt WHERE board_id = $1 AND seq <= $2", { hot.id, boundary })
             assert(db:execute([[WITH RECURSIVE ids(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM ids WHERE n<901)
                 INSERT INTO kickside_work_receipt (board_id,command_key,request_hash,principal,at,result,seq)
                 SELECT $1,'fleet-' || CAST(n AS text),'hash','fixture','2000-01-01T00:00:00.000000000Z','{}',$2 FROM ids]], { hot.id, boundary }))
@@ -176,7 +177,7 @@ local function define()
                 end
             end
             test.is_true(settled, "fleet sweep did not reach quiescence")
-            test.eq(removed, 901)
+            test.eq(removed, 901 + existing)
             test.eq(steps.count_rows("kickside_work_receipt", hot.id, " AND command_key LIKE 'fleet-%'"), 0)
             test.is_true(visits <= 2, "an idle board was visited " .. visits .. " times while one board drained")
         end)

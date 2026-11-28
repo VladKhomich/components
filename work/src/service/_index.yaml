@@ -329,9 +329,7 @@ entries:
     component: kickside.component:component
     component_envelope: kickside.component:envelope
     requests: kickside.work.service:requests
-    query: kickside.work.read:query
     views: kickside.work.read:views
-    cross_board: kickside.work.read:cross_board
     access: kickside.work.read:access
     domain: kickside.work:types
     component_types: kickside.component:types

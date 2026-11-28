@@ -534,6 +534,8 @@ entries:
   modules: [registry]
   imports:
     access: kickside.work.read:access
+    component: kickside.component:component
+    component_types: kickside.component:types
     cross_board: kickside.work.read:cross_board
     domain: kickside.work:types
     failure: kickside.work.domain:failure
