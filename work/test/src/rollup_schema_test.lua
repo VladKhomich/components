@@ -161,6 +161,7 @@ local function define()
             assert(h.call("apply_schema", { declaration = patch, expected_generation = 3 }))
             steps.rebuilt(h, "recompute")
             test.eq(((assert(steps.get(h, p)).item :: Map).values :: Map).total, 13)
+            steps.rebuilt(h, "the already-committed recompute")
             local events = steps.events(h)
             local count = 0
             for _, event in ipairs(events) do if event.type == "kickside.work.events:rollups.recomputed" then count = count + 1 end end

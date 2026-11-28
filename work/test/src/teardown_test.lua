@@ -61,6 +61,7 @@ local function define()
             end)
             steps.deleted(h.id)
             test.eq(rows_of(h.id, "kickside_work_board"), 0)
+            steps.deleted(h.id, "the already-deleted board")
             local pages = observer.pages(h.id)
             test.is_true(#pages > 10, "cleanup pages: " .. #pages)
             local removed = 0

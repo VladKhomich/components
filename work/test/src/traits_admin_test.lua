@@ -158,12 +158,15 @@ local function define()
             end
             authorization_probe.fail(h.id, 8, errors.PERMISSION_DENIED)
             assert(h.call("apply_schema", { declaration = d }))
-            steps.wait_for("parked tool migration", function(): boolean return rows.job(h.id).status == "failed" end)
+            steps.wait_for("parked tool migration", function(): boolean
+                return steps.call(h, "get_schema", {}).migration_error ~= nil
+            end)
             authorization_probe.clear(h.id)
             local result = tool(h, "resume_migration", {})
             test.is_true(result.resumed)
             test.not_nil(result.job_id)
-            steps.wait_for("resumed tool migration", function(): boolean return rows.stale(h.id) == 0 end)
+            steps.migrated(h)
+            test.eq(rows.stale(h.id), 0)
             test.eq(assert(steps.get(h, item)).item.state, "queued")
         end)
         test.it("publishes advanced persisted process states in schema answers", function()
