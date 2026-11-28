@@ -7,29 +7,135 @@ local funcs=require("funcs")
 local security=require("security")
 local registry=require("registry")
 local scoped=require("scoped")
+local retention = require("retention")
+local trash_fixture = require("trash_fixture")
+local database = require("database")
+local maintenance_repo = require("maintenance_repo")
+local faults = require("faults")
+local job_wait = require("job_wait")
+local time = require("time")
+local DAY = retention.DAY
+
+local function subject_reader(h)
+    local definition = assert(contract.get("kickside.core:threads"))
+    local scoped = assert(assert(definition:with_actor(h.actor)):with_scope(assert(member_scope.resolve(h.actor))))
+    local threads = assert(scoped:open())
+    return function(name)
+        return tonumber(assert(threads:find({ thread_id = h.id, subject = name })).subject_version) or 0
+    end
+end
+
+local function tombstones(h, now)
+    return assert(database.with_db(function(db)
+        return maintenance_repo.tombstones(db, h.id, retention.at(now), 100)
+    end))
+end
+
 local function define()
-    test.describe("permanent product subject retirement",function()
-        test.it("keeps active release and reusable term subjects", function()
+    test.describe("permanent product subject retirement", function()
+        test.it("retires bounded product and release pages and preserves live and reusable term subjects", function()
             local h = fixture.catalog()
-            fixture.boot(h)
-            local product = assert(h.call("get", { product = { sku = "RDG-moss-40" } })).product
-            local released = assert(h.call("release", { items = {
-                { product = { id = product.product_id }, expect_version = product.version, channels = { "web" } },
-            } })).outcomes[1]
-            test.eq(released.outcome, "released")
+            assert(h.call("apply_schema", { declaration = { policy = { trash_days = 1, tombstone_days = 1 } } }))
+            local create = {}
+            for i = 1, 41 do create[i] = { product = { sku = "retire-" .. i }, create = {} } end
+            local made = assert(h.call("apply", { items = create }))
+            local release, remove = {}, {}
+            for i, item in ipairs(made.outcomes) do
+                test.eq(item.outcome, "created")
+                release[i] = { product = { id = item.product_id }, expect_version = 1, channels = { "web" } }
+                if i <= 40 then remove[i] = { product = release[i].product, expect_version = 1, delete = true } end
+            end
+            assert(h.call("release", { items = release }))
+            assert(h.call("apply", { items = remove }))
             local term = { vocabulary = "colors", code = "clay" }
             assert(h.call("apply", { items = { { term = term, retired = true } } }))
-            local definition = assert(contract.get("kickside.core:threads"))
-            local scoped = assert(assert(definition:with_actor(h.actor)):with_scope(assert(member_scope.resolve(h.actor))))
-            local threads = assert(scoped:open())
-            local subject = { thread_id = h.id, subject = "t:colors:clay" }
-            local retired = tonumber(assert(threads:find(subject)).subject_version)
-            test.not_nil(retired)
-            test.eq(assert(h.call("get_release", { release_id = released.release_id })).release.release_id, released.release_id)
+            local subject = subject_reader(h)
+            local reusable = subject("t:colors:clay")
+            local keeper = release[41].product.id
+            test.is_true(subject("r:" .. keeper) > 0)
+            local purged_at = time.now():unix() + 2 * DAY
+            retention.drain(purged_at)
+            test.is_true(assert(h.call("settle", {})).done)
+            local expires = purged_at + DAY + 1
+            test.eq(#tombstones(h, expires), 40)
+            for _, item in ipairs(remove) do
+                test.is_true(subject("p:" .. item.product.id) > 0)
+                test.is_true(subject("r:" .. item.product.id) > 0)
+            end
+
+            local remaining = 40
+            for _ = 1, 300 do
+                retention.pass(expires)
+                local count = #tombstones(h, expires)
+                if count ~= remaining then
+                    test.is_true(count < remaining and count >= remaining - 12, "retirement charges four rows per tombstone")
+                    remaining = count
+                end
+                if remaining == 0 then break end
+            end
+            test.eq(remaining, 0)
+            for _, item in ipairs(remove) do
+                test.eq(subject("p:" .. item.product.id), 0)
+                test.eq(subject("r:" .. item.product.id), 0)
+            end
+            test.eq(subject("p:" .. keeper), 1)
+            test.is_true(subject("r:" .. keeper) > 0)
+            test.eq(subject("t:colors:clay"), reusable)
             local reused = assert(h.call("apply", { items = { { term = term, labels = { en = "Reused" }, retired = false } } }))
             test.eq(reused.outcomes[1].outcome, "updated")
-            test.eq(tonumber(assert(threads:find(subject)).subject_version), retired + 1)
+            test.eq(subject("t:colors:clay"), reusable + 1)
         end)
+
+        test.it("retires the release producer after the model tombstone expires", function()
+            local h = fixture.catalog()
+            fixture.boot(h)
+            assert(h.call("apply_schema", { declaration = { policy = { trash_days = 1, tombstone_days = 1 } } }))
+            local model = assert(h.call("get", { product = { sku = "RDG" } })).product
+            local queued = assert(h.call("release", { items = { { product = { id = model.product_id }, expect_version = model.version } } }))
+            test.eq(job_wait.settled(assert(queued.outcomes[1].job_id), 30).status, "done")
+            local subject = subject_reader(h)
+            local producer = "model-release:" .. model.product_id
+            test.is_true(subject(producer) > 0)
+            for _, sku in ipairs({ "RDG-moss-40", "RDG-moss-41", "RDG-moss-42", "RDG-slate-40",
+                "RDG-slate-41", "RDG-slate-42", "RDG-moss", "RDG-slate", "RDG" }) do
+                trash_fixture.trash(h, sku)
+            end
+            local purged_at = time.now():unix() + 2 * DAY
+            retention.drain(purged_at)
+            test.is_true(assert(h.call("settle", {})).done)
+            test.eq(assert(trash_fixture.product(h, model.product_id)).state, "purged")
+            test.is_true(subject(producer) > 0)
+            retention.drain(purged_at + DAY + 1)
+            test.is_nil(trash_fixture.product(h, model.product_id))
+            test.eq(subject(producer), 0)
+            test.eq(subject("p:" .. model.product_id), 0)
+        end)
+
+        test.it("keeps the tombstone after an ambiguous retirement and resumes when subjects are already gone", function()
+            local h = fixture.catalog()
+            assert(h.call("apply_schema", { declaration = { policy = { trash_days = 1, tombstone_days = 1 } } }))
+            assert(h.call("apply", { items = { { product = { sku = "ambiguous" }, create = {} } } }))
+            local id = trash_fixture.trash(h, "ambiguous")
+            local purged_at = time.now():unix() + 2 * DAY
+            retention.drain(purged_at)
+            test.is_true(assert(h.call("settle", {})).done)
+            faults.arm(h.id, "retirement_reply")
+            local blocked
+            local expires = purged_at + DAY + 1
+            for _ = 1, 300 do
+                local pass = retention.pass(expires)
+                for _, item in ipairs(pass.blocked) do
+                    if item.component_id == h.id then blocked = item.error end
+                end
+                if blocked then break end
+            end
+            test.not_nil(tostring(assert(blocked)):find("fixture lost the retirement response", 1, true))
+            test.eq(assert(trash_fixture.product(h, id)).state, "purged")
+            test.eq(subject_reader(h)("p:" .. id), 0)
+            retention.drain(expires)
+            test.is_nil(trash_fixture.product(h, id))
+        end)
+
         test.it("keeps retirement authority exclusively in the exact-class retention owner scope",function()
             local policy=assert(security.policy("kickside.pim.security:subject_retirement"))
             local actor=security.new_actor("probe",{})

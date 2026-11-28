@@ -19,7 +19,7 @@ local function define()
             local repeated = { product = item.product, expect_version = item.expect_version }
             local topic = "release_scope:" .. h.id
             local resolving = assert(process.listen(topic))
-            faults.arm(h.id, "release_scope", nil, { pid = tostring(process.pid()), topic = topic })
+            faults.arm(h.id, "pause_deferred_settings", nil, { pid = tostring(process.pid()), topic = topic })
             local first = assert(h.call("release", { items = { item, item }, idempotency = { namespace = "test", key = "first" } }))
             local job = first.outcomes[1]
             test.not_nil(job.job_id)
@@ -27,7 +27,7 @@ local function define()
             test.eq(first.outcomes[2].job_id, job.job_id)
             local selected = channel.select({ resolving:case_receive(), time.after("10s"):case_receive() })
             process.unlisten(resolving)
-            assert(selected.channel == resolving, "release did not reach live scope resolution")
+            assert(selected.channel == resolving, "release did not reach deferred settings")
 
             local duplicate = assert(h.call("release", { items = { repeated },
                 idempotency = { namespace = "test", key = "running" } }))
@@ -64,7 +64,7 @@ local function define()
             local model = assert(h.call("get", { product = { sku = "RDG" } })).product
             local topic = "release_scope:" .. h.id
             local resolving = assert(process.listen(topic))
-            faults.arm(h.id, "release_scope", nil, { pid = tostring(process.pid()), topic = topic })
+            faults.arm(h.id, "pause_deferred_settings", nil, { pid = tostring(process.pid()), topic = topic })
             local queued = assert(requester("release", {
                 items = { { product = { id = model.product_id }, expect_version = model.version, channels = { "web" } } },
             })).outcomes[1]
@@ -72,7 +72,7 @@ local function define()
 
             local selected = channel.select({ resolving:case_receive(), time.after("10s"):case_receive() })
             process.unlisten(resolving)
-            assert(selected.channel == resolving, "the worker did not reach live scope resolution")
+            assert(selected.channel == resolving, "the worker did not reach deferred settings")
             local grant = assert(h.call("grant", { subject_id = id, mask = 9 }))
             assert(process.send(selected.value, topic, true))
             test.is_true(grant.success)
@@ -194,13 +194,13 @@ local function define()
             local model = assert(h.call("get", { product = { sku = "RDG" } })).product
             local topic = "release_scope:" .. h.id
             local resolving = assert(process.listen(topic))
-            faults.arm(h.id, "release_scope", nil, { pid = tostring(process.pid()), topic = topic })
+            faults.arm(h.id, "pause_deferred_settings", nil, { pid = tostring(process.pid()), topic = topic })
             local result = assert(h.call("release", { items = {
                 { product = { id = model.product_id }, expect_version = model.version },
             } })).outcomes[1]
             local selected = channel.select({ resolving:case_receive(), time.after("10s"):case_receive() })
             process.unlisten(resolving)
-            assert(selected.channel == resolving, "release did not reach live scope resolution")
+            assert(selected.channel == resolving, "release did not reach deferred settings")
             local request = { request_id = result.request_id }
             local active = reader.invoke(h.id, "get_model_release", request)
             local cancelled, cancel_err = jobs.cancel(result.job_id)

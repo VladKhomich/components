@@ -40,13 +40,15 @@ entries:
     kind: library.lua
     source: file://settings_failure_fixture.lua
     modules: [contract, security, store]
+    imports: {faults: app:thread_faults_lib}
 
   - name: settings_fixture_get_namespace
     kind: function.lua
     source: file://settings_failure_fixture.lua
     method: get_namespace
     modules: [contract, security, store]
-    security: {policies: [app:settings_fault_store]}
+    imports: {faults: app:thread_faults_lib}
+    security: {policies: [app:settings_fault_store, app:thread_fault_store]}
 
   - name: fixture_settings
     kind: contract.binding

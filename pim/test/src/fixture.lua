@@ -187,11 +187,11 @@ end
 function M.hold_rebuild(handle: Handle): () -> (() -> ())
     local topic = "rebuild_scope:" .. handle.id
     local ready = assert(process.listen(topic))
-    faults.arm(handle.id, "rebuild_hold", nil, { pid = tostring(process.pid()), topic = topic })
+    faults.arm(handle.id, "pause_deferred_settings", nil, { pid = tostring(process.pid()), topic = topic })
     return function()
         local selected = channel.select({ ready:case_receive(), time.after("10s"):case_receive() })
         process.unlisten(ready)
-        assert(selected.channel == ready, "rebuild did not reach live scope resolution")
+        assert(selected.channel == ready, "rebuild did not reach deferred settings")
         return function()
             assert(process.send(selected.value, topic, true))
         end

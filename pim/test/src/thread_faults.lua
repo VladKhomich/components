@@ -38,7 +38,7 @@ local function change(id: string, declaration: types.JsonObject)
     assert(catalog:apply_schema({ catalog_id = id, declaration = declaration }))
 end
 
-local function rendezvous(reply: types.JsonObject)
+function M.rendezvous(reply: types.JsonObject)
     local process = require("process")
     local resume = assert(process.listen(reply.topic))
     assert(process.send(reply.pid, reply.topic, tostring(process.pid())))
@@ -63,12 +63,18 @@ function M.append(input)
     if first and first.type == "kickside.pim.events:product.purged" then
         local fault = M.take(input.thread_id, { restore_during_purge = true })
         if fault then
-            rendezvous(assert(fault.request))
+            M.rendezvous(assert(fault.request))
         end
     end
     local fault = M.take(input.thread_id, { append = true, acknowledgement = true, conflict = true,
-        revoke_on_append = true, contention = true })
+        revoke_on_append = true, contention = true,
+        purge_refused = first and first.type == "kickside.pim.events:product.purged",
+        release_failed = first and first.type == "kickside.pim.events:product.released",
+    })
     if fault then
+        if fault.mode == "purge_refused" or fault.mode == "release_failed" then
+            return nil, errors.new({ kind = errors.PERMISSION_DENIED, retryable = false, message = "fixture refused " .. first.type })
+        end
         if fault.mode == "append" then
             return nil, errors.new({ kind = errors.UNAVAILABLE, retryable = true, message = "fixture append refused" })
         end
@@ -89,25 +95,13 @@ function M.append(input)
     return out, err
 end
 
-function M.resolve_scope(input)
-    if input.deferred_owner == "kickside.pim.jobs:release_model" then
-        local fault = M.take(input.execution_root.record_id, { release_scope = true })
-        if fault then rendezvous(assert(fault.request)) end
+function M.retire(input)
+    local result, err = native():retire_subjects(input)
+    if not err and M.take(input.thread_id, { retirement_reply = true }) then
+        return nil, errors.new({ kind = errors.UNAVAILABLE, message = "fixture lost the retirement response" })
     end
-    if input.deferred_owner == "kickside.pim.jobs:rebuild" then
-        local fault = M.take(input.execution_root.record_id, { rebuild_hold = true, rebuild_refused = true })
-        if fault and fault.mode == "rebuild_hold" then rendezvous(assert(fault.request)) end
-        if fault and fault.mode == "rebuild_refused" then
-            return nil, errors.new({ kind = errors.PERMISSION_DENIED, retryable = false, message = "fixture refuses rebuild scope" })
-        end
-    end
-    local definition, err = contract.get("kickside.contract:scope_resolver")
-    if err then return nil, err end
-    local resolver, open_err = definition:open("kickside.users:scope_resolver_binding")
-    if open_err then return nil, open_err end
-    return resolver:resolve(input)
+    return result, err
 end
-
 
 function M.ensure(input)
     if M.take(input.component_id, { ensure = true }) then

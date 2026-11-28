@@ -87,7 +87,7 @@ entries:
     meta: {type: app.security.policy_binding, surface: app.runtime.identity, intent: trusted_product_runtime}
     groups: [app.security:user]
     policy:
-      resources: [kickside.users:scope_resolver_binding, kickside.users.binding:scope_resolver_func, app:fixture_scope_resolver, app:fixture_resolve_scope]
+      resources: [kickside.users:scope_resolver_binding, kickside.users.binding:scope_resolver_func]
       actions: [contract.get, contract.open, funcs.call]
       effect: allow
 

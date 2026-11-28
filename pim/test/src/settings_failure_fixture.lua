@@ -2,6 +2,7 @@
 local contract = require("contract")
 local security = require("security")
 local store = require("store")
+local faults = require("faults")
 
 local M = {}
 
@@ -14,6 +15,14 @@ end
 
 function M.get_namespace(input)
     local actor = security.actor()
+    local identity = actor and actor:meta().execution_identity
+    if identity and identity.component_id and input.namespace == "kickside.pim" then
+        local deferred = faults.take(identity.component_id, { pause_deferred_settings = true, refuse_deferred_settings = true })
+        if deferred and deferred.mode == "pause_deferred_settings" then faults.rendezvous(assert(deferred.request)) end
+        if deferred and deferred.mode == "refuse_deferred_settings" then
+            return nil, errors.new({ kind = errors.PERMISSION_DENIED, retryable = false, message = "fixture refuses deferred settings" })
+        end
+    end
     local mode
     if actor and input.namespace == "kickside.pim" then
         local cache = assert(store.get("app:settings_faults"))
