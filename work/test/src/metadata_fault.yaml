@@ -23,7 +23,7 @@ entries:
             local mask, id = input.access_mask, input.component_id
             local actor = security.actor()
             local identity = actor and actor:meta().execution_identity
-            if mask == authorization.ACCESS.READ or mask == authorization.ACCESS.WRITE
+            if mask == authorization.ACCESS.READ or mask == authorization.ACCESS.WRITE or mask == authorization.ACCESS.DELETE
                 or (mask == authorization.ACCESS.ADMIN and identity and identity.component_id == id) then
                 local err = authorization.fault(id, mask)
                 if err then return nil, err end
