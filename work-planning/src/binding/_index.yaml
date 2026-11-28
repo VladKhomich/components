@@ -70,7 +70,7 @@ entries:
   modules: [json]
   imports: *contract_imports
   security:
-    policies: [kickside.work.planning.security:db_access, kickside.work.planning.security:db_config_read, kickside.work.planning.security:estimate_fields_consumer]
+    policies: [kickside.work.planning.security:db_access, kickside.work.planning.security:db_config_read]
     groups: [kickside.work.time.security:estimate_fields_providers]
 - name: handle_set_capacity
   kind: function.lua
@@ -87,7 +87,7 @@ entries:
   modules: [json]
   imports: *contract_imports
   security:
-    policies: [kickside.work.planning.security:db_access, kickside.work.planning.security:db_config_read, kickside.work.planning.security:estimate_fields_consumer]
+    policies: [kickside.work.planning.security:db_access, kickside.work.planning.security:db_config_read]
     groups: [kickside.work.time.security:estimate_fields_providers]
 - name: handle_roadmap
   kind: function.lua

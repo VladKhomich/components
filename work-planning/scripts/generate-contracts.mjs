@@ -89,10 +89,8 @@ for (const op of publicMethods) transports += `  - {entry: '${api}:${op.method}.
 
 let contractHandlers = ''
 for (const op of operations) {
-  const policies = op.storage ? [`${namespace}.security:db_access`, `${namespace}.security:db_config_read`] : []
   const usesEstimates = op.method === 'check_capacity' || op.method === 'workload'
-  if (usesEstimates) policies.push(`${namespace}.security:estimate_fields_consumer`)
-  const security = policies.length ? `  security:\n    policies: [${policies.join(', ')}]\n` +
+  const security = op.storage ? `  security:\n    policies: [${namespace}.security:db_access, ${namespace}.security:db_config_read]\n` +
     (usesEstimates ? '    groups: [kickside.work.time.security:estimate_fields_providers]\n' : '') : ''
   const imports = contractHandlers ? '  imports: *contract_imports' : `  imports: &contract_imports
     capacity: ${namespace}.command:capacity

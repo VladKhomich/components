@@ -108,7 +108,7 @@ for (const op of operations) {
     types: ${namespace}:types
     names: ${namespace}.read:names`}
   security:
-    policies: [${[...storagePolicies, ...(op.method === 'totals' ? [namespace + '.security:sprint_reference_consumer'] : [])].join(', ')}]
+    policies: [${storagePolicies.join(', ')}]
 ${op.method === 'totals' ? '    groups: [kickside.work.planning.security:sprint_reference_providers]\n' : ''}`
 }
 await writeBlock('src/binding/_index.yaml', handlers)

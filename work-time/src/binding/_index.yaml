@@ -71,7 +71,7 @@ entries:
   modules: [funcs, json]
   imports: *handler_imports
   security:
-    policies: [kickside.work.time.security:db_config_access, kickside.work.time.security:db_access, kickside.work.time.security:sprint_reference_consumer]
+    policies: [kickside.work.time.security:db_config_access, kickside.work.time.security:db_access]
     groups: [kickside.work.planning.security:sprint_reference_providers]
 - name: handle_summary
   kind: function.lua
