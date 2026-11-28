@@ -311,9 +311,7 @@ local function define()
                 return tonumber(rows[1].arrived) == 1
             end)
             test.eq(call(h, "cancel_bulk", { bulk_id = started.bulk_id }).status, "cancelled")
-            local db = assert(sql.get("app:db"))
-            assert(db:execute("UPDATE work_bulk_page_gate SET released = 1 WHERE board_id = $1", { h.id }))
-            db:release()
+            operations.release(h, "work_bulk_page_gate")
             local result: Map = {}
             steps.wait_for("cancelled page boundary", function(): boolean
                 result = call(h, "bulk_status", { bulk_id = started.bulk_id })
@@ -483,9 +481,7 @@ local function define()
                 return tonumber(rows[1].arrived) == 1
             end)
             local pending = call(h, "bulk_status", { bulk_id = start.bulk_id })
-            db = assert(sql.get("app:db"))
-            assert(db:execute("UPDATE work_bulk_progress_gate SET released = 1 WHERE board_id = $1", { h.id }))
-            db:release()
+            operations.release(h, "work_bulk_progress_gate")
             test.eq(pending.status, "running")
             test.eq(operations.finished(h, start.bulk_id).status, "done")
         end)

@@ -26,9 +26,11 @@ entries:
   kind: function.lua
   source: file://deferred_scope_fixture.lua
   method: resolve
-  modules: [contract, sql, time]
+  modules: [contract, sql]
+  imports:
+    gates: app:bulk_threads_fixture
   security:
-    policies: [app:fixture_scope_open]
+    policies: [app:fixture_scope_open, app:realtime_capture_events]
 - name: real_scope_resolver
   kind: contract.binding
   contracts:
@@ -52,6 +54,7 @@ entries:
   - sql
   imports:
     work: kickside.work:client
+    gates: app:bulk_threads_fixture
 - name: move_admission_probe
   kind: library.lua
   source: file://move_admission_probe.lua
@@ -69,6 +72,7 @@ entries:
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps
+    gates: app:bulk_threads_fixture
 - name: bulk_move_contract_test
   kind: function.lua
   meta:
@@ -87,6 +91,6 @@ entries:
 - name: bulk_threads_fixture
   kind: library.lua
   source: file://bulk_threads_fixture.lua
-  modules: [sql, time]
+  modules: [sql, time, channel, process]
   imports:
     domain: kickside.work:types

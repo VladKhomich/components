@@ -293,6 +293,7 @@ entries:
     clock: kickside.work.domain:clock
     lifecycle: kickside.core.lifecycle:consts
     component: kickside.component:component
+    jobs: kickside.core.jobs:jobs
 - name: work_call
   kind: function.lua
   meta:
@@ -414,7 +415,7 @@ entries:
   kind: security.policy
   policy:
     resources: ['*']
-    actions: [process.send, process.registry.lookup.local]
+    actions: [process.send, process.registry.lookup.local, process.registry.register.local, process.registry.unregister.local]
     effect: allow
 - name: realtime_binding
   kind: contract.binding

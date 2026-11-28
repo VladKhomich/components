@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local work = require("work")
 local sql = require("sql")
+local gates = require("gates")
 local M = {}
 function M.before_append(board_id: string, event: string): error?
     if event == "kickside.work.events:item.move_prepared" then
@@ -23,6 +24,7 @@ function M.before_append(board_id: string, event: string): error?
             local _, uerr = db:execute("UPDATE work_deferred_gate SET arrived = 1 WHERE board_id = $1", { board_id })
             db:release()
             if uerr then return uerr end
+            gates.arrived()
             return errors.new({ kind = errors.UNAVAILABLE, retryable = true, message = "phase two is interrupted", details = { code = "move_phase_interrupted" } })
         end
         db:release()

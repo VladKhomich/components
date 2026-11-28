@@ -3,6 +3,7 @@ local fixture = require("fixture")
 local steps = require("steps")
 local sql = require("sql")
 local test = require("test")
+local gates = require("gates")
 type Map = steps.Map
 type Status = Map & { status: string, bulk_id: string?, move_id: string? }
 local call = steps.call
@@ -17,6 +18,7 @@ local function gate(h: fixture.Handle, release: boolean?, principal_id: string?)
         stop_after = CASE WHEN excluded.released = 1 THEN 0 ELSE work_deferred_gate.stop_after END]],
         { h.id, principal_id or h.actor:id(), release and 1 or 0, principal_id and 1 or 0 }))
     db:release()
+    if release then gates.released(h.id, "work_deferred_gate") end
 end
 local function finished(h: fixture.Handle, id: unknown): Status
     local status: Status?
@@ -52,6 +54,12 @@ local function page_gate(h: fixture.Handle, interrupt: boolean)
         { h.id, interrupt and 1 or 0, interrupt and 1 or 0 }))
     db:release()
 end
+local function release(h: fixture.Handle, gate_name: string)
+    local db = assert(sql.get("app:db"))
+    assert(db:execute("UPDATE " .. gate_name .. " SET released = 1 WHERE board_id = $1", { h.id }))
+    db:release()
+    gates.released(h.id, gate_name)
+end
 local owned: { fixture.Handle } = {}
 local function board(options: { bare: boolean?, declaration: unknown?, member_only: boolean? }?): fixture.Handle
     local h = fixture.board(options)
@@ -77,4 +85,4 @@ local function cleanup()
     end
     owned = {}
 end
-return { board = board, cleanup = cleanup, page_gate = page_gate, call = call, grant = grant, gate = gate, finished = finished, bulk = bulk, moved = moved, move_request = move_request }
+return { board = board, cleanup = cleanup, page_gate = page_gate, release = release, call = call, grant = grant, gate = gate, finished = finished, bulk = bulk, moved = moved, move_request = move_request }

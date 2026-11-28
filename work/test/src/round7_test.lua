@@ -56,7 +56,7 @@ local function define()
             for key,value in pairs({bulk_batch_items=1,bulk_batch_ops=1}) do
                 assert(h.call("set_setting",{namespace="kickside.work",key=key,value=value}).success)
             end
-            db=assert(database.open());assert(db:execute("UPDATE work_bulk_page_gate SET released=1 WHERE board_id=$1",{h.id}));db:release()
+            operations.release(h, "work_bulk_page_gate")
             local done=operations.finished(h,started.bulk_id)
             test.eq(done.status,"done");test.eq(done.processed,5);test.eq(done.applied,5)
             local items=assert(h.call("query",{})).items
