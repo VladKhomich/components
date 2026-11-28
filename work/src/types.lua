@@ -252,6 +252,13 @@ type TransitionAdoptionResult = {
     status: string, cohorts: { TransitionAdoptionCohort }?, conflict: { path: string, generation: integer? }?,
     review: TransitionAdoptionReview?, token: string?,
 }
+type PluginChecks = {
+    field: (FieldDecl, { PluginDecl }?, boolean?) -> (string?, error?),
+    seam: (string, { PluginDecl }?, boolean?, string?) -> error?,
+    guards: (Compiled) -> error?,
+    scope: (Compiled, string) -> error?,
+    predicates: PredicateHooks,
+}
 type Compiled = {
     visibility: Visibility?, key_prefix: string, fields: { Field }, item_types: { ItemType }, relation_types: { Relation }, processes: { Process },
     plugins: { PluginDecl }?, scopes: { string }?, policy_overrides: PolicyDecl?, policy: Policy, next_field_id: integer, counter_field: integer?,
@@ -547,7 +554,7 @@ return {
     TransitionDefinitions = TransitionDefinitions, TransitionProof = TransitionProof,
     TransitionAdoptionSpec = TransitionAdoptionSpec, TransitionAdoptionCohort = TransitionAdoptionCohort,
     TransitionAdoptionReview = TransitionAdoptionReview, TransitionAdoptionResult = TransitionAdoptionResult,
-    Compiled = Compiled, Model = Model, SchemaChange = SchemaChange, FieldRemoval = FieldRemoval, Usage = Usage,
+    PluginChecks = PluginChecks, Compiled = Compiled, Model = Model, SchemaChange = SchemaChange, FieldRemoval = FieldRemoval, Usage = Usage,
     StateUsageTarget = StateUsageTarget, UsageTargets = UsageTargets, Board = Board, Cell = Cell, Document = Document,
     ProcessData = ProcessData, Item = Item, StateItem = StateItem, RankRange = RankRange, PatchStep = PatchStep,
     Target = Target, Receipt = Receipt, EventBody = EventBody, PatchEventBody = PatchEventBody, External = External,
