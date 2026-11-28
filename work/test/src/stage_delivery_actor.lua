@@ -18,9 +18,6 @@ function M.run(a)
     end
     if a.op == "probe" then return probe.set(a.board_id, a.mode) end
     if a.op == "observed" then return probe.read(a.board_id) end
-    if a.op == "delivery_history" then
-        return require("automation").history(a.launcher_id, { kind = "deliveries" })
-    end
     if a.op == "complete" then
         local target, err = component.open(a.board_id, component.ACCESS.WRITE, "kickside.workflows:run_completion")
         if err or not target then return nil, err end

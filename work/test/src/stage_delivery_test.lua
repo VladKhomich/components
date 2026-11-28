@@ -7,6 +7,7 @@ local uuid=require("uuid")
 local json=require("json")
 local channel = require("channel")
 local time = require("time")
+local jobs = require("jobs")
 local function actor(h,a)
     a.board_id=h.id
     return h.call("direct",{target="app:stage_delivery_actor",input=a})
@@ -358,25 +359,36 @@ local function define()
                 { h.id, entry.item }), 1)
         end)
         test.it("redelivers a trashed attempt through the owned launcher after restore", function()
-            local h, entry, ref = setup({ real = true, manual = true })
-            test.eq(steps.one(h, { op = "delete", item = entry.item }).status, "applied")
+            local h, entry = setup({ real = true, manual = true })
+            local item = { id = entry.item }
+            test.eq(steps.one(h, { op = "delete", item = item.id }).status, "applied")
             local launcher = assert(binding(h, { op = "launcher_id" }))
+            local owner = { kind = "automation", id = launcher }
+            local filter = { job_type = "kickside.automation:round" }
+            local before = assert(jobs.list_owner_jobs(owner, filter, 1))[1]
             assert(binding(h, { op = "resume_launcher" }))
-            steps.wait_for("durable stage delivery while the item is trashed", function()
-                local history, err = actor(h, { op = "delivery_history", launcher_id = launcher })
-                assert(history, steps.detail(err))
-                local pending = {}
-                for _, delivery in ipairs(history.entries) do
-                    if delivery.state == "retrying" then pending[delivery.identity_key] = true end
-                end
-                local first = next(pending)
-                return first ~= nil and next(pending, first) == nil
+            steps.wait_for("the launcher round to settle while the item is trashed", function()
+                local job = assert(jobs.list_owner_jobs(owner, filter, 1))[1]
+                return job and job.execution_seq > (before and before.execution_seq or 0)
+                    and job.status == "pending" and job.scheduled_at ~= nil and job.last_error == nil
             end)
-            test.eq(rows.scalar("SELECT COUNT(*) AS n FROM workflow_runs WHERE workflow_id = $1", { ref.id }), 0)
-            test.eq(steps.one(h, { op = "restore", item = entry.item }).status, "applied")
-            steps.wait_for("the retained Flow to complete after restore", function() return reports(h, entry.item) == 1 end)
-            test.eq(rows.scalar("SELECT COUNT(*) AS n FROM workflow_runs WHERE workflow_id = $1", { ref.id }), 1)
-            test.eq(assert(steps.get(h, entry.item)).item.state, "done")
+            local pending = steps.call(h, "list_stage_runs", { item = item }).stage_runs
+            test.eq(#pending, 1)
+            test.eq(pending[1].visit, entry.visit)
+            test.eq(pending[1].attempt, entry.attempt)
+            test.is_nil(pending[1].outcome)
+            test.is_nil(pending[1].flow_run)
+
+            test.eq(steps.one(h, { op = "restore", item = item.id }).status, "applied")
+            steps.wait_for_meta(h.id, "the retained Flow to complete after restore", function()
+                return reports(h, item.id) == 1 and steps.call(h, "get", { item = item }).item.state == "done"
+            end)
+            local completed = steps.call(h, "list_stage_runs", { item = item }).stage_runs
+            test.eq(#completed, 1)
+            test.eq(completed[1].visit, entry.visit)
+            test.eq(completed[1].attempt, entry.attempt)
+            test.eq(completed[1].outcome, "passed")
+            test.not_nil(completed[1].flow_run)
         end)
         test.it("records a terminal callback in trash and preserves it on restore", function()
             for _, regional in ipairs({ false, true }) do
