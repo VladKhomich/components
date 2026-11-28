@@ -187,13 +187,12 @@ function M.deleted(id: string, what: string?)
     M.wait_for(what or "component deletion", function(): boolean return not component_exists(id) end)
 end
 
-function M.reaped(board: fixture.Handle, attachment: string)
-    M.wait_for("board and owned attachment deletion", function(): boolean
-        return not component_exists(board.id) and not component_exists(attachment)
-    end)
-end
-
-function M.deletion_report(board: fixture.Handle): Map
+function M.delete_with_attachment(board: fixture.Handle, attachment: string)
+    local owned = assert(component.list_system({
+        component_ids = { attachment }, meta = { owner = board.id }, limit = 1,
+    }))[1]
+    assert(owned and owned.deleting_at == nil, "expected a live attachment under board custody: " .. attachment)
+    M.call(board, "delete", {})
     M.deleted(board.id)
     local event_type = lifecycle.EVENT.COMPONENT_DELETED
     local result = M.call(board, "contract_request", {
@@ -210,7 +209,7 @@ function M.deletion_report(board: fixture.Handle): Map
     local event = assert(result.event, "board deletion did not publish a Core lifecycle report") :: Map
     local body = event.body
     if type(body) == "string" then body = assert(json.decode(body)) end
-    return body :: Map
+    assert((body :: Map).subject_id == board.id, "Core lifecycle report must identify the board that owns the attachment")
 end
 
 -- apply runs one command and returns its result.
