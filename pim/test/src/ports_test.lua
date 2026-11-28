@@ -4,7 +4,6 @@ local registry = require("registry")
 local json = require("json")
 local fixture = require("fixture")
 local steps = require("steps")
-local database = require("database")
 local types = require("types")
 
 -- Drive the public commands through their catalog binding.
@@ -29,13 +28,6 @@ local function every_event(h: fixture.Handle)
     h.call("apply", { items = { { product = { id = id }, expect_version = "any", delete = true } } })
     h.call("apply", { items = { { product = { id = id }, expect_version = "any", restore = true } } })
     h.call("apply", { items = { { product = { id = id }, expect_version = "any", delete = true } } })
-    local db = assert(database.open())
-    assert(db:execute("UPDATE kickside_pim_product SET state_at = $1 WHERE catalog_id = $2 AND product_id = $3",
-        { "2000-01-01T00:00:00Z", h.id, id }))
-    db:release()
-    local out = fixture.retain()
-    assert(out.success == true, tostring(out.error))
-    assert(h.call("settle", {}))
     assert(h.call("release", { items = { { product = { sku = "RDG" }, expect_version = steps.version(h, "RDG") } } }))
 end
 
@@ -162,14 +154,15 @@ local function define()
             test.is_nil(registry.get("kickside.pim.events:product_checked_port"))
         end)
 
-        test.it("emits schema-valid public events from catalog commands and retention", function()
+        test.it("emits schema-valid public events from catalog commands", function()
             local h = fixture.catalog()
             every_event(h)
             local binding = assert(registry.get("kickside.pim.binding:catalog"))
             local declared: { [string]: boolean } = {}
             for _, o in ipairs(binding.meta.events.output) do
                 -- The installed plugin revision cases exercise the reconciliation event.
-                if o.type ~= "kickside.pim.events:plugin.rebuild" and not assert(registry.get(o.type)).meta.internal then
+                if o.type ~= "kickside.pim.events:plugin.rebuild" and o.type ~= "kickside.pim.events:product.purged"
+                    and not assert(registry.get(o.type)).meta.internal then
                     declared[o.type] = true
                 end
             end

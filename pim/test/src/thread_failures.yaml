@@ -35,7 +35,7 @@ entries:
           delete: kickside.core.threads:delete_method
           list: kickside.core.threads:list_method
           list_events: kickside.core.threads:list_events_method
-          retire_subjects: app:thread_retire
+          retire_subjects: kickside.core.threads:retire_subjects_method
           prune_boundary: kickside.core.threads:prune_boundary_method
           find_event_by_external: kickside.core.threads:find_event_by_external_method
           append_events: app:thread_append
@@ -87,14 +87,6 @@ entries:
     source: file://thread_faults.lua
     method: catch_up
     modules: [contract, store, json, time, process, channel]
-    imports: *thread_imports
-    security: {policies: [app:thread_fault_store]}
-
-  - name: thread_retire
-    kind: function.lua
-    source: file://thread_faults.lua
-    method: retire
-    modules: *thread_modules
     imports: *thread_imports
     security: {policies: [app:thread_fault_store]}
 

@@ -4,11 +4,13 @@ local security = require("security")
 local funcs = require("funcs")
 local uuid = require("uuid")
 local actors = require("actors")
-local database = require("database")
 local member_scope = require("member_scope")
 local jobs = require("jobs")
 local job_wait = require("job_wait")
 local time = require("time")
+local process = require("process")
+local channel = require("channel")
+local faults = require("faults")
 
 local json = require("json")
 local types = require("types")
@@ -117,12 +119,12 @@ end
 -- user(h) returns a call function that runs operations on h's catalog as a new
 -- actor, and that actor's id.
 function M.user(h: Handle): (Call, string)
-    local id = uuid.v4()
-    local executor = member_executor(actors.member(id))
+    local actor = actors.member(uuid.v4())
+    local executor = member_executor(actor)
     local call = function(op: string, request: unknown): (unknown, error?)
         return executor:call("app:pim_call", { op = op, catalog_id = h.id, request = request })
     end
-    return call, id
+    return call, actor:id()
 end
 
 -- boot(h) creates one model with two colors and three sizes each.
@@ -152,27 +154,37 @@ end
 
 -- retain drains the retention owner's bounded continuation protocol.
 function M.retain(): (unknown, error?)
-    local db = assert(database.open())
-    assert(database.set_retention_position(db, { catalog_id = "", inclusive = 0, product_after = "" }))
-    db:release()
     local deleted = 0
-    local first_error: error? = nil
     local blocked={}
     local needs_continue = false
     for _ = 1, 1000 do
         local out, err = funcs.call("kickside.pim.jobs:owner", {})
         if err then return nil, err end
-        if out.error and not first_error then first_error = out.error end
+        if not out.success then return nil, out.error end
         for _,item in ipairs(out.blocked or {}) do blocked[#blocked+1]=item end
         deleted = deleted + out.deleted
         needs_continue = needs_continue or out.needs_continue == true
         if out.sweep_complete then
-            out.deleted, out.success, out.error, out.needs_continue = deleted, first_error == nil, first_error, needs_continue
+            out.deleted, out.needs_continue = deleted, needs_continue
             out.blocked=blocked
             return out, nil
         end
     end
     return nil, errors.new({ kind = errors.TIMEOUT, message = "retention sweep does not complete", details = { code = "retention_test_timeout" } })
+end
+
+function M.hold_rebuild(handle: Handle): () -> (() -> ())
+    local topic = "rebuild_scope:" .. handle.id
+    local ready = assert(process.listen(topic))
+    faults.arm(handle.id, "rebuild_hold", nil, { pid = tostring(process.pid()), topic = topic })
+    return function()
+        local selected = channel.select({ ready:case_receive(), time.after("10s"):case_receive() })
+        process.unlisten(ready)
+        assert(selected.channel == ready, "rebuild did not reach live scope resolution")
+        return function()
+            assert(process.send(selected.value, topic, true))
+        end
+    end
 end
 
 -- events reads decoded event bodies through the catalog owner's thread contract.

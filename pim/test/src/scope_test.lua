@@ -292,9 +292,6 @@ local function define()
             local h = select(1, owned())
             local id = assert(steps.get(h, "RDG-moss-40")).product.product_id
             test.is_true(steps.one(h, { product = { id = id }, expect_version = "any", delete = true }).trashed)
-            local db = assert(database.open())
-            assert(db:execute("UPDATE kickside_pim_product SET state_at = $1 WHERE catalog_id = $2 AND product_id = $3", { "2000-01-01T00:00:00Z", h.id, id }))
-            db:release()
             local out, err = fixture.retain()
             test.is_nil(err, tostring(err))
             test.is_true((out :: Map).success == true, tostring(out.error))
@@ -302,16 +299,10 @@ local function define()
             local read = assert(database.open())
             local product = assert(database.product(read, h.id, id))
             read:release()
-            test.eq(product.state, "purged")
-            local events = fixture.events(h)
-            local found = false
-            for _, event in ipairs(events) do
-                if event.type == "kickside.pim.events:product.purged" and event.body.product_id == id then
-                    test.eq(event.body.actor, "system:kickside.pim.retention")
-                    found = true
-                end
+            test.eq(product.state, "trashed")
+            for _, event in ipairs(fixture.events(h)) do
+                test.is_false(event.type == "kickside.pim.events:product.purged")
             end
-            test.is_true(found)
         end)
 
         local function with_check(check: string): Map

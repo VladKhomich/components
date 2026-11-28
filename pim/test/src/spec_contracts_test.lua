@@ -3,6 +3,8 @@ local test = require("test")
 local registry = require("registry")
 local fixture = require("fixture")
 local types = require("types")
+local database = require("database")
+local prune = require("prune")
 
 type Map = { [string]: unknown }
 
@@ -71,7 +73,9 @@ local function define()
             test.eq(replay.seq, first.seq)
             test.eq(assert(h.call("get", { product = { sku = "RDG" } })).values["core.care"].value, "later")
             local db = assert(database.open())
-            assert(db:execute("DELETE FROM kickside_event WHERE thread_id = $1 AND seq = $2", { h.id, first.seq }))
+            local cutoff = db:type() == "sqlite" and "2090-01-01 00:00:00" or "2090-01-01T00:00:00Z"
+            local pruned = assert(prune.prune_thread(db, h.id, { cutoff = cutoff }))
+            test.is_true(pruned.max_pruned_seq >= assert(first.seq))
             assert(db:release())
             local after = command()
             test.is_true(after.replayed)

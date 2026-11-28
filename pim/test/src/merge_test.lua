@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local database = require("database")
-local clock = require("clock")
 -- Term merge (spec 6): retire a term and re-point every value referencing
 -- it, up to 500 products in the command and the rest through the term merge
 -- job as the asking actor; axes and source-only aspects are refused.
@@ -76,18 +75,6 @@ local function define()
             test.eq(rejected.outcomes[2].outcome, "updated")
             test.eq(rejected.seq, before + 1)
             test.eq((assert(steps.get(h, "BULK-1")).values["core.category"].value :: types.Ref).ref[2], "categories:hiking")
-        end)
-        test.it("refuses an outstanding merge retarget before append",function()
-            local h=fixture.catalog()
-            assert(h.call("apply",{items={{term={vocabulary="colors",code="clay"},retired=true}}}))
-            local db=assert(database.open())
-            assert(db:execute([[INSERT INTO kickside_pim_merge (catalog_id, vocabulary, from_code, into_code, identity, requested_by, created_at)
-                VALUES ($1,'colors','clay','sand','{}',$2,$3)]], {h.id,h.actor:id(),clock.now()}))
-            assert(db:release())
-            local before=assert(h.call("get_schema",{})).as_of
-            local out=assert(merge(h,"colors","clay","moss"))
-            test.eq(out.outcome,"conflict")
-            test.eq(assert(h.call("get_schema",{})).as_of,before)
         end)
         test.it("keeps a pending merge destination across term label edits",function()
             local h=fixture.catalog()

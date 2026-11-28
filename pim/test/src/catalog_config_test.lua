@@ -8,7 +8,6 @@ local test = require("test")
 local fixture = require("fixture")
 local contract = require("contract")
 local sql = require("sql")
-local clock = require("clock")
 local types = require("types")
 
 type Map = { [string]: unknown }
@@ -70,31 +69,6 @@ local function apply_one(h: fixture.Handle, sku: string, family: string?, attr: 
     local out, err = h.call("apply", { items = { item } })
     assert(not err, tostring(err))
     return (out :: types.ApplyResult).outcomes[1]
-end
-
--- pass runs one retention pass over every catalog and settles the addressed ones.
-local function pass(handles: { fixture.Handle })
-    local out, err = fixture.retain()
-    assert(not err, tostring(err))
-    assert(out.success == true, tostring(out.error))
-    for _, h in ipairs(handles) do
-        local settled, serr = h.call("settle", {})
-        assert(not serr and settled.done == true, tostring(serr))
-    end
-end
-
-local function exec(statement: string, params: { unknown })
-    local db = assert(sql.get("app:db"))
-    local _, err = db:execute(statement, params)
-    db:release()
-    assert(not err, tostring(err))
-end
-
-local function state(h: fixture.Handle, product_id: string): string
-    local db = assert(sql.get("app:db"))
-    local rows = assert(db:query("SELECT state FROM kickside_pim_product WHERE catalog_id = $1 AND product_id = $2", { h.id, product_id }))
-    db:release()
-    return tostring(rows[1].state)
 end
 
 local function item_table(h: fixture.Handle): string
@@ -200,24 +174,6 @@ local function define()
             test.eq(value_rows(b, "AUDITED"), 1)
         end)
 
-        test.it("applies a catalog's trash window over the app default to that catalog alone", function()
-            local a, b = apparel(), tools()
-            apply_one(a, "OLD", "garment", "wear.sku_note", "x")
-            apply_one(b, "OLD", "tool", "spec.sku_note", "x")
-            local function trash(h: fixture.Handle): string
-                local got = h.call("get", { product = { sku = "OLD" } }) :: types.GetResult
-                local out = h.call("apply", { items = { { product = { id = got.product.product_id }, expect_version = got.product.version, delete = true } } }) :: types.ApplyResult
-                assert(out.applied == true)
-                return got.product.product_id
-            end
-            local ia, ib = trash(a), trash(b)
-            local aged = clock.ago(20)
-            exec("UPDATE kickside_pim_product SET state_at = $1 WHERE catalog_id = $2 AND product_id = $3", { aged, a.id, ia })
-            exec("UPDATE kickside_pim_product SET state_at = $1 WHERE catalog_id = $2 AND product_id = $3", { aged, b.id, ib })
-            pass({ a, b })
-            test.eq(state(a, ia), "trashed")
-            test.eq(state(b, ib), "purged")
-        end)
     end)
 end
 

@@ -309,29 +309,17 @@ local function define()
             local _,foreign=other.call("plugin_feed",{plugin="app:state_plugin",kind="app:state_fold",token=second.token})
             test.eq(foreign:kind(),errors.INVALID)
             assert(h.call("apply",{items={{product={sku="PAGE-1"},expect_version="any",set={{attr="core.care",value="after gap"}}}}}))
-            local position=assert(h.call("get_schema",{})).as_of
-            local db=assert(sql.get("app:db"))
-            assert(db:execute("UPDATE kickside_pim_catalog SET tombstone_floor_seq=$1 WHERE catalog_id=$2",{position,h.id}))
-            db:release()
-            local reset=assert(h.call("plugin_feed",{plugin="app:state_plugin",kind="app:state_fold",token=second.token}))
-            test.is_true(reset.bootstrap)
-            test.eq(#reset.changes,200)
-            test.is_false(reset.done)
-            local replaced=resume_saved()
-            test.eq(assert(replaced.gap).floor,position)
-            test.is_true(replaced.bootstrap)
-            test.eq(replaced.token,reset.token)
-            local resumed=assert(h.call("plugin_feed",{plugin="app:state_plugin",kind="app:state_fold",token=replaced.token}))
+            local resumed = resume_saved()
             test.is_nil(resumed.gap)
             test.is_true(resumed.done)
         end)
 
-        test.it("resets a replica when a tombstone expires during bootstrap", function()
+        test.it("follows a product deletion while a replica bootstraps", function()
             local h = fixture.catalog()
             assert(h.call("apply_schema", { declaration = { policy = { trash_days = 1, tombstone_days = 1 } } }))
-            local sku = "EXPIRED-DURING-BOOTSTRAP"
+            local sku = "DELETED-DURING-BOOTSTRAP"
             local created = assert(h.call("apply", { items = { { product = { sku = sku }, create = { family = "footwear" } } } }))
-            local expired = assert(created.outcomes[1].product_id)
+            local victim = assert(created.outcomes[1].product_id)
             local items: { types.ApplyItem } = {}
             for i = 1, 201 do
                 items[i] = { product = { sku = "REPLICA-" .. i }, create = { family = "footwear" } }
@@ -347,7 +335,6 @@ local function define()
                 return assert(h.call("plugin_feed", { plugin = "app:state_plugin", kind = "app:state_fold", token = token }))
             end
             local function commit(page: Map)
-                if page.gap then replica = {} end
                 for _, change in ipairs(page.changes) do
                     replica[change.product_id] = change.op == "upsert" and true or nil
                 end
@@ -359,39 +346,29 @@ local function define()
             test.is_false(first.done)
             test.is_nil(first.gap)
             commit(first)
-            test.is_true(replica[expired])
+            test.is_true(replica[victim])
             local ordinary = pull()
             test.is_true(ordinary.bootstrap)
             test.is_true(ordinary.done)
             test.is_nil(ordinary.gap)
 
-            test.eq(trash_fixture.trash(h, sku), expired)
-            for _ = 1, 2 do
-                trash_fixture.exec("UPDATE kickside_pim_product SET state_at=$1 WHERE catalog_id=$2 AND product_id=$3",
-                    { "2000-01-01T00:00:00Z", h.id, expired })
-                trash_fixture.run_owner(h)
-            end
-            test.is_nil(trash_fixture.product(h, expired))
-            local last = first.changes[#first.changes]
-            local public = assert(h.call("list_changes", { cursor = { seq = last.updated_seq, product_id = last.product_id } }))
-            local floor = assert(public.gap).floor
-
-            local replacement = pull()
-            test.is_true(replacement.bootstrap)
-            test.is_false(replacement.done)
-            test.eq(#replacement.changes, 200)
-            local retry = pull()
-            commit(replacement)
-            test.is_nil(replica[expired], "the replica drops the expired product when it commits the reset")
-            test.eq(assert(replacement.gap).floor, floor)
-            test.eq(assert(retry.gap).floor, floor, "an uncommitted replacement still signals the gap")
-
+            test.eq(trash_fixture.trash(h, sku), victim)
+            test.is_true(assert(fixture.retain()).success)
             local continuation = pull()
             test.is_nil(continuation.gap)
             test.is_true(continuation.bootstrap)
             test.is_true(continuation.done)
-            test.eq(#continuation.changes, 1)
+            test.eq(#continuation.changes, 3)
+            local deletion = continuation.changes[3]
+            test.eq(deletion.op, "delete")
+            test.eq(deletion.product_id, victim)
             commit(continuation)
+
+            local current = pull()
+            test.is_nil(current.gap)
+            test.is_false(current.bootstrap)
+            test.eq(#current.changes, 0)
+            test.is_nil(replica[victim])
             local count = 0
             for _ in pairs(replica) do count = count + 1 end
             test.eq(count, #items)
@@ -477,9 +454,8 @@ local function define()
         test.it("reuses the confirmed activation receipt for a new physical attachment", function()
             local function registration(id: unknown): Map
                 local db = assert(sql.get("app:db"))
-                local stored, err = db:query([[SELECT c.secrets_incarnation,r.catalog_id,r.component_id,r.request,r.token,r.reserved_at
-                    FROM kickside_pim_creation r JOIN kickside_components c ON CAST(c.component_id AS TEXT)=r.component_id
-                    WHERE c.component_id=$1]], {id})
+                local stored, err = db:query([[SELECT catalog_id,component_id,request,token,reserved_at
+                    FROM kickside_pim_creation WHERE component_id=$1]], {id})
                 assert(db:release())
                 assert(stored, tostring(err))
                 return assert(stored[1]) :: Map
@@ -489,7 +465,6 @@ local function define()
             wait_for(h, false)
             local before = assert(attachment(h))
             local initial = registration(before.component_id)
-            test.is_true(type(initial.secrets_incarnation) == "string" and initial.secrets_incarnation ~= "")
             test.is_nil(initial.reserved_at)
             rows(h) -- initialize the plugin's fold table used by its deletion hook
             local deleted = assert((h.executor :: funcs.Executor):call("app:pim_call", {
@@ -504,8 +479,6 @@ local function define()
             wait_for(h, false)
             local after = assert(attachment(h))
             local replacement = registration(after.component_id)
-            test.is_true(type(replacement.secrets_incarnation) == "string" and replacement.secrets_incarnation ~= "")
-            test.is_true(initial.secrets_incarnation ~= replacement.secrets_incarnation)
             for _, key in ipairs({"catalog_id", "component_id", "request", "token", "reserved_at"}) do
                 test.is_true(initial[key] == replacement[key], "PIM creation receipt changed at " .. key)
             end

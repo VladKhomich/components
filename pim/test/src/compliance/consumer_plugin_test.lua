@@ -61,13 +61,9 @@ local function count(catalog_id: string, events: boolean?): integer
 end
 
 local function plugin_job(catalog_id: string): Map
-    local db = assert(sql.get("app:db"))
-    local rows, err = db:query([[SELECT j.status, j.execution_seq, j.wake_generation, j.scheduled_at, c.plugin_state
-        FROM kickside_pim_catalog c JOIN kickside_job j ON j.owner_id = c.catalog_id
-        WHERE c.catalog_id = $1 AND j.job_type = 'kickside.pim.jobs:plugins']], { catalog_id })
-    assert(db:release())
-    assert(rows, tostring(err))
-    return assert(rows[1]) :: Map
+    local found = assert(jobs.list_owner_jobs({ kind = "component", id = catalog_id },
+        { job_type = "kickside.pim.jobs:plugins" }, 1))
+    return assert(found[1]) :: Map
 end
 
 local function call(h: fixture.Handle, op: string, request: Map?): Map
@@ -271,7 +267,7 @@ local function define()
             test.eq(delivered.result, "updated")
             local review = call(h, "apply", { items = { { product = { sku = "BOOT" }, expect_version = "any", set = {
                 { attr = "base.reviewer", value = h.actor:id() },
-                { attr = "base.reviewed_at", value = "2000-01-01T00:00:00Z" },
+                { attr = "base.reviewed_at", value = "2025-04-22T12:30:00Z" },
             } } } }).outcomes[1]
             test.eq(review.outcome, "updated")
             local reviewed = call(h, "query", { where = { ["and"] = {
@@ -799,10 +795,7 @@ local function define()
                 } })
                 local _, err = h.call("plugin_context", { plugin = PLUGIN })
                 test.eq(err:details().code, "plugin_inactive")
-                await(function()
-                    local pending = plugin_job(h.id).plugin_state
-                    return pending:find("plugin_cleanup_unavailable", 1, true) and {}
-                end, "the absent plugin did not leave pending cleanup")
+                fixture.await_plugin_job(h, 5)
                 test.eq(count(h.id), 1)
             end)
             call(h, "apply", { items = { item("AFTER-RESTORE") } })
@@ -831,9 +824,7 @@ local function define()
                     test.eq(option_title, "Supplier compliance")
                     call(h, "plan_schema", request)
                     call(h, "apply_schema", request)
-                    await(function()
-                        return plugin_job(h.id).plugin_state:find("plugin_cleanup_unavailable", 1, true) and {}
-                    end, "missing deletion binding did not leave pending cleanup")
+                    fixture.await_plugin_job(h, 5)
                     test.is_false(plugin(h).active)
                     test.eq(count(h.id), 1)
                 end)

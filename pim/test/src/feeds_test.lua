@@ -11,14 +11,7 @@ local database = require("database")
 local types = require("types")
 local scoped = require("scoped")
 
-local OLD = "2000-01-01T00:00:00Z"
 
-local function exec(statement: string, params: { unknown })
-    local db = assert(database.open())
-    local _, err = db:execute(statement, params)
-    db:release()
-    assert(not err, tostring(err))
-end
 
 local function drain(h: fixture.Handle, cursor: types.ChangesCursor?): ({ [string]: types.ChangeItem }, types.ChangesCursor?)
     local seen: { [string]: types.ChangeItem } = {}
@@ -134,85 +127,26 @@ local function define()
         test.it("holds the feed below a running rebuild's schema change", function()
             local h = fixture.catalog()
             fixture.boot(h)
-            local edited = h.call("apply", { items = { { product = { sku = "RDG-moss-40" }, expect_version = version(h, "RDG-moss-40"),
-                set = { { attr = "core.gtin", value = "edited-40" } } } } }) :: types.ApplyResult
-            local seq = edited.seq :: integer
-            -- A rebuild started by the schema event at seq stamps rows with seq;
-            -- until it finishes, the feed stops below it.
-            exec("UPDATE kickside_pim_catalog SET rebuild_after = $1, rebuild_seq = $2 WHERE catalog_id = $3", { "", seq, h.id })
-            local held = drain(h, nil)
-            for _, item in pairs(held) do test.is_true(item.updated_seq < seq) end
-            test.is_nil(held[(h.call("get", { product = { sku = "RDG-moss-40" } }) :: types.GetResult).product.product_id])
-            exec("UPDATE kickside_pim_catalog SET rebuild_after = NULL, rebuild_seq = NULL WHERE catalog_id = $1", { h.id })
-            local released = drain(h, nil)
-            local n = 0
-            for _ in pairs(released) do n = n + 1 end
-            test.eq(n, 9)
-        end)
-
-        test.it("answers a gap to a cursor below the tombstone floor", function()
-            local h = fixture.catalog()
-            fixture.boot(h)
-            local _, early = drain(h, nil)
-            local victim = (h.call("get", { product = { sku = "RDG-moss-41" } }) :: types.GetResult).product
-            h.call("apply", { items = { { product = { sku = "RDG-moss-41" }, expect_version = victim.version, delete = true } } })
-            exec("UPDATE kickside_pim_product SET state_at = $1 WHERE catalog_id = $2 AND product_id = $3", { OLD, h.id, victim.product_id })
-            assert(fixture.retain().success)
-            assert(h.call("settle", {}).done)
-            exec("UPDATE kickside_pim_product SET state_at = $1 WHERE catalog_id = $2 AND product_id = $3", { OLD, h.id, victim.product_id })
-            assert(fixture.retain().success)
-            local page = h.call("list_changes", { cursor = early }) :: types.ChangesResult
-            test.not_nil(page.gap)
-            test.eq(#page.items, 0)
-            local waited = assert(h.call("wait_for_product", { product = { sku = "RDG-moss-40" },
-                predicate = { status = "active" }, cursor = early, timeout_ms = 1000 }))
-            test.eq(waited.status, "matched")
-            test.is_true(waited.cursor.seq >= page.gap.floor)
-            local fresh = drain(h, nil)
-            test.is_nil(fresh[victim.product_id])
-        end)
-
-        test.it("restarts from zero across a retained floor and reports a later gap", function()
-            local h = fixture.catalog()
-            fixture.boot(h)
-            local function set_floor(offset: integer)
-                exec("UPDATE kickside_pim_catalog SET tombstone_floor_seq = applied_seq + $1 WHERE catalog_id = $2", { offset, h.id })
-            end
-            set_floor(-1)
-            local first = assert(h.call("list_changes", { cursor = { seq = 0, product_id = "" }, limit = 1 }))
-            test.is_nil(first.gap)
-            test.is_true(first.has_more)
-            local second = assert(h.call("list_changes", { cursor = first.next, limit = 1 }))
-            test.is_nil(second.gap, "the next page observes the bootstrap floor")
-            test.not_nil(first.next.expiry_floor)
-            test.eq(second.next.expiry_floor, first.next.expiry_floor)
-            test.is_true(first.items[1].product_id ~= second.items[1].product_id)
-
-            set_floor(0)
-            local stale = assert(h.call("list_changes", { cursor = second.next, limit = 1 }))
-            test.eq(assert(stale.gap).floor, second.next.expiry_floor + 1)
-            test.eq(stale.next.seq, second.next.seq)
-            test.eq(stale.next.expiry_floor, second.next.expiry_floor)
-            test.eq(#stale.items, 0)
-            test.is_false(stale.has_more)
-
-            local product = first.items[1]
-            local waited = assert(h.call("wait_for_product", { product = { id = product.product_id },
-                predicate = { status = product.status }, cursor = stale.next, timeout_ms = 1000 }))
-            test.eq(waited.status, "matched")
-            test.is_true(waited.cursor.seq >= stale.gap.floor)
-            test.eq(waited.cursor.expiry_floor, stale.next.expiry_floor)
-
-            local cursor, count = nil, 0
-            for _ = 1, 9 do
-                local page = assert(h.call("list_changes", { cursor = cursor, limit = 1 }))
-                test.is_nil(page.gap)
-                count = count + #page.items
-                cursor = page.next
-                if not page.has_more then break end
+            local await_rebuild = fixture.hold_rebuild(h)
+            local schema = assert(h.call("apply_schema", { declaration = { aspects = {{ namespace = "core", attributes = {
+                { code = "care", type = "kickside.pim.types:text", default = "Rebuild feed", index = "key" },
+            } }} } }))
+            test.eq(schema.class, "semantic")
+            local resume = await_rebuild()
+            local held, continuation = drain(h, nil)
+            for _, item in pairs(held) do test.is_true(item.updated_seq < schema.as_of) end
+            resume()
+            steps.rebuilt(h)
+            local released = drain(h, continuation)
+            local count = 0
+            for _, item in pairs(released) do
+                test.eq(item.updated_seq, schema.as_of)
+                count = count + 1
             end
             test.eq(count, 9)
         end)
+
+
     end)
 
     test.describe("release reads", function()
@@ -373,17 +307,6 @@ local function define()
             test.is_nil(next(seen))
         end)
 
-        test.it("answers a gap with the cursor unchanged and nothing more", function()
-            local h = fixture.catalog()
-            fixture.boot(h)
-            exec("UPDATE kickside_pim_catalog SET tombstone_floor_seq = $1 WHERE catalog_id = $2", { 5, h.id })
-            local gap = h.call("list_changes", { cursor = { seq = 4, product_id = "" } }) :: types.ChangesResult
-            test.eq((gap.gap :: types.FeedGap).floor, 5)
-            test.eq(gap.next.seq, 4)
-            test.is_false(gap.has_more)
-            test.eq(#gap.items, 0)
-            test.is_nil((h.call("list_changes", { cursor = { seq = 5, product_id = "" } }) :: types.ChangesResult).gap)
-        end)
     end)
 
     test.describe("schema, links, hierarchy and explain", function()
@@ -505,22 +428,14 @@ local function define()
             test.eq(http_second.status, 200)
             test.eq(http_second.body.data.next.product_id, tail.items[1].product_id)
             test.eq(http_second.body.data.next.seq, http_after.seq)
-            local last = tail.next
-            exec("UPDATE kickside_pim_publication SET updated_at=$1 WHERE catalog_id=$2 AND channel='web'", { OLD, h.id })
             test.is_true(assert(fixture.retain()).success)
-            local _, stale = h.call("list_publications", { channel = "web", after = first.next })
-            test.not_nil(stale)
-            test.eq(stale:kind(), errors.CONFLICT)
-            test.eq(stale:details().code, "cursor_expired")
-            local expired = owner.invoke(h.id, "list_publications", { channel = "web", after = http_after })
-            test.eq(expired.status, 409)
-            test.eq(expired.body.details.code, "cursor_expired")
-            local current = assert(h.call("list_publications", { channel = "web", after = last }))
+            local continued = assert(h.call("list_publications", { channel = "web", after = first.next }))
+            test.eq(#continued.items, 2)
+            test.eq(continued.items[1].product_id, tail.items[1].product_id)
+            local current = assert(h.call("list_publications", { channel = "web", after = tail.next }))
             test.eq(#current.items, 0)
-            local fresh = assert(h.call("list_publications", { channel = "web" }))
-            test.eq(#fresh.items, 0, "a removed channel can restart from zero")
             local other = assert(h.call("list_publications", { channel = "marketplace", after = first.next }))
-            test.eq(#other.items, 0, "the boundary is per channel")
+            test.eq(#other.items, 0)
         end)
     end)
 

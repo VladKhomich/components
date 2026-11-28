@@ -26,13 +26,6 @@ entries:
       test: wippy.test:test
       fixture: app:fixture
       database: app:database
-      clock: app:harness_clock
-      retention_service: app:retention_service
-
-  - name: retention_service
-    kind: library.lua
-    source: file://retention_service.lua
-    modules: [process, time, channel]
 
   - name: settings_faults
     kind: store.memory
@@ -140,6 +133,7 @@ entries:
     method: run
     modules: [registry]
     imports:
+      prune: kickside.core.retention:prune
       test: wippy.test:test
       fixture: app:fixture
       database: app:database

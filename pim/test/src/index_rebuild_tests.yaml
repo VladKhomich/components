@@ -10,12 +10,8 @@ entries:
     modules: [contract, funcs, registry]
     imports:
       database_shape: app:database_shape
-      clock: app:harness_clock
-      consts: kickside.pim.domain:consts
       fixture: app:fixture
-      schema: kickside.pim.domain:compile
       steps: app:steps
-      database: app:database
       test: wippy.test:test
       types: kickside.pim:types
   - name: rebuild_readiness_check

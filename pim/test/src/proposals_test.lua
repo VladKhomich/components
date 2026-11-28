@@ -114,10 +114,7 @@ local function define()
             local h = fixture.catalog()
             fixture.boot(h)
             local function pending(): unknown
-                local db = assert(database.open())
-                local rows = assert(db:query("SELECT value FROM kickside_component_meta WHERE component_id = $1 AND key = $2", { h.id, "pending_proposal_count" }))
-                db:release()
-                return rows[1] and tonumber(json.decode(tostring(rows[1].value)))
+                return tonumber(assert(h.call("component_meta", {})).pending_proposal_count)
             end
             local proposed = assert(h.call("propose", { items = { { product = { sku = "RDG" }, set = { { attr = "core.care", value = "p" } } } } }))
             test.eq(pending(), 1)

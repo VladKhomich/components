@@ -4,6 +4,7 @@
 -- exit left open, plugin code that misbehaves becomes a finding and never stops
 -- the projection, and malformed declarations are refused when they are adopted.
 local test = require("test")
+local registry = require("registry")
 local fixture = require("fixture")
 local steps = require("steps")
 local database = require("database")
@@ -146,37 +147,35 @@ local function define()
             test.is_true(plugins(h)[BARE].active)
         end)
 
-        local function orphan(h: fixture.Handle)
-            local db = assert(database.open())
-            local catalog = assert(database.catalog(db, h.id))
-            local declaration = assert(h.call("get_schema", {})).declaration
-            db:release()
-            declaration.plugins = { { use = "app:uninstalled" } }
-            local compiled = catalog.compiled
-            compiled.plugins["app:uninstalled"] = { use = "app:uninstalled" }
-            compiled.by_id = nil
-            exec("UPDATE kickside_pim_generation SET declaration = $1, compiled = $2 WHERE catalog_id = $3 AND generation = $4",
-                { json.encode(declaration), json.encode(compiled), h.id, catalog.generation })
-            exec("UPDATE kickside_pim_catalog SET compiled = $1 WHERE catalog_id = $2", { json.encode(compiled), h.id })
-        end
-
-        test.it("reports an uninstalled plugin and refuses to keep it", function()
+        test.it("reports a previously adopted plugin missing and lets the catalog remove it", function()
             local h = fixture.catalog()
-            orphan(h)
-            local view = plugins(h)["app:uninstalled"]
-            test.not_nil(view)
-            test.not_nil(view.problem)
-            test.is_nil(view.config)
-            local _, err = h.call("apply_schema", { declaration = { vocabularies = { { code = "more" } } } })
-            test.eq(kind(err), errors.INVALID)
-        end)
+            local attached = assert(h.call("apply_schema", { declaration = { plugins = {{ use = BARE }} } }))
+            fixture.await_plugin_job(h, 10)
+            local original = assert(registry.get(BARE))
+            local removal = assert(registry.snapshot()):changes()
+            removal:delete(BARE)
+            assert(not select(2, removal:apply()))
 
-        test.it("always lets an admin remove an uninstalled plugin", function()
-            local h = fixture.catalog()
-            orphan(h)
-            local _, err = h.call("apply_schema", { declaration = { remove = { plugins = { "app:uninstalled" } } } })
-            test.is_nil(err)
-            test.is_nil(plugins(h)["app:uninstalled"])
+            local schema, read_err = h.call("get_schema", {})
+            local changed, change_err = h.call("apply_schema", { declaration = { vocabularies = {{ code = "more" }} } })
+            local removed, remove_err = h.call("apply_schema", { declaration = { remove = { plugins = { BARE } } } })
+
+            local restore = assert(registry.snapshot()):changes()
+            restore:create({ id = BARE, kind = original.kind, meta = original.meta, data = original.data })
+            assert(not select(2, restore:apply()))
+
+            test.is_nil(read_err, tostring(read_err))
+            local missing
+            for _, plugin in ipairs(assert(schema).plugins) do
+                if plugin.plugin == BARE then missing = plugin end
+            end
+            test.not_nil(assert(missing).problem)
+            test.is_nil(missing.config)
+            test.is_nil(changed)
+            test.eq(kind(change_err), errors.INVALID)
+            test.is_nil(remove_err, tostring(remove_err))
+            test.eq(assert(removed).generation, attached.generation + 1)
+            test.is_false(plugins(h)[BARE].active)
         end)
     end)
 

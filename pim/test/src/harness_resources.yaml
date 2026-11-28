@@ -7,8 +7,3 @@ entries:
     kind: library.lua
     source: file://database.lua
     modules: [sql, json]
-
-  - name: harness_clock
-    kind: library.lua
-    source: file://harness_clock.lua
-    modules: [time]

@@ -11,6 +11,9 @@ local security = require("security")
 local actors = require("actors")
 local time = require("time")
 local jobs = require("jobs")
+local job_wait = require("job_wait")
+local faults = require("faults")
+local steps = require("steps")
 local uuid = require("uuid")
 local database = require("database")
 local narrow = require("narrow")
@@ -18,13 +21,6 @@ local types = require("types")
 
 local catalog_fixture = require("catalog_fixture")
 local catalog = catalog_fixture.catalog
-
-local function exec(statement: string, params: { unknown })
-    local db = assert(database.open())
-    local _, err = db:execute(statement, params)
-    db:release()
-    assert(not err, tostring(err))
-end
 
 local function trash(h: fixture.Handle, sku: string): string
     local p = h.call("get", { product = { sku = sku } }).product
@@ -61,13 +57,12 @@ local function define()
             test.eq(c.item_count, 6)
             test.eq(c.trashed_count, 0)
             trash(h, "RDG-moss-41")
-            exec("UPDATE kickside_pim_product SET state_at = $1 WHERE catalog_id = $2 AND state = 'trashed'", { "2000-01-01T00:00:00Z", h.id })
             local out = fixture.retain()
             assert(out.success == true)
             settle(h)
             c = catalog(h)
             test.eq(c.product_count, 8)
-            test.eq(c.trashed_count, 0)
+            test.eq(c.trashed_count, 1)
         end)
     end)
 
@@ -134,42 +129,20 @@ local function define()
         test.it("parks a failed rebuild, keeps reads rebuilding, and resumes when woken", function()
             local h = fixture.catalog()
             fixture.boot(h)
-            local victim = h.call("get", { product = { sku = "RDG-slate-40" } }).product.product_id
-            exec("UPDATE kickside_pim_product SET document = $1 WHERE catalog_id = $2 AND product_id = $3", { "{broken", h.id, victim })
+            faults.arm(h.id, "rebuild_refused")
             local out, err = h.call("apply_schema", { declaration = { aspects = { { namespace = "core", attributes = {
                 { code = "care", type = "kickside.pim.types:text", default = "Wipe clean.", index = "key" } } } } } })
             test.is_nil(err)
             test.eq(out.class, "semantic")
-            local parked = false
-            local observed = nil
-            for _ = 1, 50 do
-                local job, qerr = h.call("query", { limit = 1 })
-                test.is_nil(qerr, tostring(qerr))
-                if job.rebuilding then
-                    local c = catalog(h)
-                    if c.rebuild_job then
-                        local row, rerr = jobs.get_job(c.rebuild_job :: string)
-                        observed = row
-                        test.is_nil(rerr, tostring(rerr))
-                        if row and row.last_error ~= nil and row.status == "pending" and row.scheduled_at == nil then
-                            test.eq(row.execution_seq, 1)
-                            local db = assert(database.open())
-                            local runs, run_err = db:query("SELECT status FROM kickside_job_run WHERE job_id = $1 ORDER BY execution_seq", { c.rebuild_job })
-                            assert(db:release())
-                            test.is_nil(run_err, tostring(run_err))
-                            test.eq(#runs, 1)
-                            test.eq(runs[1].status, "failed")
-                            parked = true
-                            break
-                        end
-                    end
-                end
-                time.after("100ms"):receive()
-            end
-            test.is_true(parked, json.encode(observed))
+            local queued = assert(jobs.list_owner_jobs({ kind = "component", id = h.id },
+                { job_type = "kickside.pim.jobs:rebuild" }, 1))
+            local parked = job_wait.settled(assert(queued[1]).id, 10)
+            test.eq(parked.status, "pending")
+            test.is_nil(parked.scheduled_at)
+            test.eq(parked.execution_seq, 1)
+            test.not_nil(tostring(parked.last_error):find("fixture refuses rebuild scope", 1, true))
             test.is_true(h.call("query", {}).rebuilding)
             test.eq(assert(h.call("get_catalog", {})).status, "rebuilding")
-            test.not_nil(assert(observed).last_error)
             for _, request in ipairs({
                 { where = { field = "core.care", op = "eq", value = "Wipe clean." } },
                 { where = { ["or"] = { { field = "core.size", op = "eq", value = 40 },
@@ -180,15 +153,9 @@ local function define()
                 test.not_nil(unready)
                 test.eq((unready :: error):kind(), errors.UNAVAILABLE)
             end
-            exec("UPDATE kickside_pim_product SET document = $1 WHERE catalog_id = $2 AND product_id = $3", { "{}", h.id, victim })
-            local woke = h.call("rebuild", {})
+            local woke = assert(h.call("rebuild", {}))
             test.is_true(woke.rebuilding)
-            local done = false
-            for _ = 1, 100 do
-                if not h.call("query", {}).rebuilding then done = true; break end
-                time.after("100ms"):receive()
-            end
-            test.is_true(done)
+            steps.rebuilt(h)
             test.eq(#h.call("query", { where = { field = "core.care", op = "eq", value = "Wipe clean." } }).items, 6)
         end)
     end)

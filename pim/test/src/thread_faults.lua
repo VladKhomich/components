@@ -50,10 +50,6 @@ end
 
 function M.append(input)
     local first = input.events[1]
-    if first and first.type == "kickside.pim.events:product.purged" then
-        local fault = M.take(input.thread_id, { restore_during_purge = true })
-        if fault then rendezvous(assert(fault.request)) end
-    end
     if first and first.type == "kickside.pim.events:product.checked" then
         local fault = M.take(input.thread_id .. ":" .. first.body.product_id, { stale_check = true })
         if fault then
@@ -65,7 +61,7 @@ function M.append(input)
         end
     end
     local fault = M.take(input.thread_id, { append = true, acknowledgement = true, conflict = true,
-        revoke_on_append = true, contention = true, asset_adoption = first and first.type == "kickside.pim.events:asset.reserved" })
+        revoke_on_append = true, contention = true })
     if fault then
         if fault.mode == "append" then
             return nil, errors.new({ kind = errors.UNAVAILABLE, retryable = true, message = "fixture append refused" })
@@ -84,9 +80,6 @@ function M.append(input)
     if not err and fault and fault.mode == "acknowledgement" then
         M.arm(input.thread_id, "catch_up")
     end
-    if not err and fault and fault.mode == "asset_adoption" then
-        M.arm(input.thread_id, "asset_materialized", nil, fault.request)
-    end
     return out, err
 end
 
@@ -94,6 +87,13 @@ function M.resolve_scope(input)
     if input.deferred_owner == "kickside.pim.jobs:release_model" then
         local fault = M.take(input.execution_root.record_id, { release_scope = true })
         if fault then rendezvous(assert(fault.request)) end
+    end
+    if input.deferred_owner == "kickside.pim.jobs:rebuild" then
+        local fault = M.take(input.execution_root.record_id, { rebuild_hold = true, rebuild_refused = true })
+        if fault and fault.mode == "rebuild_hold" then rendezvous(assert(fault.request)) end
+        if fault and fault.mode == "rebuild_refused" then
+            return nil, errors.new({ kind = errors.PERMISSION_DENIED, retryable = false, message = "fixture refuses rebuild scope" })
+        end
     end
     local definition, err = contract.get("kickside.contract:scope_resolver")
     if err then return nil, err end
@@ -130,12 +130,7 @@ function M.catch_up(input)
     if M.take(input.thread_id, { catch_up = true }) then
         return { done = false }, nil
     end
-    local result, err = native():catch_up_projection(input)
-    if result and result.done and input.kind == "kickside.pim:catalog_model" then
-        local fault = M.take(input.thread_id, { asset_materialized = true })
-        if fault then rendezvous(assert(fault.request)) end
-    end
-    return result, err
+    return native():catch_up_projection(input)
 end
 
 function M.cursor(input)
@@ -162,14 +157,6 @@ function M.register(input)
             local sent, send_err = require("process").send(reply.pid, reply.topic, true)
             assert(sent, tostring(send_err))
         end
-    end
-    return out, err
-end
-
-function M.retire(input)
-    local out, err = native():retire_subjects(input)
-    if not err and M.take(input.thread_id, { retirement_reply = true }) then
-        return nil, errors.new({ kind = errors.UNAVAILABLE, retryable = true, message = "fixture loses retirement acknowledgement" })
     end
     return out, err
 end

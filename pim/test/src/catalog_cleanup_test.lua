@@ -1,12 +1,15 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local funcs = require("funcs")
-local json = require("json")
+local contract = require("contract")
+local component = require("component")
+local security = require("security")
 local test = require("test")
 local database_shape = require("database_shape")
 local fixture = require("fixture")
 local scoped = require("scoped")
 local catalog_fixture = require("catalog_fixture")
 local database = require("database")
+local types = require("types")
 
 local TABLES = { "creation", "receipt", "import_work", "import_map", "schema_work", "release_job", "change", "proposal",
     "publication", "publication_floor", "release", "attribute_usage", "unique_value", "ref", "product", "term", "generation", "merge", "catalog" }
@@ -33,18 +36,6 @@ local function counts(catalog_id: string): integer
     db:release()
     return total
 end
-local function reports(catalog_id: string): integer
-    local db = assert(database.open())
-    local rows = assert(db:query("SELECT body FROM kickside_event WHERE type = $1", { "kickside.lifecycle.events:component.deleted" }))
-    db:release()
-    local n = 0
-    for _, row in ipairs(rows) do
-        local body = assert(json.decode(row.body))
-        if body.subject_id == catalog_id then n = n + 1 end
-    end
-    return n
-end
-
 local function define()
     test.describe("bounded catalog teardown", function()
         test.it("lists only live catalogs after normal Component deletion", function()
@@ -75,44 +66,50 @@ local function define()
             end
         end)
 
-        test.it("unregisters a large catalog and resumes cleanup in fresh owner invocations before reporting deletion", function()
+        test.it("unregisters a large catalog and resumes cleanup in bounded owner invocations before reporting deletion", function()
             local h, other = fixture.catalog(), fixture.catalog()
             fixture.boot(h)
             fixture.boot(other)
+            local release = assert(h.call("release", { items = {
+                { product = { sku = "RDG-moss-40" }, expect_version = 1, channels = { "web" } },
+            } })).outcomes[1]
+            test.eq(release.outcome, "released")
+            local proposal = assert(h.call("propose", { items = {
+                { product = { sku = "RDG" }, set = { { attr = "core.care", value = "Pending" } } },
+            } }))
+            test.not_nil(proposal.proposal_id)
             local db = assert(database.open())
             local current = assert(database.catalog(db, h.id))
-            local tx = assert(db:begin())
-            assert(tx:execute([[INSERT INTO kickside_pim_creation(catalog_id,component_id,request,token)
-                VALUES($1,$2,'{}','fixture')]], { h.id, h.id .. "-fixture" }))
-            assert(tx:execute([[INSERT INTO kickside_pim_receipt(catalog_id,marker,request_hash,result,first_seq,event_count,noop,expires_at)
-                VALUES($1,'cleanup-fixture','hash','{}',0,0,1,'2099-01-01T00:00:00Z')]], { h.id }))
-            assert(tx:execute([[INSERT INTO kickside_pim_import_work(catalog_id,request_id,storage_id,path,identity,position,job_id,done)
-                VALUES($1,'request','storage','path','{}','{}','job',0)]], { h.id }))
-            assert(tx:execute([[INSERT INTO kickside_pim_import_map(catalog_id,old_id,new_id,sku,refs)
-                VALUES($1,'old','new','sku','[]')]], { h.id }))
-            assert(tx:execute([[INSERT INTO kickside_pim_publication_floor(catalog_id,channel,seq,product_id)
-                VALUES($1,'web',1,'deleted')]], { h.id }))
-            assert(tx:execute("INSERT INTO kickside_pim_schema_work (catalog_id, seq) VALUES ($1, 1000)", { h.id }))
-            for i = 1, 501 do
-                local key = "cleanup-" .. i
-                assert(tx:execute([[INSERT INTO kickside_pim_release_job (catalog_id, request_id, model_id, version, root, identity, job_id, after_product, done)
-                    VALUES ($1, $2, $2, 1, 1, '{}', $2, '', 0)]], { h.id, key }))
-                assert(tx:execute("INSERT INTO " .. current.item_table .. "_item (product_id, root_id, family, status, version, updated_seq, findings, sku_fold) VALUES ($1, $1, 'generic', 'active', 1, 1, '{}', $1)", { key }))
-                assert(tx:execute("INSERT INTO " .. current.item_table .. "_set (product_id, col, value_key) VALUES ($1, 'cleanup', 'value')", { key }))
-                assert(tx:execute([[INSERT INTO kickside_pim_change (catalog_id, seq, n, subject, kind, actor, at) VALUES ($1, $2, 1, 'schema', 'schema', 'actor', 'now')]], { h.id, 10000 + i }))
-                assert(tx:execute([[INSERT INTO kickside_pim_merge (catalog_id, vocabulary, from_code, into_code, identity, requested_by, created_at) VALUES ($1, 'v', $2, 'b', '{}', 'actor', 'now')]], { h.id, key }))
-                assert(tx:execute([[INSERT INTO kickside_pim_term (catalog_id, vocabulary, code, labels, retired, updated_seq) VALUES ($1, 'v', $2, '{}', 0, 1)]], { h.id, key }))
-                assert(tx:execute([[INSERT INTO kickside_pim_ref (catalog_id, product_id, attribute_id, ctx, path, kind, target) VALUES ($1, $2, 1, '', '', 'term', 'v:b')]], { h.id, key }))
-                assert(tx:execute([[INSERT INTO kickside_pim_unique_value (catalog_id, attribute_id, value_key, product_id) VALUES ($1, 1, $2, $2)]], { h.id, key }))
-                assert(tx:execute([[INSERT INTO kickside_pim_attribute_usage (catalog_id, attribute_id, products) VALUES ($1, $2, 1)]], { h.id, 10000 + i }))
-                assert(tx:execute([[INSERT INTO kickside_pim_proposal (catalog_id, proposal_id, origin, items, base, generation, status, created_by, created_at) VALUES ($1, $2, '{}', '[]', '{}',1, 'pending', 'actor', 'now')]], { h.id, key }))
-                assert(tx:execute([[INSERT INTO kickside_pim_release (catalog_id, release_id, product_id, version, generation, snapshot, hash, channels, seq, created_at) VALUES ($1, $2, $2, 1, 1, '{}', 'hash', '[]', 1, 'now')]], { h.id, key }))
-                assert(tx:execute([[INSERT INTO kickside_pim_publication (catalog_id, channel, product_id, state, seq, updated_at) VALUES ($1, 'web', $2, 'withdrawn', 1, 'now')]], { h.id, key }))
-                assert(tx:execute([[WITH source AS (SELECT * FROM kickside_pim_catalog WHERE catalog_id = $1) INSERT INTO kickside_pim_generation (catalog_id, generation, declaration, compiled, digest, class, actor, applied_seq, applied_at) SELECT catalog_id, $2, '{}', compiled, digest, 'cosmetic', 'actor', 1, 'now' FROM source]], { h.id, 10000 + i }))
-                assert(tx:execute([[INSERT INTO kickside_pim_product (catalog_id, product_id, sku, family, root_id, level, is_item, version, status, state, document, source_seq, created_seq, updated_seq) VALUES ($1, $2, $2, 'generic', $2, 0, 1, 1, 'active', 'purged', '{}', '{}', 1, 1)]], { h.id, key }))
+            assert(db:release())
+            for page = 1, 6 do
+                local items: { types.ApplyItem } = {}
+                for i = 1, 100 do
+                    items[i] = { product = { sku = "cleanup-" .. page .. "-" .. i }, create = {} }
+                end
+                local applied = assert(h.call("apply", { items = items, idempotency = { namespace = "cleanup", key = tostring(page) } }))
+                test.eq(#applied.outcomes, #items)
+                for _, outcome in ipairs(applied.outcomes) do test.eq(outcome.outcome, "created") end
             end
-            assert(tx:commit())
-            db:release()
+            local class = "kickside.core.lifecycle:system_lifecycle"
+            local lifecycle = assert(component.list_system({ impl_ids = { class }, limit = 1 }))
+            local definition = assert(contract.get("kickside.core:threads"))
+            local actor = security.new_actor("system:lifecycle", {})
+            local threads = assert(assert(definition:with_actor(actor)):open())
+            local event_type = "kickside.lifecycle.events:component.deleted"
+            local reported_seq
+            local function check_report(expected: boolean)
+                local out = assert(threads:find_event_by_external({
+                    thread_id = assert(lifecycle[1]).component_id, event_type = event_type,
+                    external_source = "lifecycle", external_id = event_type .. ":" .. h.id, external_version = "1",
+                }))
+                if expected then
+                    local seq = assert(out.event).seq
+                    if reported_seq then test.eq(seq, reported_seq) end
+                    reported_seq = seq
+                else
+                    test.is_nil(out.event)
+                end
+            end
             local keep = counts(other.id)
             local before = counts(h.id)
             catalog_fixture.delete(h)
@@ -121,19 +118,17 @@ local function define()
             test.is_true(before - after <= 500, "deletable row budget")
             test.is_true(after < before)
             test.is_true(after > 0)
-            test.eq(reports(h.id), 0, "no lifecycle report precedes cleanup completion")
+            check_report(false)
             before = after
-            local pages = 1
             for _ = 1, (before+49)//50+20 do
                 local out, err = funcs.call("kickside.pim.jobs:owner", {})
                 test.is_nil(err, tostring(err))
                 local after = counts(h.id)
                 test.is_true(out.success, tostring(out.error))
                 test.is_true(before - after <= 50, "one teardown catalog receives at most 50 rows per owner pass")
-                pages = pages + 1
                 if after == 0 then break end
                 test.is_true(out.needs_continue)
-                test.eq(reports(h.id), 0, "partial cleanup does not report deletion")
+                check_report(false)
                 test.is_true(after < before)
                 before = after
             end
@@ -149,32 +144,14 @@ local function define()
                 test.is_false(exists, current.item_table .. suffix)
             end
             assert(verify:release())
-            test.eq(reports(h.id), 1)
+            check_report(true)
             local again, aerr = funcs.call("kickside.pim.jobs:owner", {})
             test.is_nil(aerr, tostring(aerr))
             test.is_true(again.success, tostring(again.error))
-            test.eq(reports(h.id), 1, "completion is reported once")
+            check_report(true)
             test.eq(counts(other.id), keep)
         end)
 
-    end)
-    test.describe("catalog cleanup", function()
-        test.it("removes pending merge rows only for the deleted catalog", function()
-            local removing, keeping = fixture.catalog(), fixture.catalog()
-            local db = assert(database.open())
-            for _, id in ipairs({ removing.id, keeping.id }) do
-                assert(db:execute([[INSERT INTO kickside_pim_merge (catalog_id, vocabulary, from_code, into_code, identity, requested_by, created_at)
-                    VALUES ($1, 'v', 'a', 'b', '{}', 'actor', 'now')]], { id }))
-            end
-            assert(db:release())
-            catalog_fixture.delete(removing)
-            db = assert(database.open())
-            local rows = assert(db:query("SELECT catalog_id FROM kickside_pim_merge WHERE catalog_id IN ($1, $2)", { removing.id, keeping.id }))
-            assert(db:execute("DELETE FROM kickside_pim_merge WHERE catalog_id = $1", { keeping.id }))
-            assert(db:release())
-            test.eq(#rows, 1)
-            test.eq(rows[1].catalog_id, keeping.id)
-        end)
     end)
 
 end

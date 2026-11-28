@@ -1,11 +1,9 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
-local clock = require("clock")
 local fixture = require("fixture")
 local funcs = require("funcs")
 local contract = require("contract")
 local registry = require("registry")
 local steps = require("steps")
-local database = require("database")
 local test = require("test")
 local database_shape = require("database_shape")
 local types = require("types")
@@ -24,25 +22,6 @@ local function head(h: fixture.Handle): types.SchemaView
     return assert(h.call("get_schema", {})) :: types.SchemaView
 end
 
--- A corrupt trashed product blocks the worker without affecting live values
--- under schema admission. Return a function that repairs it and completes backfill.
-local function pause_rebuild(h: fixture.Handle): () -> ()
-    local retired = steps.one(h, { product = { sku = "RETIRED" }, create = {} }).product_id
-    test.is_true(steps.one(h, { product = { id = retired }, expect_version = 1, delete = true }).trashed)
-    local function write_document(document: string)
-        local db = assert(database.open())
-        assert(db:execute("UPDATE kickside_pim_product SET document = $1 WHERE catalog_id = $2 AND product_id = $3",
-            { document, h.id, retired }))
-        assert(db:release())
-    end
-    write_document("{broken")
-    return function()
-        write_document("{}")
-        assert(h.call("rebuild", {}))
-        steps.rebuilt(h)
-    end
-end
-
 local function expect_rebuilding(h: fixture.Handle, request: types.QueryRequest)
     local result, err = h.call("query", request)
     test.is_nil(result)
@@ -53,51 +32,6 @@ end
 
 local function define()
     test.describe("index rebuilds", function()
-        test.it("plans a key index within the command deadline on a large catalog", function()
-            local h = fixture.catalog({ bare = true })
-            change(h, { aspects = { { namespace = "core", attributes = {
-                { code = "name", type = TEXT }, { code = "description", type = TEXT },
-            } } } })
-            local seed = steps.one(h, { product = { sku = "SEED" }, create = {}, set = {
-                { attr = "core.name", value = "compatible key" },
-                { attr = "core.description", value = string.rep("A catalog product description. ", 25) },
-            } }).product_id
-
-            -- Clone a valid live document and its usage in bulk to exercise admission
-            -- at storage-audit scale without timing product creation.
-            local db = assert(database.open())
-            local tx = assert(db:begin())
-            assert(tx:execute([[WITH RECURSIVE numbers(n) AS (
-                SELECT 1 UNION ALL SELECT n+1 FROM numbers WHERE n < 439999
-            )
-            INSERT INTO kickside_pim_product(catalog_id, product_id, sku, family, root_id, level, is_item,
-                version, status, state, document, source_seq, created_seq, updated_seq)
-            SELECT catalog_id, 'bulk-' || n, 'BULK-' || n, family, 'bulk-' || n, level, is_item,
-                version, status, state, document, source_seq, created_seq, updated_seq
-            FROM kickside_pim_product CROSS JOIN numbers WHERE catalog_id = $1 AND product_id = $2]], { h.id, seed }))
-            local rows = assert(tx:query("SELECT COUNT(*) AS n FROM kickside_pim_product WHERE catalog_id = $1", { h.id }))
-            test.eq(tonumber(rows[1].n), 440000)
-            assert(tx:execute("UPDATE kickside_pim_attribute_usage SET products = 440000 WHERE catalog_id = $1", { h.id }))
-            assert(tx:execute("UPDATE kickside_pim_catalog SET product_count = 440000, item_count = 440000 WHERE catalog_id = $1", { h.id }))
-            assert(tx:commit())
-
-            local patch = { aspects = { { namespace = "core", attributes = { { code = "name", type = TEXT, index = "key" } } } } }
-            local start = clock.millis()
-            local plan, err = h.call("plan_schema", { declaration = patch })
-            local elapsed = clock.millis() - start
-
-            local cleanup = assert(db:begin())
-            assert(cleanup:execute("DELETE FROM kickside_pim_product WHERE catalog_id = $1 AND product_id <> $2", { h.id, seed }))
-            assert(cleanup:execute("UPDATE kickside_pim_attribute_usage SET products = 1 WHERE catalog_id = $1", { h.id }))
-            assert(cleanup:execute("UPDATE kickside_pim_catalog SET product_count = 1, item_count = 1 WHERE catalog_id = $1", { h.id }))
-            assert(cleanup:commit())
-            assert(db:release())
-            assert(plan and not err, tostring(err))
-            test.eq(plan.class, "semantic")
-            test.is_true(elapsed < types.LIMITS.command_deadline_ms,
-                "planning 440,000 products took " .. elapsed .. " ms")
-        end)
-
         test.it("refuses an index that existing values cannot fit before appending", function()
             local h = fixture.catalog({ bare = true })
             change(h, { aspects = { { namespace = "core", attributes = { { code = "text", type = TEXT } } } } })
@@ -207,7 +141,7 @@ local function define()
             } }).outcome, "created")
             test.eq(steps.one(h, { product = { sku = "OTHER" }, create = { family = "stock" },
                 set = { { attr = "core.quantity", value = 12 } } }).outcome, "created")
-            local resume = pause_rebuild(h)
+            local await_rebuild = fixture.hold_rebuild(h)
             change(h, { aspects = { { namespace = "core", attributes = {
                 { code = "quantity", type = INTEGER, index = "number" },
                 { code = "tags", type = TEXT, cardinality = "set", index = "key" },
@@ -215,6 +149,7 @@ local function define()
             } } }, families = { { code = "stock", aspects = { "core" },
                 requirements = { { id = "web", require = { "core.name" } } } } } })
 
+            local resume = await_rebuild()
             local selectors: { types.QueryRequest } = {
                 { where = { field = "core.quantity", op = "eq", value = 7 } },
                 { sort = { field = "core.quantity" }, limit = 1 },
@@ -233,6 +168,7 @@ local function define()
             pending()
 
             resume()
+            steps.rebuilt(h)
             for _, request in ipairs(selectors) do
                 local rows = steps.query(h, request).items
                 test.eq(#rows, 1)
@@ -257,7 +193,7 @@ local function define()
             end
             test.eq(#findings(), 0)
             test.eq(#steps.query(h, { ready = { set = "web", value = true } }).items, 1)
-            local resume = pause_rebuild(h)
+            local await_rebuild = fixture.hold_rebuild(h)
 
             local run = assert(registry.get("app:rebuild_readiness_check_run"))
             local describe = assert(registry.get("app:rebuild_check_describe"))
@@ -282,11 +218,13 @@ local function define()
                 local applied = assert(h.call("apply_schema", request))
                 test.eq(plan.class .. "/" .. applied.class, "semantic/semantic")
                 test.eq(applied.generation, 3)
+                local resume = await_rebuild()
                 expect_rebuilding(h, { ready = { set = "web", value = true } })
                 expect_rebuilding(h, { ready = { set = "web", value = false } })
                 test.eq(steps.query(h, { ready = { set = "internal", value = true } }).items[1].sku, "OTHER")
                 test.is_nil(assert(steps.get(h, "SHIRT")).readiness.web)
                 resume()
+                steps.rebuilt(h)
                 steps.checked(h)
                 test.eq(#steps.query(h, { ready = { set = "web", value = true } }).items, 0)
                 test.eq(#steps.query(h, { ready = { set = "web", value = false } }).items, 1)

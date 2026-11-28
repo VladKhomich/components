@@ -64,7 +64,6 @@ entries:
       database: app:database
       consts: kickside.pim.domain:consts
       test: wippy.test:test
-      clock: app:harness_clock
 
   - name: definition
     kind: ns.definition
@@ -128,18 +127,18 @@ entries:
     kind: library.lua
     meta:
     source: file://actors.lua
-    modules: [sql, security]
+    modules: [contract, security]
 
   - name: fixture
     kind: library.lua
     meta:
     source: file://fixture.lua
-    modules: [security, uuid, funcs, json, time]
+    modules: [security, uuid, funcs, json, time, process, channel]
     imports:
+      faults: app:thread_faults_lib
       jobs: kickside.core.jobs:jobs
       job_wait: app:job_wait
       types: kickside.pim:types
-      database: app:database
       actors: app:actors
       member_scope: app:member_scope
 
@@ -202,6 +201,9 @@ entries:
     method: run
     modules: [funcs, uuid, time, json, security]
     imports:
+      faults: app:thread_faults_lib
+      steps: app:steps
+      job_wait: app:job_wait
       actors: app:actors
       catalog_fixture: app:catalog_fixture
       narrow: kickside.pim.domain:narrow
@@ -291,7 +293,6 @@ entries:
     method: run
     modules: [sql, json, time, funcs, security]
     imports:
-      clock: app:harness_clock
       test: wippy.test:test
       fixture: app:fixture
       scoped: app:scoped
@@ -412,7 +413,6 @@ entries:
     method: run
     imports:
       faults: app:thread_faults_lib
-      clock: app:harness_clock
       database: app:database
       prune: kickside.core.retention:prune
       test: wippy.test:test
@@ -1219,7 +1219,7 @@ entries:
     meta: { type: test, suite: kickside_pim, timeout: 600s, comment: Plugins and extension seams under hostile declarations and misbehaving plugin code. }
     source: file://hardening_test.lua
     method: run
-    modules: [json, base64]
+    modules: [registry, json, base64]
     imports:
       test: wippy.test:test
       fixture: app:fixture
@@ -1382,7 +1382,6 @@ entries:
       faults: app:thread_faults_lib
       catalog_client: kickside.pim:client
       shape: kickside.pim.domain:shape
-      consts: kickside.pim.domain:consts
       types: kickside.pim:types
 
 
@@ -1411,7 +1410,6 @@ entries:
       steps: app:steps
       test: wippy.test:test
       fixture: app:fixture
-      database: app:database
       types: kickside.pim:types
 
   - name: access_test
@@ -1466,7 +1464,6 @@ entries:
     imports:
       test: wippy.test:test
       narrow: kickside.pim.domain:narrow
-      clock: app:harness_clock
       shape: kickside.pim.domain:shape
       declaration: kickside.pim.domain:merge
       changes: kickside.pim.domain:classify
@@ -1985,7 +1982,6 @@ entries:
     imports:
       test: wippy.test:test
       fixture: app:fixture
-      clock: app:harness_clock
       types: kickside.pim:types
 
   - name: config_plugin_manifest
@@ -2058,7 +2054,6 @@ entries:
     source: file://collection_sources_test.lua
     method: run
     imports:
-      database: app:database
       test: wippy.test:test
       fixture: app:fixture
 
@@ -2067,8 +2062,10 @@ entries:
     meta: { type: test, suite: kickside_pim, timeout: 300s }
     source: file://catalog_cleanup_test.lua
     method: run
-    modules: [funcs, json]
+    modules: [funcs, contract, security]
     imports:
+      component: kickside.component:component
+      types: kickside.pim:types
       catalog_fixture: app:catalog_fixture
       database_shape: app:database_shape
       test: wippy.test:test
@@ -2087,9 +2084,6 @@ entries:
       database: app:database
       test: wippy.test:test
 
-
-      clock: app:harness_clock
-
   - name: retention_budget_test
     kind: function.lua
     meta: { type: test, suite: kickside_pim, timeout: 300s }
@@ -2097,7 +2091,6 @@ entries:
     method: run
     modules: [funcs, json, contract]
     imports:
-      types: kickside.pim:types
       test: wippy.test:test
       fixture: app:fixture
       database: app:database
@@ -2111,7 +2104,6 @@ entries:
     imports:
       faults: app:thread_faults_lib
       job_wait: app:job_wait
-      database: app:database
       test: wippy.test:test
       fixture: app:fixture
       scoped: app:scoped
@@ -2131,7 +2123,6 @@ entries:
     modules: [funcs]
     imports:
       test: wippy.test:test
-      clock: app:harness_clock
       failure: kickside.pim.domain:failure
       fixture: app:fixture
 
@@ -2164,7 +2155,6 @@ entries:
     modules: [hash, json]
     method: run
     imports:
-      clock: app:harness_clock
       database: app:database
       types: kickside.pim:types
       test: wippy.test:test
@@ -2179,9 +2169,7 @@ entries:
     modules: [registry]
     imports:
       test: wippy.test:test
-      db: app:database
       fixture: app:fixture
-      types: kickside.pim:types
 
 
   - name: migration_shape_test
@@ -2242,7 +2230,6 @@ entries:
     modules: [time]
     imports: &checks_stamp_imports
       faults: app:thread_faults_lib
-      clock: app:harness_clock
       test: wippy.test:test
       fixture: app:fixture
       steps: app:steps
@@ -2380,6 +2367,7 @@ entries:
     source: file://durability_test.lua
     method: run
     imports:
+      prune: kickside.core.retention:prune
       test: wippy.test:test
       fixture: app:fixture
       scoped: app:scoped
@@ -2404,14 +2392,10 @@ entries:
     method: run
     modules: [funcs, json, channel, process, time]
     imports:
-      faults: app:thread_faults_lib
       trash_fixture: app:trash_fixture
       steps: app:steps
       test: wippy.test:test
       fixture: app:fixture
-      database: app:database
-      types: kickside.pim:types
-      clock: app:harness_clock
 
 
   - name: trash_fixture
@@ -2651,9 +2635,9 @@ entries:
     meta: {type: test, suite: kickside_pim, timeout: 300s}
     source: file://catalog_maintenance_and_commands_test.lua
     method: run
-    modules: [json, funcs, registry]
+    modules: [json, funcs, registry, time]
     imports:
-      clock: app:harness_clock
+      catalog_fixture: app:catalog_fixture
       component: kickside.component:component
       test: wippy.test:test
       fixture: app:fixture

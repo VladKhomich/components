@@ -3,6 +3,7 @@ local test = require("test")
 local fixture = require("fixture")
 local scoped = require("scoped")
 local database = require("database")
+local prune = require("prune")
 local values = require("values")
 
 local function define()
@@ -23,12 +24,13 @@ local function define()
             for i, probe in ipairs(methods) do before[i] = values.canonical(assert(h.call(probe.method, probe.request))) end
             assert(h.call("settle", {}))
             local db = assert(database.open())
-            local n = assert(db:query("SELECT COUNT(*) AS n FROM kickside_event WHERE thread_id = $1", { h.id }))[1].n
-            assert(db:execute("DELETE FROM kickside_event WHERE thread_id = $1", { h.id }))
-            local remaining = assert(db:query("SELECT COUNT(*) AS n FROM kickside_event WHERE thread_id = $1", { h.id }))[1].n
+            local events = fixture.events(h)
+            test.is_true(#events > 0)
+            local cutoff = db:type() == "sqlite" and "2090-01-01 00:00:00" or "2090-01-01T00:00:00Z"
+            local pruned = assert(prune.prune_thread(db, h.id, { cutoff = cutoff }))
             assert(db:release())
-            test.is_true(tonumber(n) > 0)
-            test.eq(tonumber(remaining), 0)
+            test.eq(pruned.deleted, #events)
+            test.eq(#fixture.events(h), 0)
             for i, probe in ipairs(methods) do
                 local out, err = h.call(probe.method, probe.request)
                 test.is_nil(err, tostring(err))

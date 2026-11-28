@@ -17,10 +17,10 @@ entries:
     meta: {type: test, suite: kickside_pim, timeout: 180s}
     modules: [json, fs, funcs, time]
     imports:
+      job_wait: app:job_wait
       test: wippy.test:test
       fixture: app:fixture
       database: app:database
-      clock: app:harness_clock
   - name: creation_retention_test
     kind: function.lua
     source: file://creation_retention_test.lua
@@ -31,4 +31,3 @@ entries:
       test: wippy.test:test
       fixture: app:fixture
       database: app:database
-      clock: app:harness_clock

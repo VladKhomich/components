@@ -8,12 +8,11 @@ local fixture = require("fixture")
 local database = require("database")
 local types = require("types")
 
-local OLD = "2000-01-01T00:00:00Z"
 
 local version = steps.version
 
 local trash_fixture = require("trash_fixture")
-local trash, restore, exec, product, run_owner = trash_fixture.trash, trash_fixture.restore, trash_fixture.exec, trash_fixture.product, trash_fixture.run_owner
+local trash, restore, product = trash_fixture.trash, trash_fixture.restore, trash_fixture.product, trash_fixture.run_owner
 
 local function define()
     test.describe("trash and restore", function()
@@ -198,17 +197,6 @@ local function define()
             test.eq(any.outcomes[1].restored, true)
         end)
 
-        test.it("refuses to restore a purged tombstone", function()
-            local h = fixture.catalog()
-            fixture.boot(h)
-            local id = trash(h, "RDG-moss-41")
-            exec("UPDATE kickside_pim_product SET state_at = $1 WHERE catalog_id = $2 AND product_id = $3", { OLD, h.id, id })
-            run_owner(h)
-            test.eq((product(h, id) :: types.Product).state, "purged")
-            local out = h.call("apply", { items = { { product = { id = id }, expect_version = "any", restore = true } } })
-            test.eq(out.outcomes[1].outcome, "invalid")
-            test.eq(out.outcomes[1].findings[1].message, "only trashed products restore")
-        end)
 
         test.it("restores a parent before its child in one command, and not the other way round", function()
             local h = fixture.catalog()

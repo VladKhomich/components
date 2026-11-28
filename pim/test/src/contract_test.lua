@@ -117,12 +117,13 @@ local function define()
             local trace = { trace_id = "trace-1", run_id = "run-1", correlation_key = "corr-1" }
             local out, err = h.call("apply", { trace_context = trace, items = { { product = { sku = "RDG" }, expect_version = steps.version(h, "RDG"), status = "draft" } } })
             test.is_nil(err)
-            local db = assert(database.open())
-            local rows = assert(db:query("SELECT trace_id, run_id, correlation_key FROM kickside_event WHERE thread_id = $1 AND seq = $2", { h.id, out.seq }))
-            db:release()
-            test.eq(rows[1].trace_id, "trace-1")
-            test.eq(rows[1].run_id, "run-1")
-            test.eq(rows[1].correlation_key, "corr-1")
+            local carried
+            for _, event in ipairs(fixture.events(h)) do
+                if event.seq == out.seq then carried = event.trace_context end
+            end
+            test.eq(assert(carried).trace_id, trace.trace_id)
+            test.eq(carried.run_id, trace.run_id)
+            test.eq(carried.correlation_key, trace.correlation_key)
             local _, refused = h.call("apply", { trace_context = { trace_id = "t", other = "x" }, items = {} })
             test.not_nil(refused)
             test.eq((refused :: error):kind(), errors.INVALID)

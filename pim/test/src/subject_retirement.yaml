@@ -7,15 +7,12 @@ entries:
     meta: {type: test, suite: kickside_pim, timeout: 300s}
     source: file://subject_retirement_test.lua
     method: run
-    modules: [funcs, time, security, registry]
+    modules: [funcs, time, security, registry, contract]
     imports:
-      faults: app:thread_faults_lib
+      member_scope: app:member_scope
       test: wippy.test:test
       scoped: app:scoped
       fixture: app:fixture
-      trash_fixture: app:trash_fixture
-      database: app:database
-      job_wait: app:job_wait
   - name: retirement_member_call
     kind: function.lua
     source: file://retirement_member_call.lua

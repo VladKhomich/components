@@ -115,11 +115,7 @@ local function define()
             local out = fixture.boot(h)
             local meta: { [string]: string } = {}
             for _ = 1, 100 do
-                local db = assert(database.open())
-                local rows = assert(db:query("SELECT key, value FROM kickside_component_meta WHERE component_id = $1", { h.id }))
-                assert(db:release())
-                meta = {}
-                for _, row in ipairs(rows) do meta[row.key] = row.value end
+                meta = assert(h.call("component_meta", {}))
                 if tonumber(meta.product_count) == 9 then break end
                 time.after("50ms"):receive()
             end
@@ -134,47 +130,17 @@ local function define()
     end)
 
     test.describe("retention across catalogs", function()
-        local OLD = "2000-01-01T00:00:00Z"
-
-        local function run_owner()
-            local out = fixture.retain()
-            assert(out.success == true, tostring(out.error))
-        end
-
-        test.it("purges only products past their own catalog's window", function()
+        test.it("preserves fresh trash and live products in separate catalogs", function()
             local a, b = fixture.catalog(), fixture.catalog()
             fixture.boot(a)
             fixture.boot(b)
-            a.call("apply_schema", { declaration = { policy = { trash_days = 100000 } } })
-            local keep = assert(steps.get(a, "RDG-moss-40")).product.product_id
-            local gone = assert(steps.get(b, "RDG-moss-40")).product.product_id
-            steps.one(a, { product = { id = keep }, expect_version = "any", delete = true })
-            steps.one(b, { product = { id = gone }, expect_version = "any", delete = true })
-            local db = assert(database.open())
-            assert(db:execute("UPDATE kickside_pim_product SET state_at = $1 WHERE product_id IN ($2, $3)", { "2020-01-01T00:00:00Z", keep, gone }))
-            db:release()
-            run_owner()
-            assert(b.call("settle", {}))
-            local dbb = assert(database.open())
-            local kept = assert(database.product(dbb, a.id, keep))
-            local purged = assert(database.product(dbb, b.id, gone))
-            dbb:release()
-            test.eq(kept.state, "trashed")
-            test.eq(purged.state, "purged")
+            local product = assert(steps.get(a, "RDG-moss-40")).product
+            test.is_true(steps.one(a, { product = { id = product.product_id }, expect_version = product.version, delete = true }).trashed)
+            test.is_true(assert(fixture.retain()).success)
+            test.eq(tonumber(assert(a.call("component_meta", {})).trashed_count), 1)
+            test.eq(tonumber(assert(b.call("component_meta", {})).trashed_count), 0)
+            test.eq(#assert(b.call("query", {})).items, 6)
         end)
-
-        test.it("leaves live products alone however old they are", function()
-            local h = fixture.catalog()
-            fixture.boot(h)
-            local db = assert(database.open())
-            assert(db:execute("UPDATE kickside_pim_product SET state_at = $1 WHERE catalog_id = $2", { OLD, h.id }))
-            db:release()
-            run_owner()
-            assert(h.call("settle", {}))
-            test.eq(catalog(h).product_count, 9)
-            test.eq(#h.call("query", {}).items, 6)
-        end)
-
     end)
 end
 

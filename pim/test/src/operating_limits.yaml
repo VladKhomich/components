@@ -12,7 +12,5 @@ entries:
       test: wippy.test:test
       fixture: app:fixture
       catalog_fixture: app:catalog_fixture
-      database: app:database
-      clock: app:harness_clock
       portable: kickside.pim.domain:portable
       policy: kickside.pim.domain:policy
