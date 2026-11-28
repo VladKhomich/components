@@ -128,7 +128,7 @@ local function define()
                 item_types = { epic },
             } })
             steps.call(h, "apply_schema", { expected_generation = 2, declaration = {
-                fields = { { code = "title", title = "Summary" } },
+                fields = { { code = "title", title = "Summary", form = "text", track = true } },
             } })
             reindex.release()
             steps.rebuilt(h.id, "recompute")
