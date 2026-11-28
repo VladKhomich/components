@@ -10,6 +10,11 @@ registry:
   enable_history: true
   history_type: memory
 override:
+  kickside.users:scope_resolver_binding:contracts:
+  - contract: kickside.contract:scope_resolver
+    default: true
+    methods:
+      resolve: app:deferred_scope_fixture
   kickside.component.binding:component_service_impl:contracts:
     - contract: kickside.component:component_service
       default: true
@@ -90,11 +95,6 @@ override:
   kickside.work.settings:read_deadline_ms:default: 60000
   kickside.work.settings:command_deadline_ms:default: 60000
   kickside.work.retention:rows:imports.threads: app:retirement_threads
-  kickside.work.jobs:pack_commands:imports.schema_commands: app:pack_schema_probe
-  kickside.work.jobs:pack_commands:imports.views: app:pack_view_probe
-  kickside.work.jobs:bulk_commands:imports.events: app:bulk_progress_probe
-  kickside.work.jobs:bulk_commands:imports.apply_ops: app:bulk_apply_probe
-  kickside.work.jobs:bulk:imports.identity: app:deferred_probe
   kickside.work.retention:owner:imports.clock: app:retention_clock
   kickside.work.retention:rows:imports.clock: app:retention_clock
   kickside.work.binding:board:contracts:

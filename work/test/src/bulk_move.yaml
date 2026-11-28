@@ -23,14 +23,29 @@ entries:
     clock: kickside.work.domain:clock
     defaults: kickside.work.settings:defaults
     jobs: kickside.core.jobs:jobs
-- name: deferred_probe
-  kind: library.lua
-  source: file://deferred_probe.lua
-  modules:
-  - sql
-  - time
-  imports:
-    identity: kickside.execution:execution_identity
+- name: deferred_scope_fixture
+  kind: function.lua
+  source: file://deferred_scope_fixture.lua
+  method: resolve
+  modules: [contract, sql, time]
+  security:
+    policies: [app:fixture_scope_open]
+- name: real_scope_resolver
+  kind: contract.binding
+  contracts:
+  - contract: kickside.contract:scope_resolver
+    methods:
+      resolve: kickside.users.binding:scope_resolver_func
+- name: fixture_scope_open
+  kind: security.policy
+  meta:
+    private: true
+    service_only: true
+    producers: [app:deferred_scope_fixture]
+  policy:
+    resources: [app:real_scope_resolver]
+    actions: [contract.open, registry.get]
+    effect: allow
 - name: move_phase_probe
   kind: library.lua
   source: file://move_phase_probe.lua
@@ -70,17 +85,9 @@ entries:
     steps: app:steps
     operation_steps: app:operation_steps
     tables: kickside.work.persist:generated
-- name: bulk_apply_probe
+- name: bulk_threads_fixture
   kind: library.lua
-  source: file://bulk_apply_probe.lua
+  source: file://bulk_threads_fixture.lua
   modules: [sql, time]
   imports:
-    apply_ops: kickside.work.command:apply_ops
-    types: kickside.work:types
-- name: bulk_progress_probe
-  kind: library.lua
-  source: file://bulk_progress_probe.lua
-  modules: [sql, time]
-  imports:
-    events: kickside.work.command:writer
     domain: kickside.work:types

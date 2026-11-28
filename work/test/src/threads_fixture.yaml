@@ -28,6 +28,8 @@ entries:
     retention_probe: app:retention_append
     reindex_probe: app:reindex_threads
     move_probe: app:move_phase_probe
+    bulk_fixture: app:bulk_threads_fixture
+    pack_fixture: app:pack_pause_fixture
     domain: kickside.work:types
 - name: fixture_catch_up_projection
   kind: function.lua

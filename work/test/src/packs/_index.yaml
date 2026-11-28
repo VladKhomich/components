@@ -310,20 +310,18 @@ entries:
   modules: [ctx]
   imports:
     automations: kickside.automation:automation
+    pause: app:pack_pause_fixture
 - name: pack_trait
   kind: registry.entry
   meta:
     type: agent.trait
     title: Pack helper
   tools: *id007
-- name: pack_view_probe
+- name: pack_pause_fixture
   kind: library.lua
-  source: file://../pack_view_probe.lua
+  source: file://../pack_pause_fixture.lua
   modules:
   - sql
-  imports:
-    views: kickside.work.command:views
-    schema_commands: kickside.work.command:schema_commands
 - name: pack_runtime
   kind: security.policy
   groups: *id014
@@ -334,14 +332,6 @@ entries:
     - funcs.call
     - funcs.security
     effect: allow
-- name: pack_schema_probe
-  kind: library.lua
-  source: file://../pack_view_probe.lua
-  modules:
-  - sql
-  imports:
-    views: kickside.work.command:views
-    schema_commands: kickside.work.command:schema_commands
 - name: policy_pack
   kind: registry.entry
   meta:
@@ -504,6 +494,7 @@ entries:
   modules: [ctx]
   imports:
     automations: kickside.automation:automation
+    pause: app:pack_pause_fixture
 - name: pack_reconfigure_access
   kind: security.policy
   groups: [kickside.security.groups:members]

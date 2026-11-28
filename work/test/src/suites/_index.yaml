@@ -518,7 +518,7 @@ entries:
     steps: app:steps
     component: kickside.component:component
     provider: app:plugin_provider
-    probe: app:pack_view_probe
+    probe: app:pack_pause_fixture
     reconcile: kickside.security:trigger_reconcile
   security:
     policies:

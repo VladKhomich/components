@@ -154,15 +154,17 @@ local function define()
             local done=operations.finished(h,started.bulk_id)
             test.eq(done.status,"done");test.eq(done.processed,7)
             local progress={}
+            local chunks: { [string]: integer } = {}
             for _,event in ipairs(steps.events(h, boundary + 1)) do
                 if event.type=="kickside.work.events:bulk.progress" then progress[#progress+1]=event.body.processed end
+                local key = event.body.command_key
+                local chunk = key and key:match("^(apply/bulk/[^/]+/%d+/%d+)/")
+                local outcomes = event.body.receipt and event.body.receipt.result.outcomes
+                if chunk and outcomes then chunks[chunk] = (chunks[chunk] or 0) + #outcomes end
             end
             test.eq(#progress,3);test.eq(progress[1],3);test.eq(progress[2],6);test.eq(progress[3],7)
-            db=assert(database.open())
-            local chunks=assert(db:query("SELECT n FROM app_work_bulk_chunks WHERE board_id=$1 ORDER BY first_key",{h.id}))
-            db:release()
             local total=0
-            for _,chunk in ipairs(chunks) do test.is_true(tonumber(chunk.n)<=2);total=total+(tonumber(chunk.n) :: integer) end
+            for _,count in pairs(chunks) do test.is_true(count<=2);total=total+count end
             test.eq(total,7)
             for _,key in ipairs({"retention_batch","bulk_batch_items","bulk_batch_ops"}) do assert(h.call("unset_setting",{namespace="kickside.work",key=key})) end
         end)

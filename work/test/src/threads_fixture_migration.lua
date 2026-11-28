@@ -16,6 +16,13 @@ local statements = {
     [[CREATE TABLE app_work_operation_race (board_id TEXT PRIMARY KEY, actor_id TEXT NOT NULL)]],
     [[CREATE TABLE app_work_authorization_fault (board_id TEXT NOT NULL, mask INTEGER NOT NULL,
         kind TEXT NOT NULL, PRIMARY KEY (board_id, mask))]],
+    [[CREATE TABLE work_deferred_gate (board_id TEXT PRIMARY KEY, principal_id TEXT NOT NULL,
+        released INTEGER NOT NULL, arrived INTEGER NOT NULL, stop_after INTEGER NOT NULL DEFAULT 0)]],
+    [[CREATE INDEX work_deferred_gate_principal ON work_deferred_gate (principal_id)]],
+    [[CREATE TABLE work_bulk_page_gate (board_id TEXT PRIMARY KEY, arrived INTEGER NOT NULL, released INTEGER NOT NULL,
+        interrupt INTEGER NOT NULL, seq BIGINT)]],
+    [[CREATE TABLE work_bulk_progress_gate (board_id TEXT PRIMARY KEY, arrived INTEGER NOT NULL, released INTEGER NOT NULL)]],
+    [[CREATE TABLE work_test_pack_pause (board_id TEXT PRIMARY KEY, value TEXT NOT NULL)]],
 }
 
 local function create(db)

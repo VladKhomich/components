@@ -9,11 +9,13 @@ local call = steps.call
 local function grant(source: fixture.Handle, target: fixture.Handle)
     assert(target.call("grant", { subject_id = source.actor:id(), mask = 15 }))
 end
-local function gate(h: fixture.Handle, release: boolean?)
+local function gate(h: fixture.Handle, release: boolean?, principal_id: string?)
     local db = assert(sql.get("app:db"))
-    assert(db:execute("CREATE TABLE IF NOT EXISTS work_deferred_gate (board_id TEXT PRIMARY KEY, released INTEGER NOT NULL, arrived INTEGER NOT NULL, stop_after INTEGER NOT NULL DEFAULT 0)"))
-    assert(db:execute([[INSERT INTO work_deferred_gate (board_id,released,arrived) VALUES ($1,$2,0)
-        ON CONFLICT (board_id) DO UPDATE SET released = excluded.released]], { h.id, release and 1 or 0 }))
+    assert(db:execute([[INSERT INTO work_deferred_gate (board_id,principal_id,released,arrived) VALUES ($1,$2,$3,0)
+        ON CONFLICT (board_id) DO UPDATE SET released = excluded.released,
+        principal_id = CASE WHEN $4 = 1 THEN excluded.principal_id ELSE work_deferred_gate.principal_id END,
+        stop_after = CASE WHEN excluded.released = 1 THEN 0 ELSE work_deferred_gate.stop_after END]],
+        { h.id, principal_id or h.actor:id(), release and 1 or 0, principal_id and 1 or 0 }))
     db:release()
 end
 local function finished(h: fixture.Handle, id: unknown): Status
@@ -46,8 +48,8 @@ local function move_request(target: fixture.Handle, id: string, key: string): Ma
 end
 local function page_gate(h: fixture.Handle, interrupt: boolean)
     local db = assert(sql.get("app:db"))
-    assert(db:execute("CREATE TABLE IF NOT EXISTS work_bulk_page_gate (board_id TEXT PRIMARY KEY, arrived INTEGER NOT NULL, released INTEGER NOT NULL, interrupt INTEGER NOT NULL)"))
-    assert(db:execute("INSERT INTO work_bulk_page_gate VALUES ($1,0,$2,$3)", { h.id, interrupt and 1 or 0, interrupt and 1 or 0 }))
+    assert(db:execute("INSERT INTO work_bulk_page_gate (board_id, arrived, released, interrupt) VALUES ($1,0,$2,$3)",
+        { h.id, interrupt and 1 or 0, interrupt and 1 or 0 }))
     db:release()
 end
 local owned: { fixture.Handle } = {}
