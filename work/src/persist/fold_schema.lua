@@ -36,7 +36,7 @@ local function start_migration(tx: sql.Transaction, dialect: string, board_id: s
 end
 
 local function has_retained_items(tx: sql.Transaction, board_id: string): (boolean, error?)
-    local rows, err = tx:query("SELECT 1 FROM kickside_work_item WHERE board_id = $1 LIMIT 1", { board_id })
+    local rows, err = tx:query("SELECT 1 FROM kickside_work_item WHERE board_id = $1 ORDER BY item_id LIMIT 1", { board_id })
     return rows ~= nil and #rows > 0, err
 end
 
