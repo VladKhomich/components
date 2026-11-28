@@ -94,6 +94,7 @@ entries:
   meta: {private: true}
   source: file://plugin.lua
   method: attached
+  modules: [json]
   security:
     policies: &attachment_access [kickside.work.time.security:db_config_access, kickside.work.time.security:db_access]
   imports: *attachment_imports
@@ -102,6 +103,7 @@ entries:
   meta: {private: true}
   source: file://plugin.lua
   method: detached
+  modules: [json]
   security:
     policies: *attachment_access
   imports: *attachment_imports
