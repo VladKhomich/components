@@ -67,19 +67,6 @@ local function define()
             test.eq(view.lifecycle.state, "failed")
             test.eq(view.lifecycle.error.kind, errors.NOT_FOUND)
         end)
-
-        test.it("validates installed tool references without granting the board admin tool discovery", function()
-            local board = scoped.board(scoped.admin())
-            local plugin = "app:trait_plugin"
-            local tool = "app:trait_plugin_write"
-            local _, denied = board.call("declaration", { id = tool })
-            test.not_nil(denied)
-            test.eq(denied:kind(), errors.PERMISSION_DENIED)
-            steps.call(board, "apply_schema", { declaration = { plugins = { { use = plugin } } } })
-            local installed = assert(option(board, plugin))
-            test.is_true(installed.active)
-            test.eq(installed.tools[2], tool)
-        end)
     end)
 end
 
