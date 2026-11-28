@@ -505,7 +505,7 @@ entries:
     consts: kickside.work.domain:consts
     values: kickside.work.domain:values
     jobs: kickside.core.jobs:jobs
-    deadline: kickside.work.jobs:deadline
+    deadline: kickside.work.command:deadline
     clock: kickside.work.domain:clock
     types: kickside.work.jobs:types
     domain: kickside.work:types

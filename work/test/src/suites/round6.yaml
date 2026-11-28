@@ -16,5 +16,5 @@ entries:
     observer: app:cleanup_observer
     durations: kickside.work.domain:process_time
     budget: kickside.work.read:budget
-    job_deadline: kickside.work.jobs:deadline
+    job_deadline: kickside.work.command:deadline
     clock: kickside.work.domain:clock
