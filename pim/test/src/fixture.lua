@@ -164,6 +164,26 @@ function M.watch_meta(h: Handle, count: integer, generation: integer, status: st
     end
 end
 
+function M.watch_thread(h: Handle, subject: string): () -> integer
+    local hub = "user." .. h.actor:id()
+    local updates = assert(process.listen("kickside.thread." .. h.id))
+    assert(process.registry.register(hub))
+    return function()
+        local deadline = time.after("10s")
+        local seq
+        repeat
+            local notice = channel.select({ updates:case_receive(), deadline:case_receive() })
+            if notice.channel ~= updates then break end
+            for _, event in ipairs((notice.value.data or {}).events or {}) do
+                if event.subject == subject then seq = event.seq end
+            end
+        until seq
+        process.registry.unregister(hub)
+        process.unlisten(updates)
+        return assert(seq, "missing committed thread event for " .. subject)
+    end
+end
+
 function M.hold_rebuild(handle: Handle): () -> (() -> ())
     local topic = "rebuild_scope:" .. handle.id
     local ready = assert(process.listen(topic))

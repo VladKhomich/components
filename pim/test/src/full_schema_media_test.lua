@@ -5,9 +5,6 @@ local registry = require("registry")
 local scoped = require("scoped")
 local steps = require("steps")
 local test = require("test")
-local time = require("time")
-local process = require("process")
-local channel = require("channel")
 local jobs = require("jobs")
 local job_wait = require("job_wait")
 local types = require("types")
@@ -132,26 +129,13 @@ local function media_cases()
         local asset = attach(h, upload(owner, "reap-wins.png", "image/png", PNG))
         outcome(create(h, "FIRST-REFERENCE", {media_value(asset)}), "created")
         test.eq(send_media(owner, "GET", "/uploads/" .. asset .. "/raw").body, PNG)
-        local hub = "user." .. owner.id
-        local updates = assert(process.listen("kickside.thread." .. h.id))
-        assert(process.registry.register(hub))
+        local reaping = fixture.watch_thread(h, "assets")
         outcome(edit(h, "FIRST-REFERENCE", {unset = {{attr = "item.packages"}}}), "updated")
-        local deadline = time.after("10s")
-        local reaping
-        repeat
-            local notice = channel.select({ updates:case_receive(), deadline:case_receive() })
-            if notice.channel ~= updates then break end
-            for _, event in ipairs((notice.value.data or {}).events or {}) do
-                if event.subject == "assets" then reaping = event.seq end
-            end
-        until reaping
-        process.registry.unregister(hub)
-        process.unlisten(updates)
-        test.not_nil(reaping, "Core retention publishes the reap fence")
+        local seq = reaping()
         test.is_true(call(h, "settle", {}).done)
         local fenced = false
         for _, event in ipairs(fixture.events(h)) do
-            if event.type == "kickside.pim.events:assets.reaping" then
+            if event.seq == seq and event.type == "kickside.pim.events:assets.reaping" then
                 local schema = assert(registry.get(event.type)).data.schema
                 test.is_true(json.validate(schema, event.body))
                 fenced = event.body.ids[1] == asset
