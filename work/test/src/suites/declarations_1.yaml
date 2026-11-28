@@ -90,6 +90,16 @@ entries:
     test: wippy.test:test
     scoped: app:scoped
     steps: app:steps
+- name: event_bounds_test
+  kind: function.lua
+  meta: {type: test, suite: kickside_work, timeout: 300s}
+  source: file://../event_bounds_test.lua
+  method: run
+  modules: [json]
+  imports:
+    test: wippy.test:test
+    fixture: app:fixture
+    steps: app:steps
 - name: retention_gate_test
   kind: function.lua
   meta:

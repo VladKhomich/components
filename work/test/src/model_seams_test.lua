@@ -3,6 +3,10 @@ local test = require("test")
 local fixture = require("fixture")
 local steps = require("steps")
 local database = require("database")
+local registry = require("registry")
+local board_fold = require("board_fold")
+local item_repo = require("item_repo")
+local domain = require("domain")
 local function declaration(): { [string]: unknown }
     local d = fixture.declaration(fixture.fresh_prefix())
     d.plugins = { { use = "app:model_plugin" }, { use = "app:work_plugin" } }
@@ -103,6 +107,71 @@ local function define()
             test.eq(steps.get(h, id).item.findings[1].code, "guard_unavailable")
             test.eq(steps.one(h, { op = "set", item = id, values = { estimate = 2 } }).status, "applied")
             test.eq(#steps.get(h, id).item.findings, 0)
+        end)
+        test.it("writes invariant findings into the item event", function()
+            local d = declaration()
+            d.processes[1].states[1].invariants = { "app:model_guard" }
+            local h = fixture.board({ declaration = d })
+            local item = steps.create(h, "task", { estimate = 1 })
+            local written: { findings: { domain.Finding }? }? = nil
+            for _, event in ipairs(steps.events(h)) do
+                if event.type == "kickside.work.events:item.created" and event.body.item == item then
+                    written = event.body :: { findings: { domain.Finding }? }
+                end
+            end
+            test.not_nil(written and written.findings)
+            test.eq(assert(assert(written).findings)[1].code, "estimate_required")
+        end)
+        test.it("replays the same findings after the plugin guard is removed", function()
+            local d = declaration()
+            d.processes[1].states[1].invariants = { "app:model_guard" }
+            local h = fixture.board({ declaration = d })
+            local item = steps.create(h, "task", { estimate = 1 })
+            local events = steps.events(h) :: { domain.RawEvent }
+            local events_head = events[#events].seq :: integer
+            local replay_board = fixture.board({ bare = true })
+            local function replay(): ({ domain.Finding }?, error?)
+                return database.with_tx(function(tx, dialect): ({ domain.Finding }?, error?)
+                    local _, err = board_fold.fold(tx, dialect, 100, replay_board.id, events, events_head, 5000)
+                    if err then return nil, err end
+                    local projected, read_err = item_repo.get(tx, replay_board.id, item)
+                    return projected and projected.findings, read_err
+                end)
+            end
+            local current = assert(registry.current_version())
+            local changes = assert(registry.snapshot()):changes()
+            changes:delete("app:model_guard")
+            assert(changes:apply())
+            local findings, err = replay()
+            assert(registry.apply_version(current))
+            test.is_nil(err)
+            test.eq(findings and findings[1] and findings[1].code, "estimate_required")
+        end)
+        test.it("records a rollup-only invariant finding after advance", function()
+            local d = declaration()
+            d.fields[2] = { code = "estimate", type = "rollup", of = "children", fn = "sum", field = "points", form = "int" }
+            d.fields[7] = { code = "points", form = "int" }
+            d.item_types = {
+                { id = "holder", process = "delivery", fields = { "estimate" } },
+                { id = "source", process = "source", fields = { "points" }, parent_types = { false, "holder" } },
+            }
+            d.processes[1].states[1].invariants = { "app:model_guard" }
+            d.processes[2] = { id = "source", initial = "open", states = { { id = "open", category = "started" } } }
+            local h = fixture.board({ declaration = d })
+            local item = steps.create(h, "holder")
+            local version = steps.version(h, item)
+            steps.create(h, "source", { points = 1 }, item)
+            assert(h.call("worker_batch", { worker = "advance", item = item }))
+            local checked = false
+            for _, event in ipairs(steps.events(h)) do
+                if event.type == "kickside.work.events:item.checked" and event.body.item == item then
+                    test.eq(event.body.findings[1].code, "estimate_required")
+                    checked = true
+                end
+            end
+            test.is_true(checked)
+            test.eq(steps.get(h, item).item.findings[1].code, "estimate_required")
+            test.eq(steps.version(h, item), version)
         end)
         test.it("supplies live caller groups to a guard without field or visibility restrictions", function()
             local d = declaration()

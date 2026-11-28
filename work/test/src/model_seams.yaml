@@ -5,6 +5,7 @@ entries:
 - name: model_seams_test
   kind: function.lua
   meta: {type: test, suite: kickside_work, timeout: 300s}
+  modules: [registry]
   source: file://model_seams_test.lua
   method: run
   imports:
@@ -12,6 +13,9 @@ entries:
     fixture: app:fixture
     steps: app:steps
     database: kickside.work.persist:db
+    board_fold: kickside.work.persist:board_fold
+    item_repo: kickside.work.persist:item_repo
+    domain: kickside.work:types
 - name: model_plugin
   kind: registry.entry
   meta:
