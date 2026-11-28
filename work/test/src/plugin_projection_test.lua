@@ -393,6 +393,7 @@ local function define()
 
             activate(h, false)
             drained(h, state.attachment_id :: string)
+            drained(h, state.attachment_id :: string)
         end)
 
         test.it("keeps an uninstalled plugin pending until its cleanup can run", function()
