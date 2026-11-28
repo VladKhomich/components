@@ -14,6 +14,7 @@ local contract = require("contract")
 local security = require("security")
 local json = require("json")
 local time = require("time")
+local uuid = require("uuid")
 local trash_fixture = require("trash_fixture")
 
 local TABLES = { "cleanup", "asset", "creation", "receipt", "import_work", "import_map", "schema_work", "release_job", "change", "proposal",
@@ -117,14 +118,20 @@ local function define()
             local live_product = assert(other.call("get", { product = { sku = "RDG-moss-40" } })).product
             assert(other.call("apply_schema", { declaration = { policy = { trash_days = 1 } } }))
             local victim = trash_fixture.trash(other, "RDG-moss-41")
+            local adopted, missing = h.call("adopt_asset", { upload_id = uuid.v4() })
+            test.is_nil(adopted)
+            test.eq(assert(missing):details().code, "upload_not_found")
             local item_table = catalog_fixture.catalog(h).item_table
             local before = counts(h.id)
             catalog_fixture.delete(h)
-            test.eq(#assert(h.call("catalog_registrations", {})), 0, "Core unregisters the component after the first page")
-            local after = counts(h.id, item_table)
-            test.is_true(after < before)
-            test.is_true(after > 0)
+            test.eq(#assert(h.call("catalog_registrations", {})), 0, "Core unregisters the component while cleanup is queued")
+            test.eq(counts(h.id, item_table), before + 1, "the lease holds the queued cleanup for the explicit sweep")
             test.eq(reports(h.id), 0)
+            local after_delete = assert(database.with_db(function(db, dialect)
+                return maintenance_repo.catalogs(db, dialect, { catalog_id = h.id, inclusive = 1, product_after = "" }, 1)
+            end))
+            test.eq(after_delete[1].catalog_id, h.id)
+            test.eq(tonumber(after_delete[1].teardown), 1)
             local function receipts()
                 return catalog_fixture.count_rows("SELECT COUNT(*) AS n FROM kickside_pim_receipt WHERE catalog_id=$1", { h.id })
             end
@@ -138,7 +145,6 @@ local function define()
                 return receipt_repo.expire_orphans(tx, 5000, retention.at(at))
             end))
             test.eq(receipts(), 0)
-            after = counts(h.id, item_table)
 
             local now = time.now():unix() + 2 * retention.DAY
             local budget = { maintenance_rows = 20, maintenance_catalogs = 1 }
