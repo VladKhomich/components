@@ -152,6 +152,18 @@ it('edits field titles, cardinality, indexing, tracking and field access', async
   expect(draft.fields![0].access).toEqual({ read: [{ group: 'team' }] }); w.unmount()
 })
 
+it('edits access to a plugin field without declaring its definition', async () => {
+  const draft = reactive<Declaration>({})
+  const compiled = { fields: [{ id: 4, code: 'planning_sprint', title: 'Sprint', type: 'item', plugin: 'test:planning' }] }
+  const wrapper = mount(FieldsEditor, { props: { draft, compiled } })
+  expect(wrapper.find('[aria-label="Field title"]').exists()).toBe(false)
+  await flushPromises()
+  await wrapper.get('[aria-label="Who can edit"] wc-principal-picker')
+    .trigger('config-changed', { detail: { id: 'admins', type: 'group', label: 'Board administrators' } })
+  expect(draft.fields).toEqual([{ id: 4, code: 'planning_sprint', access: { write: [{ group: 'admins' }] } }])
+  wrapper.unmount()
+})
+
 it.each(['on_pass', 'on_fail', 'on_cancel', 'on_exhausted'] as const)('protects a transition used by an automation %s route', route => {
   const process = flow(), transition = process.transitions![0]
   process.states[0].run = { stage: 'build', [route]: transition.id }

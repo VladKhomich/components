@@ -2367,7 +2367,7 @@ function Lt(e) {
   o.declaration.fields?.sort((h, p) => u(h.code) - u(p.code));
   for (const h of o.declaration.fields ?? []) {
     const p = o.compiled.fields?.find((c) => c.code === h.code);
-    h.id ??= p?.id, h.form ??= p?.form;
+    h.id ??= p?.id, p?.plugin || (h.form ??= p?.form);
   }
   for (const h of o.declaration.processes ?? []) h.migration ??= o.compiled.processes?.find((p) => p.id === h.id)?.migration ?? Re(h);
   return o;
@@ -2498,4 +2498,4 @@ export {
   Ot as y,
   rt as z
 };
-//# sourceMappingURL=usePackDiscovery-BegvP3gm.js.map
+//# sourceMappingURL=usePackDiscovery-nV5IUcJ9.js.map

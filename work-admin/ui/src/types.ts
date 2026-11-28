@@ -24,7 +24,7 @@ export interface Declaration {
   plugins?: { use: string }[]; scopes?: string[]; visibility?: { field: string; levels: { id: string; holders: Holder[] }[]; bypass?: string }; remove?: Partial<Record<'fields' | 'item_types' | 'processes' | 'relation_types', string[]>> & { visibility?: boolean }
   policy?: { comments_per_item?: number; stage_timeout?: string; stage_max_visits?: number; wip?: Record<string, { limit: number; hard?: boolean }>; audit?: string; audit_days?: number; trash_days?: number; tombstone_days?: number; interval_days?: number }
 }
-export interface Schema { pack?: { id: string; version: string; digest: string }; outdated?: boolean; declaration: Declaration; compiled: Declaration; key_prefix: string; generation: number; as_of: number; migration_error?: string; plugins?: PluginState[] }
+export interface Schema { pack?: { id: string; version: string; digest: string }; outdated?: boolean; declaration: Declaration; compiled: Omit<Declaration, 'fields'> & { fields?: (Field & { plugin?: string })[] }; key_prefix: string; generation: number; as_of: number; migration_error?: string; plugins?: PluginState[] }
 export interface EligibleTransition { id: string; name: string; to: string; region?: string; require: string[] }
 export interface Awaiting { since: string; by?: string; can_act: boolean }
 export interface Gate { entered_by: Principal; entered_at: string; can_approve: boolean; approvals: { principal: Principal; decision: string; at: string }[] }

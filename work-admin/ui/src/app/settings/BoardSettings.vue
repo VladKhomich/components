@@ -450,7 +450,7 @@ onUnmounted(() => { stop(); beginRead(); beginReview(); beginCounts(); pack.inva
                   @create-workflow="(type, event) => startCreation('Workflow', type, event)" />
 
                 <FieldsEditor v-if="visited.has('Fields')" v-show="tab === 'Fields'" class="work-ia-section"
-                  :board-id="boardId" :installed-types="options?.installed_types" :draft="draft" :guard-removal="guardRemoval"
+                  :board-id="boardId" :installed-types="options?.installed_types" :draft="draft" :compiled="schema.compiled" :guard-removal="guardRemoval"
                   :issues="issues" v-model:item-type="fieldType" :create-for-item-type="creation?.section === 'Fields'"
                   @created="finishCreation()" @cancel-creation="finishCreation()" @validity="(key, valid) => validity('fields:' + key, valid)" />
 

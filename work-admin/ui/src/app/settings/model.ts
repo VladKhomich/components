@@ -120,7 +120,7 @@ export function normalizeSchema(view: Schema): Schema {
   for (const field of out.declaration.fields ?? []) {
     const compiled = out.compiled.fields?.find(f => f.code === field.code)
     field.id ??= compiled?.id
-    field.form ??= compiled?.form
+    if (!compiled?.plugin) field.form ??= compiled?.form
   }
   for (const process of out.declaration.processes ?? []) process.migration ??= out.compiled.processes?.find(compiled => compiled.id === process.id)?.migration ?? effectiveMigration(process)
   return out
