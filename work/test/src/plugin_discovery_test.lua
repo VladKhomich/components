@@ -119,7 +119,7 @@ local function define()
             local plugin = "app:missing_worker_plugin"
             job = assert(registry.get(JOB))
             local bare = assert(registry.get(JOB))
-            bare.data.security.groups = {}
+            bare.data.security.groups = nil
             local changes = assert(registry.snapshot()):changes()
             changes:update(bare)
             assert(changes:apply())
