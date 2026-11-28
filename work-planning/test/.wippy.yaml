@@ -53,6 +53,7 @@ override:
   kickside.core.retention.service:sweeper.service:lifecycle.auto_start: false
 workspace:
   replacements:
+    kickside/work-kanban: ../../work-kanban
     kickside/work: ../../work
     kickside/work-planning: ..
     kickside/agent-onboarding: ../../agent-onboarding

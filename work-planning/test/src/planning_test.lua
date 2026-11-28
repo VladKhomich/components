@@ -223,6 +223,33 @@ local function define()
         end)
     end)
     test.describe("planning plugin adoption", function()
+        test.it("plans and applies Planning-owned periods on a Kanban board", function()
+            local admin = scoped.admin()
+            local board = scoped.board(admin, { key_prefix = fixture.fresh_prefix() }, "kickside.work.kanban:pack")
+            local schema = assert(board.call("get_schema", {}))
+            local request = {
+                declaration = { plugins = { { use = PLUGIN } } },
+                plugin_configs = { [PLUGIN] = { issue_types = { "task" }, epic_types = { "epic" }, epic_due_field = "due_date" } },
+            }
+            local plan, err = board.call("plan_schema", request)
+            assert(plan, steps.detail(err))
+            test.not_nil(find(plan.compiled.item_types, "sprint", "id"))
+            test.not_nil(find(plan.compiled.item_types, "milestone", "id"))
+            test.eq(assert(find(plan.compiled.item_types, "sprint", "id")).plugin, PLUGIN)
+            test.eq(assert(find(plan.compiled.item_types, "milestone", "id")).plugin, PLUGIN)
+            request.expected_generation = schema.generation
+            assert(board.call("apply_schema", request))
+            local applied = assert(board.call("get_schema", {}))
+            for _, code in ipairs({ "planning_name", "planning_sprint", "planning_milestone" }) do
+                test.eq(assert(find(applied.compiled.fields, code, "code")).plugin, PLUGIN)
+            end
+            local task = assert(find(applied.compiled.item_types, "task", "id"))
+            local epic = assert(find(applied.compiled.item_types, "epic", "id"))
+            test.eq(task.fields[#task.fields - 1], "planning_sprint")
+            test.eq(task.fields[#task.fields], "planning_milestone")
+            test.eq(epic.fields[#epic.fields], "planning_start")
+        end)
+
         test.it("refuses to save an absent issue type with the same finding as schema review", function()
             local admin = scoped.admin()
             local board = custom_board(admin)
