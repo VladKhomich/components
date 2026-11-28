@@ -2,11 +2,14 @@
 local test = require("test")
 local fixture = require("filter_fixture")
 local filter = require("filter")
+local seams = require("seams")
+local search = require("search")
 local query_sql = require("query_sql")
 local types = require("types")
 local json = require("json")
 local golden = require("golden")
 
+local hooks: types.PredicateHooks = { operand = seams.operand, search = search.predicate }
 local leaf = fixture.leaf
 local from, to = "2026-01-01T00:00:00Z", "2026-02-01T00:00:00Z"
 local ids_scope, text_scope = "app:model_search_ids", "app:model_search"
@@ -106,7 +109,7 @@ local function define()
         h:release()
         test.it("compiles a structured tree without SQL or binds", function()
             local predicate, err = filter.compile({ ["and"] = { leaf("color", "eq", "moss"), { ["not"] = leaf("size", "gt", 1) } } },
-                { reader = reader, resolve = resolve, relations = relations })
+                { reader = reader, resolve = resolve, relations = relations }, hooks)
             assert(predicate, tostring(err))
             assert_tree(predicate)
             test.eq(predicate.kind, "and")
@@ -114,7 +117,7 @@ local function define()
         for _, case in ipairs(cases) do
             test.it(case.name, function()
                 assert(query_sql.render, "query_sql.render is missing")
-                local predicate, err = filter.compile(case.where, { reader = reader, resolve = resolve, relations = relations })
+                local predicate, err = filter.compile(case.where, { reader = reader, resolve = resolve, relations = relations }, hooks)
                 assert(predicate, tostring(err))
                 assert_tree(predicate)
                 local result, render_err = query_sql.render(predicate, { names = { base = "gold", item = "gold_items", set = "gold_set" },
