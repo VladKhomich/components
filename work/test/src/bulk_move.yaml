@@ -43,9 +43,6 @@ entries:
   source: file://move_admission_probe.lua
   modules:
   - sql
-  imports:
-    principals: kickside.work.read:principals
-    domain: kickside.work:types
 - name: operation_admission_probe
   kind: library.lua
   source: file://operation_admission_probe.lua

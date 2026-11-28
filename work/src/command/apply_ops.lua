@@ -5,7 +5,7 @@ local defaults = require("defaults")
 local domain = require("domain")
 local failure = require("failure")
 local plan_rules = require("plan_rules")
-local prepare_snapshot = require("prepare_snapshot")
+local prepare = require("prepare")
 local receipts = require("receipts")
 local trim = require("text").trim
 local types = require("types")
@@ -59,7 +59,7 @@ function M.apply(request: domain.ApplyRequest, boundary: domain.Deadline?, prepa
         end
         local db, err = database.open()
         if not db then return nil, err end
-        local board, plans, plan_err = prepare_snapshot.read(db, ctx.board_id, ops, indices, ctx.actor, ctx.at,
+        local board, plans, plan_err = prepare.read(db, ctx.board_id, ops, indices, ctx.actor, ctx.at,
             settings :: domain.Policy, ctx.deadline, ctx.keyed, authority)
         db:release()
         if plan_err then return nil, plan_err end

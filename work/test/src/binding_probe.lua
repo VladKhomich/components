@@ -1,10 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
--- Installer contract seam for Work-owned ordering/retry tests. The integration
--- cases without a row delegate to the real selected installer; no production
--- identity is weakened by this seam.
 local sql = require("sql")
 local json = require("json")
-local automations = require("automations")
+
 local M = {}
 local function db()
     local db = assert(sql.get("app:db"))
@@ -25,21 +22,22 @@ end
 local function interrupted()
     return errors.new({kind=errors.UNAVAILABLE,retryable=true,message="binding test interrupted",details={code="binding_interrupted"}})
 end
-function M.install_type_selected(kind,input,args)
-    local row = M.read(args.parent_id)
-    if not row then return automations.install_type_selected(kind,input,args) end
+function M.prepare_install(input)
+    local board_id = input.trigger and input.trigger.config and input.trigger.config.thread_id
+    local row = board_id and M.read(board_id)
+    if not row then return nil end
     local db = db()
-    local installation = assert(json.encode({kind=kind,input=input,args=args}))
+    local installation = assert(json.encode(input))
     if row.installation then
-        -- A schema retry must reuse the identical selected-install request.
-        assert(require("values").equal(assert(json.decode(row.installation)), assert(json.decode(installation))))
+        assert(require("values").equal(assert(json.decode(row.installation)), input))
     end
-    assert(db:execute("UPDATE work_binding_fault SET installs=installs+1, installation=$1, fault=$2 WHERE board_id=$3", {installation, (row.fault == "install" or row.fault == "ack") and "" or row.fault, args.parent_id}))
+    assert(db:execute("UPDATE work_binding_fault SET installs=installs+1, installation=$1, fault=$2 WHERE board_id=$3",
+        { installation, row.fault == "install" and "" or row.fault, board_id }))
     db:release()
-    if row.fault == "install" or row.fault == "ack" then return nil,interrupted() end
-    if row.fault == "no_result" then return nil,nil end
-    return { id=args.component_id },nil
+    if row.fault == "install" then return interrupted() end
+    return nil
 end
+
 function M.before_append(board_id)
     local row = M.read(board_id)
     if row then

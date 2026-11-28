@@ -2,7 +2,6 @@
 -- Projection waits fit within both the command budget and the enclosing job.
 local time = require("time")
 local clock = require("clock")
-local consts = require("consts")
 local types = require("types")
 
 local limits = require("limits")

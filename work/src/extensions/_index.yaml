@@ -14,7 +14,7 @@ entries:
     limits: kickside.work.settings:limits
     local_types: kickside.work.extensions:types
     manifests: kickside.work.domain:manifests
-    attachments: kickside.work.service:attachments
+    attachments: kickside.work.command:attachments
     database: kickside.work.persist:db
     plugin_rows: kickside.work.persist:plugin_repo
     plugins: kickside.work.read:plugins
@@ -46,7 +46,7 @@ entries:
     limits: kickside.work.settings:limits
     local_types: kickside.work.extensions:types
     manifests: kickside.work.domain:manifests
-    attachments: kickside.work.service:attachments
+    attachments: kickside.work.command:attachments
     database: kickside.work.persist:db
     plugin_rows: kickside.work.persist:plugin_repo
     plugins: kickside.work.read:plugins

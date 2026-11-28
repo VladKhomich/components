@@ -5,7 +5,6 @@ local component = require("component")
 local component_envelope = require("component_envelope")
 local component_types = require("component_types")
 local domain = require("domain")
-local teardown = require("teardown")
 local M = {}
 
 local function association(board_id: string, row: domain.PluginAttachment): (component_types.ComponentRow?, error?)
@@ -23,9 +22,8 @@ function M.remove(board_id: string, row: domain.PluginAttachment): error?
     local existing, aerr = association(board_id, row)
     if aerr then return aerr end
     if not existing then return nil end
-    local accepted, _, err = teardown.begin_delete(row.attachment_id, nil)
-    if err then return err :: error end
-    if not accepted then return errors.new({ kind = errors.INTERNAL, message = "plugin attachment deletion is not accepted", details = { code = "plugin_attachment_delete_not_accepted" } }) end
+    local _, err = component.system_delete(row.attachment_id)
+    if err and not (err:kind() == errors.CONFLICT and (err:details() or {}).cleanup_pending == true) then return err :: error end
     return nil
 end
 

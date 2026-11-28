@@ -17,7 +17,7 @@ local fields = require("fields")
 local rules = require("rules")
 local types = require("types")
 local domain = require("domain")
-local snapshot = require("snapshot")
+local prepare = require("prepare")
 local defaults = require("defaults")
 local receipts = require("receipts")
 local clock = require("clock")
@@ -176,7 +176,7 @@ function M.prepare(plan: domain.MovePlan, operation_id: string?): ({ domain.Writ
     if serr or not settings then return nil, serr end
     local db, err = database.open()
     if not db then return nil, err end
-    local board, planned, perr = snapshot.read(db, plan.to_board, ops, indices, writer.actor_id(), writer.stamp_now(), settings, deadline)
+    local board, planned, perr = prepare.read(db, plan.to_board, ops, indices, writer.actor_id(), writer.stamp_now(), settings, deadline)
     db:release()
     if perr then return nil, perr end
     if not board then return nil, errors.new({ kind = errors.NOT_FOUND, message = "move target is absent", details = { code = "move_board_not_found" } }) end
@@ -205,9 +205,9 @@ function M.plan(request: domain.MoveRequest): (domain.MovePlan?, error?)
     if settings_err or not settings then db:release(); return nil, settings_err end
     db:release()
     local plan, err = database.with_snapshot(deadline, function(tx: storage.Transaction, dialect: string): (domain.MovePlan?, error?)
-        local source_snapshot, source_err = snapshot.board(tx, request.board_id, source, settings, dialect)
+        local source_snapshot, source_err = prepare.board(tx, request.board_id, source, settings, dialect)
         if source_err or not source_snapshot then return nil, source_err end
-        local target_snapshot, target_err = snapshot.board(tx, request.to_board, target, settings, dialect)
+        local target_snapshot, target_err = prepare.board(tx, request.to_board, target, settings, dialect)
         if target_err or not target_snapshot then return nil, target_err end
         return build(tx, source_snapshot, target_snapshot, request, dialect, covered)
     end)

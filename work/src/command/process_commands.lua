@@ -2,14 +2,10 @@
 local apply_ops = require("apply_ops")
 local process_report = require("process_report")
 local boards = require("boards")
-local requests = require("requests")
 local commands = require("commands")
 local M = {}
 
-local function process_command(method: string, input: unknown): (commands.ApplyResult?, error?)
-    local err = requests.parse(method, input)
-    if err then return nil, err end
-    local request = input :: { [string]: unknown }
+function M.run(method: string, request: { [string]: unknown }): (commands.ApplyResult?, error?)
     local op: commands.Op = { op = method }
     for key, value in pairs(request) do
         if key == "item" or key == "visit" or key == "attempt" or key == "kind" or key == "outcome" or key == "outputs" or key == "progress" or key == "decision" then
@@ -25,8 +21,5 @@ local function process_command(method: string, input: unknown): (commands.ApplyR
     return apply_ops.apply({ board_id = id, key = request.key, source = request.source, origin = request.origin,
         trace_context = request.trace_context, ops = { op }, mode = "atomic" } :: commands.ApplyRequest)
 end
-
-function M.approve(input: unknown): (commands.ApplyResult?, error?) return process_command("approve", input) end
-function M.report(input: unknown): (commands.ApplyResult?, error?) return process_command("report", input) end
 
 return M

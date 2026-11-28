@@ -5,23 +5,36 @@ entries:
 - name: probe_work_write_access
   kind: function.lua
   method: run
-  modules: [contract]
+  modules: [contract, security]
   imports:
     authorization: app:authorization_probe
     operation: app:operation_admission_probe
+    move: app:move_admission_probe
   security:
     policies: [app:fixture_component_open]
   source: |
     local contract = require("contract")
     local authorization = require("authorization")
     local operation = require("operation")
+    local move = require("move")
+    local security = require("security")
     return {run = function(input)
-        if input.access_mask == authorization.ACCESS.WRITE and not input.include_context then
-            local err = authorization.fault(input.component_id, input.access_mask)
-            if err then return nil, err end
-        elseif input.access_mask == authorization.ACCESS.READ and not input.include_context then
-            local err = operation.publish(input.component_id)
-            if err then return nil, err end
+        if not input.include_context then
+            local mask, id = input.access_mask, input.component_id
+            local actor = security.actor()
+            local identity = actor and actor:meta().execution_identity
+            if mask == authorization.ACCESS.READ or mask == authorization.ACCESS.WRITE
+                or (mask == authorization.ACCESS.ADMIN and identity and identity.component_id == id) then
+                local err = authorization.fault(id, mask)
+                if err then return nil, err end
+            end
+            if mask == authorization.ACCESS.READ then
+                local err = operation.publish(id)
+                if err then return nil, err end
+            elseif mask == authorization.ACCESS.ADMIN then
+                local err = move.change(id)
+                if err then return nil, err end
+            end
         end
         local client = assert(assert(contract.get("kickside.component:component_service")):open("app:real_component_metadata"))
         return client:get_access_context(input)

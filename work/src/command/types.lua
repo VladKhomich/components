@@ -72,7 +72,11 @@ type LaunchRequest = { config: { board_id: string?, flow_ref: domain.FlowRef?, c
 type WorkflowResult = { success: boolean, result: string?, dest_ref: { run_id: string }?,
     error: { code: string, message: string, retriable: boolean, scope: string, retry_after_ms: integer? }?, retry_after_ms: integer? }
 
+type BatchRequest = { board_id: string, deadline: string?, trace_context: domain.TraceContext? }
+type BatchResult = { candidates: integer, moved: integer, stranded: integer }
+
 return {
+    BatchRequest = BatchRequest, BatchResult = BatchResult,
     Token = Token, StageEntry = StageEntry, Completion = Completion, LaunchRequest = LaunchRequest, WorkflowResult = WorkflowResult,
     StageBindingRequest = StageBindingRequest,
     ComponentMeta = ComponentMeta, ComponentRow = ComponentRow,

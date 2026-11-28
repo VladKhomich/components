@@ -322,7 +322,7 @@ entries:
   modules:
   - sql
   imports:
-    views: kickside.work.service:pack_views
+    views: kickside.work.command:views
     schema_commands: kickside.work.command:schema_commands
 - name: pack_runtime
   kind: security.policy
@@ -340,7 +340,7 @@ entries:
   modules:
   - sql
   imports:
-    views: kickside.work.service:pack_views
+    views: kickside.work.command:views
     schema_commands: kickside.work.command:schema_commands
 - name: policy_pack
   kind: registry.entry

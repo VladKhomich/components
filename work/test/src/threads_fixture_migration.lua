@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local statements = {
+    [[CREATE TABLE work_move_schema_race (board_id TEXT PRIMARY KEY)]],
     [[CREATE TABLE work_binding_fault (board_id TEXT PRIMARY KEY, fault TEXT NOT NULL,
         installs INTEGER NOT NULL DEFAULT 0, appends INTEGER NOT NULL DEFAULT 0, installation TEXT)]],
     [[CREATE TABLE work_keyed_churn (board_id TEXT PRIMARY KEY, item_id TEXT NOT NULL)]],

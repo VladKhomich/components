@@ -540,7 +540,7 @@ entries:
     batch: kickside.work.jobs:pack_commands
     planner: kickside.work.command:pack_plan
     component: kickside.component:component
-    views: kickside.work.service:pack_views
+    views: kickside.work.command:views
 
   security:
     policies:

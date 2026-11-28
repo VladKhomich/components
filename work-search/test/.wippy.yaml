@@ -38,8 +38,8 @@ override:
       plugin_context: kickside.work.service:plugin_context
       schema_options: kickside.work.service:schema_options
       configure_plugin: kickside.work.service:configure_plugin
-      approve: kickside.work.service:approve
-      report: kickside.work.service:report
+      approve: kickside.work.binding:approve
+      report: kickside.work.binding:report
       bulk: kickside.work.service:bulk
       bulk_status: kickside.work.service:bulk_status
       cancel_bulk: kickside.work.service:cancel_bulk
@@ -47,7 +47,7 @@ override:
       move: kickside.work.service:move
       move_status: kickside.work.service:move_status
       update: kickside.work.service:update
-      delete: kickside.work.service:delete
+      delete: kickside.work.binding:delete
       list_packs: kickside.work.service:list_packs
       pack_plan: kickside.work.service:pack_plan
       pack_apply: kickside.work.service:pack_apply

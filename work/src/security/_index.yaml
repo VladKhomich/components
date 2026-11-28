@@ -61,10 +61,10 @@ entries:
     - kickside.work.read:resolve_principal
     - kickside.work.service:apply
     - kickside.work.service:apply_schema
-    - kickside.work.service:stage_binding
-    - kickside.work.service:stage_binding_preflight
-    - kickside.work.service:stage_binding_selected
-    - kickside.work.service:approve
+    - kickside.work.command:stage_binding
+    - kickside.work.command:stage_binding_preflight
+    - kickside.work.command:stage_binding_selected
+    - kickside.work.binding:approve
     - kickside.work.service:board
     - kickside.work.service:bulk
     - kickside.work.service:bulk_status
@@ -72,13 +72,13 @@ entries:
     - kickside.work.service:configure_plugin
     - kickside.work.service:count
     - kickside.work.service:create
-    - kickside.work.service:create_view
-    - kickside.work.service:delete_view
+    - kickside.work.binding:create_view
+    - kickside.work.binding:delete_view
     - kickside.work.service:explain
     - kickside.work.service:get
     - kickside.work.service:get_schema
     - kickside.work.service:get_time_in_state
-    - kickside.work.service:get_view
+    - kickside.work.binding:get_view
     - kickside.work.service:list
     - kickside.work.service:list_changes
     - kickside.work.service:list_comments
@@ -86,7 +86,7 @@ entries:
     - kickside.work.service:list_links
     - kickside.work.service:list_packs
     - kickside.work.service:list_stage_runs
-    - kickside.work.service:list_views
+    - kickside.work.binding:list_views
     - kickside.work.service:move
     - kickside.work.service:move_status
     - kickside.work.service:pack_apply
@@ -98,14 +98,14 @@ entries:
     - kickside.work.service:plugin_context
     - kickside.work.service:plugin_feed
     - kickside.work.service:query
-    - kickside.work.service:rename_view
-    - kickside.work.service:report
+    - kickside.work.binding:rename_view
+    - kickside.work.binding:report
     - kickside.work.service:resume_migration
-    - kickside.work.service:run_view
-    - kickside.work.service:save_view
+    - kickside.work.binding:run_view
+    - kickside.work.binding:save_view
     - kickside.work.service:schema_options
     - kickside.work.service:update
-    - kickside.work.service:view
+    - kickside.work.binding:view_service
     - kickside.work.settings:validate
     - kickside.work.sink:stage_launcher
     - kickside.work.binding:stage_launch
@@ -447,7 +447,7 @@ entries:
     private: true
     service_only: true
     producers:
-    - kickside.work.service:rename_view
+    - kickside.work.binding:rename_view
   policy:
     resources: '*'
     actions: component.runtime_meta.write
@@ -548,9 +548,9 @@ entries:
     - kickside.work.service:apply
     - kickside.work.service:transition_command
     - kickside.work.service:configure_plugin
-    - kickside.work.service:approve
-    - kickside.work.service:report
-    - kickside.work.service:complete_stage
+    - kickside.work.binding:approve
+    - kickside.work.binding:report
+    - kickside.work.binding:complete_stage
     - kickside.work.binding:stage_launch
     - kickside.work.templates:instantiate
     - kickside.work.command:sync
@@ -614,7 +614,7 @@ entries:
   meta:
     private: true
     service_only: true
-    producers: [kickside.work.binding:wait, kickside.work.service:bulk, kickside.work.service:count, kickside.work.service:explain, kickside.work.service:query, kickside.work.service:run_view]
+    producers: [kickside.work.binding:wait, kickside.work.service:bulk, kickside.work.service:count, kickside.work.service:explain, kickside.work.service:query, kickside.work.binding:run_view]
   policy:
     resources: [kickside.work.read:projection_cursor]
     actions: [registry.get, funcs.call, work.projection_cursor.read]
@@ -642,9 +642,9 @@ entries:
     - kickside.work.service:apply_transition_adoption
     - kickside.work.service:apply
     - kickside.work.service:transition_command
-    - kickside.work.service:approve
-    - kickside.work.service:report
-    - kickside.work.service:complete_stage
+    - kickside.work.binding:approve
+    - kickside.work.binding:report
+    - kickside.work.binding:complete_stage
     - kickside.work.service:move
     - kickside.work.binding:stage_launch
     - kickside.work.templates:instantiate
@@ -775,7 +775,7 @@ entries:
     - kickside.work.command:pack_resources
     - kickside.work.command:packs
     - kickside.work.command:prepare_context
-    - kickside.work.command:prepare_snapshot
+    - kickside.work.command:prepare
     - kickside.work.command:process_approval
     - kickside.work.command:process_context
     - kickside.work.command:process_report
@@ -860,7 +860,7 @@ entries:
     - kickside.work.jobs:advance_batch
     - kickside.work.jobs:bulk
     - kickside.work.jobs:bulk_commands
-    - kickside.work.jobs:deadline
+    - kickside.work.command:deadline
     - kickside.work.jobs:failures
     - kickside.work.jobs:migrate
     - kickside.work.jobs:migrate_batch
@@ -1018,8 +1018,8 @@ entries:
     - kickside.work.security:work_tools
     - kickside.work.service:apply
     - kickside.work.service:apply_schema
-    - kickside.work.service:approve
-    - kickside.work.service:attachments
+    - kickside.work.binding:approve
+    - kickside.work.command:attachments
     - kickside.work.service:board
     - kickside.work.service:bulk
     - kickside.work.service:bulk_status
@@ -1027,13 +1027,13 @@ entries:
     - kickside.work.service:configure_plugin
     - kickside.work.service:count
     - kickside.work.service:create
-    - kickside.work.service:create_view
-    - kickside.work.service:delete_view
+    - kickside.work.binding:create_view
+    - kickside.work.binding:delete_view
     - kickside.work.service:explain
     - kickside.work.service:get
     - kickside.work.service:get_schema
     - kickside.work.service:get_time_in_state
-    - kickside.work.service:get_view
+    - kickside.work.binding:get_view
     - kickside.work.service:list
     - kickside.work.service:list_changes
     - kickside.work.service:list_comments
@@ -1041,29 +1041,29 @@ entries:
     - kickside.work.service:list_links
     - kickside.work.service:list_packs
     - kickside.work.service:list_stage_runs
-    - kickside.work.service:list_views
+    - kickside.work.binding:list_views
     - kickside.work.service:move
     - kickside.work.service:move_status
     - kickside.work.service:pack_apply
     - kickside.work.service:pack_fleet
     - kickside.work.service:pack_plan
-    - kickside.work.service:pack_views
+    - kickside.work.command:views
     - kickside.work.service:packs
     - kickside.work.service:plan_move
     - kickside.work.service:plan_schema
     - kickside.work.service:plugin_context
     - kickside.work.service:query
-    - kickside.work.service:rename_view
-    - kickside.work.service:report
+    - kickside.work.binding:rename_view
+    - kickside.work.binding:report
     - kickside.work.service:requests
     - kickside.work.service:resume_migration
-    - kickside.work.service:run_view
-    - kickside.work.service:save_view
+    - kickside.work.binding:run_view
+    - kickside.work.binding:save_view
     - kickside.work.service:schema_options
     - kickside.work.command:sync
     - kickside.work.command:sync_position
     - kickside.work.service:update
-    - kickside.work.service:view
+    - kickside.work.binding:view_service
     - kickside.work.settings:audit
     - kickside.work.settings:audit_days
     - kickside.work.settings:bulk_batch_items
@@ -1092,17 +1092,16 @@ entries:
     - kickside.work.settings:tombstone_days
     - kickside.work.settings:trash_days
     - kickside.work.settings:validate
-    - kickside.work.service:stage_binding
-    - kickside.work.service:stage_binding_preflight
-    - kickside.work.service:stage_binding_selected
+    - kickside.work.command:stage_binding
+    - kickside.work.command:stage_binding_preflight
+    - kickside.work.command:stage_binding_selected
     - kickside.work.security:stage_binding_defer
     - kickside.work.security:stage_binding_actor
     - kickside.work.security:stage_binding_frame
     - kickside.work.binding:stage_launch
     - kickside.work.command:stages
-    - kickside.work.service:stage_completion
-    - kickside.work.service:complete_stage
-    - kickside.work.service:delete
+    - kickside.work.binding:complete_stage
+    - kickside.work.binding:delete
     - kickside.work.sink:stage_launcher
     - kickside.work.sink:stage_launch_port
     - kickside.work:dep.kickside.workflows
@@ -1181,9 +1180,9 @@ entries:
     producers:
     - kickside.work.service:apply
     - kickside.work.service:transition_command
-    - kickside.work.service:approve
-    - kickside.work.service:report
-    - kickside.work.service:complete_stage
+    - kickside.work.binding:approve
+    - kickside.work.binding:report
+    - kickside.work.binding:complete_stage
     - kickside.work.binding:stage_launch
     - kickside.work.templates:instantiate
     - kickside.work.templates:write
@@ -1333,21 +1332,21 @@ entries:
     effect: allow
 - name: stage_binding_defer
   kind: security.policy
-  meta: { private: true, service_only: true, producers: [kickside.work.service:stage_binding] }
+  meta: { private: true, service_only: true, producers: [kickside.work.command:stage_binding] }
   policy:
-    resources: [kickside.work.service:stage_binding]
+    resources: [kickside.work.command:stage_binding]
     actions: kickside.execution.defer
     effect: allow
 - name: stage_binding_actor
   kind: security.policy
-  meta: { private: true, service_only: true, producers: [kickside.work.service:stage_binding] }
+  meta: { private: true, service_only: true, producers: [kickside.work.command:stage_binding] }
   policy:
     resources: '*'
     actions: [security.actor.create, security.policy.get, security.scope.get, security.policy_group.get]
     effect: allow
 - name: stage_binding_frame
   kind: security.policy
-  meta: { private: true, service_only: true, producers: [kickside.work.service:stage_binding] }
+  meta: { private: true, service_only: true, producers: [kickside.work.command:stage_binding] }
   policy:
     resources: [security, custom]
     actions: [funcs.security, security.scope.create]

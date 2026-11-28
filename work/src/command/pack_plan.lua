@@ -3,6 +3,7 @@ local resources = require("resources")
 local catalog = require("catalog")
 local merge = require("merge")
 local schema_commands = require("schema_commands")
+local schema_plan = require("schema_plan")
 local writer = require("writer")
 local database = require("database")
 local domain = require("domain")
@@ -28,7 +29,7 @@ function M.plan(request: domain.PackRequest): (commands.PackExecution?, error?)
     if serr or not snapshot then db:release(); return nil, serr end
     local board, local_decl = snapshot.board, snapshot.declaration
     local generation = board and board.generation or 0
-    local admission_err = not pack.data.additive and schema_commands.check_pack_install(db, request.board_id, board)
+    local admission_err = not pack.data.additive and schema_plan.check_pack_install(db, request.board_id, board)
     if admission_err then db:release(); return nil, admission_err end
     db:release()
     local incoming = catalog.declaration(pack.data)
@@ -53,7 +54,7 @@ function M.plan(request: domain.PackRequest): (commands.PackExecution?, error?)
             declaration = merged, plugin_configs = request.plugin_configs, pack = { id = pack.id, version = pack.version, digest = pack.digest, base = { additive = pack.data.additive } } }, snapshot)
         if err or not classified then return nil, err end
         prepared = classified
-        plan = schema_commands.describe(classified)
+        plan = schema_plan.describe(classified)
         for _, view in ipairs(managed.views) do
             local view_err = views.validate(request.board_id, view.view, classified.compiled)
             if view_err then return nil, view_err end

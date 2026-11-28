@@ -58,7 +58,7 @@ entries:
   meta:
     owned_child_producers:
       kickside.work.binding:view:
-      - kickside.work.service:create_view
+      - kickside.work.binding:create_view
       - kickside.work.jobs:operation_batch
     root_attachment_producers:
       kickside.work.plugin:
@@ -188,7 +188,7 @@ entries:
   - contract: kickside.workflows:run_completion
     context_required: [component_id]
     methods:
-      complete: kickside.work.service:complete_stage
+      complete: kickside.work.binding:complete_stage
 - name: view
   kind: contract.binding
   meta:
@@ -236,36 +236,6 @@ entries:
     board_client: kickside.work:client
     data_error: kickside.work.domain:data_error
     writable_sink: kickside.data:writable_sink
-- name: stage_launch
-  kind: function.lua
-  source: file://stage.lua
-  method: write
-  modules: [hash, security]
-  imports:
-    board_repo: kickside.work.persist:board_repo
-    values: kickside.work.domain:values
-    identifiers: kickside.work.domain:identifiers
-    identity: kickside.execution:execution_identity
-    automations: kickside.automation:automation
-    writable_sink: kickside.data:writable_sink
-    workflow_sink: kickside.work.command:stages
-    completion: kickside.work.service:stage_completion
-    database: kickside.work.persist:db
-    principals: kickside.work.read:principals
-    prepare: kickside.work.command:prepare_context
-    report: kickside.work.command:process_report
-    limits: kickside.work.settings:limits
-    receipts: kickside.work.command:receipts
-    failure: kickside.work.domain:failure
-    writer: kickside.work.command:writer
-    outcomes: kickside.work.domain:outcomes
-    data_error: kickside.work.domain:data_error
-    types: kickside.work.command:types
-  security:
-    policies:
-    - kickside.work.security:sync_call
-    - kickside.work.security:prune_boundary_read
-    - kickside.work.security:apply_output_publish
 - name: projection_committed
   kind: function.lua
   meta:
@@ -306,3 +276,128 @@ entries:
     default: true
     methods:
       get_schema: kickside.work.binding:consumer_get_schema
+- name: stage_launch
+  kind: function.lua
+  source: file://stage.lua
+  method: write
+  modules: [ctx]
+  imports: &stage_imports
+    failure: kickside.work.domain:failure
+    requests: kickside.work.service:requests
+    stages: kickside.work.command:stages
+    types: kickside.work.command:types
+  security:
+    policies:
+    - kickside.work.security:sync_call
+    - kickside.work.security:prune_boundary_read
+    - kickside.work.security:apply_output_publish
+- name: complete_stage
+  kind: function.lua
+  source: file://stage.lua
+  method: complete
+  modules: [ctx]
+  imports: *stage_imports
+  security:
+    policies:
+    - kickside.work.security:sync_call
+    - kickside.work.security:prune_boundary_read
+    - kickside.work.security:apply_output_publish
+- name: delete
+  kind: function.lua
+  source: file://delete.lua
+  method: delete
+  imports:
+    requests: kickside.work.service:requests
+    commands: kickside.work.command:board_delete
+- name: create_view
+  kind: function.lua
+  source: file://views.lua
+  method: create
+  imports: &view_imports
+    requests: kickside.work.service:requests
+    views: kickside.work.read:views
+    commands: kickside.work.command:views
+    domain: kickside.work:types
+  security:
+    policies: [kickside.work.security:search_invocation]
+
+- name: save_view
+  kind: function.lua
+  source: file://views.lua
+  method: save
+  imports: *view_imports
+  security:
+    policies: [kickside.work.security:search_invocation]
+
+- name: rename_view
+  kind: function.lua
+  source: file://views.lua
+  method: rename
+  imports: *view_imports
+  security:
+    policies:
+    - kickside.work.security:view_public_meta
+- name: delete_view
+  kind: function.lua
+  source: file://views.lua
+  method: delete
+  imports: *view_imports
+- name: run_view
+  kind: function.lua
+  source: file://views.lua
+  method: run
+  imports: *view_imports
+  security:
+    policies: [kickside.work.security:search_invocation, kickside.work.security:projection_cursor_call]
+
+
+- name: get_view
+  kind: function.lua
+  source: file://views.lua
+  method: get
+  imports: *view_imports
+- name: list_views
+  kind: function.lua
+  source: file://views.lua
+  method: list
+  imports: *view_imports
+- name: view_service
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:view
+    default: true
+    methods:
+      create: kickside.work.binding:create_view
+      save: kickside.work.binding:save_view
+      rename: kickside.work.binding:rename_view
+      delete: kickside.work.binding:delete_view
+      run: kickside.work.binding:run_view
+      get: kickside.work.binding:get_view
+      list: kickside.work.binding:list_views
+- name: approve
+  kind: function.lua
+  meta:
+    comment: kickside.work:board approve.
+  source: file://process.lua
+  method: approve
+  imports: &process_imports
+    requests: kickside.work.service:requests
+    commands: kickside.work.command:process_commands
+    types: kickside.work:types
+  security:
+    policies:
+    - kickside.work.security:sync_call
+    - kickside.work.security:prune_boundary_read
+    - kickside.work.security:apply_output_publish
+- name: report
+  kind: function.lua
+  meta:
+    comment: kickside.work:board report.
+  source: file://process.lua
+  method: report
+  imports: *process_imports
+  security:
+    policies:
+    - kickside.work.security:sync_call
+    - kickside.work.security:prune_boundary_read
+    - kickside.work.security:apply_output_publish

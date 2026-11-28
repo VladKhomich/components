@@ -304,7 +304,7 @@ entries:
     threads: kickside.work.read:threads
     pack_rows: kickside.work.command:operations
     automations: kickside.automation:automation
-    pack_views: kickside.work.service:pack_views
+    pack_views: kickside.work.command:views
     pack_batch: kickside.work.jobs:pack_commands
     component: kickside.component:component
     api_access: kickside.work.api:access
@@ -461,7 +461,7 @@ entries:
   modules:
   - sql
   imports:
-    attachments: kickside.work.service:attachments
+    attachments: kickside.work.command:attachments
     attachment_rows: app:attachment_rows
     test: wippy.test:test
     scoped: app:scoped

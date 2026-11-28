@@ -67,7 +67,25 @@ override:
   - contract: kickside.data:writable
     methods:
       write: app:stage_delivery_write
-  kickside.work.service:stage_binding_selected:imports.automations: app:binding_probe
+  kickside.sync:sync:contracts:
+  - contract: kickside.contract:component
+    methods:
+      get_status: kickside.core.threads:thread_status
+  - contract: kickside.contract:installable
+    methods:
+      install: kickside.sync:sync_install
+  - contract: kickside.automation:prepared_installable
+    methods:
+      prepare_install: app:binding_prepare_install
+  - contract: kickside.sync:sync_contract
+    methods:
+      reconfigure: kickside.sync:sync_reconfigure
+  - contract: kickside.trigger:round_consumer
+    methods:
+      deliver: kickside.sync:round_deliver
+  - contract: kickside.contract:deletable
+    methods:
+      delete: kickside.automation:noop_delete
   # Functional suites assert data semantics; deadline tests select their own budget.
   kickside.work.settings:read_deadline_ms:default: 60000
   kickside.work.settings:command_deadline_ms:default: 60000
@@ -76,10 +94,7 @@ override:
   kickside.work.jobs:pack_commands:imports.views: app:pack_view_probe
   kickside.work.jobs:bulk_commands:imports.events: app:bulk_progress_probe
   kickside.work.jobs:bulk_commands:imports.apply_ops: app:bulk_apply_probe
-  kickside.work.command:move_plan:imports.principals: app:move_admission_probe
   kickside.work.jobs:bulk:imports.identity: app:deferred_probe
-  kickside.work.jobs:migrate_batch:imports.component: app:authorization_probe
-  kickside.work.command:prepare_snapshot:imports.component: app:authorization_probe
   kickside.work.retention:owner:imports.clock: app:retention_clock
   kickside.work.retention:rows:imports.clock: app:retention_clock
   kickside.work.binding:board:contracts:
@@ -93,7 +108,7 @@ override:
   - contract: kickside.workflows:run_completion
     context_required: [component_id]
     methods:
-      complete: kickside.work.service:complete_stage
+      complete: kickside.work.binding:complete_stage
   kickside.users.directory:directory_groups:imports.directory: app:directory_probe
   kickside.core.retention.service:sweeper.service:lifecycle.auto_start: false
 workspace:

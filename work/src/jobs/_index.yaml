@@ -29,29 +29,8 @@ entries:
     comment: One migration batch; the job calls it as the board's execution identity.
   source: file://migrate.lua
   method: batch
-  modules:
-  - time
-  - security
-  imports: &migrate_imports
-    storage: kickside.work.persist:types
-    schema_repo: kickside.work.persist:schema_repo
-    board_repo: kickside.work.persist:board_repo
-    read_threads: kickside.work.read:threads
-    threads: kickside.work.command:threads
-    limits: kickside.work.settings:limits
-    process: kickside.work.domain:process
-    flow: kickside.work.domain:flow
-    prepare_context: kickside.work.command:prepare_context
-    process_context: kickside.work.command:process_context
-    principals: kickside.work.read:principals
-    component: kickside.component:component
-    consts: kickside.work.domain:consts
-    database: kickside.work.persist:db
-    types: kickside.work.jobs:types
-    domain: kickside.work:types
-    item_repo: kickside.work.persist:item_repo
-    deadline: kickside.work.jobs:deadline
-    receipts: kickside.work.command:receipts
+  imports:
+    migration: kickside.work.command:migration
   security:
     policies:
     - kickside.work.security:sync_call
@@ -101,7 +80,7 @@ entries:
     types: kickside.work.jobs:types
     domain: kickside.work:types
     job_repo: kickside.work.persist:job_repo
-    deadline: kickside.work.jobs:deadline
+    deadline: kickside.work.command:deadline
     receipts: kickside.work.command:receipts
   security:
     policies:
@@ -151,7 +130,7 @@ entries:
     types: kickside.work.jobs:types
     domain: kickside.work:types
     job_repo: kickside.work.persist:job_repo
-    deadline: kickside.work.jobs:deadline
+    deadline: kickside.work.command:deadline
     receipts: kickside.work.command:receipts
   security:
     policies:
@@ -194,7 +173,7 @@ entries:
     types: kickside.work.jobs:types
     index_rows: kickside.work.persist:fold_index
     failures: kickside.work.jobs:failures
-    deadline: kickside.work.jobs:deadline
+    deadline: kickside.work.command:deadline
   security:
     policies:
     - kickside.work.security:sync_call
@@ -212,16 +191,6 @@ entries:
     clock: kickside.work.domain:clock
     job_repo: kickside.work.persist:job_repo
     error_envelope: kickside.contract:error_envelope
-- name: deadline
-  kind: library.lua
-  source: file://deadline.lua
-  modules:
-  - time
-  imports:
-    limits: kickside.work.settings:limits
-    clock: kickside.work.domain:clock
-    consts: kickside.work.domain:consts
-    types: kickside.work.jobs:types
 - name: process
   kind: function.lua
   meta:
@@ -246,7 +215,7 @@ entries:
     values: kickside.work.domain:values
     database: kickside.work.persist:db
     jobs: kickside.core.jobs:jobs
-    deadline: kickside.work.jobs:deadline
+    deadline: kickside.work.command:deadline
     clock: kickside.work.domain:clock
     types: kickside.work.jobs:types
   security:
@@ -321,7 +290,7 @@ entries:
     identity: kickside.execution:execution_identity
     operation_commands: kickside.work.command:operations
     clock: kickside.work.domain:clock
-    deadline: kickside.work.jobs:deadline
+    deadline: kickside.work.command:deadline
     bulk: kickside.work.jobs:bulk_commands
     move: kickside.work.jobs:move_commands
     types: kickside.work.command:types
@@ -359,10 +328,9 @@ entries:
 - name: migrate_config
   kind: library.lua
   source: file://migrate.lua
-  modules:
-  - time
-  - security
-  imports: *migrate_imports
+  imports:
+    consts: kickside.work.domain:consts
+    migration: kickside.work.command:migration
 - name: rebalance_config
   kind: library.lua
   source: file://rebalance.lua
@@ -404,7 +372,7 @@ entries:
     commands: kickside.work.command:types
     schema_commands: kickside.work.command:schema_commands
     apply_ops: kickside.work.command:apply_ops
-    views: kickside.work.service:pack_views
+    views: kickside.work.command:views
     automations: kickside.automation:automation
     component: kickside.component:component
     identifiers: kickside.work.domain:identifiers

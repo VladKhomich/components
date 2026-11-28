@@ -246,8 +246,8 @@ entries:
       plugin_context: kickside.work.service:plugin_context
       schema_options: kickside.work.service:schema_options
       configure_plugin: kickside.work.service:configure_plugin
-      approve: kickside.work.service:approve
-      report: kickside.work.service:report
+      approve: kickside.work.binding:approve
+      report: kickside.work.binding:report
       bulk: kickside.work.service:bulk
       bulk_status: kickside.work.service:bulk_status
       cancel_bulk: kickside.work.service:cancel_bulk
@@ -255,7 +255,7 @@ entries:
       move: kickside.work.service:move
       move_status: kickside.work.service:move_status
       update: kickside.work.service:update
-      delete: kickside.work.service:delete
+      delete: kickside.work.binding:delete
       list_packs: kickside.work.service:list_packs
       pack_plan: kickside.work.service:pack_plan
       pack_apply: kickside.work.service:pack_apply
@@ -294,16 +294,6 @@ entries:
   security:
     policies: *search_policies
 
-- name: attachments
-  kind: library.lua
-  source: file://attachments.lua
-  imports:
-    child_registration: kickside.component.binding:child_registration
-    domain: kickside.work:types
-    teardown: kickside.component.persist:teardown
-    component: kickside.component:component
-    component_envelope: kickside.component:envelope
-    component_types: kickside.component:types
 - name: configure_plugin
   kind: function.lua
   meta:
@@ -317,94 +307,6 @@ entries:
     - kickside.work.security:schema_output_publish
     - kickside.work.security:plugin_output_publish
     - kickside.work.security:plugin_batch_call
-- name: create_view
-  kind: function.lua
-  source: file://views.lua
-  method: create
-  modules: &id003
-  - security
-  imports: &id002
-    child_registration: kickside.component.binding:child_registration
-    values: kickside.work.domain:values
-    component: kickside.component:component
-    component_envelope: kickside.component:envelope
-    requests: kickside.work.service:requests
-    views: kickside.work.read:views
-    access: kickside.work.read:access
-    domain: kickside.work:types
-    component_types: kickside.component:types
-  security:
-    policies: [kickside.work.security:search_invocation]
-
-- name: save_view
-  kind: function.lua
-  source: file://views.lua
-  method: save
-  modules:
-  - security
-  imports: *id002
-  security:
-    policies: [kickside.work.security:search_invocation]
-
-- name: run_view
-  kind: function.lua
-  source: file://views.lua
-  method: run
-  modules:
-  - security
-  imports: *id002
-  security:
-    policies: *search_policies
-
-- name: get_view
-  kind: function.lua
-  source: file://views.lua
-  method: get
-  modules:
-  - security
-  imports: *id002
-- name: list_views
-  kind: function.lua
-  source: file://views.lua
-  method: list
-  modules:
-  - security
-  imports: *id002
-- name: rename_view
-  kind: function.lua
-  source: file://views.lua
-  method: rename
-  modules:
-  - security
-  imports: *id002
-  security:
-    policies:
-    - kickside.work.security:view_public_meta
-- name: delete_view
-  kind: function.lua
-  source: file://views.lua
-  method: delete
-  modules:
-  - security
-  imports: *id002
-- name: view
-  kind: contract.binding
-  contracts:
-  - contract: kickside.work:view
-    default: true
-    methods:
-      create: kickside.work.service:create_view
-      save: kickside.work.service:save_view
-      rename: kickside.work.service:rename_view
-      delete: kickside.work.service:delete_view
-      run: kickside.work.service:run_view
-      get: kickside.work.service:get_view
-      list: kickside.work.service:list_views
-- name: pack_views
-  kind: library.lua
-  source: file://views.lua
-  modules: *id003
-  imports: *id002
 - name: list_packs
   kind: function.lua
   source: file://packs.lua
@@ -463,3 +365,80 @@ entries:
   source: file://board.lua
   method: list_stage_runs
   imports: *id001
+- name: bulk
+  kind: function.lua
+  source: file://operations.lua
+  method: bulk
+  imports:
+    requests: kickside.work.service:requests
+    boards: kickside.work.read:boards
+    bulk: kickside.work.command:bulk
+    move: kickside.work.command:move
+    types: kickside.work:types
+  security:
+    policies:
+    - kickside.work.security:operation_retirement_call
+    - kickside.work.security:sync_call
+    - kickside.work.security:search_invocation
+    - kickside.work.security:projection_cursor_call
+
+- name: bulk_status
+  kind: function.lua
+  source: file://operations.lua
+  method: bulk_status
+  imports:
+    requests: kickside.work.service:requests
+    boards: kickside.work.read:boards
+    bulk: kickside.work.command:bulk
+    move: kickside.work.command:move
+    types: kickside.work:types
+- name: cancel_bulk
+  kind: function.lua
+  source: file://operations.lua
+  method: cancel_bulk
+  imports:
+    requests: kickside.work.service:requests
+    boards: kickside.work.read:boards
+    bulk: kickside.work.command:bulk
+    move: kickside.work.command:move
+    types: kickside.work:types
+- name: plan_move
+  kind: function.lua
+  source: file://operations.lua
+  method: plan_move
+  imports:
+    requests: kickside.work.service:requests
+    boards: kickside.work.read:boards
+    bulk: kickside.work.command:bulk
+    move: kickside.work.command:move
+    types: kickside.work:types
+  security:
+    policies:
+    - kickside.work.security:sync_call
+
+- name: move
+  kind: function.lua
+  source: file://operations.lua
+  method: move
+  imports:
+    requests: kickside.work.service:requests
+    boards: kickside.work.read:boards
+    bulk: kickside.work.command:bulk
+    move: kickside.work.command:move
+    types: kickside.work:types
+  security:
+    policies:
+    - kickside.work.security:operation_retirement_call
+    - kickside.work.security:sync_call
+    - kickside.work.security:prune_boundary_read
+    - kickside.work.security:operations_output_publish
+- name: move_status
+  kind: function.lua
+  source: file://operations.lua
+  method: move_status
+  imports:
+    requests: kickside.work.service:requests
+    boards: kickside.work.read:boards
+    bulk: kickside.work.command:bulk
+    move: kickside.work.command:move
+    types: kickside.work:types

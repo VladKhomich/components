@@ -11,8 +11,6 @@ type RecomputeResult = { done: boolean }
 type RebalanceRequest = { board_id: string, deadline: string?, trace_context: domain.TraceContext? }
 type RebalanceResult = { done: boolean }
 
-type BatchRequest = { board_id: string, deadline: string?, trace_context: domain.TraceContext? }
-type BatchResult = { candidates: integer, moved: integer, stranded: integer }
 type MigrationResult = { self_completed: boolean?, migrated: boolean?, completion: unknown }
 
 type ProcessRequest = { board_id: string, item: string, state: string?, visit: integer?, timer: string?, attempt: integer?, scheduled_at: string?, deadline: string?, trace_context: domain.TraceContext? }
@@ -20,4 +18,4 @@ type ProcessResult = { rearm: string?, record: { status: string }?, settle: bool
 type ProcessInput = { payload: ProcessRequest, job: SlotJob }
 return { ProcessRequest = ProcessRequest, ProcessResult = ProcessResult, ProcessInput = ProcessInput, BoardBatchResult = BoardBatchResult, Deadline = Deadline, JobLease = JobLease, SlotJob = SlotJob, SlotInput = SlotInput, SlotResult = SlotResult, RecomputeRequest = RecomputeRequest,
     RecomputeResult = RecomputeResult, RebalanceRequest = RebalanceRequest, RebalanceResult = RebalanceResult,
-    BatchRequest = BatchRequest, BatchResult = BatchResult, MigrationResult = MigrationResult }
+    MigrationResult = MigrationResult }

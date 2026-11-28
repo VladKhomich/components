@@ -247,7 +247,7 @@ entries:
   kind: library.lua
   source: file://process_state.lua
   imports:
-    flow_ref: kickside.workflows.execution:flow_ref
+    text: kickside.work.domain:text
     approvals: kickside.work.domain:approvals
     consts: kickside.work.domain:consts
     durations: kickside.work.domain:process_time

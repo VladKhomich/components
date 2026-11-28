@@ -5,7 +5,6 @@ local child_registration = require("child_registration")
 local security = require("security")
 local component_envelope = require("component_envelope")
 local component_types = require("component_types")
-local requests = require("requests")
 local access = require("access")
 local domain = require("domain")
 local values = require("values")
@@ -46,10 +45,7 @@ local function title_command(view_id: string, title: string): ({ type: string, p
     return { type = "SET_META", payload = { fields = { title = title } } }, nil
 end
 
-function M.rename(input: unknown): (domain.ViewResult?, error?)
-    local perr = requests.parse("rename", input, "kickside.work:view")
-    if perr then return nil, perr end
-    local request = input :: domain.RenameViewRequest
+function M.rename(request: domain.RenameViewRequest): (domain.ViewResult?, error?)
     local change, err = title_command(request.view_id, request.title)
     if err or not change then return nil, err end
     local updated, uerr = component.set_meta(request.view_id, change.payload.fields, { trusted_runtime = true })
@@ -57,10 +53,7 @@ function M.rename(input: unknown): (domain.ViewResult?, error?)
     return { view_id = request.view_id }, nil
 end
 
-function M.delete(input: unknown): (domain.DeleteViewResult?, error?)
-    local perr = requests.parse("delete", input, "kickside.work:view")
-    if perr then return nil, perr end
-    local request = input :: { view_id: string }
+function M.delete(request: { view_id: string }): (domain.DeleteViewResult?, error?)
     local context, err = managed(request.view_id)
     if err or not context then return nil, err end
     local deleted, derr = component.system_delete(request.view_id)
@@ -73,7 +66,7 @@ function M.delete(input: unknown): (domain.DeleteViewResult?, error?)
     return { view_id = request.view_id, deleted = deleted, in_progress = false }, nil
 end
 
-local function create(request: domain.CreateViewRequest, component_id: string?): (domain.ViewResult?, error?)
+function M.create(request: domain.CreateViewRequest, component_id: string?): (domain.ViewResult?, error?)
     local aerr = access.admit(request.board_id, request.personal and component.ACCESS.READ or component.ACCESS.WRITE)
     if aerr then return nil, aerr end
     local verr = views.validate(request.board_id, request.view)
@@ -95,17 +88,11 @@ local function create(request: domain.CreateViewRequest, component_id: string?):
     return { view_id = out.component_id :: string }, nil
 end
 
-function M.create(input: unknown): (domain.ViewResult?, error?)
-    local perr = requests.parse("create", input, "kickside.work:view")
-    if perr then return nil, perr end
-    return create(input :: domain.CreateViewRequest, nil)
-end
-
 -- install keeps one shared component identity for a pack's named view.
 function M.install(component_id: string, request: domain.CreateViewRequest, revision: integer?): (domain.ViewResult?, error?)
     local rows, err = component.query({ component_ids = { component_id }, impl_ids = { KIND }, include = { meta = true }, limit = 1 })
     if err then return nil, err :: error end
-    if not rows or #rows == 0 then return create(request, component_id) end
+    if not rows or #rows == 0 then return M.create(request, component_id) end
     local context, cerr = component.get_context(component_id, component.ACCESS.READ)
     if cerr then return nil, cerr :: error end
     if not context or (context :: domain.ViewContext).board_id ~= request.board_id then return nil, invalid("pack view identity belongs to its board", "idempotency_conflict") end
@@ -115,10 +102,7 @@ function M.install(component_id: string, request: domain.CreateViewRequest, revi
     return M.save({ view_id = component_id, view = request.view, title = request.title }, revision)
 end
 
-function M.save(input: unknown, revision: integer?): (domain.ViewResult?, error?)
-    local perr = requests.parse("save", input, "kickside.work:view")
-    if perr then return nil, perr end
-    local request = input :: domain.SaveViewRequest
+function M.save(request: domain.SaveViewRequest, revision: integer?): (domain.ViewResult?, error?)
     local title: component_types.Command? = nil
     if request.title ~= nil then
         local terr: error?
@@ -140,21 +124,4 @@ function M.save(input: unknown, revision: integer?): (domain.ViewResult?, error?
     return { view_id = request.view_id }, nil
 end
 
-function M.run(input: unknown): (domain.QueryResult?, error?)
-    local perr = requests.parse("run", input, "kickside.work:view")
-    if perr then return nil, perr end
-    return views.run(input :: domain.RunViewRequest)
-end
-
-function M.get(input: unknown): (domain.SavedView?, error?)
-    local perr = requests.parse("get", input, "kickside.work:view")
-    if perr then return nil, perr end
-    return views.get(input :: { view_id: string })
-end
-
-function M.list(input: unknown): (domain.ViewList?, error?)
-    local perr = requests.parse("list", input, "kickside.work:view")
-    if perr then return nil, perr end
-    return views.list(input :: domain.ListViewsRequest)
-end
 return M
