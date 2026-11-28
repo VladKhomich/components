@@ -104,7 +104,9 @@ function M.apply_schema(tx: sql.Transaction, dialect: string, board: types.Board
         result.migration_job, err = job_repo.demand(tx, dialect, board_id, "migration", consts.MIGRATION_JOB, board_id, batch.trace_context)
         if err then return nil, errors.wrap(err, "migration demand failed") end
     end
-    if needs_recompute then
+    local recompute, pending_err = job_repo.state(tx, board_id, "recompute", true)
+    if pending_err then return nil, pending_err end
+    if needs_recompute or #(recompute or {}) > 0 then
         err = fold_batch.flush(tx, batch)
         if err then return nil, err end
         local count, cerr = item_repo.count(tx, board_id)
