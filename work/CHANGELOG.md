@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.54](https://github.com/kicksideai/components/compare/work-v0.1.53...work-v0.1.54) (2026-11-28)
+
+
+### Bug Fixes
+
+* **work:** converge concurrent plugin attachment registration ([#470](https://github.com/kicksideai/components/issues/470)) ([de57b74](https://github.com/kicksideai/components/commit/de57b74082d87beeb59171a9daa684281e69ce2b))
+
 ## [0.1.53](https://github.com/kicksideai/components/compare/work-v0.1.52...work-v0.1.53) (2026-11-28)
 
 
