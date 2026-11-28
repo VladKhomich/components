@@ -20,7 +20,7 @@ function M.notify(input: unknown): (unknown, error?)
         if werr then db:release(); return nil, werr end
     end
     db:release()
-    local _, notice_err = require("events").send("work.fixture.realtime", args.topic, true)
+    local _, notice_err = require("events").send("work.fixture.realtime", args.topic, args.topic)
     if notice_err then return nil, notice_err end
     return { success = true }, nil
 end
