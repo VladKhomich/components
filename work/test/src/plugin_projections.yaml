@@ -113,6 +113,16 @@ entries:
   kind: function.lua
   source: file://plugin_descriptions.lua
   method: folding_plugin
+- name: fold_attached
+  kind: function.lua
+  source: file://plugin_projection_worker.lua
+  method: attached
+  modules: [sql]
+- name: fold_detached
+  kind: function.lua
+  source: file://plugin_projection_worker.lua
+  method: detached
+  modules: [sql]
 - name: folding_plugin_custody
   kind: registry.entry
   meta: {type: kickside.work.attachment, attachment: 'app:fold_attachment'}

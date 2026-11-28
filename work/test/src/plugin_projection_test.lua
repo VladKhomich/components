@@ -221,7 +221,35 @@ local function define()
             test.eq(plugin_view(h, plugin, "get_schema").projections[kind].start_seq, pruned + 1)
         end)
 
-        test.it("detaches an unused plugin after its manifest disappears", function()
+        test.it("attaches once before the first feed and detaches before draining the fold", function()
+            local h = fixture.board()
+            steps.create(h, "task")
+            activate(h, true, { marker = "lifecycle-proof" })
+            steps.call(h, "direct", { target = "kickside.work.jobs:plugins_batch", input = { board_id = h.id } })
+            local state = view(h)
+            test.eq(state.lifecycle.state, "ready")
+            local projection_id = projection(h, "app:item_fold")
+            local caught = steps.call(h, "contract_request", { contract = "kickside.core:threads",
+                method = "catch_up_projection", value = { thread_id = h.id, projection_id = projection_id } })
+            test.is_true(caught.done)
+            test.eq(rows(h)[1].marker, "lifecycle-proof")
+
+            steps.call(h, "plugin_sync", {})
+            steps.call(h, "direct", { target = "kickside.work.jobs:plugins_batch", input = { board_id = h.id } })
+            local db = assert(sql.get("app:db"))
+            local proof = assert(db:query([[SELECT phase FROM work_test_plugin_lifecycle
+                WHERE board_id = $1 AND attachment_id = $2]], { h.id, state.attachment_id }))
+            db:release()
+            test.eq(#proof, 1)
+            test.eq(proof[1].phase, "attached")
+
+            activate(h, false)
+            steps.call(h, "direct", { target = "kickside.work.jobs:plugins_batch", input = { board_id = h.id } })
+            steps.deleted(state.attachment_id)
+            test.eq(#rows(h), 0)
+        end)
+
+        test.it("keeps an uninstalled plugin pending until its cleanup can run", function()
             local h = fixture.board()
             activate(h, true)
             ready(h, false)
@@ -231,27 +259,26 @@ local function define()
             changes:delete(PLUGIN)
             assert(changes:apply())
 
-            local result, err = h.call("apply_schema", { declaration = { plugins = {} } })
-            assert(result, steps.detail(err))
-            local lifecycle: Map? = nil
-            steps.wait_for("plugin deactivation lifecycle", function()
-                local db = assert(sql.get("app:db"))
-                local rows = assert(db:query([[SELECT lifecycle FROM kickside_work_plugin
-                    WHERE board_id = $1 AND plugin = $2]], { h.id, PLUGIN }))
-                db:release()
-                if #rows == 0 then
-                    lifecycle = nil
-                    return true
-                end
-                local state = assert(json.decode(rows[1].lifecycle)) :: Map
-                lifecycle = state
-                return state.state == "failed"
-            end)
-            test.is_nil(lifecycle, json.encode(lifecycle))
-            steps.deleted(attachment)
-            for _, projection in ipairs(assert(h.call("plugin_projections", {})).projections) do
-                test.is_true(projection.projection_key ~= "kickside.work.plugin:" .. PLUGIN)
+            activate(h, false)
+            steps.call(h, "direct", { target = "kickside.work.jobs:plugins_batch", input = { board_id = h.id } })
+            local pending = view(h)
+            test.eq(pending.active, false)
+            test.eq(pending.lifecycle.state, "pending")
+            test.eq(pending.lifecycle.error.code, "plugin_cleanup_unavailable")
+            local found = assert(component.list_system({ component_ids = { attachment }, limit = 1 }))
+            test.eq(#found, 1)
+            test.is_nil(found[1].deleting_at)
+            for _, entry in ipairs(assert(h.call("plugin_projections", {})).projections) do
+                test.is_true(entry.projection_key ~= "kickside.work.plugin:" .. PLUGIN)
             end
+
+            changes = assert(registry.snapshot()):changes()
+            changes:create(original)
+            assert(changes:apply())
+            original = nil
+            steps.call(h, "plugin_sync", {})
+            steps.call(h, "direct", { target = "kickside.work.jobs:plugins_batch", input = { board_id = h.id } })
+            steps.deleted(attachment)
         end)
 
         test.it("detaches an active plugin after a valid manifest revision requires new config", function()

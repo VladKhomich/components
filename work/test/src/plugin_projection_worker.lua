@@ -7,6 +7,28 @@ local function ensure(db: sql.DB): error?
     local _, err = db:execute("CREATE TABLE IF NOT EXISTS work_test_plugin_fold (board_id TEXT NOT NULL, seq BIGINT NOT NULL, item_id TEXT NOT NULL, event_type TEXT NOT NULL, actor_id TEXT NOT NULL, marker TEXT NOT NULL, deliveries BIGINT NOT NULL, PRIMARY KEY (board_id, seq))", {})
     return err
 end
+local function lifecycle(db: sql.DB): error?
+    local _, err = db:execute([[CREATE TABLE IF NOT EXISTS work_test_plugin_lifecycle (
+        board_id TEXT NOT NULL, attachment_id TEXT NOT NULL, phase TEXT NOT NULL)]], {})
+    return err
+end
+
+function M.attached(input: { board_id: string, attachment_id: string }): (boolean?, error?)
+    local db = assert(sql.get("app:db"))
+    assert(not lifecycle(db))
+    local _, err = db:execute("INSERT INTO work_test_plugin_lifecycle VALUES ($1,$2,'attached')", { input.board_id, input.attachment_id })
+    db:release()
+    return not err or nil, err
+end
+
+function M.detached(input: { board_id: string, attachment_id: string }): (boolean?, error?)
+    local db = assert(sql.get("app:db"))
+    assert(not lifecycle(db))
+    local _, err = db:execute("INSERT INTO work_test_plugin_lifecycle VALUES ($1,$2,'detached')", { input.board_id, input.attachment_id })
+    db:release()
+    return not err or nil, err
+end
+
 type Map = { [string]: unknown }
 type Change = { item_id: string, updated_seq: integer, op: string, values: { estimate: integer? }? }
 type Body = { worker_config: { plugin: string, input: string, attachment_id: string }, token: string?, delivered: { unknown }?, patches: { Map }? }
@@ -27,6 +49,17 @@ function M.run(input: Input): (Map?, error?)
     if err or not db then return nil, err end
     local derr = ensure(db)
     if derr then db:release(); return nil, derr end
+    if feed.config.marker == "lifecycle-proof" then
+        assert(not lifecycle(db))
+        local proof, perr = db:query([[SELECT phase FROM work_test_plugin_lifecycle
+            WHERE board_id = $1 AND attachment_id = $2 AND phase = 'attached']], { input.thread_id, body.worker_config.attachment_id })
+        if perr then db:release(); return nil, perr end
+        if #proof ~= 1 then
+            db:release()
+            return nil, errors.new({ kind = errors.INVALID, message = "first feed page requires one attached callback",
+                details = { code = "test_attachment_order" } })
+        end
+    end
     local tx, terr = db:begin()
     if terr or not tx then db:release(); return nil, terr end
     for _, event in ipairs(feed.changes) do
@@ -69,6 +102,13 @@ function M.delete(): ({ success: boolean }?, error?)
     if derr or not db then return nil, derr end
     local cerr = ensure(db)
     if cerr then db:release(); return nil, cerr end
+    if context.config.marker == "lifecycle-proof" then
+        assert(not lifecycle(db))
+        local attachment = ctx.get("component_id") :: string
+        local proof = assert(db:query([[SELECT phase FROM work_test_plugin_lifecycle
+            WHERE board_id = $1 AND attachment_id = $2 AND phase = 'detached']], { context.board_id, attachment }))
+        assert(#proof == 1, "teardown requires one detached callback")
+    end
     local _, werr = db:execute("DELETE FROM work_test_plugin_fold WHERE board_id = $1", { context.board_id })
     local _, rerr = db:release()
     if werr or rerr then return nil, werr or rerr end
