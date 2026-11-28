@@ -195,6 +195,7 @@ entries:
   kind: ns.dependency
   version: '*'
   component: kickside/sync
+# BEGIN generated contracts
 - name: plugin
   kind: contract.definition
   methods:
@@ -214,7 +215,6 @@ entries:
     output_schemas:
     - format: application/schema+json
       definition: '{"type":"boolean"}'
-# BEGIN generated contracts
 - name: board
   kind: contract.definition
   meta:
