@@ -24,7 +24,6 @@ local domain = require("domain")
 local types = require("types")
 local predicates = require("predicates")
 local search = require("search")
-local plugins = require("plugins")
 local scopes = require("scopes")
 local component = require("component")
 

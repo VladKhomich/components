@@ -279,7 +279,6 @@ entries:
     domain: kickside.work:types
     types: kickside.work.read:types
     board_meta: kickside.work.read:board_meta
-    plugins: kickside.work.domain:plugins
     scopes: kickside.work.read:scopes
     component: kickside.component:component
 - name: related

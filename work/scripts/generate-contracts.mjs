@@ -162,17 +162,22 @@ return M
 function luaSchema(name) {
   return `assert(json.decode([==[${JSON.stringify(expand({ $work_ref: name }))}]==]))`
 }
-const feedPath = 'src/read/feed.lua'
-const feedSource = await readFile(resolve(root, feedPath), 'utf8').catch(error => {
-  if (error.code === 'ENOENT') return null
-  throw error
-})
-if (feedSource !== null) {
-  const slot = /^local TOKEN_SCHEMA = .*$/m
-  if (!slot.test(feedSource)) throw new Error('Missing plugin feed token schema slot')
-  await output(feedPath, feedSource.replace(slot,
-    () => `local TOKEN_SCHEMA = ${luaSchema('plugin_feed_token')} :: work.JsonObject`))
+async function updateLuaSchemas(path, schemas) {
+  let source = await readFile(resolve(root, path), 'utf8').catch(error => {
+    if (error.code === 'ENOENT') return null
+    throw error
+  })
+  if (source === null) return
+  for (const [name, definition] of Object.entries(schemas)) {
+    const slot = new RegExp(`^local ${name} = .*$`, 'm')
+    if (!slot.test(source)) throw new Error(`Missing schema slot ${name}: ${path}`)
+    source = source.replace(slot, () => `local ${name} = ${definition}`)
+  }
+  await output(path, source)
 }
+await updateLuaSchemas('src/read/feed.lua', {
+  TOKEN_SCHEMA: `${luaSchema('plugin_feed_token')} :: work.JsonObject`,
+})
 
 await output('src/templates/schemas.lua', `local json = require("json")
 local shape = require("shape")
@@ -183,10 +188,7 @@ return {
 }
 `)
 
-const waitPath = 'src/binding/wait.lua'
-const waitSource = await readFile(resolve(root, waitPath), 'utf8')
-await output(waitPath, waitSource
-  .replace(/^local INPUT_SCHEMA = .*$/m,
-    () => `local INPUT_SCHEMA = shape.tolerant(${luaSchema('wait_for_item_input')} :: types.Map)`)
-  .replace(/^local CONFIG_SCHEMA = .*$/m,
-    () => `local CONFIG_SCHEMA = shape.tolerant(${luaSchema('wait_for_item_config')} :: types.Map)`))
+await updateLuaSchemas('src/binding/wait.lua', {
+  INPUT_SCHEMA: `shape.tolerant(${luaSchema('wait_for_item_input')} :: types.Map)`,
+  CONFIG_SCHEMA: `shape.tolerant(${luaSchema('wait_for_item_config')} :: types.Map)`,
+})
