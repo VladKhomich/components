@@ -73,6 +73,7 @@ profiles:
       - 'app:work_time_combined_integration_test'
       - 'app:work_time_combined_stress_test'
       - 'app:work_time_estimate_malformed_test'
+      - 'app:work_time_without_provider_policies_test'
       - 'kickside.work.planning:time_test_sprint_reference_binding'
       meta:
         type: [test_support]
@@ -88,6 +89,7 @@ profiles:
       - 'app:work_time_combined_integration_test'
       - 'app:work_time_combined_stress_test'
       - 'app:work_time_estimate_failure_test'
+      - 'app:work_time_without_provider_policies_test'
       - 'kickside.work.planning:time_test_sprint_reference_binding'
       meta:
         type: [test_support]
