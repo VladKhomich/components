@@ -13,7 +13,7 @@ local API = "kickside.work.planning.api:"
 
 local function board(admin)
     local h = scoped.board(admin, { key_prefix = fixture.fresh_prefix() }, "kickside.work.planning:pack")
-    steps.wait_for("Planning attachment ready", function()
+    steps.wait_for(h.id, "Planning attachment ready", function()
         return steps.call(h, "plugin_context", { plugin = PLUGIN }).lifecycle.state == "ready"
     end)
     return h

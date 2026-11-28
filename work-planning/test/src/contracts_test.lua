@@ -133,7 +133,7 @@ return { run = test.run_cases(function()
         test.it("runs the tool under the caller and emits the same validation and receipt as HTTP", function()
             local admin, writer, reader = scoped.admin(), scoped.member(), scoped.member()
             local h = scoped.board(admin, { key_prefix = fixture.fresh_prefix() }, PLANNING .. "pack")
-            steps.wait_for("Planning attachment ready", function()
+            steps.wait_for(h.id, "Planning attachment ready", function()
                 return steps.call(h, "plugin_context", { plugin = PLANNING .. "plugin" }).lifecycle.state == "ready"
             end)
             assert(h.call("grant", { subject_id = writer.id, mask = 3 }))

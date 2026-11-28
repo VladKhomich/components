@@ -210,7 +210,7 @@ local function define()
 
             local caller = scoped.member()
             assert(h.call("grant", { subject_id = caller.id, mask = 1 }))
-            steps.wait_for("Planning attachment registration", function() return admin.call("get_meta", {}, id) ~= nil end)
+            steps.wait_for(h.id, "Planning attachment registration", function() return admin.call("get_meta", {}, id) ~= nil end)
             local executor = funcs.new():with_actor(caller.actor):with_scope(caller.scope):with_context({ component_id = id })
             local deleted, err = executor:call("kickside.work.planning.binding:delete_attachment", {})
             test.is_nil(deleted)
@@ -241,7 +241,7 @@ local function define()
             local id = capacity(source, sprint, "points")
             local started = assert(source.call("move", { item = sprint, to_board = target.id, key = "move-capacity",
                 map = { type = {}, state = {}, fields = {}, relations = {} } }))
-            steps.wait_for("sprint move", function(): boolean
+            steps.wait_for(source.id, "sprint move", function(): boolean
                 local status = assert(source.call("move_status", { move_id = started.move_id }))
                 assert(status.status ~= "failed", "sprint move failed")
                 return status.status == "done"
@@ -277,11 +277,11 @@ local function define()
             local refused, err = other.call("apply_schema", disabled)
             test.is_nil(refused)
             test.eq(assert(err):details().code, "migration_required")
-            steps.wait_for("Planning attachment readiness", function()
+            steps.wait_for(h.id, "Planning attachment readiness", function()
                 local plugin = assert(h.call("plugin_context", { plugin = PLUGIN }))
-                local cursor = plugin.projections["kickside.work.planning:capacity_lifecycle"]
-                return cursor and not cursor.bootstrapping and cursor.last_seq == plugin.as_of
+                return plugin.lifecycle.state == "ready"
             end)
+            caught_up(h)
             local id = capacity(h, other_sprint, "points")
             test.eq(count_capacity(id), 2)
             assert(h.call("apply_schema", disabled))

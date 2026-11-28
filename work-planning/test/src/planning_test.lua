@@ -294,7 +294,7 @@ local function define()
             assert(board.call("apply_schema", { declaration = { plugins = { { use = PLUGIN } } } }))
 
             local attachment_id: string?
-            steps.wait_for("Planning attachment provisioning", function(): boolean
+            steps.wait_for(board.id, "Planning attachment provisioning", function(): boolean
                 local plugin = assert(find(assert(board.call("get_schema", {})).plugins, PLUGIN, "plugin"))
                 test.is_true(plugin.active)
                 if plugin.lifecycle.state == "pending" then return false end
@@ -376,7 +376,7 @@ local function define()
                 item_types = { { id = "issue", process = "planning_issue", fields = { "title", "planning_sprint", "planning_milestone", "level" } } },
                 visibility = { field = "level", bypass = "admin", levels = { { id = "private", holders = { { user = owner.id } } } } },
             } }))
-            steps.rebuilt(board.id, "reindex")
+            steps.rebuilt(board, "reindex")
             test.eq(steps.one(board, { op = "set", item = hidden, values = { level = "private" } }).status, "applied")
             test.eq(steps.one(board, { op = "transition", item = hidden, transition = "complete" }).status, "applied")
             assert(board.call("grant", { subject_id = writer.id, mask = 3 }))

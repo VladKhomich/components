@@ -316,8 +316,11 @@ entries:
   - sql
   - time
   - funcs
+  - process
+  - channel
   imports:
     fixture: app:fixture
+    component: kickside.component:component
 - name: work_call
   kind: function.lua
   source: file://work_call.lua
