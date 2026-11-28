@@ -22,14 +22,15 @@ type Config = {
     issue_types: { string }?, epic_types: { string }?, epic_due_field: string?, points_field: string?,
 }
 type SchemaRequest = { config: Config }
-type ItemTypeExtension = { id: string, fields: { string } }
-type SchemaResult = { fragment: { item_types: { ItemTypeExtension } } }
+type FragmentType = { id: string, fields: { string }, title: string?, process: string? }
+type Fragment = { fields: { work.FieldDecl }, item_types: { FragmentType }, processes: { work.ProcessDecl } }
+type SchemaResult = { fragment: Fragment }
 type EstimateFields = { original: string, remaining: string }
 
 return {
     PreviewRequest = PreviewRequest, Snapshot = Snapshot, Preview = Preview, CloseRequest = CloseRequest,
     AdoptionRequest = AdoptionRequest, ApplyAdoptionRequest = ApplyAdoptionRequest,
-    Config = Config, SchemaRequest = SchemaRequest, ItemTypeExtension = ItemTypeExtension, SchemaResult = SchemaResult,
+    Config = Config, SchemaRequest = SchemaRequest, FragmentType = FragmentType, Fragment = Fragment, SchemaResult = SchemaResult,
     EstimateFields = EstimateFields, CapacityUnit = CapacityUnit, CapacityRow = CapacityRow, Capacity = Capacity,
     Bucket = Bucket, Person = Person, CapacityReport = CapacityReport,
 }

@@ -2,6 +2,12 @@
 version: '1.0'
 namespace: kickside.work.planning.domain
 entries:
+- name: fragment
+  kind: library.lua
+  source: file://fragment.lua
+  imports:
+    work: kickside.work:types
+    types: kickside.work.planning:types
 - name: mapping
   kind: library.lua
   source: file://mapping.lua

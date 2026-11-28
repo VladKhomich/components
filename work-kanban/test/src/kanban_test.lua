@@ -56,8 +56,7 @@ local function ok(status: number, body: Map): Map
 end
 
 local function draft(title: string): Map
-    return { idempotency_key = (uuid.v4()), title = title, pack = PACK, version = "1.0.0", starter = false,
-        plugin_configs = { [PLANNING] = { issue_types = ISSUE_TYPES } } }
+    return { idempotency_key = (uuid.v4()), title = title, pack = PACK, version = "1.0.0", starter = false }
 end
 
 local function apply(owner, board: string, op: Map): Map
@@ -140,8 +139,7 @@ local function define()
             test.eq(member.http("POST", BOARDS .. "/" .. second .. "/get_schema", {}), 403)
             local schema = ok(member.http("POST", BOARDS .. "/" .. board .. "/get_schema", { include_extensions = true }))
             test.eq(schema.pack.id, PACK)
-            test.eq(#schema.extensions, 1)
-            test.eq(schema.extensions[1].id, "test.kanban:search_panel")
+            test.eq(#schema.extensions, 0)
             local view_page = ok(member.http("POST", BOARDS .. "/" .. board .. "/list_views", {}))
             test.eq(#view_page.views, 4)
             local result = ok(member.http("POST", BOARDS .. "/" .. board .. "/query", {}))
@@ -155,19 +153,24 @@ local function define()
         test.it("runs grouped Work queries and preserves the prepared sprint close contract", function()
             local owner = session("admin")
             local board = ok(owner.http("POST", BOARDS, draft("Sprints"))).board_id :: string
+            ok(owner.http("POST", BOARDS .. "/" .. board .. "/apply_schema", {
+                declaration = { plugins = { { use = PLANNING }, { use = "kickside.work.search:plugin" } },
+                    scopes = { "kickside.work.search:text" } },
+                plugin_configs = { [PLANNING] = { issue_types = ISSUE_TYPES } },
+            }))
             local invalid_sprint = create_item(owner, board, "sprint", {
-                name = "Invalid dates", planning_start = "2026-11-23", planning_end = "2026-11-10",
+                planning_name = "Invalid dates", planning_start = "2026-11-23", planning_end = "2026-11-10",
             })
             local refused = apply(owner, board, { op = "transition", item = invalid_sprint, transition = "start" })
             test.eq(refused.findings[1].code, "planning_dates_out_of_order")
             local sprint = create_item(owner, board, "sprint", {
-                name = "Sprint A", planning_start = "2026-11-10", planning_end = "2026-11-23",
+                planning_name = "Sprint A", planning_start = "2026-11-10", planning_end = "2026-11-23",
             })
-            local next_sprint = create_item(owner, board, "sprint", { name = "Sprint B" })
+            local next_sprint = create_item(owner, board, "sprint", { planning_name = "Sprint B" })
             test.eq(apply(owner, board, { op = "transition", item = sprint, transition = "start" }).status, "applied")
             local epic = create_item(owner, board, "epic", { title = "Delivery Epic" })
             local task = create_item(owner, board, "task", {
-                title = "Kanban Alpha task", current_sprint = { board = board, item = sprint },
+                title = "Kanban Alpha task", planning_sprint = { board = board, item = sprint },
             }, epic)
             local bug = create_item(owner, board, "bug", { title = "Kanban Beta bug" }, epic)
             local preview = checked(owner.call("plan_close", { sprint_id = sprint, rollover_id = next_sprint }, board))
@@ -185,7 +188,7 @@ local function define()
             }, board))
             test.eq(closed.applied, true)
             local item = ok(owner.http("POST", BOARDS .. "/" .. board .. "/get", { item = { id = task } }))
-            test.eq(item.item.values.current_sprint.item, next_sprint)
+            test.eq(item.item.values.planning_sprint.item, next_sprint)
             local query_path = BOARDS .. "/" .. board .. "/query"
             local page = ok(owner.http("POST", query_path, {
                 where = { field = "type", op = "in", value = { "task", "bug" } },

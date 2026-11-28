@@ -23,7 +23,7 @@ function M.resolve(request)
     if not context then return nil, context_err end
     local result, err = board_client.call("get", { board_id = request.board_id, item = { id = request.item } })
     if err then return nil, err end
-    local membership = result.item.values.current_sprint
+    local membership = result.item.values.planning_sprint
     return { sprint_id = request.sprint_id or (membership and membership.item) }
 end
 
@@ -50,7 +50,7 @@ function M.report(request)
     if not context then return nil, context_err end
     local result, err = board_client.call("query", {
         board_id = request.board_id, limit = math.min(request.limit, 50),
-        where = { field = "current_sprint", op = "eq", value = { board = request.board_id, item = request.sprint_id } },
+        where = { field = "planning_sprint", op = "eq", value = { board = request.board_id, item = request.sprint_id } },
     })
     if err then return nil, err end
     local items = {}
@@ -63,11 +63,11 @@ function M.report(request)
         rebuild(request.board_id, result.as_of, result.generation, items[1])
     elseif change == "membership" then
         local written, write_err = board_client.call("apply", { board_id = request.board_id, key = "interleaved-membership",
-            mode = "atomic", ops = { { op = "set", item = items[1], clear = { "current_sprint" } } } })
+            mode = "atomic", ops = { { op = "set", item = items[1], clear = { "planning_sprint" } } } })
         assert(written, steps.detail(write_err))
         test.eq(written.outcomes[1].status, "applied")
     end
-    local points = sprint.item.values.name == "Points"
+    local points = sprint.item.values.planning_name == "Points"
     return { items = items, as_of = result.as_of, coverage = result.after and "limited" or "complete",
         unit = points and "points" or "minutes", points_field = points and "story_points" or nil }
 end
@@ -92,7 +92,7 @@ local function setup(entry_visibility, points)
     if points then
         declaration.fields = { { code = "story_points", form = "dec", index = "number", config = { scale = 1 } } }
         declaration.item_types = { { id = "issue", process = "planning_issue",
-            fields = { "title", "current_sprint", "milestone", "story_points" } } }
+            fields = { "title", "planning_sprint", "planning_milestone", "story_points" } } }
     end
     local reply = admin.http("POST", "/" .. board.id .. "/apply_schema", {
         declaration = declaration,
@@ -104,7 +104,7 @@ local function setup(entry_visibility, points)
         return plugin.lifecycle.state == "ready"
     end)
     local now = time.now():utc()
-    local sprint = steps.create(board, "sprint", { name = points and "Points" or "Current",
+    local sprint = steps.create(board, "sprint", { planning_name = points and "Points" or "Current",
         planning_start = now:add(-48 * time.HOUR):format("2006-01-02"),
         planning_end = now:add(48 * time.HOUR):format("2006-01-02"),
     })
@@ -115,7 +115,7 @@ end
 local function interleaved_totals(change)
     local admin, board, sprint, now = setup("all")
     local day = now:format("2006-01-02")
-    local item = steps.create(board, "issue", { current_sprint = { board = board.id, item = sprint },
+    local item = steps.create(board, "issue", { planning_sprint = { board = board.id, item = sprint },
         time_original_minutes = 60 })
     invoke(admin, "create", { board_id = board.id, item = item, key = "interleaved-report", minutes = 20, work_date = day })
     return funcs.new():with_actor(admin.actor):with_scope(admin.scope):with_context({ time_sprint_report_interleave = change })
@@ -126,7 +126,7 @@ M.run = test.run_cases(function()
     test.describe("Worklog sprint attribution", function()
         test.it("resolves the caller's Work item before a create or date edit holds SQLite's writer", function()
             local admin, board, sprint, now = setup("all")
-            local item = steps.create(board, "issue", { current_sprint = { board = board.id, item = sprint } })
+            local item = steps.create(board, "issue", { planning_sprint = { board = board.id, item = sprint } })
             local created = invoke(admin, "create", { board_id = board.id, item = item, key = "combined",
                 minutes = 1, work_date = now:format("2006-01-02") })
             invoke(admin, "edit", { board_id = board.id, id = created.id, expected_version = 1,
@@ -145,7 +145,7 @@ M.run = test.run_cases(function()
             assert(board.call("grant", { subject_id = member.id, mask = 3 }))
             local attachment = steps.call(board, "plugin_context", { plugin = "kickside.work.time:plugin" }).attachment_id
             assert(admin.call("grant", { subject_id = member.id, mask = 3 }, attachment))
-            local item = steps.create(board, "issue", { current_sprint = { board = board.id, item = sprint },
+            local item = steps.create(board, "issue", { planning_sprint = { board = board.id, item = sprint },
                 time_original_minutes = 60 })
             local day = now:format("2006-01-02")
             invoke(admin, "create", { board_id = board.id, item = item, key = "other", minutes = 20, work_date = day })
@@ -169,8 +169,8 @@ M.run = test.run_cases(function()
             local admin, board, sprint, now = setup("all")
             local day = now:format("2006-01-02")
             local assigned = { board = board.id, item = sprint }
-            local moved = steps.create(board, "issue", { current_sprint = assigned, time_original_minutes = 60 })
-            steps.create(board, "issue", { current_sprint = assigned, time_original_minutes = 20 })
+            local moved = steps.create(board, "issue", { planning_sprint = assigned, time_original_minutes = 60 })
+            steps.create(board, "issue", { planning_sprint = assigned, time_original_minutes = 20 })
             invoke(admin, "create", { board_id = board.id, item = moved, key = "rolled", minutes = 30, work_date = day })
             local request = { group_by = "sprint", sprint = sprint, from = day, to = day }
             local route = "/" .. board.id .. "/time/totals"
@@ -179,7 +179,7 @@ M.run = test.run_cases(function()
             test.eq(before.body.data.groups[1].original_minutes, 80)
             test.eq(before.body.data.groups[1].minutes, 30)
 
-            local next_sprint = steps.create(board, "sprint", { name = "Next" })
+            local next_sprint = steps.create(board, "sprint", { planning_name = "Next" })
             local preview = admin.http("POST", "/api/work/sprints/plan_close", {
                 board_id = board.id, sprint_id = sprint, rollover_id = next_sprint,
             })
@@ -217,9 +217,9 @@ M.run = test.run_cases(function()
             local admin, board, sprint, now = setup("all", true)
             local day = now:format("2006-01-02")
             local assigned = { board = board.id, item = sprint }
-            local item = steps.create(board, "issue", { current_sprint = assigned,
+            local item = steps.create(board, "issue", { planning_sprint = assigned,
                 time_original_minutes = 100, story_points = "5.5" })
-            steps.create(board, "issue", { current_sprint = assigned, story_points = "2" })
+            steps.create(board, "issue", { planning_sprint = assigned, story_points = "2" })
             invoke(admin, "create", { board_id = board.id, item = item, key = "points", minutes = 30, work_date = day })
             local route = "/" .. board.id .. "/time/"
             local response = admin.http("POST", route .. "totals", { group_by = "sprint", sprint = sprint, from = day, to = day })

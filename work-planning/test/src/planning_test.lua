@@ -51,14 +51,14 @@ end
 
 local function sprint(board, type_id, active)
     local id = steps.create(board, type_id or "sprint", {
-        name = "Period", planning_start = "2026-11-01", planning_end = "2026-11-14",
+        planning_name = "Period", planning_start = "2026-11-01", planning_end = "2026-11-14",
     })
     if active then test.eq(steps.one(board, { op = "transition", item = id, transition = "start" }).status, "applied") end
     return id
 end
 
 local function issue(board, sprint_id)
-    return steps.create(board, "issue", { current_sprint = { board = board.id, item = sprint_id } })
+    return steps.create(board, "issue", { planning_sprint = { board = board.id, item = sprint_id } })
 end
 
 local function define()
@@ -98,7 +98,7 @@ local function define()
             test.is_true(closed.body.success)
             test.is_true(closed.body.data.applied)
             test.eq(assert(steps.get(board, source)).item.state, "closed")
-            test.eq(assert(steps.get(board, unfinished)).item.values.current_sprint.item, target)
+            test.eq(assert(steps.get(board, unfinished)).item.values.planning_sprint.item, target)
         end)
 
         test.it("returns typed failures for an ineligible destination and a stale preview", function()
@@ -145,14 +145,14 @@ local function define()
             local board = create_board(admin)
             local schema = assert(board.call("get_schema", {}))
             test.eq(schema.pack.id, PACK)
-            local sprint = steps.create(board, "sprint", { name = "Sprint 1", planning_start = "2026-11-01", planning_end = "2026-11-14" })
-            local milestone = steps.create(board, "milestone", { name = "Release", planning_start = "2026-11-01", planning_end = "2026-12-01", planning_goal = "Ship" })
+            local sprint = steps.create(board, "sprint", { planning_name = "Sprint 1", planning_start = "2026-11-01", planning_end = "2026-11-14" })
+            local milestone = steps.create(board, "milestone", { planning_name = "Release", planning_start = "2026-11-01", planning_end = "2026-12-01", planning_goal = "Ship" })
             test.eq(assert(steps.get(board, sprint)).item.state, "planned")
             test.eq(assert(steps.get(board, milestone)).item.values.planning_goal, "Ship")
-            local issue = steps.create(board, "issue", { title = "Instrument jobs", current_sprint = { board = board.id, item = sprint },
-                milestone = { board = board.id, item = milestone } })
-            test.eq(assert(steps.get(board, issue)).item.values.milestone.item, milestone)
-            for _, code in ipairs({ "current_sprint", "milestone" }) do
+            local issue = steps.create(board, "issue", { title = "Instrument jobs", planning_sprint = { board = board.id, item = sprint },
+                planning_milestone = { board = board.id, item = milestone } })
+            test.eq(assert(steps.get(board, issue)).item.values.planning_milestone.item, milestone)
+            for _, code in ipairs({ "planning_sprint", "planning_milestone" }) do
                 local field = assert(find(schema.compiled.fields, code, "code"))
                 test.eq(field.type, "item")
                 test.eq(field.cardinality, "one")
@@ -164,13 +164,13 @@ local function define()
         test.it("validates start and end dates on the Work transition", function()
             local board = create_board(scoped.admin())
             for _, type_id in ipairs({ "sprint", "milestone" }) do
-                local item = steps.create(board, type_id, { name = "Bad dates", planning_start = "2026-11-14", planning_end = "2026-11-01" })
+                local item = steps.create(board, type_id, { planning_name = "Bad dates", planning_start = "2026-11-14", planning_end = "2026-11-01" })
                 local refused = steps.one(board, { op = "transition", item = item, transition = "start" })
                 test.eq(refused.findings[1].code, "planning_dates_out_of_order")
                 local changed = steps.one(board, { op = "transition", item = item, transition = "start", values = { planning_end = "2026-11-14" } })
                 test.eq(changed.status, "applied")
                 test.eq(assert(steps.get(board, item)).item.state, "active")
-                local ordered = steps.create(board, type_id, { name = "Good dates", planning_start = "2026-11-01", planning_end = "2026-11-14" })
+                local ordered = steps.create(board, type_id, { planning_name = "Good dates", planning_start = "2026-11-01", planning_end = "2026-11-14" })
                 local reversed = steps.one(board, { op = "transition", item = ordered, transition = "start", values = { planning_end = "2026-10-31" } })
                 test.eq(reversed.findings[1].code, "planning_dates_out_of_order")
             end
@@ -180,7 +180,7 @@ local function define()
             local board = create_board(scoped.admin())
             local sprint_id, milestone_id = sprint(board), sprint(board, "milestone")
             local item = issue(board, sprint_id)
-            local cases = { current_sprint = milestone_id, milestone = sprint_id }
+            local cases = { planning_sprint = milestone_id, planning_milestone = sprint_id }
             for field, target in pairs(cases) do
                 local refused = steps.one(board, { op = "set", item = item, values = { [field] = { board = board.id, item = target } } })
                 test.eq(refused.status, "invalid")
@@ -206,20 +206,19 @@ local function define()
             test.eq(assert(admin.call("pack_apply", request)).status, "done")
             local schema = assert(board.call("get_schema", {}))
             local fields = assert(find(schema.compiled.item_types, "bug", "id")).fields
-            test.eq(table.concat(fields, ","), "title,current_sprint,milestone")
+            test.eq(table.concat(fields, ","), "title,planning_sprint,planning_milestone")
             test.eq(assert(steps.get(board, bug)).item.values.title, "Keep me")
         end)
 
         test.it("reports schema collisions for the administrator to resolve", function()
             local admin = scoped.admin()
-            local board = custom_board(admin, { { code = "title", form = "text" }, { code = "current_sprint", form = "text" } })
+            local board = custom_board(admin, { { code = "title", form = "text" }, { code = "planning_sprint", form = "text" } })
             local request = install_request(board)
-            local plan, err = admin.call("pack_plan", request)
-            assert(plan, steps.detail(err))
-            test.not_nil(find(plan.conflicts, "fields.current_sprint", "path"))
-            local result, conflict = admin.call("pack_apply", request)
-            test.is_nil(result)
-            test.eq(conflict:details().code, "pack_conflicts")
+            for _, method in ipairs({ "pack_plan", "pack_apply" }) do
+                local reply, err = admin.call(method, request)
+                test.is_nil(reply)
+                test.eq(assert(err):details().code, "plugin_schema_collision")
+            end
         end)
     end)
     test.describe("planning plugin adoption", function()
@@ -228,7 +227,7 @@ local function define()
             local board = scoped.board(admin, { key_prefix = fixture.fresh_prefix() }, "kickside.work.kanban:pack")
             local schema = assert(board.call("get_schema", {}))
             local request = {
-                declaration = { scopes = {}, plugins = { { use = PLUGIN } } },
+                declaration = { plugins = { { use = PLUGIN } } },
                 plugin_configs = { [PLUGIN] = { issue_types = { "task" }, epic_types = { "epic" }, epic_due_field = "due_date" } },
             }
             local plan = admin.http("POST", admin.route(board.id, "plan_schema"), request)
@@ -374,7 +373,7 @@ local function define()
             local hidden = issue(board, source)
             assert(board.call("apply_schema", { declaration = {
                 fields = { { code = "level", form = "text", index = "key" } },
-                item_types = { { id = "issue", process = "planning_issue", fields = { "title", "current_sprint", "milestone", "level" } } },
+                item_types = { { id = "issue", process = "planning_issue", fields = { "title", "planning_sprint", "planning_milestone", "level" } } },
                 visibility = { field = "level", bypass = "admin", levels = { { id = "private", holders = { { user = owner.id } } } } },
             } }))
             steps.rebuilt(board.id, "reindex")
@@ -393,12 +392,16 @@ local function define()
             local owner, writer = scoped.admin(), scoped.member()
             local board = create_board(owner)
             local source = sprint(board, "sprint", true)
-            issue(board, source)
+            local member = issue(board, source)
+            local membership = assert(find(assert(board.call("get_schema", {})).compiled.fields, "planning_sprint", "code"))
+            test.eq(membership.plugin, PLUGIN)
             assert(board.call("apply_schema", { declaration = { fields = {
-                { code = "current_sprint", type = "item", config = { item_type = "sprint", item_states = { "planned", "active" } }, index = "key", track = true,
-                    access = { write = { { user = owner.id } } } },
+                { id = membership.id, code = "planning_sprint", access = { write = { { user = owner.id } } } },
             } } }))
             assert(board.call("grant", { subject_id = writer.id, mask = 3 }))
+            local denied = assert(writer.call("apply", { ops = { { op = "set", item = member, clear = { "planning_sprint" } } } }, board.id))
+            test.eq(denied.outcomes[1].status, "denied")
+            test.eq(assert(steps.get(board, member)).item.values.planning_sprint.item, source)
             local result, err = planning(writer, "plan_close", { board_id = board.id, sprint_id = source })
             test.is_nil(result)
             test.eq(err:details().code, "selection_restricted")
@@ -410,7 +413,7 @@ local function define()
             local source = sprint(board, "sprint", true)
             local ops = {}
             for _ = 1, 200 do
-                ops[#ops + 1] = { op = "create", type = "issue", values = { current_sprint = { board = board.id, item = source } } }
+                ops[#ops + 1] = { op = "create", type = "issue", values = { planning_sprint = { board = board.id, item = source } } }
             end
             local created = assert(steps.apply(board, ops))
             test.is_true(created.applied)
@@ -419,7 +422,7 @@ local function define()
             test.eq(err:details().code, "planning_rollover_limit")
             local reduced = assert(board.call("bulk", { key = "reduce-sprint", query = {
                 where = { field = "key", op = "eq", value = created.outcomes[1].key },
-            }, ops_template = { { op = "set", clear = { "current_sprint" } } } }))
+            }, ops_template = { { op = "set", clear = { "planning_sprint" } } } }))
             test.eq(operations.finished(board, reduced.bulk_id).applied, 1)
             local ready = assert(planning(owner, "plan_close", { board_id = board.id, sprint_id = source }))
             test.eq(#ready.snapshot.members, 199)
@@ -431,67 +434,31 @@ local function define()
     end)
 
     test.describe("close sprint commit", function()
-        test.it("previews the prepared close of a sprint pinned to an earlier process", function()
+        test.it("rejects board definitions for the Planning-owned sprint workflow", function()
             local owner = scoped.admin()
-            local declaration = assert(create_board(owner).call("get_schema", {})).declaration
-            declaration.key_prefix = fixture.fresh_prefix()
-            declaration.plugins = { { use = PLUGIN } }
-            for _, field in ipairs(declaration.fields) do field.id = nil end
-            local process = assert(find(declaration.processes, "planning_sprint", "id"))
-            process.migration = "pin"
-            local board = scoped.board(owner, declaration)
+            local board = create_board(owner)
             local source = sprint(board, "sprint", true)
-            local held = assert(steps.get(board, source)).item.process_generation
-
-            assert(find(process.transitions, "close", "id")).prepare_command = nil
-            assert(board.call("apply_schema", { declaration = { processes = { process } } }))
-            local schema = assert(board.call("get_schema", {}))
-            test.is_true(assert(find(schema.compiled.processes, process.id, "id")).generation > held)
-            test.eq(assert(steps.get(board, source)).item.process_generation, held)
+            local reply = owner.http("POST", owner.route(board.id, "apply_schema"), {
+                declaration = { processes = {
+                    { id = "planning_sprint", initial = "active", states = { { id = "active", category = "started" } } },
+                } },
+            })
+            test.eq(reply.status, 400, reply.raw)
+            test.eq(reply.body.details.code, "plugin_schema_collision")
             close_sprint(owner, board, source)
             test.eq(assert(steps.get(board, source)).item.state, "closed")
         end)
 
-        test.it("closes a retained sprint using its Work transition and honors its predicate", function()
+        test.it("rejects board definitions for the Planning-owned sprint item type", function()
             local owner = scoped.admin()
-            local declaration = assert(create_board(owner).call("get_schema", {})).declaration
-            declaration.key_prefix = fixture.fresh_prefix()
-            declaration.plugins = { { use = PLUGIN } }
-            for _, field in ipairs(declaration.fields) do field.id = nil end
-            find(declaration.fields, "name", "code").index = "key"
-            find(declaration.item_types, "sprint", "id").process = "planning_period"
-            local period = assert(find(declaration.processes, "planning_period", "id"))
-            period.migration = "pin"
-            local transition = assert(find(period.transitions, "close", "id"))
-            transition.when = { field = "name", op = "eq", value = "Period" }
-            local board = scoped.board(owner, declaration)
-            local source = sprint(board, "sprint", true)
-            local restricted = sprint(board, "sprint", true)
-            local target = sprint(board, "sprint", false)
-            local member = issue(board, source)
-            test.eq(steps.one(board, { op = "set", item = restricted, values = { name = "Hold" } }).status, "applied")
-
-            transition.when.value = "New policy"
-            assert(board.call("apply_schema", { declaration = { processes = { period } } }))
-            local schema = assert(board.call("get_schema", {}))
-            local current = assert(find(schema.compiled.processes, "planning_period", "id"))
-            local held = assert(steps.get(board, source)).item.process_generation
-            test.is_true(current.generation > held)
-
-            local denied, err = planning(owner, "plan_close", { board_id = board.id, sprint_id = restricted })
-            test.is_nil(denied)
-            test.eq(err:details().code, "planning_close_denied")
-            test.eq(assert(steps.get(board, restricted)).item.state, "active")
-
-            local preview, preview_err = planning(owner, "plan_close", { board_id = board.id, sprint_id = source, rollover_id = target })
-            assert(preview, steps.detail(preview_err))
-            test.eq(preview.snapshot.members[1].item_id, member)
-            local closed = assert(planning(owner, "close", { key = "retained-close", snapshot = preview.snapshot, token = preview.token }))
-            test.is_true(closed.applied)
-            local item = assert(steps.get(board, source)).item
-            test.eq(item.state, "closed")
-            test.eq(item.process_generation, held)
-            test.eq(assert(steps.get(board, member)).item.values.current_sprint.item, target)
+            local board = create_board(owner)
+            local reply = owner.http("POST", owner.route(board.id, "apply_schema"), {
+                declaration = { item_types = {
+                    { id = "sprint", process = "planning_period", fields = { "planning_name" } },
+                } },
+            })
+            test.eq(reply.status, 400, reply.raw)
+            test.eq(reply.body.details.code, "plugin_schema_collision")
         end)
 
         test.it("requires a preview to close a sprint and refuses new membership after closure", function()
@@ -533,8 +500,8 @@ local function define()
             local replay = assert(planning(writer, "close", request))
             test.is_true(replay.replayed)
             test.eq(replay.seq, closed.seq)
-            test.is_nil(assert(steps.get(board, member)).item.values.current_sprint)
-            local values = { current_sprint = { board = board.id, item = source } }
+            test.is_nil(assert(steps.get(board, member)).item.values.planning_sprint)
+            local values = { planning_sprint = { board = board.id, item = source } }
             for _, op in ipairs({ { op = "create", type = "issue", values = values }, { op = "set", item = other, values = values } }) do
                 test.eq(steps.one(board, op).findings[1].code, "invalid_reference")
             end
@@ -583,12 +550,12 @@ local function define()
             test.is_true(committed.applied)
             test.eq(#committed.outcomes, 2)
             test.eq(assert(steps.get(board, source)).item.state, "closed")
-            test.eq(assert(steps.get(board, open)).item.values.current_sprint.item, target)
+            test.eq(assert(steps.get(board, open)).item.values.planning_sprint.item, target)
             for _, retained in ipairs({ done, canceled }) do
-                test.eq(assert(steps.get(board, retained)).item.values.current_sprint.item, source)
+                test.eq(assert(steps.get(board, retained)).item.values.planning_sprint.item, source)
             end
             local history = assert(board.call("list_history", { item = { id = open } })).entries
-            local changed = assert(find(history, "current_sprint", "field"))
+            local changed = assert(find(history, "planning_sprint", "field"))
             test.eq(changed.before.item, source)
             test.eq(changed.after.item, target)
             test.eq(changed.source, "planning")
@@ -607,8 +574,8 @@ local function define()
             local result, err = planning(owner, "close", { key = "backlog", snapshot = preview.snapshot, token = preview.token })
             assert(result and result.applied, steps.detail(err))
             local cleared = assert(steps.get(board, open)).item
-            test.is_nil(cleared.values.current_sprint)
-            test.eq(cleared.value_states.current_sprint, "cleared")
+            test.is_nil(cleared.values.planning_sprint)
+            test.eq(cleared.value_states.planning_sprint, "cleared")
             local empty = sprint(board, "sprint", true)
             local ready = assert(planning(owner, "plan_close", { board_id = board.id, sprint_id = empty }))
             test.eq(#ready.snapshot.members, 0)
@@ -636,7 +603,7 @@ local function define()
             assert(closed, steps.detail(err))
             test.is_true(closed.applied)
             test.eq(assert(steps.get(board, source)).item.state, "closed")
-            test.is_nil(assert(steps.get(board, member)).item.values.current_sprint)
+            test.is_nil(assert(steps.get(board, member)).item.values.planning_sprint)
         end)
 
         test.it("rejects stale previews after membership, lifecycle, destination or schema changes", function()
@@ -663,7 +630,7 @@ local function define()
             stale("closed-destination", function()
                 close_sprint(owner, board, target)
             end)
-            test.eq(assert(steps.get(board, open)).item.values.current_sprint.item, source)
+            test.eq(assert(steps.get(board, open)).item.values.planning_sprint.item, source)
         end)
 
         test.it("authenticates the proposed rollover and binds the snapshot to its caller", function()

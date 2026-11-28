@@ -6,7 +6,7 @@ local work = require("work")
 local M = {}
 
 M.PLUGIN = "kickside.work.planning:plugin"
-M.SPRINT_FIELD = "current_sprint"
+M.SPRINT_FIELD = "planning_sprint"
 
 function M.problem(kind: string, code: string, message: string): error
     return errors.new({ kind = kind, message = message, details = { code = code } })

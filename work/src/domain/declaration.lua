@@ -37,6 +37,14 @@ function M.copy<T>(v: T): T
     return deep(v) :: T
 end
 
+function M.access_only(field: types.FieldDecl): boolean
+    if field.access == nil then return false end
+    for key in pairs(field) do
+        if key ~= "code" and key ~= "id" and key ~= "access" then return false end
+    end
+    return true
+end
+
 -- merge_list keeps base entries in order, replaces those named again in incoming and appends new ones.
 function M.merge_list<T>(base: { T }?, incoming: { T }?, key: (T) -> string?): ({ T }?, error?)
     local order: { string } = {}
@@ -163,9 +171,13 @@ end
 -- stamp records the compiled ids in the effective declaration.
 function M.stamp(declaration: types.Declaration, compiled: types.Compiled)
     for _, p in ipairs(declaration.processes or {}) do p.map = nil end
-    local ids: { [string]: integer } = {}
-    for _, f in ipairs(compiled.fields) do ids[f.code] = f.id end
-    for _, f in ipairs(declaration.fields or {}) do f.id = ids[f.code] end
+    local by_code: { [string]: types.Field } = {}
+    local by_id: { [integer]: types.Field } = {}
+    for _, f in ipairs(compiled.fields) do by_code[f.code], by_id[f.id] = f, f end
+    for _, f in ipairs(declaration.fields or {}) do
+        local live = (M.access_only(f) and f.id and by_id[f.id]) or by_code[f.code]
+        if live then f.code, f.id = live.code, live.id end
+    end
 end
 
 return M

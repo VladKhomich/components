@@ -120,14 +120,11 @@ entries:
     description: Track issues, defects and sprint commitments on a Work board.
   data:
     ui_app: kickside.work.kanban:board_app
-    requires:
-    - kickside.work.planning:plugin
-    - kickside.work.search:plugin
+    requires: []
     traits: []
     automations: []
     starter: {items: [], default: false}
     schema:
-      scopes: [kickside.work.search:text]
       fields:
       - {code: title, title: Summary, form: text, track: true}
       - {code: description, title: Description, form: text}
@@ -160,14 +157,6 @@ entries:
         - {id: wont_fix, label: Won’t Fix}
       - {code: environment, title: Environment, form: text}
       - {code: acceptance_criteria, title: Acceptance criteria, form: text}
-      # Planning period types and their fields use the published Planning pack's IDs.
-      # The Planning plugin adds the two reference fields to the tracker types.
-      - {code: name, title: Name, form: text}
-      - {code: planning_start, title: Start date, form: time, index: key}
-      - {code: planning_end, title: End date, form: time, index: key}
-      - {code: planning_goal, title: Goal, form: text}
-      - {code: current_sprint, title: Current sprint, type: item, config: {item_type: sprint, item_states: [planned, active]}, index: key, track: true}
-      - {code: milestone, title: Milestone, type: item, config: {item_type: milestone}, index: key, track: true}
       item_types:
       - id: epic
         title: Epic
@@ -194,8 +183,6 @@ entries:
         process: delivery
         parent_types: [story, task, bug]
         fields: [title, description, priority, assignee, reporter, labels, components, due_date, resolution]
-      - {id: sprint, title: Sprint, process: planning_sprint, parent_types: [], fields: [name, planning_start, planning_end, planning_goal]}
-      - {id: milestone, title: Milestone, process: planning_period, parent_types: [], fields: [name, planning_start, planning_end, planning_goal]}
       relation_types:
       - {id: blocks, outward: blocks, inward: is blocked by}
       - {id: relates, outward: relates to, inward: relates to, symmetric: true}
@@ -271,22 +258,6 @@ entries:
       - *unblock
       - {id: finish, name: Resolve after approval, from: [review], to: done, auto: true, default: true}
       - *reopen
-    - id: planning_period
-      name: Planning period
-      initial: planned
-      states: &period_states
-      - {id: planned, name: Planned, category: unstarted, require: [name]}
-      - {id: active, name: Active, category: started, require: [name, planning_start, planning_end]}
-      - {id: closed, name: Closed, category: completed, require: [name]}
-      transitions:
-      - &start_period {id: start, from: [planned], to: active, guards: [kickside.work.planning:date_order]}
-      - {id: close, from: [active], to: closed}
-    - id: planning_sprint
-      initial: planned
-      states: *period_states
-      transitions:
-      - *start_period
-      - {id: close, from: [active], to: closed, prepare_command: kickside.work.planning:prepare_close}
     views:
     - id: backlog
       title: Backlog

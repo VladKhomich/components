@@ -249,12 +249,12 @@ return { run = test.run_cases(function()
                 local board = combined and scoped.board(admin, { key_prefix = fixture.fresh_prefix() },
                     "kickside.work.planning:pack") or scoped.board(admin)
                 local type_id = combined and "issue" or "task"
-                local sprint = combined and steps.create(board, "sprint", { name = "Hot sprint",
+                local sprint = combined and steps.create(board, "sprint", { planning_name = "Hot sprint",
                     planning_start = date(now, -31), planning_end = date(now, 1) }) or nil
                 local items = {}
                 for j = 1, ITEMS do
                     items[j] = steps.create(board, type_id, sprint and j == 1 and {
-                        current_sprint = { board = board.id, item = sprint },
+                        planning_sprint = { board = board.id, item = sprint },
                     } or {})
                 end
                 if i == 2 then baseline = sample(function() read_page(board) end) end

@@ -32,17 +32,14 @@ local function board(admin, reader)
         expected_generation = schema.generation,
         declaration = {
             fields = {
-                { code = "visibility_level", form = "text", index = "key" },
                 { code = "story_points", form = "int", index = "number" },
                 { code = "assignee", type = "principal", index = "key" },
             },
             item_types = {
                 { id = "issue", process = "planning_issue",
-                    fields = { "title", "current_sprint", "milestone", "story_points", "assignee", "visibility_level" } },
-                { id = "sprint", process = "planning_sprint",
-                    fields = { "name", "planning_start", "planning_end", "planning_goal", "visibility_level" } },
+                    fields = { "title", "planning_sprint", "planning_milestone", "story_points", "assignee", "planning_goal" } },
             },
-            visibility = { field = "visibility_level", bypass = "admin", levels = { { id = "private", holders = {} } } },
+            visibility = { field = "planning_goal", bypass = "admin", levels = { { id = "private", holders = {} } } },
         },
     }))
     return h
@@ -82,11 +79,11 @@ return { run = test.run_cases(function()
             local sprint = steps.create(h, "sprint", { name = "Sprint" })
             local assignment = { board = h.id, item = sprint }
             local owner = { kind = "user", id = reader.id }
-            steps.create(h, "issue", { title = "Visible", current_sprint = assignment, story_points = 3, assignee = owner })
-            steps.create(h, "issue", { title = "Private", current_sprint = assignment, story_points = 9,
-                assignee = owner, visibility_level = "private" })
-            steps.create(h, "issue", { title = "Unestimated", current_sprint = assignment })
-            local done = steps.create(h, "issue", { title = "Completed", current_sprint = assignment, story_points = 5 })
+            steps.create(h, "issue", { title = "Visible", planning_sprint = assignment, story_points = 3, assignee = owner })
+            steps.create(h, "issue", { title = "Private", planning_sprint = assignment, story_points = 9,
+                assignee = owner, planning_goal = "private" })
+            steps.create(h, "issue", { title = "Unestimated", planning_sprint = assignment })
+            local done = steps.create(h, "issue", { title = "Completed", planning_sprint = assignment, story_points = 5 })
             test.eq(steps.one(h, { op = "transition", item = done, transition = "complete" }).status, "applied")
             local written = admin.http("POST", ROUTE .. "set_capacity", { board_id = h.id, sprint_id = sprint,
                 expected_version = 0, unit = "points", rows = { { person = reader.id, amount = 8 } } })
@@ -119,11 +116,11 @@ return { run = test.run_cases(function()
             local result = read(reader, "roadmap", { board_id = h.id })
             test.eq(values.canonical(result), values.canonical({ types = {
                 epic = { start = "planning_start", finish = "due_date" },
-                milestone = { start = "planning_start", finish = "planning_end", membership = "milestone" },
+                milestone = { start = "planning_start", finish = "planning_end", membership = "planning_milestone" },
             } }))
         end)
 
-        test.it("returns an empty roadmap map when Planning is active without roadmap types", function()
+        test.it("includes the Planning milestone when no epic types are configured", function()
             local admin, reader = scoped.admin(), scoped.member()
             local h = scoped.board(admin)
             assert(h.call("grant", { subject_id = reader.id, mask = 1 }))
@@ -132,13 +129,15 @@ return { run = test.run_cases(function()
             test.eq(inactive.status, 404, inactive.raw)
             test.eq(inactive.body.details.code, "plugin_inactive")
             assert(h.call("apply_schema", { declaration = { plugins = { { use = PLANNING .. "plugin" } } } }))
-            test.is_nil(next(read(reader, "roadmap", request).types))
+            local types = read(reader, "roadmap", request).types
+            test.eq(types.milestone.membership, "planning_milestone")
+            test.is_nil(types.epic)
         end)
 
         test.it("refuses members without board READ and does not expose a hidden sprint", function()
             local admin, reader, outsider = scoped.admin(), scoped.member(), scoped.member()
             local h = board(admin, reader)
-            local sprint = steps.create(h, "sprint", { name = "Private sprint", visibility_level = "private" })
+            local sprint = steps.create(h, "sprint", { planning_name = "Private sprint", planning_goal = "private" })
             local workload = { board_id = h.id, sprint_id = sprint }
             for method, request in pairs({ roadmap = { board_id = h.id }, workload = workload }) do
                 local reply = outsider.http("POST", ROUTE .. method, request)

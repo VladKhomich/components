@@ -25,7 +25,7 @@ local function setup(admin, with_time)
             { code = "story_points", form = "dec", index = "number", config = { scale = 1 } },
         },
         item_types = { { id = "issue", process = "planning_issue",
-            fields = { "title", "current_sprint", "milestone", "assignee", "story_points" } } },
+            fields = { "title", "planning_sprint", "planning_milestone", "assignee", "story_points" } } },
     }
     local config = {}
     if with_time then
@@ -52,7 +52,7 @@ local run = test.run_cases(function()
             local board = setup(admin, false)
             local sprint = steps.create(board, "sprint", { name = "Points" })
             steps.create(board, "issue", { title = "Issue", story_points = "5.5",
-                current_sprint = { board = board.id, item = sprint } })
+                planning_sprint = { board = board.id, item = sprint } })
             ok(planning(admin, "set_capacity", { board_id = board.id, sprint_id = sprint,
                 expected_version = 0, unit = "points", rows = { { person = admin.id, amount = 8 } } }))
             local report = ok(planning(admin, "check_capacity", { board_id = board.id, sprint_id = sprint }))
@@ -67,13 +67,13 @@ local run = test.run_cases(function()
             local board = setup(admin, true)
             local now = time.now():utc()
             local today = day(now, 0)
-            local sprint = steps.create(board, "sprint", { name = "Current",
+            local sprint = steps.create(board, "sprint", { planning_name = "Current",
                 planning_start = day(now, -2), planning_end = day(now, 2) })
-            local next_sprint = steps.create(board, "sprint", { name = "Next",
+            local next_sprint = steps.create(board, "sprint", { planning_name = "Next",
                 planning_start = day(now, 3), planning_end = day(now, 7) })
             test.eq(steps.one(board, { op = "transition", item = sprint, transition = "start" }).status, "applied")
             local issue = steps.create(board, "issue", { title = "Issue",
-                current_sprint = { board = board.id, item = sprint },
+                planning_sprint = { board = board.id, item = sprint },
                 time_original_minutes = 90, time_remaining_minutes = 60 })
             ok(planning(admin, "set_capacity", { board_id = board.id, sprint_id = sprint,
                 expected_version = 0, unit = "minutes", rows = { { person = admin.id, amount = 120 } } }))

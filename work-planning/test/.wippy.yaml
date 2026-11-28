@@ -54,7 +54,6 @@ override:
 workspace:
   replacements:
     kickside/work-kanban: ../../work-kanban
-    kickside/work-search: ../../work-search
     kickside/work: ../../work
     kickside/work-planning: ..
     kickside/agent-onboarding: ../../agent-onboarding

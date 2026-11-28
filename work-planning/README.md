@@ -9,13 +9,14 @@ board, Work board creation can install it in the same request. Installation
 requires board ADMIN. Agents can use Work's administration trait to list, plan,
 and apply the pack.
 
-Sprint and Milestone carry `name`, `planning_start`, `planning_end`, and optional
+Activating Planning adds the Sprint and Milestone types to the board. Both
+carry `planning_name`, `planning_start`, `planning_end`, and optional
 `planning_goal`. Both start in `planned`. The `start` transition to `active`
 requires dates in order. Work accepts calendar dates and UTC timestamps for the
 date fields. Close a milestone with its `close` transition. Close a sprint with
 the Planning preview and commit described below.
 
-Issue items carry indexed, tracked `current_sprint` and `milestone` references
+Issue items carry indexed, tracked `planning_sprint` and `planning_milestone` references
 that accept Sprint and Milestone items respectively. New assignments require a
 planned or active sprint. Issues can retain an existing reference to a closed
 sprint.

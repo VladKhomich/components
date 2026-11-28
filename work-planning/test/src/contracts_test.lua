@@ -139,7 +139,7 @@ return { run = test.run_cases(function()
             assert(h.call("grant", { subject_id = writer.id, mask = 3 }))
             assert(h.call("grant", { subject_id = reader.id, mask = 1 }))
             local item = steps.create(h, "issue", { title = "Move" })
-            local sprint = steps.create(h, "sprint", { name = "Sprint" })
+            local sprint = steps.create(h, "sprint", { planning_name = "Sprint" })
             local payload = { board_id = h.id, sprint_id = sprint, key = "plan",
                 changes = { { item = item, expected_version = 1, sprint_id = sprint } } }
             local read_executor = funcs.new():with_actor(reader.actor):with_scope(reader.scope)

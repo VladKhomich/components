@@ -8,8 +8,8 @@ local test = require("test")
 local function subject()
     local admin = scoped.admin()
     local board = scoped.board(admin, { key_prefix = fixture.fresh_prefix() }, "kickside.work.planning:pack")
-    local sprint = steps.create(board, "sprint", { name = "Period", planning_start = "2026-11-01", planning_end = "2026-11-14" })
-    local item = steps.create(board, "issue", { current_sprint = { board = board.id, item = sprint } })
+    local sprint = steps.create(board, "sprint", { planning_name = "Period", planning_start = "2026-11-01", planning_end = "2026-11-14" })
+    local item = steps.create(board, "issue", { planning_sprint = { board = board.id, item = sprint } })
     return admin, board, sprint, item
 end
 

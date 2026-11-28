@@ -16,7 +16,7 @@ local M = {}
 local CONTRACT = "kickside.work.planning:sprints"
 local PLUGIN = "kickside.work.planning:plugin"
 local CLOSE = "kickside.work.planning:prepare_close"
-local FIELD = "current_sprint"
+local FIELD = "planning_sprint"
 local ADOPTION = "kickside.work.planning:legacy_sprint_close_adoption"
 local MAX_CLOSE_MEMBERS = 199
 

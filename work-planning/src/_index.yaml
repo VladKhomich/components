@@ -58,32 +58,9 @@ entries:
     schema:
       fields:
       - {code: title, form: text}
-      - {code: name, form: text, title: Name}
-      - {code: planning_start, form: time, index: key, title: Start date}
-      - {code: planning_end, form: time, index: key, title: End date}
-      - {code: planning_goal, form: text, title: Goal}
-      - {code: current_sprint, type: item, config: {item_type: sprint, item_states: [planned, active]}, index: key, track: true, title: Current sprint}
-      - {code: milestone, type: item, config: {item_type: milestone}, index: key, track: true, title: Milestone}
       item_types:
-      - {id: issue, title: Issue, process: planning_issue, fields: [title, current_sprint, milestone]}
-      - {id: sprint, title: Sprint, process: planning_sprint, fields: [name, planning_start, planning_end, planning_goal]}
-      - {id: milestone, title: Milestone, process: planning_period, fields: [name, planning_start, planning_end, planning_goal]}
+      - {id: issue, title: Issue, process: planning_issue, fields: [title, planning_sprint, planning_milestone]}
     processes:
-    - id: planning_period
-      initial: planned
-      states: &period_states
-      - {id: planned, name: Planned, category: unstarted, require: [name]}
-      - {id: active, name: Active, category: started, require: [name, planning_start, planning_end]}
-      - {id: closed, name: Closed, category: completed, require: [name]}
-      transitions:
-      - &start_period {id: start, from: [planned], to: active, guards: ['kickside.work.planning:date_order']}
-      - {id: close, from: [active], to: closed}
-    - id: planning_sprint
-      initial: planned
-      states: *period_states
-      transitions:
-      - *start_period
-      - {id: close, from: [active], to: closed, prepare_command: 'kickside.work.planning:prepare_close'}
     - id: planning_issue
       initial: open
       states:
@@ -106,29 +83,11 @@ entries:
 - name: attachment_manifest
   kind: registry.entry
   meta: {type: kickside.work.attachment, attachment: kickside.work.planning:attachment}
-- name: date_order
-  kind: function.lua
-  meta:
-    type: kickside.work.guard
-    plugin: kickside.work.planning:plugin
-    reads: [planning_start, planning_end]
-    cost: interactive
-    enforce: write
-  source: file://pack.lua
-  method: date_order
-  imports: &pack_imports
-    types: kickside.work.planning:types
-    work: kickside.work:types
 - name: schema_provider
   kind: contract.binding
   contracts:
   - contract: kickside.work:schema_provider
-    methods: {resolve: 'kickside.work.planning:adopt_fields'}
-- name: adopt_fields
-  kind: function.lua
-  source: file://pack.lua
-  method: adopt_fields
-  imports: *pack_imports
+    methods: {resolve: 'kickside.work.planning.binding:resolve_schema'}
 - name: attachment
   kind: contract.binding
   meta:

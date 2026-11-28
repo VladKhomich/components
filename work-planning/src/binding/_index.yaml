@@ -2,6 +2,25 @@
 version: '1.0'
 namespace: kickside.work.planning.binding
 entries:
+- name: resolve_schema
+  kind: function.lua
+  source: file://schema.lua
+  method: resolve
+  imports:
+    types: kickside.work.planning:types
+    fragment: kickside.work.planning.domain:fragment
+- name: date_order
+  kind: function.lua
+  meta:
+    type: kickside.work.guard
+    plugin: kickside.work.planning:plugin
+    reads: [planning_start, planning_end]
+    cost: interactive
+    enforce: write
+  source: file://guard.lua
+  method: date_order
+  imports:
+    work: kickside.work:types
 - name: plugin_describe
   kind: function.lua
   source: file://plugin.lua

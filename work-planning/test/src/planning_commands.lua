@@ -20,7 +20,7 @@ local function board(admin)
 end
 
 local function sprint(h, name, first, last)
-    return steps.create(h, "sprint", { name = name, planning_start = first, planning_end = last })
+    return steps.create(h, "sprint", { planning_name = name, planning_start = first, planning_end = last })
 end
 
 local function post(actor, path, request)
@@ -74,14 +74,14 @@ local function define()
             test.eq(stale.body.data.applied, false)
             test.eq(stale.body.data.outcomes[1].rolled_back, true)
             test.eq(stale.body.data.outcomes[2].status, "conflict")
-            test.is_nil(get(h, first).values.current_sprint)
+            test.is_nil(get(h, first).values.planning_sprint)
 
             request.changes[2].expected_version = 1
             local applied = post(admin, "plan_sprint", request)
             test.eq(applied.status, 200, applied.raw)
             test.is_true(applied.body.data.applied)
-            test.eq(get(h, first).values.current_sprint.item, target)
-            test.eq(get(h, second).values.current_sprint.item, target)
+            test.eq(get(h, first).values.planning_sprint.item, target)
+            test.eq(get(h, second).values.planning_sprint.item, target)
             local replay = post(admin, "plan_sprint", request)
             test.eq(replay.status, 200, replay.raw)
             test.is_true(replay.body.data.replayed)
@@ -92,7 +92,7 @@ local function define()
                 body:sub(1, -2) .. ',"changes":[{"item":"' .. first .. '","expected_version":2,"sprint_id":null}]}')
             test.eq(cleared.status, 200, cleared.raw)
             test.is_true(cleared.body.data.applied)
-            test.is_nil(get(h, first).values.current_sprint)
+            test.is_nil(get(h, first).values.planning_sprint)
         end)
 
         test.it("requires a live local sprint and rejects capacity input on a plan", function()
@@ -108,7 +108,7 @@ local function define()
             request.capacity = nil
             local missing = post(admin, "plan_sprint", request)
             test.eq(missing.status, 404, missing.raw)
-            test.is_nil(get(h, item).values.current_sprint)
+            test.is_nil(get(h, item).values.planning_sprint)
             test.eq(get(h, item).version, 1)
         end)
 
@@ -170,7 +170,7 @@ local function define()
             local h = board(admin)
             local original = sprint(h, "Original", "2026-01-01", "2026-01-15")
             local next_sprint = sprint(h, "Next", "2026-01-10", "2026-01-31")
-            local issue = steps.create(h, "issue", { title = "Issue", current_sprint = { board = h.id, item = original } })
+            local issue = steps.create(h, "issue", { title = "Issue", planning_sprint = { board = h.id, item = original } })
             local request = { board_id = h.id, item = issue, work_date = "2026-01-01" }
             test.eq(capability(admin, "resolve", request).sprint_id, original)
             test.eq(steps.one(h, { op = "transition", item = original, transition = "start" }).status, "applied")
@@ -264,13 +264,13 @@ local function define()
                     { code = "story_points", form = "int", index = "number" },
                 }, item_types = {
                     { id = "issue", process = "planning_issue",
-                        fields = { "title", "current_sprint", "milestone", "visibility_level", "story_points" } },
+                        fields = { "title", "planning_sprint", "planning_milestone", "visibility_level", "story_points" } },
                 }, visibility = { field = "visibility_level", bypass = "admin", levels = { { id = "private", holders = {} } } } },
             }))
             local target = sprint(h, "Report", "2026-01-01", "2026-01-31")
             local assignment = { board = h.id, item = target }
-            local visible = steps.create(h, "issue", { title = "Visible", current_sprint = assignment, story_points = 2 })
-            steps.create(h, "issue", { title = "Private", current_sprint = assignment, story_points = 99, visibility_level = "private" })
+            local visible = steps.create(h, "issue", { title = "Visible", planning_sprint = assignment, story_points = 2 })
+            steps.create(h, "issue", { title = "Private", planning_sprint = assignment, story_points = 99, visibility_level = "private" })
             local written = post(admin, "set_capacity", capacity(h, target, "alice", 0, 6))
             test.eq(written.status, 200, written.raw)
             local input = { board_id = h.id, sprint_id = target, limit = 1 }

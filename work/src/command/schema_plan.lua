@@ -171,9 +171,9 @@ function M.plan(db: storage.Database, snapshot: types.SchemaSnapshot, board_id: 
     if frozen then
         effective, compiled = declaration.copy(frozen.declaration), declaration.copy(frozen.compiled)
     else
-        local claim_err = plugin_schema.check_claims(request.declaration, board and board.compiled)
-        if claim_err then return nil, claim_err end
-        local merged, merr = declaration.merge(previous, request.declaration)
+        local proposed, claim_err = plugin_schema.prepare_claims(request.declaration, board and board.compiled)
+        if claim_err or not proposed then return nil, claim_err end
+        local merged, merr = declaration.merge(previous, proposed)
         if merr or not merged then return nil, merr end
         effective = merged
         local prepared, prepare_err = compile_schema(db, board_id, generation + 1, snapshot, effective, request)

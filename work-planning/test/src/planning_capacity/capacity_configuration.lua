@@ -11,8 +11,6 @@ local function board(admin)
         key_prefix = fixture.fresh_prefix(),
         fields = {
             { code = "title", form = "text" },
-            { code = "planning_start", form = "time", index = "key" },
-            { code = "planning_end", form = "time", index = "key" },
             { code = "due_date", form = "time" },
         },
         item_types = {
@@ -33,11 +31,16 @@ end
 
 local function define()
     test.describe("Planning configuration admission", function()
-        test.it("activates with no Sprint type and exposes its registered Planning tools", function()
+        test.it("adds the Sprint type and exposes the registered Planning tools", function()
             local h = board(scoped.admin())
             assert(h.call("apply_schema", { declaration = { plugins = { { use = PLUGIN } } } }))
             local plugin = planning(h)
             test.is_true(plugin.active)
+            local found = false
+            for _, kind in ipairs(assert(h.call("get_schema", {})).compiled.item_types) do
+                if kind.id == "sprint" then found = kind.plugin == PLUGIN end
+            end
+            test.is_true(found)
             local expected = {
                 "kickside.work.planning:plan_close",
                 "kickside.work.planning:close",

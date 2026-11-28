@@ -29,7 +29,7 @@ function M.workload(schema: work.Compiled, config: types.Config, estimates: type
     local original = estimates and fields[estimates.original]
     local remaining = estimates and fields[estimates.remaining]
     local assignee = fields.assignee
-    local sprint = fields.current_sprint
+    local sprint = fields.planning_sprint
     return {
         assignee = assignee and assignee.type == "principal" and assignee.cardinality == "one" and assignee.code or nil,
         points = numeric(points) and points.index == "number" and points.code or nil,
@@ -63,7 +63,7 @@ function M.roadmap(schema: work.Compiled, config: types.Config): ({ [string]: Ro
                     details = { code = "planning_roadmap_dates_invalid", item_type = kind.id, end_field = finish } })
             end
             mapping[kind.id] = { start = "planning_start", finish = finish,
-                progress_field = progress, membership = kind.id == "milestone" and "milestone" or nil }
+                progress_field = progress, membership = kind.id == "milestone" and "planning_milestone" or nil }
         end
     end
     return mapping, nil

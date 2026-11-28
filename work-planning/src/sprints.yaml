@@ -179,7 +179,7 @@ entries:
     process: planning_period
     transition: close
     command: kickside.work.planning:prepare_close
-    fields: [name, planning_start, planning_end, planning_goal, current_sprint]
+    fields: [planning_name, planning_start, planning_end, planning_goal, planning_sprint]
 - name: plan_adoption
   kind: function.lua
   source: file://sprints.lua
