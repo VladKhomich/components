@@ -9,7 +9,9 @@ local fields = require("fields")
 local rules = require("rules")
 local visibility_repo = require("visibility_repo")
 local domain = require("domain")
+local json = require("json")
 local M = {}
+local EMPTY_FINDINGS = assert(json.decode("[]")) :: { domain.Finding }
 
 -- values_of renders held values under declared field codes.
 local function item_view(board: domain.Board, item: domain.Item): (domain.ItemView?, error?)
@@ -35,7 +37,7 @@ local function item_view(board: domain.Board, item: domain.Item): (domain.ItemVi
     for _, finding in ipairs(item.findings or {}) do findings[#findings + 1] = finding end
     return { board_id = board.board_id, id = item.item_id, key = identifiers.key_of(board.key_prefix, item.number), type = item.type, state = item.work and item.work.regions or item.state, category = item.category, visit = item.visit,
         process_generation = item.process_generation, version = item.version,
-        findings = findings, parent = item.parent_id, rank = item.rank, life = item.life, values = values, value_states = states, created_seq = item.created_seq,
+        findings = #findings > 0 and findings or EMPTY_FINDINGS, parent = item.parent_id, rank = item.rank, life = item.life, values = values, value_states = states, created_seq = item.created_seq,
         updated_seq = item.updated_seq }
 end
 

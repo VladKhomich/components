@@ -340,6 +340,7 @@ entries:
 - name: item_view
   kind: library.lua
   source: file://item_view.lua
+  modules: [json]
   imports:
     item_repo: kickside.work.persist:item_repo
     alias_repo: kickside.work.persist:alias_repo
