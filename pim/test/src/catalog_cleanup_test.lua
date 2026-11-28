@@ -157,7 +157,7 @@ local function define()
                 if current.cleanup_turn == 1 and current.catalog_id ~= "" then
                     local before_cleanup = counts(h.id, item_table)
                     local cleanup = retention.pass(now, budget, h.id)
-                    local observed = cleanup.cleanup
+                    local observed = cleanup.observation
                     test.is_true(cleanup.catalogs <= 1)
                     test.is_true(cleanup.deleted <= 20)
                     if observed.attempted_at and observed.cleanup_turn == 1 and observed.checkpoint ~= ""

@@ -5,7 +5,7 @@ local time = require("time")
 local owner = require("owner")
 local policy = require("policy")
 
--- Record the explicit sweep's SQL while Core shares the queue.
+-- Record the explicit sweep's checkpoint writes.
 local function observe(executor, observation, catalog_id)
     return setmetatable({}, { __index = function(_, method)
         return function(_, ...)
@@ -22,6 +22,8 @@ local function observe(executor, observation, catalog_id)
             elseif method == "execute" then
                 if statement:find("^UPDATE kickside_pim_cleanup SET attempted_at=") and args[2] == catalog_id then
                     observation.attempted_at = args[1]
+                elseif statement:find("^UPDATE kickside_pim_catalog SET retention_after") and args[2] == catalog_id then
+                    observation.retention_after = args[1]
                 elseif statement:find("^INSERT INTO kickside_pim_retention") then
                     observation.next_checkpoint = args[1]
                 end
@@ -37,13 +39,13 @@ local function run(input)
     assert(configured.success, tostring(configured.error))
     local base = configured.values
     for key, value in pairs(input.policy or {}) do base[key] = value end
-    local observation = input.observe_cleanup and {} or nil
+    local observation = input.observe_catalog and {} or nil
     local result = assert(database.with_db(function(db)
-        local executor = observation and observe(db, observation, input.observe_cleanup) or db
+        local executor = observation and observe(db, observation, input.observe_catalog) or db
         return owner.sweep(executor, policy.effective(base), time.unix(input.now, 0)), nil
     end))
     assert(result.success, tostring(result.error))
-    result.cleanup = observation
+    result.observation = observation
     return result
 end
 

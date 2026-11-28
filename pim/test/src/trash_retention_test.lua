@@ -243,11 +243,10 @@ local function define()
             test.eq(#rows, 26)
             local cursor, rounds = nil, 0
             for _ = 1, 300 do
-                local sweep = retention.pass(now, { maintenance_rows = 500 })
-                cursor = assert(database.with_db(function(db)
-                    return json.decode(assert(database.catalog(db, h.id)).retention_after)
-                end))
-                if cursor.trash then
+                local sweep = retention.pass(now, { maintenance_rows = 500 }, h.id)
+                local saved = sweep.observation.retention_after
+                cursor = saved and assert(json.decode(saved)) or nil
+                if cursor and cursor.trash then
                     test.is_true(sweep.needs_continue)
                     break
                 end
