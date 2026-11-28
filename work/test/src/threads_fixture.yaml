@@ -2,6 +2,16 @@
 version: '1.0'
 namespace: app
 entries:
+- name: writer_request
+  kind: function.lua
+  method: run
+  imports: {apply_ops: 'kickside.work.command:apply_ops', types: 'kickside.work:types'}
+  source: |
+    local apply_ops = require("apply_ops")
+    local types = require("types")
+    return {run = function(input: {request: types.ApplyRequest, deadline: types.Deadline?})
+        return apply_ops.apply(input.request, input.deadline)
+    end}
 - name: fixture_append_events
   kind: function.lua
   source: file://keyed_append.lua

@@ -203,7 +203,12 @@ entries:
   - sql
   - json
   - uuid
+  - funcs
+  - security
   imports:
+    apply_ops: kickside.work.command:apply_ops
+    fixture: app:fixture
+    steps: app:steps
     item_repo: kickside.work.persist:item_repo
     test: wippy.test:test
     codec: kickside.work.persist:codec

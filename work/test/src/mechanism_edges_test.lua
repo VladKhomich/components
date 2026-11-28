@@ -16,9 +16,26 @@ local json = require("json")
 local types = require("types")
 local job_rows = require("job_rows")
 local uuid = require("uuid")
+local apply_ops = require("apply_ops")
+local fixture = require("fixture")
+local funcs = require("funcs")
+local security = require("security")
 
 type Map = { [string]: unknown }
 type Named = { name: string }
+
+local function check_write()
+    local board = fixture.board()
+    local request: types.ApplyRequest = { board_id = board.id, ops = { { op = "create", type = "task" } },
+        trace_context = { trace_id = "", run_id = "malformed" } }
+    local _, err = apply_ops.apply(request)
+    test.eq(assert(err):details().code, "authentication_required")
+
+    local actor = security.new_actor(uuid.v4())
+    local scope = assert(security.new_scope({ assert(security.policy("app:user")) }))
+    local _, denied = funcs.new():with_actor(actor):with_scope(scope):call("app:writer_request", { request = request })
+    test.eq(assert(denied):details().code, "board_access_denied")
+end
 
 local function db(): sql.DB
     local h, err = sql.get("app:db")
@@ -36,6 +53,22 @@ end
 local function key(e: Named): string? return e.name end
 
 local function define()
+    test.describe("board writer admission", function()
+        test.it("refuses missing callers and missing board access before command preparation", check_write)
+        test.it("reports busy at an expired deadline in both modes", function()
+            local board = fixture.board()
+            local before = #require("steps").events(board)
+            local scope = assert(security.new_scope({ assert(security.policy("app:user")) }))
+            local executor = funcs.new():with_actor(board.actor):with_scope(scope)
+            for _, mode in ipairs({ "atomic", "independent" }) do
+                local _, err = executor:call("app:writer_request", { deadline = clock.deadline(-1000),
+                    request = { board_id = board.id, mode = mode, ops = { { op = "create", type = "task" } } } })
+                test.eq(assert(err):details().code, "busy")
+                test.is_true(err:retryable())
+            end
+            test.eq(#require("steps").events(board), before)
+        end)
+    end)
     test.describe("checked persistence boundaries", function()
         test.it("returns a corrupt required column as a native result error", function()
             local fake: unknown = { query = function(_self: unknown, _query: string, _args: unknown): (unknown, error?) return { { item_id = "i" } }, nil end }
