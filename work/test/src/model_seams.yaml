@@ -16,6 +16,7 @@ entries:
     board_fold: kickside.work.persist:board_fold
     item_repo: kickside.work.persist:item_repo
     domain: kickside.work:types
+    storage: kickside.work.persist:types
 - name: model_plugin
   kind: registry.entry
   meta:

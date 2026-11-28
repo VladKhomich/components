@@ -7,6 +7,7 @@ local registry = require("registry")
 local board_fold = require("board_fold")
 local item_repo = require("item_repo")
 local domain = require("domain")
+local storage = require("storage")
 local function declaration(): { [string]: unknown }
     local d = fixture.declaration(fixture.fresh_prefix())
     d.plugins = { { use = "app:model_plugin" }, { use = "app:work_plugin" } }
@@ -127,7 +128,7 @@ local function define()
             d.processes[1].states[1].invariants = { "app:model_guard" }
             local h = fixture.board({ declaration = d })
             local item = steps.create(h, "task", { estimate = 1 })
-            local events = steps.events(h) :: { domain.RawEvent }
+            local events = steps.events(h) :: { storage.RawEvent }
             local events_head = events[#events].seq :: integer
             local replay_board = fixture.board({ bare = true })
             local function replay(): ({ domain.Finding }?, error?)
