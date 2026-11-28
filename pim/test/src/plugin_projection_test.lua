@@ -36,7 +36,6 @@ local function wait_for(h: fixture.Handle, parked: boolean): Map
     fixture.await_plugin_job(h, 3)
     local plugin = view(h)
     assert(plugin.lifecycle.state == "ready", json.encode(plugin.lifecycle))
-    local projection = assert(plugin.projections[KIND]) :: Map
     local caught, err = h.call("settle", { kind = KIND, projection_key = "kickside.pim.plugin:" .. PLUGIN, max_ticks = 2 })
     if parked then
         test.is_nil(caught)
@@ -44,10 +43,11 @@ local function wait_for(h: fixture.Handle, parked: boolean): Map
     else
         test.is_nil(err)
         test.is_true(assert(caught).done)
+        local current = assert(view(h).projections[KIND]) :: Map
+        test.is_true((current.last_seq :: integer) >= caught.event_count)
     end
-    projection = assert(view(h).projections[KIND]) :: Map
+    local projection = assert(view(h).projections[KIND]) :: Map
     test.eq(projection.parked, parked, json.encode(projection))
-    if caught then test.is_true((projection.last_seq :: integer) >= caught.event_count) end
     return projection
 end
 

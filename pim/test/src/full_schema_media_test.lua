@@ -8,6 +8,8 @@ local test = require("test")
 local time = require("time")
 local process = require("process")
 local channel = require("channel")
+local jobs = require("jobs")
+local job_wait = require("job_wait")
 local types = require("types")
 local catalog_fixture = require("catalog_fixture")
 local base64 = require("base64")
@@ -88,13 +90,14 @@ local function upload(session: scoped.Session, filename: string, mime: string, b
     local boundary = "pim-media-" .. uuid.v4()
     local body = "--" .. boundary .. '\r\nContent-Disposition: form-data; name="file"; filename="' .. filename .. '"'
         .. "\r\nContent-Type: " .. mime .. "\r\n\r\n" .. bytes .. "\r\n--" .. boundary .. "--\r\n"
-    local key = "upload:" .. session.id
-    local completed = fixture.watch_notice(key, key)
     local response = send_media(session, "POST", "/uploads", body, "multipart/form-data; boundary=" .. boundary)
     test.is_true(response.status_code >= 200 and response.status_code < 300, response.body)
     local id = (assert(json.decode(response.body)) :: {uuid: string}).uuid
     assert(id, response.body)
-    test.eq(completed(), id)
+    local queued = assert(jobs.list_owner_jobs({ kind = "user", id = session.id },
+        { job_type = "kickside.uploads.service:process_job_proc" }, 1))
+    local job = job_wait.settled(assert(queued[1]).id, 10)
+    test.eq(job.status, "done", tostring(job.last_error))
     test.eq(send_media(session, "GET", "/uploads/" .. id .. "/raw").status_code, 200)
     return id
 end
@@ -139,7 +142,7 @@ local function media_cases()
             local notice = channel.select({ updates:case_receive(), deadline:case_receive() })
             if notice.channel ~= updates then break end
             for _, event in ipairs((notice.value.data or {}).events or {}) do
-                if event.type == "kickside.pim.events:assets.reaping" then reaping = event.seq end
+                if event.subject == "assets" then reaping = event.seq end
             end
         until reaping
         process.registry.unregister(hub)
@@ -278,8 +281,8 @@ local function media_cases()
 
         catalog_fixture.delete(h)
         test.eq(#assert(h.call("catalog_registrations", {})), 0)
-        local _, err = h.call("get_release", { release_id = previous.release_id })
-        test.eq(assert(err):kind(), errors.NOT_FOUND)
+        local _, err = h.call("get_catalog", {})
+        test.eq(assert(err):details().code, "catalog_not_found")
     end)
 
     test.it("refuses cross-catalog, foreign, wrong-type, oversized and deleted upload references", function()

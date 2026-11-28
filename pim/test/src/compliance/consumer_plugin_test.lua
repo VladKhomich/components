@@ -464,6 +464,7 @@ local function define()
             description.checks[1].revision = description.checks[1].revision + 1
             changed_description(description, function()
                 put(h, "CHECK-AFTER", "EU-325")
+                fixture.await_plugin_job(h, 5)
                 steps.checked(h)
                 local stamp
                 for _, event in ipairs(fixture.events(h)) do

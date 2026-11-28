@@ -152,20 +152,16 @@ function M.boot(h: Handle): unknown
     return out
 end
 
-function M.watch_notice(key: string, topic: string): () -> unknown
+function M.watch_meta(h: Handle, count: integer, generation: integer, status: string): () -> ()
+    local topic = "component." .. h.id
+    local key = table.concat({ h.id, h.actor:id(), count, generation, status }, ":")
     local notices = assert(process.listen(topic))
     faults.arm(key, "meta_observed", nil, { pid = tostring(process.pid()), topic = topic })
     return function()
         local observed = channel.select({ notices:case_receive(), time.after("10s"):case_receive() })
         process.unlisten(notices)
         assert(observed.channel == notices, "missing realtime notice for " .. key)
-        return observed.value
     end
-end
-
-function M.watch_meta(h: Handle, count: integer, generation: integer, status: string): () -> unknown
-    local key = table.concat({ h.id, h.actor:id(), count, generation, status }, ":")
-    return M.watch_notice(key, "component." .. h.id)
 end
 
 function M.hold_rebuild(handle: Handle): () -> (() -> ())

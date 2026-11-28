@@ -156,6 +156,8 @@ entries:
     method: run
     modules: [json, registry, time, sql, base64, hash, http_client, fs, funcs, uuid, security, channel, process]
     imports:
+      jobs: kickside.core.jobs:jobs
+      job_wait: app:job_wait
       test: wippy.test:test
       fixture: app:fixture
       steps: app:steps

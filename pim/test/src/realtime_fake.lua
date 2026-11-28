@@ -6,18 +6,11 @@ local process = require("process")
 local M = {}
 
 type Notice = { user_id: string?, topic: string?,
-    data: { event: string?, component_id: string?, status: string?, uuid: string?, meta: { product_count: number?, generation: number?, status: string? }? }? }
+    data: { event: string?, component_id: string?, meta: { product_count: number?, generation: number?, status: string? }? }? }
 type Result = { success: boolean, error: string? }
 
 function M.notify(args: Notice): (Result?, error?)
     local data = args.data or {}
-    if args.user_id and args.topic and args.topic:sub(1, 7) == "upload:" and data.status == "completed" then
-        local fault = faults.take("upload:" .. args.user_id, { meta_observed = true })
-        if fault then
-            local observed = assert(fault.request)
-            assert(process.send(observed.pid, observed.topic, data.uuid))
-        end
-    end
     local meta = data.meta or {}
     if data.event == "component.meta.changed" and data.component_id and meta.product_count then
         local count = math.tointeger(meta.product_count)
