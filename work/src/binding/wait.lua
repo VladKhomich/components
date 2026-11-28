@@ -13,7 +13,7 @@ local function run(raw: unknown): (unknown, error?)
     local err = shape.check(INPUT_SCHEMA, args.input, "Work wait input") or shape.check(CONFIG_SCHEMA, config, "Work wait config")
     if err then return nil, err end
     local input = args.input :: { board_id: string, item: string, state: string }
-    return wait.wait(input.board_id, input.item, input.state, (config :: { timeout_ms: integer? }).timeout_ms or 30000)
+    return wait.wait(input.board_id, input.item, input.state, ((config :: { timeout_ms: integer? }).timeout_ms or 30000) :: integer)
 end
 
 return { run = run }

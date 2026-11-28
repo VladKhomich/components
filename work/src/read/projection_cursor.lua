@@ -22,7 +22,7 @@ local function read(input: types.ProjectionRequest): (types.ProjectionPosition?,
     local frame, resolve_err = identity.resolve(selected, {
         execution_root = input.board_id, deferred_owner = "kickside.work.read:projection_cursor",
     })
-    if resolve_err or not frame then return nil, resolve_err end
+    if resolve_err or not frame then return nil, resolve_err :: error? end
     local selected_frame = frame :: { actor: security.Actor, scope: security.Scope }
     local client, open_err = threads.open(selected_frame.actor, selected_frame.scope)
     if open_err or not client then return nil, open_err end
