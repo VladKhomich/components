@@ -18,6 +18,35 @@ local channel = require("channel")
 
 local DAY = retention.DAY
 
+local function hold_purge(h, now)
+    local topic = "restore_during_purge:" .. h.id
+    local appending = assert(process.listen(topic))
+    faults.arm(h.id, "restore_during_purge", nil, { pid = tostring(process.pid()), topic = topic })
+    local pass = assert(funcs.new():async("app:retention_pass", { now = now }))
+    local response = pass:response()
+    local selected = channel.select({ appending:case_receive(), response:case_receive(), time.after("30s"):case_receive() })
+    local rounds = 0
+    for _ = 1, 300 do
+        if selected.channel ~= response then break end
+        local payload, err = pass:result()
+        local out = assert(payload, tostring(err)):data()
+        if out.sweep_complete then rounds = rounds + 1 end
+        assert(rounds < 2, "retention completed without attempting the purge")
+        pass = assert(funcs.new():async("app:retention_pass", { now = now }))
+        response = pass:response()
+        selected = channel.select({ appending:case_receive(), response:case_receive(), time.after("30s"):case_receive() })
+    end
+    process.unlisten(appending)
+    assert(selected.channel == appending, "retention did not attempt the purge")
+    return function()
+        assert(process.send(selected.value, topic, true))
+        local resumed = channel.select({ response:case_receive(), time.after("10s"):case_receive() })
+        assert(resumed.channel == response, "the sweep did not return")
+        local payload, err = pass:result()
+        return assert(payload, tostring(err)):data()
+    end
+end
+
 local function define()
     test.describe("trash retention", function()
         test.it("selects trash strictly before its cutoff and leaves live products alone", function()
@@ -106,6 +135,10 @@ local function define()
             test.eq(#gap.items, 0)
             test.is_false(gap.has_more)
             test.eq(gap.next.seq, early.seq)
+            local waited = assert(h.call("wait_for_product", { product = { sku = "survivor" },
+                predicate = { status = "active" }, cursor = early, timeout_ms = 1000 }))
+            test.eq(waited.status, "matched")
+            test.is_true(waited.cursor.seq >= tomb.updated_seq)
             local stale = assert(h.call("list_changes", { cursor = bootstrap.next }))
             test.eq(assert(stale.gap).floor, tomb.updated_seq)
             local fresh = assert(h.call("list_changes", { cursor = { seq = 0, product_id = "" }, limit = 1 }))
@@ -137,39 +170,34 @@ local function define()
             assert(h.call("apply", { items = { { product = { sku = "race" }, create = {} } } }))
             local id = trash_fixture.trash(h, "race")
             local before = assert(trash_fixture.product(h, id))
-            local topic = "restore_during_purge:" .. h.id
-            local appending = assert(process.listen(topic))
-            faults.arm(h.id, "restore_during_purge", nil, { pid = tostring(process.pid()), topic = topic })
-            local now = time.now():unix() + 2 * DAY
-            local pass = assert(funcs.new():async("app:retention_pass", { now = now }))
-            local response = pass:response()
-            local selected = channel.select({ appending:case_receive(), response:case_receive(), time.after("30s"):case_receive() })
-            local rounds = 0
-            for _ = 1, 300 do
-                if selected.channel ~= response then break end
-                local payload, err = pass:result()
-                local out = assert(payload, tostring(err)):data()
-                if out.sweep_complete then rounds = rounds + 1 end
-                assert(rounds < 2, "retention completed without attempting the purge")
-                pass = assert(funcs.new():async("app:retention_pass", { now = now }))
-                response = pass:response()
-                selected = channel.select({ appending:case_receive(), response:case_receive(), time.after("30s"):case_receive() })
-            end
-            process.unlisten(appending)
-            assert(selected.channel == appending, "retention did not attempt the purge")
-            local restored = trash_fixture.restore(h, id)
-            assert(process.send(selected.value, topic, true))
-            test.eq(restored.outcome, "updated")
-            local resumed = channel.select({ response:case_receive(), time.after("10s"):case_receive() })
-            assert(resumed.channel == response, "the sweep did not return")
-            local payload, err = pass:result()
-            test.is_true(assert(payload, tostring(err)):data().needs_continue)
+            local resume = hold_purge(h, time.now():unix() + 2 * DAY)
+            test.eq(trash_fixture.restore(h, id).outcome, "updated")
+            test.is_true(resume().needs_continue)
             local live = assert(h.call("get", { product = { id = id } })).product
             test.eq(live.version, before.version + 1)
             test.eq(assert(trash_fixture.product(h, id)).state, "live")
             for _, event in ipairs(fixture.events(h)) do
                 test.is_false(event.type == "kickside.pim.events:product.purged")
             end
+        end)
+
+        test.it("defers a product with a newer trash version until the next scan", function()
+            local h = fixture.catalog()
+            assert(h.call("apply_schema", { declaration = { policy = { trash_days = 1 } } }))
+            assert(h.call("apply", { items = { { product = { sku = "changed" }, create = {} } } }))
+            local id = trash_fixture.trash(h, "changed")
+            local first = assert(trash_fixture.product(h, id))
+            local now = time.now():unix() + 2 * DAY
+            local resume = hold_purge(h, now)
+            test.eq(trash_fixture.restore(h, id).outcome, "updated")
+            test.eq(trash_fixture.trash(h, "changed"), id)
+            test.is_true(resume().needs_continue)
+            local newer = assert(trash_fixture.product(h, id))
+            test.eq(newer.state, "trashed")
+            test.eq(newer.version, first.version + 2)
+            retention.drain(now)
+            test.is_true(assert(h.call("settle", {})).done)
+            test.eq(assert(trash_fixture.product(h, id)).state, "purged")
         end)
 
         test.it("reports an isolated catalog failure and continues healthy retention", function()

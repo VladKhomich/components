@@ -2073,6 +2073,7 @@ entries:
     modules: [contract, security, json, time]
     imports:
       receipt_repo: kickside.pim.persist:receipt_repo
+      trash_fixture: app:trash_fixture
       retention: app:retention_fixture
       maintenance_repo: kickside.pim.persist:maintenance_repo
       component: kickside.component:component

@@ -14,6 +14,7 @@ local contract = require("contract")
 local security = require("security")
 local json = require("json")
 local time = require("time")
+local trash_fixture = require("trash_fixture")
 
 local TABLES = { "cleanup", "asset", "creation", "receipt", "import_work", "import_map", "schema_work", "release_job", "change", "proposal",
     "publication", "publication_floor", "release", "attribute_usage", "unique_value", "ref", "product", "term", "generation", "merge", "catalog" }
@@ -113,7 +114,9 @@ local function define()
                 test.eq(#applied.outcomes, #items)
                 for _, outcome in ipairs(applied.outcomes) do test.eq(outcome.outcome, "created") end
             end
-            local keep = counts(other.id)
+            local live_product = assert(other.call("get", { product = { sku = "RDG-moss-40" } })).product
+            assert(other.call("apply_schema", { declaration = { policy = { trash_days = 1 } } }))
+            local victim = trash_fixture.trash(other, "RDG-moss-41")
             local item_table = catalog_fixture.catalog(h).item_table
             local before = counts(h.id)
             catalog_fixture.delete(h)
@@ -137,28 +140,40 @@ local function define()
             test.eq(receipts(), 0)
             after = counts(h.id, item_table)
 
-            local now = time.now():unix()
-            local checkpoint
+            local now = time.now():unix() + 2 * retention.DAY
+            local budget = { maintenance_rows = 20, maintenance_catalogs = 1 }
+            local function position()
+                return assert(database.with_db(function(db) return maintenance_repo.position(db) end))
+            end
+            local alternated = false
             for _ = 1, 300 do
-                local pass = retention.pass(now, { maintenance_rows = 20, maintenance_catalogs = 1 })
+                local pass = retention.pass(now, budget)
                 test.is_true(pass.deleted <= 20)
                 test.is_true(pass.catalogs <= 1)
-                local remaining = counts(h.id, item_table)
-                if remaining < after then
-                    checkpoint = assert(database.with_db(function(db) return maintenance_repo.position(db) end))
-                    test.is_true(remaining < after)
+                local current = position()
+                if current.cleanup_turn == 1 and current.catalog_id ~= "" then
+                    local before_cleanup = counts(h.id, item_table)
+                    test.is_true(before_cleanup > 0)
+                    local cleanup = retention.pass(now, budget)
+                    test.eq(cleanup.catalogs, 1)
+                    test.is_true(cleanup.deleted <= 20)
+                    test.eq(position().catalog_id, current.catalog_id, "cleanup keeps the active checkpoint")
+                    test.is_true(counts(h.id, item_table) < before_cleanup)
+                    alternated = true
                     break
                 end
             end
-            test.not_nil(checkpoint)
-            retention.drain(now)
+            test.is_true(alternated)
+            retention.drain(now, { maintenance_rows = 40, maintenance_catalogs = 2 })
+            test.is_true(assert(other.call("settle", {})).done)
+            test.eq(assert(trash_fixture.product(other, victim)).state, "purged")
             test.eq(counts(h.id, item_table), 0)
             test.eq(reports(h.id), 1)
             retention.pass(now)
             test.eq(reports(h.id), 1)
             local _, err = h.call("get_catalog", {})
             test.eq(assert(err):details().code, "catalog_not_found")
-            test.eq(counts(other.id), keep)
+            test.eq(assert(other.call("get", { product = { sku = "RDG-moss-40" } })).product.product_id, live_product.product_id)
         end)
 
     end)
