@@ -203,7 +203,8 @@ entries:
   method: list_changes
   imports: *id001
   security:
-    policies: [kickside.work.security:prune_boundary_read]
+    groups: [kickside.work.security:plugins]
+    policies: [kickside.work.security:plugin_dispatch, kickside.work.security:prune_boundary_read]
 - name: list_history
   kind: function.lua
   meta:
@@ -376,9 +377,6 @@ entries:
   source: file://packs.lua
   method: fleet
   imports: *id004
-  security:
-    groups: [kickside.work.security:plugins]
-    policies: [kickside.work.security:plugin_dispatch]
 - name: packs
   kind: contract.binding
   contracts:

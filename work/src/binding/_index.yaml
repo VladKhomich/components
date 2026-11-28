@@ -290,7 +290,9 @@ entries:
     stages: kickside.work.command:stages
     types: kickside.work.command:types
   security:
+    groups: [kickside.work.security:plugins]
     policies:
+    - kickside.work.security:plugin_dispatch
     - kickside.work.security:sync_call
     - kickside.work.security:prune_boundary_read
     - kickside.work.security:apply_output_publish
@@ -324,7 +326,8 @@ entries:
     commands: kickside.work.command:views
     domain: kickside.work:types
   security:
-    policies: [kickside.work.security:search_invocation]
+    groups: [kickside.work.security:plugins]
+    policies: [kickside.work.security:plugin_dispatch, kickside.work.security:search_invocation]
 
 - name: save_view
   kind: function.lua
@@ -332,7 +335,8 @@ entries:
   method: save
   imports: *view_imports
   security:
-    policies: [kickside.work.security:search_invocation]
+    groups: [kickside.work.security:plugins]
+    policies: [kickside.work.security:plugin_dispatch, kickside.work.security:search_invocation]
 
 - name: rename_view
   kind: function.lua
