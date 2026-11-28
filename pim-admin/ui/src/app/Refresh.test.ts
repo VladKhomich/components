@@ -5,6 +5,7 @@ import { mount, flushPromises } from '@vue/test-utils'
 import SelectButton from 'primevue/selectbutton'
 import LayoutEditor from './builder/SchemaBuilder.vue'
 import HistoryPanel from './HistoryPanel.vue'
+import BuilderPolicy from './builder/BuilderPolicy.vue'
 import { pim } from '../api'
 import { createSchema } from '../test/fixtures'
 import { events, visibility } from '../test/setup'
@@ -37,4 +38,13 @@ it('refetches catalog history on notifications and disposes the subscription', a
   events.get('component.cat')?.(); await flushPromises()
   expect(pim.history).toHaveBeenCalledTimes(before + 1)
   w.unmount(); expect(events.has('component.cat')).toBe(false)
+})
+it('reads policy defaults again when the page becomes visible', async () => {
+  const { readPolicyDefaults } = await import('../policy')
+  const w = mount(BuilderPolicy, { props: { draft: { policy: {} } as never, catalogId: 'cat' } }); await flushPromises()
+  const before = vi.mocked(readPolicyDefaults).mock.calls.length
+  expect(before).toBe(1)
+  await visibility.task!(); await flushPromises()
+  expect(readPolicyDefaults).toHaveBeenCalledTimes(before + 1)
+  w.unmount()
 })

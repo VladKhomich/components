@@ -2,7 +2,8 @@
 <script setup lang="ts">
 import InputNumber from 'primevue/inputnumber'
 import Select from 'primevue/select'
-import { computed, onMounted, ref } from 'vue'
+import { computed, ref } from 'vue'
+import { useHostVisibilityRefresh } from '@wippy-fe/webcomponent-vue'
 import Button from 'primevue/button'
 import AdminError from '../../shared/AdminError.vue'
 import { presentError } from '../../shared/transport'
@@ -23,7 +24,7 @@ async function load() {
   catch (e) { error.value = presentError(e, 'Could not read policy defaults.') }
   finally { pending.value = false }
 }
-onMounted(load)
+useHostVisibilityRefresh(load)
 const policy = computed(() => props.draft.policy ?? {})
 type PolicyKey = { key: keyof PolicyDefaults; title: string; hint: string; kind: 'enum' | 'int'; min?: number; max?: number; global?: boolean }
 const retention: PolicyKey[] = [
