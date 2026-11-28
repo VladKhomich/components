@@ -577,6 +577,7 @@ entries:
     types: kickside.work.command:types
     admission: kickside.workflows.runs:admission
     apply_ops: kickside.work.command:apply_ops
+    component: kickside.component:component
     domain: kickside.work:types
 - name: stage_binding
   kind: function.lua
