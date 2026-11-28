@@ -14,7 +14,10 @@ const readYaml = path => parse(readFileSync(path, 'utf8'))
 const config = readYaml(join(test, '.wippy.yaml'))
 const work = 'kickside/work'
 const hostPath = join('src', '_index.yaml')
-if (variant === 'published') delete config.workspace.replacements[work]
+if (variant === 'published') {
+  delete config.workspace.replacements[work]
+  delete config.override['kickside.work.command:migration:imports.component']
+}
 for (const [module, target] of Object.entries(config.workspace.replacements)) {
   config.workspace.replacements[module] = resolve(test, target)
 }
