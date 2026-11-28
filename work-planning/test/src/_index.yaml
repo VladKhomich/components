@@ -193,6 +193,12 @@ entries:
       subject_id: app.security:work_admin
       subject_type: group
       access_mask: 3
+- name: dep.search
+  kind: ns.dependency
+  component: kickside/work-search
+  version: '*'
+  parameters:
+  - {name: 'kickside.work.search:target_db', value: 'app:db'}
 - name: dep.kanban
   kind: ns.dependency
   component: kickside/work-kanban

@@ -79,10 +79,10 @@ local function define()
                 idempotency_key = (uuid.v4()), title = "Independent Kanban", pack = PACK, version = "1.0.0",
             })).board_id :: string
             local schema = ok(owner.http("POST", BOARDS .. "/" .. board .. "/get_schema", {}))
-            test.eq(#schema.plugins, 0)
             for _, kind in ipairs(schema.compiled.item_types) do
                 test.is_true(kind.id ~= "sprint" and kind.id ~= "milestone", kind.id)
             end
+            for _, plugin in ipairs(schema.plugins) do test.eq(plugin.active, false) end
         end)
 
         test.it("serves its bundle on the host-supplied HTTP service", function()

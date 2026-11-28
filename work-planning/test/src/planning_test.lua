@@ -231,15 +231,17 @@ local function define()
                 declaration = { plugins = { { use = PLUGIN } } },
                 plugin_configs = { [PLUGIN] = { issue_types = { "task" }, epic_types = { "epic" }, epic_due_field = "due_date" } },
             }
-            local plan, err = board.call("plan_schema", request)
-            assert(plan, steps.detail(err))
-            test.not_nil(find(plan.compiled.item_types, "sprint", "id"))
-            test.not_nil(find(plan.compiled.item_types, "milestone", "id"))
-            test.eq(assert(find(plan.compiled.item_types, "sprint", "id")).plugin, PLUGIN)
-            test.eq(assert(find(plan.compiled.item_types, "milestone", "id")).plugin, PLUGIN)
+            local plan = admin.http("POST", admin.route(board.id, "plan_schema"), request)
+            test.eq(plan.status, 200, plan.raw)
+            for _, kind in ipairs({ "sprint", "milestone" }) do
+                test.eq(assert(find(plan.body.data.changes, "item_type " .. kind, "code"), kind).what, "add")
+            end
             request.expected_generation = schema.generation
             assert(board.call("apply_schema", request))
             local applied = assert(board.call("get_schema", {}))
+            for _, kind in ipairs({ "sprint", "milestone" }) do
+                test.eq(assert(find(applied.compiled.item_types, kind, "id")).plugin, PLUGIN)
+            end
             for _, code in ipairs({ "planning_name", "planning_sprint", "planning_milestone" }) do
                 test.eq(assert(find(applied.compiled.fields, code, "code")).plugin, PLUGIN)
             end
