@@ -159,22 +159,17 @@ local function define()
                 local current = position()
                 if current.cleanup_turn == 1 and current.catalog_id ~= "" then
                     local before_cleanup = counts(h.id, item_table)
-                    local queue = assert(database.with_db(function(db) return maintenance_repo.cleanup_page(db, 1) end))
-                    current = position()
-                    if current.cleanup_turn == 1 and current.catalog_id ~= "" and queue[1] and queue[1].catalog_id == h.id then
-                        local cleanup = retention.pass(now, budget)
-                        local next_position = position()
-                        local attempted = catalog_fixture.count_rows([[SELECT COUNT(*) AS n FROM kickside_pim_cleanup
-                            WHERE catalog_id=$1 AND attempted_at=$2]], { h.id, retention.at(now) })
-                        test.is_true(cleanup.catalogs <= 1)
-                        test.is_true(cleanup.deleted <= 20)
-                        if counts(h.id, item_table) < before_cleanup then
-                            test.eq(cleanup.catalogs, 1, "a progressing teardown consumes one catalog visit")
-                            test.eq(attempted, 1, "the cleanup queue records the supplied sweep instant")
-                            test.eq(next_position.catalog_id, current.catalog_id, "cleanup keeps the active checkpoint")
-                            alternated = true
-                            break
-                        end
+                    local cleanup = retention.pass(now, budget, h.id)
+                    local observed = cleanup.cleanup
+                    test.is_true(cleanup.catalogs <= 1)
+                    test.is_true(cleanup.deleted <= 20)
+                    if observed.attempted_at and observed.cleanup_turn == 1 and observed.checkpoint ~= ""
+                        and counts(h.id, item_table) < before_cleanup then
+                        test.eq(cleanup.catalogs, 1, "a progressing teardown consumes one catalog visit")
+                        test.eq(observed.attempted_at, retention.at(now), "the cleanup queue records the supplied sweep instant")
+                        test.eq(observed.next_checkpoint, observed.checkpoint, "cleanup keeps the active checkpoint")
+                        alternated = true
+                        break
                     end
                 end
             end

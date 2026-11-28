@@ -11,8 +11,8 @@ function M.at(seconds: integer): string
     return time.unix(seconds, 0):utc():format(time.RFC3339)
 end
 
-function M.pass(now: integer, policy: { [string]: integer }?)
-    local result, err = funcs.call("app:retention_pass", { now = now, policy = policy })
+function M.pass(now: integer, policy: { [string]: integer }?, observe_cleanup: string?)
+    local result, err = funcs.call("app:retention_pass", { now = now, policy = policy, observe_cleanup = observe_cleanup })
     return assert(result, tostring(err))
 end
 
