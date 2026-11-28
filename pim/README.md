@@ -154,3 +154,13 @@ Audit history always expires: `audit_days = 0` selects the 365-day default,
 including existing zero policies. Omitted catalog values inherit deployment
 settings. Audit retention accepts 0–106751 days; trash and tombstone retention
 accept 1–106751 days, consistently in settings and catalog declarations.
+
+### Harness retention coverage
+
+The catalog harness tests retention cutoffs and asset lease eligibility at a
+supplied instant in the domain cases. Integration cases use real commands to
+exercise fresh rows, catalog teardown, and assets that become due when their
+last product reference is removed. The reap-first adoption race is unreachable
+without a public seam to expire the fixed 15-minute reservation while adoption
+is paused. The minimum day-based policies also put age-driven purge, subject
+retirement, and expiry-driven feed gaps outside the harness's bounded runs.
