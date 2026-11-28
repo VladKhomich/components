@@ -45,10 +45,11 @@ function M.prune_tombstones(tx: persist_types.Executor, catalog_id: string, tomb
     return #tombs, nil
 end
 
-function M.global_deadline(db:persist_types.Executor, pending_days:integer): (integer?, error?)
+function M.global_deadline(db: persist_types.Executor, pending_days: integer, creation_before: string, now: string): (integer?, error?)
     local earliest:integer? = nil
-    for _, class in ipairs({ { name = "kickside_pim_creation", column = "reserved_at", days = pending_days }, { name = "kickside_pim_receipt", column = "expires_at", days = 0 }}) do
-        local rows, err = db:query("SELECT " .. class.column .. " AS at FROM " .. class.name .. " WHERE " .. class.column .. ">=$1 ORDER BY " .. class.column .. " LIMIT 1", { clock.ago(class.days) })
+    for _, class in ipairs({ { name = "kickside_pim_creation", column = "reserved_at", days = pending_days, before = creation_before },
+        { name = "kickside_pim_receipt", column = "expires_at", days = 0, before = now }}) do
+        local rows, err = db:query("SELECT " .. class.column .. " AS at FROM " .. class.name .. " WHERE " .. class.column .. ">=$1 ORDER BY " .. class.column .. " LIMIT 1", { class.before })
         if err then return nil, failure.coded(err, "internal") end
         if rows and rows[1] then
             local instant, perr = time.parse(time.RFC3339, rows[1].at :: string)
@@ -151,20 +152,21 @@ function M.finish_cleanup(tx: persist_types.Executor, catalog_id: string): (bool
 end
 
 -- The strict age comparison makes a row eligible in the next timestamp second.
-function M.deadline(db: persist_types.Executor, catalog_id: string, effective: types.Policy): (integer?, error?)
+function M.deadline(db: persist_types.Executor, catalog_id: string, effective: types.Policy,
+    cutoffs: { [string]: string }): (integer?, error?)
     local earliest: integer? = nil
     local classes = {
-        { table = "kickside_pim_import_work", column = "completed_at", days = effective.import_days },
-        { table = "kickside_pim_proposal", column = "created_at", days = effective.proposal_days },
-        { table = "kickside_pim_release_job", column = "completed_at", days = effective.completed_work_days, filter = " AND done=1" },
-        { table = "kickside_pim_release_job", column = "created_at", days = effective.abandoned_work_days, filter = " AND done=0" },
-        { table = "kickside_pim_product", column = "state_at", state = "trashed", days = effective.trash_days },
-        { table = "kickside_pim_product", column = "state_at", state = "purged", days = effective.tombstone_days },
-        { table = "kickside_pim_change", column = "at", days = effective.audit_days },
-        { table = "kickside_pim_release", column = "created_at", days = effective.audit_days },
-        { table = "kickside_pim_generation", column = "applied_at", days = effective.audit_days },
-        { table = "kickside_pim_term", column = "retired_at", days = effective.audit_days, filter = " AND retired=1" },
-        { table = "kickside_pim_publication", column = "updated_at", days = effective.audit_days, filter = " AND state<>'published'" },
+        { table = "kickside_pim_import_work", column = "completed_at", days = effective.import_days, before = cutoffs.import_work },
+        { table = "kickside_pim_proposal", column = "created_at", days = effective.proposal_days, before = cutoffs.proposal },
+        { table = "kickside_pim_release_job", column = "completed_at", days = effective.completed_work_days, before = cutoffs.release_job, filter = " AND done=1" },
+        { table = "kickside_pim_release_job", column = "created_at", days = effective.abandoned_work_days, before = cutoffs.release_abandoned, filter = " AND done=0" },
+        { table = "kickside_pim_product", column = "state_at", state = "trashed", days = effective.trash_days, before = cutoffs.trash },
+        { table = "kickside_pim_product", column = "state_at", state = "purged", days = effective.tombstone_days, before = cutoffs.tombstone },
+        { table = "kickside_pim_change", column = "at", days = effective.audit_days, before = cutoffs.audit },
+        { table = "kickside_pim_release", column = "created_at", days = effective.audit_days, before = cutoffs.audit },
+        { table = "kickside_pim_generation", column = "applied_at", days = effective.audit_days, before = cutoffs.audit },
+        { table = "kickside_pim_term", column = "retired_at", days = effective.audit_days, before = cutoffs.audit, filter = " AND retired=1" },
+        { table = "kickside_pim_publication", column = "updated_at", days = effective.audit_days, before = cutoffs.audit, filter = " AND state<>'published'" },
     }
     for _, class in ipairs(classes) do
         if class.days > 0 then
@@ -172,7 +174,7 @@ function M.deadline(db: persist_types.Executor, catalog_id: string, effective: t
             if class.table == "kickside_pim_import_work" then filter = filter .. " AND done=1" end
             local rows, err = db:query("SELECT " .. class.column .. " AS at FROM " .. class.table ..
                 " WHERE catalog_id=$1 AND " .. class.column .. ">=$2" .. filter .. " ORDER BY " .. class.column .. " LIMIT 1",
-                class.state and { catalog_id, clock.ago(class.days), class.state } or { catalog_id, clock.ago(class.days) })
+                class.state and { catalog_id, class.before, class.state } or { catalog_id, class.before })
             if err then return nil, failure.coded(errors.wrap(err, "retention deadline read"), "internal") end
             local at = rows[1] and rows[1].at
             if at ~= nil and at ~= sql.NULL then

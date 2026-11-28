@@ -9,7 +9,7 @@ local database = require("database")
 local json=require("json")
 local clock=require("clock")
 local function define()
-    test.describe("Round 5 bounded portable input and operating policies",function()
+    test.describe("portable input and operating limits",function()
         test.it("discovers all 51 readable catalogs through continuation and exact summary",function()
             local h=fixture.catalog()
             local expected:{[string]:boolean}={[h.id]=true}
@@ -80,6 +80,23 @@ local function define()
             test.not_nil(portable.structure(string.rep('[',25)..'0'..string.rep(']',25)))
             test.not_nil(portable.structure('['..string.rep('0,',70000)..'0]'))
             test.is_nil(portable.structure('{"quoted":"[\\\"{", "value":false}'))
+        end)
+        test.it("derives each retention cutoff from the same supplied time", function()
+            local now = 100000000
+            local windows = {
+                audit_days = 8, trash_days = 1, tombstone_days = 2, proposal_days = 3,
+                completed_work_days = 4, abandoned_work_days = 5, import_days = 6, pending_creation_days = 7,
+            }
+            local cutoffs = policy.cutoffs(windows, now)
+            test.eq(cutoffs.audit, now - 8 * 86400)
+            test.eq(cutoffs.trash, now - 86400)
+            test.eq(cutoffs.tombstone, now - 2 * 86400)
+            test.eq(cutoffs.proposal, now - 3 * 86400)
+            test.eq(cutoffs.release_job, now - 4 * 86400)
+            test.eq(cutoffs.release_abandoned, now - 5 * 86400)
+            test.eq(cutoffs.import_work, now - 6 * 86400)
+            test.eq(cutoffs.import_map, cutoffs.import_work)
+            test.eq(cutoffs.pending_creation, now - 7 * 86400)
         end)
         test.it("validates operating windows, quotas and bounded execution",function()
             test.is_nil(policy.check("proposal_days",7))

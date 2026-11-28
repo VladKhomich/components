@@ -82,8 +82,7 @@ function M.noop(tx: persist_types.Executor, catalog_id: string, marker: string, 
     return reserve(tx, catalog_id, marker, hashed, position, at, days, dialect, result)
 end
 
-function M.expire_orphans(tx: persist_types.Executor, limit: integer): (integer?, error?)
-    local now = clock.now()
+function M.expire_orphans(tx: persist_types.Executor, limit: integer, now: string): (integer?, error?)
     local rows, err = tx:query([[SELECT catalog_id, marker FROM kickside_pim_receipt WHERE expires_at < $1
         ORDER BY expires_at, catalog_id, marker LIMIT $2]], { now, limit })
     if err then return nil, failure.coded(err, "internal") end

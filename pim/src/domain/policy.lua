@@ -93,4 +93,23 @@ function M.effective(defaults: types.Policy, overrides: types.PolicyOverrides?):
     }
 end
 
+type RetentionWindows = {
+    audit_days: integer, trash_days: integer, tombstone_days: integer, proposal_days: integer,
+    completed_work_days: integer, abandoned_work_days: integer, import_days: integer, pending_creation_days: integer,
+}
+
+function M.cutoffs(policy: RetentionWindows, now: integer): { [string]: integer }
+    return {
+        audit = now - policy.audit_days * 86400,
+        trash = now - policy.trash_days * 86400,
+        tombstone = now - policy.tombstone_days * 86400,
+        proposal = now - policy.proposal_days * 86400,
+        release_job = now - policy.completed_work_days * 86400,
+        release_abandoned = now - policy.abandoned_work_days * 86400,
+        import_map = now - policy.import_days * 86400,
+        import_work = now - policy.import_days * 86400,
+        pending_creation = now - policy.pending_creation_days * 86400,
+    }
+end
+
 return M

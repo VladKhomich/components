@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- One callback budget covers global work, catalog teardown and active retention.
+local time = require("time")
 local clock = require("clock")
 local history = require("history")
 local database = require("database")
@@ -38,8 +39,7 @@ type Result = { success: boolean, deleted: integer?, catalogs: integer?, needs_c
 
 type Reclaimed = { removed: integer, examined: integer, more: boolean }
 
-local function reclaim_creations(limit: integer, days: integer): (Reclaimed?, error?)
-    local before = clock.ago(days)
+local function reclaim_creations(limit: integer, before: string): (Reclaimed?, error?)
     local candidates, err = database.with_db(function(ex) return creation_repo.stale(ex, before, limit) end)
     if err or not candidates then return nil, err end
     if #candidates == 0 then return { removed = 0, examined = 0, more = false }, nil end
@@ -64,7 +64,7 @@ end
 
 -- Each row class receives a share, including classes whose oldest rows are
 -- protected. The catalog lock is shared with projection folding.
-local function prune(catalog_id:string,effective:types.Policy,limit:integer,cursor:Cursor,had_cursor:boolean): (Pruned?,error?)
+local function prune(catalog_id:string,cutoffs:{ [string]: string },limit:integer,cursor:Cursor,had_cursor:boolean): (Pruned?,error?)
     return database.with_tx("retention",function(tx:persist_types.Executor,dialect:string): (Pruned?,error?)
         local catalog,cerr=catalog_repo.get(tx,catalog_id,dialect)
         if cerr then return nil,cerr end
@@ -79,8 +79,6 @@ local function prune(catalog_id:string,effective:types.Policy,limit:integer,curs
             end
         end
         local classes: { string } = {"release_job","release_abandoned","proposal","import_map","import_work","publication","release","generation","term","usage","history","tombstone"}
-        local days: { [string]: integer } = { release_job = effective.completed_work_days, release_abandoned = effective.abandoned_work_days,
-            proposal = effective.proposal_days, import_map = effective.import_days, import_work = effective.import_days }
         local start=cursor.next or 1
         for offset=0,#classes-1 do
             local n=(start+offset-1)%#classes+1
@@ -90,8 +88,8 @@ local function prune(catalog_id:string,effective:types.Policy,limit:integer,curs
             local removed,spent,more=0,0,false
             local err:error?=nil
             if name=="release" or name=="generation" or name=="term" then
-                if effective.audit_days>0 and not (cursor.complete or {})[name] then
-                    local page, page_err = maintenance_repo.archive_page(tx, catalog, name, clock.ago(effective.audit_days),
+                if cutoffs.audit and not (cursor.complete or {})[name] then
+                    local page, page_err = maintenance_repo.archive_page(tx, catalog, name, cutoffs.audit,
                         quota, cursor.archives[name], defaults)
                     if page_err or not page then return nil, page_err end
                     removed, spent = page.removed, page.spent
@@ -100,10 +98,10 @@ local function prune(catalog_id:string,effective:types.Policy,limit:integer,curs
                     more = page.cursor ~= nil or removed > 0
                 end
             elseif name=="history" then
-                if effective.audit_days>0 then removed,err=history.prune(tx,catalog_id,clock.ago(effective.audit_days),quota);spent=removed;more=removed==quota end
+                if cutoffs.audit then removed,err=history.prune(tx,catalog_id,cutoffs.audit,quota);spent=removed;more=removed==quota end
             elseif name=="publication" then
-                if effective.audit_days>0 then
-                    removed,err=release_repo.prune_publications(tx,catalog_id,clock.ago(effective.audit_days),quota)
+                if cutoffs.audit then
+                    removed,err=release_repo.prune_publications(tx,catalog_id,cutoffs.audit,quota)
                     spent=removed
                     more=removed==quota
                 end
@@ -111,14 +109,13 @@ local function prune(catalog_id:string,effective:types.Policy,limit:integer,curs
                 -- Three exact subject seeks plus one owner deletion per product.
                 local capacity=math.min(33,quota//4)
                 if capacity>0 then
-                    out.tombstones,err=maintenance_repo.tombstones(tx,catalog_id,clock.ago(effective.tombstone_days),capacity)
+                    out.tombstones,err=maintenance_repo.tombstones(tx,catalog_id,cutoffs.tombstone,capacity)
                     spent=4*#(out.tombstones or {})
                     more=#(out.tombstones or {})==capacity
                 else more=true end
                 if more then cursor.next=n end
             else
-                local window = days[name]
-                local page, page_err = maintenance_repo.prune_class(tx, catalog_id, name, window and clock.ago(window) or nil, quota)
+                local page, page_err = maintenance_repo.prune_class(tx, catalog_id, name, cutoffs[name], quota)
                 if page_err or not page then return nil, page_err end
                 removed, spent, more = page.removed, page.removed, page.more
             end
@@ -138,10 +135,14 @@ local function prune(catalog_id:string,effective:types.Policy,limit:integer,curs
 end
 
 type Retained = { removed: integer, spent: integer, more: boolean, skipped: boolean?, deadline_ms: integer?, asset_error: error? }
-local function retain(base:types.Policy,catalog_id:string,r:persist_types.Row,limit:integer,cycle:string): (Retained?,error?)
+local function retain(base:types.Policy,catalog_id:string,r:persist_types.Row,limit:integer,cycle:string,now:integer): (Retained?,error?)
     local decoded,derr=codec.decode_row(r,{compiled="json"})
     if derr or not decoded then return nil,derr end
     local effective=policy.effective(base,((decoded.compiled :: types.Compiled).policy :: types.PolicyOverrides))
+    local cutoffs: { [string]: string } = {}
+    for class, seconds in pairs(policy.cutoffs(effective, now)) do
+        cutoffs[class] = time.unix(seconds, 0):utc():format(time.RFC3339)
+    end
     local parsed,jerr=json.decode((r.retention_after or "{}") :: string)
     if jerr or type(parsed)~="table" then return nil,failure.corrupt("retention cursor is malformed","retention_after") end
     local cursor=parsed :: Cursor
@@ -150,7 +151,7 @@ local function retain(base:types.Policy,catalog_id:string,r:persist_types.Row,li
     if cursor.cycle~=cycle then cursor.cycle=cycle;cursor.complete={} end
     cursor.complete=cursor.complete or {}
     local deadline, qerr = database.with_db(function(db)
-        return maintenance_repo.deadline(db, catalog_id, effective)
+        return maintenance_repo.deadline(db, catalog_id, effective, cutoffs)
     end)
     if qerr then return nil,qerr end
     local media, media_err = assets.retain(catalog_id, math.min(10, (limit - MIN_RETENTION_ROWS) // 2))
@@ -159,7 +160,7 @@ local function retain(base:types.Policy,catalog_id:string,r:persist_types.Row,li
     limit = limit - media.spent
     local share=math.max(1,limit//2)
     local rows, scan_err = database.with_db(function(ex)
-        return product_repo.trashed(ex, catalog_id, clock.ago(effective.trash_days), share, cursor.trash)
+        return product_repo.trashed(ex, catalog_id, cutoffs.trash, share, cursor.trash)
     end)
     if scan_err or not rows then return nil, scan_err end
     local purged, purge_err = maintenance.purge(catalog_id, rows)
@@ -167,7 +168,7 @@ local function retain(base:types.Policy,catalog_id:string,r:persist_types.Row,li
     local spent = #rows
     local last = rows[spent]
     cursor.trash = spent == share and json.encode({ at = last.state_at, id = last.product_id }) or nil
-    local pruned,prerr=prune(catalog_id,effective,limit-spent,cursor,had_cursor)
+    local pruned,prerr=prune(catalog_id,cutoffs,limit-spent,cursor,had_cursor)
     if prerr or not pruned then return nil,prerr end
     local tombs=pruned.tombstones or {}
     if #tombs>0 then
@@ -201,15 +202,19 @@ function M.run(_input:unknown): Result
     if serr or not base then return {success=false,error=serr} end
     local BATCH, CATALOGS = base.maintenance_rows, base.maintenance_catalogs
     local global_share=math.min(50,BATCH//4)
-    local reclaimed, reclaim_err = reclaim_creations(global_share, base.pending_creation_days)
+    local now = time.now():unix()
+    local now_at = time.unix(now, 0):utc():format(time.RFC3339)
+    local cutoff = policy.cutoffs(base, now).pending_creation
+    local creation_before = time.unix(cutoff, 0):utc():format(time.RFC3339)
+    local reclaimed, reclaim_err = reclaim_creations(global_share, creation_before)
     if reclaim_err or not reclaimed then return { success = false, error = reclaim_err } end
     local expired, expire_err = database.with_tx("global receipt expiry", function(tx)
-        return receipt_repo.expire_orphans(tx, global_share)
+        return receipt_repo.expire_orphans(tx, global_share, now_at)
     end)
     if expire_err or not expired then return {success=false,error=expire_err} end
     local expire_more = expired == global_share
     local scan, scan_err = database.with_db(function(db, dialect)
-        local deadline, deadline_err = maintenance_repo.global_deadline(db, base.pending_creation_days)
+        local deadline, deadline_err = maintenance_repo.global_deadline(db, base.pending_creation_days, creation_before, now_at)
         if deadline_err then return nil, deadline_err end
         local position, position_err = maintenance_repo.position(db)
         if position_err or not position then return nil, position_err end
@@ -256,7 +261,7 @@ function M.run(_input:unknown): Result
         last_catalog_id=catalog_id
         if teardown==0 then
             local limit=math.min(50,BATCH-spent)
-            local retained,rerr=retain(base,catalog_id,row,limit,cycle)
+            local retained,rerr=retain(base,catalog_id,row,limit,cycle,now)
             visited=visited+1
             if rerr then
                 blocked[#blocked+1]={component_id=catalog_id,error=rerr}

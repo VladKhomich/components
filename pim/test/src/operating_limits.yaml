@@ -2,11 +2,11 @@
 version: '1.0'
 namespace: app
 entries:
-  - name: round5_test
+  - name: operating_limits_test
     kind: function.lua
     meta: { type: test, suite: kickside_pim }
     method: run
-    source: file://round5_test.lua
+    source: file://operating_limits_test.lua
     modules: [fs, json]
     imports:
       test: wippy.test:test
