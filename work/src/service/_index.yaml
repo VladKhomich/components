@@ -337,7 +337,7 @@ entries:
     domain: kickside.work:types
     component_types: kickside.component:types
   security:
-    policies: *search_policies
+    policies: [kickside.work.security:search_invocation]
 
 - name: save_view
   kind: function.lua
@@ -348,7 +348,7 @@ entries:
   - security
   imports: *id002
   security:
-    policies: *search_policies
+    policies: [kickside.work.security:search_invocation]
 
 - name: run_view
   kind: function.lua

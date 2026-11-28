@@ -31,9 +31,6 @@ local function check_item(ctx: types.WaitContext): (types.WaitMatch?, error?)
             return { cursor = feeds.head(board), item = match }, nil
         end, nil, ctx.budget)
     if err or not result then return nil, err end
-    local floor, floor_err = threads.prune_boundary(ctx.board_id)
-    if floor_err or not floor then return nil, floor_err end
-    result.cursor.floor = math.max(result.cursor.floor or 0, floor)
     ctx.cursor = result.cursor
     return result.item, nil
 end
@@ -86,6 +83,9 @@ function M.wait(board_id: string, id: string, state: string, timeout_ms: integer
     if not item then item, read_err = follow(ctx) end
     if read_err and not (read_err:kind() == errors.TIMEOUT and clock.passed(deadline)) then return nil, read_err end
     local cursor = ctx.cursor :: domain.ChangesCursor
+    local floor, floor_err = threads.prune_boundary(board_id)
+    if floor_err or not floor then return nil, floor_err end
+    cursor.floor = math.max(cursor.floor or 0, floor)
     if item then return { status = "matched", cursor = cursor, item = item }, nil end
     return { status = "timed_out", cursor = cursor }, nil
 end

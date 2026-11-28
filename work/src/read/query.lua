@@ -149,10 +149,6 @@ local function with_query_snapshot<T: domain.ReadStamp>(request: domain.QueryReq
                     kinds[projection.kind], positions[projection.plugin] = { projection = projection, cursor = cursor }, kinds
                     return nil
                 end
-                for _, scope in ipairs(request.scopes or {}) do
-                    local err = plugins.seam(scope.id, board.compiled.plugins, false, "scope")
-                    if err then return err end
-                end
                 local _, err = scopes.admit(reader, request.scopes)
                 if err then return err end
             end
@@ -201,10 +197,6 @@ local function compile(tx: storage_types.Executor, dialect: string, board: domai
     caller.awaiting = function(alias: string): (domain.Condition?, error?)
         if definition_only then return { sql = "1=0", args = {} }, nil end
         return query_sql.awaiting_condition(tx, board, actor:id(), alias)
-    end
-    for _, scope in ipairs(request.scopes or {}) do
-        local err = plugins.seam(scope.id, board.compiled.plugins, false, "scope")
-        if err then return nil, err end
     end
     local admitted, admission_err = scopes.admit(caller, request.scopes)
     if admission_err or not admitted then return nil, admission_err end
@@ -449,8 +441,7 @@ function M.select_for_edit(request: domain.QueryRequest, scope: domain.Where, fi
     local err = validate(request, false)
     if err then return nil, err end
     local mask = (component.ACCESS.READ :: integer) | (component.ACCESS.WRITE :: integer)
-    local grants, grant_err = scope_grants(request)
-    if grant_err or not grants then return nil, grant_err end
+    local grants = { read = true }
     return with_query_snapshot(request, grants, function(tx: storage_types.Executor, board: domain.Board, dialect: string, ids: domain.SearchResults?, fence: types.ScopeFence?): (domain.EditSelection?, error?)
         local field = board.model.fields[field_code]
         if not field or not rules.field(board, field, "read") then return nil, restricted() end

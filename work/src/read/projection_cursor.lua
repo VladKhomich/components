@@ -4,9 +4,13 @@ local component = require("component")
 local domain = require("domain")
 local identity = require("identity")
 local threads = require("threads")
+local security = require("security")
 local types = require("types")
 
 local function read(input: types.ProjectionRequest): (types.ProjectionCursor?, error?)
+    if security.can("work.projection_cursor.read", "kickside.work.read:projection_cursor") ~= true then
+        return nil, errors.new({ kind = errors.PERMISSION_DENIED, message = "projection cursor read denied", details = { code = "projection_cursor_denied" } })
+    end
     local denial = access.admit(input.board_id)
     if denial then return nil, denial end
     local context, err = component.get_private_context(input.board_id)

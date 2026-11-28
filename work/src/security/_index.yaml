@@ -354,7 +354,7 @@ entries:
     producers:
     - kickside.work.service:sync
     - kickside.work.read:projection_cursor
-    comment: Reconstructs the validated stored board principal for the position-only command barrier.
+    comment: Reconstructs the stored board principal for position reads.
   policy:
     resources: '*'
     actions:
@@ -611,10 +611,13 @@ entries:
     effect: allow
 - name: projection_cursor_call
   kind: security.policy
-  meta: { private: true, service_only: true }
+  meta:
+    private: true
+    service_only: true
+    producers: [kickside.work.binding:wait, kickside.work.service:bulk, kickside.work.service:count, kickside.work.service:explain, kickside.work.service:query, kickside.work.service:run_view]
   policy:
     resources: [kickside.work.read:projection_cursor]
-    actions: [registry.get, funcs.call]
+    actions: [registry.get, funcs.call, work.projection_cursor.read]
     effect: allow
 - name: projection_cursor_defer
   kind: security.policy
