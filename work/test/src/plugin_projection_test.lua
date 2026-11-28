@@ -93,11 +93,16 @@ local function unchanged_rows(h: fixture.Handle, before: { Map })
     end
 end
 
-local function updated_projection(h: fixture.Handle, trigger: () -> ())
+local function updated_projection(h: fixture.Handle, kind: string, revision: integer, trigger: () -> ())
     local notice = assert(events.subscribe("work.fixture.lifecycle", "feed." .. h.id))
     trigger()
-    local state = view(h).projections["app:updated_fold"]
-    if not state or state.bootstrapping then
+    local state = view(h).projections[kind]
+    local current = false
+    if state and not state.bootstrapping and state.last_seq > 0 then
+        local _, body = projection(h, kind)
+        current = body.worker_config.revision == revision
+    end
+    if not current then
         local inbox = notice:channel()
         local deadline = assert(time.after("8s"))
         local selected = channel.select({ inbox:case_receive(), deadline:case_receive() })
@@ -105,7 +110,7 @@ local function updated_projection(h: fixture.Handle, trigger: () -> ())
     end
     notice:close()
     local caught = steps.call(h, "contract_request", { contract = "kickside.core:threads", method = "catch_up_projection",
-        value = { thread_id = h.id, kind = "app:updated_fold", projection_key = "kickside.work.plugin:" .. PLUGIN } })
+        value = { thread_id = h.id, kind = kind, projection_key = "kickside.work.plugin:" .. PLUGIN } })
     test.is_true(caught.done)
 end
 
@@ -172,7 +177,7 @@ local function define()
             ready(h, false)
             local attachment = view(h).attachment_id
             replace_projection()
-            updated_projection(h, function() steps.create(h, "task") end)
+            updated_projection(h, "app:updated_fold", 1, function() steps.create(h, "task") end)
             local _, body = projection(h, "app:updated_fold")
             test.eq(body.worker_config.attachment_id, attachment)
             test.eq(body.worker_config.config.marker, "saved")
@@ -190,7 +195,7 @@ local function define()
             local before = attachment_rows(unchanged)
             local baseline = lifecycle_jobs(unchanged)
             replace_projection()
-            updated_projection(changed, function()
+            updated_projection(changed, "app:updated_fold", 1, function()
                 local result, err = funcs.call("kickside.work.jobs:plugins_boot")
                 assert(result and not err, steps.detail(err))
                 local job = assert(jobs.get_job(result.id))
@@ -922,7 +927,10 @@ local function define()
             activate(h, true)
             ready(h, false)
             revise(PLUGIN, function(meta) meta.capabilities.projections[1].revision = 2 end)
-            steps.wait_for("revision rebuild", function(): boolean return #rows(h) == 1 and tonumber(rows(h)[1].deliveries) == 2 end)
+            updated_projection(h, "app:item_fold", 2, function() steps.call(h, "update", {}) end)
+            local folded = rows(h)
+            test.eq(#folded, 1)
+            test.eq(tonumber(folded[1].deliveries), 2)
             local events = assert(h.call("events", {})).events
             local rebuilt = 0
             for _, event in ipairs(events) do if event.type == "kickside.work.events:plugin.rebuild" then rebuilt = rebuilt + 1 end end

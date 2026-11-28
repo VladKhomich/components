@@ -31,7 +31,7 @@ end
 
 type Map = { [string]: unknown }
 type Change = { item_id: string, updated_seq: integer, op: string, values: { estimate: integer? }? }
-type Body = { worker_config: { plugin: string, input: string, attachment_id: string }, token: string?, delivered: { unknown }?, patches: { Map }? }
+type Body = { worker_config: { plugin: string, input: string, attachment_id: string, revision: integer }, token: string?, delivered: { unknown }?, patches: { Map }? }
 type Input = { thread_id: string, projection: { id: string, kind: string, body: Body }, range: { from_seq: integer, to_seq: integer }, events: { Map }?, worker_input_mode: string }
 type Feed = { config: { fail: boolean?, marker: string? }, changes: { Change }, token: string, done: boolean }
 function M.run(input: Input): (Map?, error?)
@@ -72,7 +72,7 @@ function M.run(input: Input): (Map?, error?)
     local _, cerr = tx:commit()
     local _, rerr = db:release()
     if cerr or rerr then return nil, cerr or rerr end
-    if input.projection.kind == "app:updated_fold" and feed.done then
+    if feed.done and (input.projection.kind == "app:updated_fold" or body.worker_config.revision == 2) then
         local events = require("events")
         local _, notify_err = events.send("work.fixture.lifecycle", "feed." .. input.thread_id, input.thread_id)
         if notify_err then return nil, notify_err end

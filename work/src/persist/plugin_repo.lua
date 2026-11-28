@@ -25,7 +25,7 @@ function M.active(tx: storage.Executor, board_id: string, plugin: string): (doma
     return decode(rows[1])
 end
 
-function M.list(tx: storage.Executor, board_id: string, selection: ("pending" | "active")?, limit: integer?): ({ domain.PluginState }?, error?)
+function M.list(tx: storage.Executor, board_id: string, selection: string?, limit: integer?): ({ domain.PluginState }?, error?)
     local where = selection == "pending" and " AND revision > applied_revision AND cleanup_blocked = 0"
         or (selection == "active" and " AND active = 1" or "")
     local params: storage.SqlParams = {board_id}
