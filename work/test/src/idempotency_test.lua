@@ -7,6 +7,7 @@ local apply_ack_probe = require("apply_ack_probe")
 local core_prune = require("core_prune")
 local clock = require("clock")
 local database = require("database")
+local schema_guard = require("schema_guard")
 
 type Map = { [string]: unknown }
 
@@ -22,6 +23,60 @@ end
 
 local function define()
     test.describe("command receipt identity", function()
+        test.it("checks the expected generation without rejecting intervening item writes", function()
+            local h = fixture.board()
+            local generation = steps.call(h, "get_schema", {}).generation
+            steps.create(h, "task")
+            local accepted, err = steps.apply(h, { create("Current schema") }, { expected_generation = generation })
+            assert(accepted, steps.detail(err))
+            test.eq(accepted.outcomes[1].status, "applied")
+
+            local declaration = fixture.declaration(h.prefix)
+            declaration.fields[#declaration.fields + 1] = { code = "extra", form = "text" }
+            local updated = steps.call(h, "apply_schema", { declaration = declaration })
+            local _, stale = steps.apply(h, { create("Stale schema") }, { expected_generation = generation })
+            test.eq(assert(stale):kind(), errors.CONFLICT)
+            test.eq(stale:details().code, "generation_changed")
+            test.eq(stale:details().generation, updated.generation)
+            test.eq(steps.call(h, "get_schema", {}).as_of, updated.as_of)
+        end)
+
+        test.it("fences the planned generation against a schema commit during append", function()
+            local h = fixture.board()
+            local before = steps.call(h, "get_schema", {})
+            local declaration = fixture.declaration(h.prefix)
+            declaration.fields[#declaration.fields + 1] = { code = "extra", form = "text" }
+            schema_guard.arm(h.id, { method = "apply_schema", request = { declaration = declaration } })
+            local _, err = steps.apply(h, { create("Concurrent schema change") }, { expected_generation = before.generation })
+            test.eq(assert(err):kind(), errors.CONFLICT)
+            test.eq(err:details().code, "generation_changed")
+            test.eq(err:details().generation, before.generation + 1)
+            test.eq(#steps.call(h, "list_changes", {}).items, 0)
+        end)
+
+        test.it("replays a known key across schema changes and refuses a fresh replay-only key", function()
+            local h = fixture.board()
+            local generation = steps.call(h, "get_schema", {}).generation
+            local ops = { create("Occurrence") }
+            local first, write_err = steps.apply(h, ops, { key = "occurrence", expected_generation = generation })
+            assert(first, steps.detail(write_err))
+
+            local declaration = fixture.declaration(h.prefix)
+            declaration.fields[#declaration.fields + 1] = { code = "extra", form = "text" }
+            local updated = steps.call(h, "apply_schema", { declaration = declaration })
+            local replay, replay_err = steps.apply(h, ops,
+                { key = "occurrence", expected_generation = generation, replay_only = true })
+            assert(replay, steps.detail(replay_err))
+            test.is_true(replay.replayed)
+            test.eq(replay.seq, first.seq)
+            test.eq(replay.outcomes[1].item, first.outcomes[1].item)
+
+            local _, missing = steps.apply(h, ops, { key = "unknown-occurrence", replay_only = true })
+            test.eq(assert(missing):kind(), errors.CONFLICT)
+            test.eq(missing:details().code, "replay_unavailable")
+            test.eq(steps.call(h, "get_schema", {}).as_of, updated.as_of)
+        end)
+
         test.it("stops replaying a receipt when its sequence reaches the prune boundary", function()
             local h = fixture.board()
             local ops = { create("Pruned receipt") }
@@ -35,6 +90,11 @@ local function define()
             db:release()
             test.is_nil(err)
             test.eq(assert(pruned).max_pruned_seq, first.seq)
+
+            local _, unavailable = steps.apply(h, ops, { key = "pruned", replay_only = true })
+            test.eq(assert(unavailable):kind(), errors.CONFLICT)
+            test.eq(unavailable:details().code, "replay_unavailable")
+            test.eq(steps.call(h, "get_schema", {}).as_of, first.as_of)
 
             local next_write = assert(steps.apply(h, ops, { key = "pruned" }))
             test.is_nil(next_write.replayed)

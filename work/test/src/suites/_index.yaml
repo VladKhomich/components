@@ -175,6 +175,7 @@ entries:
     fixture: app:fixture
     steps: app:steps
     apply_ack_probe: app:apply_ack_probe
+    schema_guard: app:schema_guard_probe
     core_prune: kickside.core.retention:prune
     clock: kickside.work.domain:clock
     database: kickside.work.persist:db
