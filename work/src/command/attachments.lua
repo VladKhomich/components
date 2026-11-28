@@ -39,7 +39,12 @@ function M.ensure(board_id: string, row: domain.PluginAttachment, manifest: stri
             additional_access = actor and { { subject_id = actor, subject_type = "user",
                 access_mask = component.ACCESS.ADMIN | component.ACCESS.READ | component.ACCESS.WRITE } } or nil,
         }, board_id, manifest or row.plugin)
-        return component_envelope.error_of(registered :: component_types.ServiceEnvelope, "register")
+        local refused = component_envelope.error_of(registered :: component_types.ServiceEnvelope, "register")
+        if not refused or refused:kind() ~= errors.CONFLICT then return refused end
+        local claimed, conflict = association(board_id, row)
+        if conflict then return conflict end
+        if not claimed then return refused end
+        return nil
     end
     local _, uerr = component.update(row.attachment_id, { { type = "PATCH_CONTEXT", payload = { patch = { config = row.config } } } })
     return uerr :: error?
