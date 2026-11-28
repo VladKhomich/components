@@ -7,6 +7,30 @@ local json = require("json")
 local failures = require("failures")
 local function define()
     test.describe("board realtime", function()
+        test.it("reads committed board metadata before waiting for another notice", function()
+            local h = scoped.board(scoped.admin())
+            local changed = steps.call(h, "update", { title = "Committed before subscribing" })
+            test.eq(changed.board_id, h.id)
+            local reads = 0
+            steps.wait_for_meta(h.id, "a committed title", function()
+                reads = reads + 1
+                return steps.call(h, "get_meta", {}).meta.title == "Committed before subscribing"
+            end)
+            test.eq(reads, 1)
+        end)
+        test.it("subscribes before the first board metadata read", function()
+            local h = scoped.board(scoped.admin())
+            local reads = 0
+            steps.wait_for_meta(h.id, "a title committed during the first read", function()
+                reads = reads + 1
+                if reads == 1 then
+                    steps.call(h, "update", { title = "Committed during the first read" })
+                    return false
+                end
+                return steps.call(h, "get_meta", {}).meta.title == "Committed during the first read"
+            end)
+            test.eq(reads, 2)
+        end)
         test.it("publishes committed public meta to a READ member and refetches changes", function()
             local admin, member = scoped.admin(), scoped.member()
             local h = scoped.board(admin)
