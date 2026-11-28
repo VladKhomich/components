@@ -33,41 +33,6 @@ function statements(name, direction, engine) {
   return migrationStatements(`migrations/${name}.lua`, direction, engine)
 }
 
-test('Templates own additive catalog initialization on the Work database', async () => {
-  const [work, templates] = await parseYamlDocuments(await Promise.all([
-    readFile(resolve(root, 'src/_index.yaml'), 'utf8'),
-    readFile(resolve(root, 'src/migrations/templates/_index.yaml'), 'utf8'),
-  ]))
-  const db = work.entries.find(entry => entry.name === 'target_db')
-  for (const engine of ['sqlite', 'postgres']) {
-    for (const direction of ['up', 'down']) {
-      const core = await statements('01_work', direction, engine)
-      assert.doesNotMatch(core.join('\n'), /kickside_work_template_/)
-    }
-  }
-  const migration = templates.entries.find(entry => entry.meta?.type === 'migration')
-  assert.ok(migration, 'Templates must declare their catalog migration')
-  assert.ok(db.targets.some(target => target.entry === `${templates.namespace}:${migration.name}` && target.path === '.meta.target_db'))
-  const source = `migrations/templates/${migration.source.replace(/^file:\/\//, '')}`
-  const up = await migrationStatements(source, 'up')
-  const down = await migrationStatements(source, 'down')
-  const result = await run('python3', ['-c', `
-import json, sqlite3, sys
-up, down = json.load(sys.stdin)
-db = sqlite3.connect(':memory:')
-for sql in up: db.execute(sql)
-db.execute("INSERT INTO kickside_work_template_version (attachment_id, template_id, version, record, field_identities, type_identity) VALUES ('owner', 'bug', '1', '{}', '{}', 'issue')")
-for sql in up + down + up: db.execute(sql)
-row = db.execute("SELECT attachment_id, template_id, version, record, field_identities, type_identity, archived FROM kickside_work_template_version").fetchone()
-indexes = db.execute("SELECT name FROM sqlite_master WHERE type='index' AND name LIKE 'kickside_work_template_%' ORDER BY name").fetchall()
-print(json.dumps([row, indexes]))
-`], {}, JSON.stringify([up, down]))
-  assert.deepEqual(JSON.parse(result), [
-    ['owner', 'bug', '1', '{}', '{}', 'issue', 0],
-    [['kickside_work_template_active'], ['kickside_work_template_expiry']],
-  ])
-})
-
 test('Work registers and targets a single numbered migration', async () => {
   const [work, migrations] = await parseYamlDocuments(await Promise.all([
     readFile(resolve(root, 'src/_index.yaml'), 'utf8'),
@@ -86,6 +51,8 @@ test('Work creates and drops the final schema with an empty retention position',
     assert.doesNotMatch(up.join('\n'), /\b(?:INSERT INTO|ALTER TABLE|IF NOT EXISTS|PRAGMA|snapshot_seq)\b/i)
     for (const ddl of [
       "ui_app text NOT NULL DEFAULT ''",
+      'CREATE INDEX kickside_work_template_expiry ON kickside_work_template_version',
+      '(attachment_id, archived, template_id, version) WHERE archived > 0',
       "described_digest text NOT NULL DEFAULT ''",
       'CREATE INDEX kickside_work_key_alias_endpoint ON kickside_work_key_alias (board_id, item_id, key)',
       'CREATE INDEX kickside_work_key_alias_destination ON kickside_work_key_alias (to_board_id, to_item_id)',
@@ -101,6 +68,8 @@ import json, sqlite3, sys
 up, down = json.load(sys.stdin)
 db = sqlite3.connect(':memory:')
 for sql in up: db.execute(sql)
+db.execute("INSERT INTO kickside_work_template_version (attachment_id, template_id, version, record, field_identities, type_identity) VALUES ('owner', 'bug', '1', '{}', '{}', 'issue')")
+assert db.execute("SELECT archived FROM kickside_work_template_version").fetchone()==(0,)
 assert db.execute("SELECT COUNT(*) FROM kickside_work_retention").fetchone() == (0,)
 db.execute("INSERT INTO kickside_work_board_meta (board_id, title, description, icon, applied_seq) VALUES ('board','Title','','',1)")
 assert db.execute("SELECT ui_app FROM kickside_work_board_meta").fetchone() == ('',)

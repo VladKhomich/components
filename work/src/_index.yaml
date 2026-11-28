@@ -51,8 +51,6 @@ entries:
   targets:
   - entry: kickside.work.migrations:01_work
     path: .meta.target_db
-  - entry: kickside.work.migrations.templates:migrate_catalog
-    path: .meta.target_db
   - entry: kickside.work.persist:config
     path: .meta.db_id
   - entry: kickside.work.security:plugin_feed_db
