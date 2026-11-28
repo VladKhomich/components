@@ -201,7 +201,7 @@ local function define()
             end
             local budget = { maintenance_catalogs = 2 }
             test.eq(head(), first.id, "unattempted teardown keys sort by catalog ID")
-            retention.pass(now, budget)
+            retention.pass(now + 60, budget)
             test.eq(head(), second.id, "the unattempted teardown key comes first")
             retention.pass(now - retention.DAY, budget)
             local next_id = head()
