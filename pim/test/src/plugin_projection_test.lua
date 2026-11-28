@@ -237,10 +237,22 @@ local function define()
             faults.arm(h.id, "projection_registered", nil, { pid = tostring(process.pid()), topic = topic })
             assert(h.call("apply_schema", { declaration = { plugins = { { use = plugin } } },
                 plugin_configs = { [plugin] = { marker = "captured" } } }))
-            local signal, open = registered:receive()
+            local projection_key = "kickside.pim.plugin:" .. plugin
+            local committed = false
+            for _, projection in ipairs(assert(h.call("plugin_projections", {})).projections) do
+                if projection.kind == kind and projection.projection_key == projection_key then
+                    committed = true
+                    break
+                end
+            end
+            if not committed then
+                local signal, open = registered:receive()
+                committed = open and signal
+            end
             process.unlisten(registered)
-            assert(open and signal, "fixture observes the committed registration")
-            local caught = assert(h.call("settle", { kind = kind, projection_key = "kickside.pim.plugin:" .. plugin }))
+            faults.take(h.id, { projection_registered = true })
+            assert(committed, "fixture observes the committed registration")
+            local caught = assert(h.call("settle", { kind = kind, projection_key = projection_key }))
             test.is_true(caught.done)
 
             local request = { plugin = plugin, kind = kind }

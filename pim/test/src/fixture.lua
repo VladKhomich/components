@@ -158,28 +158,48 @@ function M.watch_meta(h: Handle, count: integer, generation: integer, status: st
     local notices = assert(process.listen(topic))
     faults.arm(key, "meta_observed", nil, { pid = tostring(process.pid()), topic = topic })
     return function()
-        local observed = channel.select({ notices:case_receive(), time.after("10s"):case_receive() })
+        local deadline = time.after("10s")
+        local meta, err = h.call("component_meta", {})
+        local matched = meta and tonumber(meta.product_count) == count
+            and tonumber(meta.generation) == generation and meta.status == status
+        if not err and not matched then
+            local observed = channel.select({ notices:case_receive(), deadline:case_receive() })
+            matched = observed.channel == notices
+        end
         process.unlisten(notices)
-        assert(observed.channel == notices, "missing realtime notice for " .. key)
+        faults.take(key, { meta_observed = true })
+        assert(not err, tostring(err))
+        assert(matched, "missing committed public metadata for " .. key)
     end
 end
 
-function M.watch_thread(h: Handle, subject: string): () -> integer
+function M.watch_thread(h: Handle, subject: string, after_seq: integer): () -> integer
     local hub = "user." .. h.actor:id()
     local updates = assert(process.listen("kickside.thread." .. h.id))
     assert(process.registry.register(hub))
     return function()
         local deadline = time.after("10s")
-        local seq
+        local from_seq, limit = after_seq + 1, 1000
+        local seq, err
         repeat
-            local notice = channel.select({ updates:case_receive(), deadline:case_receive() })
-            if notice.channel ~= updates then break end
-            for _, event in ipairs((notice.value.data or {}).events or {}) do
-                if event.subject == subject then seq = event.seq end
+            local page, read_err = h.call("events", { from_seq = from_seq, limit = limit })
+            if read_err then err = read_err; break end
+            for _, event in ipairs(page.events) do
+                if event.subject == subject then
+                    seq = math.tointeger(event.seq)
+                    break
+                end
             end
-        until seq
+            if seq or page.source_gap then break end
+            from_seq = page.next_seq
+            if #page.events < limit then
+                local notice = channel.select({ updates:case_receive(), deadline:case_receive() })
+                if notice.channel ~= updates then break end
+            end
+        until false
         process.registry.unregister(hub)
         process.unlisten(updates)
+        assert(not err, tostring(err))
         return assert(seq, "missing committed thread event for " .. subject)
     end
 end

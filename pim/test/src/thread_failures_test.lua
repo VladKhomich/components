@@ -20,7 +20,7 @@ local function define()
             local events = fixture.events(h)
             local event = events[#events]
             test.eq(event.seq, result.seq)
-            local committed = fixture.watch_thread(h, assert(event.subject))
+            local committed = fixture.watch_thread(h, assert(event.subject), 0)
             test.eq(committed(), event.seq)
         end)
     end)

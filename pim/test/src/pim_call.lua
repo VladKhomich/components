@@ -104,7 +104,9 @@ function M.run(input: unknown): (unknown, error?)
     end
     if op == "events" then
         local threads = open("kickside.core:threads")
-        return invoke(threads, "list_events", { thread_id = id, from_seq = 1, ascending = true, limit = 1000 })
+        return invoke(threads, "list_events", {
+            thread_id = id, from_seq = req.from_seq or 1, ascending = true, limit = req.limit or 1000,
+        })
     end
     if op == "grant" then
         local service = assert(component.get_service())
