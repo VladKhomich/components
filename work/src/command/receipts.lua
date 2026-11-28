@@ -52,14 +52,14 @@ end
 
 -- version reads the claim-shard append guard.
 function M.version(board_id: string, key: string, deadline: domain.Deadline): (integer?, error?)
-    local result, err = funcs.call("kickside.work.service:sync", { board_id = board_id, deadline = deadline, command_key = key })
+    local result, err = funcs.call("kickside.work.command:sync", { board_id = board_id, deadline = deadline, command_key = key })
     if err then return nil, err end
     return result :: integer, nil
 end
 
 -- covered waits for a committed sequence, or for the sampled head if omitted.
 function M.covered(board_id: string, deadline: domain.Deadline, target_seq: integer?): (integer?, error?)
-    local result, err = funcs.call("kickside.work.service:sync", { board_id = board_id, deadline = deadline, target_seq = target_seq })
+    local result, err = funcs.call("kickside.work.command:sync", { board_id = board_id, deadline = deadline, target_seq = target_seq })
     if err then return nil, err end
     return result :: integer, nil
 end

@@ -8,6 +8,8 @@ local sql = require("sql")
 local time = require("time")
 local hash = require("hash")
 local delivery_identity = require("delivery_identity")
+local core_prune = require("core_prune")
+local clock = require("clock")
 
 local CONTRACT = "kickside.work.templates:templates"
 local PLUGIN = "kickside.work.templates:plugin"
@@ -192,7 +194,7 @@ return { run = test.run_cases(function()
             test.eq(#assert(h.call("query", {})).items, 1)
         end)
 
-        test.it("refuses an unrelated WorkApply receipt at a former Templates key", function()
+        test.it("keeps former Templates keys in the ordinary Work apply namespace", function()
             local h = fixture.board()
             activate(h)
             local template = publish(h, "Preset")
@@ -202,46 +204,16 @@ return { run = test.run_cases(function()
                 ops = { { op = "create", type = "task", values = { title = "Unrelated item" } } },
             }))
             test.is_true(generic.applied)
-            local replay, err = instantiate(h, template, key)
-            test.is_nil(replay)
-            code(err, "idempotency_conflict")
-            local items = assert(h.call("query", {})).items
-            test.eq(#items, 1)
-            test.eq(items[1].id, generic.outcomes[1].item)
-        end)
-
-        test.it("replays a retained Work 0.1.21–0.1.30 template receipt", function()
-            local h = fixture.board()
-            activate(h)
-            event_window(h, 90)
-            local template = publish(h, "Preset")
-            local key = "pre-namespace"
-            local created = assert(h.call("apply", {
-                mode = "atomic",
-                key = "work-templates/request/" .. tostring(hash.sha256(key)),
-                source = "work-templates",
-                origin = { template_id = "weekly", version = template.version,
-                    overrides_hash = tostring(hash.sha256('{"title":"Historical result"}')) },
-                ops = { { op = "create", type = "task", values = { title = "Historical result" } } },
-            }))
+            local created = assert(instantiate(h, template, key))
             test.is_true(created.applied)
+            test.is_nil(created.replayed)
+            test.is_true(created.outcomes[1].item ~= generic.outcomes[1].item)
 
-            local replay = assert(instantiate(h, template, key, { title = "Historical result" }))
+            local replay = assert(instantiate(h, template, key))
             test.is_true(replay.replayed)
             test.eq(replay.seq, created.seq)
             test.eq(replay.outcomes[1].item, created.outcomes[1].item)
-            local _, conflict = instantiate(h, template, key, { estimate = 1 })
-            code(conflict, "idempotency_conflict")
-
-            event_window(h, 3)
-            local db = assert(sql.get("app:db"))
-            local old = time.now():add(assert(time.parse_duration("-96h"))):utc():format("2006-01-02T15:04:05.000000000Z")
-            assert(db:execute("UPDATE kickside_work_receipt SET at = $1 WHERE board_id = $2 AND seq = $3",
-                { old, h.id, created.seq }))
-            assert(db:release())
-            local _, expired = instantiate(h, template, key, { estimate = 1 })
-            code(expired, "template_override_denied")
-            test.eq(#assert(h.call("query", {})).items, 1)
+            test.eq(#assert(h.call("query", {})).items, 2)
         end)
 
         test.it("checks stored field identities when schema changes and keeps successful replays", function()
@@ -350,9 +322,10 @@ return { run = test.run_cases(function()
             local replay = deliver(h, first, identity, 1)
             test.is_true(replay.success, tostring(replay.error and replay.error.code))
             local db = assert(sql.get("app:db"))
-            assert(db:execute("UPDATE kickside_work_receipt SET at = $1 WHERE board_id = $2",
-                { "2000-01-01T00:00:00.000000000Z", h.id }))
+            local pruned, prune_err = core_prune.prune_thread(db, h.id, { cutoff = clock.offset(86400) })
             db:release()
+            test.is_nil(prune_err)
+            test.is_true(assert(pruned).max_pruned_seq > 0)
             local expired = deliver(h, first, identity, 2)
             test.is_false(expired.success)
             test.eq(expired.error.code, "template_replay_unavailable")

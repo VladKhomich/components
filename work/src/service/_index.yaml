@@ -322,22 +322,17 @@ entries:
   source: file://views.lua
   method: create
   modules: &id003
-  - registry
   - security
   imports: &id002
-    storage_types: kickside.work.persist:types
     child_registration: kickside.component.binding:child_registration
     values: kickside.work.domain:values
-    registry_values: kickside.work.domain:registry_values
     component: kickside.component:component
     component_envelope: kickside.component:envelope
     requests: kickside.work.service:requests
     query: kickside.work.read:query
+    views: kickside.work.read:views
     cross_board: kickside.work.read:cross_board
     access: kickside.work.read:access
-    schema: kickside.work.domain:schema
-    predicates: kickside.work.domain:predicates
-    shape: kickside.work.domain:shape
     domain: kickside.work:types
     component_types: kickside.component:types
   security:
@@ -348,7 +343,6 @@ entries:
   source: file://views.lua
   method: save
   modules:
-  - registry
   - security
   imports: *id002
   security:
@@ -359,7 +353,6 @@ entries:
   source: file://views.lua
   method: run
   modules:
-  - registry
   - security
   imports: *id002
   security:
@@ -370,7 +363,6 @@ entries:
   source: file://views.lua
   method: get
   modules:
-  - registry
   - security
   imports: *id002
 - name: list_views
@@ -378,7 +370,6 @@ entries:
   source: file://views.lua
   method: list
   modules:
-  - registry
   - security
   imports: *id002
 - name: rename_view
@@ -386,7 +377,6 @@ entries:
   source: file://views.lua
   method: rename
   modules:
-  - registry
   - security
   imports: *id002
   security:
@@ -397,7 +387,6 @@ entries:
   source: file://views.lua
   method: delete
   modules:
-  - registry
   - security
   imports: *id002
 - name: view
@@ -413,47 +402,6 @@ entries:
       run: kickside.work.service:run_view
       get: kickside.work.service:get_view
       list: kickside.work.service:list_views
-- name: sync
-  kind: function.lua
-  meta:
-    private: true
-    comment: Checks command authority and waits under the board execution identity.
-  source: file://sync.lua
-  method: cover
-  security:
-    policies:
-    - kickside.work.security:sync_call
-    - kickside.work.security:sync_defer
-    - kickside.work.security:sync_actor
-    - kickside.work.security:sync_frame
-  imports:
-    limits: kickside.work.settings:limits
-    read_threads: kickside.work.read:threads
-    threads: kickside.work.command:threads
-    types: kickside.work.command:types
-    component: kickside.component:component
-    execution_identity: kickside.execution:execution_identity
-    writer: kickside.work.command:writer
-    consts: kickside.work.domain:consts
-    receipts: kickside.work.command:receipts
-    domain: kickside.work:types
-- name: sync_position
-  kind: function.lua
-  meta:
-    private: true
-  source: file://sync.lua
-  method: position
-  imports:
-    limits: kickside.work.settings:limits
-    read_threads: kickside.work.read:threads
-    threads: kickside.work.command:threads
-    types: kickside.work.command:types
-    component: kickside.component:component
-    execution_identity: kickside.execution:execution_identity
-    writer: kickside.work.command:writer
-    consts: kickside.work.domain:consts
-    receipts: kickside.work.command:receipts
-    domain: kickside.work:types
 - name: pack_views
   kind: library.lua
   source: file://views.lua

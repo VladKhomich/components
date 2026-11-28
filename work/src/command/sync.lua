@@ -23,8 +23,8 @@ function M.cover(input: types.SyncRequest): (integer?, error?)
     if cerr then return nil, cerr :: error end
     local identity = context and (context :: domain.JsonObject)[execution_identity.CONTEXT_KEY]
     if not identity then return nil, errors.new({ kind = errors.INTERNAL, message = "board execution identity is missing", details = { code = "row_corrupt" } }) end
-    local result, err = execution_identity.run_as(identity, "kickside.work.service:sync_position", input,
-        { execution_root = input.board_id, deferred_owner = "kickside.work.service:sync" })
+    local result, err = execution_identity.run_as(identity, "kickside.work.command:sync_position", input,
+        { execution_root = input.board_id, deferred_owner = "kickside.work.command:sync" })
     return result :: integer?, err :: error?
 end
 

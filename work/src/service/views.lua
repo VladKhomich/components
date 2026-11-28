@@ -1,6 +1,4 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
-local storage_types = require("storage_types")
-local registry_values = require("registry_values")
 -- Saved views carry query and presentation data and evaluate under the viewer.
 local component = require("component")
 local child_registration = require("child_registration")
@@ -11,12 +9,9 @@ local requests = require("requests")
 local query = require("query")
 local cross_board = require("cross_board")
 local access = require("access")
-local predicates = require("predicates")
-local shape = require("shape")
-local registry = require("registry")
 local domain = require("domain")
 local values = require("values")
-local schema = require("schema")
+local views = require("views")
 local M = {}
 local KIND = "kickside.work.binding:view"
 local function invalid(message: string, code: string?): error
@@ -31,58 +26,6 @@ local function selection_error(view: domain.View): error?
     local _, err = cross_board.selection(view.boards)
     if err and err:kind() == errors.PERMISSION_DENIED then return view_denied() end
     return err
-end
-
-local function validate_fields(view: domain.View, model: domain.Model, requires: domain.ViewRequirements?): error?
-    local resolve = predicates.targets(model.compiled)
-    for _, field in ipairs(view.columns or {}) do
-        if not model.fields[field] then
-            local _, err = resolve(field)
-            if err then return err end
-        end
-    end
-    if requires and requires.group_by and view.group_by then
-        local field = model.fields[view.group_by]
-        local kind = field and field.type or view.group_by
-        for _, value in ipairs(requires.group_by.kinds or {}) do if value == kind then return nil end end
-        return invalid("view type refuses this group_by kind")
-    end
-    return nil
-end
-
-local function view_type(id: string): (domain.JsonObject?, error?)
-    local matches, err = registry.find({ [".kind"] = "registry.entry", ["meta.type"] = "kickside.work.ui.view", ["meta.id"] = id })
-    if err or not matches or #matches ~= 1 then return nil, err end
-    return registry_values.canonical(matches[1].meta or {}) :: domain.JsonObject, nil
-end
-
-function M.validate(board_id: string, view: domain.View, proposed: domain.Compiled?): error?
-    local meta, merr = view_type(view.type)
-    if merr then return merr end
-    if not meta then return invalid("view type is unavailable") end
-    local requires = meta.requires :: domain.ViewRequirements?
-    if requires and requires.group_by and not view.group_by then return invalid("view type requires group_by") end
-    local config_schema = meta.config_schema
-    if type(config_schema) ~= "table" then return invalid("view type declares config_schema") end
-    local cerr = shape.check(shape.tolerant(config_schema :: domain.JsonObject), view.config or {}, "view config")
-    if cerr then return cerr end
-    local request: domain.QueryRequest = { group_by = view.group_by, sub_group_by = view.sub_group_by, board_id = board_id,
-        where = view.where, order = view.order, scopes = view.scopes, boards = view.boards }
-    if view.boards then
-        return cross_board.validate(request, view.columns or {})
-    end
-    if proposed then
-        local model = schema.model(proposed)
-        return query.validate_definition(request, proposed, model) or validate_fields(view, model, requires)
-    end
-    local _, err = query.explain(request)
-    if err then return err end
-    local _, verr = access.with_snapshot(board_id, nil, function(_tx: storage_types.Executor, board: domain.Board, _dialect: string): (domain.ReadStamp?, error?)
-        local field_err = validate_fields(view, board.model, requires)
-        if field_err then return nil, field_err end
-        return {}, nil
-    end)
-    return verr
 end
 
 local function load(view_id: string, mask: integer): (domain.ViewContext?, error?)
@@ -155,7 +98,7 @@ end
 local function create(request: domain.CreateViewRequest, component_id: string?): (domain.ViewResult?, error?)
     local aerr = access.admit(request.board_id, request.personal and component.ACCESS.READ or component.ACCESS.WRITE)
     if aerr then return nil, aerr end
-    local verr = M.validate(request.board_id, request.view)
+    local verr = views.validate(request.board_id, request.view)
     if verr then return nil, verr end
     local registration = { component_id = component_id, impl_id = KIND, parent_id = not request.personal and request.board_id or nil,
         private_context = { board_id = request.board_id, view = request.view },
@@ -210,7 +153,7 @@ function M.save(input: unknown, revision: integer?): (domain.ViewResult?, error?
         local aerr = access.admit(context.board_id)
         if aerr then return nil, aerr end
     end
-    local verr = M.validate(context.board_id, request.view)
+    local verr = views.validate(context.board_id, request.view)
     if verr then return nil, verr end
     local commands: { component_types.Command } = { { type = "PATCH_CONTEXT", payload = { patch = { view = request.view } } } }
     if title then commands[#commands + 1] = title end

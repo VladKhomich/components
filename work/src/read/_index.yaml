@@ -64,22 +64,6 @@ entries:
     scopes: kickside.work.read:scopes
     search: kickside.work.domain:search
     domain: kickside.work:types
-- name: consumer_schema
-  kind: function.lua
-  source: file://consumer_schema.lua
-  method: get_schema
-  imports:
-    boards: kickside.work.read:boards
-    schema: kickside.work.read:schema
-    requests: kickside.work.service:requests
-    types: kickside.work:types
-- name: consumer_board
-  kind: contract.binding
-  contracts:
-  - contract: kickside.work:consumer_board
-    default: true
-    methods:
-      get_schema: kickside.work.read:consumer_schema
 - name: boards
   kind: library.lua
   meta:
@@ -544,3 +528,18 @@ entries:
     predicates: kickside.work.domain:predicates
     domain: kickside.work:types
     storage: kickside.work.persist:types
+- name: views
+  kind: library.lua
+  source: file://views.lua
+  modules: [registry]
+  imports:
+    access: kickside.work.read:access
+    cross_board: kickside.work.read:cross_board
+    domain: kickside.work:types
+    failure: kickside.work.domain:failure
+    predicates: kickside.work.domain:predicates
+    query: kickside.work.read:query
+    registry_values: kickside.work.domain:registry_values
+    schema: kickside.work.domain:schema
+    shape: kickside.work.domain:shape
+    storage_types: kickside.work.persist:types

@@ -175,6 +175,10 @@ async function updateLuaSchemas(path, schemas) {
   }
   await output(path, source)
 }
+await updateLuaSchemas('src/domain/pack_catalog.lua', {
+  VIEW_CREATE: `shape.tolerant(${luaSchema('view_create_request')} :: domain.JsonObject)`,
+})
+
 await updateLuaSchemas('src/read/feed.lua', {
   TOKEN_SCHEMA: `${luaSchema('plugin_feed_token')} :: work.JsonObject`,
 })

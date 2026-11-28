@@ -14,6 +14,8 @@ entries:
     scoped: app:scoped
     steps: app:steps
     delivery_identity: kickside.automation:delivery_identity
+    core_prune: kickside.core.retention:prune
+    clock: kickside.work.domain:clock
 - name: templates_recurring
   kind: function.lua
   source: file://../templates_recurring.lua

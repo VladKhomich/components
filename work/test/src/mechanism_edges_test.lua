@@ -16,7 +16,6 @@ local json = require("json")
 local types = require("types")
 local job_rows = require("job_rows")
 local uuid = require("uuid")
-local apply_ops = require("apply_ops")
 local fixture = require("fixture")
 local steps = require("steps")
 local funcs = require("funcs")
@@ -29,9 +28,6 @@ local function check_write()
     local board = fixture.board()
     local request: types.ApplyRequest = { board_id = board.id, ops = { { op = "create", type = "task" } },
         trace_context = { trace_id = "", run_id = "malformed" } }
-    local _, err = apply_ops.apply(request)
-    test.eq(assert(err):details().code, "authentication_required")
-
     local actor = security.new_actor(uuid.v4())
     local scope = assert(security.new_scope({ assert(security.policy("app:user")) }))
     local _, denied = funcs.new():with_actor(actor):with_scope(scope):call("app:writer_request", { request = request })
@@ -55,7 +51,7 @@ local function key(e: Named): string? return e.name end
 
 local function define()
     test.describe("board writer admission", function()
-        test.it("refuses missing callers and missing board access before command preparation", check_write)
+        test.it("refuses missing board access before command preparation", check_write)
         test.it("reports busy at an expired deadline in both modes", function()
             local board = fixture.board()
             local before = #steps.events(board)

@@ -311,6 +311,7 @@ entries:
   modules:
   - registry
   - hash
+  - json
   imports:
     registry_values: kickside.work.domain:registry_values
     domain: kickside.work:types
@@ -318,7 +319,6 @@ entries:
     shape: kickside.work.domain:shape
     manifests: kickside.work.domain:manifests
     declaration: kickside.work.domain:declaration
-    requests: kickside.work.service:requests
 - name: pack_merge
   kind: library.lua
   source: file://pack_merge.lua

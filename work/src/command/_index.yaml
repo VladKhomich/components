@@ -67,6 +67,47 @@ entries:
     rules: kickside.work.domain:access_rules
     consts: kickside.work.domain:consts
     plan_rules: kickside.work.domain:plans
+- name: sync
+  kind: function.lua
+  meta:
+    private: true
+    comment: Checks command authority and waits under the board execution identity.
+  source: file://sync.lua
+  method: cover
+  security:
+    policies:
+    - kickside.work.security:sync_call
+    - kickside.work.security:sync_defer
+    - kickside.work.security:sync_actor
+    - kickside.work.security:sync_frame
+  imports:
+    limits: kickside.work.settings:limits
+    read_threads: kickside.work.read:threads
+    threads: kickside.work.command:threads
+    types: kickside.work.command:types
+    component: kickside.component:component
+    execution_identity: kickside.execution:execution_identity
+    writer: kickside.work.command:writer
+    consts: kickside.work.domain:consts
+    receipts: kickside.work.command:receipts
+    domain: kickside.work:types
+- name: sync_position
+  kind: function.lua
+  meta:
+    private: true
+  source: file://sync.lua
+  method: position
+  imports:
+    limits: kickside.work.settings:limits
+    read_threads: kickside.work.read:threads
+    threads: kickside.work.command:threads
+    types: kickside.work.command:types
+    component: kickside.component:component
+    execution_identity: kickside.execution:execution_identity
+    writer: kickside.work.command:writer
+    consts: kickside.work.domain:consts
+    receipts: kickside.work.command:receipts
+    domain: kickside.work:types
 - name: receipts
   kind: library.lua
   meta:
@@ -457,7 +498,7 @@ entries:
     database: kickside.work.persist:db
     domain: kickside.work:types
     resources: kickside.work.command:pack_resources
-    views: kickside.work.service:pack_views
+    views: kickside.work.read:views
 - name: packs
   kind: library.lua
   source: file://packs.lua

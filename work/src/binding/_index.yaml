@@ -290,3 +290,19 @@ entries:
     wait: kickside.work.read:wait
   security:
     policies: [kickside.work.security:projection_cursor_call, kickside.work.security:prune_boundary_read]
+- name: consumer_get_schema
+  kind: function.lua
+  source: file://consumer_board.lua
+  method: get_schema
+  imports:
+    boards: kickside.work.read:boards
+    schema: kickside.work.read:schema
+    requests: kickside.work.service:requests
+    types: kickside.work:types
+- name: consumer_board
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:consumer_board
+    default: true
+    methods:
+      get_schema: kickside.work.binding:consumer_get_schema

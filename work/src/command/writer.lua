@@ -205,7 +205,7 @@ local function run_atomic(ctx: types.ApplyContext, plan: types.Plan): (domain.Ap
         if hit then return finish(ctx, receipts.apply_outcomes(hit), true, hit.seq, true) end
         if expected_head ~= nil and selected.as_of > expected_head then return nil, failure.head_changed() end
         if clock.passed(ctx.until_at) then return nil, failure.busy() end
-        local writes = selected.writes
+        local writes: { domain.Write } = selected.writes
         if selected.refused then
             for _, outcome in ipairs(outcomes) do
                 if outcome.status == "applied" or outcome.status == "unchanged" then roll_back(outcome) end

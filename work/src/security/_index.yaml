@@ -55,8 +55,8 @@ entries:
     - kickside.work.extensions:plugin_projections
     - kickside.work.command:publish_meta
     - kickside.work.plugins:catalog
-    - kickside.work.read:consumer_board
-    - kickside.work.read:consumer_schema
+    - kickside.work.binding:consumer_board
+    - kickside.work.binding:consumer_get_schema
     - kickside.work.read:resolve_memberships
     - kickside.work.read:resolve_principal
     - kickside.work.service:apply
@@ -339,10 +339,10 @@ entries:
     private: true
     service_only: true
     producers:
-    - kickside.work.service:sync
+    - kickside.work.command:sync
   policy:
     resources:
-    - kickside.work.service:sync
+    - kickside.work.command:sync
     actions:
     - kickside.execution.defer
     effect: allow
@@ -352,7 +352,7 @@ entries:
     private: true
     service_only: true
     producers:
-    - kickside.work.service:sync
+    - kickside.work.command:sync
     - kickside.work.read:projection_cursor
     comment: Reconstructs the stored board principal for position reads.
   policy:
@@ -369,7 +369,7 @@ entries:
     private: true
     service_only: true
     producers:
-    - kickside.work.service:sync
+    - kickside.work.command:sync
     - kickside.work.read:projection_cursor
   policy:
     resources:
@@ -486,8 +486,8 @@ entries:
     - kickside.work.jobs:operation_batch
     - kickside.work.jobs:pack
     - kickside.work.retention:owner
-    - kickside.work.service:sync
-    - kickside.work.service:sync_position
+    - kickside.work.command:sync
+    - kickside.work.command:sync_position
     - kickside.work.persist:projection
     - kickside.work.binding:projection_committed
     - kickside.work.binding:delete_func
@@ -553,7 +553,7 @@ entries:
     - kickside.work.service:complete_stage
     - kickside.work.binding:stage_launch
     - kickside.work.templates:instantiate
-    - kickside.work.service:sync
+    - kickside.work.command:sync
     - kickside.work.jobs:migrate_batch
     - kickside.work.jobs:rebalance_batch
     - kickside.work.jobs:recompute_batch
@@ -563,8 +563,8 @@ entries:
     - kickside.work.jobs:operation_batch
   policy:
     resources:
-    - kickside.work.service:sync
-    - kickside.work.service:sync_position
+    - kickside.work.command:sync
+    - kickside.work.command:sync_position
     actions: funcs.call
     effect: allow
 
@@ -951,9 +951,9 @@ entries:
     - kickside.work.events:timer_fired_port
     - kickside.work.read:access
     - kickside.work.read:budget
-    - kickside.work.read:consumer_board
+    - kickside.work.binding:consumer_board
     - kickside.work.read:consumer_extensions
-    - kickside.work.read:consumer_schema
+    - kickside.work.binding:consumer_get_schema
     - kickside.work.read:cross_board
     - kickside.work.read:feeds
     - kickside.work.read:gate
@@ -1060,8 +1060,8 @@ entries:
     - kickside.work.service:run_view
     - kickside.work.service:save_view
     - kickside.work.service:schema_options
-    - kickside.work.service:sync
-    - kickside.work.service:sync_position
+    - kickside.work.command:sync
+    - kickside.work.command:sync_position
     - kickside.work.service:update
     - kickside.work.service:view
     - kickside.work.settings:audit
