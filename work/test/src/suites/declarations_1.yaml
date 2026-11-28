@@ -37,6 +37,7 @@ entries:
     steps: app:steps
     database: kickside.work.persist:db
     scoped: app:scoped
+    reindex: app:reindex_threads
 - name: rollup_fold_test
   kind: function.lua
   meta:

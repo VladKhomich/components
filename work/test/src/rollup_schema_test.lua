@@ -5,6 +5,7 @@ local test = require("test")
 local fixture = require("fixture")
 local scoped = require("scoped")
 local rollup_fixture = require("rollup_fixture")
+local reindex = require("reindex")
 local steps = require("steps")
 local database = require("database")
 type Map = { [string]: unknown }
@@ -113,6 +114,25 @@ local function define()
             local _, identity_err = db:query("SELECT identity FROM kickside_work_job", {})
             test.not_nil(identity_err)
             db:release()
+        end)
+
+        test.it("carries pending rollup work across a schema-only rename", function()
+            local h = fixture.board()
+            local parent = steps.create(h, "epic")
+            steps.create(h, "story", { estimate = 11 }, parent)
+            local epic = fixture.declaration(h.prefix).item_types[1]
+            table.insert(epic.fields, "total")
+            reindex.hold(h.id)
+            steps.call(h, "apply_schema", { expected_generation = 1, declaration = {
+                fields = { { code = "total", type = "rollup", form = "int", of = "children", fn = "sum", field = "estimate" } },
+                item_types = { epic },
+            } })
+            steps.call(h, "apply_schema", { expected_generation = 2, declaration = {
+                fields = { { code = "title", title = "Summary" } },
+            } })
+            reindex.release()
+            steps.rebuilt(h.id, "recompute")
+            test.eq(((assert(steps.get(h, parent)).item :: Map).values :: Map).total, 11)
         end)
 
         test.it("backfills new and changed rollups and option order through identity-free slot events", function()
