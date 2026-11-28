@@ -94,6 +94,32 @@ local function define()
         end)
     end)
 
+    test.describe("transition preview at capacity", function()
+        test.it("uses the settled destination in point and page reads without appending", function()
+            local d = fixture.declaration(fixture.fresh_prefix())
+            d.policy = { wip = { busy = { limit = 1, hard = true } } }
+            d.processes = { { id = "delivery", initial = "todo", states = {
+                { id = "todo", category = "unstarted" },
+                { id = "check", category = "started" },
+                { id = "busy", category = "started" },
+            }, transitions = {
+                { id = "start", from = { "todo" }, to = "check" },
+                { id = "enter", from = { "check" }, to = "busy", auto = true, default = true },
+            } } }
+            local h = fixture.board({ declaration = d })
+            local first, next_item = steps.create(h, "task"), steps.create(h, "task")
+            test.eq(move(h, first, "start").status, "applied")
+            local as_of = assert(h.call("get_schema", {})).as_of
+            local point = assert(steps.get(h, next_item, { "transitions" }))
+            local page = assert(h.call("query", { where = { field = "id", op = "eq", value = next_item }, include = { "transitions" } }))
+            test.eq(#point.transitions, 0)
+            test.eq(#page.items[1].transitions, 0)
+            test.eq(point.item.state, "todo")
+            test.eq(assert(h.call("get_schema", {})).as_of, as_of)
+            test.eq(move(h, next_item, "start").findings[1].code, "wip_limit")
+        end)
+    end)
+
     test.describe("automatic command budget", function()
         test.it("limits the complete command to eight automatic steps across items", function()
             local d = fixture.declaration(fixture.fresh_prefix())

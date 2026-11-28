@@ -439,6 +439,7 @@ entries:
     timeout: 600s
   source: file://read_surface_test.lua
   method: run
+  modules: [registry]
   imports:
     database: kickside.work.persist:db
     clock: kickside.work.domain:clock

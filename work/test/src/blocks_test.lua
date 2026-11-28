@@ -45,6 +45,9 @@ local function define()
             local first, err = client:call("kickside.work.blocks:wait", { input = input, config = { timeout_ms = 5000 } })
             assert(first, steps.detail(err)); test.eq(first.status, "matched")
             test.eq(first.item.id, item); test.eq(first.item.state, "todo")
+            local point = assert(reader.call("get", { item = { id = item } }, h.id))
+            test.eq(point.item.id, first.item.id)
+            test.eq(point.item.version, first.item.version)
 
             input.state, input.cursor = "canceled", first.cursor
             local pending = assert(client:async("kickside.work.blocks:wait", { input = input, config = { timeout_ms = 5000 } }))

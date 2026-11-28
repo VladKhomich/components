@@ -5,8 +5,39 @@ local scoped = require("scoped")
 local steps = require("steps")
 local fixture = require("fixture")
 local database = require("database")
+local registry = require("registry")
 local function define()
     test.describe("board read surfaces", function()
+        test.it("publishes separate schema, item and board readers without command dependencies", function()
+            for _, name in ipairs({ "schema", "items", "boards" }) do
+                local entry = assert(registry.get("kickside.work.read:" .. name))
+                test.eq(entry.kind, "library.lua")
+            end
+            for _, name in ipairs({ "reader", "transitions", "cross_board", "consumer_schema", "items", "schema", "boards" }) do
+                local entries = assert(registry.find({ [".id"] = "kickside.work.read:" .. name }))
+                for _, entry in ipairs(entries) do
+                    test.is_true(name ~= "reader", "the combined reader is removed")
+                    for _, imported in pairs(entry.data.imports or {}) do
+                        test.is_nil(string.match(imported, "^kickside%.work%.command:"))
+                    end
+                end
+            end
+        end)
+
+        test.it("stamps schema, key lookup, and item history at the same board position", function()
+            local h = scoped.board(scoped.admin())
+            local id = steps.create(h, "task")
+            local point = assert(h.call("get", { item = { id = id } }))
+            local keyed = assert(h.call("get", { item = { key = point.item.key }, min_seq = point.as_of }))
+            local schema = assert(h.call("get_schema", {}))
+            local history = assert(h.call("list_history", { item = { id = id }, min_seq = point.as_of }))
+            for _, read in ipairs({ keyed, schema, history }) do
+                test.eq(read.as_of, point.as_of)
+                test.eq(read.generation, point.generation)
+            end
+            test.eq(keyed.item.id, id)
+        end)
+
         test.it("reports independent READ WRITE and ADMIN grants on board reads", function()
             local owner = scoped.admin()
             local h = scoped.board(owner)
