@@ -192,6 +192,7 @@ local function define()
             checked(admin("apply_schema", { declaration = { plugins = { { use = PLUGIN } }, scopes = { TEXT } } }, id))
             test.eq(indexed(admin, id, "magenta", 1)[1].id, issue)
             test.eq(indexed(admin, id, "silvertail", 1)[1].id, issue)
+            test.eq(await_search(admin, id), 0, "a committed Search cursor needs no new notice")
 
             apply(admin, id, { op = "set", item = issue, values = { title = "Scarlet" } })
             test.eq(indexed(admin, id, "scarlet", 1)[1].id, issue)
