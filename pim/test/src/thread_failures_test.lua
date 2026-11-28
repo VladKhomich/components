@@ -9,6 +9,22 @@ local process = require("process")
 local time = require("time")
 
 local function define()
+    test.describe("committed event waits", function()
+        test.it("returns an event committed before the thread subscription", function()
+            local h = fixture.catalog()
+            test.is_nil(process.registry.lookup("user." .. h.actor:id()))
+            local result = assert(h.call("apply", { items = {
+                { product = { sku = "COMMITTED" }, create = {} },
+            } }))
+            test.eq(result.outcomes[1].outcome, "created")
+            local events = fixture.events(h)
+            local event = events[#events]
+            test.eq(event.seq, result.seq)
+            local committed = fixture.watch_thread(h, assert(event.subject))
+            test.eq(committed(), event.seq)
+        end)
+    end)
+
     test.describe("Threads failures through catalog commands", function()
         test.it("returns the append refusal and leaves the idempotent command retryable", function()
             local h = fixture.catalog()
