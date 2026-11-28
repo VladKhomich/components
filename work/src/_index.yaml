@@ -206,6 +206,14 @@ entries:
     output_schemas:
     - format: application/schema+json
       definition: '{"type":"object","required":["manifest","attachment"],"properties":{"manifest":{"type":"string"},"attachment":{"type":"string"},"attachment_actor":{"type":"string"}},"additionalProperties":true}'
+  - name: validate_config
+    description: Accept the effective board configuration or return a typed error.
+    input_schemas:
+    - format: application/schema+json
+      definition: '{"type":"object"}'
+    output_schemas:
+    - format: application/schema+json
+      definition: '{"type":"boolean"}'
 # BEGIN generated contracts
 - name: board
   kind: contract.definition
