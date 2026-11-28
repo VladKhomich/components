@@ -85,6 +85,8 @@ local function define()
             end
             local epic = fixture.declaration(h.prefix).item_types[1]
             table.insert(epic.fields, "count")
+            reindex.hold(h.id)
+            reindex.release()
             assert(h.call("apply_schema", { declaration = {
                 fields = { { code = "count", type = "rollup", form = "int", of = "children", fn = "count" } },
                 item_types = { epic },
