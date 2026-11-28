@@ -209,6 +209,7 @@ local function define()
                 time.sleep("100ms")
             end
             assert(search, "Work Search did not reach readiness")
+            test.eq(await_search(owner, board), 0, "the committed Search result needs no new notice")
             test.not_nil(search.after)
             local second = ok(owner.http("POST", query_path, { where = { match = "Kanban" }, limit = 1, after = search.after }))
             local ids = { [search.items[1].id] = true, [second.items[1].id] = true }
