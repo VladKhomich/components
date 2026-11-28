@@ -54,6 +54,29 @@ local function define()
             test.eq(state.lifecycle.state, "ready")
             test.not_nil(state.attachment_id)
         end)
+        test.it("keeps the attachment ready when two batches register the same plugin", function()
+            local h = fixture.board()
+            assert(h.call("apply_schema", { declaration = { plugins = { { use = "app:folding_plugin" } } } }))
+            local batches = {}
+            for index = 1, 2 do
+                batches[index] = assert(h.executor:async("app:work_call", { op = "direct", board_id = h.id,
+                    request = { target = "kickside.work.extensions:plugin_batch", input = { board_id = h.id } } }))
+            end
+            for _, batch in ipairs(batches) do
+                batch:response():receive()
+                local result, err = batch:result()
+                assert(result, steps.detail(err))
+                test.is_true(assert(result:data()).done)
+            end
+            for _, plugin in ipairs(assert(h.call("get_schema", {})).plugins) do
+                if plugin.plugin == "app:folding_plugin" then
+                    test.eq(plugin.lifecycle.state, "ready")
+                    test.not_nil(plugin.attachment_id)
+                    return
+                end
+            end
+            error("missing folding plugin")
+        end)
     end)
 end
 return { run = test.run_cases(define) }

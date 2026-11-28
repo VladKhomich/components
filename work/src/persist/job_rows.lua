@@ -66,8 +66,9 @@ function M.population(db: storage.Executor, board_id: string): (integer?, error?
     return store.count(db, "SELECT COUNT(*) AS n FROM kickside_work_item WHERE board_id = $1", { board_id })
 end
 
-function M.long_ranks(db: storage.Executor, board_id: string, limit: integer): (integer?, error?)
-    return store.count(db, "SELECT COUNT(*) AS n FROM kickside_work_item WHERE board_id = $1 AND life <> 'purged' AND length(rank) > $2", { board_id, limit })
+function M.has_long_rank(db: storage.Executor, board_id: string, limit: integer): (boolean, error?)
+    local rows, err = db:query("SELECT 1 FROM kickside_work_item WHERE board_id = $1 AND life <> 'purged' AND length(rank) > $2 LIMIT 1", { board_id, limit })
+    return rows ~= nil and #rows > 0, err
 end
 
 function M.range(db: storage.Executor, board_id: string, after: string, limit: integer): ({ domain.Row }?, error?)

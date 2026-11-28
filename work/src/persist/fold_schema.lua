@@ -35,6 +35,11 @@ local function start_migration(tx: sql.Transaction, dialect: string, board_id: s
     return job_id, nil
 end
 
+local function has_retained_items(tx: sql.Transaction, board_id: string): (boolean, error?)
+    local rows, err = tx:query("SELECT 1 FROM kickside_work_item WHERE board_id = $1 ORDER BY item_id LIMIT 1", { board_id })
+    return rows ~= nil and #rows > 0, err
+end
+
 local function apply_schema(tx: sql.Transaction, dialect: string, board: types.Board?, board_id: string, event: types.FoldEvent, batch: types.FoldBatch, result: types.FoldResult): (types.Board?, error?)
     local body = event.body
     local compiled = body.compiled
@@ -87,9 +92,9 @@ local function apply_schema(tx: sql.Transaction, dialect: string, board: types.B
     if needs_reindex or #(pending or {}) > 0 then
         err = fold_batch.flush(tx, batch)
         if err then return nil, err end
-        local count, cerr = store.count(tx, "SELECT COUNT(*) AS n FROM kickside_work_item WHERE board_id = $1", { board_id })
+        local has_items, cerr = has_retained_items(tx, board_id)
         if cerr then return nil, cerr end
-        if count and count > 0 then
+        if has_items then
             local fields = tables.unbuilt(previous, compiled)
             if compiled.visibility then fields[#fields + 1] = compiled.visibility.field end
             local seen: { [string]: boolean } = {}
@@ -129,9 +134,9 @@ local function apply_schema(tx: sql.Transaction, dialect: string, board: types.B
     if needs_recompute then
         err = fold_batch.flush(tx, batch)
         if err then return nil, err end
-        local count, cerr = store.count(tx, "SELECT COUNT(*) AS n FROM kickside_work_item WHERE board_id = $1", { board_id })
+        local has_items, cerr = has_retained_items(tx, board_id)
         if cerr then return nil, cerr end
-        if count and count > 0 then
+        if has_items then
             err = fold_rollup.demand(tx, dialect, board, result, batch.trace_context)
             if err then return nil, err end
         end

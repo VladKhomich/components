@@ -54,20 +54,25 @@ end
 
 return {run = test.run_cases(function()
     test.describe("Recovery after real pool failures", function()
-        for _, mode in ipairs({"crash", "timeout"}) do
-            test.it("settles an exhausted " .. mode .. " and admits another evaluation", function()
+        local failures = {
+            {name = "worker error", body = 'error("fixture worker crash")', attempts = 1, message = "fixture worker crash"},
+            {name = "retryable worker error", body = 'return nil, errors.new({kind = errors.UNAVAILABLE, retryable = true, message = "fixture unavailable"})',
+                attempts = 3, message = "fixture unavailable"},
+            {name = "timeout", body = 'time.sleep("1h")', attempts = 3, message = "job exceeded max_execution_ms"},
+        }
+        for _, fixture in ipairs(failures) do
+            test.it("settles a " .. fixture.name .. " and admits another evaluation", function()
                 local overlay = assert(registry.overlay("app:recovery_pool_test"))
                 local owner, component_id, pid = uuid.v4(), nil, nil
                 local events = process.events()
                 local ok, failure = pcall(function()
                     local changes = overlay:changes()
                     replace(changes, "kickside.docscout.evals:evals", function(entry: any)
-                        entry.imports.jobs = "app:recovery_jobs"
+                        if fixture.name == "timeout" then entry.imports.jobs = "app:recovery_jobs" end
                     end)
                     replace(changes, "kickside.docscout.evals:case_worker", function(entry: any)
                         entry.modules = {"time"}
-                        local body = mode == "crash" and 'error("fixture worker crash")' or 'time.sleep("1h")'
-                        entry.source = 'local time = require("time")\nreturn {run = function(_input: any): any ' .. body .. ' end}'
+                        entry.source = 'local time = require("time")\nreturn {run = function(_input: any): (any?, error?) ' .. fixture.body .. ' end}'
                     end)
                     local _, apply_err = changes:apply()
                     assert(apply_err == nil, tostring(apply_err))
@@ -97,12 +102,13 @@ return {run = test.run_cases(function()
                         if job.status == "dead" and evaluation.status == "failed" then break end
                         time.sleep("50ms")
                     until time.now():unix_nano() >= limit
-                    test.eq(job.status, "dead", "real pool did not exhaust its retries")
-                    test.eq(tonumber(job.attempts), 3)
+                    test.eq(job.status, "dead", "real pool did not reach terminal failure")
+                    test.is_true(tostring(job.last_error):find(fixture.message, 1, true) ~= nil, tostring(job.last_error))
+                    test.eq(tonumber(job.attempts), fixture.attempts)
                     test.eq(evaluation.status, "failed", "terminal worker left the evaluation active")
                     test.eq(evaluation.results[1].error.details.code, "docscout_job_terminal")
                     test.eq(evaluation.results[1].error.details.status, "dead")
-                    test.eq(evaluation.results[1].error.details.attempts, 3)
+                    test.eq(evaluation.results[1].error.details.attempts, fixture.attempts)
                     test.eq(evaluation.results[1].error.details.job_error, job.last_error)
                     test.eq(evaluation.tokens, 0)
                     local repeated = call({op = "start_eval", id = component_id})

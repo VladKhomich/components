@@ -6,6 +6,7 @@ local component_envelope = require("component_envelope")
 local component_types = require("component_types")
 local domain = require("domain")
 local teardown = require("teardown")
+local values = require("values")
 local M = {}
 
 local function association(board_id: string, row: domain.PluginAttachment): (component_types.ComponentRow?, error?)
@@ -39,8 +40,15 @@ function M.ensure(board_id: string, row: domain.PluginAttachment): error?
             private_context = { board_id = board_id, plugin = row.plugin, config = row.config },
             meta = { title = row.plugin },
         }, board_id, row.plugin)
-        return component_envelope.error_of(registered :: component_types.ServiceEnvelope, "register")
+        local err = component_envelope.error_of(registered :: component_types.ServiceEnvelope, "register")
+        if not err or err:kind() ~= errors.CONFLICT or (err:details() or {}).code ~= "component_already_exists" then
+            return err
+        end
+        -- Another batch may have registered the same ID since our first read.
+        existing, aerr = association(board_id, row)
+        if aerr or not existing then return aerr or err end
     end
+    if existing.private_context and values.equal(existing.private_context.config, row.config) then return nil end
     local _, uerr = component.update(row.attachment_id, { { type = "PATCH_CONTEXT", payload = { patch = { config = row.config } } } })
     return uerr :: error?
 end
