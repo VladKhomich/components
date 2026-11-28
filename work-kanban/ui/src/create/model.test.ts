@@ -14,7 +14,7 @@ const schema: Schema = {
     { id: 'sub_task', title: 'Sub-task', process: 'delivery', parent_types: ['story', 'bug'], fields: ['details', 'title'] },
     { id: 'epic', title: 'Epic', process: 'delivery', parent_types: [], fields: ['details', 'title', 'locked'] },
     { id: 'task', title: 'Task', process: 'delivery', parent_types: [false, 'epic'], fields: ['title'] },
-    { id: 'sprint', title: 'Sprint', process: 'planning', parent_types: [], fields: ['name'] },
+    { id: 'sprint', title: 'Sprint', process: 'planning', parent_types: [], fields: ['planning_name'] },
   ],
   processes: [{ id: 'delivery', initial: 'todo', states: [{ id: 'todo', name: 'To Do', require: ['title'] }] }],
   relation_types: [],

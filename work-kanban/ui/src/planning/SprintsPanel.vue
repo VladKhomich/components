@@ -52,7 +52,7 @@ interface SprintTotal { value?: { item: string }; count: number; measures?: { po
 const totals = useCursorPage(async (groupAfter?: string) => {
   const body = {
     where: { field: 'type', op: 'nin', value: ['sprint', 'milestone'] },
-    group_by: 'current_sprint', group_limit: 50, group_after: groupAfter, limit: 1, min_seq: props.sequence,
+    group_by: 'planning_sprint', group_limit: 50, group_after: groupAfter, limit: 1, min_seq: props.sequence,
     measures: schema.value.fields.some(field => field.code === 'story_points' && ['int', 'dec'].includes(field.form ?? ''))
       ? [{ id: 'points', op: 'sum', field: 'story_points' }] : undefined,
   }

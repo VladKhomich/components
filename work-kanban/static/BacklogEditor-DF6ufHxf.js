@@ -1,7 +1,7 @@
 import { defineComponent as N, shallowRef as x, ref as g, computed as R, watch as S, openBlock as l, createBlock as w, unref as o, withCtx as z, createElementBlock as n, createCommentVNode as u, createTextVNode as U, toDisplayString as h, createVNode as E, Fragment as B, createElementVNode as F, withModifiers as L, renderList as O, resolveDynamicComponent as $ } from "vue";
 import p from "primevue/button";
 import j from "primevue/dialog";
-import { R as I, L as f, S as M } from "./kanban-page-mqKZ-U8f.js";
+import { R as I, L as f, S as M } from "./kanban-page-Bu_2lEdM.js";
 const P = {
   key: 0,
   class: "kx-loading",

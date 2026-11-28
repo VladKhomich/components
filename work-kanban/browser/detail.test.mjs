@@ -225,11 +225,19 @@ test('previews and commits the same Planning snapshot and rolls unfinished work 
       data: {
         title: 'Sprint close fixture ' + key.slice(0, 8), idempotency_key: key,
         pack: 'kickside.work.kanban:pack', version: '1.0.0', starter: false,
-        plugin_configs: { 'kickside.work.planning:plugin': { issue_types: ['epic', 'story', 'task', 'bug', 'sub_task'] } },
       },
     })
     expect(create.ok(), 'sprint fixture board creation returned HTTP ' + create.status()).toBe(true)
     const { data: { board_id: sprintBoard } } = await create.json()
+    const planning = 'kickside.work.planning:plugin'
+    const activate = await page.request.post(apiOrigin + '/api/v1/work/boards/' + sprintBoard + '/apply_schema', {
+      headers,
+      data: {
+        declaration: { plugins: [{ use: planning }] },
+        plugin_configs: { [planning]: { issue_types: ['epic', 'story', 'task', 'bug', 'sub_task'] } },
+      },
+    })
+    expect(activate.ok(), 'Planning activation returned HTTP ' + activate.status()).toBe(true)
     const apply = async ops => {
       const response = await page.request.post(apiOrigin + '/api/v1/work/boards/' + sprintBoard + '/apply', {
         headers, data: { key: crypto.randomUUID(), mode: 'atomic', ops },
@@ -240,12 +248,12 @@ test('previews and commits the same Planning snapshot and rolls unfinished work 
       return data.outcomes.map(row => row.item)
     }
     const [currentSprint, nextSprint] = await apply([
-      { op: 'create', type: 'sprint', values: { name: 'Current sprint fixture', planning_start: '2026-11-01', planning_end: '2026-11-30' } },
-      { op: 'create', type: 'sprint', values: { name: 'Next sprint fixture', planning_start: '2026-12-01', planning_end: '2026-12-31' } },
+      { op: 'create', type: 'sprint', values: { planning_name: 'Current sprint fixture', planning_start: '2026-11-01', planning_end: '2026-11-30' } },
+      { op: 'create', type: 'sprint', values: { planning_name: 'Next sprint fixture', planning_start: '2026-12-01', planning_end: '2026-12-31' } },
     ])
     await apply([{ op: 'transition', item: currentSprint, transition: 'start' }])
     const [sprintMember] = await apply([{
-      op: 'create', type: 'epic', values: { title: 'Sprint rollover issue', current_sprint: { board: sprintBoard, item: currentSprint } },
+      op: 'create', type: 'epic', values: { title: 'Sprint rollover issue', planning_sprint: { board: sprintBoard, item: currentSprint } },
     }])
     await page.goto(origin + route(sprintBoard, 'sprints'), { waitUntil: 'domcontentloaded' })
     await app.getByText('Current sprint fixture', { exact: true }).waitFor()
@@ -263,7 +271,7 @@ test('previews and commits the same Planning snapshot and rolls unfinished work 
     const response = await page.request.post(apiOrigin + '/api/v1/work/boards/' + sprintBoard + '/get', {
       headers, data: { item: { id: sprintMember } },
     })
-    expect((await response.json()).data.item.values.current_sprint.item).toBe(nextSprint)
+    expect((await response.json()).data.item.values.planning_sprint.item).toBe(nextSprint)
     expect(errors).toEqual([])
   } finally {
     await context.close()

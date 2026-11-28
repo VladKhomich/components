@@ -11,9 +11,9 @@ it('sends Planning’s unchanged snapshot and token with the command key', () =>
 it('loads one membership page scoped to the selected sprint or backlog', () => {
   expect(sprintMemberQuery('b', 's', 'opaque').where).toMatchObject({
     and: [{ field: 'type', op: 'nin', value: ['sprint', 'milestone'] },
-      { field: 'current_sprint', op: 'eq', value: { board: 'b', item: 's' } }],
+      { field: 'planning_sprint', op: 'eq', value: { board: 'b', item: 's' } }],
   })
   expect(sprintMemberQuery('b', undefined).where).toMatchObject({
-    and: [{ field: 'type' }, { field: 'current_sprint', op: 'is_null', value: true }],
+    and: [{ field: 'type' }, { field: 'planning_sprint', op: 'is_null', value: true }],
   })
 })

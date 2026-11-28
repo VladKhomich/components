@@ -43,7 +43,6 @@ export function newBoardRequest(title: string, prefix: string, version: string, 
     version,
     starter: false,
     idempotency_key: key,
-    plugin_configs: { [planningPlugin]: { issue_types: ['epic', 'story', 'task', 'bug', 'sub_task'] } },
     ...(keyPrefix ? { declaration: { key_prefix: keyPrefix } } : {}),
   }
 }

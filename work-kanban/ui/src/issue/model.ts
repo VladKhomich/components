@@ -8,14 +8,14 @@ import type { DeclaredTransition, Detail, Field, FieldValue, Issue, IssueType, S
 export const issuePageLimit = 20
 export const richTextFields = ['description', 'acceptance_criteria', 'planning_goal']
 
-const common = ['title', 'name', 'description', 'assignee', 'priority', 'story_points', 'current_sprint', 'due_date']
+const common = ['title', 'planning_name', 'name', 'description', 'assignee', 'priority', 'story_points', 'planning_sprint', 'due_date']
 
 export function compiledSchema(board: BoardSchema): Schema {
   return board.compiled as unknown as Schema
 }
 
 export function title(issue: Issue) {
-  const value = issue.values.title ?? issue.values.name
+  const value = issue.values.title ?? issue.values.planning_name ?? issue.values.name
   return typeof value === 'string' && value ? value : issue.key
 }
 

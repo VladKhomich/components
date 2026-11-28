@@ -21,7 +21,6 @@ describe('the Work HTTP client', () => {
     await work.createBoard(draft)
     const data = {
       title: 'Delivery', pack: kanbanPack, version: '1.0.0', starter: false, idempotency_key: 'key',
-      plugin_configs: { 'kickside.work.planning:plugin': { issue_types: ['epic', 'story', 'task', 'bug', 'sub_task'] } },
     }
     const call = { method: 'post', url: '/api/v1/work/boards', data }
     expect(request.mock.calls).toEqual([[call], [call]])

@@ -15,7 +15,7 @@ export interface SprintChoices {
 
 export async function sprintChoices(work: WorkClient, board: string, item: string, after?: Cursor): Promise<SprintChoices> {
   const detail = await readItemDetail(work, board, item)
-  if (!detail.access.write || detail.field_edit?.current_sprint !== 'editable') return { choices: [] }
+  if (!detail.access.write || detail.field_edit?.planning_sprint !== 'editable') return { choices: [] }
   const page = requireComplete(await work.boardRead<QueryPage>(board, 'query', {
     where: { and: [
       { field: 'type', op: 'eq', value: 'sprint' },
@@ -26,11 +26,11 @@ export async function sprintChoices(work: WorkClient, board: string, item: strin
   }))
   const choices = (page.items ?? []).map(sprint => ({
     id: sprint.id,
-    label: typeof sprint.values.name === 'string' ? sprint.values.name : sprint.key,
-    operation: fieldChanges(detail, { current_sprint: { board, item: sprint.id } }, ['current_sprint']),
+    label: typeof sprint.values.planning_name === 'string' ? sprint.values.planning_name : sprint.key,
+    operation: fieldChanges(detail, { planning_sprint: { board, item: sprint.id } }, ['planning_sprint']),
   }))
-  if (!after && detail.item.values.current_sprint != null) choices.unshift({
-    id: '', label: 'Backlog', operation: fieldChanges(detail, { current_sprint: null }, ['current_sprint']),
+  if (!after && detail.item.values.planning_sprint != null) choices.unshift({
+    id: '', label: 'Backlog', operation: fieldChanges(detail, { planning_sprint: null }, ['planning_sprint']),
   })
   return { choices, after: page.after }
 }

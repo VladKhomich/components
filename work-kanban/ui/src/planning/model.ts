@@ -15,8 +15,8 @@ export function closeRequest(preview: SprintPreview, key: string) {
 
 export function sprintMemberQuery(board: string, sprint?: string, after?: QueryCursor) {
   const membership = sprint
-    ? { field: 'current_sprint', op: 'eq', value: { board, item: sprint } }
-    : { field: 'current_sprint', op: 'is_null', value: true }
+    ? { field: 'planning_sprint', op: 'eq', value: { board, item: sprint } }
+    : { field: 'planning_sprint', op: 'is_null', value: true }
   return {
     where: { and: [{ field: 'type', op: 'nin', value: ['sprint', 'milestone'] }, membership] },
     order: [{ field: 'rank', dir: 'asc' }],

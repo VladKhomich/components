@@ -5,8 +5,8 @@ import ge from "primevue/accordionheader";
 import ye from "primevue/accordionpanel";
 import q from "primevue/button";
 import ke from "primevue/tag";
-import { J as se, M as he, t as Q, b as F, F as _e, K as we, m as Ce, c as xe, u as j, z as ae, i as H, q as oe } from "./kanban-page-mqKZ-U8f.js";
-import { _ as $e } from "./IssueResults.vue_vue_type_script_setup_true_lang-kzfJ6f4R.js";
+import { J as se, M as he, t as Q, b as F, F as _e, K as we, m as Ce, c as xe, u as j, z as ae, i as H, q as oe } from "./kanban-page-Bu_2lEdM.js";
+import { _ as $e } from "./IssueResults.vue_vue_type_script_setup_true_lang-BduKd3Hm.js";
 import qe from "primevue/dialog";
 import Pe from "primevue/select";
 import { api as Le } from "@wippy-fe/proxy";
@@ -165,7 +165,7 @@ const Ne = ["id"], Re = { class: "kanban-sprint-preview" }, We = { dir: "auto" }
 }), Ee = 10;
 function Oe(r, h, u) {
   return {
-    where: { and: [{ field: "type", op: "nin", value: ["sprint", "milestone"] }, h ? { field: "current_sprint", op: "eq", value: { board: r, item: h } } : { field: "current_sprint", op: "is_null", value: !0 }] },
+    where: { and: [{ field: "type", op: "nin", value: ["sprint", "milestone"] }, h ? { field: "planning_sprint", op: "eq", value: { board: r, item: h } } : { field: "planning_sprint", op: "is_null", value: !0 }] },
     order: [{ field: "rank", dir: "asc" }],
     limit: Ee,
     ...u === void 0 ? {} : { after: u }
@@ -221,7 +221,7 @@ const Ue = {
     }), (e) => e.id, c), { rows: D, after: i, error: p, pending: m, loaded: Y } = $, k = j(async (e) => {
       const s = {
         where: { field: "type", op: "nin", value: ["sprint", "milestone"] },
-        group_by: "current_sprint",
+        group_by: "planning_sprint",
         group_limit: 50,
         group_after: e,
         limit: 1,
