@@ -30,6 +30,7 @@ entries:
   source: file://migrate.lua
   method: batch
   imports:
+    consts: kickside.work.domain:consts
     migration: kickside.work.command:migration
   security:
     policies:

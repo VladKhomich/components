@@ -129,11 +129,12 @@ function M.launch(req: types.LaunchRequest): types.WorkflowResult
     if definition_err or not definition then return pending(tostring(definition_err)) end
     local sink, open_err = definition:open("kickside.workflows:run")
     if open_err or not sink then return pending(tostring(open_err)) end
-    local result, err = sink:write({ config = { flow_ref = ref,
+    local written, err = sink:write({ config = { flow_ref = ref,
         completion = { component_id = board_id, token_fields = { "board_id", "item", "visit", "attempt" } } },
         input = { board_id = board_id, item = token.item, state = delivery.state, visit = token.visit, attempt = token.attempt },
         sink_op = "create", origin = origin, automation_ref = automation,
         identity_key = tostring(key), idempotency_key = tostring(key), trace_context = req.trace_context })
+    local result = written :: types.WorkflowResult?
     if err or not result then return pending(tostring(err or "run admission returned no acknowledgement")) end
     if result.success or (result.error and result.error.retriable) then return result :: types.WorkflowResult end
     if not result.error or result.error.retriable ~= false then return pending("run admission returned no definite refusal") end
