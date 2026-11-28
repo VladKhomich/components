@@ -9,10 +9,14 @@ local registry = require("registry")
 local authorization = require("authorization")
 local function define()
     test.describe("board read surfaces", function()
-        test.it("publishes separate schema, item and board readers without command dependencies", function()
+        test.it("registers separate private schema, item and board readers without command dependencies", function()
+            local policy = assert(registry.get("kickside.work.security:module_access"))
             for _, name in ipairs({ "schema", "items", "boards" }) do
-                local entry = assert(registry.get("kickside.work.read:" .. name))
-                test.eq(entry.kind, "library.lua")
+                local id = "kickside.work.read:" .. name
+                test.eq(assert(registry.get(id)).kind, "library.lua")
+                for _, resource in ipairs(policy.data.policy.resources) do
+                    test.is_true(resource ~= id, id .. " is internal to Work")
+                end
             end
             for _, name in ipairs({ "reader", "transitions", "cross_board", "consumer_schema", "items", "schema", "boards" }) do
                 local entries = assert(registry.find({ [".id"] = "kickside.work.read:" .. name }))

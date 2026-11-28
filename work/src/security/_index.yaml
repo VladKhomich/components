@@ -913,7 +913,6 @@ entries:
     - kickside.work.events:stage_reported_port
     - kickside.work.events:timer_fired_port
     - kickside.work.read:access
-    - kickside.work.read:boards
     - kickside.work.read:budget
     - kickside.work.read:consumer_board
     - kickside.work.read:consumer_extensions
@@ -928,8 +927,6 @@ entries:
     - kickside.work.read:plugins
     - kickside.work.read:principals
     - kickside.work.read:query
-    - kickside.work.read:schema
-    - kickside.work.read:items
     - kickside.work.read:related
     - kickside.work.read:resolve_memberships
     - kickside.work.read:resolve_principal
