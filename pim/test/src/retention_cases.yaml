@@ -46,7 +46,7 @@ entries:
     method: run
     modules: [contract, time]
     security:
-      actor: { id: system:pim-harness-retention }
+      actor: { id: system:kickside.pim.retention }
       policies:
         - kickside.pim.security:catalog_registry
         - kickside.pim.security:module_runtime
