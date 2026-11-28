@@ -131,13 +131,17 @@ local function define()
             local events_head = events[#events].seq :: integer
             local replay_board = fixture.board({ bare = true })
             local function replay(): ({ domain.Finding }?, error?)
-                return database.with_tx(function(tx, dialect): ({ domain.Finding }?, error?)
+                return database.with_db(function(db, dialect): ({ domain.Finding }?, error?)
+                    local tx, begin_err = db:begin()
+                    if begin_err or not tx then return nil, begin_err end
                     local _, err = board_fold.fold(tx, dialect, 100, replay_board.id, events, events_head, 5000)
-                    if err then return nil, err end
-                    local projected, read_err = item_repo.get(tx, replay_board.id, item)
-                    return projected and projected.findings, read_err
+                    local projected, read_err: domain.Item?, error?
+                    if not err then projected, read_err = item_repo.get(tx, replay_board.id, item) end
+                    local _, rollback_err = tx:rollback()
+                    return projected and projected.findings, err or read_err or rollback_err
                 end)
             end
+            local installed = assert(replay())
             local current = assert(registry.current_version())
             local changes = assert(registry.snapshot()):changes()
             changes:delete("app:model_guard")
@@ -146,6 +150,7 @@ local function define()
             assert(registry.apply_version(current))
             test.is_nil(err)
             test.eq(findings and findings[1] and findings[1].code, "estimate_required")
+            test.eq(findings and findings[1].message, installed[1].message)
         end)
         test.it("records a rollup-only invariant finding after advance", function()
             local d = declaration()
@@ -160,7 +165,9 @@ local function define()
             local h = fixture.board({ declaration = d })
             local item = steps.create(h, "holder")
             local version = steps.version(h, item)
+            test.eq(#steps.get(h, item).item.findings, 0)
             steps.create(h, "source", { points = 1 }, item)
+            test.eq(steps.get(h, item).item.values.estimate, 1)
             assert(h.call("worker_batch", { worker = "advance", item = item }))
             local checked = false
             for _, event in ipairs(steps.events(h)) do

@@ -183,9 +183,13 @@ function M.finish(tx: sql.Transaction, board: types.Board, batch: storage_types.
             batch.dirty[id] = true
         end
         local stamped = batch.stamped and batch.stamped[id] or 0
-        local recheck, check_err = checks(tx, board, item)
-        if check_err then return check_err end
-        if changed or (stamped < seq and (recheck or #(item.findings or {}) > 0)) then
+        local recheck = changed and stamped <= seq
+        if not recheck and stamped < seq then
+            recheck, err = checks(tx, board, item)
+            if err then return err end
+            recheck = recheck or #(item.findings or {}) > 0
+        end
+        if recheck then
             local aerr = fold_process.advance(tx, dialect, board.board_id, id, batch.trace_context)
             if aerr then return aerr end
         end

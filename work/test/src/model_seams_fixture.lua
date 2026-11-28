@@ -15,7 +15,7 @@ function M.guard(request: types.GuardRequest): (types.GuardResult?, error?)
     end
     if request.item.values.estimate == -1 then return nil, errors.new({ kind = errors.UNAVAILABLE, message = "guard is offline", details = { code = "guard_offline" } }) end
     if request.item.values.estimate == 1000 then return ({ allow = true, findings = { invalid = true } } :: unknown) :: types.GuardResult, nil end
-    if request.item.values.estimate == 0 then return { allow = false, findings = {} }, nil end
+    if (request.item.values.estimate or 0) == 0 then return { allow = false, findings = {} }, nil end
     local allowed = ((request.item.values.estimate or 0) :: number) >= 2
     return { allow = allowed, findings = allowed and {} or { { code = "estimate_required", message = "estimate is at least two" } } }, nil
 end

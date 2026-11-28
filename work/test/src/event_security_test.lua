@@ -38,6 +38,7 @@ local function define()
                 { type = "schema.applied", subject = "schema", body = { generation = 900 } },
                 { type = "item.created", subject = "i:forged", body = { item = "forged", type = "task", state = "open" } },
                 { type = "item.transitioned", subject = "i:" .. item, body = { item = item, state = "forged", actor = member.id } },
+                { type = "item.checked", subject = "board", body = { item = item, findings = {} } },
             }) do
                 local before = rows.scalar("SELECT MAX(seq) AS n FROM kickside_event WHERE thread_id = $1", { h.id })
                 local out, err = member.call("append", { thread_id = h.id, events = {

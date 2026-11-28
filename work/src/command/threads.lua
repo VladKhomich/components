@@ -49,17 +49,23 @@ local function large_text(value: unknown): boolean
     return false
 end
 
+function M.check_event(event: types.Event): error?
+    local body, err = json.encode(event.body)
+    if err or not body then return err end
+    if #body > consts.LIMITS.event_body_bytes or (event.body.body and #event.body.body > consts.LIMITS.comment_bytes)
+        or large_text(event.body) then
+        return failure.invalid("event exceeds its size bound", { code = "event_too_large", event = event.type })
+    end
+    return nil
+end
+
 function M.append(c: types.ThreadClient, board_id: string, writes: { types.Write }): (integer?, error?)
     local list: { { [string]: unknown } } = {}
     local heads: { [string]: integer } = {}
     for _, write in ipairs(writes) do
         for _, event in ipairs(write.events) do
-            local encoded, err = json.encode(event.body)
-            if err or not encoded then return nil, err end
-            if #encoded > consts.LIMITS.event_body_bytes or (event.body.body and #event.body.body > consts.LIMITS.comment_bytes)
-                or large_text(event.body) then
-                return nil, failure.invalid("event exceeds its size bound", { code = "event_too_large", event = event.type })
-            end
+            local err = M.check_event(event)
+            if err then return nil, err end
         end
         if write.expect_head ~= nil then heads[write.thread_id or board_id] = write.expect_head end
     end

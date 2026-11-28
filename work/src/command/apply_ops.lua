@@ -311,8 +311,10 @@ local function run_independent(ctx: types.ApplyContext): (domain.ApplyResult?, e
                 conflict_outcomes(outcomes, w, plans)
             else
                 local status = status_of(aerr)
+                local details = aerr:details()
+                local code = details and details.code == "event_too_large" and "event_too_large" or status
                 for _, i in ipairs(w.ops) do
-                    outcomes[i] = { op = i, status = status, error = { kind = aerr:kind(), message = aerr:message(), retryable = aerr:retryable(), details = aerr:details() }, findings = { { code = status, message = aerr:message() } } }
+                    outcomes[i] = { op = i, status = status, error = { kind = aerr:kind(), message = aerr:message(), retryable = aerr:retryable(), details = details }, findings = { { code = code, message = aerr:message() } } }
                 end
             end
         end

@@ -45,11 +45,13 @@ local function batch(input: types.ProcessRequest, timer: boolean): (types.Proces
         op.timer_life_at = current.life_at
         if clock.now() < op.scheduled_at then return { rearm = op.scheduled_at, record = { status = "completed" } }, nil end
     end
-    local result, err = apply_ops.apply({ board_id = input.board_id, ops = { op }, mode = "atomic", source = "process", trace_context = input.trace_context }, until_at)
-    if err then return nil, err end
-    for _, out in ipairs(result.outcomes) do
-        local refusal = outcomes.error(out.status, out.findings, out.error)
-        if refusal then return nil, refusal end
+    if current.life == "live" then
+        local result, err = apply_ops.apply({ board_id = input.board_id, ops = { op }, mode = "atomic", source = "process", trace_context = input.trace_context }, until_at)
+        if err or not result then return nil, err end
+        for _, out in ipairs(result.outcomes) do
+            local refusal = outcomes.error(out.status, out.findings, out.error)
+            if refusal then return nil, refusal end
+        end
     end
     if not timer then
         local request, err = database.with_snapshot(until_at, function(tx: storage.Transaction): ({ board: domain.Board, item: domain.Item, ids: { string } }?, error?)

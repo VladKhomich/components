@@ -321,6 +321,13 @@ end
 local MIGRATION = "add the new field or option, copy the values with apply commands, then remove the old one"
 local STATE_MIGRATION = "declare map: { removed_state: new_state } on the process; its items follow at apply"
 
+local function schema_event(request: domain.SchemaRequest, plan: types.SchemaPlan, claim_version: integer?): domain.Event
+    return { type = EV.SCHEMA_APPLIED, subject = "schema", body = { generation = plan.generation,
+        pack = request.pack, plugin_configs = request.plugin_configs, declaration = plan.declaration, compiled = plan.compiled,
+        digest = plan.digest, class = plan.class, changes = plan.changes, claim_version = claim_version,
+        migrates = plan.migrates or nil, maps = plan.maps } }
+end
+
 -- Create has authorized the caller but has yet to register the board. Use the
 -- ordinary schema compiler and check the registry before giving it an identity.
 function M.preflight_create(request: domain.SchemaRequest): error?
@@ -329,6 +336,8 @@ function M.preflight_create(request: domain.SchemaRequest): error?
     local plan, plan_err = plan_schema(db, {}, request.board_id, request, nil, true)
     db:release()
     if plan_err or not plan then return plan_err end
+    local size_err = threads.check_event(schema_event(request, plan, nil))
+    if size_err then return size_err end
     local client, client_err = read_threads.open()
     if not client then return client_err end
     local _, prefix_err = registry.available_version(client, plan.compiled.key_prefix)
@@ -461,9 +470,7 @@ function M.apply_schema(request: domain.SchemaRequest, frozen: types.SchemaPlan?
             if kerr or not claim then return nil, kerr end
             claim_version = (claim.expect_version :: integer) + 1
         end
-        local event: domain.Event = { type = EV.SCHEMA_APPLIED, subject = "schema", body = { generation = plan.generation,
-            pack = request.pack, plugin_configs = request.plugin_configs, declaration = plan.declaration, compiled = plan.compiled, digest = plan.digest, class = plan.class, changes = plan.changes,
-            claim_version = claim_version, migrates = plan.migrates or nil, maps = plan.maps } }
+        local event = schema_event(request, plan, claim_version)
         local actor, at, source = writer.actor_id(), writer.stamp_now(), request.source or "api"
         receipts.decorate(event, actor, at, source, request.origin, request.trace_context)
         if marker and hashed then

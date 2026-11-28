@@ -95,7 +95,7 @@ entries:
   meta: {type: test, suite: kickside_work, timeout: 300s}
   source: file://../event_bounds_test.lua
   method: run
-  modules: [json]
+  modules: [json, logger]
   imports:
     test: wippy.test:test
     fixture: app:fixture
