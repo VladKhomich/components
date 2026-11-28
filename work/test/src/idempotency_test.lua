@@ -50,7 +50,7 @@ local function define()
             local _, err = steps.apply(h, { create("Concurrent schema change") }, { expected_generation = before.generation })
             test.eq(assert(err):kind(), errors.CONFLICT)
             test.eq(err:details().code, "generation_changed")
-            test.eq(err:details().generation, before.generation + 1)
+            test.eq(err:details().generation, (before.generation :: integer) + 1)
             test.eq(#steps.call(h, "list_changes", {}).items, 0)
         end)
 
