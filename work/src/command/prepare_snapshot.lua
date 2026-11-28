@@ -11,6 +11,7 @@ local fields = require("fields")
 -- Prepare reads one projection position before subject CAS appends the plan.
 local component = require("component")
 local items = require("items")
+local prepare_context = require("prepare_context")
 local database = require("database")
 local domain = require("domain")
 local types = require("types")
@@ -159,7 +160,7 @@ function M.read(db: storage_types.Database, board_id: string, ops: { domain.Op }
     local board, err = database.with_snapshot(deadline, function(tx, dialect): (domain.Board?, error?)
         local board, board_err = M.board(tx, board_id, admitted, settings, dialect)
         if board_err or not board then return nil, board_err end
-        local ctx = items.context(tx, board, actor, at, dialect)
+        local ctx = prepare_context.context(tx, board, actor, at, dialect)
         ctx.keyed = keyed
         ctx.transition_authority = authority
         ctx.access = access

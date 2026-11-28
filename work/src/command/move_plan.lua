@@ -12,7 +12,7 @@ local link_repo = require("link_repo")
 local principals = require("principals")
 local failure = require("failure")
 local writer = require("writer")
-local items = require("items")
+local prepare_context = require("prepare_context")
 local fields = require("fields")
 local rules = require("rules")
 local types = require("types")
@@ -51,8 +51,8 @@ end
 local function build(tx: storage.Transaction, source: domain.Board, target: domain.Board, request: domain.MoveRequest, dialect: string, source_seq: integer): (domain.MovePlan?, error?)
     local plan: domain.MovePlan = { allowed = true, findings = {}, items = {}, links = {}, to_board = target.board_id,
         from_board = source.board_id, source_seq = math.max(source.applied_seq, source_seq), target_seq = target.applied_seq, target_digest = target.digest }
-    local ctx = items.context(tx, source, writer.actor_id(), writer.stamp_now(), dialect)
-    local root, rerr = items.read(ctx, request.item)
+    local ctx = prepare_context.context(tx, source, writer.actor_id(), writer.stamp_now(), dialect)
+    local root, rerr = prepare_context.read(ctx, request.item)
     if rerr then return nil, rerr end
     if not root or root.life ~= "live" then return refused(plan, "move_item_unavailable", "move requires a live visible item"), nil end
     local rows, err = item_index.live_subtree(tx, root, SUBTREE_LIMIT + 1, dialect)
@@ -66,7 +66,7 @@ local function build(tx: storage.Transaction, source: domain.Board, target: doma
     for _, row in ipairs(rows) do if row.parent_id then parents[row.parent_id] = true end end
     for _, row in ipairs(rows) do
         local id = row.item_id
-        local item, ierr = items.read(ctx, id)
+        local item, ierr = prepare_context.read(ctx, id)
         if ierr then return nil, ierr end
         if not item or item.life ~= "live" then return refused(plan, "move_subtree_unavailable", "every subtree item is live and visible"), nil end
         local from_type = source.model.item_types[item.type]

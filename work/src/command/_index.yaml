@@ -207,6 +207,7 @@ entries:
     principals: kickside.work.read:principals
     component: kickside.component:component
     items: kickside.work.command:items
+    prepare_context: kickside.work.command:prepare_context
     database: kickside.work.persist:db
     domain: kickside.work:types
     types: kickside.work.command:types
@@ -399,7 +400,7 @@ entries:
     principals: kickside.work.read:principals
     failure: kickside.work.domain:failure
     writer: kickside.work.command:writer
-    items: kickside.work.command:items
+    prepare_context: kickside.work.command:prepare_context
     fields: kickside.work.domain:fields
     rules: kickside.work.domain:access_rules
     types: kickside.work.command:types

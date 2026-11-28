@@ -14,7 +14,7 @@ local process = require("process")
 local references = require("references")
 local writer = require("writer")
 
-local M = require("prepare_context")
+local prepare_context = require("prepare_context")
 local item_fields = require("item_fields")
 local process_context = require("process_context")
 local approval = require("approval")
@@ -22,10 +22,11 @@ local report = require("report")
 local timer = require("timer")
 local item_tree = require("item_tree")
 local item_comments = require("item_comments")
+local M = {}
 -- Rank prepare validates neighbor identities; the fold chooses the order key.
 
 local function plan_rank(ctx: types.PrepareContext, op: domain.Op): domain.OpPlan
-    local item, err = M.locate(ctx, op.item)
+    local item, err = prepare_context.locate(ctx, op.item)
     if err or not item then return err or plan_rules.invalid("item_required", "item required", "item") end
     local conflict = plan_rules.stale(op, item)
     if conflict then return conflict end
@@ -38,7 +39,7 @@ local function plan_rank(ctx: types.PrepareContext, op: domain.Op): domain.OpPla
             if type(value) ~= "string" or value == "" or value == item.item_id then
                 return plan_rules.invalid("invalid_neighbor", "rank neighbors name other live items on this board", name)
             end
-            local neighbor, nerr = M.locate(ctx, value)
+            local neighbor, nerr = prepare_context.locate(ctx, value)
             if nerr then
                 if nerr.status == "unavailable" then return nerr end
                 return plan_rules.invalid("invalid_neighbor", "rank neighbor is unavailable", name)
@@ -176,12 +177,12 @@ local function admit_rollups(work: types.PrepareContext, plan: domain.OpPlan): d
 end
 
 function M.plan_op(ctx: types.PrepareContext, op: domain.Op): domain.OpPlan
-    local work: types.PrepareContext = M.fork(ctx)
+    local work: types.PrepareContext = prepare_context.fork(ctx)
     local plan: domain.OpPlan = plan_op(work, op)
     local route = plan.route
     if route then
         -- Route admission uses a separate working copy so its failures leave the fact and its item CAS intact.
-        local routed = M.fork(work)
+        local routed = prepare_context.fork(work)
         local root = routed.items[plan.item :: string] :: domain.Item
         local definition = route.model.processes[route.model.item_types[root.type].process]
         local item = route.region and process.region(root, route.region, definition) or root
@@ -222,7 +223,7 @@ function M.plan_op(ctx: types.PrepareContext, op: domain.Op): domain.OpPlan
             end
         end
     end
-    if plan.status == "applied" or plan.status == "unchanged" then M.adopt(ctx, work) end
+    if plan.status == "applied" or plan.status == "unchanged" then prepare_context.adopt(ctx, work) end
     return plan
 end
 
