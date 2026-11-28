@@ -2172,7 +2172,6 @@ entries:
     method: run
     modules: [registry]
     imports:
-      faults: app:thread_faults_lib
       test: wippy.test:test
       fixture: app:fixture
 

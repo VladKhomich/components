@@ -165,3 +165,26 @@ committed asset reap fence through the catalog's Threads topic. The adoption
 race where a reap wins during the fixed 15-minute reservation remains covered
 by the domain lease rule. The harness exercises the plugin reset against the
 public Threads prune-boundary response.
+
+### Harness limits
+
+- Reads and idempotency receipt replay after Threads event pruning are outside
+  coverage. Core exposes no public event prune operation with a supplied
+  instant. PIM's own history and receipt expiry are exercised by the sweep.
+- The creation retention test waits until the next whole second before
+  replaying a reservation. The command uses the runtime clock and its public
+  request cannot supply a timestamp.
+- The `schema_applying` read refusal requires a committed partial schema fold.
+  Pausing the projection before append commits the event with the previous
+  snapshot still readable. Threads exposes no public way to stop the fold
+  between cleanup pages.
+- The 440,000-product schema planning and sparse query cases are outside CI.
+  Their former fixtures wrote product, projection, and aggregate rows directly.
+  Creating 440,000 products through the public commands requires at least
+  880 bounded apply batches and their event and projection work. The harness
+  exercises schema planning with command-created products and checks indexed
+  access separately.
+
+The PIM PostgreSQL CI job also runs `make test-pg-snapshot` to verify that
+portable export reads its schema and products in a single read-only
+repeatable-read transaction.
