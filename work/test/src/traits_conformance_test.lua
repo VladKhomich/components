@@ -25,6 +25,7 @@ local EXCLUDED = {
     ["board.plugin_feed"] = "Only registered state projection workers can read the plugin feed.",
     ["consumer_board.get_schema"] = "Consumer presentation discovery adds no agent tool.",
     ["plugin.describe"] = "The host discovers plugin and attachment declarations through this callback.",
+    ["plugin.validate_config"] = "Work calls this provider callback during board plugin configuration.",
     ["schema_provider.resolve"] = "Provider seam resolves declarations during schema preparation.",
     ["search_resolver.resolve_ids"] = "Provider seam resolves search candidates during reads.",
 }
