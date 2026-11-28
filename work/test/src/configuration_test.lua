@@ -209,6 +209,7 @@ local function define()
             attachment_rows.seed(attachment)
             test.eq(attachment_rows.count(attachment), 1)
             test.not_nil(assert(h.call("delete", {})))
+            test.eq(steps.deletion_report(h).subject_id, h.id)
             steps.reaped(h, attachment)
             test.eq(attachment_rows.count(attachment), 0)
             local committed = { id = h.id, prefix = h.prefix, actor = h.actor, executor = h.executor,

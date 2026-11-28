@@ -737,6 +737,7 @@ local function define()
             test.is_true(reactivated ~= attachment_id)
             test.eq(credential_attachment(reactivated).owner, board.id)
             assert(board.call("delete", {}))
+            test.eq(steps.deletion_report(board).subject_id, board.id)
             steps.reaped(board, reactivated)
         end)
 

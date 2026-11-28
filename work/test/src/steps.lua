@@ -19,6 +19,7 @@ local core_prune = require("core_prune")
 local read_threads = require("read_threads")
 local component = require("component")
 local jobs = require("jobs")
+local lifecycle = require("lifecycle")
 
 local M = {}
 
@@ -190,6 +191,26 @@ function M.reaped(board: fixture.Handle, attachment: string)
     M.wait_for("board and owned attachment deletion", function(): boolean
         return not component_exists(board.id) and not component_exists(attachment)
     end)
+end
+
+function M.deletion_report(board: fixture.Handle): Map
+    M.deleted(board.id)
+    local event_type = lifecycle.EVENT.COMPONENT_DELETED
+    local result = M.call(board, "contract_request", {
+        contract = "kickside.core:threads",
+        method = "find_event_by_external",
+        value = {
+            thread_id = lifecycle.thread_id(),
+            event_type = event_type,
+            external_source = "lifecycle",
+            external_id = event_type .. ":" .. board.id,
+            external_version = "1",
+        },
+    })
+    local event = assert(result.event, "board deletion did not publish a Core lifecycle report") :: Map
+    local body = event.body
+    if type(body) == "string" then body = assert(json.decode(body)) end
+    return body :: Map
 end
 
 -- apply runs one command and returns its result.
