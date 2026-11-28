@@ -114,7 +114,6 @@ entries:
   modules:
   - hash
   imports:
-    schema_types: kickside.work.domain:types
     transition_rules: kickside.work.domain:transition_rules
     formula: kickside.work.domain:formula
     consts: kickside.work.domain:consts
@@ -359,8 +358,3 @@ entries:
     registry_values: kickside.work.domain:registry_values
     shape: kickside.work.domain:shape
     types: kickside.work:types
-- name: types
-  kind: library.lua
-  source: file://types.lua
-  imports:
-    work: kickside.work:types
