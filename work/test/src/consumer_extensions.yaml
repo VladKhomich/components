@@ -32,7 +32,6 @@ entries:
     - app:consumer_unknown_operand
     - app:consumer_inactive
     - app:consumer_malformed
-    - app:consumer_unauthorized_manifest
     - app:consumer_01
     - app:consumer_02
     - app:consumer_03
@@ -52,10 +51,10 @@ entries:
     - app:consumer_17
     actions: [registry.get, registry.find]
     effect: allow
-- name: consumer_private_manifest_access
+- name: consumer_private_placement_access
   kind: security.policy
   groups: [app.security:work_admin]
-  policy: { resources: ['app:consumer_private_manifest'], actions: [registry.get, registry.find], effect: allow }
+  policy: { resources: ['app:consumer_private_placement'], actions: [registry.get, registry.find], effect: allow }
 - name: consumer_private_manifest
   kind: contract.binding
   contracts:
@@ -114,9 +113,9 @@ entries:
 - name: consumer_malformed
   kind: registry.entry
   meta: { type: kickside.work.ui.panel, tag: InvalidTag, title: Broken, plugin: 'app:work_plugin' }
-- name: consumer_unauthorized_manifest
+- name: consumer_private_placement
   kind: registry.entry
-  meta: { type: kickside.work.ui.panel, tag: fixture-private, title: Private manifest, plugin: 'app:consumer_private_manifest' }
+  meta: { type: kickside.work.ui.panel, tag: fixture-private, title: Private placement, plugin: 'app:consumer_private_manifest' }
 - name: consumer_01
   kind: registry.entry
   meta: { type: kickside.work.ui.card, tag: fixture-overflow-01, title: Overflow, plugin: 'app:model_plugin' }
