@@ -7,7 +7,7 @@ local uuid = require("uuid")
 local fixture = require("fixture")
 local steps = require("steps")
 local database = require("database")
-local materializer = require("materializer")
+local board_fold = require("board_fold")
 
 type Map = { [string]: unknown }
 
@@ -164,7 +164,7 @@ local function define()
             local tx = assert(db:begin())
             local events = {}
             for _, r in ipairs(rows) do events[#events + 1] = { seq = r.seq, type = r.type, body = r.body } end
-            local _, err = materializer.fold(tx, db:type(), 100, h.id, events, math.tointeger(tonumber(rows[#rows].seq)) :: integer, 5000)
+            local _, err = board_fold.fold(tx, db:type(), 100, h.id, events, math.tointeger(tonumber(rows[#rows].seq)) :: integer, 5000)
             test.is_nil(err)
             tx:commit()
             db:release()

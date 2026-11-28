@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local alias_repo = require("alias_repo")
 local link_repo = require("link_repo")
 local board_repo = require("board_repo")
 local codec = require("codec")
@@ -44,14 +45,13 @@ function M.apply(tx: sql.Transaction, dialect: string, board: types.Board, event
     item.life, item.life_at, item.move_id = "purged", body.at, nil
     item.moved_out = true
     batch_rows.touch(batch, item, event.seq)
-    local _, redirect_err = tx:execute([[UPDATE kickside_work_key_alias SET to_board_id = $1, to_item_id = $2
-        WHERE to_board_id = $3 AND to_item_id = $4]], { body.moved_to.board, body.moved_to.item, board.board_id, item.item_id })
+    local _, redirect_err = alias_repo.redirect(tx, board.board_id, item.item_id, body.moved_to)
     if redirect_err then return redirect_err end
     local prefixes, perr = board_repo.prefixes(tx, board.board_id)
     if perr then return perr end
     for _, prefix in ipairs(prefixes or {}) do
-        local _, aerr = tx:execute([[INSERT INTO kickside_work_key_alias (board_id,key,item_id,to_board_id,to_item_id,at)
-            VALUES ($1,$2,$3,$4,$5,$6)]], { board.board_id, identifiers.key_of(prefix, item.number), item.item_id, body.moved_to.board, body.moved_to.item, body.at })
+        local key = identifiers.key_of(prefix, item.number)
+        local _, aerr = alias_repo.insert(tx, board.board_id, key, item.item_id, body.moved_to, body.at)
         if aerr then return aerr end
     end
     local _, lerr = link_repo.delete_from(tx, board.board_id, item.item_id)

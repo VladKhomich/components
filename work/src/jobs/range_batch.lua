@@ -43,7 +43,7 @@ function M.batch(request: types.RecomputeRequest): (types.RecomputeResult?, erro
         db:release()
         return nil, perr or errors.new({ details = { code = "contract_unavailable" }, kind = errors.UNAVAILABLE, retryable = true, message = "recompute waits for generated rows" })
     end
-    local rows, rerr = job_repo.demand(db, board_id, config.kind)
+    local rows, rerr = job_repo.state(db, board_id, config.kind)
     if rerr or not rows or not rows[1] then
         db:release()
         return nil, rerr or errors.new({ details = { code = "resource_not_found" },  kind = errors.NOT_FOUND, message = config.kind .. " demand is missing" })

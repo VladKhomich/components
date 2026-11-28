@@ -123,7 +123,7 @@ entries:
     fixture: app:fixture
     steps: app:steps
     database: kickside.work.persist:db
-    materializer: kickside.work.persist:materializer
+    board_fold: kickside.work.persist:board_fold
 - name: migration_test
   kind: function.lua
   meta:
@@ -199,7 +199,7 @@ entries:
     clock: kickside.work.domain:clock
     rows: kickside.work.retention:rows
     core_prune: kickside.core.retention:prune
-    materializer: kickside.work.persist:materializer
+    board_fold: kickside.work.persist:board_fold
 - name: access_test
   kind: function.lua
   meta:
@@ -350,7 +350,7 @@ entries:
     steps: app:steps
     rows: app:rows
     database: kickside.work.persist:db
-    materializer: kickside.work.persist:materializer
+    board_fold: kickside.work.persist:board_fold
     domain: kickside.work.persist:types
 - name: rank_test
   kind: function.lua
@@ -373,7 +373,7 @@ entries:
     steps: app:steps
     rows: app:rows
     database: kickside.work.persist:db
-    materializer: kickside.work.persist:materializer
+    board_fold: kickside.work.persist:board_fold
     domain: kickside.work.persist:types
 - name: mentions_test
   kind: function.lua
@@ -404,7 +404,7 @@ entries:
     steps: app:steps
     rows: app:rows
     database: kickside.work.persist:db
-    materializer: kickside.work.persist:materializer
+    board_fold: kickside.work.persist:board_fold
     domain: kickside.work.persist:types
 - name: items_related_test
   kind: function.lua
@@ -564,7 +564,7 @@ entries:
     steps: app:steps
     database: kickside.work.persist:db
     codec: kickside.work.persist:codec
-    materializer: kickside.work.persist:materializer
+    board_fold: kickside.work.persist:board_fold
 - name: gate_reads_test
   kind: function.lua
   meta: {type: test, suite: kickside_work, timeout: 300s}

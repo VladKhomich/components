@@ -38,7 +38,7 @@ function M.batch(request: types.RebalanceRequest): (types.RebalanceResult?, erro
     end
     local db, derr = database.open()
     if not db then return nil, derr end
-    local rows, rerr = job_repo.demand(db, board_id, "rebalance")
+    local rows, rerr = job_repo.state(db, board_id, "rebalance")
     local total, terr = item_repo.count(db, board_id)
     local long, lerr = item_repo.count_long_ranks(db, board_id, consts.LIMITS.rank_length)
     db:release()

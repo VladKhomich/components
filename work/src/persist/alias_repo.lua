@@ -61,4 +61,14 @@ function M.endpoint(db: storage.Executor, target: types.Target): (types.Target?,
         details = { code = "key_alias_hop_limit" } })
 end
 
+function M.redirect(tx: storage.Executor, board_id: string, item_id: string, target: types.Target): (unknown?, error?)
+    return tx:execute([[UPDATE kickside_work_key_alias SET to_board_id = $1, to_item_id = $2
+        WHERE to_board_id = $3 AND to_item_id = $4]], { target.board, target.item, board_id, item_id })
+end
+
+function M.insert(tx: storage.Executor, board_id: string, key: string, item_id: string, target: types.Target, at: string?): (unknown?, error?)
+    return tx:execute([[INSERT INTO kickside_work_key_alias (board_id,key,item_id,to_board_id,to_item_id,at)
+        VALUES ($1,$2,$3,$4,$5,$6)]], { board_id, key, item_id, target.board, target.item, at })
+end
+
 return M

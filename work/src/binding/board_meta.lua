@@ -4,7 +4,7 @@ local funcs = require("funcs")
 local logger = require("logger")
 local storage = require("storage")
 local consts = require("consts")
-local materializer = require("materializer")
+local board_fold = require("board_fold")
 
 local M = {}
 
@@ -16,7 +16,7 @@ function M.after_commit(input: storage.ProjectionInput): (storage.Published?, er
         local notified: { [string]: boolean } = {}
         for _, raw in ipairs(input.events or {}) do
             if raw.type == consts.EVENTS.ITEM_LINKED or raw.type == consts.EVENTS.ITEM_UNLINKED then
-                local event, decode_err = materializer.decode(raw)
+                local event, decode_err = board_fold.decode(raw)
                 if decode_err then logger:warn("Work relation invalidation event is malformed", { board_id = input.thread_id, error = tostring(decode_err) }) end
                 local target = event and event.seq <= committed and event.body.target
                 if target and target.board ~= input.thread_id and not notified[target.board] then

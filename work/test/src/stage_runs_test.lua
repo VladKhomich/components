@@ -10,7 +10,7 @@ local funcs = require("funcs")
 local json = require("json")
 local scoped = require("scoped")
 local time = require("time")
-local materializer = require("materializer")
+local board_fold = require("board_fold")
 
 type Map = { [string]: unknown }
 local function declaration(): Map
@@ -81,7 +81,7 @@ local function define()
                     return tx:execute(statement, args)
                 end,
             }
-            local folded, err = materializer.fold(probe :: any, db:type(), 100, h.id, events, events[#events].seq, 5000)
+            local folded, err = board_fold.fold(probe :: any, db:type(), 100, h.id, events, events[#events].seq, 5000)
             assert(folded, steps.detail(err))
             local attempts, items = {}, {}
             for i, id in ipairs(ids) do

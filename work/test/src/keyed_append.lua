@@ -63,7 +63,7 @@ function M.append_events(input: domain.ThreadRequest): (unknown, error?)
         for _, result in ipairs((out :: {writes: {{thread_id: string, max_seq: integer}}}).writes) do
             if result.thread_id == board_id then top = math.max(top, result.max_seq) end
         end
-        apply_ack.after_append(client, board_id, writes, top)
+        apply_ack.after_append(client :: apply_ack.TestThreadClient, board_id, writes, top)
     end
     return out, append_err
 end
@@ -71,6 +71,8 @@ end
 function M.catch_up_projection(input: domain.ThreadRequest): (unknown, error?)
     local client, err = real()
     if err or not client then return nil, err end
+    local covered, covered_err = apply_ack.covered(client, input)
+    if covered or covered_err then return covered, covered_err end
     local out, catch_err = client:catch_up_projection(input)
     if catch_err or not out or input.target_seq ~= nil then return out, catch_err end
     local wait_err = reindex.wait(input.thread_id :: string)

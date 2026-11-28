@@ -8,7 +8,7 @@ local fixture = require("fixture")
 local steps = require("steps")
 local database = require("database")
 local codec = require("codec")
-local materializer = require("materializer")
+local board_fold = require("board_fold")
 
 local rows = require("rows")
 local clock = require("clock")
@@ -277,7 +277,7 @@ local function define()
             local tx = assert(db:begin())
             local events = {}
             for _, r in ipairs(rows) do events[#events + 1] = { seq = r.seq, type = r.type, body = r.body } end
-            local _, err = materializer.fold(tx, db:type(), 100, h.id, events, math.tointeger(tonumber(rows[#rows].seq)) :: integer, 5000)
+            local _, err = board_fold.fold(tx, db:type(), 100, h.id, events, math.tointeger(tonumber(rows[#rows].seq)) :: integer, 5000)
             test.is_nil(err)
             tx:commit()
             local items_after = assert(db:query("SELECT item_id, version, updated_seq, life FROM kickside_work_item WHERE board_id = $1 ORDER BY item_id", { h.id }))
@@ -306,7 +306,7 @@ local function define()
                 if body.compiled then body.compiled.key_prefix = fixture.fresh_prefix() end
                 events[#events + 1] = { seq = r.seq, type = r.type, body = body }
             end
-            local folded, err = materializer.fold(tx, db:type(), 100, (require("uuid").v4()), events, math.tointeger(tonumber(rows[#rows].seq)) :: integer, 3)
+            local folded, err = board_fold.fold(tx, db:type(), 100, (require("uuid").v4()), events, math.tointeger(tonumber(rows[#rows].seq)) :: integer, 3)
             tx:rollback()
             db:release()
             test.is_nil(err, steps.detail(err))

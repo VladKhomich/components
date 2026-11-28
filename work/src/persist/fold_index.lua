@@ -6,7 +6,6 @@ local item_index = require("item_index")
 local codec = require("codec")
 local types = require("types")
 local json = require("json")
-local jobs = require("jobs")
 local job_repo = require("job_repo")
 local storage = require("storage")
 local consts = require("consts")
@@ -21,15 +20,10 @@ function M.changed(tx: storage.Executor, board: types.Board, applied: integer, t
 end
 
 function M.demand(tx: sql.Transaction, dialect: string, board: types.Board, result: storage.FoldResult, fields: { string }, trace_context: types.TraceContext?): error?
-    local job, err = jobs.enqueue_tx(tx, dialect, { namespace = "kickside.work", scope = "reindex", key = board.board_id,
-        owner_locator = { kind = "component", id = board.board_id }, slot = true, demand = true, job_type = consts.REINDEX_JOB,
-        trace_context = trace_context, immutable_payload = { board_id = board.board_id } })
-    if err then return err end
-    local id = job and codec.text(job.id)
-    if not id then return codec.corrupt("reindex enqueue returned no job id") end
-    local _, write_err = job_repo.demand_reindex(tx, board.board_id, id, json.encode({ generation = board.generation, after = "", fields = fields }))
-    result.reindex_job = id
-    return write_err
+    local err: error?
+    result.reindex_job, err = job_repo.demand(tx, dialect, board.board_id, "reindex", consts.REINDEX_JOB,
+        json.encode({ generation = board.generation, after = "", fields = fields }), trace_context)
+    return err
 end
 
 function M.backfill(tx: sql.Transaction, dialect: string, board_id: string, limit: integer, per: integer): (storage.ReindexBatch?, error?)
@@ -37,7 +31,7 @@ function M.backfill(tx: sql.Transaction, dialect: string, board_id: string, limi
     -- upsert the same derived rows, so a range never overwrites a newer edit.
     local board, board_err = board_repo.get(tx, board_id, dialect)
     if board_err then return nil, board_err end
-    local demand, demand_err = job_repo.demand(tx, board_id, "reindex")
+    local demand, demand_err = job_repo.state(tx, board_id, "reindex")
     if demand_err then return nil, demand_err end
     local job = demand and demand[1]
     if not board or not job then

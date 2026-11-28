@@ -33,7 +33,7 @@ entries:
     steps: app:steps
     database: kickside.work.persist:db
     tables: kickside.work.persist:generated
-    materializer: kickside.work.persist:materializer
+    board_fold: kickside.work.persist:board_fold
     rollup_fixture: app:rollup_fixture
     lifecycle: kickside.work.persist:retention_repo
     index_rows: kickside.work.persist:fold_index
@@ -56,7 +56,7 @@ entries:
     fixture: app:fixture
     scoped: app:scoped
     database: kickside.work.persist:db
-    materializer: kickside.work.persist:materializer
+    board_fold: kickside.work.persist:board_fold
     domain: kickside.work:types
 - name: relation_filter_test
   kind: function.lua
@@ -99,7 +99,7 @@ entries:
     fixture: app:fixture
     steps: app:steps
     database: kickside.work.persist:db
-    materializer: kickside.work.persist:materializer
+    board_fold: kickside.work.persist:board_fold
     domain: kickside.work.persist:types
 - name: visibility_test
   kind: function.lua

@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local storage = require("storage")
 local sql = require("sql")
+local jobs = require("jobs")
 local codec = require("codec")
 local domain = require("domain")
 local M = {}
@@ -10,8 +11,9 @@ function M.pending(db: storage.Executor, board_id: string): (boolean, error?)
     return rows ~= nil and rows[1] ~= nil, err
 end
 
-function M.demand(db: storage.Executor, board_id: string, kind: string): ({ domain.Row }?, error?)
-    return db:query("SELECT key, status, job_id FROM kickside_work_job WHERE board_id = $1 AND job_type = $2", { board_id, kind })
+function M.state(db: storage.Executor, board_id: string, kind: string, pending_only: boolean?): ({ domain.Row }?, error?)
+    local suffix = pending_only and " AND status <> 'done'" or ""
+    return db:query("SELECT key, status, job_id FROM kickside_work_job WHERE board_id = $1 AND job_type = $2" .. suffix, { board_id, kind })
 end
 
 function M.finish_rebuild(db: storage.Executor, board_id: string, job_id: string, kind: string, key: unknown): (boolean, error?)
@@ -26,10 +28,25 @@ function M.record(db: storage.Executor, board_id: string, job_id: string, status
         { status, message or sql.NULL, failed_at or sql.NULL, board_id, job_id })
 end
 
-function M.demand_reindex(db: storage.Executor, board_id: string, job_id: string, key: string): (unknown?, error?)
-    return db:execute([[INSERT INTO kickside_work_job (board_id, job_id, job_type, key, status, error)
-        VALUES ($1, $2, 'reindex', $3, 'pending', NULL) ON CONFLICT (board_id, job_id) DO UPDATE SET
-        key = excluded.key, status = 'pending', error = NULL]], { board_id, job_id, key })
+function M.demand(tx: sql.Transaction, dialect: string, board_id: string, kind: string, job_type: string, key: string, trace: domain.TraceContext?): (string?, error?)
+    local job, err = jobs.enqueue_tx(tx, dialect, { namespace = "kickside.work", scope = kind, key = board_id,
+        owner_locator = { kind = "component", id = board_id }, slot = true, demand = true, job_type = job_type,
+        trace_context = trace, immutable_payload = { board_id = board_id } })
+    if err then return nil, err end
+    local id = job and codec.text(job.id)
+    if not id then return nil, codec.corrupt(kind .. " enqueue returned no job id") end
+    local _, write_err = tx:execute([[INSERT INTO kickside_work_job (board_id, job_id, job_type, key, status, error)
+        VALUES ($1, $2, $3, $4, 'pending', NULL) ON CONFLICT (board_id, job_id) DO UPDATE SET
+        key = CASE WHEN excluded.job_type IN ('reindex', 'recompute') OR
+            (excluded.job_type = 'rebalance' AND kickside_work_job.status = 'done') THEN excluded.key ELSE kickside_work_job.key END,
+        status = CASE WHEN excluded.job_type = 'rebalance' AND kickside_work_job.status <> 'done' THEN kickside_work_job.status ELSE 'pending' END,
+        error = NULL]], { board_id, id, kind, key })
+    if write_err then return nil, write_err end
+    return id, nil
+end
+
+function M.set_key(tx: storage.Executor, board_id: string, kind: string, key: string): (unknown?, error?)
+    return tx:execute("UPDATE kickside_work_job SET key = $1 WHERE board_id = $2 AND job_type = $3", { key, board_id, kind })
 end
 
 function M.advance_reindex(db: storage.Executor, board_id: string, job_id: string, key: string): (unknown?, error?)

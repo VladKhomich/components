@@ -15,6 +15,7 @@ local types = require("types")
 local fold_batch = require("fold_batch")
 local fold_schema = require("fold_schema")
 local fold_items = require("fold_items")
+local fold_rank = require("fold_rank")
 local fold_rollup = require("fold_rollup")
 local fold_process = require("fold_process")
 local fold_moves = require("fold_moves")
@@ -35,7 +36,7 @@ local MOVE_EVENTS: { [string]: boolean } = { [consts.EVENTS.MOVE_PREPARED] = tru
     [consts.EVENTS.ITEM_MOVED_IN] = true, [consts.EVENTS.ITEM_MOVED_OUT] = true }
 local COMMENT_EVENTS: { [string]: boolean } = { [EV.COMMENT_ADDED] = true, [EV.COMMENT_EDITED] = true, [EV.COMMENT_DELETED] = true }
 
-local function decode(raw: storage.RawEvent): (storage.FoldEvent?, error?)
+function M.decode(raw: storage.RawEvent): (storage.FoldEvent?, error?)
     local seq = math.tointeger(tonumber(raw.seq))
     if not seq then return nil, codec.corrupt("event without a seq") end
     local body: unknown = raw.body
@@ -47,8 +48,6 @@ local function decode(raw: storage.RawEvent): (storage.FoldEvent?, error?)
     -- binding); each body has the shape its planner built.
     return { id = raw.id, trace_context = raw.trace_context, seq = seq, type = t, body = body :: types.EventBody }, nil
 end
-
-M.decode = decode
 
 -- fold(tx, dialect, board_id, events, to_seq, row_budget) folds one prefetched
 -- batch. It stops after the event that brings the batch to row_budget rows and
@@ -67,7 +66,7 @@ function M.fold(tx: sql.Transaction, dialect: string, per: integer, board_id: st
     local ids: { string } = {}
     local seen: { [string]: boolean } = {}
     for _, raw in ipairs(events) do
-        local event, derr = decode(raw)
+        local event, derr = M.decode(raw)
         if derr then return nil, derr end
         if event and event.seq > applied then
             parsed[#parsed + 1] = event
@@ -130,9 +129,9 @@ function M.fold(tx: sql.Transaction, dialect: string, per: integer, board_id: st
             elseif event.type == EV.ITEM_CREATED then
                 err = fold_items.apply_created(tx, board, event, batch, result, dialect)
             elseif event.type == EV.ITEM_RANKED then
-                err = fold_items.apply_ranked(tx, board, event, batch, result, dialect)
+                err = fold_rank.apply_ranked(tx, board, event, batch, result, dialect)
             elseif event.type == EV.RANK_REBALANCED then
-                err = fold_items.apply_rebalanced(tx, board, event, batch)
+                err = fold_rank.apply_rebalanced(tx, board, event, batch)
             elseif event.type == EV.ITEM_CHANGED then
                 err = fold_items.apply_changed(tx, board, event, batch)
             elseif event.type == EV.ITEM_TRANSITIONED then
@@ -178,10 +177,7 @@ function M.fold(tx: sql.Transaction, dialect: string, per: integer, board_id: st
         local due = clock.deadline(0).ns // 1000000
         -- This checkpoint commits with the rows that can change eligibility.
         -- A coalesced Core wake can therefore recover their board from storage.
-        err = fold_batch.exec(tx, [[UPDATE kickside_work_board SET applied_seq = $1, counter = $2,
-            retention_due_ms = CASE WHEN retention_due_ms IS NULL OR retention_due_ms > $3
-                THEN $3 ELSE retention_due_ms END
-            WHERE board_id = $4]], { result.last_seq, board.counter, due, board_id })
+        local _, err = board_repo.checkpoint(tx, board_id, result.last_seq, board.counter, due)
         if err then return nil, err end
     end
     return result, nil

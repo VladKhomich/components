@@ -866,7 +866,7 @@ entries:
     - kickside.work.persist:fold_intervals
     - kickside.work.persist:job_repo
     - kickside.work.persist:retention_repo
-    - kickside.work.persist:materializer
+    - kickside.work.persist:board_fold
     - kickside.work.read:memberships
     - kickside.work.command:operations
     - kickside.work.persist:receipt_repo

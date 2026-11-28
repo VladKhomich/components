@@ -248,7 +248,7 @@ entries:
     reindex: app:reindex_threads
     database: kickside.work.persist:db
     tables: kickside.work.persist:generated
-    materializer: kickside.work.persist:materializer
+    board_fold: kickside.work.persist:board_fold
     values: kickside.work.domain:values
     domain: kickside.work.persist:types
 

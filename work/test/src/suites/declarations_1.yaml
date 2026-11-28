@@ -56,7 +56,7 @@ entries:
     steps: app:steps
     database: kickside.work.persist:db
     codec: kickside.work.persist:codec
-    materializer: kickside.work.persist:materializer
+    board_fold: kickside.work.persist:board_fold
     domain: kickside.work.persist:types
 - name: event_security_test
   kind: function.lua

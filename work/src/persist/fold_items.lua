@@ -23,7 +23,6 @@ local fold_process = require("fold_process")
 local M = {}
 
 local fold_rank = require("fold_rank")
-M.apply_ranked, M.apply_rebalanced = fold_rank.apply_ranked, fold_rank.apply_rebalanced
 
 -- Fold of item lifecycle events: creation, field changes, transitions and process migrations.
 
@@ -210,14 +209,8 @@ local function apply_parented(tx: storage.Executor, board: types.Board, event: s
     local path = "/" .. item.item_id .. "/"
     local previous = item.parent_id
     local reason: string? = nil
-    local rows, qerr = tx:query([[SELECT COUNT(*) AS n FROM kickside_work_item
-        WHERE board_id = $1 AND path LIKE $2]], { board.board_id, item.path .. "%" })
-    if qerr then return qerr end
-    if not rows or not rows[1] then return codec.corrupt("subtree count has no row") end
-    local decoded_3, decode_err = codec.need_int(rows[1], "n")
-    if decode_err then return decode_err end
-    local decoded_3 = decoded_3 :: integer
-    local size = decoded_3
+    local size, size_err = item_repo.subtree_size(tx, board.board_id, item.path)
+    if size_err or size == nil then return size_err end
     if size > consts.LIMITS.subtree_rows then reason = "subtree_too_large" end
     local item_type = board.model.item_types[item.type]
     if body.parent then
@@ -233,15 +226,8 @@ local function apply_parented(tx: storage.Executor, board: types.Board, event: s
         reason = "parent_required"
     end
     local _, depth = path:gsub("/", "")
-    local rows_deep, derr = tx:query([[SELECT path FROM kickside_work_item WHERE board_id = $1 AND path LIKE $2
-        ORDER BY length(path) DESC LIMIT 1]], { board.board_id, item.path .. "%" })
-    if derr then return derr end
-    local deepest_path = item.path
-    if rows_deep and rows_deep[1] then
-        local decoded_2, decode_err = codec.need(rows_deep[1], "path")
-        if decode_err then return decode_err end
-        local decoded_2 = decoded_2 :: string
-        deepest_path = decoded_2 end
+    local deepest_path, depth_err = item_repo.deepest_path(tx, board.board_id, item.path)
+    if depth_err or deepest_path == nil then return depth_err end
     local _, old_depth = item.path:gsub("/", "")
     local _, subtree_depth = deepest_path:gsub("/", "")
     if depth - 1 + subtree_depth - old_depth > consts.LIMITS.depth then reason = "depth" end
@@ -259,11 +245,8 @@ local function apply_parented(tx: storage.Executor, board: types.Board, event: s
     batch.cache[item.item_id] = item
     err = fold_batch.flush(tx, batch)
     if err then return err end
-    local affected, uerr = tx:execute([[UPDATE kickside_work_item SET path = $1 || substr(path, $2), updated_seq = $3, updated_at = $4
-        WHERE board_id = $5 AND path LIKE $6 AND item_id <> $7]], { path, #old_path + 1, event.seq, event.body.at or "", board.board_id, old_path .. "%", item.item_id })
-    if uerr then return errors.wrap(uerr, "subtree move failed") end
-    local rewritten = affected and math.tointeger(affected.rows_affected)
-    if not rewritten then return codec.corrupt("subtree update returned no row count") end
+    local rewritten, rewrite_err = item_repo.rewrite_paths(tx, board.board_id, item.item_id, old_path, path, event.seq, body.at or "")
+    if rewrite_err or rewritten == nil then return rewrite_err end
     batch.rows = batch.rows + rewritten
     fold_batch.record(batch, board.board_id, event, "i:" .. item.item_id, "parent", nil, previous, body.parent)
     batch.rows = batch.rows + 1

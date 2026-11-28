@@ -17,7 +17,7 @@ local document = require("document")
 local conditions = require("conditions")
 local graph_repo = require("graph_repo")
 local json = require("json")
-local jobs = require("jobs")
+local job_repo = require("job_repo")
 local fold_process = require("fold_process")
 
 local M = {}
@@ -115,8 +115,7 @@ end
 local function sources(tx: sql.Transaction, board: types.Board, item: types.Item, r: types.Rollup, per: integer): ({ types.Item }?, error?)
     local rows: { types.Row }?, err: error?
     if r.of == "children" then
-        rows, err = tx:query([[SELECT item_id FROM kickside_work_item WHERE board_id = $1 AND parent_id = $2 AND life = 'live'
-            ORDER BY item_id LIMIT $3]], { board.board_id, item.item_id, consts.LIMITS.rollup_children })
+        rows, err = item_repo.children_live(tx, board.board_id, item.item_id, consts.LIMITS.rollup_children)
     else
         local relation = board.model.relations[r.of]
         rows, err = link_repo.relation_sources(tx, board.board_id, item.item_id, r.of, relation and relation.symmetric, consts.LIMITS.rollup_links)
@@ -124,10 +123,9 @@ local function sources(tx: sql.Transaction, board: types.Board, item: types.Item
     if err then return nil, err end
     local ids: { string } = {}
     for _, row in ipairs(rows or {}) do
-        local decoded_3, decode_err = codec.need(row, "item_id")
-        if decode_err then return nil, decode_err end
-        local decoded_3 = decoded_3 :: string
-        ids[#ids + 1] = decoded_3
+        local id, id_err = codec.need(row, "item_id")
+        if id_err or not id then return nil, id_err end
+        ids[#ids + 1] = id
     end
     return item_repo.many(tx, board.board_id, ids, per)
 end
@@ -216,17 +214,9 @@ end
 -- Schema backfill demands a board slot; range events advance its generation cursor.
 
 function M.demand(tx: sql.Transaction, dialect: string, board: types.Board, result: storage_types.FoldResult, trace_context: types.TraceContext?): error?
-    local job, err = jobs.enqueue_tx(tx, dialect, { namespace = "kickside.work", scope = "recompute", key = board.board_id,
-        owner_locator = { kind = "component", id = board.board_id }, slot = true, demand = true, job_type = consts.RECOMPUTE_JOB,
-        trace_context = trace_context, immutable_payload = { board_id = board.board_id } })
-    if err then return err end
-    local id = job and codec.text(job.id)
-    if not id then return codec.corrupt("recompute enqueue returned no job id") end
-    err = fold_batch.exec(tx, [[INSERT INTO kickside_work_job (board_id, job_id, job_type, key, status, error)
-        VALUES ($1, $2, 'recompute', $3, 'pending', NULL) ON CONFLICT (board_id, job_id) DO UPDATE SET
-        key = excluded.key, status = 'pending', error = NULL]],
-        { board.board_id, id, json.encode({ generation = board.generation, after = "" }) })
-    result.recompute_job = id
+    local err: error?
+    result.recompute_job, err = job_repo.demand(tx, dialect, board.board_id, "recompute", consts.RECOMPUTE_JOB,
+        json.encode({ generation = board.generation, after = "" }), trace_context)
     return err
 end
 
@@ -234,29 +224,23 @@ function M.apply_recomputed(tx: sql.Transaction, board: types.Board, event: stor
     local range = event.body.recompute
     if not range then return codec.corrupt("recompute event lacks range") end
     if range.generation ~= board.generation then return nil end
-    local jobs_rows, jerr = tx:query("SELECT key FROM kickside_work_job WHERE board_id = $1 AND job_type = 'recompute'", { board.board_id })
+    local jobs_rows, jerr = job_repo.state(tx, board.board_id, "recompute")
     if jerr then return jerr end
     local row = jobs_rows and jobs_rows[1]
     if not row then return nil end
-    local decoded_2, decode_err = codec.stored(row.key, {} :: types.JsonObject)
-    if decode_err then return decode_err end
-    local decoded_2 = decoded_2 :: types.JsonObject
-    local state = decoded_2
+    local state, decode_err = codec.stored(row.key, {} :: types.JsonObject)
+    if decode_err or not state then return decode_err end
     if state.after ~= range.after or state.generation ~= range.generation then return nil end
     local err = fold_batch.flush(tx, batch)
     if err then return err end
-    local rows, rerr = tx:query([[SELECT item_id FROM kickside_work_item WHERE board_id = $1 AND item_id > $2 AND item_id <= $3
-        AND life <> 'purged' ORDER BY item_id LIMIT $4]], { board.board_id, range.after, range.through, consts.MAX_REBUILD_BATCH })
-    if rerr then return rerr end
-    for _, item in ipairs(rows or {}) do
-        local decoded_1, decode_err = codec.need(item, "item_id")
-        if decode_err then return decode_err end
-        local decoded_1 = decoded_1 :: string
-        err = M.mark(tx, board, batch, decoded_1, event.seq)
+    local ids, range_err = item_repo.id_range(tx, board.board_id, range.after, range.through, consts.MAX_REBUILD_BATCH)
+    if range_err then return range_err end
+    for _, id in ipairs(ids or {}) do
+        err = M.mark(tx, board, batch, id, event.seq)
         if err then return err end
     end
-    return fold_batch.exec(tx, "UPDATE kickside_work_job SET key = $1 WHERE board_id = $2 AND job_type = 'recompute'",
-        { json.encode({ generation = range.generation, after = range.through }), board.board_id })
+    local _, key_err = job_repo.set_key(tx, board.board_id, "recompute", json.encode({ generation = range.generation, after = range.through }))
+    return key_err
 end
 
 return M

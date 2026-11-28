@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local sql = require("sql")
+local json = require("json")
 local codec = require("codec")
 local storage = require("storage")
 local types = require("types")
@@ -83,6 +84,39 @@ function M.prefixes(db: storage.Executor, board_id: string): ({ string }?, error
         out[#out + 1] = prefix
     end
     return out, nil
+end
+
+function M.checkpoint(tx: storage.Executor, board_id: string, applied_seq: integer, counter: integer, due_ms: integer): (unknown?, error?)
+    return tx:execute([[UPDATE kickside_work_board SET applied_seq = $1, counter = $2,
+        retention_due_ms = CASE WHEN retention_due_ms IS NULL OR retention_due_ms > $3
+            THEN $3 ELSE retention_due_ms END
+        WHERE board_id = $4]], { applied_seq, counter, due_ms, board_id })
+end
+
+function M.insert(tx: storage.Executor, board_id: string, prefix: string, generation: integer, compiled: string, digest: string, at: string): (unknown?, error?)
+    return tx:execute([[INSERT INTO kickside_work_board (board_id, key_prefix, generation, schema_version, compiled, digest, layout, applied_seq, counter,
+            tombstone_floor_seq, created_at, updated_at)
+        VALUES ($1, $2, $3, 1, $4, $5, NULL, 0, 0, 0, $6, $6)]], { board_id, prefix, generation, compiled, digest, at })
+end
+
+function M.update_schema(tx: storage.Executor, board_id: string, prefix: string, generation: integer, compiled: string, digest: string, at: string): (unknown?, error?)
+    return tx:execute([[UPDATE kickside_work_board SET key_prefix = $1, generation = $2, schema_version = schema_version + 1, compiled = $3, digest = $4, updated_at = $5
+        WHERE board_id = $6]], { prefix, generation, compiled, digest, at, board_id })
+end
+
+function M.set_pack(tx: storage.Executor, board: types.Board): (unknown?, error?)
+    return tx:execute("UPDATE kickside_work_board SET pack = $1, pack_version = $2, pack_digest = $3, pack_base = $4 WHERE board_id = $5",
+        { board.pack, board.pack_version, board.pack_digest, codec.encode(board.pack_base), board.board_id })
+end
+
+function M.set_layout(tx: storage.Executor, board_id: string, layout: types.Layout): (unknown?, error?)
+    return tx:execute("UPDATE kickside_work_board SET layout = $1 WHERE board_id = $2", { json.encode(layout), board_id })
+end
+
+function M.claim_prefix(tx: storage.Executor, prefix: string, board_id: string, seq: integer, version: integer): (unknown?, error?)
+    return tx:execute([[INSERT INTO kickside_work_prefix (prefix, board_id, claimed_seq, claim_version) VALUES ($1, $2, $3, $4)
+        ON CONFLICT (prefix) DO UPDATE SET board_id = excluded.board_id, claimed_seq = excluded.claimed_seq, claim_version = excluded.claim_version]],
+        { prefix, board_id, seq, version })
 end
 
 return M

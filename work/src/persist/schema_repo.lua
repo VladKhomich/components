@@ -1,4 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local json = require("json")
+local bulk = require("bulk")
 local codec = require("codec")
 local schema = require("schema")
 local storage = require("storage")
@@ -64,6 +66,25 @@ function M.field_usage(db: storage.Executor, board_id: string): ({ [integer]: in
         usage[field_id] = items
     end
     return usage, nil
+end
+
+function M.add_usage(tx: storage.Executor, board_id: string, deltas: { [integer]: integer }, per: integer): (unknown?, error?)
+    local rows: { storage.SqlParams } = {}
+    local ids: { integer } = {}
+    for id, delta in pairs(deltas) do if delta ~= 0 then ids[#ids + 1] = id end end
+    table.sort(ids)
+    for _, id in ipairs(ids) do rows[#rows + 1] = { board_id, id, deltas[id] } end
+    return bulk.insert(tx, "kickside_work_field_usage", { { name = "board_id" }, { name = "field_id" }, { name = "items" } }, rows, per,
+        " ON CONFLICT (board_id, field_id) DO UPDATE SET items = kickside_work_field_usage.items + excluded.items")
+end
+
+function M.insert_generation(tx: storage.Executor, board: types.Board, event: storage.FoldEvent, declaration: types.Declaration, compiled: string): (unknown?, error?)
+    local body = event.body
+    local pack = board.pack and { id = board.pack, version = board.pack_version, digest = board.pack_digest, base = board.pack_base } or nil
+    return tx:execute([[INSERT INTO kickside_work_generation (board_id, generation, declaration, digest, class, actor, applied_seq, applied_at, maps, compiled, pack)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) ON CONFLICT (board_id, generation) DO NOTHING]],
+        { board.board_id, board.generation, json.encode(declaration), board.digest, body.class or "", body.actor or "",
+            event.seq, body.at or "", json.encode(body.maps or {}), compiled, codec.encode(pack) })
 end
 
 return M

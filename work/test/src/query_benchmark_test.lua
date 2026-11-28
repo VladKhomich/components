@@ -8,7 +8,7 @@ local uuid = require("uuid")
 local fixture = require("fixture")
 local scoped = require("scoped")
 local database = require("database")
-local materializer = require("materializer")
+local board_fold = require("board_fold")
 local domain = require("domain")
 
 local function elapsed(start: integer): number
@@ -45,7 +45,7 @@ local function define()
                     } }
                 end
                 local tx = assert(db:begin())
-                local folded = assert(materializer.fold(tx, db:type(), 100, h.id, events, seq, 5000))
+                local folded = assert(board_fold.fold(tx, db:type(), 100, h.id, events, seq, 5000))
                 test.eq(folded.last_seq, seq)
                 assert(tx:commit())
             end
@@ -81,7 +81,7 @@ local function define()
             end
             local tx = assert(db:begin())
             start = time.now():unix_nano()
-            assert(materializer.fold(tx, db:type(), 100, h.id, events, seq, 5000))
+            assert(board_fold.fold(tx, db:type(), 100, h.id, events, seq, 5000))
             assert(tx:commit())
             local fold_ms = elapsed(start)
             test.eq(assert(h.call("count", { where = { field = "f_one", op = "eq", value = 777 } })).total, 1000)

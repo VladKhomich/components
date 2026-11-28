@@ -895,7 +895,8 @@ test('rank replay retains permanent identities in its population', async () => {
   assert.match(rebalance,/item_repo\.count\(db, board_id\)/)
   assert.match(folding,/item_repo\.count\(tx, board\.board_id\)/)
   const total=admission
-  const selected=folding.match(/"(SELECT item_id, rank[^"]+)"/)[1]
+  assert.match(folding,/item_repo\.rank_page\(tx, board\.board_id, count, range\.offset\)/)
+  const selected=items.split('function M.rank_page(')[1].match(/"(SELECT item_id, rank[^"]+)"/)[1]
   const result=await run('python3',['-c',`
 import json,sqlite3,sys
 admission,total,selected=json.load(sys.stdin)

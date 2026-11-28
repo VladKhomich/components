@@ -7,7 +7,7 @@ local rows = require("rows")
 local clock = require("clock")
 local json = require("json")
 local database = require("database")
-local materializer = require("materializer")
+local board_fold = require("board_fold")
 local domain = require("domain")
 
 type Map = { [string]: unknown }
@@ -263,7 +263,7 @@ local function define()
             for _, e in ipairs(steps.events(h)) do events[#events + 1] = { seq = e.seq, type = e.type, body = e.body } end
             local db = assert(database.open())
             local tx = assert(db:begin())
-            assert(materializer.fold(tx, db:type(), 100, h.id, events, events[#events].seq, 5000))
+            assert(board_fold.fold(tx, db:type(), 100, h.id, events, events[#events].seq, 5000))
             assert(tx:commit())
             db:release()
             test.eq(usage(h, 1), 1)

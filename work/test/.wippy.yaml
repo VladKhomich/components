@@ -73,7 +73,6 @@ override:
   kickside.work.settings:command_deadline_ms:default: 60000
   kickside.work.read:budget:imports.clock: app:read_budget_clock
   kickside.work.retention:rows:imports.threads: app:retirement_threads
-  kickside.work.persist:projection:imports.materializer: app:apply_ack_probe
   kickside.work.command:apply_ops:imports.receipts: app:receipt_probe
   kickside.work.jobs:pack_commands:imports.schema_commands: app:pack_schema_probe
   kickside.work.jobs:pack_commands:imports.views: app:pack_view_probe

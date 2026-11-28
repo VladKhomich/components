@@ -8,7 +8,7 @@ local fixture = require("fixture")
 local steps = require("steps")
 local database = require("database")
 local codec = require("codec")
-local materializer = require("materializer")
+local board_fold = require("board_fold")
 local domain = require("domain")
 
 type Map = { [string]: unknown }
@@ -63,7 +63,7 @@ local function define()
                     body = { compiled = current.compiled, declaration = declaration, generation = current.generation + 1, digest = current.digest } },
             }
             local tx = assert(db:begin())
-            local result, err = materializer.fold(tx, db:type(), 100, h.id, events, next_seq, 1)
+            local result, err = board_fold.fold(tx, db:type(), 100, h.id, events, next_seq, 1)
             tx:rollback()
             db:release()
             test.is_nil(result)
@@ -104,18 +104,18 @@ local function define()
                 { seq = seq + 2, type = "kickside.work.events:item.changed", body = { item = b, patch = { { f = field, v = 7 } } } },
             }
             local tx = assert(db:begin())
-            local out = assert(materializer.fold(tx, db:type(), 100, h.id, events, seq + 2, 2))
+            local out = assert(board_fold.fold(tx, db:type(), 100, h.id, events, seq + 2, 2))
             test.eq(out.last_seq, seq + 1)
             test.eq(assert(item_repo.get(tx, h.id, p)).document["3"].p, 9)
             test.eq(assert(item_repo.get(tx, h.id, q)).document["3"].p, 1)
             assert(tx:commit())
             tx = assert(db:begin())
-            assert(materializer.fold(tx, db:type(), 100, h.id, events, seq + 2, 2))
+            assert(board_fold.fold(tx, db:type(), 100, h.id, events, seq + 2, 2))
             assert(tx:commit())
             local usage = assert(schema_repo.field_usage(db, h.id))
             local n = assert(fixture.count(db, "SELECT COUNT(*) AS n FROM kickside_work_change WHERE board_id = $1", { h.id }))
             tx = assert(db:begin())
-            assert(materializer.fold(tx, db:type(), 100, h.id, events, seq + 2, 2))
+            assert(board_fold.fold(tx, db:type(), 100, h.id, events, seq + 2, 2))
             assert(tx:commit())
             test.eq(assert(schema_repo.field_usage(db, h.id))[3], usage[3])
             test.eq(assert(fixture.count(db, "SELECT COUNT(*) AS n FROM kickside_work_change WHERE board_id = $1", { h.id })), n)
@@ -167,7 +167,7 @@ local function define()
             local first = current.applied_seq + 1
             local tx = assert(db:begin())
             local start = time.now():unix_nano()
-            assert(materializer.fold(tx, db:type(), 100, h.id, {
+            assert(board_fold.fold(tx, db:type(), 100, h.id, {
                 { seq = first, type = "kickside.work.events:item.changed", body = { item = ids[1], patch = { { f = 1, v = 2 } } } },
             }, first, 5000))
             assert(tx:commit())
@@ -180,7 +180,7 @@ local function define()
             end
             tx = assert(db:begin())
             start = time.now():unix_nano()
-            assert(materializer.fold(tx, db:type(), 100, h.id, events, first + 1000, 5000))
+            assert(board_fold.fold(tx, db:type(), 100, h.id, events, first + 1000, 5000))
             assert(tx:commit())
             local edit_ns = time.now():unix_nano() - start
             test.eq(assert(item_repo.get(db, h.id, p)).document["3"].p, 4000)

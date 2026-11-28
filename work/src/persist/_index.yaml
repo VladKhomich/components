@@ -42,7 +42,7 @@ entries:
 - name: board_repo
   kind: library.lua
   source: file://board_repo.lua
-  modules: [sql]
+  modules: [json, sql]
   imports:
     codec: kickside.work.persist:codec
     storage: kickside.work.persist:types
@@ -77,7 +77,9 @@ entries:
 - name: item_repo
   kind: library.lua
   source: file://item_repo.lua
+  modules: [json, sql]
   imports:
+    bulk: kickside.work.persist:bulk
     codec: kickside.work.persist:codec
     storage: kickside.work.persist:types
     types: kickside.work:types
@@ -112,7 +114,9 @@ entries:
 - name: schema_repo
   kind: library.lua
   source: file://schema_repo.lua
+  modules: [json]
   imports:
+    bulk: kickside.work.persist:bulk
     codec: kickside.work.persist:codec
     schema: kickside.work.domain:schema
     storage: kickside.work.persist:types
@@ -138,9 +142,8 @@ entries:
   - json
   - sql
   imports:
+    schema_repo: kickside.work.persist:schema_repo
     item_repo: kickside.work.persist:item_repo
-    consts: kickside.work.domain:consts
-    bulk: kickside.work.persist:bulk
     document: kickside.work.domain:document
     intervals: kickside.work.persist:fold_intervals
     codec: kickside.work.persist:codec
@@ -155,10 +158,12 @@ entries:
   - json
   - sql
   imports:
+    board_repo: kickside.work.persist:board_repo
+    job_repo: kickside.work.persist:job_repo
+    schema_repo: kickside.work.persist:schema_repo
     item_repo: kickside.work.persist:item_repo
     storage_types: kickside.work.persist:types
     consts: kickside.work.domain:consts
-    jobs: kickside.core.jobs:jobs
     schema: kickside.work.domain:schema
     generated: kickside.work.persist:generated
     tables: kickside.work.domain:layout
@@ -198,15 +203,16 @@ entries:
     process: kickside.work.domain:process
     fold_rollup: kickside.work.persist:fold_rollup
     storage: kickside.work.persist:types
-- name: materializer
+- name: board_fold
   kind: library.lua
   meta:
     comment: Folds board events into the fixed tables, dispatching each event family to its fold.
-  source: file://materializer.lua
+  source: file://board_fold.lua
   modules:
   - json
   - sql
   imports:
+    fold_rank: kickside.work.persist:fold_rank
     receipt_repo: kickside.work.persist:receipt_repo
     item_repo: kickside.work.persist:item_repo
     board_repo: kickside.work.persist:board_repo
@@ -232,7 +238,7 @@ entries:
     comment: Board projection worker; one transaction per prefetched batch.
   source: file://projection.lua
   method: run
-  modules: [sql]
+  modules: [logger, sql]
   imports:
     board_repo: kickside.work.persist:board_repo
     limits: kickside.work.settings:limits
@@ -240,7 +246,7 @@ entries:
     consts: kickside.work.domain:consts
     jobs: kickside.core.jobs:jobs
     database: kickside.work.persist:db
-    materializer: kickside.work.persist:materializer
+    board_fold: kickside.work.persist:board_fold
     types: kickside.work:types
     storage: kickside.work.persist:types
 - name: fold_rollup
@@ -250,6 +256,7 @@ entries:
   - json
   - sql
   imports:
+    job_repo: kickside.work.persist:job_repo
     link_repo: kickside.work.persist:link_repo
     schema_repo: kickside.work.persist:schema_repo
     item_repo: kickside.work.persist:item_repo
@@ -266,7 +273,6 @@ entries:
     conditions: kickside.work.persist:conditions
     rollup: kickside.work.domain:rollup
     document: kickside.work.domain:document
-    jobs: kickside.core.jobs:jobs
     graph_repo: kickside.work.persist:graph_repo
 - name: fold_index
   kind: library.lua
@@ -280,7 +286,6 @@ entries:
     board_repo: kickside.work.persist:board_repo
     codec: kickside.work.persist:codec
     types: kickside.work:types
-    jobs: kickside.core.jobs:jobs
     job_repo: kickside.work.persist:job_repo
     storage: kickside.work.persist:types
     consts: kickside.work.domain:consts
@@ -322,6 +327,7 @@ entries:
   modules:
   - sql
   imports:
+    jobs: kickside.core.jobs:jobs
     codec: kickside.work.persist:codec
     domain: kickside.work:types
     storage: kickside.work.persist:types
@@ -405,9 +411,9 @@ entries:
   - sql
   - json
   imports:
+    job_repo: kickside.work.persist:job_repo
     item_repo: kickside.work.persist:item_repo
     storage_types: kickside.work.persist:types
-    jobs: kickside.core.jobs:jobs
     consts: kickside.work.domain:consts
     rank: kickside.work.domain:rank
     codec: kickside.work.persist:codec
@@ -433,6 +439,7 @@ entries:
   kind: library.lua
   source: file://fold_moves.lua
   imports:
+    alias_repo: kickside.work.persist:alias_repo
     link_repo: kickside.work.persist:link_repo
     board_repo: kickside.work.persist:board_repo
     codec: kickside.work.persist:codec

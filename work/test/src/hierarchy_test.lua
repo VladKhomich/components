@@ -7,7 +7,7 @@ local fixture = require("fixture")
 local steps = require("steps")
 local rows = require("rows")
 local database = require("database")
-local materializer = require("materializer")
+local board_fold = require("board_fold")
 local domain = require("domain")
 
 type Map = { [string]: unknown }
@@ -186,7 +186,7 @@ local function define()
                 { seq = first + 1, type = "kickside.work.events:item.changed", body = { item = target, patch = {} } },
             }
             local tx = assert(db:begin())
-            local folded = assert(materializer.fold(tx, db:type(), 100, h.id, events, first + 1, 3))
+            local folded = assert(board_fold.fold(tx, db:type(), 100, h.id, events, first + 1, 3))
             tx:rollback()
             test.eq(folded.last_seq, first)
             db:release()
@@ -205,7 +205,7 @@ local function define()
                 { seq = first + 1, type = "kickside.work.events:item.parented", body = { item = a, parent = b } },
             }
             local tx = assert(db:begin())
-            assert(materializer.fold(tx, db:type(), 100, h.id, events, first + 1, 5000))
+            assert(board_fold.fold(tx, db:type(), 100, h.id, events, first + 1, 5000))
             local loaded = assert(item_repo.get(tx, h.id, a))
             test.is_nil(loaded.parent_id)
             tx:rollback()

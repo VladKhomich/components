@@ -11,6 +11,12 @@ local function create(title: string): Map
     return { op = "create", type = "task", values = { title = title } }
 end
 
+local function release(h: fixture.Handle): integer
+    return apply_ack_probe.release(function(method: string, request: Map): (unknown, error?)
+        return h.call("contract_request", { contract = "kickside.core:threads", method = method, value = request })
+    end, h.id)
+end
+
 local function define()
     test.describe("command receipt identity", function()
         test.it("carries causal trace context on accepted events", function()
@@ -112,7 +118,7 @@ local function define()
         test.it("acknowledges an atomic apply before projecting a later append", function()
             local h = fixture.board()
             local result, err = steps.apply(h, { create("A"), create("B") }, { key = "ack-append" })
-            local seq = apply_ack_probe.release(h.id, "ack-append")
+            local seq = release(h)
             assert(result, steps.detail(err))
             test.eq(result.seq, seq)
             test.is_true(result.as_of >= seq)
@@ -125,7 +131,7 @@ local function define()
             local ops = { create("A"), create("B") }
             local first, first_err = steps.apply(h, ops, { key = "ack-replay" })
             local result, err = steps.apply(h, ops, { key = "ack-replay" })
-            local seq = apply_ack_probe.release(h.id, "ack-replay")
+            local seq = release(h)
             assert(result, steps.detail(err))
             assert(first, steps.detail(first_err))
             test.is_true(result.replayed)
