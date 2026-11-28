@@ -57,7 +57,7 @@ local POSTGRES = {
     [[CREATE TABLE kickside_work_receipt (
         board_id text NOT NULL, command_key text NOT NULL, request_hash text NOT NULL, principal text NOT NULL, at text NOT NULL, result text NOT NULL, seq bigint NOT NULL,
         PRIMARY KEY (board_id, command_key))]],
-    [[CREATE INDEX kickside_work_receipt_expiry ON kickside_work_receipt (board_id, at, command_key)]],
+    [[CREATE INDEX kickside_work_receipt_expiry ON kickside_work_receipt (board_id, seq, command_key)]],
     [[CREATE TABLE kickside_work_generation (
         board_id text NOT NULL,
         generation integer NOT NULL,

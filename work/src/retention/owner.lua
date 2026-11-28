@@ -41,7 +41,7 @@ end
 local SLOT_BUDGET = 105
 
 local function retain(client: domain.ThreadClient, board_id: string, limit: integer, after: string,
-    expired: { domain.Row }, window: domain.EventWindow, cutoffs: domain.RetentionCutoffs): (types.BoardPage?, error?)
+    expired: { domain.Row }, state: domain.RetentionVisit): (types.BoardPage?, error?)
     local purged = 0
     for _, item in ipairs(expired) do
         local id, ierr = codec.need(item, "item_id")
@@ -60,7 +60,8 @@ local function retain(client: domain.ThreadClient, board_id: string, limit: inte
     if limit - spent < SLOT_BUDGET then return { removed = purged, spent = spent, after = after }, nil end
     if after == "" or after:sub(1, 11) == "operations:" then
         local operation_after = after:sub(12)
-        local retired, rerr, next_after = rows.retire_operation(threads.retire, board_id, nil, nil, operation_after, window)
+        local retired, rerr, next_after = rows.retire_operation(threads.retire, board_id, nil, nil, operation_after,
+            { before = state.cutoffs.event, ms = state.windows.event })
         if rerr then return nil, rerr end
         if next_after then
             return { removed = purged + (retired and 1 or 0), spent = spent + (retired and SLOT_BUDGET or 2),
@@ -68,7 +69,7 @@ local function retain(client: domain.ThreadClient, board_id: string, limit: inte
         end
         after = ""
     end
-    local pruned, perr = rows.prune(board_id, limit - spent, after, cutoffs)
+    local pruned, perr = rows.prune(board_id, limit - spent, after, state.cutoffs, state.boundary)
     if perr or not pruned then return nil, perr end
     spent = spent + (pruned.spent or pruned.removed)
     local continuation: string? = nil
@@ -92,8 +93,7 @@ local function visit(client: domain.ThreadClient, state: domain.RetentionVisit, 
     local expired, trash_err = rows.trash(db, board_id, state.cutoffs.trash, limit)
     db:release()
     if trash_err then return nil, trash_err end
-    local page, retain_err = retain(client, board_id, limit, state.after or "", expired or {},
-        { before = state.cutoffs.event, ms = state.windows.event }, state.cutoffs)
+    local page, retain_err = retain(client, board_id, limit, state.after or "", expired or {}, state)
     if retain_err or not page then return nil, retain_err end
     page.deadline_ms = eligibility.deadline_ms
     return page, nil
@@ -182,7 +182,9 @@ function M.run(_input: unknown): types.Result
     local cached: { [integer]: string } = {}
     for _, id in ipairs(ids) do
         if not deleting[id] then
-            local state, state_err = rows.prepare(selected[id] :: domain.Row, base, now, cached)
+            local boundary, boundary_err = client:prune_boundary({ thread_id = id })
+            if not boundary then return { success = false, error = boundary_err } end
+            local state, state_err = rows.prepare(selected[id] :: domain.Row, base, now, boundary.max_pruned_seq, cached)
             if state_err or not state then return { success = false, error = state_err } end
             visits[#visits + 1], states[id] = state, state
         end
@@ -191,7 +193,7 @@ function M.run(_input: unknown): types.Result
     if #visits > 0 then
         db, err = database.open()
         if not db then return { success = false, error = err } end
-        local found, read_err = rows.eligibility(db, visits)
+        local found, read_err = lifecycle.eligibility(db, db:type(), visits)
         db:release()
         if read_err or not found then return { success = false, error = read_err } end
         eligibility = found

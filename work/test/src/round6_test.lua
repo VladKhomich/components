@@ -132,6 +132,7 @@ local function define()
                 assert(h.call("set_setting",{namespace="kickside.work",key=key,value=value}).success)
             end
             local db=assert(database.open())
+            test.is_true(steps.prune_events(db, h.id) >= 1)
             local tx=assert(db:begin())
             for i=1,410 do
                 assert(tx:execute([[INSERT INTO kickside_work_receipt (board_id,command_key,request_hash,principal,at,result,seq)

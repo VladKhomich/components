@@ -86,9 +86,8 @@ local function define()
             end
             observer.pause(deleting.id, true)
             local db = assert(database.open())
-            for _, board in ipairs({ deleting, live }) do
-                assert(db:execute("UPDATE kickside_work_receipt SET at='2000-01-01T00:00:00.000000000Z' WHERE board_id=$1", { board.id }))
-            end
+            test.is_true(steps.prune_events(db, deleting.id) > 0)
+            test.is_true(steps.prune_events(db, live.id) > 0)
             assert(db:execute("DELETE FROM kickside_work_retention WHERE owner_id = 'work'", {}))
             db:release()
             assert(deleting.call("delete", {}))

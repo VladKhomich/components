@@ -11,7 +11,6 @@ local database = require("database")
 local codec = require("codec")
 local operation_steps = require("operation_steps")
 local clock = require("clock")
-local core_prune = require("core_prune")
 
 type Map = { [string]: unknown }
 
@@ -150,10 +149,8 @@ local function define()
             test.eq(replay.seq, first.seq)
 
             db = assert(database.open())
-            local pruned, err = core_prune.prune_thread(db, h.id, { cutoff = clock.offset(86400) })
+            test.eq(steps.prune_events(db, h.id), first.seq)
             db:release()
-            test.is_nil(err)
-            test.eq(assert(pruned).max_pruned_seq, first.seq)
             drain(function(): boolean return steps.count_rows("kickside_work_receipt", h.id) == 0 end)
             local fresh = assert(steps.apply(h, ops, { key = "retained" }))
             test.is_true(fresh.seq > first.seq)

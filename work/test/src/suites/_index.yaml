@@ -307,7 +307,6 @@ entries:
   - uuid
   - sql
   imports:
-    core_prune: kickside.core.retention:prune
     clock: kickside.work.domain:clock
     operation_steps: app:operation_steps
     test: wippy.test:test

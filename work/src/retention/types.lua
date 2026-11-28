@@ -10,7 +10,7 @@ type Checkpoint = { board_id: string, applied_seq: integer, after: string?, due_
 type Eligibility = { due: boolean, deadline_ms: integer? }
 type BoardPage = { removed: integer, spent: integer, after: string?, deadline_ms: integer? }
 type VisibilityPosition = {seq: integer, item: string}
-type Collection = {name: string, keys: string, where: string, order: string?, protection: string?, age: string?, before: string?}
+type Collection = {name: string, keys: string, where: string, order: string?, protection: string?, age: string?, before: (string | integer)?}
 type CollectionPosition = {name: string, after: {unknown}}
 type Pruned = { removed: integer, more: boolean, spent: integer?, examined: integer?, cursor: string? }
 return { Collection = Collection, CollectionPosition = CollectionPosition, VisibilityPosition = VisibilityPosition, Position = Position,

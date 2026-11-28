@@ -244,7 +244,7 @@ insert('board',dict(board_id='board',generation=30000))
 for n in range(20000):
  key=f'{n:06d}'
  insert('change',dict(board_id='board',at='2000',seq=1,n=n,kind='field',subject='i:'+key))
- insert('receipt',dict(board_id='board',at='2000',command_key='plain/'+key))
+ insert('receipt',dict(board_id='board',at='2000',seq=n,command_key='plain/'+key))
  insert('key_alias',dict(board_id='board',at='2000',key=key))
  insert('interval',dict(board_id='board',ended_at='2000',item_id=key,field_id=1,start_seq=1))
  insert('generation',dict(board_id='board',applied_at='2000',generation=n))
@@ -259,7 +259,7 @@ for n in range(20000):
  insert('operation',dict(board_id='board',operation_id=key,key=key,kind='bulk',status='done',actor_context=json.dumps(dict(captured_at='2000-01-01T00:00:00Z'))))
 queries=[
  ('change','board_id=? AND at<?','at,seq,n'),
- ('receipt','board_id=? AND at<?','at,command_key'),
+ ('receipt','board_id=? AND seq<=?','seq,command_key'),
  ('key_alias','board_id=? AND at<?','at,key'),
  ('interval','board_id=? AND ended_at<?','ended_at,item_id,field_id,start_seq'),
  ('generation',"board_id=? AND applied_at<? AND generation<(SELECT generation FROM kickside_work_board WHERE board_id='board') AND NOT EXISTS (SELECT 1 FROM kickside_work_item i WHERE i.board_id='board' AND i.life IN ('live','trashed') AND i.process_generation<=kickside_work_generation.generation) AND NOT EXISTS (SELECT 1 FROM kickside_work_job j WHERE j.board_id='board' AND j.status BETWEEN 'pending' AND 'running')",'applied_at,generation'),
@@ -276,12 +276,13 @@ for analyzed in (False,True):
  if analyzed: db.execute('ANALYZE')
  for table,where,order in queries:
   sql='SELECT * FROM kickside_work_'+table+' WHERE '+where+' ORDER BY '+order+' LIMIT 1'
-  plan=db.execute('EXPLAIN QUERY PLAN '+sql,('board','2026')).fetchall()
+  args=('board',20000 if table=='receipt' else '2026')
+  plan=db.execute('EXPLAIN QUERY PLAN '+sql,args).fetchall()
   assert not any('TEMP B-TREE' in row[3] for row in plan),(table,plan)
   ticks=[0]
   def tick(): ticks[0]+=1;return 0
   db.set_progress_handler(tick,1)
-  assert len(db.execute(sql,('board','2026')).fetchall())==1,table
+  assert len(db.execute(sql,args).fetchall())==1,table
   db.set_progress_handler(None,0)
   assert ticks[0]<1000,(table,ticks,plan)
   plans.append([table,analyzed,ticks[0],plan])
@@ -358,7 +359,7 @@ test('PostgreSQL initial schema supplies complete populated ordered indexes',
     const at="'2000'"
     const tables=[
       ['change',{seq:'1',n:'n',at}],
-      ['receipt',{command_key:key,at}],
+      ['receipt',{command_key:key,at,seq:'n'}],
       ['key_alias',{key,at}],
       ['interval',{item_id:key,ended_at:at}],
       ['generation',{generation:'n',applied_at:at}],
@@ -371,7 +372,7 @@ test('PostgreSQL initial schema supplies complete populated ordered indexes',
     ].map(([name,values])=>({name:`kickside_work_${name}`,values:{board_id:"'board'",...values}}))
     const queries=[
       ['change',"at<'2026'",'at,seq,n','change_at'],
-      ['receipt',"at<'2026'",'at,command_key','receipt_expiry'],
+      ['receipt','seq<=20000','seq,command_key','receipt_expiry'],
       ['key_alias',"at<'2026'",'at,key','key_alias_expiry'],
       ['interval',"ended_at<'2026'",'ended_at,item_id,field_id,start_seq','interval_expiry'],
       ['generation',"applied_at<'2026'",'applied_at,generation','generation_expiry'],
@@ -437,6 +438,7 @@ ${past}
 end
 local cuts={tombstone='2026',audit='2026',interval='2026'}
 local cutoff,dialect='2026','${dialect}'
+local boundary=20000
 local pages=${entries}
 for _,e in ipairs(pages) do
  local order=e.order or e.keys
@@ -482,7 +484,7 @@ for n in range(20000):
   ('generation',dict(generation=n+1,applied_at='2000')),
   ('approval',dict(item_id='item',visit=1,actor=key,at='2000')),
   ('stage_run',dict(item_id='item',visit=1,attempt=n,started='2000')),
-  ('receipt',dict(command_key='bulk/'+owner+'/'+key,at='2000')),
+  ('receipt',dict(command_key='bulk/'+owner+'/'+key,seq=n,at='2000')),
   ('key_alias',dict(key=key,at='2000')),
   ('change',dict(seq=1,n=n,at='2000')),
   ('interval',dict(item_id=key,ended_at='2000')),
@@ -492,13 +494,14 @@ metrics=[]
 for analyzed in (False,True):
  if analyzed:db.execute('ANALYZE')
  for name,first,continued in queries:
-  params=['board','2026',1]
+  bound=20000 if name=='kickside_work_receipt' else '2026'
+  params=['board',bound,1]
   initial_row=db.execute(first,params).fetchone()
   assert initial_row is not None,name
   # Exact SQL pages at first/middle/last positions. The actual retained-row
   # keysets below include the age and every PK tie-breaker in production order.
   keys={
-   'receipt':lambda n:['2000','bulk/'+owner+'/'+f'{n:06d}'],
+   'receipt':lambda n:[n,'bulk/'+owner+'/'+f'{n:06d}'],
    'key_alias':lambda n:['2000',f'{n:06d}'],
    'change':lambda n:['2000',1,n],
    'interval':lambda n:['2000',f'{n:06d}','',0],
@@ -509,7 +512,7 @@ for analyzed in (False,True):
   }[name.removeprefix('kickside_work_')]
   for anchor in (None,9999,19998):
    q=first if anchor is None else continued
-   args=params if anchor is None else ['board','2026',*keys(anchor),1]
+   args=params if anchor is None else ['board',bound,*keys(anchor),1]
    plan=[r[3] for r in db.execute('EXPLAIN QUERY PLAN '+q,args)]
    assert any('SEARCH '+name+' USING INDEX' in p for p in plan),(name,plan)
    if name!='kickside_work_stage_run':assert not any('TEMP B-TREE' in p for p in plan),(name,plan)
@@ -527,13 +530,14 @@ print(json.dumps(metrics))
   if (process.env.WORK_MIGRATION_POSTGRES) {
     const chunks=(await captureCollections('postgres')).split('\0').filter(Boolean)
     const owner='11111111-1111-1111-1111-111111111111'
-    const keys={receipt:n=>['2000',`bulk/${owner}/${String(n).padStart(6,'0')}`],key_alias:n=>['2000',String(n).padStart(6,'0')],change:n=>['2000',1,n],interval:n=>['2000',String(n).padStart(6,'0'),'',0],generation:n=>['2000',n+1],approval:n=>['2000','item',1,String(n).padStart(6,'0')],stage_run:n=>['2000','item',1,n],job:n=>['2000',String(n).padStart(6,'0')]}
+    const keys={receipt:n=>[n,`bulk/${owner}/${String(n).padStart(6,'0')}`],key_alias:n=>['2000',String(n).padStart(6,'0')],change:n=>['2000',1,n],interval:n=>['2000',String(n).padStart(6,'0'),'',0],generation:n=>['2000',n+1],approval:n=>['2000','item',1,String(n).padStart(6,'0')],stage_run:n=>['2000','item',1,n],job:n=>['2000',String(n).padStart(6,'0')]}
     const quote=value=>typeof value==='number'?String(value):`'${String(value).replaceAll("'","''")}'`
     const checks=[]
     for(let i=0;i<chunks.length;i+=3) {
       const name=chunks[i].replace('kickside_work_','')
       for(const anchor of [null,9999,19998]) {
-        const args=anchor===null?['board','2026',1]:['board','2026',...keys[name](anchor),1]
+        const bound=name==='receipt'?20000:'2026'
+        const args=anchor===null?['board',bound,1]:['board',bound,...keys[name](anchor),1]
         const q=chunks[i+(anchor===null?1:2)].replace(/\$(\d+)/g,(_,n)=>quote(args[Number(n)-1]))
         checks.push({name,sql:q,protected:['receipt','generation','approval','stage_run'].includes(name)})
       }
@@ -547,7 +551,7 @@ print(json.dumps(metrics))
       ['generation',{generation:'n',applied_at:at}],
       ['approval',{item_id:"'item'",visit:'1',actor:key,at}],
       ['stage_run',{item_id:"'item'",visit:'1',attempt:'n-1',started:at}],
-      ['receipt',{command_key:`'bulk/${owner}/' || ${key}`,at}],
+      ['receipt',{command_key:`'bulk/${owner}/' || ${key}`,at,seq:'n-1'}],
       ['key_alias',{key,at}],['change',{seq:'1',n:'n-1',at}],
       ['interval',{item_id:key,ended_at:at}],
       ['job',{job_id:key,status:"'failed'",job_type:"'reindex'",failed_at:at}],
@@ -606,7 +610,7 @@ END $plans$;`)
 
 test('batched retention eligibility uses one bounded index seek for each populated row class', async () => {
   const {readFile}=await import('node:fs/promises')
-  const source=await readFile(resolve(root,'src/retention/rows.lua'),'utf8')
+  const source=await readFile(resolve(root,'src/persist/retention_repo.lua'),'utf8')
   const expiry=await readFile(resolve(root,'src/persist/operation_repo.lua'),'utf8')
   const constants=expiry.slice(expiry.indexOf('M.TERMINAL ='),expiry.indexOf('function M.at'))
   const at=expiry.match(/function M.at[^\n]*\n([\s\S]*?)\nend/)[1]
@@ -650,26 +654,26 @@ for n in range(20000):
   ('generation',dict(generation=n+1,applied_at='2099')),
   ('visibility',dict(item_id=key,seq=n,at='2099')),
   ('comment',dict(comment_id=key,deleted=1,edited_at='2099')),
-  ('receipt',dict(command_key=key,at='2099')),
+  ('receipt',dict(command_key=key,seq=n+1,at='2099')),
   ('operation',dict(operation_id=key,kind='move',key=key,status='done',actor_context='{"captured_at":"2099-01-01T00:00:00Z"}')),
   ('approval',dict(item_id=key,at='2099')),
   ('stage_run',dict(item_id=key,started='2099')),
   ('job',dict(job_id=key,status='failed',failed_at='2099')),
  ]:insert('kickside_work_'+name,dict(board_id='future',**values))
 metrics=[]
-cut=dict(trash='2026',tombstone='2026',audit='2026',interval='2026',event='2026',floor=-1)
+cut=dict(trash='2026',tombstone='2026',audit='2026',interval='2026',event='2026',floor=-1,boundary=0)
 args=[json.dumps([dict(cut,board_id='future'),dict(cut,board_id='empty')])]
 for analyzed in (False,True):
  if analyzed:db.execute('ANALYZE')
  plan=db.execute('EXPLAIN QUERY PLAN '+query,args).fetchall()
  seeks=[p[3] for p in plan if p[3].startswith('SEARCH kickside_work')]
- assert len(seeks)==31,(len(seeks),plan)
+ assert len(seeks)==30,(len(seeks),plan)
  assert not any('TEMP B-TREE' in p[3] or p[3].startswith('SCAN kickside_work') for p in plan),plan
  ticks=[0]
  def tick():ticks[0]+=1;return 0
  db.set_progress_handler(tick,1);rows=db.execute(query,args).fetchall();db.set_progress_handler(None,0)
- assert rows[0]==('future',0,*(['2099']*9), '2099-01-01T00:00:00.000000000Z',*(['2099']*3)),rows[0]
- assert rows[1]==('empty',0,*([None]*13)),rows[1]
+ assert rows[0]==('future',0,*(['2099']*8), '2099-01-01T00:00:00.000000000Z',*(['2099']*3)),rows[0]
+ assert rows[1]==('empty',0,*([None]*12)),rows[1]
  assert ticks[0]<2500,(ticks,plan)
  metrics.append([analyzed,ticks[0]])
 print(json.dumps(metrics))

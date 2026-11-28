@@ -300,10 +300,13 @@ entries:
   source: file://retention_repo.lua
   modules:
   - sql
+  - time
   imports:
     board_repo: kickside.work.persist:board_repo
     local_types: kickside.work.persist:types
     codec: kickside.work.persist:codec
+    domain: kickside.work:types
+    operation_expiry: kickside.work.persist:operation_repo
     generated: kickside.work.persist:generated
 - name: conditions
   kind: library.lua

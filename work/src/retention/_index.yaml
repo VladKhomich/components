@@ -41,7 +41,7 @@ entries:
 - name: rows
   kind: library.lua
   source: file://rows.lua
-  modules: [sql, time]
+  modules: [sql]
   imports:
     threads: kickside.work.command:threads
     retention_rules: kickside.work.domain:retention

@@ -5,7 +5,12 @@ local local_types = require("local_types")
 local sql = require("sql")
 local codec = require("codec")
 local generated = require("generated")
+local time = require("time")
+local domain = require("domain")
+local operation_expiry = require("operation_expiry")
 local M = {}
+
+type Eligibility = { due: boolean, deadline_ms: integer? }
 
 
 local TABLES: { local_types.OwnedTable } = {
@@ -111,4 +116,88 @@ function M.remove_prefix(db: sql.DB, prefix: string, board_id: string): error?
     local _, err = db:execute("DELETE FROM kickside_work_prefix WHERE prefix = $1 AND board_id = $2", { prefix, board_id })
     return err
 end
+-- Every branch uses the leading board key of an age or partial index. A
+-- protected candidate still counts as work for a collection visit; a future
+-- timestamp is read independently so a protected old row cannot hide it.
+local function age_classes(dialect: string): { { name: string, column: string, window: string, filter: string? } }
+    return {
+        { name = "kickside_work_item", column = "life_at", window = "trash", filter = "life <> 'live' AND life = 'trashed'" },
+        { name = "kickside_work_item", column = "life_at", window = "tombstone", filter = "life <> 'live' AND life = 'purged'" },
+        { name = "kickside_work_key_alias", column = "at", window = "tombstone" },
+        { name = "kickside_work_change", column = "at", window = "audit" },
+        { name = "kickside_work_interval", column = "ended_at", window = "interval", filter = "ended_at IS NOT NULL" },
+        { name = "kickside_work_generation", column = "applied_at", window = "audit" },
+        { name = "kickside_work_visibility", column = "at", window = "event" },
+        { name = "kickside_work_comment", column = "edited_at", window = "event", filter = "deleted = 1" },
+        { name = "kickside_work_operation", column = operation_expiry.at(dialect), window = "event", filter = operation_expiry.TERMINAL },
+        { name = "kickside_work_approval", column = "at", window = "audit" },
+        { name = "kickside_work_stage_run", column = "COALESCE(finished, started)", window = "audit" },
+        { name = "kickside_work_job", column = "failed_at", window = "audit", filter = "status = 'failed'" },
+    }
+end
+
+function M.eligibility_statement(dialect: string): string
+    local source = [[jsonb_to_recordset(CAST($1 AS jsonb)) AS v(board_id text, floor bigint, boundary bigint, trash text,
+        tombstone text, audit text, interval text, event text)]]
+    if dialect ~= "postgres" then
+        source = [[(SELECT json_extract(value,'$.board_id') AS board_id, json_extract(value,'$.floor') AS floor, json_extract(value,'$.boundary') AS boundary,
+            json_extract(value,'$.trash') AS trash, json_extract(value,'$.tombstone') AS tombstone,
+            json_extract(value,'$.audit') AS audit, json_extract(value,'$.interval') AS interval,
+            json_extract(value,'$.event') AS event FROM json_each($1)) v]]
+    end
+    local future: { string } = {}
+    local due = {
+        "(SELECT 1 FROM kickside_work_item WHERE board_id=v.board_id AND life='purged' AND purge_pending=1" ..
+            " ORDER BY life_at,item_id LIMIT 1) IS NOT NULL",
+        "(SELECT 1 FROM kickside_work_field_usage WHERE board_id=v.board_id AND items=0 ORDER BY field_id LIMIT 1) IS NOT NULL",
+        "(SELECT 1 FROM kickside_work_plugin WHERE board_id=v.board_id AND active=0 AND revision=applied_revision" ..
+            " ORDER BY plugin LIMIT 1) IS NOT NULL",
+        "(SELECT 1 FROM kickside_work_job WHERE board_id=v.board_id AND status='done' ORDER BY job_id LIMIT 1) IS NOT NULL",
+        "(SELECT 1 FROM kickside_work_visibility WHERE board_id=v.board_id AND seq<=v.floor ORDER BY seq DESC LIMIT 1) IS NOT NULL",
+        "(SELECT 1 FROM kickside_work_receipt WHERE board_id=v.board_id AND seq<=v.boundary ORDER BY seq DESC LIMIT 1) IS NOT NULL",
+    }
+    for i, class in ipairs(age_classes(dialect)) do
+        local head = " FROM " .. class.name .. " WHERE board_id=v.board_id AND "
+            .. (class.filter and (class.filter .. " AND ") or "") .. class.column
+        local bound = "v." .. class.window
+        due[#due + 1] = "(SELECT 1" .. head .. "<" .. bound ..
+            " ORDER BY " .. class.column .. " DESC LIMIT 1) IS NOT NULL"
+        future[i] = "(SELECT " .. class.column .. head .. ">=" .. bound ..
+            " ORDER BY " .. class.column .. " LIMIT 1) AS future_" .. i
+    end
+    return "SELECT v.board_id, CASE WHEN " .. table.concat(due, " OR ") .. " THEN 1 ELSE 0 END AS due, " ..
+        table.concat(future, ", ") .. " FROM " .. source
+end
+
+function M.eligibility(db: local_types.Executor, dialect: string, visits: { domain.RetentionVisit }): ({ [string]: Eligibility }?, error?)
+    local params: { domain.Row } = {}
+    local by_id: { [string]: domain.RetentionVisit } = {}
+    for i, visit in ipairs(visits) do
+        local cut = visit.cutoffs
+        params[i] = { board_id = visit.board_id, floor = math.max(visit.floor, visit.boundary), boundary = visit.boundary,
+            trash = cut.trash, tombstone = cut.tombstone, audit = cut.audit, interval = cut.interval, event = cut.event }
+        by_id[visit.board_id] = visit
+    end
+    local rows, err = db:query(M.eligibility_statement(dialect), { codec.encode(params) })
+    if err then return nil, err end
+    local classes = age_classes(dialect)
+    local result: { [string]: Eligibility } = {}
+    for _, row in ipairs(rows or {}) do
+        local board_id = row.board_id :: string
+        local earliest: integer? = nil
+        for i, class in ipairs(classes) do
+            local at = codec.text(row["future_" .. i])
+            local ms = by_id[board_id].windows[class.window]
+            if at and ms then
+                local instant, perr = time.parse(time.RFC3339, at)
+                if perr or not instant then return nil, perr end
+                local due_ms = instant:unix_nano() // 1000000 + ms + 1
+                earliest = earliest and math.min(earliest, due_ms) or due_ms
+            end
+        end
+        result[board_id] = { due = codec.int(row.due) == 1, deadline_ms = earliest }
+    end
+    return result, nil
+end
+
 return M

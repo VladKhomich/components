@@ -4,7 +4,6 @@ local storage_types = require("storage_types")
 local types = require("types")
 -- Retention positions and bounded collection of board-owned rows.
 local sql = require("sql")
-local time = require("time")
 local database = require("database")
 local codec = require("codec")
 local lifecycle = require("lifecycle")
@@ -70,12 +69,10 @@ function M.end_key(db: sql.DB): (string?, error?)
     return found and found[1] and codec.text(found[1].board_id), err
 end
 
--- Limit the ordered page before probing Core's same-database thread and
--- policy state. The thread side retains the class fence of prune_boundary.
+-- Limit the ordered page before probing the remaining Core policy state.
 local function board_state(db: sql.DB, page: string): string
     local thread = db:type() == "postgres" and "CAST(b.board_id AS uuid)" or "b.board_id"
     return [[SELECT b.*,
-        (SELECT max_pruned_seq FROM kickside_thread WHERE id = ]] .. thread .. [[ AND thread_class = 'work.board') AS boundary,
         (SELECT enabled FROM kickside_retention_policy WHERE thread_id = ]] .. thread .. [[) AS enabled,
         (SELECT event_hot_retention_days FROM kickside_retention_policy WHERE thread_id = ]] .. thread .. [[) AS event_hot_retention_days
         FROM (]] .. page .. [[) b]]
@@ -109,7 +106,7 @@ function M.next_deadline(db: sql.DB | sql.Transaction): (integer?, error?)
     return rows and rows[1] and codec.int(rows[1].retention_due_ms), err
 end
 
-function M.prepare(row: domain.Row, base: domain.Policy, snapshot: domain.Deadline,
+function M.prepare(row: domain.Row, base: domain.Policy, snapshot: domain.Deadline, boundary: integer,
     cached: { [integer]: string }): (domain.RetentionVisit?, error?)
     local compiled, err = codec.compiled(row.compiled)
     if err or not compiled then return nil, err end
@@ -117,7 +114,7 @@ function M.prepare(row: domain.Row, base: domain.Policy, snapshot: domain.Deadli
     if effective_err or not effective then return nil, effective_err end
     local event_ms, window_err = policy.event_window_ms(row)
     if window_err then return nil, window_err end
-    return retention_rules.prepare(row.board_id :: string, row.tombstone_floor_seq :: integer, codec.int(row.boundary),
+    return retention_rules.prepare(row.board_id :: string, row.tombstone_floor_seq :: integer, boundary,
         codec.text(row.retention_after), effective, event_ms, snapshot, cached)
 end
 
@@ -157,7 +154,7 @@ function M.candidate_statement(name: string, projection: string, where: string, 
     return "SELECT " .. name .. ".*, CASE WHEN " .. protection .. " THEN 1 ELSE 0 END AS eligible FROM (" .. candidates .. ") " .. name
 end
 
-local function protected_page(tx: sql.Transaction, board_id: string, entry: types.Collection, before: string, limit: integer, anchor: types.CollectionPosition?): (types.Pruned?, error?)
+local function protected_page(tx: sql.Transaction, board_id: string, entry: types.Collection, before: string | integer, limit: integer, anchor: types.CollectionPosition?): (types.Pruned?, error?)
     local keys: {string}={}
     for key in entry.keys:gmatch("[%w_]+") do keys[#keys+1]=key end
     local params: storage_types.SqlParams={board_id,before}
@@ -300,7 +297,7 @@ function M.collect(board_id: string, limit: integer): (types.Pruned?, error?)
 end
 
 
-function M.prune(board_id: string, limit: integer, cursor: string?, cuts: domain.RetentionCutoffs): (types.Pruned?, error?)
+function M.prune(board_id: string, limit: integer, cursor: string?, cuts: domain.RetentionCutoffs, boundary: integer): (types.Pruned?, error?)
     local collected, collection_err = M.collect(board_id,limit)
     if collection_err or not collected then return nil,collection_err end
     if collected.more then collected.cursor = cursor; return collected,nil end
@@ -372,8 +369,9 @@ function M.prune(board_id: string, limit: integer, cursor: string?, cuts: domain
             return more == true, nil
         end
         local pages: {types.Collection} = {
-            { name = "kickside_work_receipt", keys = "command_key", where = "board_id = $1 AND at < $2",
-                protection = "NOT (" .. operation_expiry.PROTECTED_RECEIPT .. ")", before = cutoff, age = "at", order = "at, command_key" },
+            { name = "kickside_work_receipt", keys = "command_key", where = "board_id = $1 AND seq <= $2",
+                protection = "NOT (" .. operation_expiry.PROTECTED_RECEIPT .. ")", before = boundary > 0 and boundary or nil,
+                age = "seq", order = "seq, command_key" },
             { name = "kickside_work_key_alias", keys = "key", where = "board_id = $1 AND at < $2", before = cuts.tombstone, age="at", order = "at, key" },
             { name = "kickside_work_change", keys = "seq, n", where = "board_id = $1 AND at < $2", before = cuts.audit, age="at", order = "at, seq, n" },
             { name = "kickside_work_interval", keys = "item_id, field_id, start_seq", where = "board_id = $1 AND ended_at < $2", before = cuts.interval, age="ended_at", order = "ended_at, item_id, field_id, start_seq" },
@@ -474,91 +472,6 @@ function M.prune(board_id: string, limit: integer, cursor: string?, cuts: domain
     pruned.more = pruned.more or comments_more
     return pruned, nil
 end
--- Every branch uses the leading board key of an age or partial index. A
--- protected candidate still counts as work for a collection visit; a future
--- timestamp is read independently so a protected old row cannot hide it.
-local function age_classes(dialect: string): { { name: string, column: string, window: string, filter: string? } }
-    return {
-        { name = "kickside_work_item", column = "life_at", window = "trash", filter = "life <> 'live' AND life = 'trashed'" },
-        { name = "kickside_work_item", column = "life_at", window = "tombstone", filter = "life <> 'live' AND life = 'purged'" },
-        { name = "kickside_work_key_alias", column = "at", window = "tombstone" },
-        { name = "kickside_work_change", column = "at", window = "audit" },
-        { name = "kickside_work_interval", column = "ended_at", window = "interval", filter = "ended_at IS NOT NULL" },
-        { name = "kickside_work_generation", column = "applied_at", window = "audit" },
-        { name = "kickside_work_visibility", column = "at", window = "event" },
-        { name = "kickside_work_comment", column = "edited_at", window = "event", filter = "deleted = 1" },
-        { name = "kickside_work_receipt", column = "at", window = "event" },
-        { name = "kickside_work_operation", column = operation_expiry.at(dialect), window = "event", filter = operation_expiry.TERMINAL },
-        { name = "kickside_work_approval", column = "at", window = "audit" },
-        { name = "kickside_work_stage_run", column = "COALESCE(finished, started)", window = "audit" },
-        { name = "kickside_work_job", column = "failed_at", window = "audit", filter = "status = 'failed'" },
-    }
-end
-
-function M.eligibility_statement(dialect: string): string
-    local source = [[jsonb_to_recordset(CAST($1 AS jsonb)) AS v(board_id text, floor bigint, trash text,
-        tombstone text, audit text, interval text, event text)]]
-    if dialect ~= "postgres" then
-        source = [[(SELECT json_extract(value,'$.board_id') AS board_id, json_extract(value,'$.floor') AS floor,
-            json_extract(value,'$.trash') AS trash, json_extract(value,'$.tombstone') AS tombstone,
-            json_extract(value,'$.audit') AS audit, json_extract(value,'$.interval') AS interval,
-            json_extract(value,'$.event') AS event FROM json_each($1)) v]]
-    end
-    local future: { string } = {}
-    local due = {
-        "(SELECT 1 FROM kickside_work_item WHERE board_id=v.board_id AND life='purged' AND purge_pending=1" ..
-            " ORDER BY life_at,item_id LIMIT 1) IS NOT NULL",
-        "(SELECT 1 FROM kickside_work_field_usage WHERE board_id=v.board_id AND items=0 ORDER BY field_id LIMIT 1) IS NOT NULL",
-        "(SELECT 1 FROM kickside_work_plugin WHERE board_id=v.board_id AND active=0 AND revision=applied_revision" ..
-            " ORDER BY plugin LIMIT 1) IS NOT NULL",
-        "(SELECT 1 FROM kickside_work_job WHERE board_id=v.board_id AND status='done' ORDER BY job_id LIMIT 1) IS NOT NULL",
-        "(SELECT 1 FROM kickside_work_visibility WHERE board_id=v.board_id AND seq<=v.floor ORDER BY seq DESC LIMIT 1) IS NOT NULL",
-    }
-    for i, class in ipairs(age_classes(dialect)) do
-        local head = " FROM " .. class.name .. " WHERE board_id=v.board_id AND "
-            .. (class.filter and (class.filter .. " AND ") or "") .. class.column
-        local bound = "v." .. class.window
-        due[#due + 1] = "(SELECT 1" .. head .. "<" .. bound ..
-            " ORDER BY " .. class.column .. " DESC LIMIT 1) IS NOT NULL"
-        future[i] = "(SELECT " .. class.column .. head .. ">=" .. bound ..
-            " ORDER BY " .. class.column .. " LIMIT 1) AS future_" .. i
-    end
-    return "SELECT v.board_id, CASE WHEN " .. table.concat(due, " OR ") .. " THEN 1 ELSE 0 END AS due, " ..
-        table.concat(future, ", ") .. " FROM " .. source
-end
-
-function M.eligibility(db: sql.DB, visits: { domain.RetentionVisit }): ({ [string]: types.Eligibility }?, error?)
-    local params: { domain.Row } = {}
-    local by_id: { [string]: domain.RetentionVisit } = {}
-    for i, visit in ipairs(visits) do
-        local cut = visit.cutoffs
-        params[i] = { board_id = visit.board_id, floor = math.max(visit.floor, visit.boundary),
-            trash = cut.trash, tombstone = cut.tombstone, audit = cut.audit, interval = cut.interval, event = cut.event }
-        by_id[visit.board_id] = visit
-    end
-    local dialect = db:type()
-    local rows, err = db:query(M.eligibility_statement(dialect), { codec.encode(params) })
-    if err then return nil, err end
-    local classes = age_classes(dialect)
-    local result: { [string]: types.Eligibility } = {}
-    for _, row in ipairs(rows or {}) do
-        local board_id = row.board_id :: string
-        local earliest: integer? = nil
-        for i, class in ipairs(classes) do
-            local at = codec.text(row["future_" .. i])
-            local ms = by_id[board_id].windows[class.window]
-            if at and ms then
-                local instant, perr = time.parse(time.RFC3339, at)
-                if perr or not instant then return nil, perr end
-                local due_ms = instant:unix_nano() // 1000000 + ms + 1
-                earliest = earliest and math.min(earliest, due_ms) or due_ms
-            end
-        end
-        result[board_id] = { due = codec.int(row.due) == 1, deadline_ms = earliest }
-    end
-    return result, nil
-end
-
 function M.retire_operation(retire_subjects: (string, { string }) -> error?, board_id: string, kind: string?, key: string?, after: string?, window: domain.EventWindow?): (boolean?, error?, string?)
     local db, err = database.open()
     if err or not db then return nil, err end
