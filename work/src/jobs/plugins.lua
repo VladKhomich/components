@@ -26,7 +26,7 @@ function M.batch(input: { board_id: string }): (local_types.BatchResult?, error?
         local complete, err = lifecycle_command.converge(input.board_id, row, settings)
         pending = pending or (not complete and not err)
         local failure = err and plugins.failure(err)
-        local blocked = failure ~= nil and failure.code == "plugin_cleanup_unavailable"
+        local blocked = not row.active and failure ~= nil
         local lifecycle: types.PluginLifecycle = {
             state = complete and "ready" or (failure and not blocked and "failed" or "pending"), error = failure,
         }

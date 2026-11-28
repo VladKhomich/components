@@ -26,9 +26,11 @@ local POSTGRES = {
     [[CREATE TABLE kickside_work_plugin (
         board_id text NOT NULL, plugin text NOT NULL, attachment_id text NOT NULL, impl_id text NOT NULL,
         config text NOT NULL, lifecycle text NOT NULL DEFAULT '{"state":"pending"}', progress text NOT NULL DEFAULT '{}', active integer NOT NULL, revision bigint NOT NULL, applied_revision bigint NOT NULL DEFAULT 0,
-        phase text NOT NULL DEFAULT 'new' CHECK (phase IN ('new','attached','detached','cleanup_blocked')),
+        phase text NOT NULL DEFAULT 'new' CHECK (phase IN ('new','attached','detached')),
+        cleanup_blocked integer NOT NULL DEFAULT 0 CHECK (cleanup_blocked IN (0,1)),
         described_digest text NOT NULL DEFAULT '', PRIMARY KEY (board_id, plugin))]],
     [[CREATE INDEX kickside_work_plugin_active ON kickside_work_plugin (plugin, board_id) WHERE active = 1]],
+    [[CREATE INDEX kickside_work_plugin_cleanup ON kickside_work_plugin (plugin, board_id) WHERE cleanup_blocked = 1]],
     [[CREATE TABLE kickside_work_board (
         board_id text COLLATE "C" NOT NULL PRIMARY KEY,
         key_prefix text NOT NULL,

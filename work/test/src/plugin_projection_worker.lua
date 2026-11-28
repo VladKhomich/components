@@ -112,6 +112,12 @@ function M.delete(): ({ success: boolean }?, error?)
     local _, werr = db:execute("DELETE FROM work_test_plugin_fold WHERE board_id = $1", { context.board_id })
     local _, rerr = db:release()
     if werr or rerr then return nil, werr or rerr end
+    if context.config.marker == "lifecycle-proof" then
+        local attachment = ctx.get("component_id") :: string
+        local events = require("events")
+        local _, notify_err = events.send("work.fixture.lifecycle", "teardown." .. attachment, attachment)
+        if notify_err then return nil, notify_err end
+    end
     return { success = true }, nil
 end
 return M

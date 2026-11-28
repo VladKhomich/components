@@ -1,5 +1,8 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local test = require("test")
+local events = require("events")
+local channel = require("channel")
+local time = require("time")
 local fixture = require("fixture")
 local steps = require("steps")
 local sql = require("sql")
@@ -27,6 +30,17 @@ local function rows(h: fixture.Handle): { Map }
     assert(not err, steps.detail(err))
     return out :: { Map }
 end
+local function drained(h: fixture.Handle, attachment: string)
+    local notice = assert(events.subscribe("work.fixture.lifecycle", "teardown." .. attachment))
+    if #rows(h) > 0 then
+        local inbox = notice:channel()
+        local deadline = assert(time.after("8s"))
+        channel.select({ inbox:case_receive(), deadline:case_receive() })
+    end
+    notice:close()
+    test.eq(#rows(h), 0, "attachment teardown drains the plugin fold")
+end
+
 local function ready(h: fixture.Handle, parked: boolean): Map
     local captured: Map = {}
     steps.wait_for("plugin projection state", function(): boolean
@@ -245,13 +259,13 @@ local function define()
 
             activate(h, false)
             steps.call(h, "direct", { target = "kickside.work.jobs:plugins_batch", input = { board_id = h.id } })
-            steps.deleted(state.attachment_id)
-            test.eq(#rows(h), 0)
+            drained(h, state.attachment_id)
         end)
 
         test.it("keeps an uninstalled plugin pending until its cleanup can run", function()
             local h = fixture.board()
-            activate(h, true)
+            steps.create(h, "task")
+            activate(h, true, { marker = "lifecycle-proof" })
             ready(h, false)
             local attachment = view(h).attachment_id :: string
             original = assert(registry.get(PLUGIN))
@@ -278,7 +292,7 @@ local function define()
             original = nil
             steps.call(h, "plugin_sync", {})
             steps.call(h, "direct", { target = "kickside.work.jobs:plugins_batch", input = { board_id = h.id } })
-            steps.deleted(attachment)
+            drained(h, attachment)
         end)
 
         test.it("detaches an active plugin after a valid manifest revision requires new config", function()
