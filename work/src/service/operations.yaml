@@ -67,6 +67,7 @@ entries:
     policies:
     - kickside.work.security:operation_retirement_call
     - kickside.work.security:sync_call
+    - kickside.work.security:prune_boundary_read
     - kickside.work.security:operations_output_publish
 - name: move_status
   kind: function.lua

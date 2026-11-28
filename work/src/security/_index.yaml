@@ -631,7 +631,26 @@ entries:
   meta:
     private: true
     service_only: true
-    producers: [kickside.work.retention:owner, kickside.work.extensions:plugin_batch, kickside.work.service:list_changes, kickside.work.service:plugin_feed, kickside.work.binding:wait]
+    producers:
+    - kickside.work.retention:owner
+    - kickside.work.extensions:plugin_batch
+    - kickside.work.service:list_changes
+    - kickside.work.service:plugin_feed
+    - kickside.work.binding:wait
+    - kickside.work.service:create
+    - kickside.work.service:apply_schema
+    - kickside.work.service:apply_transition_adoption
+    - kickside.work.service:apply
+    - kickside.work.service:transition_command
+    - kickside.work.service:approve
+    - kickside.work.service:report
+    - kickside.work.service:complete_stage
+    - kickside.work.service:move
+    - kickside.work.binding:stage_launch
+    - kickside.work.templates:instantiate
+    - kickside.work.jobs:process_batch
+    - kickside.work.jobs:advance_batch
+    - kickside.work.jobs:operation_batch
   policy:
     resources: [work.board]
     actions: threads.prune_boundary.read

@@ -9,7 +9,7 @@ local M = {}
 
 local function incoming(owner: domain.OperationRow, plan: domain.MovePlan): error?
     local key = "move/" .. owner.operation_id .. "/in"
-    local hit, herr = receipts.command(plan.to_board, key)
+    local hit, herr = receipts.replay(plan.to_board, key)
     if herr then return herr end
     if hit then return nil end
     plan.allowed, plan.findings = true, {}

@@ -15,7 +15,6 @@ local presets = require("presets")
 local database = require("database")
 local policy = require("policy")
 local apply = require("apply")
-local receipts = require("receipts")
 local outcomes = require("outcomes")
 local values = require("values")
 local peers = require("peers")
@@ -166,22 +165,8 @@ local function instantiate(input: unknown, replay_window: integer?, replay_only:
             return presets.current(board, version)
         end }, nil
     end
-    -- Work 0.1.21–0.1.30 writes these keys. Retire this lookup after all old receipts drain,
-    -- including on boards where event retention is disabled.
-    local function legacy_ops(): ({ domain.Op }?, error?)
-        local version, _, verr = version_of(req :: types.Pinned)
-        if verr then
-            local code = (verr:details() or {}).code
-            if code == "plugin_inactive" or code == "template_version_not_found" then return nil, nil end
-            return nil, verr
-        end
-        if not version then return nil, nil end
-        local preset, merge_err = presets.merge(version, req.overrides)
-        if merge_err or not preset then return nil, receipts.conflict_of() end
-        return { preset :: domain.Op }, nil
-    end
     local result, aerr = apply.apply(request, nil, {
-        namespace = "work-templates/" .. channel, fingerprint = origin, prepare = prepare, legacy_ops = legacy_ops,
+        namespace = "work-templates/" .. channel, fingerprint = origin, prepare = prepare,
     })
     if aerr or not result then return nil, aerr end
     local outcome = result.outcomes[1]

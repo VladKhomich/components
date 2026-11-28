@@ -412,11 +412,11 @@ function M.apply_schema(request: domain.SchemaRequest, frozen: types.SchemaPlan?
     end
     local function replay(): (domain.SchemaResult?, error?)
         if not marker or not hashed then return nil, nil end
-        local found, ferr = receipts.command(board_id, marker)
+        local found, ferr = receipts.replay(board_id, marker)
         if not ferr and not found then
             local _, cerr = receipts.covered(board_id, until_at)
             if cerr then return nil, cerr end
-            found, ferr = receipts.command(board_id, marker)
+            found, ferr = receipts.replay(board_id, marker)
         end
         if ferr or not found then return nil, ferr end
         if found.receipt.request_hash ~= hashed then return nil, receipts.conflict_of() end

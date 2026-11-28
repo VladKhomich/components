@@ -22,6 +22,7 @@ entries:
   imports: &threads_fixture_imports
     delivery_probe: app:stage_delivery_probe
     apply_ack_probe: app:apply_ack_probe
+    receipt_probe: app:receipt_probe
     schema_guard_probe: app:schema_guard_probe
     binding_probe: app:binding_probe
     retention_probe: app:retention_append
@@ -32,6 +33,14 @@ entries:
   kind: function.lua
   source: file://keyed_append.lua
   method: catch_up_projection
+  modules: [sql, contract]
+  security:
+    policies: [app:fixture_threads_open]
+  imports: *threads_fixture_imports
+- name: fixture_find_thread
+  kind: function.lua
+  source: file://keyed_append.lua
+  method: find
   modules: [sql, contract]
   security:
     policies: [app:fixture_threads_open]
@@ -71,7 +80,7 @@ entries:
   meta:
     private: true
     service_only: true
-    producers: [app:fixture_append_events, app:fixture_catch_up_projection]
+    producers: [app:fixture_append_events, app:fixture_catch_up_projection, app:fixture_find_thread]
   policy:
     resources: [app:real_threads]
     actions: [contract.open, registry.get]

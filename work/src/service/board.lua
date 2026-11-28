@@ -116,11 +116,7 @@ end
 function M.apply(input: unknown): (work.ApplyResult?, error?)
     local err = requests.parse("apply", input)
     if err then return nil, err end
-    local request = input :: work.ApplyRequest
-    local id, lerr = boards.resolve(request.board_id)
-    if lerr or not id then return nil, lerr end
-    request.board_id = id
-    return apply_ops.apply(request)
+    return apply_ops.apply(input :: work.ApplyRequest)
 end
 
 function M.plugin_feed(input: unknown): (work.PluginFeed?, error?)

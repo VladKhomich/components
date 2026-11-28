@@ -12,8 +12,7 @@ local types = require("types")
 local database = require("database")
 local trace = require("trace")
 local security = require("security")
-local clock = require("clock")
-local policy = require("policy")
+local read_threads = require("read_threads")
 local repository = require("repository")
 local uuid = require("uuid")
 local M = {}
@@ -25,11 +24,14 @@ function M.trace(raw: domain.TraceContext?, kind: string): (domain.TraceContext?
     return context :: domain.TraceContext, nil
 end
 
-function M.command(board_id: string, key: string): (types.Durable?, error?)
+function M.replay(board_id: string, key: string, boundary: integer?): (types.Durable?, error?)
+    if boundary == nil then
+        local err: error?
+        boundary, err = read_threads.prune_boundary(board_id)
+        if boundary == nil then return nil, err end
+    end
     return database.with_db(function(db: storage_types.Database): (types.Durable?, error?)
-        local window, err = policy.event_window(db, board_id)
-        if err or not window then return nil, err end
-        return repository.get(db, board_id, key, (security.actor() :: security.Actor):id(), window.before)
+        return repository.get(db, board_id, key, (security.actor() :: security.Actor):id(), boundary)
     end)
 end
 
@@ -97,58 +99,37 @@ function M.apply_hash(request: domain.ApplyRequest, mode: string, ops: { domain.
     return M.request_hash({ op = "apply", mode, ops, source, origin = request.origin, expected_head = request.expected_head })
 end
 
-function M.legacy_apply(ctx: types.ApplyContext, provider: types.AtomicProvider?): (types.Durable?, error?)
-    local key = ctx.request.key
-    if not provider or not provider.legacy_ops or not key then return nil, nil end
-    local hit, err = M.command(ctx.board_id, "apply/" .. provider.namespace .. "/" .. key)
-    if err or not hit then return nil, err end
-    -- Legacy keys share the WorkApply namespace, so validate the resolved operation.
-    local ops, oerr = provider.legacy_ops()
-    if oerr then return nil, oerr end
-    if not ops or hit.receipt.request_hash ~= M.apply_hash(ctx.request, "atomic", ops, ctx.source) then
-        return nil, M.conflict_of()
-    end
-    local outcomes = M.apply_outcomes(hit)
-    if #outcomes ~= 1 or outcomes[1].status ~= "applied" then return nil, M.conflict_of() end
-    return hit, nil
-end
-
-local function read_claim(reads: { command: (string, string) -> (types.Durable?, error?) }, ctx: types.ApplyContext, key: string): (types.Durable?, error?)
-    local command, err = reads.command(ctx.board_id, key)
+local function read_claim(ctx: types.ApplyContext, key: string): (types.Durable?, error?)
+    local command, err = M.replay(ctx.board_id, key, ctx.prune_boundary)
     if err then return nil, err end
-    if command and command.receipt.request_hash ~= ctx.hashed then return nil, M.conflict_of() end
+    if command and command.receipt.request_hash ~= ctx.command.fingerprint then return nil, M.conflict_of() end
     return command, nil
 end
 
-function M.atomic_apply(ctx: types.ApplyContext, reads: {
-    version: (string, string, domain.Deadline) -> (integer?, error?),
-    command: (string, string) -> (types.Durable?, error?),
-    covered: (string, domain.Deadline, integer?) -> (integer?, error?),
-}?): (types.Durable?, error?)
+function M.atomic_apply(ctx: types.ApplyContext): (types.Durable?, error?)
     local key = ctx.base
     if not key then return nil, nil end
-    local lookup = reads or M
-    local version, version_err = lookup.version(ctx.board_id, key, ctx.until_at)
+    local version, version_err = M.version(ctx.board_id, key, ctx.until_at)
     if version_err or not version then return nil, version_err end
     ctx.claim_version = version
-    local command, err = read_claim(lookup, ctx, key)
+    local command, err = read_claim(ctx, key)
     if err or command then return command, err end
-    local _, cover_err = lookup.covered(ctx.board_id, ctx.until_at)
+    local _, cover_err = M.covered(ctx.board_id, ctx.until_at)
     if cover_err then return nil, cover_err end
-    return read_claim(lookup, ctx, key)
+    return read_claim(ctx, key)
 end
 
 -- Independent commands leave one receipt per committed group.
 local function read_groups(ctx: types.ApplyContext, key: string, groups: { string }): ({ [string]: types.Durable }?, boolean, error?)
     local found: { [string]: types.Durable } = {}
-    local command, err = read_claim(M, ctx, key)
+    local command, err = read_claim(ctx, key)
     if err then return nil, false, err end
     ctx.claimed = command ~= nil
     if not command then return found, false, nil end
     ctx.generation = command.receipt.result.generation :: string
     local complete = true
     for _, group in ipairs(groups) do
-        local hit, ferr = M.command(ctx.board_id, key .. "/" .. ctx.generation .. "/" .. group)
+        local hit, ferr = M.replay(ctx.board_id, key .. "/" .. ctx.generation .. "/" .. group, ctx.prune_boundary)
         if ferr then return nil, false, ferr end
         if hit then found[group] = hit else complete = false end
     end
@@ -171,15 +152,15 @@ function M.group_receipts(ctx: types.ApplyContext, groups: { string }): ({ [stri
 end
 
 local function claim_write(ctx: types.ApplyContext, result: domain.JsonObject): domain.Write
-    local write = M.claim(ctx.board_id, ctx.base :: string, ctx.hashed, result, nil, ctx.claim_version)
-    M.decorate(write.events[1], (security.actor() :: security.Actor):id(), clock.now(), ctx.source, ctx.request.origin, ctx.request.trace_context)
+    local write = M.claim(ctx.board_id, ctx.base :: string, ctx.command.fingerprint :: string, result, nil, ctx.claim_version)
+    M.decorate(write.events[1], ctx.actor, ctx.at, ctx.command.source, ctx.command.origin, ctx.command.trace_context)
     return write
 end
 
 function M.seal_group(ctx: types.ApplyContext, write: domain.Write, outcomes: { domain.Outcome }, free: boolean): ({ domain.Write }, boolean)
     if not ctx.base then return { write }, false end
     M.mark(write.events, ctx.base .. "/" .. write.group, {
-        request_hash = ctx.hashed, result = { outcomes = outcomes } :: domain.JsonObject,
+        request_hash = ctx.command.fingerprint :: string, result = { outcomes = outcomes } :: domain.JsonObject,
     }, ctx.base .. "/" .. ctx.generation .. "/" .. write.group)
     -- Free groups still need the claim because they have no subject guard.
     if not ctx.claimed or free then return { claim_write(ctx, { generation = ctx.generation }), write }, true end

@@ -41,10 +41,11 @@ entries:
 - name: writer
   kind: library.lua
   meta:
-    comment: Caller and board access checks for writes.
+    comment: Admit, commit and acknowledge board commands.
   source: file://writer.lua
   modules:
   - security
+  - uuid
   imports:
     error_envelope: kickside.contract:error_envelope
     component: kickside.component:component
@@ -56,6 +57,16 @@ entries:
     domain: kickside.work:types
     receipts: kickside.work.command:receipts
     seams: kickside.work.domain:seams
+    types: kickside.work.command:types
+    database: kickside.work.persist:db
+    board_repo: kickside.work.persist:board_repo
+    item_repo: kickside.work.persist:item_repo
+    boards: kickside.work.read:boards
+    principals: kickside.work.read:principals
+    identifiers: kickside.work.domain:identifiers
+    rules: kickside.work.domain:access_rules
+    consts: kickside.work.domain:consts
+    plan_rules: kickside.work.domain:plans
 - name: receipts
   kind: library.lua
   meta:
@@ -69,8 +80,7 @@ entries:
   imports:
     storage_types: kickside.work.persist:types
     repository: kickside.work.persist:receipt_repo
-    clock: kickside.work.domain:clock
-    policy: kickside.work.domain:policy
+    read_threads: kickside.work.read:threads
     consts: kickside.work.domain:consts
     values: kickside.work.domain:values
     domain: kickside.work:types
@@ -140,19 +150,9 @@ entries:
   meta:
     comment: The item command path - access, idempotency, append under per-item expectations, catch-up.
   source: file://apply_ops.lua
-  modules: [uuid]
   imports:
-    item_repo: kickside.work.persist:item_repo
-    board_repo: kickside.work.persist:board_repo
-    read_threads: kickside.work.read:threads
-    threads: kickside.work.command:threads
     plan_rules: kickside.work.domain:plans
-    identifiers: kickside.work.domain:identifiers
-    limits: kickside.work.settings:limits
-    principals: kickside.work.read:principals
-    rules: kickside.work.domain:access_rules
     consts: kickside.work.domain:consts
-    clock: kickside.work.domain:clock
     database: kickside.work.persist:db
     prepare_snapshot: kickside.work.command:prepare_snapshot
     failure: kickside.work.domain:failure
@@ -160,6 +160,7 @@ entries:
     receipts: kickside.work.command:receipts
     domain: kickside.work:types
     types: kickside.work.command:types
+    text: kickside.work.domain:text
     defaults: kickside.work.settings:defaults
 - name: ui_app
   kind: library.lua
@@ -431,16 +432,12 @@ entries:
   source: file://update.lua
   imports:
     board_repo: kickside.work.persist:board_repo
-    read_threads: kickside.work.read:threads
-    threads: kickside.work.command:threads
-    limits: kickside.work.settings:limits
     text: kickside.work.domain:text
     failure: kickside.work.domain:failure
     writer: kickside.work.command:writer
     boards: kickside.work.read:boards
-    receipts: kickside.work.command:receipts
-    clock: kickside.work.domain:clock
     consts: kickside.work.domain:consts
+    types: kickside.work.command:types
     domain: kickside.work:types
     database: kickside.work.persist:db
     ui_app: kickside.work.command:ui_app

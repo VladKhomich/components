@@ -17,6 +17,7 @@ entries:
   security:
     policies:
     - kickside.work.security:sync_call
+    - kickside.work.security:prune_boundary_read
     - kickside.work.security:apply_output_publish
 - name: report
   kind: function.lua
@@ -28,4 +29,5 @@ entries:
   security:
     policies:
     - kickside.work.security:sync_call
+    - kickside.work.security:prune_boundary_read
     - kickside.work.security:apply_output_publish

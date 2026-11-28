@@ -77,7 +77,6 @@ entries:
     database: kickside.work.persist:db
     policy: kickside.work.domain:policy
     apply: kickside.work.command:apply_ops
-    receipts: kickside.work.command:receipts
     outcomes: kickside.work.domain:outcomes
     peers: kickside.work.read:peers
     limits: kickside.work.settings:limits
@@ -101,7 +100,7 @@ entries:
   modules: [uuid, hash]
   imports: *template_imports
   security:
-    policies: [kickside.work.security:sync_call, kickside.work.security:apply_output_publish]
+    policies: [kickside.work.security:sync_call, kickside.work.security:prune_boundary_read, kickside.work.security:apply_output_publish]
 - name: implementation
   kind: library.lua
   source: file://templates.lua

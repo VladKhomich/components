@@ -272,6 +272,7 @@ entries:
   security:
     policies:
     - kickside.work.security:sync_call
+    - kickside.work.security:prune_boundary_read
     - kickside.work.security:apply_output_publish
 - name: advance_batch
   kind: function.lua
@@ -283,6 +284,7 @@ entries:
   security:
     policies:
     - kickside.work.security:sync_call
+    - kickside.work.security:prune_boundary_read
     - kickside.work.security:apply_output_publish
     - kickside.work.security:check_output_publish
 - name: bulk_commands
@@ -350,6 +352,7 @@ entries:
     policies:
     - kickside.work.security:board_kind_update
     - kickside.work.security:sync_call
+    - kickside.work.security:prune_boundary_read
     - kickside.work.security:operations_output_publish
     - kickside.work.security:apply_output_publish
     - kickside.work.security:schema_output_publish

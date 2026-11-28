@@ -9,6 +9,8 @@ local statements = {
     [[CREATE TABLE app_work_retention_restore (board_id TEXT NOT NULL, item_id TEXT NOT NULL,
         fired INTEGER NOT NULL, wait_until TEXT, PRIMARY KEY (board_id, item_id))]],
     [[CREATE TABLE work_test_reindex_gate (board_id TEXT PRIMARY KEY)]],
+    [[CREATE TABLE work_receipt_probe (board_id TEXT PRIMARY KEY, seq BIGINT NOT NULL)]],
+    [[CREATE TABLE work_receipt_probe_hidden AS SELECT * FROM kickside_work_receipt WHERE 1 = 0]],
     [[CREATE TABLE work_apply_ack_hold (board_id TEXT PRIMARY KEY)]],
     [[CREATE TABLE app_work_operation_race (board_id TEXT PRIMARY KEY, actor_id TEXT NOT NULL)]],
     [[CREATE TABLE app_work_authorization_fault (board_id TEXT NOT NULL, mask INTEGER NOT NULL,

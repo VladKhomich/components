@@ -5,14 +5,9 @@ local codec = require("codec")
 local operations = require("operations")
 local M = {}
 
-function M.get(db: storage.Executor, board_id: string, key: string, principal: string, before: string?): ({ receipt: domain.Receipt, seq: integer }?, error?)
-    local params: storage.SqlParams = { board_id, key }
-    local age = ""
-    if before then
-        params[3] = before
-        age = " AND (at >= $3 OR " .. operations.PROTECTED_RECEIPT .. ")"
-    end
-    local rows, rerr = db:query("SELECT request_hash, principal, result, seq FROM kickside_work_receipt WHERE board_id = $1 AND command_key = $2" .. age, params)
+function M.get(db: storage.Executor, board_id: string, key: string, principal: string, boundary: integer): ({ receipt: domain.Receipt, seq: integer }?, error?)
+    local rows, rerr = db:query("SELECT request_hash, principal, result, seq FROM kickside_work_receipt WHERE board_id = $1 AND command_key = $2 AND (seq > $3 OR "
+        .. operations.PROTECTED_RECEIPT .. ")", { board_id, key, boundary })
     if rerr then return nil, rerr end
     local row = rows and rows[1]
     if not row then return nil, nil end

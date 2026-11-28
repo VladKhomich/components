@@ -33,6 +33,7 @@ entries:
     - kickside.work.security:board_kind_create
     - kickside.work.security:board_kind_update
     - kickside.work.security:sync_call
+    - kickside.work.security:prune_boundary_read
     - kickside.work.security:schema_output_publish
     - kickside.work.security:pack_batch_call
 - name: update
@@ -77,6 +78,7 @@ entries:
   security:
     policies:
     - kickside.work.security:sync_call
+    - kickside.work.security:prune_boundary_read
     - kickside.work.security:schema_output_publish
     - kickside.work.security:schema_drop_output_publish
 - name: resume_migration
@@ -96,6 +98,7 @@ entries:
   security:
     policies:
     - kickside.work.security:sync_call
+    - kickside.work.security:prune_boundary_read
     - kickside.work.security:apply_output_publish
 - name: transition_command
   kind: function.lua
@@ -112,6 +115,7 @@ entries:
   security:
     policies:
     - kickside.work.security:sync_call
+    - kickside.work.security:prune_boundary_read
     - kickside.work.security:apply_output_publish
 - name: plan_transition_adoption
   kind: function.lua
@@ -154,7 +158,7 @@ entries:
   modules: [registry]
   imports: *transition_adoption_imports
   security:
-    policies: [kickside.work.security:sync_call, kickside.work.security:schema_output_publish]
+    policies: [kickside.work.security:sync_call, kickside.work.security:prune_boundary_read, kickside.work.security:schema_output_publish]
 - name: get
   kind: function.lua
   meta:

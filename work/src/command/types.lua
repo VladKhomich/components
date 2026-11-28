@@ -3,9 +3,8 @@ local domain = require("domain")
 local storage = require("storage")
 
 type AtomicPreparation = { ops: { domain.Op }, admit: (domain.Board) -> error? }
-type AtomicProvider = {
+type Preparation = {
     namespace: string, fingerprint: domain.JsonObject, prepare: () -> (AtomicPreparation?, error?),
-    legacy_ops: (() -> ({ domain.Op }?, error?))?,
 }
 type SchemaSnapshot = { board: domain.Board?, declaration: domain.Declaration? }
 type ReferenceNarrowing = { field: domain.Field, target_type: string, change: domain.SchemaChange }
@@ -33,12 +32,23 @@ type PrepareContext = {
     head_guard: integer?, child_delta: { [string]: integer }, moves: { storage.PathMove }, access: { [string]: boolean }, actor: string, now: string,
 }
 type Durable = { receipt: domain.Receipt, seq: integer }
+type Command = {
+    board_id: string?, access: integer, trace_kind: string?, source: string, origin: domain.JsonObject?,
+    trace_context: domain.TraceContext?, key: string?, namespace: string?, fingerprint: string?,
+    groups: { string }?, expected_head: integer?, deadline: domain.Deadline?,
+}
+type PlanContext = {
+    board_id: string, actor: string, at: string, head: integer, deadline: domain.Deadline,
+    keyed: boolean, indices: { integer }?,
+}
+type WritePlan = {
+    as_of: integer, outcomes: { domain.Outcome }, writes: { domain.Write },
+    audit: string?, refused: boolean?, fence_head: boolean?,
+}
+type Plan = (PlanContext) -> (WritePlan?, error?)
 type ApplyContext = {
-    transition_authority: TransitionAuthority?,
-    claim_version: integer?, generation: string,
-    settings: domain.Policy,
-    c: domain.ThreadClient, board_id: string, request: domain.ApplyRequest, ops: { domain.Op }, hashed: string,
-    claimed: boolean?, base: string?, until_at: domain.Deadline, source: string,
+    command: Command, actor: string, at: string, c: domain.ThreadClient, board_id: string,
+    claimed: boolean?, claim_version: integer?, prune_boundary: integer?, generation: string, base: string?, until_at: domain.Deadline,
 }
 type ConfigureSelection = { schema_version: integer, as_of: integer?, generation: integer?, plugin: domain.PluginState }
 type Job = { id: string, lease_token: string, execution_seq: integer, deadline: string? }
@@ -68,10 +78,11 @@ return {
     StageBindingRequest = StageBindingRequest,
     ComponentMeta = ComponentMeta, ComponentRow = ComponentRow,
     AtomicPreparation = AtomicPreparation,
-    AtomicProvider = AtomicProvider, SchemaSnapshot = SchemaSnapshot, ReferenceNarrowing = ReferenceNarrowing,
+    Preparation = Preparation, SchemaSnapshot = SchemaSnapshot, ReferenceNarrowing = ReferenceNarrowing,
     FieldDrop = FieldDrop, FieldRemovalScan = FieldRemovalScan, SchemaPlan = SchemaPlan,
     ReviewedSchema = ReviewedSchema, Planned = Planned, TransitionAuthority = TransitionAuthority,
     PrepareContext = PrepareContext, Durable = Durable, ApplyContext = ApplyContext,
+    Command = Command, PlanContext = PlanContext, WritePlan = WritePlan, Plan = Plan,
     ConfigureSelection = ConfigureSelection, Job = Job, Input = Input, ProcessTarget = ProcessTarget,
     PackExecution = PackExecution, StoredPackPlan = StoredPackPlan, SyncRequest = SyncRequest,
 }

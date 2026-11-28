@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local apply_ack = require("apply_ack_probe")
+local receipt = require("receipt_probe")
 local schema_guard = require("schema_guard_probe")
 local delivery = require("delivery_probe")
 local binding = require("binding_probe")
@@ -77,9 +78,20 @@ function M.append_events(input: domain.ThreadRequest): (unknown, error?)
     return out, append_err
 end
 
+function M.find(input: domain.ThreadRequest): (unknown, error?)
+    local client, err = real()
+    if err or not client then return nil, err end
+    local out, find_err = client:find(input)
+    if not find_err and type(input.subject) == "string" then
+        receipt.before_find(input.thread_id :: string, input.subject)
+    end
+    return out, find_err
+end
+
 function M.catch_up_projection(input: domain.ThreadRequest): (unknown, error?)
     local client, err = real()
     if err or not client then return nil, err end
+    if input.target_seq == nil then receipt.before_cover(input.thread_id :: string) end
     local covered, covered_err = apply_ack.covered(client, input)
     if covered or covered_err then return covered, covered_err end
     local out, catch_err = client:catch_up_projection(input)
