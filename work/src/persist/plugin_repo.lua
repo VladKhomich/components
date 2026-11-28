@@ -25,8 +25,9 @@ function M.active(tx: storage.Executor, board_id: string, plugin: string): (doma
     return decode(rows[1])
 end
 
-function M.list(tx: storage.Executor, board_id: string, pending: boolean?, limit: integer?, active: boolean?): ({ domain.PluginState }?, error?)
-    local where = pending and " AND revision > applied_revision AND cleanup_blocked = 0" or (active and " AND active = 1" or "")
+function M.list(tx: storage.Executor, board_id: string, selection: ("pending" | "active")?, limit: integer?): ({ domain.PluginState }?, error?)
+    local where = selection == "pending" and " AND revision > applied_revision AND cleanup_blocked = 0"
+        or (selection == "active" and " AND active = 1" or "")
     local params: storage.SqlParams = {board_id}
     if limit then params[2]=limit end
     local rows, err = tx:query("SELECT * FROM kickside_work_plugin WHERE board_id = $1" .. where .. " ORDER BY plugin" .. (limit and " LIMIT $2" or ""), params)
@@ -112,7 +113,7 @@ local function enqueue(tx: sql.Transaction, dialect: string, board_id: string): 
 end
 
 function M.enroll(tx: sql.Transaction, dialect: string, board_id: string): (string?, error?)
-    local rows, err = M.list(tx, board_id, true, 1)
+    local rows, err = M.list(tx, board_id, "pending", 1)
     if err then return nil, err end
     if #(rows or {}) == 0 then return nil, nil end
     return enqueue(tx, dialect, board_id)

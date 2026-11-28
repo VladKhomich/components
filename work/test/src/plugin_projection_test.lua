@@ -85,6 +85,14 @@ local function attachment_rows(h: fixture.Handle): { Map }
     return found :: { Map }
 end
 
+local function unchanged_rows(h: fixture.Handle, before: { Map })
+    local after = attachment_rows(h)
+    test.eq(#after, #before)
+    for i, row in ipairs(before) do
+        for field, value in pairs(row) do test.eq(after[i][field], value, "lifecycle row " .. field) end
+    end
+end
+
 local function updated_projection(h: fixture.Handle, trigger: () -> ())
     local notice = assert(events.subscribe("work.fixture.lifecycle", "feed." .. h.id))
     trigger()
@@ -150,7 +158,7 @@ local function define()
             local enrolled = lifecycle_jobs(h)
             replace_projection()
             test.eq(view(h).lifecycle.state, "stale")
-            test.eq(attachment_rows(h), before)
+            unchanged_rows(h, before)
             local after = lifecycle_jobs(h)
             test.eq(#after, #enrolled)
             test.eq(after[1].execution_seq, enrolled[1].execution_seq)
@@ -185,8 +193,11 @@ local function define()
             updated_projection(changed, function()
                 local result, err = funcs.call("kickside.work.jobs:plugins_boot")
                 assert(result and not err, steps.detail(err))
+                local job = assert(jobs.get_job(result.id))
+                test.eq(job.job_type, "kickside.work.jobs:plugins_reconcile")
+                test.is_false(job.slot)
             end)
-            test.eq(attachment_rows(unchanged), before)
+            unchanged_rows(unchanged, before)
             local after = lifecycle_jobs(unchanged)
             test.eq(#after, #baseline)
             test.eq(after[1].execution_seq, baseline[1].execution_seq)

@@ -52,7 +52,7 @@ type ApplyContext = {
 type ConfigureSelection = { schema_version: integer, as_of: integer?, generation: integer?, plugin: domain.PluginState }
 type PluginProjectionConfig = { config: domain.JsonObject, input: string, start_seq: integer, revision: integer }
 type PluginProjectionRegistration = { projection: { body: unknown }, cursor: { status: string } }
-type PluginProjectionBody = { worker_config: PluginProjectionConfig, meta: { worker_ref: string }? }
+type PluginProjectionBody = { worker_config: PluginProjectionConfig, meta: { worker_ref: string }?, events: { input: { { type: string } } }? }
 type PluginProjectionPage = { projections: { { id: string, kind: string, projection_key: string } },
     projections_has_more: boolean, projections_cursor: string? }
 type PluginRebuild = { board_id: string, plugin: string, schema_version: integer, trace_context: domain.TraceContext? }

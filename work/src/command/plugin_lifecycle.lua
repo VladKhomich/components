@@ -28,7 +28,7 @@ end
 local PREFIX = "kickside.work.plugin:"
 
 function M.stale(board_id: string): error?
-    local rows, err = database.with_db(function(db) return plugin_rows.list(db, board_id, nil, nil, true) end)
+    local rows, err = database.with_db(function(db) return plugin_rows.list(db, board_id, "active") end)
     if err or not rows then return err end
     local changed: { { row: types.PluginState, digest: string } } = {}
     for _, row in ipairs(rows) do
@@ -140,6 +140,7 @@ function M.converge(board_id: string, row: types.PluginState, settings: types.Op
         local mode = p.input == "state" and "cursor_only" or "prefetch_events"
         local previous: local_types.PluginProjectionConfig? = nil
         local worker: string? = nil
+        local subscriptions: { { type: string } }? = nil
         local parked = false
         local raw, perr = client:get_projection_cursor({ thread_id = board_id, kind = p.kind, projection_key = PREFIX .. row.plugin })
         if perr and perr:kind() ~= errors.NOT_FOUND then return nil, perr end
@@ -155,6 +156,7 @@ function M.converge(board_id: string, row: types.PluginState, settings: types.Op
             local definition = body :: local_types.PluginProjectionBody
             previous = definition.worker_config
             worker = definition.meta and definition.meta.worker_ref
+            subscriptions = definition.events and definition.events.input
         end
         local changed = previous ~= nil and (not values.equal(previous.config, config) or previous.revision ~= p.revision
             or (p.start_seq ~= nil and p.start_seq ~= previous.start_seq))
@@ -164,15 +166,16 @@ function M.converge(board_id: string, row: types.PluginState, settings: types.Op
                 subject = "plugin:" .. row.plugin, body = { plugin = row.plugin } } } } } })
             return rerr == nil, rerr
         end
-        if not previous or reset or previous.input ~= p.input or worker ~= "func://" .. p.worker then
+        local events: { { type: string } } = {}
+        if p.input == "state" then
+            for _, event_type in pairs(consts.EVENTS) do events[#events + 1] = { type = event_type } end
+        else
+            for _, event_type in ipairs(p.events) do events[#events + 1] = { type = event_type } end
+        end
+        if not previous or reset or previous.input ~= p.input or worker ~= "func://" .. p.worker
+            or (p.input == "events" and not values.equal(subscriptions, events)) then
             local start_seq = previous and not reset and previous.start_seq or p.start_seq or row.revision
             if previous and parked and not changed and p.input == "events" then start_seq = previous.start_seq end
-            local events: { { type: string } } = {}
-            if p.input == "state" then
-                for _, event_type in pairs(consts.EVENTS) do events[#events + 1] = { type = event_type } end
-            else
-                for _, event_type in ipairs(p.events) do events[#events + 1] = { type = event_type } end
-            end
             local _, rerr = client:register_projection({ thread_id = board_id, kind = p.kind, projection_key = PREFIX .. row.plugin,
                 worker_ref = "func://" .. p.worker, worker_input_mode = mode,
                 events = { input = events }, start_seq = start_seq - 1, reset = reset,

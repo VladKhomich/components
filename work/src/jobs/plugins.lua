@@ -17,13 +17,13 @@ function M.batch(input: { board_id: string }): ({ done: boolean, inspected: inte
     if settings_err or not settings then return nil, settings_err end
     local _, aerr = component.validate_access(input.board_id, component.ACCESS.WRITE)
     if aerr then return nil, aerr end
-    local db, oerr = database.open()
-    if oerr or not db then return nil, oerr end
-    local rows, lerr = plugin_rows.list(db, input.board_id, true, settings.plugin_batch+1)
-    local _, rerr = db:release()
-    if lerr or rerr then return nil, lerr or rerr end
-    local pending = #(rows or {}) > settings.plugin_batch
-    for i = 1, math.min(#(rows or {}), settings.plugin_batch) do
+    local rows, lerr = database.with_db(function(db)
+        return plugin_rows.list(db, input.board_id, "pending", settings.plugin_batch + 1)
+    end)
+    if lerr or not rows then return nil, lerr end
+    local inspected = math.min(#rows, settings.plugin_batch)
+    local pending = #rows > inspected
+    for i = 1, inspected do
         local row = rows[i]
         local complete, err = lifecycle_command.converge(input.board_id, row, settings)
         pending = pending or (not complete and not err)
@@ -38,7 +38,7 @@ function M.batch(input: { board_id: string }): ({ done: boolean, inspected: inte
         end)
         if ferr then return nil, ferr end
     end
-    return { done = not pending, inspected = math.min(#(rows or {}), settings.plugin_batch) }, nil
+    return { done = not pending, inspected = inspected }, nil
 end
 
 function M.run(input: { board_id: string }): (boolean?, error?)
@@ -69,6 +69,8 @@ function M.boot(): (unknown, error?)
     return enqueue(sweep, "")
 end
 
+local BOOT_PAGE = 20
+
 function M.reconcile(input: { job: { deadline: string? }?, payload: { sweep: string, after: string }? }): ({ done: boolean }?, error?)
     local payload = input.payload
     if not input.job or not payload then
@@ -76,10 +78,10 @@ function M.reconcile(input: { job: { deadline: string? }?, payload: { sweep: str
     end
     local bound, berr = deadline.bound(input.job.deadline)
     if berr or not bound then return nil, berr end
-    local page, err = database.with_db(function(db) return plugin_rows.boards(db, payload.after, 21) end)
+    local page, err = database.with_db(function(db) return plugin_rows.boards(db, payload.after, BOOT_PAGE + 1) end)
     if err or not page then return nil, err end
     local after = payload.after
-    for i = 1, math.min(20, #page) do
+    for i = 1, math.min(BOOT_PAGE, #page) do
         if clock.passed(bound) then break end
         local board_id = page[i].board_id :: string
         local stale_err = lifecycle_command.stale(board_id)
