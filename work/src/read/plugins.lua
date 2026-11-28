@@ -4,7 +4,10 @@ local registry = require("registry")
 local manifests = require("manifests")
 local declarations = require("declarations")
 local defaults = require("defaults")
-local states = require("states")
+local threads = require("threads")
+local json = require("json")
+local feed = require("feed")
+local read_types = require("read_types")
 local types = require("types")
 local M = {}
 
@@ -73,11 +76,44 @@ function M.list(board_id: string, desired: { types.PluginState }, activations: {
     end)
     return out, nil
 end
+function M.projection_states(board_id: string, plugin: types.Plugin): { [string]: types.PluginProjectionState }
+    local out: { [string]: types.PluginProjectionState } = table.create(0, 1)
+    local client, err = threads.open()
+    for _, p in ipairs(plugin.projections) do
+        local state: types.PluginProjectionState = { last_seq = 0, start_seq = p.start_seq, parked = false, bootstrapping = p.input == "state" }
+        local failure = err
+        if client then
+            local raw, rerr = client:get_projection_cursor({ thread_id = board_id, kind = p.kind, projection_key = "kickside.work.plugin:" .. plugin.id })
+            failure = rerr
+            if raw then
+                local pair = raw :: read_types.ProjectionRegistration
+                local body = pair.projection.body
+                if type(body) == "string" then body, failure = json.decode(body) end
+                state.last_seq, state.parked, state.error = pair.cursor.last_seq, pair.cursor.status == "invalid", pair.cursor.last_error
+                if not failure and p.input == "state" then
+                    local token = (body :: read_types.ProjectionBody).token
+                    if token then
+                        local decoded, terr = feed.decode(token)
+                        failure = terr
+                        if decoded then state.bootstrapping = decoded.bootstrapping end
+                    end
+                end
+            end
+        end
+        if failure then
+            local details = failure:details()
+            state.error = { kind = failure:kind(), code = details and details.code, message = failure:message() }
+        end
+        out[p.kind] = state
+    end
+    return out
+end
+
 function M.projections(board_id: string, listed: { types.PluginView })
     for _, view in ipairs(listed) do
         if view.active and not view.problem then
             local plugin, err = manifests.load(view.plugin)
-            if plugin then view.projections = states.states(board_id, plugin)
+            if plugin then view.projections = M.projection_states(board_id, plugin)
             elseif err then view.lifecycle = { state = "failed", error = M.failure(err) } end
         end
     end

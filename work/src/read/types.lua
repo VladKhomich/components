@@ -4,8 +4,18 @@ local storage = require("storage")
 
 type PluginSelection = domain.ReadStamp & { state: domain.PluginState }
 type PluginFeedToken = { projection_id: string, start_seq: integer, bootstrapping: boolean, cursor: domain.ChangesCursor? }
-type ProjectionRegistration = { projection: { id: string, body: string | domain.JsonObject }, cursor: { job_id: string? } }
-type ProjectionBody = { meta: { worker_ref: string }?, worker_config: {
+type ProjectionRegistration = { projection: { id: string, body: string | domain.JsonObject }, cursor: { job_id: string?, last_seq: integer, status: string, last_error: unknown? } }
+type ProjectionRequest = { board_id: string, kind: string, projection_key: string? }
+type ProjectionPosition = { id: string, generation: integer, last_seq: integer, status: string }
+type ProjectionCursor = { cursor: ProjectionPosition }
+type ScopeFence = (domain.ScopeProjection) -> error?
+type ScopePosition = { projection: domain.ScopeProjection, cursor: ProjectionPosition }
+type WaitMatch = { id: string, state: string, version: integer }
+type WaitObservation = domain.ReadStamp & { cursor: domain.ChangesCursor, item: WaitMatch? }
+type WaitResult = { status: string, cursor: domain.ChangesCursor, item: WaitMatch? }
+type WaitContext = { board_id: string, item: string, state: string, budget: domain.ReadBudget,
+    deadline: domain.Deadline, cursor: domain.ChangesCursor? }
+type ProjectionBody = { token: string?, meta: { worker_ref: string }?, worker_config: {
     board_id: string, plugin: string, attachment_id: string, config: domain.JsonObject, start_seq: integer, input: string,
 }? }
 type ReferenceOrder = { after: domain.Cursor?, admission: string }
@@ -30,7 +40,9 @@ type TransitionGroup = { candidates: { TransitionCandidate }, items: { domain.It
 type AdmittedScope = { scope: domain.Scope, where: { [string]: { [string]: unknown } } }
 
 return {
-    AdmittedScope = AdmittedScope,
+    AdmittedScope = AdmittedScope, ScopeFence = ScopeFence, ScopePosition = ScopePosition,
+    ProjectionRequest = ProjectionRequest, ProjectionCursor = ProjectionCursor, ProjectionPosition = ProjectionPosition,
+    WaitMatch = WaitMatch, WaitObservation = WaitObservation, WaitResult = WaitResult, WaitContext = WaitContext,
     PluginSelection = PluginSelection, PluginFeedToken = PluginFeedToken,
     ProjectionRegistration = ProjectionRegistration, ProjectionBody = ProjectionBody, ReferenceOrder = ReferenceOrder,
     BoardAdmission = BoardAdmission, CrossAdmission = CrossAdmission, QueryPage = QueryPage,

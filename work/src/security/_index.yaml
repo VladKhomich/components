@@ -50,7 +50,7 @@ entries:
     - kickside.work.binding:board
     - kickside.work.binding:registry
     - kickside.work.binding:view
-    - kickside.work.blocks:wait
+    - kickside.work.binding:wait
     - kickside.work.domain:validate_tool
     - kickside.work.extensions:plugin_projections
     - kickside.work.command:publish_meta
@@ -353,6 +353,7 @@ entries:
     service_only: true
     producers:
     - kickside.work.service:sync
+    - kickside.work.read:projection_cursor
     comment: Reconstructs the validated stored board principal for the position-only command barrier.
   policy:
     resources: '*'
@@ -369,6 +370,7 @@ entries:
     service_only: true
     producers:
     - kickside.work.service:sync
+    - kickside.work.read:projection_cursor
   policy:
     resources:
     - security
@@ -607,9 +609,26 @@ entries:
     resources: [work.board]
     actions: threads.subjects.retire
     effect: allow
+- name: projection_cursor_call
+  kind: security.policy
+  meta: { private: true, service_only: true }
+  policy:
+    resources: [kickside.work.read:projection_cursor]
+    actions: [registry.get, funcs.call]
+    effect: allow
+- name: projection_cursor_defer
+  kind: security.policy
+  meta: { private: true, service_only: true, producers: [kickside.work.read:projection_cursor] }
+  policy:
+    resources: [kickside.work.read:projection_cursor]
+    actions: kickside.execution.defer
+    effect: allow
 - name: prune_boundary_read
   kind: security.policy
-  meta: {private: true, service_only: true, producers: [kickside.work.retention:owner, kickside.work.extensions:plugin_batch]}
+  meta:
+    private: true
+    service_only: true
+    producers: [kickside.work.retention:owner, kickside.work.extensions:plugin_batch, kickside.work.service:list_changes, kickside.work.service:plugin_feed, kickside.work.binding:wait]
   policy:
     resources: [work.board]
     actions: threads.prune_boundary.read
@@ -715,9 +734,6 @@ entries:
     - kickside.work.binding:delete_func
     - kickside.work.binding:registry
     - kickside.work.binding:view
-    - kickside.work.blocks:schemas
-    - kickside.work.blocks:types
-    - kickside.work.blocks:wait
     - kickside.work.blocks:wait_for_item
     - kickside.work.command:apply_ops
     - kickside.work.command:bulk
@@ -816,7 +832,6 @@ entries:
     - kickside.work.events:stage.reported
     - kickside.work.events:timer.fired
     - kickside.work.extensions:plugin_batch
-    - kickside.work.extensions:plugin_projection_state
     - kickside.work.extensions:plugin_projections
     - kickside.work.extensions:types
     - kickside.work.jobs:advance

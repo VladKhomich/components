@@ -183,11 +183,10 @@ return {
 }
 `)
 
-await output('src/blocks/schemas.lua', `local json = require("json")
-local shape = require("shape")
-local types = require("types")
-return {
-    input = shape.tolerant(${luaSchema('wait_for_item_input')} :: types.Map),
-    config = shape.tolerant(${luaSchema('wait_for_item_config')} :: types.Map),
-}
-`)
+const waitPath = 'src/binding/wait.lua'
+const waitSource = await readFile(resolve(root, waitPath), 'utf8')
+await output(waitPath, waitSource
+  .replace(/^local INPUT_SCHEMA = .*$/m,
+    () => `local INPUT_SCHEMA = shape.tolerant(${luaSchema('wait_for_item_input')} :: types.Map)`)
+  .replace(/^local CONFIG_SCHEMA = .*$/m,
+    () => `local CONFIG_SCHEMA = shape.tolerant(${luaSchema('wait_for_item_config')} :: types.Map)`))

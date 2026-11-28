@@ -278,3 +278,14 @@ entries:
     storage: kickside.work.persist:types
     consts: kickside.work.domain:consts
     board_fold: kickside.work.persist:board_fold
+- name: wait
+  kind: function.lua
+  source: file://wait.lua
+  method: run
+  modules: [json]
+  imports:
+    shape: kickside.work.domain:shape
+    types: kickside.work.binding:types
+    wait: kickside.work.read:wait
+  security:
+    policies: [kickside.work.security:projection_cursor_call, kickside.work.security:prune_boundary_read]

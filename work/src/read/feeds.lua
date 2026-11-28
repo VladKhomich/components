@@ -11,7 +11,7 @@ local peers = require("peers")
 local access = require("access")
 local consts = require("consts")
 local codec = require("codec")
-local thread_reader = require("thread_reader")
+local threads = require("threads")
 local domain = require("domain")
 local types = require("types")
 
@@ -50,12 +50,6 @@ local function access_stamp(board: domain.Board, selection: unknown?): string
         memberships = board.memberships, selection = selection, actor = selection and actor and actor:id() or nil })))
 end
 
-local function feed_floor(tx: storage_types.Executor, board: domain.Board): (integer?, error?)
-    local boundary, err = thread_reader.prune_boundary(tx, board.board_id)
-    if err or not boundary then return nil, err end
-    return math.max(board.tombstone_floor_seq, boundary.max_pruned_seq :: integer), nil
-end
-
 local function page(tx: storage_types.Executor, board: domain.Board, dialect: string, request: domain.ChangesRequest,
     allowance: types.ReadAllowance, projection: boolean?): (domain.ChangesResult?, error?)
     local limit = math.min(request.limit or consts.LIMITS.page, allowance.remaining)
@@ -64,8 +58,7 @@ local function page(tx: storage_types.Executor, board: domain.Board, dialect: st
     if cursor.seq > 0 and stamp ~= cursor.access then
         return { items = {}, next = { seq = 0, item_id = "", access = stamp }, has_more = false, gap = { floor = board.applied_seq } }, nil
     end
-    local floor, floor_err = feed_floor(tx, board)
-    if floor_err or not floor then return nil, floor_err end
+    local floor = board.tombstone_floor_seq
     if cursor.seq > 0 and cursor.seq < floor and (cursor.floor or 0) < floor then
         return { items = {}, next = cursor, has_more = false, gap = { floor = floor } }, nil
     end
@@ -168,6 +161,26 @@ local function page(tx: storage_types.Executor, board: domain.Board, dialect: st
     return { items = items, next = next_cursor, has_more = #(rows or {}) > processed }, nil
 end
 
+function M.finish(board_id: string, cursor: domain.ChangesCursor?, result: domain.ChangesResult): (domain.ChangesResult?, error?)
+    if result.gap then return result, nil end
+    local boundary, err = threads.prune_boundary(board_id)
+    if err or not boundary then return nil, err end
+    local next_cursor = result.next
+    if boundary <= (next_cursor.floor or 0) then return result, nil end
+    if cursor and cursor.seq > 0 and cursor.seq < boundary and (cursor.floor or 0) < boundary then
+        return { as_of = result.as_of, generation = result.generation, items = {}, next = cursor,
+            has_more = false, gap = { floor = boundary } }, nil
+    end
+    local anchor, anchor_err = feed_cursor.anchor(board_id, next_cursor)
+    if anchor_err or not anchor then return nil, anchor_err end
+    next_cursor.floor = boundary
+    if next_cursor.position then
+        local seal_err = feed_cursor.conceal(board_id, next_cursor, anchor)
+        if seal_err then return nil, seal_err end
+    end
+    return result, nil
+end
+
 function M.list_changes(request: domain.ChangesRequest): (domain.ChangesResult?, error?)
     local filter_err = selection(request.selection, 1)
     if filter_err then return nil, filter_err end
@@ -182,6 +195,8 @@ function M.list_changes(request: domain.ChangesRequest): (domain.ChangesResult?,
                 catalog = peers.catalog(board)
                 return page(tx, board, dialect, request, context.allowance :: types.ReadAllowance)
             end, context, nil, request.selection)
+        if read_err or not result then return nil, read_err end
+        result, read_err = M.finish(request.board_id, request.cursor, result)
         if read_err or not result then return nil, read_err end
         local err = peers.items(result.items, peers.redactor(catalog))
         if err then return nil, err end
@@ -198,10 +213,8 @@ function M.projection_page(tx: storage_types.Executor, board: domain.Board, dial
     return result, nil
 end
 
-function M.head(tx: storage_types.Executor, board: domain.Board): (domain.ChangesCursor?, error?)
-    local floor, err = feed_floor(tx, board)
-    if err or not floor then return nil, err end
-    return { seq = board.applied_seq, item_id = "", access = access_stamp(board), floor = floor }, nil
+function M.head(board: domain.Board): domain.ChangesCursor
+    return { seq = board.applied_seq, item_id = "", access = access_stamp(board), floor = board.tombstone_floor_seq }
 end
 
 return M

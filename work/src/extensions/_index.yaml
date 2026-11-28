@@ -2,15 +2,6 @@
 version: '1.0'
 namespace: kickside.work.extensions
 entries:
-- name: plugin_projection_state
-  kind: library.lua
-  source: file://plugin_projection_state.lua
-  modules: [json]
-  imports:
-    read_threads: kickside.work.read:threads
-    local_types: kickside.work.extensions:types
-    plugin_feed: kickside.work.read:feed
-    types: kickside.work:types
 - name: plugin_projections
   kind: function.lua
   source: file://plugin_projections.lua

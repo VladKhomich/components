@@ -5,38 +5,35 @@ local consts = require("consts")
 local domain = require("domain")
 local feeds = require("feeds")
 local item_view = require("item_view")
-local projection_reader = require("projection_reader")
-local schemas = require("schemas")
-local shape = require("shape")
-local database = require("database")
+local threads = require("threads")
 local time = require("time")
 local types = require("types")
 local waiters = require("waiters")
 
 local M = {}
 
-local function check_item(ctx: types.Context): (types.Match?, error?)
-    local input = ctx.input
-    local result, err = access.with_snapshot(input.board_id, nil,
-        function(tx, board: domain.Board, _dialect: string): (types.Observation?, error?)
-            local item, err = item_view.find(tx, board, { id = input.item })
+local function check_item(ctx: types.WaitContext): (types.WaitMatch?, error?)
+    local result, err = access.with_snapshot(ctx.board_id, nil,
+        function(tx, board: domain.Board, _dialect: string): (types.WaitObservation?, error?)
+            local item, err = item_view.find(tx, board, { id = ctx.item })
             if err then return nil, err end
             if not item then
                 return nil, errors.new({ kind = errors.NOT_FOUND, message = "item not found", details = { code = "item_not_found" } })
             end
-            local head, head_err = feeds.head(tx, board)
-            if head_err or not head then return nil, head_err end
-            local match: types.Match? = nil
+            local match: types.WaitMatch? = nil
             if item.life == "live" and item.work and item.work.regions then
                 return nil, errors.new({ kind = errors.INVALID, message = "Work item waits require a single active state",
                     details = { code = "work_wait_parallel_unsupported" } })
             end
-            if item.life == "live" and item.state == input.state then
-                match = { id = item.item_id, state = input.state, version = item.version }
+            if item.life == "live" and item.state == ctx.state then
+                match = { id = item.item_id, state = ctx.state, version = item.version }
             end
-            return { cursor = head, item = match }, nil
+            return { cursor = feeds.head(board), item = match }, nil
         end, nil, ctx.budget)
     if err or not result then return nil, err end
+    local floor, floor_err = threads.prune_boundary(ctx.board_id)
+    if floor_err or not floor then return nil, floor_err end
+    result.cursor.floor = math.max(result.cursor.floor or 0, floor)
     ctx.cursor = result.cursor
     return result.item, nil
 end
@@ -56,15 +53,10 @@ local function await_change(waiter: table, observed: integer): (integer?, error?
     end
 end
 
-local function follow(ctx: types.Context): (types.Match?, error?)
-    -- The item read already admitted this board. Resolve only the notification address;
-    -- thread event access on a Work board is reserved for administrators.
-    local db, err = database.open()
-    if err or not db then return nil, err end
-    local pair, cursor_err = projection_reader.find_projection_cursor(db, ctx.input.board_id, { kind = consts.PROJECTION_KIND })
-    db:release()
-    if cursor_err then return nil, cursor_err end
-    local cursor = pair and (pair :: { cursor: types.ProjectionCursor }).cursor
+local function follow(ctx: types.WaitContext): (types.WaitMatch?, error?)
+    local pair, cursor_err = threads.projection_cursor(ctx.board_id, consts.PROJECTION_KIND)
+    if cursor_err and not errors.is(cursor_err, errors.NOT_FOUND) then return nil, cursor_err end
+    local cursor = pair and pair.cursor
     if not cursor or cursor.status ~= "active" then return nil, projection_unavailable() end
 
     local observed = (ctx.cursor :: domain.ChangesCursor).seq
@@ -86,15 +78,9 @@ local function follow(ctx: types.Context): (types.Match?, error?)
     return nil, nil
 end
 
-function M.run(raw: unknown): (types.Result?, error?)
-    local args = type(raw) == "table" and (raw :: types.Map) or {}
-    local config = args.config or {}
-    local err = shape.check(schemas.input, args.input, "Work wait input") or shape.check(schemas.config, config, "Work wait config")
-    if err then return nil, err end
-    local input = args.input :: types.Input
-    local deadline = clock.deadline(((config :: types.Config).timeout_ms or 30000) :: integer)
-    local budget: domain.ReadBudget = { deadline = deadline.at }
-    local ctx: types.Context = { input = input, budget = budget, deadline = deadline }
+function M.wait(board_id: string, id: string, state: string, timeout_ms: integer): (types.WaitResult?, error?)
+    local deadline = clock.deadline(timeout_ms)
+    local ctx: types.WaitContext = { board_id = board_id, item = id, state = state, budget = { deadline = deadline.at }, deadline = deadline }
     local item, read_err = check_item(ctx)
     if read_err then return nil, read_err end
     if not item then item, read_err = follow(ctx) end

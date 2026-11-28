@@ -9,7 +9,7 @@ local search_text = require("search_text")
 local search = require("search")
 local types = require("types")
 local read_types = require("read_types")
-local cursor_reader = require("cursor_reader")
+local threads = require("threads")
 
 local M = {}
 
@@ -17,18 +17,16 @@ local function invalid(message: string): error
     return errors.new({ details = { code = "unknown_scope" }, kind = errors.INVALID, message = message })
 end
 
--- Read the cursor in the same snapshot as the index it fences.
-function M.fence(tx: sql.DB | sql.Transaction, board_id: string, projection: types.ScopeProjection, min_seq: integer): error?
-    local pair, err = cursor_reader.find_projection_cursor(tx, board_id, {
-        kind = projection.kind, projection_key = "kickside.work.plugin:" .. projection.plugin,
-    })
-    if err and not errors.is(err, errors.NOT_FOUND) then return err end
-    local last_seq = pair and (pair :: { cursor: { last_seq: integer } }).cursor.last_seq or 0
+function M.fence(board_id: string, projection: types.ScopeProjection, min_seq: integer): (read_types.ProjectionPosition?, error?)
+    local pair, err = threads.projection_cursor(board_id, projection.kind, "kickside.work.plugin:" .. projection.plugin)
+    if err and not errors.is(err, errors.NOT_FOUND) then return nil, err end
+    local cursor = pair and pair.cursor
+    local last_seq = cursor and cursor.last_seq or 0
     if last_seq < min_seq then
-        return errors.new({ kind = errors.UNAVAILABLE, retryable = true, message = "plugin projection has not reached seq " .. min_seq,
+        return nil, errors.new({ kind = errors.UNAVAILABLE, retryable = true, message = "plugin projection has not reached seq " .. min_seq,
             details = { code = "projection_pending", min_seq = min_seq, applied_seq = last_seq } })
     end
-    return nil
+    return cursor, nil
 end
 
 function M.load(id: string): (types.Scope?, error?)

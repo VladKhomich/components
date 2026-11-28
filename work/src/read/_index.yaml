@@ -15,7 +15,7 @@ entries:
     search_text: kickside.work.domain:search_text
     registry_values: kickside.work.domain:registry_values
     types: kickside.work:types
-    cursor_reader: kickside.core.projections.persist:reader
+    threads: kickside.work.read:threads
 - name: select
   kind: library.lua
   meta:
@@ -199,7 +199,7 @@ entries:
     types: kickside.work.read:types
     item_view: kickside.work.read:item_view
     visibility_repo: kickside.work.persist:visibility_repo
-    thread_reader: kickside.core.threads.persist:reader
+    threads: kickside.work.read:threads
     budget: kickside.work.read:budget
 - name: feed
   kind: library.lua
@@ -414,12 +414,14 @@ entries:
 - name: plugins
   kind: library.lua
   source: file://plugins.lua
-  modules: [registry]
+  modules: [json, registry]
   imports:
     defaults: kickside.work.settings:defaults
     manifests: kickside.work.domain:manifests
     declarations: kickside.work.domain:plugins
-    states: kickside.work.extensions:plugin_projection_state
+    feed: kickside.work.read:feed
+    read_types: kickside.work.read:types
+    threads: kickside.work.read:threads
     types: kickside.work:types
 - name: plugin_access
   kind: library.lua
@@ -433,7 +435,6 @@ entries:
     manifests: kickside.work.domain:manifests
     plugins: kickside.work.read:plugins
     declarations: kickside.work.domain:plugins
-    states: kickside.work.extensions:plugin_projection_state
     component: kickside.component:component
     types: kickside.work.read:types
     domain: kickside.work:types
@@ -485,9 +486,41 @@ entries:
 - name: threads
   kind: library.lua
   source: file://threads.lua
-  modules: [contract, security]
+  modules: [contract, funcs, security]
   imports:
     types: kickside.work:types
+    read_types: kickside.work.read:types
+- name: projection_cursor
+  kind: function.lua
+  meta: { private: true }
+  source: file://projection_cursor.lua
+  method: read
+  imports:
+    access: kickside.work.read:access
+    component: kickside.component:component
+    domain: kickside.work:types
+    identity: kickside.execution:execution_identity
+    threads: kickside.work.read:threads
+    types: kickside.work.read:types
+  security:
+    policies:
+    - kickside.work.security:projection_cursor_defer
+    - kickside.work.security:sync_actor
+    - kickside.work.security:sync_frame
+- name: wait
+  kind: library.lua
+  source: file://wait.lua
+  modules: [time]
+  imports:
+    access: kickside.work.read:access
+    clock: kickside.work.domain:clock
+    consts: kickside.work.domain:consts
+    domain: kickside.work:types
+    feeds: kickside.work.read:feeds
+    item_view: kickside.work.read:item_view
+    threads: kickside.work.read:threads
+    types: kickside.work.read:types
+    waiters: kickside.core.threads:cursor_waiters
 - name: board_meta
   kind: library.lua
   source: file://board_meta.lua

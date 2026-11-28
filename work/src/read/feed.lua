@@ -61,52 +61,55 @@ function M.page(request: work.PluginFeedRequest): (work.PluginFeed?, error?)
     if settings_err or not settings then return nil, settings_err end
     local allowance, allowance_err = budget.start()
     if allowance_err or not allowance then return nil, allowance_err end
-    return access.projection_snapshot(request.board_id, allowance,
-        function(tx: storage_types.Executor, board: work.Board, dialect: string): (work.PluginFeed?, error?)
-            local row, rerr = plugin_rows.active(tx, request.board_id, request.plugin)
-            if rerr then return nil, rerr end
-            if not row then
-                return nil, errors.new({ kind = errors.NOT_FOUND, message = "plugin is inactive", details = { code = "plugin_inactive" } })
-            end
-            if row.attachment_id ~= request.attachment_id then return nil, binding_mismatch() end
-
-            local manifest, merr = manifests.load(request.plugin)
-            if merr or not manifest then return nil, merr end
-            local worker_ref: string? = nil
-            for _, projection in ipairs(manifest.projections) do
-                if projection.kind == request.kind and projection.input == "state" then worker_ref = projection.worker_ref; break end
-            end
-            if not worker_ref then
+    local token: types.PluginFeedToken = { projection_id = pair.projection.id, start_seq = config.start_seq, bootstrapping = true }
+    if request.token then
+        local parsed, err = M.decode(request.token)
+        if err or not parsed then return nil, err end
+        if parsed.projection_id ~= token.projection_id or parsed.start_seq ~= token.start_seq then
+            return nil, access.invalid("plugin feed token belongs to another registration")
+        end
+        token = parsed
+    end
+    local function read_page(cursor: work.ChangesCursor?): (work.ChangesResult?, error?)
+        local page, err = access.projection_snapshot(request.board_id, allowance,
+            function(tx: storage_types.Executor, board: work.Board, dialect: string): (work.ChangesResult?, error?)
+                local row, rerr = plugin_rows.active(tx, request.board_id, request.plugin)
+                if rerr then return nil, rerr end
+                if not row then
+                    return nil, errors.new({ kind = errors.NOT_FOUND, message = "plugin is inactive", details = { code = "plugin_inactive" } })
+                end
+                if row.attachment_id ~= request.attachment_id then return nil, binding_mismatch() end
+                local manifest, merr = manifests.load(request.plugin)
+                if merr or not manifest then return nil, merr end
+                for _, projection in ipairs(manifest.projections) do
+                    if projection.kind == request.kind and projection.input == "state" then
+                        if not registration.meta or registration.meta.worker_ref ~= projection.worker_ref then return nil, binding_mismatch() end
+                        return feeds.projection_page(tx, board, dialect, cursor, settings.plugin_discovery_batch, allowance)
+                    end
+                end
                 return nil, errors.new({ kind = errors.INVALID, message = "plugin declares no such state projection",
                     details = { code = "plugin_projection_invalid" } })
-            end
-            if not registration.meta or registration.meta.worker_ref ~= worker_ref then return nil, binding_mismatch() end
-
-            local token: types.PluginFeedToken = { projection_id = pair.projection.id, start_seq = config.start_seq, bootstrapping = true }
-            if request.token then
-                local parsed, err = M.decode(request.token)
-                if err or not parsed then return nil, err end
-                if parsed.projection_id ~= token.projection_id or parsed.start_seq ~= token.start_seq then
-                    return nil, access.invalid("plugin feed token belongs to another registration")
-                end
-                token = parsed
-            end
-            local page, ferr = feeds.projection_page(tx, board, dialect, token.cursor, settings.plugin_discovery_batch, allowance)
-            if ferr or not page then return nil, ferr end
-            local reset = page.gap ~= nil
-            if reset then
-                token.bootstrapping = true
-                page, ferr = feeds.projection_page(tx, board, dialect, nil, settings.plugin_discovery_batch, allowance)
-                if ferr or not page then return nil, ferr end
-            end
-            local bootstrap = token.bootstrapping
-            token.cursor = page.next
-            if not page.has_more and board.applied_seq >= token.start_seq then token.bootstrapping = false end
-            local encoded, eerr = json.encode(token)
-            if eerr or not encoded then return nil, eerr end
-            return { attachment_id = row.attachment_id, config = config.config, bootstrap = bootstrap, reset = reset,
-                generation = board.generation, changes = page.items, token = encoded,
-                done = not page.has_more and board.applied_seq >= (head :: { event_count: integer }).event_count }, nil
-        end)
+            end)
+        if err or not page then return nil, err end
+        return feeds.finish(request.board_id, cursor, page)
+    end
+    local page, err = read_page(token.cursor)
+    if err or not page then return nil, err end
+    local reset = page.gap ~= nil
+    if reset then
+        token.bootstrapping = true
+        page, err = read_page(nil)
+        if err or not page then return nil, err end
+    end
+    local bootstrap = token.bootstrapping
+    local position = page.as_of :: integer
+    token.cursor = page.next
+    if not page.has_more and position >= token.start_seq then token.bootstrapping = false end
+    local encoded, encode_err = json.encode(token)
+    if encode_err or not encoded then return nil, encode_err end
+    return { attachment_id = request.attachment_id, config = config.config, bootstrap = bootstrap, reset = reset,
+        generation = page.generation, changes = page.items, token = encoded,
+        done = not page.has_more and position >= (head :: { event_count: integer }).event_count }, nil
 end
+
 return M

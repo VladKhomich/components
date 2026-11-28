@@ -21,34 +21,4 @@ entries:
       presentation:
         category: Work
         icon: tabler:clock
-      execution: {kind: function, function_id: 'kickside.work.blocks:wait'}
-- name: wait
-  kind: function.lua
-  source: file://wait.lua
-  method: run
-  modules: [time]
-  imports:
-    access: kickside.work.read:access
-    clock: kickside.work.domain:clock
-    consts: kickside.work.domain:consts
-    domain: kickside.work:types
-    feeds: kickside.work.read:feeds
-    item_view: kickside.work.read:item_view
-    schemas: kickside.work.blocks:schemas
-    shape: kickside.work.domain:shape
-    projection_reader: kickside.core.projections.persist:reader
-    database: kickside.work.persist:db
-    types: kickside.work.blocks:types
-    waiters: kickside.core.threads:cursor_waiters
-- name: schemas
-  kind: library.lua
-  source: file://schemas.lua
-  modules: [json]
-  imports:
-    shape: kickside.work.domain:shape
-    types: kickside.work.blocks:types
-- name: types
-  kind: library.lua
-  source: file://types.lua
-  imports:
-    domain: kickside.work:types
+      execution: {kind: function, function_id: 'kickside.work.binding:wait'}

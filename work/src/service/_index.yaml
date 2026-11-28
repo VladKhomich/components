@@ -168,7 +168,7 @@ entries:
   method: plugin_feed
   imports: *id001
   security:
-    policies: [kickside.work.security:plugin_feed_db]
+    policies: [kickside.work.security:plugin_feed_db, kickside.work.security:prune_boundary_read]
 - name: list_changes
   kind: function.lua
   meta:
@@ -176,6 +176,8 @@ entries:
   source: file://board.lua
   method: list_changes
   imports: *id001
+  security:
+    policies: [kickside.work.security:prune_boundary_read]
 - name: list_history
   kind: function.lua
   meta:
@@ -198,7 +200,7 @@ entries:
   method: query
   imports: *id001
   security:
-    policies: &search_policies [kickside.work.security:search_invocation]
+    policies: &search_policies [kickside.work.security:search_invocation, kickside.work.security:projection_cursor_call]
 
 - name: count
   kind: function.lua

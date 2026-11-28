@@ -117,46 +117,79 @@ local function search_reader(board: domain.Board, grants: { [string]: boolean }?
 end
 
 local function with_query_snapshot<T: domain.ReadStamp>(request: domain.QueryRequest, grants: { [string]: boolean },
-    fn: (storage_types.Executor, domain.Board, string, domain.SearchResults?) -> (T?, error?), context: types.ReadContext?): (T?, error?)
+    fn: (storage_types.Executor, domain.Board, string, domain.SearchResults?, types.ScopeFence?) -> (T?, error?),
+    context: types.ReadContext?, required_access: integer?): (T?, error?)
     local matches: { [string]: boolean } = {}
     local _, inspect_err = predicates.inspect(request.where, {}, 1, matches)
     if inspect_err then return nil, inspect_err end
     local ids: domain.SearchResults? = nil
     local selected_seq: integer? = nil
+    local wanted = request.min_seq or 0
+    local positions: { [string]: { [string]: types.ScopePosition } } = {}
     local prepare: types.SnapshotPreparation? = nil
-    if next(matches) ~= nil then
+    local fence: types.ScopeFence? = nil
+    if wanted > 0 then
+        fence = function(projection: domain.ScopeProjection): error?
+            local kinds = positions[projection.plugin]
+            if kinds and kinds[projection.kind] then return nil end
+            return errors.new({ kind = errors.UNAVAILABLE, retryable = true, message = "plugin scope changed during the read",
+                details = { code = "projection_pending", min_seq = wanted } })
+        end
+    end
+    local has_matches = next(matches) ~= nil
+    if has_matches or (wanted > 0 and #(request.scopes or {}) > 0) then
         prepare = function(board: domain.Board): error?
             local reader = search_reader(board, grants)
-            local min_seq = request.min_seq
-            if min_seq and min_seq > 0 then
-                local wanted = min_seq :: integer
+            if wanted > 0 then
                 reader.scope_fence = function(projection: domain.ScopeProjection): error?
-                    local db, err = database.open()
-                    if err or not db then return err end
-                    local pending = scopes.fence(db, board.board_id, projection, wanted)
-                    db:release()
-                    return pending
+                    local kinds = positions[projection.plugin] or {}
+                    if kinds[projection.kind] then return nil end
+                    local cursor, err = scopes.fence(board.board_id, projection, wanted)
+                    if err or not cursor then return err end
+                    kinds[projection.kind], positions[projection.plugin] = { projection = projection, cursor = cursor }, kinds
+                    return nil
                 end
+                for _, scope in ipairs(request.scopes or {}) do
+                    local err = plugins.seam(scope.id, board.compiled.plugins, false, "scope")
+                    if err then return err end
+                end
+                local _, err = scopes.admit(reader, request.scopes)
+                if err then return err end
             end
-            local prepared, err = search.prepare(reader, board, matches)
-            if err then return err end
-            if prepared and next(prepared.scopes) ~= nil then
-                ids, selected_seq = prepared, board.applied_seq
+            if has_matches then
+                local prepared, err = search.prepare(reader, board, matches)
+                if err then return err end
+                if prepared and next(prepared.scopes) ~= nil then
+                    ids, selected_seq = prepared, board.applied_seq
+                end
             end
             return nil
         end
     end
-    return access.with_snapshot(request.board_id, request.min_seq, function(tx: storage_types.Executor, board: domain.Board, dialect: string): (T?, error?)
+    local result, err = access.with_snapshot(request.board_id, request.min_seq, function(tx: storage_types.Executor, board: domain.Board, dialect: string): (T?, error?)
         if selected_seq and selected_seq ~= board.applied_seq then
             return nil, errors.new({ kind = errors.UNAVAILABLE, retryable = true, message = "Work changed while resolving search candidates",
                 details = { code = "search_snapshot_changed" } })
         end
-        return fn(tx, board, dialect, ids)
-    end, context, nil, request.where, nil, prepare)
+        return fn(tx, board, dialect, ids, fence)
+    end, context, request.budget, request.where, required_access, prepare)
+    if err or not result then return nil, err end
+    -- The public cursor uses a separate connection. Refuse if its registration changes across the snapshot.
+    for _, kinds in pairs(positions) do
+        for _, position in pairs(kinds) do
+            local cursor, current_err = scopes.fence(request.board_id, position.projection, wanted)
+            if current_err then return nil, current_err end
+            if not cursor or cursor.id ~= position.cursor.id or cursor.generation ~= position.cursor.generation then
+                return nil, errors.new({ kind = errors.UNAVAILABLE, retryable = true, message = "plugin projection changed during the read",
+                    details = { code = "projection_pending", min_seq = wanted } })
+            end
+        end
+    end
+    return result, nil
 end
 
 local function compile(tx: storage_types.Executor, dialect: string, board: domain.Board, request: domain.QueryRequest, counted: boolean, grants: { [string]: boolean }?, additional: { domain.Condition }?, scan: integer?, order: { domain.Sort }?,
-    definition_only: boolean?, ids: domain.SearchResults?, unfiltered: boolean?): (storage_types.Plan?, error?)
+    definition_only: boolean?, ids: domain.SearchResults?, unfiltered: boolean?, fence: types.ScopeFence?): (storage_types.Plan?, error?)
     local berr = predicates.bounds(request.where)
     if berr then return nil, berr end
     local sort, serr = M.order(request.order)
@@ -164,18 +197,7 @@ local function compile(tx: storage_types.Executor, dialect: string, board: domai
     local actor = security.actor()
     local caller = search_reader(board, grants)
     caller.search_definition, caller.search_ids = definition_only, ids
-    local min_seq = request.min_seq
-    if min_seq and min_seq > 0 and not definition_only then
-        local checked: { [string]: { [string]: boolean } } = {}
-        caller.scope_fence = function(projection: domain.ScopeProjection): error?
-            local kinds = checked[projection.plugin] or {}
-            if kinds[projection.kind] then return nil end
-            local err = scopes.fence(tx, board.board_id, projection, min_seq)
-            if err then return err end
-            kinds[projection.kind], checked[projection.plugin] = true, kinds
-            return nil
-        end
-    end
+    caller.scope_fence = fence
     caller.awaiting = function(alias: string): (domain.Condition?, error?)
         if definition_only then return { sql = "1=0", args = {} }, nil end
         return query_sql.awaiting_condition(tx, board, actor:id(), alias)
@@ -335,14 +357,14 @@ end
 
 -- Verify visibility across the filter before applying any page or grouping.
 local function complete(tx: storage_types.Executor, board: domain.Board, dialect: string, request: domain.QueryRequest,
-    grants: { [string]: boolean }?, scan: integer?, ids: domain.SearchResults?): error?
+    grants: { [string]: boolean }?, scan: integer?, ids: domain.SearchResults?, fence: types.ScopeFence?): error?
     local visibility = board.compiled.visibility
     if not visibility or (visibility.bypass == "admin" and board.caller and board.caller.admin) then return nil end
     local selection: domain.QueryRequest = { board_id = board.board_id, where = request.where, scopes = request.scopes,
         include_trashed = request.include_trashed, min_seq = request.min_seq }
     local expected: integer? = nil
     for _, unfiltered in ipairs({ true, false }) do
-        local plan, err = compile(tx, dialect, board, selection, true, grants, nil, scan, {}, nil, ids, unfiltered)
+        local plan, err = compile(tx, dialect, board, selection, true, grants, nil, scan, {}, nil, ids, unfiltered, fence)
         if err or not plan or not plan.count then return err or restricted() end
         local total, count_err = query_sql.total(tx, plan.count)
         if count_err or not total then return count_err or restricted() end
@@ -377,7 +399,7 @@ function M.page(request: domain.QueryRequest, context: types.ReadContext?, check
     local nulls = reference_page.nulls(reference)
     local sort = nulls and {} or order
     local catalog: { [string]: domain.Field } = {}
-    local result, read_err = with_query_snapshot(request, grants, function(tx: storage_types.Executor, board: domain.Board, dialect: string, search_ids: domain.SearchResults?): (types.QueryPage?, error?)
+    local result, read_err = with_query_snapshot(request, grants, function(tx: storage_types.Executor, board: domain.Board, dialect: string, search_ids: domain.SearchResults?, fence: types.ScopeFence?): (types.QueryPage?, error?)
         if budget.expired(allowance) then
             return { items = {}, cursors = {}, reindexing = false, incomplete = true }, nil
         end
@@ -392,14 +414,14 @@ function M.page(request: domain.QueryRequest, context: types.ReadContext?, check
             extra, ref_err = reference_page.conditions(board, request, order, reference)
             if ref_err then return nil, ref_err end
         end
-        local plan, err = compile(tx, dialect, board, request, false, grants, extra, scan, sort, nil, search_ids)
+        local plan, err = compile(tx, dialect, board, request, false, grants, extra, scan, sort, nil, search_ids, nil, fence)
         if err or not plan then return nil, err end
         local rebuilding, perr = pending(tx, board, request, false)
         if perr then return nil, perr end
         if rebuilding then return { items = {}, cursors = {}, reindexing = true }, nil end
         if request.require_complete then
             if search_ids and search_ids.incomplete then return { items = {}, cursors = {}, reindexing = false, incomplete = true }, nil end
-            local cerr = complete(tx, board, dialect, request, grants, scan, search_ids)
+            local cerr = complete(tx, board, dialect, request, grants, scan, search_ids, fence)
             if cerr then return nil, cerr end
         end
         local page, err = read_page(tx, board, plan, allowance, sort, request, listing)
@@ -427,7 +449,9 @@ function M.select_for_edit(request: domain.QueryRequest, scope: domain.Where, fi
     local err = validate(request, false)
     if err then return nil, err end
     local mask = (component.ACCESS.READ :: integer) | (component.ACCESS.WRITE :: integer)
-    return access.with_snapshot(request.board_id, request.min_seq, function(tx: storage_types.Executor, board: domain.Board, dialect: string): (domain.EditSelection?, error?)
+    local grants, grant_err = scope_grants(request)
+    if grant_err or not grants then return nil, grant_err end
+    return with_query_snapshot(request, grants, function(tx: storage_types.Executor, board: domain.Board, dialect: string, ids: domain.SearchResults?, fence: types.ScopeFence?): (domain.EditSelection?, error?)
         local field = board.model.fields[field_code]
         if not field or not rules.field(board, field, "read") then return nil, restricted() end
         local rebuilding, rerr = pending(tx, board, request, false)
@@ -438,7 +462,7 @@ function M.select_for_edit(request: domain.QueryRequest, scope: domain.Where, fi
         end
         local coverage_err = complete(tx, board, dialect, { board_id = board.board_id, where = scope })
         if coverage_err then return nil, coverage_err end
-        local plan, plan_err = compile(tx, dialect, board, request, false)
+        local plan, plan_err = compile(tx, dialect, board, request, false, grants, nil, nil, nil, nil, ids, nil, fence)
         if plan_err or not plan then return nil, plan_err end
         local page, rows_err = query_sql.rows(tx, plan)
         if rows_err or not page then return nil, rows_err end
@@ -462,7 +486,7 @@ function M.select_for_edit(request: domain.QueryRequest, scope: domain.Where, fi
         local members: { domain.EditMember } = table.create(0, 1)
         for _, id in ipairs(ids) do members[#members + 1] = { item_id = id, version = by_id[id] } end
         return { members = members }, nil
-    end, nil, request.budget, request.where, mask)
+    end, nil, mask)
 end
 
 function M.freeze(request: domain.QueryRequest): ({ string }?, error?)
@@ -470,7 +494,7 @@ function M.freeze(request: domain.QueryRequest): ({ string }?, error?)
     if err then return nil, err end
     local grants, gerr = scope_grants(request)
     if gerr or not grants then return nil, gerr end
-    local frozen, ferr = with_query_snapshot(request, grants, function(tx: storage_types.Executor, board: domain.Board, dialect: string, search_ids: domain.SearchResults?): ({ ids: { string }, as_of: integer?, generation: integer? }?, error?)
+    local frozen, ferr = with_query_snapshot(request, grants, function(tx: storage_types.Executor, board: domain.Board, dialect: string, search_ids: domain.SearchResults?, fence: types.ScopeFence?): ({ ids: { string }, as_of: integer?, generation: integer? }?, error?)
         if search_ids and search_ids.incomplete then
             return nil, errors.new({ kind = errors.INVALID, message = "Bulk selection requires complete search results.",
                 details = { code = "bulk_selection_limit" } })
@@ -479,7 +503,7 @@ function M.freeze(request: domain.QueryRequest): ({ string }?, error?)
         if perr then return nil, perr end
         if rebuilding then return nil, errors.new({ kind = errors.UNAVAILABLE, message = "bulk selection awaits indexes", details = { code = "projection_pending" } }) end
         request.limit = BULK_SCAN_LIMIT
-        local plan, cerr = compile(tx, dialect, board, request, false, grants, nil, BULK_SCAN_LIMIT, {}, nil, search_ids)
+        local plan, cerr = compile(tx, dialect, board, request, false, grants, nil, BULK_SCAN_LIMIT, {}, nil, search_ids, nil, fence)
         if cerr or not plan then return nil, cerr end
         local page, rerr = query_sql.rows(tx, plan)
         if rerr or not page then return nil, rerr end
@@ -513,9 +537,9 @@ function M.count(request: domain.QueryRequest): (domain.CountResult?, error?)
     if allowance_err or not allowance then return nil, allowance_err end
     local grants, gerr = scope_grants(request)
     if gerr or not grants then return nil, gerr end
-    return with_query_snapshot(request, grants, function(tx: storage_types.Executor, board: domain.Board, dialect: string, search_ids: domain.SearchResults?): (domain.CountResult?, error?)
+    return with_query_snapshot(request, grants, function(tx: storage_types.Executor, board: domain.Board, dialect: string, search_ids: domain.SearchResults?, fence: types.ScopeFence?): (domain.CountResult?, error?)
         if budget.expired(allowance) then return { total = 0, estimated = true, incomplete = true, reindexing = false }, nil end
-        local plan, err = compile(tx, dialect, board, request, true, grants, nil, nil, nil, nil, search_ids)
+        local plan, err = compile(tx, dialect, board, request, true, grants, nil, nil, nil, nil, search_ids, nil, fence)
         if err or not plan or not plan.count then return nil, err end
         local rebuilding, perr = pending(tx, board, request, true)
         if perr then return nil, perr end
@@ -536,8 +560,8 @@ function M.explain(request: domain.QueryRequest): (domain.ExplainResult?, error?
     if gerr or not grants then return nil, gerr end
     local access_grants, aerr = access.effective(request.board_id)
     if aerr or not access_grants then return nil, aerr end
-    local result, rerr = with_query_snapshot(request, grants, function(tx: storage_types.Executor, board: domain.Board, dialect: string, search_ids: domain.SearchResults?): (domain.ExplainResult?, error?)
-        local plan, err = compile(tx, dialect, board, request, false, grants, nil, nil, nil, nil, search_ids)
+    local result, rerr = with_query_snapshot(request, grants, function(tx: storage_types.Executor, board: domain.Board, dialect: string, search_ids: domain.SearchResults?, fence: types.ScopeFence?): (domain.ExplainResult?, error?)
+        local plan, err = compile(tx, dialect, board, request, false, grants, nil, nil, nil, nil, search_ids, nil, fence)
         if err or not plan then return nil, err end
         local statement, args = "", {} :: { unknown }
         if plan.group_seek then

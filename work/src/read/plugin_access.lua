@@ -8,7 +8,6 @@ local manifests = require("manifests")
 local plugins = require("plugins")
 local declarations = require("declarations")
 local defaults = require("defaults")
-local states = require("states")
 local component = require("component")
 local types = require("types")
 local domain = require("domain")
@@ -33,7 +32,7 @@ function M.context(request: domain.PluginContextRequest): (domain.PluginContext?
         if cerr or not config then return nil, cerr end
         return { as_of = selected.as_of, generation = selected.generation, access = grants,
             attachment_id = state.attachment_id, interface_version = manifest.interface_version, config = config, lifecycle = state.lifecycle,
-            projections = states.states(request.board_id, manifest) }, nil
+            projections = plugins.projection_states(request.board_id, manifest) }, nil
     end)
 end
 

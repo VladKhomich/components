@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local domain = require("domain")
 
+type Map = domain.JsonObject
 type Config = { board_id: string?, where: domain.Where? }
 type Request = { config: Config?, cursor: domain.ChangesCursor?, limit: integer? }
 type Item = { item_key: string, dedup_key: string, source_version: string, op: string, payload: domain.ChangeItem? }
@@ -17,5 +18,5 @@ type ItemWriteBoard = { get: (ItemWriteBoard, domain.GetRequest) -> (domain.GetR
 
 return {
     ItemWriteRequest = ItemWriteRequest, ItemWriteResult = ItemWriteResult, ItemWriteBoard = ItemWriteBoard,
-    Config = Config, Request = Request, Item = Item, Result = Result, Board = Board,
+    Map = Map, Config = Config, Request = Request, Item = Item, Result = Result, Board = Board,
 }
