@@ -8,11 +8,14 @@ local uuid = require("uuid")
 local json = require("json")
 local http_client = require("http_client")
 local time = require("time")
+local process = require("process")
+local channel = require("channel")
 
 type Map = { [string]: unknown }
 local PACK = "kickside.work.kanban:pack"
 local APP = "kickside.work.kanban:board_app"
 local PLANNING = "kickside.work.planning:plugin"
+local SEARCH = "kickside.work.search:plugin"
 local BOARDS = "/api/v1/work/boards"
 local SCOPE = "?ui_app=kickside.work.kanban%3Aboard_app&include_counts=false"
 local ISSUE_TYPES = { "epic", "story", "task", "bug", "sub_task" }
@@ -68,6 +71,33 @@ local function create_item(owner, board: string, issue_type: string, values: Map
     local reply = apply(owner, board, { op = "create", type = issue_type, values = values, parent = parent })
     test.eq(reply.status, "applied", json.encode(reply))
     return reply.item :: string
+end
+
+local function await_search(owner, board: string): integer
+    local deadline = time.now():utc():add(10 * time.SECOND)
+    local listener = "kickside.core.jobs:lease_release_listener"
+    local inbox = assert(process.listen("kickside.jobs.lease_released"))
+    assert(process.registry.register(listener, nil, process.registry.CONSISTENT))
+    local timer = time.after(deadline:sub(time.now()))
+    local request = { plugin = SEARCH }
+    local context = checked(owner.call("plugin_context", request, board))
+    while context.lifecycle.state ~= "ready" do
+        local selected = channel.select({ inbox:case_receive(), timer:case_receive() })
+        if selected.channel == timer then break end
+        local locator = selected.value.owner_locator
+        if locator and locator.kind == "component" and locator.id == board then
+            context = checked(owner.call("plugin_context", request, board))
+        end
+    end
+    assert(process.registry.unregister(listener, process.registry.CONSISTENT))
+    process.unlisten(inbox)
+    test.eq(context.lifecycle.state, "ready", "Work Search attachment readiness")
+    local caught = checked(owner.call("catch_up_projection", {
+        thread_id = board, kind = "kickside.work.search:items", projection_key = "kickside.work.plugin:" .. SEARCH,
+        target_seq = context.as_of, deadline = deadline:format("2006-01-02T15:04:05.000000000Z"), max_ticks = 1000,
+    }, board))
+    test.is_true(caught.done)
+    return caught.ticks :: integer
 end
 
 local function define()
@@ -198,17 +228,14 @@ local function define()
             test.eq(page.groups[1].count, 2)
             test.eq(#page.groups[1].items, 1)
             test.not_nil(page.groups[1].after)
-            local search
-            for attempt = 1, 100 do
-                local status, reply = owner.http("POST", query_path, { where = { match = "Kanban" }, limit = 1 })
-                if status == 200 then
-                    search = reply.data
-                    break
-                end
+            local search_request = { where = { match = "Kanban" }, limit = 1 }
+            local status, reply = owner.http("POST", query_path, search_request)
+            if status ~= 200 then
                 test.eq(reply.details.code, "search_indexing")
-                time.sleep("100ms")
+                await_search(owner, board)
+                status, reply = owner.http("POST", query_path, search_request)
             end
-            assert(search, "Work Search did not reach readiness")
+            local search = ok(status, reply)
             test.eq(await_search(owner, board), 0, "the committed Search result needs no new notice")
             test.not_nil(search.after)
             local second = ok(owner.http("POST", query_path, { where = { match = "Kanban" }, limit = 1, after = search.after }))
