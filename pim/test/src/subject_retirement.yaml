@@ -4,7 +4,7 @@ namespace: app
 entries:
   - name: subject_retirement_test
     kind: function.lua
-    meta: {type: test, suite: kickside_pim, timeout: 300s}
+    meta: {type: test, suite: b_retention, timeout: 300s}
     source: file://subject_retirement_test.lua
     method: run
     modules: [funcs, time, security, registry, contract]

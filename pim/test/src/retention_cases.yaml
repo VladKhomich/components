@@ -56,7 +56,7 @@ entries:
     kind: function.lua
     source: file://archive_retention_test.lua
     method: run
-    meta: {type: test, suite: kickside_pim, timeout: 300s}
+    meta: {type: test, suite: b_retention, timeout: 300s}
     modules: [time]
     imports:
       test: wippy.test:test

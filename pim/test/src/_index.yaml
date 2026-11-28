@@ -2395,7 +2395,7 @@ entries:
 
   - name: trash_retention_test
     kind: function.lua
-    meta: { type: test, suite: kickside_pim, timeout: 300s, comment: "Trash, restore, purge, tombstones and change-history retention." }
+    meta: { type: test, suite: b_retention, timeout: 300s, comment: "Trash, restore, purge, tombstones and change-history retention." }
     source: file://trash_retention_test.lua
     method: run
     modules: [funcs, json, channel, process, time]
