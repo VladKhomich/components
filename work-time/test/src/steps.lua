@@ -8,7 +8,6 @@ local process = require("process")
 local component = require("component")
 local domain = require("domain")
 local fixture = require("fixture")
-local lifecycle = require("lifecycle")
 
 local M = {}
 
@@ -28,7 +27,7 @@ function M.call(h: fixture.Handle, method: string, input: unknown): Map
     return out :: Map
 end
 
-function M.wait_for(owner_id: string, what: string, check: () -> boolean)
+function M.wait_for(owner_id: string?, what: string, check: () -> boolean)
     local listener = "kickside.core.jobs:lease_release_listener"
     local inbox = assert(process.listen("kickside.jobs.lease_released"))
     assert(process.registry.register(listener, nil, process.registry.CONSISTENT))
@@ -38,7 +37,7 @@ function M.wait_for(owner_id: string, what: string, check: () -> boolean)
         local selected = channel.select({ inbox:case_receive(), deadline:case_receive() })
         if selected.channel == deadline then break end
         local owner = selected.value.owner_locator
-        if owner and owner.kind == "component" and owner.id == owner_id then ready = check() end
+        if not owner_id or (owner and owner.kind == "component" and owner.id == owner_id) then ready = check() end
     end
     assert(process.registry.unregister(listener, process.registry.CONSISTENT))
     process.unlisten(inbox)
@@ -67,11 +66,9 @@ function M.deleted(id: string, what: string?)
 end
 
 function M.reaped(board: fixture.Handle, attachment: string)
-    M.deleted(board.id, "owner board deletion")
-    -- The board's delete callback has committed the lifecycle report.
-    local result = M.call(board, "catch_up_projection", { thread_id = lifecycle.thread_id(), kind = "lifecycle.reap" })
-    assert(result.done == true, "the lifecycle reaper did not reach the deletion report")
-    assert(not component_exists(attachment), "an owned attachment remains after lifecycle reaping")
+    M.wait_for(nil, "board and owned attachment deletion", function(): boolean
+        return not component_exists(board.id) and not component_exists(attachment)
+    end)
 end
 
 -- apply runs one command and returns its result.

@@ -307,5 +307,4 @@ entries:
   imports:
     domain: kickside.work:types
     fixture: app:fixture
-    lifecycle: kickside.core.lifecycle:consts
     component: kickside.component:component
