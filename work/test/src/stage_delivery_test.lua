@@ -498,7 +498,7 @@ local function define()
         test.it("routes a real launcher-driven crash immediately without waiting for the stage timeout",function()
             local h, entry = setup({ real = true, crash = true })
             local item = { id = entry.item }
-            steps.wait_for("crashing Flow completion", function()
+            steps.wait_for_meta(h.id, "crashing Flow completion", function()
                 local runs = steps.call(h, "list_stage_runs", { item = item }).stage_runs
                 return #runs == 1 and runs[1].outcome == "failed"
                     and steps.call(h, "get", { item = item }).item.state == "failed"

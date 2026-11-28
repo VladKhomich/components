@@ -39,7 +39,7 @@ local function define()
             local cursor = assert(member.call("list_changes", {}, h.id)).next
             local response = admin.http("POST", "/" .. h.id .. "/apply", { ops = { { op = "create", type = "task", values = { title = "Realtime" } } } })
             test.eq(response.status, 200)
-            steps.wait_for("member public snapshot", function(): boolean
+            steps.wait_for_meta(h.id, "member public snapshot", function(): boolean
                 local meta = assert(member.call("get_meta", {}, h.id)).meta
                 return (tonumber(meta.last_event_seq) or 0) > before
             end)
@@ -95,7 +95,7 @@ local function define()
             for i, op in ipairs({ "link", "unlink" }) do
                 local outcome = steps.one(source, { op = op, item = from, type = "blocks", target = { board = destination.id, item = to } })
                 test.eq(outcome.status, "applied")
-                steps.wait_for("destination board relation invalidation after " .. op, function(): boolean
+                steps.wait_for_meta(destination.id, "destination board relation invalidation after " .. op, function(): boolean
                     return invalidations() > baseline + i - 1
                 end)
                 test.eq(invalidations(), baseline + i)

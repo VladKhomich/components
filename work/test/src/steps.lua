@@ -4,6 +4,7 @@ local json = require("json")
 local time = require("time")
 local sql = require("sql")
 local channel = require("channel")
+local events = require("events")
 local funcs = require("funcs")
 local fixture = require("fixture")
 local retention = require("retention")
@@ -117,13 +118,26 @@ function M.wait_for(what: string, check: () -> boolean)
     error("timed out waiting for " .. what, 0)
 end
 
-function M.rebuilt(id: string, kind: string)
-    M.wait_for(kind .. " completion", function(): boolean
-        local db = assert(sql.get("app:db"))
-        local rows = assert(db:query("SELECT status FROM kickside_work_job WHERE board_id = $1 AND job_type = $2", { id, kind }))
-        db:release()
-        assert(#rows == 1, kind .. " demand is missing")
-        return rows[1].status == "done"
+function M.wait_for_meta(id: string, what: string, check: () -> boolean)
+    local subscription = assert(events.subscribe("work.fixture.realtime", "component." .. id))
+    local inbox = subscription:channel()
+    local deadline = time.after("60s")
+    while not check() do
+        local selected = channel.select({ inbox:case_receive(), deadline:case_receive() })
+        if selected.channel == deadline then
+            subscription:close()
+            error("timed out waiting for " .. what, 0)
+        end
+    end
+    subscription:close()
+end
+
+function M.rebuilt(h: fixture.Handle, kind: string)
+    local generation: unknown
+    M.wait_for_meta(h.id, kind .. " completion", function(): boolean
+        generation = generation or M.call(h, "get_schema", {}).generation
+        local meta = M.call(h, "get_meta", {}).meta
+        return tonumber(meta.generation) == generation and meta.status == "ready"
     end)
 end
 

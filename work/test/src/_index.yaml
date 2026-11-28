@@ -278,6 +278,7 @@ entries:
   - time
   - channel
   - funcs
+  - events
   imports:
     fixture: app:fixture
     retention: kickside.work.persist:retention_repo
@@ -405,6 +406,7 @@ entries:
   - sql
   - json
   - security
+  - events
 - name: realtime_binding
   kind: contract.binding
   contracts:
