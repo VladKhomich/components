@@ -2,8 +2,6 @@
 local item_repo = require("item_repo")
 -- The rebalance slot resolves the board identity live and appends bounded range events.
 local storage_types = require("storage_types")
-local security = require("security")
-local time = require("time")
 local json = require("json")
 local component = require("component")
 local consts = require("consts")
@@ -13,8 +11,8 @@ local job_repo = require("job_repo")
 local deadline = require("deadline")
 local read_threads = require("read_threads")
 local threads = require("threads")
+local maintenance = require("maintenance")
 local types = require("types")
-local domain = require("domain")
 
 local receipts = require("receipts")
 local limits = require("limits")
@@ -55,17 +53,10 @@ function M.batch(request: types.RebalanceRequest): (types.RebalanceResult?, erro
     if total == 0 or (state.direction == "right" and state.offset == 0) then return { done = true }, nil end
     local count = math.min(settings.rebalance_batch, state.direction == "left" and (total - state.offset) or state.offset)
     local offset = state.direction == "left" and state.offset or (state.offset - count)
-    local event: domain.Event = { trace_context = trace_context, type = consts.EVENTS.RANK_REBALANCED, subject = "rank", body = {
-        range = { offset = offset, total = total, direction = state.direction }, count = count,
-        actor = (security.actor() :: security.Actor):id(), at = time.now():utc():format("2006-01-02T15:04:05.000000000Z"), source = "rebalance",
-    } }
-    local _, aerr = threads.append(c, board_id, { { group = "rank", events = { event }, ops = {}, caller_expect = false } })
+    local aerr = maintenance.rank_range(board_id,
+        { offset = offset, total = total, direction = state.direction }, count, trace_context, until_at)
     if aerr then return nil, aerr end
     return { done = false }, nil
 end
 
-M.kind = "rebalance"
-M.batch_id = "kickside.work.jobs:rebalance_batch"
-M.owner = consts.REBALANCE_OWNER
-M.batches = "rebalance_batches_per_run"
 return M

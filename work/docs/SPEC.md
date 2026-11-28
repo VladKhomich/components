@@ -64,6 +64,8 @@ A saved view can select up to 50 distinct boards or use `view.boards: "readable"
 
 ## Item write invariants
 
+Atomic Apply can carry the `expected_generation` returned by Get Schema. A schema change before commit returns `generation_changed`. Intervening item writes leave the schema generation intact. With a command key, `replay_only: true` returns the original result for the same request if its receipt is still replayable. A missing or pruned receipt returns `replay_unavailable` and writes no events.
+
 Omit `parent_types` or use an empty list for a root-only item type. A nonempty list allows the listed item type IDs as parents. Include JSON `false` to also allow top-level placement. For example, `["root", false]` allows a parent item whose type ID is `root` and also allows the item at the top level. Creating or reparenting an item at root when its type requires a parent returns `parent_required` on `parent`.
 
 A state’s `require` list applies on entry and after ordinary edits settle. Work checks the item’s resulting state and each active parallel region in the item’s process generation. A missing value returns `required_field` on the corresponding field. An edit that leaves a state may clear a field that the resulting states no longer require.

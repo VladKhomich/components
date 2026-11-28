@@ -8,10 +8,10 @@ entries:
     private: true
     comment: Follow-migration job - moves items to the current definition of their process under the board's execution identity.
   source: file://board_slot.lua
-  method: run
+  method: migrate
   imports:
     limits: kickside.work.settings:limits
-    config: kickside.work.jobs:migrate_config
+    slots: kickside.work.jobs:slots
     jobs: kickside.core.jobs:jobs
     component: kickside.component:component
     execution_identity: kickside.execution:execution_identity
@@ -30,7 +30,6 @@ entries:
   source: file://migrate.lua
   method: batch
   imports:
-    consts: kickside.work.domain:consts
     migration: kickside.work.command:migration
   security:
     policies:
@@ -43,10 +42,10 @@ entries:
     private: true
     comment: Bounded rank rebalance under the board execution identity.
   source: file://board_slot.lua
-  method: run
+  method: rebalance
   imports:
     limits: kickside.work.settings:limits
-    config: kickside.work.jobs:rebalance_config
+    slots: kickside.work.jobs:slots
     jobs: kickside.core.jobs:jobs
     component: kickside.component:component
     execution_identity: kickside.execution:execution_identity
@@ -66,12 +65,11 @@ entries:
   method: batch
   modules:
   - json
-  - time
-  - security
-  imports: &rebalance_imports
+  imports:
     item_repo: kickside.work.persist:item_repo
     read_threads: kickside.work.read:threads
     threads: kickside.work.command:threads
+    maintenance: kickside.work.command:maintenance
     storage_types: kickside.work.persist:types
     limits: kickside.work.settings:limits
     component: kickside.component:component
@@ -79,7 +77,6 @@ entries:
     database: kickside.work.persist:db
     codec: kickside.work.persist:codec
     types: kickside.work.jobs:types
-    domain: kickside.work:types
     job_repo: kickside.work.persist:job_repo
     deadline: kickside.work.command:deadline
     receipts: kickside.work.command:receipts
@@ -93,10 +90,10 @@ entries:
     private: true
     comment: Bounded rollup recompute under the board execution identity.
   source: file://board_slot.lua
-  method: run
+  method: recompute
   imports:
     limits: kickside.work.settings:limits
-    config: kickside.work.jobs:recompute_config
+    slots: kickside.work.jobs:slots
     jobs: kickside.core.jobs:jobs
     component: kickside.component:component
     execution_identity: kickside.execution:execution_identity
@@ -114,16 +111,13 @@ entries:
     comment: Bounded rollup recompute under the board execution identity.
   source: file://range_batch.lua
   method: batch
-  modules:
-  - time
-  - security
   imports:
     failures: kickside.work.jobs:failures
     item_repo: kickside.work.persist:item_repo
     read_threads: kickside.work.read:threads
     threads: kickside.work.command:threads
+    maintenance: kickside.work.command:maintenance
     limits: kickside.work.settings:limits
-    config: kickside.work.jobs:recompute_config
     component: kickside.component:component
     consts: kickside.work.domain:consts
     database: kickside.work.persist:db
@@ -143,10 +137,10 @@ entries:
     private: true
     comment: Bounded index backfill under the board execution identity.
   source: file://board_slot.lua
-  method: run
+  method: reindex
   imports:
     limits: kickside.work.settings:limits
-    config: kickside.work.jobs:reindex_config
+    slots: kickside.work.jobs:slots
     jobs: kickside.core.jobs:jobs
     component: kickside.component:component
     execution_identity: kickside.execution:execution_identity
@@ -326,30 +320,6 @@ entries:
     - kickside.work.security:operations_output_publish
     - kickside.work.security:apply_output_publish
     - kickside.work.security:schema_output_publish
-- name: migrate_config
-  kind: library.lua
-  source: file://migrate.lua
-  imports:
-    consts: kickside.work.domain:consts
-    migration: kickside.work.command:migration
-- name: rebalance_config
-  kind: library.lua
-  source: file://rebalance.lua
-  modules:
-  - json
-  - time
-  - security
-  imports: *rebalance_imports
-- name: recompute_config
-  kind: library.lua
-  source: file://recompute.lua
-  imports:
-    consts: kickside.work.domain:consts
-- name: reindex_config
-  kind: library.lua
-  source: file://reindex.lua
-  imports:
-    consts: kickside.work.domain:consts
 - name: pack
   kind: function.lua
   source: file://operations.lua
@@ -385,10 +355,10 @@ entries:
     private: true
     comment: Converges desired plugin resources in leased bounded batches under the board identity.
   source: file://board_slot.lua
-  method: run
+  method: plugins
   imports:
     limits: kickside.work.settings:limits
-    config: kickside.work.jobs:plugins_config
+    slots: kickside.work.jobs:slots
     jobs: kickside.core.jobs:jobs
     component: kickside.component:component
     execution_identity: kickside.execution:execution_identity
@@ -399,6 +369,9 @@ entries:
   security:
     policies:
     - kickside.work.security:plugins_defer
-- name: plugins_config
+- name: slots
   kind: library.lua
-  source: file://plugins_config.lua
+  source: file://slots.lua
+  imports:
+    consts: kickside.work.domain:consts
+    types: kickside.work.jobs:types

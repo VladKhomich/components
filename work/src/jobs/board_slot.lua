@@ -5,13 +5,13 @@ local component = require("component")
 local execution_identity = require("execution_identity")
 local clock = require("clock")
 local failures = require("failures")
-local config = require("config")
+local slots = require("slots")
 local types = require("types")
 local domain = require("domain")
 local limits = require("limits")
 local M = {}
 
-function M.run(input: types.SlotInput): (types.MigrationResult?, error?)
+local function run(input: types.SlotInput, config: types.Slot): (types.MigrationResult?, error?)
     local settings, settings_err = limits.read()
     if settings_err or not settings then return nil, settings_err end
     local job, board_id = input.job, input.payload and input.payload.board_id
@@ -73,4 +73,11 @@ function M.run(input: types.SlotInput): (types.MigrationResult?, error?)
     if err then return nil, err end
     return { self_completed = true, completion = completion }, nil
 end
+
+function M.migrate(input: types.SlotInput): (types.MigrationResult?, error?) return run(input, slots.migration) end
+function M.rebalance(input: types.SlotInput): (types.MigrationResult?, error?) return run(input, slots.rebalance) end
+function M.recompute(input: types.SlotInput): (types.MigrationResult?, error?) return run(input, slots.recompute) end
+function M.reindex(input: types.SlotInput): (types.MigrationResult?, error?) return run(input, slots.reindex) end
+function M.plugins(input: types.SlotInput): (types.MigrationResult?, error?) return run(input, slots.plugins) end
+
 return M

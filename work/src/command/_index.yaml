@@ -714,6 +714,13 @@ entries:
     deadline: kickside.work.command:deadline
     receipts: kickside.work.command:receipts
     writer: kickside.work.command:writer
+- name: maintenance
+  kind: library.lua
+  source: file://maintenance.lua
+  imports:
+    consts: kickside.work.domain:consts
+    types: kickside.work:types
+    writer: kickside.work.command:writer
 - name: deadline
   kind: library.lua
   source: file://deadline.lua

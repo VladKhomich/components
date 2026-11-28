@@ -769,6 +769,7 @@ entries:
     - kickside.work.command:item_fields
     - kickside.work.command:item_tree
     - kickside.work.command:items
+    - kickside.work.command:maintenance
     - kickside.work.command:move
     - kickside.work.command:move_plan
     - kickside.work.command:pack_plan
@@ -864,25 +865,21 @@ entries:
     - kickside.work.jobs:failures
     - kickside.work.jobs:migrate
     - kickside.work.jobs:migrate_batch
-    - kickside.work.jobs:migrate_config
     - kickside.work.jobs:move
     - kickside.work.jobs:move_commands
     - kickside.work.jobs:operation_batch
     - kickside.work.jobs:pack
     - kickside.work.jobs:pack_commands
     - kickside.work.jobs:plugins
-    - kickside.work.jobs:plugins_config
     - kickside.work.jobs:process
     - kickside.work.jobs:process_batch
     - kickside.work.jobs:rebalance
     - kickside.work.jobs:rebalance_batch
-    - kickside.work.jobs:rebalance_config
     - kickside.work.jobs:recompute
     - kickside.work.jobs:recompute_batch
-    - kickside.work.jobs:recompute_config
     - kickside.work.jobs:reindex
     - kickside.work.jobs:reindex_batch
-    - kickside.work.jobs:reindex_config
+    - kickside.work.jobs:slots
     - kickside.work.jobs:types
     - kickside.work.migrations:01_work
     - kickside.work.command:threads

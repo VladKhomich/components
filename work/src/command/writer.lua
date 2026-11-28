@@ -403,7 +403,7 @@ function M.system(board_id: string, key: string?, writes: { domain.Write }, resu
     end
     for _, write in ipairs(writes) do
         for _, event in ipairs(write.events) do
-            receipts.decorate(event, M.actor_id(), M.stamp_now(), "work", nil, event.trace_context)
+            receipts.decorate(event, M.actor_id(), M.stamp_now(), event.body.source or "work", nil, event.trace_context)
         end
     end
     local c, err = read_threads.open()
