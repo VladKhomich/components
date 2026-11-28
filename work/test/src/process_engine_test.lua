@@ -68,16 +68,6 @@ local function deadline_state(h: fixture.Handle, item: string)
     return assert(steps.get(h, item)).item.state
 end
 
-local function process_jobs(h: fixture.Handle, accepted: { [string]: boolean }): { Map }
-    local found, err = jobs.list_owner_jobs({ kind = "component", id = h.id }, { job_type = "kickside.work.jobs:process" })
-    assert(found, steps.detail(err))
-    local matching: { Map } = {}
-    for _, job in ipairs(found) do
-        if accepted[job.status] then matching[#matching + 1] = job end
-    end
-    return matching
-end
-
 local function await_timer_completion(id: string): integer
     -- The trashed timer settles through complete_tx without a release notice.
     local ticker = time.ticker("100ms")
@@ -419,7 +409,7 @@ local function define()
             local output, err = steps.apply(h, { { op = "transition", item = item, transition = "start" } })
             test.eq(assert(output, steps.detail(err)).outcomes[1].status, "applied")
             test.eq(deadline_state(h, item), "build")
-            test.eq(#process_jobs(h, { pending = true }), 1)
+            test.eq(#steps.process_jobs(h, { pending = true }), 1)
             test.eq(rows.scalar([[SELECT COUNT(*) AS n FROM kickside_work_item
                 WHERE board_id = $1 AND item_id = $2 AND process_data LIKE $3]],
                 { h.id, item, '%"deadline":"2035-01-01T00:00:00.000000000Z"%' }), 1)
@@ -454,7 +444,7 @@ local function define()
             timers[1].at_field, timers[2].by = "deadline", "estimate"
             assert(h.call("apply_schema", { declaration = decl }))
             test.eq(steps.one(h, { op = "transition", item = item, transition = "start" }).status, "applied")
-            test.eq(#process_jobs(h, { pending = true }), 2)
+            test.eq(#steps.process_jobs(h, { pending = true }), 2)
         end)
 
         test.it("fires a stage deadline that elapsed in trash at its original scheduled instant", function()
@@ -464,13 +454,13 @@ local function define()
             local item = start(h)
             local started = assert(time.parse(time.RFC3339, runs(h, item)[1].started_at))
             local expected = started:utc():add(8 * time.SECOND):format("2006-01-02T15:04:05.000000000Z")
-            local enrolled = process_jobs(h, { pending = true, running = true })
+            local enrolled = steps.process_jobs(h, { pending = true, running = true })
             test.eq(#enrolled, 1)
             local timer_id = enrolled[1].id :: string
             test.eq(steps.one(h, { op = "delete", item = item }).status, "applied")
             await_timer_completion(timer_id)
             test.eq(await_timer_completion(timer_id), 1)
-            test.eq(#process_jobs(h, { done = true, dead = true, cancelled = true }), 1)
+            test.eq(#steps.process_jobs(h, { done = true, dead = true, cancelled = true }), 1)
             test.eq(event_count(h, "timer.fired"), 0)
             test.eq(steps.one(h, { op = "restore", item = item }).status, "applied")
             steps.wait_for("the restored deadline to fire", function() return deadline_state(h, item) == "stopped" end)
@@ -489,12 +479,12 @@ local function define()
             decl.processes[1].states[2].timers = { { id = "reminder", after = "PT2H", ["then"] = { emit = "sla.breached" } } }
             local h = fixture.board({ declaration = decl })
             local item = start(h)
-            test.eq(#process_jobs(h, { pending = true, running = true }), 2)
+            test.eq(#steps.process_jobs(h, { pending = true, running = true }), 2)
             for _ = 1, 3 do
                 test.eq(steps.one(h, { op = "delete", item = item }).status, "applied")
                 test.eq(steps.one(h, { op = "restore", item = item }).status, "applied")
             end
-            test.eq(#process_jobs(h, { pending = true, running = true }), 2)
+            test.eq(#steps.process_jobs(h, { pending = true, running = true }), 2)
             test.eq(event_count(h, "timer.fired"), 0)
         end)
 

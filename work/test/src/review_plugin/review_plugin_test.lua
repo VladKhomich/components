@@ -463,8 +463,16 @@ local function define()
             local old = body(h, REGISTER)
             local crash = steps.one(h, { op = "set", item = item, values = { risk = 6, title = "Crash after write" } })
             test.eq(crash.status, "applied")
-            steps.wait_for("crashed review projection", function(): boolean return active(h).projections[REGISTER].parked == true end)
             local seq = call(h, "get", { item = { id = item } }).as_of :: integer
+            local deadline = time.now():utc():add(60 * time.SECOND)
+            local caught, catch_err = h.call("contract_request", {
+                contract = "kickside.core:threads", method = "catch_up_projection",
+                value = { thread_id = h.id, kind = REGISTER, projection_key = "kickside.work.plugin:" .. PLUGIN,
+                    target_seq = seq, max_ticks = 40, deadline = deadline:format("2006-01-02T15:04:05.000000000Z") },
+            })
+            test.is_nil(caught)
+            test.not_nil(catch_err)
+            test.is_true(active(h).projections[REGISTER].parked)
             rejected(h, "query", { where = { match = "crash" }, min_seq = seq }, "projection_pending")
             test.eq(body(h, REGISTER).token, old.token)
             test.eq(#call(h, "query", { scopes = { { id = REGISTER, where = { risk = { eq = 5 } } } } }).items, 1)

@@ -46,11 +46,6 @@ local function state(h: fixture.Handle, item: string)
     return assert(steps.get(h, item)).item.state
 end
 
-local function process_jobs(h: fixture.Handle, predicate: string): integer
-    return rows.scalar("SELECT COUNT(*) AS n FROM kickside_job WHERE owner_id = $1 AND job_type = $2 AND " .. predicate,
-        { h.id, "kickside.work.jobs:process" })
-end
-
 local function gate_board(when_reject)
     local h = fixture.board({ bare = true })
     local decl = declaration()
@@ -108,13 +103,13 @@ local function define()
             local h = fixture.board({ declaration = decl })
             local item = start(h, { points = 0 })
             steps.wait_for("terminal native timeout job", function()
-                return process_jobs(h, "status IN ('done','dead','cancelled')") == 1
+                return #steps.process_jobs(h, { done = true, dead = true, cancelled = true }) == 1
             end)
             local run = runs(h, item)[1]
             test.eq(run.outcome, "failed")
             test.eq(run.outputs.error, "stage_timeout")
             test.eq(state(h, item), "build")
-            test.eq(process_jobs(h, "status = 'done'"), 1)
+            test.eq(#steps.process_jobs(h, { done = true }), 1)
             test.eq(facts(h, item, "kickside.work.events:timer.fired"), 1)
             test.eq(facts(h, item, "kickside.work.events:stage.reported"), 1)
         end)

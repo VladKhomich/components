@@ -167,6 +167,16 @@ function M.migrated(h: fixture.Handle)
     end)
 end
 
+function M.process_jobs(h: fixture.Handle, accepted: { [string]: boolean }): { Map }
+    local found, err = jobs.list_owner_jobs({ kind = "component", id = h.id }, { job_type = "kickside.work.jobs:process" })
+    assert(found, M.detail(err))
+    local matching: { Map } = {}
+    for _, job in ipairs(found) do
+        if accepted[job.status] then matching[#matching + 1] = job end
+    end
+    return matching
+end
+
 local function component_exists(id: string): boolean
     return #assert(component.list_system({ component_ids = { id }, limit = 1 })) ~= 0
 end
