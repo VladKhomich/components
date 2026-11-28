@@ -42,7 +42,7 @@ local function define()
             local h=fixture.catalog()
             local db=assert(database.open());local compiled=assert(database.catalog(db,h.id)).compiled
             local previous = database.retention_position(db)
-            local prefix = "r3-protected-" .. h.id .. "-"
+            local prefix = "protected-release-" .. h.id .. "-"
             compiled.policy={audit_days=1}
             local tx=assert(db:begin())
             for c=1,11 do
@@ -55,7 +55,7 @@ local function define()
                     assert(tx:execute([[INSERT INTO kickside_pim_publication(catalog_id,channel,product_id,release_id,state,seq,updated_at) VALUES($1,'web',$2,$2,'published',1,'2000-01-01T00:00:00Z')]],{id,key}))
                 end
             end
-            test.eq(tonumber(assert(tx:query("SELECT COUNT(*) AS n FROM kickside_pim_catalog WHERE catalog_id LIKE $1",{"r3-protected-"..h.id.."%"}))[1].n),11)
+            test.eq(tonumber(assert(tx:query("SELECT COUNT(*) AS n FROM kickside_pim_catalog WHERE catalog_id LIKE $1",{"protected-release-"..h.id.."%"}))[1].n),11)
             assert(database.set_retention_position(tx, {
                 catalog_id = prefix, inclusive = 0, product_after = "",
             }))

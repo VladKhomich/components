@@ -28,11 +28,6 @@ function M.offset(seconds: integer): string
     return time.now():utc():add(seconds * time.SECOND):format(time.RFC3339)
 end
 
--- ago is the canonical timestamp days before now.
-function M.ago(days: integer): string
-    return M.offset(-days * 86400)
-end
-
 function M.millis(): integer
     return math.floor(time.now():unix_nano() / 1000000)
 end

@@ -109,7 +109,7 @@ local function prune(catalog_id:string,cutoffs:{ [string]: string },limit:intege
                 -- Three exact subject seeks plus one owner deletion per product.
                 local capacity=math.min(33,quota//4)
                 if capacity>0 then
-                    out.tombstones,err=maintenance_repo.tombstones(tx,catalog_id,cutoffs.tombstone,capacity)
+                    out.tombstones,err=maintenance_repo.tombstones(tx,catalog_id,cutoffs.tombstone :: string,capacity)
                     spent=4*#(out.tombstones or {})
                     more=#(out.tombstones or {})==capacity
                 else more=true end
@@ -160,7 +160,7 @@ local function retain(base:types.Policy,catalog_id:string,r:persist_types.Row,li
     limit = limit - media.spent
     local share=math.max(1,limit//2)
     local rows, scan_err = database.with_db(function(ex)
-        return product_repo.trashed(ex, catalog_id, cutoffs.trash, share, cursor.trash)
+        return product_repo.trashed(ex, catalog_id, cutoffs.trash :: string, share, cursor.trash)
     end)
     if scan_err or not rows then return nil, scan_err end
     local purged, purge_err = maintenance.purge(catalog_id, rows)

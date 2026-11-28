@@ -1,11 +1,11 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local funcs = require("funcs")
-local time = require("time")
 local json = require("json")
 local test = require("test")
 local database_shape = require("database_shape")
 local fixture = require("fixture")
 local scoped = require("scoped")
+local catalog_fixture = require("catalog_fixture")
 local database = require("database")
 
 local TABLES = { "creation", "receipt", "import_work", "import_map", "schema_work", "release_job", "change", "proposal",
@@ -45,26 +45,12 @@ local function reports(catalog_id: string): integer
     return n
 end
 
-local function unregistered(catalog_id: string): boolean
-    local deadline = time.now():add(30 * time.SECOND)
-    repeat
-        local db = assert(database.open())
-        local rows = assert(db:query("SELECT component_id FROM kickside_components WHERE component_id = $1", { catalog_id }))
-        assert(db:release())
-        if #rows == 0 then return true end
-        time.sleep("10ms")
-    until not time.now():before(deadline)
-    return false
-end
-
 local function define()
     test.describe("bounded catalog teardown", function()
         test.it("lists only live catalogs after normal Component deletion", function()
             local owner = scoped.member()
             local removing, live = scoped.catalog(owner), scoped.catalog(owner)
-            local deleted = assert(removing.call("delete_component", {}))
-            test.is_true(deleted.success)
-            test.is_true(unregistered(removing.id))
+            catalog_fixture.delete(removing)
             local result = assert(live.call("list", { limit = 1 }))
             test.eq(#result.catalogs, 1)
             test.eq(result.catalogs[1].catalog_id, live.id)
@@ -129,10 +115,8 @@ local function define()
             db:release()
             local keep = counts(other.id)
             local before = counts(h.id)
-            local deleted, derr = h.call("delete_component", {})
-            test.is_nil(derr, tostring(derr))
-            test.is_true(deleted.success, tostring(deleted.error))
-            test.is_true(unregistered(h.id), "Core unregisters the component after the first page")
+            catalog_fixture.delete(h)
+            test.eq(#assert(h.call("catalog_registrations", {})), 0, "Core unregisters the component after the first page")
             local after = counts(h.id)
             test.is_true(before - after <= 500, "deletable row budget")
             test.is_true(after < before)
@@ -183,8 +167,7 @@ local function define()
                     VALUES ($1, 'v', 'a', 'b', '{}', 'actor', 'now')]], { id }))
             end
             assert(db:release())
-            test.is_true(assert(removing.call("delete_component", {})).success)
-            test.is_true(unregistered(removing.id))
+            catalog_fixture.delete(removing)
             db = assert(database.open())
             local rows = assert(db:query("SELECT catalog_id FROM kickside_pim_merge WHERE catalog_id IN ($1, $2)", { removing.id, keeping.id }))
             assert(db:execute("DELETE FROM kickside_pim_merge WHERE catalog_id = $1", { keeping.id }))

@@ -98,6 +98,7 @@ type RetentionWindows = {
     completed_work_days: integer, abandoned_work_days: integer, import_days: integer, pending_creation_days: integer,
 }
 
+-- Cutoffs use Unix seconds.
 function M.cutoffs(policy: RetentionWindows, now: integer): { [string]: integer }
     return {
         audit = now - policy.audit_days * 86400,

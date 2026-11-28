@@ -2049,8 +2049,9 @@ entries:
     meta: { type: test, suite: kickside_pim, timeout: 300s }
     source: file://catalog_cleanup_test.lua
     method: run
-    modules: [funcs, json, time]
+    modules: [funcs, json]
     imports:
+      catalog_fixture: app:catalog_fixture
       database_shape: app:database_shape
       test: wippy.test:test
       fixture: app:fixture

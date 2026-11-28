@@ -14,7 +14,7 @@ local function define()
             local h=fixture.catalog()
             local expected:{[string]:boolean}={[h.id]=true}
             for n=1,50 do
-                local out=assert(h.call("create",{idempotency_key="round5-list-"..n,title="Catalog "..n}))
+                local out=assert(h.call("create",{idempotency_key="catalog-page-"..n,title="Catalog "..n}))
                 expected[out.catalog_id]=true
             end
             local seen:{[string]:boolean}={}
