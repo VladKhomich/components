@@ -134,7 +134,7 @@ entries:
     kind: library.lua
     meta:
     source: file://fixture.lua
-    modules: [security, uuid, funcs, json]
+    modules: [security, uuid, funcs, json, time]
     imports:
       jobs: kickside.core.jobs:jobs
       job_wait: app:job_wait

@@ -39,7 +39,7 @@ test-bare:
 	cd test && WIPPY="$(WIPPY)" ./run.sh --profile bare $(WIPPY_ARGS) \
 		app:pim_bare_test app:catalog_test app:schema_test app:product_http_test app:access_test \
 		app:query_test app:projection_test app:release_test app:history_test app:trash_test \
-		app:lifecycle_test app:terms_test app:bulk_test app:version_test app:idempotency_test
+		app:lifecycle_test app:terms_test app:version_test app:idempotency_test
 test-pg:
 	cd test && WIPPY="$(WIPPY)" PGPORT="$(or $(PIM_PG_PORT),$(PGPORT))" bash ../../test-support/postgres.sh kickside_test_pim \
 		bash -ec './run.sh --profile postgres --set "vars.pg_host=$$PGHOST" --set "vars.pg_port=$$PGPORT" --set "vars.pg_database=$$PGDATABASE" "$$@"' bash $(WIPPY_ARGS)

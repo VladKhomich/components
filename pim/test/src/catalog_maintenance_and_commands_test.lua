@@ -77,11 +77,11 @@ local function define()
             local columns=assert(db:query("SELECT * FROM kickside_pim_term WHERE catalog_id=$1 AND code='old-retired'",{h.id}))
             if columns[1].retired_at~=nil then assert(db:execute("UPDATE kickside_pim_term SET retired_at='2000-01-01T00:00:00Z' WHERE catalog_id=$1 AND code='old-retired'",{h.id})) end
             assert(db:execute("UPDATE kickside_pim_retention SET catalog_id='',inclusive=0,product_after='',deadline_ms=NULL WHERE owner_id='pim'",{}))
-            for _=1,100 do
-                local out=assert(funcs.call("kickside.pim.jobs:owner",{}))
-                test.is_true(out.success,tostring(out.error));test.is_true(out.deleted<=500)
-                if not out.needs_continue then break end
-            end
+            repeat
+                local out = assert(funcs.call("kickside.pim.jobs:owner", {}))
+                test.is_true(out.success, tostring(out.error))
+                test.is_true(out.deleted <= 500)
+            until out.sweep_complete
             local releases=assert(db:query("SELECT release_id FROM kickside_pim_release WHERE catalog_id=$1 ORDER BY release_id",{h.id}))
             local generations=assert(db:query("SELECT generation FROM kickside_pim_generation WHERE catalog_id=$1 AND generation=999",{h.id}))
             local usage=assert(db:query("SELECT * FROM kickside_pim_attribute_usage WHERE catalog_id=$1 AND attribute_id=999",{h.id}))
@@ -165,13 +165,12 @@ local function define()
             end
             assert(tx:commit()); assert(db:release())
             local removed=0
-            for _=1,200 do
-                local out=assert(funcs.call("kickside.pim.jobs:owner",{}))
-                test.is_true(out.success,tostring(out.error))
-                test.is_true(out.deleted<=500)
-                removed=removed+out.deleted
-                if not out.needs_continue then break end
-            end
+            repeat
+                local out = assert(funcs.call("kickside.pim.jobs:owner", {}))
+                test.is_true(out.success, tostring(out.error))
+                test.is_true(out.deleted <= 500)
+                removed = removed + out.deleted
+            until out.sweep_complete
             local read=assert(database.open())
             local left=assert(read:query("SELECT COUNT(*) AS n FROM kickside_pim_release_job WHERE catalog_id=$1",{h.id}))[1].n
             local proposals=assert(read:query("SELECT COUNT(*) AS n FROM kickside_pim_proposal WHERE catalog_id=$1",{h.id}))[1].n

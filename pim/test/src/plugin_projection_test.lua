@@ -31,11 +31,6 @@ local function view(h: fixture.Handle): Map
     error("installed plugin appears in the schema")
 end
 
-local function wait_removed(h: fixture.Handle)
-    fixture.await_plugin_job(h, 30)
-    assert(not attachment(h), json.encode(view(h)))
-end
-
 local function wait_for(h: fixture.Handle, parked: boolean): Map
     fixture.await_plugin_job(h, 3)
     local plugin = view(h)
@@ -361,7 +356,7 @@ local function define()
             test.eq(rows(h)[1].event_type, "kickside.pim.events:product.changed")
             test.eq(rows(h)[1].actor_id, h.actor:id())
             activate(h, false)
-            wait_removed(h)
+            fixture.await_plugin_job(h, 30, attached.component_id)
             test.is_nil(attachment(h))
             local db=assert(sql.get("app:db"))
             local provenance=assert(db:query("SELECT component_id FROM kickside_pim_creation WHERE catalog_id=$1 AND component_id=$2",{h.id,attached.component_id}))
@@ -426,8 +421,9 @@ local function define()
             assert(h.call("projection_padding",{}))
             activate(h,true)
             wait_for(h,false)
+            local attached = assert(attachment(h))
             activate(h,false)
-            wait_removed(h)
+            fixture.await_plugin_job(h, 30, attached.component_id)
             test.is_nil(attachment(h))
             local page=assert(h.call("plugin_projections",{}))
             for _,projection in ipairs(page.projections) do

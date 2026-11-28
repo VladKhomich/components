@@ -167,7 +167,7 @@ local function cases()
                 remove = { plugins = { PLUGIN }, scopes = { SCOPE } },
             } })
             test.is_false(named(call(h, "get_schema").plugins, "plugin", PLUGIN).active)
-            fixture.await_plugin_job(h, 5)
+            fixture.await_plugin_job(h, 5, context.attachment_id)
             attachments, samples = fixture_rows(h.id)
             test.eq(attachments, 0)
             test.eq(samples, 0)

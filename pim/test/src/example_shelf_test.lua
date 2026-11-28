@@ -132,12 +132,13 @@ local function cases()
             test.is_true(call(h, "settle", { kind = KIND, projection_key = "kickside.pim.plugin:" .. PLUGIN }).done)
             test.eq(#call(h, "query", { scopes = { { id = SCOPE, where = { bin = { eq = "A-12" } } } } }).items, 0)
 
+            local attachment_id = assert(shelf(h, "get_schema").attachment_id)
             call(h, "apply_schema", { declaration = {
                 families = { { code = "item", aspects = { "base" }, requirements = { { id = "web", require = { "base.label" } } } } },
                 remove = { plugins = { PLUGIN }, scopes = { SCOPE } },
             } })
             test.is_false(shelf(h, "get_schema").active)
-            fixture.await_plugin_job(h, 5)
+            fixture.await_plugin_job(h, 5, attachment_id)
             local attached, projected = rows(h.id)
             test.eq(attached, 0)
             test.eq(projected, 0)

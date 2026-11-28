@@ -8,6 +8,7 @@ local database = require("database")
 local member_scope = require("member_scope")
 local jobs = require("jobs")
 local job_wait = require("job_wait")
+local time = require("time")
 
 local json = require("json")
 local types = require("types")
@@ -189,11 +190,19 @@ function M.events(h: Handle): { types.RawEvent }
     return events
 end
 
-function M.await_plugin_job(handle: Handle, timeout: integer)
+function M.await_plugin_job(handle: Handle, timeout: integer, deleting_attachment: string?)
+    local deadline = time.now():add(timeout * time.SECOND)
     local found = assert(jobs.list_owner_jobs({ kind = "component", id = handle.id },
         { job_type = "kickside.pim.jobs:plugins" }, 1))
     local job = job_wait.settled(assert(found[1], "catalog has no plugin job").id, timeout)
     assert(job.status == "pending", tostring(job.last_error or job.status))
+    if deleting_attachment then
+        local deletions = assert(jobs.list_owner_jobs({ kind = "component", id = deleting_attachment },
+            { job_type = "kickside.component:delete_worker" }, 1))
+        local remaining = (deadline:unix_nano() - time.now():unix_nano()) / time.SECOND
+        local deletion = job_wait.settled(assert(deletions[1], "attachment has no deletion job").id, remaining)
+        assert(deletion.status == "done", tostring(deletion.last_error or deletion.status))
+    end
 end
 
 function M.plugins(handle: Handle): { [string]: types.PluginView }

@@ -4,8 +4,8 @@ local time = require("time")
 
 local M = {}
 
-function M.settled(id: string, timeout: integer): table
-    local deadline = time.now():add(timeout * time.SECOND)
+function M.settled(id: string, timeout: number): table
+    local deadline = time.now():add(math.floor(timeout * time.SECOND))
     local last = "missing"
     repeat
         local job, err = jobs.get_job(id)
@@ -14,10 +14,8 @@ function M.settled(id: string, timeout: integer): table
             last = job.status
             local parked = job.slot and last == "pending" and not job.scheduled_at
                 and job.wake_control_pending ~= true and job.wake_control_pending ~= 1
-            if last == "done" or last == "dead" or last == "cancelled"
-                or parked then
-                return job
-            end
+            local terminal = last == "done" or last == "dead" or last == "cancelled"
+            if (terminal or parked) and time.now():before(deadline) then return job end
         end
         local remaining_ms = math.ceil((deadline:unix_nano() - time.now():unix_nano()) / time.MILLISECOND)
         if remaining_ms > 0 then time.after(tostring(math.min(remaining_ms, 50)) .. "ms"):receive() end
