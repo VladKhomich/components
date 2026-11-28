@@ -13,7 +13,7 @@ entries:
   modules: [json, registry]
   imports:
     attachments: app:round8_attachment_fixture
-    catalog: app:round8_attachment_fixture
+    catalog: app:round8_catalog_fixture
     component: kickside.component:component
     consts: kickside.work.domain:consts
     database: kickside.work.persist:db
@@ -21,14 +21,22 @@ entries:
     local_types: kickside.work.extensions:types
     plugin_call: kickside.work.plugins:call
     plugin_rows: kickside.work.persist:plugin_repo
-    read_threads: app:round8_attachment_fixture
+    read_threads: app:round8_threads_fixture
     threads: kickside.work.command:threads
     types: kickside.work:types
     values: kickside.work.domain:values
 - name: round8_attachment_fixture
   kind: library.lua
-  source: |
+  source: &probe_source |
     local probe = require("probe")
     return probe :: any
-  imports:
+  imports: &probe_imports
     probe: app:round8_probe
+- name: round8_catalog_fixture
+  kind: library.lua
+  source: *probe_source
+  imports: *probe_imports
+- name: round8_threads_fixture
+  kind: library.lua
+  source: *probe_source
+  imports: *probe_imports
