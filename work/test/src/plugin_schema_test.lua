@@ -60,6 +60,11 @@ local function define()
             test.eq(denied.status, 403); test.eq(denied.body.details.code, "field_denied")
             local write = assert(member.call("apply", { ops = { { op = "set", item = a, values = { plugin_secret = 3 } } } }, h.id))
             test.eq(write.outcomes[1].status, "denied")
+            local expanded = admin.http("POST", "/" .. h.id .. "/apply_schema", {
+                declaration = { fields = { { code = "plugin_secret", access = { read = { { user = member.id } } } } } },
+            })
+            test.eq(expanded.status, 400, expanded.raw)
+            test.eq(expanded.body.details.code, "invalid_access")
         end)
 
         test.it("restricts a fragment-owned sprint reference without replacing its definition", function()

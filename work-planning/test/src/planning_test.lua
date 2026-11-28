@@ -396,7 +396,7 @@ local function define()
             local membership = assert(find(assert(board.call("get_schema", {})).compiled.fields, "planning_sprint", "code"))
             test.eq(membership.plugin, PLUGIN)
             assert(board.call("apply_schema", { declaration = { fields = {
-                { id = membership.id, code = "planning_sprint", access = { write = { { user = owner.id } } } },
+                { id = membership.id, code = "planning_sprint", access = { write = { { group = "app.security:work_admin" } } } },
             } } }))
             assert(board.call("grant", { subject_id = writer.id, mask = 3 }))
             local denied = assert(writer.call("apply", { ops = { { op = "set", item = member, clear = { "planning_sprint" } } } }, board.id))

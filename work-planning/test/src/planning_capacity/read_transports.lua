@@ -76,7 +76,7 @@ return { run = test.run_cases(function()
         test.it("returns workload totals for caller-visible unfinished work and preserves capacity", function()
             local admin, reader = scoped.admin(), scoped.member()
             local h = board(admin, reader)
-            local sprint = steps.create(h, "sprint", { name = "Sprint" })
+            local sprint = steps.create(h, "sprint", { planning_name = "Sprint" })
             local assignment = { board = h.id, item = sprint }
             local owner = { kind = "user", id = reader.id }
             steps.create(h, "issue", { title = "Visible", planning_sprint = assignment, story_points = 3, assignee = owner })

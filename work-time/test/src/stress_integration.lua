@@ -50,7 +50,7 @@ local run = test.run_cases(function()
         test.it("loads point capacity on a Planning-only board", function()
             local admin = scoped.admin()
             local board = setup(admin, false)
-            local sprint = steps.create(board, "sprint", { name = "Points" })
+            local sprint = steps.create(board, "sprint", { planning_name = "Points" })
             steps.create(board, "issue", { title = "Issue", story_points = "5.5",
                 planning_sprint = { board = board.id, item = sprint } })
             ok(planning(admin, "set_capacity", { board_id = board.id, sprint_id = sprint,
@@ -107,7 +107,7 @@ local run_failure = test.run_cases(function()
         test.it("propagates the conflict returned by the active Time estimate binding", function()
             local admin = scoped.admin()
             local board = setup(admin, true)
-            local sprint = steps.create(board, "sprint", { name = "Minutes" })
+            local sprint = steps.create(board, "sprint", { planning_name = "Minutes" })
             local request = { board_id = board.id, sprint_id = sprint }
             ok(planning(admin, "set_capacity", {
                 board_id = board.id, sprint_id = sprint, expected_version = 0, unit = "minutes",
@@ -125,7 +125,7 @@ local run_malformed = test.run_cases(function()
         test.it("refuses estimate fields that do not match the declared contract", function()
             local admin = scoped.admin()
             local board = setup(admin, true)
-            local sprint = steps.create(board, "sprint", { name = "Minutes" })
+            local sprint = steps.create(board, "sprint", { planning_name = "Minutes" })
             local request = { board_id = board.id, sprint_id = sprint }
             ok(planning(admin, "set_capacity", {
                 board_id = board.id, sprint_id = sprint, expected_version = 0, unit = "minutes",

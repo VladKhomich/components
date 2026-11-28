@@ -234,27 +234,30 @@ local function define()
 
         test.it("drains the deactivated attachment and starts a reactivation with unset capacity", function()
             local admin = scoped.admin()
-            local h = scoped.board(admin, {
-                key_prefix = fixture.fresh_prefix(),
-                fields = { { code = "title", form = "text" } },
-                item_types = { { id = "sprint", process = "period", fields = { "title" } } },
-                processes = { { id = "period", initial = "planned", states = { { id = "planned", category = "unstarted" } } } },
-                plugins = { { use = PLUGIN } },
-            })
-            local other = board(admin)
-            local other_id = capacity(other, steps.create(other, "sprint", { name = "Another sprint" }), "minutes")
-            local sprint = steps.create(h, "sprint", { title = "Sprint" })
-            local id = capacity(h, sprint, "points")
-            steps.wait_for("Planning attachment registration", function()
-                local result = admin.call("get_meta", {}, id)
-                return result ~= nil
+            local h, other = scoped.board(admin), scoped.board(admin)
+            local enabled = { declaration = { plugins = { { use = PLUGIN } } } }
+            local disabled = { declaration = { plugins = {} } }
+            assert(h.call("apply_schema", enabled))
+            assert(other.call("apply_schema", enabled))
+            local other_sprint = steps.create(other, "sprint", { planning_name = "Another sprint" })
+            local other_id = capacity(other, other_sprint, "minutes")
+            local refused, err = other.call("apply_schema", disabled)
+            test.is_nil(refused)
+            test.eq(assert(err):details().code, "migration_required")
+            steps.wait_for("Planning attachment readiness", function()
+                local plugin = assert(h.call("plugin_context", { plugin = PLUGIN }))
+                local cursor = plugin.projections["kickside.work.planning:capacity_lifecycle"]
+                return cursor and not cursor.bootstrapping and cursor.last_seq == plugin.as_of
             end)
-            assert(h.call("apply_schema", { declaration = { plugins = {} } }))
+            local id = capacity(h, other_sprint, "points")
+            test.eq(count_capacity(id), 2)
+            assert(h.call("apply_schema", disabled))
             steps.deleted(id, "deactivated Planning attachment deletion")
             test.eq(count_capacity(id), 0)
             test.eq(count_capacity(other_id), 2)
-            assert(h.call("apply_schema", { declaration = { plugins = { { use = PLUGIN } } } }))
+            assert(h.call("apply_schema", enabled))
             test.is_true(attachment(h) ~= id)
+            local sprint = steps.create(h, "sprint", { planning_name = "Sprint" })
             local result = assert(report(admin, "check_capacity", { board_id = h.id, sprint_id = sprint }))
             test.is_nil(result.unit)
             test.is_nil(result.version)
