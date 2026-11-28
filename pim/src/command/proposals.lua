@@ -7,13 +7,14 @@ local product_repo = require("product_repo")
 local types = require("types")
 local persist_types = require("persist_types")
 local proposals = require("proposals")
+local domain_types = require("domain_types")
 
 
 local M = {}
 local invalid = failure.invalid
 
 -- capture resolves product addresses and pins their versions at the guarded head.
-function M.capture(db: persist_types.Executor, catalog: types.CatalogState, request: types.ProposeRequest): (proposals.Capture?, error?)
+function M.capture(db: persist_types.Executor, catalog: types.CatalogState, request: types.ProposeRequest): (domain_types.Capture?, error?)
     local compiled = catalog.compiled
     local items: { types.CapturedProposalItem } = {}
     local base: { [string]: integer } = {}

@@ -14,6 +14,7 @@ entries:
     security:
       policies: [kickside.pim.security:publish_meta_call]
     imports: &public_meta_imports
+      binding_types: kickside.pim.binding:types
       failure: kickside.pim.domain:failure
       catalog_repo: kickside.pim.persist:catalog_repo
       component: kickside.component:component
@@ -49,6 +50,7 @@ entries:
         - kickside.pim.security:catalog_registry
         - kickside.pim.security:catalog_delete_report
     imports:
+      binding_types: kickside.pim.binding:types
       database: kickside.pim.persist:db
       persist_types: kickside.pim.persist:types
       component: kickside.component:component
@@ -188,6 +190,7 @@ entries:
     source: file://requests.lua
     modules: [contract, json, registry]
     imports:
+      binding_types: kickside.pim.binding:types
       failure: kickside.pim.domain:failure
       trim_text: kickside.pim.domain:text
       shape: kickside.pim.domain:shape
@@ -575,6 +578,7 @@ entries:
     security:
       policies: [kickside.pim.security:catalog_registry, kickside.pim.security:uploads_content]
     imports: &link_target_imports
+      binding_types: kickside.pim.binding:types
       assets: kickside.pim.read:assets
       component: kickside.component:component
       types: kickside.pim:types
@@ -618,6 +622,7 @@ entries:
     security:
       policies: [kickside.pim.security:catalog_registry]
     imports: &portable_imports
+      read_types: kickside.pim.read:types
       component: kickside.component:component
       consts: kickside.pim.domain:consts
       error_envelope: kickside.contract:error_envelope
@@ -655,6 +660,7 @@ entries:
     source: file://trait_tools.lua
     method: working
     imports: &trait_tool_imports
+      binding_types: kickside.pim.binding:types
       requests: kickside.pim.binding:requests
       plugins: kickside.pim.read:plugins
 
@@ -666,3 +672,10 @@ entries:
     source: file://trait_tools.lua
     method: reads
     imports: *trait_tool_imports
+
+  - name: types
+    kind: library.lua
+    meta: {private: true}
+    source: file://types.lua
+    imports:
+      types: kickside.pim:types

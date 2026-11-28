@@ -21,11 +21,9 @@ local types = require("types")
 local persist_types = require("persist_types")
 
 local execution_identity = require("execution_identity")
+local command_types = require("command_types")
 
 local M = {}
-
-type Planned = { outcomes: { types.Outcome }, events: { types.Event }, receipt_after_fold: boolean? }
-M.Planned = Planned
 
 local EV = consts.EVENTS
 
@@ -94,8 +92,8 @@ local function channel_problem(compiled: types.Compiled, channels: { unknown }?)
     return nil
 end
 
-local function active_request(catalog_id: string, model_id: string, version: integer): (release_job_repo.Reference?, error?)
-    return database.with_tx("model release lookup", function(tx): (release_job_repo.Reference?, error?)
+local function active_request(catalog_id: string, model_id: string, version: integer): (persist_types.Reference?, error?)
+    return database.with_tx("model release lookup", function(tx): (persist_types.Reference?, error?)
         local requests, err = release_job_repo.active(tx, catalog_id, model_id, version)
         if err or not requests then return nil, err end
         for _, request in ipairs(requests) do
@@ -109,11 +107,11 @@ local function active_request(catalog_id: string, model_id: string, version: int
     end)
 end
 
-function M.release(db: persist_types.Executor, catalog: types.CatalogState, request: types.ReleaseRequest, deadline_ns: integer): (Planned?, error?)
+function M.release(db: persist_types.Executor, catalog: types.CatalogState, request: types.ReleaseRequest, deadline_ns: integer): (command_types.Planned?, error?)
     local compiled = catalog.compiled
     local outcomes: { types.Outcome } = {}
     local events: { types.Event } = {}
-    local models: { [string]: release_job_repo.Reference } = {}
+    local models: { [string]: persist_types.Reference } = {}
     local receipt_after_fold = false
     local published: { [string]: { [string]: { release_id: string, hash: string } } } = {}
     for index, item in ipairs(request.items) do
@@ -152,9 +150,9 @@ function M.release(db: persist_types.Executor, catalog: types.CatalogState, requ
                     job = { request_id = request_id }
                     receipt_after_fold = true
                 end
-                models[model_key] = job :: release_job_repo.Reference
+                models[model_key] = job :: persist_types.Reference
             end
-            local reference = job :: release_job_repo.Reference
+            local reference = job :: persist_types.Reference
             outcome = { outcome = "queued", product_id = p.product_id, version = p.version,
                 request_id = reference.request_id, job_id = reference.job_id }
         else
@@ -235,10 +233,10 @@ function M.release(db: persist_types.Executor, catalog: types.CatalogState, requ
     return { outcomes = outcomes, events = events, receipt_after_fold = receipt_after_fold }, nil
 end
 
-function M.withdraw(db: persist_types.Executor, catalog: types.CatalogState, request: types.ReleaseRequest): (Planned?, error?)
+function M.withdraw(db: persist_types.Executor, catalog: types.CatalogState, request: types.ReleaseRequest): (command_types.Planned?, error?)
     local outcomes: { types.Outcome } = {}
     local events: { types.Event } = {}
-    local publications: { [string]: { release_repo.Publication } } = {}
+    local publications: { [string]: { persist_types.Publication } } = {}
     for index, item in ipairs(request.items) do
         local outcome: types.Outcome
         local p, err = load(db, catalog.catalog_id, item.product)

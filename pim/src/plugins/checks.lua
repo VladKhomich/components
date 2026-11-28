@@ -6,10 +6,10 @@ local time = require("time")
 local channel = require("channel")
 local types = require("types")
 local shape = require("shape")
+local plugins_types = require("plugins_types")
 local M = {}
 
 local FAMILY_CHECK = "kickside.pim:family_check"
-type Binding = { run_async: (Binding, types.CheckInput) -> (funcs.Future?, error?) }
 local MAX_FINDINGS_BYTES = 8192
 
 -- A check runs under the caller's frame with a bounded deadline.
@@ -21,7 +21,7 @@ end
 local function invoke(fn: string, input: types.CheckInput, deadline_ns: integer): (unknown, error?)
     local opened, open_err = handles.open(FAMILY_CHECK, fn, "check_unavailable")
     if open_err then return nil, open_err end
-    local binding = opened :: Binding
+    local binding = opened :: plugins_types.Binding
     local remaining = deadline_ns - time.now():unix_nano()
     if remaining <= 0 then return nil, timeout(fn) end
     local timer, terr = time.timer(remaining)

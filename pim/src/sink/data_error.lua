@@ -1,17 +1,8 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local sink_types = require("sink_types")
 -- Data boundaries retain native classification beside their DataError fields.
 local M = {}
-type Code = "auth_expired" | "rate_limited" | "invalid_config" | "invalid_request" | "not_found" | "conflict"
-    | "permission_denied" | "provider_unavailable" | "provider_error" | "cursor_expired" | "history_unavailable"
-    | "stalled" | "dependency_missing" | "idempotency_conflict" | "unknown"
-type CodeOverride = Code | "source_gap" | "contract_unavailable"
-type NativeDetails = { code: string?, kind: string?, retryable: boolean? } & { [string]: unknown }
-type Failure = { success: boolean, error: { code: Code, message: string, retriable: boolean, scope: string,
-    details: NativeDetails } }
-M.CodeOverride = CodeOverride
-M.Failure = Failure
-
-local function boundary_code(kind: string, override: CodeOverride?): Code
+local function boundary_code(kind: string, override: sink_types.CodeOverride?): sink_types.Code
     if override == "source_gap" then return "cursor_expired" end
     if override == "contract_unavailable" then return "provider_unavailable" end
     if override then return override end
@@ -22,23 +13,23 @@ local function boundary_code(kind: string, override: CodeOverride?): Code
     return "provider_unavailable"
 end
 
-function M.failure(err: error, override: CodeOverride?, scope: string?): Failure
+function M.failure(err: error, override: sink_types.CodeOverride?, scope: string?): sink_types.Failure
     local kind = err:kind()
     local code = boundary_code(kind, override)
-    local details = (err:details() or {}) :: NativeDetails
+    local details = (err:details() or {}) :: sink_types.NativeDetails
     if type(details.code) ~= "string" or details.code == "" then details.code = code end
     details.kind, details.retryable = kind, err:retryable()
     return { success = false, error = { code = code, message = err:message(), retriable = err:retryable() == true, scope = scope or "item",
         details = details } }
 end
 
-function M.publications(err: error): Failure
+function M.publications(err: error): sink_types.Failure
     local details = err:details()
     if details and details.code == "cursor_expired" then return M.failure(err, "cursor_expired") end
     return M.failure(err, err:kind() == errors.INVALID and "invalid_config" or nil)
 end
 
-function M.write(err: error): Failure
+function M.write(err: error): sink_types.Failure
     local details = err:details()
     if err:kind() == errors.CONFLICT and details and details.code == "idempotency_conflict" then
         return M.failure(err, "idempotency_conflict")

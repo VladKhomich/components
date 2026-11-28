@@ -17,6 +17,8 @@ local values = require("values")
 local types = require("types")
 local persist_types = require("persist_types")
 local changes_of = require("changes")
+local command_types = require("command_types")
+local plugins_types = require("plugins_types")
 
 local M = {}
 local EV = consts.EVENTS
@@ -30,8 +32,6 @@ function M.require_generation(expected: integer?, generation: integer): error?
     return nil
 end
 
-type SchemaPlan = { generation: integer, class: string, changes: { types.SchemaChange }, refused: { types.SchemaChange },
-    event: types.Event? }
 
 -- Index checks reuse counts after classification rules out representation changes.
 local function incompatible_index(previous: types.Compiled, compiled: types.Compiled,
@@ -55,7 +55,7 @@ local function incompatible_index(previous: types.Compiled, compiled: types.Comp
     return nil
 end
 
-local function plan_schema(db: persist_types.Executor, catalog: types.CatalogState?, catalog_id: string, request: types.SchemaRequest): (SchemaPlan?, error?)
+local function plan_schema(db: persist_types.Executor, catalog: types.CatalogState?, catalog_id: string, request: types.SchemaRequest): (command_types.SchemaPlan?, error?)
     local generation = catalog and catalog.generation or 0
     local conflict = M.require_generation(request.expected_generation, generation)
     if conflict then return nil, conflict end
@@ -89,8 +89,8 @@ local function plan_schema(db: persist_types.Executor, catalog: types.CatalogSta
     if rerr or not incoming then return nil, rerr end
     local effective, merr = declaration.merge(prev_declaration, incoming)
     if merr or not effective then return nil, merr end
-    local discovered: plugins.Seams?
-    local function discover(): (plugins.Seams?, error?)
+    local discovered: plugins_types.Seams?
+    local function discover(): (plugins_types.Seams?, error?)
         if discovered then return discovered, nil end
         local err: error?
         discovered, err = plugins.seams()
@@ -181,7 +181,7 @@ local function plan_schema(db: persist_types.Executor, catalog: types.CatalogSta
     end
     local refused: { types.SchemaChange } = {}
     for _, c in ipairs(changes) do if c.class == "refused" then refused[#refused + 1] = c end end
-    local plan: SchemaPlan = { generation = generation + 1,
+    local plan: command_types.SchemaPlan = { generation = generation + 1,
         class = #refused > 0 and "refused" or changes_of.classify(prev, compiled, changes), changes = changes, refused = refused }
     if #refused == 0 then
         local body: types.SchemaBody = { generation = plan.generation, declaration = effective, compiled = compiled,

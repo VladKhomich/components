@@ -9,6 +9,7 @@ local failure = require("failure")
 local plugin_schema = require("plugin_schema")
 local plugin_shape = require("plugin_shape")
 local types = require("types")
+local plugins_types = require("plugins_types")
 
 local M = {}
 
@@ -110,16 +111,11 @@ function M.list(): ({ types.PluginDiscovery }?, error?)
     return out, nil
 end
 
-type Claim = { owner: string, conflicting: string?, attribute: types.PluginType?, check: types.PluginCheck?,
-    scope: types.ScopeOption?, link: types.LinkKindOption?, app: types.UIApp?, pack: types.Pack? }
-type Seams = { plugins: { types.PluginDiscovery }, claims: { [string]: Claim } }
-M.Seams = Seams
-
-function M.seams(): (Seams?, error?)
+function M.seams(): (plugins_types.Seams?, error?)
     local installed, err = M.list()
     if err or not installed then return nil, err end
-    local claims: { [string]: Claim } = {}
-    local function claim(id: string, owner: string): Claim
+    local claims: { [string]: plugins_types.Claim } = {}
+    local function claim(id: string, owner: string): plugins_types.Claim
         local held = claims[id]
         if not held then
             held = { owner = owner }
@@ -141,7 +137,7 @@ function M.seams(): (Seams?, error?)
     return { plugins = installed, claims = claims }, nil
 end
 
-function M.seam(seams: Seams, id: string): (Claim?, error?)
+function M.seam(seams: plugins_types.Seams, id: string): (plugins_types.Claim?, error?)
     local claim = seams.claims[id]
     if claim and claim.conflicting then
         return nil, failure.invalid("schema names a seam claimed by multiple plugins",
@@ -150,7 +146,7 @@ function M.seam(seams: Seams, id: string): (Claim?, error?)
     return claim, nil
 end
 
-function M.admit(compiled: types.Compiled, previous: types.Compiled?, discovered: Seams?): error?
+function M.admit(compiled: types.Compiled, previous: types.Compiled?, discovered: plugins_types.Seams?): error?
     local active = compiled.plugins
     local was = previous and previous.plugins or {}
     compiled.seam_owners = {}
@@ -178,7 +174,7 @@ function M.admit(compiled: types.Compiled, previous: types.Compiled?, discovered
         if active[claim.owner] and not claim.conflicting then compiled.seam_owners[id] = claim.owner end
     end
     local function seam(id: string): error?
-        local claim, conflict = M.seam(seams :: Seams, id)
+        local claim, conflict = M.seam(seams :: plugins_types.Seams, id)
         if conflict then return conflict end
         local owner = (claim and claim.owner) or (previous and previous.seam_owners and previous.seam_owners[id])
         if owner and not active[owner] then

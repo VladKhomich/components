@@ -80,9 +80,8 @@ function M.products(db: persist_types.Executor, catalog: string, product_ids: {s
     return found, nil
 end
 
-type Dropped = { rows: integer, more: boolean }
 
-function M.drop_attribute(db: persist_types.Executor, catalog: string, attr: integer, limit: integer): (Dropped?, error?)
+function M.drop_attribute(db: persist_types.Executor, catalog: string, attr: integer, limit: integer): (persist_types.Dropped?, error?)
     local selected = [[SELECT product_id,ctx,path,kind,target FROM kickside_pim_ref WHERE catalog_id=$1
         AND attribute_id=$2 ORDER BY product_id,ctx,path LIMIT $3]]
     local rows, err = db:query(selected, {catalog, attr, math.max(limit, 1)})
@@ -128,8 +127,7 @@ function M.unpin_release(db: persist_types.Executor, catalog: string, release_id
     return M.schedule(db, catalog, ids)
 end
 
-type Due = {ids: {string}, head: integer?}
-function M.due(db: persist_types.Executor, catalog: string, limit: integer, now: string): (Due?, error?)
+function M.due(db: persist_types.Executor, catalog: string, limit: integer, now: string): (persist_types.Due?, error?)
     local rows, err = db:query([[SELECT a.asset_id, c.applied_seq FROM kickside_pim_asset AS a
         JOIN kickside_pim_catalog AS c ON c.catalog_id=a.catalog_id
         WHERE a.catalog_id=$1 AND a.reaping=0 AND a.due_at IS NOT NULL AND a.due_at <= $2

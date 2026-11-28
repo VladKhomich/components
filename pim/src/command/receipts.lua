@@ -4,18 +4,9 @@ local failure = require("failure")
 local hash = require("hash")
 local types = require("types")
 local values = require("values")
+local command_types = require("command_types")
 
 local M = {}
-
-type Key = { marker: string, request_hash: string }
-type Read = (string) -> (types.Receipt?, integer?, error?)
-type SaveNoop = (string, string, types.JsonObject, types.ReceiptPosition, string) -> (boolean?, error?)
-type Callbacks = {
-    reserve: ((string, string, types.ReceiptPosition, string) -> (boolean?, error?))?,
-    noop: SaveNoop?, receipt: Read?, receipt_requires_head: boolean?,
-}
-type Cover = (integer) -> (integer?, error?)
-M.Callbacks = Callbacks
 
 function M.apply_fingerprint(request: types.ApplyRequest): unknown
     return { op = "apply", items = request.items, mode = request.mode or "atomic", source = request.source or "",
@@ -28,7 +19,7 @@ function M.marker(idempotency: types.Idempotency, actor: string): string
         .. #actor .. ":" .. actor
 end
 
-function M.key(idempotency: types.Idempotency?, actor: string, fingerprint: unknown): (Key?, error?)
+function M.key(idempotency: types.Idempotency?, actor: string, fingerprint: unknown): (command_types.Key?, error?)
     if not idempotency then return nil, nil end
     if idempotency.namespace == "" or idempotency.key == "" then
         return nil, errors.new({ details = { code = "idempotency_key_invalid" }, kind = errors.INVALID,
@@ -45,7 +36,7 @@ function M.stamp(result: types.JsonObject, seq: integer?, as_of: integer, replay
     return result
 end
 
-function M.replay(key: Key, read: Read?, as_of: integer?, cover: Cover): (types.JsonObject?, error?)
+function M.replay(key: command_types.Key, read: command_types.Read?, as_of: integer?, cover: command_types.Cover): (types.JsonObject?, error?)
     if not read then return nil, failure.corrupt("idempotent command has no receipt reader") end
     local receipt, seq, err = read(key.marker)
     if err then return nil, err end
@@ -70,7 +61,7 @@ function M.replay(key: Key, read: Read?, as_of: integer?, cover: Cover): (types.
     return M.stamp(stored, result_seq, as_of, true), nil
 end
 
-function M.mark(events: { types.Event }, key: Key, source: string, result: types.JsonObject, after_fold: boolean?)
+function M.mark(events: { types.Event }, key: command_types.Key, source: string, result: types.JsonObject, after_fold: boolean?)
     local marker = key.marker
     for n, event in ipairs(events) do
         event.external = { external_source = source, external_id = n == 1 and marker or ("e:" .. #marker .. ":" .. marker .. ":" .. n) }
@@ -80,7 +71,7 @@ function M.mark(events: { types.Event }, key: Key, source: string, result: types
         marker = marker, noop = false, after_fold = after_fold or nil }
 end
 
-function M.save_noop(save: SaveNoop, key: Key, result: types.JsonObject, position: types.ReceiptPosition): (boolean?, error?)
+function M.save_noop(save: command_types.SaveNoop, key: command_types.Key, result: types.JsonObject, position: types.ReceiptPosition): (boolean?, error?)
     local outcomes = result.outcomes
     if type(outcomes) == "table" then
         for _, outcome in ipairs(outcomes :: { types.Outcome }) do
@@ -92,8 +83,8 @@ function M.save_noop(save: SaveNoop, key: Key, result: types.JsonObject, positio
     return save(key.marker, key.request_hash, result, position, clock.now())
 end
 
-function M.finish(key: Key?, read: Read?, result: types.JsonObject, seq: integer?, as_of: integer, after_fold: boolean?,
-    cover: Cover): (types.JsonObject?, error?)
+function M.finish(key: command_types.Key?, read: command_types.Read?, result: types.JsonObject, seq: integer?, as_of: integer, after_fold: boolean?,
+    cover: command_types.Cover): (types.JsonObject?, error?)
     if key and after_fold then
         local projected, err = M.replay(key, read, as_of, cover)
         if err then return nil, err end

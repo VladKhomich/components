@@ -6,24 +6,12 @@ local receipts = require("receipts")
 local read_threads = require("read_threads")
 local threads = require("threads")
 local types = require("types")
+local command_types = require("command_types")
 
 local M = {}
 
-type Thread = { id: string, kind: string, source: string }
-type Attempt = { result: types.JsonObject, events: { types.Event }, expect: types.ThreadExpect?,
-    as_of: integer, catalog_seq: integer, receipt_after_fold: boolean? }
-type Build = (integer, types.Deadline) -> (Attempt?, error?)
-type Command = receipts.Callbacks & {
-    client: types.ThreadsClient, thread: Thread, actor: string, deadline_ms: integer, deadline: types.Deadline?, fingerprint: unknown,
-    idempotency: types.Idempotency?, trace_context: types.TraceContext?, build: Build,
-}
-M.Thread = Thread
-M.Attempt = Attempt
-M.Build = Build
-M.Command = Command
-
 -- Missing the requested projection position is a retryable unavailability.
-local function covered(c: Command, deadline: types.Deadline, target_seq: integer?): (integer?, error?)
+local function covered(c: command_types.Command, deadline: types.Deadline, target_seq: integer?): (integer?, error?)
     local target = target_seq
     if target == nil then
         local head, err = c.client:find({ thread_id = c.thread.id })
@@ -41,7 +29,7 @@ local function covered(c: Command, deadline: types.Deadline, target_seq: integer
     return last_seq, nil
 end
 
-function M.run(c: Command): (types.JsonObject?, error?)
+function M.run(c: command_types.Command): (types.JsonObject?, error?)
     local until_at = clock.deadline(c.deadline_ms)
     if c.deadline and c.deadline.ns < until_at.ns then until_at = c.deadline end
     local key, kerr = receipts.key(c.idempotency, c.actor, c.fingerprint)

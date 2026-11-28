@@ -73,12 +73,8 @@ local function write(tx: persist_types.Executor, statement: string, params: pers
     return true, nil
 end
 
-type GenerationUpdate = {
-    generation: integer, compiled: string, digest: string, layout_digest: string, at: string,
-}
-type CatalogInsert = GenerationUpdate & { catalog_id: string, item_table: string, seq: integer }
 
-function M.insert(tx: persist_types.Executor, row: CatalogInsert): (boolean?, error?)
+function M.insert(tx: persist_types.Executor, row: persist_types.CatalogInsert): (boolean?, error?)
     return write(tx, [[INSERT INTO kickside_pim_catalog (catalog_id, generation, compiled, digest, layout_digest, item_table,
         applied_seq, product_count, item_count, trashed_count, tombstone_floor_seq, created_at, updated_at)
         VALUES ($1, $2, $3, $4, $5, $6, $7, 0, 0, 0, 0, $8, $9)]],
@@ -86,7 +82,7 @@ function M.insert(tx: persist_types.Executor, row: CatalogInsert): (boolean?, er
         "catalog insert failed")
 end
 
-function M.update_generation(tx: persist_types.Executor, catalog_id: string, row: GenerationUpdate,
+function M.update_generation(tx: persist_types.Executor, catalog_id: string, row: persist_types.GenerationUpdate,
     storage: types.RebuildStorage?): (boolean?, error?)
     return write(tx, [[UPDATE kickside_pim_catalog SET generation = $1, compiled = $2, digest = $3, layout_digest = $4,
         rebuild_storage = $5, updated_at = $6 WHERE catalog_id = $7]],
@@ -94,12 +90,8 @@ function M.update_generation(tx: persist_types.Executor, catalog_id: string, row
         "catalog generation update failed")
 end
 
-type GenerationRow = {
-    catalog_id: string, generation: integer, declaration: types.Declaration, compiled: string,
-    digest: string, class: string, actor: string, seq: integer, at: string,
-}
 
-function M.insert_generation(tx: persist_types.Executor, row: GenerationRow): (boolean?, error?)
+function M.insert_generation(tx: persist_types.Executor, row: persist_types.GenerationRow): (boolean?, error?)
     return write(tx, [[INSERT INTO kickside_pim_generation (catalog_id, generation, declaration, compiled, digest, class, actor, applied_seq,
         applied_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)]],
         { row.catalog_id, row.generation, json.encode(row.declaration), row.compiled, row.digest, row.class, row.actor, row.seq, row.at },
@@ -151,10 +143,9 @@ function M.schema_work_done(tx: persist_types.Executor, catalog_id: string): (bo
 end
 
 -- Generation is one applied schema: its effective declaration and compiled model.
-type Generation = { declaration: types.Declaration, compiled: types.Compiled }
 
 -- generation returns the declaration and compiled model of one generation.
-function M.generation(db: persist_types.Executor, catalog_id: string, generation: integer): (Generation?, error?)
+function M.generation(db: persist_types.Executor, catalog_id: string, generation: integer): (persist_types.Generation?, error?)
     local rows, err = db:query("SELECT declaration, compiled FROM kickside_pim_generation WHERE catalog_id = $1 AND generation = $2",
         { catalog_id, generation })
     if err then return nil, failure.coded(errors.wrap(err, "generation read failed"), "internal") end

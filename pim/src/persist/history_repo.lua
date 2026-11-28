@@ -18,13 +18,7 @@ local M = {}
 local TABLE = "kickside_pim_change"
 
 -- Entry is one change row as read back.
-type Entry = {
-    seq: integer, n: integer, subject: string, kind: string, attribute_id: integer?, ctx: string?, before: types.Json, after: types.Json,
-    actor: string, source: string?, origin: types.Json, at: string,
-}
 -- Page asks for rows newest first, optionally of one subject and before a cursor.
-type Page = { subject: string?, before: string?, limit: integer }
-type PageResult = { rows: { Entry }, next_cursor: string? }
 
 local function encoded(v: unknown): unknown
     if v == nil then return sql.NULL end
@@ -39,7 +33,7 @@ local function decoded(v: unknown): (types.Json, error?)
     return value :: types.Json, nil
 end
 
-local COLUMNS: { bulk.Column } = { { name = "catalog_id" }, { name = "seq" }, { name = "n" }, { name = "subject" }, { name = "kind" },
+local COLUMNS: { persist_types.Column } = { { name = "catalog_id" }, { name = "seq" }, { name = "n" }, { name = "subject" }, { name = "kind" },
     { name = "attribute_id" }, { name = "ctx" }, { name = "before" }, { name = "after" }, { name = "actor" }, { name = "source" },
     { name = "origin" }, { name = "at" } }
 
@@ -74,7 +68,7 @@ end
 
 -- page reads one page of catalog_id's rows newest first and returns the cursor
 -- of the next page when the page is full.
-function M.page(db: persist_types.Executor, catalog_id: string, p: Page): (PageResult?, error?)
+function M.page(db: persist_types.Executor, catalog_id: string, p: persist_types.Page): (persist_types.PageResult?, error?)
     local statement: { string } = { "SELECT seq, n, subject, kind, attribute_id, ctx, before, after, actor, source, origin, at FROM "
         .. TABLE .. " WHERE catalog_id = $1" }
     local params: persist_types.SqlParams = { catalog_id }
@@ -93,7 +87,7 @@ function M.page(db: persist_types.Executor, catalog_id: string, p: Page): (PageR
     statement[#statement + 1] = "ORDER BY seq DESC, n DESC LIMIT $" .. #params
     local rows, err = db:query(table.concat(statement, " "), params)
     if err then return nil, failure.coded(errors.wrap(err, "history read failed"), "internal") end
-    local entries: { Entry } = {}
+    local entries: { persist_types.Entry } = {}
     for _, raw in ipairs(rows or {}) do
         local r: persist_types.Row = raw
         local seq, n = narrow.int(r.seq), narrow.int(r.n)

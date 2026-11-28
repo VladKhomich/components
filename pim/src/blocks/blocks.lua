@@ -5,13 +5,13 @@
 -- is the method's request without it.
 local catalog_client = require("catalog_client")
 local types = require("types")
+local blocks_types = require("blocks_types")
 local M = {}
 
-type Args = { input: unknown, config: unknown }
 
 local function block(select_method: (types.Catalog) -> unknown, timed: boolean?): (unknown) -> (unknown, error?)
     return function(args: unknown): (unknown, error?)
-        local a = (type(args) == "table" and args or {}) :: Args
+        local a = (type(args) == "table" and args or {}) :: blocks_types.Args
         local config = (type(a.config) == "table" and a.config or {}) :: types.JsonObject
         local catalog_id = config.catalog_id
         if type(catalog_id) ~= "string" or catalog_id == "" then

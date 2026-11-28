@@ -11,31 +11,12 @@ local types = require("types")
 local persist_types = require("persist_types")
 local derived = require("derived")
 local domain_items = require("domain_items")
+local command_types = require("command_types")
 
 local M = {}
 
-type PendingTerm = { merged_into: string?, labels: { [string]: string }, parent: string?, retired: boolean }
-type State = {
-    db: persist_types.Executor, catalog: types.CatalogState, compiled: types.Compiled, catalog_id: string, actor: string,
-    source: types.Source?, deadline_ns: integer, products: { [string]: types.Product }, skus: { [string]: string },
-    freed: { [string]: boolean }, gone: { [string]: boolean }, uniques: { [string]: string }, released: { [string]: boolean }, axes: { [string]: string },
-    vacated: { [string]: boolean }, stored_skus: { [string]: boolean }, siblings: { [string]: { [string]: string } },
-        terms: { [string]: PendingTerm }, counted: { [string]: integer }, descendant_delta: { [string]: integer }, origin: types.Origin?, provenance: types.JsonObject?, proposal_id: string?,
-        import: boolean, proposal: boolean,
-    audit: boolean, stored_terms: { [string]: PendingTerm | false },
-    -- items are the command's items; links holds, per link kind the command
-    -- names, the ids its owner resolved, filled on first use so each kind is
-    -- asked once per command.
-    items: { types.ApplyItem }, links: { [string]: { [string]: boolean } }, assets: { [string]: types.LinkTarget }?,
-    -- refined holds, per attribute id and canonical requested value, what the
-    -- attribute type's functions made of it, for every value the command sets.
-    refined: { [integer]: { [string]: types.Refined } },
-}
-M.State = State
-M.PendingTerm = PendingTerm
-
 -- State gives each item the catalog as left by the items before it.
-function M.new_state(db: persist_types.Executor, catalog: types.CatalogState, actor: string, source: types.Source?, deadline_ns: integer): State
+function M.new_state(db: persist_types.Executor, catalog: types.CatalogState, actor: string, source: types.Source?, deadline_ns: integer): command_types.State
     return { db = db, catalog = catalog, compiled = catalog.compiled, catalog_id = catalog.catalog_id, actor = actor,
         source = source, deadline_ns = deadline_ns, products = {}, skus = {}, freed = {}, gone = {}, uniques = {}, released = {}, axes = {}, vacated = {},
             stored_skus = {}, siblings = {}, terms = {}, counted = {}, descendant_delta = {},
@@ -43,7 +24,7 @@ function M.new_state(db: persist_types.Executor, catalog: types.CatalogState, ac
         audit = false, stored_terms = {}, items = {}, links = {}, refined = {} }
 end
 
-function M.load(st: State, product_id: string): (types.Product?, error?)
+function M.load(st: command_types.State, product_id: string): (types.Product?, error?)
     if st.products[product_id] then return st.products[product_id], nil end
     local p, err = product_repo.get(st.db, st.catalog_id, product_id)
     if err or not p then return nil, err end
@@ -52,7 +33,7 @@ function M.load(st: State, product_id: string): (types.Product?, error?)
 end
 
 -- lineage is the product with its ancestors by level, as the command sees them.
-function M.lineage(st: State, p: types.Product): (types.Lineage?, error?)
+function M.lineage(st: command_types.State, p: types.Product): (types.Lineage?, error?)
     local out: types.Lineage = { [p.level] = p }
     local at = p
     while at.parent_id do
@@ -66,7 +47,7 @@ function M.lineage(st: State, p: types.Product): (types.Lineage?, error?)
 end
 
 -- read_skus loads the stored live holders of skus the command has yet to read.
-function M.read_skus(st: State, skus: { string }): error?
+function M.read_skus(st: command_types.State, skus: { string }): error?
     local wanted: { string } = {}
     for _, sku in ipairs(skus) do
         if not st.stored_skus[sku] then
@@ -87,7 +68,7 @@ end
 -- by_sku answers the live holder of sku as the command's earlier items left it:
 -- a sku claimed in this command, else free when an earlier item released it,
 -- else the stored holder.
-function M.by_sku(st: State, sku: string): (types.Product?, error?)
+function M.by_sku(st: command_types.State, sku: string): (types.Product?, error?)
     local err = M.read_skus(st, { sku })
     if err then return nil, err end
     local id = st.skus[sku]
@@ -95,7 +76,7 @@ function M.by_sku(st: State, sku: string): (types.Product?, error?)
     return nil, nil
 end
 
-function M.address(st: State, ref: types.ProductRef?): (types.Product?, error?)
+function M.address(st: command_types.State, ref: types.ProductRef?): (types.Product?, error?)
     if type(ref) ~= "table" then return nil, nil end
     local p: types.Product?
     local err: error?
@@ -108,7 +89,7 @@ end
 
 -- read_terms shares immutable head reads across item forks; accepted term edits
 -- stay in terms and take precedence over these stored rows and absences.
-function M.read_terms(st: State, refs: { types.TermRef }): error?
+function M.read_terms(st: command_types.State, refs: { types.TermRef }): error?
     local wanted: { types.TermRef } = {}
     local seen: { [string]: boolean } = {}
     for _, ref in ipairs(refs) do
@@ -129,7 +110,7 @@ function M.read_terms(st: State, refs: { types.TermRef }): error?
 end
 
 -- term returns the term as earlier accepted items leave it.
-function M.term(st: State, vocabulary: string, code: string): (PendingTerm?, error?)
+function M.term(st: command_types.State, vocabulary: string, code: string): (command_types.PendingTerm?, error?)
     local key = vocabulary .. ":" .. code
     local pending = st.terms[key]
     if pending ~= nil then return pending, nil end
@@ -140,7 +121,7 @@ function M.term(st: State, vocabulary: string, code: string): (PendingTerm?, err
     return stored, nil
 end
 
-function M.term_state(st: State, vocabulary: string, code: string): (string?, error?)
+function M.term_state(st: command_types.State, vocabulary: string, code: string): (string?, error?)
     local term, err = M.term(st, vocabulary, code)
     if err or not term then return nil, err end
     return term.retired and "retired" or "live", nil
@@ -148,7 +129,7 @@ end
 
 -- release frees unique keys an accepted item gave up, unless another item
 -- already claimed them.
-function M.release(st: State, p: types.Product, keys: { string })
+function M.release(st: command_types.State, p: types.Product, keys: { string })
     for _, k in ipairs(keys) do
         local holder = st.uniques[k]
         if holder == nil or holder == p.product_id then
@@ -158,7 +139,7 @@ function M.release(st: State, p: types.Product, keys: { string })
     end
 end
 
-function M.claim_uniques(st: State, p: types.Product, unique: { [string]: types.Value })
+function M.claim_uniques(st: command_types.State, p: types.Product, unique: { [string]: types.Value })
     for code, value in pairs(unique) do
         local attr = st.compiled.attributes[code] :: types.Attribute
         st.uniques[attr.id .. "|" .. (values.key(attr.form, values.scalar(value), attr.config) or "")] = p.product_id
@@ -167,7 +148,7 @@ end
 
 -- check_axis answers whether the sibling slot parent_id|key is free for
 -- product_id as the command's earlier accepted items left it.
-function M.check_axis(st: State, parent_id: string, key: string, product_id: string): (types.Outcome?, error?)
+function M.check_axis(st: command_types.State, parent_id: string, key: string, product_id: string): (types.Outcome?, error?)
     local slot = parent_id .. "|" .. key
     local held: string? = st.axes[slot]
     if held == nil and not st.vacated[slot] then
@@ -186,7 +167,7 @@ end
 
 -- take_axis moves an accepted product's sibling slot: it vacates the slot the
 -- product holds and claims parent_id|key.
-function M.take_axis(st: State, p: types.Product, parent_id: string?, key: string?)
+function M.take_axis(st: command_types.State, p: types.Product, parent_id: string?, key: string?)
     if p.parent_id and p.axis_key then
         local old = (p.parent_id :: string) .. "|" .. (p.axis_key :: string)
         local holder = st.axes[old]
@@ -200,7 +181,7 @@ end
 
 -- has_room answers whether one more product fits under root, counting the
 -- net change from the command's earlier accepted items.
-function M.has_room(st: State, root: string): (boolean, error?)
+function M.has_room(st: command_types.State, root: string): (boolean, error?)
     local stored = st.counted[root]
     if stored == nil then
         local n, err = product_repo.count_descendants(st.db, st.catalog_id, root)
@@ -212,7 +193,7 @@ function M.has_room(st: State, root: string): (boolean, error?)
 end
 
 -- fork isolates a merge's provisional edits from the command's accepted state.
-function M.fork(st: State): State
+function M.fork(st: command_types.State): command_types.State
     local out: { [string]: unknown } = {}
     for k, v in pairs(st :: { [string]: unknown }) do out[k] = v end
     for _, name in ipairs({ "skus", "freed", "gone", "uniques", "released", "axes", "vacated", "stored_skus", "siblings", "terms", "counted", "descendant_delta" }) do
@@ -230,10 +211,10 @@ function M.fork(st: State): State
         products[id] = copy :: types.Product
     end
     out.products = products
-    return out :: State
+    return out :: command_types.State
 end
 
-function M.has_children(st: State, id: string): (boolean?, error?)
+function M.has_children(st: command_types.State, id: string): (boolean?, error?)
     for _, p in pairs(st.products) do
         if p.state == "live" and p.parent_id == id then return true, nil end
     end
@@ -241,7 +222,7 @@ function M.has_children(st: State, id: string): (boolean?, error?)
 end
 
 -- pending_references derives relationships from the command's current documents.
-local function pending_references(st: State, kind: string, target: string, excluded: string?): ({ persist_types.TermRefRow }?, error?)
+local function pending_references(st: command_types.State, kind: string, target: string, excluded: string?): ({ persist_types.TermRefRow }?, error?)
     local out: { persist_types.TermRefRow } = {}
     for _, p in pairs(st.products) do
         if p.state == "live" and p.product_id ~= excluded then
@@ -258,7 +239,7 @@ local function pending_references(st: State, kind: string, target: string, exclu
     return out, nil
 end
 
-function M.count_refs(st: State, kind: string, target: string, excluded: string?): (integer?, error?)
+function M.count_refs(st: command_types.State, kind: string, target: string, excluded: string?): (integer?, error?)
     local n, err = derived_repo.count_refs(st.db, st.catalog_id, kind, target, st.products, excluded)
     if err then return nil, err end
     local refs, rerr = pending_references(st, kind, target, excluded)
@@ -266,7 +247,7 @@ function M.count_refs(st: State, kind: string, target: string, excluded: string?
     return (n :: integer) + #refs, nil
 end
 
-function M.count_child_terms(st: State, vocabulary: string, parent: string): (integer?, error?)
+function M.count_child_terms(st: command_types.State, vocabulary: string, parent: string): (integer?, error?)
     local pending: { [string]: boolean } = {}
     local count = 0
     local prefix = vocabulary .. ":"
@@ -282,7 +263,7 @@ function M.count_child_terms(st: State, vocabulary: string, parent: string): (in
 end
 
 -- merge_references overlays pending documents on persisted relationships before paging products.
-function M.merge_references(st: State, target: string, retiring: boolean): ({ persist_types.TermRefRow }?, integer?, error?)
+function M.merge_references(st: command_types.State, target: string, retiring: boolean): ({ persist_types.TermRefRow }?, integer?, error?)
     local cap = types.LIMITS.merge_holders
     local total, err = derived_repo.count_products(st.db, st.catalog_id, "term", target, cap + 1, st.products)
     if err or total == nil then return nil, nil, err end

@@ -12,6 +12,7 @@ local portable = require("portable")
 local portable_io = require("portable_io")
 local term_line = require("term_line")
 local types = require("types")
+local read_types = require("read_types")
 
 local M = {}
 
@@ -35,7 +36,7 @@ function M.export(args: types.PortableArgs): types.PortableResult
     local catalog_id, storage, err = destination(args)
     if err or not catalog_id or not storage then return fail(err :: error) end
     local path = args.path .. "/"
-    local result, snapshot_err = export.schema_view(catalog_id, function(view: export.View): (types.PortableResult?, error?)
+    local result, snapshot_err = export.schema_view(catalog_id, function(view: read_types.View): (types.PortableResult?, error?)
         local files = { "data/schema.json", "data/terms.jsonl", "data/plugin-configs.json" }
         local ok, parent_err = portable_io.ensure_parent(storage, path .. files[1])
         if parent_err or not ok then return nil, parent_err end

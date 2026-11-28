@@ -8,14 +8,14 @@ local maintenance = require("maintenance")
 local policy = require("policy")
 local time = require("time")
 local persist_types = require("persist_types")
+local jobs_types = require("jobs_types")
 
 local M = {}
-type Collected = { deleted: integer, spent: integer, more: boolean, deadline_ms: integer?, error: error? }
 
-function M.collect(db: persist_types.Database, catalog: string, limit: integer, now: string, teardown: boolean?): (Collected?, error?)
+function M.collect(db: persist_types.Database, catalog: string, limit: integer, now: string, teardown: boolean?): (jobs_types.Collected?, error?)
     local rows, err = asset_repo.collectable(db, catalog, limit + 1, teardown)
     if err or not rows then return nil, err end
-    local out: Collected = {deleted = 0, spent = 0, more = #rows > limit}
+    local out: jobs_types.Collected = {deleted = 0, spent = 0, more = #rows > limit}
     for i = 1, math.min(#rows, limit) do
         local row = rows[i]
         local due = row.due_at :: string?
@@ -46,7 +46,7 @@ function M.collect(db: persist_types.Database, catalog: string, limit: integer, 
     return out, nil
 end
 
-function M.retain(db: persist_types.Database, catalog: string, limit: integer, now: string): (Collected?, error?)
+function M.retain(db: persist_types.Database, catalog: string, limit: integer, now: string): (jobs_types.Collected?, error?)
     if limit < 1 then return {deleted = 0, spent = 0, more = false}, nil end
     local collected, collect_err = M.collect(db, catalog, limit, now)
     if collect_err or not collected then return nil, collect_err end

@@ -1,10 +1,8 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local types = require("types")
+local domain_types = require("domain_types")
 
 local M = {}
-type Capture = { items: { types.CapturedProposalItem }, base: { [string]: integer } }
-M.Capture = Capture
-
 -- apply_items turns proposal items into apply items pinned to their base versions.
 local function apply_items(list: { types.CapturedProposalItem }, base: { [string]: integer }): { types.ApplyItem }
     local items: { types.ApplyItem } = {}
@@ -18,7 +16,7 @@ end
 -- plan_request is the apply request a proposal would make at the head it is
 -- proposed against: propose plans it without appending, so values, references
 -- and enforced checks are judged as the proposer, before the proposal exists.
-function M.plan_request(captured: Capture, source: string?): types.ApplyRequest
+function M.plan_request(captured: domain_types.Capture, source: string?): types.ApplyRequest
     return { items = apply_items(captured.items, captured.base), mode = "atomic", source = source }
 end
 

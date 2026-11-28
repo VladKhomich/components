@@ -113,7 +113,7 @@ local function product_fields(p: types.Product): persist_types.SqlParams
         p.checks and json.encode(p.checks) or sql.NULL, p.check_due_seq or sql.NULL }
 end
 
-local product_columns: { bulk.Column } = {
+local product_columns: { persist_types.Column } = {
     { name = "catalog_id" }, { name = "product_id" }, { name = "sku" }, { name = "family" },
     { name = "parent_id" }, { name = "root_id" }, { name = "level" }, { name = "is_item" },
     { name = "axis_key" }, { name = "version" }, { name = "status" }, { name = "state" },
@@ -248,9 +248,8 @@ function M.mark_due(tx: persist_types.Executor, catalog_id: string, ids: { strin
     return true, nil
 end
 
-type DueCursor = { seq: integer, product_id: string }
 
-function M.check_due(ex: persist_types.Executor, catalog_id: string, after: DueCursor, limit: integer): ({ types.Product }?, error?)
+function M.check_due(ex: persist_types.Executor, catalog_id: string, after: persist_types.DueCursor, limit: integer): ({ types.Product }?, error?)
     local rows, err = ex:query([[SELECT * FROM kickside_pim_product
         WHERE catalog_id = $1 AND check_due_seq IS NOT NULL AND (check_due_seq, product_id) > ($2, $3)
         ORDER BY check_due_seq, product_id LIMIT $4]], { catalog_id, after.seq, after.product_id, limit })
@@ -341,16 +340,15 @@ function M.export_page(db: persist_types.Executor, catalog_id: string, after_lev
     return rows_of(rows, err, "export read")
 end
 
-type ReleaseProduct = { product_id: string, version: integer }
 
 function M.release_page(ex: persist_types.Executor, catalog_id: string, model_id: string, root: boolean,
-    after: string, limit: integer): ({ ReleaseProduct }?, error?)
+    after: string, limit: integer): ({ persist_types.ReleaseProduct }?, error?)
     local column = root and "root_id" or "parent_id"
     local rows, err = ex:query("SELECT product_id, version FROM kickside_pim_product WHERE catalog_id = $1 AND " .. column
         .. " = $2 AND product_id > $3 AND is_item = 1 AND state = 'live' AND status = 'active' ORDER BY product_id LIMIT $4",
         { catalog_id, model_id, after, limit })
     if err then return nil, failure.coded(err, "internal") end
-    local products: { ReleaseProduct } = {}
+    local products: { persist_types.ReleaseProduct } = {}
     for _, raw in ipairs(rows or {}) do
         local row, decode_err = codec.decode_row(raw, { product_id = "text", version = "int" })
         if decode_err or not row then return nil, decode_err end

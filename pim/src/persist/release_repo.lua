@@ -31,15 +31,12 @@ function M.published(ex: persist_types.Executor, catalog_id: string, product_id:
     return out, nil
 end
 
-type Publication = { channel: string, release_id: string?, state: string, seq: integer }
-M.Publication = Publication
-
 -- publications lists a product's publication state per channel.
-function M.publications(db: persist_types.Executor, catalog_id: string, product_id: string): ({ Publication }?, error?)
+function M.publications(db: persist_types.Executor, catalog_id: string, product_id: string): ({ persist_types.Publication }?, error?)
     local rows, err = db:query("SELECT channel, release_id, state, seq FROM kickside_pim_publication WHERE catalog_id = $1 AND product_id = $2 ORDER BY channel",
         { catalog_id, product_id })
     if err then return nil, failure.coded(errors.wrap(err, "publication read failed"), "internal") end
-    local out: { Publication } = {}
+    local out: { persist_types.Publication } = {}
     for _, r in ipairs(rows or {}) do
         local row, decode_err = codec.decode_row(r, { channel = "text", state = "text", seq = "int" })
         if decode_err or not row then return nil, decode_err end
@@ -150,10 +147,9 @@ function M.unpublish_where(tx: persist_types.Executor, catalog_id: string, colum
     return true, nil
 end
 
-type Withdrawn = { rows: integer, more: boolean }
 
 function M.withdraw_channel(tx: persist_types.Executor, catalog_id: string, channel: string, seq: integer, at: string?,
-    limit: integer): (Withdrawn?, error?)
+    limit: integer): (persist_types.Withdrawn?, error?)
     local rows, err = tx:query([[SELECT product_id FROM kickside_pim_publication WHERE catalog_id = $1 AND channel = $2
         AND state = 'published' ORDER BY product_id LIMIT $3]], { catalog_id, channel, math.max(limit, 1) })
     if err then return nil, failure.coded(err, "internal") end

@@ -17,11 +17,10 @@ local json = require("json")
 local consts = require("consts")
 local failure = require("failure")
 local logger = require("logger"):named("kickside.pim.command.plugin_lifecycle")
+local command_types = require("command_types")
 local M = {}
 local PREFIX = "kickside.pim.plugin:"
 local CLEANUP_UNAVAILABLE = "plugin_cleanup_unavailable"
-type Revisions = { [string]: integer }
-type Rebuild = (string, string, integer, boolean, Revisions?) -> (types.CommandResult?, error?)
 
 local function job_params(catalog_id: string): table
     return { namespace = "pim", scope = "plugins", key = catalog_id,
@@ -58,7 +57,7 @@ function M.stale(catalog: types.CatalogState): error?
 end
 
 local function converge(catalog_id: string, id: string, intent: types.PluginIntent, plugin: types.Described?,
-    revisions: Revisions?, rebuild: Rebuild): (boolean?, error?)
+    revisions: command_types.Revisions?, rebuild: command_types.Rebuild): (boolean?, error?)
     local client, err = threads.open()
     if err or not client then return nil, err end
     local key = PREFIX .. id
@@ -158,7 +157,7 @@ local function converge(catalog_id: string, id: string, intent: types.PluginInte
 end
 
 -- batch spends a bounded plugin budget; a failed declaration preserves its resources.
-function M.batch(input: { catalog_id: string }, rebuild: Rebuild): ({ done: boolean }?, error?)
+function M.batch(input: { catalog_id: string }, rebuild: command_types.Rebuild): ({ done: boolean }?, error?)
     local _, aerr = component.validate_access(input.catalog_id, component.ACCESS.WRITE)
     if aerr then return nil, aerr end
     local catalog, cerr = database.with_db(function(db) return catalog_repo.get(db, input.catalog_id) end)
@@ -180,14 +179,14 @@ function M.batch(input: { catalog_id: string }, rebuild: Rebuild): ({ done: bool
         local intent = catalog.plugin_state[id] :: types.PluginIntent
         local plugin: types.Described? = nil
         local err: error? = nil
-        local revisions: Revisions? = nil
+        local revisions: command_types.Revisions? = nil
         if intent.active then
             plugin, err = plugins.load(id)
             if plugin then
                 local _, config_err = plugin_shape.config(plugin, nil, intent.config)
                 err = config_err
                 revisions = table.create(0, math.max(1, #plugin.checks))
-                for _, check in ipairs(plugin.checks) do (revisions :: Revisions)[check.id] = check.revision end
+                for _, check in ipairs(plugin.checks) do (revisions :: command_types.Revisions)[check.id] = check.revision end
             end
         end
         local complete = false

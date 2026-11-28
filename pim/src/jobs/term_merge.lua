@@ -10,16 +10,13 @@ local database = require("database")
 local merge_repo = require("merge_repo")
 local product_commands = require("product_commands")
 local types = require("types")
+local jobs_types = require("jobs_types")
 
 local M = {}
 
-type Payload = { catalog_id: string?, vocabulary: string?, from: string?, into: string? }
-type Input = types.JobInput<Payload>
-type BatchInput = { catalog_id: string, vocabulary: string, from: string, into: string, source: string?, deadline: string?,trace_context: types.TraceContext? }
-type RunResult = types.SelfCompleted | { merged: boolean }
 
 -- The asking actor rewrites one batch of references.
-function M.batch(input: BatchInput): (types.JobBatchResult?, error?)
+function M.batch(input: jobs_types.TermMergeBatchInput): (types.JobBatchResult?, error?)
     local deadline, derr = budget.deadline(input.deadline)
     if derr then return nil, derr end
     local out, err = product_commands.apply(input.catalog_id, { source = input.source,trace_context=input.trace_context,
@@ -33,7 +30,7 @@ function M.batch(input: BatchInput): (types.JobBatchResult?, error?)
     return { done = (first.deferred or 0) == 0 }, nil
 end
 
-function M.run(input: Input): (RunResult?, error?)
+function M.run(input: jobs_types.TermMergeInput): (jobs_types.TermMergeRunResult?, error?)
     local job = input.job
     local payload = input.payload or {}
     local catalog_id, vocabulary, from = payload.catalog_id, payload.vocabulary, payload.from

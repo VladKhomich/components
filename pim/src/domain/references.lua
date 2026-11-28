@@ -1,11 +1,9 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- Schema-directed reference traversal preserves record members and cardinality.
 local types = require("types")
+local domain_types = require("domain_types")
 local M = {}
 
-type Shape = types.ValueShape & { vocabulary: string? }
-type Mapper = (types.Ref, string, string?, types.AttributeConfig?) -> types.Ref
-type Reference = { value: types.Ref, path: string, vocabulary: string?, media: types.AttributeConfig? }
 
 local function segment(name: string): string
     return (name:gsub("~", "~0"):gsub("/", "~1"))
@@ -20,7 +18,7 @@ function M.valid_path(path: string): boolean
 end
 
 -- map copies only the containers whose references change; other values retain identity.
-function M.map(shape: Shape, value: types.Value, fn: Mapper): types.Value
+function M.map(shape: domain_types.Shape, value: types.Value, fn: domain_types.Mapper): types.Value
     local function walk(form: string, cardinality: string, config: types.AttributeConfig, vocabulary: string?,
         current: types.Value, path: string): types.Value
         if cardinality ~= "one" then
@@ -64,8 +62,8 @@ function M.has_asset(config: types.AttributeConfig): boolean
     return false
 end
 
-function M.collect(shape: Shape, value: types.Value): { Reference }
-    local out: { Reference } = {}
+function M.collect(shape: domain_types.Shape, value: types.Value): { domain_types.Reference }
+    local out: { domain_types.Reference } = {}
     M.map(shape, value, function(ref: types.Ref, path: string, vocabulary: string?, media: types.AttributeConfig?): types.Ref
         out[#out + 1] = { value = ref, path = path, vocabulary = vocabulary, media = media }
         return ref

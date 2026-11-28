@@ -5,6 +5,7 @@ local hash = require("hash")
 local values = require("values")
 local failure = require("failure")
 local types = require("types")
+local domain_types = require("domain_types")
 
 local M = {}
 
@@ -138,11 +139,9 @@ function M.attribute_ids(attributes: { [string]: types.Attribute }, codes: { str
     return out
 end
 
-type RequirementRule = { id: string, contexts: { types.Ctx }, require: { integer }, authored: { integer } }
-type CheckRule = { binding: string, revision: integer?, reads: { integer }, cost: string, config: types.JsonObject }
 
-function M.requirement_meaning(f: types.Family, attributes: { [string]: types.Attribute }): { RequirementRule }
-    local reqs: { RequirementRule } = {}
+function M.requirement_meaning(f: types.Family, attributes: { [string]: types.Attribute }): { domain_types.RequirementRule }
+    local reqs: { domain_types.RequirementRule } = {}
     for i, r in ipairs(f.requirements) do
         reqs[i] = { id = r.id, contexts = r.contexts, require = M.attribute_ids(attributes, r.require),
             authored = M.attribute_ids(attributes, r.authored) }
@@ -150,8 +149,8 @@ function M.requirement_meaning(f: types.Family, attributes: { [string]: types.At
     return reqs
 end
 
-function M.check_meaning(f: types.Family, attributes: { [string]: types.Attribute }, include_revision: boolean): { CheckRule }
-    local checks: { CheckRule } = {}
+function M.check_meaning(f: types.Family, attributes: { [string]: types.Attribute }, include_revision: boolean): { domain_types.CheckRule }
+    local checks: { domain_types.CheckRule } = {}
     for i, k in ipairs(f.checks) do
         checks[i] = { binding = k.binding, revision = include_revision and k.revision or nil,
             reads = M.attribute_ids(attributes, k.reads), cost = k.cost, config = k.config }
@@ -171,7 +170,7 @@ function M.readiness(c: types.Compiled): { [string]: { [string]: unknown } }
     for code, f in pairs(c.families) do
         local requirements = M.requirement_meaning(f, c.attributes)
         local checks = M.check_meaning(f, c.attributes, true)
-        local interactive: { CheckRule } = {}
+        local interactive: { domain_types.CheckRule } = {}
         for _, check in ipairs(checks) do
             if check.cost == "interactive" then interactive[#interactive + 1] = check end
         end

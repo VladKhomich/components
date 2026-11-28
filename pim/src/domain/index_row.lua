@@ -4,24 +4,19 @@ local resolve = require("resolve")
 local search = require("search")
 local types = require("types")
 local values = require("values")
+local domain_types = require("domain_types")
 
 local M = {}
 
 -- ItemRow is one item's generated row: system values, index values by column,
 -- set keys by column, searchable text and flags by column.
-type ItemRow = {
-    id: string, system: { [string]: types.ColumnValue }, values: { [string]: types.ColumnValue }, sets: { [string]: { string } },
-    text: string?, flags: { [string]: integer },
-}
-M.ItemRow = ItemRow
-
 -- row computes the generated row of one item from its lineage.
 function M.row(compiled: types.Compiled, item: types.Product, lineage: types.Lineage,
-    findings: { types.Finding }): (ItemRow?, error?)
+    findings: { types.Finding }): (domain_types.ItemRow?, error?)
     local readiness = evaluate.item(compiled, item, lineage, findings)
     local columns = compiled.layout
     local by_id = compiled.by_id or {}
-    local row: ItemRow = { id = item.product_id, system = {}, values = {}, sets = {}, flags = {} }
+    local row: domain_types.ItemRow = { id = item.product_id, system = {}, values = {}, sets = {}, flags = {} }
     local open: { [string]: { types.Finding } } = {}
     for _, c in ipairs(columns.flags) do
         local findings = readiness[c.ctx]

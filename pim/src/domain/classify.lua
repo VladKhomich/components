@@ -6,6 +6,7 @@
 local values = require("values")
 local types = require("types")
 local sections = require("sections")
+local domain_types = require("domain_types")
 
 local M = {}
 
@@ -17,9 +18,6 @@ local INDEX = { "index_contexts" }
 local RANK: { [string]: integer } = { cosmetic = 1, additive = 2, semantic = 3, refused = 4 }
 
 -- Facts are the catalog state a change is judged against.
-type Facts = { usage: { [integer]: integer }, family_occupied: { [string]: boolean }, populated: boolean }
-M.Facts = Facts
-
 local function add(out: { types.SchemaChange }, code: string, class: string, what: string)
     out[#out + 1] = { code = code, class = class, what = what }
 end
@@ -108,7 +106,7 @@ function M.family_needs_occupancy(prev: types.Compiled, next: types.Compiled, co
     return #refusals > 0
 end
 
-local function family_changes(out: { types.SchemaChange }, prev: types.Compiled, next: types.Compiled, facts: Facts)
+local function family_changes(out: { types.SchemaChange }, prev: types.Compiled, next: types.Compiled, facts: domain_types.Facts)
     for code, family in pairs(prev.families) do
         local after = next.families[code]
         local label = "family " .. code
@@ -169,7 +167,7 @@ end
 
 -- changes(prev, next, facts) lists every change with its class: attribute
 -- changes, then the catalog's own sections. The stamped declarations carry form order.
-function M.changes(prev: types.Compiled?, next: types.Compiled, facts: Facts,
+function M.changes(prev: types.Compiled?, next: types.Compiled, facts: domain_types.Facts,
     previous_declaration: types.Declaration?, next_declaration: types.Declaration?): { types.SchemaChange }
     local out: { types.SchemaChange } = {}
     if not prev then return out end

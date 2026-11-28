@@ -15,24 +15,16 @@ local types = require("types")
 
 local M = {}
 
-type Batch = {
-    cache: { [string]: types.Product }, ids: types.IdSet, rows: integer, derived: types.IdSet, usage: derived.Usage,
-    products: integer, items: integer, trashed: integer,
-    product_writes: { [string]: types.Product }, product_inserts: boolean, checks_work: boolean,
-    prefetched: { [string]: types.Product }, prefetched_through: integer,
-}
-M.Batch = Batch
-
 local EV = consts.EVENTS
 
-function M.mark(batch: Batch, product_id: string)
+function M.mark(batch: persist_types.Batch, product_id: string)
     if not batch.ids[product_id] then
         batch.ids[product_id] = true
         batch.rows = batch.rows + 1
     end
 end
 
-local function mark_descendants(tx: persist_types.Executor, catalog: types.CatalogState, product: types.Product, batch: Batch,
+local function mark_descendants(tx: persist_types.Executor, catalog: types.CatalogState, product: types.Product, batch: persist_types.Batch,
     seq: integer): error?
     local catalog_id = catalog.catalog_id
     local ids, err = product_repo.descendant_items(tx, catalog_id, product)
@@ -54,7 +46,7 @@ local function mark_descendants(tx: persist_types.Executor, catalog: types.Catal
     return nil
 end
 
-function M.flush(tx: persist_types.Executor, catalog_id: string, batch: Batch): error?
+function M.flush(tx: persist_types.Executor, catalog_id: string, batch: persist_types.Batch): error?
     if next(batch.product_writes) == nil then return nil end
     local rows: { types.Product } = {}
     for _, product in pairs(batch.product_writes) do rows[#rows + 1] = product end
@@ -65,7 +57,7 @@ end
 
 -- Read consecutive edits together. Structural events use the live fold cache
 -- and database. A model stamp invalidates any still-unused prefetched rows.
-function M.prefetch_edits(tx: persist_types.Executor, catalog_id: string, batch: Batch, events: { types.RawEvent }, first: integer,
+function M.prefetch_edits(tx: persist_types.Executor, catalog_id: string, batch: persist_types.Batch, events: { types.RawEvent }, first: integer,
     first_body: unknown): error?
     local ids: { string } = {}
     local seen: types.IdSet = {}
@@ -87,7 +79,7 @@ function M.prefetch_edits(tx: persist_types.Executor, catalog_id: string, batch:
     return nil
 end
 
-function M.apply(tx: persist_types.Executor, catalog: types.CatalogState, event: types.CreatedEvent | types.ProductEvent, batch: Batch): error?
+function M.apply(tx: persist_types.Executor, catalog: types.CatalogState, event: types.CreatedEvent | types.ProductEvent, batch: persist_types.Batch): error?
     local body = event.body
     local catalog_id = catalog.catalog_id
     local compiled = catalog.compiled

@@ -16,13 +16,11 @@ local M = {}
 
 -- Purged products are permanent, nonreusable identities. Their rows remain the
 -- retry addresses until the owner retires all three Core subjects outside SQL.
-type Tombstone = { product_id: string, updated_seq: integer }
-M.Tombstone = Tombstone
-function M.tombstones(tx: persist_types.Executor, catalog_id: string, before: string, limit: integer): ({ Tombstone }?, error?)
+function M.tombstones(tx: persist_types.Executor, catalog_id: string, before: string, limit: integer): ({ persist_types.Tombstone }?, error?)
     local rows, err = tx:query([[SELECT product_id, updated_seq FROM kickside_pim_product WHERE catalog_id = $1 AND state <> 'live' AND state = $2
         AND state_at < $3 ORDER BY state_at, product_id LIMIT $4]], { catalog_id, "purged", before, limit })
     if err then return nil, failure.coded(errors.wrap(err, "tombstone scan failed"), "internal") end
-    local out: { Tombstone } = {}
+    local out: { persist_types.Tombstone } = {}
     for _, raw in ipairs(rows or {}) do
         local row, derr = codec.decode_row(raw, { product_id = "text", updated_seq = "int"})
         if derr or not row then return nil, derr end
@@ -32,7 +30,7 @@ function M.tombstones(tx: persist_types.Executor, catalog_id: string, before: st
 end
 
 -- Delete only the exact permanently purged page whose Core retirement succeeded.
-function M.prune_tombstones(tx: persist_types.Executor, catalog_id: string, tombs: { Tombstone }, floor_seq: integer): (integer?, error?)
+function M.prune_tombstones(tx: persist_types.Executor, catalog_id: string, tombs: { persist_types.Tombstone }, floor_seq: integer): (integer?, error?)
     local floor = floor_seq
     for _, row in ipairs(tombs) do
         local _, err = tx:execute("DELETE FROM kickside_pim_product WHERE catalog_id=$1 AND product_id=$2 AND state='purged' AND updated_seq=$3", { catalog_id, row.product_id, row.updated_seq })
@@ -62,9 +60,8 @@ function M.global_deadline(db: persist_types.Executor, pending_days: integer, cr
     return earliest, nil
 end
 
-type Position = policy.SweepPosition
 
-function M.position(db: persist_types.Executor): (Position?, error?)
+function M.position(db: persist_types.Executor): (persist_types.Position?, error?)
     local rows, err = db:query("SELECT catalog_id, inclusive, product_after, deadline_ms, pending, cleanup_turn FROM kickside_pim_retention WHERE owner_id = 'pim'", {})
     if err then return nil, failure.coded(err, "retention_position_read") end
     if not rows or not rows[1] then
@@ -76,7 +73,7 @@ function M.position(db: persist_types.Executor): (Position?, error?)
         deadline_ms = tonumber(row.deadline_ms) :: integer?, pending = tonumber(row.pending) :: integer?, cleanup_turn = row.cleanup_turn :: integer }, nil
 end
 
-function M.advance(db: persist_types.Executor, position: Position): (boolean?, error?)
+function M.advance(db: persist_types.Executor, position: persist_types.Position): (boolean?, error?)
     local _, err = db:execute([[INSERT INTO kickside_pim_retention (owner_id, catalog_id, inclusive, product_after,
         deadline_ms, pending, cleanup_turn) VALUES ('pim', $1, $2, $3, $4, $5, $6)
         ON CONFLICT (owner_id) DO UPDATE SET catalog_id = excluded.catalog_id, inclusive = excluded.inclusive,
@@ -101,7 +98,7 @@ local CATALOGS_POSTGRES = [[SELECT page.catalog_id, page.compiled, page.retentio
 local CATALOGS_SQLITE = CATALOGS_POSTGRES:gsub(' COLLATE "C"', '')
 
 -- Take the key page before probing teardown so queued keys can advance the sweep.
-function M.catalogs(db: persist_types.Executor, dialect: string?, position: Position, limit: integer): ({ persist_types.Row }?, error?)
+function M.catalogs(db: persist_types.Executor, dialect: string?, position: persist_types.Position, limit: integer): ({ persist_types.Row }?, error?)
     local statement = dialect == sql.type.POSTGRES and CATALOGS_POSTGRES or CATALOGS_SQLITE
     local rows, err = db:query(statement, { position.catalog_id, position.inclusive, limit })
     if err then return nil, failure.coded(errors.wrap(err, "catalog scan failed"), "internal") end
@@ -117,9 +114,6 @@ function M.plugin_catalogs(ex: persist_types.Executor, after: string, limit: int
     return ids, nil
 end
 
-type Cleanup = { catalog_id: string, cleaned: integer }
-M.Cleanup = Cleanup
-
 function M.enqueue_cleanup(tx: persist_types.Executor, catalog_id: string, cleaned: boolean): (boolean?, error?)
     local _, err = tx:execute([[INSERT INTO kickside_pim_cleanup (catalog_id, cleaned) VALUES ($1, $2)
         ON CONFLICT (catalog_id) DO UPDATE SET cleaned = excluded.cleaned]], { catalog_id, cleaned and 1 or 0 })
@@ -127,10 +121,10 @@ function M.enqueue_cleanup(tx: persist_types.Executor, catalog_id: string, clean
     return true, nil
 end
 
-function M.cleanup_page(db: persist_types.Executor, limit: integer): ({ Cleanup }?, error?)
+function M.cleanup_page(db: persist_types.Executor, limit: integer): ({ persist_types.Cleanup }?, error?)
     local rows, err = db:query("SELECT catalog_id,cleaned FROM kickside_pim_cleanup ORDER BY attempted_at,catalog_id LIMIT $1", { limit })
     if err then return nil, failure.coded(err, "internal") end
-    local out:{ Cleanup } = {}
+    local out:{ persist_types.Cleanup } = {}
     for _, raw in ipairs(rows or {}) do
         local row, derr = codec.decode_row(raw, { catalog_id = "text", cleaned = "int"})
         if derr or not row then return nil, derr end
@@ -194,9 +188,6 @@ function M.cleanup_pending(ex: persist_types.Executor, catalog_id: string): (boo
     return rows ~= nil and rows[1] ~= nil, nil
 end
 
-type Key = string|integer
-type Cursor = { at:string, keys:{ Key }}
-M.Cursor = Cursor
 local ARCHIVE_CLASSES:{ [string]:{ table:string, at:string, keys:{ string }, filter:string }} = {
     release = { table = "kickside_pim_release", at = "created_at", keys = {"release_id"}, filter = ""},
     generation = { table = "kickside_pim_generation", at = "applied_at", keys = {"generation"}, filter = ""},
@@ -227,9 +218,8 @@ local function protected(tx:persist_types.Executor, catalog:types.CatalogState, 
     if merr or merging then return merging, merr end
     return exists(tx,"SELECT 1 FROM kickside_pim_merge WHERE catalog_id=$1 AND vocabulary=$2 AND into_code=$3", { id, vocabulary, code })
 end
-type ArchivePage = { removed: integer, spent: integer, cursor: Cursor? }
 
-function M.archive_page(tx:persist_types.Executor, catalog:types.CatalogState, name:string, before:string, limit:integer, cursor:Cursor?, defaults:{ [string]:boolean }): (ArchivePage?, error?)
+function M.archive_page(tx:persist_types.Executor, catalog:types.CatalogState, name:string, before:string, limit:integer, cursor:persist_types.Cursor?, defaults:{ [string]:boolean }): (persist_types.ArchivePage?, error?)
     if limit == 0 then return { removed = 0, spent = 0, cursor = cursor }, nil end
     local class = ARCHIVE_CLASSES[name]
     local cols = { class.at }
@@ -246,10 +236,10 @@ function M.archive_page(tx:persist_types.Executor, catalog:types.CatalogState, n
     local rows, err = tx:query("SELECT " .. table.concat(cols,",") .. " FROM " .. class.table .. " WHERE " .. condition .. " ORDER BY " .. table.concat(cols,",") .. " LIMIT $" .. #params, params)
     if err then return nil, failure.coded(err, "internal") end
     local removed = 0
-    local last:Cursor? = nil
+    local last:persist_types.Cursor? = nil
     for _, row in ipairs(rows or {}) do
-        local keys:{ Key } = {}
-        for _, key in ipairs(class.keys) do keys[#keys + 1] = row[key] :: Key end
+        local keys:{ persist_types.Key } = {}
+        for _, key in ipairs(class.keys) do keys[#keys + 1] = row[key] :: persist_types.Key end
         last = { at = row[class.at] :: string, keys = keys }
         local keep, kerr = protected(tx, catalog, name, row, defaults)
         if kerr then return nil, failure.coded(kerr, "internal") end
@@ -272,8 +262,7 @@ function M.archive_page(tx:persist_types.Executor, catalog:types.CatalogState, n
     return { removed = removed, spent = spent, cursor = spent == limit and last or nil }, nil
 end
 
-type Table = { name: string, keys: string }
-local TABLES: { Table } = {
+local TABLES: { persist_types.CleanupTable } = {
     { name = "kickside_pim_import_map", keys = "old_id"},
     { name = "kickside_pim_import_work", keys = "catalog_id"},
     { name = "kickside_pim_receipt", keys = "marker"},
@@ -294,10 +283,9 @@ local TABLES: { Table } = {
     { name = "kickside_pim_merge", keys = "vocabulary, from_code" },
 }
 
-type DeletePage = { removed: integer, more: boolean }
 
 -- Delete a bounded page and report whether it fills the quota.
-local function delete_page(tx: persist_types.Executor, name: string, keys: string, where: string, params: persist_types.SqlParams, limit: integer): (DeletePage?, error?)
+local function delete_page(tx: persist_types.Executor, name: string, keys: string, where: string, params: persist_types.SqlParams, limit: integer): (persist_types.DeletePage?, error?)
     local bound: persist_types.SqlParams = {}
     for i, value in ipairs(params) do bound[i] = value end
     bound[#bound + 1] = math.max(1, limit)
@@ -324,7 +312,7 @@ local RETENTION_CLASSES: { [string]: { table: string, keys: string, where: strin
     usage = { table = "kickside_pim_attribute_usage", keys = "attribute_id", where = "products = 0" },
 }
 
-function M.prune_class(tx: persist_types.Executor, catalog_id: string, name: string, cutoff: string?, quota: integer): (DeletePage?, error?)
+function M.prune_class(tx: persist_types.Executor, catalog_id: string, name: string, cutoff: string?, quota: integer): (persist_types.DeletePage?, error?)
     local class = RETENTION_CLASSES[name]
     if not class then return nil, failure.corrupt("unknown retention class", name) end
     local params: persist_types.SqlParams = { catalog_id }
@@ -340,18 +328,17 @@ local SCHEMA_CLASSES: { [string]: { table: string, keys: string, column: string 
     merge = { table = "kickside_pim_merge", keys = "vocabulary, from_code", column = "vocabulary" },
 }
 
-function M.prune_schema(tx: persist_types.Executor, catalog_id: string, name: string, key: string | integer, quota: integer): (DeletePage?, error?)
+function M.prune_schema(tx: persist_types.Executor, catalog_id: string, name: string, key: string | integer, quota: integer): (persist_types.DeletePage?, error?)
     local class = SCHEMA_CLASSES[name]
     if not class then return nil, failure.corrupt("unknown schema cleanup class", name) end
     return delete_page(tx, class.table, class.keys, "catalog_id = $1 AND " .. class.column .. " = $2", { catalog_id, key }, quota)
 end
 
-type TeardownPage = { done: boolean, removed: integer }
 
-local function generated_page(tx: persist_types.Executor, dialect: string, t: persist_types.Table, limit: integer): (TeardownPage?, error?)
+local function generated_page(tx: persist_types.Executor, dialect: string, t: persist_types.Table, limit: integer): (persist_types.TeardownPage?, error?)
     local names = t.names
     local remaining = limit
-    local generated: { Table } = { { name = names.set, keys = "product_id, col, value_key" }, { name = names.item, keys = "product_id" } }
+    local generated: { persist_types.Table } = { { name = names.set, keys = "product_id, col, value_key" }, { name = names.item, keys = "product_id" } }
     if dialect ~= sql.type.POSTGRES and #t.layout.search > 0 then
         generated[#generated + 1] = { name = names.fts, keys = "rowid" }
     end
@@ -364,7 +351,7 @@ local function generated_page(tx: persist_types.Executor, dialect: string, t: pe
     return { done = true, removed = limit - remaining }, nil
 end
 
-function M.teardown_page(tx: persist_types.Executor, dialect: string, catalog_id: string, limit: integer): (TeardownPage?, error?)
+function M.teardown_page(tx: persist_types.Executor, dialect: string, catalog_id: string, limit: integer): (persist_types.TeardownPage?, error?)
     local current, cerr = catalog_repo.get(tx, catalog_id, dialect)
     if cerr then return nil, cerr end
     local owned, asset_err = asset_repo.collectable(tx, catalog_id, 1, true)

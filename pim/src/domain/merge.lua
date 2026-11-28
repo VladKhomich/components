@@ -7,6 +7,7 @@ local declaration_shape = require("declaration_shape")
 local types = require("types")
 local policy = require("policy")
 local values = require("values")
+local domain_types = require("domain_types")
 
 local M = {}
 
@@ -205,14 +206,13 @@ end
 -- Resolver answers the schema a plugin contributes to the catalog for the entry
 -- a request names, given the copy the catalog holds; nothing when the plugin
 -- has no schema source.
-type Resolver = (string, types.PluginEntry, types.PluginEntry?) -> (types.PluginSchema?, error?)
 
 -- resolve_plugins returns a copy of incoming in which every named plugin entry
 -- carries the schema the resolver answers for it. A plugin's schema copy is
 -- the catalog's own, resolved by the write path so the fold never reads a
 -- plugin's source: a request may echo the copy the catalog holds, as
 -- get_schema answers it, and is refused when it carries any other.
-function M.resolve_plugins(incoming: types.Declaration, prev: types.Declaration?, resolver: Resolver): (types.Declaration?, error?)
+function M.resolve_plugins(incoming: types.Declaration, prev: types.Declaration?, resolver: domain_types.Resolver): (types.Declaration?, error?)
     local out: types.Declaration = M.copy(incoming)
     local entries = out.plugins
     if not entries then return out, nil end

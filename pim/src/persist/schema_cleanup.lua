@@ -7,9 +7,8 @@ local references = require("references")
 local types = require("types")
 local persist_types = require("persist_types")
 local M = {}
-type Result = { rows: integer, more: boolean }
 
-function M.run(tx: persist_types.Executor, catalog: types.CatalogState, event: types.SchemaEvent, budget: integer): (Result?, error?)
+function M.run(tx: persist_types.Executor, catalog: types.CatalogState, event: types.SchemaEvent, budget: integer): (persist_types.Result?, error?)
     local before, after = catalog.compiled, event.body.compiled
     local catalog_id = catalog.catalog_id
     local spent = 0

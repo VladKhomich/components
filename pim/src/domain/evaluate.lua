@@ -4,16 +4,15 @@
 local resolve = require("resolve")
 local snapshot = require("snapshot")
 local types = require("types")
+local domain_types = require("domain_types")
 
 local M = {}
 
-type Readiness = { [string]: { types.Finding } }
 -- Runner calls one check binding. Errors fail closed.
-type Runner = (string, types.CheckInput, integer) -> ({ types.Finding }?, error?)
 
 -- run_check appends one check's findings over the item's view of what it
 -- reads; a check that cannot run yields check_unavailable.
-local function run_check(compiled: types.Compiled, item: types.Product, lineage: types.Lineage, run: Runner?, check: types.Check,
+local function run_check(compiled: types.Compiled, item: types.Product, lineage: types.Lineage, run: domain_types.Runner?, check: types.Check,
     findings: { types.Finding }, deadline_ns: integer, previous_status: string?, proposed_status: string?): error?
     if not run then
         findings[#findings + 1] = { code = "check_unavailable", check = check.binding, message = "check runner unavailable" }
@@ -35,7 +34,7 @@ end
 
 -- checks runs the family checks admitted at this cost ("interactive" runs
 -- interactive checks; "release" runs all) and returns their view-wide findings.
-function M.checks(compiled: types.Compiled, item: types.Product, lineage: types.Lineage, run: Runner?, cost: string, deadline_ns: integer): ({ types.Finding }?, error?)
+function M.checks(compiled: types.Compiled, item: types.Product, lineage: types.Lineage, run: domain_types.Runner?, cost: string, deadline_ns: integer): ({ types.Finding }?, error?)
     local findings: { types.Finding } = {}
     local family = compiled.families[item.family]
     for _, check in ipairs(family and family.checks or {}) do
@@ -49,7 +48,7 @@ end
 
 -- enforced runs the family checks that enforce writes at the item's level and
 -- returns their findings; any finding rejects the write.
-function M.enforced(compiled: types.Compiled, item: types.Product, lineage: types.Lineage, run: Runner?, deadline_ns: integer, previous_status: string?): ({ types.Finding }?, error?)
+function M.enforced(compiled: types.Compiled, item: types.Product, lineage: types.Lineage, run: domain_types.Runner?, deadline_ns: integer, previous_status: string?): ({ types.Finding }?, error?)
     local findings: { types.Finding } = {}
     local family = compiled.families[item.family]
     for _, check in ipairs(family and family.checks or {}) do
@@ -118,7 +117,7 @@ function M.has_interactive(family: types.Family?): boolean
     return false
 end
 
-function M.interactive(compiled: types.Compiled, item: types.Product, lineage: types.Lineage, run: Runner, deadline_ns: integer): (types.CheckFindings?, error?)
+function M.interactive(compiled: types.Compiled, item: types.Product, lineage: types.Lineage, run: domain_types.Runner, deadline_ns: integer): (types.CheckFindings?, error?)
     local findings: types.CheckFindings = table.create(0, 1)
     local family = compiled.families[item.family]
     for _, check in ipairs(family and family.checks or {}) do
@@ -150,8 +149,8 @@ end
 
 -- item returns findings per requirement set of the item's family; view-wide
 -- check findings belong to every set.
-function M.item(compiled: types.Compiled, item: types.Product, lineage: types.Lineage, view_wide: { types.Finding }): Readiness
-    local out: Readiness = {}
+function M.item(compiled: types.Compiled, item: types.Product, lineage: types.Lineage, view_wide: { types.Finding }): domain_types.Readiness
+    local out: domain_types.Readiness = {}
     local family = compiled.families[item.family]
     for _, req in ipairs(family and family.requirements or {}) do
         local findings = M.requirement(compiled, item, lineage, req)

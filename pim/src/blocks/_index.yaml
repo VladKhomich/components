@@ -191,6 +191,7 @@ entries:
     source: file://blocks.lua
     method: get_product
     imports:
+      blocks_types: kickside.pim.blocks:types
       catalog_client: kickside.pim:client
       types: kickside.pim:types
   - name: query_products.run
@@ -199,6 +200,7 @@ entries:
     source: file://blocks.lua
     method: query_products
     imports:
+      blocks_types: kickside.pim.blocks:types
       catalog_client: kickside.pim:client
       types: kickside.pim:types
   - name: apply.run
@@ -207,6 +209,7 @@ entries:
     source: file://blocks.lua
     method: apply
     imports:
+      blocks_types: kickside.pim.blocks:types
       catalog_client: kickside.pim:client
       types: kickside.pim:types
   - name: release.run
@@ -215,6 +218,7 @@ entries:
     source: file://blocks.lua
     method: release
     imports:
+      blocks_types: kickside.pim.blocks:types
       catalog_client: kickside.pim:client
       types: kickside.pim:types
   - name: wait_for_product.run
@@ -222,5 +226,11 @@ entries:
     source: file://blocks.lua
     method: wait_for_product
     imports:
+      blocks_types: kickside.pim.blocks:types
       catalog_client: kickside.pim:client
       types: kickside.pim:types
+
+  - name: types
+    kind: library.lua
+    meta: {private: true}
+    source: file://types.lua

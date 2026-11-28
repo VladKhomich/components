@@ -11,13 +11,11 @@ local types = require("types")
 local persist_types = require("persist_types")
 local component = require("component")
 local failure = require("failure")
+local jobs_types = require("jobs_types")
 local M = {}
-type Input = types.JobInput<{ catalog_id: string?, request_id: string? }>
-type BatchInput = { catalog_id: string, request_id: string, deadline: string? }
-type Result = types.SelfCompleted | { released: boolean }
 
-local function prepare(catalog_id: string, request_id: string): (release_job_repo.Task?, error?)
-    return database.with_tx("model release page", function(tx): (release_job_repo.Task?, error?)
+local function prepare(catalog_id: string, request_id: string): (persist_types.Task?, error?)
+    return database.with_tx("model release page", function(tx): (persist_types.Task?, error?)
         local task, err = release_job_repo.get(tx, catalog_id, request_id)
         if err or not task then return nil, err end
         if task.done == 1 or task.batch then return task, nil end
@@ -43,7 +41,7 @@ local function prepare(catalog_id: string, request_id: string): (release_job_rep
     end)
 end
 
-function M.batch(input: BatchInput): (types.JobBatchResult?, error?)
+function M.batch(input: jobs_types.ReleaseModelBatchInput): (types.JobBatchResult?, error?)
     local _, access_err = component.validate_access(input.catalog_id, component.ACCESS.WRITE)
     if access_err then return nil, failure.coded(errors.wrap(access_err, "model release catalog access"), "component_access_denied") end
     local deadline, derr = budget.deadline(input.deadline)
@@ -67,7 +65,7 @@ function M.batch(input: BatchInput): (types.JobBatchResult?, error?)
     return { done = false }, nil
 end
 
-function M.run(input: Input): (Result?, error?)
+function M.run(input: jobs_types.ReleaseModelInput): (jobs_types.ReleaseModelResult?, error?)
     local job, payload = input.job, input.payload
     if not job or not payload or type(payload.catalog_id) ~= "string" or type(payload.request_id) ~= "string" then
         return nil, errors.new({ kind = errors.INVALID, message = "model release job is malformed", details = { code = "release_model_job_invalid" } })

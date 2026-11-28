@@ -15,15 +15,13 @@ local persist_types = require("persist_types")
 local read_threads = require("read_threads")
 local threads = require("threads")
 local types = require("types")
+local jobs_types = require("jobs_types")
 
 local M = {}
 local OWNER = "kickside.pim.jobs:checks"
 local BATCH = "kickside.pim.jobs:checks_batch"
 local ROWS = 16
 
-type Input = types.JobInput<{ catalog_id: string? }>
-type RunResult = types.SelfCompleted | { checked: boolean }
-type Entry = { item: types.Product, lineage: types.Lineage }
 
 -- Mark one family page pending and advance the rescan in the same transaction.
 local function rescan(catalog_id: string): (boolean?, error?)
@@ -74,10 +72,10 @@ local function rescan(catalog_id: string): (boolean?, error?)
     end)
 end
 
-local function load(tx: persist_types.Executor, current: types.CatalogState): ({ Entry }?, error?)
+local function load(tx: persist_types.Executor, current: types.CatalogState): ({ jobs_types.Entry }?, error?)
     local products, read_err = product_repo.check_due(tx, current.catalog_id, { seq = 0, product_id = "" }, ROWS)
     if read_err or not products then return nil, read_err end
-    local entries: { Entry } = {}
+    local entries: { jobs_types.Entry } = {}
     local cache: { [string]: types.Product } = {}
     for _, item in ipairs(products) do
         local lineage, err = product_repo.lineage(tx, current.catalog_id, item, cache)
@@ -121,7 +119,7 @@ function M.batch(input: types.JobCatalogInput): (types.JobBatchResult?, error?)
     return { done = #entries < ROWS }, nil
 end
 
-function M.run(input: Input): (RunResult?, error?)
+function M.run(input: jobs_types.CatalogJobInput): (jobs_types.ChecksRunResult?, error?)
     local job = input.job
     local catalog_id = input.payload and input.payload.catalog_id
     if not job or type(catalog_id) ~= "string" then

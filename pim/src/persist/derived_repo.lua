@@ -9,14 +9,14 @@ local persist_types = require("persist_types")
 local references = require("references")
 local sql = require("sql")
 local types = require("types")
+local domain_types = require("domain_types")
 
 local M = {}
 
-type Touched = { derived: { [string]: boolean }, cache: { [string]: types.Product } }
 
 -- flush replaces the ref and unique rows of every product the batch
 -- touched with rows from its final state.
-function M.flush(tx: persist_types.Executor, catalog_id: string, compiled: types.Compiled, batch: Touched): (boolean?, error?)
+function M.flush(tx: persist_types.Executor, catalog_id: string, compiled: types.Compiled, batch: persist_types.Touched): (boolean?, error?)
     local ids: { string } = {}
     for id in pairs(batch.derived) do ids[#ids + 1] = id end
     table.sort(ids)
@@ -70,7 +70,7 @@ function M.flush(tx: persist_types.Executor, catalog_id: string, compiled: types
 end
 
 -- flush_usage applies the batch's usage deltas, one upsert per chunk.
-function M.flush_usage(tx: persist_types.Executor, catalog_id: string, usage: derived.Usage): (boolean?, error?)
+function M.flush_usage(tx: persist_types.Executor, catalog_id: string, usage: domain_types.Usage): (boolean?, error?)
     local rows: { persist_types.SqlParams } = {}
     for id, delta in pairs(usage) do
         if delta.products ~= 0 or delta.key_violations ~= 0 or delta.order_violations ~= 0 then

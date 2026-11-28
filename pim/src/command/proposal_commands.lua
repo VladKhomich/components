@@ -16,6 +16,7 @@ local types = require("types")
 local uuid = require("uuid")
 local values = require("values")
 local writer = require("writer")
+local command_types = require("command_types")
 
 local M = {}
 local EV = consts.EVENTS
@@ -37,7 +38,7 @@ function M.propose(catalog_id: string, request: types.ProposeRequest): (types.Pr
     local fingerprint = { op = "propose", items = request.items, source = request.source,
         expected_generation = request.expected_generation, origin = request.origin, provenance = request.provenance }
     local bytes = #values.canonical(request)
-    local prepared: items.Prepared = { refined = {}, links = {} }
+    local prepared: command_types.Prepared = { refined = {}, links = {} }
     local out, err = writer.run(catalog_id, request.idempotency, fingerprint, request.trace_context,
         function(db: persist_types.Executor, catalog: types.CatalogState, _head: integer, settings: types.Policy, deadline_ns: integer): (types.Plan?, error?)
             local _, source_err = domain_items.authorize_source(catalog, request.source, writer.actor_id())
@@ -81,7 +82,7 @@ function M.decide(catalog_id: string, request: types.DecideRequest): (types.Deci
     local access_err = writer.require_access(catalog_id, component.ACCESS.WRITE)
     if access_err then return nil, access_err end
     local id = request.proposal_id
-    local prepared: items.Prepared = { refined = {}, links = {} }
+    local prepared: command_types.Prepared = { refined = {}, links = {} }
     local out, err = writer.run(catalog_id, nil, nil, request.trace_context,
         function(db: persist_types.Executor, catalog: types.CatalogState, head: integer, settings: types.Policy, deadline_ns: integer): (types.Plan?, error?)
             local proposal, perr = get_proposal(db, catalog_id, id)

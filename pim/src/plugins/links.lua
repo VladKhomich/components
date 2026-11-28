@@ -4,6 +4,7 @@ local handles = require("handles")
 local plugins = require("plugins")
 local failure = require("failure")
 local types = require("types")
+local plugins_types = require("plugins_types")
 
 local M = {}
 
@@ -14,10 +15,6 @@ local BUILT_INS: { [string]: types.LinkKindOption } = {
 }
 M.BUILT_INS = BUILT_INS
 
-type Instance = {
-    resolve: (self: Instance, request: types.JsonObject) -> (unknown, error?),
-    describe: (self: Instance, request: types.JsonObject) -> (unknown, error?),
-}
 
 local function unavailable(kind: string, message: string, cause: error?): error
     if cause then return failure.coded(errors.wrap(cause, "link kind " .. kind .. ": " .. message), "link_target_unavailable") end
@@ -25,7 +22,7 @@ local function unavailable(kind: string, message: string, cause: error?): error
         details = { code = "contract_unavailable" }, cause = cause })
 end
 
-function M.kinds(admitted: plugins.Seams): { types.LinkKindOption }
+function M.kinds(admitted: plugins_types.Seams): { types.LinkKindOption }
     local out: { types.LinkKindOption } = {}
     for _, link in pairs(BUILT_INS) do out[#out + 1] = link end
     for _, claim in pairs(admitted.claims) do
@@ -35,7 +32,7 @@ function M.kinds(admitted: plugins.Seams): { types.LinkKindOption }
     return out
 end
 
-local function open(kind: string, owner: string?): (Instance?, error?)
+local function open(kind: string, owner: string?): (plugins_types.Instance?, error?)
     local target: types.LinkKindOption? = BUILT_INS[kind]
     if not target and owner then
         local described, err = plugins.load(owner)
@@ -47,7 +44,7 @@ local function open(kind: string, owner: string?): (Instance?, error?)
     if not target then return nil, errors.new({ kind = errors.INVALID, message = "unknown link kind " .. kind, details = { code = "unknown_link_kind", kind = kind } }) end
     local instance, open_err = handles.open(CONTRACT, target.binding)
     if open_err then return nil, unavailable(kind, "binding " .. target.binding .. " open failed", open_err) end
-    return instance :: Instance, nil
+    return instance :: plugins_types.Instance, nil
 end
 
 local function field(answer: unknown, name: string): unknown

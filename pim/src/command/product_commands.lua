@@ -11,6 +11,7 @@ local releases = require("releases")
 local schema_plan = require("schema_plan")
 local types = require("types")
 local writer = require("writer")
+local command_types = require("command_types")
 
 local M = {}
 local invalid = failure.invalid
@@ -25,7 +26,7 @@ local function execute(catalog_id: string, request: types.ApplyRequest, import: 
     local access_err = writer.require_access(catalog_id, import and component.ACCESS.ADMIN or component.ACCESS.WRITE)
     if access_err then return nil, access_err end
     if import then request.import = true end
-    local prepared: items.Prepared = { refined = {}, links = {} }
+    local prepared: command_types.Prepared = { refined = {}, links = {} }
     local out, err = writer.run(catalog_id, request.idempotency,
         receipts.apply_fingerprint(request), request.trace_context,
         function(db: persist_types.Executor, catalog: types.CatalogState, _head: integer, settings: types.Policy, deadline_ns: integer): (types.Plan?, error?)
@@ -54,7 +55,7 @@ function M.import_items(catalog_id: string, request: types.ApplyRequest): (types
 end
 
 local function run_plan(catalog_id: string, request: types.ReleaseRequest, op: string,
-    plan: (persist_types.Executor, types.CatalogState, types.ReleaseRequest, integer) -> (releases.Planned?, error?), deadline: types.Deadline?): (types.ApplyResult?, error?)
+    plan: (persist_types.Executor, types.CatalogState, types.ReleaseRequest, integer) -> (command_types.Planned?, error?), deadline: types.Deadline?): (types.ApplyResult?, error?)
     if #request.items == 0 then return nil, invalid("items required") end
     if #request.items > types.LIMITS.release_items then return nil, invalid("too many items") end
     local access_err = writer.require_access(catalog_id, component.ACCESS.WRITE)

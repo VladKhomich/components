@@ -8,23 +8,17 @@ local sql = require("sql")
 local clock = require("clock")
 local failure = require("failure")
 local M = {}
-type Reference = { request_id: string, job_id: string? }
-M.Reference = Reference
-type Task = { request_id: string, model_id: string, root: integer, identity: types.JsonObject, channels: { string }?,
-    trace_context: types.TraceContext?, job_id: string, after_product: string, batch: types.ReleaseRequest?, done: integer }
-M.Task = Task
-
-function M.active(ex: persist_types.Executor, catalog_id: string, model_id: string, version: integer): ({ Reference }?, error?)
+function M.active(ex: persist_types.Executor, catalog_id: string, model_id: string, version: integer): ({ persist_types.Reference }?, error?)
     local rows, err = ex:query([[SELECT request_id, job_id FROM kickside_pim_release_job
         WHERE catalog_id = $1 AND model_id = $2 AND version = $3 AND done = 0]], { catalog_id, model_id, version })
     if err then return nil, failure.coded(err, "internal") end
-    local requests: { Reference } = {}
+    local requests: { persist_types.Reference } = {}
     for _, row in ipairs(rows or {}) do
         local request, decode_err = codec.decode_row(row, { request_id = "text", job_id = "text" })
         if decode_err or not request then return nil, decode_err end
         requests[#requests + 1] = { request_id = request.request_id :: string, job_id = request.job_id :: string }
     end
-    table.sort(requests, function(a: Reference, b: Reference): boolean return a.request_id > b.request_id end)
+    table.sort(requests, function(a: persist_types.Reference, b: persist_types.Reference): boolean return a.request_id > b.request_id end)
     return requests, nil
 end
 
@@ -49,7 +43,7 @@ function M.attach_ids(db: persist_types.Executor, catalog_id: string, outcomes: 
     return true, nil
 end
 
-function M.get(tx: persist_types.Executor, catalog_id: string, request_id: string): (Task?, error?)
+function M.get(tx: persist_types.Executor, catalog_id: string, request_id: string): (persist_types.Task?, error?)
     local rows, err = tx:query("SELECT * FROM kickside_pim_release_job WHERE catalog_id = $1 AND request_id = $2", { catalog_id, request_id })
     if err then return nil, failure.coded(err, "internal") end
     if not rows or not rows[1] then return nil, errors.new({ kind = errors.NOT_FOUND, message = "model release request is missing", details = { code = "model_release_absent" } }) end

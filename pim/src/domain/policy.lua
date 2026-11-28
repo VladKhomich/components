@@ -2,6 +2,7 @@
 -- Catalog policy keys: deployment defaults come from the kickside.pim settings
 -- namespace and a catalog overrides them in its declaration's policy section.
 local types = require("types")
+local domain_types = require("domain_types")
 
 local M = {}
 
@@ -93,13 +94,9 @@ function M.effective(defaults: types.Policy, overrides: types.PolicyOverrides?):
     }
 end
 
-type RetentionWindows = {
-    audit_days: integer, trash_days: integer, tombstone_days: integer, proposal_days: integer,
-    completed_work_days: integer, abandoned_work_days: integer, import_days: integer, pending_creation_days: integer,
-}
 
 -- Cutoffs use Unix seconds.
-function M.cutoffs(policy: RetentionWindows, now: integer): { [string]: integer }
+function M.cutoffs(policy: domain_types.RetentionWindows, now: integer): { [string]: integer }
     return {
         audit = now - policy.audit_days * 86400,
         trash = now - policy.trash_days * 86400,
@@ -117,15 +114,7 @@ function M.asset_reap_due(due_at: string?, now: string): boolean
     return due_at ~= nil and due_at <= now
 end
 
-type SweepPosition = { catalog_id: string, inclusive: integer, product_after: string, deadline_ms: integer?, pending: integer?, cleanup_turn: integer? }
-M.SweepPosition = SweepPosition
-
-type SweepProgress = {
-    last_catalog_id: string?, scan_more: boolean, backlog: boolean, deferred: boolean,
-    cycle: string, deadline_ms: integer?, now_ms: integer, cleanup_turn: integer,
-}
-
-function M.sweep_position(position: SweepPosition, progress: SweepProgress): (SweepPosition, boolean, integer?)
+function M.sweep_position(position: domain_types.SweepPosition, progress: domain_types.SweepProgress): (domain_types.SweepPosition, boolean, integer?)
     local deadline = progress.deadline_ms
     local more = progress.scan_more or progress.backlog or progress.deferred
     if deadline and deadline <= progress.now_ms then deadline, more = nil, true end

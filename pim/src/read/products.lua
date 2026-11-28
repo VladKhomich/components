@@ -15,6 +15,7 @@ local resolve = require("resolve")
 local schema = require("schema")
 local scopes = require("scopes")
 local types = require("types")
+local read_types = require("read_types")
 
 local M = {}
 
@@ -185,13 +186,12 @@ function M.query(catalog_id: string, request: types.QueryRequest?): (types.Query
         after = query_position(q.after)
         if not after then return nil, failure.invalid("after must be a PIMQuery continuation") end
     end
-    local candidates: { index_query.Candidates } = {}
+    local candidates: { persist_types.Candidates } = {}
     local stamp: { as_of: integer, generation: integer }? = nil
     local requested = q.scopes or {}
     if #requested > 0 then
         -- Release the host read connection before calling the plugin.
-        type ScopeView = types.ReadStamp & { compiled: types.Compiled }
-        local view, view_err = with_snapshot(caller, function(_tx: persist_types.Executor, catalog: types.CatalogState, _dialect: string): (ScopeView?, error?)
+        local view, view_err = with_snapshot(caller, function(_tx: persist_types.Executor, catalog: types.CatalogState, _dialect: string): (read_types.ScopeView?, error?)
             return { compiled = catalog.compiled }, nil
         end, q.min_seq)
         if view_err or not view then return nil, view_err end
@@ -235,7 +235,7 @@ function M.query(catalog_id: string, request: types.QueryRequest?): (types.Query
             return nil, failure.invalid("unknown channel " .. channel, { code = "unknown_channel", channel = channel })
         end
         local pending = pending_indexes(catalog)
-        local item_filter: index_query.ItemFilter = { family = q.family, status = q.status }
+        local item_filter: persist_types.ItemFilter = { family = q.family, status = q.status }
         if q.root then
             local root, rerr = anchor(tx, catalog_id, q.root :: types.ProductRef)
             if rerr or not root then return nil, rerr end

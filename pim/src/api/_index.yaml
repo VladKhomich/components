@@ -9,6 +9,7 @@ entries:
     source: file://access.lua
     modules: [http, json]
     imports:
+      api_types: kickside.pim.api:types
       types: kickside.pim:types
       catalog_client: kickside.pim:client
       http_errors: kickside.contract:http_errors
@@ -416,3 +417,8 @@ entries:
     method: POST
     func: configure_plugin
     path: /pim/catalogs/{id}/plugins/configure
+
+  - name: types
+    kind: library.lua
+    meta: {private: true}
+    source: file://types.lua

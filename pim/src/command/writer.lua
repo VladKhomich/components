@@ -16,10 +16,10 @@ local receipt_repo = require("receipt_repo")
 local security = require("security")
 local threads = require("threads")
 local types = require("types")
+local command_types = require("command_types")
 
 local M = {}
 
-type Build = (persist_types.Executor, types.CatalogState, integer, types.Policy, integer) -> (types.Plan?, error?)
 
 function M.reconcile_plugins(catalog_id: string, current: types.CatalogState?)
     local err: error?
@@ -46,7 +46,7 @@ end
 -- run executes one command through the command pipeline under the
 -- head guard, giving the planner the catalog, thread head and deployment policy.
 function M.run(catalog_id: string, idempotency: types.Idempotency?, fingerprint: unknown, trace_context: types.TraceContext?,
-    build: Build, deadline: types.Deadline?, source: string?, lifecycle_batch: boolean?): (types.CommandResult?, error?)
+    build: command_types.WriterBuild, deadline: types.Deadline?, source: string?, lifecycle_batch: boolean?): (types.CommandResult?, error?)
     local base, oerr = defaults.read()
     if oerr or not base then return nil, oerr end
     local current, rerr = database.with_db(function(db)
@@ -92,8 +92,8 @@ function M.run(catalog_id: string, idempotency: types.Idempotency?, fingerprint:
             return save_receipt(marker, hashed, position, at, result)
         end,
         thread = { id = catalog_id, kind = consts.PROJECTION_KIND, source = consts.EXTERNAL_SOURCE },
-        build = function(last_seq: integer, until_at: types.Deadline): (pipeline.Attempt?, error?)
-            return database.with_db(function(db): (pipeline.Attempt?, error?)
+        build = function(last_seq: integer, until_at: types.Deadline): (command_types.Attempt?, error?)
+            return database.with_db(function(db): (command_types.Attempt?, error?)
                 local catalog, rerr = catalog_repo.get(db, catalog_id)
                 if rerr then return nil, rerr end
                 if not catalog then return nil, failure.catalog_not_initialized() end
@@ -150,7 +150,7 @@ function M.commit_initial_schema(client: types.ThreadsClient, catalog_id: string
     local _, commit_err = pipeline.run({
         client = client, actor = M.actor_id(), deadline_ms = operating.command_deadline_ms,
         thread = { id = catalog_id, kind = consts.PROJECTION_KIND, source = consts.EXTERNAL_SOURCE },
-        build = function(head: integer): (pipeline.Attempt?, error?)
+        build = function(head: integer): (command_types.Attempt?, error?)
             if head ~= 0 then return nil, failure.catalog_not_initialized() end
             return { result = plan.result :: types.JsonObject, events = plan.events, expect = { head = 0 }, as_of = 0, catalog_seq = 0 }, nil
         end,

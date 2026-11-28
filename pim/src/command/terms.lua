@@ -16,6 +16,7 @@ local execution_identity = require("execution_identity")
 local resolve = require("resolve")
 local term_line = require("term_line")
 local term_repo = require("term_repo")
+local command_types = require("command_types")
 local M = {}
 local EV = consts.EVENTS
 
@@ -36,13 +37,12 @@ function M.check_hierarchy_change(db: persist_types.Executor, catalog_id: string
     return nil
 end
 
-type Edit = (item_state.State, types.ApplyItem, types.Product) -> (types.Event?, types.Outcome?, error?)
 -- plan_merge retires one term and re-points the values referencing it at
 -- another (spec 6): up to merge_inline products in this command, the rest
 -- through the term merge job, which repeats this command as the asking actor
 -- until no reference remains. A merge of a term already retired by an earlier
 -- merge continues the rewrite without retiring it again.
-function M.plan_merge(st: item_state.State, item: types.ApplyItem, edit: Edit): ({ types.Event }?, types.Outcome?, error?)
+function M.plan_merge(st: command_types.State, item: types.ApplyItem, edit: command_types.Edit): ({ types.Event }?, types.Outcome?, error?)
     local m = item.term_merge :: types.TermMerge
     local exclusive = item.set or item.clear or item.unset or item.status or item.move or item.delete or item.create or item.restore or item.term or item.product
     if exclusive then return nil, domain_items.fail("invalid", "term_merge is a separate item"), nil end
@@ -164,7 +164,7 @@ function M.plan_merge(st: item_state.State, item: types.ApplyItem, edit: Edit): 
     return events, { outcome = "updated", term = from_key, rewritten = rewritten, deferred = deferred }, nil
 end
 
-function M.plan_term(st: item_state.State, item: types.ApplyItem): (types.Event?, types.Outcome?, error?)
+function M.plan_term(st: command_types.State, item: types.ApplyItem): (types.Event?, types.Outcome?, error?)
     local t = item.term :: types.TermRef
     local vocab = st.compiled.vocabularies[t.vocabulary]
     if not vocab then return nil, domain_items.fail("invalid", "unknown vocabulary " .. tostring(t.vocabulary)), nil end
@@ -207,7 +207,7 @@ function M.plan_term(st: item_state.State, item: types.ApplyItem): (types.Event?
     -- An omitted retired flag keeps the term's current state.
     local retired = current ~= nil and current.retired == true
     if item.retired ~= nil then retired = item.retired == true end
-    local next_term: item_state.PendingTerm = { merged_into = current and current.merged_into, labels = item.labels or (current and current.labels) or {}, parent = item.parent or (current and current.parent),
+    local next_term: command_types.PendingTerm = { merged_into = current and current.merged_into, labels = item.labels or (current and current.labels) or {}, parent = item.parent or (current and current.parent),
         retired = retired }
     if current and values.equal(current.labels, next_term.labels) and current.parent == next_term.parent
         and (current.retired == true) == next_term.retired then

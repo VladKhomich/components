@@ -17,13 +17,9 @@ local persist_types = require("persist_types")
 local M = {}
 
 -- A scalar equality can also restrict the candidate walk.
-type Fragment = persist_types.Condition & { equality_column: string? }
-M.Fragment = Fragment
 -- Environment is what a tree compiles against: the reader, the generated set
 -- table, the dialect's substring position function and the field resolver.
-type Environment = { reader: types.Reader, set_table: string, position: string, resolve: types.Resolver }
 -- Compilation is the environment with the leaves and values the tree may still use.
-type Compilation = { reader: types.Reader, set_table: string, position: string, resolve: types.Resolver, leaves: integer, values: integer }
 
 -- LIMITS bound one tree: nesting, leaves, and values across all leaves.
 M.LIMITS = { depth = 6, leaves = 64, values = 500 }
@@ -50,7 +46,7 @@ local function stored(target: types.Target, raw: unknown): (types.ColumnValue?, 
     return values.key(target.shape.form, values.scalar(value), target.shape.config)
 end
 
-local function one(c: Compilation, target: types.Target, label: string, raw: unknown): (types.ColumnValue?, error?)
+local function one(c: persist_types.Compilation, target: types.Target, label: string, raw: unknown): (types.ColumnValue?, error?)
     local resolved, oerr = operands.resolve(c.reader, raw)
     if oerr then return nil, oerr end
     if resolved == nil then return nil, invalid(label .. " needs a value") end
@@ -62,7 +58,7 @@ local function one(c: Compilation, target: types.Target, label: string, raw: unk
     return v, nil
 end
 
-local function many(c: Compilation, target: types.Target, label: string, raw: unknown): ({ unknown }?, error?)
+local function many(c: persist_types.Compilation, target: types.Target, label: string, raw: unknown): ({ unknown }?, error?)
     if type(raw) ~= "table" or #(raw :: { unknown }) == 0 then return nil, invalid(label .. " needs a list of values") end
     local out: { unknown } = {}
     for i, item in ipairs(raw :: { unknown }) do
@@ -75,13 +71,13 @@ end
 
 -- text_operand checks a contains or starts_with operand: a non-empty string in
 -- the field's own key form, so a case-insensitive field matches as it stores.
-local function text_operand(c: Compilation, target: types.Target, label: string, raw: unknown): (types.ColumnValue?, error?)
+local function text_operand(c: persist_types.Compilation, target: types.Target, label: string, raw: unknown): (types.ColumnValue?, error?)
     if target.set or target.kind ~= "key" or target.shape.form ~= "text" then return nil, invalid(label .. " applies to single text fields") end
     if type(raw) ~= "string" or raw == "" then return nil, invalid(label .. " needs non-empty text") end
     return one(c, target, label, raw)
 end
 
-local function set_leaf(c: Compilation, target: types.Target, op: string, label: string, raw: unknown): (Fragment?, error?)
+local function set_leaf(c: persist_types.Compilation, target: types.Target, op: string, label: string, raw: unknown): (persist_types.Fragment?, error?)
     local rows = "SELECT 1 FROM " .. c.set_table .. " s WHERE s.product_id = i.product_id AND s.col = ?"
     if op == "is_null" then
         if type(raw) ~= "boolean" then return nil, invalid(label .. " takes true or false") end
@@ -104,7 +100,7 @@ local function set_leaf(c: Compilation, target: types.Target, op: string, label:
     return { sql = (op == "nin" and "NOT EXISTS (" or "EXISTS (") .. rows .. " AND s.value_key IN (" .. marks(#list) .. "))", args = args }, nil
 end
 
-local function column_leaf(c: Compilation, target: types.Target, op: string, label: string, raw: unknown): (Fragment?, error?)
+local function column_leaf(c: persist_types.Compilation, target: types.Target, op: string, label: string, raw: unknown): (persist_types.Fragment?, error?)
     local col = "i." .. target.column
     if op == "is_null" then
         if type(raw) ~= "boolean" then return nil, invalid(label .. " takes true or false") end
@@ -139,7 +135,7 @@ local function column_leaf(c: Compilation, target: types.Target, op: string, lab
     return nil, invalid("unknown filter op " .. op)
 end
 
-local function leaf(c: Compilation, n: { [string]: unknown }): (Fragment?, error?)
+local function leaf(c: persist_types.Compilation, n: { [string]: unknown }): (persist_types.Fragment?, error?)
     for k in pairs(n) do
         if not LEAF_KEYS[k] then return nil, invalid("filter leaf has unknown key " .. tostring(k)) end
     end
@@ -156,9 +152,9 @@ local function leaf(c: Compilation, n: { [string]: unknown }): (Fragment?, error
     return column_leaf(c, target, op, label, n.value)
 end
 
-local node: (Compilation, unknown, integer, { Fragment }?) -> (Fragment?, error?)
+local node: (persist_types.Compilation, unknown, integer, { persist_types.Fragment }?) -> (persist_types.Fragment?, error?)
 
-function node(c: Compilation, raw: unknown, depth: integer, conjuncts: { Fragment }?): (Fragment?, error?)
+function node(c: persist_types.Compilation, raw: unknown, depth: integer, conjuncts: { persist_types.Fragment }?): (persist_types.Fragment?, error?)
     if depth > M.LIMITS.depth then return nil, invalid("a filter tree nests at most " .. M.LIMITS.depth .. " levels") end
     if type(raw) ~= "table" then return nil, invalid("a filter node must be an object") end
     local n = raw :: { [string]: unknown }
@@ -202,8 +198,8 @@ function node(c: Compilation, raw: unknown, depth: integer, conjuncts: { Fragmen
 end
 
 -- compile turns a tree into conjuncts over alias i.
-function M.compile(where: unknown, env: Environment): ({ Fragment }, error?)
-    local conjuncts: { Fragment } = {}
+function M.compile(where: unknown, env: persist_types.Environment): ({ persist_types.Fragment }, error?)
+    local conjuncts: { persist_types.Fragment } = {}
     local fragment, err = node({ reader = env.reader, set_table = env.set_table, position = env.position, resolve = env.resolve,
         leaves = M.LIMITS.leaves, values = M.LIMITS.values }, where, 1, conjuncts)
     if fragment then conjuncts[#conjuncts + 1] = fragment end

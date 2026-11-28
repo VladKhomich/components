@@ -5,9 +5,8 @@ local assets = require("assets")
 local maintenance_repo = require("maintenance_repo")
 local lifecycle_report = require("lifecycle_report")
 local persist_types = require("persist_types")
+local jobs_types = require("jobs_types")
 local M = {}
-type Page = { catalog_id: string, cleaned: boolean, deleted: integer }
-type Result = { spent: integer, deadline_ms: integer?, deleted: integer, catalogs: integer, needs_continue: boolean, blocked: {{component_id:string,error:error}} }
 
 function M.report(catalog_id: string, db: persist_types.Database?): error?
     local reported, err = lifecycle_report.component_deleted(catalog_id)
@@ -19,7 +18,7 @@ function M.report(catalog_id: string, db: persist_types.Database?): error?
     return ferr
 end
 
-function M.run(db: persist_types.Database, limit: integer, catalog_limit: integer, now: string): (Result?,error?)
+function M.run(db: persist_types.Database, limit: integer, catalog_limit: integer, now: string): (jobs_types.CleanupResult?,error?)
     local candidates,err=maintenance_repo.cleanup_page(db, catalog_limit + 1)
     if err or not candidates then return nil,err end
     local deleted,visited,spent=0,0,0
@@ -47,7 +46,7 @@ function M.run(db: persist_types.Database, limit: integer, catalog_limit: intege
         elseif media.more or media.deadline_ms or spent==limit then
             more = more or spent==limit or (media.more and (media.spent > 0 or not media.deadline_ms))
         else
-            local page,perr=database.with_tx("catalog cleanup",function(tx: persist_types.Executor,dialect: string): (Page?,error?)
+            local page,perr=database.with_tx("catalog cleanup",function(tx: persist_types.Executor,dialect: string): (jobs_types.Page?,error?)
                 local cleaned,rows_removed=selected.cleaned==1,0
                 if not cleaned then
                     local page, teardown_err = maintenance_repo.teardown_page(tx, dialect, selected.catalog_id, math.min(50, limit-spent))

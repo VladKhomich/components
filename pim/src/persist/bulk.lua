@@ -7,9 +7,6 @@ local persist_types = require("persist_types")
 local M = {}
 
 -- Column names an inserted column; expr wraps its placeholder (the "%s").
-type Column = { name: string, expr: string? }
-M.Column = Column
-
 local MAX_PARAMS = 30000
 
 local function exec(db: persist_types.Executor, statement: string, params: persist_types.SqlParams): error?
@@ -20,7 +17,7 @@ end
 -- insert writes rows (one parameter list per row, in column order) with as
 -- few INSERT statements as the parameter limit allows. suffix is appended to
 -- each statement (an ON CONFLICT clause).
-function M.insert(db: persist_types.Executor, table_name: string, columns: { Column }, rows: { persist_types.SqlParams }, suffix: string?): error?
+function M.insert(db: persist_types.Executor, table_name: string, columns: { persist_types.Column }, rows: { persist_types.SqlParams }, suffix: string?): error?
     if #rows == 0 then return nil end
     local names: { string } = {}
     for i, c in ipairs(columns) do names[i] = c.name end

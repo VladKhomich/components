@@ -2,17 +2,13 @@
 local references = require("references")
 local types = require("types")
 local values = require("values")
+local domain_types = require("domain_types")
 
 local M = {}
 
-type RefRow = { attribute_id: integer, ctx: string, path: string, kind: string, target: string }
-type UniqueRow = { attribute_id: integer, key: string }
-
-type Usage = { [integer]: types.AttributeUsage }
-M.Usage = Usage
 
 -- usage_delta adds a product's change of held and incompatible attributes to the batch.
-function M.usage_delta(usage: Usage, before: Usage, after: Usage)
+function M.usage_delta(usage: domain_types.Usage, before: domain_types.Usage, after: domain_types.Usage)
     local zero: types.AttributeUsage = { products = 0, key_violations = 0, order_violations = 0 }
     local function add(id: integer, previous: types.AttributeUsage, current: types.AttributeUsage)
         local products = current.products - previous.products
@@ -29,9 +25,9 @@ function M.usage_delta(usage: Usage, before: Usage, after: Usage)
     for id, current in pairs(after) do if not before[id] then add(id, zero, current) end end
 end
 
-function M.derived_rows(compiled: types.Compiled, product: types.Product): ({ RefRow }?, { UniqueRow }?, error?)
-    local refs: { RefRow } = {}
-    local uniques: { UniqueRow } = {}
+function M.derived_rows(compiled: types.Compiled, product: types.Product): ({ domain_types.RefRow }?, { domain_types.UniqueRow }?, error?)
+    local refs: { domain_types.RefRow } = {}
+    local uniques: { domain_types.UniqueRow } = {}
     local by_id = compiled.by_id or {}
     for key, coords in pairs(product.document) do
         local attr = by_id[math.tointeger(tonumber(key)) or 0]

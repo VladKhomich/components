@@ -7,7 +7,6 @@ local persist_types = require("persist_types")
 local types = require("types")
 
 local M = {}
-type Output = { body: unknown, last_seq: integer }
 
 local function wake(catalog_id: string, job_id: string)
     local result, err = jobs.wake_job(job_id, { control = true, ensure_due = true })
@@ -16,7 +15,7 @@ local function wake(catalog_id: string, job_id: string)
     end
 end
 
-function M.run(raw: unknown): (Output?, error?)
+function M.run(raw: unknown): (persist_types.Output?, error?)
     local input = raw :: types.ProjectionInput
     local catalog_id = type(raw) == "table" and input.thread_id or nil
     if type(catalog_id) ~= "string" or catalog_id == "" then
@@ -28,7 +27,7 @@ function M.run(raw: unknown): (Output?, error?)
     end
     local receipt_days, retention_err = database.receipt_days()
     if retention_err or not receipt_days then return nil, retention_err end
-    local folded, err = database.with_tx("projection", function(tx: persist_types.Transaction, dialect: string): (catalog_fold.FoldResult?, error?)
+    local folded, err = database.with_tx("projection", function(tx: persist_types.Transaction, dialect: string): (persist_types.FoldResult?, error?)
         return catalog_fold.fold(tx, dialect, catalog_id, input.events or {}, to_seq, types.LIMITS.fold_rows, receipt_days)
     end)
     if err or not folded then return nil, err end

@@ -17,6 +17,7 @@ local evaluate = require("evaluate")
 local checks = require("checks")
 local check_runner = require("check_runner")
 local terms = require("terms")
+local command_types = require("command_types")
 
 local M = {}
 
@@ -24,14 +25,11 @@ local M = {}
 local EV = consts.EVENTS
 
 -- Preparation belongs to one command and survives head conflicts in its generation.
-type Prepared = { generation: integer?, refined: { [integer]: { [string]: types.Refined } }, links: { [string]: { [string]: boolean } } }
-M.Prepared = Prepared
-
 -- enforce runs the family's write-enforced checks owned at the candidate's
 -- level over its state as the item would leave it, as the caller; a finding
 -- rejects the item before the command's state changes. Restore never comes
 -- here and import replays values that were accepted when exported.
-local function enforce(st: item_state.State, candidate: types.Product, previous_status: string?): (types.Outcome?, error?)
+local function enforce(st: command_types.State, candidate: types.Product, previous_status: string?): (types.Outcome?, error?)
     if st.import then return nil, nil end
     local family = st.compiled.families[candidate.family]
     local any = false
@@ -53,7 +51,7 @@ local function enforce(st: item_state.State, candidate: types.Product, previous_
 end
 
 -- Every product mutation carries the same source ordering and attribution.
-local function stamp<T: types.ProductBody>(st: item_state.State, p: types.Product, body: T, seq: integer?): T
+local function stamp<T: types.ProductBody>(st: command_types.State, p: types.Product, body: T, seq: integer?): T
     local source = st.source
     if source then
         body.source = source.id
@@ -67,7 +65,7 @@ local function stamp<T: types.ProductBody>(st: item_state.State, p: types.Produc
     return body
 end
 
-local function live_event(st: item_state.State, p: types.Product, kind: string, body: types.ProductBody,
+local function live_event(st: command_types.State, p: types.Product, kind: string, body: types.ProductBody,
     seq: integer?, outcome: types.Outcome): (types.Event?, types.Outcome?, error?)
     if p.is_item == 1 and (not st.proposal or st.proposal_id) then
         if evaluate.has_interactive(st.compiled.families[p.family]) then
@@ -83,7 +81,7 @@ local function live_event(st: item_state.State, p: types.Product, kind: string, 
     return { type = kind, subject = "p:" .. p.product_id, body = stamp(st, p, body, seq) }, outcome, nil
 end
 
-local function plan_create(st: item_state.State, item: types.ApplyItem): (types.Event?, types.Outcome?, error?)
+local function plan_create(st: command_types.State, item: types.ApplyItem): (types.Event?, types.Outcome?, error?)
     local c = item.create :: types.CreateSpec
     local compiled = st.compiled
     local sku = item.product and item.product.sku
@@ -119,7 +117,7 @@ local function plan_create(st: item_state.State, item: types.ApplyItem): (types.
     local patched, outcome, berr = item_patch.build_patch(st, p, item)
     if berr then return nil, nil, berr end
     if outcome or not patched then return nil, outcome, nil end
-    local built: item_patch.Built = patched
+    local built: command_types.Built = patched
     local key, axis_err = domain_items.axis_key(compiled, family, level, built.document)
     if axis_err then return nil, domain_items.fail("invalid", axis_err), nil end
     if key then
@@ -152,7 +150,7 @@ local function plan_create(st: item_state.State, item: types.ApplyItem): (types.
         { outcome = "created", product_id = p.product_id, sku = sku, version = 1 })
 end
 
-local function plan_delete(st: item_state.State, p: types.Product, seq: integer?): (types.Event?, types.Outcome?, error?)
+local function plan_delete(st: command_types.State, p: types.Product, seq: integer?): (types.Event?, types.Outcome?, error?)
     local has, herr = item_state.has_children(st, p.product_id)
     if herr then return nil, nil, herr end
     if has then return nil, domain_items.fail("invalid", "products with descendants cannot be deleted"), nil end
@@ -169,7 +167,7 @@ local function plan_delete(st: item_state.State, p: types.Product, seq: integer?
         { outcome = "updated", product_id = p.product_id, version = p.version, trashed = true }, nil
 end
 
-local function plan_move(st: item_state.State, item: types.ApplyItem, p: types.Product, seq: integer?): (types.Event?, types.Outcome?, error?)
+local function plan_move(st: command_types.State, item: types.ApplyItem, p: types.Product, seq: integer?): (types.Event?, types.Outcome?, error?)
     local compiled = st.compiled
     local has, herr = item_state.has_children(st, p.product_id)
     if herr then return nil, nil, herr end
@@ -201,7 +199,7 @@ local function plan_move(st: item_state.State, item: types.ApplyItem, p: types.P
         { outcome = "updated", product_id = p.product_id, version = p.version })
 end
 
-local function plan_edit(st: item_state.State, item: types.ApplyItem, p: types.Product, seq: integer?): (types.Event?, types.Outcome?, error?)
+local function plan_edit(st: command_types.State, item: types.ApplyItem, p: types.Product, seq: integer?): (types.Event?, types.Outcome?, error?)
     local compiled = st.compiled
     if item.delete then return plan_delete(st, p, seq) end
     if item.move then return plan_move(st, item, p, seq) end
@@ -209,7 +207,7 @@ local function plan_edit(st: item_state.State, item: types.ApplyItem, p: types.P
     local patched, outcome, berr = item_patch.build_patch(st, p, item)
     if berr then return nil, nil, berr end
     if outcome or not patched then return nil, outcome, nil end
-    local built: item_patch.Built = patched
+    local built: command_types.Built = patched
     local status_change = item.status ~= nil and item.status ~= p.status
     if #built.patch == 0 and not status_change and seq == nil then
         return nil, { outcome = "unchanged", product_id = p.product_id, version = p.version }, nil
@@ -245,7 +243,7 @@ local function plan_edit(st: item_state.State, item: types.ApplyItem, p: types.P
         { outcome = "updated", product_id = p.product_id, version = p.version })
 end
 
-local function check_version(st: item_state.State, item: types.ApplyItem, p: types.Product): (integer?, types.Outcome?)
+local function check_version(st: command_types.State, item: types.ApplyItem, p: types.Product): (integer?, types.Outcome?)
     local source = st.source
     local seq: integer? = nil
     if source and source.ordering == "sequence" and not st.proposal then
@@ -265,7 +263,7 @@ local function check_version(st: item_state.State, item: types.ApplyItem, p: typ
     return seq, nil
 end
 
-local function plan_existing(st: item_state.State, item: types.ApplyItem, p: types.Product): (types.Event?, types.Outcome?, error?)
+local function plan_existing(st: command_types.State, item: types.ApplyItem, p: types.Product): (types.Event?, types.Outcome?, error?)
     local seq, outcome = check_version(st, item, p)
     if outcome then return nil, outcome, nil end
     return plan_edit(st, item, p, seq)
@@ -274,7 +272,7 @@ end
 -- plan_restore returns a trashed product to the catalog. It is validated at the
 -- head like a write: its family, parent, sku, unique values, axis slot and
 -- references must still hold (spec 5.7).
-local function plan_restore(st: item_state.State, item: types.ApplyItem): (types.Event?, types.Outcome?, error?)
+local function plan_restore(st: command_types.State, item: types.ApplyItem): (types.Event?, types.Outcome?, error?)
     local ref = item.product
     if type(ref) ~= "table" or type(ref.id) ~= "string" then return nil, domain_items.fail("invalid", "restore addresses a product by id"), nil end
     local p, err = item_state.load(st, ref.id)
@@ -354,10 +352,9 @@ end
 -- plan(db, catalog, request, actor, defaults) -> { outcomes, events, ok }. The
 -- effective audit flag (catalog policy over the deployment default, then the
 -- source's audit switch) is decided here and carried in the product events.
-type PlanResult = { outcomes: { types.Outcome }, events: { types.Event }, ok: boolean }
 
 function M.plan(db: persist_types.Executor, catalog: types.CatalogState, request: types.ApplyRequest & { proposal_id: string? }, actor: string, defaults: types.Policy,
-    deadline_ns: integer, prepared: Prepared?, proposal: boolean?): (PlanResult?, error?)
+    deadline_ns: integer, prepared: command_types.Prepared?, proposal: boolean?): (command_types.PlanResult?, error?)
     local source, access_err = domain_items.authorize_source(catalog, request.source, actor)
     if access_err then return nil, access_err end
     local st = item_state.new_state(db, catalog, actor, source, deadline_ns)

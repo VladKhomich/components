@@ -10,18 +10,18 @@ local http_errors = require("http_errors")
 local http_params = require("http_params")
 
 local types = require("types")
+local api_types = require("api_types")
 local M = {}
 
-type Envelope = { [string]: unknown }
 
-local function respond(res: http.Response, status: number, body: Envelope)
+local function respond(res: http.Response, status: number, body: api_types.Envelope)
     res:set_status(status)
     res:write_json(body)
 end
 
-local function failure(err: error): (number, Envelope)
+local function failure(err: error): (number, api_types.Envelope)
     local status = http_errors.classify(err)
-    return status, http_errors.response(err) :: Envelope
+    return status, http_errors.response(err) :: api_types.Envelope
 end
 
 local function reject(res: http.Response, err: error)
@@ -29,7 +29,7 @@ local function reject(res: http.Response, err: error)
     respond(res, status, body)
 end
 
-local function call(select_method: (types.Catalog) -> unknown, input: types.JsonObject): (number, Envelope)
+local function call(select_method: (types.Catalog) -> unknown, input: types.JsonObject): (number, api_types.Envelope)
     local catalog, open_err = catalog_client.open()
     local data: unknown, err = nil, open_err
     if catalog then
@@ -66,7 +66,6 @@ end
 -- ReadParams names what a read takes from its query string and route: text,
 -- integer, JSON and comma-separated parameters, route parameters, and a product
 -- addressed by sku or id.
-type ReadParams = { text: { string }?, int: { string }?, bool: { string }?, json: { string }?, list: { string }?, path: { string }?, product: boolean? }
 
 local function address(req: http.Request, input: types.JsonObject, addressed: boolean?)
     if addressed ~= false then input.catalog_id = tostring(req:param("id") or "") end
@@ -85,7 +84,7 @@ function M.command(select_method: (types.Catalog) -> unknown, path: { string }?,
 end
 
 -- read runs a contract method on parameters of the query string and route.
-function M.read(select_method: (types.Catalog) -> unknown, params: ReadParams, addressed: boolean?)
+function M.read(select_method: (types.Catalog) -> unknown, params: api_types.ReadParams, addressed: boolean?)
     local res, req = begin()
     if not res or not req then return end
     local input: types.JsonObject = {}

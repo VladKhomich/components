@@ -12,19 +12,17 @@ local links = require("links")
 local type_functions = require("type_functions")
 local types = require("types")
 local references = require("references")
+local command_types = require("command_types")
 
 local M = {}
 
 -- released lists unique keys an item gives up; they are free for later items once it is accepted.
-type Built = { patch: { types.PatchStep }, document: types.Document, unique: { [string]: types.Value }, released: { string } }
-M.Built = Built
-
 -- refine runs the type functions of every attribute the command sets, once per
 -- attribute: the form normalizes each requested value, normalize refines the
 -- valid ones, validate answers findings over the refined values, and the
 -- outcome per value waits in st.refined for the patch that takes it. Import
 -- replays values accepted when they were exported and skips the functions.
-function M.refine(st: item_state.State): error?
+function M.refine(st: command_types.State): error?
     if st.import then return nil end
     local compiled = st.compiled
     local batches: { [integer]: { attr: types.Attribute, keys: { string }, raw: { unknown } } } = {}
@@ -110,7 +108,7 @@ end
 
 -- requested takes the value the command sets: what the type's functions made
 -- of it when the type declares any, else the form's normalization.
-local function requested(st: item_state.State, attr: types.Attribute, raw: unknown): (types.Value?, types.Outcome?, error?)
+local function requested(st: command_types.State, attr: types.Attribute, raw: unknown): (types.Value?, types.Outcome?, error?)
     local value = domain_items.coerce(attr, raw)
     if attr.type_binding and not st.import then
         local refined = (st.refined[attr.id] or {})[values.canonical(value)]
@@ -126,7 +124,7 @@ end
 
 -- requested_links lists the ids of one link kind the command's items set, so
 -- the kind's owner is asked once per command.
-local function requested_links(st: item_state.State, kind: string): ({ string }?, error?)
+local function requested_links(st: command_types.State, kind: string): ({ string }?, error?)
     local out: { string } = {}
     local seen: { [string]: boolean } = {}
 
@@ -155,7 +153,7 @@ end
 
 -- resolved_links answers the ids of kind the owner resolved for this command,
 -- asking it on the first use.
-local function resolved_links(st: item_state.State, kind: string): ({ [string]: boolean }?, error?)
+local function resolved_links(st: command_types.State, kind: string): ({ [string]: boolean }?, error?)
     local known = st.links[kind]
     if known then return known, nil end
     local ids, ierr = requested_links(st, kind)
@@ -168,7 +166,7 @@ end
 
 -- read_terms batches the command's requested terms after type normalization.
 -- Later term edits overlay these head rows in the command state.
-function M.read_terms(st: item_state.State): error?
+function M.read_terms(st: command_types.State): error?
     local refs: { types.TermRef } = {}
     local seen: { [string]: boolean } = {}
     local function add(vocabulary: unknown, code: unknown)
@@ -219,7 +217,7 @@ end
 -- records out of order can tell a missing dependency from a malformed value.
 -- A stored value (restore) keeps its links as they are: a target that
 -- disappeared degrades, it never blocks.
-function M.check_refs(st: item_state.State, attr: types.Attribute, value: types.Value, holder_id: string, stored: boolean?): (types.Outcome?, error?)
+function M.check_refs(st: command_types.State, attr: types.Attribute, value: types.Value, holder_id: string, stored: boolean?): (types.Outcome?, error?)
     for _, occurrence in ipairs(references.collect(attr, value)) do
         local ref = occurrence.value.ref
         local kind, id = ref[1], ref[2]
@@ -281,7 +279,7 @@ function M.check_refs(st: item_state.State, attr: types.Attribute, value: types.
 end
 
 -- Restoring re-admits the complete stored representation under today's schema.
-function M.validate_document(st: item_state.State, p: types.Product): types.Outcome?
+function M.validate_document(st: command_types.State, p: types.Product): types.Outcome?
     local family = st.compiled.families[p.family]
     if not family or not family.levels[p.level + 1] or p.is_item ~= (p.level == family.item_level and 1 or 0) then
         return domain_items.fail("invalid", "restored hierarchy differs from the current family")
@@ -311,7 +309,7 @@ function M.validate_document(st: item_state.State, p: types.Product): types.Outc
 end
 
 -- write_allowed applies the aspect write rule and the source binding.
-function M.write_allowed(st: item_state.State, attr: types.Attribute): string?
+function M.write_allowed(st: command_types.State, attr: types.Attribute): string?
     if st.import then return nil end
     local aspect = st.compiled.aspects[attr.aspect]
     local source = st.source
@@ -325,7 +323,7 @@ function M.write_allowed(st: item_state.State, attr: types.Attribute): string?
 end
 
 -- build_patch turns set/clear/unset entries into a document patch for product p.
-function M.build_patch(st: item_state.State, p: types.Product, item: types.ApplyItem): (Built?, types.Outcome?, error?)
+function M.build_patch(st: command_types.State, p: types.Product, item: types.ApplyItem): (command_types.Built?, types.Outcome?, error?)
     local compiled = st.compiled
     local family = compiled.families[p.family]
     local document: types.Document = domain_items.copy_document(p.document)

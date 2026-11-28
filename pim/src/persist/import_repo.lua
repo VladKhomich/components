@@ -7,7 +7,6 @@ local sql = require("sql")
 local types = require("types")
 local values = require("values")
 
-type MapRow = { old_id: string, new_id: string, refs: { types.ExportedValue } }
 
 local M = {}
 
@@ -63,11 +62,11 @@ function M.map_insert(tx: persist_types.Executor, catalog_id: string, mapping: t
     return true, nil
 end
 
-function M.map_page(ex: persist_types.Executor, catalog_id: string, after: string, limit: integer): ({ MapRow }?, error?)
+function M.map_page(ex: persist_types.Executor, catalog_id: string, after: string, limit: integer): ({ persist_types.MapRow }?, error?)
     local rows, err = ex:query([[SELECT old_id, new_id, refs FROM kickside_pim_import_map
         WHERE catalog_id = $1 AND old_id > $2 ORDER BY old_id LIMIT $3]], { catalog_id, after, limit })
     if err then return nil, failure.coded(err, "internal") end
-    local page: { MapRow } = {}
+    local page: { persist_types.MapRow } = {}
     for _, row in ipairs(rows or {}) do
         local decoded, decode_err = codec.decode_row(row, { old_id = "text", new_id = "text", refs = "json" })
         if decode_err or not decoded then return nil, decode_err end

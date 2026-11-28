@@ -10,10 +10,9 @@ local types = require("types")
 
 local M = {}
 
-type Term = { vocabulary: string, code: string, parent: string?, retired: integer, labels: { [string]: string } }
 
 
-local function term_row(row: persist_types.Row): (Term?, error?)
+local function term_row(row: persist_types.Row): (persist_types.Term?, error?)
     local decoded, decode_err = codec.decode_row(row, { vocabulary = "text", code = "text", retired = "int", labels = "json" })
     if decode_err or not decoded then return nil, decode_err end
     row = decoded
@@ -21,15 +20,15 @@ local function term_row(row: persist_types.Row): (Term?, error?)
         labels = row.labels :: { [string]: string } }, nil
 end
 
-function M.get(db: persist_types.Executor, catalog_id: string, vocabulary: string, code: string): (Term?, error?)
+function M.get(db: persist_types.Executor, catalog_id: string, vocabulary: string, code: string): (persist_types.Term?, error?)
     local rows, err = M.read(db, catalog_id, { { vocabulary = vocabulary, code = code } })
     if err then return nil, err end
     return rows and rows[1], nil
 end
 
 -- read loads exact vocabulary/code pairs in bounded statements.
-function M.read(db: persist_types.Executor, catalog_id: string, refs: { types.TermRef }): ({ Term }?, error?)
-    local out: { Term } = {}
+function M.read(db: persist_types.Executor, catalog_id: string, refs: { types.TermRef }): ({ persist_types.Term }?, error?)
+    local out: { persist_types.Term } = {}
     for first = 1, #refs, 10000 do
         local params: persist_types.SqlParams = { catalog_id }
         local pairs: { string } = {}
@@ -53,7 +52,7 @@ end
 -- page reads one vocabulary's terms by code after a cursor: live ones, or every
 -- one when retired is set; parent narrows to the children of one term.
 function M.page(db: persist_types.Executor, catalog_id: string, vocabulary: string, filter: { parent: string?, retired: boolean?, after: string? },
-    limit: integer): ({ Term }?, error?)
+    limit: integer): ({ persist_types.Term }?, error?)
     local params: persist_types.SqlParams = { catalog_id, vocabulary }
     local statement = "SELECT * FROM kickside_pim_term WHERE catalog_id = $1 AND vocabulary = $2"
     if not filter.retired then statement = statement .. " AND retired = 0" end
@@ -69,7 +68,7 @@ function M.page(db: persist_types.Executor, catalog_id: string, vocabulary: stri
     statement = statement .. " ORDER BY code LIMIT $" .. #params
     local rows, err = db:query(statement, params)
     if err then return nil, failure.coded(errors.wrap(err, "term list failed"), "internal") end
-    local out: { Term } = {}
+    local out: { persist_types.Term } = {}
     for _, row in ipairs(rows or {}) do
         local term, derr = term_row(row)
         if derr or not term then return nil, derr end

@@ -12,6 +12,7 @@ local sections = require("sections")
 local references = require("references")
 
 local contexts = require("contexts")
+local domain_types = require("domain_types")
 local M = { ctx_key = contexts.ctx_key, chain = contexts.chain, check_context = contexts.check_context }
 
 local L = types.LIMITS
@@ -219,10 +220,8 @@ end
 
 -- OwnedAspect is a declared aspect with the plugin whose resolved schema
 -- contributes it, when one does.
-type OwnedAspect = { decl: types.AspectDecl, plugin: string? }
 -- Contributed is what the catalog declares followed by what its chosen plugins
 -- contribute, in plugin id order.
-type Contributed = { aspects: { OwnedAspect }, vocabularies: { types.VocabularyDecl }, owners: types.SchemaOwners }
 
 local function owner_label(owner: string): string
     return owner == CATALOG_OWNER and "the catalog" or "plugin " .. owner
@@ -231,8 +230,8 @@ end
 -- contributed lists the catalog's own aspects and vocabularies, then those of
 -- each chosen plugin's resolved schema. A namespace or vocabulary two parties
 -- declare is refused by name, and a plugin attribute carries no id.
-local function contributed(declaration: types.Declaration): (Contributed?, error?)
-    local out: Contributed = { aspects = {}, vocabularies = {}, owners = { aspects = {}, vocabularies = {} } }
+local function contributed(declaration: types.Declaration): (domain_types.Contributed?, error?)
+    local out: domain_types.Contributed = { aspects = {}, vocabularies = {}, owners = { aspects = {}, vocabularies = {} } }
     local aspect_owner, vocabulary_owner = out.owners.aspects, out.owners.vocabularies
     local function add(plugin: string?, fragment: types.Fragment): error?
         local owner = plugin or CATALOG_OWNER
@@ -304,10 +303,9 @@ end
 
 -- AspectSet is what compiling the aspects yields: attributes by code, aspects, the
 -- attribute codes of each aspect and the next free attribute id.
-type AspectSet = { attributes: { [string]: types.Attribute }, aspects: { [string]: types.Aspect }, by_aspect: { [string]: { string } }, next_id: integer }
 
-local function compile_aspects(declared: { OwnedAspect }, prev: types.Compiled?, dimlist: { types.Dimension }, dimset: { [string]: types.Dimension },
-    vocabularies: { [string]: types.Vocabulary }, lookups: types.Lookups): (AspectSet?, error?)
+local function compile_aspects(declared: { domain_types.OwnedAspect }, prev: types.Compiled?, dimlist: { types.Dimension }, dimset: { [string]: types.Dimension },
+    vocabularies: { [string]: types.Vocabulary }, lookups: types.Lookups): (domain_types.AspectSet?, error?)
     local prev_attrs: { [string]: types.Attribute } = (prev and prev.attributes) or {}
     local prev_by_id: { [integer]: types.Attribute } = {}
     for _, a in pairs(prev_attrs) do prev_by_id[a.id] = a end
@@ -361,7 +359,7 @@ local function compile_aspects(declared: { OwnedAspect }, prev: types.Compiled?,
     return { attributes = attributes, aspects = aspects, by_aspect = by_aspect, next_id = next_id }, nil
 end
 
-local function compile_family(f: types.FamilyDecl, set: AspectSet, dimlist: { types.Dimension }, check_lookup: types.CheckRevisionLookup?, families: { [string]: types.Family }): error?
+local function compile_family(f: types.FamilyDecl, set: domain_types.AspectSet, dimlist: { types.Dimension }, check_lookup: types.CheckRevisionLookup?, families: { [string]: types.Family }): error?
     local aspects, by_aspect, attributes = set.aspects, set.by_aspect, set.attributes
     if type(f.code) ~= "string" or not f.code:match(CODE) or families[f.code] then return invalid("invalid family") end
     local members: { [string]: integer } = {}
@@ -461,7 +459,7 @@ local function compile_family(f: types.FamilyDecl, set: AspectSet, dimlist: { ty
     return nil
 end
 
-local function compile_families(declaration: types.Declaration, set: AspectSet, dimlist: { types.Dimension },
+local function compile_families(declaration: types.Declaration, set: domain_types.AspectSet, dimlist: { types.Dimension },
     check_lookup: types.CheckRevisionLookup?): ({ [string]: types.Family }?, error?)
     local families: { [string]: types.Family } = {}
     local all: { string } = {}

@@ -13,15 +13,14 @@ local maintenance_repo = require("maintenance_repo")
 local schema_commands = require("schema_commands")
 local uuid = require("uuid")
 local logger = require("logger"):named("kickside.pim.jobs.plugins")
+local jobs_types = require("jobs_types")
 local M = {}
-type CatalogInput = { catalog_id: string, reconcile: boolean? }
-type SweepInput = { sweep: string, after: string }
 local RECONCILE = "kickside.pim.jobs:plugins_reconcile"
 local PLUGINS = "kickside.pim.jobs:plugins"
 local BATCH = "kickside.pim.jobs:plugins_batch"
 local PAGE_SIZE = 20
 
-function M.run(input: types.JobInput<CatalogInput>): (types.SelfCompleted | types.JobBatchResult | nil, error?)
+function M.run(input: types.JobInput<jobs_types.CatalogInput>): (types.SelfCompleted | types.JobBatchResult | nil, error?)
     local job, payload = input.job, input.payload
     if not job or not payload then return nil, errors.new({ kind = errors.INVALID, message = "plugin job is malformed", details = { code = "plugin_job_invalid" } }) end
     local deadline, derr = budget.deadline(job.deadline)
@@ -35,7 +34,7 @@ function M.run(input: types.JobInput<CatalogInput>): (types.SelfCompleted | type
     return budget.run(job, deadline, operating, identity, BATCH, PLUGINS, payload, { done = true }, true)
 end
 
-function M.batch(input: CatalogInput): (types.JobBatchResult?, error?)
+function M.batch(input: jobs_types.CatalogInput): (types.JobBatchResult?, error?)
     if input.reconcile then
         local _, access_err = component.validate_access(input.catalog_id, component.ACCESS.WRITE)
         if access_err then return nil, access_err end
@@ -62,7 +61,7 @@ function M.boot(): (table?, error?)
     return enqueue_reconcile(sweep, "")
 end
 
-function M.reconcile(input: types.JobInput<SweepInput>): (types.JobBatchResult?, error?)
+function M.reconcile(input: types.JobInput<jobs_types.SweepInput>): (types.JobBatchResult?, error?)
     local job, payload = input.job, input.payload
     if not job or not payload then return nil, errors.new({ kind = errors.INVALID,
         message = "plugin reconcile job is malformed", details = { code = "plugin_job_invalid" } }) end

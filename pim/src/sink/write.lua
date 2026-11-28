@@ -8,20 +8,14 @@ local catalog_client = require("catalog_client")
 local types = require("types")
 
 local data_error = require("data_error")
+local sink_types = require("sink_types")
 
 local M = {}
 
-type Config = { catalog_id: string?, source: string? }
-type Input = { sku: string?, family: string?, parent_sku: string?, seq: integer?, status: string?,
-    set: { types.ValueEntry }?, clear: { types.ValueEntry }?, unset: { types.ValueEntry }? }
-type Request = { trace_context: types.TraceContext?, config: Config?, sink_op: string?, input: Input?, idempotency_key: string?,
-    origin: string?, automation_ref: unknown }
 -- Write failures carry the DataError envelope and native classification.
-type Result = { success: boolean, result: string?, dest_ref: { product_id: string? }? } | data_error.Failure
 
-type Details = { findings: { types.Finding } }
 
-local function fail(message: string, code: data_error.CodeOverride?, retriable: boolean?, scope: string?, details: Details?): Result
+local function fail(message: string, code: sink_types.CodeOverride?, retriable: boolean?, scope: string?, details: sink_types.Details?): sink_types.WriteResult
     local kind = errors.INVALID
     if code == "permission_denied" then kind = errors.PERMISSION_DENIED
     elseif code == "conflict" or code == "idempotency_conflict" then kind = errors.CONFLICT
@@ -46,14 +40,14 @@ local INPUT_FIELDS: { [string]: boolean } = {
     sku = true, family = true, parent_sku = true, seq = true, status = true, set = true, clear = true, unset = true,
 }
 
-function M.write(req: Request): Result
+function M.write(req: sink_types.WriteRequest): sink_types.WriteResult
     local origin, origin_fail = writable_sink.origin(req)
     if not origin then
         local reported = origin_fail :: { error: { message: string, code: string } }
         return data_error.failure(errors.new({ kind = errors.INVALID, message = reported.error.message,
             retryable = false, details = { code = reported.error.code } }))
     end
-    local config: Config = req.config or {}
+    local config: sink_types.WriteConfig = req.config or {}
     local catalog_id = writable_sink.trim(config.catalog_id)
     if catalog_id == "" then return fail("config.catalog_id is required", "invalid_config") end
     if req.sink_op ~= "upsert" then return fail("unsupported sink_op " .. tostring(req.sink_op)) end
@@ -85,7 +79,7 @@ function M.write(req: Request): Result
     if o.outcome == "created" then return { success = true, result = "created", dest_ref = { product_id = o.product_id } } end
     if o.outcome == "updated" then return { success = true, result = "updated", dest_ref = { product_id = o.product_id } } end
     if o.outcome == "unchanged" then return { success = true, result = "noop", dest_ref = { product_id = o.product_id } } end
-    local details: Details? = o.findings and { findings = o.findings } or nil
+    local details: sink_types.Details? = o.findings and { findings = o.findings } or nil
     if o.outcome == "conflict" then return fail("product changed concurrently", "conflict", true, "item", details) end
     if o.outcome == "forbidden" then return fail("source may not write these values", "permission_denied", false, "item", details) end
     if unresolved(o.findings) then

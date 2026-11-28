@@ -10,6 +10,7 @@ entries:
     source: file://write.lua
     method: write
     imports:
+      sink_types: kickside.pim.sink:types
       catalog_client: kickside.pim:client
       data_error: kickside.pim.sink:data_error
       writable_sink: kickside.data:writable_sink
@@ -79,6 +80,8 @@ entries:
   - name: data_error
     kind: library.lua
     source: file://data_error.lua
+    imports:
+      sink_types: kickside.pim.sink:types
 
   - name: pull
     kind: function.lua
@@ -87,6 +90,7 @@ entries:
     source: file://sources.lua
     method: pull
     imports:
+      sink_types: kickside.pim.sink:types
       catalog_client: kickside.pim:client
       data_error: kickside.pim.sink:data_error
       types: kickside.pim:types
@@ -133,6 +137,7 @@ entries:
     source: file://sources.lua
     method: products
     imports:
+      sink_types: kickside.pim.sink:types
       catalog_client: kickside.pim:client
       data_error: kickside.pim.sink:data_error
       types: kickside.pim:types
@@ -166,6 +171,7 @@ entries:
     source: file://sources.lua
     method: proposals
     imports:
+      sink_types: kickside.pim.sink:types
       catalog_client: kickside.pim:client
       data_error: kickside.pim.sink:data_error
       types: kickside.pim:types
@@ -191,3 +197,10 @@ entries:
         required: true
         role: primary
         title: Catalog
+
+  - name: types
+    kind: library.lua
+    meta: {private: true}
+    source: file://types.lua
+    imports:
+      types: kickside.pim:types

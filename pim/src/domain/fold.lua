@@ -5,21 +5,10 @@ local identity = require("identity")
 local sections = require("sections")
 local types = require("types")
 local values = require("values")
+local domain_types = require("domain_types")
 
 local M = {}
 
-type HistoryEntry = { stamp: types.HistoryStamp, changes: { types.FoldChange } }
-type CheckedEvent = { kind: "checked", seq: integer, type: string, body: types.CheckedBody }
-type ConfiguredEvent = { kind: "plugin_configured", seq: integer, type: string, body: types.PluginConfiguredBody }
-type RebuildEvent = { kind: "plugin_rebuild", seq: integer, type: string, body: types.PluginRebuildBody }
-type SubmittedEvent = { kind: "proposal_submitted", seq: integer, type: string, body: types.ProposalSubmittedBody }
-type DecidedEvent = { kind: "proposal_decided", seq: integer, type: string, body: types.ProposalDecidedBody }
-type AssetEvent = { kind: "asset_reserved", seq: integer, type: string, body: types.AssetReserveBody }
-type ReapEvent = { kind: "assets_reaping", seq: integer, type: string, body: types.AssetReapBody }
-type Event = types.FoldEvent | CheckedEvent | ConfiguredEvent | RebuildEvent | SubmittedEvent | DecidedEvent | AssetEvent | ReapEvent
-
-M.ConfiguredEvent = ConfiguredEvent
-M.RebuildEvent = RebuildEvent
 
 local EV = consts.EVENTS
 M.KINDS = {
@@ -41,9 +30,9 @@ M.KINDS = {
 }
 
 -- The fold driver validates the body against the schema of the event type.
-function M.typed(step: types.FoldStep): Event?
+function M.typed(step: types.FoldStep): domain_types.Event?
     local kind = M.KINDS[step.type]
-    if kind then return ({ kind = kind, seq = step.seq, type = step.type, body = step.body } :: unknown) :: Event end
+    if kind then return ({ kind = kind, seq = step.seq, type = step.type, body = step.body } :: unknown) :: domain_types.Event end
     return nil
 end
 
@@ -103,7 +92,7 @@ function M.history_rows(event: types.FoldEvent): (string, { types.FoldChange })
     return "p:" .. b.product_id, rows
 end
 
-function M.history_entry(catalog_id: string, event: types.FoldEvent): (HistoryEntry?, error?)
+function M.history_entry(catalog_id: string, event: types.FoldEvent): (domain_types.HistoryEntry?, error?)
     local subject, changes = M.history_rows(event)
     local actor, at = event.body.actor, event.body.at
     if not actor or not at then
@@ -159,7 +148,7 @@ function M.plugin_intents(catalog_id: string, previous: { [string]: types.Plugin
     return desired, nil
 end
 
-function M.plugin_configured(state: types.PluginIntent?, event: ConfiguredEvent | RebuildEvent): types.PluginIntent?
+function M.plugin_configured(state: types.PluginIntent?, event: domain_types.ConfiguredEvent | domain_types.RebuildEvent): types.PluginIntent?
     if not state or not state.active or event.seq <= state.seq then return nil end
     if event.kind == "plugin_rebuild" then
         state.check_revisions = event.body.check_revisions or state.check_revisions

@@ -7,6 +7,7 @@ local database = require("database")
 local budget=require("budget")
 local component=require("component")
 local types = require("types")
+local jobs_types = require("jobs_types")
 local M={}
 function M.batch(input:{catalog_id:string}): (types.JobBatchResult?, error?)
     local _,err=component.validate_access(input.catalog_id,component.ACCESS.ADMIN)
@@ -15,9 +16,8 @@ function M.batch(input:{catalog_id:string}): (types.JobBatchResult?, error?)
     if berr or done==nil then return nil,berr end
     return {done=done},nil
 end
-type Input = types.JobInput<{ catalog_id: string, request_id: string }>
 
-function M.run(input: Input): (types.SelfCompleted | types.JobBatchResult | nil, error?)
+function M.run(input: jobs_types.ImportInput): (types.SelfCompleted | types.JobBatchResult | nil, error?)
     local job,payload=input.job,input.payload
     if not job or not payload then return nil,errors.new({kind=errors.INVALID,retryable=false,message="import job is malformed",details={code="import_job_invalid"}}) end
     local operating, oerr = database.with_db(function(ex)

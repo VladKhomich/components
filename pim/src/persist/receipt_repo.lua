@@ -9,9 +9,8 @@ local types = require("types")
 local values = require("values")
 
 local M = {}
-type Stored = { receipt: types.Receipt, first_seq: integer }
 
-function M.get(ex: persist_types.Executor, catalog_id: string, marker: string): (Stored?, error?)
+function M.get(ex: persist_types.Executor, catalog_id: string, marker: string): (persist_types.Stored?, error?)
     local rows, err = ex:query([[SELECT request_hash, result, first_seq, event_count, noop FROM kickside_pim_receipt
         WHERE catalog_id = $1 AND marker = $2 AND expires_at > $3]], { catalog_id, marker, clock.now() })
     if err then return nil, failure.coded(err, "internal") end

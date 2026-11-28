@@ -10,20 +10,12 @@ local portable = require("portable")
 local product_repo = require("product_repo")
 local term_repo = require("term_repo")
 local types = require("types")
+local read_types = require("read_types")
 
 local M = {}
 
-type View = {
-    declaration: types.Declaration,
-    configs: types.JsonObject,
-    vocabularies: { string },
-    term_page: (string, string?, string) -> (types.ExportedTerm?, error?),
-    product_page: (integer, string) -> ({ types.ExportedProduct }?, error?),
-}
-M.View = View
-
 -- Every page uses the transaction that captured the schema.
-function M.schema_view<T>(catalog_id: string, consume: (View) -> (T?, error?)): (T?, error?)
+function M.schema_view<T>(catalog_id: string, consume: (read_types.View) -> (T?, error?)): (T?, error?)
     local caller, access_err = access.reader(catalog_id)
     if access_err or not caller then return nil, access_err end
     local result, _, err = database.with_snapshot(catalog_id, function(tx: persist_types.Executor, catalog: types.CatalogState): (T?, error?)

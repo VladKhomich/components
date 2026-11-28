@@ -13,19 +13,17 @@ local jobs = require("jobs")
 local persist_types = require("persist_types")
 local types = require("types")
 local failure = require("failure")
+local binding_types = require("binding_types")
 
 local M = {}
 
-type Input = { thread_id: string?,projection_only: boolean?,proposal_only: boolean? }
-type Published = { published: boolean }
-type Counts = { catalog: types.CatalogState, pending: integer? }
 
-function M.publish(input: Input): (Published?, error?)
+function M.publish(input: binding_types.Input): (binding_types.Published?, error?)
     local catalog_id = input.thread_id
     if not catalog_id or catalog_id == "" then
         return nil, failure.invalid("catalog id is required", { code = "catalog_id_required" })
     end
-    local result, err = database.with_db(function(ex: persist_types.Executor): (Counts?, error?)
+    local result, err = database.with_db(function(ex: persist_types.Executor): (binding_types.Counts?, error?)
         local catalog, read_err = catalog_repo.get(ex, catalog_id)
         if read_err or not catalog then return nil, read_err end
         if input.projection_only then return { catalog = catalog }, nil end
@@ -57,7 +55,7 @@ end
 
 -- after_commit is the projection's post-commit hook; it publishes under the
 -- trusted meta policy of publish_meta.
-function M.after_commit(input: Input): (Published?, error?)
+function M.after_commit(input: binding_types.Input): (binding_types.Published?, error?)
     local out, err = funcs.call("kickside.pim.binding:publish_meta", { thread_id = input.thread_id, projection_only = true })
     if err or type(out) ~= "table" or type((out :: { [string]: unknown }).published) ~= "boolean" then
         logger:warn("catalog public metadata refresh failed", { catalog_id = input.thread_id, error = err and tostring(err) or "missing result" })

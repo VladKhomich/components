@@ -11,16 +11,13 @@ local json = require("json")
 local narrow = require("narrow")
 local shape = require("shape")
 local types = require("types")
+local persist_types = require("persist_types")
 
 local M = {}
 
 -- Driver is what the fold supplies: its applied position, its row budget, the
 -- event types it folds, its row count so far and its handler. The handler gets
 -- the event's position in the prefetched batch for product read-ahead.
-type Driver = {
-    applied: integer, budget: integer, accepts: { [string]: string },
-    rows: () -> integer, pending: (() -> boolean)?, apply: (types.FoldStep, integer) -> error?,
-}
 M.Step = types.FoldStep
 
 local function internal(message: string, code: string?): error
@@ -72,7 +69,7 @@ end
 -- run folds events through d and returns the seq it stopped after when the
 -- row budget was reached, or nil when it folded the whole batch. On failure it
 -- also returns the seq of the event that failed.
-function M.run(events: { types.RawEvent }, d: Driver): (integer?, error?, integer?)
+function M.run(events: { types.RawEvent }, d: persist_types.Driver): (integer?, error?, integer?)
     local schemas: { [string]: types.JsonObject } = {}
     for index, raw in ipairs(events) do
         if d.accepts[raw.type] then

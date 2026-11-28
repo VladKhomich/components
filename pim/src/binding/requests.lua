@@ -10,13 +10,13 @@ local registry = require("registry")
 local shape = require("shape")
 local failure = require("failure")
 local types = require("types")
+local binding_types = require("binding_types")
 
 local M = {}
 
 local CONTRACT = "kickside.pim:catalog"
 
-type Cached = { version: integer, schema: types.JsonObject }
-local cache: { [string]: { [string]: Cached } } = {}
+local cache: { [string]: { [string]: binding_types.Cached } } = {}
 
 -- Definitions arrive as JSON text or byte integers, including JSON string literals.
 local function schema_text(raw: unknown): (string?, error?)

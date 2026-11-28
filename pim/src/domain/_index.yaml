@@ -42,6 +42,7 @@ entries:
       comment: Catalog policy keys, their bounds, and the effective policy over the deployment defaults.
     source: file://policy.lua
     imports:
+      domain_types: kickside.pim.domain:types
       types: kickside.pim:types
 
   - name: resolve
@@ -59,6 +60,7 @@ entries:
       comment: The single evaluator - requirement presence and the authored rule.
     source: file://evaluate.lua
     imports:
+      domain_types: kickside.pim.domain:types
       resolve: kickside.pim.domain:resolve
       snapshot: kickside.pim.domain:snapshot
       types: kickside.pim:types
@@ -94,6 +96,7 @@ entries:
     kind: library.lua
     source: file://references.lua
     imports:
+      domain_types: kickside.pim.domain:types
       types: kickside.pim:types
 
   - name: consts
@@ -149,6 +152,7 @@ entries:
     source: file://compile.lua
     modules: [hash]
     imports:
+      domain_types: kickside.pim.domain:types
       references: kickside.pim.domain:references
       failure: kickside.pim.domain:failure
       shape: kickside.pim.domain:shape
@@ -164,6 +168,7 @@ entries:
       comment: Declaration merge - named entries replace, omitted entries stay, remove destroys.
     source: file://merge.lua
     imports:
+      domain_types: kickside.pim.domain:types
       failure: kickside.pim.domain:failure
       shape: kickside.pim.domain:shape
       declaration_shape: kickside.pim.domain:declaration_shape
@@ -177,6 +182,7 @@ entries:
       comment: Schema change classification against catalog usage.
     source: file://classify.lua
     imports:
+      domain_types: kickside.pim.domain:types
       sections: kickside.pim.domain:sections
       values: kickside.pim.domain:values
       types: kickside.pim:types
@@ -188,6 +194,7 @@ entries:
     source: file://sections.lua
     modules: [hash]
     imports:
+      domain_types: kickside.pim.domain:types
       values: kickside.pim.domain:values
       failure: kickside.pim.domain:failure
       types: kickside.pim:types
@@ -204,6 +211,7 @@ entries:
     kind: library.lua
     source: file://derived.lua
     imports:
+      domain_types: kickside.pim.domain:types
       references: kickside.pim.domain:references
       types: kickside.pim:types
       values: kickside.pim.domain:values
@@ -223,6 +231,7 @@ entries:
       comment: Types catalog events and derives their history, counters and plugin intents.
     source: file://fold.lua
     imports:
+      domain_types: kickside.pim.domain:types
       consts: kickside.pim.domain:consts
       failure: kickside.pim.domain:failure
       identity: kickside.pim.domain:identity
@@ -236,6 +245,7 @@ entries:
       comment: Computes one item index row from its lineage and findings.
     source: file://index_row.lua
     imports:
+      domain_types: kickside.pim.domain:types
       evaluate: kickside.pim.domain:evaluate
       resolve: kickside.pim.domain:resolve
       search: kickside.pim.domain:search
@@ -256,6 +266,7 @@ entries:
     kind: library.lua
     source: file://proposals.lua
     imports:
+      domain_types: kickside.pim.domain:types
       types: kickside.pim:types
 
   - name: portable
@@ -265,4 +276,11 @@ entries:
       failure: kickside.pim.domain:failure
       references: kickside.pim.domain:references
       resolve: kickside.pim.domain:resolve
+      types: kickside.pim:types
+
+  - name: types
+    kind: library.lua
+    meta: {private: true}
+    source: file://types.lua
+    imports:
       types: kickside.pim:types

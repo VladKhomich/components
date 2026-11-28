@@ -2,17 +2,17 @@
 local assets = require("assets")
 local component = require("component")
 local types = require("types")
+local binding_types = require("binding_types")
 
 local M = {}
-type Request = { catalog_id: string, ids: { string } }
 
-function M.asset_describe(request: Request): ({ targets: { [string]: types.LinkTarget } }?, error?)
+function M.asset_describe(request: binding_types.Request): ({ targets: { [string]: types.LinkTarget } }?, error?)
     local targets, err = assets.describe(request.catalog_id, request.ids)
     if err or not targets then return nil, err end
     return { targets = targets }, nil
 end
 
-function M.asset_resolve(request: Request): ({ ids: { string } }?, error?)
+function M.asset_resolve(request: binding_types.Request): ({ ids: { string } }?, error?)
     local ids, err = assets.resolve(request.catalog_id, request.ids)
     if err or not ids then return nil, err end
     return { ids = ids }, nil

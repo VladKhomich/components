@@ -212,7 +212,7 @@ function M.write_rows(db: persist_types.Executor, dialect: string, t: persist_ty
     local pg = is_pg(dialect)
     local names, physical = t.names, t.layout
     local desired = computed or physical
-    local columns: { bulk.Column } = { { name = "product_id" } }
+    local columns: { persist_types.Column } = { { name = "product_id" } }
     for _, s in ipairs(SYSTEM) do columns[#columns + 1] = { name = s.name } end
     local typed_columns: { types.Column } = {}
     local available = by_column(typed(desired))

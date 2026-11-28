@@ -16,31 +16,18 @@ local search = require("search")
 
 local M = {}
 
-type Statement = { statement: string, args: persist_types.SqlParams }
-type Count = Statement & { cap: integer }
-type Range = { condition: persist_types.Condition?, direction: string? }
 -- A filtered page spends one scan budget across all its ordered ranges.
-type Plan = {
-    sort_column: string?, count: Count?, after: types.Cursor?, scan: integer?,
-    ranges: (types.Cursor?) -> { Range }, page: (Range, integer?, integer) -> Statement,
-}
-M.Plan = Plan
-M.Count = Count
-
-type Candidates = { kind: "ids", ids: { string } }
-M.Candidates = Candidates
-
 local invalid = failure.invalid
 
 -- A sort always breaks ties by ascending product ID and puts nulls last.
 -- An ascending tuple seeks both keys. Descending mixes directions, so it
 -- seeks the remainder of the tie and the following values separately.
-local function ranges(column: string?, direction: string, after: types.Cursor?): { Range }
+local function ranges(column: string?, direction: string, after: types.Cursor?): { persist_types.Range }
     if not column then
         return { { condition = after and { sql = "i.product_id > ?", args = { after.id } } or nil } }
     end
     local c = column :: string
-    local out: { Range } = {}
+    local out: { persist_types.Range } = {}
     if after and after.v ~= nil then
         if direction == "DESC" then
             out[#out + 1] = { condition = { sql = c .. " = ? AND i.product_id > ?", args = { after.v, after.id } } }
@@ -60,14 +47,14 @@ local function ranges(column: string?, direction: string, after: types.Cursor?):
     return out
 end
 
-local function order(range: Range, reverse: boolean): string
+local function order(range: persist_types.Range, reverse: boolean): string
     local id = reverse and "product_id DESC" or "product_id ASC"
     if range.direction == nil then return id end
     local descending = range.direction == "DESC"
     return ("sort_value " .. (descending ~= reverse and "DESC" or "ASC") .. ", " .. id)
 end
 
-local function restrict(base: sql.SelectBuilder, range: Range): sql.SelectBuilder
+local function restrict(base: sql.SelectBuilder, range: persist_types.Range): sql.SelectBuilder
     local condition = range.condition
     if not condition then return base end
     return base:where(condition.sql, table.unpack(condition.args))
@@ -77,12 +64,12 @@ end
 -- system columns to select besides product_id and sku. q.count, when
 -- set, is the cap of the count the plan also carries.
 function M.plan(r: types.Reader, t: persist_types.Table, dialect: string, q: types.ItemQuery, resolve: types.Resolver,
-    candidates: { Candidates }, conditions: { persist_types.Condition }, returning: { string }): (Plan?, error?)
+    candidates: { persist_types.Candidates }, conditions: { persist_types.Condition }, returning: { string }): (persist_types.Plan?, error?)
     local names = t.names
     local selected: { string } = { "i.product_id AS product_id" }
     for _, name in ipairs(returning) do selected[#selected + 1] = "i." .. name end
     selected[#selected + 1] = "r.sku"
-    local clauses: { tree.Fragment } = {}
+    local clauses: { persist_types.Fragment } = {}
     for _, c in ipairs(conditions) do clauses[#clauses + 1] = c end
     if q.where ~= nil then
         local position = dialect == sql.type.POSTGRES and "strpos" or "instr"
@@ -149,7 +136,7 @@ function M.plan(r: types.Reader, t: persist_types.Table, dialect: string, q: typ
         end
     end
     -- A fixed scalar index key leaves product ID as the index's order.
-    local seek: tree.Fragment? = nil
+    local seek: persist_types.Fragment? = nil
     for i, c in ipairs(clauses) do
         if c.equality_column and (not sort_column or sort_column == c.equality_column) then
             seek = table.remove(clauses, i)
@@ -191,19 +178,19 @@ function M.plan(r: types.Reader, t: persist_types.Table, dialect: string, q: typ
         return filtered(base)
     end
 
-    local function candidate(range: Range, size: integer): sql.SelectBuilder
+    local function candidate(range: persist_types.Range, size: integer): sql.SelectBuilder
         return restrict(seeking(sql.builder.select("i.product_id", sort_value):from(names.item .. " i")), range)
             :order_by(order(range, false)):limit(size)
     end
 
-    local function compiled(outer: sql.SelectBuilder, first: persist_types.SqlParams, second: persist_types.SqlParams): Statement
+    local function compiled(outer: sql.SelectBuilder, first: persist_types.SqlParams, second: persist_types.SqlParams): persist_types.Statement
         for _, arg in ipairs(second) do first[#first + 1] = arg end
         if scope_arg then table.insert(first, 1, scope_arg) end
         local statement = outer:placeholder_format(format):to_sql()
         return { statement = statement, args = first }
     end
 
-    local counted: Count? = nil
+    local counted: persist_types.Count? = nil
     if q.count then
         local function bounded_count(budget: integer): (sql.SelectBuilder, persist_types.SqlParams)
             -- Stream the prefix and one lookahead from the same index. The last
@@ -231,7 +218,7 @@ function M.plan(r: types.Reader, t: persist_types.Table, dialect: string, q: typ
         counted = { statement = built.statement, args = built.args, cap = q.count }
     end
 
-    local function page(range: Range, size: integer?, wanted: integer): Statement
+    local function page(range: persist_types.Range, size: integer?, wanted: integer): persist_types.Statement
         if not size then
             local query, args = restrict(seeking(matching(selected, item_source, false):columns(sort_value)), range)
                 :order_by(order(range, false)):limit(wanted):placeholder_format(format):to_sql()
@@ -252,7 +239,7 @@ function M.plan(r: types.Reader, t: persist_types.Table, dialect: string, q: typ
         return compiled(outer, keys, args)
     end
 
-    local function page_ranges(after: types.Cursor?): { Range }
+    local function page_ranges(after: types.Cursor?): { persist_types.Range }
         if seek and sort_column then
             if after and after.v == nil then return {} end
             if not after or after.v == seek.args[1] then return ranges(nil, direction, after) end
@@ -276,7 +263,7 @@ end
 
 -- rows runs the plan's page under its scan bound. When the walk ends before the
 -- page fills it answers the cursor to continue from.
-function M.rows(db: persist_types.Executor, plan: Plan, limit: integer): ({ persist_types.Row }?, types.Cursor?, error?)
+function M.rows(db: persist_types.Executor, plan: persist_types.Plan, limit: integer): ({ persist_types.Row }?, types.Cursor?, error?)
     local hits: { persist_types.Row } = {}
     local after, remaining = plan.after, plan.scan
     local wanted = limit + 1
@@ -315,7 +302,7 @@ end
 
 -- total runs the plan's count: the exact number of matches up to its cap. Past the
 -- cap, or past a bounded scan, it answers what it counted with estimated set.
-function M.total(db: persist_types.Executor, count: Count): (integer?, boolean?, error?)
+function M.total(db: persist_types.Executor, count: persist_types.Count): (integer?, boolean?, error?)
     local rows, err = db:query(count.statement, count.args)
     if err then return nil, nil, failure.coded(err, "internal") end
     local n = rows and rows[1] and narrow.int(rows[1].n)
@@ -325,11 +312,8 @@ function M.total(db: persist_types.Executor, count: Count): (integer?, boolean?,
 end
 
 -- ItemFilter narrows an item query by system columns and hierarchy.
-type ItemFilter = { family: string?, status: string?, root_id: string?, parent_id: string? }
-M.ItemFilter = ItemFilter
-
 -- conditions are the query clauses of a filter.
-function M.conditions(catalog_id: string, f: ItemFilter): { persist_types.Condition }
+function M.conditions(catalog_id: string, f: persist_types.ItemFilter): { persist_types.Condition }
     local out: { persist_types.Condition } = {}
     if f.family then out[#out + 1] = { sql = "i.family = ?", args = { f.family } } end
     if f.status then out[#out + 1] = { sql = "i.status = ?", args = { f.status } } end
@@ -347,11 +331,11 @@ function M.ready_condition(column: string, ready: boolean): persist_types.Condit
 end
 
 -- items runs a compiled item query and its optional count.
-function M.items(tx: persist_types.Executor, plan: Plan, limit: integer): ({ persist_types.Row }?, integer?, boolean?, types.Cursor?, error?)
+function M.items(tx: persist_types.Executor, plan: persist_types.Plan, limit: integer): ({ persist_types.Row }?, integer?, boolean?, types.Cursor?, error?)
     local rows, stopped, err = M.rows(tx, plan, limit)
     if err or not rows then return nil, nil, nil, nil, err end
     if not plan.count then return rows, nil, nil, stopped, nil end
-    local total, estimated, cerr = M.total(tx, plan.count :: Count)
+    local total, estimated, cerr = M.total(tx, plan.count :: persist_types.Count)
     if cerr then return nil, nil, nil, nil, cerr end
     return rows, total, estimated, stopped, nil
 end

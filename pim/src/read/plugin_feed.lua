@@ -13,21 +13,20 @@ local types = require("types")
 local persist_types = require("persist_types")
 local values=require("values")
 local failure=require("failure")
+local read_types = require("read_types")
 local M = {}
-type Token = { projection_id: string, start_seq: integer, cursor: types.ChangesCursor?, bootstrapping: boolean }
-type Body = { worker_config: { start_seq: integer }, token: string? }
 local TOKEN_SCHEMA = { type = "object", required = { "projection_id", "start_seq", "bootstrapping" }, additionalProperties = false,
     properties = { projection_id = { type = "string" }, start_seq = { type = "integer" }, bootstrapping = { type = "boolean" },
         cursor = { type = "object", required = { "seq", "product_id" }, additionalProperties = false,
             properties = { seq = { type = "integer", minimum = 0 }, product_id = { type = "string" },
                 expiry_floor = { type = "integer", minimum = 0 } } } } }
 
-function M.decode(token: string): (Token?, error?)
+function M.decode(token: string): (read_types.Token?, error?)
     local decoded, err = json.decode(token)
     if err then return nil, failure.invalid("invalid plugin feed token") end
     local valid, verr = json.validate(TOKEN_SCHEMA, decoded)
     if verr or not valid then return nil, failure.invalid("invalid plugin feed token") end
-    return decoded :: Token, nil
+    return decoded :: read_types.Token, nil
 end
 
 function M.page(catalog_id: string, request: types.PluginFeedRequest): (types.PluginFeed?, error?)
@@ -45,7 +44,7 @@ function M.page(catalog_id: string, request: types.PluginFeedRequest): (types.Pl
     end
     local pair: types.ProjectionCursor?=nil
     local registration_error: error?=nil
-    local body: Body?=nil
+    local body: read_types.Body?=nil
     local host_position = 0
     if declared then
         local raw,rerr=client:get_projection_cursor({thread_id=catalog_id,kind=request.kind,projection_key="kickside.pim.plugin:"..request.plugin})
@@ -57,7 +56,7 @@ function M.page(catalog_id: string, request: types.PluginFeedRequest): (types.Pl
                 local out,jerr=json.decode(decoded)
                 if jerr then registration_error=failure.corrupt("stored plugin projection body is malformed","body") else decoded=out end
             end
-            body=decoded :: Body?
+            body=decoded :: read_types.Body?
         end
     end
     -- The native cursor also covers facts the catalog model filters out. Capture
@@ -86,7 +85,7 @@ function M.page(catalog_id: string, request: types.PluginFeedRequest): (types.Pl
     if merr then return nil, merr end
     if type(body)~="table" or type(body.worker_config)~="table" then return nil,failure.corrupt("stored plugin projection config is malformed","worker_config") end
     local registration=body.worker_config :: types.JsonObject
-    local token:Token={projection_id=pair.projection.id,start_seq=body.worker_config.start_seq,bootstrapping=true}
+    local token:read_types.Token={projection_id=pair.projection.id,start_seq=body.worker_config.start_seq,bootstrapping=true}
     if request.token then
         local parsed,err=M.decode(request.token)
         if err or not parsed then return nil,err end

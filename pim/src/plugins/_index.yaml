@@ -14,6 +14,7 @@ entries:
     source: file://catalog.lua
     modules: [contract, registry, store, json, logger]
     imports:
+      plugins_types: kickside.pim.plugins:types
       handles: kickside.pim.plugins:handles
       plugin_schema: kickside.contract:plugin_schema
       plugin_shape: kickside.pim.domain:plugin_shape
@@ -43,6 +44,7 @@ entries:
     source: file://checks.lua
     modules: [funcs, time, channel]
     imports:
+      plugins_types: kickside.pim.plugins:types
       handles: kickside.pim.plugins:handles
       failure: kickside.pim.domain:failure
       shape: kickside.pim.domain:shape
@@ -77,6 +79,7 @@ entries:
       comment: Link targets - bound link kinds, which ids exist for the caller, and their labels for release snapshots.
     source: file://links.lua
     imports:
+      plugins_types: kickside.pim.plugins:types
       handles: kickside.pim.plugins:handles
       failure: kickside.pim.domain:failure
       plugins: kickside.pim.plugins:catalog
@@ -87,3 +90,11 @@ entries:
     source: file://handles.lua
     modules: [contract]
     imports: { failure: kickside.pim.domain:failure }
+
+  - name: types
+    kind: library.lua
+    meta: {private: true}
+    source: file://types.lua
+    modules: [funcs]
+    imports:
+      types: kickside.pim:types

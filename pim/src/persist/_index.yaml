@@ -81,6 +81,7 @@ entries:
     source: file://derived_repo.lua
     modules: [sql]
     imports:
+      domain_types: kickside.pim.domain:types
       asset_repo: kickside.pim.persist:asset_repo
       bulk: kickside.pim.persist:bulk
       codec: kickside.pim.persist:codec
@@ -146,6 +147,7 @@ entries:
     source: file://fold_driver.lua
     modules: [registry, json]
     imports:
+      persist_types: kickside.pim.persist:types
       failure: kickside.pim.domain:failure
       narrow: kickside.pim.domain:narrow
       shape: kickside.pim.domain:shape
@@ -179,6 +181,7 @@ entries:
       comment: Folds a batch into the catalog read model.
     source: file://catalog_fold.lua
     imports:
+      domain_types: kickside.pim.domain:types
       asset_repo: kickside.pim.persist:asset_repo
       catalog_repo: kickside.pim.persist:catalog_repo
       consts: kickside.pim.domain:consts
@@ -449,5 +452,5 @@ entries:
     source: file://types.lua
     modules: [sql]
     imports:
-      index_row: kickside.pim.domain:index_row
+      domain_types: kickside.pim.domain:types
       types: kickside.pim:types

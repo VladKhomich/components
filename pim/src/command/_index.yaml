@@ -22,6 +22,7 @@ entries:
       comment: Command pipeline - idempotent receipts, append under the attempt's guard, rebuild on a lost race, read-your-writes.
     source: file://pipeline.lua
     imports:
+      command_types: kickside.pim.command:types
       clock: kickside.pim.time:clock
       threads: kickside.pim.command:threads
       read_threads: kickside.pim.read:threads
@@ -34,6 +35,7 @@ entries:
     source: file://receipts.lua
     modules: [hash]
     imports:
+      command_types: kickside.pim.command:types
       failure: kickside.pim.domain:failure
       clock: kickside.pim.time:clock
       values: kickside.pim.domain:values
@@ -46,6 +48,7 @@ entries:
     source: file://items.lua
     modules: [uuid]
     imports:
+      command_types: kickside.pim.command:types
       derived_repo: kickside.pim.persist:derived_repo
       failure: kickside.pim.domain:failure
       terms: kickside.pim.command:terms
@@ -79,6 +82,7 @@ entries:
       comment: Command state - the catalog as earlier items in the command left it.
     source: file://item_state.lua
     imports:
+      command_types: kickside.pim.command:types
       domain_items: kickside.pim.domain:items
       derived: kickside.pim.domain:derived
       derived_repo: kickside.pim.persist:derived_repo
@@ -96,6 +100,7 @@ entries:
     source: file://item_patch.lua
     modules: [json]
     imports:
+      command_types: kickside.pim.command:types
       domain_items: kickside.pim.domain:items
       derived_repo: kickside.pim.persist:derived_repo
       document: kickside.pim.domain:document
@@ -112,6 +117,7 @@ entries:
     source: file://writer.lua
     modules: [security, logger]
     imports:
+      command_types: kickside.pim.command:types
       clock: kickside.pim.time:clock
       component: kickside.component:component
       consts: kickside.pim.domain:consts
@@ -150,6 +156,7 @@ entries:
     kind: library.lua
     source: file://product_commands.lua
     imports:
+      command_types: kickside.pim.command:types
       clock: kickside.pim.time:clock
       component: kickside.component:component
       database: kickside.pim.persist:db
@@ -168,6 +175,7 @@ entries:
     source: file://proposal_commands.lua
     modules: [funcs, logger, uuid]
     imports:
+      command_types: kickside.pim.command:types
       component: kickside.component:component
       consts: kickside.pim.domain:consts
       failure: kickside.pim.domain:failure
@@ -198,6 +206,8 @@ entries:
     kind: library.lua
     source: file://schema_plan.lua
     imports:
+      command_types: kickside.pim.command:types
+      plugins_types: kickside.pim.plugins:types
       catalog_repo: kickside.pim.persist:catalog_repo
       derived_repo: kickside.pim.persist:derived_repo
       product_repo: kickside.pim.persist:product_repo
@@ -224,6 +234,7 @@ entries:
     source: file://releases.lua
     modules: [hash, uuid]
     imports:
+      command_types: kickside.pim.command:types
       product_repo: kickside.pim.persist:product_repo
       term_repo: kickside.pim.persist:term_repo
       release_repo: kickside.pim.persist:release_repo
@@ -247,6 +258,7 @@ entries:
       comment: Stored proposals - base versions, decisions and the apply request that accepts one.
     source: file://proposals.lua
     imports:
+      domain_types: kickside.pim.domain:types
       product_repo: kickside.pim.persist:product_repo
       failure: kickside.pim.domain:failure
       proposals: kickside.pim.domain:proposals
@@ -294,6 +306,7 @@ entries:
     meta: { comment: Sequential term edits and validated merge planning. }
     source: file://terms.lua
     imports:
+      command_types: kickside.pim.command:types
       domain_items: kickside.pim.domain:items
       term_repo: kickside.pim.persist:term_repo
       term_line: kickside.pim.domain:term_line
@@ -331,6 +344,7 @@ entries:
     source: file://plugin_lifecycle.lua
     modules: [json, logger]
     imports:
+      command_types: kickside.pim.command:types
       component: kickside.component:component
       threads: kickside.pim.command:threads
       read_threads: kickside.pim.read:threads
@@ -407,4 +421,12 @@ entries:
       creation_repo: kickside.pim.persist:creation_repo
       component: kickside.component:component
       envelope: kickside.component:envelope
+      types: kickside.pim:types
+
+  - name: types
+    kind: library.lua
+    meta: {private: true}
+    source: file://types.lua
+    imports:
+      persist_types: kickside.pim.persist:types
       types: kickside.pim:types

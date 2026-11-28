@@ -7,10 +7,10 @@ local database = require("database")
 local types = require("types")
 local persist_types = require("persist_types")
 local failure = require("failure")
+local read_types = require("read_types")
 
 local M = {}
 
-type Snapshot<T> = (persist_types.Executor, types.CatalogState, string) -> (T?, error?)
 
 function M.describe(raw: unknown): (types.CatalogAccess?, error?)
     local mask = type(raw) == "number" and math.tointeger(raw) or nil
@@ -39,7 +39,7 @@ end
 -- with_snapshot runs fn for an admitted reader inside one read transaction over
 -- the catalog's committed state. A read that names a min_seq the projection has
 -- yet to reach answers a retryable unavailability at once.
-function M.with_snapshot<T: types.ReadStamp>(r: types.Reader, fn: Snapshot<T>, min_seq: integer?): (T?, error?)
+function M.with_snapshot<T: types.ReadStamp>(r: types.Reader, fn: read_types.Snapshot<T>, min_seq: integer?): (T?, error?)
     local result, catalog, err = database.with_snapshot(r.catalog_id, function(tx: persist_types.Executor, c: types.CatalogState, dialect: string): (T?, error?)
         if min_seq and min_seq > c.applied_seq then
             return nil, failure.projection_behind("the projection has not reached seq " .. min_seq, c.applied_seq)

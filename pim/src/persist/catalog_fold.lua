@@ -20,14 +20,11 @@ local receipt_repo = require("receipt_repo")
 local release_job_repo = require("release_job_repo")
 local schema_cleanup = require("schema_cleanup")
 local types = require("types")
+local domain_types = require("domain_types")
 
 local M = {}
-type FoldResult = { rebuild_job: string?, jobs: { string }, last_seq: integer }
-type FoldReceipt = { seq: integer, at: string, receipt: types.Receipt }
-M.FoldResult = FoldResult
-
 local function configure_plugin(tx: persist_types.Executor, catalog: types.CatalogState,
-    event: fold.ConfiguredEvent | fold.RebuildEvent): error?
+    event: domain_types.ConfiguredEvent | domain_types.RebuildEvent): error?
     local plugin = event.body.plugin
     local intent = fold.plugin_configured(catalog.plugin_state[plugin], event)
     if not intent then return nil end
@@ -38,14 +35,14 @@ end
 
 -- Schema cleanup and item recomputation share the row budget.
 function M.fold(tx: persist_types.Transaction, dialect: string, catalog_id: string, events: { types.RawEvent }, to_seq: integer,
-    row_budget: integer, receipt_days: integer): (FoldResult?, error?)
+    row_budget: integer, receipt_days: integer): (persist_types.FoldResult?, error?)
     local catalog, err = catalog_repo.get(tx, catalog_id, dialect)
     if err then return nil, err end
     local applied = catalog and catalog.applied_seq or 0
-    local result: FoldResult = { last_seq = to_seq, jobs = {} }
-    local receipts: { FoldReceipt } = {}
+    local result: persist_types.FoldResult = { last_seq = to_seq, jobs = {} }
+    local receipts: { persist_types.FoldReceipt } = {}
     local history_rows: { persist_types.SqlParams } = {}
-    local batch: fold_products.Batch = { cache = {}, ids = {}, rows = 0, derived = {}, usage = {}, products = 0, items = 0, trashed = 0,
+    local batch: persist_types.Batch = { cache = {}, ids = {}, rows = 0, derived = {}, usage = {}, products = 0, items = 0, trashed = 0,
         product_writes = {}, product_inserts = false, checks_work = false, prefetched = {}, prefetched_through = 0 }
     local pending = false
     local plugin_work = false

@@ -9,9 +9,9 @@ local database = require("database")
 local maintenance_repo = require("maintenance_repo")
 local cleanup = require("cleanup")
 local persist_types = require("persist_types")
+local binding_types = require("binding_types")
 local M = {}
-type Result = { success: boolean, error: error? }
-function M.delete(): Result
+function M.delete(): binding_types.Result
     local catalog_id = ctx.get("component_id")
     if type(catalog_id) ~= "string" or catalog_id == "" then
         return { success = false, error = errors.new({ kind = errors.INVALID, message = "component_id required", details = { code = "component_id_required" } }) }

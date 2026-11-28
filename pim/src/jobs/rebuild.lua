@@ -25,23 +25,21 @@ local fold_checks = require("fold_checks")
 local item_index = require("item_index")
 local types = require("types")
 local persist_types = require("persist_types")
+local jobs_types = require("jobs_types")
 
 local M = {}
 
-type Input = types.JobInput<{ catalog_id: string? }>
 
-type Progress = { done: boolean, published: boolean?, checks_job: string? }
-type RunResult = types.SelfCompleted | { rebuilt: boolean }
 
 -- rewrite rebuilds the next products in one transaction; it answers true when the
 -- rebuild is complete.
-local function rewrite(catalog_id: string): (Progress?, error?)
+local function rewrite(catalog_id: string): (jobs_types.Progress?, error?)
     local operating, oerr = database.with_db(function(ex)
         return defaults.catalog_policy(ex, catalog_id)
     end)
     if oerr or not operating then return nil,oerr end
     local BATCH=operating.rebuild_rows
-    return database.with_tx("rebuild batch", function(tx: persist_types.Transaction, dialect: string): (Progress?, error?)
+    return database.with_tx("rebuild batch", function(tx: persist_types.Transaction, dialect: string): (jobs_types.Progress?, error?)
         local current, cerr = catalog_repo.get(tx, catalog_id, dialect)
         if cerr then return nil, cerr end
         if not current then return { done = true }, nil end
@@ -117,13 +115,12 @@ function M.batch(input: types.JobCatalogInput): (types.JobBatchResult?, error?)
     return { done = progress.done }, nil
 end
 
-type Parked = { park: boolean, record: { status: string, error: string } }
 
 -- run answers a malformed invocation with a native error; a deterministic
 -- failure of the work parks with its record, so the slot waits for the next
 -- schema change or the ADMIN rebuild wake (Jobs classifies failures by kind, so
 -- the worker answers park itself); a retryable failure returns to Jobs.
-function M.run(input: Input): (RunResult | Parked | nil, error?)
+function M.run(input: jobs_types.CatalogJobInput): (jobs_types.RebuildRunResult | jobs_types.Parked | nil, error?)
     local job = input.job
     local catalog_id = input.payload and input.payload.catalog_id
     if not job or type(catalog_id) ~= "string" then
@@ -136,7 +133,7 @@ function M.run(input: Input): (RunResult | Parked | nil, error?)
     local deadline, deadline_err = budget.deadline(job.deadline)
     if deadline_err or not deadline then return nil, deadline_err end
     local identity, err = budget.identity(catalog_id)
-    local out: RunResult? = nil
+    local out: jobs_types.RebuildRunResult? = nil
     if not err then
         out, err = budget.run(job, deadline, operating, identity, consts.REBUILD_BATCH, consts.REBUILD_OWNER,
             { catalog_id = catalog_id, deadline = job.deadline }, { rebuilt = true })

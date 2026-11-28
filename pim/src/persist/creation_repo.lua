@@ -6,7 +6,6 @@ local persist_types = require("persist_types")
 local values = require("values")
 
 local M = {}
-type Reservation = { component_id: string, token: string }
 
 function M.proves(ex: persist_types.Executor, catalog_id: string, component_id: string, request: unknown, token: unknown): (boolean?, error?)
     local rows, err = ex:query("SELECT request, token FROM kickside_pim_creation WHERE catalog_id = $1 AND component_id = $2",
@@ -43,11 +42,11 @@ function M.forget(tx: persist_types.Executor, component_id: string): (boolean?, 
     return true, nil
 end
 
-function M.stale(ex: persist_types.Executor, before: string, limit: integer): ({ Reservation }?, error?)
+function M.stale(ex: persist_types.Executor, before: string, limit: integer): ({ persist_types.Reservation }?, error?)
     local rows, err = ex:query([[SELECT component_id, token FROM kickside_pim_creation WHERE reserved_at IS NOT NULL AND reserved_at < $1
         ORDER BY reserved_at, component_id LIMIT $2]], { before, limit })
     if err then return nil, failure.coded(err, "internal") end
-    local out: { Reservation } = {}
+    local out: { persist_types.Reservation } = {}
     for _, row in ipairs(rows or {}) do
         local reservation, decode_err = codec.decode_row(row, { component_id = "text", token = "text" })
         if decode_err or not reservation then return nil, decode_err end
@@ -57,7 +56,7 @@ function M.stale(ex: persist_types.Executor, before: string, limit: integer): ({
 end
 
 -- The guarded write rechecks the reservation after acquiring the row lock.
-function M.expire(tx: persist_types.Executor, row: Reservation, present: boolean, before: string): (boolean?, error?)
+function M.expire(tx: persist_types.Executor, row: persist_types.Reservation, present: boolean, before: string): (boolean?, error?)
     local statement = present and "UPDATE kickside_pim_creation SET reserved_at = NULL" or "DELETE FROM kickside_pim_creation"
     local result, err = tx:execute(statement .. " WHERE component_id = $1 AND token = $2 AND reserved_at < $3",
         { row.component_id, row.token, before })

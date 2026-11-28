@@ -28,6 +28,7 @@ entries:
     source: file://access.lua
     modules: [security]
     imports:
+      read_types: kickside.pim.read:types
       failure: kickside.pim.domain:failure
       component: kickside.component:component
       database: kickside.pim.persist:db
@@ -39,6 +40,7 @@ entries:
     source: file://products.lua
     modules: [base64, json]
     imports:
+      read_types: kickside.pim.read:types
       access: kickside.pim.read:access
       codec: kickside.pim.persist:codec
       failure: kickside.pim.domain:failure
@@ -125,6 +127,7 @@ entries:
     source: file://wait.lua
     modules: [time]
     imports:
+      read_types: kickside.pim.read:types
       failure: kickside.pim.domain:failure
       product_repo: kickside.pim.persist:product_repo
       release_repo: kickside.pim.persist:release_repo
@@ -185,6 +188,7 @@ entries:
     source: file://plugin_feed.lua
     modules: [json]
     imports:
+      read_types: kickside.pim.read:types
       consts: kickside.pim.domain:consts
       failure: kickside.pim.domain:failure
       values: kickside.pim.domain:values
@@ -213,6 +217,7 @@ entries:
     kind: library.lua
     source: file://export.lua
     imports:
+      read_types: kickside.pim.read:types
       access: kickside.pim.read:access
       catalog_repo: kickside.pim.persist:catalog_repo
       codec: kickside.pim.persist:codec
@@ -230,3 +235,11 @@ entries:
     source: file://handles.lua
     modules: [contract]
     imports: { failure: kickside.pim.domain:failure, types: kickside.pim:types }
+
+  - name: types
+    kind: library.lua
+    meta: {private: true}
+    source: file://types.lua
+    imports:
+      persist_types: kickside.pim.persist:types
+      types: kickside.pim:types

@@ -16,6 +16,7 @@ entries:
       actor: { id: system:kickside.pim.retention }
       policies: [kickside.pim.security:catalog_registry, kickside.pim.security:module_runtime, kickside.pim.security:retention_db_access, kickside.pim.security:purge_output_publish, kickside.pim.security:catalog_delete_report, kickside.pim.security:subject_retirement, kickside.pim.security:upload_reap_call, kickside.pim.security:upload_reap]
     imports:
+      jobs_types: kickside.pim.jobs:types
       database: kickside.pim.persist:db
       defaults: kickside.pim.read:settings
       owner: kickside.pim.jobs:retention
@@ -26,6 +27,7 @@ entries:
     source: file://owner.lua
     modules: [json, time]
     imports:
+      jobs_types: kickside.pim.jobs:types
       assets: kickside.pim.jobs:assets
       references: kickside.pim.domain:references
       failure: kickside.pim.domain:failure
@@ -61,6 +63,7 @@ entries:
         - kickside.pim.security:catalog_registry
         - kickside.pim.security:rebuild_defer
     imports: &rebuild_imports
+      jobs_types: kickside.pim.jobs:types
       product_repo: kickside.pim.persist:product_repo
       defaults: kickside.pim.read:settings
       failure: kickside.pim.domain:failure
@@ -99,6 +102,7 @@ entries:
     security:
       policies: [kickside.pim.security:catalog_registry, kickside.pim.security:checks_defer]
     imports: &checks_imports
+      jobs_types: kickside.pim.jobs:types
       budget: kickside.pim.jobs:budget
       catalog_repo: kickside.pim.persist:catalog_repo
       checks: kickside.pim.command:checks
@@ -139,6 +143,7 @@ entries:
         - kickside.pim.security:catalog_registry
         - kickside.pim.security:merge_defer
     imports: &merge_imports
+      jobs_types: kickside.pim.jobs:types
       defaults: kickside.pim.read:settings
       budget: kickside.pim.jobs:budget
       consts: kickside.pim.domain:consts
@@ -179,6 +184,7 @@ entries:
     security:
       policies: [kickside.pim.security:catalog_registry, kickside.pim.security:release_defer]
     imports: &release_imports
+      jobs_types: kickside.pim.jobs:types
       defaults: kickside.pim.read:settings
       component: kickside.component:component
       failure: kickside.pim.domain:failure
@@ -210,6 +216,7 @@ entries:
     security:
       policies: [kickside.pim.security:catalog_registry, kickside.pim.security:plugin_defer]
     imports: &plugin_job_imports
+      jobs_types: kickside.pim.jobs:types
       plugin_lifecycle: kickside.pim.command:plugin_lifecycle
       defaults: kickside.pim.read:settings
       database: kickside.pim.persist:db
@@ -252,6 +259,7 @@ entries:
     security:
       policies: [kickside.pim.security:catalog_registry, kickside.pim.security:import_defer]
     imports: &import_imports
+      jobs_types: kickside.pim.jobs:types
       types: kickside.pim:types
       defaults: kickside.pim.read:settings
       work: kickside.pim.command:import
@@ -273,6 +281,7 @@ entries:
     kind: library.lua
     source: file://cleanup.lua
     imports:
+      jobs_types: kickside.pim.jobs:types
       assets: kickside.pim.jobs:assets
       database: kickside.pim.persist:db
       maintenance_repo: kickside.pim.persist:maintenance_repo
@@ -284,6 +293,7 @@ entries:
     source: file://assets.lua
     modules: [time, funcs]
     imports:
+      jobs_types: kickside.pim.jobs:types
       failure: kickside.pim.domain:failure
       policy: kickside.pim.domain:policy
       asset_repo: kickside.pim.persist:asset_repo
@@ -302,3 +312,11 @@ entries:
     method: batch
     modules: *plugin_job_modules
     imports: *plugin_job_imports
+
+  - name: types
+    kind: library.lua
+    meta: {private: true}
+    source: file://types.lua
+    imports:
+      persist_types: kickside.pim.persist:types
+      types: kickside.pim:types
