@@ -496,10 +496,17 @@ local function define()
             test.eq(assert(h.call("get",{item={id=e.item}})).item.state,"done")
         end)
         test.it("routes a real launcher-driven crash immediately without waiting for the stage timeout",function()
-            local h,e,ref=setup({real=true,crash=true})
-            steps.wait_for("crashing Flow completion",function() return reports(h,e.item)==1 and rows.scalar("SELECT COUNT(*) AS n FROM workflow_runs WHERE workflow_id=$1 AND status='failed' AND NOT terminal_event_pending",{ref.id})==1 end)
-            test.eq(assert(h.call("get",{item={id=e.item}})).item.state,"failed")
-            test.eq(rows.scalar("SELECT COUNT(*) AS n FROM workflow_runs WHERE workflow_id=$1 AND status='failed' AND NOT terminal_event_pending",{ref.id}),1)
+            local h, entry = setup({ real = true, crash = true })
+            local item = { id = entry.item }
+            steps.wait_for("crashing Flow completion", function()
+                local runs = steps.call(h, "list_stage_runs", { item = item }).stage_runs
+                return #runs == 1 and runs[1].outcome == "failed"
+                    and steps.call(h, "get", { item = item }).item.state == "failed"
+            end)
+            local runs = steps.call(h, "list_stage_runs", { item = item }).stage_runs
+            test.eq(#runs, 1)
+            test.eq(runs[1].outcome, "failed")
+            test.eq(steps.call(h, "get", { item = item }).item.state, "failed")
         end)
         test.it("removes the real owned launcher before deleting its board",function()
             local h=fixture.board({bare=true})
