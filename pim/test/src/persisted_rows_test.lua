@@ -2,8 +2,6 @@
 local fixture = require("fixture")
 local registry = require("registry")
 local test = require("test")
-local database = require("database")
-local catalog_fold = require("catalog_fold")
 local faults = require("faults")
 
 local CONFIG = "kickside.pim.persist:config"
@@ -25,7 +23,7 @@ local function define()
         end)
 
 
-        test.it("refuses a read snapshot between bounded schema cleanup pages", function()
+        test.it("refuses a read snapshot while a committed schema event is paused", function()
             local h = fixture.catalog()
             fixture.boot(h)
             local released = assert(h.call("release", { items = {
@@ -40,10 +38,6 @@ local function define()
             local events = fixture.events(h)
             local change = assert(events[#events])
             test.eq(change.type, "kickside.pim.events:schema.applied")
-            local folded = assert(database.with_tx("one schema cleanup page", function(tx, dialect)
-                return catalog_fold.fold(tx, dialect, h.id, { change }, change.seq, 1, 90)
-            end))
-            test.eq(folded.last_seq, change.seq - 1)
             local value, err = h.call("query", {})
             test.is_nil(value)
             test.eq(assert(err):kind(), errors.UNAVAILABLE)

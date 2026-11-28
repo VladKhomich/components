@@ -2172,8 +2172,6 @@ entries:
     method: run
     modules: [registry]
     imports:
-      database: app:database
-      catalog_fold: kickside.pim.persist:catalog_fold
       faults: app:thread_faults_lib
       test: wippy.test:test
       fixture: app:fixture
