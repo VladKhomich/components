@@ -13,35 +13,18 @@ local requests = require("requests")
 local catalog = require("catalog")
 local presets = require("presets")
 local database = require("database")
-local policy = require("policy")
 local apply = require("apply")
 local outcomes = require("outcomes")
 local values = require("values")
 local peers = require("peers")
-local limits = require("limits")
 local M = {}
 
-local function version_of(input: types.Pinned, min_window: integer?): (types.Version?, string?, error?)
+local function version_of(input: types.Pinned): (types.Version?, string?, error?)
     local db, err = database.open()
     if err or not db then return nil, nil, err end
     local attachment, failure = catalog.attachment(db, input.board_id)
-    if failure or not attachment then
-        local _, release_err = db:release()
-        return nil, nil, failure or release_err
-    end
-    if min_window then
-        local window, werr = policy.event_window(db, input.board_id)
-        if werr or not window then
-            local _, release_err = db:release()
-            return nil, nil, werr or release_err
-        end
-        if window.ms and window.ms < min_window then
-            failure = catalog.problem(errors.INVALID, "template_replay_window_short",
-                "Work board event retention must cover Automation history and delivery retention")
-        end
-    end
     local version: types.Version?
-    if not failure then version, failure = catalog.get(db, attachment, input.template_id, input.version) end
+    if attachment and not failure then version, failure = catalog.get(db, attachment, input.template_id, input.version) end
     local _, release_err = db:release()
     return version, attachment, failure or release_err
 end
@@ -118,7 +101,7 @@ function M.publish(input: unknown): (types.Record?, error?)
         if verr then return nil, verr end
         local record: types.Record = { template_id = req.template_id, version = uuid.v4(), title = req.title,
             description = req.description, schema_generation = board.generation, preset = req.preset, override_fields = overrides }
-        local version: types.Version = { record = record, field_identities = identities, type_identity = type_id, archived = false }
+        local version: types.Version = { record = record, field_identities = identities, type_identity = type_id, archived = 0 }
         return { attachment = attachment, version = version }, nil
     end, nil, nil, nil, component.ACCESS.ADMIN)
     if perr or not prepared then return nil, perr end
@@ -133,19 +116,13 @@ function M.archive(input: unknown): (types.Archive?, error?)
     if aerr then return nil, aerr end
     local version, attachment, verr = version_of(req)
     if verr or not version or not attachment then return nil, verr end
-    local db, derr = database.open()
-    if derr or not db then return nil, derr end
-    local window, werr = policy.event_window(db, req.board_id)
-    local _, release_err = db:release()
-    if werr or release_err or not window then return nil, werr or release_err end
-    return catalog.archive(attachment, version, window.ms and window.ms + limits.DEFINITIONS.command_deadline_ms.max)
+    return catalog.archive(attachment, version)
 end
 
-local function instantiate(input: unknown, replay_window: integer?, replay_only: boolean?, trace: domain.TraceContext?): (domain.ApplyResult?, error?)
+local function instantiate(input: unknown, channel: string, replay_only: boolean?, trace: domain.TraceContext?): (domain.ApplyResult?, error?)
     local err = requests.parse("instantiate", input, catalog.CONTRACT)
     if err then return nil, err end
     local req = input :: types.Instantiate
-    local channel = replay_window and "occurrence" or "request"
     local origin: domain.JsonObject = { template_id = req.template_id, version = req.version,
         overrides_hash = tostring(hash.sha256(values.canonical(req.overrides or {}))) }
     local request: domain.ApplyRequest = { board_id = req.board_id, ops = {}, key = tostring(hash.sha256(req.key)),
@@ -154,9 +131,9 @@ local function instantiate(input: unknown, replay_window: integer?, replay_only:
         if replay_only then
             return nil, catalog.problem(errors.CONFLICT, "template_replay_unavailable", "the occurrence has no retained Work receipt")
         end
-        local version, _, verr = version_of(req :: types.Pinned, replay_window)
+        local version, _, verr = version_of(req :: types.Pinned)
         if verr or not version then return nil, verr end
-        if version.archived then
+        if version.archived > 0 then
             return nil, catalog.problem(errors.CONFLICT, "template_archived", "template version is archived; pin an active version")
         end
         local preset, merr = presets.merge(version, req.overrides)
@@ -176,11 +153,11 @@ local function instantiate(input: unknown, replay_window: integer?, replay_only:
 end
 
 function M.instantiate(input: unknown): (domain.ApplyResult?, error?)
-    return instantiate(input, nil, nil, nil)
+    return instantiate(input, "request", nil, nil)
 end
 
-function M.occurrence(input: types.Instantiate, replay_window: integer, replay_only: boolean?, trace: domain.TraceContext?): (domain.ApplyResult?, error?)
-    return instantiate(input, replay_window, replay_only, trace)
+function M.occurrence(input: types.Instantiate, replay_only: boolean?, trace: domain.TraceContext?): (domain.ApplyResult?, error?)
+    return instantiate(input, "occurrence", replay_only, trace)
 end
 
 return M

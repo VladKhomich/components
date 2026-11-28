@@ -8,14 +8,29 @@ local identity = require("identity")
 local database = require("database")
 local repository = require("repository")
 local policy = require("policy")
+local board_repo = require("board_repo")
+local defaults = require("defaults")
+local clock = require("clock")
 local writer = require("writer")
 local M = {}
 
+function M.audit_cutoff(db: storage.Executor, board_id: string, base: work_types.Policy,
+    now: work_types.Deadline): (string?, error?)
+    local board, err = board_repo.get(db, board_id)
+    if err then return nil, err end
+    local effective, policy_err = policy.effective(base :: work_types.JsonObject, board and board.compiled.policy_overrides)
+    if policy_err or not effective then return nil, policy_err end
+    return clock.shift(now, -(effective.audit_days :: integer) * 86400000)
+end
+
 function M.get(board_id: string, id: string?, kind: string?, key: string?): (work_types.OperationRow?, error?)
+    local base, err = defaults.read()
+    if err or not base then return nil, err end
+    local now = clock.deadline(0)
     return database.with_db(function(db: storage.Database, dialect: string): (work_types.OperationRow?, error?)
-        local window, err = policy.event_window(db, board_id)
-        if err or not window then return nil, err end
-        return repository.get(db, dialect, board_id, id, kind, key, window.before)
+        local before, cutoff_err = M.audit_cutoff(db, board_id, base, now)
+        if cutoff_err or not before then return nil, cutoff_err end
+        return repository.get(db, dialect, board_id, id, kind, key, before)
     end)
 end
 
@@ -36,7 +51,7 @@ function M.create(board_id: string, kind: string, key: string, hashed: string, d
     if ierr then return nil, ierr :: error end
     local encoded, eerr = identity.to_row(captured)
     if eerr or not encoded then return nil, eerr :: error? end
-    local _, retirement_err = funcs.call("kickside.work.retention:retire_operation", { board_id = board_id, kind = kind, key = key })
+    local _, retirement_err = funcs.call("kickside.work.jobs:retire_operation", { board_id = board_id, kind = kind, key = key })
     if retirement_err then return nil, retirement_err end
     local id = uuid.v4()
     local inserted, err = database.with_tx(function(tx: storage.Transaction, dialect: string): (boolean?, error?)

@@ -65,10 +65,31 @@ function M.edit(tx: storage_types.Executor, board_id: string, id: string, body: 
     return err == nil, err
 end
 
-function M.remove(tx: storage_types.Executor, board_id: string, id: string, at: string): (boolean, error?)
-    local _, err = tx:execute([[UPDATE kickside_work_comment SET deleted = 1, body = '', mentions = '[]', version = version + 1, edited_at = $1
-        WHERE board_id = $2 AND comment_id = $3]], { at, board_id, id })
+function M.remove(tx: storage_types.Executor, board_id: string, id: string, at: string, seq: integer): (boolean, error?)
+    local _, err = tx:execute([[UPDATE kickside_work_comment SET deleted = $4, body = '', mentions = '[]', version = version + 1, edited_at = $1
+        WHERE board_id = $2 AND comment_id = $3]], { at, board_id, id, seq })
     return err == nil, err
+end
+
+-- Deleted rows carry the board sequence that fenced further writes.
+function M.retirable_page(ex: storage_types.Executor, board_id: string, item_id: string?,
+    boundary: integer?, limit: integer): ({ domain.Row }?, error?)
+    if item_id then
+        return ex:query([[SELECT comment_id FROM kickside_work_comment WHERE board_id=$1 AND item_id=$2
+            ORDER BY comment_id LIMIT $3]], { board_id, item_id, limit })
+    end
+    return ex:query([[SELECT comment_id FROM kickside_work_comment WHERE board_id=$1 AND deleted>0 AND deleted<=$2
+        ORDER BY deleted,comment_id LIMIT $3]], { board_id, boundary, limit })
+end
+
+function M.delete_ids(tx: storage_types.Executor, board_id: string, ids: { string }): (integer?, error?)
+    local deleted = 0
+    for _, id in ipairs(ids) do
+        local result, err = tx:execute("DELETE FROM kickside_work_comment WHERE board_id=$1 AND comment_id=$2", { board_id, id })
+        if err or not result then return nil, err end
+        deleted = deleted + result.rows_affected
+    end
+    return deleted, nil
 end
 
 return M

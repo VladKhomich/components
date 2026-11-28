@@ -1,10 +1,9 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- Simulate a lost response after Core commits; the Work page must remain intact.
-local threads = require("threads")
 local database = require("database")
 local codec = require("codec")
 local M = {}
-function M.retire(board_id: string, subjects: {string}): error?
+function M.after(board_id: string, subjects: {string}): error?
     local db,err=database.open()
     if not db then return err end
     local _,setup_err=db:execute("CREATE TABLE IF NOT EXISTS app_work_retirement_retry (board_id TEXT PRIMARY KEY,phase INTEGER NOT NULL,names TEXT NOT NULL)",{})
@@ -13,8 +12,6 @@ function M.retire(board_id: string, subjects: {string}): error?
     db:release()
     if perr then return perr end
     local row=present and present[1]
-    local rerr=threads.retire(board_id,subjects)
-    if rerr then return rerr end
     if row and row.phase==0 then
         db,err=database.open()
         if not db then return err end

@@ -339,7 +339,7 @@ entries:
     steps: app:steps
     database: kickside.work.persist:db
     lifecycle: kickside.work.persist:retention_repo
-    rows: kickside.work.retention:rows
+    rows: kickside.work.persist:retention_repo
     policy: kickside.work.domain:policy
     jobs: kickside.core.jobs:jobs
     tables: kickside.work.persist:generated
@@ -375,10 +375,5 @@ entries:
     steps: app:steps
     database: kickside.work.persist:db
     codec: kickside.work.persist:codec
-- name: retention_clock
-  kind: library.lua
-  source: file://../retention_clock.lua
-  modules: [ctx, time]
-  imports:
-    real: kickside.work.domain:clock
-    types: kickside.work:types
+    policy: kickside.work.domain:policy
+    retention: kickside.work.persist:retention_repo

@@ -82,7 +82,11 @@ local function define()
             steps.ensure_retention_position(db)
             db:release()
             local position = { board_after = h.id, inclusive = 1, board_scan = "all", discovery_turn = 0, pending_page_budget = 0 }
-            test.is_nil((rows.advance(position, {{board_id=h.id,applied_seq=snapshot.applied_seq,after=second.cursor,due_ms=0}})))
+            local _, save_err = database.with_tx(function(tx)
+                return rows.advance(tx, position, {{board_id=h.id,applied_seq=snapshot.applied_seq,after=second.cursor,due_ms=0}},
+                    false, false, 0)
+            end)
+            test.is_nil(save_err)
             db=assert(database.open())
             assert(db:execute("UPDATE kickside_work_retention SET orphan_after='~' WHERE owner_id='work'",{}))
             db:release()

@@ -2,16 +2,16 @@
 local CATALOG = [[CREATE TABLE IF NOT EXISTS kickside_work_template_version (
     attachment_id TEXT NOT NULL, template_id TEXT NOT NULL, version TEXT NOT NULL,
     record TEXT NOT NULL, field_identities TEXT NOT NULL, type_identity TEXT NOT NULL,
-    archived INTEGER NOT NULL DEFAULT 0, expires_at TEXT,
+    archived BIGINT NOT NULL DEFAULT 0,
     PRIMARY KEY (attachment_id, template_id, version))]]
 
 local function initialize(db, suffix)
     local statements = {
-        CATALOG .. suffix,
+        (suffix == "" and CATALOG or CATALOG:gsub("BIGINT", "INTEGER")) .. suffix,
         [[CREATE INDEX IF NOT EXISTS kickside_work_template_active ON kickside_work_template_version
             (attachment_id, template_id, version) WHERE archived = 0]],
         [[CREATE INDEX IF NOT EXISTS kickside_work_template_expiry ON kickside_work_template_version
-            (expires_at, attachment_id, template_id, version) WHERE expires_at IS NOT NULL]],
+            (attachment_id, archived, template_id, version) WHERE archived > 0]],
     }
     for _, statement in ipairs(statements) do
         local _, err = db:execute(statement)

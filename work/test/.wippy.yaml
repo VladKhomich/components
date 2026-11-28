@@ -52,7 +52,7 @@ override:
       delete: kickside.core.threads:delete_method
       list: kickside.core.threads:list_method
       list_events: kickside.core.threads:list_events_method
-      retire_subjects: kickside.core.threads:retire_subjects_method
+      retire_subjects: app:fixture_retire_subjects
       prune_boundary: kickside.core.threads:prune_boundary_method
       find_event_by_external: kickside.core.threads:find_event_by_external_method
       append_events: app:fixture_append_events
@@ -94,9 +94,6 @@ override:
   # Functional suites assert data semantics; deadline tests select their own budget.
   kickside.work.settings:read_deadline_ms:default: 60000
   kickside.work.settings:command_deadline_ms:default: 60000
-  kickside.work.retention:rows:imports.threads: app:retirement_threads
-  kickside.work.retention:owner:imports.clock: app:retention_clock
-  kickside.work.retention:rows:imports.clock: app:retention_clock
   kickside.work.binding:board:contracts:
   - contract: kickside.contract:component
     methods:

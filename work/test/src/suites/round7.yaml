@@ -15,6 +15,6 @@ entries:
     database: kickside.work.persist:db
     operations: app:operation_steps
     durations: kickside.work.domain:process_time
-    rows: kickside.work.retention:rows
+    rows: kickside.work.persist:retention_repo
     defaults: kickside.work.settings:defaults
     limits: kickside.work.settings:limits

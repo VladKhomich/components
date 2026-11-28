@@ -55,7 +55,6 @@ entries:
   kind: library.lua
   source: file://retirement_threads.lua
   imports:
-    threads: kickside.work.command:threads
     database: kickside.work.persist:db
     codec: kickside.work.persist:codec
 
@@ -63,6 +62,6 @@ entries:
   kind: security.policy
   meta: {private: true, service_only: true, producers: [app:work_call]}
   policy:
-    resources: [kickside.work.retention:retire_operation]
+    resources: [kickside.work.jobs:retire_operation]
     actions: [registry.get, funcs.call]
     effect: allow

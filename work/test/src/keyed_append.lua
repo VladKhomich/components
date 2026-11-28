@@ -5,6 +5,7 @@ local schema_guard = require("schema_guard_probe")
 local delivery = require("delivery_probe")
 local binding = require("binding_probe")
 local retention = require("retention_probe")
+local retirement = require("retirement_probe")
 local reindex = require("reindex_probe")
 local move = require("move_probe")
 local bulk = require("bulk_fixture")
@@ -21,6 +22,16 @@ local function real(): (domain.ThreadClient?, error?)
     if err or not definition then return nil, err end
     local client, open_err = definition:open("app:real_threads")
     return client :: domain.ThreadClient?, open_err
+end
+
+function M.retire_subjects(input: { thread_id: string, subjects: { string } }): (unknown, error?)
+    local client, err = real()
+    if err or not client then return nil, err end
+    local result, retire_err = client:retire_subjects(input)
+    if retire_err then return nil, retire_err end
+    local after_err = retirement.after(input.thread_id, input.subjects)
+    if after_err then return nil, after_err end
+    return result, nil
 end
 
 function M.append_events(input: domain.ThreadRequest): (unknown, error?)

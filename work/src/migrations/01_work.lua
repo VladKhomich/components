@@ -169,7 +169,7 @@ local POSTGRES = {
         mentions text NOT NULL,
         author text NOT NULL,
         version integer NOT NULL,
-        deleted integer NOT NULL,
+        deleted bigint NOT NULL,
         created_at text NOT NULL,
         edited_at text,
         PRIMARY KEY (board_id, comment_id))]],
@@ -198,7 +198,7 @@ local POSTGRES = {
     [[CREATE INDEX kickside_work_plugin_converged ON kickside_work_plugin (board_id, plugin) WHERE active=0 AND revision=applied_revision]],
     [[CREATE INDEX kickside_work_visibility_floor ON kickside_work_visibility (board_id, seq, item_id)]],
     [[CREATE INDEX kickside_work_comment_purge ON kickside_work_comment (board_id, item_id, comment_id)]],
-    [[CREATE INDEX kickside_work_comment_deleted ON kickside_work_comment (board_id, edited_at, comment_id) WHERE deleted=1]],
+    [[CREATE INDEX kickside_work_comment_deleted ON kickside_work_comment (board_id, deleted, comment_id) WHERE deleted>0]],
 }
 
 local SQLITE = {}

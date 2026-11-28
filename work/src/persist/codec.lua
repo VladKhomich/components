@@ -110,7 +110,7 @@ end
 function M.comment(row: types.Row): (types.CommentRow?, error?)
     local checked, err = M.object(row, { "comment_id", "item_id", "body", "author", "created_at" }, { "version", "deleted" }, { "mentions" })
     if err or not checked then return nil, err end
-    checked.deleted = checked.deleted == 1
+    checked.deleted = checked.deleted ~= 0
     checked.edited_at = text(row.edited_at)
     return checked :: types.CommentRow, nil
 end

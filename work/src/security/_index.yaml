@@ -485,7 +485,7 @@ entries:
     - kickside.work.jobs:move
     - kickside.work.jobs:operation_batch
     - kickside.work.jobs:pack
-    - kickside.work.retention:owner
+    - kickside.work.jobs:owner
     - kickside.work.command:sync
     - kickside.work.command:sync_position
     - kickside.work.persist:projection
@@ -537,6 +537,7 @@ entries:
     private: true
     service_only: true
     producers:
+    - kickside.work.jobs:owner
     - kickside.work.service:bulk
     - kickside.work.service:plan_move
     - kickside.work.service:move
@@ -604,7 +605,7 @@ entries:
 
 - name: subject_retirement
   kind: security.policy
-  meta: {private: true, service_only: true, producers: [kickside.work.retention:owner, kickside.work.retention:retire_operation]}
+  meta: {private: true, service_only: true, producers: [kickside.work.jobs:owner, kickside.work.jobs:retire_operation]}
   policy:
     resources: [work.board]
     actions: threads.subjects.retire
@@ -632,7 +633,7 @@ entries:
     private: true
     service_only: true
     producers:
-    - kickside.work.retention:owner
+    - kickside.work.jobs:owner
     - kickside.work.extensions:plugin_batch
     - kickside.work.service:list_changes
     - kickside.work.service:plugin_feed
@@ -659,7 +660,7 @@ entries:
   kind: security.policy
   meta: {private: true, service_only: true, producers: [kickside.work.service:bulk, kickside.work.service:move, kickside.work.service:create, kickside.work.service:pack_apply]}
   policy:
-    resources: [kickside.work.retention:retire_operation]
+    resources: [kickside.work.jobs:retire_operation]
     actions: [registry.get, funcs.call]
     effect: allow
 - name: module_access
@@ -969,10 +970,8 @@ entries:
     - kickside.work.read:stage_runs
     - kickside.work.read:transitions
     - kickside.work.read:types
-    - kickside.work.retention:owner
-    - kickside.work.retention:retire_operation
-    - kickside.work.retention:rows
-    - kickside.work.retention:types
+    - kickside.work.jobs:owner
+    - kickside.work.jobs:retire_operation
     - kickside.work.security:admin_endpoints
     - kickside.work.security:advance_defer
     - kickside.work.security:apply_output_publish
@@ -1262,7 +1261,7 @@ entries:
     private: true
     service_only: true
     producers:
-    - kickside.work.retention:owner
+    - kickside.work.jobs:owner
   policy:
     resources:
     - kickside.work.events:prefix.released

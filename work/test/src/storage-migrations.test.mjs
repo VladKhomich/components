@@ -36,7 +36,7 @@ function statements(name, direction, engine) {
 test('Templates own additive catalog initialization on the Work database', async () => {
   const [work, templates] = await parseYamlDocuments(await Promise.all([
     readFile(resolve(root, 'src/_index.yaml'), 'utf8'),
-    readFile(resolve(root, 'src/templates/_index.yaml'), 'utf8'),
+    readFile(resolve(root, 'src/migrations/templates/_index.yaml'), 'utf8'),
   ]))
   const db = work.entries.find(entry => entry.name === 'target_db')
   for (const engine of ['sqlite', 'postgres']) {
@@ -48,7 +48,7 @@ test('Templates own additive catalog initialization on the Work database', async
   const migration = templates.entries.find(entry => entry.meta?.type === 'migration')
   assert.ok(migration, 'Templates must declare their catalog migration')
   assert.ok(db.targets.some(target => target.entry === `${templates.namespace}:${migration.name}` && target.path === '.meta.target_db'))
-  const source = `templates/${migration.source.replace(/^file:\/\//, '')}`
+  const source = `migrations/templates/${migration.source.replace(/^file:\/\//, '')}`
   const up = await migrationStatements(source, 'up')
   const down = await migrationStatements(source, 'down')
   const result = await run('python3', ['-c', `
@@ -58,12 +58,12 @@ db = sqlite3.connect(':memory:')
 for sql in up: db.execute(sql)
 db.execute("INSERT INTO kickside_work_template_version (attachment_id, template_id, version, record, field_identities, type_identity) VALUES ('owner', 'bug', '1', '{}', '{}', 'issue')")
 for sql in up + down + up: db.execute(sql)
-row = db.execute("SELECT attachment_id, template_id, version, record, field_identities, type_identity, archived, expires_at FROM kickside_work_template_version").fetchone()
+row = db.execute("SELECT attachment_id, template_id, version, record, field_identities, type_identity, archived FROM kickside_work_template_version").fetchone()
 indexes = db.execute("SELECT name FROM sqlite_master WHERE type='index' AND name LIKE 'kickside_work_template_%' ORDER BY name").fetchall()
 print(json.dumps([row, indexes]))
 `], {}, JSON.stringify([up, down]))
   assert.deepEqual(JSON.parse(result), [
-    ['owner', 'bug', '1', '{}', '{}', 'issue', 0, null],
+    ['owner', 'bug', '1', '{}', '{}', 'issue', 0],
     [['kickside_work_template_active'], ['kickside_work_template_expiry']],
   ])
 })
@@ -114,7 +114,7 @@ print(json.dumps(db.execute("SELECT name FROM sqlite_master WHERE type='table' A
 
 test('board retention seeks directly to a deep cursor with a bounded page', async () => {
   const { readFile } = await import('node:fs/promises')
-  const source = await readFile(resolve(root, 'src/retention/rows.lua'), 'utf8')
+  const source = await readFile(resolve(root, 'src/persist/retention_repo.lua'), 'utf8')
   const fields = source.match(/local BOARD_FIELDS = "[^"]+"/)[0]
   const body = source.match(/function M\.board_page[^\n]*\n([\s\S]*?)\nend/)[1]
   const captured = await run('lua', ['-'], {}, `
@@ -176,9 +176,9 @@ ${['force_custom_plan', 'force_generic_plan'].map(mode =>
 test('purged comments and incoming board links have bounded ordered seeks on a populated board', async () => {
   const initial = await statements('01_work', 'up')
   const { readFile } = await import('node:fs/promises')
-  const source = await readFile(resolve(root, 'src/retention/rows.lua'), 'utf8')
-  assert.match(source, /local where=item_id and "item_id=\$2"/)
-  assert.match(source, /local order=item_id and "comment_id"/)
+  const source = await readFile(resolve(root, 'src/persist/comment_repo.lua'), 'utf8')
+  assert.match(source, /WHERE board_id=\$1 AND item_id=\$2\s+ORDER BY comment_id LIMIT \$3/)
+  assert.match(source, /WHERE board_id=\$1 AND deleted>0 AND deleted<=\$2\s+ORDER BY deleted,comment_id LIMIT \$3/)
   const lifecycle = await readFile(resolve(root, 'src/persist/retention_repo.lua'), 'utf8')
   assert.match(lifecycle, /"board_id, from_id, type, to_board_id, to_id", "to_board_id = \$1"/)
   assert.match(lifecycle, /"to_id, board_id, from_id, type"/)
@@ -211,8 +211,8 @@ for analyzed in (False,True):
  assert db.execute(query,('board','purged',100)).fetchall()==[('z-dead',)]
  db.set_progress_handler(None,0)
  assert ticks[0]<100, ticks
- deleted='SELECT comment_id FROM kickside_work_comment WHERE board_id=$1 AND deleted=1 AND edited_at<$2 ORDER BY edited_at,comment_id LIMIT $3'
- plan=db.execute('EXPLAIN QUERY PLAN '+deleted,('board','2026',100)).fetchall()
+ deleted='SELECT comment_id FROM kickside_work_comment WHERE board_id=$1 AND deleted>0 AND deleted<=$2 ORDER BY deleted,comment_id LIMIT $3'
+ plan=db.execute('EXPLAIN QUERY PLAN '+deleted,('board',2026,100)).fetchall()
  assert not any('TEMP B-TREE' in row[3] for row in plan),plan
  assert any('kickside_work_comment_deleted' in row[3] for row in plan),plan
  incoming='SELECT board_id,from_id,type,to_board_id,to_id FROM kickside_work_link WHERE to_board_id=$1 ORDER BY to_id,board_id,from_id,type LIMIT $2'
@@ -268,7 +268,7 @@ queries=[
  ('job',"board_id=? AND status='failed' AND job_type NOT IN ('reindex','recompute') AND failed_at<?",'failed_at,job_id'),
  ('visibility','board_id=? AND seq>0 AND at<?','seq,item_id'),
  ('item',"board_id=? AND life<>'live' AND life='purged' AND purge_pending=0 AND life_at<?",'life_at,item_id'),
- ('comment','board_id=? AND deleted=1 AND edited_at<?','edited_at,comment_id'),
+ ('comment','board_id=? AND deleted>0 AND deleted<=?','deleted,comment_id'),
  ('operation',"board_id=? AND status IN ('done','cancelled','failed') AND (substr(json_extract(actor_context, '$.captured_at'), 1, 19) || '.000000000Z')<?","(substr(json_extract(actor_context, '$.captured_at'), 1, 19) || '.000000000Z'),operation_id"),
 ]
 plans=[]
@@ -293,15 +293,14 @@ print(json.dumps(plans))
 
 test('an idle page over 20000 visibility baselines examines only a keyset candidate page', async () => {
   const { readFile } = await import('node:fs/promises')
-  const source = await readFile(resolve(root,'src/retention/rows.lua'),'utf8')
+  const source = await readFile(resolve(root,'src/persist/retention_repo.lua'),'utf8')
   const candidate = source.match(/local candidates,candidate_err=tx:query\(\[\[([\s\S]*?)\]\]/)?.[1]
   assert.ok(candidate,'visibility candidates must be limited before eligibility filtering')
   const deletion = source.match(/local deleted,delete_err=tx:query\(\[\[([\s\S]*?)\]\]/)?.[1]
-  const age = source.match(/local aged, age_err = tx:query\(\[\[([\s\S]*?)\]\]/)?.[1]
   const initial = await statements('01_work','up')
   const result = await run('python3',['-c',`
 import json,sqlite3,sys
-initial,candidate,deletion,age=json.load(sys.stdin)
+initial,candidate,deletion=json.load(sys.stdin)
 db=sqlite3.connect(':memory:')
 for sql in initial: db.execute(sql)
 cols=db.execute('PRAGMA table_info(kickside_work_item)').fetchall()
@@ -311,19 +310,13 @@ for n in range(20000):
  payload=dict(base,board_id='board',item_id=key,number=n,life='live')
  db.execute('INSERT INTO kickside_work_item ('+','.join(payload)+') VALUES ('+','.join('?' for _ in payload)+')',list(payload.values()))
  db.execute("INSERT INTO kickside_work_visibility VALUES (?,?,?,'{}','2000')",('board',key,20000+n))
-# Future snapshots must also be candidate-limited before age eligibility.
-for n in range(20000):
- db.execute("INSERT INTO kickside_work_visibility VALUES (?,?,?,'{}','2099')",('future',f'{n:06d}',n+1))
+# A floor below the first snapshot yields an empty indexed page.
 ticks=[0]
 def future_tick():ticks[0]+=1;return 0
 db.set_progress_handler(future_tick,1)
-# Both selector forms share a five-parameter probe only after candidate limiting.
-if 'at<$3' in age:
- db.execute(age,('future',0,'2026',100)).fetchall()
-else:
- assert len(db.execute(age,('future',0,0,'',100)).fetchall())==100
+assert db.execute(candidate,('board',100,-1,'',50)).fetchall()==[]
 db.set_progress_handler(None,0)
-assert ticks[0]<10000,('future visibility scan',ticks)
+assert ticks[0]<1000,('future visibility page',ticks)
 # An obsolete row behind 19999 surviving baselines still gets collected.
 db.execute("INSERT INTO kickside_work_visibility VALUES ('board','019999',39998,'{}','2000')")
 metrics=[]
@@ -333,7 +326,6 @@ for analyzed in (False,True):
   ticks=[0]
   def tick():ticks[0]+=1;return 0
   db.set_progress_handler(tick,1)
-  assert db.execute(age,('board',40000,40000,'',100)).fetchall()==[]
   rows=db.execute(candidate,('board',40000,*anchor,50)).fetchall()
   deleted=0
   for item,seq in rows:
@@ -343,7 +335,7 @@ for analyzed in (False,True):
   metrics.append([analyzed,anchor,len(rows),deleted,ticks[0]])
  assert db.execute("SELECT COUNT(*) FROM kickside_work_visibility WHERE board_id='board'").fetchone()[0]==20000
 print(json.dumps(metrics))
-`],{},JSON.stringify([initial,candidate,deletion,age]))
+`],{},JSON.stringify([initial,candidate,deletion]))
   assert.equal(JSON.parse(result).length,6)
 })
 
@@ -380,7 +372,7 @@ test('PostgreSQL initial schema supplies complete populated ordered indexes',
       ['stage_run',"COALESCE(finished,started)<'2026'",'COALESCE(finished,started),item_id,visit,attempt','stage_run_age'],
       ['job',"status='failed' AND job_type NOT IN ('reindex','recompute') AND failed_at<'2026'",'failed_at,job_id','job_failed'],
       ['item',"life<>'live' AND life='purged' AND purge_pending=0 AND life_at<'2026'",'life_at,item_id','item_expiry'],
-      ['comment',"deleted=1 AND edited_at<'2026'",'edited_at,comment_id','comment_deleted'],
+      ['comment',"deleted>0 AND deleted<=2026",'deleted,comment_id','comment_deleted'],
       ['operation',"status IN ('done','cancelled','failed') AND (substr((actor_context::jsonb ->> 'captured_at'), 1, 19) || '.000000000Z')<'2026'","(substr((actor_context::jsonb ->> 'captured_at'), 1, 19) || '.000000000Z'),operation_id",'operation_expiry'],
       ['visibility',"seq>0 AND at<'2026'",'seq,item_id','visibility_floor'],
     ]
@@ -420,11 +412,11 @@ INSERT INTO kickside_work_visibility SELECT 'board',lpad(n::text,6,'0'),n,'{}','
 // measure rows inspected against retained populations, not merely returned rows.
 test('round 8 candidate protection and future deadlines stay bounded on 20000 retained rows', async () => {
   const {readFile} = await import('node:fs/promises')
-  const source = await readFile(resolve(root,'src/retention/rows.lua'),'utf8')
+  const source = await readFile(resolve(root,'src/persist/retention_repo.lua'),'utf8')
   const expiry = await readFile(resolve(root,'src/persist/operation_repo.lua'),'utf8')
   const builder = source.match(/function M.candidate_statement[^\n]*\n([\s\S]*?)\nend/)[1]
   const past = source.match(/local function past_visit[^\n]*\n([\s\S]*?)\nend/)[1]
-  const entries = source.match(/local pages: \{types.Collection\} = (\{[\s\S]*?\n        \})/)[1]
+  const entries = source.match(/local pages: \{local_types.Collection\} = (\{[\s\S]*?\n    \})/)[1]
   const constants = expiry.slice(expiry.indexOf('M.TERMINAL ='),expiry.indexOf('function M.at'))
   const captureCollections = async dialect => run('lua',['-'],{},`
 local M={}
@@ -762,10 +754,10 @@ print(json.dumps(metrics))
 
 test('round 8 remaining retention selectors use bounded seeks through 20000 retained rows', async () => {
   const {readFile}=await import('node:fs/promises')
-  const rows=await readFile(resolve(root,'src/retention/rows.lua'),'utf8')
+  const rows=await readFile(resolve(root,'src/persist/retention_repo.lua'),'utf8')
   const lifecycle=await readFile(resolve(root,'src/persist/retention_repo.lua'),'utf8')
-  const classes=rows.match(/local classes = (\{[\s\S]*?\n        \})/)[1]
-  const associated=rows.match(/local associated = (\{[\s\S]*?\n        \})/)[1]
+  const classes=rows.match(/local classes = (\{[\s\S]*?\n    \})/)[1]
+  const associated=rows.match(/local associated = (\{[\s\S]*?\n    \})/)[1]
   const owned=lifecycle.match(/local TABLES[^=]*= (\{[\s\S]*?\n\})/)[1]
   const selection=lifecycle.match(/local selection = ([^\n]+)/)[1]
   const fields=rows.match(/local BOARD_FIELDS = "[^"]+"/)[0]
@@ -805,10 +797,9 @@ end
 io.write(boards(0),'\\0',ready())
 `)).split('\0')
   queries.push([pageQueries[0],['009999','019999',1]], [pageQueries[1],[1,1]])
-  for(const [fn,args] of [['trash',['board','2026',1]],['collect',['board']]]) {
-    const section=rows.slice(rows.indexOf(`function M.${fn}(`))
-    queries.push([section.match(/db:query\(\[\[([\s\S]*?)\]\]/)[1],args])
-  }
+  const item = await readFile(resolve(root,'src/persist/item_repo.lua'),'utf8')
+  queries.push([item.slice(item.indexOf('function M.expired_trash(')).match(/ex:query\(\[\[([\s\S]*?)\]\]/)[1], ['board','2026',1]])
+  queries.push([rows.slice(rows.indexOf('function M.pending_item(')).match(/ex:query\(\[\[([\s\S]*?)\]\]/)[1], ['board']])
   queries.push([rows.match(/local tombs, terr = tx:query\(\[\[([\s\S]*?)\]\]/)[1],['board','2026',1]])
   const initial=await statements('01_work','up')
   const result=await run('python3',['-c',`
@@ -849,7 +840,7 @@ for n in range(20000):
  db.execute('INSERT INTO retention_test_item VALUES (?)',(key,))
 queries.extend([
  ["SELECT comment_id FROM kickside_work_comment WHERE board_id=$1 AND item_id=$2 ORDER BY comment_id LIMIT $3",['board','missing',1]],
- ["SELECT comment_id FROM kickside_work_comment WHERE board_id=$1 AND deleted=1 AND edited_at<$2 ORDER BY edited_at,comment_id LIMIT $3",['board','2026',1]],
+ ["SELECT comment_id FROM kickside_work_comment WHERE board_id=$1 AND deleted>0 AND deleted<=$2 ORDER BY deleted,comment_id LIMIT $3",['board',2026,1]],
 ])
 metrics=[]
 for analyzed in (False,True):

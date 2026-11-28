@@ -15,7 +15,7 @@ local clock = require("clock")
 
 type Map = { [string]: unknown }
 
-local OWNER = "kickside.work.retention:owner"
+local OWNER = "kickside.work.jobs:owner"
 
 local function registry_id(): string
     return autoinit.component_id(autoinit.SYSTEM_SCOPE_KEY, "work_registry") :: string
@@ -132,7 +132,7 @@ local function define()
             operation_steps.gate(h, true)
         end)
 
-        test.it("expires completed operations under the inherited Core window", function()
+        test.it("expires completed operation records and releases their slots after the audit cutoff", function()
             local h = fixture.board()
             operation_steps.gate(h, true)
             local operation = assert(h.call("bulk", { key = "retired-operation", query = {}, ops_template = { { op = "set", values = { title = "Unused" } } } }))
@@ -142,17 +142,14 @@ local function define()
             local identity = assert(codec.stored(row.actor_context, {} :: Map))
             identity.captured_at = clock.offset(-120 * 86400)
             assert(db:execute("UPDATE kickside_work_operation SET actor_context = $1 WHERE board_id = $2 AND operation_id = $3", { codec.encode(identity), h.id, operation.bulk_id }))
-            assert(db:execute("INSERT INTO kickside_thread_subject (thread_id,subject,version,last_seq,updated_at) VALUES ($1,$2,1,1,'2000-01-01T00:00:00Z') ON CONFLICT DO NOTHING",{h.id,"bulk:" .. operation.bulk_id}))
-            assert(db:execute("UPDATE kickside_retention_policy SET event_hot_retention_days=365 WHERE thread_id=$1", { h.id }))
             db:release()
             drain()
             test.eq(assert(h.call("bulk_status", { bulk_id = operation.bulk_id })).status, "done")
             local retry = assert(h.call("bulk", { key = "retired-operation", query = {}, ops_template = { { op = "set", values = { title = "Unused" } } } }))
             test.eq(retry.bulk_id, operation.bulk_id)
             db = assert(database.open())
-            identity.captured_at = clock.offset(-40 * 3600)
+            identity.captured_at = clock.offset(-366 * 86400)
             assert(db:execute("UPDATE kickside_work_operation SET actor_context = $1 WHERE board_id = $2 AND operation_id = $3", { codec.encode(identity), h.id, operation.bulk_id }))
-            assert(db:execute("UPDATE kickside_retention_policy SET event_hot_retention_days=NULL WHERE thread_id=$1", { h.id }))
             db:release()
             local expired, err = h.call("bulk_status", { bulk_id = operation.bulk_id })
             test.is_nil(expired)

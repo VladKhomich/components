@@ -346,7 +346,7 @@ local function apply_comment(tx: storage.Executor, board: types.Board, event: st
     elseif event.type == EV.COMMENT_EDITED then
         _, err = comment_repo.edit(tx, board.board_id, id, body.body or "", json.encode(body.mentions or {}), body.at or "")
     else
-        _, err = comment_repo.remove(tx, board.board_id, id, body.at or "")
+        _, err = comment_repo.remove(tx, board.board_id, id, body.at or "", event.seq)
     end
     if err then return errors.wrap(err, "comment write failed") end
     local item, ierr = fold_batch.load(tx, board.board_id, batch, body.item)

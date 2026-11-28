@@ -10,7 +10,7 @@ type Record = {
     template_id: string, version: string, title: string, description: string?,
     schema_generation: integer, preset: Preset, override_fields: { string },
 }
-type Version = { record: Record, field_identities: { [string]: string }, type_identity: string, archived: boolean }
+type Version = { record: Record, field_identities: { [string]: string }, type_identity: string, archived: integer }
 type Publication = { attachment: string, version: Version, generation: integer?, as_of: integer? }
 type List = { templates: { Record }, generation: integer?, as_of: integer? }
 type Archive = { template_id: string, version: string, archived: boolean }

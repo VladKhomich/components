@@ -17,6 +17,11 @@ type MigrationResult = { self_completed: boolean?, migrated: boolean?, completio
 type ProcessRequest = { board_id: string, item: string, state: string?, visit: integer?, timer: string?, attempt: integer?, scheduled_at: string?, deadline: string?, trace_context: domain.TraceContext? }
 type ProcessResult = { rearm: string?, record: { status: string }?, settle: boolean?, self_completed: boolean?, completion: unknown }
 type ProcessInput = { payload: ProcessRequest, job: SlotJob }
-return { ProcessRequest = ProcessRequest, ProcessResult = ProcessResult, ProcessInput = ProcessInput, BoardBatchResult = BoardBatchResult, Deadline = Deadline, JobLease = JobLease, SlotJob = SlotJob, SlotInput = SlotInput, SlotResult = SlotResult, RecomputeRequest = RecomputeRequest,
+type Blocked = { component_id: string, prefix: string, error: error }
+type Result = { success: boolean, deadline_ms: integer?, deleted: integer?, needs_continue: boolean?, blocked: { Blocked }?, error: error? }
+
+
+type BoardPage = { removed: integer, spent: integer, after: string?, deadline_ms: integer? }
+return { Result = Result, Blocked = Blocked, BoardPage = BoardPage, ProcessRequest = ProcessRequest, ProcessResult = ProcessResult, ProcessInput = ProcessInput, BoardBatchResult = BoardBatchResult, Deadline = Deadline, JobLease = JobLease, SlotJob = SlotJob, SlotInput = SlotInput, SlotResult = SlotResult, RecomputeRequest = RecomputeRequest,
     RecomputeResult = RecomputeResult, RebalanceRequest = RebalanceRequest, RebalanceResult = RebalanceResult,
     MigrationResult = MigrationResult, Slot = Slot }

@@ -7,7 +7,6 @@ local schemas = require("schemas")
 local writable = require("writable")
 local data_error = require("data_error")
 local hash = require("hash")
-local automation_policy = require("automation_policy")
 local delivery_identity = require("delivery_identity")
 local values = require("values")
 
@@ -40,13 +39,9 @@ function M.write(input: unknown): types.WriteResult
     local input_err = shape.check(schemas.input, action, "template action input")
     if input_err then return data_error.failure(input_err) end
     local config = req.config :: types.Pinned
-    local policy, perr = automation_policy.policy()
-    if perr then return data_error.failure(perr) end
-    if not policy then return data_error.failure(errors.new({ kind = errors.INTERNAL, message = "Automation retention policy is missing" })) end
-    local replay_window = math.max(policy.history_ms, policy.ledger_resolved_ms)
     local result, err = templates.occurrence({ board_id = config.board_id, template_id = config.template_id,
         version = config.version, key = tostring(hash.sha256(values.canonical({ origin, identity }))), overrides = action.overrides },
-        replay_window, generation > 0, req.trace_context)
+        generation > 0, req.trace_context)
     if err then return data_error.failure(err) end
     if not result then return data_error.failure(errors.new({ kind = errors.INTERNAL, message = "template apply returned no result" })) end
     return { success = true, result = result.replayed and "noop" or "created", dest_ref = { item_id = result.outcomes[1].item } }

@@ -280,8 +280,12 @@ entries:
   - funcs
   imports:
     fixture: app:fixture
-    retention: kickside.work.retention:rows
-    retention_types: kickside.work.retention:types
+    retention: kickside.work.persist:retention_repo
+    retention_types: kickside.work.persist:types
+    codec: kickside.work.persist:codec
+    database: kickside.work.persist:db
+    policy: kickside.work.domain:policy
+    retention_rules: kickside.work.domain:retention
     domain: kickside.work:types
     core_prune: kickside.core.retention:prune
     read_threads: kickside.work.read:threads

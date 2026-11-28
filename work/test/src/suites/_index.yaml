@@ -201,7 +201,7 @@ entries:
     database: kickside.work.persist:db
     codec: kickside.work.persist:codec
     clock: kickside.work.domain:clock
-    rows: kickside.work.retention:rows
+    rows: kickside.work.persist:retention_repo
     core_prune: kickside.core.retention:prune
     board_fold: kickside.work.persist:board_fold
 - name: access_test

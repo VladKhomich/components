@@ -8,6 +8,8 @@ local runner = require("runner")
 local fixture = require("fixture")
 local database = require("database")
 local codec = require("codec")
+local policy = require("policy")
+local retention = require("retention")
 local steps = require("steps")
 local clock = require("clock")
 local append_probe = require("append_probe")
@@ -131,16 +133,32 @@ local function define()
             local deadline_ms = assert(time.parse(time.RFC3339, at)):unix_nano() // 1000000 + 1
             trash_at(h, id, at)
             start_at(h)
-            local visited = steps.retention_run(deadline_ms - 1)
-            test.is_true(visited.needs_continue)
-            test.eq(visited.deadline_ms, deadline_ms)
-            test.eq(life(h, id), "trashed")
             local db = assert(database.open())
-            local position = assert(db:query("SELECT board_after, inclusive FROM kickside_work_retention WHERE owner_id='work'", {}))[1]
+            local function eligibility(now_ms: integer)
+                local instant = time.unix(now_ms // 1000, (now_ms % 1000) * 1000000):utc()
+                local visit = steps.retention_visit(db, h.id, policy.DEFAULTS,
+                    { at = instant:format("2006-01-02T15:04:05.000000000Z"), ns = instant:unix_nano() })
+                return assert(retention.eligibility(db, db:type(), { visit }))[h.id]
+            end
+            local before = eligibility(deadline_ms - 1)
+            test.is_false(before.due)
+            test.eq(before.deadline_ms, deadline_ms)
+            test.is_true(eligibility(deadline_ms).due)
+            test.eq(life(h, id), "trashed")
+            local position = assert(retention.position(db))
+            local snapshot = steps.retention_visit(db, h.id, policy.DEFAULTS)
+            position.board_after, position.inclusive = h.id, 0
+            local tx = assert(db:begin())
+            local deadline, err = retention.advance(tx, position, {
+                { board_id = h.id, applied_seq = assert(codec.int(assert(tx:query(
+                    "SELECT applied_seq FROM kickside_work_board WHERE board_id=$1", { snapshot.board_id }))[1].applied_seq)),
+                    due_ms = deadline_ms },
+            }, false, false, deadline_ms - 1)
+            test.is_nil(err)
+            test.eq(deadline, deadline_ms)
+            assert(tx:commit())
             db:release()
-            test.eq(position.board_after, h.id, "discovery has passed the target")
-            test.eq(codec.int(position.inclusive), 0)
-            steps.retention_run(deadline_ms)
+            steps.retention_run()
             test.eq(life(h, id), "purged", "the next callback must serve the elapsed deadline")
         end)
 

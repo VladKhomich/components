@@ -545,6 +545,9 @@ entries:
   source: file://operations.lua
   modules: [funcs, uuid]
   imports:
+    board_repo: kickside.work.persist:board_repo
+    defaults: kickside.work.settings:defaults
+    clock: kickside.work.domain:clock
     work_types: kickside.work:types
     storage: kickside.work.persist:types
     jobs: kickside.core.jobs:jobs
@@ -718,6 +721,11 @@ entries:
   kind: library.lua
   source: file://maintenance.lua
   imports:
+    codec: kickside.work.persist:codec
+    database: kickside.work.persist:db
+    registry: kickside.work.command:prefix_registry
+    retention: kickside.work.persist:retention_repo
+    threads: kickside.work.command:threads
     consts: kickside.work.domain:consts
     types: kickside.work:types
     writer: kickside.work.command:writer

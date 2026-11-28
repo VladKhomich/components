@@ -375,3 +375,67 @@ entries:
   imports:
     consts: kickside.work.domain:consts
     types: kickside.work.jobs:types
+
+- name: owner
+  kind: function.lua
+  meta:
+    type: kickside.retention.owner
+    private: true
+    comment: Purges expired trash and collects board data and orphan prefixes in bounded resumable batches.
+  source: file://owner.lua
+  method: run
+  modules: [security]
+  security:
+    actor:
+      id: system:kickside.work.retention
+    policies:
+    - kickside.work.security:subject_retirement
+    - kickside.work.security:prune_boundary_read
+    - kickside.work.security:retention_output_publish
+    - kickside.work.security:sync_call
+  imports:
+    read_threads: kickside.work.read:threads
+    limits: kickside.work.settings:limits
+    component: kickside.component:component
+    rows: kickside.work.persist:retention_repo
+    board_repo: kickside.work.persist:board_repo
+    item_repo: kickside.work.persist:item_repo
+    cleanup: kickside.work.jobs:cleanup
+    maintenance: kickside.work.command:maintenance
+    policy: kickside.work.domain:policy
+    retention_rules: kickside.work.domain:retention
+    clock: kickside.work.domain:clock
+    defaults: kickside.work.settings:defaults
+    database: kickside.work.persist:db
+    codec: kickside.work.persist:codec
+    domain: kickside.work:types
+    types: kickside.work.jobs:types
+    storage: kickside.work.persist:types
+
+- name: cleanup
+  kind: library.lua
+  source: file://cleanup.lua
+  imports:
+    codec: kickside.work.persist:codec
+    comments: kickside.work.persist:comment_repo
+    database: kickside.work.persist:db
+    domain: kickside.work:types
+    jobs: kickside.core.jobs:jobs
+    operation_repo: kickside.work.persist:operation_repo
+    retention: kickside.work.persist:retention_repo
+    storage: kickside.work.persist:types
+    threads: kickside.work.command:threads
+- name: retire_operation
+  kind: function.lua
+  meta: {private: true, comment: Retires terminal unreferenced operation identities past the audit cutoff.}
+  source: file://retire_operation.lua
+  method: run
+  security:
+    actor: {id: 'system:kickside.work.retention'}
+    policies: [kickside.work.security:subject_retirement]
+  imports:
+    cleanup: kickside.work.jobs:cleanup
+    clock: kickside.work.domain:clock
+    database: kickside.work.persist:db
+    defaults: kickside.work.settings:defaults
+    operations: kickside.work.command:operations

@@ -222,7 +222,6 @@ type Process = {
     id: string, name: string, initial: string, migration: string, generation: integer, states: { State }, transitions: { Transition },
 }
 type Policy = { stage_timeout: string?, stage_max_visits: integer?, comments_per_item: integer?, wip: Wip?, audit: string, audit_days: integer?, trash_days: integer?, tombstone_days: integer?, interval_days: integer? }
-type EventWindow = { ms: integer?, before: string? }
 type TransitionSelector = { item_type: string, process: string, transition: string, command: string, plugin: string, fields: { string } }
 type TransitionRule = TransitionSelector & { digest: string }
 type TransitionDefinitions = { [string]: JsonObject }
@@ -494,7 +493,7 @@ type OperationRow = { deadline: Deadline?, board_id: string, operation_id: strin
     request_hash: string, actor_id: string, actor_context: string, data: Row, status: string, processed: integer,
     counts: { [string]: integer }, error_code: string?, job_id: string }
 
-type RetentionCutoffs = { trash: string, tombstone: string, audit: string, interval: string, event: string? }
+type RetentionCutoffs = { trash: string, tombstone: string, audit: string, interval: string }
 type RetentionVisit = { board_id: string, floor: integer, boundary: integer, after: string?, cutoffs: RetentionCutoffs, windows: { [string]: integer } }
 
 return {
@@ -530,7 +529,7 @@ return {
     Declaration = Declaration, Option = Option, Rollup = Rollup, RecomputeRange = RecomputeRange, Field = Field,
     ItemType = ItemType, Relation = Relation, State = State, Effect = Effect, Transition = Transition,
     HookActor = HookActor, GuardRequest = GuardRequest, GuardResult = GuardResult, OperandRequest = OperandRequest,
-    OperandResult = OperandResult, Process = Process, Policy = Policy, EventWindow = EventWindow,
+    OperandResult = OperandResult, Process = Process, Policy = Policy,
     TransitionSelector = TransitionSelector, TransitionRule = TransitionRule,
     TransitionDefinitions = TransitionDefinitions, TransitionProof = TransitionProof,
     TransitionAdoptionSpec = TransitionAdoptionSpec, TransitionAdoptionCohort = TransitionAdoptionCohort,

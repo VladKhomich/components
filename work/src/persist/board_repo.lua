@@ -18,6 +18,12 @@ function M.get(db: storage.Executor, board_id: string, lock_dialect: string?): (
     return codec.board(row)
 end
 
+function M.raise_floor(ex: storage.Executor, board_id: string, floor: integer): (boolean, error?)
+    local result, err = ex:execute([[UPDATE kickside_work_board SET tombstone_floor_seq = $1
+        WHERE board_id = $2 AND tombstone_floor_seq < $1]], { floor, board_id })
+    return result ~= nil and result.rows_affected > 0, err
+end
+
 function M.many(db: storage.Executor, ids: { unknown }): ({ types.Board }?, error?)
     local boards: { types.Board } = {}
     if #ids == 0 then return boards, nil end

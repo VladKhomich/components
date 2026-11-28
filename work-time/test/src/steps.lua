@@ -39,7 +39,7 @@ end
 function M.retention_sweep(check: () -> boolean)
     local completed = 0
     repeat
-        local result, err = funcs.call("kickside.work.retention:owner", {})
+        local result, err = funcs.call("kickside.work.jobs:owner", {})
         assert(not err and result, M.detail(err))
         assert(result.success == true, M.detail(result.error))
         if check() then return end

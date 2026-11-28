@@ -310,4 +310,9 @@ function M.id_range(tx: storage.Executor, board_id: string, after: string, throu
     return ids, nil
 end
 
+function M.expired_trash(ex: storage.Executor, board_id: string, before: string, limit: integer): ({ types.Row }?, error?)
+    return ex:query([[SELECT item_id, version FROM kickside_work_item WHERE board_id = $1 AND life <> 'live' AND life = 'trashed'
+        AND life_at < $2 ORDER BY life_at, item_id LIMIT $3]], { board_id, before, limit })
+end
+
 return M

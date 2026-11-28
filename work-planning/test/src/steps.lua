@@ -24,7 +24,7 @@ function M.call(h: fixture.Handle, method: string, input: unknown): Map
 end
 
 function M.retention_run(): Map
-    local out, err = funcs.call("kickside.work.retention:owner", {})
+    local out, err = funcs.call("kickside.work.jobs:owner", {})
     assert(not err, M.detail(err))
     local result = out :: Map
     assert(result.success == true, M.detail(result.error))

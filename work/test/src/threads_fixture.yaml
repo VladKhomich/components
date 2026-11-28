@@ -25,6 +25,7 @@ entries:
     receipt_probe: app:receipt_probe
     schema_guard_probe: app:schema_guard_probe
     binding_probe: app:binding_probe
+    retirement_probe: app:retirement_threads
     retention_probe: app:retention_append
     reindex_probe: app:reindex_threads
     move_probe: app:move_phase_probe
@@ -43,6 +44,14 @@ entries:
   kind: function.lua
   source: file://keyed_append.lua
   method: find
+  modules: [sql, contract]
+  security:
+    policies: [app:fixture_threads_open]
+  imports: *threads_fixture_imports
+- name: fixture_retire_subjects
+  kind: function.lua
+  source: file://keyed_append.lua
+  method: retire_subjects
   modules: [sql, contract]
   security:
     policies: [app:fixture_threads_open]
@@ -82,7 +91,7 @@ entries:
   meta:
     private: true
     service_only: true
-    producers: [app:fixture_append_events, app:fixture_catch_up_projection, app:fixture_find_thread]
+    producers: [app:fixture_append_events, app:fixture_catch_up_projection, app:fixture_find_thread, app:fixture_retire_subjects]
   policy:
     resources: [app:real_threads]
     actions: [contract.open, registry.get]

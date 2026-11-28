@@ -2,17 +2,6 @@
 version: '1.0'
 namespace: kickside.work.templates
 entries:
-- name: migrate_catalog
-  kind: function.lua
-  meta:
-    type: migration
-    tags: [work, board]
-    comment: Initializes the Work Templates catalog.
-    timestamp: '2026-11-21T00:00:01Z'
-  source: file://migrate_catalog.lua
-  imports:
-    migration: wippy.migration:migration
-  method: migrate
 - name: plugin
   kind: registry.entry
   meta:
@@ -75,11 +64,9 @@ entries:
     catalog: kickside.work.templates:catalog
     presets: kickside.work.templates:presets
     database: kickside.work.persist:db
-    policy: kickside.work.domain:policy
     apply: kickside.work.command:apply_ops
     outcomes: kickside.work.domain:outcomes
     peers: kickside.work.read:peers
-    limits: kickside.work.settings:limits
     values: kickside.work.domain:values
 - name: publish
   kind: function.lua
@@ -91,6 +78,7 @@ entries:
   kind: function.lua
   source: file://templates.lua
   method: archive
+  security: {policies: [kickside.work.templates:archive_boundary]}
   modules: [uuid, hash]
   imports: *template_imports
 - name: instantiate
@@ -100,7 +88,7 @@ entries:
   modules: [uuid, hash]
   imports: *template_imports
   security:
-    policies: [kickside.work.security:sync_call, kickside.work.security:prune_boundary_read, kickside.work.security:apply_output_publish]
+    policies: [kickside.work.security:sync_call, kickside.work.security:prune_boundary_read, kickside.work.security:apply_output_publish, kickside.work.templates:archive_boundary]
 - name: implementation
   kind: library.lua
   source: file://templates.lua
@@ -123,7 +111,7 @@ entries:
 - name: catalog
   kind: library.lua
   source: file://catalog.lua
-  modules: [sql, ctx, time]
+  modules: [ctx]
   imports: &catalog_imports
     types: kickside.work.templates:types
     domain: kickside.work:types
@@ -131,20 +119,25 @@ entries:
     codec: kickside.work.persist:codec
     clock: kickside.work.domain:clock
     append: kickside.core.threads.persist:append
+    storage: kickside.work.persist:types
+    repository: kickside.work.persist:template_repo
+    plugins: kickside.work.persist:plugin_repo
+    threads: kickside.work.read:threads
     values: kickside.work.domain:values
 - name: delete
   kind: function.lua
   meta: {private: true}
   source: file://catalog.lua
   method: delete
-  modules: [sql, ctx, time]
+  modules: [ctx]
   imports: *catalog_imports
 - name: retire
   kind: function.lua
   meta: {type: kickside.retention.owner, private: true}
   source: file://catalog.lua
   method: retire
-  modules: [sql, ctx, time]
+  security: {policies: [kickside.work.templates:archive_boundary]}
+  modules: [ctx]
   imports: *catalog_imports
 - name: action
   kind: contract.binding
@@ -161,7 +154,7 @@ entries:
   method: write
   modules: [hash]
   security:
-    policies: [kickside.work.security:apply_output_publish]
+    policies: [kickside.work.templates:archive_boundary, kickside.work.security:apply_output_publish]
   imports:
     templates: kickside.work.templates:implementation
     types: kickside.work.templates:types
@@ -169,7 +162,6 @@ entries:
     shape: kickside.work.domain:shape
     schemas: kickside.work.templates:schemas
     writable: kickside.data:writable_sink
-    automation_policy: kickside.automation:runtime_policy
     delivery_identity: kickside.automation:delivery_identity
     values: kickside.work.domain:values
     data_error: kickside.work.domain:data_error
@@ -180,3 +172,13 @@ entries:
   imports:
     shape: kickside.work.domain:shape
     types: kickside.work.templates:types
+- name: archive_boundary
+  kind: security.policy
+  meta:
+    private: true
+    service_only: true
+    producers: [kickside.work.templates:archive, kickside.work.templates:instantiate, kickside.work.templates:retire, kickside.work.templates:write]
+  policy:
+    resources: [work.templates]
+    actions: threads.prune_boundary.read
+    effect: allow

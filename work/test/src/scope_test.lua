@@ -15,7 +15,7 @@ type Map = { [string]: unknown }
 
 local READ, WRITE, ADMIN = 1, 2, 8
 
-local RETENTION_OWNER = "kickside.work.retention:owner"
+local RETENTION_OWNER = "kickside.work.jobs:owner"
 
 local ROUTES = { "get_schema", "plan_schema", "apply_schema", "resume_migration", "apply", "get", "query", "count", "list_changes", "list_history", "get_time_in_state", "list_links", "list_comments", "list_stage_runs", "explain", "configure_plugin", "views" }
 

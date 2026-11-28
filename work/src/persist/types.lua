@@ -68,7 +68,15 @@ type ItemQuery = { scan: integer?, live_only: boolean?, groups: { string }?, mea
 
 type Eligibility = { due: boolean, deadline_ms: integer? }
 
-return {
+type Position = { board_after: string, inclusive: integer, board_scan: string, board_through: string?,
+    discovery_turn: integer, pending_page_budget: integer }
+type Checkpoint = { board_id: string, applied_seq: integer, after: string?, due_ms: integer? }
+type VisibilityPosition = {seq: integer, item: string}
+type Collection = {name: string, keys: string, where: string, order: string?, protection: string?, age: string?, before: string | integer | nil}
+type CollectionPosition = {name: string, after: {unknown}}
+type Pruned = { removed: integer, more: boolean, spent: integer?, examined: integer?, cursor: string? }
+return { Position = Position, Checkpoint = Checkpoint, Collection = Collection, CollectionPosition = CollectionPosition,
+    VisibilityPosition = VisibilityPosition, Pruned = Pruned,
     Eligibility = Eligibility,
     ItemQuery = ItemQuery, PredicateRender = PredicateRender,
     SqlParams = SqlParams, WorkingState = WorkingState, OperationPosition = OperationPosition, LinkRow = LinkRow,
