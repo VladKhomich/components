@@ -32,7 +32,9 @@ entries:
   imports:
     migration: kickside.work.command:migration
   security:
+    groups: [kickside.work.security:plugins]
     policies:
+    - kickside.work.security:plugin_dispatch
     - kickside.work.security:sync_call
     - kickside.work.security:migration_output_publish
     - kickside.work.security:apply_output_publish
@@ -81,9 +83,7 @@ entries:
     deadline: kickside.work.command:deadline
     receipts: kickside.work.command:receipts
   security:
-    groups: [kickside.work.security:plugins]
     policies:
-    - kickside.work.security:plugin_dispatch
     - kickside.work.security:sync_call
     - kickside.work.security:rebalance_output_publish
 - name: recompute
@@ -236,7 +236,9 @@ entries:
   method: process_batch
   imports: *process_imports
   security:
+    groups: [kickside.work.security:plugins]
     policies:
+    - kickside.work.security:plugin_dispatch
     - kickside.work.security:sync_call
     - kickside.work.security:prune_boundary_read
     - kickside.work.security:apply_output_publish

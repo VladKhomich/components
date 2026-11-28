@@ -97,7 +97,8 @@ entries:
   modules: [uuid, hash]
   imports: *template_imports
   security:
-    policies: [kickside.work.security:sync_call, kickside.work.security:prune_boundary_read, kickside.work.security:apply_output_publish, kickside.work.templates:archive_boundary]
+    groups: [kickside.work.security:plugins]
+    policies: [kickside.work.security:plugin_dispatch, kickside.work.security:sync_call, kickside.work.security:prune_boundary_read, kickside.work.security:apply_output_publish, kickside.work.templates:archive_boundary]
 - name: implementation
   kind: library.lua
   source: file://templates.lua

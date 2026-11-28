@@ -213,9 +213,6 @@ entries:
     board_client: kickside.work:client
     data_error: kickside.work.domain:data_error
     domain: kickside.work:types
-  security:
-    groups: [kickside.work.security:plugins]
-    policies: [kickside.work.security:plugin_dispatch]
 - name: pull_changes
   kind: function.lua
   source: file://sources.lua
@@ -239,9 +236,6 @@ entries:
     board_client: kickside.work:client
     data_error: kickside.work.domain:data_error
     writable_sink: kickside.data:writable_sink
-  security:
-    groups: [kickside.work.security:plugins]
-    policies: [kickside.work.security:plugin_dispatch]
 - name: projection_committed
   kind: function.lua
   meta:
