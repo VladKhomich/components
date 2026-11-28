@@ -102,6 +102,16 @@ local function define()
             test.is_true(result.done)
             test.eq(caught_up(h), 0)
         end)
+        test.it("reads a committed attachment before waiting for a Planning job notice", function()
+            local h = board(scoped.admin())
+            local id = attachment(h)
+            local reads = 0
+            steps.wait_for(h.id, "an already registered Planning attachment", function(): boolean
+                reads = reads + 1
+                return attachment(h) == id
+            end)
+            test.eq(reads, 1)
+        end)
         test.it("groups authorized sprint points and keeps zero, unset and unassigned capacity distinct", function()
             local admin, member = scoped.admin(), scoped.member()
             local h = board(admin)
