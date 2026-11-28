@@ -34,7 +34,7 @@ local function stored(target: types.ColumnTarget, raw: unknown): (types.ColumnVa
 end
 
 local function one(c: types.FilterCompilation, target: types.ColumnTarget, label: string, raw: unknown): (types.ColumnValue?, error?)
-    local resolved, oerr = operands.resolve(c.reader, raw)
+    local resolved, oerr = operands.resolve(c.reader, raw, c.hooks)
     if oerr then return nil, oerr end
     if resolved == nil then return nil, invalid(label .. " needs a value") end
     if c.values < 1 then return nil, invalid("a filter tree holds at most " .. M.LIMITS.values .. " values") end
@@ -46,7 +46,7 @@ local function one(c: types.FilterCompilation, target: types.ColumnTarget, label
 end
 
 local function many(c: types.FilterCompilation, target: types.ColumnTarget, label: string, raw: unknown): ({ types.ColumnValue }?, error?)
-    local resolved, err = operands.resolve(c.reader, raw)
+    local resolved, err = operands.resolve(c.reader, raw, c.hooks)
     if err then return nil, err end
     if type(resolved) ~= "table" or #(resolved :: { unknown }) == 0 then return nil, invalid(label .. " needs a list of values") end
     if target.column == "item_id" and #(resolved :: { unknown }) > 200 then return nil, invalid(label .. " takes at most 200 ids") end
@@ -82,7 +82,7 @@ end
 
 local function member_of(c: types.FilterCompilation, target: types.ColumnTarget, label: string, raw: unknown): (types.Predicate?, error?)
     if not target.principal then return nil, invalid(label .. " applies to principal fields") end
-    local resolved, err = operands.resolve(c.reader, raw)
+    local resolved, err = operands.resolve(c.reader, raw, c.hooks)
     if err then return nil, err end
     local groups = type(resolved) == "string" and { resolved } or resolved
     if type(groups) ~= "table" or #(groups :: { unknown }) == 0 then return nil, invalid(label .. " takes a group id or a nonempty list") end
@@ -188,14 +188,14 @@ local function node(c: types.FilterCompilation, raw: unknown, depth: integer, ho
             if next(n, next(n)) ~= nil then return nil, invalid("match stands alone in its node") end
             if c.leaves < 1 then return nil, invalid("too many filter leaves") end
             c.leaves = c.leaves - 1
-            if not c.reader.hooks then return nil, invalid("search is unavailable in this predicate") end
-            return c.reader.hooks.search(c.reader, n.match, c.resolve)
+            if not c.hooks then return nil, invalid("search is unavailable in this predicate") end
+            return c.hooks.search(c.reader, n.match, c.resolve)
         end
         if n.history ~= nil then
             if next(n, next(n)) ~= nil then return nil, invalid("a history condition stands alone in its node") end
             if c.leaves < 1 then return nil, invalid("a filter tree holds at most " .. M.LIMITS.leaves .. " leaves") end
             c.leaves = c.leaves - 1
-            return filter_history.compile(c.reader, c.resolve, n.history)
+            return filter_history.compile(c.reader, c.resolve, n.history, c.hooks)
         end
         if n.rel ~= nil or n.children ~= nil then
             if c.leaves < 1 then return nil, invalid("a filter tree holds at most " .. M.LIMITS.leaves .. " leaves") end
@@ -227,8 +227,8 @@ local function node(c: types.FilterCompilation, raw: unknown, depth: integer, ho
     return { kind = connective == "and" and "and" or "or", children = children }, nil
 end
 
-function M.compile(where: unknown, env: types.FilterEnvironment): (types.Predicate?, error?)
-    return node({ reader = env.reader, relations = env.relations, resolve = env.resolve,
+function M.compile(where: unknown, env: types.FilterEnvironment, hooks: types.PredicateHooks?): (types.Predicate?, error?)
+    return node({ reader = env.reader, hooks = hooks, relations = env.relations, resolve = env.resolve,
         leaves = M.LIMITS.leaves, values = M.LIMITS.values }, where, 1, 0)
 end
 

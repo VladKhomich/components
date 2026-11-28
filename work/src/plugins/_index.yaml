@@ -71,5 +71,11 @@ entries:
   source: file://authoring.lua
   modules: [registry]
   imports:
-    types: kickside.work:types
+    work: kickside.work:types
+    types: kickside.work.plugins:types
     ui_app: kickside.work.plugins:ui_apps
+- name: types
+  kind: library.lua
+  source: file://types.lua
+  imports:
+    work: kickside.work:types

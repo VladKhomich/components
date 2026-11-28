@@ -160,8 +160,8 @@ function M.compile(compiled: types.Compiled, board_id: string, actor: string?, w
     if berr then return nil, berr end
     local relations: { [string]: types.Relation } = {}
     for _, r in ipairs(compiled.relation_types) do relations[r.id] = r end
-    return filter.compile(where, { reader = { board_id = board_id, actor = actor, hooks = hooks, search = compiled.scopes, search_model = compiled, plugins = compiled.plugins, allows = function(level: string): boolean return level == "read" end },
-        relations = relations, resolve = resolver or M.targets(compiled) })
+    return filter.compile(where, { reader = { board_id = board_id, actor = actor, search = compiled.scopes, search_model = compiled, plugins = compiled.plugins, allows = function(level: string): boolean return level == "read" end },
+        relations = relations, resolve = resolver or M.targets(compiled) }, hooks)
 end
 
 function M.validate(compiled: types.Compiled, hooks: types.PredicateHooks): error?

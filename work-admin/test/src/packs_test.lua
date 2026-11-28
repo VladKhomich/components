@@ -33,6 +33,7 @@ local function cases()
                 title = "Denied dependency", pack = "app:unavailable_pack", idempotency_key = uuid.v4() }) }) do
                 test.eq(result.status, 403, json.encode(result.body))
                 test.eq(result.body.kind, errors.PERMISSION_DENIED)
+                test.eq(result.body.details.code, "plugin_not_admitted")
             end
         end)
         test.it("discovers real scoped packs and their unavailable requirements", function()

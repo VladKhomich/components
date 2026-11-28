@@ -31,6 +31,11 @@ entries:
 - name: ui_plugin_custody
   kind: registry.entry
   meta: {type: kickside.work.attachment, attachment: 'app:ui_attachment'}
+- name: forbidden_plugin
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:plugin
+    methods: {describe: 'app:describe_ui_plugin', validate_config: 'app:accept_plugin_config'}
 - name: admin_check
   kind: function.lua
   meta:

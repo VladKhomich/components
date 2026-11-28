@@ -34,6 +34,7 @@ local rules = require("rules")
 local query_sql = require("query_sql")
 local principals = require("principals")
 local M = {}
+local hooks: domain.PredicateHooks = { operand = seams.operand, search = search.predicate }
 local function includes(list: { string }?, name: string): boolean
     for _, value in ipairs(list or {}) do if value == name then return true end end
     return false
@@ -112,7 +113,7 @@ end
 
 local function search_reader(board: domain.Board, grants: { [string]: boolean }?): domain.Reader
     local actor = security.actor()
-    return { hooks = { operand = seams.operand, search = search.predicate }, board_id = board.board_id, actor = actor and actor:id(), search = board.compiled.scopes,
+    return { board_id = board.board_id, actor = actor and actor:id(), search = board.compiled.scopes,
         search_model = board.compiled, plugins = board.compiled.plugins,
         allows = function(level: string): boolean return level == "read" or (grants ~= nil and grants[level] == true) end }
 end
@@ -223,7 +224,7 @@ local function compile(tx: storage_types.Executor, dialect: string, board: domai
     local t = generated.spec(board.board_id, tables.layout(board.compiled), board.model.relations)
     local filters: { domain.Condition } = {}
     if request.where ~= nil then
-        local node, err = filter.compile(request.where, { reader = caller, relations = t.relations, resolve = resolver })
+        local node, err = filter.compile(request.where, { reader = caller, relations = t.relations, resolve = resolver }, hooks)
         if err or not node then return nil, err end
         local condition, cerr = query_sql.render(node, { names = t.names, dialect = dialect, board_id = board.board_id,
             visibility = visible, awaiting = caller.awaiting })

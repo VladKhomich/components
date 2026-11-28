@@ -47,10 +47,15 @@ local function define()
 
         test.it("offers admitted plugins and field types before the first schema", function()
             local board = fixture.board({ bare = true })
-            local options = steps.call(board, "schema_options", {})
+            local session = scoped.admin()
+            steps.call(board, "grant", { subject_id = session.id, mask = 15 })
+            local options = assert(session.call("schema_options", {}, board.id))
             test.eq(options.generation, 0)
-            test.eq(assert(option(board, JOINED)).title, "Discovery fixture")
-            test.is_nil(option(board, UNJOINED))
+            test.is_true(#options.field_types > 0)
+            local titles: { [string]: string } = {}
+            for _, plugin in ipairs(options.plugins) do titles[plugin.plugin] = plugin.title end
+            test.eq(titles[JOINED], "Discovery fixture")
+            test.is_nil(titles[UNJOINED])
         end)
 
         test.it("sees policy removal and reinstallation without restart", function()

@@ -36,11 +36,9 @@ function M.context(request: domain.PluginContextRequest): (domain.PluginContext?
     end)
 end
 
-type OptionSelection = domain.ReadStamp & { states: { domain.PluginState }, activations: { domain.PluginDecl } }
-
 function M.options(request: domain.SchemaGetRequest): (domain.PluginOptions?, error?)
     return budget.run(request, function(context: types.ReadContext): (domain.PluginOptions?, error?)
-        local selected, err = access.with_snapshot(request.board_id, nil, function(tx: storage_types.Executor, board: domain.Board): (OptionSelection?, error?)
+        local selected, err = access.with_snapshot(request.board_id, nil, function(tx: storage_types.Executor, board: domain.Board): (types.OptionSelection?, error?)
             local states, serr = rows.list(tx, board.board_id)
             if serr then return nil, serr end
             return { states = states or {}, activations = board.compiled.plugins or {} }, nil
@@ -53,7 +51,7 @@ function M.options(request: domain.SchemaGetRequest): (domain.PluginOptions?, er
         local listed, lerr, seams = plugins.list(request.board_id, selected.states, selected.activations, false, true)
         if lerr or not listed then return nil, lerr end
         local field_types, terr = catalog.field_types()
-        if terr then return nil, terr end
+        if terr or not field_types then return nil, terr end
         local options, oerr = authoring.list(seams or {})
         if oerr or not options then return nil, oerr end
         plugins.projections(request.board_id, listed)

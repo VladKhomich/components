@@ -24,15 +24,15 @@ local function operand_name(raw: { [string]: unknown }): string?
 end
 
 -- resolve returns raw, or the value of the operand raw states.
-function M.resolve(reader: types.Reader, raw: unknown): (unknown, error?)
+function M.resolve(reader: types.Reader, raw: unknown, hooks: types.PredicateHooks?): (unknown, error?)
     if type(raw) ~= "table" then return raw, nil end
     local t = raw :: { [string]: unknown }
     local name = operand_name(t)
     if not name then return raw, nil end
     if next(t, name) ~= nil then return nil, invalid("an operand holds one key") end
     if name == "$operand" then
-        if not reader.hooks then return nil, invalid("plugin operands are unavailable in this predicate") end
-        return reader.hooks.operand(reader, t[name])
+        if not hooks then return nil, invalid("plugin operands are unavailable in this predicate") end
+        return hooks.operand(reader, t[name])
     end
     if name == "$actor" then
         if t[name] ~= "id" then return nil, invalid("$actor takes id") end

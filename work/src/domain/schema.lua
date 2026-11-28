@@ -6,6 +6,7 @@ local consts = require("consts")
 local values = require("values")
 local process = require("process")
 local types = require("types")
+local schema_types = require("schema_types")
 local rollup = require("rollup")
 
 local predicates = require("predicates")
@@ -39,15 +40,7 @@ function M.model(compiled: types.Compiled): types.Model
     return m
 end
 
-type PluginChecks = {
-    field: (types.FieldDecl, { types.PluginDecl }?, boolean?) -> (string?, error?),
-    seam: (string, { types.PluginDecl }?, boolean?, string?) -> error?,
-    guards: (types.Compiled) -> error?,
-    scope: (types.Compiled, string) -> error?,
-    predicates: types.PredicateHooks,
-}
-
-local function form_of(decl: types.FieldDecl, entries: { types.PluginDecl }?, in_use: boolean?, checks: PluginChecks): (string?, string?, error?)
+local function form_of(decl: types.FieldDecl, entries: { types.PluginDecl }?, in_use: boolean?, checks: schema_types.PluginChecks): (string?, string?, error?)
     local kind = decl.type
     if kind ~= nil then
         if not consts.KINDS[kind] then
@@ -90,7 +83,7 @@ end
 
 local NUMBER_FORMS = { int = true, dec = true, quantity = true }
 
-local function compile_field(decl: types.FieldDecl, id: integer, entries: { types.PluginDecl }?, in_use: boolean?, checks: PluginChecks): (types.Field?, error?)
+local function compile_field(decl: types.FieldDecl, id: integer, entries: { types.PluginDecl }?, in_use: boolean?, checks: schema_types.PluginChecks): (types.Field?, error?)
     if type(decl.code) ~= "string" or not valid_id(decl.code) then return nil, invalid("field code must match " .. consts.ID_PATTERN) end
     if decl.title ~= nil then
         if not decl.title:find("%S") then return nil, invalid("field title must be nonblank", { code = "field_title_blank", field = decl.code }) end
@@ -147,7 +140,7 @@ local function compile_field(decl: types.FieldDecl, id: integer, entries: { type
         index = index, track = decl.track == true, intervals = decl.intervals == true, transition_only = decl.transition_only }, nil
 end
 
-local function compile_fields(prev: types.Compiled?, decl: types.Declaration, checks: PluginChecks): ({ types.Field }?, integer?, integer?, error?)
+local function compile_fields(prev: types.Compiled?, decl: types.Declaration, checks: schema_types.PluginChecks): ({ types.Field }?, integer?, integer?, error?)
     local sources = (decl.fields or {})
     if #sources > consts.LIMITS.fields then return nil, nil, nil, invalid("a board declares at most " .. consts.LIMITS.fields .. " fields") end
     local prev_by_id: { [integer]: types.Field } = {}
@@ -321,7 +314,7 @@ end
 
 -- compile turns a declaration into the model of the given generation, keeping the ids of the fields prev
 -- already holds. It checks meaning; the contract checked shape.
-function M.compile(prev: types.Compiled?, decl: types.Declaration, generation: integer, chosen: { types.PluginDecl }, checks: PluginChecks, defaults: types.JsonObject?): (types.Compiled?, error?)
+function M.compile(prev: types.Compiled?, decl: types.Declaration, generation: integer, chosen: { types.PluginDecl }, checks: schema_types.PluginChecks, defaults: types.JsonObject?): (types.Compiled?, error?)
     if not M.valid_prefix(decl.key_prefix) then
         return nil, invalid("key_prefix must be " .. consts.KEY_PREFIX_MIN .. " to " .. consts.KEY_PREFIX_MAX .. " characters of A-Z and 0-9, starting with a letter")
     end

@@ -118,7 +118,7 @@ function M.guard(board: types.Board, item: types.Item, transition: types.Transit
     return true, {}, nil
 end
 
-function M.operand(reader: types.ReaderContext, raw: unknown): (types.OperandResult?, error?)
+function M.operand(reader: types.Reader, raw: unknown): (types.OperandResult?, error?)
     if type(raw) ~= "table" or type(raw.id) ~= "string" then return nil, invalid("invalid_operand", "$operand names an id and optional config") end
     for key in pairs(raw) do if key ~= "id" and key ~= "config" then return nil, invalid("invalid_operand", "unknown operand key") end end
     if raw.config ~= nil and type(raw.config) ~= "table" then return nil, invalid("invalid_operand", "operand config is an object") end

@@ -8,15 +8,23 @@ local types = require("types")
 local M = {}
 local PLUGIN = "kickside.work:plugin"
 
-function M.open(id: string): (types.PluginClient?, error?)
+function M.open(id: string, listed: boolean?): (types.PluginClient?, error?)
     local definition, err = contract.get(PLUGIN)
     if err then return nil, err end
     local client, refusal = definition:open(id)
     if refusal and refusal:kind() == errors.PERMISSION_DENIED then
-        return nil, errors.new({ kind = errors.INVALID, message = "Work plugin is not admitted: " .. id,
-            details = { code = "plugin_not_admitted", plugin = id } })
-    end
-    if refusal and refusal:kind() ~= errors.NOT_FOUND then return nil, refusal end
+        if listed == nil then
+            local implementations, find_err = contract.find_implementations(PLUGIN)
+            if find_err then return nil, find_err end
+            for _, implementation in ipairs(implementations or {}) do
+                if implementation == id then listed = true; break end
+            end
+        end
+        if listed then
+            return nil, errors.new({ kind = errors.PERMISSION_DENIED, message = "Work plugin is not admitted: " .. id,
+                details = { code = "plugin_not_admitted", plugin = id } })
+        end
+    elseif refusal and refusal:kind() ~= errors.NOT_FOUND then return nil, refusal end
     if not client or not contract.is(client, PLUGIN) then
         return nil, errors.new({ kind = errors.INVALID, message = "Unknown Work plugin " .. id,
             details = { code = "unknown_plugin", plugin = id } })

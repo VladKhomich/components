@@ -20,7 +20,7 @@ function M.revise(id: string, update: (Map) -> ()): registry.Entry
         .. string.format("%q", json.encode(description)) .. ') end }'
     binding.data.contracts[1].methods.describe = replacement
     local changes = assert(registry.snapshot()):changes()
-    local entry = { id = replacement, kind = "function.lua", meta = {},
+    local entry: registry.Entry = { id = replacement, kind = "function.lua", meta = {},
         data = { source = source, method = "describe", modules = { "json" } } }
     if registry.get(replacement) then changes:update(entry) else changes:create(entry) end
     changes:update(binding)

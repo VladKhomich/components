@@ -64,13 +64,12 @@ type IndexRow = { id: string, system: { [string]: ColumnValue }, values: { [stri
 type SearchMatch = { ids: { string }, incomplete: boolean? }
 type SearchResults = { scopes: { [string]: { [string]: SearchMatch } }, incomplete: boolean? }
 type PredicateHooks = {
-    operand: (ReaderContext, unknown) -> (unknown, error?),
-    search: (ReaderContext, unknown, Resolver) -> (Predicate?, error?),
+    operand: (Reader, unknown) -> (unknown, error?),
+    search: (Reader, unknown, Resolver) -> (Predicate?, error?),
 }
-type ReaderContext = { search_model: Compiled?, search_definition: boolean?, search_ids: SearchResults?,
+type Reader = { search_model: Compiled?, search_definition: boolean?, search_ids: SearchResults?,
     awaiting: ((string) -> (Condition?, error?))?, scope_fence: ((ScopeProjection) -> error?)?,
     search: { string }?, board_id: string, actor: string?, plugins: { PluginDecl }?, allows: (string) -> boolean }
-type Reader = ReaderContext & { hooks: PredicateHooks? }
 -- Where is a filter tree as requested; kickside.work.domain:filter reads it.
 type Where = { [string]: unknown }
 type Sort = { field: string, ctx: { [string]: string }?, dir: string? }
@@ -89,7 +88,7 @@ type Resolver = (string, { [string]: string }?) -> (ColumnTarget?, error?)
 type Condition = { sql: string, args: { unknown }, residual: boolean?, item_row: boolean?, incomplete: boolean? }
 type VisibilityCondition = (string) -> (Condition?, error?)
 type FilterEnvironment = { reader: Reader, relations: { [string]: Relation }, resolve: Resolver }
-type FilterCompilation = { reader: Reader, relations: { [string]: Relation }, resolve: Resolver, leaves: integer, values: integer }
+type FilterCompilation = { reader: Reader, hooks: PredicateHooks?, relations: { [string]: Relation }, resolve: Resolver, leaves: integer, values: integer }
 type ScopeProjection = { plugin: string, kind: string }
 type ScopeFilter = { column: string, type: string, ops: { [string]: boolean } }
 type Scope = { id: string, table: string, board_column: string, item_column: string, filters: { [string]: ScopeFilter }, access: string, match: { string }, projection: ScopeProjection? }
@@ -520,7 +519,7 @@ return {
     ValueShape = ValueShape, Deadline = Deadline, ThreadRequest = ThreadRequest, ThreadClient = ThreadClient,
     CatchUp = CatchUp, ThreadExpect = ThreadExpect, ColumnValue = ColumnValue, LayoutColumn = LayoutColumn,
     Layout = Layout, SystemColumn = SystemColumn, GeneratedNames = GeneratedNames, GeneratedTable = GeneratedTable,
-    IndexRow = IndexRow, SearchMatch = SearchMatch, SearchResults = SearchResults, PredicateHooks = PredicateHooks, ReaderContext = ReaderContext, Reader = Reader, Where = Where,
+    IndexRow = IndexRow, SearchMatch = SearchMatch, SearchResults = SearchResults, PredicateHooks = PredicateHooks, Reader = Reader, Where = Where,
     Sort = Sort, Cursor = Cursor, Measure = Measure, Memberships = Memberships,
     QuerySort = QuerySort, MeasureColumn = MeasureColumn, QueryColumns = QueryColumns,
     ColumnTarget = ColumnTarget, Resolver = Resolver, Condition = Condition, VisibilityCondition = VisibilityCondition,

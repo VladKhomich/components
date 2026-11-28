@@ -2,6 +2,7 @@
 local domain = require("domain")
 local storage = require("storage")
 
+type OptionSelection = domain.ReadStamp & { states: { domain.PluginState }, activations: { domain.PluginDecl } }
 type PluginSelection = domain.ReadStamp & { state: domain.PluginState }
 type PluginFeedToken = { projection_id: string, start_seq: integer, bootstrapping: boolean, cursor: domain.ChangesCursor? }
 type ProjectionRegistration = { projection: { id: string, body: string | domain.JsonObject }, cursor: { job_id: string?, last_seq: integer, status: string, last_error: unknown? } }
@@ -39,7 +40,7 @@ type TransitionGroup = { candidates: { TransitionCandidate }, items: { domain.It
 type AdmittedScope = { scope: domain.Scope, where: { [string]: { [string]: unknown } } }
 
 return {
-    AdmittedScope = AdmittedScope, ScopeFence = ScopeFence, ScopePosition = ScopePosition,
+    OptionSelection = OptionSelection, AdmittedScope = AdmittedScope, ScopeFence = ScopeFence, ScopePosition = ScopePosition,
     ProjectionRequest = ProjectionRequest, ProjectionPosition = ProjectionPosition,
     WaitMatch = WaitMatch, WaitObservation = WaitObservation, WaitResult = WaitResult, WaitContext = WaitContext,
     PluginSelection = PluginSelection, PluginFeedToken = PluginFeedToken,

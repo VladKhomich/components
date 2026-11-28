@@ -21,8 +21,8 @@ local function comparable(target: types.ColumnTarget): boolean
 end
 
 -- moment preserves an inclusive bound in the stored instant representation.
-local function moment(reader: types.Reader, raw: unknown): (string?, error?)
-    local v, err = operands.resolve(reader, raw)
+local function moment(reader: types.Reader, raw: unknown, hooks: types.PredicateHooks?): (string?, error?)
+    local v, err = operands.resolve(reader, raw, hooks)
     if err then return nil, err end
     local normal, nerr = values.normalize({ form = "time", cardinality = "one", config = {} }, v)
     if nerr or type(normal) ~= "string" then return nil, invalid("during takes timestamps") end
@@ -31,7 +31,7 @@ local function moment(reader: types.Reader, raw: unknown): (string?, error?)
     return values.key("time", normal, {})
 end
 
-function M.compile(reader: types.Reader, resolve: types.Resolver, raw: unknown): (types.HistoryPredicate?, error?)
+function M.compile(reader: types.Reader, resolve: types.Resolver, raw: unknown, hooks: types.PredicateHooks?): (types.HistoryPredicate?, error?)
     if type(raw) ~= "table" then return nil, invalid("history takes an object") end
     local h = raw :: { [string]: unknown }
     for k in pairs(h) do
@@ -47,7 +47,7 @@ function M.compile(reader: types.Reader, resolve: types.Resolver, raw: unknown):
     local by: string? = nil
     if h.by ~= nil then
         if type(h.by) == "table" and (h.by :: { [string]: unknown })["$actor"] == nil then return nil, invalid("by takes an actor id") end
-        local v, err = operands.resolve(reader, h.by)
+        local v, err = operands.resolve(reader, h.by, hooks)
         if err then return nil, err end
         if type(v) ~= "string" or v == "" then return nil, invalid("by takes an actor id") end
         by = v :: string
@@ -57,9 +57,9 @@ function M.compile(reader: types.Reader, resolve: types.Resolver, raw: unknown):
         local d = h.during
         if type(d) ~= "table" or #(d :: { unknown }) ~= 2 then return nil, invalid("during takes [from, to]") end
         local list = d :: { unknown }
-        local a, aerr = moment(reader, list[1])
+        local a, aerr = moment(reader, list[1], hooks)
         if aerr or not a then return nil, aerr or invalid("during takes timestamps") end
-        local b, berr = moment(reader, list[2])
+        local b, berr = moment(reader, list[2], hooks)
         if berr or not b then return nil, berr or invalid("during takes timestamps") end
         if a > b then return nil, invalid("during takes [from, to] in order") end
         from, to = a, b
@@ -70,7 +70,7 @@ function M.compile(reader: types.Reader, resolve: types.Resolver, raw: unknown):
     local function encoded(raw: unknown): (string?, error?)
         if raw == nil then return nil, nil end
         if not comparable(target :: types.ColumnTarget) then return nil, invalid(tostring(h.field) .. " cannot compare history values") end
-        local value, err = operands.resolve(reader, raw)
+        local value, err = operands.resolve(reader, raw, hooks)
         if err then return nil, err end
         local input = value
         if target.coerce then

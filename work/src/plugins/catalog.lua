@@ -15,8 +15,8 @@ local function invalid(code: string, message: string): error
     return errors.new({ kind = errors.INVALID, message = message, details = { code = code } })
 end
 
-function M.load(id: string): (types.Plugin?, error?, types.JsonObject?)
-    local client, oerr = call.open(id)
+function M.load(id: string, listed: boolean?): (types.Plugin?, error?, types.JsonObject?)
+    local client, oerr = call.open(id, listed)
     if oerr or not client then return nil, oerr end
     local raw, err = client:describe(table.create(0, 1))
     if err then return nil, err end

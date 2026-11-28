@@ -1,15 +1,11 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local registry = require("registry")
 local types = require("types")
+local work = require("work")
 local ui_app = require("ui_app")
 local M = {}
 
 local MAX_CHOICES = 200
-type IdSet = { [string]: boolean }
-type Choices = { guards: { types.AuthoringChoice }, scopes: { types.AuthoringChoice }, ui_apps: { types.UIAppOption } }
-type Label = { id: string, title: string }
-type RuleKind = { kind: string, name: string, target: { types.AuthoringChoice } }
-
 local function limit_error(kind: string): error
     return errors.new({ kind = errors.UNAVAILABLE, message = "Work Admin discovery exceeds the installed " .. kind .. " limit",
         details = { code = "options_limit", type = kind, limit = MAX_CHOICES } })
@@ -24,7 +20,7 @@ local function entries(kind: string, name: string): ({ registry.Entry }?, error?
     return found, nil
 end
 
-local function ordered(a: Label, b: Label): boolean
+local function ordered(a: types.Label, b: types.Label): boolean
     if a.title == b.title then return a.id < b.id end
     return a.title < b.title
 end
@@ -33,7 +29,7 @@ local function nonblank(value: unknown): boolean
     return type(value) == "string" and value:match("%S") ~= nil
 end
 
-local function rule(entry: registry.Entry, owner: string, kind: string): types.AuthoringChoice
+local function rule(entry: registry.Entry, owner: string, kind: string): work.AuthoringChoice
     local meta = entry.meta or {}
     local name = entry.id:match("([^:]+)$") or entry.id
     local title = nonblank(meta.title) and meta.title :: string or name:gsub("[_%.%-]+", " "):gsub("^%l", string.upper)
@@ -46,9 +42,9 @@ local function rule(entry: registry.Entry, owner: string, kind: string): types.A
         description = type(meta.description) == "string" and meta.description or nil }
 end
 
-function M.list(seams: { [string]: IdSet }): (Choices?, error?)
-    local out: Choices = { guards = table.create(1, 0), scopes = table.create(1, 0), ui_apps = table.create(1, 0) }
-    local rules: { RuleKind } = {
+function M.list(seams: { [string]: types.IdSet }): (types.Choices?, error?)
+    local out: types.Choices = { guards = table.create(1, 0), scopes = table.create(1, 0), ui_apps = table.create(1, 0) }
+    local rules: { types.RuleKind } = {
         { kind = "function.lua", name = "guard", target = out.guards },
         { kind = "registry.entry", name = "scope", target = out.scopes },
     }

@@ -154,6 +154,7 @@ local function define()
                 test.is_nil(out)
                 test.not_nil(err)
                 test.eq(err:kind(), plugin == "app:hidden_plugin" and errors.PERMISSION_DENIED or errors.INVALID)
+                test.eq(err:details().code, plugin == "app:hidden_plugin" and "plugin_not_admitted" or "unknown_plugin")
             end
             local _, err = h.call("apply_schema", { declaration = { plugins = { { use = "app:work_plugin" } } }, plugin_configs = { ["app:work_plugin"] = { threshold = "bad" } } })
             test.not_nil(err)

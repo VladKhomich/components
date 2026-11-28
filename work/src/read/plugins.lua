@@ -26,12 +26,12 @@ function M.list(board_id: string, desired: { types.PluginState }, activations: {
     local active: { [string]: types.PluginDecl } = {}
     for _, id in ipairs(installed or {}) do ids[id] = true end
     for _, row in ipairs(desired) do owned[row.plugin] = row end
-    for _, entry in ipairs(activations) do active[entry.use] = entry; ids[entry.use] = true end
+    for _, entry in ipairs(activations) do active[entry.use] = entry; if ids[entry.use] == nil then ids[entry.use] = false end end
     local out: { types.PluginView } = {}
     local seams: { [string]: { [string]: boolean } } = {}
     for id in pairs(ids) do
         local activation, row = active[id], owned[id]
-        local plugin, perr, known_config_schema = catalog.load(id)
+        local plugin, perr, known_config_schema = catalog.load(id, ids[id])
         local code = perr and (perr:details() or {}).code
         local admitted = code ~= "plugin_not_admitted" and code ~= "unknown_plugin"
         if admitted or activation then
@@ -62,7 +62,7 @@ function M.list(board_id: string, desired: { types.PluginState }, activations: {
             end
             if perr then
                 view.lifecycle = { state = "failed", error = M.failure(perr) }
-                if perr:kind() == errors.INVALID then
+                if perr:kind() == errors.INVALID or code == "plugin_not_admitted" then
                     view.problem = { code = perr:details().code :: string, message = perr:message() }
                 end
             end
