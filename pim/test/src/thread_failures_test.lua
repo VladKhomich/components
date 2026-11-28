@@ -12,12 +12,13 @@ local function define()
     test.describe("committed event waits", function()
         test.it("returns an event committed before the thread subscription", function()
             local h = fixture.catalog()
-            test.is_nil(process.registry.lookup("user." .. h.actor:id()))
+            local hub = process.registry.lookup("user." .. h.actor:id())
+            test.is_nil(hub)
             local result = assert(h.call("apply", { items = {
                 { product = { sku = "COMMITTED" }, create = {} },
             } }))
             test.eq(result.outcomes[1].outcome, "created")
-            local events = fixture.events(h)
+            local events = assert(h.call("events", {})).events
             local event = events[#events]
             test.eq(event.seq, result.seq)
             local committed = fixture.watch_thread(h, assert(event.subject), 0)
