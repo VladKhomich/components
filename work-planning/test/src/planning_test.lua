@@ -228,7 +228,7 @@ local function define()
             local board = scoped.board(admin, { key_prefix = fixture.fresh_prefix() }, "kickside.work.kanban:pack")
             local schema = assert(board.call("get_schema", {}))
             local request = {
-                declaration = { plugins = { { use = PLUGIN } } },
+                declaration = { scopes = {}, plugins = { { use = PLUGIN } } },
                 plugin_configs = { [PLUGIN] = { issue_types = { "task" }, epic_types = { "epic" }, epic_due_field = "due_date" } },
             }
             local plan = admin.http("POST", admin.route(board.id, "plan_schema"), request)
