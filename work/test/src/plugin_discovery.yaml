@@ -35,3 +35,10 @@ entries:
   meta: {private: true}
   groups: [kickside.work.security:plugins]
   policy: {resources: ['app:discovery_plugin'], actions: [contract.open], effect: allow}
+- name: tool_plugin_declaration_access
+  kind: security.policy
+  groups: [app.security:work_admin]
+  policy:
+    resources: ['app:trait_plugin', 'app:fold_attachment']
+    actions: [registry.get]
+    effect: allow
