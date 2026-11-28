@@ -49,7 +49,8 @@ function M.wait(board_id: string): error?
             process.unlisten(inbox)
             return err
         end
-        assert(inbox:receive())
+        local _, open = inbox:receive()
+        assert(open, "rebuild gate mailbox closed")
     end
 end
 
