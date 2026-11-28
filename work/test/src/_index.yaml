@@ -278,7 +278,7 @@ entries:
   - time
   - channel
   - funcs
-  - events
+  - process
   imports:
     fixture: app:fixture
     retention: kickside.work.persist:retention_repo
@@ -406,12 +406,15 @@ entries:
   - sql
   - json
   - security
-  - events
+  - process
   security:
     policies: [app:realtime_capture_events]
 - name: realtime_capture_events
   kind: security.policy
-  policy: {resources: [work.fixture.realtime], actions: [events.send], effect: allow}
+  policy:
+    resources: ['*']
+    actions: [process.send, process.registry.lookup.local]
+    effect: allow
 - name: realtime_binding
   kind: contract.binding
   contracts:
