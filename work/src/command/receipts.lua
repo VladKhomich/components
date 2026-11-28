@@ -96,7 +96,8 @@ function M.apply_outcomes(found: types.Durable): { domain.Outcome }
 end
 
 function M.apply_hash(request: domain.ApplyRequest, mode: string, ops: { domain.Op }, source: string): string
-    return M.request_hash({ op = "apply", mode, ops, source, origin = request.origin, expected_head = request.expected_head })
+    return M.request_hash({ op = "apply", mode, ops, source, origin = request.origin,
+        expected_head = request.expected_head, expected_generation = request.expected_generation })
 end
 
 local function read_claim(ctx: types.ApplyContext, key: string): (types.Durable?, error?)

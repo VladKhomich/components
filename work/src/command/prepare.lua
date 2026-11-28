@@ -22,9 +22,10 @@ local failure = require("failure")
 local references = require("references")
 local M = {}
 
-function M.board(tx: storage_types.Executor, board_id: string, admitted: domain.Board?, settings: domain.Policy, dialect: string): (domain.Board?, error?)
+function M.board(tx: storage_types.Executor, board_id: string, admitted: domain.Board?, settings: domain.Policy, dialect: string, generation: integer?): (domain.Board?, error?)
     local board, err = board_repo.get(tx, board_id)
     if err or not board then return nil, err end
+    if generation ~= nil and generation ~= board.generation then return nil, failure.generation_changed(board.generation) end
     if not admitted or admitted.digest ~= board.digest then
         return nil, errors.new({ kind = errors.UNAVAILABLE, retryable = false, message = "board access rules changed during prepare", details = { code = "access_projection_changed" } })
     end
@@ -35,7 +36,7 @@ function M.board(tx: storage_types.Executor, board_id: string, admitted: domain.
     return board, nil
 end
 
-function M.read(db: storage_types.Database, board_id: string, ops: { domain.Op }, indices: { integer }, actor: string, at: string, settings: domain.Policy, deadline: domain.Deadline?, keyed: boolean?, authority: types.TransitionAuthority?): (domain.Board?, { domain.OpPlan }, error?)
+function M.read(db: storage_types.Database, board_id: string, ops: { domain.Op }, indices: { integer }, actor: string, at: string, settings: domain.Policy, deadline: domain.Deadline?, keyed: boolean?, authority: types.TransitionAuthority?, generation: integer?): (domain.Board?, { domain.OpPlan }, error?)
     local access: { [string]: boolean } = {}
     local function cache(id: string, mask: integer): error?
         local key = id .. ":" .. mask
@@ -158,7 +159,7 @@ function M.read(db: storage_types.Database, board_id: string, ops: { domain.Op }
     end
     local plans: { domain.OpPlan } = {}
     local board, err = database.with_snapshot(deadline, function(tx, dialect): (domain.Board?, error?)
-        local board, board_err = M.board(tx, board_id, admitted, settings, dialect)
+        local board, board_err = M.board(tx, board_id, admitted, settings, dialect, generation)
         if board_err or not board then return nil, board_err end
         local ctx = prepare_context.context(tx, board, actor, at, dialect)
         ctx.keyed = keyed

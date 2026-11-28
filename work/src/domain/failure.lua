@@ -22,4 +22,9 @@ function M.head_changed(message: string?): error
     return errors.new({ kind = errors.CONFLICT, message = message or "Board head changed.", details = { code = "head_changed" } })
 end
 
+function M.generation_changed(generation: integer): error
+    return errors.new({ kind = errors.CONFLICT, message = "schema generation changed",
+        details = { code = "generation_changed", generation = generation } })
+end
+
 return M

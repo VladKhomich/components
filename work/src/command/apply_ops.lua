@@ -19,6 +19,13 @@ function M.apply(request: domain.ApplyRequest, boundary: domain.Deadline?, prepa
     if request.expected_head ~= nil and (mode ~= "atomic" or math.tointeger(request.expected_head) == nil or request.expected_head < 0) then
         return nil, failure.invalid("expected_head requires atomic mode and a nonnegative board head")
     end
+    local generation = request.expected_generation
+    if generation ~= nil and (mode ~= "atomic" or math.tointeger(generation) == nil or generation < 0) then
+        return nil, failure.invalid("expected_generation requires atomic mode and a nonnegative generation")
+    end
+    if request.replay_only and (mode ~= "atomic" or request.key == nil) then
+        return nil, failure.invalid("replay_only requires an atomic command key")
+    end
     if preparation and (mode ~= "atomic" or request.key == nil) then return nil, failure.invalid("guarded apply requires an atomic command key") end
     if not preparation and #request.ops == 0 then return nil, failure.invalid("ops required") end
     if #request.ops > consts.LIMITS.ops then return nil, failure.invalid("an apply takes at most " .. consts.LIMITS.ops .. " ops") end
@@ -36,7 +43,7 @@ function M.apply(request: domain.ApplyRequest, boundary: domain.Deadline?, prepa
         trace_kind = "work.apply", key = key, namespace = preparation and ("provider/" .. preparation.namespace) or "apply",
         fingerprint = preparation and receipts.request_hash(preparation.fingerprint) or receipts.apply_hash(request, mode, request.ops, source),
         source = source, origin = request.origin, trace_context = request.trace_context, groups = groups,
-        expected_head = request.expected_head, deadline = boundary,
+        expected_head = request.expected_head, replay_only = request.replay_only, deadline = boundary,
     }
     local settings: domain.Policy?
     return writer.run(command, function(ctx: types.PlanContext): (types.WritePlan?, error?)
@@ -60,7 +67,7 @@ function M.apply(request: domain.ApplyRequest, boundary: domain.Deadline?, prepa
         local db, err = database.open()
         if not db then return nil, err end
         local board, plans, plan_err = prepare.read(db, ctx.board_id, ops, indices, ctx.actor, ctx.at,
-            settings :: domain.Policy, ctx.deadline, ctx.keyed, authority)
+            settings :: domain.Policy, ctx.deadline, ctx.keyed, authority, generation)
         db:release()
         if plan_err then return nil, plan_err end
         if not board then return nil, errors.new({ details = { code = "board_schema_missing" }, kind = errors.NOT_FOUND, message = "board has no schema" }) end
@@ -76,7 +83,7 @@ function M.apply(request: domain.ApplyRequest, boundary: domain.Deadline?, prepa
                 comment = plan.comment, findings = plan.findings, error = plan.error }
             if plan.status ~= "applied" and plan.status ~= "unchanged" then refused = true end
         end
-        return { as_of = board.applied_seq, audit = board.compiled.policy.audit, fence_head = prepared ~= nil,
+        return { as_of = board.applied_seq, audit = board.compiled.policy.audit, fence_head = prepared ~= nil or generation ~= nil,
             outcomes = outcomes, refused = refused, writes = plan_rules.writes(plans, indices, ops) }, nil
     end)
 end

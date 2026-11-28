@@ -29,7 +29,7 @@ function M.current_schema(db: storage.Database, board_id: string, expected_gener
     if err then return nil, err end
     local generation = board and board.generation or 0
     if expected_generation ~= nil and expected_generation ~= generation then
-        return nil, errors.new({ kind = errors.CONFLICT, message = "schema generation changed", details = { code = "generation_changed", generation = generation } })
+        return nil, failure.generation_changed(generation)
     end
     local previous: domain.Declaration? = nil
     if board then

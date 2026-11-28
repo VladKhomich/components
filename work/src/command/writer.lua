@@ -189,6 +189,10 @@ local function run_atomic(ctx: types.ApplyContext, plan: (types.PlanContext) -> 
         local hit, ferr = receipts.atomic_apply(ctx)
         if ferr then return nil, ferr end
         if hit then return finish(ctx, receipts.apply_outcomes(hit), true, hit.seq, true) end
+        if ctx.command.replay_only then
+            return nil, errors.new({ kind = errors.CONFLICT, message = "the command has no retained receipt",
+                details = { code = "replay_unavailable" } })
+        end
         local last_seq, cu_err = receipts.covered(ctx.board_id, ctx.until_at)
         if cu_err or not last_seq then return nil, cu_err end
         if expected_head ~= nil and last_seq ~= expected_head then

@@ -35,7 +35,7 @@ type Durable = { receipt: domain.Receipt, seq: integer }
 type Command = {
     board_id: string?, access: integer, trace_kind: string?, source: string, origin: domain.JsonObject?,
     trace_context: domain.TraceContext?, key: string?, namespace: string?, fingerprint: string?,
-    groups: { string }?, expected_head: integer?, deadline: domain.Deadline?,
+    groups: { string }?, expected_head: integer?, replay_only: boolean?, deadline: domain.Deadline?,
 }
 type PlanContext = {
     board_id: string, actor: string, at: string, head: integer, deadline: domain.Deadline,

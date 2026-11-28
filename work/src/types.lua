@@ -371,7 +371,7 @@ type Op = {
     region: string?, state: string?, item: string?, expect_version: integer?, transition: string?, target: TargetRef?, comment: string?,
     body: string?, delete: boolean?, expect_comment_version: integer?, mentions: unknown, after: unknown, before: unknown,
 }
-type ApplyRequest = { expected_head: integer?, trace_context: TraceContext?, board_id: string, key: string?, mode: string?, ops: { Op }, source: string?, origin: JsonObject? }
+type ApplyRequest = { expected_head: integer?, expected_generation: integer?, replay_only: boolean?, trace_context: TraceContext?, board_id: string, key: string?, mode: string?, ops: { Op }, source: string?, origin: JsonObject? }
 type SchemaRequest = { pack: JsonObject?, trace_context: TraceContext?, plugin_configs: { [string]: JsonObject }?, board_id: string,
     declaration: Declaration, expected_generation: integer?, resolutions: { [string]: string }?, key: string?, source: string?, origin: JsonObject? }
 type UpdateRequest = { board_id: string, title: string?, description: string?, icon: string?, key_prefix: string?, ui_app: string? }
