@@ -139,7 +139,7 @@ local function define()
             end
         end)
 
-        local function settle_lifecycle(h: fixture.Handle, trigger: () -> ())
+        local function settle_lifecycle(h: fixture.Handle, trigger: () -> (), committed: (() -> boolean)?)
             -- Core's retention listener is disabled in this harness.
             local inbox = assert(process.listen(LEASE_TOPIC))
             assert(process.registry.register(LEASE_LISTENER, nil, process.registry.CONSISTENT))
@@ -153,7 +153,8 @@ local function define()
             local deadline = assert(time.after("8s"))
             while true do
                 local job = lifecycle_jobs(h)[1]
-                if job and job.execution_seq > sequence and job.status == "pending" and job.scheduled_at == nil then
+                if job and job.execution_seq > sequence and job.status == "pending" and job.scheduled_at == nil
+                    and (not committed or committed()) then
                     break
                 end
                 repeat
@@ -169,7 +170,12 @@ local function define()
         end
 
         local function updated_projection(h: fixture.Handle, kind: string, revision: integer, trigger: () -> ())
-            settle_lifecycle(h, trigger)
+            settle_lifecycle(h, trigger, function()
+                local state = view(h).projections[kind]
+                if not state or state.error then return false end
+                local _, body = projection(h, kind)
+                return body.worker_config.revision == revision
+            end)
             local caught = steps.call(h, "contract_request", { contract = "kickside.core:threads", method = "catch_up_projection",
                 value = { thread_id = h.id, kind = kind, projection_key = "kickside.work.plugin:" .. PLUGIN } })
             test.is_true(caught.done)
