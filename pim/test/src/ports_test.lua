@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local test = require("test")
+local retention = require("retention")
+local time = require("time")
 local registry = require("registry")
 local json = require("json")
 local fixture = require("fixture")
@@ -154,14 +156,17 @@ local function define()
             test.is_nil(registry.get("kickside.pim.events:product_checked_port"))
         end)
 
-        test.it("emits schema-valid public events from catalog commands", function()
+        test.it("emits schema-valid public events from catalog commands and retention", function()
             local h = fixture.catalog()
+            assert(h.call("apply_schema", { declaration = { policy = { trash_days = 1 } } }))
             every_event(h)
+            retention.drain(time.now():unix() + 2 * retention.DAY)
+            test.is_true(assert(h.call("settle", {})).done)
             local binding = assert(registry.get("kickside.pim.binding:catalog"))
             local declared: { [string]: boolean } = {}
             for _, o in ipairs(binding.meta.events.output) do
                 -- The installed plugin revision cases exercise the reconciliation event.
-                if o.type ~= "kickside.pim.events:plugin.rebuild" and o.type ~= "kickside.pim.events:product.purged"
+                if o.type ~= "kickside.pim.events:plugin.rebuild"
                     and not assert(registry.get(o.type)).meta.internal then
                     declared[o.type] = true
                 end

@@ -4,6 +4,8 @@ local fixture=require("fixture")
 local database = require("database")
 local json=require("json")
 local time = require("time")
+local creation_repo = require("creation_repo")
+local retention = require("retention")
 local function define()
     test.describe("catalog creation and receipt retention",function()
         test.it("keeps a pending creation request exclusive and renews it on replay", function()
@@ -14,7 +16,7 @@ local function define()
 
             local function reservation()
                 local db = assert(database.open())
-                local rows = assert(db:query("SELECT token,reserved_at FROM kickside_pim_creation WHERE request LIKE $1",
+                local rows = assert(db:query("SELECT component_id,token,reserved_at FROM kickside_pim_creation WHERE request LIKE $1",
                     { "%" .. request.parent_id .. "%" }))
                 assert(db:release())
                 test.eq(#rows, 1)
@@ -28,13 +30,40 @@ local function define()
             test.is_nil(competing)
             test.eq(assert(conflict):kind(), errors.CONFLICT)
             test.eq(conflict:details().code, "idempotency_conflict")
-            time.after("1s"):receive()
+            local reserved = assert(time.parse(time.RFC3339, original.reserved_at))
+            local next_second = reserved:add(time.SECOND)
+            local remaining = next_second:unix_nano() - time.now():unix_nano()
+            if remaining > 0 then time.after(tostring(remaining) .. "ns"):receive() end
             local retried, retry_err = h.call("create", request)
             test.is_nil(retried)
             test.eq(assert(retry_err):details().code, "catalog_create_failed")
             local renewed = reservation()
             test.eq(renewed.token, original.token)
             test.is_true(renewed.reserved_at > original.reserved_at)
+            local function expire(before)
+                return assert(database.with_tx("expire denied creation", function(tx)
+                    local row = { component_id = renewed.component_id, token = renewed.token }
+                    return creation_repo.expire(tx, row, false, before)
+                end))
+            end
+            test.is_false(expire(renewed.reserved_at))
+            local now = assert(time.parse(time.RFC3339, renewed.reserved_at)):unix() + 1
+            local candidates = assert(database.with_db(function(db)
+                return creation_repo.stale(db, retention.at(now), 500)
+            end))
+            local found = false
+            for _, row in ipairs(candidates) do
+                if row.component_id == renewed.component_id then
+                    test.eq(row.token, renewed.token)
+                    found = true
+                end
+            end
+            test.is_true(found)
+            test.is_true(expire(retention.at(now)))
+            local rows = assert(database.with_db(function(db)
+                return db:query("SELECT component_id FROM kickside_pim_creation WHERE component_id=$1", { renewed.component_id })
+            end))
+            test.eq(#rows, 0)
         end)
         test.it("uses product and published-only publication seeks on both engines",function()
             local h=fixture.catalog();local db=assert(database.open());local tx=assert(db:begin())
@@ -54,7 +83,10 @@ local function define()
             local out,err=h.call("apply_schema",{declaration=fixture.DECLARATION,idempotency={namespace="initial",key="schema"}})
             test.is_nil(err,tostring(err));test.not_nil(out)
             local db=assert(database.open())
-            test.eq(#assert(db:query("SELECT token FROM kickside_pim_creation WHERE component_id=$1",{h.id})),1)
+            local rows = assert(db:query("SELECT token,reserved_at FROM kickside_pim_creation WHERE component_id=$1",{h.id}))
+            test.eq(#rows, 1)
+            local stale = assert(creation_repo.stale(db, retention.at(time.now():unix() + retention.DAY), 500))
+            for _, row in ipairs(stale) do test.is_false(row.component_id == h.id) end
             assert(db:release())
         end)
     end)

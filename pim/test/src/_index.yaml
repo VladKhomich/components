@@ -413,10 +413,12 @@ entries:
     meta: { type: test, suite: kickside_pim, timeout: 300s, comment: "Idempotency keys - replay, conflicts, namespaces and stored results." }
     source: file://idempotency_test.lua
     method: run
+    modules: [time]
     imports:
       faults: app:thread_faults_lib
       database: app:database
-      prune: kickside.core.retention:prune
+      receipt_repo: kickside.pim.persist:receipt_repo
+      retention: app:retention_fixture
       test: wippy.test:test
       fixture: app:fixture
       types: kickside.pim:types
@@ -1406,8 +1408,9 @@ entries:
     meta: { type: test, suite: kickside_pim, timeout: 300s, comment: "Automation ports resolve to their bindings and events, and every emitted event matches its declared schema." }
     source: file://ports_test.lua
     method: run
-    modules: [registry, json]
+    modules: [registry, json, time]
     imports:
+      retention: app:retention_fixture
       steps: app:steps
       test: wippy.test:test
       fixture: app:fixture
@@ -2054,7 +2057,11 @@ entries:
     meta: { type: test, suite: kickside_pim, timeout: 300s }
     source: file://collection_sources_test.lua
     method: run
+    modules: [time]
     imports:
+      database: app:database
+      release_repo: kickside.pim.persist:release_repo
+      retention: app:retention_fixture
       test: wippy.test:test
       fixture: app:fixture
 
@@ -2063,7 +2070,11 @@ entries:
     meta: { type: test, suite: kickside_pim, timeout: 300s }
     source: file://catalog_cleanup_test.lua
     method: run
+    modules: [contract, security, json, time]
     imports:
+      retention: app:retention_fixture
+      maintenance_repo: kickside.pim.persist:maintenance_repo
+      component: kickside.component:component
       types: kickside.pim:types
       catalog_fixture: app:catalog_fixture
       database_shape: app:database_shape
@@ -2156,6 +2167,9 @@ entries:
     method: run
     modules: [registry]
     imports:
+      database: app:database
+      catalog_fold: kickside.pim.persist:catalog_fold
+      faults: app:thread_faults_lib
       test: wippy.test:test
       fixture: app:fixture
 
@@ -2353,8 +2367,10 @@ entries:
     meta: { type: test, suite: kickside_pim, timeout: 300s }
     source: file://durability_test.lua
     method: run
+    modules: [time]
     imports:
-      prune: kickside.core.retention:prune
+      history: kickside.pim.persist:history_repo
+      retention: app:retention_fixture
       test: wippy.test:test
       fixture: app:fixture
       scoped: app:scoped
@@ -2434,8 +2450,9 @@ entries:
     meta: { type: test, suite: kickside_pim, timeout: 120s }
     source: file://plugin_projection_test.lua
     method: run
-    modules: [funcs, sql, json, security, process]
+    modules: [funcs, sql, json, security, process, time]
     imports:
+      retention: app:retention_fixture
       lifecycle_trace: app:plugin_lifecycle_trace_lib
       job_wait: app:job_wait
       faults: app:thread_faults_lib

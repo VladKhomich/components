@@ -88,11 +88,24 @@ function M.append(input)
             return nil, errors.new({ kind = errors.CONFLICT, message = "fixture head mismatch", details = { reason = "head_mismatch" } })
         end
     end
-    local out, err = native():append_events(input)
+    local threads = native()
+    if first and first.type == "kickside.pim.events:schema.applied"
+        and M.take(input.thread_id, { pause_projection_on_append = true }) then
+        assert(threads:pause_projection({ thread_id = input.thread_id, kind = "kickside.pim:catalog_model" }))
+    end
+    local out, err = threads:append_events(input)
     if not err and fault and fault.mode == "acknowledgement" then
         M.arm(input.thread_id, "catch_up")
     end
     return out, err
+end
+
+function M.prune_boundary(input)
+    local result, err = native():prune_boundary(input)
+    if err then return nil, err end
+    local fault = M.take(input.thread_id, { prune_boundary = true })
+    if fault then result.max_pruned_seq = assert(fault.request).max_pruned_seq end
+    return result, nil
 end
 
 function M.retire(input)

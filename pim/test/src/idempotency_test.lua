@@ -5,7 +5,9 @@ local faults = require("faults")
 local fixture = require("fixture")
 local database = require("database")
 local types = require("types")
-local prune = require("prune")
+local retention = require("retention")
+local time = require("time")
+local receipt_repo = require("receipt_repo")
 
 local function apply(h: fixture.Handle, items: { types.ApplyItem }, ns: string, key: string, extra: { [string]: unknown }?): (types.ApplyResult?, error?)
     local request: { [string]: unknown } = { items = items, idempotency = { namespace = ns, key = key } }
@@ -195,7 +197,7 @@ local function define()
             test.eq(assert(h.call("get", { product = { sku = "ORIGINAL" } })).product.product_id, first.outcomes[1].product_id)
         end)
 
-        test.it("replays keyed no-ops and eventful receipts after Core prunes their events", function()
+        test.it("expires keyed eventful and no-op receipts and permits both keys to be reused", function()
             local h = fixture.catalog({ bare = true })
             local first = assert(apply(h, { create("ORIGINAL") }, "expiry", "event"))
             local unchanged = { { product = { sku = "ORIGINAL" }, expect_version = 1, status = "active" } }
@@ -203,14 +205,44 @@ local function define()
             test.is_true(assert(apply(h, { create("ORIGINAL") }, "expiry", "event")).replayed)
             test.is_true(assert(apply(h, unchanged, "expiry", "noop")).replayed)
 
-            local db = assert(database.open())
-            local cutoff = "2090-01-01T00:00:00Z"
-            if db:type() == "sqlite" then cutoff = "2090-01-01 00:00:00" end
-            local pruned = assert(prune.prune_thread(db, h.id, { cutoff = cutoff }))
-            test.eq(pruned.max_pruned_seq, first.seq)
-            assert(db:release())
-            test.is_true(assert(apply(h, { create("ORIGINAL") }, "expiry", "event")).replayed)
-            test.is_true(assert(apply(h, unchanged, "expiry", "noop")).replayed)
+            local function expire(before, limit)
+                return assert(database.with_tx("expire receipts", function(tx)
+                    return receipt_repo.expire_orphans(tx, limit, before)
+                end))
+            end
+            local actor = h.actor:id()
+            local marker = "r:6:expiry"
+            local suffix = #actor .. ":" .. actor
+            local function stored(key)
+                local receipt, err = database.with_db(function(ex)
+                    return receipt_repo.get(ex, h.id, marker .. #key .. ":" .. key .. suffix)
+                end)
+                assert(not err, tostring(err))
+                return receipt
+            end
+            local expires_at = assert(database.with_db(function(db)
+                local rows = assert(db:query("SELECT expires_at FROM kickside_pim_receipt WHERE catalog_id=$1 AND marker LIKE $2",
+                    { h.id, marker .. "%" }))
+                test.eq(#rows, 2)
+                return math.max(assert(time.parse(time.RFC3339, rows[1].expires_at)):unix(),
+                    assert(time.parse(time.RFC3339, rows[2].expires_at)):unix()), nil
+            end))
+            test.is_false(assert(stored("event")).receipt.noop)
+            test.is_true(assert(stored("noop")).receipt.noop)
+            expire(retention.at(expires_at - retention.DAY), 5000)
+            test.not_nil(stored("event"))
+            test.not_nil(stored("noop"))
+            local before = retention.at(expires_at + 1)
+            test.eq(expire(before, 1), 1)
+            expire(before, 5000)
+            test.is_nil(stored("event"))
+            test.is_nil(stored("noop"))
+            local reused = assert(apply(h, unchanged, "expiry", "event"))
+            test.eq(reused.outcomes[1].outcome, "unchanged")
+            test.is_nil(reused.replayed)
+            local created = assert(apply(h, { create("REUSED") }, "expiry", "noop"))
+            test.eq(created.outcomes[1].outcome, "created")
+            test.is_nil(created.replayed)
             local original = assert(h.call("get", { product = { sku = "ORIGINAL" } })) :: types.GetResult
             test.eq(original.product.product_id, first.outcomes[1].product_id)
             test.eq(original.product.version, 1)

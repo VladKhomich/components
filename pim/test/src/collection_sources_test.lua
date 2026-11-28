@@ -1,11 +1,15 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local test = require("test")
 local fixture = require("fixture")
+local database = require("database")
+local release_repo = require("release_repo")
+local retention = require("retention")
+local time = require("time")
 
 type Map = { [string]: unknown }
 local function define()
     test.describe("collection sources", function()
-        test.it("replays a fresh withdrawal to older publication continuations", function()
+        test.it("replays a recent withdrawal and invalidates stale continuations after expiry", function()
             local h = fixture.catalog()
             fixture.boot(h)
             local sku = "RDG-moss-40"
@@ -25,6 +29,21 @@ local function define()
             local caught_up = assert(h.call("pull", { config = { channel = "web" }, cursor = withdrawal.next_cursor }))
             test.is_true(caught_up.success)
             test.eq(#caught_up.items, 0)
+            local function expire(before)
+                return assert(database.with_tx("expire publication", function(tx)
+                    return release_repo.prune_publications(tx, h.id, retention.at(before), 1)
+                end))
+            end
+            local now = time.now():unix()
+            test.eq(expire(now - retention.DAY), 0)
+            test.eq(expire(now + retention.DAY), 1)
+            local expired = assert(h.call("pull", { config = { channel = "web" }, cursor = before.next_cursor }))
+            test.is_false(expired.success)
+            test.eq(expired.error.code, "cursor_expired")
+            test.is_false(expired.error.retriable)
+            local restart = assert(h.call("pull", { config = { channel = "web" } }))
+            test.is_true(restart.success)
+            test.eq(#restart.items, 0)
         end)
 
         test.it("pages older live publications and a later withdrawal", function()

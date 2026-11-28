@@ -4,7 +4,7 @@ local registry = require("registry")
 local fixture = require("fixture")
 local types = require("types")
 local database = require("database")
-local prune = require("prune")
+local receipt_repo = require("receipt_repo")
 
 type Map = { [string]: unknown }
 
@@ -59,7 +59,7 @@ local function define()
             end
         end)
 
-        test.it("replays retained receipts independently of event expiry", function()
+        test.it("replays the original stored receipt after newer catalog writes", function()
             local h = fixture.catalog()
             fixture.boot(h)
             local function command(): types.ApplyResult
@@ -72,11 +72,11 @@ local function define()
             test.is_true(replay.replayed)
             test.eq(replay.seq, first.seq)
             test.eq(assert(h.call("get", { product = { sku = "RDG" } })).values["core.care"].value, "later")
-            local db = assert(database.open())
-            local cutoff = db:type() == "sqlite" and "2090-01-01 00:00:00" or "2090-01-01T00:00:00Z"
-            local pruned = assert(prune.prune_thread(db, h.id, { cutoff = cutoff }))
-            test.is_true(pruned.max_pruned_seq >= assert(first.seq))
-            assert(db:release())
+            local actor = h.actor:id()
+            local key = "r:4:test6:window" .. #actor .. ":" .. actor
+            local stored = assert(database.with_db(function(db) return receipt_repo.get(db, h.id, key) end))
+            test.eq(stored.first_seq, first.seq)
+            test.eq(stored.receipt.result.outcomes[1].product_id, first.outcomes[1].product_id)
             local after = command()
             test.is_true(after.replayed)
             test.eq(assert(h.call("get", { product = { sku = "RDG" } })).values["core.care"].value, "later")

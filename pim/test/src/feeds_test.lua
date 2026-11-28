@@ -127,7 +127,7 @@ local function define()
         test.it("holds the feed below a running rebuild's schema change", function()
             local h = fixture.catalog()
             fixture.boot(h)
-            local await_rebuild = fixture.hold_rebuild(h)
+            local await_rebuild = fixture.hold_deferred_settings(h.id)
             local schema = assert(h.call("apply_schema", { declaration = { aspects = {{ namespace = "core", attributes = {
                 { code = "care", type = "kickside.pim.types:text", default = "Rebuild feed", index = "key" },
             } }} } }))

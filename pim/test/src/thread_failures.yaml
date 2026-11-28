@@ -36,7 +36,7 @@ entries:
           list: kickside.core.threads:list_method
           list_events: kickside.core.threads:list_events_method
           retire_subjects: app:thread_retire_subjects
-          prune_boundary: kickside.core.threads:prune_boundary_method
+          prune_boundary: app:thread_prune_boundary
           find_event_by_external: kickside.core.threads:find_event_by_external_method
           append_events: app:thread_append
           append_event: kickside.core.threads:append_event_method
@@ -121,6 +121,15 @@ entries:
     kind: function.lua
     source: file://thread_faults.lua
     method: retire
+    modules: *thread_modules
+    imports: *thread_imports
+    security: {policies: [app:thread_fault_store]}
+
+
+  - name: thread_prune_boundary
+    kind: function.lua
+    source: file://thread_faults.lua
+    method: prune_boundary
     modules: *thread_modules
     imports: *thread_imports
     security: {policies: [app:thread_fault_store]}

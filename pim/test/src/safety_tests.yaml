@@ -134,7 +134,7 @@ entries:
     method: run
     modules: [registry]
     imports:
-      prune: kickside.core.retention:prune
+      receipt_repo: kickside.pim.persist:receipt_repo
       test: wippy.test:test
       fixture: app:fixture
       database: app:database

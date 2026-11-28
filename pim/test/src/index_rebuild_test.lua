@@ -141,7 +141,7 @@ local function define()
             } }).outcome, "created")
             test.eq(steps.one(h, { product = { sku = "OTHER" }, create = { family = "stock" },
                 set = { { attr = "core.quantity", value = 12 } } }).outcome, "created")
-            local await_rebuild = fixture.hold_rebuild(h)
+            local await_rebuild = fixture.hold_deferred_settings(h.id)
             change(h, { aspects = { { namespace = "core", attributes = {
                 { code = "quantity", type = INTEGER, index = "number" },
                 { code = "tags", type = TEXT, cardinality = "set", index = "key" },
@@ -193,7 +193,7 @@ local function define()
             end
             test.eq(#findings(), 0)
             test.eq(#steps.query(h, { ready = { set = "web", value = true } }).items, 1)
-            local await_rebuild = fixture.hold_rebuild(h)
+            fixture.await_plugin_job(h, 10)
 
             local run = assert(registry.get("app:rebuild_readiness_check_run"))
             local describe = assert(registry.get("app:rebuild_check_describe"))
@@ -215,6 +215,7 @@ local function define()
                 local combined = assert(h.call("plan_schema", { expected_generation = 2,
                     declaration = { families = declaration.families, vocabularies = { { code = "color" } } } }))
                 test.eq(combined.class, "semantic")
+                local await_rebuild = fixture.hold_deferred_settings(h.id)
                 local applied = assert(h.call("apply_schema", request))
                 test.eq(plan.class .. "/" .. applied.class, "semantic/semantic")
                 test.eq(applied.generation, 3)

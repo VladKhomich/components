@@ -154,7 +154,7 @@ local function define()
             test.eq((assert(steps.get(h, "RDG")).values["core.category"].value :: types.Ref).ref[2], "categories:hiking")
         end)
 
-        test.it("finishes a merge of more than 500 products through the job, as the asking actor", function()
+        test.it("refuses to retarget a pending merge and completes the original job as the requester", function()
             local member = scoped.member()
             local h = scoped.catalog(member)
             fixture.seed_terms(h)
@@ -178,10 +178,23 @@ local function define()
             test.is_false(rejected.applied)
             test.eq(pending_rows(h.id), 0)
             test.eq(count(h, "core.category", "hiking"), 200)
+            assert(h.call("apply", { items = {
+                { term = { vocabulary = "categories", code = "other" }, parent = "footwear", labels = { en = "Other" } },
+            } }))
+            local await_merge = fixture.hold_deferred_settings("actor:" .. h.actor:id())
             local out = assert(merge(h, "categories", "hiking", "footwear", "erp"))
             test.eq(out.outcome, "updated", json.encode(out))
             test.eq(out.rewritten, 500)
             test.eq(out.deferred, 20)
+            local resume = await_merge()
+            local before = assert(h.call("get_schema", {})).as_of
+            local retargeted = assert(merge(h, "categories", "hiking", "other", "erp"))
+            local after = assert(h.call("get_schema", {})).as_of
+            local pending = pending_rows(h.id)
+            resume()
+            test.eq(retargeted.outcome, "conflict")
+            test.eq(after, before)
+            test.eq(pending, 1)
             local queued = assert(jobs.list_owner_jobs({ kind = "component", id = h.id },
                 { job_type = "kickside.pim.jobs:term_merge" }, 1))
             test.eq(job_wait.settled(assert(queued[1]).id, 30).status, "done")

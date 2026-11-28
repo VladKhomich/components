@@ -31,6 +31,8 @@ entries:
       test: wippy.test:test
       fixture: app:fixture
       database: app:database
+      creation_repo: kickside.pim.persist:creation_repo
+      retention: app:retention_fixture
   - name: retention_fixture
     kind: library.lua
     source: file://retention_fixture.lua

@@ -6,6 +6,8 @@ local funcs = require("funcs")
 local fixture = require("fixture")
 local job_wait = require("job_wait")
 local trash_fixture = require("trash_fixture")
+local retention = require("retention")
+local time = require("time")
 local sql = require("sql")
 local component = require("component")
 local types = require("types")
@@ -314,7 +316,7 @@ local function define()
             test.is_true(resumed.done)
         end)
 
-        test.it("follows a product deletion while a replica bootstraps", function()
+        test.it("resets a bootstrapping replica when its deletion tombstone expires", function()
             local h = fixture.catalog()
             assert(h.call("apply_schema", { declaration = { policy = { trash_days = 1, tombstone_days = 1 } } }))
             local sku = "DELETED-DURING-BOOTSTRAP"
@@ -346,6 +348,7 @@ local function define()
             test.is_false(first.done)
             test.is_nil(first.gap)
             commit(first)
+            local bootstrap_token = token
             test.is_true(replica[victim])
             local ordinary = pull()
             test.is_true(ordinary.bootstrap)
@@ -371,6 +374,27 @@ local function define()
             local count = 0
             for _ in pairs(replica) do count = count + 1 end
             test.eq(count, #items)
+            local purged_at = time.now():unix() + 2 * retention.DAY
+            retention.drain(purged_at)
+            test.is_true(assert(h.call("settle", {})).done)
+            retention.drain(purged_at + retention.DAY + 1)
+            token = bootstrap_token
+            local expired = pull()
+            test.not_nil(expired.gap)
+            test.eq(#expired.changes, 0)
+            test.is_false(expired.done)
+
+            replica, token = {}, nil
+            for _ = 1, 3 do
+                local page = pull()
+                test.is_nil(page.gap)
+                commit(page)
+                if page.done then break end
+            end
+            test.is_nil(replica[victim])
+            local rebuilt = 0
+            for _ in pairs(replica) do rebuilt = rebuilt + 1 end
+            test.eq(rebuilt, #items)
         end)
 
         test.it("answers the same projection progress in schema options and plugin context", function()

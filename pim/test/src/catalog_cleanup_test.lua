@@ -6,10 +6,17 @@ local scoped = require("scoped")
 local catalog_fixture = require("catalog_fixture")
 local database = require("database")
 local types = require("types")
+local retention = require("retention")
+local maintenance_repo = require("maintenance_repo")
+local component = require("component")
+local contract = require("contract")
+local security = require("security")
+local json = require("json")
+local time = require("time")
 
-local TABLES = { "creation", "receipt", "import_work", "import_map", "schema_work", "release_job", "change", "proposal",
+local TABLES = { "cleanup", "asset", "creation", "receipt", "import_work", "import_map", "schema_work", "release_job", "change", "proposal",
     "publication", "publication_floor", "release", "attribute_usage", "unique_value", "ref", "product", "term", "generation", "merge", "catalog" }
-local function counts(catalog_id: string): integer
+local function counts(catalog_id: string, item_table: string?): integer
     local db = assert(database.open())
     local total = 0
     for _, name in ipairs(TABLES) do
@@ -18,12 +25,14 @@ local function counts(catalog_id: string): integer
     end
     local current, cerr = database.catalog(db, catalog_id)
     assert(not cerr, tostring(cerr))
-    if current then
+    local base = item_table or current and current.item_table
+    if base then
         for _, suffix in ipairs({ "_item", "_set", "_fts" }) do
-            local name = current.item_table .. suffix
+            local name = base .. suffix
             local exists, err = database_shape.table_exists(db, db:type(), name)
             assert(not err, tostring(err))
             if exists then
+                if not current then total = total + 1 end
                 local rows = assert(db:query("SELECT COUNT(*) AS n FROM " .. name, {}))
                 total = total + (tonumber(rows[1].n) :: integer)
             end
@@ -32,6 +41,26 @@ local function counts(catalog_id: string): integer
     db:release()
     return total
 end
+local function reports(catalog_id: string): integer
+    local system = assert(component.list_system({ impl_ids = { "kickside.core.lifecycle:system_lifecycle" }, limit = 1 }))
+    local thread = assert(system[1]).component_id
+    local actor = assert(security.new_actor("system:lifecycle", { system = true, groups = { "system", "lifecycle" } }))
+    local definition = assert(contract.get("kickside.core:threads"))
+    local threads = assert(assert(definition:with_actor(actor)):open())
+    local after, count = 1, 0
+    for _ = 1, 20 do
+        local page = assert(threads:list_events({ thread_id = thread, from_seq = after, ascending = true,
+            event_type = "kickside.lifecycle.events:component.deleted", limit = 1000 }))
+        for _, event in ipairs(page.events) do
+            local body = type(event.body) == "string" and assert(json.decode(event.body)) or event.body
+            if body.subject_id == catalog_id then count = count + 1 end
+            after = event.seq + 1
+        end
+        if #page.events < 1000 then return count end
+    end
+    error("lifecycle reports exceeded the harness page bound")
+end
+
 local function define()
     test.describe("bounded catalog teardown", function()
         test.it("lists only live catalogs after normal Component deletion", function()
@@ -84,11 +113,33 @@ local function define()
                 for _, outcome in ipairs(applied.outcomes) do test.eq(outcome.outcome, "created") end
             end
             local keep = counts(other.id)
+            local item_table = catalog_fixture.catalog(h).item_table
             local before = counts(h.id)
             catalog_fixture.delete(h)
             test.eq(#assert(h.call("catalog_registrations", {})), 0, "Core unregisters the component after the first page")
-            local after = counts(h.id)
+            local after = counts(h.id, item_table)
             test.is_true(after < before)
+            test.is_true(after > 0)
+            test.eq(reports(h.id), 0)
+            local now = time.now():unix()
+            local checkpoint
+            for _ = 1, 300 do
+                local pass = retention.pass(now, { maintenance_rows = 20, maintenance_catalogs = 1 })
+                test.is_true(pass.deleted <= 20)
+                test.is_true(pass.catalogs <= 1)
+                local remaining = counts(h.id, item_table)
+                if remaining < after then
+                    checkpoint = assert(database.with_db(function(db) return maintenance_repo.position(db) end))
+                    test.is_true(remaining < after)
+                    break
+                end
+            end
+            test.not_nil(checkpoint)
+            retention.drain(now)
+            test.eq(counts(h.id, item_table), 0)
+            test.eq(reports(h.id), 1)
+            retention.pass(now)
+            test.eq(reports(h.id), 1)
             local _, err = h.call("get_catalog", {})
             test.eq(assert(err):details().code, "catalog_not_found")
             test.eq(counts(other.id), keep)

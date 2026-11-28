@@ -35,7 +35,10 @@ local function define()
     test.describe("permanent product subject retirement", function()
         test.it("retires bounded product and release pages and preserves live and reusable term subjects", function()
             local h = fixture.catalog()
-            assert(h.call("apply_schema", { declaration = { policy = { trash_days = 1, tombstone_days = 1 } } }))
+            assert(h.call("apply_schema", { declaration = {
+                policy = { trash_days = 1, tombstone_days = 1 },
+                channels = { { id = "web", requirements = {} } },
+            } }))
             local create = {}
             for i = 1, 41 do create[i] = { product = { sku = "retire-" .. i }, create = {} } end
             local made = assert(h.call("apply", { items = create }))
@@ -45,14 +48,15 @@ local function define()
                 release[i] = { product = { id = item.product_id }, expect_version = 1, channels = { "web" } }
                 if i <= 40 then remove[i] = { product = release[i].product, expect_version = 1, delete = true } end
             end
-            assert(h.call("release", { items = release }))
+            local published = assert(h.call("release", { items = release }))
+            for _, item in ipairs(published.outcomes) do test.eq(item.outcome, "released") end
             assert(h.call("apply", { items = remove }))
             local term = { vocabulary = "colors", code = "clay" }
             assert(h.call("apply", { items = { { term = term, retired = true } } }))
             local subject = subject_reader(h)
             local reusable = subject("t:colors:clay")
             local keeper = release[41].product.id
-            test.is_true(subject("r:" .. keeper) > 0)
+            test.is_true(subject("r:" .. keeper) > 0, "the keeper has a release subject")
             local purged_at = time.now():unix() + 2 * DAY
             retention.drain(purged_at)
             test.is_true(assert(h.call("settle", {})).done)
@@ -79,7 +83,7 @@ local function define()
                 test.eq(subject("r:" .. item.product.id), 0)
             end
             test.eq(subject("p:" .. keeper), 1)
-            test.is_true(subject("r:" .. keeper) > 0)
+            test.is_true(subject("r:" .. keeper) > 0, "the keeper has a release subject")
             test.eq(subject("t:colors:clay"), reusable)
             local reused = assert(h.call("apply", { items = { { term = term, labels = { en = "Reused" }, retired = false } } }))
             test.eq(reused.outcomes[1].outcome, "updated")

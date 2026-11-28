@@ -272,5 +272,5 @@ entries:
       fixture: app:fixture
       steps: app:steps
       agent_cases: app:agent_plugin_cases
-      prune: kickside.core.retention:prune
+      faults: app:thread_faults_lib
       scoped: app:scoped

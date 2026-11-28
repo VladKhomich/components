@@ -16,8 +16,10 @@ end
 function M.get_namespace(input)
     local actor = security.actor()
     local identity = actor and actor:meta().execution_identity
-    if identity and identity.component_id and input.namespace == "kickside.pim" then
-        local deferred = faults.take(identity.component_id, { pause_deferred_settings = true, refuse_deferred_settings = true })
+    if identity and input.namespace == "kickside.pim" then
+        local modes = { pause_deferred_settings = true, refuse_deferred_settings = true }
+        local deferred = faults.take("actor:" .. actor:id(), modes)
+        if not deferred and identity.component_id then deferred = faults.take(identity.component_id, modes) end
         if deferred and deferred.mode == "pause_deferred_settings" then faults.rendezvous(assert(deferred.request)) end
         if deferred and deferred.mode == "refuse_deferred_settings" then
             return nil, errors.new({ kind = errors.PERMISSION_DENIED, retryable = false, message = "fixture refuses deferred settings" })

@@ -19,7 +19,7 @@ local function define()
             local repeated = { product = item.product, expect_version = item.expect_version }
             local topic = "release_scope:" .. h.id
             local resolving = assert(process.listen(topic))
-            faults.arm(h.id, "pause_deferred_settings", nil, { pid = tostring(process.pid()), topic = topic })
+            faults.arm("actor:" .. h.actor:id(), "pause_deferred_settings", nil, { pid = tostring(process.pid()), topic = topic })
             local first = assert(h.call("release", { items = { item, item }, idempotency = { namespace = "test", key = "first" } }))
             local job = first.outcomes[1]
             test.not_nil(job.job_id)
@@ -64,7 +64,7 @@ local function define()
             local model = assert(h.call("get", { product = { sku = "RDG" } })).product
             local topic = "release_scope:" .. h.id
             local resolving = assert(process.listen(topic))
-            faults.arm(h.id, "pause_deferred_settings", nil, { pid = tostring(process.pid()), topic = topic })
+            faults.arm("actor:" .. id, "pause_deferred_settings", nil, { pid = tostring(process.pid()), topic = topic })
             local queued = assert(requester("release", {
                 items = { { product = { id = model.product_id }, expect_version = model.version, channels = { "web" } } },
             })).outcomes[1]
@@ -83,6 +83,24 @@ local function define()
             test.eq(assert(denied):kind(), errors.PERMISSION_DENIED)
             local status = assert(requester("get_model_release", { request_id = queued.request_id }))
             test.eq(status.status, "failed")
+            test.is_nil(status.after_product)
+            test.eq(#assert(h.call("list_publications", { channel = "web" })).items, 0)
+        end)
+
+        test.it("reports a terminal release worker failure through the catalog contract", function()
+            local h = fixture.catalog()
+            fixture.boot(h)
+            local model = assert(h.call("get", { product = { sku = "RDG" } })).product
+            faults.arm(h.id, "release_failed")
+            local queued = assert(h.call("release", { items = {
+                { product = { id = model.product_id }, expect_version = model.version, channels = { "web" } },
+            } })).outcomes[1]
+            local failed = job_wait.settled(assert(queued.job_id), 10)
+            test.eq(failed.status, "dead")
+            test.not_nil(tostring(failed.last_error):find("fixture refused kickside.pim.events:product.released", 1, true))
+            local status = assert(h.call("get_model_release", { request_id = queued.request_id }))
+            test.eq(status.status, "failed")
+            test.eq(status.job_id, queued.job_id)
             test.is_nil(status.after_product)
             test.eq(#assert(h.call("list_publications", { channel = "web" })).items, 0)
         end)
@@ -194,7 +212,7 @@ local function define()
             local model = assert(h.call("get", { product = { sku = "RDG" } })).product
             local topic = "release_scope:" .. h.id
             local resolving = assert(process.listen(topic))
-            faults.arm(h.id, "pause_deferred_settings", nil, { pid = tostring(process.pid()), topic = topic })
+            faults.arm("actor:" .. owner.id, "pause_deferred_settings", nil, { pid = tostring(process.pid()), topic = topic })
             local result = assert(h.call("release", { items = {
                 { product = { id = model.product_id }, expect_version = model.version },
             } })).outcomes[1]
