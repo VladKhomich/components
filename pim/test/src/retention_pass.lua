@@ -5,6 +5,7 @@ local time = require("time")
 local owner = require("owner")
 local policy = require("policy")
 
+-- Record the explicit sweep's SQL while Core shares the queue.
 local function observe(executor, observation, catalog_id)
     return setmetatable({}, { __index = function(_, method)
         return function(_, ...)

@@ -148,15 +148,12 @@ local function define()
 
             local now = time.now():unix() + 2 * retention.DAY
             local budget = { maintenance_rows = 20, maintenance_catalogs = 1 }
-            local function position()
-                return assert(database.with_db(function(db) return maintenance_repo.position(db) end))
-            end
             local alternated = false
             for _ = 1, 300 do
                 local pass = retention.pass(now, budget)
                 test.is_true(pass.deleted <= 20)
                 test.is_true(pass.catalogs <= 1)
-                local current = position()
+                local current = assert(database.with_db(function(db) return maintenance_repo.position(db) end))
                 if current.cleanup_turn == 1 and current.catalog_id ~= "" then
                     local before_cleanup = counts(h.id, item_table)
                     local cleanup = retention.pass(now, budget, h.id)
