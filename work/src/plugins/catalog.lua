@@ -43,10 +43,7 @@ function M.validate_config(id: string, config: types.JsonObject): error?
     local client, err = call.open(id)
     if err or not client then return err end
     local accepted, verr = client:validate_config(config)
-    if verr then
-        if verr:kind() == errors.NOT_FOUND and (verr:details() or {}).method == "validate_config" then return nil end
-        return verr
-    end
+    if verr then return verr end
     if accepted ~= true then return invalid("plugin_config_invalid", id .. " refused its configuration") end
     return nil
 end

@@ -214,16 +214,6 @@ entries:
     output_schemas:
     - format: application/schema+json
       definition: '{"type":"boolean"}'
-  - name: attached
-    description: Initialize the plugin attachment after Work commits activation.
-    input_schemas:
-    - format: application/schema+json
-      definition: '{"type":"object","required":["board_id","attachment_id","config"],"properties":{"board_id":{"type":"string"},"attachment_id":{"type":"string"},"config":{"type":"object"}},"additionalProperties":false}'
-  - name: detached
-    description: Release plugin resources after Work commits deactivation.
-    input_schemas:
-    - format: application/schema+json
-      definition: '{"type":"object","required":["board_id","attachment_id"],"properties":{"board_id":{"type":"string"},"attachment_id":{"type":"string"}},"additionalProperties":false}'
 # BEGIN generated contracts
 - name: board
   kind: contract.definition

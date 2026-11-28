@@ -6,7 +6,7 @@ entries:
   kind: contract.binding
   contracts:
   - contract: kickside.work:plugin
-    methods: {describe: 'app:describe_secret_anyOf'}
+    methods: {describe: 'app:describe_secret_anyOf', validate_config: 'app:accept_plugin_config'}
 - name: describe_secret_anyOf
   kind: function.lua
   source: file://plugin_descriptions.lua
@@ -18,7 +18,7 @@ entries:
   kind: contract.binding
   contracts:
   - contract: kickside.work:plugin
-    methods: {describe: 'app:describe_secret_oneOf'}
+    methods: {describe: 'app:describe_secret_oneOf', validate_config: 'app:accept_plugin_config'}
 - name: describe_secret_oneOf
   kind: function.lua
   source: file://plugin_descriptions.lua
@@ -30,7 +30,7 @@ entries:
   kind: contract.binding
   contracts:
   - contract: kickside.work:plugin
-    methods: {describe: 'app:describe_secret_allOf'}
+    methods: {describe: 'app:describe_secret_allOf', validate_config: 'app:accept_plugin_config'}
 - name: describe_secret_allOf
   kind: function.lua
   source: file://plugin_descriptions.lua
@@ -42,7 +42,7 @@ entries:
   kind: contract.binding
   contracts:
   - contract: kickside.work:plugin
-    methods: {describe: 'app:describe_secret_items'}
+    methods: {describe: 'app:describe_secret_items', validate_config: 'app:accept_plugin_config'}
 - name: describe_secret_items
   kind: function.lua
   source: file://plugin_descriptions.lua
@@ -54,7 +54,7 @@ entries:
   kind: contract.binding
   contracts:
   - contract: kickside.work:plugin
-    methods: {describe: 'app:describe_secret_additionalProperties'}
+    methods: {describe: 'app:describe_secret_additionalProperties', validate_config: 'app:accept_plugin_config'}
 - name: describe_secret_additionalProperties
   kind: function.lua
   source: file://plugin_descriptions.lua
@@ -66,7 +66,7 @@ entries:
   kind: contract.binding
   contracts:
   - contract: kickside.work:plugin
-    methods: {describe: 'app:describe_secret_ref'}
+    methods: {describe: 'app:describe_secret_ref', validate_config: 'app:accept_plugin_config'}
 - name: describe_secret_ref
   kind: function.lua
   source: file://plugin_descriptions.lua
@@ -78,7 +78,7 @@ entries:
   kind: contract.binding
   contracts:
   - contract: kickside.work:plugin
-    methods: {describe: 'app:describe_secret_recursive'}
+    methods: {describe: 'app:describe_secret_recursive', validate_config: 'app:accept_plugin_config'}
 - name: describe_secret_recursive
   kind: function.lua
   source: file://plugin_descriptions.lua

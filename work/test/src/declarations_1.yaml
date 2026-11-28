@@ -19,7 +19,7 @@ entries:
   kind: contract.binding
   contracts:
   - contract: kickside.work:plugin
-    methods: {describe: 'app:describe_work_plugin'}
+    methods: {describe: 'app:describe_work_plugin', validate_config: 'app:accept_plugin_config'}
 - name: describe_work_plugin
   kind: function.lua
   source: file://plugin_descriptions.lua
@@ -31,7 +31,7 @@ entries:
   kind: contract.binding
   contracts:
   - contract: kickside.work:plugin
-    methods: {describe: 'app:describe_hidden_plugin'}
+    methods: {describe: 'app:describe_hidden_plugin', validate_config: 'app:accept_plugin_config'}
 - name: describe_hidden_plugin
   kind: function.lua
   source: file://plugin_descriptions.lua
@@ -121,7 +121,7 @@ entries:
   kind: contract.binding
   contracts:
   - contract: kickside.work:plugin
-    methods: {describe: 'app:describe_schema_template'}
+    methods: {describe: 'app:describe_schema_template', validate_config: 'app:accept_plugin_config'}
 - name: describe_schema_template
   kind: function.lua
   source: file://plugin_descriptions.lua
@@ -133,7 +133,7 @@ entries:
   kind: contract.binding
   contracts:
   - contract: kickside.work:plugin
-    methods: {describe: 'app:describe_schema_provider'}
+    methods: {describe: 'app:describe_schema_provider', validate_config: 'app:accept_plugin_config'}
 - name: describe_schema_provider
   kind: function.lua
   source: file://plugin_descriptions.lua
@@ -145,7 +145,7 @@ entries:
   kind: contract.binding
   contracts:
   - contract: kickside.work:plugin
-    methods: {describe: 'app:describe_settings_provider'}
+    methods: {describe: 'app:describe_settings_provider', validate_config: 'app:accept_plugin_config'}
 - name: describe_settings_provider
   kind: function.lua
   source: file://plugin_descriptions.lua
@@ -174,7 +174,7 @@ entries:
   kind: contract.binding
   contracts:
   - contract: kickside.work:plugin
-    methods: {describe: 'app:describe_schema_ungranted'}
+    methods: {describe: 'app:describe_schema_ungranted', validate_config: 'app:accept_plugin_config'}
 - name: describe_schema_ungranted
   kind: function.lua
   source: file://plugin_descriptions.lua
@@ -186,7 +186,7 @@ entries:
   kind: contract.binding
   contracts:
   - contract: kickside.work:plugin
-    methods: {describe: 'app:describe_schema_unresolvable'}
+    methods: {describe: 'app:describe_schema_unresolvable', validate_config: 'app:accept_plugin_config'}
 - name: describe_schema_unresolvable
   kind: function.lua
   source: file://plugin_descriptions.lua
@@ -265,7 +265,7 @@ entries:
   kind: contract.binding
   contracts:
   - contract: kickside.work:plugin
-    methods: {describe: 'app:describe_shelf_plugin'}
+    methods: {describe: 'app:describe_shelf_plugin', validate_config: 'app:accept_plugin_config'}
 - name: describe_shelf_plugin
   kind: function.lua
   source: file://plugin_descriptions.lua
@@ -277,7 +277,7 @@ entries:
   kind: contract.binding
   contracts:
   - contract: kickside.work:plugin
-    methods: {describe: 'app:describe_fields_plugin'}
+    methods: {describe: 'app:describe_fields_plugin', validate_config: 'app:accept_plugin_config'}
 - name: describe_fields_plugin
   kind: function.lua
   source: file://plugin_descriptions.lua
@@ -289,7 +289,7 @@ entries:
   kind: contract.binding
   contracts:
   - contract: kickside.work:plugin
-    methods: {describe: 'app:describe_failing_plugin'}
+    methods: {describe: 'app:describe_failing_plugin', validate_config: 'app:accept_plugin_config'}
 - name: describe_failing_plugin
   kind: function.lua
   source: file://plugin_descriptions.lua
@@ -301,7 +301,7 @@ entries:
   kind: contract.binding
   contracts:
   - contract: kickside.work:plugin
-    methods: {describe: 'app:describe_malformed_plugin'}
+    methods: {describe: 'app:describe_malformed_plugin', validate_config: 'app:accept_plugin_config'}
 - name: describe_malformed_plugin
   kind: function.lua
   source: file://plugin_descriptions.lua
@@ -313,7 +313,7 @@ entries:
   kind: contract.binding
   contracts:
   - contract: kickside.work:plugin
-    methods: {describe: 'app:describe_two_sources_plugin'}
+    methods: {describe: 'app:describe_two_sources_plugin', validate_config: 'app:accept_plugin_config'}
 - name: describe_two_sources_plugin
   kind: function.lua
   source: file://plugin_descriptions.lua
@@ -325,7 +325,7 @@ entries:
   kind: contract.binding
   contracts:
   - contract: kickside.work:plugin
-    methods: {describe: 'app:describe_string_template_plugin'}
+    methods: {describe: 'app:describe_string_template_plugin', validate_config: 'app:accept_plugin_config'}
 - name: describe_string_template_plugin
   kind: function.lua
   source: file://plugin_descriptions.lua
@@ -337,7 +337,7 @@ entries:
   kind: contract.binding
   contracts:
   - contract: kickside.work:plugin
-    methods: {describe: 'app:describe_leaky_plugin'}
+    methods: {describe: 'app:describe_leaky_plugin', validate_config: 'app:accept_plugin_config'}
 - name: describe_leaky_plugin
   kind: function.lua
   source: file://plugin_descriptions.lua
@@ -349,7 +349,7 @@ entries:
   kind: contract.binding
   contracts:
   - contract: kickside.work:plugin
-    methods: {describe: 'app:describe_bare_plugin'}
+    methods: {describe: 'app:describe_bare_plugin', validate_config: 'app:accept_plugin_config'}
 - name: describe_bare_plugin
   kind: function.lua
   source: file://plugin_descriptions.lua
@@ -361,7 +361,7 @@ entries:
   kind: contract.binding
   contracts:
   - contract: kickside.work:plugin
-    methods: {describe: 'app:describe_listed_plugin'}
+    methods: {describe: 'app:describe_listed_plugin', validate_config: 'app:accept_plugin_config'}
 - name: describe_listed_plugin
   kind: function.lua
   source: file://plugin_descriptions.lua

@@ -25,7 +25,7 @@ local function build(context: types.Map, reads_only: boolean): (types.Contributi
                 if oerr and oerr:kind() ~= errors.PERMISSION_DENIED and oerr:kind() ~= errors.NOT_FOUND then return nil, oerr end
                 if client then
                     local described, refused = client:describe(table.create(0, 1))
-                    if refused then return nil, refused end
+                    if refused then return nil, refused :: error end
                     local descriptor = described :: domain.PluginDescription
                     for _, tool in ipairs(descriptor.capabilities and descriptor.capabilities.tools or {}) do
                         if tool.access == "read" then reads[tool.id] = true end

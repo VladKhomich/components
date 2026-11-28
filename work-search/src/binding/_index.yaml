@@ -6,6 +6,10 @@ entries:
   kind: function.lua
   source: file://plugin.lua
   method: describe
+- name: plugin_validate_config
+  kind: function.lua
+  source: file://plugin.lua
+  method: validate_config
 - name: resolve_ids
   kind: function.lua
   source: file://resolver.lua

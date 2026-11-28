@@ -649,7 +649,7 @@ test('round 8 plugin probe executes the current production callback source', asy
   const {readFile}=await import('node:fs/promises')
   const {parseYamlDocuments}=await import('../../../scripts/module-rules.mjs')
   const [fixture]=await parseYamlDocuments([await readFile(resolve(root,'test/src/suites/round8.yaml'),'utf8')])
-  const source=await readFile(resolve(root,'src/extensions/plugin_projections.lua'),'utf8')
+  const source=await readFile(resolve(root,'src/jobs/plugins.lua'),'utf8')
   assert.equal(fixture.entries.find(e=>e.name==='round8_plugin_batch').source,'file://../round8_plugin_batch.lua')
   assert.equal(await readFile(resolve(root,'test/src/round8_plugin_batch.lua'),'utf8'),source)
 })

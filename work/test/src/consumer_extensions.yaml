@@ -60,7 +60,7 @@ entries:
   kind: contract.binding
   contracts:
   - contract: kickside.work:plugin
-    methods: {describe: 'app:describe_consumer_private_manifest'}
+    methods: {describe: 'app:describe_consumer_private_manifest', validate_config: 'app:accept_plugin_config'}
 - name: describe_consumer_private_manifest
   kind: function.lua
   source: file://plugin_descriptions.lua

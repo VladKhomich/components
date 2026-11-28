@@ -64,12 +64,13 @@ type IndexRow = { id: string, system: { [string]: ColumnValue }, values: { [stri
 type SearchMatch = { ids: { string }, incomplete: boolean? }
 type SearchResults = { scopes: { [string]: { [string]: SearchMatch } }, incomplete: boolean? }
 type PredicateHooks = {
-    operand: (Reader, unknown) -> (unknown, error?),
-    search: (Reader, unknown, Resolver) -> (Predicate?, error?),
+    operand: (ReaderContext, unknown) -> (unknown, error?),
+    search: (ReaderContext, unknown, Resolver) -> (Predicate?, error?),
 }
-type Reader = { hooks: PredicateHooks?, search_model: Compiled?, search_definition: boolean?, search_ids: SearchResults?,
+type ReaderContext = { search_model: Compiled?, search_definition: boolean?, search_ids: SearchResults?,
     awaiting: ((string) -> (Condition?, error?))?, scope_fence: ((ScopeProjection) -> error?)?,
     search: { string }?, board_id: string, actor: string?, plugins: { PluginDecl }?, allows: (string) -> boolean }
+type Reader = ReaderContext & { hooks: PredicateHooks? }
 -- Where is a filter tree as requested; kickside.work.domain:filter reads it.
 type Where = { [string]: unknown }
 type Sort = { field: string, ctx: { [string]: string }?, dir: string? }
@@ -516,7 +517,7 @@ return {
     ValueShape = ValueShape, Deadline = Deadline, ThreadRequest = ThreadRequest, ThreadClient = ThreadClient,
     CatchUp = CatchUp, ThreadExpect = ThreadExpect, ColumnValue = ColumnValue, LayoutColumn = LayoutColumn,
     Layout = Layout, SystemColumn = SystemColumn, GeneratedNames = GeneratedNames, GeneratedTable = GeneratedTable,
-    IndexRow = IndexRow, SearchMatch = SearchMatch, SearchResults = SearchResults, PredicateHooks = PredicateHooks, Reader = Reader, Where = Where,
+    IndexRow = IndexRow, SearchMatch = SearchMatch, SearchResults = SearchResults, PredicateHooks = PredicateHooks, ReaderContext = ReaderContext, Reader = Reader, Where = Where,
     Sort = Sort, Cursor = Cursor, Measure = Measure, Memberships = Memberships,
     QuerySort = QuerySort, MeasureColumn = MeasureColumn, QueryColumns = QueryColumns,
     ColumnTarget = ColumnTarget, Resolver = Resolver, Condition = Condition, VisibilityCondition = VisibilityCondition,

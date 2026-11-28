@@ -463,7 +463,7 @@ entries:
   kind: contract.binding
   contracts:
   - contract: kickside.work:plugin
-    methods: {describe: 'app:describe_numeric_plugin'}
+    methods: {describe: 'app:describe_numeric_plugin', validate_config: 'app:accept_plugin_config'}
 - name: describe_numeric_plugin
   kind: function.lua
   source: file://plugin_descriptions.lua

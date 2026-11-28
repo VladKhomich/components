@@ -15,6 +15,10 @@ entries:
   source: file://plugin.lua
   method: describe
   modules: [json]
+- name: plugin_validate_config
+  kind: function.lua
+  source: file://plugin.lua
+  method: validate_config
 # BEGIN generated from src/domain/vocabulary.json
 - name: handle_create
   kind: function.lua

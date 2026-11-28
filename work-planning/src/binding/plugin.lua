@@ -69,4 +69,8 @@ local function describe(): { [string]: unknown }
     }
 end
 
-return { describe = describe }
+local function validate_config(): boolean
+    return true
+end
+
+return { describe = describe, validate_config = validate_config }

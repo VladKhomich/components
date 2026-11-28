@@ -17,3 +17,7 @@ entries:
     resources: [app:settings_plugin_custody, app:ui_plugin_custody, app:malformed_ui_plugin_custody]
     actions: [registry.get]
     effect: allow
+- name: accept_plugin_config
+  kind: function.lua
+  source: 'return { run = function() return true end }'
+  method: run

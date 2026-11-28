@@ -991,7 +991,6 @@ entries:
     - kickside.work.security:sync_call
     - kickside.work.security:sync_defer
     - kickside.work.security:sync_frame
-    - kickside.work.security:tool_reference_read
     - kickside.work.security:user_security_scope
     - kickside.work.security:view_public_meta
     - kickside.work.security:work_admin

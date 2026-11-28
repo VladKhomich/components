@@ -191,7 +191,7 @@ function M.describe(id: string, raw: unknown): (types.Plugin?, error?)
     return { id = id, manifest = m.manifest :: string, attachment = m.attachment :: string,
         attachment_actor = m.attachment_actor :: string?, interface_version = M.INTERFACE_VERSION,
         title = m.title :: string?, description = m.description :: string?, icon = m.icon :: string?, category = m.category :: string?,
-        settings = m.settings_namespace :: string?, config_schema = schema, requires = lists.requires, seams = lists.seams,
+        settings = m.settings_namespace :: string?, config_schema = schema, requires = lists.requires :: { string }, seams = lists.seams :: { string },
         tools = declared_tools :: { types.PluginTool }, projections = declared :: { types.PluginProjection } }, nil
 end
 

@@ -122,7 +122,7 @@ function M.validate_scope(compiled: types.Compiled, id: string): error?
     return validate_reads(compiled, (meta.reads or {}) :: { string }, true)
 end
 
-local function scope_meta(reader: types.Reader, id: string): ({ [string]: unknown }?, error?)
+local function scope_meta(reader: types.ReaderContext, id: string): ({ [string]: unknown }?, error?)
     local err = catalog.seam(id, reader.plugins, false, "scope")
     if err then return nil, err end
     local entry, rerr = registry.get(id)
@@ -147,7 +147,7 @@ local function scope_meta(reader: types.Reader, id: string): ({ [string]: unknow
     return meta, nil
 end
 
-local function validate_resolver(reader: types.Reader, meta: { [string]: unknown }): error?
+local function validate_resolver(reader: types.ReaderContext, meta: { [string]: unknown }): error?
     if type(meta.resolve_ids) ~= "string" then return invalid("unknown_scope", "resolve_ids names a binding") end
     local reads = (meta.reads or {}) :: { string }
     if #reads == 0 then return nil end
@@ -186,7 +186,7 @@ local function resolve_ids(board: string, id: string, binding: string, text: str
 end
 
 -- A resolver can call Work under the caller, so resolve before holding the read transaction.
-function M.prepare(reader: types.Reader, snapshot: types.Board, matches: { [string]: boolean }): (types.SearchResults?, error?)
+function M.prepare(reader: types.ReaderContext, snapshot: types.Board, matches: { [string]: boolean }): (types.SearchResults?, error?)
     local prepared: types.SearchResults = { scopes = {} }
     for _, id in ipairs(reader.search or {}) do
         local meta, err = scope_meta(reader, id)
@@ -209,7 +209,7 @@ function M.prepare(reader: types.Reader, snapshot: types.Board, matches: { [stri
     return prepared, nil
 end
 
-function M.predicate(reader: types.Reader, text: unknown, resolve: types.Resolver): (types.Predicate?, error?)
+function M.predicate(reader: types.ReaderContext, text: unknown, resolve: types.Resolver): (types.Predicate?, error?)
     local folded, ferr = folded_match(text)
     if ferr or not folded then return nil, ferr end
     local parts: { types.PredicateChild } = {}
