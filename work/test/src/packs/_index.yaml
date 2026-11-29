@@ -479,8 +479,16 @@ entries:
   source: file://../pack_run.lua
   method: run
   modules: [funcs]
+  imports: {operations: kickside.work.command:operations}
   security:
-    policies: [app:pack_run_admission]
+    policies: [app:pack_run_admission, app:operation_retirement_call, app:pack_owner_inputs]
+- name: pack_owner_inputs
+  kind: security.policy
+  meta: {private: true, service_only: true, producers: [app:pack_run]}
+  policy:
+    resources: [kickside.work.persist:config, kickside.work.jobs:pack]
+    actions: registry.get
+    effect: allow
 - name: pack_run_admission
   kind: security.policy
   meta: {private: true, service_only: true, producers: [app:pack_run]}

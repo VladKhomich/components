@@ -309,7 +309,6 @@ entries:
   - json
   imports: &work_call_imports
     threads: kickside.work.read:threads
-    pack_rows: kickside.work.command:operations
     automations: kickside.automation:automation
     pack_views: kickside.work.command:views
     pack_batch: kickside.work.jobs:pack_commands
@@ -317,14 +316,7 @@ entries:
     api_access: kickside.work.api:access
     component_envelope: kickside.component:envelope
   security:
-    policies: [app:placement_fixture_discovery, app:operation_retirement_call, app:pack_owner_inputs, app:schemaless_fixture_call, app:feed_probe_frame]
-- name: pack_owner_inputs
-  kind: security.policy
-  meta: {private: true, service_only: true, producers: [app:work_call]}
-  policy:
-    resources: [kickside.work.persist:config, kickside.work.jobs:pack]
-    actions: registry.get
-    effect: allow
+    policies: [app:placement_fixture_discovery, app:schemaless_fixture_call, app:feed_probe_frame]
 - name: feed_probe_frame
   kind: security.policy
   meta: {private: true, service_only: true, producers: [app:work_call]}

@@ -60,7 +60,7 @@ entries:
 
 - name: operation_retirement_call
   kind: security.policy
-  meta: {private: true, service_only: true, producers: [app:work_call]}
+  meta: {private: true, service_only: true, producers: [app:pack_run]}
   policy:
     resources: [kickside.work.jobs:retire_operation]
     actions: [registry.get, funcs.call]

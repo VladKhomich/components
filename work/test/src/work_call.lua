@@ -7,7 +7,6 @@ local component = require("component")
 local funcs = require("funcs")
 local pack_batch = require("pack_batch")
 local automations = require("automations")
-local pack_rows = require("pack_rows")
 local pack_views = require("pack_views")
 local registry = require("registry")
 local api_access = require("api_access")
@@ -93,7 +92,9 @@ function M.run(input: unknown): (unknown, error?)
     end
     if op == "pack_view" then return pack_views.install(req.view_id, req.request, req.revision) end
     if op == "pack_step" then return pack_batch.batch(req) end
-    if op == "pack_owner" then return pack_rows.create(id,"pack",req.key,req.key,req.data,true) end
+    if op == "pack_owner" then
+        return funcs.call("app:pack_run", { board_id = id, key = req.key, data = req.data })
+    end
     if op == "automation_reconfigure" then return automations.reconfigure(req.id,req.input,{expected_revision=req.revision}) end
     if op == "component_update" then return component.update(id,req) end
     if op == "component_meta" then return component.set_meta(id,req) end
