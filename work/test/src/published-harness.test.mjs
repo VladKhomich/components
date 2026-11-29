@@ -6,12 +6,9 @@ import { parseYamlDocuments } from '../../../scripts/module-rules.mjs'
 
 test('Work harness replaces only modules in this repository', async () => {
   const config = await readFile(new URL('../.wippy.yaml', import.meta.url), 'utf8')
-  const replacements = config.split('  replacements:\n')[1].split(/^\S/m)[0]
-  const entries = replacements.trim().split('\n').map(line => {
-    const [, name, target] = line.match(/^\s*(kickside\/[^:]+):\s*(\S+)$/)
-    return [name, target]
-  })
-  assert.deepEqual(Object.fromEntries(entries), {
+  const [harness] = await parseYamlDocuments([config])
+  assert.deepEqual(harness.workspace.replacements, {
+    'example/shelf': './plugins/example-shelf',
     'kickside/work': '..',
     'kickside/work-agent-queue': '../../work-agent-queue',
     'kickside/agent-onboarding': '../../agent-onboarding',

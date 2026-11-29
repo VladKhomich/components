@@ -266,9 +266,10 @@ jobs:
             export TMPDIR="$source_root/work/.wippy/tmp"
             mkdir -p "$TMPDIR"
             make -C work setup
+            make -C work check-plugin-docs
             cd work/test
             mkdir -p .wippy
-            wippy lint --strict-any --ns kickside.work --ns 'kickside.work.*'
+            wippy lint --strict-any --ns kickside.work --ns 'kickside.work.*' --ns example.shelf --ns 'example.shelf.*'
             wippy test 2>&1 | tee .wippy-test.log
             LC_ALL=C sed -E 's/\x1B\[[0-?]*[ -/]*[@-~]//g' .wippy-test.log > .wippy-test.clean.log
             awk '/No tests found/ { empty=1 } /^[[:space:]]*FAILED([[:space:]]|$)/ { failed=1 } /^[[:space:]]*PASSED([[:space:]]|$)/ { passed=1 } END { exit(empty || failed || !passed) }' .wippy-test.clean.log
@@ -291,7 +292,7 @@ jobs:
             database="ci_${GITHUB_RUN_ID}_${GITHUB_RUN_ATTEMPT}_0"
             createdb "$database"
             databases+=("$database")
-            wippy lint --strict-any --ns kickside.work --ns 'kickside.work.*' --profile postgres --set "vars.pg_database=${databases[0]}" --set vars.pg_host=127.0.0.1 --set "vars.pg_port=$PGPORT"
+            wippy lint --strict-any --ns kickside.work --ns 'kickside.work.*' --ns example.shelf --ns 'example.shelf.*' --profile postgres --set "vars.pg_database=${databases[0]}" --set vars.pg_host=127.0.0.1 --set "vars.pg_port=$PGPORT"
             wippy test --profile postgres --set "vars.pg_database=${databases[0]}" --set vars.pg_host=127.0.0.1 --set "vars.pg_port=$PGPORT" 2>&1 | tee .wippy-test.log
             LC_ALL=C sed -E 's/\x1B\[[0-?]*[ -/]*[@-~]//g' .wippy-test.log > .wippy-test.clean.log
             awk '/No tests found/ { empty=1 } /^[[:space:]]*FAILED([[:space:]]|$)/ { failed=1 } /^[[:space:]]*PASSED([[:space:]]|$)/ { passed=1 } END { exit(empty || failed || !passed) }' .wippy-test.clean.log
@@ -645,6 +646,7 @@ jobs:
       run: |
         if [[ "$MODULE" == work ]]; then
           python3 -B scripts/test_check_structure.py
+          python3 -B scripts/check_structure.py work/test/plugins/example-shelf --greenfield example-shelf --peer work --platform ../kickside
         fi
         make -C "$MODULE" structure
     - name: Build, lint and Lua module tests

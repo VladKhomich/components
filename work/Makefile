@@ -8,7 +8,7 @@ STRUCTURE_PLATFORM_ARGS ?= $(foreach dir,$(wildcard $(PLATFORM_SOURCE)/core $(PL
 SHELL := bash
 .SHELLFLAGS := -o pipefail -ec
 
-.PHONY: setup lockrefresh lint typecheck check-module test test-pg structure verify
+.PHONY: setup lockrefresh lint typecheck check-plugin-docs check-module test test-pg structure verify
 setup:
 	cd test && $(WIPPY) install
 lockrefresh:
@@ -16,7 +16,8 @@ lockrefresh:
 lint:
 	cd test && $(WIPPY) lint
 typecheck:
-	cd test && $(WIPPY) lint --strict-any --level warning --ns 'kickside.work.*' --ns kickside.work
+	cd test && $(WIPPY) lint --strict-any --level warning --ns 'kickside.work.*' --ns kickside.work \
+		--ns 'example.shelf.*' --ns example.shelf
 test:
 	cd test && WIPPY="$(WIPPY)" ./run.sh
 test-pg:
@@ -27,7 +28,11 @@ structure:
 	python3 -B ../scripts/check_structure.py "../$(STRUCTURE_MODULE)" --report-only --greenfield "$(STRUCTURE_MODULE)" \
 		$(foreach peer,$(STRUCTURE_PEERS),--peer "../$(peer)") $(STRUCTURE_PLATFORM_ARGS)
 
-check-module:
+check-plugin-docs:
+	node test/src/check-plugin-docs.test.mjs
+	node scripts/check-plugin-docs.mjs
+
+check-module: check-plugin-docs
 	node scripts/generate-contracts.mjs --check
 	node test/src/check-module.test.mjs
 	node test/src/storage-migrations.test.mjs
