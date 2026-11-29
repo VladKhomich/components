@@ -23,6 +23,7 @@ end
 local function define()
     test.describe("Work plugin discovery", function()
         local restore: registry.Entry?
+        local restore_update: registry.Entry?
         local job: registry.Entry?
         local temporary: string?
         test.after_each(function()
@@ -31,6 +32,12 @@ local function define()
                 changes:delete(temporary)
                 assert(changes:apply())
                 temporary = nil
+            end
+            if restore_update then
+                local changes = assert(registry.snapshot()):changes()
+                changes:update(restore_update)
+                assert(changes:apply())
+                restore_update = nil
             end
             if job then
                 local changes = assert(registry.snapshot()):changes()
@@ -86,8 +93,8 @@ local function define()
             local board = scoped.board(scoped.admin())
             local id = "app:discovery_conflict_open"
             local changes = assert(registry.snapshot()):changes()
-            changes:create({ id = id, kind = "security.policy", groups = { "kickside.work.security:plugins" },
-                policy = { resources = { UNJOINED }, actions = { "contract.open" }, effect = "allow" } })
+            changes:create({ id = id, kind = "security.policy", data = { groups = { "kickside.work.security:plugins" },
+                policy = { resources = { UNJOINED }, actions = { "contract.open" }, effect = "allow" } } })
             assert(changes:apply())
             temporary = id
             local _, err = board.call("plan_schema", { declaration = {
@@ -116,9 +123,9 @@ local function define()
             test.eq(badge.summary.path, "/work/boards/{board}/discovery/summary")
             test.not_nil(before["app:discovery_scope"])
 
-            local policy = assert(registry.get("app:fixture_plugin_open"))
+            restore_update = assert(registry.get("app:fixture_plugin_open"))
             local replacement = assert(registry.get("app:fixture_plugin_open"))
-            local resources = replacement.policy.resources
+            local resources = replacement.data.policy.resources
             for index, resource in ipairs(resources) do
                 if resource == "app:work_plugin" then table.remove(resources, index); break end
             end
@@ -127,8 +134,9 @@ local function define()
             assert(changes:apply())
             local without_scope = extensions()
             changes = assert(registry.snapshot()):changes()
-            changes:update(policy)
+            changes:update(restore_update)
             assert(changes:apply())
+            restore_update = nil
             test.not_nil(without_scope["app:discovery_badge"])
             test.is_nil(without_scope["app:discovery_scope"])
 
