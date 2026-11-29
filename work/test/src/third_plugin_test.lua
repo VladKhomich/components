@@ -125,7 +125,17 @@ local function define()
             local port = assert(registry.get(PORT)).data
             test.eq(port.binding, "example.dispatch:attachment")
             test.eq(port.event, EVENT)
-            test.eq(port.config_schema.thread_id.class, "example.dispatch")
+            local catalog = admin.http("GET", "/api/automations/sources")
+            test.eq(catalog.status, 200, catalog.raw)
+            local source = assert(find(catalog.body.sources, "id", PORT), "Dispatch port is discoverable")
+            test.eq(source.surface, "events")
+            test.eq(source.config_schema.thread_id.class, "example.dispatch")
+            local samples = admin.http("POST", "/api/automations/source-samples", {
+                source = PORT, config = { thread_id = context.attachment_id }, limit = 10,
+            })
+            test.eq(samples.status, 200, samples.raw)
+            test.eq(#samples.body.samples, 1)
+            test.eq(samples.body.samples[1].code, "north")
             local read_attachment = { contract = "kickside.core:threads", method = "list_events",
                 value = { thread_id = context.attachment_id, from_seq = 1, ascending = true, limit = 10 },
             }
