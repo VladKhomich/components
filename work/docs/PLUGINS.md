@@ -83,6 +83,8 @@ For a capability shared between plugins, put the public contract definition and 
 
 Use your own `target_db` requirement and put SQL in `persist/` and migrations. Work and other modules expose data through their public contracts. Keep host and platform private entries, tables, and libraries outside your dependency surface. Put plugin events and automation ports on your own attachment component. Keep Work's host source independent of plugin IDs.
 
+Declare an attachment's output events in its binding's `meta.events.output`. Each event has a registry entry with `meta.type` set to `kickside.core.threads.event`, `meta.output_kind` set to the attachment binding ID, and a payload `schema`. An Automation port declares `meta.type` as `kickside.automation.port` and names the attachment in `binding` and the event entry in `event`. Set `config_schema.thread_id` to a component picker and declare the picker class on the attachment binding's `meta.class`. Provide registry access to the attachment kind, event, and port for the intended audience. The public Threads `emit` method takes `{component_id, impl_id, type, body, external?}` and provisions the attachment thread on first use.
+
 ## Example Shelf
 
 Example Shelf adds a `shelf_label` field to Work's `task` type. A board can use the label guard on a transition to `shelved`. A projected scope supplies candidates for the administrator's shelved selection. The read-only tool suggests a cleaned label. The badge endpoint derives display data from caller-authorized item reads.
