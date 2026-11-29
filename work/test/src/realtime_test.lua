@@ -44,42 +44,49 @@ local function define()
             end)
             test.eq(reads, 2)
         end)
-        test.it("publishes committed public meta to a READ member and refetches changes", function()
+        test.it("invalidates a READ member after an item commit without publishing a cursor", function()
             local admin, member = scoped.admin(), scoped.member()
             local h = scoped.board(admin)
             assert(h.call("grant", { subject_id = member.id, mask = 1 }))
-            local before = tonumber(assert(member.call("get_meta", {}, h.id)).meta.last_event_seq) or 0
-            local cursor = assert(member.call("list_changes", {}, h.id)).next
-            local response = admin.http("POST", "/" .. h.id .. "/apply", { ops = { { op = "create", type = "task", values = { title = "Realtime" } } } })
-            test.eq(response.status, 200)
-            steps.wait_for_meta(h.id, "member public snapshot", function(): boolean
-                local meta = assert(member.call("get_meta", {}, h.id)).meta
-                return (tonumber(meta.last_event_seq) or 0) > before
-            end)
             local meta = assert(member.call("get_meta", {}, h.id)).meta
+            test.is_nil(meta.last_event_seq)
+            test.is_nil(meta.generation)
             test.is_nil(meta.item_count)
             test.is_nil(meta.category_counts)
-            local summary=assert(member.call("list",{})).boards[1]
-            test.eq(summary.board_id,h.id)
-            test.eq(summary.item_count,1)
-            test.eq(summary.open_count,1)
             test.eq(meta.reindexing, "false")
-            local db = assert(database.open())
-            local deliveries = assert(db:query("SELECT data FROM work_test_delivery WHERE user_id = $1 AND topic = $2", { member.id, "component." .. h.id }))
-            db:release()
-            local seen = false
-            for _, row in ipairs(deliveries) do
-                local data = json.decode(row.data)
-                if data.meta and tonumber(data.meta.last_event_seq) == tonumber(meta.last_event_seq) then seen = true end
-            end
-            test.is_true(seen)
+            local cursor = assert(member.call("list_changes", {}, h.id)).next
+            local committed = false
+            steps.wait_for_meta(h.id, "cursor-free board invalidation", function(): boolean
+                if not committed then
+                    local response = admin.http("POST", "/" .. h.id .. "/apply",
+                        { ops = { { op = "create", type = "task", values = { title = "Realtime" } } } })
+                    test.eq(response.status, 200)
+                    committed = true
+                end
+                local db = assert(database.open())
+                local deliveries = assert(db:query("SELECT data FROM work_test_delivery WHERE user_id = $1 AND topic = $2",
+                    { member.id, "component." .. h.id }))
+                db:release()
+                for _, row in ipairs(deliveries) do
+                    local data = assert(json.decode(row.data))
+                    if data.event == "work.board.invalidated" then
+                        for key in pairs(data) do test.eq(key, "event") end
+                        return true
+                    end
+                end
+                return false
+            end)
+            local summary = assert(member.call("list", {})).boards[1]
+            test.eq(summary.board_id, h.id)
+            test.eq(summary.item_count, 1)
+            test.eq(summary.open_count, 1)
             local feed = assert(member.call("list_changes", { cursor = cursor }, h.id))
             test.eq(#feed.items, 1)
             local result, err = member.call("set_runtime_meta", { item_count = 999 }, h.id)
             test.is_nil(result)
             test.not_nil(err)
             test.is_nil(assert(member.call("get_meta", {}, h.id)).meta.item_count)
-            test.eq(assert(member.call("list",{})).boards[1].item_count,1)
+            test.eq(assert(member.call("list", {})).boards[1].item_count, 1)
         end)
         test.it("invalidates inbound links after commit for destination-only subscribers", function()
             local admin, member = scoped.admin(), scoped.member()

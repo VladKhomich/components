@@ -231,6 +231,37 @@ local function define()
             end
         end)
 
+        test.it("records a describe failure on a board command and reconciles when describe recovers", function()
+            local h = scoped.board(scoped.admin())
+            activate(h, true)
+            ready(h, false)
+            local id = "app:describe_folding_plugin"
+            original = assert(registry.get(id))
+            local broken = assert(registry.get(id))
+            broken.data = { method = "describe", source = [[return { describe = function()
+                return nil, errors.new({ kind = errors.UNAVAILABLE, message = "plugin unavailable",
+                    details = { code = "fixture_describe_unavailable" } })
+            end }]] }
+            local changes = assert(registry.snapshot()):changes()
+            changes:update(broken)
+            assert(changes:apply())
+
+            local item = steps.create(h, "task", { title = "Work continues" })
+            changes = assert(registry.snapshot()):changes()
+            changes:update(original)
+            assert(changes:apply())
+            original = nil
+            local lifecycle = view(h).lifecycle
+            test.eq(lifecycle.state, "failed", "the command records the failure after describe is available again")
+            test.eq(lifecycle.error.code, "fixture_describe_unavailable")
+            test.eq(assert(steps.get(h, item)).item.values.title, "Work continues")
+
+            steps.call(h, "update", { title = "Reconciled" })
+            steps.wait_for_meta(h.id, "reconciliation after describe recovers", function()
+                return view(h).lifecycle.state == "ready"
+            end)
+        end)
+
         test.it("boots one sweep and enrolls only boards with changed descriptions", function()
             local changed, unchanged = fixture.board(), fixture.board()
             if unchanged.id > changed.id then changed, unchanged = unchanged, changed end
