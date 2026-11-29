@@ -25,6 +25,7 @@ entries:
     types: kickside.work:types
   security:
     policies:
+    - kickside.work.security:database_config
     - kickside.work.security:board_delete_report
 - name: registry
   kind: contract.binding
@@ -325,7 +326,7 @@ entries:
     types: kickside.work.binding:types
     wait: kickside.work.read:wait
   security:
-    policies: [kickside.work.security:projection_cursor_call, kickside.work.security:prune_boundary_read]
+    policies: [kickside.work.security:projection_cursor_call, kickside.work.security:prune_boundary_read, kickside.work.security:database_config]
 - name: consumer_get_schema
   kind: function.lua
   source: file://consumer_board.lua
@@ -337,7 +338,7 @@ entries:
     types: kickside.work:types
   security:
     groups: [kickside.work.security:plugins]
-    policies: [kickside.work.security:plugin_dispatch]
+    policies: [kickside.work.security:plugin_dispatch, kickside.work.security:database_config]
 - name: consumer_board
   kind: contract.binding
   contracts:
@@ -358,6 +359,7 @@ entries:
   security:
     groups: [kickside.work.security:plugins]
     policies:
+    - kickside.work.security:database_config
     - kickside.work.security:plugin_dispatch
     - kickside.work.security:sync_call
     - kickside.work.security:prune_boundary_read
@@ -371,6 +373,7 @@ entries:
   security:
     groups: [kickside.work.security:plugins]
     policies:
+    - kickside.work.security:database_config
     - kickside.work.security:plugin_dispatch
     - kickside.work.security:sync_call
     - kickside.work.security:prune_boundary_read
@@ -393,7 +396,7 @@ entries:
     domain: kickside.work:types
   security:
     groups: [kickside.work.security:plugins]
-    policies: [kickside.work.security:plugin_dispatch]
+    policies: [kickside.work.security:plugin_dispatch, kickside.work.security:database_config]
 
 - name: save_view
   kind: function.lua
@@ -402,7 +405,7 @@ entries:
   imports: *view_imports
   security:
     groups: [kickside.work.security:plugins]
-    policies: [kickside.work.security:plugin_dispatch]
+    policies: [kickside.work.security:plugin_dispatch, kickside.work.security:database_config]
 
 - name: rename_view
   kind: function.lua
@@ -411,11 +414,14 @@ entries:
   imports: *view_imports
   security:
     policies:
+    - kickside.work.security:database_config
     - kickside.work.security:view_public_meta
 - name: delete_view
   kind: function.lua
   source: file://views.lua
   method: delete
+  security:
+    policies: [kickside.work.security:database_config]
   imports: *view_imports
 - name: run_view
   kind: function.lua
@@ -424,18 +430,22 @@ entries:
   imports: *view_imports
   security:
     groups: [kickside.work.security:plugins]
-    policies: [kickside.work.security:plugin_dispatch, kickside.work.security:projection_cursor_call]
+    policies: [kickside.work.security:plugin_dispatch, kickside.work.security:projection_cursor_call, kickside.work.security:database_config]
 
 
 - name: get_view
   kind: function.lua
   source: file://views.lua
   method: get
+  security:
+    policies: [kickside.work.security:database_config]
   imports: *view_imports
 - name: list_views
   kind: function.lua
   source: file://views.lua
   method: list
+  security:
+    policies: [kickside.work.security:database_config]
   imports: *view_imports
 - name: view_service
   kind: contract.binding
@@ -479,6 +489,7 @@ entries:
   security:
     groups: [kickside.work.security:plugins]
     policies:
+    - kickside.work.security:database_config
     - kickside.work.security:plugin_dispatch
     - kickside.work.security:operation_retirement_call
     - kickside.work.security:board_kind_create
@@ -497,6 +508,7 @@ entries:
   security:
     groups: [kickside.work.security:plugins]
     policies:
+    - kickside.work.security:database_config
     - kickside.work.security:plugin_dispatch
     - kickside.work.security:sync_call
     - kickside.work.security:board_output_publish
@@ -504,6 +516,8 @@ entries:
   kind: function.lua
   source: file://board.lua
   method: list
+  security:
+    policies: [kickside.work.security:database_config]
   imports: *board_imports
 - name: get_schema
   kind: function.lua
@@ -512,7 +526,7 @@ entries:
   imports: *board_imports
   security:
     groups: [kickside.work.security:plugins]
-    policies: [kickside.work.security:plugin_dispatch]
+    policies: [kickside.work.security:plugin_dispatch, kickside.work.security:database_config]
 - name: plan_schema
   kind: function.lua
   source: file://board.lua
@@ -520,7 +534,7 @@ entries:
   imports: *board_imports
   security:
     groups: [kickside.work.security:plugins]
-    policies: [kickside.work.security:plugin_dispatch]
+    policies: [kickside.work.security:plugin_dispatch, kickside.work.security:database_config]
 - name: apply_schema
   kind: function.lua
   source: file://board.lua
@@ -529,6 +543,7 @@ entries:
   security:
     groups: [kickside.work.security:plugins]
     policies:
+    - kickside.work.security:database_config
     - kickside.work.security:plugin_dispatch
     - kickside.work.security:sync_call
     - kickside.work.security:prune_boundary_read
@@ -538,6 +553,8 @@ entries:
   kind: function.lua
   source: file://board.lua
   method: resume_migration
+  security:
+    policies: [kickside.work.security:database_config]
   imports: *board_imports
 - name: apply
   kind: function.lua
@@ -547,6 +564,7 @@ entries:
   security:
     groups: [kickside.work.security:plugins]
     policies:
+    - kickside.work.security:database_config
     - kickside.work.security:plugin_dispatch
     - kickside.work.security:sync_call
     - kickside.work.security:prune_boundary_read
@@ -558,7 +576,7 @@ entries:
   imports: *board_imports
   security:
     groups: [kickside.work.security:plugins]
-    policies: [kickside.work.security:plugin_dispatch]
+    policies: [kickside.work.security:plugin_dispatch, kickside.work.security:database_config]
 - name: plugin_feed
   kind: function.lua
   source: file://board.lua
@@ -566,7 +584,7 @@ entries:
   imports: *board_imports
   security:
     groups: [kickside.work.security:plugins]
-    policies: [kickside.work.security:plugin_dispatch, kickside.work.security:plugin_feed_db, kickside.work.security:prune_boundary_read]
+    policies: [kickside.work.security:plugin_dispatch, kickside.work.security:plugin_feed_db, kickside.work.security:prune_boundary_read, kickside.work.security:database_config]
 - name: list_changes
   kind: function.lua
   source: file://board.lua
@@ -574,16 +592,20 @@ entries:
   imports: *board_imports
   security:
     groups: [kickside.work.security:plugins]
-    policies: [kickside.work.security:plugin_dispatch, kickside.work.security:prune_boundary_read]
+    policies: [kickside.work.security:plugin_dispatch, kickside.work.security:prune_boundary_read, kickside.work.security:database_config]
 - name: list_history
   kind: function.lua
   source: file://board.lua
   method: list_history
+  security:
+    policies: [kickside.work.security:database_config]
   imports: *board_imports
 - name: get_time_in_state
   kind: function.lua
   source: file://board.lua
   method: get_time_in_state
+  security:
+    policies: [kickside.work.security:database_config]
   imports: *board_imports
 - name: query
   kind: function.lua
@@ -592,7 +614,7 @@ entries:
   imports: *board_imports
   security:
     groups: [kickside.work.security:plugins]
-    policies: &search_policies [kickside.work.security:plugin_dispatch, kickside.work.security:projection_cursor_call]
+    policies: &search_policies [kickside.work.security:plugin_dispatch, kickside.work.security:projection_cursor_call, kickside.work.security:database_config]
 - name: count
   kind: function.lua
   source: file://board.lua
@@ -648,11 +670,15 @@ entries:
   kind: function.lua
   source: file://board.lua
   method: list_links
+  security:
+    policies: [kickside.work.security:database_config]
   imports: *board_imports
 - name: list_comments
   kind: function.lua
   source: file://board.lua
   method: list_comments
+  security:
+    policies: [kickside.work.security:database_config]
   imports: *board_imports
 - name: explain
   kind: function.lua
@@ -672,6 +698,7 @@ entries:
   security:
     groups: [kickside.work.security:plugins]
     policies:
+    - kickside.work.security:database_config
     - kickside.work.security:plugin_dispatch
     - kickside.work.security:sync_call
     - kickside.work.security:schema_output_publish
@@ -690,7 +717,7 @@ entries:
     types: kickside.work:types
   security:
     groups: [kickside.work.security:plugins]
-    policies: [kickside.work.security:plugin_dispatch]
+    policies: [kickside.work.security:plugin_dispatch, kickside.work.security:database_config]
 - name: pack_plan
   kind: function.lua
   source: file://packs.lua
@@ -698,7 +725,7 @@ entries:
   imports: *pack_imports
   security:
     groups: [kickside.work.security:plugins]
-    policies: [kickside.work.security:plugin_dispatch]
+    policies: [kickside.work.security:plugin_dispatch, kickside.work.security:database_config]
 - name: pack_apply
   kind: function.lua
   source: file://packs.lua
@@ -707,6 +734,7 @@ entries:
   security:
     groups: [kickside.work.security:plugins]
     policies:
+    - kickside.work.security:database_config
     - kickside.work.security:plugin_dispatch
     - kickside.work.security:operation_retirement_call
     - kickside.work.security:pack_batch_call
@@ -714,6 +742,8 @@ entries:
   kind: function.lua
   source: file://packs.lua
   method: fleet
+  security:
+    policies: [kickside.work.security:database_config]
   imports: *pack_imports
 - name: packs_service
   kind: contract.binding
@@ -729,7 +759,7 @@ entries:
   imports: *board_imports
   security:
     groups: [kickside.work.security:plugins]
-    policies: [kickside.work.security:plugin_dispatch]
+    policies: [kickside.work.security:plugin_dispatch, kickside.work.security:database_config]
 - name: schema_options
   kind: function.lua
   source: file://board.lua
@@ -737,13 +767,15 @@ entries:
   imports: *board_imports
   security:
     groups: [kickside.work.security:plugins]
-    policies: [kickside.work.security:plugin_dispatch]
+    policies: [kickside.work.security:plugin_dispatch, kickside.work.security:database_config]
 - name: list_stage_runs
   kind: function.lua
   meta:
     comment: Stage-run pages under board READ and item visibility.
   source: file://board.lua
   method: list_stage_runs
+  security:
+    policies: [kickside.work.security:database_config]
   imports: *board_imports
 - name: bulk
   kind: function.lua
@@ -753,6 +785,7 @@ entries:
   security:
     groups: [kickside.work.security:plugins]
     policies:
+    - kickside.work.security:database_config
     - kickside.work.security:plugin_dispatch
     - kickside.work.security:operation_retirement_call
     - kickside.work.security:sync_call
@@ -761,11 +794,15 @@ entries:
   kind: function.lua
   source: file://board.lua
   method: bulk_status
+  security:
+    policies: [kickside.work.security:database_config]
   imports: *board_imports
 - name: cancel_bulk
   kind: function.lua
   source: file://board.lua
   method: cancel_bulk
+  security:
+    policies: [kickside.work.security:database_config]
   imports: *board_imports
 - name: plan_move
   kind: function.lua
@@ -775,6 +812,7 @@ entries:
   security:
     groups: [kickside.work.security:plugins]
     policies:
+    - kickside.work.security:database_config
     - kickside.work.security:plugin_dispatch
     - kickside.work.security:sync_call
 - name: move
@@ -785,6 +823,7 @@ entries:
   security:
     groups: [kickside.work.security:plugins]
     policies:
+    - kickside.work.security:database_config
     - kickside.work.security:plugin_dispatch
     - kickside.work.security:operation_retirement_call
     - kickside.work.security:sync_call
@@ -794,6 +833,8 @@ entries:
   kind: function.lua
   source: file://board.lua
   method: move_status
+  security:
+    policies: [kickside.work.security:database_config]
   imports: *board_imports
 - name: approve
   kind: function.lua
@@ -803,6 +844,7 @@ entries:
   security:
     groups: [kickside.work.security:plugins]
     policies:
+    - kickside.work.security:database_config
     - kickside.work.security:plugin_dispatch
     - kickside.work.security:sync_call
     - kickside.work.security:prune_boundary_read
@@ -815,6 +857,7 @@ entries:
   security:
     groups: [kickside.work.security:plugins]
     policies:
+    - kickside.work.security:database_config
     - kickside.work.security:plugin_dispatch
     - kickside.work.security:sync_call
     - kickside.work.security:prune_boundary_read

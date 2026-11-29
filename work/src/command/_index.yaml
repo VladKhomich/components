@@ -532,6 +532,7 @@ entries:
   modules: [security]
   security:
     policies:
+    - kickside.work.security:database_config
     - kickside.work.security:board_kind_update
     - kickside.work.security:board_public_meta
   imports:
@@ -771,7 +772,7 @@ entries:
   modules: *plugin_lifecycle_modules
   imports: *plugin_lifecycle_imports
   security:
-    policies: [kickside.work.security:plugin_rebuild_output_publish, kickside.work.security:prune_boundary_read]
+    policies: [kickside.work.security:plugin_rebuild_output_publish, kickside.work.security:prune_boundary_read, kickside.work.security:database_config]
 - name: transitions
   kind: library.lua
   source: file://transitions.lua

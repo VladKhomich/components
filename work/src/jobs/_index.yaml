@@ -21,6 +21,7 @@ entries:
     domain: kickside.work:types
   security:
     policies:
+    - kickside.work.security:database_config
     - kickside.work.security:migrate_defer
 - name: migrate_batch
   kind: function.lua
@@ -34,6 +35,7 @@ entries:
   security:
     groups: [kickside.work.security:plugins]
     policies:
+    - kickside.work.security:database_config
     - kickside.work.security:plugin_dispatch
     - kickside.work.security:sync_call
     - kickside.work.security:migration_output_publish
@@ -57,6 +59,7 @@ entries:
     domain: kickside.work:types
   security:
     policies:
+    - kickside.work.security:database_config
     - kickside.work.security:rebalance_defer
 - name: rebalance_batch
   kind: function.lua
@@ -84,6 +87,7 @@ entries:
     receipts: kickside.work.command:receipts
   security:
     policies:
+    - kickside.work.security:database_config
     - kickside.work.security:sync_call
     - kickside.work.security:rebalance_output_publish
 - name: recompute
@@ -105,6 +109,7 @@ entries:
     domain: kickside.work:types
   security:
     policies:
+    - kickside.work.security:database_config
     - kickside.work.security:recompute_defer
 - name: recompute_batch
   kind: function.lua
@@ -131,6 +136,7 @@ entries:
     receipts: kickside.work.command:receipts
   security:
     policies:
+    - kickside.work.security:database_config
     - kickside.work.security:sync_call
     - kickside.work.security:recompute_output_publish
 - name: reindex
@@ -152,6 +158,7 @@ entries:
     domain: kickside.work:types
   security:
     policies:
+    - kickside.work.security:database_config
     - kickside.work.security:reindex_defer
 - name: reindex_batch
   kind: function.lua
@@ -173,6 +180,7 @@ entries:
     deadline: kickside.work.command:deadline
   security:
     policies:
+    - kickside.work.security:database_config
     - kickside.work.security:sync_call
 - name: types
   kind: library.lua
@@ -217,6 +225,7 @@ entries:
     types: kickside.work.jobs:types
   security:
     policies:
+    - kickside.work.security:database_config
     - kickside.work.security:process_defer
 - name: advance
   kind: function.lua
@@ -227,6 +236,7 @@ entries:
   imports: *process_imports
   security:
     policies:
+    - kickside.work.security:database_config
     - kickside.work.security:advance_defer
 - name: process_batch
   kind: function.lua
@@ -238,6 +248,7 @@ entries:
   security:
     groups: [kickside.work.security:plugins]
     policies:
+    - kickside.work.security:database_config
     - kickside.work.security:plugin_dispatch
     - kickside.work.security:sync_call
     - kickside.work.security:prune_boundary_read
@@ -252,6 +263,7 @@ entries:
   security:
     groups: [kickside.work.security:plugins]
     policies:
+    - kickside.work.security:database_config
     - kickside.work.security:plugin_dispatch
     - kickside.work.security:sync_call
     - kickside.work.security:prune_boundary_read
@@ -300,6 +312,7 @@ entries:
     pack: kickside.work.jobs:pack_commands
   security:
     policies:
+    - kickside.work.security:database_config
     - kickside.work.security:operations_defer
 - name: move
   kind: function.lua
@@ -310,6 +323,7 @@ entries:
   imports: *id001
   security:
     policies:
+    - kickside.work.security:database_config
     - kickside.work.security:operations_defer
 - name: operation_batch
   kind: function.lua
@@ -321,6 +335,7 @@ entries:
   security:
     groups: [kickside.work.security:plugins]
     policies:
+    - kickside.work.security:database_config
     - kickside.work.security:plugin_dispatch
     - kickside.work.security:board_kind_update
     - kickside.work.security:sync_call
@@ -337,6 +352,7 @@ entries:
   imports: *id001
   security:
     policies:
+    - kickside.work.security:database_config
     - kickside.work.security:operations_defer
 - name: pack_commands
   kind: library.lua
@@ -376,6 +392,7 @@ entries:
     domain: kickside.work:types
   security:
     policies:
+    - kickside.work.security:database_config
     - kickside.work.security:plugins_defer
 - name: slots
   kind: library.lua
@@ -397,6 +414,7 @@ entries:
     actor:
       id: system:kickside.work.retention
     policies:
+    - kickside.work.security:database_config
     - kickside.work.security:subject_retirement
     - kickside.work.security:prune_boundary_read
     - kickside.work.security:retention_output_publish
@@ -439,7 +457,7 @@ entries:
   method: run
   security:
     actor: {id: 'system:kickside.work.retention'}
-    policies: [kickside.work.security:subject_retirement]
+    policies: [kickside.work.security:subject_retirement, kickside.work.security:database_config]
   imports:
     cleanup: kickside.work.jobs:cleanup
     clock: kickside.work.domain:clock
@@ -450,6 +468,8 @@ entries:
   kind: function.lua
   source: file://plugins.lua
   method: run
+  security:
+    policies: [kickside.work.security:database_config]
   modules: &plugin_batch_modules [uuid]
   imports: &plugin_batch_imports
     clock: kickside.work.domain:clock
@@ -467,6 +487,7 @@ entries:
   security:
     groups: [kickside.work.security:plugins]
     policies:
+    - kickside.work.security:database_config
     - kickside.work.security:plugin_dispatch
     - kickside.work.security:plugin_lifecycle_call
     - kickside.work.security:plugin_rebuild_output_publish
@@ -493,5 +514,6 @@ entries:
   security:
     groups: [kickside.work.security:plugins]
     policies:
+    - kickside.work.security:database_config
     - kickside.work.security:plugin_dispatch
     - kickside.work.security:plugin_reconcile_db

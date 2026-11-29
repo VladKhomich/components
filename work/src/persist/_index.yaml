@@ -238,6 +238,8 @@ entries:
     comment: Board projection worker; one transaction per prefetched batch.
   source: file://projection.lua
   method: run
+  security:
+    policies: [kickside.work.security:database_config]
   modules: [logger, sql]
   imports:
     limits: kickside.work.settings:limits

@@ -120,6 +120,7 @@ local function define()
             test.eq(#assert(member.call("discover", public)), 1)
             test.eq(#assert(outsider.call("discover", public)), 0)
             for _, target in ipairs({
+                { kind = "registry.entry", id = "kickside.work.persist:config" },
                 { kind = "library.lua", id = "kickside.work.persist:db" },
                 { kind = "function.lua", id = "kickside.work.binding:apply" },
                 { kind = "security.policy", id = "kickside.work.security:apply_output_publish" },

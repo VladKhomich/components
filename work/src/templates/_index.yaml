@@ -63,6 +63,7 @@ entries:
   kind: function.lua
   source: file://templates.lua
   method: list
+  security: {policies: [kickside.work.security:database_config]}
   modules: [uuid, hash]
   imports: &template_imports
     item_repo: kickside.work.persist:item_repo
@@ -85,13 +86,14 @@ entries:
   kind: function.lua
   source: file://templates.lua
   method: publish
+  security: {policies: [kickside.work.security:database_config]}
   modules: [uuid, hash]
   imports: *template_imports
 - name: archive
   kind: function.lua
   source: file://templates.lua
   method: archive
-  security: {policies: [kickside.work.templates:archive_boundary]}
+  security: {policies: [kickside.work.templates:archive_boundary, kickside.work.security:database_config]}
   modules: [uuid, hash]
   imports: *template_imports
 - name: instantiate
@@ -102,7 +104,7 @@ entries:
   imports: *template_imports
   security:
     groups: [kickside.work.security:plugins]
-    policies: [kickside.work.security:plugin_dispatch, kickside.work.security:sync_call, kickside.work.security:prune_boundary_read, kickside.work.security:apply_output_publish, kickside.work.templates:archive_boundary]
+    policies: [kickside.work.security:plugin_dispatch, kickside.work.security:sync_call, kickside.work.security:prune_boundary_read, kickside.work.security:apply_output_publish, kickside.work.templates:archive_boundary, kickside.work.security:database_config]
 - name: implementation
   kind: library.lua
   source: file://templates.lua
@@ -143,6 +145,7 @@ entries:
   meta: {private: true}
   source: file://catalog.lua
   method: delete
+  security: {policies: [kickside.work.security:database_config]}
   modules: [ctx]
   imports: *catalog_imports
 - name: retire
@@ -150,7 +153,7 @@ entries:
   meta: {type: kickside.retention.owner, private: true}
   source: file://catalog.lua
   method: retire
-  security: {policies: [kickside.work.templates:archive_boundary]}
+  security: {policies: [kickside.work.templates:archive_boundary, kickside.work.security:database_config]}
   modules: [ctx]
   imports: *catalog_imports
 - name: action
@@ -168,7 +171,7 @@ entries:
   method: write
   modules: [hash]
   security:
-    policies: [kickside.work.templates:archive_boundary, kickside.work.security:apply_output_publish]
+    policies: [kickside.work.templates:archive_boundary, kickside.work.security:apply_output_publish, kickside.work.security:database_config]
   imports:
     templates: kickside.work.templates:implementation
     types: kickside.work.templates:types

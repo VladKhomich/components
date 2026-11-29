@@ -130,6 +130,13 @@ entries:
     - funcs.call
     - funcs.security
     effect: allow
+- name: database_config
+  kind: security.policy
+  meta: {private: true, service_only: true}
+  policy:
+    resources: kickside.work.persist:config
+    actions: registry.get
+    effect: allow
 - name: plugin_feed_db
   kind: security.policy
   meta: {private: true, service_only: true, producers: [kickside.work.binding:plugin_feed]}
