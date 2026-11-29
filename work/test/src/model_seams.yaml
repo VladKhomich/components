@@ -81,29 +81,21 @@ entries:
   modules: [security]
   imports: { types: 'kickside.work:types' }
 - name: model_search
-  kind: registry.entry
-  meta:
-    type: kickside.work.scope
-    plugin: app:model_plugin
-    table: kickside_work_item
-    board_column: board_id
-    item_column: item_id
-    match: [item_id]
-    filters: {}
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:search_resolver
+    methods: {resolve_ids: 'app:model_resolve_ids'}
 - name: model_search_ids
-  kind: registry.entry
-  meta:
-    type: kickside.work.scope
-    plugin: app:model_plugin
-    resolve_ids: app:model_resolver
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:search_resolver
+    methods: {resolve_ids: 'app:model_resolve_ids'}
 - name: model_search_field_ids
-  kind: registry.entry
-  meta:
-    type: kickside.work.scope
-    plugin: app:model_plugin
-    reads: [title]
-    resolve_ids: app:model_resolver
-- name: model_resolver
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:search_resolver
+    methods: {resolve_ids: 'app:model_resolve_ids'}
+- name: model_search_admin_ids
   kind: contract.binding
   contracts:
   - contract: kickside.work:search_resolver
@@ -115,10 +107,10 @@ entries:
   method: resolve_ids
   modules: [security]
 
-- name: model_search_admin_ids
-  kind: registry.entry
-  meta:
-    type: kickside.work.scope
-    plugin: app:model_plugin
-    access: admin
-    resolve_ids: app:model_resolver
+- name: model_search_admission
+  kind: security.policy
+  groups: [kickside.work.security:plugins]
+  policy:
+    resources: [app:model_search, app:model_search_ids, app:model_search_field_ids, app:model_search_admin_ids, app:work_scope, app:fold_scope, app:fold_search, app:query_text_search_scope]
+    actions: [contract.open]
+    effect: allow

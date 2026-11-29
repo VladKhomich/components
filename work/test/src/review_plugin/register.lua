@@ -3,7 +3,6 @@ local sql = require("sql")
 local ctx = require("ctx")
 local board = require("board")
 local component = require("component")
-local scopes = require("scopes")
 local types = require("types")
 local M = {}
 local PLUGIN = "app.review_plugin:plugin"
@@ -36,10 +35,9 @@ local function update(tx: sql.Transaction, board_id: string, feed: types.PluginF
             local _, err = tx:execute("DELETE FROM work_test_review_register WHERE board_id = $1 AND item_id = $2", { board_id, item.item_id })
             if err then return err end
         else
-            local err = scopes.write_search(tx, REGISTER, board_id, item.item_id, { title = (value.title or "") :: string })
-            if err then return err end
-            local _, werr = tx:execute("UPDATE work_test_review_register SET risk = $1 WHERE board_id = $2 AND item_id = $3",
-                { value.risk or sql.NULL, board_id, item.item_id })
+            local _, werr = tx:execute([[INSERT INTO work_test_review_register (board_id, item_id, title, risk)
+                VALUES ($1,$2,$3,$4) ON CONFLICT (board_id, item_id) DO UPDATE SET title=excluded.title, risk=excluded.risk]],
+                { board_id, item.item_id, tostring(value.title or ""):lower(), value.risk or sql.NULL })
             if werr then return werr end
             if value.title == "Crash after write" then
                 error(errors.new({ kind = errors.INVALID, message = "review register crashed after an index write" }))
@@ -86,6 +84,19 @@ function M.delete(): (Map?, error?)
     db:release()
     if werr then return nil, werr end
     return { success = true }, nil
+end
+
+function M.match(input: types.ScopeRequest): (types.ScopeResult?, error?)
+    local risk = input.params.risk or {}
+    local db = assert(sql.get("app:db"))
+    local rows, err = db:query([[SELECT item_id FROM work_test_review_register WHERE board_id = $1 AND item_id > $2
+        AND (CAST($3 AS BIGINT) IS NULL OR risk = $3) AND (CAST($4 AS BIGINT) IS NULL OR risk >= $4)
+        ORDER BY item_id LIMIT $5]], { input.board_id, input.after or "", risk.eq or sql.NULL, risk.gte or sql.NULL, input.limit + 1 })
+    db:release()
+    if err then return nil, err end
+    local ids: { string } = table.create(1, 0)
+    for i = 1, math.min(#rows, input.limit) do ids[i] = rows[i].item_id :: string end
+    return { ids = ids, after = rows[input.limit + 1] and ids[input.limit] or nil }, nil
 end
 
 function M.resolve_ids(input: { board_id: string, query: string, limit: integer }): (Map?, error?)

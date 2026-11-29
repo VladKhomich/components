@@ -8,7 +8,6 @@ type PluginFeedToken = { projection_id: string, start_seq: integer, bootstrappin
 type ProjectionRegistration = { projection: { id: string, body: string | domain.JsonObject }, cursor: { job_id: string?, last_seq: integer, status: string, last_error: unknown? } }
 type ProjectionRequest = { board_id: string, kind: string, projection_key: string? }
 type ProjectionPosition = { id: string, generation: integer, last_seq: integer, status: string }
-type ScopeFence = (domain.ScopeProjection) -> error?
 type ScopePosition = { projection: domain.ScopeProjection, cursor: ProjectionPosition }
 type WaitMatch = { id: string, state: string, version: integer }
 type WaitObservation = domain.ReadStamp & { cursor: domain.ChangesCursor, item: WaitMatch? }
@@ -28,7 +27,7 @@ type GroupBucket = { key: storage.GroupKey?, count: integer, rows: { domain.Row 
 type GroupPage = { buckets: { GroupBucket }?, after: string?, limited: boolean, scanned: integer }
 type CrossCandidate = { board: string, index: integer, key: domain.Cursor, item: domain.ItemView }
 type PrincipalResult = domain.AccessCaller | boolean
-type ReadContext = { partial: boolean?, allowance: ReadAllowance?, admitted: { [string]: boolean }, holders: { [string]: boolean }, caller: domain.AccessCaller? }
+type ReadContext = { scope_remaining: integer?, partial: boolean?, allowance: ReadAllowance?, admitted: { [string]: boolean }, holders: { [string]: boolean }, caller: domain.AccessCaller? }
 type PageCheck = (domain.Board) -> error?
 type Snapshot<T> = (storage.Executor, domain.Board, string) -> (T?, error?)
 type SnapshotPreparation = (domain.Board) -> error?
@@ -37,10 +36,10 @@ type TransitionCandidate = { item: domain.Item, root: domain.Item, transition: d
 type TransitionGroup = { candidates: { TransitionCandidate }, items: { domain.Item }, where: unknown, require: { string },
     model: domain.Model, process: domain.Process }
 
-type AdmittedScope = { scope: domain.Scope, where: { [string]: { [string]: unknown } } }
+type ScopeSelection = { ids: { string }, all: { string }, incomplete: boolean }
 
 return {
-    OptionSelection = OptionSelection, AdmittedScope = AdmittedScope, ScopeFence = ScopeFence, ScopePosition = ScopePosition,
+    OptionSelection = OptionSelection, ScopeSelection = ScopeSelection, ScopePosition = ScopePosition,
     ProjectionRequest = ProjectionRequest, ProjectionPosition = ProjectionPosition,
     WaitMatch = WaitMatch, WaitObservation = WaitObservation, WaitResult = WaitResult, WaitContext = WaitContext,
     PluginSelection = PluginSelection, PluginFeedToken = PluginFeedToken,

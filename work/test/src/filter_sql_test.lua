@@ -12,7 +12,7 @@ local golden = require("golden")
 local hooks: types.PredicateHooks = { operand = seams.operand, search = search.predicate }
 local leaf = fixture.leaf
 local from, to = "2026-01-01T00:00:00Z", "2026-02-01T00:00:00Z"
-local ids_scope, text_scope = "app:model_search_ids", "app:model_search"
+local ids_scope = "app:model_search_ids"
 
 local cases: { { name: string, where: unknown } } = {
     { name = "id", where = leaf("id", "in", { "r1", "r2" }) },
@@ -85,7 +85,7 @@ local function awaiting(alias: string): (types.Condition?, error?)
 end
 
 local reader: types.Reader = { board_id = "gold-board", actor = "u1", allows = fixture.READER.allows,
-    awaiting = awaiting, search = { ids_scope, text_scope }, plugins = { { use = "app:model_plugin" } },
+    awaiting = awaiting, search = { ids_scope }, plugins = { { use = "app:model_plugin" } },
     search_ids = { scopes = { [ids_scope] = {
         MOSS = { ids = { "r1", "r2" } }, empty = { ids = {} }, partial = { ids = { "r1" }, incomplete = true },
     } } :: { [string]: { [string]: types.SearchMatch } } } }

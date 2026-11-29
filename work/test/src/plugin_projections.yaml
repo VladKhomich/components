@@ -86,6 +86,7 @@ entries:
   method: run
   modules: &fold_worker_modules [sql, security, ctx, json, events, channel, time]
   imports: &fold_worker_imports
+    types: kickside.work:types
     board: kickside.work:client
     component: kickside.component:component
 - name: plugin_event_worker
@@ -134,18 +135,27 @@ entries:
   kind: registry.entry
   meta: {type: kickside.work.attachment, attachment: 'app:fold_attachment'}
 - name: fold_scope
-  kind: registry.entry
-  meta:
-    type: kickside.work.scope
-    plugin: app:folding_plugin
-    projection: app:item_fold
-    table: work_test_plugin_fold
-    board_column: board_id
-    item_column: item_id
-    match: [item_id]
-    filters:
-      seq: { column: seq, type: integer, ops: [eq] }
-      marker: { column: marker, type: text, ops: [eq] }
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:scope
+    methods: {match: 'app:match_fold_scope'}
+- name: fold_search
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:search_resolver
+    methods: {resolve_ids: 'app:resolve_fold_ids'}
+- name: match_fold_scope
+  kind: function.lua
+  source: file://plugin_projection_worker.lua
+  method: match
+  modules: [sql]
+  imports: { types: 'kickside.work:types' }
+- name: resolve_fold_ids
+  kind: function.lua
+  source: file://plugin_projection_worker.lua
+  method: resolve_ids
+  modules: [sql]
+  imports: { types: 'kickside.work:types' }
 - name: missing_worker_plugin
   kind: contract.binding
   contracts:

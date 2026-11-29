@@ -5,12 +5,9 @@
 local test = require("test")
 local sql = require("sql")
 local generated = require("generated")
-local scope_sql = require("scope_sql")
 local query_sql = require("query_sql")
-local scopes = require("scopes")
 local fixtures = require("filter_fixture")
 local types = require("types")
-local read_types = require("read_types")
 
 type Map = { [string]: unknown }
 
@@ -80,11 +77,6 @@ local function run(h: sql.DB, t: types.GeneratedTable, q: fixtures.Query, opts: 
     local o: Map = opts or {}
     local caller = reader(o.level :: string? or "read")
     local checked: { types.Condition } = {}
-    for _, scope in ipairs((o.admitted :: { read_types.AdmittedScope }?) or {}) do
-        local fragment, args, err = scope_sql.scope_predicate(caller, h:type(), scope)
-        if err or not fragment or not args then return nil, nil, err end
-        checked[#checked + 1] = { sql = fragment, args = args }
-    end
     local plan, err = fixtures.plan(caller, t, h:type(), q, resolve,
         (o.conditions :: { types.Condition }?) or {}, checked, (o.limit :: integer?) or 50)
     if err or not plan then return nil, nil, err end
@@ -196,31 +188,6 @@ local function define()
                 seen[id] = true
             end
             test.eq(#ties, 10)
-            h:release()
-        end)
-
-        test.it("applies admitted scopes and refuses scopes above the reader's access", function()
-            local h = db()
-            local t = fixture(h)
-            exec(h, "DROP TABLE IF EXISTS rt_stock")
-            exec(h, "CREATE TABLE rt_stock (board_id TEXT NOT NULL, item_id TEXT NOT NULL, available INTEGER NOT NULL)")
-            exec(h, "CREATE INDEX rt_stock_item ON rt_stock (board_id, item_id)")
-            exec(h, "INSERT INTO rt_stock (board_id, item_id, available) VALUES ($1, 'r01', 4), ($1, 'r01', 5), ($1, 'r02', 0), ('other', 'r03', 9)",
-                { OWNER })
-            local admitted = assert(scopes.admit(reader("read"), { { id = "app:stock", where = { available = { gt = 0 } } } }))
-            local found = ids(h, t, {}, { admitted = admitted })
-            test.eq(#found, 1)
-            test.eq(found[1], "r01")
-            local _, denied = scopes.admit(reader("read"), { { id = "app:stock_admin", where = {} } })
-            test.not_nil(denied)
-            test.not_nil((scopes.admit(reader("admin"), { { id = "app:stock_admin", where = {} } })))
-            for _, bad in ipairs({ { id = "app:nope", where = {} }, { id = "app:hostile", where = {} } } :: { types.ScopeQuery }) do
-                local _, err = scopes.admit(reader("admin"), { bad })
-                test.not_nil(err)
-            end
-            local wrong_op = assert(scopes.admit(reader("read"), { { id = "app:stock", where = { available = { lt = 3 } } } }))
-            local _, _, err = run(h, t, {}, { admitted = wrong_op })
-            test.not_nil(err)
             h:release()
         end)
 

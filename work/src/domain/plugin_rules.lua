@@ -153,6 +153,42 @@ local function string_list(raw: unknown): { string }?
     return raw :: { string }
 end
 
+local function selections(plugin: string, namespace: string?, key: string, raw: unknown,
+    projections: { types.PluginProjection }): ({ types.PluginSelection }?, error?)
+    local out: { types.PluginSelection } = table.create(1, 0)
+    if raw == nil then return out, nil end
+    if type(raw) ~= "table" or #raw > 200 then return nil, invalid(plugin .. " " .. key .. " must be a list of up to 200 bindings") end
+    local seen: { [string]: boolean } = {}
+    for index, choice in pairs(raw) do
+        if type(index) ~= "number" or math.tointeger(index) == nil or index < 1 or index > #raw or type(choice) ~= "table"
+            or type(choice.id) ~= "string" or not namespace or choice.id:match("^([^:%s]+):[^:%s]+$") ~= namespace or seen[choice.id] then
+            return nil, invalid(plugin .. " " .. key .. " must name distinct bindings in the plugin namespace")
+        end
+        local id = choice.id
+        seen[id] = true
+        local access = choice.access or "read"
+        local reads = string_list(choice.reads)
+        if (access ~= "read" and access ~= "write" and access ~= "admin") or not reads or #reads > 200
+            or (choice.filters ~= nil and type(choice.filters) ~= "table") then
+            return nil, invalid(id .. " declares invalid access, reads or filters")
+        end
+        local projection: types.ScopeProjection? = nil
+        if choice.projection ~= nil then
+            for _, declared in ipairs(projections) do
+                if declared.kind == choice.projection then projection = { plugin = plugin, kind = declared.kind }; break end
+            end
+            if not projection then return nil, invalid_projection("plugin_scope_projection_unknown", plugin, id .. " names an undeclared projection") end
+        end
+        local name = id:match("([^:]+)$") :: string
+        local title = type(choice.title) == "string" and choice.title:match("%S") and choice.title
+            or name:gsub("[_%.%-]+", " "):gsub("^%l", string.upper)
+        out[#out + 1] = { id = id, title = title, plugin = plugin, access = access, reads = reads,
+            description = type(choice.description) == "string" and choice.description or nil,
+            filters = choice.filters :: types.JsonObject?, projection = projection }
+    end
+    return out, nil
+end
+
 function M.describe(id: string, raw: unknown): (types.Plugin?, error?, types.JsonObject?)
     if type(raw) ~= "table" then return nil, invalid(id .. " must describe an object") end
     local m = registry_values.canonical(raw) :: types.JsonObject
@@ -206,12 +242,16 @@ function M.describe(id: string, raw: unknown): (types.Plugin?, error?, types.Jso
     local declared_tools, terr = M.tool_list(id, capabilities.tools)
     if terr then return nil, terr end
     local declared, perr = projections(id, capabilities.projections)
-    if perr then return nil, perr, schema end
+    if perr or not declared then return nil, perr, schema end
+    local scopes, scope_err = selections(id, namespace, "scopes", capabilities.scopes, declared)
+    if scope_err or not scopes then return nil, scope_err, schema end
+    local search_resolvers, search_err = selections(id, namespace, "search_resolvers", capabilities.search_resolvers, declared)
+    if search_err or not search_resolvers then return nil, search_err, schema end
     return { id = id, manifest = m.manifest :: string, attachment = m.attachment :: string,
         attachment_actor = m.attachment_actor :: string?, interface_version = M.INTERFACE_VERSION,
         title = m.title :: string?, description = m.description :: string?, icon = m.icon :: string?, category = m.category :: string?,
-        settings = m.settings_namespace :: string?, config_schema = schema, requires = requires, seams = seams, guards = guards,
-        tools = declared_tools :: { types.PluginTool }, projections = declared :: { types.PluginProjection } }, nil
+        settings = m.settings_namespace :: string?, config_schema = schema, requires = requires, seams = seams, guards = guards, scopes = scopes, search_resolvers = search_resolvers,
+        tools = declared_tools :: { types.PluginTool }, projections = declared }, nil
 end
 
 function M.validate_guards(compiled: types.Compiled, admit: (string) -> (types.AuthoringChoice?, error?)): error?

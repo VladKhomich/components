@@ -275,6 +275,13 @@ entries:
   version: '*'
   parameters:
   - { name: 'kickside.work.search:target_db', value: 'app:db' }
+- name: dep.time
+  kind: ns.dependency
+  component: kickside/work-time
+  version: '*'
+  parameters:
+  - {name: 'kickside.work.time:target_db', value: 'app:db'}
+  - {name: 'kickside.work.time.api:api_router', value: 'app:api'}
 - name: dep.planning
   kind: ns.dependency
   component: kickside/work-planning

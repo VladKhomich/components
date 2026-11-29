@@ -69,30 +69,24 @@ entries:
   modules: [channel]
   imports: {types: 'kickside.work:types'}
 - name: register
-  kind: registry.entry
-  meta:
-    type: kickside.work.scope
-    plugin: app.review_plugin:plugin
-    projection: app.review_plugin:register
-    table: work_test_review_register
-    board_column: board_id
-    item_column: item_id
-    match: [title]
-    filters:
-      risk: {column: risk, type: integer, ops: [eq, gte]}
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:scope
+    methods: {match: 'app.review_plugin:match_register'}
 - name: exact
-  kind: registry.entry
-  meta:
-    type: kickside.work.scope
-    plugin: app.review_plugin:plugin
-    reads: [title]
-    projection: app.review_plugin:register
-    resolve_ids: app.review_plugin:resolver
-- name: resolver
   kind: contract.binding
   contracts:
   - contract: kickside.work:search_resolver
     methods: {resolve_ids: 'app.review_plugin:resolve_ids'}
+- name: match_register
+  kind: function.lua
+  source: file://register.lua
+  method: match
+  modules: [sql]
+  imports: &scope_imports
+    board: kickside.work:client
+    component: kickside.component:component
+    types: kickside.work:types
 - name: state
   kind: function.lua
   meta: {type: projection.worker}
@@ -102,7 +96,6 @@ entries:
   imports: &register_imports
     board: kickside.work:client
     component: kickside.component:component
-    scopes: kickside.work.read:scopes
     types: kickside.work:types
 - name: events
   kind: function.lua

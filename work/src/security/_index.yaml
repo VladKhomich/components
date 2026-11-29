@@ -118,6 +118,7 @@ entries:
     - kickside.work:packs
     - kickside.work:schema_provider
     - kickside.work:search_resolver
+    - kickside.work:scope
     - kickside.work:view
     actions:
     - contract.get
@@ -420,14 +421,6 @@ entries:
     resources: [kickside.work.jobs:plugins]
     actions: kickside.execution.defer
     effect: allow
-- name: search_invocation
-  kind: security.policy
-  meta: { private: true, service_only: true }
-  groups: []
-  policy:
-    resources: [kickside.work:search_resolver]
-    actions: [kickside.work.search.resolve]
-    effect: allow
 - name: plugins_base
   kind: security.policy
   meta: {private: true}
@@ -440,7 +433,7 @@ entries:
   kind: security.policy
   meta: {private: true, service_only: true}
   policy:
-    resources: [kickside.work:plugin, kickside.work:schema_provider, kickside.work:guard, describe, validate_config, resolve, evaluate]
+    resources: [kickside.work:plugin, kickside.work:schema_provider, kickside.work:guard, kickside.work:scope, kickside.work:search_resolver, describe, validate_config, resolve, evaluate, match, resolve_ids]
     actions: [contract.get, contract.implementations, contract.call]
     effect: allow
 - name: plugin_lifecycle_call
@@ -961,8 +954,6 @@ entries:
     - kickside.work.read:related
     - kickside.work.read:resolve_memberships
     - kickside.work.read:resolve_principal
-    - kickside.work.read:scopes
-    - kickside.work.read:select
     - kickside.work.read:stage_runs
     - kickside.work.read:transitions
     - kickside.work.read:types
@@ -1126,7 +1117,7 @@ entries:
     - kickside.work:registry_admin_grant
     - kickside.work:schema_provider
     - kickside.work:search_resolver
-    - kickside.work.security:search_invocation
+    - kickside.work:scope
     - kickside.work:target_db
     - kickside.work:types
     - kickside.work:view

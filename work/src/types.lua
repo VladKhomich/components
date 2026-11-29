@@ -90,11 +90,13 @@ type VisibilityCondition = (string) -> (Condition?, error?)
 type FilterEnvironment = { reader: Reader, relations: { [string]: Relation }, resolve: Resolver }
 type FilterCompilation = { reader: Reader, hooks: PredicateHooks?, relations: { [string]: Relation }, resolve: Resolver, leaves: integer, values: integer }
 type ScopeProjection = { plugin: string, kind: string }
-type ScopeFilter = { column: string, type: string, ops: { [string]: boolean } }
-type Scope = { id: string, table: string, board_column: string, item_column: string, filters: { [string]: ScopeFilter }, access: string, match: { string }, projection: ScopeProjection? }
-type ScopeQuery = { id: string, where: { [string]: { [string]: unknown } } }
+type ScopeParams = { [string]: { [string]: unknown } }
+type ScopeQuery = { id: string, where: ScopeParams? }
+type ScopeRequest = { board_id: string, stamp: ReadStamp, params: ScopeParams, after: string?, limit: integer }
+type ScopeResult = { ids: { string }, after: string? }
+type SearchRequest = { board_id: string, stamp: ReadStamp, query: string, limit: integer, restricted: boolean }
 
-type PredicateKind = "and" | "or" | "not" | "awaiting" | "column" | "id" | "set" | "state" | "member" | "match" | "scope" | "history" | "relation"
+type PredicateKind = "and" | "or" | "not" | "awaiting" | "column" | "id" | "set" | "state" | "member" | "match" | "history" | "relation"
 -- Each edge refers to a node produced by the same compiler.
 type PredicateChild = { kind: PredicateKind }
 type HistoryPredicate = { kind: "history", field_id: integer, intervals: boolean?, by: string?, from: string?, to: string?,
@@ -108,7 +110,6 @@ type Predicate =
     | { kind: "state", column: string, value: string }
     | { kind: "member", column: string, set: boolean, keys: { string } }
     | { kind: "match", ids: { string }, incomplete: boolean? }
-    | { kind: "scope", scope: { table: string, board_column: string, item_column: string, match: { string } }, text: string }
     | HistoryPredicate
     | RelationPredicate
 
@@ -139,7 +140,7 @@ type PluginClient = {
     attached: (PluginClient, PluginActivation) -> (boolean?, error?),
     detached: (PluginClient, PluginDetachment) -> (boolean?, error?),
 }
-type Plugin = { manifest: string, attachment_actor: string?, interface_version: integer, tools: { PluginTool }, projections: { PluginProjection }, id: string, title: string?, description: string?, icon: string?, category: string?, settings: string?, attachment: string, config_schema: JsonObject, schema: PluginSchemaSource?, requires: { string }, seams: { string }, guards: { AuthoringChoice }, described_digest: string? }
+type Plugin = { manifest: string, attachment_actor: string?, interface_version: integer, tools: { PluginTool }, projections: { PluginProjection }, id: string, title: string?, description: string?, icon: string?, category: string?, settings: string?, attachment: string, config_schema: JsonObject, schema: PluginSchemaSource?, requires: { string }, seams: { string }, guards: { AuthoringChoice }, scopes: { PluginSelection }, search_resolvers: { PluginSelection }, described_digest: string? }
 -- ProviderResult is what a schema_provider binding answers.
 type ProviderResult = { fragment: JsonObject, version: string? }
 type Provider = { resolve: (self: Provider, request: JsonObject) -> (unknown, error?) }
@@ -426,6 +427,7 @@ type MoveItem = { from: string, item: string, type: string, state: string, paren
 type MoveLink = { item: string, type: string, target: Target }
 type MovePlan = { from_board: string?, allowed: boolean, findings: { Finding }, items: { MoveItem }, links: { MoveLink }, source_seq: integer?, target_seq: integer?, to_board: string, item: string?, target_digest: string? }
 type AuthoringChoice = { id: string, title: string, plugin: string, description: string?, reads: { string }, filters: JsonObject? }
+type PluginSelection = AuthoringChoice & { access: string, projection: ScopeProjection? }
 type UIAppOption = { id: string, title: string }
 type PluginOptions = ReadStamp & { plugins: { PluginView }, field_types: { FieldTypeOption },
     guards: { AuthoringChoice }, scopes: { AuthoringChoice }, ui_apps: { UIAppOption } }
@@ -537,7 +539,8 @@ return {
     ColumnTarget = ColumnTarget, Resolver = Resolver, Condition = Condition, VisibilityCondition = VisibilityCondition,
     FilterEnvironment = FilterEnvironment, FilterCompilation = FilterCompilation, Predicate = Predicate,
     PredicateChild = PredicateChild, HistoryPredicate = HistoryPredicate, RelationPredicate = RelationPredicate,
-    ScopeProjection = ScopeProjection, ScopeQuery = ScopeQuery, Scope = Scope, ScopeFilter = ScopeFilter,
+    ScopeProjection = ScopeProjection, ScopeParams = ScopeParams, ScopeQuery = ScopeQuery, ScopeRequest = ScopeRequest, ScopeResult = ScopeResult,
+    SearchRequest = SearchRequest, PluginSelection = PluginSelection,
     PluginSchemaSource = PluginSchemaSource, PluginSchema = PluginSchema, ResolveContext = ResolveContext,
     PluginProjection = PluginProjection, PluginError = PluginError, PluginProblem = PluginProblem,
     PluginLifecycle = PluginLifecycle, PluginProjectionState = PluginProjectionState, PluginView = PluginView,

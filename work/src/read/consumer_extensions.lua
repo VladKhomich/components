@@ -69,22 +69,22 @@ local function filter_admitted(target: string, board: domain.Board, grants: doma
         local field = resolve(id)
         return field ~= nil
     end
-    if kind ~= "scope" and kind ~= "operand" then return false end
-    local entry = registry.get(id)
-    if not entry then return false end
-    local meta = entry.meta or {}
-    local owner = text(meta.plugin)
-    if not owner or not active[owner] or plugins.seam(id, board.compiled.plugins, false, kind) then return false end
-    if kind == "operand" then return entry.kind == "function.lua" and security.can("funcs.call", id) == true end
-    local scope = scopes.load(id)
-    if scope then return grants[scope.access] == true end
-    -- Lexical scopes backed by a resolver are selected through the board's match query.
-    local level = meta.access == nil and "read" or text(meta.access)
-    if (level ~= "read" and level ~= "write" and level ~= "admin") or not grants[level] or type(meta.resolve_ids) ~= "string" then return false end
-    for _, scope_id in ipairs(board.compiled.scopes or {}) do
-        if scope_id == id then return search.validate_scope(board.compiled, id) == nil end
+    if kind == "scope" then
+        local scope = plugins.selection(board.compiled.plugins, id, "scopes")
+        if scope then return active[scope.plugin] and grants[scope.access] and scopes.open(id) ~= nil end
+        local lexical = plugins.selection(board.compiled.plugins, id, "search_resolvers")
+        if lexical and active[lexical.plugin] and grants[lexical.access] then
+            for _, adopted in ipairs(board.compiled.scopes or {}) do
+                if adopted == id then return search.validate_scope(board.compiled, lexical) == nil end
+            end
+        end
+        return false
     end
-    return false
+    if kind ~= "operand" then return false end
+    local entry = registry.get(id)
+    local owner = entry and text((entry.meta or {}).plugin)
+    return owner ~= nil and active[owner] == true and not plugins.seam(id, board.compiled.plugins, false, kind)
+        and entry.kind == "function.lua" and security.can("funcs.call", id) == true
 end
 
 function M.list(board: domain.Board, grants: domain.BoardAccess, selected: { domain.PluginView }): ({ domain.ConsumerPlacement }?, error?)

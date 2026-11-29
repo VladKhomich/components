@@ -2,6 +2,14 @@
 version: '1.0'
 namespace: kickside.work.time.read
 entries:
+- name: scope
+  kind: library.lua
+  source: file://scope.lua
+  imports:
+    client: kickside.work:client
+    work: kickside.work:types
+    db: kickside.work.time.persist:db
+    totals: kickside.work.time.persist:aggregate_repo
 - name: board
   kind: library.lua
   source: file://board.lua

@@ -33,10 +33,10 @@ function M.ui_plugin(): { [string]: unknown }
                 { id = "app:admin_check", title = "Check release title", reads = { "title" } },
                 { id = "app:hidden_check", title = "Hidden check" },
             },
-            seams = {
-                "app:score_type",
-                "app:admin_filter",
-                "app:hidden_filter",
+            seams = { "app:score_type" },
+            scopes = {
+                { id = "app:admin_filter", title = "Release filter", filters = { release = { type = "text", ops = { "eq" } } } },
+                { id = "app:hidden_filter", title = "Hidden filter" },
             },
             tools = { { id = "kickside.work.traits:get_schema", access = "read" } },
         },

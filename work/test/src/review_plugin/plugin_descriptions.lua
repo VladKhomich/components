@@ -19,10 +19,11 @@ function M.plugin(): { [string]: unknown }
             seams = {
                 "app.review_plugin:risk",
                 "app.review_plugin:threshold",
-                "app.review_plugin:register",
-                "app.review_plugin:exact",
             },
             schema = { provider = "app.review_plugin:schema" },
+            scopes = { { id = "app.review_plugin:register", projection = "app.review_plugin:register",
+                filters = { risk = { type = "integer", ops = { "eq", "gte" } } } } },
+            search_resolvers = { { id = "app.review_plugin:exact", reads = { "title" }, projection = "app.review_plugin:register" } },
             projections = {
                 {
                     kind = "app.review_plugin:register",

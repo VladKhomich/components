@@ -231,7 +231,7 @@ entries:
   imports: *id001
   security:
     groups: [kickside.work.security:plugins]
-    policies: &search_policies [kickside.work.security:plugin_dispatch, kickside.work.security:search_invocation, kickside.work.security:projection_cursor_call]
+    policies: &search_policies [kickside.work.security:plugin_dispatch, kickside.work.security:projection_cursor_call]
 
 - name: count
   kind: function.lua

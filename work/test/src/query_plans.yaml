@@ -42,34 +42,22 @@ entries:
   kind: registry.entry
   meta: {type: kickside.work.attachment, attachment: 'app:work_attachment'}
 - name: query_text_search_scope
-  kind: registry.entry
-  meta:
-    type: kickside.work.scope
-    plugin: app:query_text_search_plugin
-    table: app_work_query_text
-    board_column: board_id
-    item_column: item_id
-    match: [content]
-    filters:
-      content: {column: content, type: text, ops: [eq]}
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:search_resolver
+    methods: {resolve_ids: 'app:query_text_search_resolve'}
+- name: query_text_search_resolve
+  kind: function.lua
+  source: file://query_text_search_fixture.lua
+  modules: [sql]
+  imports: {search_text: 'kickside.work.domain:search_text'}
+  method: resolve
 - name: query_text_search_write
   kind: function.lua
-  method: run
-  source: |
-    local database = require("database")
-    local scopes = require("scopes")
-    return { run = function(input)
-        local db = assert(database.open())
-        assert(db:execute([[CREATE TABLE IF NOT EXISTS app_work_query_text
-            (board_id text NOT NULL, item_id text NOT NULL, content text NOT NULL, PRIMARY KEY (board_id, item_id))]], {}))
-        local err = scopes.write_search(db, "app:query_text_search_scope", input.board, input.item, { content = input.text })
-        db:release()
-        if err then return nil, err end
-        return true
-    end }
-  imports:
-    database: kickside.work.persist:db
-    scopes: kickside.work.read:scopes
+  source: file://query_text_search_fixture.lua
+  modules: [sql]
+  imports: {search_text: 'kickside.work.domain:search_text'}
+  method: write
 - name: query_plan_read_page
   kind: function.lua
   source: |

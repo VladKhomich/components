@@ -327,7 +327,7 @@ entries:
     domain: kickside.work:types
   security:
     groups: [kickside.work.security:plugins]
-    policies: [kickside.work.security:plugin_dispatch, kickside.work.security:search_invocation]
+    policies: [kickside.work.security:plugin_dispatch]
 
 - name: save_view
   kind: function.lua
@@ -336,7 +336,7 @@ entries:
   imports: *view_imports
   security:
     groups: [kickside.work.security:plugins]
-    policies: [kickside.work.security:plugin_dispatch, kickside.work.security:search_invocation]
+    policies: [kickside.work.security:plugin_dispatch]
 
 - name: rename_view
   kind: function.lua
@@ -358,7 +358,7 @@ entries:
   imports: *view_imports
   security:
     groups: [kickside.work.security:plugins]
-    policies: [kickside.work.security:plugin_dispatch, kickside.work.security:search_invocation, kickside.work.security:projection_cursor_call]
+    policies: [kickside.work.security:plugin_dispatch, kickside.work.security:projection_cursor_call]
 
 
 - name: get_view

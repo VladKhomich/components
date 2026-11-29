@@ -12,7 +12,7 @@ type Map = { [string]: any }
 local PLUGIN = "kickside.work.time:plugin"
 local PROJECTION = "kickside.work.time:items"
 local ORIGINAL = "time_original_minutes"
-local SCOPE = "app:time_test_scope"
+local SCOPE = "kickside.work.time:logged_time"
 
 local function date(offset: integer): string
     return time.now():utc():add(offset * 24 * time.HOUR):format("2006-01-02")
@@ -35,7 +35,7 @@ end
 
 local function activate(board: fixture.Handle, rounding: integer?): string
     steps.call(board, "apply_schema", {
-        declaration = { plugins = { { use = PLUGIN }, { use = "app:time_test_scope_plugin" } } },
+        declaration = { plugins = { { use = PLUGIN } } },
         plugin_configs = { [PLUGIN] = { item_types = { "task" }, rounding_minutes = rounding or 1 } },
     })
     local attachment: string?

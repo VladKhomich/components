@@ -33,7 +33,24 @@ function M.items(ex: sql.DB | sql.Transaction, attachment: string, ids: { string
     return totals, nil
 end
 
+function M.scope_revision(ex: sql.DB | sql.Transaction, attachment: string): (integer?, error?)
+    local rows, err = ex:query([[SELECT scope_revision FROM kickside_work_time_attachment
+        WHERE attachment_id = $1 AND retired_at_ms IS NULL]], { attachment })
+    if err then return nil, err end
+    return rows[1] and (tonumber(rows[1].scope_revision) :: integer) or nil, nil
+end
+
+function M.scope_page(ex: sql.DB | sql.Transaction, attachment: string, after: string, limit: integer):
+    ({ { item_id: string, minutes: integer, over_estimate: integer } }?, error?)
+    local rows, err = ex:query([[SELECT item_id, minutes, over_estimate FROM kickside_work_time_total
+        WHERE attachment_id = $1 AND item_id > $2 ORDER BY item_id LIMIT $3]], { attachment, after, limit })
+    return rows :: { { item_id: string, minutes: integer, over_estimate: integer } }?, err
+end
+
 function M.replace_total(tx: sql.Transaction, position: types.Position, item: string, total: Total): (boolean?, error?)
+    local _, revision_err = tx:execute([[UPDATE kickside_work_time_attachment
+        SET scope_revision = scope_revision + 1 WHERE attachment_id = $1]], { position.attachment_id })
+    if revision_err then return nil, revision_err end
     if total.entry_count == 0 then
         local _, err = tx:execute("DELETE FROM kickside_work_time_total WHERE attachment_id = $1 AND item_id = $2", { position.attachment_id, item })
         return not err or nil, err

@@ -23,38 +23,3 @@ entries:
     steps: app:steps
     fixture: app:fixture
     test: wippy.test:test
-- name: time_test_scope_plugin
-  kind: contract.binding
-  contracts:
-  - contract: kickside.work:plugin
-    methods: {describe: 'app:describe_time_test_scope_plugin', validate_config: 'app:accept_plugin_config', attached: 'app:accept_plugin_config', detached: 'app:accept_plugin_config'}
-- name: describe_time_test_scope_plugin
-  kind: function.lua
-  source: file://plugin_descriptions.lua
-  method: time_test_scope_plugin
-- name: time_test_scope_plugin_custody
-  kind: registry.entry
-  meta: {type: kickside.work.attachment, attachment: 'app:time_test_scope_attachment'}
-- name: time_test_scope_attachment
-  kind: contract.binding
-  meta: {class: [time_test_scope], placement: {parents: [root], fixed: true}}
-  contracts:
-  - contract: kickside.contract:component
-    methods: {get_status: 'kickside.core.threads:thread_status'}
-- name: time_test_scope
-  kind: registry.entry
-  meta:
-    type: kickside.work.scope
-    plugin: app:time_test_scope_plugin
-    table: kickside_work_time_total
-    board_column: board_id
-    item_column: item_id
-    filters:
-      over_estimate: {column: over_estimate, type: integer, ops: [eq]}
-- name: time_test_scope_access
-  kind: security.policy
-  groups: [kickside.security.groups:members, wippy.security:process]
-  policy:
-    resources: [app:time_test_scope_plugin, app:time_test_scope, app:time_test_scope_attachment]
-    actions: [registry.get, contract.get, contract.open]
-    effect: allow

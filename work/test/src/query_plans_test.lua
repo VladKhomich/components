@@ -228,8 +228,6 @@ local function define()
             local declaration = fixture.declaration(fixture.fresh_prefix())
             declaration.fields[1].index = "key"
             declaration.fields[4].index = "key"
-            declaration.plugins = { { use = "app:query_text_search_plugin" } }
-            declaration.scopes = { "app:query_text_search_scope" }
             board = fixture.board({ declaration = declaration })
             local seed = steps.create(board, "task", { title = "seed", estimate = 1 })
             local parent = steps.create(board, "task")
@@ -259,15 +257,10 @@ local function define()
             assert(tx:execute(numbers .. "INSERT INTO " .. names.set .. [[
                 (item_id,col,value_key) SELECT 'sample-' || (100000+n),CAST($1 AS text),
                     CASE WHEN n=19999 THEN 'needle' ELSE 'common' END FROM numbers]], {labels}))
-            assert(tx:execute([[CREATE TABLE IF NOT EXISTS app_work_query_text
-                (board_id TEXT NOT NULL, item_id TEXT NOT NULL, content TEXT NOT NULL, PRIMARY KEY (board_id, item_id))]], {}))
-            assert(tx:execute(numbers .. [[INSERT INTO app_work_query_text (board_id, item_id, content)
-                SELECT $1, 'sample-' || (100000+n), CASE WHEN n=19999 THEN 'needle' ELSE 'ordinary' END FROM numbers]], {board.id}))
             assert(tx:commit())
             assert(db:execute("ANALYZE " .. table_name, {}))
             assert(db:execute("ANALYZE " .. names.set, {}))
             assert(db:execute("ANALYZE kickside_work_item", {}))
-            assert(db:execute("ANALYZE app_work_query_text", {}))
         end)
         test.after_all(function() if db then db:release() end end)
 
@@ -312,29 +305,6 @@ local function define()
             test.is_true(output:find(set_lookup,1,true) ~= nil, output)
         end)
 
-        test.it("probes the plugin item index for an ordered one-item scope page", function()
-            local request = { limit = 1, scopes = {
-                { id = "app:query_text_search_scope", where = { content = { eq = "ordinary" } } },
-            } }
-            local plan = assert(board.call("explain", request)).plan
-            local output = explain(db, plan.statement, plan.args)
-            local matches = assert(db:query(plan.statement, plan.args))
-            print("PLUGIN SCOPE SQL " .. plan.statement .. "\n" .. output)
-            test.eq(#matches, 2, "one result and one lookahead")
-            test.eq(matches[1].item_id, "sample-100001")
-            test.eq(matches[2].item_id, "sample-100002")
-            if db:type() == "postgres" then
-                test.is_true(output:find("using app_work_query_text_pkey", 1, true) ~= nil, output)
-                test.is_true(output:match("Index Cond: [^\n]*item_id = i%.item_id") ~= nil, output)
-                test.is_true(output:match("using app_work_query_text_pkey[^\n]*actual rows=1 loops=2") ~= nil, output)
-                test.is_nil(output:find("Sort", 1, true), output)
-            else
-                test.is_nil(output:find("LIST SUBQUERY", 1, true), output)
-                test.is_true(output:find("sqlite_autoindex_app_work_query_text_1 (board_id=? AND item_id=?)", 1, true) ~= nil, output)
-                test.is_nil(output:find("TEMP B-TREE", 1, true), output)
-            end
-        end)
-
         test.it("seeks directly to the numeric cursor and change-feed tuple", function()
             local plan = assert(board.call("explain", { limit = 10, order = { field = "estimate" },
                 after = { id = "sample-119900", v = 19900 } })).plan
@@ -348,10 +318,9 @@ local function define()
                 or feed:find("ROW(updated_seq, item_id) >", 1, true) ~= nil, feed)
         end)
 
-        test.it("bounds sparse contains and SQL scope matches even on an empty page", function()
+        test.it("bounds sparse contains even on an empty page", function()
             for _, where in ipairs({
                 { field = "title", op = "contains", value = "needle" },
-                { match = "NEEDLE" },
             }) do
                 local request = { board_id = board.id, limit = 10, where = where, budget = { rows = 16 } }
                 local page = assert(board.call("direct", { target = "app:query_plan_read_page", input = request }))

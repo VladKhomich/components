@@ -281,7 +281,7 @@ local function define()
             test.eq(err:kind(), errors.UNAVAILABLE)
             test.eq(err:details().code, "guard_result_invalid")
         end)
-        test.it("searches activated match columns through the shared predicate language", function()
+        test.it("searches activated resolvers through the shared predicate language", function()
             local d = declaration()
             d.scopes = { "app:model_search" }
             local h = fixture.board({ declaration = d })

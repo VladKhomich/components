@@ -316,12 +316,9 @@ entries:
   modules:
   - sql
   imports:
-    read_types: kickside.work.read:types
     test: wippy.test:test
     generated: kickside.work.persist:generated
-    scope_sql: kickside.work.read:select
     query_sql: kickside.work.persist:query_sql
-    scopes: kickside.work.read:scopes
     filter_fixture: app:filter_fixture
     types: kickside.work:types
 - name: retention_policy_test

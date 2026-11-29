@@ -15,7 +15,11 @@ local function describe(): ({ [string]: unknown }, error?)
                 input = "state",
                 worker = "kickside.work.time.command:feed",
             } },
-            seams = { "kickside.work.time:logged_time" },
+            scopes = { {
+                id = "kickside.work.time:logged_time",
+                projection = "kickside.work.time:items",
+                filters = { minutes = { type = "integer", ops = { "gt" } }, over_estimate = { type = "integer", ops = { "eq" } } },
+            } },
             tools = {
                 { id = "kickside.work.time.api:log_time", access = "write" },
                 { id = "kickside.work.time.api:edit_worklog", access = "write" },

@@ -45,16 +45,23 @@ entries:
     plugins: kickside.work.plugins:catalog
     values: kickside.work.domain:values
     types: kickside.work:types
+- name: scopes
+  kind: library.lua
+  source: file://scopes.lua
+  modules: [contract]
+  imports:
+    catalog: kickside.work.plugins:catalog
+    local_types: kickside.work.plugins:types
+    types: kickside.work:types
 - name: search
   kind: library.lua
   source: file://search.lua
   modules:
-  - registry
   - contract
   imports:
     search_text: kickside.work.domain:search_text
     rules: kickside.work.domain:access_rules
-    registry_values: kickside.work.domain:registry_values
+    local_types: kickside.work.plugins:types
     catalog: kickside.work.plugins:catalog
     types: kickside.work:types
 - name: packs
@@ -83,6 +90,8 @@ entries:
   imports:
     work: kickside.work:types
     types: kickside.work.plugins:types
+    scopes: kickside.work.plugins:scopes
+    search: kickside.work.plugins:search
     guards: kickside.work.plugins:guards
     ui_app: kickside.work.plugins:ui_apps
 - name: types

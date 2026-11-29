@@ -40,14 +40,15 @@ entries:
   kind: registry.entry
   meta: {type: kickside.work.attachment, attachment: 'app:work_attachment'}
 - name: work_scope
-  kind: registry.entry
-  meta:
-    type: kickside.work.scope
-    plugin: app:work_plugin
-    table: kickside_work_item
-    board_column: board_id
-    item_column: item_id
-    filters: {}
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:scope
+    methods: {match: 'app:match_empty_scope'}
+- name: match_empty_scope
+  kind: function.lua
+  source: |
+    return { match = function() return { ids = {} }, nil end }
+  method: match
 - name: work_attachment
   kind: contract.binding
   meta:
@@ -429,37 +430,6 @@ entries:
 - name: callback_type
   kind: registry.entry
   meta: {type: kickside.work.type, form: text, normalize: app:fields_resolve, comment: Harness type naming a callback.}
-- name: stock
-  kind: registry.entry
-  meta:
-    type: kickside.work.scope
-    comment: Harness scope over stock rows per item, readable by readers.
-    table: rt_stock
-    board_column: board_id
-    item_column: item_id
-    filters:
-      available: {column: available, type: integer, ops: [gt, eq]}
-- name: stock_admin
-  kind: registry.entry
-  meta:
-    type: kickside.work.scope
-    comment: Harness scope restricted to admins.
-    table: rt_stock
-    board_column: board_id
-    item_column: item_id
-    access: admin
-    filters:
-      available: {column: available, type: integer, ops: [gt]}
-- name: hostile
-  kind: registry.entry
-  meta:
-    type: kickside.work.scope
-    comment: Harness scope whose table name is not an identifier.
-    table: "rt_stock; DROP TABLE kickside_work_item"
-    board_column: board_id
-    item_column: item_id
-    filters:
-      available: {column: available, type: integer, ops: [gt]}
 - name: filter_fixture
   kind: library.lua
   meta:

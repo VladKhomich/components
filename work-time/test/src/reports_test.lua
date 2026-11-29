@@ -173,7 +173,8 @@ return { run = test.run_cases(function()
             test.eq(#page.items, 1)
             test.eq(page.items[1].id, first)
             test.eq(page.groups[1].count, 2)
-            request.after = assert(page.after)
+            request.group_by = nil
+            request.after = assert(steps.call(board, "query", request).after)
             local next_page = steps.call(board, "query", request)
             test.eq(#next_page.items, 1)
             test.eq(next_page.items[1].id, second)
@@ -200,33 +201,18 @@ return { run = test.run_cases(function()
             end
         end)
 
-        test.it("uses an indexed Time membership probe for a one-item Work page", function()
-            local _, board, attachment = setup()
+        test.it("keeps Time storage and private candidates out of the Work query plan", function()
+            local admin, board = setup(true)
+            local member = scoped.member()
+            assert(board.call("grant", { subject_id = member.id, mask = 1 }))
             local item = steps.create(board, "task")
-            local db = assert(sql.get("app:db"))
-            assert(db:execute([[WITH RECURSIVE numbers(n) AS (VALUES (1) UNION ALL SELECT n+1 FROM numbers WHERE n < 10000),
-                seed(attachment, board, live_item) AS (VALUES ($1, $2, $3))
-                INSERT INTO kickside_work_time_total (attachment_id, board_id, item_id, minutes, entry_count, over_estimate)
-                SELECT attachment, board, 'scope-plan-' || n, 10, 1, 1 FROM numbers CROSS JOIN seed
-                UNION ALL SELECT attachment, board, live_item, 10, 1, 1 FROM seed]], { attachment, board.id, item }))
-            assert(db:execute("ANALYZE kickside_work_time_total", {}))
-            local postgres = db:type() == sql.type.POSTGRES
-            local explain = postgres and "EXPLAIN (ANALYZE, COSTS OFF, TIMING OFF) " or "EXPLAIN QUERY PLAN "
-            for _, predicate in ipairs({ { minutes = { gt = 0 } }, { over_estimate = { eq = 1 } } }) do
-                local plan = steps.call(board, "explain", { limit = 1, scopes = { { id = SCOPE, where = predicate } } }).plan
-                local rows = assert(db:query(explain .. plan.statement, plan.args))
-                local details = {}
-                for _, row in ipairs(rows) do details[#details + 1] = postgres and row["QUERY PLAN"] or row.detail end
-                local output = table.concat(details, "\n")
-                if postgres then
-                    test.not_nil(output:find("kickside_work_time_total_pkey", 1, true), output)
-                    test.not_nil(output:match("Index Cond: [^\n]+attachment_id = [^\n]+item_id = "), output)
-                else
-                    test.is_nil(output:find("LIST SUBQUERY", 1, true), output)
-                    test.not_nil(output:match("SEARCH t .-attachment_id=%? AND item_id=%?"), output)
-                end
-            end
-            db:release()
+            local hidden = steps.create(board, "task", { level = "private" })
+            create(admin, board, item, "plan-visible", 15)
+            create(admin, board, hidden, "plan-hidden", 20)
+            local scopes = { { id = SCOPE, where = { minutes = { gt = 0 } } } }
+            local plan = assert(member.call("explain", { scopes = scopes, limit = 1 }, board.id)).plan
+            test.is_nil(plan.statement:find("kickside_work_time", 1, true))
+            for _, arg in ipairs(plan.args) do test.is_true(arg ~= hidden) end
         end)
 
         test.it("returns direct and subtree minutes and current estimate fields through the router", function()

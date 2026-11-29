@@ -342,8 +342,6 @@ function M.compile(prev: types.Compiled?, decl: types.Declaration, generation: i
                 details = { code = "plugin_scope_duplicate", scope = id } })
         end
         seen_scopes[id] = true
-        local err = checks.seam(id, chosen, true, "scope")
-        if err then return nil, err end
     end
     local effective_policy, policy_err = policy.effective(defaults or policy.DEFAULTS, decl.policy)
     if policy_err or not effective_policy then return nil, policy_err end

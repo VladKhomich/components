@@ -2,6 +2,16 @@
 version: '1.0'
 namespace: kickside.work.time.binding
 entries:
+- name: match_scope
+  kind: function.lua
+  meta: {private: true}
+  source: file://scope.lua
+  method: match
+  imports:
+    scope: kickside.work.time.read:scope
+    work: kickside.work:types
+  security:
+    policies: [kickside.work.time.security:db_config_access, kickside.work.time.security:db_access]
 - name: resolve_schema
   kind: function.lua
   source: file://schema.lua

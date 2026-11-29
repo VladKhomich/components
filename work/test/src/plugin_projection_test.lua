@@ -889,7 +889,7 @@ local function define()
                 { id = "private", holders = { { user = holder.id } } },
             } }
             declaration.plugins = { { use = PLUGIN } }
-            declaration.scopes = { "app:fold_scope" }
+            declaration.scopes = { "app:fold_scope", "app:fold_search" }
             local h = scoped.board(owner, declaration)
             assert(h.call("grant", { subject_id = holder.id, mask = 3 }))
             local public = steps.create(h, "task", { title = "Public anchor" })
@@ -946,7 +946,7 @@ local function define()
             local admin, member = scoped.admin(), scoped.member()
             local h = scoped.board(admin)
             assert(h.call("grant", { subject_id = member.id, mask = 1 }))
-            assert(h.call("apply_schema", { declaration = { plugins = { { use = PLUGIN } }, scopes = { "app:fold_scope" } } }))
+            assert(h.call("apply_schema", { declaration = { plugins = { { use = PLUGIN } }, scopes = { "app:fold_scope", "app:fold_search" } } }))
             local item = steps.create(h, "task", { title = "Before" })
             ready(h, false)
             assert(h.call("configure_plugin", { plugin = PLUGIN, config = { fail = true } }))

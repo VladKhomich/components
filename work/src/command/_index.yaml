@@ -657,6 +657,7 @@ entries:
     guards: kickside.work.plugins:guards
     seams: kickside.work.plugins:seams
     search: kickside.work.plugins:search
+    scopes: kickside.work.plugins:scopes
     plugins: kickside.work.plugins:catalog
     defaults: kickside.work.settings:defaults
     plugin_rows: kickside.work.persist:plugin_repo

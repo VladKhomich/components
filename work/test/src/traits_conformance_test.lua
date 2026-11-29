@@ -30,6 +30,7 @@ local EXCLUDED = {
     ["plugin.attached"] = "Only Work's lifecycle job initializes an attachment before feed delivery.",
     ["plugin.detached"] = "Only Work's lifecycle job fences an attachment before Component teardown.",
     ["schema_provider.resolve"] = "Provider seam resolves declarations during schema preparation.",
+    ["scope.match"] = "Provider seam pages scope candidates for Work to verify.",
     ["search_resolver.resolve_ids"] = "Provider seam resolves search candidates during reads.",
 }
 local function described(node: Map, path: string, shallow: boolean?)

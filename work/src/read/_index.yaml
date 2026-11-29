@@ -2,30 +2,6 @@
 version: '1.0'
 namespace: kickside.work.read
 entries:
-- name: scopes
-  kind: library.lua
-  meta:
-    comment: Scope declarations - plugin tables items may be filtered by, checked from their registry entries and admitted
-      per reader.
-  source: file://scopes.lua
-  modules: [registry, sql]
-  imports:
-    search: kickside.work.plugins:search
-    read_types: kickside.work.read:types
-    search_text: kickside.work.domain:search_text
-    registry_values: kickside.work.domain:registry_values
-    types: kickside.work:types
-    threads: kickside.work.read:threads
-- name: select
-  kind: library.lua
-  meta:
-    comment: Legacy scope predicate pending the scope contract.
-  source: file://select.lua
-  modules: [sql]
-  imports:
-    scopes: kickside.work.read:scopes
-    domain: kickside.work:types
-    types: kickside.work.read:types
 - name: types
   kind: library.lua
   meta:
@@ -61,7 +37,7 @@ entries:
     rules: kickside.work.domain:access_rules
     predicates: kickside.work.domain:predicates
     plugins: kickside.work.plugins:catalog
-    scopes: kickside.work.read:scopes
+    scopes: kickside.work.plugins:scopes
     search: kickside.work.plugins:search
     domain: kickside.work:types
 - name: boards
@@ -254,7 +230,6 @@ entries:
     codec: kickside.work.persist:codec
     predicates: kickside.work.domain:predicates
     search: kickside.work.plugins:search
-    scope_sql: kickside.work.read:select
     generated: kickside.work.persist:generated
     filter: kickside.work.domain:filter
     rules: kickside.work.domain:access_rules
@@ -263,8 +238,9 @@ entries:
     domain: kickside.work:types
     types: kickside.work.read:types
     board_meta: kickside.work.read:board_meta
-    scopes: kickside.work.read:scopes
-    plugins: kickside.work.plugins:catalog
+    scopes: kickside.work.plugins:scopes
+    scope_types: kickside.work.plugins:types
+    threads: kickside.work.read:threads
     component: kickside.component:component
 - name: related
   kind: library.lua

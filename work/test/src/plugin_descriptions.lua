@@ -34,7 +34,7 @@ function M.work_plugin(): { [string]: unknown }
             additionalProperties = false,
         },
         manifest = "app:work_plugin_custody",
-        capabilities = { seams = { "app:work_scope", "app:work_type" } },
+        capabilities = { seams = { "app:work_type" }, scopes = { { id = "app:work_scope" } } },
     }
 end
 
@@ -362,6 +362,12 @@ function M.model_plugin(): { [string]: unknown }
         attachment = "app:work_attachment",
         manifest = "app:model_plugin_custody",
         capabilities = {
+            search_resolvers = {
+                { id = "app:model_search" },
+                { id = "app:model_search_ids" },
+                { id = "app:model_search_field_ids", reads = { "title" } },
+                { id = "app:model_search_admin_ids", access = "admin" },
+            },
             requires = { "app:work_plugin" },
             guards = {
                 { id = "app:model_guard", reads = { "estimate" } },
@@ -369,10 +375,6 @@ function M.model_plugin(): { [string]: unknown }
             },
             seams = {
                 "app:model_operand",
-                "app:model_search",
-                "app:model_search_ids",
-                "app:model_search_field_ids",
-                "app:model_search_admin_ids",
             },
         },
     }
@@ -435,7 +437,10 @@ function M.folding_plugin(): { [string]: unknown }
         },
         manifest = "app:folding_plugin_custody",
         capabilities = {
-            seams = { "app:fold_scope" },
+            scopes = { { id = "app:fold_scope", projection = "app:item_fold", filters = {
+                seq = { type = "integer", ops = { "eq" } }, marker = { type = "text", ops = { "eq" } },
+            } } },
+            search_resolvers = { { id = "app:fold_search", projection = "app:item_fold" } },
             projections = {
                 { kind = "app:item_fold", input = "state", worker = "app:plugin_projection_worker" },
             },
@@ -578,7 +583,7 @@ function M.query_text_search_plugin(): { [string]: unknown }
         interface_version = 1,
         attachment = "app:work_attachment",
         manifest = "app:query_text_search_plugin_custody",
-        capabilities = { seams = { "app:query_text_search_scope" } },
+        capabilities = { search_resolvers = { { id = "app:query_text_search_scope" } } },
     }
 end
 

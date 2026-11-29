@@ -47,18 +47,15 @@ entries:
   source: file://attachment.lua
   method: guard
 - name: admin_filter
-  kind: registry.entry
-  meta:
-    type: kickside.work.scope
-    plugin: app:ui_plugin
-    title: Release filter
-    table: release_index
-    board_column: board_id
-    item_column: item_id
-    filters: {release: {column: release, type: text, ops: [eq]}}
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:scope
+    methods: {match: 'app:match_filter'}
 - name: uninstalled_filter
-  kind: registry.entry
-  meta: {type: kickside.work.scope, plugin: 'app:missing_plugin', title: Uninstalled filter}
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:scope
+    methods: {match: 'app:match_filter'}
 - name: unowned_check
   kind: contract.binding
   contracts:
@@ -70,8 +67,15 @@ entries:
   - contract: kickside.work:guard
     methods: {evaluate: 'app:evaluate_admin_check'}
 - name: hidden_filter
-  kind: registry.entry
-  meta: {type: kickside.work.scope, plugin: 'app:ui_plugin', title: Hidden filter}
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:scope
+    methods: {match: 'app:match_filter'}
+- name: match_filter
+  kind: function.lua
+  source: |
+    return { match = function() return { ids = {} }, nil end }
+  method: match
 - name: admin_board_app
   kind: registry.entry
   meta: {type: kickside.work.ui.app, title: Release app, icon: 'tabler:rocket', page: /releases}

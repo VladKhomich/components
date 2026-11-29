@@ -60,7 +60,7 @@ entries:
   meta: {private: true}
   groups: [kickside.work.security:plugins]
   policy:
-    resources: [kickside.work.time:plugin, kickside.work.time:schema_provider]
+    resources: [kickside.work.time:plugin, kickside.work.time:schema_provider, kickside.work.time:logged_time]
     actions: [contract.open]
     effect: allow
 - name: estimate_fields_provider

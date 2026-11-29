@@ -89,17 +89,10 @@ entries:
   - contract: kickside.work:schema_provider
     methods: {resolve: 'kickside.work.time.binding:resolve_schema'}
 - name: logged_time
-  kind: registry.entry
-  meta:
-    type: kickside.work.scope
-    plugin: kickside.work.time:plugin
-    table: kickside_work_time_active_total
-    board_column: board_id
-    item_column: item_id
-    projection: kickside.work.time:items
-    filters:
-      minutes: {column: minutes, type: integer, ops: [gt]}
-      over_estimate: {column: over_estimate, type: integer, ops: [eq]}
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:scope
+    methods: {match: 'kickside.work.time.binding:match_scope'}
 - name: module_access
   kind: security.policy
   meta: {title: Work Time, surface: kickside.work.time, intent: module_access}

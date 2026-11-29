@@ -73,13 +73,12 @@ local function create_item(owner, board: string, issue_type: string, values: Map
     return reply.item :: string
 end
 
-local function await_search(owner, board: string): integer
-    local deadline = time.now():utc():add(10 * time.SECOND)
+local function await_attachment(owner, board: string, plugin: string, deadline): Map
     local listener = "kickside.core.jobs:lease_release_listener"
     local inbox = assert(process.listen("kickside.jobs.lease_released"))
     assert(process.registry.register(listener, nil, process.registry.CONSISTENT))
     local timer = time.after(deadline:sub(time.now()))
-    local request = { plugin = SEARCH }
+    local request = { plugin = plugin }
     local context = checked(owner.call("plugin_context", request, board))
     while context.lifecycle.state ~= "ready" do
         local selected = channel.select({ inbox:case_receive(), timer:case_receive() })
@@ -91,7 +90,13 @@ local function await_search(owner, board: string): integer
     end
     assert(process.registry.unregister(listener, process.registry.CONSISTENT))
     process.unlisten(inbox)
-    test.eq(context.lifecycle.state, "ready", "Work Search attachment readiness")
+    test.eq(context.lifecycle.state, "ready", plugin .. " attachment readiness")
+    return context
+end
+
+local function await_search(owner, board: string): integer
+    local deadline = time.now():utc():add(10 * time.SECOND)
+    local context = await_attachment(owner, board, SEARCH, deadline)
     local caught = checked(owner.call("catch_up_projection", {
         thread_id = board, kind = "kickside.work.search:items", projection_key = "kickside.work.plugin:" .. SEARCH,
         target_seq = context.as_of, deadline = deadline:format("2006-01-02T15:04:05.000000000Z"), max_ticks = 1000,
@@ -260,6 +265,32 @@ local function define()
                     test.not_nil(available.items[1])
                 end
             end
+        end)
+
+        test.it("uses the Time binding in a Kanban scope filter", function()
+            local owner = session("admin")
+            local board = ok(owner.http("POST", BOARDS, draft("Logged time"))).board_id :: string
+            local path = BOARDS .. "/" .. board
+            local plugin = "kickside.work.time:plugin"
+            ok(owner.http("POST", path .. "/apply_schema", {
+                declaration = { plugins = { { use = plugin } } },
+                plugin_configs = { [plugin] = { item_types = { "task" } } },
+            }))
+            local root = create_item(owner, board, "epic", { title = "Time tracker" })
+            local logged = create_item(owner, board, "task", { title = "Logged time" }, root)
+            create_item(owner, board, "task", { title = "Without time" }, root)
+            local deadline = time.now():utc():add(30 * time.SECOND)
+            await_attachment(owner, board, plugin, deadline)
+            ok(owner.http("POST", path .. "/time/worklogs", {
+                item = logged, key = (uuid.v4()), minutes = 15, work_date = time.now():utc():format("2006-01-02"),
+            }))
+            local page = ok(owner.http("POST", path .. "/query", {
+                scopes = { { id = "kickside.work.time:logged_time", where = { minutes = { gt = 0 } } } },
+                group_by = "state", limit = 1,
+            }))
+            test.eq(#page.items, 1)
+            test.eq(page.items[1].id, logged)
+            test.eq(page.groups[1].count, 1)
         end)
 
         test.it("admits only readable items into counts, cursor pages and linked endpoints", function()

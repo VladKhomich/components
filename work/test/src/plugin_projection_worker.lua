@@ -3,6 +3,7 @@ local sql = require("sql")
 local security = require("security")
 local json = require("json")
 local M = {}
+local types = require("types")
 local function ensure(db: sql.DB): error?
     local _, err = db:execute("CREATE TABLE IF NOT EXISTS work_test_plugin_fold (board_id TEXT NOT NULL, seq BIGINT NOT NULL, item_id TEXT NOT NULL, event_type TEXT NOT NULL, actor_id TEXT NOT NULL, marker TEXT NOT NULL, deliveries BIGINT NOT NULL, PRIMARY KEY (board_id, seq))", {})
     return err
@@ -139,4 +140,39 @@ function M.delete(): ({ success: boolean }?, error?)
     end
     return { success = true }, nil
 end
+function M.match(request: types.ScopeRequest): (types.ScopeResult?, error?)
+    local db = assert(sql.get("app:db"))
+    local err = ensure(db)
+    if err then db:release(); return nil, err end
+    local marker = request.params.marker and request.params.marker.eq
+    local seq = request.params.seq and request.params.seq.eq
+    local synthetic = marker == "verification_budget"
+    local rows, err = db:query([[SELECT DISTINCT item_id FROM work_test_plugin_fold
+        WHERE board_id = $1 AND item_id > $2 AND ($3 = '' OR marker = $3) AND ($4 = 0 OR seq = $4)
+        ORDER BY item_id LIMIT $5]], { request.board_id, synthetic and "" or (request.after or ""),
+        synthetic and "" or (marker or ""), seq or 0, request.limit + 1 })
+    db:release()
+    if err then return nil, err end
+    local ids: { string } = table.create(1, 0)
+    if synthetic then
+        local start = tonumber(request.after) or 0
+        for i = 1, request.limit do ids[i] = "fixture-missing-" .. tostring(start + i) end
+        if start == 0 then ids[1] = assert(rows[1]).item_id :: string end
+        return { ids = ids, after = tostring(start + request.limit) }, nil
+    end
+    for i = 1, math.min(#rows, request.limit) do ids[i] = rows[i].item_id :: string end
+    return { ids = ids, after = rows[request.limit + 1] and ids[request.limit] or nil }, nil
+end
+
+function M.resolve_ids(request: types.SearchRequest): (types.SearchMatch?, error?)
+    local db = assert(sql.get("app:db"))
+    local rows, err = db:query([[SELECT DISTINCT item_id FROM work_test_plugin_fold
+        WHERE board_id = $1 AND item_id = $2 ORDER BY item_id LIMIT $3]], { request.board_id, request.query, request.limit })
+    db:release()
+    if err then return nil, err end
+    local ids: { string } = table.create(1, 0)
+    for i, row in ipairs(rows) do ids[i] = row.item_id :: string end
+    return { ids = ids }, nil
+end
+
 return M

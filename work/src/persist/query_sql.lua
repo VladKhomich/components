@@ -236,17 +236,6 @@ local function render(node: types.Predicate, env: storage.PredicateRender, row: 
         local ids = node.ids
         local statement = #ids == 0 and "1 = 0" or row .. ".item_id IN (" .. marks(#ids, ",") .. ")"
         return { sql = statement, args = ids, incomplete = node.incomplete }, nil
-    elseif node.kind == "scope" then
-        local scope = node.scope
-        local columns: { string } = {}
-        local args: { unknown } = { env.board_id }
-        for _, column in ipairs(scope.match) do
-            columns[#columns + 1] = position .. "(s." .. column .. ", ?) > 0"
-            args[#args + 1] = node.text
-        end
-        local statement = "EXISTS (SELECT 1 FROM " .. scope.table .. " s WHERE s." .. scope.board_column .. " = ? AND s."
-            .. scope.item_column .. " = " .. row .. ".item_id AND (" .. table.concat(columns, " OR ") .. "))"
-        return { sql = statement, args = args, residual = true }, nil
     elseif node.kind == "not" then
         local inner, err = render(node.child :: types.Predicate, env, row, hop)
         if err or not inner then return nil, err end

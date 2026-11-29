@@ -12,6 +12,7 @@ local clock = require("clock")
 local graph_repo = require("graph_repo")
 local schema = require("schema")
 local search = require("search")
+local scopes = require("scopes")
 local guards = require("guards")
 local seams = require("seams")
 local declaration = require("declaration")
@@ -119,7 +120,20 @@ local function compile_schema(db: storage.Database, board_id: string, generation
     local chosen, activation_err = plugins.compile(composed.plugins, defaults.namespace, configs)
     if activation_err or not chosen then return nil, activation_err end
     local built, cerr = schema.compile(current, composed, generation, chosen, {
-        field = plugins.field, seam = plugins.seam, guards = guards.validate, scope = search.validate_scope,
+        field = plugins.field, seam = plugins.seam, guards = guards.validate,
+        scope = function(compiled: domain.Compiled, id: string): error?
+            local scope, err = plugins.selection(compiled.plugins, id, "scopes")
+            if err then return err end
+            if scope then
+                local _, err = scopes.open(id)
+                return err
+            end
+            local lexical, search_err = plugins.selection(compiled.plugins, id, "search_resolvers")
+            if search_err then return search_err end
+            if lexical then return search.validate_scope(compiled, lexical) end
+            local code = (scopes.open(id) or search.open(id)) and "plugin_seam_in_use" or "unknown_scope"
+            return errors.new({ kind = errors.INVALID, message = "Scope " .. id .. " requires its declared plugin", details = { code = code } })
+        end,
         predicates = { operand = seams.operand, search = search.predicate },
     }, settings :: domain.JsonObject)
     if cerr or not built then return nil, cerr end

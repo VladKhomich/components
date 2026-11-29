@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local registry = require("registry")
 local guards = require("guards")
+local scopes = require("scopes")
+local search = require("search")
 local types = require("types")
 local work = require("work")
 local ui_app = require("ui_app")
@@ -26,23 +28,6 @@ local function ordered(a: types.Label, b: types.Label): boolean
     return a.title < b.title
 end
 
-local function nonblank(value: unknown): boolean
-    return type(value) == "string" and value:match("%S") ~= nil
-end
-
-local function rule(entry: registry.Entry, owner: string): work.AuthoringChoice
-    local meta = entry.meta or {}
-    local name = entry.id:match("([^:]+)$") or entry.id
-    local title = nonblank(meta.title) and meta.title :: string or name:gsub("[_%.%-]+", " "):gsub("^%l", string.upper)
-    local reads: { string } = table.create(1, 0)
-    for index = 1, type(meta.reads) == "table" and math.min(#meta.reads, MAX_CHOICES) or 0 do
-        local field = (meta.reads :: { unknown })[index]
-        if type(field) == "string" then reads[#reads + 1] = field end
-    end
-    return { id = entry.id, title = title, plugin = owner, reads = reads,
-        description = type(meta.description) == "string" and meta.description or nil }
-end
-
 function M.list(plugins: { [string]: work.Plugin }): (types.Choices?, error?)
     local out: types.Choices = { guards = table.create(1, 0), scopes = table.create(1, 0), ui_apps = table.create(1, 0) }
     for _, plugin in pairs(plugins) do
@@ -54,17 +39,15 @@ function M.list(plugins: { [string]: work.Plugin }): (types.Choices?, error?)
     end
     if #out.guards > MAX_CHOICES then return nil, limit_error("guard") end
     table.sort(out.guards, ordered)
-    local scopes, serr = entries("registry.entry", "scope")
-    if serr then return nil, serr end
-    for _, entry in ipairs(scopes or {}) do
-        local owner = (entry.meta or {}).plugin
-        local plugin = type(owner) == "string" and plugins[owner]
-        if plugin then
-            for _, seam in ipairs(plugin.seams) do
-                if seam == entry.id then out.scopes[#out.scopes + 1] = rule(entry, owner :: string); break end
-            end
+    for _, plugin in pairs(plugins) do
+        for _, choice in ipairs(plugin.scopes) do
+            if scopes.open(choice.id) then out.scopes[#out.scopes + 1] = choice end
+        end
+        for _, choice in ipairs(plugin.search_resolvers) do
+            if search.open(choice.id) then out.scopes[#out.scopes + 1] = choice end
         end
     end
+    if #out.scopes > MAX_CHOICES then return nil, limit_error("scope") end
     table.sort(out.scopes, ordered)
     local apps, err = entries("registry.entry", "ui.app")
     if err then return nil, err end

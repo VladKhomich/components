@@ -109,6 +109,21 @@ function M.seam(id: string, entries: { types.PluginDecl }?, in_use: boolean?, ki
     end
     return invalid(in_use and "plugin_seam_in_use" or "plugin_seam_unowned", "seam " .. id .. " requires its listed plugin")
 end
+function M.selection(active: { types.PluginDecl }?, id: string, capability: "scopes" | "search_resolvers"): (types.PluginSelection?, error?)
+    local namespace = id:match("^([^:]+):")
+    for _, activation in ipairs(active or {}) do
+        if namespace and activation.use:match("^([^:]+):") == namespace then
+            local plugin, err = M.load(activation.use)
+            if err then return nil, err end
+            if plugin then
+                local choices = capability == "scopes" and plugin.scopes or plugin.search_resolvers
+                for _, choice in ipairs(choices) do if choice.id == id then return choice, nil end end
+            end
+        end
+    end
+    return nil, nil
+end
+
 -- A field type declares data only. Validation and discovery read the same descriptor.
 local function descriptor(entry: registry.Entry): (types.FieldType?, error?)
     local id = entry.id
