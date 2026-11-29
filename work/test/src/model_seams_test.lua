@@ -79,6 +79,28 @@ local function define()
             test.eq(denied.findings[1].code, "estimate_required")
             test.eq(steps.one(h, { op = "transition", item = yes, transition = "finish" }).status, "applied")
         end)
+        test.it("fails closed on reads and writes when the active plugin's guard loses admission", function()
+            local h = fixture.board({ declaration = declaration() })
+            local item = steps.create(h, "task", { estimate = 2 })
+            local include = { "transitions" }
+            test.eq(#assert(h.call("query", { include = include })).items[1].transitions, 1)
+            local original = assert(registry.current_version())
+            local changes = assert(registry.snapshot()):changes()
+            changes:delete("app:model_guard_admission")
+            assert(changes:apply())
+            local page, err = h.call("query", { include = include })
+            local applied, apply_err = h.call("apply", { ops = { { op = "transition", item = item, transition = "finish" } } })
+            local state = steps.get(h, item).item.state
+            assert(registry.apply_version(original))
+
+            test.is_nil(page)
+            test.eq(assert(err):kind(), errors.UNAVAILABLE)
+            test.eq(assert(err):details().code, "guard_unavailable")
+            local outcome = assert(applied, steps.detail(apply_err)).outcomes[1]
+            test.eq(outcome.status, "unavailable")
+            test.eq(outcome.error.details.code, "guard_unavailable")
+            test.eq(state, "open")
+        end)
         test.it("records a passed report when a plugin guard refuses its outcome transition", function()
             local d = declaration()
             d.processes[1].states[3] = { id = "build", category = "started", kind = "automated",
