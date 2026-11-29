@@ -3,7 +3,6 @@ local contract = require("contract")
 local security = require("security")
 local types = require("types")
 
-type Methods = { [string]: (Methods, types.Row) -> (unknown, error?) }
 local CONTRACTS: { [string]: string } = { board = "kickside.work:board", view = "kickside.work:view",
     packs = "kickside.work:packs", consumer_board = "kickside.work:consumer_board" }
 local M = {}
@@ -32,7 +31,7 @@ function M.consumer_board(): (types.ConsumerBoardClient?, error?) return open("c
 function M.call(method: string, input: types.Row, name: types.ContractName?): (unknown, error?)
     local client, err = open(name or "board")
     if err or not client then return nil, err end
-    local methods = client :: Methods
+    local methods = client :: { [string]: (unknown, types.Row) -> (unknown, error?) }
     local fn = methods[method]
     if not fn then
         return nil, errors.new({ kind = errors.INTERNAL, message = "Work contract method unavailable", details = { code = "method_unavailable", method = method } })
