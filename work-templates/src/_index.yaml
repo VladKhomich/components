@@ -7,7 +7,7 @@ entries:
   meta: {title: Work Templates}
 - name: dep.work
   kind: ns.dependency
-  version: '>=0.1.52'
+  version: '>=0.1.53'
   component: kickside/work
 - name: dep.component
   kind: ns.dependency
