@@ -88,7 +88,7 @@ local function define()
             test.eq(preview.snapshot.members[1].item_id, unfinished)
             test.eq(assert(steps.get(board, source)).item.state, "active")
 
-            local commit = { key = "http-close", snapshot = preview.snapshot }
+            local commit = { key = "http-close", snapshot = preview.snapshot, token = preview.token }
             assert(board.call("grant", { subject_id = member.id, mask = 1 }))
             local denied_commit = member.http("POST", close_path, commit)
             test.eq(denied_commit.status, 403, denied_commit.raw)

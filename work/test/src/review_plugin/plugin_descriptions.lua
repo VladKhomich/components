@@ -15,7 +15,6 @@ function M.plugin(): { [string]: unknown }
         },
         manifest = "app.review_plugin:plugin_custody",
         capabilities = {
-            preparers = { { id = "app.review_plugin:finish" } },
             guards = { { id = "app.review_plugin:review", reads = { "title", "risk" } } },
             seams = {
                 "app.review_plugin:risk",

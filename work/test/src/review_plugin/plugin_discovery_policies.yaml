@@ -7,7 +7,7 @@ entries:
   meta: {private: true}
   groups: [kickside.work.security:plugins]
   policy:
-    resources: [app.review_plugin:plugin, app.review_plugin:competing_plugin, app.review_plugin:review, app.review_plugin:register, app.review_plugin:exact, app.review_plugin:finish]
+    resources: [app.review_plugin:plugin, app.review_plugin:competing_plugin, app.review_plugin:review, app.review_plugin:register, app.review_plugin:exact]
     actions: [contract.open]
     effect: allow
 - name: fixture_plugin_custody
