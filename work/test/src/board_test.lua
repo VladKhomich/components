@@ -79,6 +79,21 @@ local function define()
             test.is_nil(boards[second].ui_app)
             test.is_nil(boards[unbound].ui_app)
         end)
+        test.it("lists admitted authoring options before the first schema", function()
+            local board = fixture.board({ bare = true })
+            local options = assert(board.call("schema_options", {}))
+            test.eq(options.as_of, 0)
+            test.eq(options.generation, 0)
+            local guards, scopes, apps = {}, {}, {}
+            for _, guard in ipairs(options.guards) do guards[guard.id] = guard end
+            for _, scope in ipairs(options.scopes) do scopes[scope.id] = scope end
+            for _, app in ipairs(options.ui_apps) do apps[app.id] = app.title end
+            test.eq(guards["app:model_guard"].plugin, "app:model_plugin")
+            test.eq(guards["app:model_guard"].reads[1], "estimate")
+            test.is_nil(guards["app:unlisted_guard"])
+            test.eq(scopes["app:work_scope"].plugin, "app:work_plugin")
+            test.eq(apps["app:model_ui"], "Model board")
+        end)
         test.it("discovers every readable board through bounded continuation pages", function()
             local h = fixture.board({ bare = true })
             local admin = { call = h.call }

@@ -24,6 +24,12 @@ function M.operand(request: types.OperandRequest): (types.OperandResult?, error?
     if not actor or actor:id() ~= request.actor.id then
         return nil, errors.new({ kind = errors.UNAVAILABLE, message = "caller is missing", details = { code = "operand_caller_missing" } })
     end
+    if request.config.require_ref then
+        local ref = (request :: { ref: { id: string }? }).ref
+        if not ref or ref.id ~= "app:model_operand" then
+            return nil, errors.new({ kind = errors.INVALID, message = "operand reference is required", details = { code = "operand_ref_missing" } })
+        end
+    end
     local value = (request.config.value or 2) :: types.OperandResult
     if request.config.scalar then return value, nil end
     return { value }, nil

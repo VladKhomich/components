@@ -269,7 +269,7 @@ local function define()
             local id = steps.create(h, "task", { estimate = 2 })
             steps.create(h, "task", { estimate = 3 })
             local page = assert(h.call("query", { where = { field = "estimate", op = "eq",
-                value = { ["$operand"] = { id = "app:model_operand", config = { value = 2, scalar = true } } } } }))
+                value = { ["$operand"] = { id = "app:model_operand", config = { value = 2, scalar = true, require_ref = true } } } } }))
             test.eq(#page.items, 1)
             test.eq(page.items[1].id, id)
         end)

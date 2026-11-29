@@ -34,11 +34,23 @@ function M.ui_plugin(): { [string]: unknown }
                 { id = "app:hidden_check", title = "Hidden check" },
             },
             seams = { "app:score_type" },
+            ui_apps = { { id = "app:admin_board_app", title = "Release app", icon = "tabler:rocket", page = "/releases" } },
             scopes = {
                 { id = "app:admin_filter", title = "Release filter", filters = { release = { type = "text", ops = { "eq" } } } },
                 { id = "app:hidden_filter", title = "Hidden filter" },
             },
             tools = { { id = "kickside.work.traits:get_schema", access = "read" } },
+        },
+    }
+end
+
+function M.forbidden_plugin(): { [string]: unknown }
+    return {
+        interface_version = 1,
+        attachment = "app:ui_attachment",
+        manifest = "app:forbidden_plugin_custody",
+        capabilities = {
+            ui_apps = { { id = "app:forbidden_board_app", title = "Forbidden app", icon = "tabler:rocket", page = "/forbidden" } },
         },
     }
 end

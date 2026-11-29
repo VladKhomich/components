@@ -369,6 +369,7 @@ function M.model_plugin(): { [string]: unknown }
                 { id = "app:model_search_admin_ids", access = "admin" },
             },
             requires = { "app:work_plugin" },
+            ui_apps = { { id = "app:model_ui", title = "Model board", icon = "tabler:layout-kanban", page = "/model" } },
             guards = {
                 { id = "app:model_guard", reads = { "estimate" } },
                 { id = "app:model_group_guard" },
