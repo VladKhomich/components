@@ -41,6 +41,8 @@ entries:
 - name: attachment
   kind: contract.binding
   meta:
+    title: Dispatch attachment
+    class: [example.dispatch]
     placement: {parents: [root], fixed: true}
     thread: {class: example.dispatch}
     thread_class: example.dispatch
