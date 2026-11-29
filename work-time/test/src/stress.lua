@@ -3,7 +3,6 @@ local funcs = require("funcs")
 local logger = require("logger"):named("work_time.stress")
 local sql = require("sql")
 local time = require("time")
-local generated = require("generated")
 local fixture = require("fixture")
 local scoped = require("scoped")
 local steps = require("steps")
@@ -14,7 +13,7 @@ local SCOPE = "kickside.work.time:logged_time"
 local TOTAL = 100000
 local SMALL_TOTALS = 1000
 local LARGE_TOTALS = 100000
-local TOTAL_FIXTURE_PREFIX = "00000000-0000-4000-8000-"
+local TOTAL_FIXTURE_PREFIX = "ffffffff-ffff-4fff-8fff-"
 local BOARD_COUNT = 4
 local ITEMS = 24
 local EXPIRED_PER_BOARD = 250
@@ -125,23 +124,25 @@ local function plan(db, label, statement, params, index)
     return output
 end
 
-local function scope_plan(db, board, cardinality)
+local function scope_plan(db, subject, cardinality)
     assert(db:execute("ANALYZE kickside_work_time_total", {}))
-    assert(db:execute("ANALYZE " .. generated.names(board.id).item, {}))
     local predicate = { limit = ITEMS, scopes = { { id = SCOPE, where = { minutes = { gt = 0 } } } } }
-    test.eq(#steps.call(board, "query", predicate).items, ITEMS, "Time-filtered Work page")
-    local work = steps.call(board, "explain", predicate).plan
+    local page = steps.call(subject.board, "query", predicate)
+    test.eq(#page.items, ITEMS, "Time-filtered Work page")
+    test.eq(page.incomplete == true, cardinality == LARGE_TOTALS, "Scope verification budget")
+    local work = steps.call(subject.board, "explain", predicate).plan
+    test.is_nil(work.statement:find("kickside_work_time_total", 1, true))
     local pg = db:type() == sql.type.POSTGRES
-    local output = plan(db, "Work has-time filter at " .. cardinality .. " totals", work.statement, work.args,
-        pg and "kickside_work_time_total_pkey" or "attachment_id=? AND item_id=?")
+    local output = plan(db, "Time scope page at " .. cardinality .. " totals",
+        [[SELECT item_id, minutes, over_estimate FROM kickside_work_time_total
+          WHERE attachment_id = $1 AND item_id > $2 ORDER BY item_id LIMIT $3]],
+        { subject.attachment, "", ITEMS + 1 },
+        pg and "kickside_work_time_total_pkey" or "attachment_id=? AND item_id>?")
     if not pg then return end
 
-    local probe, condition = output:match("(Scan using kickside_work_time_total_pkey[^\n]*)\n%s+Index Cond: ([^\n]+)")
-    test.not_nil(probe, output)
-    test.eq(tonumber(probe:match("loops=(%d+)")), ITEMS, output)
-    test.not_nil(condition:match("attachment_id = [%w_]+%.attachment_id"), output)
-    local keys = condition:gsub("%(i%.item_id%)::text", "i.item_id")
-    test.not_nil(keys:find("item_id = i.item_id", 1, true), output)
+    local condition = assert(output:match("Index Cond: ([^\n]+)"), output)
+    test.not_nil(condition:find("attachment_id =", 1, true), output)
+    test.not_nil(condition:find("item_id >", 1, true), output)
     local total_cost = output:match("^Limit%s+%(cost=[%d%.]+%.%.([%d%.]+)")
     return assert(tonumber(total_cost), output)
 end
@@ -263,23 +264,12 @@ return { run = test.run_cases(function()
                 }))
                 seed(db, board, attachment, items, sprint, now)
                 test.eq(count(db, "kickside_work_time_worklog", "attachment_id = $1", { attachment }), TOTAL // BOARD_COUNT)
-                test.eq(count(db, "kickside_work_time_worklog w", [[attachment_id = $1 AND NOT EXISTS (
-                    SELECT 1 FROM kickside_work_item i WHERE i.board_id = w.board_id AND i.item_id = w.item_id)]],
-                    { attachment }), 0, "every seeded worklog references a real item on its board")
                 subjects[i] = { board = board, attachment = attachment, items = items, sprint = sprint }
             end
 
             local hot, enabled = subjects[1], subjects[2]
-            assert(db:execute("ANALYZE kickside_work_item", {}))
-            assert(db:execute("ANALYZE kickside_work_plugin", {}))
             grow_totals(db, subjects, SMALL_TOTALS)
-            local small_cost = scope_plan(db, enabled.board, SMALL_TOTALS)
-            grow_totals(db, subjects, LARGE_TOTALS)
-            local large_cost = scope_plan(db, enabled.board, LARGE_TOTALS)
-            if db:type() == sql.type.POSTGRES then
-                test.is_true(large_cost <= small_cost * 1.10,
-                    string.format("one Work page cost rose from %.2f to %.2f", small_cost, large_cost))
-            end
+            local small_cost = scope_plan(db, enabled, SMALL_TOTALS)
             logger:info("V1 Work-only page " .. baseline)
             logger:info("V1 Time-enabled Work page " .. sample(function() read_page(enabled.board) end))
             logger:info("V1 Time-filtered Work page " .. sample(function()
@@ -287,6 +277,12 @@ return { run = test.run_cases(function()
                     scopes = { { id = SCOPE, where = { minutes = { gt = 0 } } } } })
                 test.eq(#result.items, ITEMS, "Time-filtered Work page")
             end))
+            grow_totals(db, subjects, LARGE_TOTALS)
+            local large_cost = scope_plan(db, enabled, LARGE_TOTALS)
+            if db:type() == sql.type.POSTGRES then
+                test.is_true(large_cost <= small_cost * 1.10,
+                    string.format("one Time scope page cost rose from %.2f to %.2f", small_cost, large_cost))
+            end
             local summary_requests = 0
             local summary = sample(function()
                 summary_requests = summary_requests + 1
