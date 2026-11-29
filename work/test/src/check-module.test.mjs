@@ -282,3 +282,10 @@ test('every Work migration is bound to the host database', async () => {
     .map(entry => `${migrations.namespace}:${entry.name}`).filter(id => !bound.has(id))
   assert.deepEqual(missing, [])
 })
+
+test('production libraries omit the old test-only exports', async () => {
+  for (const [path, name] of [['command/items.lua', 'operation_names'], ['persist/generated.lua', 'delete_rows']]) {
+    const source = await readFile(resolve(root, 'src', path), 'utf8')
+    assert.ok(!source.includes(`function M.${name}(`), `${path} exports ${name}`)
+  }
+})
