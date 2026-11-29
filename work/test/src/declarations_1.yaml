@@ -435,8 +435,9 @@ entries:
   meta:
     comment: A generated table set with eight items for filter tree tests.
   source: file://filter_fixture.lua
-  modules: [sql, uuid]
+  modules: [sql, time, uuid]
   imports:
+    clock: kickside.work.domain:clock
     generated: kickside.work.persist:generated
     query_sql: kickside.work.persist:query_sql
     filter: kickside.work.domain:filter

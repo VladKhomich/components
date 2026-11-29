@@ -6,6 +6,8 @@ local sql = require("sql")
 local uuid = require("uuid")
 local generated = require("generated")
 local query_sql = require("query_sql")
+local clock = require("clock")
+local time = require("time")
 local filter = require("filter")
 local storage = require("storage")
 local values = require("values")
@@ -102,7 +104,9 @@ function M.plan(reader: types.Reader, t: types.GeneratedTable, dialect: string, 
     conditions: { types.Condition }, checked: { types.Condition }, limit: integer): (storage.Plan?, error?)
     local filters: { types.Condition } = {}
     if q.where then
-        local node, err = filter.compile(q.where, { reader = reader, relations = t.relations, resolve = resolve })
+        local instant = assert(time.parse(time.RFC3339, "2026-03-01T00:00:00Z"))
+        local env: types.OperandEnv = { actor = reader.actor, now = function(seconds: integer): string return clock.offset(seconds, instant) end }
+        local node, err = filter.compile(q.where, { reader = reader, operands = env, relations = t.relations, resolve = resolve })
         if err or not node then return nil, err end
         local condition, cerr = query_sql.render(node, { names = t.names, dialect = dialect, board_id = reader.board_id })
         if cerr or not condition then return nil, cerr end
