@@ -32,7 +32,8 @@ local function session(admin: boolean): (Call, string)
     local scope = assert(security.named_scope(group))
     local executor = funcs.new():with_actor(actor):with_scope(scope:with(assert(security.policy("app:caller_only"))))
     return function(op: string, request: Map, board_id: string?): (unknown, error?)
-        return executor:call("app:work_call", { op = op, board_id = board_id, request = request })
+        local entry = op == "admitted_resolve" and "app:admitted_resolve" or "app:work_call"
+        return executor:call(entry, { op = op, board_id = board_id, request = request })
     end, id
 end
 
@@ -176,6 +177,35 @@ local function define()
             }, id)
             test.is_nil(answer)
             test.eq(assert(err):kind(), errors.PERMISSION_DENIED)
+        end)
+
+        test.it("marks a restricted resolver page incomplete only when another visible hit exists", function()
+            local owner, owner_id = session(true)
+            local reader, reader_id = session(false)
+            local schema = declaration(TEXT)
+            schema.fields[3] = { code = "audience", form = "text", index = "key" }
+            schema.item_types[1].fields[3] = "audience"
+            schema.visibility = { field = "audience", levels = { { id = "private", holders = { { user = owner_id } } } } }
+            local id = create(owner, schema)
+            checked(owner("grant", { subject_id = reader_id, mask = 1 }, id))
+            local visible = apply(owner, id, { op = "create", type = "issue", values = { title = "Cobalt cobalt cobalt" } }).item
+            local hidden = apply(owner, id, { op = "create", type = "issue",
+                values = { title = "Cobalt among several other words", audience = "private" } }).item
+            indexed(owner, id, "cobalt", 2)
+            local context = checked(owner("plugin_context", { plugin = PLUGIN }, id))
+            local request = { binding = TEXT, query = "cobalt", limit = 1, restricted = true,
+                stamp = { as_of = context.as_of, generation = context.generation } }
+            local owner_page = checked(owner("admitted_resolve", request, id))
+            test.eq(owner_page.ids[1], visible)
+            test.eq(owner_page.incomplete, true)
+            local reader_page = checked(reader("admitted_resolve", request, id))
+            test.eq(#reader_page.ids, 1)
+            test.eq(reader_page.ids[1], visible)
+            test.is_nil(reader_page.incomplete)
+
+            local owner_rest = checked(owner("admitted_resolve", { binding = TEXT, query = "among", limit = 1,
+                restricted = true, stamp = request.stamp }, id))
+            test.eq(owner_rest.ids[1], hidden)
         end)
 
         test.it("lets boards with private text adopt key search", function()

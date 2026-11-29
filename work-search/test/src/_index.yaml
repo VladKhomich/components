@@ -43,6 +43,7 @@ entries:
   policy:
     resources:
     - app:work_call
+    - app:admitted_resolve
     actions:
     - funcs.call
     effect: allow
@@ -241,6 +242,22 @@ entries:
   - registry
   imports:
     component: kickside.component:component
+- name: admitted_resolve
+  kind: function.lua
+  source: file://work_call.lua
+  method: resolve
+  modules: [contract]
+  imports:
+    component: kickside.component:component
+  security:
+    groups: [kickside.work.security:plugins]
+    policies: [app:resolver_dispatch]
+- name: resolver_dispatch
+  kind: security.policy
+  policy:
+    resources: [kickside.work:search_resolver, resolve_ids]
+    actions: [contract.get, contract.call]
+    effect: allow
 - name: dep.workflows
   kind: ns.dependency
   component: kickside/workflows

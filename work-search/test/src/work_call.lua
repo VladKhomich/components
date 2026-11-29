@@ -3,7 +3,18 @@ local contract = require("contract")
 local component = require("component")
 
 type Map = { [string]: unknown }
-local function run(input: { op: string, board_id: string?, request: Map }): (unknown, error?)
+type Input = { op: string, board_id: string?, request: Map }
+local function resolve(input: Input): (unknown, error?)
+    local request = input.request
+    local def, err = contract.get("kickside.work:search_resolver")
+    if err or not def then return nil, err end
+    local client, cerr = def:open(request.binding or "kickside.work.search:key")
+    if cerr or not client then return nil, cerr end
+    return client:resolve_ids({ board_id = input.board_id, query = request.query, limit = request.limit or 10,
+        stamp = request.stamp, restricted = request.restricted == true })
+end
+
+local function run(input: Input): (unknown, error?)
     local request = input.request
     if input.op == "catch_up_projection" then
         local threads = assert(assert(contract.get("kickside.core:threads")):open())
@@ -18,11 +29,7 @@ local function run(input: { op: string, board_id: string?, request: Map }): (unk
             subject = { subject_id = request.subject_id, subject_type = "user" }, access_mask = request.mask })
     end
     if input.op == "direct_resolve" then
-        local def, err = contract.get("kickside.work:search_resolver")
-        if err or not def then return nil, err end
-        local client, cerr = def:open("kickside.work.search:key")
-        if cerr or not client then return nil, cerr end
-        return client:resolve_ids({ board_id = input.board_id, query = request.query, limit = 10, stamp = request.stamp, restricted = false })
+        return resolve(input)
     end
     request.board_id = input.board_id
     local def, err = contract.get("kickside.work:board")
@@ -32,4 +39,4 @@ local function run(input: { op: string, board_id: string?, request: Map }): (unk
     local invoke = client[input.op]
     return invoke(client, request)
 end
-return { run = run }
+return { run = run, resolve = resolve }
