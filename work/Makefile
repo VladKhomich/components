@@ -5,7 +5,8 @@ PLATFORM_SOURCE ?= ../../kickside
 STRUCTURE_MODULE ?= work
 STRUCTURE_PEERS := work work-planning work-time work-search work-kanban work-admin work-templates work-agent-queue
 STRUCTURE_PLATFORM_ARGS ?= $(foreach dir,$(wildcard $(PLATFORM_SOURCE)/core $(PLATFORM_SOURCE)/platform),--platform "$(dir)")
-BARE_SUITES := bare_work_test field_titles_test history_test hierarchy_test idempotency_test items_test prefix_test rank_test trim_test
+BARE_SUITES := bare_work_test concurrency_test field_titles_test hierarchy_test history_test idempotency_test items_test \
+	ports_test prefix_test query_test rank_test read_surface_test realtime_test trim_test values_test
 TEST_ARGS ?=
 SHELL := bash
 .SHELLFLAGS := -o pipefail -ec
