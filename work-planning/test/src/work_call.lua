@@ -41,6 +41,8 @@ function M.register_schemaless(): (unknown, error?)
     local id = uuid.v4()
     local result, err = assert(component.get_service()):register({
         component_id = id, impl_id = "kickside.work.binding:board", meta = { title = "Schema-less board" },
+        additional_access = { { subject_id = "kickside.work.execution", subject_type = "service",
+            access_mask = component.ACCESS.ADMIN | component.ACCESS.READ | component.ACCESS.WRITE } },
     })
     if err then return nil, err end
     local failure = component_envelope.error_of(result, "register")
