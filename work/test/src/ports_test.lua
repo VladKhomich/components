@@ -45,8 +45,7 @@ local function define()
                 test.eq(listed["kickside.work.events:" .. name .. "_port"] == true, public, name)
             end
             local surfaces = {
-                source = { "items", "changes", "items_port", "changes_port" },
-                binding = { "pull_items", "pull_changes", "write", "stage_launch" },
+                binding = { "items", "changes", "items_port", "changes_port", "pull_items", "pull_changes", "write", "stage_launch" },
                 sink = { "items", "items_port" },
                 traits = { "work", "work_readonly", "work_admin", "build_work", "build_readonly", "find_items", "get_item", "apply", "transition", "comment", "get_schema", "explain" },
             }
