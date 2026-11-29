@@ -11,3 +11,4 @@ entries:
     db: kickside.work.search.persist:db
     index_repo: kickside.work.search.persist:index_repo
     work: kickside.work:types
+    types: kickside.work.search:types
