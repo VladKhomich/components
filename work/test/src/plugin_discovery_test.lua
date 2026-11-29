@@ -116,7 +116,7 @@ local function define()
                 for _, plugin in ipairs(schema.plugins) do
                     if plugin.active then
                         status[#status + 1] = plugin.plugin .. "=" .. plugin.lifecycle.state
-                            .. ":" .. tostring((plugin.problem or {}).code or (plugin.lifecycle.error or {}).code)
+                            .. ":" .. tostring((plugin.lifecycle.error or {}).message)
                     end
                 end
                 return by_id, table.concat(status, ", ")
