@@ -31,8 +31,9 @@ end
 
 local function define()
     test.describe("independent Dispatch plugin", function()
-        test.it("discovers the pack and UI app from the installed plugin", function()
+        test.it("discovers the pack and UI app with contract admission alone", function()
             local admin = scoped.admin()
+            test.is_nil((admin.call("declaration", { id = PLUGIN })))
             local board = scoped.board(admin)
             local options = steps.call(board, "schema_options", {})
             local plugin = assert(find(options.plugins, "plugin", PLUGIN), "Dispatch plugin is discoverable")

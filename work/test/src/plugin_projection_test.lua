@@ -309,6 +309,33 @@ local function define()
             test.eq(plugin_view(h, plugin, "schema_options").problem.code, "plugin_interface_version_unsupported")
         end)
 
+        test.it("lets Component refuse an unknown attachment kind during registration", function()
+            local h = scoped.board(scoped.admin())
+            local plugin = "app:event_projection_plugin"
+            revise(plugin, function(description) description.attachment = "app:missing_attachment" end)
+            local change = { declaration = { plugins = { { use = plugin } } } }
+            test.not_nil(steps.call(h, "plan_schema", change))
+            steps.call(h, "apply_schema", change)
+            steps.wait_for_meta(h.id, "attachment registration refusal", function(): boolean
+                return plugin_view(h, plugin, "get_schema").lifecycle.state == "failed"
+            end)
+            local lifecycle = plugin_view(h, plugin, "get_schema").lifecycle
+            test.eq(lifecycle.error.kind, errors.PERMISSION_DENIED)
+            test.eq(lifecycle.error.code, "component_owned_child_denied")
+        end)
+
+        test.it("requires a custody manifest in the plugin description", function()
+            local h = scoped.board(scoped.admin())
+            local plugin = "app:event_projection_plugin"
+            revise(plugin, function(description) description.manifest = nil end)
+            local before = steps.call(h, "get_schema", {}).generation
+            local result, err = h.call("apply_schema", { declaration = { plugins = { { use = plugin } } } })
+            test.is_nil(result)
+            test.eq(assert(err):kind(), errors.INVALID)
+            test.eq(assert(err):details().code, "plugin_invalid")
+            test.eq(steps.call(h, "get_schema", {}).generation, before)
+        end)
+
         test.it("replays each selected retained patch with its producing schema generation", function()
             local h = fixture.board()
             local plugin, kind = "app:event_projection_plugin", "app:event_fold"
