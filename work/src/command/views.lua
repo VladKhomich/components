@@ -96,7 +96,7 @@ function M.create(request: domain.CreateViewRequest, component_id: string?): (do
         local actor, err = security.actor()
         if err or not actor then return nil, err or denied() end
         local owner, owner_err = identity.principal_of_key(actor:id())
-        if owner_err or not owner then return nil, owner_err end
+        if owner_err or not owner then return nil, owner_err :: error? end
         grants[2] = { subject_id = owner.id, subject_type = owner.kind, access_mask = component.ACCESS.FULL }
     end
     local registration = { component_id = component_id, impl_id = KIND, parent_id = not request.personal and request.board_id or nil,
