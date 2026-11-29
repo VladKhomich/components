@@ -210,5 +210,10 @@ const header = '-- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0\n'
   `-- Generated from ${vocabulary}.\nlocal json = require("json")\n`
 const lua = data => header + 'return assert(json.decode([==[' + JSON.stringify(data) + ']==]))\n'
 const schemas = Object.fromEntries(operations.map(op => [op.method, { input: input(op), output: output(op) }]))
+// Wippy contract calls can decode an empty array as an empty object.
+for (const preview of [schemas.close.input, schemas.plan_close.output]) {
+  const snapshot = preview.properties.snapshot.properties
+  snapshot.members = { anyOf: [snapshot.members, { type: 'object', maxProperties: 0 }] }
+}
 await write('src/domain/schemas.lua', lua(schemas))
 await write('test/src/contracts_fixtures.lua', lua(fixtures))

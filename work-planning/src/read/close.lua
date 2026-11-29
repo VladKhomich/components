@@ -21,6 +21,7 @@ function M.token(snapshot: types.Snapshot, token: string?): (string?, error?)
     local key = hex:gsub("%x%x", function(pair: string): string
         return string.char(tonumber(pair, 16) :: integer)
     end)
+    if #snapshot.members == 0 then snapshot.members = {} end
     local digest, digest_err = canonical_json.hash(snapshot)
     if not digest then return nil, digest_err end
     local context = "work-planning/close/" .. snapshot.board_id .. "/" .. (security.actor() :: security.Actor):id()

@@ -14,11 +14,10 @@ entries:
   meta: {type: test, suite: kickside_work_planning, timeout: 300s}
   source: file://planning_test.lua
   method: run
-  modules: [uuid, funcs, security, json]
+  modules: [uuid]
   imports:
     test: wippy.test:test
     scoped: app:scoped
     fixture: app:fixture
     operations: app:operation_steps
     steps: app:steps
-    database: kickside.work.persist:db

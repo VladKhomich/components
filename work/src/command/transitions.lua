@@ -12,6 +12,7 @@ local types = require("types")
 local work = require("work")
 
 local M = {}
+local result_schema = shape.tolerant(operation_batch.preparer_result :: work.JsonObject)
 
 type Selection = work.ReadStamp & { binding: string, compiled: work.Compiled }
 
@@ -52,12 +53,9 @@ function M.prepare(ctx: types.PlanContext, op: work.Op, generation: integer?): (
         as_of = ctx.head, generation = selected.generation :: integer,
     })
     if prepare_err then return nil, nil, prepare_err end
-    local invalid = shape.check(operation_batch.preparer_result, answer, "transition preparer result")
+    local invalid = shape.check(result_schema, answer, "transition preparer result")
     if invalid then return nil, nil, invalid end
     local ops = (answer :: work.PrepareResult).ops
-    for _, extra in ipairs(ops) do
-        if extra.input ~= nil then return nil, nil, failure.invalid("preparers cannot return nested input") end
-    end
     ops[#ops + 1] = op
     return ops, { owner = selected.binding, operation = op }, nil
 end

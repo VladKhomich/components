@@ -14,6 +14,6 @@ entries:
   kind: security.policy
   groups: [kickside.security.groups:members, wippy.security:process]
   policy:
-    resources: [app.review_plugin:plugin_custody, app.review_plugin:competing_plugin_custody]
+    resources: [app.review_plugin:plugin_custody, app.review_plugin:competing_plugin_custody, app.review_plugin:attachment]
     actions: [registry.get]
     effect: allow

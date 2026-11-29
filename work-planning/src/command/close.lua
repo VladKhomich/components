@@ -35,6 +35,8 @@ function M.close(request: types.CloseRequest): (work.ApplyResult?, error?)
     local snapshot = request.snapshot
     local _, err = preview.token(snapshot, request.token)
     if err then return nil, err end
+    local context, context_err = board.context(snapshot.board_id)
+    if not context then return nil, context_err end
     local result, apply_err = client.call("apply", { board_id = snapshot.board_id, mode = "atomic", expected_head = snapshot.head,
         key = "planning-close/" .. request.key, source = "planning",
         origin = { close_key = request.key, sprint_id = snapshot.sprint_id, rollover_id = snapshot.rollover_id },

@@ -45,6 +45,9 @@ function operationDiscriminator(allowed) {
 const definitions = vocabulary.definitions
 definitions.apply_ops = operationBatch(definitions.apply_ops, operations)
 definitions.bulk_ops = operationBatch(definitions.bulk_ops, operations.filter(op => op !== 'create'))
+const preparedOps = expand(definitions.preparer_result.properties.ops)
+delete preparedOps.items.properties.input
+definitions.preparer_result.properties.ops = preparedOps
 for (const op of ['transition', 'comment']) {
   if (!operations.includes(op)) throw new Error(`Unknown Work apply operation ${op}`)
   const schema = expand(definitions.apply_request)
