@@ -586,12 +586,13 @@ entries:
   kind: contract.definition
   methods:
   - name: resolve_ids
+    description: Resolve ranked item ids under the caller at the supplied Work read stamp.
     input_schemas:
     - format: application/schema+json
-      definition: '{"type":"object","properties":{"board_id":{"type":"string","minLength":1,"maxLength":256},"stamp":{"type":"object","properties":{"as_of":{"type":"integer","minimum":0},"generation":{"type":"integer","minimum":1}},"required":["as_of","generation"],"additionalProperties":false},"query":{"type":"string"},"limit":{"type":"integer","minimum":1,"maximum":1000},"restricted":{"type":"boolean"}},"required":["board_id","stamp","query","limit","restricted"],"additionalProperties":false}'
+      definition: '{"type":"object","properties":{"board_id":{"type":"string","minLength":1,"maxLength":256},"stamp":{"type":"object","properties":{"as_of":{"type":"integer","minimum":0},"generation":{"type":"integer","minimum":1}},"required":["as_of","generation"],"additionalProperties":false},"query":{"type":"string"},"limit":{"type":"integer","minimum":1,"maximum":1000},"restricted":{"type":"boolean","description":"True when the board uses item visibility rules."}},"required":["board_id","stamp","query","limit","restricted"],"additionalProperties":false}'
     output_schemas:
     - format: application/schema+json
-      definition: '{"type":"object","properties":{"ids":{"type":"array","maxItems":1000,"uniqueItems":true,"items":{"type":"string","minLength":1}},"incomplete":{"type":"boolean","description":"True when verification stops before considering all lexical candidates."}},"required":["ids"],"additionalProperties":false}'
+      definition: '{"type":"object","properties":{"ids":{"type":"array","maxItems":1000,"uniqueItems":true,"items":{"type":"string","minLength":1}},"incomplete":{"type":"boolean","description":"True when another verified hit exceeds the result limit or verification reaches its budget."}},"required":["ids"],"additionalProperties":false}'
 - name: view
   kind: contract.definition
   meta:

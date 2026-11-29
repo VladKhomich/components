@@ -67,7 +67,7 @@ type PredicateHooks = {
     operand: (Reader, unknown) -> (unknown, error?),
     search: (Reader, unknown, Resolver) -> (Predicate?, error?),
 }
-type Reader = { search_model: Compiled?, search_definition: boolean?, search_ids: SearchResults?,
+type Reader = { search_model: Compiled?, search_ids: SearchResults?,
     awaiting: ((string) -> (Condition?, error?))?, scope_fence: ((ScopeProjection) -> error?)?,
     search: { string }?, board_id: string, actor: string?, plugins: { PluginDecl }?, allows: (string) -> boolean }
 -- Where is a filter tree as requested; kickside.work.domain:filter reads it.

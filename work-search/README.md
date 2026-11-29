@@ -20,10 +20,11 @@ Use WorkFindItems or `board.query` with `{ "where": { "match": "search text" } }
 Combine `match` with ordinary Work filters and pass the returned Work cursor to
 the next query. Search ranks a bounded lexical candidate window and checks the
 candidates against current Work item revisions in batches under the caller.
-Work filters and orders the verified IDs. Search stops at 2,500 candidates or
-1,000 verified matches per resolver call. If verification stops early, the
-response includes the verified results and `incomplete: true`. A narrower
-search can return a complete result. Exact issue keys are case-insensitive.
+Work filters and orders the verified IDs. Search checks up to 2,500 candidates
+and returns up to 1,000 verified matches per resolver call. If another verified
+hit exceeds the result limit or verification reaches its budget, the response
+includes the verified results and `incomplete: true`. A narrower search can
+return a complete result. Exact issue keys are case-insensitive.
 
 Enable the Search traits with `kickside.work.search.security:tool_access` and
 grant the associated Work tools independently. Work enforces board

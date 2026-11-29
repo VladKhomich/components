@@ -23,6 +23,7 @@ local domain = require("domain")
 local types = require("types")
 local predicates = require("predicates")
 local search = require("search")
+local search_read = require("search_read")
 local seams = require("seams")
 local scopes = require("scopes")
 local scope_types = require("scope_types")
@@ -205,7 +206,7 @@ local function with_query_snapshot<T: domain.ReadStamp>(request: domain.QueryReq
             end
             if context then context.scope_remaining = remaining end
             if next(matches) ~= nil then
-                local prepared, err = search.prepare(reader, board, matches)
+                local prepared, err = search_read.prepare(reader, board, matches)
                 if err then return err end
                 search_ids = prepared
             end
@@ -245,7 +246,7 @@ local function compile(tx: storage_types.Executor, dialect: string, board: domai
     if serr then return nil, serr end
     local actor = security.actor()
     local caller = search_reader(board, grants)
-    caller.search_definition, caller.search_ids = definition_only, ids
+    caller.search_ids = ids
     caller.awaiting = function(alias: string): (domain.Condition?, error?)
         if definition_only then return { sql = "1=0", args = {} }, nil end
         return query_sql.awaiting_condition(tx, board, actor:id(), alias)

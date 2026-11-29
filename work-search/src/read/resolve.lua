@@ -57,9 +57,9 @@ local function resolve_ids(request: work.SearchRequest, scope: string): (work.Se
         for _, item in ipairs(page.items) do current[item.id] = item.updated_seq end
         for i = first, last do
             local row = rows[i]
-            if current[row.item_id] == row.source_seq then ids[#ids + 1] = row.item_id end
-            if #ids == request.limit then
-                return { ids = ids, incomplete = (page.incomplete or i < #rows) or nil }, nil
+            if current[row.item_id] == row.source_seq then
+                if #ids == request.limit then return { ids = ids, incomplete = true }, nil end
+                ids[#ids + 1] = row.item_id
             end
         end
         if page.incomplete then return { ids = ids, incomplete = true }, nil end

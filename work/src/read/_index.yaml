@@ -205,6 +205,13 @@ entries:
     domain: kickside.work:types
     predicates: kickside.work.domain:predicates
     types: kickside.work.read:types
+- name: search
+  kind: library.lua
+  source: file://search.lua
+  imports:
+    domain: kickside.work.domain:search
+    plugins: kickside.work.plugins:search
+    types: kickside.work:types
 - name: query
   kind: library.lua
   source: file://query.lua
@@ -230,6 +237,7 @@ entries:
     codec: kickside.work.persist:codec
     predicates: kickside.work.domain:predicates
     search: kickside.work.plugins:search
+    search_read: kickside.work.read:search
     generated: kickside.work.persist:generated
     filter: kickside.work.domain:filter
     rules: kickside.work.domain:access_rules

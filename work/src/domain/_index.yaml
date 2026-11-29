@@ -231,6 +231,14 @@ entries:
   source: file://search_text.lua
   imports:
     casefold: kickside.core:casefold
+- name: search
+  kind: library.lua
+  source: file://search.lua
+  imports:
+    failure: kickside.work.domain:failure
+    rules: kickside.work.domain:access_rules
+    search_text: kickside.work.domain:search_text
+    types: kickside.work:types
 - name: pack_merge
   kind: library.lua
   source: file://pack_merge.lua
