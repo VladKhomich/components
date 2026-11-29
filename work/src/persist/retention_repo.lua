@@ -109,7 +109,7 @@ function M.advance_orphans(db: sql.DB, after: string): (boolean?, error?)
     return true, nil
 end
 
-function M.remove_prefix(db: sql.DB, prefix: string, board_id: string): error?
+function M.remove_prefix(db: local_types.Executor, prefix: string, board_id: string): error?
     local drop_err = generated.drop(db, generated.names(board_id))
     if drop_err then return drop_err end
     local _, err = db:execute("DELETE FROM kickside_work_prefix WHERE prefix = $1 AND board_id = $2", { prefix, board_id })
