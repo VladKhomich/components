@@ -17,7 +17,7 @@ function M.with_db<T>(run: (sql.DB) -> (T?, error?)): (T?, error?)
 end
 
 function M.with_tx<T>(run: (sql.Transaction) -> (T?, error?)): (T?, error?)
-    return M.with_db(function(db): (T?, error?)
+    return M.with_db(function(db: sql.DB): (T?, error?)
         local tx, err = db:begin()
         if not tx then return nil, err end
         local value, run_err = run(tx)

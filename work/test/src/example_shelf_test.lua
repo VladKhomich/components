@@ -86,9 +86,12 @@ local function define()
             test.eq(contribution.tools[1].id, TOOL)
             test.eq(assert(board.executor:call(TOOL, { label = "  North  " })).label, "North")
 
-            local declaration = fixture.declaration(board.prefix)
-            declaration.plugins, declaration.scopes = table.create(1, 0), table.create(1, 0)
-            steps.archive_fields(board, declaration)
+            steps.archive_fields(board, { plugins = {}, scopes = {},
+                processes = { { id = "delivery", initial = "open",
+                    states = { { id = "open", category = "started" }, { id = "shelved", category = "completed" } },
+                    transitions = { { id = "shelve", from = { "open" }, to = "shelved", guards = {} } },
+                } },
+            })
             local attachment = context.attachment_id :: string
             steps.deleted(attachment, "Example Shelf owned rows and attachment")
             local raw = steps.call(board, "contract_request", { contract = "kickside.work:scope", binding = SCOPE,

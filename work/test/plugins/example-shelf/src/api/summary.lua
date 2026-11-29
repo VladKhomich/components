@@ -37,7 +37,8 @@ local function run()
     local valid = body and json.validate(INPUT, body)
     local data, err
     if valid then
-        data, err = summary(req:param("board") :: string, (body :: { items: { string } }).items)
+        local items = (body :: { items: { string } }).items :: { string }
+        data, err = summary(req:param("board") :: string, items)
     else
         err = errors.new({ kind = errors.INVALID, message = "Supply 1 to 200 distinct item IDs",
             details = { code = "shelf_summary_invalid" } })
