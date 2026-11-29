@@ -34,7 +34,7 @@ entries:
       describe: example.dispatch.binding:describe
       validate_config: example.dispatch.binding:validate_config
       attached: example.dispatch.binding:attached
-      detached: example.dispatch.binding:detached
+      detached: example.dispatch.binding:release
 - name: custody
   kind: registry.entry
   meta: {type: kickside.work.attachment, attachment: 'example.dispatch:attachment'}
@@ -53,7 +53,7 @@ entries:
     methods: {get_status: 'kickside.core.threads:thread_status'}
   - contract: kickside.contract:deletable
     context_required: [component_id]
-    methods: {delete: 'example.dispatch.binding:delete'}
+    methods: {delete: 'example.dispatch.binding:release'}
 - name: schema
   kind: contract.binding
   contracts:

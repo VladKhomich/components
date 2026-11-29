@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local fixture = require("fixture")
 local funcs = require("funcs")
+local gateway = require("gateway")
+local http_client = require("http_client")
 local registry = require("registry")
 local scoped = require("scoped")
 local steps = require("steps")
@@ -33,13 +35,20 @@ local function define()
             local options = steps.call(board, "schema_options", {})
             local plugin = assert(find(options.plugins, "plugin", PLUGIN), "Dispatch plugin is discoverable")
             test.eq(plugin.active, false)
-            test.eq(assert(find(options.ui_apps, "id", APP)).component, "example-dispatch-board")
+            test.eq(assert(find(options.ui_apps, "id", APP)).title, "Dispatch")
+            test.eq(assert(registry.get("example.dispatch.ui:board")).meta.tag_name, "example-dispatch-board")
+            local asset = assert(http_client.request("GET", gateway.url("/example-dispatch/dispatch.js")))
+            test.eq(asset.status_code, 200)
+            test.not_nil(asset.body:find("example-dispatch-board", 1, true))
             test.eq(assert(find(options.field_types, "id", FIELD_TYPE)).form, "text")
-            local pack = assert(find(steps.call(board, "list_packs", {}).packs, "id", PACK))
+            local pack = assert(find(assert(admin.call("list_packs", {})).packs, "id", PACK))
             local packed = scoped.board(admin, { key_prefix = fixture.fresh_prefix() }, PACK)
             local schema = steps.call(packed, "get_schema", {})
             test.eq(schema.pack.id, PACK)
             test.eq(schema.pack.version, pack.version)
+            steps.call(packed, "update", { ui_app = APP })
+            local boards = assert(admin.call("list", { ui_app = APP })).boards
+            test.eq(boards[1].board_id, packed.id)
         end)
 
         test.it("runs its schema, guard, preparer, projection, query seams, tool and attachment port", function()
@@ -71,7 +80,8 @@ local function define()
             end
             local denied = send(missing)
             test.is_false(denied.applied)
-            test.eq(denied.outcomes[1].findings[1].code, "dispatch_code_required")
+            test.eq(denied.outcomes[2].findings[1].code, "dispatch_code_required")
+            test.eq(assert(steps.get(board, missing)).item.values.title, "No route")
             local committed = send(item)
             test.is_true(committed.applied)
             test.eq(#committed.outcomes, 2)
@@ -85,6 +95,8 @@ local function define()
                     target_seq = committed.seq, max_ticks = 40 },
             })
             test.is_true(caught.done)
+            local projected = steps.call(board, "plugin_context", { plugin = PLUGIN }).projections[PROJECTION]
+            test.is_true(projected.last_seq >= committed.seq)
             for _, selection in ipairs({
                 { where = { match = "north" } },
                 { scopes = { { id = SCOPE, where = { code = { eq = "north" } } } } },
@@ -110,11 +122,27 @@ local function define()
             local port = assert(registry.get(PORT)).data
             test.eq(port.binding, "example.dispatch:attachment")
             test.eq(port.event, EVENT)
-            local events = steps.call(board, "contract_request", { contract = "kickside.core:threads", method = "list_events",
+            local read_attachment = { contract = "kickside.core:threads", method = "list_events",
                 value = { thread_id = context.attachment_id, from_seq = 1, ascending = true, limit = 10 },
-            })
+            }
+            local events = steps.call(board, "contract_request", read_attachment)
             local fact = assert(find(events.events, "type", EVENT))
             test.eq(fact.body.code, "north")
+            local member = scoped.member()
+            steps.call(board, "grant", { subject_id = member.id, mask = 3 })
+            local raw, read_err = member.call("contract_request", read_attachment)
+            test.is_nil(raw)
+            test.eq(assert(read_err):kind(), errors.PERMISSION_DENIED)
+
+            steps.archive_fields(board, { plugins = {}, scopes = {},
+                processes = { { id = "delivery", initial = "open",
+                    states = { { id = "open", category = "started" }, { id = "sent", category = "completed" } },
+                    transitions = {} },
+                },
+            })
+            local _, detached = board.call("plugin_context", { plugin = PLUGIN })
+            test.eq(assert(detached):details().code, "plugin_inactive")
+            steps.deleted(context.attachment_id :: string, "Dispatch attachment")
         end)
     end)
 end

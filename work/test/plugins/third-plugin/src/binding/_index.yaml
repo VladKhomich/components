@@ -28,14 +28,10 @@ entries:
     - example.dispatch.security:threads_frame
     - example.dispatch.security:threads_emit
     - example.dispatch.security:publish
-- name: detached
+- name: release
   kind: function.lua
-  source: file://attachment.lua
-  method: released
-- name: delete
-  kind: function.lua
-  source: file://attachment.lua
-  method: released
+  source: file://release.lua
+  method: run
 - name: guard
   kind: function.lua
   source: file://rules.lua

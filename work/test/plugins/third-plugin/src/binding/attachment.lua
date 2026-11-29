@@ -18,6 +18,4 @@ local function attached(input: work.PluginActivation): (boolean?, error?)
     return true, nil
 end
 
-local function released(): boolean return true end
-
-return { attached = attached, released = released }
+return { attached = attached }

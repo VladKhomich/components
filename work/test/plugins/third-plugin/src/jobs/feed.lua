@@ -17,7 +17,9 @@ local function run(input: Tick): (Result?, error?)
         token = projection.body.token })
     if not page then return nil, feed_err end
     local last_change = (not page.reset and projection.body.last_change) or 0
-    for _, item in ipairs(page.changes) do last_change = math.max(last_change, item.updated_seq) end
+    for _, item in ipairs(page.changes) do
+        if item.updated_seq > last_change then last_change = item.updated_seq end
+    end
     return { last_seq = page.done and input.range.to_seq or (input.range.from_seq - 1),
         patch = { token = page.token, last_change = last_change },
     }, nil
