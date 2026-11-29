@@ -375,8 +375,9 @@ local function define()
                 return #assert(component.list_system({ component_ids = { attachment }, limit = 1 })) == 0
             end)
             test.is_nil(state(attachment))
-            local _, err = admin("query", { where = { match = prefix .. "-1" } }, id)
-            test.eq(err:details().code, "search_unavailable")
+            local answer, err = (admin :: Call)("query", { where = { match = prefix .. "-1" } }, id)
+            test.is_nil(answer)
+            test.eq(assert(err):details().code, "search_unavailable")
         end)
 
         test.it("checks that an indexed revision still matches the visible Work item", function()
