@@ -44,7 +44,7 @@ entries:
     effect: allow
 - name: custody
   kind: security.policy
-  groups: [kickside.security.groups:members, wippy.security:process]
+  groups: [kickside.security.groups:members]
   policy:
     resources: ['test.kanban:search_custody', 'test.kanban:time_custody', 'test.kanban:attachment']
     actions: [registry.get]
