@@ -604,6 +604,15 @@ local function define()
             stale("changed-schema", function()
                 assert(board.call("apply_schema", { declaration = { fields = { { code = "estimate", form = "int" } } } }))
             end)
+            local compiled = assert(board.call("get_schema", {})).compiled
+            steps.wait_for(board.id, "schema migration before the destination preview", function(): boolean
+                for _, item in ipairs(assert(board.call("query", {})).items) do
+                    local item_type = assert(find(compiled.item_types, item.type, "id"))
+                    local process = assert(find(compiled.processes, item_type.process, "id"))
+                    if process.migration == "follow" and item.process_generation ~= process.generation then return false end
+                end
+                return true
+            end)
             stale("closed-destination", function()
                 close_sprint(owner, board, target)
             end)
