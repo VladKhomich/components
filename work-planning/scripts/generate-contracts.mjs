@@ -99,7 +99,9 @@ await writeBlock('src/_index.yaml', 'CONTRACTS AND ROUTER',
 let contractHandlers = ''
 for (const op of operations) {
   const usesEstimates = op.method === 'check_capacity' || op.method === 'workload'
-  const storage = op.storage ? `  security:\n    policies: [${namespace}.security:db_access, ${namespace}.security:db_config_read]\n` +
+  const policies = [`${namespace}.security:db_access`, `${namespace}.security:db_config_read`]
+  if (usesEstimates) policies.push(`${namespace}.security:estimate_fields_consumer`)
+  const storage = op.storage ? `  security:\n    policies: [${policies.join(', ')}]\n` +
     (usesEstimates ? '    groups: [kickside.work.time.security:estimate_fields_providers]\n' : '') : ''
   const imports = contractHandlers ? '  imports: *contract_imports' : `  imports: &contract_imports
     close: ${namespace}.command:close

@@ -2,7 +2,7 @@
 organization: kickside
 module: work-planning
 type: plugin
-description: Sprint and milestone planning for KickSide Work.
+description: Sprint and milestone planning for KickSide Work. Optionally reads estimate fields from Work Time.
 license: LicenseRef-KickSide-Community-1.0
 repository: https://github.com/kicksideai/components
 homepage: https://wippy.ai
