@@ -7,6 +7,7 @@ local steps = require("steps")
 local time = require("time")
 
 local PACK = "kickside.work.agent_queue:pack"
+local PROVIDER = "kickside.work.agent_queue:plugin"
 local ADMISSION = "kickside.work.agent_queue.security:work_plugin"
 
 local function expiry(duration: string): string
@@ -26,14 +27,14 @@ end
 
 local function define()
     test.describe("Agent Queue pack", function()
-        local admission: registry.Entry?
+        local removed: { registry.Entry } = {}
 
         test.after_each(function()
-            if admission then
+            if #removed > 0 then
                 local changes = assert(registry.snapshot()):changes()
-                changes:create(admission)
+                for _, entry in ipairs(removed) do changes:create(entry) end
                 assert(changes:apply())
-                admission = nil
+                removed = {}
             end
         end)
 
@@ -55,7 +56,7 @@ local function define()
             local changes = assert(registry.snapshot()):changes()
             changes:delete(ADMISSION)
             assert(changes:apply())
-            admission = policy
+            removed[#removed + 1] = policy
 
             test.is_nil(listed(admin))
             test.eq(assert(admin.call("get_schema", {}, board.id)).outdated, true)
@@ -69,6 +70,15 @@ local function define()
                 test.is_nil(result)
                 test.eq(assert(err):details().code, "pack_unavailable")
             end
+
+            local binding = assert(registry.get(PROVIDER))
+            local uninstall = assert(registry.snapshot()):changes()
+            uninstall:delete(PROVIDER)
+            assert(uninstall:apply())
+            removed[#removed + 1] = binding
+            test.is_nil(listed(admin))
+            test.eq(assert(admin.call("get_schema", {}, board.id)).outdated, true)
+            test.eq(assert(steps.get(board, item)).item.state, "queued")
         end)
 
         test.it("owns the lease fields through claim and renew", function()
