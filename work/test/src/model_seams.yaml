@@ -73,9 +73,21 @@ entries:
   method: group_guard
   modules: [security]
   imports: { types: 'kickside.work:types' }
+- name: model_operand_admission
+  kind: security.policy
+  groups: [kickside.work.security:plugins]
+  policy:
+    resources: ['app:model_operand']
+    actions: [contract.open]
+    effect: allow
 - name: model_operand
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:operand
+    methods: {evaluate: 'app:evaluate_model_operand'}
+- name: evaluate_model_operand
   kind: function.lua
-  meta: {type: kickside.work.operand, plugin: 'app:model_plugin'}
+  meta: {private: true}
   source: file://model_seams_fixture.lua
   method: operand
   modules: [security]

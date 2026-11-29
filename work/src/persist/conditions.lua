@@ -46,7 +46,9 @@ function M.matching(tx: storage_types.Executor, board: domain.Board, items: { do
         if allowed then eligible[#eligible + 1] = item.item_id end
     end
     if #eligible == 0 then return {}, nil end
-    local node, err = predicates.compile(board.compiled, board.board_id, actor, where, base, hooks)
+    local env, operand_err = hooks.operands(where, board.board_id, actor, board.compiled.plugins)
+    if operand_err or not env then return nil, operand_err end
+    local node, err = predicates.compile(board.compiled, board.board_id, actor, where, base, hooks, env)
     if err or not node then return nil, err end
     local fragment, ferr = query_sql.render(node, { names = generated.names(board.board_id), dialect = dialect, board_id = board.board_id,
         visibility = query_sql.visibility(board, dialect) })

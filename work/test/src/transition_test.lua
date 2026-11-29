@@ -65,7 +65,7 @@ local function define()
                 guards = function() return nil end,
                 preparers = function() return nil end,
                 scope = function() error("unexpected plugin scope") end,
-                predicates = { operand = function() error("unexpected operand") end, search = function() error("unexpected search") end },
+                predicate = function() error("unexpected predicate") end,
             }))
             local board = { model = schema.model(compiled), compiled = compiled } :: domain.Board
             local p = board.model.processes.delivery

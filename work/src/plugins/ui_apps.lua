@@ -1,39 +1,62 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local contract = require("contract")
+local catalog = require("catalog")
+local rules = require("plugin_rules")
 local registry = require("registry")
+local types = require("types")
 local M = {}
 
-local function invalid(id: string): error
-    return errors.new({ kind = errors.INVALID, message = "board UI app is unavailable: " .. id,
-        details = { code = "invalid_ui_app", ui_app = id } })
+local function host_apps(id: string?): ({ types.UIAppOption }?, error?)
+    -- Kanban publishes a host app paired with its board pack.
+    local selector = { [".kind"] = "registry.entry", ["meta.type"] = "kickside.work.ui.app", [".id"] = id }
+    local entries, err = registry.find(selector)
+    if err then return nil, err end
+    local apps: { types.UIAppOption } = table.create(1, 0)
+    for _, entry in ipairs(entries or {}) do
+        local meta = (entry.meta or {}) :: types.JsonObject
+        if meta.plugin == nil and type(meta.packs) == "table" and #meta.packs > 0 then
+            local app = rules.ui_app(entry.id, meta)
+            if app then apps[#apps + 1] = app end
+        end
+    end
+    return apps, nil
 end
 
-local function valid_id(id: string): boolean
-    return id:match("^[^:%s]+:[^:%s]+$") ~= nil
-end
-
-function M.valid_entry(entry: registry.Entry): boolean
-    if not valid_id(entry.id) then return false end
-    local meta = entry.meta or {}
-    if type(meta.title) ~= "string" or not meta.title:match("%S") or type(meta.icon) ~= "string" or not meta.icon:match("%S") then
-        return false
+function M.list(plugins: { [string]: types.Plugin }): ({ types.UIAppOption }?, error?)
+    local apps, err = host_apps()
+    if err or not apps then return nil, err end
+    for _, plugin in pairs(plugins) do
+        for _, app in ipairs(plugin.ui_apps) do apps[#apps + 1] = app end
     end
-    local page = meta.page
-    local component = meta.component
-    if page ~= nil then
-        if component ~= nil or type(page) ~= "string" or page:sub(1, 1) ~= "/" or page:sub(1, 2) == "//"
-            or page:match("[\\%s%c?#]") then return false end
-    else
-        return type(component) == "string" and component:match("^[a-z][a-z0-9]*%-[a-z0-9][a-z0-9%-]*$") ~= nil
+    if #apps > 200 then
+        return nil, errors.new({ kind = errors.UNAVAILABLE, message = "Work Admin discovery exceeds the installed UI app limit",
+            details = { code = "options_limit", type = "ui.app", limit = 200 } })
     end
-    return true
+    table.sort(apps, function(a: types.UIAppOption, b: types.UIAppOption): boolean
+        if a.title == b.title then return a.id < b.id end
+        return a.title < b.title
+    end)
+    return apps, nil
 end
 
 function M.validate(id: string): error?
-    if not valid_id(id) then return invalid(id) end
-    local entries, err = registry.find({ [".id"] = id, [".kind"] = "registry.entry", ["meta.type"] = "kickside.work.ui.app" })
-    if err then return err end
-    if not entries or #entries ~= 1 or not M.valid_entry(entries[1]) then return invalid(id) end
-    return nil
+    local namespace = id:match("^([^:%s]+):[^:%s]+$")
+    if namespace then
+        local apps, err = host_apps(id)
+        if err then return err end
+        if apps and #apps == 1 then return nil end
+        local installed, find_err = contract.find_implementations("kickside.work:plugin")
+        if find_err then return find_err end
+        for _, binding in ipairs(installed or {}) do
+            if binding:match("^([^:]+):") == namespace then
+                local plugin, load_err = catalog.load(binding, true)
+                if load_err and load_err:kind() ~= errors.INVALID and (load_err:details() or {}).code ~= "plugin_not_admitted" then return load_err end
+                for _, app in ipairs(plugin and plugin.ui_apps or {}) do if app.id == id then return nil end end
+            end
+        end
+    end
+    return errors.new({ kind = errors.INVALID, message = "board UI app is unavailable: " .. id,
+        details = { code = "invalid_ui_app", ui_app = id } })
 end
 
 return M

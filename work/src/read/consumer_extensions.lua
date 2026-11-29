@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local registry = require("registry")
-local security = require("security")
+local operands = require("operands")
 local rules = require("rules")
 local predicates = require("predicates")
 local plugins = require("plugins")
@@ -81,10 +81,8 @@ local function filter_admitted(target: string, board: domain.Board, grants: doma
         return false
     end
     if kind ~= "operand" then return false end
-    local entry = registry.get(id)
-    local owner = entry and text((entry.meta or {}).plugin)
-    return owner ~= nil and active[owner] == true and not plugins.seam(id, board.compiled.plugins, false, kind)
-        and entry.kind == "function.lua" and security.can("funcs.call", id) == true
+    local owner = operands.owner(board.compiled.plugins, id)
+    return owner ~= nil and active[owner] == true and operands.open(id) ~= nil
 end
 
 function M.list(board: domain.Board, grants: domain.BoardAccess, selected: { domain.PluginView }): ({ domain.ConsumerPlacement }?, error?)

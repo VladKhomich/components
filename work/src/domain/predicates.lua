@@ -155,16 +155,16 @@ function M.bounds(raw: unknown, hops: integer?, depth: integer?): error?
 end
 
 function M.compile(compiled: types.Compiled, board_id: string, actor: string?, where: unknown,
-    resolver: types.Resolver?, hooks: types.PredicateHooks?): (types.Predicate?, error?)
+    resolver: types.Resolver?, hooks: types.PredicateHooks?, operands: types.OperandEnv?): (types.Predicate?, error?)
     local berr = M.bounds(where)
     if berr then return nil, berr end
     local relations: { [string]: types.Relation } = {}
     for _, r in ipairs(compiled.relation_types) do relations[r.id] = r end
     return filter.compile(where, { reader = { board_id = board_id, actor = actor, search = compiled.scopes, search_model = compiled, plugins = compiled.plugins, allows = function(level: string): boolean return level == "read" end },
-        relations = relations, resolve = resolver or M.targets(compiled) }, hooks)
+        operands = operands, relations = relations, resolve = resolver or M.targets(compiled) }, hooks)
 end
 
-function M.validate(compiled: types.Compiled, hooks: types.PredicateHooks): error?
+function M.validate(compiled: types.Compiled, validate: (types.Compiled, unknown) -> error?): error?
     local function check(where: unknown, rollup: boolean): error?
         if where == nil then return nil end
         if rollup then
@@ -177,8 +177,7 @@ function M.validate(compiled: types.Compiled, hooks: types.PredicateHooks): erro
                 if used[f.code] and (f.rollup or f.formula) then return invalid("rollup_computed_predicate", "rollup where names computed field " .. f.code) end
             end
         end
-        local _, err = M.compile(compiled, "schema", "00000000-0000-0000-0000-000000000001", where, M.targets(compiled, nil, {}), hooks)
-        return err
+        return validate(compiled, where)
     end
     for _, p in ipairs(compiled.processes) do
         for _, state in ipairs(p.states) do

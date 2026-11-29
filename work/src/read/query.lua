@@ -24,7 +24,7 @@ local types = require("types")
 local predicates = require("predicates")
 local search = require("search")
 local search_read = require("search_read")
-local seams = require("seams")
+local operands = require("operands")
 local scopes = require("scopes")
 local scope_types = require("scope_types")
 local threads = require("threads")
@@ -35,7 +35,7 @@ local rules = require("rules")
 local query_sql = require("query_sql")
 local principals = require("principals")
 local M = {}
-local hooks: domain.PredicateHooks = { operand = seams.operand, search = search.predicate }
+local hooks: domain.PredicateHooks = { operands = operands.prepare, search = search.predicate }
 local function includes(list: { string }?, name: string): boolean
     for _, value in ipairs(list or {}) do if value == name then return true end end
     return false
@@ -271,7 +271,9 @@ local function compile(tx: storage_types.Executor, dialect: string, board: domai
     local t = generated.spec(board.board_id, tables.layout(board.compiled), board.model.relations)
     local filters: { domain.Condition } = {}
     if request.where ~= nil then
-        local node, err = filter.compile(request.where, { reader = caller, relations = t.relations, resolve = resolver }, hooks)
+        local env, operand_err = operands.prepare(request.where, board.board_id, caller.actor, caller.plugins, resolver)
+        if operand_err or not env then return nil, operand_err end
+        local node, err = filter.compile(request.where, { reader = caller, operands = env, relations = t.relations, resolve = resolver }, hooks)
         if err or not node then return nil, err end
         local condition, cerr = query_sql.render(node, { names = t.names, dialect = dialect, board_id = board.board_id,
             visibility = visible, awaiting = caller.awaiting })

@@ -64,7 +64,7 @@ type IndexRow = { id: string, system: { [string]: ColumnValue }, values: { [stri
 type SearchMatch = { ids: { string }, incomplete: boolean? }
 type SearchResults = { scopes: { [string]: { [string]: SearchMatch } }, incomplete: boolean? }
 type PredicateHooks = {
-    operand: (Reader, unknown) -> (unknown, error?),
+    operands: (unknown, string, string?, { PluginDecl }?) -> (OperandEnv?, error?),
     search: (Reader, unknown, Resolver) -> (Predicate?, error?),
 }
 type Reader = { search_model: Compiled?, search_ids: SearchResults?,
@@ -87,8 +87,8 @@ type Resolver = (string, { [string]: string }?) -> (ColumnTarget?, error?)
 -- Condition is compiled SQL and its arguments in placeholder order, over alias i (generated row) and r (item row).
 type Condition = { sql: string, args: { unknown }, residual: boolean?, item_row: boolean?, incomplete: boolean? }
 type VisibilityCondition = (string) -> (Condition?, error?)
-type FilterEnvironment = { reader: Reader, relations: { [string]: Relation }, resolve: Resolver }
-type FilterCompilation = { reader: Reader, hooks: PredicateHooks?, relations: { [string]: Relation }, resolve: Resolver, leaves: integer, values: integer }
+type FilterEnvironment = { reader: Reader, operands: OperandEnv?, relations: { [string]: Relation }, resolve: Resolver }
+type FilterCompilation = { reader: Reader, operands: OperandEnv, hooks: PredicateHooks?, relations: { [string]: Relation }, resolve: Resolver, leaves: integer, values: integer }
 type ScopeProjection = { plugin: string, kind: string }
 type ScopeParams = { [string]: { [string]: unknown } }
 type ScopeQuery = { id: string, where: ScopeParams? }
@@ -140,7 +140,7 @@ type PluginClient = {
     attached: (PluginClient, PluginActivation) -> (boolean?, error?),
     detached: (PluginClient, PluginDetachment) -> (boolean?, error?),
 }
-type Plugin = { manifest: string, attachment_actor: string?, interface_version: integer, tools: { PluginTool }, projections: { PluginProjection }, id: string, title: string?, description: string?, icon: string?, category: string?, settings: string?, attachment: string, config_schema: JsonObject, schema: PluginSchemaSource?, requires: { string }, seams: { string }, guards: { AuthoringChoice }, scopes: { PluginSelection }, search_resolvers: { PluginSelection }, preparers: { string }, described_digest: string? }
+type Plugin = { manifest: string, attachment_actor: string?, interface_version: integer, tools: { PluginTool }, projections: { PluginProjection }, id: string, title: string?, description: string?, icon: string?, category: string?, settings: string?, attachment: string, config_schema: JsonObject, schema: PluginSchemaSource?, requires: { string }, seams: { string }, operands: { string }, ui_apps: { UIAppOption }, guards: { AuthoringChoice }, scopes: { PluginSelection }, search_resolvers: { PluginSelection }, preparers: { string }, described_digest: string? }
 -- ProviderResult is what a schema_provider binding answers.
 type ProviderResult = { fragment: JsonObject, version: string? }
 type Provider = { resolve: (self: Provider, request: JsonObject) -> (unknown, error?) }
@@ -230,7 +230,9 @@ type HookActor = { id: string?, groups: { string } }
 type GuardRequest = { config: JsonObject, actor: HookActor, transition: Transition?,
     item: { id: string, type: string, state: string, category: string, parent: string?, rank: string?, values: JsonObject } }
 type GuardResult = { allow: boolean, findings: { Finding } }
-type OperandRequest = { board_id: string, config: JsonObject, actor: HookActor }
+type OperandRef = { id: string, config: JsonObject? }
+type OperandRequest = { board_id: string, config: JsonObject, actor: HookActor, ref: OperandRef }
+type OperandEnv = { actor: string?, now: ((integer) -> string)?, operands: { [string]: OperandResult }? }
 type OperandResult = boolean | number | string | { OperandResult } | { [string]: OperandResult }
 -- generation is the board generation that last changed the process definition.
 type Process = {
@@ -244,7 +246,7 @@ type PluginChecks = {
     guards: (Compiled) -> error?,
     preparers: (Compiled) -> error?,
     scope: (Compiled, string) -> error?,
-    predicates: PredicateHooks,
+    predicate: (Compiled, unknown) -> error?,
 }
 type Compiled = {
     visibility: Visibility?, key_prefix: string, fields: { Field }, item_types: { ItemType }, relation_types: { Relation }, processes: { Process },
@@ -543,7 +545,7 @@ return {
     Declaration = Declaration, Option = Option, Rollup = Rollup, RecomputeRange = RecomputeRange, Field = Field,
     ItemType = ItemType, Relation = Relation, State = State, Effect = Effect, Transition = Transition,
     HookActor = HookActor, GuardRequest = GuardRequest, GuardResult = GuardResult, OperandRequest = OperandRequest,
-    OperandResult = OperandResult, Process = Process, Policy = Policy,
+    OperandRef = OperandRef, OperandEnv = OperandEnv, OperandResult = OperandResult, Process = Process, Policy = Policy,
     PluginChecks = PluginChecks, Compiled = Compiled, Model = Model, SchemaChange = SchemaChange, FieldRemoval = FieldRemoval, Usage = Usage,
     StateUsageTarget = StateUsageTarget, UsageTargets = UsageTargets, Board = Board, Cell = Cell, Document = Document,
     ProcessData = ProcessData, Item = Item, StateItem = StateItem, RankRange = RankRange, PatchStep = PatchStep,

@@ -36,7 +36,7 @@ entries:
   source: file://operands.lua
   imports:
     durations: kickside.work.domain:process_time
-    clock: kickside.work.domain:clock
+    values: kickside.work.domain:values
     types: kickside.work:types
 - name: filter_history
   kind: library.lua

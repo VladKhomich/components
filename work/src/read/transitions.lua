@@ -5,7 +5,7 @@ local item_index = require("item_index")
 local storage_types = require("storage_types")
 local process = require("process")
 local guards = require("guards")
-local seams = require("seams")
+local operands = require("operands")
 local search = require("search")
 local conditions = require("conditions")
 local predicates = require("predicates")
@@ -16,7 +16,7 @@ local security = require("security")
 local domain = require("domain")
 local types = require("types")
 local M = {}
-local hooks = { operand = seams.operand, search = search.predicate }
+local hooks = { operands = operands.prepare, search = search.predicate }
 
 function M.list(tx: storage_types.Executor, board: domain.Board, items: { domain.Item }, dialect: string, writable: boolean): ({ [string]: { domain.TransitionView } }?, error?)
     local out: { [string]: { domain.TransitionView } } = {}

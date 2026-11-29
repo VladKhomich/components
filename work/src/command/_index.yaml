@@ -329,7 +329,7 @@ entries:
     schema_repo: kickside.work.persist:schema_repo
     plan_rules: kickside.work.domain:plans
     guards: kickside.work.plugins:guards
-    seams: kickside.work.plugins:seams
+    operands: kickside.work.plugins:operands
     process: kickside.work.domain:process
     flow: kickside.work.domain:flow
     prepare_context: kickside.work.command:prepare_context
@@ -655,7 +655,8 @@ entries:
     plugin_schema: kickside.work.domain:plugin_schema
     guards: kickside.work.plugins:guards
     preparers: kickside.work.plugins:preparers
-    seams: kickside.work.plugins:seams
+    predicates: kickside.work.domain:predicates
+    operands: kickside.work.plugins:operands
     search: kickside.work.plugins:search
     scopes: kickside.work.plugins:scopes
     plugins: kickside.work.plugins:catalog

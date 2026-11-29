@@ -366,7 +366,7 @@ function M.compile(prev: types.Compiled?, decl: types.Declaration, generation: i
         local err = checks.scope(compiled, id)
         if err then return nil, err end
     end
-    local predicate_err = predicates.validate(compiled, checks.predicates)
+    local predicate_err = predicates.validate(compiled, checks.predicate)
     if predicate_err then return nil, predicate_err end
     return compiled, nil
 end

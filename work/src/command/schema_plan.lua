@@ -14,8 +14,9 @@ local schema = require("schema")
 local search = require("search")
 local scopes = require("scopes")
 local guards = require("guards")
+local predicates = require("predicates")
 local preparers = require("preparers")
-local seams = require("seams")
+local operands = require("operands")
 local declaration = require("declaration")
 local changes = require("changes")
 local field_removals = require("field_removals")
@@ -123,7 +124,14 @@ local function compile_schema(db: storage.Database, board_id: string, generation
     local built, cerr = schema.compile(current, composed, generation, chosen, {
         field = plugins.field, seam = plugins.seam, guards = guards.validate, preparers = preparers.validate,
         scope = scopes.validate_adoption,
-        predicates = { operand = seams.operand, search = search.predicate },
+        predicate = function(compiled: domain.Compiled, where: unknown): error?
+            local actor = "00000000-0000-0000-0000-000000000001"
+            local resolver = predicates.targets(compiled, nil, {})
+            local env, err = operands.prepare(where, board_id, actor, compiled.plugins, resolver)
+            if err or not env then return err end
+            local _, compile_err = predicates.compile(compiled, board_id, actor, where, resolver, { operands = operands.prepare, search = search.predicate }, env)
+            return compile_err
+        end,
     }, settings :: domain.JsonObject)
     if cerr or not built then return nil, cerr end
     plugin_schema.stamp(built, owners)

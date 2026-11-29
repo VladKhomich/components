@@ -2,14 +2,14 @@
 local test = require("test")
 local fixture = require("filter_fixture")
 local filter = require("filter")
-local seams = require("seams")
+local operands = require("operands")
 local search = require("search")
 local query_sql = require("query_sql")
 local types = require("types")
 local json = require("json")
 local golden = require("golden")
 
-local hooks: types.PredicateHooks = { operand = seams.operand, search = search.predicate }
+local hooks: types.PredicateHooks = { operands = operands.prepare, search = search.predicate }
 local leaf = fixture.leaf
 local from, to = "2026-01-01T00:00:00Z", "2026-02-01T00:00:00Z"
 local ids_scope = "app:model_search_ids"

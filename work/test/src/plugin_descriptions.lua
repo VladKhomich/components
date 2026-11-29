@@ -34,7 +34,14 @@ function M.work_plugin(): { [string]: unknown }
             additionalProperties = false,
         },
         manifest = "app:work_plugin_custody",
-        capabilities = { seams = { "app:work_type" }, scopes = { { id = "app:work_scope" } } },
+        capabilities = {
+            seams = { "app:work_type" },
+            scopes = { { id = "app:work_scope" } },
+            ui_apps = {
+                { id = "app:tracker_ui", title = "Tracker", icon = "tabler:layout-kanban", page = "/tracker" },
+                { id = "app:alternate_ui", title = "Alternate", icon = "tabler:table", component = "alternate-board" },
+            },
+        },
     }
 end
 
@@ -374,9 +381,7 @@ function M.model_plugin(): { [string]: unknown }
                 { id = "app:model_guard", reads = { "estimate" } },
                 { id = "app:model_group_guard" },
             },
-            seams = {
-                "app:model_operand",
-            },
+            operands = { "app:model_operand" },
         },
     }
 end

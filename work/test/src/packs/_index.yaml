@@ -2,21 +2,6 @@
 version: '1.0'
 namespace: app
 entries:
-- name: tracker_ui
-  kind: registry.entry
-  meta:
-    type: kickside.work.ui.app
-    title: Tracker
-    icon: tabler:layout-kanban
-    page: /tracker
-    packs: [app:tracker_pack]
-- name: alternate_ui
-  kind: registry.entry
-  meta:
-    type: kickside.work.ui.app
-    title: Alternate
-    icon: tabler:table
-    component: alternate-board
 - name: kanban_pack
   kind: registry.entry
   meta:
@@ -255,8 +240,6 @@ entries:
     - app:numeric_plugin
     - app:kanban_pack
     - app:tracker_pack
-    - app:tracker_ui
-    - app:alternate_ui
     - app:kanban_next_pack
     - app:renamed_pack
     - app:invalid_form_pack

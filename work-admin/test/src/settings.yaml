@@ -86,15 +86,6 @@ entries:
   source: |
     return { match = function() return { ids = {} }, nil end }
   method: match
-- name: admin_board_app
-  kind: registry.entry
-  meta: {type: kickside.work.ui.app, title: Release app, icon: 'tabler:rocket', page: /releases}
-- name: invalid_board_app
-  kind: registry.entry
-  meta: {type: kickside.work.ui.app, title: Invalid app, icon: 'tabler:rocket', page: //external}
-- name: hidden_board_app
-  kind: registry.entry
-  meta: {type: kickside.work.ui.app, title: Hidden app, icon: 'tabler:rocket', component: hidden-board}
 - name: malformed_ui_plugin
   kind: contract.binding
   contracts:
@@ -135,8 +126,6 @@ entries:
     - app:ui_plugin
     - app:admin_filter
     - app:uninstalled_filter
-    - app:admin_board_app
-    - app:invalid_board_app
     - app:forbidden_board_app
     - app:malformed_ui_plugin
     - app:ui_attachment

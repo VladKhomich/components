@@ -576,7 +576,7 @@ entries:
   method: run
   modules: [json]
   imports:
-    seams: kickside.work.plugins:seams
+    operands: kickside.work.plugins:operands
     search: kickside.work.plugins:search
     test: wippy.test:test
     filter_fixture: app:filter_fixture

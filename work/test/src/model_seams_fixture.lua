@@ -25,7 +25,7 @@ function M.operand(request: types.OperandRequest): (types.OperandResult?, error?
         return nil, errors.new({ kind = errors.UNAVAILABLE, message = "caller is missing", details = { code = "operand_caller_missing" } })
     end
     if request.config.require_ref then
-        local ref = (request :: { ref: { id: string }? }).ref
+        local ref = request.ref
         if not ref or ref.id ~= "app:model_operand" then
             return nil, errors.new({ kind = errors.INVALID, message = "operand reference is required", details = { code = "operand_ref_missing" } })
         end

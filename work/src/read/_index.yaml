@@ -32,11 +32,12 @@ entries:
 - name: consumer_extensions
   kind: library.lua
   source: file://consumer_extensions.lua
-  modules: [registry, security]
+  modules: [registry]
   imports:
     rules: kickside.work.domain:access_rules
     predicates: kickside.work.domain:predicates
     plugins: kickside.work.plugins:catalog
+    operands: kickside.work.plugins:operands
     scopes: kickside.work.plugins:scopes
     search: kickside.work.plugins:search
     domain: kickside.work:types
@@ -218,7 +219,7 @@ entries:
   modules:
   - security
   imports:
-    seams: kickside.work.plugins:seams
+    operands: kickside.work.plugins:operands
     query_sql: kickside.work.persist:query_sql
     item_index: kickside.work.persist:item_index
     item_repo: kickside.work.persist:item_repo
@@ -351,7 +352,7 @@ entries:
     identity: kickside.execution:execution_identity
     clock: kickside.work.domain:clock
     guards: kickside.work.plugins:guards
-    seams: kickside.work.plugins:seams
+    operands: kickside.work.plugins:operands
     process: kickside.work.domain:process
     conditions: kickside.work.persist:conditions
     predicates: kickside.work.domain:predicates

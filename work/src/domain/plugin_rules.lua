@@ -189,6 +189,20 @@ local function selections(plugin: string, namespace: string?, key: string, raw: 
     return out, nil
 end
 
+function M.ui_app(id: string, meta: types.JsonObject): types.UIAppOption?
+    if not id:match("^[^:%s]+:[^:%s]+$") then return nil end
+    if type(meta.title) ~= "string" or not meta.title:match("%S")
+        or type(meta.icon) ~= "string" or not meta.icon:match("%S") then return nil end
+    local page, component = meta.page, meta.component
+    if page ~= nil then
+        if component ~= nil or type(page) ~= "string" or page:sub(1, 1) ~= "/" or page:sub(1, 2) == "//"
+            or page:match("[\\%s%c?#]") then return nil end
+    elseif type(component) ~= "string" or not component:match("^[a-z][a-z0-9]*%-[a-z0-9][a-z0-9%-]*$") then
+        return nil
+    end
+    return { id = id, title = meta.title }
+end
+
 function M.describe(id: string, raw: unknown): (types.Plugin?, error?, types.JsonObject?)
     if type(raw) ~= "table" then return nil, invalid(id .. " must describe an object") end
     local m = registry_values.canonical(raw) :: types.JsonObject
@@ -239,6 +253,22 @@ function M.describe(id: string, raw: unknown): (types.Plugin?, error?, types.Jso
         guards[#guards + 1] = { id = guard.id, title = title, plugin = id, reads = reads,
             description = type(guard.description) == "string" and guard.description or nil }
     end
+    local operands = string_list(capabilities.operands)
+    if not operands or #operands > 200 then return nil, invalid(id .. " operands must be a bounded list") end
+    for _, binding in ipairs(operands) do
+        if binding:match("^([^:%s]+):[^:%s]+$") ~= namespace then return nil, invalid(id .. " operands name bindings in the plugin namespace") end
+    end
+    local apps: { types.UIAppOption } = {}
+    local raw_apps = capabilities.ui_apps or {}
+    if type(raw_apps) ~= "table" or #raw_apps > 200 then return nil, invalid(id .. " UI apps must be a bounded list") end
+    for index, value in pairs(raw_apps) do
+        if type(index) ~= "number" or index % 1 ~= 0 or index < 1 or index > #raw_apps or type(value) ~= "table"
+            or type(value.id) ~= "string" or value.id:match("^([^:%s]+):[^:%s]+$") ~= namespace then
+            return nil, invalid(id .. " UI apps must belong to the plugin namespace")
+        end
+        local app = M.ui_app(value.id, value)
+        if app then apps[#apps + 1] = app end
+    end
     local preparers: { string } = {}
     local raw_preparers = capabilities.preparers or {}
     if type(raw_preparers) ~= "table" or #raw_preparers > 200 then return nil, invalid(id .. " preparers must be a bounded list") end
@@ -260,7 +290,7 @@ function M.describe(id: string, raw: unknown): (types.Plugin?, error?, types.Jso
     return { id = id, manifest = m.manifest :: string, attachment = m.attachment :: string,
         attachment_actor = m.attachment_actor :: string?, interface_version = M.INTERFACE_VERSION,
         title = m.title :: string?, description = m.description :: string?, icon = m.icon :: string?, category = m.category :: string?,
-        settings = m.settings_namespace :: string?, config_schema = schema, requires = requires, seams = seams, guards = guards, scopes = scopes, search_resolvers = search_resolvers,
+        settings = m.settings_namespace :: string?, config_schema = schema, requires = requires, seams = seams, operands = operands, ui_apps = apps, guards = guards, scopes = scopes, search_resolvers = search_resolvers,
         tools = declared_tools :: { types.PluginTool }, projections = declared, preparers = preparers }, nil
 end
 
@@ -329,6 +359,44 @@ function M.effective(p: types.Plugin, app: types.JsonObject, own: types.JsonObje
     local err = shape.check(shape.tolerant(p.config_schema), config, p.id .. " effective config")
     if err then return nil, errors.new({ kind = errors.INVALID, message = err:message(), details = { code = "plugin_config_invalid", plugin = p.id } }) end
     return config, nil
+end
+
+function M.operand_result(answer: unknown): error?
+    local function invalid(message: string): error
+        return errors.new({ kind = errors.INVALID, message = message, details = { code = "operand_result_invalid" } })
+    end
+    local remaining = 4096
+    local active: { [table]: boolean } = {}
+    local concrete: (unknown, integer) -> error?
+    function concrete(value: unknown, depth: integer): error?
+        remaining = remaining - 1
+        if remaining < 0 or depth > 16 then return invalid("operand result exceeds its structural bound") end
+        local kind = type(value)
+        if kind == "number" then
+            if value ~= value or value == math.huge or value == -math.huge then return invalid("operand numbers are finite") end
+        elseif kind == "table" then
+            local object = value :: table
+            if active[object] then return invalid("operand results are acyclic") end
+            active[object] = true
+            local members, numeric = 0, false
+            for key, member in pairs(value :: { [unknown]: unknown }) do
+                members = members + 1
+                if type(key) == "string" then
+                    if key:sub(1, 1) == "$" then return invalid("operand returns concrete values") end
+                elseif type(key) == "number" and math.tointeger(key) ~= nil and key >= 1 and key <= #object then numeric = true
+                else return invalid("operand results are JSON values") end
+                local err = concrete(member, depth + 1)
+                if err then return err end
+            end
+            if members > 1000 or (numeric and members ~= #object) then return invalid("operand collections hold at most 1000 members") end
+            active[object] = nil
+        elseif kind ~= "string" and kind ~= "boolean" then return invalid("operand returns a concrete value") end
+        return nil
+    end
+    local err = concrete(answer, 1)
+    if err then return err end
+    if #values.canonical(answer) > MAX_RESULT_BYTES then return invalid("operand result holds at most 64 KB") end
+    return nil
 end
 
 return M

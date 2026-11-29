@@ -5,13 +5,13 @@ local plan_rules = require("plan_rules")
 local process = require("process")
 local flow = require("flow")
 local guards = require("guards")
-local seams = require("seams")
+local operands = require("operands")
 local search = require("search")
 local M = require("prepare_context")
 local types = require("types")
 local domain = require("domain")
 local C = {}
-local hooks = { operand = seams.operand, search = search.predicate }
+local hooks = { operands = operands.prepare, search = search.predicate }
 
 function C.run(ctx: types.PrepareContext, recorded: domain.Model): domain.Run
     local function check(item: domain.Item, where: unknown): (boolean, error?)

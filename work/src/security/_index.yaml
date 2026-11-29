@@ -119,6 +119,7 @@ entries:
     - kickside.work:schema_provider
     - kickside.work:search_resolver
     - kickside.work:scope
+    - kickside.work:operand
     - kickside.work:view
     actions:
     - contract.get
@@ -433,7 +434,7 @@ entries:
   kind: security.policy
   meta: {private: true, service_only: true}
   policy:
-    resources: [kickside.work:plugin, kickside.work:schema_provider, kickside.work:guard, kickside.work:scope, kickside.work:search_resolver, kickside.work:transition_preparer, describe, validate_config, resolve, evaluate, match, resolve_ids, prepare]
+    resources: [kickside.work:plugin, kickside.work:schema_provider, kickside.work:guard, kickside.work:operand, kickside.work:scope, kickside.work:search_resolver, kickside.work:transition_preparer, describe, validate_config, resolve, evaluate, match, resolve_ids, prepare]
     actions: [contract.get, contract.implementations, contract.call]
     effect: allow
 - name: plugin_lifecycle_call
@@ -803,7 +804,7 @@ entries:
     - kickside.work.domain:registry_values
     - kickside.work.domain:rollup
     - kickside.work.domain:schema
-    - kickside.work.plugins:seams
+    - kickside.work.plugins:operands
     - kickside.work.plugins:search
     - kickside.work.domain:shape
     - kickside.work.domain:values
@@ -1113,6 +1114,7 @@ entries:
     - kickside.work:schema_provider
     - kickside.work:search_resolver
     - kickside.work:scope
+    - kickside.work:operand
     - kickside.work:target_db
     - kickside.work:types
     - kickside.work:view

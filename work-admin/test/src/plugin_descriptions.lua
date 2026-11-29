@@ -34,7 +34,10 @@ function M.ui_plugin(): { [string]: unknown }
                 { id = "app:hidden_check", title = "Hidden check" },
             },
             seams = { "app:score_type" },
-            ui_apps = { { id = "app:admin_board_app", title = "Release app", icon = "tabler:rocket", page = "/releases" } },
+            ui_apps = {
+                { id = "app:admin_board_app", title = "Release app", icon = "tabler:rocket", page = "/releases" },
+                { id = "app:invalid_board_app", title = "Invalid app", icon = "tabler:rocket", page = "//external" },
+            },
             scopes = {
                 { id = "app:admin_filter", title = "Release filter", filters = { release = { type = "text", ops = { "eq" } } } },
                 { id = "app:hidden_filter", title = "Hidden filter" },

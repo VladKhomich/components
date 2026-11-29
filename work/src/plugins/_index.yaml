@@ -35,15 +35,18 @@ entries:
     local_types: kickside.work.plugins:types
     plugin_rules: kickside.work.domain:plugin_rules
     types: kickside.work:types
-- name: seams
+- name: operands
   kind: library.lua
-  source: file://seams.lua
-  modules: [registry, funcs]
+  source: file://operands.lua
+  modules: [contract, time]
   imports:
     call: kickside.work.plugins:call
-    registry_values: kickside.work.domain:registry_values
-    plugins: kickside.work.plugins:catalog
-    values: kickside.work.domain:values
+    catalog: kickside.work.plugins:catalog
+    clock: kickside.work.domain:clock
+    local_types: kickside.work.plugins:types
+    operands: kickside.work.domain:operands
+    predicates: kickside.work.domain:predicates
+    plugin_rules: kickside.work.domain:plugin_rules
     types: kickside.work:types
 - name: scopes
   kind: library.lua
@@ -83,11 +86,14 @@ entries:
 - name: ui_apps
   kind: library.lua
   source: file://ui_apps.lua
-  modules: [registry]
+  modules: [contract, registry]
+  imports:
+    catalog: kickside.work.plugins:catalog
+    plugin_rules: kickside.work.domain:plugin_rules
+    types: kickside.work:types
 - name: authoring
   kind: library.lua
   source: file://authoring.lua
-  modules: [registry]
   imports:
     work: kickside.work:types
     types: kickside.work.plugins:types

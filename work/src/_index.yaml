@@ -194,6 +194,18 @@ entries:
   version: '*'
   component: kickside/sync
 # BEGIN generated contracts
+- name: operand
+  kind: contract.definition
+  meta: {title: Work operand}
+  methods:
+  - name: evaluate
+    description: Resolve a named operand for a board under the caller's identity.
+    input_schemas:
+    - format: application/schema+json
+      definition: '{"type":"object","properties":{"board_id":{"type":"string"},"config":{"type":"object"},"actor":{"type":"object","properties":{"id":{"type":"string"},"groups":{"type":"array","items":{"type":"string"}}},"required":["groups"],"additionalProperties":false},"ref":{"type":"object","properties":{"id":{"type":"string","pattern":"^[^:\\s]+:[^:\\s]+$"},"config":{"type":"object"}},"required":["id"],"additionalProperties":false}},"required":["board_id","config","actor","ref"],"additionalProperties":false}'
+    output_schemas:
+    - format: application/schema+json
+      definition: '{"type":["boolean","number","string","array","object"]}'
 - name: transition_preparer
   kind: contract.definition
   methods:
@@ -511,7 +523,7 @@ entries:
     - format: application/schema+json
       definition: '{"type":"object","properties":{"attachment_id":{"type":"string","description":"Host-owned attachment component id."},"config":{"type":"object","description":"Validated effective configuration."},"lifecycle":{"type":"object","properties":{"state":{"type":"string","enum":["pending","ready","failed","stale"],"description":"Attachment and projection lifecycle state."},"error":{"type":"object","properties":{"kind":{"type":"string","description":"Native error kind."},"code":{"type":"string","description":"Stable condition code."},"message":{"type":"string","description":"Condition explanation."},"floor":{"type":"integer","minimum":1,"description":"Earliest retained event sequence for plugin_projection_gap."},"source":{"type":"string","enum":["schema_provider"],"description":"Failure while checking the plugin schema provider."}},"required":["kind","message"],"additionalProperties":false,"description":"Native lifecycle failure."}},"required":["state"],"additionalProperties":false,"description":"Attachment and projection lifecycle."},"projections":{"type":"object","additionalProperties":{"type":"object","properties":{"last_seq":{"type":"integer","description":"Last acknowledged board event sequence."},"parked":{"type":"boolean","description":"Whether this projection is parked after a worker failure."},"bootstrapping":{"type":"boolean","description":"Whether initial state ingestion remains in progress."},"error":{"description":"Native projection failure.","anyOf":[{"type":"object","properties":{"kind":{"type":"string","description":"Native error kind."},"code":{"type":"string","description":"Stable condition code."},"message":{"type":"string","description":"Condition explanation."}},"required":["kind","message"],"additionalProperties":false},{"type":"object"},{"type":"string"}]},"start_seq":{"type":"integer","minimum":1,"description":"Optional first board event requested by the installed event projection declaration."}},"required":["last_seq","parked","bootstrapping"],"additionalProperties":false},"description":"Progress and failures by declared projection kind."},"interface_version":{"type":"integer","minimum":1,"description":"Supported Work plugin manifest interface version."},"as_of":{"type":"integer","description":"Committed sequence covered by the returned snapshot."},"generation":{"type":"integer","description":"Schema generation read, planned or committed by this call."},"access":{"type":"object","properties":{"read":{"type":"boolean"},"write":{"type":"boolean"},"delete":{"type":"boolean"},"admin":{"type":"boolean"}},"required":["read","write","delete","admin"],"additionalProperties":false,"description":"Effective caller permissions for this board."}},"required":["attachment_id","config","lifecycle","projections","as_of","generation","access"],"additionalProperties":false}'
   - name: schema_options
-    description: Discover installed plugin options and field type descriptors under board ADMIN.
+    description: Discover admitted authoring options under board ADMIN, including before the first schema.
     input_schemas:
     - format: application/schema+json
       definition: '{"type":"object","properties":{"board_id":{"type":"string","description":"Board component id returned by WorkListBoards; keys and titles do not resolve."}},"required":["board_id"],"additionalProperties":false}'

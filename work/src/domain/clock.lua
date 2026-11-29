@@ -31,9 +31,9 @@ function M.now(): string
     return time.now():utc():format(STAMP)
 end
 
--- offset is the canonical timestamp seconds from now.
-function M.offset(seconds: integer): string
-    return time.now():utc():add(seconds * time.SECOND):format(STAMP)
+-- offset shifts a captured instant or the current time.
+function M.offset(seconds: integer, now: time.Time?): string
+    return (now or time.now()):utc():add(seconds * time.SECOND):format(STAMP)
 end
 
 return M
