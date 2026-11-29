@@ -120,7 +120,8 @@ local function define()
         test.it("digests a fragment by content, not by key order", function()
             local function manifest(fragment: types.JsonObject): types.Plugin
                 return { id = "app:inline", manifest = "app:inline_custody", attachment = "app:work_attachment", interface_version = 1,
-                    config_schema = { type = "object" }, schema = { template = fragment }, requires = {}, seams = {}, guards = {}, scopes = {}, search_resolvers = {}, preparers = {}, projections = {}, tools = {} }
+                    config_schema = { type = "object" }, schema = { template = fragment }, requires = {}, seams = {}, operands = {}, ui_apps = {},
+                    guards = {}, scopes = {}, search_resolvers = {}, preparers = {}, projections = {}, tools = {} }
             end
             local a = assert(manifests.resolve_schema(manifest({ aspects = { { namespace = "z", attributes = { { code = "k", type = "text", index = "key" } } } }, vocabularies = {} }),
                 { board_id = "o", config = {} }))
