@@ -1,8 +1,10 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local component = require("component")
 local fixture = require("fixture")
 local funcs = require("funcs")
 local gateway = require("gateway")
 local http_client = require("http_client")
+local json = require("json")
 local registry = require("registry")
 local scoped = require("scoped")
 local steps = require("steps")
@@ -42,6 +44,7 @@ local function define()
             test.not_nil(asset.body:find("example-dispatch-board", 1, true))
             test.eq(assert(find(options.field_types, "id", FIELD_TYPE)).form, "text")
             local pack = assert(find(assert(admin.call("list_packs", {})).packs, "id", PACK))
+            test.is_nil(pack.problem)
             local packed = scoped.board(admin, { key_prefix = fixture.fresh_prefix() }, PACK)
             local schema = steps.call(packed, "get_schema", {})
             test.eq(schema.pack.id, PACK)
@@ -118,16 +121,19 @@ local function define()
             local executor = funcs.new():with_actor(admin.actor):with_scope(admin.scope)
             local contribution = assert(executor:call(trait.build_func_id, trait.prompt, { board_id = board.id }))
             test.not_nil(find(contribution.tools, "id", TOOL))
-            test.eq(assert(executor:call(TOOL, { code = "NORTH" })).code, "north")
+            test.eq(assert(executor:call(TOOL, { code = "NORTH" })).code, "north", "normalized tool code")
             local port = assert(registry.get(PORT)).data
             test.eq(port.binding, "example.dispatch:attachment")
             test.eq(port.event, EVENT)
+            test.eq(port.config_schema.thread_id.class, "example.dispatch")
             local read_attachment = { contract = "kickside.core:threads", method = "list_events",
                 value = { thread_id = context.attachment_id, from_seq = 1, ascending = true, limit = 10 },
             }
             local events = steps.call(board, "contract_request", read_attachment)
             local fact = assert(find(events.events, "type", EVENT))
-            test.eq(fact.body.code, "north")
+            local payload = assert(json.decode(fact.body :: string))
+            test.eq(payload.code, "north", "recorded attachment code")
+            test.is_true(json.validate(assert(registry.get(EVENT)).data.schema, payload))
             local member = scoped.member()
             steps.call(board, "grant", { subject_id = member.id, mask = 3 })
             local raw, read_err = member.call("contract_request", read_attachment)
@@ -142,7 +148,10 @@ local function define()
             })
             local _, detached = board.call("plugin_context", { plugin = PLUGIN })
             test.eq(assert(detached):details().code, "plugin_inactive")
-            steps.deleted(context.attachment_id :: string, "Dispatch attachment")
+            steps.wait_for("Dispatch custody handed to Component", function(): boolean
+                local found = assert(component.list_system({ component_ids = { context.attachment_id }, limit = 1 }))[1]
+                return not found or found.deleting_at ~= nil
+            end)
         end)
     end)
 end

@@ -24,12 +24,15 @@ local function describe(): { [string]: unknown }
                 component = "example-dispatch-board" } },
             packs = { { id = "example.dispatch:pack", title = "Dispatch", icon = "tabler:truck", version = "1.0.0",
                 description = "A board for dispatching parcels.",
-                data = { schema = {
-                    fields = { { code = "title", form = "text" } },
-                    item_types = { { id = "task", process = "delivery", fields = { "title" } } },
-                    processes = { { id = "delivery", initial = "open",
-                        states = { { id = "open", category = "started" } } } },
-                } },
+                data = {
+                    schema = {
+                        fields = { { code = "title", form = "text" } },
+                        item_types = { { id = "task", process = "delivery", fields = { "title" } } },
+                        processes = { { id = "delivery", initial = "open",
+                            states = { { id = "open", category = "started" } } } },
+                    },
+                    views = {}, automations = {}, traits = {}, requires = {}, starter = { items = {}, default = false },
+                },
             } },
         },
         placements = { { id = "example.dispatch:badge", kind = "card", title = "Dispatch",

@@ -23,7 +23,7 @@ entries:
   groups: []
   meta: {title: Dispatch, surface: example.dispatch, intent: module_access}
   policy:
-    resources: ['example.dispatch:definition', 'example.dispatch:custody', 'example.dispatch:attachment',
+    resources: ['example.dispatch:definition', 'example.dispatch:plugin', 'example.dispatch:custody', 'example.dispatch:attachment',
       'example.dispatch.ui:badge', 'example.dispatch.ui:board', 'example.dispatch.events:code_recorded_port',
       'example.dispatch.events:code.recorded']
     actions: [registry.get, registry.find]

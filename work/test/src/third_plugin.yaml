@@ -7,9 +7,10 @@ entries:
   meta: {type: test, suite: kickside_work}
   source: file://third_plugin_test.lua
   method: run
-  modules: [funcs, http_client, registry]
+  modules: [funcs, http_client, json, registry]
   imports:
     test: wippy.test:test
+    component: kickside.component:component
     fixture: app:fixture
     gateway: app:gateway_url
     scoped: app:scoped

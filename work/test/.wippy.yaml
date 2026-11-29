@@ -129,7 +129,7 @@ profiles:
   bare:
     disable:
       entries.remove: ['app:bare_work_test']
-      namespaces: ['app.review_plugin.**', 'example.dispatch.**', 'example.shelf.**', 'kickside.work.agent_queue.**']
+      namespaces: ['app.pack_catalog.**', 'app.review_plugin.**', 'example.dispatch.**', 'example.shelf.**', 'kickside.work.agent_queue.**']
       entries.add:
       - app:dep.agent_queue
       - app:dep.example_shelf
