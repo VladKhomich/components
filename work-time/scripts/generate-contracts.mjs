@@ -149,8 +149,7 @@ for (const op of routes) {
   ${op === routes[0] ? `imports: &http_imports
     request: ${api}:request
     csv: ${api}:csv
-    client: ${namespace}:client
-    types: ${namespace}:types` : 'imports: *http_imports'}
+    client: ${namespace}:client` : 'imports: *http_imports'}
 - name: ${op.method}.endpoint
   kind: http.endpoint
   method: ${op.http}

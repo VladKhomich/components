@@ -24,7 +24,6 @@ entries:
     request: kickside.work.time.api:request
     csv: kickside.work.time.api:csv
     client: kickside.work.time:client
-    types: kickside.work.time:types
 - name: create.endpoint
   kind: http.endpoint
   method: POST

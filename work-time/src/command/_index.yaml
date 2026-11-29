@@ -23,7 +23,6 @@ entries:
     facts: kickside.work.time.domain:facts
     storage: kickside.work.time.persist:db
     config: kickside.work.time.domain:config
-    work: kickside.work:types
     sprint_reference: kickside.work.time.read:sprint_reference
 - name: threads
   kind: function.lua
@@ -45,7 +44,6 @@ entries:
   method: run
   modules: [time, funcs]
   imports:
-    work: kickside.work:types
     client: kickside.work:client
     storage: kickside.work.time.persist:db
     attachment_repo: kickside.work.time.persist:attachment_repo

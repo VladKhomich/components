@@ -5,7 +5,6 @@ local time = require("time")
 local uuid = require("uuid")
 local json = require("json")
 local types = require("types")
-local work = require("work")
 local board = require("board")
 local component = require("component")
 local identity = require("identity")
@@ -73,9 +72,10 @@ local function run(raw: unknown, operation: string): (types.Result?, error?)
         return nil, problem(errors.PERMISSION_DENIED, "person_required", "Work Time requires an authenticated person")
     end
     local person = principal.id :: string
-    local selected, select_err = board.call("plugin_context", { board_id = request.board_id, plugin = PLUGIN })
-    if select_err or not selected then return nil, select_err end
-    local context = selected :: work.PluginContext
+    local handle, open_err = board.board()
+    if not handle then return nil, open_err end
+    local context, select_err = handle:plugin_context({ board_id = request.board_id, plugin = PLUGIN })
+    if select_err or not context then return nil, select_err end
     if not context.access.write then
         return nil, problem(errors.PERMISSION_DENIED, "worklog_write_denied", "Board WRITE is required to log time")
     end
@@ -99,14 +99,12 @@ local function run(raw: unknown, operation: string): (types.Result?, error?)
         if err or not found then return nil, err end
         prior, item_id = found, found.item_id
     end
-    local selected_item, read_err = board.call("get", { board_id = position.board_id, item = { id = item_id } })
-    if read_err or not selected_item then return nil, read_err end
-    local view = selected_item :: work.GetResult
+    local view, read_err = handle:get({ board_id = position.board_id, item = { id = item_id } })
+    if read_err or not view then return nil, read_err end
     local item = view.item
     if item.life ~= "live" then return nil, input.missing() end
-    local schema, schema_err = board.call("get_schema", { board_id = position.board_id })
-    if schema_err or not schema then return nil, schema_err end
-    local schema_view = schema :: work.SchemaView
+    local schema_view, schema_err = handle:get_schema({ board_id = position.board_id })
+    if schema_err or not schema_view then return nil, schema_err end
     if context.generation ~= view.generation or context.generation ~= schema_view.generation then
         return nil, item_changed()
     end
