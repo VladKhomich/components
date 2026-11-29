@@ -9,10 +9,12 @@ local test = require("test")
 local function prepare(request)
     assert(security.actor():id() == request.input.actor)
     assert(request.attachment_id and request.generation > 0 and request.transition == "finish")
-    local result, err = board.call("get", { board_id = request.board_id,
+    local handle, open_err = board.board()
+    if not handle then return nil, open_err end
+    local result, err = handle:get({ board_id = request.board_id,
         item = { id = request.input.target }, min_seq = request.as_of })
     if not result then return nil, err end
-    local page, query_err = board.call("query", { board_id = request.board_id, min_seq = request.as_of,
+    local page, query_err = handle:query({ board_id = request.board_id, min_seq = request.as_of,
         where = { field = "id", op = "eq", value = request.input.target } })
     if not page then return nil, query_err end
     assert(#page.items == 1 and page.as_of == request.as_of and result.as_of == request.as_of)

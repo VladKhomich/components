@@ -56,7 +56,9 @@ type Feed = { config: { fail: boolean?, marker: string? }, changes: { Change }, 
 function M.run(input: Input): (Map?, error?)
     local board = require("board")
     local body = input.projection.body
-    local page, ferr = board.call("plugin_feed", { board_id = input.thread_id, plugin = body.worker_config.plugin,
+    local handle, open_err = board.board()
+    if not handle then return nil, open_err end
+    local page, ferr = handle:plugin_feed({ board_id = input.thread_id, plugin = body.worker_config.plugin,
         attachment_id = body.worker_config.attachment_id, projection_id = input.projection.id,
         kind = input.projection.kind, token = body.token })
     if ferr or not page then return nil, ferr end

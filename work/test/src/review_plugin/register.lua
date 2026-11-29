@@ -49,7 +49,9 @@ end
 
 function M.state(input: Worker): (Map?, error?)
     local body = input.projection.body
-    local result, ferr = board.call("plugin_feed", { board_id = input.thread_id, plugin = PLUGIN,
+    local handle, open_err = board.board()
+    if not handle then return nil, open_err end
+    local result, ferr = handle:plugin_feed({ board_id = input.thread_id, plugin = PLUGIN,
         attachment_id = body.worker_config.attachment_id, projection_id = input.projection.id,
         kind = REGISTER, token = body.token })
     if ferr or not result then return nil, ferr end
@@ -69,7 +71,9 @@ function M.state(input: Worker): (Map?, error?)
 end
 
 function M.events(input: Worker): (Map?, error?)
-    local _, err = board.call("plugin_context", { board_id = input.thread_id, plugin = PLUGIN })
+    local handle, open_err = board.board()
+    if not handle then return nil, open_err end
+    local _, err = handle:plugin_context({ board_id = input.thread_id, plugin = PLUGIN })
     if err then return nil, err end
     local body = input.projection.body
     body.created = (body.created or 0) + #(input.events or {})
@@ -116,8 +120,10 @@ function M.resolve_ids(input: { board_id: string, query: string, limit: integer 
 end
 
 function M.list(input: { board_id: string }): (unknown, error?)
-    local _, err = board.call("plugin_context", { board_id = input.board_id, plugin = PLUGIN })
+    local handle, open_err = board.board()
+    if not handle then return nil, open_err end
+    local _, err = handle:plugin_context({ board_id = input.board_id, plugin = PLUGIN })
     if err then return nil, err end
-    return board.call("query", { board_id = input.board_id, where = { field = "type", op = "eq", value = "change" }, limit = 20 })
+    return handle:query({ board_id = input.board_id, where = { field = "type", op = "eq", value = "change" }, limit = 20 })
 end
 return M

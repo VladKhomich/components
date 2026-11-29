@@ -42,22 +42,29 @@ function M.project(input: WorkerInput): { [string]: unknown }
         received_events = input.events ~= nil,
         work_store_access = security.can("registry.get", "kickside.work.persist:board_repo"),
     }
+    local handle, open_err
+    if input.worker_input_mode == "cursor_only" or config.config.target then
+        handle, open_err = board.board()
+    end
     if input.worker_input_mode == "cursor_only" then
         local request = { board_id = input.thread_id, plugin = config.plugin, attachment_id = config.attachment_id,
             projection_id = input.projection.id, kind = input.projection.kind }
-        local page, err = board.call("plugin_feed", request)
+        local page, err = nil, open_err
+        if handle then page, err = handle:plugin_feed(request) end
         observed.page = page
         observed.error = err and err:message()
         if config.config.other_attachment then
             request.attachment_id = config.config.other_attachment
-            local foreign, denied = board.call("plugin_feed", request)
+            local foreign, denied = nil, open_err
+            if handle then foreign, denied = handle:plugin_feed(request) end
             observed.foreign = foreign
             observed.foreign_kind = denied and denied:kind()
             observed.foreign_code = denied and (denied:details() or {}).code
         end
     end
     if config.config.target then
-        local page, denied = board.call("plugin_feed", config.config.target)
+        local page, denied = nil, open_err
+        if handle then page, denied = handle:plugin_feed(config.config.target) end
         observed.target_feed = page ~= nil
         observed.target_code = denied and (denied:details() or {}).code
         local definition, err = contract.get(FRAME)
