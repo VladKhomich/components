@@ -17,6 +17,42 @@ end
 
 local function define()
     test.describe("public Work API", function()
+        test.it("binds all board methods to Work binding functions", function()
+            local declaration = assert(registry.get("kickside.work:board"))
+            local binding = assert(registry.get("kickside.work.binding:board_service"))
+            local implementation = binding.data.contracts[1]
+            test.eq(implementation.contract, declaration.id)
+            test.is_true(implementation.default)
+            test.eq(#declaration.data.methods, 34)
+            for _, method in ipairs(declaration.data.methods) do
+                local id = "kickside.work.binding:" .. method.name
+                test.eq(implementation.methods[method.name], id, method.name)
+                test.eq(assert(registry.get(id)).kind, "function.lua")
+            end
+        end)
+
+        test.it("binds saved views and pack fleet separately from component kinds", function()
+            local view = assert(registry.get("kickside.work.binding:view_service")).data.contracts[1]
+            test.eq(view.contract, "kickside.work:view")
+            test.is_true(view.default)
+            for _, method in ipairs({ "create", "save", "rename", "delete", "run", "get", "list" }) do
+                local id = "kickside.work.binding:" .. (method == "list" and "list_views" or method .. "_view")
+                test.eq(view.methods[method], id, method)
+                test.eq(assert(registry.get(id)).kind, "function.lua")
+            end
+
+            local packs = assert(registry.get("kickside.work.binding:packs_service")).data.contracts[1]
+            test.eq(packs.contract, "kickside.work:packs")
+            test.is_true(packs.default)
+            test.eq(packs.methods.list, "kickside.work.binding:pack_fleet")
+            test.eq(assert(registry.get(packs.methods.list)).kind, "function.lua")
+        end)
+
+        test.it("registers request validation and removes the old service namespace", function()
+            test.eq(assert(registry.get("kickside.work.binding:requests")).kind, "library.lua")
+            test.eq(#assert(registry.find({ [".namespace"] = "kickside.work.service" })), 0)
+        end)
+
         test.it("registers the process engine and failure mapping in the domain", function()
             local flow = assert(registry.get("kickside.work.domain:flow"))
             test.is_nil(flow.data.imports.seams)
