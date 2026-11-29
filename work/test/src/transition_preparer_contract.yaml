@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: '1.0'
+namespace: kickside.work
+entries:
+- name: transition_preparer
+  kind: contract.definition
+  methods:
+  - name: prepare
+    description: Prepare operations for a transition.
