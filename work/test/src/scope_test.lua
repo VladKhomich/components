@@ -44,7 +44,9 @@ local function define()
             local actor = assert(security.new_actor("system:work-test.unrelated-process", {}))
             local scope = assert(security.named_scope("wippy.security:process"))
             local executor = assert(funcs.new():with_actor(actor):with_scope(scope))
-            local out, err = executor:call("kickside.work.command:publish_meta", {})
+            local out, err = executor:call("app:work_call", {
+                op = "direct", request = { target = "kickside.work.command:publish_meta", input = {} },
+            })
             test.is_nil(out)
             denied(err, "publish_meta")
             for _, id in ipairs({
