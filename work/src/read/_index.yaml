@@ -10,6 +10,19 @@ entries:
   imports:
     domain: kickside.work:types
     storage: kickside.work.persist:types
+- name: requests
+  kind: library.lua
+  meta:
+    comment: Validate requests against the registered contract schemas.
+  source: file://requests.lua
+  modules:
+  - contract
+  - json
+  - registry
+  imports:
+    text: kickside.work.domain:text
+    shape: kickside.work.domain:shape
+    types: kickside.work:types
 - name: access
   kind: library.lua
   meta:
@@ -515,6 +528,19 @@ entries:
     predicates: kickside.work.domain:predicates
     domain: kickside.work:types
     storage: kickside.work.persist:types
+- name: packs
+  kind: library.lua
+  meta:
+    comment: Pack provenance for boards administered by the caller.
+  source: file://packs.lua
+  imports:
+    board_repo: kickside.work.persist:board_repo
+    database: kickside.work.persist:db
+    storage: kickside.work.persist:types
+    catalog: kickside.work.plugins:packs
+    component: kickside.component:component
+    consts: kickside.work.domain:consts
+    types: kickside.work:types
 - name: views
   kind: library.lua
   source: file://views.lua

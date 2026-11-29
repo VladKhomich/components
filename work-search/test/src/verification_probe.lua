@@ -11,7 +11,7 @@ local function query(input: { [string]: unknown }): (unknown, error?)
         assert(written, tostring(err))
         assert(written.outcomes[1].status == "applied")
     end
-    return funcs.call("kickside.work.service:query", input)
+    return funcs.call("kickside.work.binding:query", input)
 end
 
 return { query = query }

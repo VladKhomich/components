@@ -9,7 +9,7 @@ Call `kickside.work:board` through the default service binding. HTTP handlers ex
 - `kickside.work.persist`: repositories, generated tables, bulk writes, the threads client and event projection.
 - `kickside.work.command`: prepare, apply, schema commands, query-driven bulk, cross-board moves and board creation.
 - `kickside.work.read`: item, query compiler, scopes, history and changes views.
-- `kickside.work.service`: validated contract boundary.
+- `kickside.work.binding`: validated contract boundary and component kinds.
 - `kickside.work.jobs`: migration, rank rebalance, rollup recompute, index rebuild, state timers, cross-item advance, captured-caller bulk and move completion.
 - `kickside.work.jobs:owner`: bounded trash purge, age retention, teardown continuation and orphan prefix release.
 

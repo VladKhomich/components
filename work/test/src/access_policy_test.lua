@@ -94,7 +94,7 @@ local function define()
             local policy = assert(security.policy("kickside.work.security:module_runtime"))
             local actor = security.new_actor("work-member", {})
             for _, action in ipairs({ "registry.get", "registry.find", "funcs.call", "funcs.security", "contract.call" }) do
-                test.eq(policy:evaluate(actor, action, "kickside.work.service:undeclared_future_resource"), "undefined", action)
+                test.eq(policy:evaluate(actor, action, "kickside.work.binding:undeclared_future_resource"), "undefined", action)
             end
         end)
         test.it("refuses direct member callback and barrier invocation before changing the board", function()

@@ -49,7 +49,7 @@ local function define()
         end)
 
         test.it("registers request validation and removes the old service namespace", function()
-            test.eq(assert(registry.get("kickside.work.binding:requests")).kind, "library.lua")
+            test.eq(assert(registry.get("kickside.work.read:requests")).kind, "library.lua")
             test.eq(#assert(registry.find({ [".namespace"] = "kickside.work.service" })), 0)
         end)
 

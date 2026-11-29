@@ -4,7 +4,7 @@ local client = require("client")
 local funcs = require("funcs")
 
 local function read(method, input)
-    local result, err = funcs.call("kickside.work.service:" .. method, input)
+    local result, err = funcs.call("kickside.work.binding:" .. method, input)
     if not result then return nil, err end
     local sprint = ctx.get("planning_interleaved_sprint")
     if sprint and ctx.get("planning_edit_after") == method then

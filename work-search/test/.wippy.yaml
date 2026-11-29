@@ -13,44 +13,44 @@ override:
   kickside.work.settings:read_deadline_ms:default: 10000
   kickside.work.settings:command_deadline_ms:default: 10000
   kickside.work.settings:plugin_discovery_batch:default: 2
-  kickside.work.service:board:contracts:
+  kickside.work.binding:board_service:contracts:
   - contract: kickside.work:board
     default: true
     methods:
-      create: kickside.work.service:create
-      list: kickside.work.service:list
-      get_schema: kickside.work.service:get_schema
-      plan_schema: kickside.work.service:plan_schema
-      apply_schema: kickside.work.service:apply_schema
-      resume_migration: kickside.work.service:resume_migration
-      apply: kickside.work.service:apply
-      get: kickside.work.service:get
+      create: kickside.work.binding:create
+      list: kickside.work.binding:list
+      get_schema: kickside.work.binding:get_schema
+      plan_schema: kickside.work.binding:plan_schema
+      apply_schema: kickside.work.binding:apply_schema
+      resume_migration: kickside.work.binding:resume_migration
+      apply: kickside.work.binding:apply
+      get: kickside.work.binding:get
       query: app:search_verification_query
-      count: kickside.work.service:count
-      list_changes: kickside.work.service:list_changes
-      plugin_feed: kickside.work.service:plugin_feed
-      list_history: kickside.work.service:list_history
-      get_time_in_state: kickside.work.service:get_time_in_state
-      list_links: kickside.work.service:list_links
-      list_comments: kickside.work.service:list_comments
-      list_stage_runs: kickside.work.service:list_stage_runs
-      explain: kickside.work.service:explain
-      plugin_context: kickside.work.service:plugin_context
-      schema_options: kickside.work.service:schema_options
-      configure_plugin: kickside.work.service:configure_plugin
+      count: kickside.work.binding:count
+      list_changes: kickside.work.binding:list_changes
+      plugin_feed: kickside.work.binding:plugin_feed
+      list_history: kickside.work.binding:list_history
+      get_time_in_state: kickside.work.binding:get_time_in_state
+      list_links: kickside.work.binding:list_links
+      list_comments: kickside.work.binding:list_comments
+      list_stage_runs: kickside.work.binding:list_stage_runs
+      explain: kickside.work.binding:explain
+      plugin_context: kickside.work.binding:plugin_context
+      schema_options: kickside.work.binding:schema_options
+      configure_plugin: kickside.work.binding:configure_plugin
       approve: kickside.work.binding:approve
       report: kickside.work.binding:report
-      bulk: kickside.work.service:bulk
-      bulk_status: kickside.work.service:bulk_status
-      cancel_bulk: kickside.work.service:cancel_bulk
-      plan_move: kickside.work.service:plan_move
-      move: kickside.work.service:move
-      move_status: kickside.work.service:move_status
-      update: kickside.work.service:update
+      bulk: kickside.work.binding:bulk
+      bulk_status: kickside.work.binding:bulk_status
+      cancel_bulk: kickside.work.binding:cancel_bulk
+      plan_move: kickside.work.binding:plan_move
+      move: kickside.work.binding:move
+      move_status: kickside.work.binding:move_status
+      update: kickside.work.binding:update
       delete: kickside.work.binding:delete
-      list_packs: kickside.work.service:list_packs
-      pack_plan: kickside.work.service:pack_plan
-      pack_apply: kickside.work.service:pack_apply
+      list_packs: kickside.work.binding:list_packs
+      pack_plan: kickside.work.binding:pack_plan
+      pack_apply: kickside.work.binding:pack_apply
   kickside.core.retention.service:sweeper.service:lifecycle.auto_start: false
 workspace:
   replacements:

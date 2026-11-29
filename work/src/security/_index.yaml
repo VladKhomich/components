@@ -57,52 +57,52 @@ entries:
     - kickside.work.binding:consumer_get_schema
     - kickside.work.read:resolve_memberships
     - kickside.work.read:resolve_principal
-    - kickside.work.service:apply
-    - kickside.work.service:apply_schema
+    - kickside.work.binding:apply
+    - kickside.work.binding:apply_schema
     - kickside.work.command:stage_binding
     - kickside.work.command:stage_binding_preflight
     - kickside.work.command:stage_binding_selected
     - kickside.work.binding:approve
-    - kickside.work.service:board
-    - kickside.work.service:bulk
-    - kickside.work.service:bulk_status
-    - kickside.work.service:cancel_bulk
-    - kickside.work.service:configure_plugin
-    - kickside.work.service:count
-    - kickside.work.service:create
+    - kickside.work.binding:board_service
+    - kickside.work.binding:bulk
+    - kickside.work.binding:bulk_status
+    - kickside.work.binding:cancel_bulk
+    - kickside.work.binding:configure_plugin
+    - kickside.work.binding:count
+    - kickside.work.binding:create
     - kickside.work.binding:create_view
     - kickside.work.binding:delete_view
-    - kickside.work.service:explain
-    - kickside.work.service:get
-    - kickside.work.service:get_schema
-    - kickside.work.service:get_time_in_state
+    - kickside.work.binding:explain
+    - kickside.work.binding:get
+    - kickside.work.binding:get_schema
+    - kickside.work.binding:get_time_in_state
     - kickside.work.binding:get_view
-    - kickside.work.service:list
-    - kickside.work.service:list_changes
-    - kickside.work.service:list_comments
-    - kickside.work.service:list_history
-    - kickside.work.service:list_links
-    - kickside.work.service:list_packs
-    - kickside.work.service:list_stage_runs
+    - kickside.work.binding:list
+    - kickside.work.binding:list_changes
+    - kickside.work.binding:list_comments
+    - kickside.work.binding:list_history
+    - kickside.work.binding:list_links
+    - kickside.work.binding:list_packs
+    - kickside.work.binding:list_stage_runs
     - kickside.work.binding:list_views
-    - kickside.work.service:move
-    - kickside.work.service:move_status
-    - kickside.work.service:pack_apply
-    - kickside.work.service:pack_fleet
-    - kickside.work.service:pack_plan
-    - kickside.work.service:packs
-    - kickside.work.service:plan_move
-    - kickside.work.service:plan_schema
-    - kickside.work.service:plugin_context
-    - kickside.work.service:plugin_feed
-    - kickside.work.service:query
+    - kickside.work.binding:move
+    - kickside.work.binding:move_status
+    - kickside.work.binding:pack_apply
+    - kickside.work.binding:pack_fleet
+    - kickside.work.binding:pack_plan
+    - kickside.work.binding:packs_service
+    - kickside.work.binding:plan_move
+    - kickside.work.binding:plan_schema
+    - kickside.work.binding:plugin_context
+    - kickside.work.binding:plugin_feed
+    - kickside.work.binding:query
     - kickside.work.binding:rename_view
     - kickside.work.binding:report
-    - kickside.work.service:resume_migration
+    - kickside.work.binding:resume_migration
     - kickside.work.binding:run_view
     - kickside.work.binding:save_view
-    - kickside.work.service:schema_options
-    - kickside.work.service:update
+    - kickside.work.binding:schema_options
+    - kickside.work.binding:update
     - kickside.work.binding:view_service
     - kickside.work.settings:validate
     - kickside.work.sink:stage_launcher
@@ -132,7 +132,7 @@ entries:
     effect: allow
 - name: plugin_feed_db
   kind: security.policy
-  meta: {private: true, service_only: true, producers: [kickside.work.service:plugin_feed]}
+  meta: {private: true, service_only: true, producers: [kickside.work.binding:plugin_feed]}
   policy: {resources: [], actions: [db.get], effect: allow}
 - name: plugin_reconcile_db
   kind: security.policy
@@ -507,8 +507,8 @@ entries:
     private: true
     service_only: true
     producers:
-    - kickside.work.service:create
-    - kickside.work.service:pack_apply
+    - kickside.work.binding:create
+    - kickside.work.binding:pack_apply
   policy:
     resources:
     - kickside.work.jobs:operation_batch
@@ -517,7 +517,7 @@ entries:
 
 - name: plugin_rebuild_call
   kind: security.policy
-  meta: { private: true, service_only: true, producers: [kickside.work.service:configure_plugin] }
+  meta: { private: true, service_only: true, producers: [kickside.work.binding:configure_plugin] }
   policy:
     resources: [kickside.work.command:plugin_rebuild]
     actions: [funcs.call, funcs.security]
@@ -529,14 +529,14 @@ entries:
     private: true
     service_only: true
     producers:
-    - kickside.work.service:bulk
-    - kickside.work.service:plan_move
-    - kickside.work.service:move
-    - kickside.work.service:create
-    - kickside.work.service:update
-    - kickside.work.service:apply_schema
-    - kickside.work.service:apply
-    - kickside.work.service:configure_plugin
+    - kickside.work.binding:bulk
+    - kickside.work.binding:plan_move
+    - kickside.work.binding:move
+    - kickside.work.binding:create
+    - kickside.work.binding:update
+    - kickside.work.binding:apply_schema
+    - kickside.work.binding:apply
+    - kickside.work.binding:configure_plugin
     - kickside.work.binding:approve
     - kickside.work.binding:report
     - kickside.work.binding:complete_stage
@@ -571,7 +571,7 @@ entries:
   meta:
     private: true
     service_only: true
-    producers: [kickside.work.service:create]
+    producers: [kickside.work.binding:create]
   policy:
     resources: [kickside.work.binding:board]
     actions: component.kind.create
@@ -583,7 +583,7 @@ entries:
     private: true
     service_only: true
     producers:
-    - kickside.work.service:create
+    - kickside.work.binding:create
     - kickside.work.jobs:operation_batch
     - kickside.work.command:publish_meta
   policy:
@@ -603,7 +603,7 @@ entries:
   meta:
     private: true
     service_only: true
-    producers: [kickside.work.binding:wait, kickside.work.service:bulk, kickside.work.service:count, kickside.work.service:explain, kickside.work.service:query, kickside.work.binding:run_view]
+    producers: [kickside.work.binding:wait, kickside.work.binding:bulk, kickside.work.binding:count, kickside.work.binding:explain, kickside.work.binding:query, kickside.work.binding:run_view]
   policy:
     resources: [kickside.work.read:projection_cursor]
     actions: [registry.get, funcs.call, work.projection_cursor.read]
@@ -623,16 +623,16 @@ entries:
     producers:
     - kickside.work.jobs:owner
     - kickside.work.jobs:plugins_batch
-    - kickside.work.service:list_changes
-    - kickside.work.service:plugin_feed
+    - kickside.work.binding:list_changes
+    - kickside.work.binding:plugin_feed
     - kickside.work.binding:wait
-    - kickside.work.service:create
-    - kickside.work.service:apply_schema
-    - kickside.work.service:apply
+    - kickside.work.binding:create
+    - kickside.work.binding:apply_schema
+    - kickside.work.binding:apply
     - kickside.work.binding:approve
     - kickside.work.binding:report
     - kickside.work.binding:complete_stage
-    - kickside.work.service:move
+    - kickside.work.binding:move
     - kickside.work.binding:stage_launch
     - kickside.work.templates:instantiate
     - kickside.work.jobs:process_batch
@@ -644,7 +644,7 @@ entries:
     effect: allow
 - name: operation_retirement_call
   kind: security.policy
-  meta: {private: true, service_only: true, producers: [kickside.work.service:bulk, kickside.work.service:move, kickside.work.service:create, kickside.work.service:pack_apply]}
+  meta: {private: true, service_only: true, producers: [kickside.work.binding:bulk, kickside.work.binding:move, kickside.work.binding:create, kickside.work.binding:pack_apply]}
   policy:
     resources: [kickside.work.jobs:retire_operation]
     actions: [registry.get, funcs.call]
@@ -994,53 +994,53 @@ entries:
     - kickside.work.security:view_public_meta
     - kickside.work.security:work_admin
     - kickside.work.security:work_tools
-    - kickside.work.service:apply
-    - kickside.work.service:apply_schema
+    - kickside.work.binding:apply
+    - kickside.work.binding:apply_schema
     - kickside.work.binding:approve
     - kickside.work.command:attachments
-    - kickside.work.service:board
-    - kickside.work.service:bulk
-    - kickside.work.service:bulk_status
-    - kickside.work.service:cancel_bulk
-    - kickside.work.service:configure_plugin
-    - kickside.work.service:count
-    - kickside.work.service:create
+    - kickside.work.binding:board_service
+    - kickside.work.binding:bulk
+    - kickside.work.binding:bulk_status
+    - kickside.work.binding:cancel_bulk
+    - kickside.work.binding:configure_plugin
+    - kickside.work.binding:count
+    - kickside.work.binding:create
     - kickside.work.binding:create_view
     - kickside.work.binding:delete_view
-    - kickside.work.service:explain
-    - kickside.work.service:get
-    - kickside.work.service:get_schema
-    - kickside.work.service:get_time_in_state
+    - kickside.work.binding:explain
+    - kickside.work.binding:get
+    - kickside.work.binding:get_schema
+    - kickside.work.binding:get_time_in_state
     - kickside.work.binding:get_view
-    - kickside.work.service:list
-    - kickside.work.service:list_changes
-    - kickside.work.service:list_comments
-    - kickside.work.service:list_history
-    - kickside.work.service:list_links
-    - kickside.work.service:list_packs
-    - kickside.work.service:list_stage_runs
+    - kickside.work.binding:list
+    - kickside.work.binding:list_changes
+    - kickside.work.binding:list_comments
+    - kickside.work.binding:list_history
+    - kickside.work.binding:list_links
+    - kickside.work.binding:list_packs
+    - kickside.work.binding:list_stage_runs
     - kickside.work.binding:list_views
-    - kickside.work.service:move
-    - kickside.work.service:move_status
-    - kickside.work.service:pack_apply
-    - kickside.work.service:pack_fleet
-    - kickside.work.service:pack_plan
+    - kickside.work.binding:move
+    - kickside.work.binding:move_status
+    - kickside.work.binding:pack_apply
+    - kickside.work.binding:pack_fleet
+    - kickside.work.binding:pack_plan
     - kickside.work.command:views
-    - kickside.work.service:packs
-    - kickside.work.service:plan_move
-    - kickside.work.service:plan_schema
-    - kickside.work.service:plugin_context
-    - kickside.work.service:query
+    - kickside.work.binding:packs_service
+    - kickside.work.binding:plan_move
+    - kickside.work.binding:plan_schema
+    - kickside.work.binding:plugin_context
+    - kickside.work.binding:query
     - kickside.work.binding:rename_view
     - kickside.work.binding:report
-    - kickside.work.service:requests
-    - kickside.work.service:resume_migration
+    - kickside.work.read:requests
+    - kickside.work.binding:resume_migration
     - kickside.work.binding:run_view
     - kickside.work.binding:save_view
-    - kickside.work.service:schema_options
+    - kickside.work.binding:schema_options
     - kickside.work.command:sync
     - kickside.work.command:sync_position
-    - kickside.work.service:update
+    - kickside.work.binding:update
     - kickside.work.binding:view_service
     - kickside.work.settings:audit
     - kickside.work.settings:audit_days
@@ -1128,9 +1128,9 @@ entries:
     private: true
     service_only: true
     producers:
-    - kickside.work.service:create
-    - kickside.work.service:apply_schema
-    - kickside.work.service:configure_plugin
+    - kickside.work.binding:create
+    - kickside.work.binding:apply_schema
+    - kickside.work.binding:configure_plugin
     - kickside.work.jobs:operation_batch
   policy:
     resources:
@@ -1145,7 +1145,7 @@ entries:
     private: true
     service_only: true
     producers:
-    - kickside.work.service:apply_schema
+    - kickside.work.binding:apply_schema
   policy:
     resources: kickside.work.events:item.changed
     actions: threads.output.publish
@@ -1156,7 +1156,7 @@ entries:
     private: true
     service_only: true
     producers:
-    - kickside.work.service:apply
+    - kickside.work.binding:apply
     - kickside.work.binding:approve
     - kickside.work.binding:report
     - kickside.work.binding:complete_stage
@@ -1255,7 +1255,7 @@ entries:
     private: true
     service_only: true
     producers:
-    - kickside.work.service:configure_plugin
+    - kickside.work.binding:configure_plugin
   policy:
     resources:
     - kickside.work.events:plugin.configured
@@ -1277,7 +1277,7 @@ entries:
     private: true
     service_only: true
     producers:
-    - kickside.work.service:move
+    - kickside.work.binding:move
     - kickside.work.jobs:operation_batch
   policy:
     resources:
@@ -1294,7 +1294,7 @@ entries:
     private: true
     service_only: true
     producers:
-    - kickside.work.service:update
+    - kickside.work.binding:update
   policy:
     resources:
     - kickside.work.events:board.updated

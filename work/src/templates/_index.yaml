@@ -69,7 +69,7 @@ entries:
     commands: kickside.work.command:types
     access: kickside.work.read:access
     rules: kickside.work.domain:access_rules
-    requests: kickside.work.service:requests
+    requests: kickside.work.read:requests
     catalog: kickside.work.templates:catalog
     presets: kickside.work.templates:presets
     database: kickside.work.persist:db

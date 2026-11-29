@@ -2,35 +2,12 @@
 local board_repo = require("board_repo")
 local database = require("database")
 local storage = require("storage")
-local requests = require("requests")
 local catalog = require("catalog")
-local planner = require("planner")
-local packs = require("packs")
 local component = require("component")
 local consts = require("consts")
 local types = require("types")
 local M = {}
-function M.list_packs(input: unknown): (types.PackDiscovery?, error?)
-    local err = requests.parse("list_packs", input)
-    if err then return nil, err end
-    return catalog.list()
-end
-function M.pack_plan(input: unknown): (types.PackPlan?, error?)
-    local err = requests.parse("pack_plan", input)
-    if err then return nil, err end
-    local execution, perr = planner.plan(input :: types.PackRequest)
-    if perr or not execution then return nil, perr end
-    return execution.plan, nil
-end
-function M.pack_apply(input: unknown): (types.PackResult?, error?)
-    local err = requests.parse("pack_apply", input)
-    if err then return nil, err end
-    return packs.apply(input :: types.PackRequest)
-end
-function M.fleet(input: unknown): (types.PackFleet?, error?)
-    local err = requests.parse("list", input, "kickside.work:packs")
-    if err then return nil, err end
-    local request = input :: { pack: string?, limit: integer?, after: integer? }
+function M.fleet(request: { pack: string?, limit: integer?, after: integer? }): (types.PackFleet?, error?)
     local limit, after = request.limit or 50, request.after or 0
     local boards, berr = component.query({ impl_ids = { consts.BOARD_IMPL }, access_mask = component.ACCESS.ADMIN :: integer,
         order_by = { field = "component_id", direction = "ASC" }, limit = limit + 1, offset = after })

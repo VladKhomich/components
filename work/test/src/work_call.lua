@@ -63,7 +63,7 @@ function M.run(input: unknown): (unknown, error?)
         if err or not service then return nil, err end
         return invoke(service, req.method, req.value)
     end
-    if op == "create_function" then return funcs.call("kickside.work.service:create", req) end
+    if op == "create_function" then return funcs.call("kickside.work.binding:create", req) end
     if BOARD_METHODS[op] then
         if op ~= "create" and op ~= "list" and id ~= nil and req.board_id == nil then req.board_id = id end
         local service, err = open("kickside.work:board")
