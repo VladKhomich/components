@@ -170,12 +170,9 @@ function M.wait_for_job(id: string, settled: (Map) -> boolean, budget: string?):
     error("job " .. id .. " did not settle: " .. json.encode(job), 0)
 end
 
-function M.rebuilt(h: fixture.Handle, kind: string)
-    local slots = assert(jobs.list_owner_jobs({ kind = "component", id = h.id },
-        { job_type = "kickside.work.jobs:" .. kind }))
-    local slot = assert(slots[1], "no " .. kind .. " slot for " .. h.id)
-    M.wait_for_job(slot.id, function(job): boolean
-        return job.execution_seq > 0 and job.status == "pending" and job.scheduled_at == nil and job.last_error == nil
+function M.wait_for_rollup(h: fixture.Handle, item: string, field: string, expected: number)
+    M.wait_for_meta(h.id, field .. " rollup", function(): boolean
+        return (assert(M.get(h, item)).item :: Map).values[field] == expected
     end)
 end
 
@@ -278,6 +275,18 @@ function M.events(h: fixture.Handle, from_seq: integer?): { Map }
         out[i] = { id = e.id, trace_context = e.trace_context, seq = e.seq, type = e.type, body = body }
     end
     return out
+end
+
+function M.recompute_facts(h: fixture.Handle, expected: integer): { Map }
+    local ranges: { Map } = {}
+    M.wait_for_meta(h.id, "recompute ranges", function(): boolean
+        ranges = {}
+        for _, event in ipairs(M.events(h)) do
+            if event.type == "kickside.work.events:rollups.recomputed" then ranges[#ranges + 1] = event end
+        end
+        return #ranges >= expected
+    end)
+    return ranges
 end
 
 -- parallel runs the apply requests at once and returns their results in order.

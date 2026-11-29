@@ -135,7 +135,9 @@ local function define()
                 fields = { { code = "level", form = "text", index = "key" } },
                 visibility = { field = "level", levels = { { id = "private", holders = { { user = holder.id } } } } },
             } }))
-            steps.rebuilt(board, "reindex")
+            steps.wait_for_meta(board.id, "visibility index", function()
+                return steps.call(board, "query", { where = { field = "level", op = "eq", value = "private" } }).reindexing == false
+            end)
             assert(board.call("grant", { subject_id = holder.id, mask = 3 }))
             local created = assert(holder.call("apply", { ops = { { op = "create", type = "task", values = {
                 title = "Restricted reference", level = "private", period = { board = board.id, item = source },

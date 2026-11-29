@@ -86,13 +86,15 @@ local function define()
                 { code = "points", form = "int", index = "number" },
                 { code = "total", type = "rollup", form = "int", of = "children", fn = "sum", field = "points", where = { field = "points", op = "gt", value = 5 } },
             } } }))
-            steps.rebuilt(h, "reindex")
-            steps.rebuilt(h, "recompute")
+            steps.wait_for_meta(h.id, "points index", function()
+                return steps.call(h, "query", { where = { field = "points", op = "eq", value = 8 } }).reindexing == false
+            end)
+            steps.wait_for_rollup(h, p, "total", 8)
             test.eq(values(h, p).total, 8)
             assert(h.call("apply_schema", { declaration = { fields = {
                 { code = "total", type = "rollup", form = "int", of = "children", fn = "sum", field = "points", where = { field = "points", op = "gt", value = 9 } },
             } } }))
-            steps.rebuilt(h, "recompute")
+            steps.wait_for_rollup(h, p, "total", 0)
             test.eq(values(h, p).total, 0)
         end)
 

@@ -38,15 +38,13 @@ local function define()
                 fields={{code="child_count",type="rollup",form="int",of="children",fn="count"}},
                 item_types={{id="task",process="delivery",fields={"title","estimate","child_count"}}}
             }}))
-            steps.rebuilt(h, "recompute")
+            local facts = steps.recompute_facts(h, 5)
             local ranges=0
             local db=assert(database.open())
-            for _,event in ipairs(steps.events(h)) do
-                if event.type=="kickside.work.events:rollups.recomputed" then
-                    local span=event.body.recompute
-                    test.eq(assert(fixture.count(db,"SELECT COUNT(*) AS n FROM kickside_work_item WHERE board_id=$1 AND life<>'purged' AND item_id>$2 AND item_id<=$3",{h.id,span.after,span.through})),1)
-                    ranges=ranges+1
-                end
+            for _,event in ipairs(facts) do
+                local span=event.body.recompute
+                test.eq(assert(fixture.count(db,"SELECT COUNT(*) AS n FROM kickside_work_item WHERE board_id=$1 AND life<>'purged' AND item_id>$2 AND item_id<=$3",{h.id,span.after,span.through})),1)
+                ranges=ranges+1
             end
             db:release();test.eq(ranges,5)
             assert(h.call("apply_schema",{declaration={processes={{id="delivery",initial="backlog",migration="follow",map={open="backlog"},states={{id="backlog",category="started"}}}}}}))
