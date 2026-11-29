@@ -10,7 +10,7 @@ function M.before_append(board_id: string, event: string): error?
         local changed = assert(db:query("DELETE FROM work_move_prepare_race WHERE board_id = $1 RETURNING item_id", { board_id }))
         db:release()
         if changed[1] then
-            local client = assert(work.open())
+            local client = assert(work.board())
             local out = assert(client:apply({ board_id = board_id,
                 ops = { { op = "set", item = changed[1].item_id :: string, values = { title = "after planning" } } } }))
             assert(out.outcomes[1].status == "applied")
