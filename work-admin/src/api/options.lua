@@ -21,9 +21,8 @@ function M.get()
     if not security.actor() then res:set_status(401); res:write_json({ success = false, error = "authentication required" }); return end
     local id = tostring(req:param("id") or "")
     if id == "" then return fail(res, errors.new({ kind = errors.INVALID, message = "board id required" })) end
-    local client, err = board_client.open()
-    if err or not client then return fail(res, err :: error) end
-    local board = client :: types.Board
+    local board, err = board_client.board()
+    if err or not board then return fail(res, err :: error) end
     local granted: { [string]: boolean } = {}
     for level, mask in pairs({ read = component.ACCESS.READ, write = component.ACCESS.WRITE, admin = component.ACCESS.ADMIN }) do
         local _, access_err = component.validate_access(id, mask)

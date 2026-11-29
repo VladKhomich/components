@@ -234,7 +234,7 @@ entries:
   - json
   - security
   imports:
-    consts: kickside.work.domain:consts
+    work: kickside.work:types
     http_errors: kickside.contract:http_errors
     types: kickside.work.api:types
     board_client: kickside.work:client

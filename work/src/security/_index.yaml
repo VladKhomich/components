@@ -109,8 +109,8 @@ entries:
     - kickside.work.binding:stage_launch
     - kickside.work.sink:items
     - kickside.work.binding:write
-    - kickside.work.source:changes
-    - kickside.work.source:items
+    - kickside.work.binding:changes
+    - kickside.work.binding:items
     - kickside.work.binding:pull_changes
     - kickside.work.binding:pull_items
     - kickside.work:board
@@ -1087,11 +1087,11 @@ entries:
     - kickside.work.sink:items
     - kickside.work.sink:items_port
     - kickside.work.binding:write
-    - kickside.work.source:changes
-    - kickside.work.source:changes_port
+    - kickside.work.binding:changes
+    - kickside.work.binding:changes_port
     - kickside.work.domain:data_error
-    - kickside.work.source:items
-    - kickside.work.source:items_port
+    - kickside.work.binding:items
+    - kickside.work.binding:items_port
     - kickside.work.binding:pull_changes
     - kickside.work.binding:pull_items
     - kickside.work:api_router

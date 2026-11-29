@@ -10,9 +10,15 @@ entries:
   source: file://public_api_test.lua
   method: run
   modules: [registry]
-  imports:
+  imports: &public_api_imports
     test: wippy.test:test
     fixture: app:fixture
     scoped: app:scoped
     steps: app:steps
     client: kickside.work:client
+- name: client_openings
+  kind: function.lua
+  source: file://public_api_test.lua
+  method: client_openings
+  modules: [registry]
+  imports: *public_api_imports

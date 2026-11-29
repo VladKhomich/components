@@ -3,25 +3,17 @@ local local_types = require("local_types")
 -- Collection sources retain the board's durable change cursor and retractions.
 local board_client = require("board_client")
 local data_error = require("data_error")
-local domain = require("domain")
 local M = {}
-
-
-
-
-
 local function pull(req: local_types.Request, filtered: boolean): local_types.Result
     local config = req.config or {}
     if not config.board_id or config.board_id == "" then
         return data_error.failure(errors.new({ kind = errors.INVALID, message = "config.board_id is required", details = { code = "invalid_config" } })) :: local_types.Result
     end
-    local opened, err = board_client.open()
-    if err or not opened then return data_error.failure(err :: error) :: local_types.Result end
-    local client = opened :: local_types.Board
-    local page, read_err = client:list_changes({ board_id = config.board_id, cursor = req.cursor, limit = req.limit,
+    local client, err = board_client.board()
+    if err or not client then return data_error.failure(err :: error) :: local_types.Result end
+    local result, read_err = client:list_changes({ board_id = config.board_id, cursor = req.cursor, limit = req.limit,
         selection = filtered and config.where or nil })
-    if read_err then return data_error.failure(read_err) :: local_types.Result end
-    local result = page :: domain.ChangesResult
+    if read_err or not result then return data_error.failure(read_err :: error) :: local_types.Result end
     if result.gap then
         return data_error.failure(errors.new({ kind = errors.CONFLICT, message = "source cursor requires a resync",
             details = { code = "source_gap", floor = result.gap.floor } })) :: local_types.Result

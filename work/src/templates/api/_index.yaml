@@ -8,6 +8,7 @@ entries:
   method: handler
   imports:
     access: kickside.work.api:access
+    client: kickside.work.templates:client
 - name: list.endpoint
   kind: http.endpoint
   method: GET
@@ -19,6 +20,7 @@ entries:
   method: handler
   imports:
     access: kickside.work.api:access
+    client: kickside.work.templates:client
 - name: instantiate.endpoint
   kind: http.endpoint
   method: POST

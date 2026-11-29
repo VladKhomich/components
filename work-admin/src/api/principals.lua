@@ -24,9 +24,9 @@ function M.post()
     if not security.actor() then res:set_status(401); res:write_json({ success = false, error = "authentication required" }); return end
     local id = tostring(req:param("id") or "")
     if id == "" then return fail(res, errors.new({ kind = errors.INVALID, message = "board id required" })) end
-    local board, err = board_client.open()
+    local board, err = board_client.board()
     if err or not board then return fail(res, err :: error) end
-    local _, access_err = (board :: types.Board):get_schema({ board_id = id })
+    local _, access_err = board:get_schema({ board_id = id })
     if access_err then return fail(res, access_err) end
     local _, admin_err = component.validate_access(id, component.ACCESS.ADMIN)
     if admin_err then return fail(res, admin_err) end

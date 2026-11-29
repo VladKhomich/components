@@ -41,9 +41,8 @@ entries:
 - name: client
   kind: library.lua
   source: file://client.lua
-  modules: [json, registry]
+  modules: [contract, json, registry, security]
   imports:
-    client: kickside.work:client
     work: kickside.work:types
 - name: pack
   kind: registry.entry

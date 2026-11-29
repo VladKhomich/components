@@ -2,7 +2,7 @@
 local access = require("access")
 
 local function handler()
-    access.endpoint("delete", "view_id", "kickside.work:view")
+    access.endpoint("delete", "view_id", "view")
 end
 
 return { handler = handler }

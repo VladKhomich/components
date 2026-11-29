@@ -7,7 +7,7 @@ local http = require("http")
 local json = require("json")
 local board_client = require("board_client")
 local security = require("security")
-local consts = require("consts")
+local work = require("work")
 local http_errors = require("http_errors")
 
 local M = {}
@@ -35,20 +35,6 @@ function M.invalid_json(res: http.Response)
 end
 
 
-function M.call(method: string, input: types.Body, contract_id: string?, optional_method: boolean?): (number, types.Envelope)
-    local data, err = board_client.call(method, input, contract_id)
-    if err then
-        if optional_method and (err:details() or {}).code == "method_unavailable" then
-            local status, body = failure(errors.new({ kind = errors.NOT_FOUND, message = "This operation requires a compatible installed module.",
-                details = { code = "method_unavailable", method = method } }))
-            return status, body
-        end
-        local status, body = failure(err)
-        return status, body
-    end
-    return http.STATUS.OK, { success = true, data = data }
-end
-
 local function begin(): (http.Response?, http.Request?)
     local res, req = http.response(), http.request()
     if not res or not req then return nil, nil end
@@ -69,45 +55,46 @@ local function body_of(req: http.Request): types.Body?
     return decoded :: types.Body
 end
 
--- endpoint answers one route: it opens the request, decodes the body, copies
--- the route id into input[param] when a param is named and calls method on the
--- board contract, or on contract_id when one is named.
-function M.endpoint(method: string, param: string?, contract_id: string?, optional_method: boolean?)
+function M.endpoint(method: string, param: string?, name: work.ContractName?,
+    dispatch: ((string, types.Body) -> (unknown, error?))?)
     local res, req = begin()
     if not res or not req then return end
     local input = body_of(req)
     if not input then return M.invalid_json(res) end
     if param then input[param] = tostring(req:param("id") or "") end
-    if method == "list" and (contract_id == nil or contract_id == "kickside.work:packs") then
+    if not dispatch and method == "list" and (name == nil or name == "packs") then
         for _, name in ipairs({ "limit", "after" }) do
             local raw = req:query(name)
             if raw ~= nil then input[name] = tonumber(raw) or raw end
         end
     end
-    if method == "list" and contract_id == "kickside.work:packs" then input.pack = req:query("pack") end
-    if method == "list" and contract_id == nil then
+    if method == "list" and name == "packs" then input.pack = req:query("pack") end
+    if not dispatch and method == "list" and name == nil then
         input.ui_app = req:query("ui_app")
         local counts = req:query("include_counts")
         if counts == "true" then input.include_counts = true
         elseif counts == "false" then input.include_counts = false
         elseif counts ~= nil then input.include_counts = counts end
     end
-    if method == "get_schema" and contract_id == nil and input.include_extensions ~= nil then
-        contract_id = "kickside.work:consumer_board"
+    if method == "get_schema" and name == nil and input.include_extensions ~= nil then
+        name = "consumer_board"
     end
-    local status, body = M.call(method, input, contract_id, optional_method)
-    if method == "list_packs" and status == http.STATUS.OK then
+    local data, call_err
+    if dispatch then data, call_err = dispatch(method, input)
+    else data, call_err = board_client.call(method, input, name) end
+    if call_err then return M.reject(res, call_err) end
+    if method == "list_packs" then
         local endpoint, endpoint_err = security.can("access", "kickside.work.api:create.endpoint")
         if endpoint_err then return M.reject(res, endpoint_err) end
         local can_create = false
         if endpoint then
-            local allowed, err = security.can("work.board.create", consts.BOARD_IMPL)
+            local allowed, err = security.can("work.board.create", "kickside.work.binding:board")
             if err then return M.reject(res, err) end
             can_create = allowed == true
         end
-        (body.data :: types.Body).can_create_board = can_create
+        (data :: types.Body).can_create_board = can_create
     end
-    M.respond(res, status, body)
+    M.respond(res, http.STATUS.OK, { success = true, data = data })
 end
 
 return M

@@ -2,6 +2,12 @@
 version: '1.0'
 namespace: kickside.work.templates
 entries:
+- name: client
+  kind: library.lua
+  source: file://client.lua
+  modules: [contract, security]
+  imports:
+    types: kickside.work.templates:types
 - name: plugin
   kind: contract.binding
   contracts:

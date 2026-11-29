@@ -38,11 +38,10 @@ local function run(input: types.ProjectionRequest): (types.ProjectionResult?, er
             details = { code = "search_projection_invalid" } })
     end
     local attachment = config.attachment_id
-    local board, open_err = board_client.open()
+    local board, open_err = board_client.board()
     if open_err or not board then return nil, open_err end
-    local raw, err = assert(board.get_schema)(board, { board_id = id })
-    if err or not raw then return nil, err end
-    local schema = raw :: work.SchemaView
+    local schema, err = board:get_schema({ board_id = id })
+    if err or not schema then return nil, err end
     local scope, scope_err = text.configured(schema.declaration.scopes or {})
     if scope_err then return nil, scope_err end
     local state, load_err = db.with_db(function(ex: db.Executor): (types.State?, error?)
@@ -57,9 +56,9 @@ local function run(input: types.ProjectionRequest): (types.ProjectionResult?, er
     if scope and not state.retired and (not state.building or same) then
         local request: work.PluginFeedRequest = { board_id = id, plugin = PLUGIN, kind = PROJECTION,
             attachment_id = attachment, projection_id = input.projection.id, token = same and state.token or nil }
-        local response, feed_err = assert(board.plugin_feed)(board, request)
-        if feed_err or not response then return nil, feed_err end
-        page = response :: work.PluginFeed
+        local feed_err
+        page, feed_err = board:plugin_feed(request)
+        if feed_err or not page then return nil, feed_err end
         if page.generation ~= schema.generation or page.attachment_id ~= attachment then
             return nil, pending("search_projection_changed", "search projection source changed during the page read")
         end

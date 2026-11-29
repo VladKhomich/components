@@ -364,7 +364,6 @@ type QueryGroupRow = { field: string, value: unknown, count: integer, items: { I
 type QueryGroup = QueryGroupRow & { groups: { QueryGroupRow }? }
 type QueryResult = ReadStamp & { incomplete: boolean?, group_limited: boolean?, groups: { QueryGroup }?, group_after: string?, positions: { [string]: ReadStamp }?, cross_after: CrossCursor?, items: { ItemView }, after: Cursor?, reindexing: boolean }
 
-type BoardClient = { [string]: (BoardClient, Row) -> (unknown, error?) }
 -- Requests. The contract's input schema checks their shape at the service
 -- boundary; the planner checks their meaning.
 type TargetRef = { board: string?, item: string?, kind: string?, id: string? }
@@ -484,6 +483,58 @@ type UnavailableView = { view_id: string, board_id: string, status: string }
 type ViewListEntry = SavedView | UnavailableView
 type ViewList = { views: { ViewListEntry }, after: string? }
 type ListViewsRequest = { board_id: string, after: string?, limit: integer? }
+type ContractName = "board" | "view" | "packs" | "consumer_board"
+type ProcessRequest = { board_id: string?, item: string, visit: integer, key: string?, source: string?,
+    origin: JsonObject?, trace_context: TraceContext? }
+type ApproveRequest = ProcessRequest & { decision: string? }
+type ReportRequest = ProcessRequest & { attempt: integer, kind: string?, outcome: string?, outputs: JsonObject?, progress: JsonObject? }
+type BoardClient = {
+    create: (BoardClient, CreateRequest) -> (CreateResult?, error?),
+    update: (BoardClient, UpdateRequest) -> (UpdateResult?, error?),
+    delete: (BoardClient, { board_id: string }) -> (Row?, error?),
+    list: (BoardClient, ListRequest) -> (ListResult?, error?),
+    get_schema: (BoardClient, SchemaGetRequest) -> (SchemaView?, error?),
+    plan_schema: (BoardClient, SchemaRequest) -> (SchemaPlanResult?, error?),
+    apply_schema: (BoardClient, SchemaRequest) -> (SchemaResult?, error?),
+    resume_migration: (BoardClient, ResumeMigrationRequest) -> (ResumeMigrationResult?, error?),
+    apply: (BoardClient, ApplyRequest) -> (ApplyResult?, error?),
+    get: (BoardClient, GetRequest) -> (GetResult?, error?),
+    list_changes: (BoardClient, ChangesRequest) -> (ChangesResult?, error?),
+    list_history: (BoardClient, HistoryRequest) -> (HistoryResult?, error?),
+    get_time_in_state: (BoardClient, TimeInStateRequest) -> (TimeInStateResult?, error?),
+    query: (BoardClient, QueryRequest) -> (QueryResult?, error?),
+    count: (BoardClient, QueryRequest) -> (CountResult?, error?),
+    list_links: (BoardClient, LinksRequest) -> (LinksResult?, error?),
+    list_comments: (BoardClient, CommentsRequest) -> (CommentsResult?, error?),
+    list_stage_runs: (BoardClient, StageRunsRequest) -> (StageRunsResult?, error?),
+    explain: (BoardClient, QueryRequest) -> (ExplainResult?, error?),
+    configure_plugin: (BoardClient, ConfigureRequest) -> (ConfigureResult?, error?),
+    approve: (BoardClient, ApproveRequest) -> (ApplyResult?, error?),
+    report: (BoardClient, ReportRequest) -> (ApplyResult?, error?),
+    bulk: (BoardClient, BulkRequest) -> (OperationStatus?, error?),
+    bulk_status: (BoardClient, OperationLocator) -> (OperationStatus?, error?),
+    cancel_bulk: (BoardClient, OperationLocator) -> (OperationStatus?, error?),
+    plan_move: (BoardClient, MoveRequest) -> (MovePlan?, error?),
+    move: (BoardClient, MoveRequest) -> (OperationStatus?, error?),
+    move_status: (BoardClient, OperationLocator) -> (OperationStatus?, error?),
+    list_packs: (BoardClient, {}) -> (PackDiscovery?, error?),
+    pack_plan: (BoardClient, PackRequest) -> (PackPlan?, error?),
+    pack_apply: (BoardClient, PackRequest) -> (PackResult?, error?),
+    plugin_context: (BoardClient, PluginContextRequest) -> (PluginContext?, error?),
+    schema_options: (BoardClient, { board_id: string }) -> (PluginOptions?, error?),
+    plugin_feed: (BoardClient, PluginFeedRequest) -> (PluginFeed?, error?),
+}
+type ViewClient = {
+    create: (ViewClient, CreateViewRequest) -> (ViewResult?, error?),
+    save: (ViewClient, SaveViewRequest) -> (ViewResult?, error?),
+    rename: (ViewClient, RenameViewRequest) -> (ViewResult?, error?),
+    delete: (ViewClient, { view_id: string }) -> (DeleteViewResult?, error?),
+    run: (ViewClient, RunViewRequest) -> (QueryResult?, error?),
+    get: (ViewClient, { view_id: string }) -> (SavedView?, error?),
+    list: (ViewClient, ListViewsRequest) -> (ViewList?, error?),
+}
+type PacksClient = { list: (PacksClient, { pack: string?, limit: integer?, after: integer? }) -> (PackFleet?, error?) }
+type ConsumerBoardClient = { get_schema: (ConsumerBoardClient, SchemaGetRequest) -> (SchemaView?, error?) }
 type Failure = { success: boolean, error: { code: string, message: string, retriable: boolean, scope: string, kind: string, details: unknown } }
 
 type WhenCheck = (Item, unknown) -> (boolean, error?)
@@ -561,6 +612,7 @@ return {
     TransitionView = TransitionView, GetResult = GetResult, Order = Order, BoardSelection = BoardSelection,
     CrossCursor = CrossCursor, ReadBudget = ReadBudget, QueryRequest = QueryRequest, MeasureValue = MeasureValue,
     QueryGroupRow = QueryGroupRow, QueryGroup = QueryGroup, QueryResult = QueryResult, BoardClient = BoardClient,
+    ViewClient = ViewClient, PacksClient = PacksClient, ConsumerBoardClient = ConsumerBoardClient, ContractName = ContractName,
     TargetRef = TargetRef, Op = Op, ApplyRequest = ApplyRequest, SchemaRequest = SchemaRequest,
     UpdateRequest = UpdateRequest, UpdateResult = UpdateResult, CreateRequest = CreateRequest, Outcome = Outcome,
     ApplyResult = ApplyResult, SchemaResult = SchemaResult, SchemaPlanResult = SchemaPlanResult,

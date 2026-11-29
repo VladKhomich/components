@@ -17,9 +17,8 @@ entries:
   method: list
   modules: [ctx]
   imports:
-    client: kickside.work:client
+    client: kickside.work.templates:client
     types: kickside.work.templates:types
-    catalog: kickside.work.templates:catalog
 - name: tool_publish
   kind: function.lua
   meta:
@@ -35,9 +34,8 @@ entries:
   method: publish
   modules: [ctx]
   imports:
-    client: kickside.work:client
+    client: kickside.work.templates:client
     types: kickside.work.templates:types
-    catalog: kickside.work.templates:catalog
 - name: tool_archive
   kind: function.lua
   meta:
@@ -53,9 +51,8 @@ entries:
   method: archive
   modules: [ctx]
   imports:
-    client: kickside.work:client
+    client: kickside.work.templates:client
     types: kickside.work.templates:types
-    catalog: kickside.work.templates:catalog
 - name: tool_instantiate
   kind: function.lua
   meta:
@@ -71,6 +68,5 @@ entries:
   method: instantiate
   modules: [ctx]
   imports:
-    client: kickside.work:client
+    client: kickside.work.templates:client
     types: kickside.work.templates:types
-    catalog: kickside.work.templates:catalog

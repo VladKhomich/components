@@ -156,6 +156,7 @@ entries:
   imports: &work_tool_imports
     types: kickside.work.traits:types
     board_client: kickside.work:client
+    work: kickside.work:types
 - name: get_schema
   kind: function.lua
   meta:
