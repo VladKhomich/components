@@ -5,6 +5,7 @@ local scoped = require("scoped")
 local steps = require("steps")
 local json = require("json")
 local board = require("board")
+local contract = require("contract")
 local ctx = require("ctx")
 local security = require("security")
 local time = require("time")
@@ -59,8 +60,12 @@ function M.project(input: WorkerInput): { [string]: unknown }
         local page, denied = board.call("plugin_feed", config.config.target)
         observed.target_feed = page ~= nil
         observed.target_code = denied and (denied:details() or {}).code
-        local frame, err = board.call("inspect", config.config.target, FRAME)
-        observed.frame = frame
+        local definition, err = contract.get(FRAME)
+        if definition then
+            local client
+            client, err = definition:with_actor(security.actor()):with_scope(security.scope()):open()
+            if client then observed.frame, err = client:inspect(config.config.target) end
+        end
         observed.frame_error = err and err:message()
     end
     return { patch = { observed = observed }, last_seq = input.range.to_seq }
