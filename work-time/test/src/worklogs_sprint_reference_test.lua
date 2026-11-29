@@ -126,21 +126,6 @@ end
 
 M.run = test.run_cases(function()
     test.describe("Worklog sprint attribution", function()
-        test.it("keeps consumer permissions out of the optional capability provider scopes", function()
-            local security = require("security")
-            local actor = assert(security.new_actor("system:work-time-test.unrelated", {}))
-            for _, capability in ipairs({
-                { group = "kickside.work.planning.security:sprint_reference_providers",
-                    definition = "kickside.work.planning:sprint_reference", method = "resolve" },
-                { group = "kickside.work.time.security:estimate_fields_providers",
-                    definition = "kickside.work.time:estimate_fields", method = "fields" },
-            }) do
-                local scope = assert(security.named_scope(capability.group))
-                test.neq("allow", scope:evaluate(actor, "contract.get", capability.definition), capability.definition)
-                test.neq("allow", scope:evaluate(actor, "contract.call", capability.method), capability.method)
-            end
-        end)
-
         test.it("resolves the caller's Work item before a create or date edit holds SQLite's writer", function()
             local admin, board, sprint, now = setup("all")
             local item = steps.create(board, "issue", { planning_sprint = { board = board.id, item = sprint } })

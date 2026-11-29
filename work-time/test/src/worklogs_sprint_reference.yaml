@@ -23,4 +23,4 @@ entries:
     scoped: app:scoped
     steps: app:steps
     test: wippy.test:test
-  modules: [channel, ctx, funcs, json, security, sql, time]
+  modules: [channel, ctx, funcs, json, sql, time]

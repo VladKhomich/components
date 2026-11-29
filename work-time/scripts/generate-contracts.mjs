@@ -103,13 +103,10 @@ let handlers = ''
 for (const op of operations) {
   if (!op.output) continue
   const write = ['create', 'edit', 'delete'].includes(op.method)
-  const usesSprintReference = ['create', 'edit', 'totals', 'context'].includes(op.method)
-  const policies = ['context', 'estimate_fields'].includes(op.method) ? [] : [...storagePolicies]
-  if (write) policies.push(security + ':worklog_threads_call')
-  if (usesSprintReference) policies.push(security + ':sprint_reference_consumer')
-  const groups = usesSprintReference
+  const policies = write ? [...storagePolicies, security + ':worklog_threads_call'] : storagePolicies
+  const groups = ['create', 'edit', 'totals', 'context'].includes(op.method)
     ? '    groups: [kickside.work.planning.security:sprint_reference_providers]\n' : ''
-  const policy = policies.length ? `    policies: [${policies.join(', ')}]\n` : ''
+  const policy = ['context', 'estimate_fields'].includes(op.method) ? '' : `    policies: [${policies.join(', ')}]\n`
   handlers += `- name: handle_${op.method}
   kind: function.lua
   source: file://contracts.lua

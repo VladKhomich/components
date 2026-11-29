@@ -164,6 +164,7 @@ entries:
 - name: sprint_reference_consumer
   kind: security.policy
   meta: {private: true, service_only: true}
+  groups: [kickside.work.planning.security:sprint_reference_providers]
   policy:
     resources: [kickside.work.planning:sprint_reference, resolve, report]
     actions: [contract.get, contract.call]
