@@ -12,7 +12,7 @@ entries:
     effect: allow
 - name: fixture_plugin_custody
   kind: security.policy
-  groups: [kickside.security.groups:members, wippy.security:process]
+  groups: [kickside.security.groups:members]
   policy:
     resources: [app:settings_plugin_custody, app:ui_plugin_custody, app:malformed_ui_plugin_custody]
     actions: [registry.get]
