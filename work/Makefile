@@ -11,7 +11,7 @@ TEST_ARGS ?=
 SHELL := bash
 .SHELLFLAGS := -o pipefail -ec
 
-.PHONY: setup lockrefresh lint typecheck check-plugin-docs check-plugin-ids check-module test test-pg test-bare structure verify
+.PHONY: setup lockrefresh lint typecheck check-plugin-docs check-plugin-ids check-conformance check-module test test-pg test-bare structure verify
 setup:
 	cd test && $(WIPPY) install
 lockrefresh:
@@ -30,7 +30,7 @@ test-bare:
 	cd test && WIPPY="$(WIPPY)" ./run.sh --profile bare $(TEST_ARGS) $(addprefix app:,$(BARE_SUITES))
 
 structure:
-	python3 -B ../scripts/check_structure.py "../$(STRUCTURE_MODULE)" --report-only --greenfield "$(STRUCTURE_MODULE)" \
+	python3 -B ../scripts/check_structure.py "../$(STRUCTURE_MODULE)" --greenfield "$(STRUCTURE_MODULE)" \
 		$(foreach peer,$(STRUCTURE_PEERS),--peer "../$(peer)") $(STRUCTURE_PLATFORM_ARGS)
 
 check-plugin-docs:
@@ -39,10 +39,15 @@ check-plugin-docs:
 
 check-plugin-ids:
 	if grep -REn 'kickside[./]work[-._](planning|time|search|templates|agent[-_]queue)|example[./](shelf|dispatch)' \
-		src ../work-kanban/src ../work-admin/src; then exit 1; else test "$$?" = 1; fi
+		src ../work-kanban/src ../work-admin/src ../work-kanban/ui/src ../work-admin/ui/src; then exit 1; else test "$$?" = 1; fi
 
-check-module: check-plugin-docs check-plugin-ids
+check-conformance:
+	node scripts/check-module.test.mjs
+	node scripts/check-module.mjs --conformance
+
+check-module: structure check-plugin-docs check-plugin-ids
 	node scripts/generate-contracts.mjs --check
+	node scripts/check-module.test.mjs
 	node test/src/check-module.test.mjs
 	node test/src/storage-migrations.test.mjs
 	node test/src/published-harness.test.mjs

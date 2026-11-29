@@ -27,8 +27,123 @@ async function walk(directory) {
   return out
 }
 
+// Work plugin data comes from describe. Registry reads still resolve host data and Component bindings.
+const registryReads = new Map([
+  ['src/binding/write.lua', ['get(source)']],
+  ['src/jobs/pack.lua', ['get(id)']],
+  ['src/persist/db.lua', ['get(CONFIG)']],
+  ['src/plugins/packs.lua', ['get(id)', 'find({ [".kind"] = "registry.entry", ["meta.type"] = "kickside.work.pack" })']],
+  ['src/plugins/ui_apps.lua', ['find(selector)']],
+  ['src/read/views.lua', ['find({ [".kind"] = "registry.entry", ["meta.type"] = "kickside.work.ui.view", ["meta.id"] = id })']],
+])
+for (const file of (await walk(resolve(root, 'src'))).filter(path => path.endsWith('.lua'))) {
+  const source = await readFile(file, 'utf8')
+  const sourcePath = relative(root, file).split(sep).join('/')
+  for (const [, call] of source.matchAll(/\bregistry\s*\.\s*((?:find|get)\s*\([^)]*\))/g)) {
+    if (!registryReads.get(sourcePath)?.includes(call)) report(`${sourcePath} must discover Work plugin data through describe`)
+  }
+  if (/\bsecurity\s*\.\s*can\s*\(\s*["']registry\.get["']/.test(source)) report(`${sourcePath} must discover Work plugin data through describe`)
+  if (/errors\.wrap\([^\n]*\bor\s+["']missing["']|error\(tostring\(err\)\)/.test(source)) report(`${relative(root, file)} loses a native error boundary`)
+  if (/:\s*any\b/.test(source)) report(`${relative(root, file)} uses any`)
+  if (!file.endsWith('/types.lua') && /^type\s/m.test(source)) report(`${relative(root, file)} declares types outside types.lua`)
+}
+
+const family = ['work', 'work-planning', 'work-time', 'work-search', 'work-kanban', 'work-admin', 'work-templates', 'work-agent-queue']
+const table = 'kickside_(?:work_|job|event|component|thread|setting|retention|user|projection)\\w*|app_users?\\w*|wippy_\\w+'
+const writes = new RegExp(`\\b(?:insert\\s+(?:or\\s+\\w+\\s+)?into|update(?:\\s+or\\s+\\w+)?|delete\\s+from)\\s+["]?(?:${table})\\b`, 'i')
+const reads = new RegExp(`\\b(?:from|join)\\s+["]?(?<table>${table})\\b`, 'gi')
+const tableOwners = [...family.slice(1), 'work'].map(module => [`kickside_${module.replaceAll('-', '_')}_`, module])
+const privateWork = /\bkickside\.work(?:\.(?:planning|time|search|kanban|admin|templates|agent_queue))?\.(?:api|binding|command|jobs|persist|plugins|read):[\w.-]+/g
+const allowedWorkTestRefs = /(?:\.api:[\w.-]+\.endpoint$|\.persist:(?:retention_repo|attachment_repo|item_repo|request_repo|catalog_repo)$)/
+const privatePlatform = /\bkickside\.(?:core\.retention:prune|core\.retention\.service:runner|core\.lifecycle:(?:component_lifecycle_impl|consts)|core\.jobs:lease_release_listener|jobs\.lease_released|component:autoinit|security:trigger_reconcile|security\.binding:materialize_group_set|users\.binding:scope_resolver_func|users\.directory:(?:directory_lib|directory_groups)|sync:sync_prepare_install)\b/
+const harnessRules = [
+  ['SQL write into module or platform state', writes],
+  ['backdating persisted state', /\bupdate\s+["]?(?:kickside_|app_user|wippy_)\w+[^;]*?\bset\s+[^;]*?\b\w+_at\s*=/i],
+  ['database trigger', /\bcreate\s+(?:or\s+replace\s+)?(?:constraint\s+)?trigger\b/i],
+  ['private prune', /\bprune_thread\s*\(/],
+  ['wall-clock wait', /\b(?:time\.sleep|pg_sleep)\s*\(|\btime\.after\(\s*(?:remaining\b[^)]*|["']\d+ms["'])\s*\)\s*:receive\(/],
+  ['private platform reference', privatePlatform],
+  ['forged event fixture', /\bcall\(\s*["'](?:app:)?trusted_append["']/],
+  ['permissive actor factory', /\bactors\.make\s*\(/],
+  ['override of a private or production entry', /^\s*["']?kickside\.[\w./-]+:[\w.-]+:(?!(?:contracts)["']?\s*:)\w[\w.]*["']?\s*:/m],
+  ['either-or assertion', /\b(?:assert|test\.ok)\(.*==.*\bor\b.*==/],
+]
+const newline = /\r?\n/g
+const registrySources = await Promise.all(family.map(async module => {
+  const files = (await walk(resolve(root, '..', module, 'src'))).sort()
+  const sources = await Promise.all(files.map(file => readFile(file, 'utf8')))
+  return { module, files, sources }
+}))
+const productionLua = new Set(registrySources.flatMap(({ files, sources }) =>
+  sources.filter((_, index) => files[index].endsWith('.lua'))))
+for (const { module, files, sources } of registrySources) {
+  const registries = await parseYamlDocuments(sources.filter((_, index) => /\.ya?ml$/.test(files[index])))
+  const policies = registries.flatMap(registry => registry.entries ?? []).filter(entry => entry.meta?.intent === 'module_access')
+  if (policies.length !== 1 || policies[0].kind !== 'security.policy' || policies[0].meta.private
+      || !Array.isArray(policies[0].groups) || policies[0].groups.length !== 0) {
+    report(`${module}/src: I1 requires exactly one public security.policy with meta.intent: module_access and groups: []`)
+  }
+
+  const testRoot = resolve(root, '..', module, 'test')
+  const testFiles = (await walk(testRoot))
+    .filter(file => /\.(lua|ya?ml|[cm]?js|ts|sh|sql)$/.test(file)).sort()
+  const policyFiles = []
+  let jobsWait = false
+  for (const file of testFiles) {
+    const path = `${module}/test/${relative(testRoot, file)}`
+    const source = await readFile(file, 'utf8')
+    if (/\.ya?ml$/.test(file) && source.includes('security.policy')) policyFiles.push({ path, source })
+    const lua = file.endsWith('.lua')
+    if (lua && productionLua.has(source)) report(`${path}: copied production Lua`)
+    if (path.startsWith('work/test/plugins/')) continue
+    if (/\/(?:round\d+|fire-)[^/]*\.(?:lua|ya?ml)$/.test(path)) report(`${path}: lane label in harness filename`)
+    const polls = lua && /\btime\.ticker\s*\(|\btime\.after\(\s*["']\d+ms["']\s*\)\s*:receive\(/g
+    const pollCount = polls ? [...source.matchAll(polls)].length : 0
+    const boundedJobsWait = pollCount === 1 && !jobsWait && /\bjobs\.get_job(?:_statuses)?\s*\(/.test(source)
+      && (/\btime\.after\(\s*["']\d+s["']/.test(source) || /\bfor\s+\w+\s*=\s*1,\s*\d+\s+do\b/.test(source))
+    if (boundedJobsWait) jobsWait = true
+    else if (pollCount) report(`${path}:${source.slice(0, source.search(polls)).split(newline).length}: polling outside one bounded public Jobs status wait`)
+    const lines = source.split(newline)
+    for (const [message, pattern] of harnessRules) {
+      const matches = source.matchAll(new RegExp(pattern.source, pattern.flags + 'g'))
+      for (const match of matches) {
+        if (boundedJobsWait && message === 'wall-clock wait' && match[0].includes('after(') && !match[0].includes('remaining')) continue
+        const line = source.slice(0, match.index).split(newline).length
+        if (!/^\s*(?:--|#|\/\/)/.test(lines[line - 1])) report(`${path}:${line}: ${message}`)
+      }
+    }
+    for (const [index, line] of lines.entries()) {
+      if (/^\s*(?:--|#|\/\/)/.test(line)) continue
+      if ([...line.matchAll(privateWork)].some(([id]) => !allowedWorkTestRefs.test(id))) {
+        report(`${path}:${index + 1}: private Work reference`)
+      }
+    }
+    for (const match of source.matchAll(reads)) {
+      const name = match.groups.table.toLowerCase()
+      if (tableOwners.find(([prefix]) => name.startsWith(prefix))?.[1] === module) continue
+      const line = source.slice(0, match.index).split(newline).length
+      if (!/^\s*(?:--|#|\/\/)/.test(lines[line - 1])) report(`${path}:${line}: foreign table read`)
+    }
+  }
+
+  const policiesByFile = await parseYamlDocuments(policyFiles.map(({ source }) => source))
+  for (const [index, { path }] of policyFiles.entries()) {
+    for (const entry of policiesByFile[index]?.entries ?? []) {
+      if (entry.kind !== 'security.policy' || entry.policy?.effect !== 'allow') continue
+      if ([entry.policy.resources].flat().some(resource => typeof resource === 'string' && resource.includes('*'))
+          || [entry.policy.actions].flat().includes('*')) report(`${path}:${entry.name}: wildcard allow policy`)
+      if ([entry.groups].flat().includes('wippy.security:process')) report(`${path}:${entry.name}: process group grant`)
+    }
+  }
+}
+
+if (process.argv.includes('--conformance')) {
+  if (failed) process.exit(1)
+  console.log('Work family conformance checks passed')
+  process.exit(0)
+}
+
 const identity = { organization: 'kickside', module: 'work', namespace: 'kickside.work' }
-process.stdout.write(await run('make', ['--no-print-directory', '-s', 'structure'], { cwd: root }))
 const yamlFiles = (await walk(resolve(root, 'src'))).filter(path => /\.ya?ml$/.test(path))
 const documents = await parseYamlDocuments(await Promise.all([
   readFile(resolve(root, 'wippy.yaml'), 'utf8'),
@@ -42,7 +157,6 @@ if (moduleManifest.module !== identity.module) report('manifest module differs f
 if (Object.hasOwn(moduleManifest, 'version')) report('manifest must leave the release version to the publisher')
 if (rootIndex.namespace !== identity.namespace) report('root namespace differs from module identity')
 if (!securityIndex.entries.some(entry => entry.default === 'kickside.security.groups:members')) report('member scope must use the platform default')
-if (!registries.some(registry => registry.namespace === 'kickside.work.security' && registry.entries.some(entry => entry.meta?.intent === 'module_access'))) report('module_access capability is missing')
 for (const pattern of ['test/**', 'test:**', '.wippy/**', 'wippy.lock']) {
   if (!moduleManifest.exclude.includes(pattern)) report(`manifest must exclude ${pattern}`)
 }
@@ -71,28 +185,6 @@ for (const entry of entries) {
 const sourceIds = new Set(entries.map(entry => entry.id))
 for (const entry of installed) {
   if (!sourceIds.has(entry.id)) report(`${entry.id} is absent from the source registry; run make setup`)
-}
-
-// Work plugin data comes from describe. Registry reads still resolve host data and Component bindings.
-const registryReads = new Map([
-  ['src/binding/write.lua', ['get(source)']],
-  ['src/command/plugin_lifecycle.lua', ['get(row.impl_id)']],
-  ['src/jobs/pack.lua', ['get(id)']],
-  ['src/persist/db.lua', ['get(CONFIG)']],
-  ['src/plugins/catalog.lua', ['get(plugin.attachment)']],
-  ['src/plugins/packs.lua', ['get(id)', 'find({ [".kind"] = "registry.entry", ["meta.type"] = "kickside.work.pack" })']],
-  ['src/plugins/ui_apps.lua', ['find(selector)']],
-  ['src/read/views.lua', ['find({ [".kind"] = "registry.entry", ["meta.type"] = "kickside.work.ui.view", ["meta.id"] = id })']],
-])
-for (const file of (await walk(resolve(root, 'src'))).filter(path => path.endsWith('.lua'))) {
-  const source = await readFile(file, 'utf8')
-  const sourcePath = relative(root, file).split(sep).join('/')
-  for (const [, call] of source.matchAll(/\bregistry\s*\.\s*((?:find|get)\s*\([^)]*\))/g)) {
-    if (!registryReads.get(sourcePath)?.includes(call)) report(`${sourcePath} must discover Work plugin data through describe`)
-  }
-  if (/errors\.wrap\([^\n]*\bor\s+["']missing["']|error\(tostring\(err\)\)/.test(source)) report(`${relative(root, file)} loses a native error boundary`)
-  if (/:\s*any\b/.test(source)) report(`${relative(root, file)} uses any`)
-  if (!file.endsWith('/types.lua') && /^type\s/m.test(source)) report(`${relative(root, file)} declares types outside types.lua`)
 }
 
 const markdownFiles = (await walk(root)).filter((path) => extname(path) === '.md')

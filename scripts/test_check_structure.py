@@ -110,7 +110,7 @@ class StructureCheckTest(unittest.TestCase):
                 loader.load(path.read_text(encoding="utf-8"))
                 self.assertEqual(loader.problems, [])
 
-    def test_work_structure_reports_findings_without_failing_the_target(self):
+    def test_work_structure_target_fails_on_findings(self):
         repo = Path(HERE).parent
         with tempfile.TemporaryDirectory(prefix="work-structure-", dir=HERE) as directory:
             root = Path(directory)
@@ -123,7 +123,7 @@ class StructureCheckTest(unittest.TestCase):
                 ["make", "-C", "work", "structure", "STRUCTURE_PEERS=work", "STRUCTURE_PLATFORM_ARGS="],
                 cwd=root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, check=False,
             )
-        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertNotEqual(result.returncode, 0, result.stdout)
         self.assertIn("S3 src/violation.lua:1", result.stdout)
         self.assertRegex(result.stdout, r"work \(kickside\.work\): [1-9][0-9]* findings")
 

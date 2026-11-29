@@ -960,6 +960,20 @@ def settings_tab_endpoint(m, entry, ref, line, key, peers):
     return not isinstance(target_meta, dict) or not target_meta.get("private")
 
 
+def pim_event_port_binding(m, entry, ref, line, key, peers):
+    """PIM exposes its catalog component kind to a plugin's event port."""
+    if (ref != "kickside.pim.binding:catalog" or key != "binding"
+            or entry.kind != "registry.entry" or entry.meta_type() != "kickside.automation.port"
+            or entry.data.get("binding") != ref or line != line_of(entry.data, "binding")):
+        return False
+    owner = owning_peer("kickside.pim.binding", peers)
+    if owner is None or owner.component not in m.dependencies or ref not in owner.by_id:
+        return False
+    event_id = entry.data.get("event")
+    event = m.by_id.get(event_id) if isinstance(event_id, str) else None
+    return event is not None and event.kind == "registry.entry" and event.meta_type() == "kickside.core.threads.event"
+
+
 def check_s6(m, peers, platform=None):
     seen = set()
     named = dependents(m, peers)
@@ -993,6 +1007,8 @@ def check_s6(m, peers, platform=None):
                                f"requirement {e.id} targets an entry of {whose}", "requirement target")
         for s, line, key in walk_strings(e.data):
             if key in PROSE_KEYS:
+                continue
+            if pim_event_port_binding(m, e, s, line, key, peers):
                 continue
             if REF_RE.fullmatch(s) and not settings_tab_endpoint(m, e, s, line, key, peers):
                 check_ref(e.yaml_rel, line, s, key, "reference")
@@ -1375,7 +1391,6 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description="KickSide module structure checker")
     ap.add_argument("module_dir")
     ap.add_argument("--json", action="store_true")
-    ap.add_argument("--report-only", action="store_true", help="print findings without failing")
     ap.add_argument("--greenfield", action="append", default=[],
                     help="greenfield module name or root namespace (repeatable, comma separated)")
     ap.add_argument("--peer", action="append", default=[],
@@ -1397,7 +1412,7 @@ def main(argv=None):
             counts[f.rule] += 1
         summary = ", ".join(f"{r}={counts[r]}" for r in RULES if counts[r]) or "clean"
         print(f"{m.name} ({m.root_ns}): {len(m.findings)} findings: {summary}")
-    return 1 if m.findings and not args.report_only else 0
+    return 1 if m.findings else 0
 
 
 if __name__ == "__main__":

@@ -52,20 +52,10 @@ before(() => {
 
 after(() => rmSync(root, { recursive: true, force: true }))
 
-test('make structure fails on a canonical finding and the checker rejects report-only mode', () => {
-  const path = 'work/src/loose.lua'
-  const args = ['-C', 'work', 'structure', 'STRUCTURE_PLATFORM_ARGS=']
-  assert.equal(invoke('make', ...args).status, 0)
-  write(path, 'return {}\n')
-  try {
-    const result = invoke('make', ...args)
-    assert.match(result.output, /S3.*loose.lua/)
-    assert.notEqual(result.status, 0)
-    const bypass = invoke('python3', '-B', 'scripts/check_structure.py', 'work', '--report-only')
-    assert.equal(bypass.status, 2, bypass.output)
-  } finally {
-    rmSync(resolve(root, path))
-  }
+test('the structure checker rejects report-only mode', () => {
+  const result = invoke('python3', '-B', 'scripts/check_structure.py', 'work', '--report-only')
+  assert.equal(result.status, 2, result.output)
+  assert.match(result.output, /unrecognized arguments: --report-only/)
 })
 
 test('the plugin ID gate covers Admin and Kanban UI source', () => {

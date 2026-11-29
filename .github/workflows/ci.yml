@@ -641,18 +641,6 @@ jobs:
       run: |
         python3 -B scripts/test_check_structure.py
         make structure-mail-platform
-    - name: Report Work family structure findings
-      if: ${{ matrix.engine == 'sqlite' && contains(fromJSON('["work","work-planning","work-time","work-search","work-kanban","work-admin","work-templates","work-agent-queue"]'), matrix.module) }}
-      env:
-        MODULE: ${{ matrix.module }}
-      run: |
-        if [[ "$MODULE" == work ]]; then
-          python3 -B scripts/test_check_structure.py
-          python3 -B scripts/check_structure.py work/test/plugins/example-shelf --greenfield example-shelf --peer work --platform ../kickside
-          python3 -B scripts/check_structure.py work/test/plugins/third-plugin --peer work --platform ../kickside
-          make -C work check-plugin-ids
-        fi
-        make -C "$MODULE" structure
     - name: Build, lint and Lua module tests
       env:
         PGPORT: '5433'
@@ -668,6 +656,20 @@ jobs:
     - name: Test Work without installed plugins
       if: ${{ matrix.module == 'work' && matrix.engine == 'sqlite' }}
       run: make -C work test-bare
+    - name: Enforce Work family structure
+      if: ${{ !cancelled() && matrix.engine == 'sqlite' && contains(fromJSON('["work","work-planning","work-time","work-search","work-kanban","work-admin","work-templates","work-agent-queue"]'), matrix.module) }}
+      env:
+        MODULE: ${{ matrix.module }}
+      run: make -C "$MODULE" structure
+    - name: Enforce Work plugin and harness conformance
+      if: ${{ !cancelled() && matrix.module == 'work' && matrix.engine == 'sqlite' }}
+      run: |
+        status=0
+        python3 -B scripts/test_check_structure.py || status=1
+        python3 -B scripts/check_structure.py work/test/plugins/example-shelf --greenfield example-shelf --peer work --platform ../kickside || status=1
+        python3 -B scripts/check_structure.py work/test/plugins/third-plugin --peer work --platform ../kickside || status=1
+        make -k -C work check-plugin-ids check-conformance || status=1
+        exit "$status"
     - name: Upload PostgreSQL server log
       if: ${{ failure() && matrix.engine == 'postgres' }}
       uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
