@@ -221,7 +221,8 @@ local function compile_fields(prev: types.Compiled?, decl: types.Declaration, ch
             id = next_id
             next_id = next_id + 1
         end
-        local field, ferr = compile_field(fd, id, prev_by_id[id] ~= nil, checks)
+        local previous = prev_by_id[id]
+        local field, ferr = compile_field(fd, id, previous ~= nil and previous.type == fd.type, checks)
         if ferr or not field then return nil, nil, nil, ferr end
         if ids[field.id] then return nil, nil, nil, invalid("field id " .. field.id .. " is declared twice") end
         ids[field.id] = true
