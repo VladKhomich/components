@@ -87,7 +87,7 @@ local function define()
         end)
 
         test.it("returns a native denial when a caller cannot open the board contract", function()
-            local result, err = scoped.outsider().call("open_board")
+            local result, err = scoped.outsider().call("open_board", {})
             test.is_nil(result)
             test.eq(assert(err):kind(), errors.PERMISSION_DENIED)
         end)
