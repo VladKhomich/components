@@ -427,7 +427,8 @@ type MoveItem = { from: string, item: string, type: string, state: string, paren
 type MoveLink = { item: string, type: string, target: Target }
 type MovePlan = { from_board: string?, allowed: boolean, findings: { Finding }, items: { MoveItem }, links: { MoveLink }, source_seq: integer?, target_seq: integer?, to_board: string, item: string?, target_digest: string? }
 type AuthoringChoice = { id: string, title: string, plugin: string, description: string?, reads: { string }, filters: JsonObject? }
-type PluginSelection = AuthoringChoice & { access: string, projection: ScopeProjection? }
+type PluginSelection = { id: string, title: string, plugin: string, description: string?, reads: { string }, filters: JsonObject?,
+    access: string, projection: ScopeProjection? }
 type UIAppOption = { id: string, title: string }
 type PluginOptions = ReadStamp & { plugins: { PluginView }, field_types: { FieldTypeOption },
     guards: { AuthoringChoice }, scopes: { AuthoringChoice }, ui_apps: { UIAppOption } }

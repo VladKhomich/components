@@ -71,7 +71,7 @@ local function filter_admitted(target: string, board: domain.Board, grants: doma
     end
     if kind == "scope" then
         local scope = plugins.selection(board.compiled.plugins, id, "scopes")
-        if scope then return active[scope.plugin] and grants[scope.access] and scopes.open(id) ~= nil end
+        if scope then return active[scope.plugin] == true and grants[scope.access] == true and scopes.open(id) ~= nil end
         local lexical = plugins.selection(board.compiled.plugins, id, "search_resolvers")
         if lexical and active[lexical.plugin] and grants[lexical.access] then
             for _, adopted in ipairs(board.compiled.scopes or {}) do

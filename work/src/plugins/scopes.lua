@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local catalog = require("catalog")
+local search = require("search")
 local contract = require("contract")
 local types = require("types")
 local local_types = require("local_types")
@@ -20,7 +21,7 @@ function M.open(id: string): (local_types.ScopeClient?, error?)
     return (client :: unknown) :: local_types.ScopeClient?, refusal
 end
 
-function M.validate(choice: types.PluginSelection, params: types.ScopeParams?): error?
+local function validate_params(choice: types.PluginSelection, params: types.ScopeParams?): error?
     if type(params) ~= "table" then return invalid("invalid_query", "scope filters take an object") end
     local filters = choice.filters or {}
     for name, ops in pairs(params) do
@@ -57,13 +58,27 @@ function M.admit(reader: types.Reader, query: types.ScopeQuery): (types.PluginSe
     if not reader.allows(choice.access) then
         return nil, errors.new({ kind = errors.PERMISSION_DENIED, message = "scope access denied", details = { code = "scope_access_denied" } })
     end
-    local param_err = M.validate(choice, query.where or {})
+    local param_err = validate_params(choice, query.where or {})
     if param_err then return nil, param_err end
     if choice.projection and reader.scope_fence then
         local fence_err = reader.scope_fence(choice.projection)
         if fence_err then return nil, fence_err end
     end
     return choice, nil
+end
+
+function M.validate_adoption(compiled: types.Compiled, id: string): error?
+    local scope, err = catalog.selection(compiled.plugins, id, "scopes")
+    if err then return err end
+    if scope then
+        local _, err = M.open(id)
+        return err
+    end
+    local lexical, err = catalog.selection(compiled.plugins, id, "search_resolvers")
+    if err then return err end
+    if lexical then return search.validate_scope(compiled, lexical) end
+    local code = (M.open(id) or search.open(id)) and "plugin_seam_in_use" or "unknown_scope"
+    return invalid(code, "Scope " .. id .. " requires its declared plugin")
 end
 
 function M.match(id: string, board: types.Board, params: types.ScopeParams?, remaining: integer,

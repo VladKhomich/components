@@ -44,7 +44,13 @@ function M.scope_page(ex: sql.DB | sql.Transaction, attachment: string, after: s
     ({ { item_id: string, minutes: integer, over_estimate: integer } }?, error?)
     local rows, err = ex:query([[SELECT item_id, minutes, over_estimate FROM kickside_work_time_total
         WHERE attachment_id = $1 AND item_id > $2 ORDER BY item_id LIMIT $3]], { attachment, after, limit })
-    return rows :: { { item_id: string, minutes: integer, over_estimate: integer } }?, err
+    if err then return nil, err end
+    local out: { { item_id: string, minutes: integer, over_estimate: integer } } = {}
+    for i, row in ipairs(rows) do
+        out[i] = { item_id = row.item_id :: string, minutes = tonumber(row.minutes) :: integer,
+            over_estimate = tonumber(row.over_estimate) :: integer }
+    end
+    return out, nil
 end
 
 function M.replace_total(tx: sql.Transaction, position: types.Position, item: string, total: Total): (boolean?, error?)

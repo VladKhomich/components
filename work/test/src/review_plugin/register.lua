@@ -100,11 +100,11 @@ function M.match(input: types.ScopeRequest): (types.ScopeResult?, error?)
 end
 
 function M.resolve_ids(input: { board_id: string, query: string, limit: integer }): (Map?, error?)
-    local title = input.query:match("^change:(.+)$")
-    if not title then return { ids = {} }, nil end
+    local title = input.query:lower():match("^change:(.+)$")
     local db = assert(sql.get("app:db"))
     local rows, err = db:query([[SELECT item_id FROM work_test_review_register
-        WHERE board_id = $1 AND title = $2 ORDER BY item_id LIMIT $3]], { input.board_id, title, input.limit })
+        WHERE board_id = $1 AND (title = $2 OR title LIKE $3) ORDER BY item_id LIMIT $4]],
+        { input.board_id, title or sql.NULL, title and sql.NULL or "%" .. input.query:lower() .. "%", input.limit })
     db:release()
     if err then return nil, err end
     local ids: { string } = {}

@@ -157,7 +157,8 @@ function M.match(request: types.ScopeRequest): (types.ScopeResult?, error?)
     if synthetic then
         local start = tonumber(request.after) or 0
         for i = 1, request.limit do ids[i] = "fixture-missing-" .. tostring(start + i) end
-        if start == 0 then ids[1] = assert(rows[1]).item_id :: string end
+        local item = rows[start // request.limit + 1]
+        if item then ids[1] = item.item_id :: string end
         return { ids = ids, after = tostring(start + request.limit) }, nil
     end
     for i = 1, math.min(#rows, request.limit) do ids[i] = rows[i].item_id :: string end

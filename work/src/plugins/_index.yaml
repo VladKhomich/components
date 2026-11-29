@@ -50,6 +50,7 @@ entries:
   source: file://scopes.lua
   modules: [contract]
   imports:
+    search: kickside.work.plugins:search
     catalog: kickside.work.plugins:catalog
     local_types: kickside.work.plugins:types
     types: kickside.work:types
