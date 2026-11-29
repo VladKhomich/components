@@ -31,18 +31,29 @@ function M.refused(ex: db.Executor, board: string, actor: string, key: string): 
 end
 
 function M.boards(ex: db.Executor, after: string, limit: integer): ({ string }?, error?)
-    local rows, err = ex:query([[SELECT DISTINCT board_id FROM kickside_work_template_request
-        WHERE board_id > $1 AND seq IS NOT NULL ORDER BY board_id LIMIT $2]], { after, limit })
-    if err or not rows then return nil, err end
     local ids: { string } = {}
-    for _, row in ipairs(rows) do ids[#ids + 1] = row.board_id end
+    for _ = 1, limit do
+        local rows, err = ex:query([[SELECT board_id FROM kickside_work_template_request
+            WHERE board_id > $1 ORDER BY board_id LIMIT 1]], { after })
+        if err or not rows then return nil, err end
+        if not rows[1] then break end
+        after = rows[1].board_id :: string
+        ids[#ids + 1] = after
+    end
     return ids, nil
 end
 
-function M.retire(ex: db.Executor, board: string, boundary: integer, limit: integer): (integer?, error?)
-    local result, err = ex:execute([[DELETE FROM kickside_work_template_request WHERE (board_id, actor_id, key) IN (
-        SELECT board_id, actor_id, key FROM kickside_work_template_request
-        WHERE board_id = $1 AND seq <= $2 ORDER BY seq, actor_id, key LIMIT $3)]], { board, boundary, limit })
+function M.retire(ex: db.Executor, board: string, boundary: integer?, limit: integer): (integer?, error?)
+    local result, err
+    if boundary then
+        result, err = ex:execute([[DELETE FROM kickside_work_template_request WHERE (board_id, actor_id, key) IN (
+            SELECT board_id, actor_id, key FROM kickside_work_template_request
+            WHERE board_id = $1 AND seq <= $2 ORDER BY seq, actor_id, key LIMIT $3)]], { board, boundary, limit })
+    else
+        result, err = ex:execute([[DELETE FROM kickside_work_template_request WHERE (board_id, actor_id, key) IN (
+            SELECT board_id, actor_id, key FROM kickside_work_template_request
+            WHERE board_id = $1 ORDER BY actor_id, key LIMIT $2)]], { board, limit })
+    end
     return result and result.rows_affected, err
 end
 

@@ -15,10 +15,13 @@ local UP = {
         request text NOT NULL, seq bigint,
         PRIMARY KEY (board_id, actor_id, key))]],
     [[CREATE INDEX kickside_work_template_request_expiry ON kickside_work_template_request
-        (board_id, seq) WHERE seq IS NOT NULL]],
+        (board_id, seq, actor_id, key) WHERE seq IS NOT NULL]],
+    [[CREATE TABLE kickside_work_template_retirement (
+        id integer PRIMARY KEY CHECK (id = 1), cursor text NOT NULL)]],
 }
 
 local DOWN = {
+    "DROP TABLE kickside_work_template_retirement",
     "DROP TABLE kickside_work_template_request",
     "DROP TABLE kickside_work_template_version",
     "DROP TABLE kickside_work_template_attachment",

@@ -94,4 +94,16 @@ function M.retire(ex: db.Executor, attachment: string, boundary: integer, limit:
     return result and result.rows_affected, err
 end
 
+function M.position(ex: db.Executor): (string?, error?)
+    local rows, err = ex:query("SELECT cursor FROM kickside_work_template_retirement WHERE id = 1")
+    if err or not rows then return nil, err end
+    return rows[1] and (rows[1].cursor :: string) or "", nil
+end
+
+function M.advance(ex: db.Executor, cursor: string): (boolean, error?)
+    local _, err = ex:execute([[INSERT INTO kickside_work_template_retirement (id, cursor) VALUES (1,$1)
+        ON CONFLICT (id) DO UPDATE SET cursor = excluded.cursor]], { cursor })
+    return err == nil, err
+end
+
 return M
