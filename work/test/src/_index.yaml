@@ -194,6 +194,17 @@ entries:
   kind: ns.dependency
   version: '*'
   component: kickside/work-agent-queue
+- name: dep.example_shelf
+  kind: ns.dependency
+  version: '*'
+  component: example/shelf
+  parameters:
+  - name: example.shelf:target_db
+    value: app:db
+  - name: example.shelf:api_router
+    value: app:api
+  - name: example.shelf:ui_server
+    value: app:gateway
 - name: dep.module
   kind: ns.dependency
   version: '*'

@@ -4,6 +4,8 @@ local fixture = require("fixture")
 local scoped = require("scoped")
 local steps = require("steps")
 local registry = require("registry")
+local http_client = require("http_client")
+local gateway = require("gateway")
 
 type Map = steps.Map
 local PLUGIN = "example.shelf:plugin"
@@ -117,6 +119,9 @@ local function define()
             test.eq(placement.tag, "example-shelf-badge")
             test.eq(placement.target, "item:task")
             test.eq(placement.summary.method, "POST")
+            local asset = assert(http_client.request("GET", gateway.url("/example-shelf/badge.js")))
+            test.eq(asset.status_code, 200)
+            test.is_true(asset.body:find(placement.tag, 1, true) ~= nil)
 
             local route = "/api" .. placement.summary.path:gsub("{board}", board.id)
             local payload = { items = { item, other_item } }
@@ -127,10 +132,9 @@ local function define()
             test.eq(summary.body.data.items[1].badge, "shelf")
             test.eq(outsider.http("POST", route, payload).status, 403)
 
-            local declaration = fixture.declaration(board.prefix)
-            declaration.plugins = { { use = PLUGIN } }
-            declaration.field_access = { { field = "shelf_label", read = { { user = owner.id } } } }
-            steps.call(board, "apply_schema", { declaration = declaration })
+            steps.call(board, "apply_schema", { declaration = { fields = {
+                { code = "shelf_label", access = { read = { { user = owner.id } } } },
+            } } })
             local redacted = reader.http("POST", route, { items = { item } })
             test.eq(redacted.status, 200, redacted.raw)
             test.eq(#redacted.body.data.items, 0)

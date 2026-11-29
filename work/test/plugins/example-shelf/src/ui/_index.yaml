@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: '1.0'
+namespace: example.shelf.ui
+entries:
+- name: files
+  kind: fs.directory
+  directory: ./src/ui
+  auto_init: true
+- name: static
+  kind: http.static
+  path: /example-shelf
+  fs: example.shelf.ui:files
+  options:
+    mime_types: {.js: application/javascript}
+- name: badge
+  kind: registry.entry
+  meta:
+    type: view.component
+    title: Shelf badge
+    tag_name: example-shelf-badge
+    base_path: example-shelf
+    entry_point: badge.js
+    announced: true
+    auto_register: true
+    props:
+      type: object
+      properties:
+        item: {type: object, description: Authorized Work card data}
+        summary: {type: object, description: Shelf badge data for this card}

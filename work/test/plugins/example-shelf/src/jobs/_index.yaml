@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: '1.0'
+namespace: example.shelf.jobs
+entries:
+- name: feed
+  kind: function.lua
+  meta: {type: projection.worker}
+  source: file://feed.lua
+  method: run
+  imports:
+    board_client: kickside.work:client
+    db: example.shelf.persist:db
+    repo: example.shelf.persist:shelf_repo
+    label: example.shelf.domain:label
+  security:
+    policies: ['example.shelf.security:db_access', 'example.shelf.security:db_config_access']

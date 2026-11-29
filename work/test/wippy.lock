@@ -2,6 +2,8 @@ directories:
     modules: .wippy
     src: ./src
 modules:
+    - name: example/shelf
+      version: 0.1.0
     - name: kickside/automation
       version: 0.2.44
       hash: 79f31e0f0a8d7b672aecca8cf9adef7eb094fe29cd0ed7a7badf526e6bedd8a9

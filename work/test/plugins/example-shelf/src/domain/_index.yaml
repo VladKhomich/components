@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: '1.0'
+namespace: example.shelf.domain
+entries:
+- name: label
+  kind: library.lua
+  source: file://label.lua

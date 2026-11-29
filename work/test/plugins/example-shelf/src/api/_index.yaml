@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: '1.0'
+namespace: example.shelf.api
+entries:
+- name: summary
+  kind: function.lua
+  source: file://summary.lua
+  method: run
+  modules: [http, json]
+  imports:
+    board_client: kickside.work:client
+    http_errors: kickside.contract:http_errors
+    label: example.shelf.domain:label
+- name: summary.endpoint
+  kind: http.endpoint
+  method: POST
+  path: /work/boards/{board}/shelf/summary
+  func: summary

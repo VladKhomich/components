@@ -10,6 +10,7 @@ registry:
   enable_history: true
   history_type: memory
 override:
+  example.shelf.ui:files:directory: ./plugins/example-shelf/src/ui
   kickside.users:scope_resolver_binding:contracts:
   - contract: kickside.contract:scope_resolver
     default: true
@@ -110,6 +111,7 @@ override:
   kickside.core.retention.service:sweeper.service:lifecycle.auto_start: false
 workspace:
   replacements:
+    example/shelf: ./plugins/example-shelf
     kickside/work: ..
     kickside/work-agent-queue: ../../work-agent-queue
     kickside/agent-onboarding: ../../agent-onboarding
