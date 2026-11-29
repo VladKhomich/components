@@ -45,8 +45,9 @@ local function sources(id: string?): ({ [string]: local_types.PackSource }?, err
         if namespace and plugin_namespaces[namespace] then return packs, nil end
         local entry, lookup_err = registry.get(id)
         if lookup_err then return nil, lookup_err end
-        if entry and entry.kind == "registry.entry" and (entry.meta or {}).type == "kickside.work.pack" then
-            packs[id] = { meta = entry.meta, data = entry.data }
+        if entry then
+            local is_pack = entry.kind == "registry.entry" and (entry.meta or {}).type == "kickside.work.pack"
+            packs[id] = { meta = entry.meta, data = entry.data, problem = not is_pack and "entry must declare kickside.work.pack" or nil }
         end
     else
         local entries, find_err = registry.find({ [".kind"] = "registry.entry", ["meta.type"] = "kickside.work.pack" })

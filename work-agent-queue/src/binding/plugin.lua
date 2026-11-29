@@ -45,4 +45,4 @@ local function describe(): { [string]: unknown }
     }
 end
 
-return { describe = describe, accept = function(): boolean return true end }
+return { describe = describe }

@@ -8,5 +8,6 @@ entries:
   method: describe
 - name: accept
   kind: function.lua
-  source: file://plugin.lua
-  method: accept
+  source: |
+    return { run = function(): boolean return true end }
+  method: run
