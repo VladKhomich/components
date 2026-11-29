@@ -105,14 +105,21 @@ local function define()
             local admin = scoped.admin()
             local board = scoped.board(admin)
             steps.call(board, "apply_schema", { declaration = { plugins = { { use = JOINED }, { use = "app:work_plugin" } } } })
-            local function extensions(): { [string]: steps.Map }
+            local function extensions(): ({ [string]: steps.Map }, string)
                 local schema = assert(admin.call("contract_request", {
                     contract = "kickside.work:consumer_board", method = "get_schema",
                     value = { board_id = board.id, include_extensions = true },
                 }))
                 local by_id: { [string]: steps.Map } = {}
                 for _, entry in ipairs(schema.extensions) do by_id[entry.id] = entry end
-                return by_id
+                local status: { string } = {}
+                for _, plugin in ipairs(schema.plugins) do
+                    if plugin.active then
+                        status[#status + 1] = plugin.plugin .. "=" .. plugin.lifecycle.state
+                            .. ":" .. tostring((plugin.problem or {}).code or (plugin.lifecycle.error or {}).code)
+                    end
+                end
+                return by_id, table.concat(status, ", ")
             end
             local before = extensions()
             local badge = assert(before["app:discovery_badge"])
@@ -124,12 +131,12 @@ local function define()
             local changes = assert(registry.snapshot()):changes()
             changes:delete(restore.id)
             assert(changes:apply())
-            local without_scope = extensions()
+            local without_scope, status = extensions()
             changes = assert(registry.snapshot()):changes()
             changes:create(restore)
             assert(changes:apply())
             restore = nil
-            test.not_nil(without_scope["app:discovery_badge"], "the unrelated card stays visible after scope policy removal")
+            test.not_nil(without_scope["app:discovery_badge"], "the unrelated card stays visible after scope policy removal: " .. status)
             test.is_nil(without_scope["app:discovery_scope"])
 
             restore = assert(registry.get(POLICY))

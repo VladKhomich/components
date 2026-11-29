@@ -124,11 +124,7 @@ local function compile_schema(db: storage.Database, board_id: string, generation
     local field_types, type_err = schema.plugin_types(admitted)
     if type_err or not field_types then return nil, type_err end
     local built, cerr = schema.compile(current, composed, generation, chosen, {
-        field = function(id: string, in_use: boolean): (domain.FieldTypeOption?, error?)
-            local descriptor = field_types[id]
-            if descriptor then return descriptor :: domain.FieldTypeOption, nil end
-            return nil, plugins.inactive_type(id, in_use)
-        end,
+        field_types = field_types, inactive_type = plugins.inactive_type,
         guards = guards.validate, preparers = preparers.validate,
         scope = scopes.validate_adoption,
         predicate = function(compiled: domain.Compiled, where: unknown): error?

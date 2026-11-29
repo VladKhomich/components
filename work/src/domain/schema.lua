@@ -93,8 +93,8 @@ local function form_of(decl: types.FieldDecl, in_use: boolean, checks: types.Plu
         local form = consts.KINDS[kind]
         if not form then
             if not kind:find(":", 1, true) then return nil, nil, invalid("unknown field type " .. kind, { field = decl.code }) end
-            local descriptor, err = checks.field(kind, in_use)
-            if err or not descriptor then return nil, nil, err end
+            local descriptor = checks.field_types[kind]
+            if not descriptor then return nil, nil, checks.inactive_type(kind, in_use) end
             if decl.form and decl.form ~= descriptor.form then return nil, nil, invalid("field form differs from its declared type") end
             if decl.index and decl.index ~= "none" and descriptor.indexes then
                 local allowed = false

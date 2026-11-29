@@ -241,7 +241,8 @@ type Process = {
 }
 type Policy = { stage_timeout: string?, stage_max_visits: integer?, comments_per_item: integer?, wip: Wip?, audit: string, audit_days: integer?, trash_days: integer?, tombstone_days: integer?, interval_days: integer? }
 type PluginChecks = {
-    field: (string, boolean) -> (FieldTypeOption?, error?),
+    field_types: { [string]: FieldTypeOption },
+    inactive_type: (string, boolean) -> error,
     guards: (Compiled) -> error?,
     preparers: (Compiled) -> error?,
     scope: (Compiled, string) -> error?,
