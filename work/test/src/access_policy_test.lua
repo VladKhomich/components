@@ -179,6 +179,18 @@ local function define()
                 test.eq(policy:evaluate(actor, "funcs.call", id), "undefined", id)
             end
         end)
+
+        test.it("reserves board metadata, stage setup and plugin reconciliation calls for their service frames", function()
+            local policy = assert(security.policy("kickside.work.security:module_runtime"))
+            local actor = security.new_actor("work-member", {})
+            for _, id in ipairs({
+                "kickside.work.command:publish_meta", "kickside.work.command:stage_binding",
+                "kickside.work.command:stage_binding_preflight", "kickside.work.command:stage_binding_selected",
+                "kickside.work.jobs:plugin_projections",
+            }) do
+                test.eq(policy:evaluate(actor, "funcs.call", id), "undefined", id)
+            end
+        end)
         test.it("requires the independent tool capability for discovery and invocation", function()
             local actor = security.new_actor("work-member", {})
             local member = assert(security.policy("kickside.work.security:module_runtime"))
