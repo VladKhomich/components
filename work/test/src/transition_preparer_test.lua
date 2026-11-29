@@ -37,7 +37,7 @@ local function define()
                 visibility = { field = "level", bypass = "admin",
                     levels = { { id = "private", holders = { { user = owner.id } } } } },
             })
-            steps.wait_for(h.id, "preparer attachment ready", function()
+            steps.wait_for("preparer attachment ready", function()
                 return steps.call(h, "plugin_context", { plugin = "app.review_plugin:competing_plugin" }).lifecycle.state == "ready"
             end)
             assert(h.call("grant", { subject_id = member.id, mask = 3 }))
