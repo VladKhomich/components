@@ -83,6 +83,26 @@ local function define()
                 else test.eq(#invisible, 0) end
             end
         end)
+
+        test.it("refuses plugin projection callbacks to an unrelated process actor", function()
+            local actor = assert(security.new_actor("system:work-test.unrelated-process", {}))
+            local scope = assert(security.named_scope("wippy.security:process"))
+                :without(assert(security.policy("wippy.security:general")))
+            local executor = assert(funcs.new():with_actor(actor):with_scope(scope))
+            for _, id in ipairs({
+                "example.shelf.jobs:feed", "example.dispatch.jobs:feed",
+                "app:feed_contract_worker", "app:plugin_projection_worker",
+                "app:plugin_event_worker", "app.review_plugin:state", "app.review_plugin:events",
+            }) do
+                test.neq("allow", scope:evaluate(actor, "registry.get", id), id)
+                test.neq("allow", scope:evaluate(actor, "funcs.call", id), id)
+                local out, err = executor:call("app:work_call", {
+                    op = "direct", request = { target = id, input = {} },
+                })
+                test.is_nil(out, id)
+                denied(err, id)
+            end
+        end)
     end)
 
     test.describe("board creation", function()
