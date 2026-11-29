@@ -4,7 +4,7 @@ namespace: example.shelf.ui
 entries:
 - name: files
   kind: fs.directory
-  directory: ./src/ui
+  directory: ./src/ui/assets
   base: module
   readonly: true
 - name: static

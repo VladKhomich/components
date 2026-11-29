@@ -125,6 +125,8 @@ local function define()
             local asset = assert(http_client.request("GET", gateway.url("/example-shelf/badge.js")))
             test.eq(asset.status_code, 200, "Shelf badge asset")
             test.is_true(asset.body:find(placement.tag, 1, true) ~= nil)
+            local declaration = assert(http_client.request("GET", gateway.url("/example-shelf/_index.yaml")))
+            test.eq(declaration.status_code, 404, "Shelf asset mount is limited to its bundle")
 
             local route = "/api" .. placement.summary.path:gsub("{board}", board.id)
             local payload = { items = { item, other_item } }

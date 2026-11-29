@@ -107,6 +107,7 @@ module: shelf
 description: A small, independently installed Work plugin for shelving tasks.
 type: plugin
 license: LicenseRef-KickSide-Community-1.0
+embed: [example.shelf.ui:files]
 ```
 
 ### _index.yaml
@@ -906,7 +907,7 @@ namespace: example.shelf.ui
 entries:
 - name: files
   kind: fs.directory
-  directory: ./src/ui
+  directory: ./src/ui/assets
   base: module
   readonly: true
 - name: static
@@ -932,11 +933,11 @@ entries:
         summary: {type: object, description: Shelf badge data for this card}
 ```
 
-### ui/badge.js
+### ui/assets/badge.js
 
-Renders the badge supplied for this card. The host owns summary fetching and placement. [Source](../test/plugins/example-shelf/src/ui/badge.js)
+Renders the badge supplied for this card. The host owns summary fetching and placement. [Source](../test/plugins/example-shelf/src/ui/assets/badge.js)
 
-<!-- source: test/plugins/example-shelf/src/ui/badge.js -->
+<!-- source: test/plugins/example-shelf/src/ui/assets/badge.js -->
 ```js
 // SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 class ShelfBadge extends HTMLElement {
