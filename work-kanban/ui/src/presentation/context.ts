@@ -42,7 +42,7 @@ export function presentationContext(schema: BoardSchema, saved?: SavedView) {
   const itemTypes = rows<ItemType>(schema.compiled.item_types)
     .filter(type => admitted ? admitted.has(type.id) : !['sprint', 'milestone'].includes(type.id))
   const processes = new Set(itemTypes.map(type => type.process))
-  const definitions = rows<{ id: string, states: StatusDescriptor[] }>(schema.compiled.processes)
+  const definitions = rows<{ id: string, states: StatusDescriptor[], transitions?: { id: string, preparer?: string }[] }>(schema.compiled.processes)
   const used = new Set<string>()
   const statuses = definitions
     .filter(process => processes.has(process.id))

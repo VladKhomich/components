@@ -52,6 +52,14 @@ describe('issue field and command mapping', () => {
     ])
     expect(statusChoices(workflow, { ...detail, access: { ...detail.access, write: false }, transitions })).toEqual([])
   })
+  it('keeps prepared routes out of the ordinary status menu', () => {
+    const workflow: Schema = { ...schema, processes: [{
+      ...schema.processes[0], transitions: [{
+        id: 'complete', name: 'Complete', from: ['todo'], to: 'done', require: [], preparer: 'plugin:complete',
+      }],
+    }] }
+    expect(statusChoices(workflow, detail)).toEqual([])
+  })
   it('patches only editable fields, keeps false and zero and explicitly clears a typed set', () => {
     expect(fieldChanges({ title: 'A', labels: ['old'], priority: 7, flag: true, private: 'before' },
       { title: 'A', labels: [], priority: 0, flag: false, private: 'after' }, ['title', 'labels', 'priority', 'flag']))

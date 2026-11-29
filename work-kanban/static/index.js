@@ -1,4 +1,4 @@
-import { W as r, p as e, P as n, _ as o } from "./kanban-page-Bu_2lEdM.js";
+import { W as r, p as e, P as n, _ as o } from "./kanban-page-D9T8X93x.js";
 import "vue";
 import "primevue/button";
 import "primevue/select";

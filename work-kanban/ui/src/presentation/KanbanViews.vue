@@ -207,8 +207,11 @@ watch(() => props.route.issue, async (issue, previous) => {
 function person(item: ItemSummary) {
   return personName?.(principalRef(item.values.assignee))
 }
-function detail(item: string) {
-  return readItemDetail(props.work, props.board.board_id, item, ['transitions'])
+async function detail(item: string) {
+  const current = await readItemDetail(props.work, props.board.board_id, item, ['transitions'])
+  const process = context.value.itemTypes.find(type => type.id === current.item.type)?.process
+  const declared = context.value.definitions.find(definition => definition.id === process)?.transitions
+  return { ...current, transitions: current.transitions?.filter(edge => !declared?.some(route => route.id === edge.id && route.preparer)) }
 }
 function requiredFields(item: ItemSummary, target: string) {
   const process = context.value.itemTypes.find(type => type.id === item.type)?.process

@@ -83,15 +83,16 @@ export function statusChoices(schema: Schema, detail: Detail): StatusChoice[] {
   if (!detail.access.write) return []
   const { type, state } = detail.item
   const process = schema.processes.find(row => row.id === schema.item_types.find(kind => kind.id === type)?.process)
-  const edges = workRows(detail.transitions)
+  const declared = workRows(process?.transitions)
+  const edges = workRows(detail.transitions).filter(edge => !declared.some(route => route.id === edge.id && route.preparer))
   const choices: StatusChoice[] = edges.map(edge => ({ edge }))
   if (!process) return choices
   const automatic = new Set(process.states.flatMap(({ run }) => [run?.on_pass, run?.on_fail, run?.on_cancel, run?.on_exhausted]))
   const active: [region: string | undefined, state: string][] = typeof state === 'string' ? [[undefined, state]] : Object.entries(state)
   for (const [region, current] of active) {
     const kind = process.states.find(row => row.id === current)?.kind
-    for (const edge of workRows(process.transitions)) {
-      const internal = edge.command || edge.prepare_command || edge.people === false
+    for (const edge of declared) {
+      const internal = edge.preparer || edge.people === false
         || edge.people !== true && (edge.auto || automatic.has(edge.id))
       if (internal || !edge.any && !workRows(edge.from).includes(current)
         || edges.some(candidate => candidate.id === edge.id && candidate.region === region)) continue

@@ -41,8 +41,7 @@ export interface DeclaredTransition extends Transition {
   from: string[]
   any?: boolean
   auto?: boolean
-  command?: unknown
-  prepare_command?: unknown
+  preparer?: string
   people?: boolean
   when?: { rel?: string; dir?: string; q?: string; where?: { field?: string; op?: string; value?: string[] } }
 }
