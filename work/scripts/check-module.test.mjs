@@ -101,6 +101,7 @@ test('the harness integrity gate reports source locations and permits public fix
 threads:prune_boundary(input)
 local notice = channel:subscribe()
 local state = client.board():get(input)
+test.is_true(writes[name] == true or covered[name] == true)
 return state or notice:receive()
 `)
   write('work/test/src/jobs_wait.lua', `for attempt = 1, 20 do
@@ -155,6 +156,7 @@ entries:
 `)
   const result = conformance()
   assert.equal(result.status, 1, result.output)
+  assert.doesNotMatch(result.output, /work-search\/test\/src\/case.lua:2: foreign table read/)
   for (const diagnostic of [
     /work\/test\/src\/copied.lua.*copied production Lua/,
     ...['SQL write', 'SQL write', 'backdating', 'foreign table', 'database trigger',
