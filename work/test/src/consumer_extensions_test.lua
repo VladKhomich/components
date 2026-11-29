@@ -44,12 +44,11 @@ local function define()
             test.is_nil(data(reader.http("POST", route, {})).extensions)
             test.is_nil(data(reader.http("POST", route, { include_extensions = false })).extensions)
             test.eq(reader.http("POST", route, { include_extensions = "true" }).status, 400)
-            local _, agent_err = reader.call("get_schema", { include_extensions = true }, board.id)
-            test.eq(assert(agent_err):kind(), errors.INVALID)
-            local native = assert(reader.call("contract_request", {
-                contract = "kickside.work:consumer_board", method = "get_schema",
-                value = { board_id = board.id, include_extensions = true },
-            }))
+            local native = assert(reader.call("get_schema", { include_extensions = true }, board.id))
+            local refused, denial = stranger.call("get_schema", { include_extensions = true }, board.id)
+            test.is_nil(refused)
+            test.eq(assert(denial):kind(), errors.PERMISSION_DENIED)
+            test.is_nil(assert(reader.call("get_schema", { generation = 1, include_extensions = true }, board.id)).extensions)
             local list = extensions(reader, board)
             test.eq(#native.extensions, #list)
             for i, placement in ipairs(native.extensions) do test.eq(placement.id, list[i].id) end

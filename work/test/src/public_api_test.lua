@@ -17,21 +17,20 @@ local function data(reply)
 end
 
 local function client_openings(request)
-    test.not_nil(assert(client.board()).apply)
+    local board = assert(client.board())
+    test.not_nil(board.apply)
     test.not_nil(assert(client.view()).run)
     test.not_nil(assert(client.packs()).list)
-    local consumer = assert(client.consumer_board())
-    local schema = assert(client.call("get_schema", request, "consumer_board"))
-    test.eq(assert(consumer:get_schema(request)).key_prefix, schema.key_prefix)
-    local missing, err = client.call("apply", request, "consumer_board")
-    test.is_nil(missing)
-    test.eq(err:details().code, "method_unavailable")
+    local schema = assert(board:get_schema(request))
+    local exports = client :: { [string]: unknown }
+    test.is_nil(exports.call)
+    test.is_nil(exports.consumer_board)
     return schema.key_prefix
 end
 
 local function define()
     test.describe("public Work API", function()
-        test.it("opens the four Work contracts and dispatches their short names", function()
+        test.it("opens the three Work contracts through caller-scoped handles", function()
             local board = fixture.board()
             local prefix = assert(board.executor:call("app:client_openings", { board_id = board.id }))
             test.eq(prefix, board.prefix)
