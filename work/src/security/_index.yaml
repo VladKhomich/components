@@ -146,6 +146,20 @@ entries:
     - kickside.work.jobs:reindex
     actions: registry.get
     effect: allow
+- name: operation_job_declarations
+  kind: security.policy
+  meta: {private: true, service_only: true}
+  policy:
+    resources: [kickside.work.jobs:bulk, kickside.work.jobs:move, kickside.work.jobs:pack]
+    actions: registry.get
+    effect: allow
+- name: plugin_job_declaration
+  kind: security.policy
+  meta: {private: true, service_only: true}
+  policy:
+    resources: kickside.work.jobs:plugins
+    actions: registry.get
+    effect: allow
 - name: plugin_feed_db
   kind: security.policy
   meta: {private: true, service_only: true, producers: [kickside.work.binding:plugin_feed]}

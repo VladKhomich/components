@@ -104,7 +104,7 @@ entries:
   imports: *template_imports
   security:
     groups: [kickside.work.security:plugins]
-    policies: [kickside.work.security:plugin_dispatch, kickside.work.security:sync_call, kickside.work.security:prune_boundary_read, kickside.work.security:apply_output_publish, kickside.work.templates:archive_boundary, kickside.work.security:database_config]
+    policies: [kickside.work.security:plugin_dispatch, kickside.work.security:sync_call, kickside.work.security:prune_boundary_read, kickside.work.security:apply_output_publish, kickside.work.templates:archive_boundary, kickside.work.security:database_config, kickside.work.security:plugin_job_declaration]
 - name: implementation
   kind: library.lua
   source: file://templates.lua
@@ -171,7 +171,7 @@ entries:
   method: write
   modules: [hash]
   security:
-    policies: [kickside.work.templates:archive_boundary, kickside.work.security:apply_output_publish, kickside.work.security:database_config]
+    policies: [kickside.work.templates:archive_boundary, kickside.work.security:apply_output_publish, kickside.work.security:database_config, kickside.work.security:plugin_job_declaration]
   imports:
     templates: kickside.work.templates:implementation
     types: kickside.work.templates:types

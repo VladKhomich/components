@@ -250,6 +250,7 @@ entries:
   security:
     groups: [kickside.work.security:plugins]
     policies:
+    - kickside.work.security:plugin_job_declaration
     - kickside.work.security:database_config
     - kickside.work.security:plugin_dispatch
     - kickside.work.security:sync_call
@@ -265,6 +266,7 @@ entries:
   security:
     groups: [kickside.work.security:plugins]
     policies:
+    - kickside.work.security:plugin_job_declaration
     - kickside.work.security:database_config
     - kickside.work.security:plugin_dispatch
     - kickside.work.security:sync_call
@@ -337,6 +339,7 @@ entries:
   security:
     groups: [kickside.work.security:plugins]
     policies:
+    - kickside.work.security:plugin_job_declaration
     - kickside.work.security:stage_binding_call
     - kickside.work.security:database_config
     - kickside.work.security:plugin_dispatch
@@ -472,7 +475,7 @@ entries:
   source: file://plugins.lua
   method: run
   security:
-    policies: [kickside.work.security:database_config]
+    policies: [kickside.work.security:database_config, kickside.work.security:plugin_job_declaration]
   modules: &plugin_batch_modules [uuid]
   imports: &plugin_batch_imports
     clock: kickside.work.domain:clock
@@ -517,6 +520,7 @@ entries:
   security:
     groups: [kickside.work.security:plugins]
     policies:
+    - kickside.work.security:plugin_job_declaration
     - kickside.work.security:database_config
     - kickside.work.security:plugin_dispatch
     - kickside.work.security:plugin_reconcile_db
