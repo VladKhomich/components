@@ -19,24 +19,30 @@ test('Work harness replaces only modules in this repository', async () => {
   })
 })
 
-test('Work retains the published sprint endpoint IDs and the host router binding', async () => {
-  const [work, sprints, planning] = await parseYamlDocuments(await Promise.all([
+test('Planning mounts the existing sprint paths independently of Work', async () => {
+  const [work, planning, api] = await parseYamlDocuments(await Promise.all([
     readFile(new URL('../../src/_index.yaml', import.meta.url), 'utf8'),
-    readFile(new URL('../../src/api/sprints/_index.yaml', import.meta.url), 'utf8'),
     readFile(new URL('../../../work-planning/src/_index.yaml', import.meta.url), 'utf8'),
+    readFile(new URL('../../../work-planning/src/api/_index.yaml', import.meta.url), 'utf8'),
   ]))
-  const expectedEndpoints = ['plan_close', 'close'].map(name => ({
-    id: `${sprints.namespace}:${name}.endpoint`, path: `/work/sprints/${name}`, method: 'POST',
+  const endpoints = ['plan_close', 'close'].map(name => ({
+    name: name + '.endpoint', path: '/work/sprints/' + name, method: 'POST',
   }))
-  const endpointIds = expectedEndpoints.map(endpoint => endpoint.id)
-  const router = work.entries.find(entry => entry.name === 'api_router')
-
-  assert.deepEqual(sprints.entries.filter(entry => entry.kind === 'http.endpoint').map(entry => ({
-    id: `${sprints.namespace}:${entry.name}`, path: entry.path, method: entry.method,
-  })), expectedEndpoints)
-  assert.deepEqual(router.targets.filter(target => endpointIds.includes(target.entry)),
-    endpointIds.map(entry => ({ entry, path: '.meta.router' })))
+  const router = planning.entries.find(entry => entry.name === 'api_router')
+  assert.ok(router, 'Planning declares the authenticated router requirement')
   assert.equal(router.default, undefined)
-  assert.ok(!planning.entries.some(entry => entry.name === 'api_router'))
+  assert.equal(router.targets.length, 8)
+  for (const endpoint of endpoints) {
+    const entry = api.entries.find(entry => entry.name === endpoint.name && entry.kind === 'http.endpoint')
+    assert.ok(entry, endpoint.name)
+    assert.equal(entry.path, endpoint.path)
+    assert.equal(entry.method, endpoint.method)
+    assert.ok(router.targets.some(target => target.entry === api.namespace + ':' + endpoint.name &&
+      target.path === '.meta.router'))
+  }
+
+  const workRouter = work.entries.find(entry => entry.name === 'api_router')
+  assert.ok(!workRouter.targets.some(({ entry }) => entry.startsWith('kickside.work.api.sprints:')))
+  assert.equal(workRouter.default, undefined)
   assert.ok(!work.entries.some(entry => entry.component === 'kickside/work-planning'))
 })

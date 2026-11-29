@@ -14,16 +14,22 @@ local test = require("test")
 local values = require("values")
 
 local API = "kickside.work.planning.api:"
+local TRAITS = "kickside.work.planning.traits:"
 local PLANNING = "kickside.work.planning:"
 
-local PLANNING_ENDPOINTS = {
-    ["kickside.work.planning.api:plan_sprint.endpoint"] = true,
-    ["kickside.work.planning.api:move_dates.endpoint"] = true,
-    ["kickside.work.planning.api:check_capacity.endpoint"] = true,
-    ["kickside.work.planning.api:set_capacity.endpoint"] = true,
-    ["kickside.work.planning.api:workload.endpoint"] = true,
-    ["kickside.work.planning.api:roadmap.endpoint"] = true,
+local METHODS = {
+    plan_sprint = "WorkPlanSprint",
+    move_dates = "WorkMovePlanningDates",
+    check_capacity = "WorkCheckSprintCapacity",
+    set_capacity = "WorkSetSprintCapacity",
+    workload = "WorkReadWorkload",
+    roadmap = "WorkReadRoadmap",
+    plan_close = "WorkPlanCloseSprint",
+    close = "WorkCloseSprint",
 }
+
+local PLANNING_ENDPOINTS = {}
+for method in pairs(METHODS) do PLANNING_ENDPOINTS[API .. method .. ".endpoint"] = true end
 
 local function exact(policy_id: string, expected: { [string]: boolean })
     local declaration = assert(registry.get(policy_id))
@@ -56,8 +62,7 @@ return { run = test.run_cases(function()
                 ["kickside.work.planning:target_db"] = true,
                 ["kickside.work.planning.security:user_security_scope"] = true,
                 ["kickside.work.planning.command:user_security_scope"] = true,
-                ["kickside.work.planning.api:api_router"] = true,
-                ["kickside.work.planning.api:user_security_scope"] = true,
+                [PLANNING .. "api_router"] = true,
             }
             local literal_types = { boolean = true, number = true, integer = true, string = true, object = true, array = true }
             for _, requirement in ipairs(assert(registry.find({ [".kind"] = "ns.requirement" }))) do
@@ -71,30 +76,23 @@ return { run = test.run_cases(function()
             test.is_nil(next(expected))
             local work_router = assert(registry.get("kickside.work.api:get.endpoint")).meta.router
             test.eq(work_router, "app:api")
-            local planning_router = assert(registry.get("kickside.work.planning.api:api_router"))
+            local planning_router = assert(registry.get(PLANNING .. "api_router"))
             local planning_targets = {}
             for _, target in ipairs(planning_router.data.targets) do planning_targets[target.entry] = target.path end
-            for _, method in ipairs({ "plan_sprint", "move_dates", "check_capacity", "set_capacity", "workload", "roadmap" }) do
-                local id = "kickside.work.planning.api:" .. method .. ".endpoint"
+            for id in pairs(PLANNING_ENDPOINTS) do
                 test.eq(planning_targets[id], ".meta.router", id)
                 test.eq(assert(registry.get(id)).meta.router, work_router, id)
             end
-            test.eq(#planning_router.data.targets, 6)
+            test.eq(#planning_router.data.targets, 8)
         end)
 
         test.it("admits members to the declared Planning and sprint endpoints", function()
-            exact("kickside.work.planning.security:member_endpoints", {
-                ["kickside.work.api.sprints:plan_close.endpoint"] = true,
-                ["kickside.work.api.sprints:close.endpoint"] = true,
-            })
-            exact("kickside.work.planning.api:endpoint_access", PLANNING_ENDPOINTS)
+            exact("kickside.work.planning.security:member_endpoints", PLANNING_ENDPOINTS)
         end)
 
-        test.it("requires authentication and module access for Planning endpoints", function()
-            local outsider = scoped.outsider()
-            local endpoints = { "kickside.work.api.sprints:plan_close.endpoint", "kickside.work.api.sprints:close.endpoint" }
-            for id in pairs(PLANNING_ENDPOINTS) do endpoints[#endpoints + 1] = id end
-            for _, id in ipairs(endpoints) do
+        test.it("requires authentication and maps invalid requests on all eight endpoints", function()
+            local outsider, member = scoped.outsider(), scoped.member()
+            for id in pairs(PLANNING_ENDPOINTS) do
                 local endpoint = assert(registry.get(id)).data
                 local path = "/api" .. endpoint.path
                 local response, err = http_client.request(endpoint.method, gateway.url(path), {
@@ -103,22 +101,35 @@ return { run = test.run_cases(function()
                 test.is_nil(err, path)
                 test.eq(response.status_code, 401, path)
                 test.eq(outsider.http(endpoint.method, path).status, 403, path)
+                local malformed = member.http_raw(endpoint.method, path, "{")
+                test.eq(malformed.status, 400, path)
+                test.eq(malformed.body.kind, errors.INVALID, path)
+                test.eq(malformed.body.details.code, "invalid_json", path)
+                local invalid = member.http_raw(endpoint.method, path, "[]")
+                test.eq(invalid.status, 400, path)
+                test.eq(invalid.body.kind, errors.INVALID, path)
+                test.eq(invalid.body.details.code, "invalid_shape", path)
             end
         end)
 
         test.it("keeps contract inputs and outputs in sync with the same HTTP and tool vocabulary", function()
-            for _, id in ipairs({ "planning", "sprint_reference" }) do
+            for _, id in ipairs({ "planning", "sprints", "sprint_reference" }) do
                 local definition = assert(registry.get(PLANNING .. id))
                 for _, method in ipairs(definition.data.methods) do
                     local input = assert(json.decode(method.input_schemas[1].definition))
                     local output = assert(json.decode(method.output_schemas[1].definition))
-                    test.eq(values.canonical(input), values.canonical(schemas[method.name].input))
-                    test.eq(values.canonical(output), values.canonical(schemas[method.name].output))
-                    if id == "planning" then
-                        local tool = assert(registry.get(API .. method.name))
+                    if id ~= "sprints" then
+                        test.eq(values.canonical(input), values.canonical(schemas[method.name].input))
+                        test.eq(values.canonical(output), values.canonical(schemas[method.name].output))
+                    end
+                    if id ~= "sprint_reference" then
+                        local tool = assert(registry.get(TRAITS .. method.name))
+                        test.eq(tool.meta.llm_alias, METHODS[method.name])
                         test.eq(values.canonical(assert(json.decode(tool.meta.input_schema))), values.canonical(input))
                         local endpoint = assert(registry.get(API .. method.name .. ".endpoint"))
-                        test.eq(endpoint.data.path, "/work/planning/" .. method.name)
+                        test.eq(endpoint.data.method, "POST")
+                        local prefix = id == "sprints" and "/work/sprints/" or "/work/planning/"
+                        test.eq(endpoint.data.path, prefix .. method.name)
                     end
                 end
             end
@@ -141,16 +152,16 @@ return { run = test.run_cases(function()
             local payload = { board_id = h.id, sprint_id = sprint, key = "plan",
                 changes = { { item = item, expected_version = 1, sprint_id = sprint } } }
             local read_executor = funcs.new():with_actor(reader.actor):with_scope(reader.scope)
-            local denied, denied_err = read_executor:call(API .. "plan_sprint", payload)
+            local denied, denied_err = read_executor:call(TRAITS .. "plan_sprint", payload)
             test.is_nil(denied)
             assert(denied_err)
             test.eq(denied_err:kind(), errors.PERMISSION_DENIED)
             local actor = funcs.new():with_actor(writer.actor):with_scope(writer.scope)
-            local planned, err = actor:call(API .. "plan_sprint", payload)
+            local planned, err = actor:call(TRAITS .. "plan_sprint", payload)
             assert(planned, steps.detail(err))
             test.is_true(planned.success)
             test.is_true(planned.applied)
-            local tool = assert(registry.get(API .. "plan_sprint"))
+            local tool = assert(registry.get(TRAITS .. "plan_sprint"))
             test.is_true(json.validate(assert(json.decode(tool.meta.output_schema)), planned) == true)
 
             local route = "/api/work/planning/plan_sprint"
@@ -159,7 +170,7 @@ return { run = test.run_cases(function()
             test.is_true(reply.body.data.replayed)
             test.eq(reply.body.data.seq, planned.seq)
             payload.capacity = { unit = "minutes" }
-            local _, tool_err = actor:call(API .. "plan_sprint", payload)
+            local _, tool_err = actor:call(TRAITS .. "plan_sprint", payload)
             assert(tool_err)
             test.eq(tool_err:kind(), errors.INVALID)
             test.eq(writer.http("POST", route, payload).status, 400)

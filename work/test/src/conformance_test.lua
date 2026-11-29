@@ -145,10 +145,13 @@ local function define()
                     test.is_nil(literal_types[(entry.meta or {}).value_kind], tostring(entry.id) .. " must declare literal types under meta.value_type")
                 end
             end
-            local work_router = assert(registry.get("kickside.work.api:get.endpoint")).meta.router
+            local router = assert(registry.get("kickside.work:api_router"))
+            for _, target in ipairs(router.data.targets) do
+                test.is_nil(tostring(target.entry):match("^kickside%.work%.api%.sprints:"), target.entry)
+            end
             for _, method in ipairs({ "plan_close", "close" }) do
-                local endpoint = assert(registry.get("kickside.work.api.sprints:" .. method .. ".endpoint"))
-                test.eq(endpoint.meta.router, work_router)
+                local endpoint = registry.get("kickside.work.api.sprints:" .. method .. ".endpoint")
+                test.is_nil(endpoint)
             end
             local binding = assert(registry.get("kickside.work.binding:board"))
             test.is_nil(binding.meta.component)
