@@ -63,6 +63,7 @@ local function define()
                 field = function() error("unexpected plugin field") end,
                 seam = function() error("unexpected plugin seam") end,
                 guards = function() return nil end,
+                preparers = function() return nil end,
                 scope = function() error("unexpected plugin scope") end,
                 predicates = { operand = function() error("unexpected operand") end, search = function() error("unexpected search") end },
             }))
