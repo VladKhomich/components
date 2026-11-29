@@ -198,15 +198,14 @@ end
 local function drain(admin, db, subjects, now)
     local today, cutoff = date(now, 0), date(now, -364)
     local expected = BOARD_COUNT * EXPIRED_PER_BOARD
-    local actor = funcs.new():with_actor(admin.actor):with_scope(admin.scope)
     local start = time.now():unix_nano()
     local removed, writes = 0, 0
     for i = 1, expected // BATCH do
         local subject = subjects[(i - 1) % #subjects + 1]
-        local pending = assert(actor:async("kickside.work.time.command:create", {
+        local pending = assert(admin.executor:async("app:work_call", { op = "time.create", request = {
             board_id = subject.board.id, item = subject.items[1], key = "concurrent-" .. i,
             minutes = 5, work_date = today,
-        }))
+        } }))
         local result, err = funcs.call("kickside.work.time.jobs:retention", {})
         assert(result and result.success, steps.detail(err or (result and result.error)))
         test.eq(result.deleted, BATCH, "one batch of expired worklogs")

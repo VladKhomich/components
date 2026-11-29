@@ -239,6 +239,7 @@ entries:
   imports:
     component: kickside.component:component
     component_envelope: kickside.component:envelope
+    time_client: kickside.work.time:client
 - name: dep.workflows
   kind: ns.dependency
   component: kickside/workflows
@@ -277,7 +278,7 @@ entries:
   parameters:
   - name: kickside.work.time:target_db
     value: app:db
-  - name: kickside.work.time.api:api_router
+  - name: kickside.work.time:api_router
     value: app:api
 - name: dep.views
   kind: ns.dependency

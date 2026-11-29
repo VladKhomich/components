@@ -2,13 +2,11 @@
 version: '1.0'
 namespace: kickside.work.time.command
 entries:
-- name: create
-  kind: function.lua
-  meta: {private: true}
+- name: worklog
+  kind: library.lua
   source: file://worklog.lua
-  method: create
-  modules: &modules [funcs, security, time, uuid, json]
-  imports: &imports
+  modules: [funcs, security, time, uuid, json]
+  imports:
     types: kickside.work.time:types
     input: kickside.work.time.domain:input
     worklog_repo: kickside.work.time.persist:worklog_repo
@@ -27,34 +25,6 @@ entries:
     config: kickside.work.time.domain:config
     work: kickside.work:types
     sprint_reference: kickside.work.time.read:sprint_reference
-  security: &sprint_access
-    policies: &worklog_policies [kickside.work.time.security:db_config_access, kickside.work.time.security:db_access, kickside.work.time.security:worklog_threads_call]
-    groups: [kickside.work.planning.security:sprint_reference_providers]
-- name: edit
-  kind: function.lua
-  meta: {private: true}
-  source: file://worklog.lua
-  method: edit
-  modules: *modules
-  imports: *imports
-  security: *sprint_access
-- name: delete
-  kind: function.lua
-  meta: {private: true}
-  source: file://worklog.lua
-  method: delete
-  modules: *modules
-  imports: *imports
-  security:
-    policies: *worklog_policies
-- name: mutation_access
-  kind: security.policy
-  meta: {private: true}
-  groups: []
-  policy:
-    resources: [kickside.work.time.command:create, kickside.work.time.command:edit, kickside.work.time.command:delete]
-    actions: [funcs.call]
-    effect: allow
 - name: threads
   kind: function.lua
   meta: {private: true}

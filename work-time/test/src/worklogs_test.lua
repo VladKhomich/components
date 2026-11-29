@@ -48,12 +48,8 @@ local function request(board: fixture.Handle, item: string, key: string, minutes
     return { board_id = board.id, item = item, key = key, minutes = minutes, work_date = today() }
 end
 
-local function executor(session: scoped.Session): funcs.Executor
-    return funcs.new():with_actor(session.actor):with_scope(session.scope)
-end
-
 local function invoke(actor: scoped.Session, op: string, input: Map): (Map?, error?)
-    local result, err = executor(actor):call("kickside.work.time.command:" .. op, input)
+    local result, err = actor.call("time." .. op, input)
     return result :: Map?, err
 end
 
@@ -341,18 +337,20 @@ local function define()
             local admin, board, attachment = setup()
             local item = steps.create(board, "task")
             local input = request(board, item, "input", 10)
-            for _, date in ipairs({ today(-365), today(1), "2026-02-30", "2026-1-01" }) do
+            for _, date in ipairs({ today(-365), today(1), "2026-02-30" }) do
                 input.work_date = date
                 refused(admin, "create", input, errors.INVALID, "worklog_date_invalid")
             end
+            input.work_date = "2026-1-01"
+            refused(admin, "create", input, errors.INVALID, "invalid_request")
             input.work_date = today()
             for _, minutes in ipairs({ 0, -1, 1.5, 4611686018427387904 }) do
                 input.minutes = minutes
-                refused(admin, "create", input, errors.INVALID, "worklog_minutes_invalid")
+                refused(admin, "create", input, errors.INVALID, "invalid_request")
             end
             input.minutes = 10
             input.key = ""
-            refused(admin, "create", input, errors.INVALID, "worklog_key_invalid")
+            refused(admin, "create", input, errors.INVALID, "invalid_request")
             test.eq(#totals(attachment), 0)
             test.eq(#facts(attachment), 0)
         end)
@@ -360,18 +358,18 @@ local function define()
         test.it("serializes concurrent create replay and competing entry version writes", function()
             local admin, board, attachment = setup()
             local item = steps.create(board, "task")
-            local client = executor(admin)
+            local client = admin.executor
             local input = request(board, item, "race", 10)
-            local first = assert(client:async("kickside.work.time.command:create", input))
-            local second = assert(client:async("kickside.work.time.command:create", input))
+            local first = assert(client:async("app:work_call", { op = "time.create", request = input }))
+            local second = assert(client:async("app:work_call", { op = "time.create", request = input }))
             local one, two = assert(complete(first)), assert(complete(second))
             test.eq(one.id, two.id)
             test.is_true(one.replayed ~= two.replayed)
             test.eq(tonumber(totals(attachment)[1].minutes), 10)
             local function edit(minutes: integer): funcs.Future
-                return assert(client:async("kickside.work.time.command:edit", {
+                return assert(client:async("app:work_call", { op = "time.edit", request = {
                     board_id = board.id, id = one.id, expected_version = 1, minutes = minutes,
-                }))
+                } }))
             end
             first, second = edit(15), edit(20)
             local updated, uerr = complete(first)

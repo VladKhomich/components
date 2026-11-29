@@ -4,6 +4,7 @@ local contract = require("contract")
 local security = require("security")
 local component = require("component")
 local component_envelope = require("component_envelope")
+local time_client = require("time_client")
 
 type Map = { [string]: unknown }
 
@@ -64,6 +65,8 @@ local function run(input: Map): (unknown, error?)
     end
 
     if id then request.board_id = id end
+    local time_method = op:match("^time%.(.+)$")
+    if time_method then return time_client.call(time_method, request) end
     local board = open("kickside.work:board")
     return board[op](board, request)
 end

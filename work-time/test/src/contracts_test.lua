@@ -16,7 +16,9 @@ local PLUGIN = "kickside.work.time:plugin"
 local API = "kickside.work.time.api:"
 local TRAITS = "kickside.work.time.traits:"
 
-return { run = test.run_cases(function()
+local M = {}
+
+M.run = test.run_cases(function()
     test.describe("Generated Work Time transports", function()
         test.it("mounts the eight Time endpoints through the root router and grants their exact IDs", function()
             local router = assert(registry.get("kickside.work.time:api_router"))
@@ -148,6 +150,7 @@ return { run = test.run_cases(function()
             test.is_true(json.validate(schemas.context.output, data) == true)
             test.eq(data.rounding_minutes, 15)
             test.eq(data.entry_visibility, "self")
+            test.eq(data.capabilities.sprints, registry.get("kickside.work.planning:sprint_reference") ~= nil)
             local now = time.now():utc()
             test.eq(data.max_date, now:format("2006-01-02"))
             test.eq(data.min_date, now:add(-364 * 24 * time.HOUR):format("2006-01-02"))
@@ -172,6 +175,8 @@ return { run = test.run_cases(function()
             test.eq(reply.status, 200, reply.raw)
             test.is_true(reply.body.data.can_log)
             test.is_true(member.http("GET", path).body.data.can_log)
+            local direct = assert(member.call("time.context", { item = item }, board.id))
+            test.eq(values.canonical(direct), values.canonical(reply.body.data))
         end)
 
         test.it("quotes all CSV cells and neutralizes formulas in resolved display names", function()
@@ -189,15 +194,6 @@ return { run = test.run_cases(function()
             test.eq(reply.status, 400, reply.raw)
             test.is_false(reply.body.success)
             test.eq(reply.body.details.code, "invalid_time_query")
-        end)
-
-        test.it("returns a classified HTTP error when the CSV handler returns no report", function()
-            local admin = scoped.admin()
-            local board = scoped.board(admin)
-            local reply = admin.http("GET", "/" .. board.id .. "/time/export.csv?item=missing-report")
-            test.eq(reply.status, 500, reply.raw)
-            test.is_false(reply.body.success)
-            test.eq((reply.body.details or {}).code, "time_export_missing_report", reply.raw)
         end)
 
         test.it("preserves the signed estimate values Work admits in the read schemas", function()
@@ -222,6 +218,22 @@ return { run = test.run_cases(function()
             local totals = admin.http("POST", route .. "/time/totals", { item = item })
             test.eq(totals.status, 200, totals.raw)
             test.is_true(json.validate(schemas.totals.output, totals.body.data) == true)
+            local export = admin.http("GET", route .. "/time/export.csv?group_by=board")
+            test.eq(export.status, 200, export.raw)
+            test.is_true(export.raw:find('"board_id"', 1, true) ~= nil)
         end)
     end)
-end) }
+end)
+
+M.empty_export = test.run_cases(function()
+    test.it("returns a classified HTTP error when the Time contract returns no report", function()
+        local admin = scoped.admin()
+        local board = scoped.board(admin)
+        local reply = admin.http("GET", "/" .. board.id .. "/time/export.csv?item=missing-report")
+        test.eq(reply.status, 500, reply.raw)
+        test.is_false(reply.body.success)
+        test.eq((reply.body.details or {}).code, "time_export_missing_report", reply.raw)
+    end)
+end)
+
+return M

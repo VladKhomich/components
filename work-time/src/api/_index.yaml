@@ -1,164 +1,73 @@
 # SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+# Generated from src/domain/vocabulary.json.
 version: '1.0'
 namespace: kickside.work.time.api
 entries:
 - name: csv
   kind: library.lua
   source: file://csv.lua
-  imports:
-    types: kickside.work.time:types
-# BEGIN generated from src/domain/vocabulary.json
-- name: api_router
-  kind: ns.requirement
-  meta: {value_kind: http.router, comment: The authenticated router used by Work.}
-  targets:
-  - {entry: 'kickside.work.time.api:create.endpoint', path: .meta.router}
-  - {entry: 'kickside.work.time.api:edit.endpoint', path: .meta.router}
-  - {entry: 'kickside.work.time.api:delete.endpoint', path: .meta.router}
-  - {entry: 'kickside.work.time.api:list.endpoint', path: .meta.router}
-  - {entry: 'kickside.work.time.api:totals.endpoint', path: .meta.router}
-  - {entry: 'kickside.work.time.api:summary.endpoint', path: .meta.router}
-  - {entry: 'kickside.work.time.api:export.endpoint', path: .meta.router}
-- name: log_time
-  kind: function.lua
-  meta:
-    type: tool
-    public: true
-    title: 'Log time on a Work item'
-    llm_alias: WorkLogTime
-    llm_description: 'Log time on a Work item'
-    mcp: {required_scopes: [state.write]}
-    input_schema: '{"type":"object","properties":{"board_id":{"type":"string","minLength":1,"maxLength":255},"item":{"type":"string","minLength":1,"maxLength":255},"minutes":{"type":"integer","minimum":1,"maximum":525600},"work_date":{"type":"string","pattern":"^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},"note":{"type":"string","maxLength":8192},"key":{"type":"string","minLength":1,"maxLength":255}},"required":["board_id","item","minutes","work_date","key"],"additionalProperties":false}'
-    output_schema: '{"type":"object","properties":{"id":{"type":"string","minLength":1,"maxLength":255},"version":{"type":"integer","minimum":1},"replayed":{"type":"boolean"},"success":{"type":"boolean","const":true}},"required":["id","version","replayed","success"],"additionalProperties":false}'
-  source: file://tools.lua
-  method: create
-  imports: {client: 'kickside.work.time:client'}
-- name: http_create
-  kind: function.lua
-  source: file://http.lua
-  method: create
+  imports: {types: 'kickside.work.time:types'}
+- name: request
+  kind: library.lua
+  source: file://request.lua
   modules: [http, json]
   imports:
     client: kickside.work.time:client
-    types: kickside.work.time:types
     http_errors: kickside.contract:http_errors
+- name: http_create
+  kind: function.lua
+  source: file://handlers.lua
+  method: create
+  modules: [http]
+  imports: &http_imports
+    request: kickside.work.time.api:request
     csv: kickside.work.time.api:csv
+    client: kickside.work.time:client
+    types: kickside.work.time:types
 - name: create.endpoint
   kind: http.endpoint
   method: POST
   func: http_create
   path: /work/boards/{board}/time/worklogs
-- name: edit_worklog
-  kind: function.lua
-  meta:
-    type: tool
-    public: true
-    title: 'Edit a versioned worklog'
-    llm_alias: WorkEditWorklog
-    llm_description: 'Edit a versioned worklog'
-    mcp: {required_scopes: [state.write]}
-    input_schema: '{"type":"object","properties":{"board_id":{"type":"string","minLength":1,"maxLength":255},"id":{"type":"string","minLength":1,"maxLength":255},"expected_version":{"type":"integer","minimum":1},"minutes":{"type":"integer","minimum":1,"maximum":525600},"work_date":{"type":"string","pattern":"^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},"note":{"type":"string","maxLength":8192}},"required":["board_id","id","expected_version"],"additionalProperties":false}'
-    output_schema: '{"type":"object","properties":{"id":{"type":"string","minLength":1,"maxLength":255},"version":{"type":"integer","minimum":1},"success":{"type":"boolean","const":true}},"required":["id","version","success"],"additionalProperties":false}'
-  source: file://tools.lua
-  method: edit
-  imports: {client: 'kickside.work.time:client'}
 - name: http_edit
   kind: function.lua
-  source: file://http.lua
+  source: file://handlers.lua
   method: edit
-  modules: [http, json]
-  imports:
-    client: kickside.work.time:client
-    types: kickside.work.time:types
-    http_errors: kickside.contract:http_errors
-    csv: kickside.work.time.api:csv
+  modules: [http]
+  imports: *http_imports
 - name: edit.endpoint
   kind: http.endpoint
   method: PATCH
   func: http_edit
   path: /work/boards/{board}/time/worklogs/{id}
-- name: delete_worklog
-  kind: function.lua
-  meta:
-    type: tool
-    public: true
-    title: 'Delete a versioned worklog'
-    llm_alias: WorkDeleteWorklog
-    llm_description: 'Delete a versioned worklog'
-    mcp: {required_scopes: [state.write]}
-    input_schema: '{"type":"object","properties":{"board_id":{"type":"string","minLength":1,"maxLength":255},"id":{"type":"string","minLength":1,"maxLength":255},"expected_version":{"type":"integer","minimum":1}},"required":["board_id","id","expected_version"],"additionalProperties":false}'
-    output_schema: '{"type":"object","properties":{"id":{"type":"string","minLength":1,"maxLength":255},"version":{"type":"integer","minimum":1},"success":{"type":"boolean","const":true}},"required":["id","version","success"],"additionalProperties":false}'
-  source: file://tools.lua
-  method: delete
-  imports: {client: 'kickside.work.time:client'}
 - name: http_delete
   kind: function.lua
-  source: file://http.lua
+  source: file://handlers.lua
   method: delete
-  modules: [http, json]
-  imports:
-    client: kickside.work.time:client
-    types: kickside.work.time:types
-    http_errors: kickside.contract:http_errors
-    csv: kickside.work.time.api:csv
+  modules: [http]
+  imports: *http_imports
 - name: delete.endpoint
   kind: http.endpoint
   method: DELETE
   func: http_delete
   path: /work/boards/{board}/time/worklogs/{id}
-- name: list_worklogs
-  kind: function.lua
-  meta:
-    type: tool
-    public: true
-    title: 'List visible Work time entries'
-    llm_alias: WorkListWorklogs
-    llm_description: 'List visible Work time entries'
-    mcp: {required_scopes: [state.read]}
-    input_schema: '{"type":"object","properties":{"board_id":{"type":"string","minLength":1,"maxLength":255},"item":{"type":"string","minLength":1,"maxLength":255},"from":{"type":"string","pattern":"^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},"to":{"type":"string","pattern":"^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},"person":{"type":"string","minLength":1,"maxLength":255},"cursor":{"type":"string","minLength":1,"maxLength":4096},"limit":{"type":"integer","minimum":1,"maximum":100},"sort":{"type":"string","enum":["oldest","newest"],"description":"Sort by work date and entry ID. Defaults to oldest first."}},"required":["board_id"],"additionalProperties":false}'
-    output_schema: '{"type":"object","properties":{"entries":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string","minLength":1,"maxLength":255},"item":{"type":"string","minLength":1,"maxLength":255},"person":{"type":"string","minLength":1,"maxLength":255},"person_name":{"type":"string"},"work_date":{"type":"string","pattern":"^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},"minutes":{"type":"integer","minimum":1},"version":{"type":"integer","minimum":1},"note":{"type":"string","maxLength":8192},"sprint":{"type":"string","minLength":1,"maxLength":255},"can_edit":{"type":"boolean"}},"required":["id","item","person","work_date","minutes","version","can_edit"],"additionalProperties":false}},"cursor":{"type":"string","minLength":1,"maxLength":4096},"success":{"type":"boolean","const":true}},"required":["entries","success"],"additionalProperties":false}'
-  source: file://tools.lua
-  method: list
-  imports: {client: 'kickside.work.time:client'}
 - name: http_list
   kind: function.lua
-  source: file://http.lua
+  source: file://handlers.lua
   method: list
-  modules: [http, json]
-  imports:
-    client: kickside.work.time:client
-    types: kickside.work.time:types
-    http_errors: kickside.contract:http_errors
-    csv: kickside.work.time.api:csv
+  modules: [http]
+  imports: *http_imports
 - name: list.endpoint
   kind: http.endpoint
   method: GET
   func: http_list
   path: /work/boards/{board}/time/worklogs
-- name: time_totals
-  kind: function.lua
-  meta:
-    type: tool
-    public: true
-    title: 'Read Work time totals'
-    llm_alias: WorkTimeTotals
-    llm_description: 'Read Work time totals'
-    mcp: {required_scopes: [state.read]}
-    input_schema: '{"type":"object","properties":{"board_id":{"type":"string","minLength":1,"maxLength":255},"item":{"type":"string","minLength":1,"maxLength":255},"from":{"type":"string","pattern":"^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},"to":{"type":"string","pattern":"^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},"person":{"type":"string","minLength":1,"maxLength":255},"cursor":{"type":"string","minLength":1,"maxLength":4096},"limit":{"type":"integer","minimum":1,"maximum":100},"sprint":{"type":"string","minLength":1,"maxLength":255},"group_by":{"type":"string","enum":["board","person_week","sprint"]}},"required":["board_id"],"additionalProperties":false}'
-    output_schema: '{"type":"object","properties":{"groups":{"type":"array","items":{"type":"object","properties":{"board_id":{"type":"string","minLength":1,"maxLength":255},"sprint":{"type":"string","minLength":1,"maxLength":255},"person":{"type":"string","minLength":1,"maxLength":255},"person_name":{"type":"string"},"week":{"type":"string","pattern":"^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},"entry_count":{"type":"integer","minimum":0},"minutes":{"type":"integer","minimum":0},"original_minutes":{"type":"integer"},"points":{"type":"number"}},"required":["board_id","entry_count","minutes"],"additionalProperties":false}},"cursor":{"type":"string","minLength":1,"maxLength":4096},"coverage":{"type":"string","enum":["complete","limited"]},"direct_minutes":{"type":"integer","minimum":0},"subtree":{"type":"string","enum":["unavailable"]},"subtree_minutes":{"type":"integer","minimum":0},"entry_count":{"type":"integer","minimum":0},"original_minutes":{"type":"integer"},"remaining_minutes":{"type":"integer"},"over_estimate":{"type":"boolean"},"success":{"type":"boolean","const":true}},"required":["coverage","success"],"additionalProperties":false}'
-  source: file://tools.lua
-  method: totals
-  imports: {client: 'kickside.work.time:client'}
 - name: http_totals
   kind: function.lua
-  source: file://http.lua
+  source: file://handlers.lua
   method: totals
-  modules: [http, json]
-  imports:
-    client: kickside.work.time:client
-    types: kickside.work.time:types
-    http_errors: kickside.contract:http_errors
-    csv: kickside.work.time.api:csv
+  modules: [http]
+  imports: *http_imports
 - name: totals.endpoint
   kind: http.endpoint
   method: POST
@@ -166,48 +75,34 @@ entries:
   path: /work/boards/{board}/time/totals
 - name: http_summary
   kind: function.lua
-  source: file://http.lua
+  source: file://handlers.lua
   method: summary
-  modules: [http, json]
-  imports:
-    client: kickside.work.time:client
-    types: kickside.work.time:types
-    http_errors: kickside.contract:http_errors
-    csv: kickside.work.time.api:csv
+  modules: [http]
+  imports: *http_imports
 - name: summary.endpoint
   kind: http.endpoint
   method: POST
   func: http_summary
   path: /work/boards/{board}/time/summary
+- name: http_context
+  kind: function.lua
+  source: file://handlers.lua
+  method: context
+  modules: [http]
+  imports: *http_imports
+- name: context.endpoint
+  kind: http.endpoint
+  method: GET
+  func: http_context
+  path: /work/boards/{board}/time/context
 - name: http_export
   kind: function.lua
-  source: file://http.lua
+  source: file://handlers.lua
   method: export
-  modules: [http, json]
-  imports:
-    client: kickside.work.time:client
-    types: kickside.work.time:types
-    http_errors: kickside.contract:http_errors
-    csv: kickside.work.time.api:csv
+  modules: [http]
+  imports: *http_imports
 - name: export.endpoint
   kind: http.endpoint
   method: GET
   func: http_export
   path: /work/boards/{board}/time/export.csv
-- name: transport_access
-  kind: security.policy
-  meta: {private: true}
-  groups: []
-  policy:
-    resources: ['kickside.work.time:time', 'kickside.work.time:time_binding', 'kickside.work.time.binding:handle_create', 'kickside.work.time.binding:handle_edit', 'kickside.work.time.binding:handle_delete', 'kickside.work.time.binding:handle_list', 'kickside.work.time.binding:handle_totals', 'kickside.work.time.binding:handle_summary', 'kickside.work.time.api:log_time', 'kickside.work.time.api:edit_worklog', 'kickside.work.time.api:delete_worklog', 'kickside.work.time.api:list_worklogs', 'kickside.work.time.api:time_totals']
-    actions: [registry.get, registry.find, contract.get, contract.open, contract.call, funcs.call]
-    effect: allow
-- name: endpoint_access
-  kind: security.policy
-  meta: {private: true}
-  groups: []
-  policy:
-    resources: ['kickside.work.time.api:create.endpoint', 'kickside.work.time.api:edit.endpoint', 'kickside.work.time.api:delete.endpoint', 'kickside.work.time.api:list.endpoint', 'kickside.work.time.api:totals.endpoint', 'kickside.work.time.api:summary.endpoint', 'kickside.work.time.api:export.endpoint']
-    actions: [access]
-    effect: allow
-# END generated

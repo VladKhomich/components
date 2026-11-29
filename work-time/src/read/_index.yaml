@@ -28,6 +28,17 @@ entries:
     canonical_json: kickside.contract:canonical_json
     board: kickside.work.time.read:board
     types: kickside.work.time:types
+- name: context
+  kind: library.lua
+  source: file://context.lua
+  modules: [time]
+  imports:
+    board: kickside.work.time.read:board
+    component: kickside.component:component
+    config: kickside.work.time.domain:config
+    dates: kickside.work.time.domain:dates
+    sprint_reference: kickside.work.time.read:sprint_reference
+    types: kickside.work.time:types
 - name: worklogs
   kind: library.lua
   source: file://worklogs.lua

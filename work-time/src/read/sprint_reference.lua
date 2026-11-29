@@ -17,6 +17,12 @@ local function open()
     return client, open_err
 end
 
+function M.available(): (boolean?, error?)
+    local client, err = open()
+    if err then return nil, err end
+    return client ~= nil, nil
+end
+
 function M.resolve(board_id: string, item: string, work_date: string, sprint_id: string?): (string?, error?)
     local client, err = open()
     if not client then return nil, err end

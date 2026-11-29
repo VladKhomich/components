@@ -42,17 +42,16 @@ local function changed(): error
         details = { code = "access_projection_changed" } })
 end
 
-function M.admit_item(ctx: Context, item: string?): error?
-    if not item then return nil end
+function M.item(ctx: Context, item: string): (work.ItemView?, error?)
     local raw, err = client.call("get", { board_id = ctx.board_id, item = { id = item }, min_seq = ctx.as_of })
     if not raw then
-        if err and (err:details() or {}).code == "item_not_found" then return input.missing() end
-        return err
+        if err and (err:details() or {}).code == "item_not_found" then return nil, input.missing() end
+        return nil, err
     end
     local result = raw :: work.GetResult
-    if result.as_of ~= ctx.as_of or result.generation ~= ctx.generation then return changed() end
-    if result.item.life ~= "live" then return input.missing() end
-    return nil
+    if result.as_of ~= ctx.as_of or result.generation ~= ctx.generation then return nil, changed() end
+    if result.item.life ~= "live" then return nil, input.missing() end
+    return result.item, nil
 end
 
 function M.query(ctx: Context, where: work.Where, limit: integer, after: work.Cursor?): (work.QueryResult?, error?)

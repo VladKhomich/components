@@ -21,6 +21,7 @@ type Session = {
     id: string,
     actor: security.Actor,
     scope: security.Scope,
+    executor: funcs.Executor,
     call: (string, unknown, string?) -> (unknown, error?),
     http: (string, string, Json?) -> Reply,
 }
@@ -45,7 +46,7 @@ local function open(actor: security.Actor, scope: security.Scope): Session
         return { status = res.status_code, body = decoded :: Json, raw = raw }
     end
     return {
-        id = actor:id(), actor = actor, scope = scope,
+        id = actor:id(), actor = actor, scope = scope, executor = executor,
         call = function(op: string, request: unknown, board_id: string?): (unknown, error?)
             return executor:call("app:work_call", { op = op, board_id = board_id, request = request })
         end,

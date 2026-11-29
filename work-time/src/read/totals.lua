@@ -229,8 +229,10 @@ function M.totals(request: types.Request): (types.Report?, error?)
         estimates = estimates and not person
         if estimates and (sprint.coverage ~= "complete" or #sprint.items > SCAN) then return nil, overflow() end
     end
-    local denied = board.admit_item(ctx, request.item)
-    if denied then return nil, denied end
+    if request.item then
+        local _, denied = board.item(ctx, request.item)
+        if denied then return nil, denied end
+    end
     if request.group_by == "person_week" then return week_report(ctx, request, range, person) end
 
     local rows, read_err = db.with_db(function(ex: db.DB)

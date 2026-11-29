@@ -27,6 +27,33 @@
         "sprint"
       ]
     },
+    "context": {
+      "type": "object",
+      "properties": {
+        "board_id": { "$time_ref": "id" },
+        "item": { "$time_ref": "id" }
+      },
+      "required": ["board_id"],
+      "additionalProperties": false
+    },
+    "time_context": {
+      "type": "object",
+      "properties": {
+        "rounding_minutes": { "type": "integer", "enum": [1, 5, 15, 30] },
+        "entry_visibility": { "type": "string", "enum": ["all", "self"] },
+        "min_date": { "$time_ref": "date" },
+        "max_date": { "$time_ref": "date" },
+        "can_log": { "type": "boolean" },
+        "capabilities": {
+          "type": "object",
+          "properties": { "sprints": { "type": "boolean" } },
+          "required": ["sprints"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["rounding_minutes", "entry_visibility", "min_date", "max_date", "can_log", "capabilities"],
+      "additionalProperties": false
+    },
     "create": {
       "type": "object",
       "properties": {
@@ -534,6 +561,13 @@
       "title": "Read direct time and estimates for a batch of items",
       "http": "POST",
       "path": "summary"
+    },
+    {
+      "method": "context",
+      "output": "time_context",
+      "title": "Read effective time tracking settings and logging eligibility",
+      "http": "GET",
+      "path": "context"
     },
     {
       "method": "export",

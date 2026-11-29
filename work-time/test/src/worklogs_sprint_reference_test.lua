@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local channel = require("channel")
 local ctx = require("ctx")
-local funcs = require("funcs")
 local json = require("json")
 local sql = require("sql")
 local time = require("time")
@@ -76,8 +75,7 @@ function M.report(request)
 end
 
 local function invoke(session, action, request)
-    local exec = funcs.new():with_actor(session.actor):with_scope(session.scope)
-    local future = assert(exec:async("kickside.work.time.command:" .. action, request))
+    local future = assert(session.executor:async("app:work_call", { op = "time." .. action, request = request }))
     local timeout = time.after("5s")
     local response = future:response()
     local done = channel.select({ response:case_receive(), timeout:case_receive() })
@@ -121,8 +119,9 @@ local function interleaved_totals(change)
     local item = steps.create(board, "issue", { planning_sprint = { board = board.id, item = sprint },
         time_original_minutes = 60 })
     invoke(admin, "create", { board_id = board.id, item = item, key = "interleaved-report", minutes = 20, work_date = day })
-    return funcs.new():with_actor(admin.actor):with_scope(admin.scope):with_context({ time_sprint_report_interleave = change })
-        :call("kickside.work.time.binding:handle_totals", { board_id = board.id, sprint = sprint, group_by = "sprint", from = day, to = day })
+    return admin.executor:with_context({ time_sprint_report_interleave = change }):call("app:work_call", {
+        op = "time.totals", board_id = board.id, request = { sprint = sprint, group_by = "sprint", from = day, to = day },
+    })
 end
 
 M.run = test.run_cases(function()

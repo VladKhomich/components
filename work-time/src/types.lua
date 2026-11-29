@@ -29,6 +29,10 @@ type SummaryResult = { items: { Summary } }
 type Worklog = { id: string, item: string, person: string, person_name: string?, work_date: string,
     minutes: integer, version: integer, sprint: string?, note: string?, can_edit: boolean }
 type Listing = { entries: { Worklog }, cursor: string? }
+type TimeContext = {
+    rounding_minutes: integer, entry_visibility: string, min_date: string, max_date: string,
+    can_log: boolean, capabilities: { sprints: boolean },
+}
 return { Group = Group, Report = Report, Create = Create, Edit = Edit, Delete = Delete, Result = Result, Entry = Entry,
     Position = Position, Request = Request, Row = Row, Summary = Summary, SummaryResult = SummaryResult,
-    Worklog = Worklog, Listing = Listing }
+    Worklog = Worklog, Listing = Listing, TimeContext = TimeContext }

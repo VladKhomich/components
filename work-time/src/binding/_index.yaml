@@ -38,39 +38,43 @@ entries:
   kind: function.lua
   source: file://contracts.lua
   method: create
-  modules: [funcs, json]
+  modules: [json]
   imports: &handler_imports
     estimate: kickside.work.time.domain:estimate
     schemas: kickside.work.time.domain:schemas
     board: kickside.work.time.read:board
+    context: kickside.work.time.read:context
+    worklog: kickside.work.time.command:worklog
     worklogs: kickside.work.time.read:worklogs
     totals: kickside.work.time.read:totals
     summary: kickside.work.time.read:summary
     types: kickside.work.time:types
     names: kickside.work.time.read:names
   security:
-    policies: [kickside.work.time.security:db_config_access, kickside.work.time.security:db_access]
+    policies: [kickside.work.time.security:db_config_access, kickside.work.time.security:db_access, kickside.work.time.security:worklog_threads_call]
+    groups: [kickside.work.planning.security:sprint_reference_providers]
 - name: handle_edit
   kind: function.lua
   source: file://contracts.lua
   method: edit
-  modules: [funcs, json]
+  modules: [json]
   imports: *handler_imports
   security:
-    policies: [kickside.work.time.security:db_config_access, kickside.work.time.security:db_access]
+    policies: [kickside.work.time.security:db_config_access, kickside.work.time.security:db_access, kickside.work.time.security:worklog_threads_call]
+    groups: [kickside.work.planning.security:sprint_reference_providers]
 - name: handle_delete
   kind: function.lua
   source: file://contracts.lua
   method: delete
-  modules: [funcs, json]
+  modules: [json]
   imports: *handler_imports
   security:
-    policies: [kickside.work.time.security:db_config_access, kickside.work.time.security:db_access]
+    policies: [kickside.work.time.security:db_config_access, kickside.work.time.security:db_access, kickside.work.time.security:worklog_threads_call]
 - name: handle_list
   kind: function.lua
   source: file://contracts.lua
   method: list
-  modules: [funcs, json]
+  modules: [json]
   imports: *handler_imports
   security:
     policies: [kickside.work.time.security:db_config_access, kickside.work.time.security:db_access]
@@ -78,7 +82,7 @@ entries:
   kind: function.lua
   source: file://contracts.lua
   method: totals
-  modules: [funcs, json]
+  modules: [json]
   imports: *handler_imports
   security:
     policies: [kickside.work.time.security:db_config_access, kickside.work.time.security:db_access]
@@ -87,18 +91,24 @@ entries:
   kind: function.lua
   source: file://contracts.lua
   method: summary
-  modules: [funcs, json]
+  modules: [json]
   imports: *handler_imports
   security:
     policies: [kickside.work.time.security:db_config_access, kickside.work.time.security:db_access]
+- name: handle_context
+  kind: function.lua
+  source: file://contracts.lua
+  method: context
+  modules: [json]
+  imports: *handler_imports
+  security:
+    groups: [kickside.work.planning.security:sprint_reference_providers]
 - name: handle_estimate_fields
   kind: function.lua
   source: file://contracts.lua
   method: estimate_fields
-  modules: [funcs, json]
+  modules: [json]
   imports: *handler_imports
-  security:
-    policies: [kickside.work.time.security:db_config_access, kickside.work.time.security:db_access]
 # END generated
 - name: plugin_attached
   kind: function.lua

@@ -2,6 +2,98 @@
 version: '1.0'
 namespace: kickside.work.time.security
 entries:
+- name: user_security_scope
+  kind: ns.requirement
+  meta: {value_kind: security.scope}
+  default: kickside.security.groups:members
+  targets:
+  - {entry: 'kickside.work.time.security:module_access', path: '.groups +='}
+  - {entry: 'kickside.work.time.security:module_runtime', path: '.groups +='}
+  - {entry: 'kickside.work.time.security:member_endpoints', path: '.groups +='}
+  - {entry: 'kickside.work.time.security:tool_access', path: '.groups +='}
+  - {entry: 'kickside.work.time.command:worker_discovery', path: '.groups +='}
+# BEGIN generated from src/domain/vocabulary.json
+- name: module_access
+  kind: security.policy
+  meta:
+    title: Work Time
+    surface: kickside.work.time
+    intent: module_access
+    includes: ['kickside.work.time.security:module_runtime', 'kickside.work.time.security:member_endpoints', 'kickside.work.time.security:tool_access']
+  groups: []
+  policy:
+    resources:
+    - kickside.work.time:plugin
+    - kickside.work.time:attachment
+    - kickside.work.time:attachment_manifest
+    - kickside.work.time:schema_provider
+    - kickside.work.time.command:feed
+    - kickside.work.time:logged_time
+    - kickside.work.time:estimate_fields
+    - kickside.work.time.events:worklog.changed
+    - kickside.work.time.events:time.over_estimate
+    - kickside.work.time:worklog_changed_port
+    - kickside.work.time:over_estimate_port
+    - kickside.work.time:time
+    - kickside.work.time:time_binding
+    - kickside.work.time.binding:handle_create
+    - kickside.work.time.binding:handle_edit
+    - kickside.work.time.binding:handle_delete
+    - kickside.work.time.binding:handle_list
+    - kickside.work.time.binding:handle_totals
+    - kickside.work.time.binding:handle_summary
+    - kickside.work.time.binding:handle_context
+    actions: [registry.get, registry.find]
+    effect: allow
+- name: module_runtime
+  kind: security.policy
+  meta: {private: true}
+  groups: []
+  policy:
+    resources:
+    - kickside.work.time:schema_provider
+    - kickside.work.time.binding:resolve_schema
+    - kickside.work.time:time
+    - kickside.work.time:time_binding
+    - kickside.work.time.binding:handle_create
+    - kickside.work.time.binding:handle_edit
+    - kickside.work.time.binding:handle_delete
+    - kickside.work.time.binding:handle_list
+    - kickside.work.time.binding:handle_totals
+    - kickside.work.time.binding:handle_summary
+    - kickside.work.time.binding:handle_context
+    actions: [contract.get, contract.open, contract.call, contract.security, funcs.call, funcs.security]
+    effect: allow
+- name: member_endpoints
+  kind: security.policy
+  meta: {private: true}
+  groups: []
+  policy:
+    resources:
+    - kickside.work.time.api:create.endpoint
+    - kickside.work.time.api:edit.endpoint
+    - kickside.work.time.api:delete.endpoint
+    - kickside.work.time.api:list.endpoint
+    - kickside.work.time.api:totals.endpoint
+    - kickside.work.time.api:summary.endpoint
+    - kickside.work.time.api:context.endpoint
+    - kickside.work.time.api:export.endpoint
+    actions: [access]
+    effect: allow
+- name: tool_access
+  kind: security.policy
+  meta: {private: true}
+  groups: []
+  policy:
+    resources:
+    - kickside.work.time.traits:log_time
+    - kickside.work.time.traits:edit_worklog
+    - kickside.work.time.traits:delete_worklog
+    - kickside.work.time.traits:list_worklogs
+    - kickside.work.time.traits:time_totals
+    actions: [registry.get, registry.find, funcs.call]
+    effect: allow
+# END generated
 - name: db_config_access
   kind: security.policy
   meta: {private: true, service_only: true}

@@ -71,9 +71,7 @@ local function setup(admin: scoped.Session, holder: scoped.Session?): (fixture.H
 end
 
 local function mutation(actor: scoped.Session, board: fixture.Handle, method: string, args: Map): (Map?, error?)
-    args.board_id = board.id
-    local out, err = funcs.new():with_actor(actor.actor):with_scope(actor.scope)
-        :call("kickside.work.time.command:" .. method, args)
+    local out, err = actor.call("time." .. method, args, board.id)
     return out :: Map?, err
 end
 

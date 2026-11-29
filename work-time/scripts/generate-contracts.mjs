@@ -9,6 +9,8 @@ const { definitions, operations, fixtures } = JSON.parse(
 const namespace = 'kickside.work.time'
 const api = namespace + '.api'
 const binding = namespace + '.binding'
+const traits = namespace + '.traits'
+const security = namespace + '.security'
 const quote = value => "'" + value.replaceAll("'", "''") + "'"
 const schema = value => quote(JSON.stringify(value))
 const input = op => expand(definitions[op.input ?? op.method])
@@ -16,7 +18,15 @@ const output = op => expand(definitions[op.output])
 const routes = operations.filter(op => op.http)
 const tools = operations.filter(op => op.tool)
 const methods = operations.filter(op => op.output && op.method !== 'estimate_fields')
-const storagePolicies = [namespace + '.security:db_config_access', namespace + '.security:db_access']
+const storagePolicies = [security + ':db_config_access', security + ':db_access']
+const endpoint = op => api + ':' + op.method + '.endpoint'
+const resources = ids => ids.map(id => '    - ' + id).join('\n')
+const index = ns => `# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+# Generated from src/domain/vocabulary.json.
+version: '1.0'
+namespace: ${ns}
+entries:
+`
 
 function expand(value) {
   if (Array.isArray(value)) return value.map(expand)
@@ -60,7 +70,12 @@ function contractMethod(name, op) {
 `
 }
 
-let contracts = `- name: time
+let contracts = `- name: api_router
+  kind: ns.requirement
+  meta: {value_kind: http.router, comment: The authenticated router used by Work.}
+  targets:
+${routes.map(op => `  - {entry: '${endpoint(op)}', path: .meta.router}`).join('\n')}
+- name: time
   kind: contract.definition
   methods:
 `
@@ -84,40 +99,72 @@ contracts += '- name: estimate_fields\n  kind: contract.definition\n  methods:\n
 `
 await writeBlock('src/_index.yaml', contracts)
 
-let transports = `- name: api_router
-  kind: ns.requirement
-  meta: {value_kind: http.router, comment: The authenticated router used by Work.}
-  targets:
-`
-for (const op of routes) transports += `  - {entry: '${api}:${op.method}.endpoint', path: .meta.router}\n`
 let handlers = ''
 for (const op of operations) {
   if (!op.output) continue
+  const write = ['create', 'edit', 'delete'].includes(op.method)
+  const policies = write ? [...storagePolicies, security + ':worklog_threads_call'] : storagePolicies
+  const groups = ['create', 'edit', 'totals', 'context'].includes(op.method)
+    ? '    groups: [kickside.work.planning.security:sprint_reference_providers]\n' : ''
+  const policy = ['context', 'estimate_fields'].includes(op.method) ? '' : `    policies: [${policies.join(', ')}]\n`
   handlers += `- name: handle_${op.method}
   kind: function.lua
   source: file://contracts.lua
   method: ${op.method}
-  modules: [funcs, json]
+  modules: [json]
   ${handlers ? 'imports: *handler_imports' : `imports: &handler_imports
     estimate: ${namespace}.domain:estimate
     schemas: ${namespace}.domain:schemas
     board: ${namespace}.read:board
+    context: ${namespace}.read:context
+    worklog: ${namespace}.command:worklog
     worklogs: ${namespace}.read:worklogs
     totals: ${namespace}.read:totals
     summary: ${namespace}.read:summary
     types: ${namespace}:types
     names: ${namespace}.read:names`}
-  security:
-    policies: [${storagePolicies.join(', ')}]
-${op.method === 'totals' ? '    groups: [kickside.work.planning.security:sprint_reference_providers]\n' : ''}`
+${policy || groups ? '  security:\n' + policy + groups : ''}`
 }
 await writeBlock('src/binding/_index.yaml', handlers)
-for (const op of operations) {
-  if (op.tool) {
-    const result = output(op)
-    result.properties.success = { type: 'boolean', const: true }
-    result.required.push('success')
-    transports += `- name: ${op.entry}
+
+let transports = index(api) + `- name: csv
+  kind: library.lua
+  source: file://csv.lua
+  imports: {types: '${namespace}:types'}
+- name: request
+  kind: library.lua
+  source: file://request.lua
+  modules: [http, json]
+  imports:
+    client: ${namespace}:client
+    http_errors: kickside.contract:http_errors
+`
+for (const op of routes) {
+  transports += `- name: http_${op.method}
+  kind: function.lua
+  source: file://handlers.lua
+  method: ${op.method}
+  modules: [http]
+  ${op === routes[0] ? `imports: &http_imports
+    request: ${api}:request
+    csv: ${api}:csv
+    client: ${namespace}:client
+    types: ${namespace}:types` : 'imports: *http_imports'}
+- name: ${op.method}.endpoint
+  kind: http.endpoint
+  method: ${op.http}
+  func: http_${op.method}
+  path: /work/boards/{board}/time/${op.path}
+`
+}
+await write('src/api/_index.yaml', transports)
+
+let toolEntries = index(traits)
+for (const op of tools) {
+  const result = output(op)
+  result.properties.success = { type: 'boolean', const: true }
+  result.required.push('success')
+  toolEntries += `- name: ${op.entry}
   kind: function.lua
   meta:
     type: tool
@@ -132,46 +179,65 @@ for (const op of operations) {
   method: ${op.method}
   imports: {client: '${namespace}:client'}
 `
-  }
-  if (op.http) {
-    transports += `- name: http_${op.method}
-  kind: function.lua
-  source: file://http.lua
-  method: ${op.method}
-  modules: [http, json]
-  imports:
-    client: ${namespace}:client
-    types: ${namespace}:types
-    http_errors: kickside.contract:http_errors
-    csv: ${api}:csv
-- name: ${op.method}.endpoint
-  kind: http.endpoint
-  method: ${op.http}
-  func: http_${op.method}
-  path: /work/boards/{board}/time/${op.path}
-`
-  }
 }
+await write('src/traits/_index.yaml', toolEntries)
+
 const contractResources = [namespace + ':time', namespace + ':time_binding',
   ...methods.map(op => binding + ':handle_' + op.method)]
-transports += `- name: transport_access
+await writeBlock('src/security/_index.yaml', `- name: module_access
   kind: security.policy
-  meta: {private: true}
+  meta:
+    title: Work Time
+    surface: ${namespace}
+    intent: module_access
+    includes: [${['module_runtime', 'member_endpoints', 'tool_access'].map(name => quote(security + ':' + name)).join(', ')}]
   groups: []
   policy:
-    resources: [${[...contractResources, ...tools.map(op => api + ':' + op.entry)].map(quote).join(', ')}]
-    actions: [registry.get, registry.find, contract.get, contract.open, contract.call, funcs.call]
+    resources:
+    - ${namespace}:plugin
+    - ${namespace}:attachment
+    - ${namespace}:attachment_manifest
+    - ${namespace}:schema_provider
+    - ${namespace}.command:feed
+    - ${namespace}:logged_time
+    - ${namespace}:estimate_fields
+    - ${namespace}.events:worklog.changed
+    - ${namespace}.events:time.over_estimate
+    - ${namespace}:worklog_changed_port
+    - ${namespace}:over_estimate_port
+${resources(contractResources)}
+    actions: [registry.get, registry.find]
     effect: allow
-- name: endpoint_access
+- name: module_runtime
   kind: security.policy
   meta: {private: true}
   groups: []
   policy:
-    resources: [${routes.map(op => quote(api + ':' + op.method + '.endpoint')).join(', ')}]
+    resources:
+    - ${namespace}:schema_provider
+    - ${binding}:resolve_schema
+${resources(contractResources)}
+    actions: [contract.get, contract.open, contract.call, contract.security, funcs.call, funcs.security]
+    effect: allow
+- name: member_endpoints
+  kind: security.policy
+  meta: {private: true}
+  groups: []
+  policy:
+    resources:
+${resources(routes.map(endpoint))}
     actions: [access]
     effect: allow
-`
-await writeBlock('src/api/_index.yaml', transports)
+- name: tool_access
+  kind: security.policy
+  meta: {private: true}
+  groups: []
+  policy:
+    resources:
+${resources(tools.map(op => traits + ':' + op.entry))}
+    actions: [registry.get, registry.find, funcs.call]
+    effect: allow
+`)
 
 function lua(data) {
   return 'assert(json.decode([==[' + JSON.stringify(data) + ']==]))'

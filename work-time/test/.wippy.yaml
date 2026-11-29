@@ -16,9 +16,10 @@ disable:
   - app:work_time_estimate_failure_test
   - app:work_time_estimate_malformed_test
   - app:work_time_without_provider_policies_test
+  - app:work_time_empty_export_test
+  - app:work_time_empty_export_binding
   - kickside.work.planning:sprint_reference_binding
 override:
-  kickside.work.time.api:http_export:imports.client: app:work_time_export_fixture
   kickside.work.settings:read_deadline_ms:default: 10000
   kickside.work.settings:command_deadline_ms:default: 10000
   kickside.core.retention.service:sweeper.service:lifecycle.auto_start: false
@@ -37,6 +38,10 @@ vars:
   pg_username: kickside
   pg_password: kickside
 profiles:
+  empty-export:
+    disable:
+      entries:
+      - kickside.work.time:time_binding
   without-planning:
     disable:
       namespaces: ['kickside.work.planning.**']

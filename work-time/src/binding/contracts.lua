@@ -1,10 +1,11 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
-local funcs = require("funcs")
 local estimate = require("estimate")
 local json = require("json")
 local schemas = require("schemas")
 local types = require("types")
 local board = require("board")
+local context = require("context")
+local worklog = require("worklog")
 local worklogs = require("worklogs")
 local totals = require("totals")
 local summary = require("summary")
@@ -21,7 +22,7 @@ end
 local function mutation(method: string, input: unknown): (unknown, error?)
     local err = M.validate(method, input)
     if err then return nil, err end
-    return funcs.call("kickside.work.time.command:" .. method, input)
+    return worklog[method](input)
 end
 
 function M.create(input: unknown): (unknown, error?) return mutation("create", input) end
@@ -55,6 +56,12 @@ function M.summary(input: unknown): (types.SummaryResult?, error?)
     if err then return nil, err end
     local request = input :: { board_id: string, items: { string } }
     return summary.summary(request.board_id, request.items)
+end
+
+function M.context(input: unknown): (types.TimeContext?, error?)
+    local err = M.validate("context", input)
+    if err then return nil, err end
+    return context.context(input :: { board_id: string, item: string? })
 end
 
 function M.estimate_fields(input: unknown): ({ original: string?, remaining: string? }?, error?)

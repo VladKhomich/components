@@ -13,4 +13,11 @@ function M.effective(values: work.JsonObject): Config
     }
 end
 
+function M.accepts_item(settings: Config, item_type: string): boolean
+    for _, enabled in ipairs(settings.item_types) do
+        if enabled == item_type then return true end
+    end
+    return false
+end
+
 return M

@@ -168,14 +168,8 @@ local function run(raw: unknown, operation: string): (types.Result?, error?)
     end
 
     local settings = config.effective(context.config or {})
-    if creating then
-        local enabled = false
-        for _, item_type in ipairs(settings.item_types) do
-            if item_type == item.type then enabled = true; break end
-        end
-        if not enabled then
-            return nil, problem(errors.INVALID, "worklog_type_disabled", "This item type does not accept worklogs")
-        end
+    if creating and not config.accepts_item(settings, item.type) then
+        return nil, problem(errors.INVALID, "worklog_type_disabled", "This item type does not accept worklogs")
     end
     local entry: types.Entry = {
         id = prior and prior.id or (uuid.v7()), item_id = item.id,
