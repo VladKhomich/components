@@ -2,6 +2,8 @@ directories:
     modules: .wippy
     src: ./src
 modules:
+    - name: example/dispatch
+      version: 0.1.0
     - name: example/shelf
       version: 0.1.0
     - name: kickside/automation

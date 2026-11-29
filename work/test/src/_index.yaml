@@ -205,6 +205,13 @@ entries:
     value: app:api
   - name: example.shelf:ui_server
     value: app:gateway
+- name: dep.third_plugin
+  kind: ns.dependency
+  version: '*'
+  component: example/dispatch
+  parameters:
+  - name: example.dispatch:ui_server
+    value: app:gateway
 - name: dep.module
   kind: ns.dependency
   version: '*'

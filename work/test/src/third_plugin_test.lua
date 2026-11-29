@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local fixture = require("fixture")
+local funcs = require("funcs")
 local registry = require("registry")
 local scoped = require("scoped")
 local steps = require("steps")
@@ -13,7 +14,7 @@ local FIELD_TYPE = "example.dispatch:dispatch_code"
 local APP = "example.dispatch:app"
 local PACK = "example.dispatch:pack"
 local PROJECTION = "example.dispatch:delivery"
-local TOOL = "example.dispatch.traits:record_code"
+local TOOL = "example.dispatch.traits:normalize_code"
 local EVENT = "example.dispatch.events:code.recorded"
 local PORT = "example.dispatch.events:code_recorded_port"
 
@@ -32,7 +33,7 @@ local function define()
             local options = steps.call(board, "schema_options", {})
             local plugin = assert(find(options.plugins, "plugin", PLUGIN), "Dispatch plugin is discoverable")
             test.eq(plugin.active, false)
-            test.eq(assert(find(options.ui_apps, "id", APP)).page, "/work/dispatch")
+            test.eq(assert(find(options.ui_apps, "id", APP)).component, "example-dispatch-board")
             test.eq(assert(find(options.field_types, "id", FIELD_TYPE)).form, "text")
             local pack = assert(find(steps.call(board, "list_packs", {}).packs, "id", PACK))
             local packed = scoped.board(admin, { key_prefix = fixture.fresh_prefix() }, PACK)
@@ -44,7 +45,7 @@ local function define()
         test.it("runs its schema, guard, preparer, projection, query seams, tool and attachment port", function()
             local admin = scoped.admin()
             local board = scoped.board(admin)
-            steps.call(board, "apply_schema", { declaration = {
+            steps.call(board, "apply_schema", { plugin_configs = { [PLUGIN] = { code = "north" } }, declaration = {
                 plugins = { { use = PLUGIN } }, scopes = { SCOPE, SEARCH },
                 processes = { { id = "delivery", initial = "open",
                     states = { { id = "open", category = "started" }, { id = "sent", category = "completed" } },
@@ -68,7 +69,9 @@ local function define()
                     ops = { { op = "transition", item = id, transition = "send", input = { title = "Sent parcel" } } },
                 })
             end
-            test.is_false(send(missing).applied)
+            local denied = send(missing)
+            test.is_false(denied.applied)
+            test.eq(denied.outcomes[1].findings[1].code, "dispatch_code_required")
             local committed = send(item)
             test.is_true(committed.applied)
             test.eq(#committed.outcomes, 2)
@@ -84,7 +87,7 @@ local function define()
             test.is_true(caught.done)
             for _, selection in ipairs({
                 { where = { match = "north" } },
-                { scopes = { { id = SCOPE, where = { code = { op = "eq", value = "north" } } } } },
+                { scopes = { { id = SCOPE, where = { code = { eq = "north" } } } } },
                 { where = { field = "dispatch_code", op = "eq",
                     value = { ["$operand"] = { id = OPERAND, config = { code = "north" } } } } },
             }) do
@@ -100,10 +103,10 @@ local function define()
             test.eq(badge.plugin, PLUGIN)
 
             local trait = assert(registry.get("kickside.work.traits:work")).data
-            local contribution = assert(board.executor:call(trait.build_func_id, trait.prompt, { board_id = board.id }))
+            local executor = funcs.new():with_actor(admin.actor):with_scope(admin.scope)
+            local contribution = assert(executor:call(trait.build_func_id, trait.prompt, { board_id = board.id }))
             test.not_nil(find(contribution.tools, "id", TOOL))
-            local saved = assert(board.executor:call(TOOL, { board_id = board.id, code = "north" }))
-            test.eq(saved.attachment_id, context.attachment_id)
+            test.eq(assert(executor:call(TOOL, { code = "NORTH" })).code, "north")
             local port = assert(registry.get(PORT)).data
             test.eq(port.binding, "example.dispatch:attachment")
             test.eq(port.event, EVENT)

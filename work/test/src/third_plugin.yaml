@@ -7,7 +7,7 @@ entries:
   meta: {type: test, suite: kickside_work}
   source: file://third_plugin_test.lua
   method: run
-  modules: [registry]
+  modules: [funcs, registry]
   imports:
     test: wippy.test:test
     fixture: app:fixture

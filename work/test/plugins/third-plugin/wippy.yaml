@@ -1,0 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+organization: example
+module: dispatch
+description: Independent Dispatch plugin fixture for the documented Work extension contracts.

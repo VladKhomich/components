@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: '1.0'
+namespace: example.dispatch.ui
+entries:
+- name: files
+  kind: fs.directory
+  directory: ./src/ui/assets
+  base: module
+  readonly: true
+- name: static
+  kind: http.static
+  path: /example-dispatch
+  fs: example.dispatch.ui:files
+  options:
+    mime_types: {.js: application/javascript}
+- name: badge
+  kind: registry.entry
+  meta: &component
+    type: view.component
+    title: Dispatch badge
+    tag_name: example-dispatch-badge
+    base_path: example-dispatch
+    entry_point: dispatch.js
+    announced: true
+    auto_register: true
+- name: board
+  kind: registry.entry
+  meta:
+    <<: *component
+    title: Dispatch board
+    tag_name: example-dispatch-board

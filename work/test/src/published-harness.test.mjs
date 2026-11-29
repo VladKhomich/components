@@ -8,6 +8,7 @@ test('Work harness replaces only modules in this repository', async () => {
   const config = await readFile(new URL('../.wippy.yaml', import.meta.url), 'utf8')
   const [harness] = await parseYamlDocuments([config])
   assert.deepEqual(harness.workspace.replacements, {
+    'example/dispatch': './plugins/third-plugin',
     'example/shelf': './plugins/example-shelf',
     'kickside/work': '..',
     'kickside/work-agent-queue': '../../work-agent-queue',

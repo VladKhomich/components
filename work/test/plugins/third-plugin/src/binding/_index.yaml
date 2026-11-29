@@ -1,0 +1,68 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: '1.0'
+namespace: example.dispatch.binding
+entries:
+- name: describe
+  kind: function.lua
+  source: file://plugin.lua
+  method: describe
+- name: validate_config
+  kind: function.lua
+  source: file://plugin.lua
+  method: validate_config
+- name: resolve
+  kind: function.lua
+  source: file://plugin.lua
+  method: resolve
+- name: attached
+  kind: function.lua
+  source: file://attachment.lua
+  method: attached
+  modules: [contract, security]
+  imports:
+    work: kickside.work:types
+  security:
+    actor: {id: 'system:example.dispatch.writer'}
+    policies:
+    - example.dispatch.security:threads_open
+    - example.dispatch.security:threads_frame
+    - example.dispatch.security:threads_emit
+    - example.dispatch.security:publish
+- name: detached
+  kind: function.lua
+  source: file://attachment.lua
+  method: released
+- name: delete
+  kind: function.lua
+  source: file://attachment.lua
+  method: released
+- name: guard
+  kind: function.lua
+  source: file://rules.lua
+  method: guard
+  imports: &work
+    work: kickside.work:types
+- name: operand
+  kind: function.lua
+  source: file://rules.lua
+  method: operand
+  imports: *work
+- name: prepare
+  kind: function.lua
+  source: file://rules.lua
+  method: prepare
+  imports: *work
+- name: match
+  kind: function.lua
+  source: file://queries.lua
+  method: match
+  modules: [json]
+  imports: &board
+    client: kickside.work:client
+    work: kickside.work:types
+- name: resolve_ids
+  kind: function.lua
+  source: file://queries.lua
+  method: resolve_ids
+  modules: [json]
+  imports: *board

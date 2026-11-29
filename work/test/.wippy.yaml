@@ -110,6 +110,7 @@ override:
   kickside.core.retention.service:sweeper.service:lifecycle.auto_start: false
 workspace:
   replacements:
+    example/dispatch: ./plugins/third-plugin
     example/shelf: ./plugins/example-shelf
     kickside/work: ..
     kickside/work-agent-queue: ../../work-agent-queue
@@ -128,6 +129,54 @@ profiles:
   bare:
     disable:
       entries.remove: ['app:bare_work_test']
+      namespaces: ['app.review_plugin.**', 'example.dispatch.**', 'example.shelf.**', 'kickside.work.agent_queue.**']
+      entries.add:
+      - app:dep.agent_queue
+      - app:dep.example_shelf
+      - app:dep.third_plugin
+      # The remaining plugin bindings are inline harness fixtures.
+      - app:bare_plugin
+      - app:consumer_private_manifest
+      - app:contract_plugin
+      - app:credential_plugin
+      - app:discovery_plugin
+      - app:event_projection_plugin
+      - app:failing_plugin
+      - app:false_revision_plugin
+      - app:feed_contract_plugin
+      - app:fields_plugin
+      - app:folding_plugin
+      - app:foreign_type_plugin
+      - app:hidden_plugin
+      - app:leaky_plugin
+      - app:listed_plugin
+      - app:malformed_plugin
+      - app:mapped_requires_plugin
+      - app:mapped_seams_plugin
+      - app:missing_worker_plugin
+      - app:model_plugin
+      - app:numeric_category_plugin
+      - app:numeric_plugin
+      - app:query_text_search_plugin
+      - app:schema_provider
+      - app:schema_template
+      - app:schema_ungranted
+      - app:schema_unresolvable
+      - app:secret_additionalProperties
+      - app:secret_allOf
+      - app:secret_anyOf
+      - app:secret_items
+      - app:secret_oneOf
+      - app:secret_recursive
+      - app:secret_ref
+      - app:settings_provider
+      - app:shelf_plugin
+      - app:string_template_plugin
+      - app:trait_plugin
+      - app:two_sources_plugin
+      - app:unjoined_plugin
+      - app:work_plugin
+      - app:wrong_worker_plugin
   postgres:
     override:
       app:db:kind: db.sql.postgres
