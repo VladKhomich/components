@@ -51,6 +51,17 @@ local function define()
             test.eq(rejected.error.code, "invalid_config")
             test.eq(write_method(), "kickside.work.binding:write")
         end)
+        test.it("leaves Work event publication to the board apply binding", function()
+            local writer = assert(registry.get("kickside.work.binding:apply"))
+            local policy_id = "kickside.work.security:apply_output_publish"
+            local producers = assert(registry.get(policy_id)).meta.producers
+            local apply_only = false
+            for _, id in ipairs(producers) do
+                if id == writer.id then apply_only = true end
+                test.is_true(id ~= write_method(), id)
+            end
+            test.is_true(apply_only)
+        end)
         test.it("applies as the caller and replays delivery receipts without a second item version", function()
             local h = fixture.board()
             local id = steps.create(h, "task", { title = "Before" })

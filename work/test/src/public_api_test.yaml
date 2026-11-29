@@ -15,3 +15,4 @@ entries:
     fixture: app:fixture
     scoped: app:scoped
     steps: app:steps
+    client: kickside.work:client

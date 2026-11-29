@@ -20,7 +20,7 @@ end
 function M.write(request)
     local board=request.input.board_id
     local row=M.read(board)
-    if not row or row.mode=="real" then
+    if not row or row.mode=="real" or row.mode == "replay_ack" then
         local target=assert(assert(contract.get("kickside.data:writable")):open("app:real_workflow_run"))
         return target:write(request)
     end
@@ -55,7 +55,7 @@ function M.before_append(client, board, writes)
         end
     end
     if not row then return nil end
-    local hold = row.mode == "lose_ack" or row.mode == "reject_reserved"
+    local hold = row.mode == "lose_ack" or row.mode == "replay_ack" or row.mode == "reject_reserved"
     if not hold and row.mode ~= "crash_before_report" and row.mode ~= "cas_report" then return nil end
     local reported=false
     for _,w in ipairs(writes) do

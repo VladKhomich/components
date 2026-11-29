@@ -75,11 +75,18 @@ local function define()
         end)
         test.it("declares standalone items and changes ports with board pickers", function()
             for _, name in ipairs({ "items", "changes" }) do
-                local port = assert(registry.get("kickside.work.source:" .. name .. "_port"))
+                local id = "kickside.work.binding:" .. name
+                local port = assert(registry.get(id .. "_port"))
+                test.eq(port.data.binding, id)
                 local binding = assert(registry.get(port.data.binding))
                 test.eq(binding.data.contracts[1].contract, "kickside.data:pullable")
+                test.eq(binding.data.contracts[1].methods.pull, "kickside.work.binding:pull_" .. name)
                 test.eq(port.data.config_schema.board_id.class, "work_board")
                 test.eq(port.data.config_schema.board_id.role, "primary")
+            end
+            for _, entry in ipairs(assert(registry.find({}))) do
+                local id = tostring(entry.id)
+                test.is_nil(id:match("^kickside%.work%.source:"), id)
             end
         end)
         test.it("resumes both sources, preserves stable identities and sends deletes", function()
