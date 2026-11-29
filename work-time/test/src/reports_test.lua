@@ -127,6 +127,59 @@ return { run = test.run_cases(function()
             test.eq(second.entries[1].id, expected.id)
         end)
 
+        test.it("keeps invisible Time matches out of normal reads and refuses incomplete selections", function()
+            local admin, board = setup(true)
+            local member = scoped.member()
+            assert(board.call("grant", { subject_id = member.id, mask = 3 }))
+            local visible = steps.create(board, "task")
+            local hidden = steps.create(board, "task", { level = "private" })
+            create(admin, board, visible, "scope-visible", 10)
+            local request = { scopes = { { id = SCOPE, where = { minutes = { gt = 0 } } } } }
+            local complete = assert(member.call("query", {
+                scopes = request.scopes, require_complete = true,
+            }, board.id))
+            test.eq(#complete.items, 1)
+            test.eq(complete.items[1].id, visible)
+
+            create(admin, board, hidden, "scope-hidden", 60)
+            local page = assert(member.call("query", request, board.id))
+            test.eq(#page.items, 1)
+            test.eq(page.items[1].id, visible)
+            test.eq(assert(member.call("count", request, board.id)).total, 1)
+            local _, err = member.call("query", {
+                scopes = request.scopes, require_complete = true,
+            }, board.id)
+            test.not_nil(err)
+            test.eq(err:kind(), errors.CONFLICT)
+            test.eq(err:details().code, "selection_incomplete")
+            for name in pairs(err:details()) do test.eq(name, "code") end
+            test.is_nil(page.incomplete or nil)
+            test.eq(steps.call(board, "count", request).total, 2)
+        end)
+
+        test.it("applies Time membership before filters, grouping and Work pagination", function()
+            local admin, board = setup()
+            local first = steps.create(board, "task", { title = "Logged first" })
+            local second = steps.create(board, "task", { title = "Logged second" })
+            local excluded = steps.create(board, "task", { title = "No time" })
+            create(admin, board, first, "scope-first", 15)
+            create(admin, board, second, "scope-second", 20)
+            local request = {
+                scopes = { { id = SCOPE, where = { minutes = { gt = 10 } } } },
+                where = { field = "id", op = "in", value = { first, second, excluded } },
+                group_by = "state", limit = 1,
+            }
+            local page = steps.call(board, "query", request)
+            test.eq(#page.items, 1)
+            test.eq(page.items[1].id, first)
+            test.eq(page.groups[1].count, 2)
+            request.after = assert(page.after)
+            local next_page = steps.call(board, "query", request)
+            test.eq(#next_page.items, 1)
+            test.eq(next_page.items[1].id, second)
+            test.eq(steps.call(board, "count", { scopes = request.scopes, where = request.where }).total, 2)
+        end)
+
         test.it("filters by the active attachment even while retired totals still exist", function()
             local admin, board, attachment = setup()
             local old = steps.create(board, "task")
