@@ -47,6 +47,23 @@ try {
       throw new Error(`Published harness requires the released Work ${minimum} artifact`)
     }
     execFileSync(wippy, ['install', work], options)
+
+    // Work 0.1.37 uses registry plugin declarations. Bind the selected cases to its ABI.
+    const settingsPath = join(cwd, 'src/settings.yaml')
+    const settings = readYaml(settingsPath)
+    settings.entries = settings.entries.filter(entry => !entry.contracts?.some(binding => binding.contract.startsWith('kickside.work:')))
+    writeFileSync(settingsPath, stringify(settings))
+    const declarationsPath = join(cwd, 'src/board_administration.yaml')
+    const declarations = readYaml(declarationsPath)
+    const settingsPlugin = declarations.entries.find(entry => entry.name === 'settings_plugin')
+    const custody = declarations.entries.find(entry => entry.name === 'settings_plugin_custody')
+    const fields = declarations.entries.filter(entry => entry.meta?.plugin === 'app:settings_plugin')
+    delete settingsPlugin.contracts
+    settingsPlugin.kind = 'registry.entry'
+    settingsPlugin.meta = { type: 'kickside.work.plugin', interface_version: 1, attachment: custody.meta.attachment,
+      seams: fields.map(field => `app:${field.name}`) }
+    writeFileSync(declarationsPath, stringify(declarations))
+
     execFileSync('./run.sh', [...args, 'flow_compatibility_test', 'board_administration_test'], options)
   } else {
     const host = readYaml(join(cwd, hostPath))
