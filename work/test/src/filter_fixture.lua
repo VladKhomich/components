@@ -21,6 +21,7 @@ local M = {}
 M.Query = Query
 M.ALL = 8
 
+local NOW = assert(time.parse(time.RFC3339, "2026-05-01T00:00:00Z"))
 local BOARD = (uuid.v4()) :: string
 M.BOARD = BOARD
 
@@ -104,8 +105,7 @@ function M.plan(reader: types.Reader, t: types.GeneratedTable, dialect: string, 
     conditions: { types.Condition }, checked: { types.Condition }, limit: integer): (storage.Plan?, error?)
     local filters: { types.Condition } = {}
     if q.where then
-        local instant = assert(time.parse(time.RFC3339, "2026-03-01T00:00:00Z"))
-        local env: types.OperandEnv = { actor = reader.actor, now = function(seconds: integer): string return clock.offset(seconds, instant) end }
+        local env: types.OperandEnv = { actor = reader.actor, now = function(seconds: integer): string return clock.offset(seconds, NOW) end }
         local node, err = filter.compile(q.where, { reader = reader, operands = env, relations = t.relations, resolve = resolve })
         if err or not node then return nil, err end
         local condition, cerr = query_sql.render(node, { names = t.names, dialect = dialect, board_id = reader.board_id })
