@@ -8,7 +8,6 @@ entries:
   default: kickside.security.groups:members
   targets:
   - { entry: 'kickside.work.search.security:module_access', path: '.groups +=' }
-  - { entry: 'kickside.work.search.security:worker_discovery', path: '.groups +=' }
 - name: db_config_access
   kind: security.policy
   meta: { private: true, service_only: true }
@@ -19,24 +18,6 @@ entries:
   meta: { private: true, service_only: true }
   groups: []
   policy: { resources: [], actions: [db.get], effect: allow }
-- name: worker_discovery
-  kind: security.policy
-  groups: [wippy.security:process]
-  policy:
-    resources:
-    - kickside.work.search.command:feed
-    - kickside.work.search.security:db_config_access
-    - kickside.work.search.security:db_access
-    - kickside.search_index:index
-    actions: [registry.get]
-    effect: allow
-- name: worker_access
-  kind: security.policy
-  groups: [wippy.security:process]
-  policy:
-    resources: [kickside.work.search.command:feed]
-    actions: [registry.get, funcs.call]
-    effect: allow
 - name: module_access
   kind: security.policy
   groups: []
