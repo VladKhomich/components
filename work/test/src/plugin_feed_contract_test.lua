@@ -5,6 +5,7 @@ local scoped = require("scoped")
 local steps = require("steps")
 local json = require("json")
 local board = require("board")
+local work = require("work")
 local contract = require("contract")
 local ctx = require("ctx")
 local security = require("security")
@@ -19,7 +20,7 @@ local M = {}
 type WorkerInput = {
     thread_id: string, worker_input_mode: string, events: { unknown }?,
     projection: { id: string, kind: string, body: { worker_config: {
-        plugin: string, attachment_id: string, config: { other_attachment: string?, target: { [string]: unknown }? },
+        plugin: string, attachment_id: string, config: { other_attachment: string?, target: work.PluginFeedRequest? },
     } } },
     range: { to_seq: integer },
 }

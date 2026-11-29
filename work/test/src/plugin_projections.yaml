@@ -14,6 +14,7 @@ entries:
     scoped: app:scoped
     steps: app:steps
     board: kickside.work:client
+    work: kickside.work:types
 - name: feed_contract_worker
   kind: function.lua
   meta: {type: projection.worker}
