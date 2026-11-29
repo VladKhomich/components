@@ -467,6 +467,10 @@ entries:
     resources: [attached, detached]
     actions: [contract.call]
     effect: allow
+- name: plugin_attachment_kinds
+  kind: security.policy
+  meta: {private: true, service_only: true, producers: [kickside.work.jobs:plugins_batch]}
+  policy: {resources: ['kickside.contract:component'], actions: [contract.implementations], effect: allow}
 - name: view_public_meta
   kind: security.policy
   meta:

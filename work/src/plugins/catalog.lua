@@ -6,7 +6,6 @@ local values = require("values")
 local schema = require("schema")
 local consts = require("consts")
 local contract = require("contract")
-local registry = require("registry")
 local types = require("types")
 local hash = require("hash")
 local M = {}
@@ -22,11 +21,6 @@ function M.load(id: string, listed: boolean?): (types.Plugin?, error?, types.Jso
     if err then return nil, err end
     local plugin, perr, schema = plugin_rules.describe(id, raw)
     if perr or not plugin then return nil, perr, schema end
-    local attachment, aerr = registry.get(plugin.attachment)
-    if aerr and aerr:kind() ~= errors.NOT_FOUND then return nil, aerr end
-    if not attachment or attachment.kind ~= "contract.binding" then
-        return nil, invalid("plugin_invalid", id .. " attachment must name a component binding")
-    end
     local source, serr = plugin_schema.parse(id, (raw :: types.PluginDescription).capabilities
         and (raw :: types.PluginDescription).capabilities.schema)
     if serr then return nil, serr end
@@ -35,6 +29,15 @@ function M.load(id: string, listed: boolean?): (types.Plugin?, error?, types.Jso
     plugin.described_digest = tostring(digest)
     plugin.schema = source
     return plugin, nil
+end
+
+function M.namespaces(bindings: { string }): { [string]: boolean }
+    local found: { [string]: boolean } = {}
+    for _, binding in ipairs(bindings) do
+        local namespace = binding:match("^([^:]+):")
+        if namespace then found[namespace] = true end
+    end
+    return found
 end
 
 function M.resolve_schema(plugin: types.Plugin, ctx: types.ResolveContext): (types.PluginSchema?, error?)

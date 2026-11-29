@@ -27,7 +27,7 @@ async function walk(directory) {
   return out
 }
 
-// Work plugin data comes from describe. Registry reads still resolve host data and Component bindings.
+// Work plugin data comes from describe. These registry reads serve host data and module configuration.
 const registryReads = new Map([
   ['src/binding/write.lua', ['get(source)']],
   ['src/jobs/pack.lua', ['get(id)']],

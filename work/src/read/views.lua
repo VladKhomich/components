@@ -2,6 +2,7 @@
 local access = require("access")
 local component = require("component")
 local catalog = require("catalog")
+local contract = require("contract")
 local component_types = require("component_types")
 local cross_board = require("cross_board")
 local domain = require("domain")
@@ -57,15 +58,20 @@ end
 local function view_type(board_id: string, id: string, proposed: domain.Compiled?): (domain.JsonObject?, error?)
     local matches, err = registry.find({ [".kind"] = "registry.entry", ["meta.type"] = "kickside.work.ui.view", ["meta.id"] = id })
     if err then return nil, err end
-    local host: domain.JsonObject? = nil
-    for _, entry in ipairs(matches or {}) do
-        local meta = registry_values.canonical(entry.meta or {}) :: domain.JsonObject
-        if meta.plugin == nil then
-            if host then return nil, nil end
-            host = meta
+    if matches and #matches > 0 then
+        local installed, find_err = contract.find_implementations("kickside.work:plugin")
+        if find_err then return nil, find_err end
+        local plugin_namespaces = catalog.namespaces(installed or {})
+        local host: domain.JsonObject? = nil
+        for _, entry in ipairs(matches) do
+            local namespace = entry.id:match("^([^:]+):")
+            if namespace and not plugin_namespaces[namespace] then
+                if host then return nil, nil end
+                host = registry_values.canonical(entry.meta or {}) :: domain.JsonObject
+            end
         end
+        if host then return host, nil end
     end
-    if host then return host, nil end
     local compiled = proposed
     if not compiled then
         local snapshot, read_err = access.with_snapshot(board_id, nil, function(_tx: storage_types.Executor, board: domain.Board, _dialect: string): (domain.Compiled?, error?)

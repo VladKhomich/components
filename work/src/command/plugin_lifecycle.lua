@@ -12,7 +12,6 @@ local local_types = require("local_types")
 local plugin_call = require("plugin_call")
 local plugin_rows = require("plugin_rows")
 local read_threads = require("read_threads")
-local registry = require("registry")
 local threads = require("threads")
 local types = require("types")
 local uuid = require("uuid")
@@ -102,9 +101,7 @@ function M.converge(board_id: string, row: types.PluginState, settings: types.Op
         local rerr = attachments.remove(board_id, row, function(): error?
             local binding, berr = plugin_call.open(row.plugin)
             local code = berr and (berr:details() or {}).code
-            local kind, kerr = registry.get(row.impl_id)
-            if kerr and kerr:kind() ~= errors.NOT_FOUND then return kerr end
-            if not kind or code == "unknown_plugin" or code == "plugin_not_admitted" then
+            if code == "unknown_plugin" or code == "plugin_not_admitted" then
                 return errors.new({ kind = errors.UNAVAILABLE, retryable = true,
                     message = "Restore the plugin before removing its attachment.",
                     details = { code = "plugin_cleanup_unavailable", plugin = row.plugin }, cause = berr })

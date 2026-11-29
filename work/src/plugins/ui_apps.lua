@@ -11,16 +11,12 @@ local function host_apps(installed: { string }, id: string?): ({ types.UIAppOpti
     local selector = { [".kind"] = "registry.entry", ["meta.type"] = "kickside.work.ui.app", [".id"] = id }
     local entries, err = registry.find(selector)
     if err then return nil, err end
-    local plugin_namespaces: { [string]: boolean } = {}
-    for _, binding in ipairs(installed) do
-        local namespace = binding:match("^([^:]+):")
-        if namespace then plugin_namespaces[namespace] = true end
-    end
+    local plugin_namespaces = catalog.namespaces(installed)
     local apps: { types.UIAppOption } = table.create(1, 0)
     for _, entry in ipairs(entries or {}) do
         local meta = (entry.meta or {}) :: types.JsonObject
         local namespace = entry.id:match("^([^:]+):")
-        if namespace and not plugin_namespaces[namespace] and meta.plugin == nil and type(meta.packs) == "table" and #meta.packs > 0 then
+        if namespace and not plugin_namespaces[namespace] and type(meta.packs) == "table" and #meta.packs > 0 then
             local app = rules.ui_app(entry.id, meta)
             if app then apps[#apps + 1] = app end
         end

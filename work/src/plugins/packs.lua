@@ -7,7 +7,6 @@ local pack_catalog = require("pack_catalog")
 local plugin_rules = require("plugin_rules")
 local registry = require("registry")
 local registry_values = require("registry_values")
-local security = require("security")
 local types = require("types")
 local values = require("values")
 local M = {}
@@ -16,26 +15,20 @@ local function sources(id: string?): ({ [string]: local_types.PackSource }?, err
     local bindings, err = contract.find_implementations("kickside.work:plugin")
     if err then return nil, err end
     local namespace = id and id:match("^([^:]+):")
-    local plugin_namespaces: { [string]: boolean } = {}
+    local plugin_namespaces = catalog.namespaces(bindings or {})
     local packs: { [string]: local_types.PackSource } = {}
     for _, binding in ipairs(bindings or {}) do
-        local owner = binding:match("^([^:]+):")
-        if owner then plugin_namespaces[owner] = true end
-        if not id or owner == namespace then
-            local visible, access_err = security.can("registry.get", binding)
-            if access_err then return nil, access_err end
-            if visible then
-                local plugin, describe_err = catalog.load(binding, true)
-                if describe_err and describe_err:kind() ~= errors.INVALID and (describe_err:details() or {}).code ~= "plugin_not_admitted" then
-                    return nil, describe_err
-                end
-                for _, pack in ipairs(plugin and plugin.packs or {}) do
-                    if not id or pack.id == id then
-                        if packs[pack.id] then
-                            packs[pack.id].problem = "pack id is declared by multiple plugins"
-                        else
-                            packs[pack.id] = { meta = pack :: types.JsonObject, data = pack.data }
-                        end
+        if not id or binding:match("^([^:]+):") == namespace then
+            local plugin, describe_err = catalog.load(binding, true)
+            if describe_err and describe_err:kind() ~= errors.INVALID and (describe_err:details() or {}).code ~= "plugin_not_admitted" then
+                return nil, describe_err
+            end
+            for _, pack in ipairs(plugin and plugin.packs or {}) do
+                if not id or pack.id == id then
+                    if packs[pack.id] then
+                        packs[pack.id].problem = "pack id is declared by multiple plugins"
+                    else
+                        packs[pack.id] = { meta = pack :: types.JsonObject, data = pack.data }
                     end
                 end
             end

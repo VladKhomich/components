@@ -63,15 +63,6 @@ entries:
     context_required: [component_id]
     methods:
       delete: app:attachment_delete
-- name: list_view_type
-  kind: registry.entry
-  meta:
-    type: kickside.work.ui.view
-    id: list
-    requires: {}
-    config_schema:
-      type: object
-      additionalProperties: false
 - name: plugin_registry_view
   kind: registry.entry
   meta:
@@ -88,7 +79,7 @@ entries:
     - app:missing_plugin
     - app:work_scope
     - app:work_attachment
-    - app:list_view_type
+    - app.pack_catalog:list_view_type
     - app:plugin_registry_view
     actions:
     - registry.get

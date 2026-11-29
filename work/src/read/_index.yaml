@@ -548,7 +548,7 @@ entries:
 - name: views
   kind: library.lua
   source: file://views.lua
-  modules: [registry]
+  modules: [contract, registry]
   imports:
     catalog: kickside.work.plugins:catalog
     access: kickside.work.read:access

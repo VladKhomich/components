@@ -517,6 +517,7 @@ entries:
     - kickside.work.security:database_config
     - kickside.work.security:plugin_dispatch
     - kickside.work.security:plugin_lifecycle_call
+    - kickside.work.security:plugin_attachment_kinds
     - kickside.work.security:plugin_rebuild_output_publish
     - kickside.work.security:prune_boundary_read
     - kickside.component:attachment_seal_access

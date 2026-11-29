@@ -16,11 +16,8 @@ local core_prune = require("core_prune")
 local operations = require("operations")
 local funcs = require("funcs")
 local jobs = require("jobs")
-local process = require("process")
 type Map = { [string]: unknown }
 local PLUGIN = "app:folding_plugin"
-local LEASE_LISTENER = "kickside.core.jobs:lease_release_listener"
-local LEASE_TOPIC = "kickside.jobs.lease_released"
 
 local function view(h: fixture.Handle): Map
     local out, err = h.call("get_schema", {})
@@ -149,49 +146,34 @@ end
 local function define()
     test.describe("declared plugin projections", function()
         local original: registry.Entry?
-        local stop_listening: (() -> ())?
+        local custody: registry.Entry?
         test.after_each(function()
-            if stop_listening then
-                stop_listening()
-                stop_listening = nil
-            end
             operations.cleanup()
             if original then
                 local changes = assert(registry.snapshot()):changes()
                 if registry.get(original.id) then changes:update(original) else changes:create(original) end
+                if custody then changes:update(custody) end
                 assert(changes:apply())
                 original = nil
+                custody = nil
             end
         end)
 
         local function settle_lifecycle(h: fixture.Handle, trigger: () -> (), committed: (() -> boolean)?)
-            -- Core's retention listener is disabled in this harness.
-            local inbox = assert(process.listen(LEASE_TOPIC))
-            assert(process.registry.register(LEASE_LISTENER, nil, process.registry.CONSISTENT))
-            stop_listening = function()
-                assert(process.registry.unregister(LEASE_LISTENER, process.registry.CONSISTENT))
-                process.unlisten(inbox)
-            end
             local previous = lifecycle_jobs(h)[1]
             local sequence = previous and previous.execution_seq or 0
             trigger()
-            local deadline = assert(time.after("8s"))
-            while true do
-                local job = lifecycle_jobs(h)[1]
-                if job and job.execution_seq > sequence and job.status == "pending" and job.scheduled_at == nil
-                    and (not committed or committed()) then
-                    break
-                end
-                repeat
-                    local selected = channel.select({ inbox:case_receive(), deadline:case_receive() })
-                    assert(selected.channel == inbox, "the board plugin job settles")
-                    local notice = selected.value :: Map
-                    local owner = notice.owner_locator
-                    if owner and owner.kind == "component" and owner.id == h.id then break end
-                until false
-            end
-            stop_listening()
-            stop_listening = nil
+            local ticker = time.ticker("100ms")
+            local ticks, deadline = ticker:channel(), assert(time.after("8s"))
+            local settled, job
+            repeat
+                job = lifecycle_jobs(h)[1]
+                settled = job and job.execution_seq > sequence and job.status == "pending" and job.scheduled_at == nil
+                    and (not committed or committed())
+                if settled then break end
+            until channel.select({ ticks:case_receive(), deadline:case_receive() }).channel == deadline
+            ticker:stop()
+            assert(settled, "the board plugin job settles: " .. json.encode(job))
         end
 
         local function updated_projection(h: fixture.Handle, kind: string, revision: integer, trigger: () -> ())
@@ -309,19 +291,24 @@ local function define()
             test.eq(plugin_view(h, plugin, "schema_options").problem.code, "plugin_interface_version_unsupported")
         end)
 
-        test.it("lets Component refuse an unknown attachment kind during registration", function()
+        test.it("refuses an uninstalled component kind even when the custody manifest names it", function()
             local h = scoped.board(scoped.admin())
             local plugin = "app:event_projection_plugin"
-            revise(plugin, function(description) description.attachment = "app:missing_attachment" end)
+            local missing = "app:missing_attachment"
+            revise(plugin, function(description) description.attachment = missing end)
+            custody = assert(registry.get("app:event_projection_plugin_custody"))
+            local declaration = assert(registry.get(custody.id))
+            declaration.meta.attachment = missing
+            local changes = assert(registry.snapshot()):changes()
+            changes:update(declaration)
+            assert(changes:apply())
             local change = { declaration = { plugins = { { use = plugin } } } }
             test.not_nil(steps.call(h, "plan_schema", change))
-            steps.call(h, "apply_schema", change)
-            steps.wait_for_meta(h.id, "attachment registration refusal", function(): boolean
-                return plugin_view(h, plugin, "get_schema").lifecycle.state == "failed"
-            end)
-            local lifecycle = plugin_view(h, plugin, "get_schema").lifecycle
-            test.eq(lifecycle.error.kind, errors.PERMISSION_DENIED)
-            test.eq(lifecycle.error.code, "component_owned_child_denied")
+            settle_lifecycle(h, function() steps.call(h, "apply_schema", change) end)
+            local failed = plugin_view(h, plugin, "get_schema")
+            test.eq(failed.lifecycle.state, "failed")
+            test.eq(failed.lifecycle.error.kind, errors.INVALID)
+            test.eq(failed.lifecycle.error.code, "plugin_invalid")
         end)
 
         test.it("requires a custody manifest in the plugin description", function()
@@ -425,15 +412,15 @@ local function define()
             drained(h, state.attachment_id :: string)
         end)
 
-        test.it("keeps an uninstalled plugin pending until its cleanup can run", function()
+        test.it("keeps the attachment pending while its component kind is uninstalled", function()
             local h = fixture.board()
             steps.create(h, "task")
             activate(h, true, { marker = "lifecycle-proof-held" })
             ready(h, false)
             local attachment = view(h).attachment_id :: string
-            original = assert(registry.get(PLUGIN))
+            original = assert(registry.get("app:fold_attachment"))
             local changes = assert(registry.snapshot()):changes()
-            changes:delete(PLUGIN)
+            changes:delete(original.id)
             assert(changes:apply())
 
             settle_lifecycle(h, function() activate(h, false) end)

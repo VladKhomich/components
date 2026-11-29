@@ -695,6 +695,7 @@ entries:
 - name: attachments
   kind: library.lua
   source: file://attachments.lua
+  modules: [contract]
   imports:
     child_registration: kickside.component.binding:child_registration
     domain: kickside.work:types
@@ -751,7 +752,7 @@ entries:
 - name: plugin_lifecycle
   kind: library.lua
   source: file://plugin_lifecycle.lua
-  modules: &plugin_lifecycle_modules [json, logger, registry, uuid]
+  modules: &plugin_lifecycle_modules [json, logger, uuid]
   imports: &plugin_lifecycle_imports
     attachments: kickside.work.command:attachments
     catalog: kickside.work.plugins:catalog

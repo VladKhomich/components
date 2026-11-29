@@ -10,7 +10,7 @@ entries:
 - name: round8_plugin_lifecycle
   kind: library.lua
   source: file://round8_plugin_lifecycle.lua
-  modules: [json, logger, registry, uuid]
+  modules: [json, logger, uuid]
   imports:
     attachments: app:round8_attachment_fixture
     catalog: app:round8_catalog_fixture

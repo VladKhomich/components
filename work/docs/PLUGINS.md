@@ -28,7 +28,7 @@ The following signatures describe the request and result shapes. A question mark
 
 ## Description and admission
 
-Set `interface_version: 1`, `manifest` to your custody entry ID, and `attachment` to your component-kind binding ID. The custody entry has `meta.type: kickside.work.attachment` and `meta.attachment` pointing at that binding. Its data is for Component custody. Work reads all plugin data from the result of `describe`.
+Set `interface_version: 1`, `manifest` to your custody entry ID, and `attachment` to your binding that implements `kickside.contract:component`. The custody entry has `meta.type: kickside.work.attachment` and `meta.attachment` pointing at that binding. Its data is for Component custody. Work reads all plugin data from the result of `describe`.
 
 Optional top-level fields are `title`, `description`, `icon`, `category`, `config_schema`, `settings_namespace`, `attachment_actor`, `capabilities` and `placements`. Supply an object JSON Schema for `config_schema` and keep secrets in the attachment's private data or a connection. A plugin that writes to its attachment thread declares its own `system:<plugin namespace>.<actor>` as `attachment_actor`. Work grants it attachment access when registering custody. Give the writer exact Threads policies for its own component and ensure its declared projection before appending. Raw attachment events stay ADMIN-only.
 
@@ -42,10 +42,12 @@ Optional top-level fields are `title`, `description`, `icon`, `category`, `confi
 - **`capabilities.field_types`** uses `[{id, form, title?, indexes?, config_schema?}]` backed by Work's existing value forms and index modes.
 - **`capabilities.tools`** uses `[{id, access}]` with exact tool IDs and `read` or `write`. Work contributes tools for active plugins on the context board, and the read-only trait lists the tools marked `read`.
 - **`capabilities.ui_apps`** uses `[{id, title, icon, page or component}]`. `page` is a same-origin path. `component` is a registered custom element tag. `board.schema_options` lists the app's ID and title.
-- **`capabilities.packs`** uses `[{id, title, description, icon, version, data}]`. Include `schema`, `views`, `automations`, `traits`, `requires` and `starter` in `data`. Use empty lists for unused resources and `starter: {items: [], default: false}` for a pack without starter items. Grant `registry.get` on the plugin binding through your module access policy to the audience that can list and apply its packs.
+- **`capabilities.packs`** uses `[{id, title, description, icon, version, data}]`. Include `schema`, `views`, `automations`, `traits`, `requires` and `starter` in `data`. Use empty lists for unused resources and `starter: {items: [], default: false}` for a pack without starter items.
 - **`placements`** lists `{id, kind, title, tag?, access?, order?, target?, type_ref?, summary?}` descriptors for consumer slots. A saved-view descriptor uses `{kind: "view", id, component_tag, config_schema?}`.
 
 Keep binding and capability IDs in your own namespaces. Join `kickside.work.security:plugins` with one private policy granting only `contract.open` on your own Work bindings. Work finds implementations of the plugin contract and admits those it can open in that group. Grant discovery for Component custody and any assets or tools separately to the intended audience. Work trusts the declared tool access and reports an invocation failure when a declared tool is absent. [Example group policy](#security_indexyaml)
+
+Kanban publishes the host pack, UI app and saved-view types as registry entries in its non-plugin namespace. Plugin packs, UI apps and saved-view types come from `describe`.
 
 ## Board lifecycle and guarantees
 

@@ -11,10 +11,7 @@ entries:
 - name: catalog
   kind: library.lua
   source: file://catalog.lua
-  modules:
-  - registry
-  - hash
-  - contract
+  modules: [hash, contract]
   imports:
     schema: kickside.work.domain:schema
     consts: kickside.work.domain:consts
@@ -72,7 +69,7 @@ entries:
 - name: packs
   kind: library.lua
   source: file://packs.lua
-  modules: [contract, hash, registry, security]
+  modules: [contract, hash, registry]
   imports:
     plugin_rules: kickside.work.domain:plugin_rules
     registry_values: kickside.work.domain:registry_values
