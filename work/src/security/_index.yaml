@@ -357,52 +357,25 @@ entries:
     resources: '*'
     actions: security.policy_group.get
     effect: allow
-- name: sync_defer
+- name: execution_threads_open
   kind: security.policy
-  meta:
-    private: true
-    service_only: true
-    producers:
-    - kickside.work.command:sync
+  meta: {private: true, service_only: true}
   policy:
-    resources:
-    - kickside.work.command:sync
-    actions:
-    - kickside.execution.defer
+    resources: [kickside.core:threads, kickside.core:threads_binding]
+    actions: [contract.get, contract.open]
     effect: allow
-- name: sync_actor
+- name: execution_contract_frame
   kind: security.policy
-  meta:
-    private: true
-    service_only: true
-    producers:
-    - kickside.work.command:sync
-    - kickside.work.read:projection_cursor
-    comment: Reconstructs the stored board principal for position reads.
-  policy:
-    resources: '*'
-    actions:
-    - security.actor.create
-    - security.policy.get
-    - security.scope.get
-    - security.policy_group.get
-    effect: allow
-- name: sync_frame
+  meta: {private: true, service_only: true}
+  policy: {resources: [security], actions: [contract.security], effect: allow}
+- name: sync_position_read
   kind: security.policy
-  meta:
-    private: true
-    service_only: true
-    producers:
-    - kickside.work.command:sync
-    - kickside.work.read:projection_cursor
-  policy:
-    resources:
-    - security
-    - custom
-    actions:
-    - funcs.security
-    - security.scope.create
-    effect: allow
+  meta: {private: true, service_only: true}
+  policy: {resources: [find, catch_up_projection], actions: [contract.call], effect: allow}
+- name: sync_position_call
+  kind: security.policy
+  meta: {private: true, service_only: true}
+  policy: {resources: ['kickside.work.command:sync_position'], actions: [funcs.call], effect: allow}
 - name: process_defer
   kind: security.policy
   meta:
@@ -524,7 +497,6 @@ entries:
     - kickside.work.binding:report
     - kickside.work.binding:complete_stage
     - kickside.work.binding:stage_launch
-    - kickside.work.command:sync
     - kickside.work.jobs:migrate_batch
     - kickside.work.jobs:rebalance_batch
     - kickside.work.jobs:recompute_batch
@@ -533,9 +505,7 @@ entries:
     - kickside.work.jobs:advance_batch
     - kickside.work.jobs:operation_batch
   policy:
-    resources:
-    - kickside.work.command:sync
-    - kickside.work.command:sync_position
+    resources: [kickside.work.command:sync]
     actions: funcs.call
     effect: allow
 
@@ -596,13 +566,14 @@ entries:
     resources: [kickside.work.read:projection_cursor]
     actions: [registry.get, funcs.call, work.projection_cursor.read]
     effect: allow
-- name: projection_cursor_defer
+- name: projection_position_call
   kind: security.policy
-  meta: { private: true, service_only: true, producers: [kickside.work.read:projection_cursor] }
-  policy:
-    resources: [kickside.work.read:projection_cursor]
-    actions: kickside.execution.defer
-    effect: allow
+  meta: {private: true, service_only: true}
+  policy: {resources: ['kickside.work.read:projection_position'], actions: [funcs.call], effect: allow}
+- name: projection_position_read
+  kind: security.policy
+  meta: {private: true, service_only: true}
+  policy: {resources: [get_projection_cursor], actions: [contract.call], effect: allow}
 - name: prune_boundary_read
   kind: security.policy
   meta:

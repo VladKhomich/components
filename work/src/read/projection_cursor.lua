@@ -1,8 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local access = require("access")
-local component = require("component")
-local domain = require("domain")
-local identity = require("identity")
+local funcs = require("funcs")
 local threads = require("threads")
 local security = require("security")
 local types = require("types")
@@ -13,18 +11,12 @@ local function read(input: types.ProjectionRequest): (types.ProjectionPosition?,
     end
     local denial = access.admit(input.board_id)
     if denial then return nil, denial end
-    local context, err = component.get_private_context(input.board_id)
-    if err then return nil, err end
-    local selected = context and (context :: domain.JsonObject)[identity.CONTEXT_KEY]
-    if not selected then
-        return nil, errors.new({ kind = errors.INTERNAL, message = "board execution identity is missing", details = { code = "row_corrupt" } })
-    end
-    local frame, resolve_err = identity.resolve(selected, {
-        execution_root = input.board_id, deferred_owner = "kickside.work.read:projection_cursor",
-    })
-    if resolve_err or not frame then return nil, resolve_err :: error? end
-    local selected_frame = frame :: { actor: security.Actor, scope: security.Scope }
-    local client, open_err = threads.open(selected_frame.actor, selected_frame.scope)
+    local result, err = funcs.call("kickside.work.read:projection_position", input)
+    return result :: types.ProjectionPosition?, err
+end
+
+local function position(input: types.ProjectionRequest): (types.ProjectionPosition?, error?)
+    local client, open_err = threads.open()
     if open_err or not client then return nil, open_err end
     local pair, cursor_err = client:get_projection_cursor({
         thread_id = input.board_id, kind = input.kind, projection_key = input.projection_key,
@@ -34,4 +26,4 @@ local function read(input: types.ProjectionRequest): (types.ProjectionPosition?,
     return { id = cursor.id, generation = cursor.generation, last_seq = cursor.last_seq, status = cursor.status }, nil
 end
 
-return { read = read }
+return { read = read, position = position }

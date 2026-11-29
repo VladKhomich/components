@@ -1,14 +1,12 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local types = require("types")
--- Read claim guards and projection positions under the board execution identity.
 local component = require("component")
 local writer = require("writer")
-local execution_identity = require("execution_identity")
+local funcs = require("funcs")
 local read_threads = require("read_threads")
 local threads = require("threads")
 local consts = require("consts")
 local limits = require("limits")
-local domain = require("domain")
 local receipts = require("receipts")
 local M = {}
 
@@ -19,16 +17,18 @@ function M.cover(input: types.SyncRequest): (integer?, error?)
         local aerr = writer.require_access(input.board_id, component.ACCESS.ADMIN :: integer)
         if aerr then return nil, aerr end
     end
-    local context, cerr = component.get_private_context(input.board_id)
-    if cerr then return nil, cerr :: error end
-    local identity = context and (context :: domain.JsonObject)[execution_identity.CONTEXT_KEY]
-    if not identity then return nil, errors.new({ kind = errors.INTERNAL, message = "board execution identity is missing", details = { code = "row_corrupt" } }) end
-    local result, err = execution_identity.run_as(identity, "kickside.work.command:sync_position", input,
-        { execution_root = input.board_id, deferred_owner = "kickside.work.command:sync" })
+    local max_ticks: integer? = nil
+    if not input.command_key then
+        local settings, err = limits.read()
+        if err or not settings then return nil, err end
+        max_ticks = settings.projection_catchup_ticks
+    end
+    local result, err = funcs.call("kickside.work.command:sync_position", { board_id = input.board_id,
+        command_key = input.command_key, deadline = input.deadline, target_seq = input.target_seq, max_ticks = max_ticks })
     return result :: integer?, err :: error?
 end
 
-function M.position(input: types.SyncRequest): (integer?, error?)
+function M.position(input: types.SyncRequest & { max_ticks: integer }): (integer?, error?)
     local client, err = read_threads.open()
     if err or not client then return nil, err end
     if input.command_key then
@@ -39,9 +39,7 @@ function M.position(input: types.SyncRequest): (integer?, error?)
         if not version then return nil, errors.new({ kind = errors.INTERNAL, message = "command subject version is missing", details = { code = "row_corrupt" } }) end
         return version, nil
     end
-    local settings, settings_err = limits.read()
-    if settings_err or not settings then return nil, settings_err end
-    local caught, cerr = threads.catch_up(client, input.board_id, consts.PROJECTION_KIND, input.deadline, settings.projection_catchup_ticks, input.target_seq)
+    local caught, cerr = threads.catch_up(client, input.board_id, consts.PROJECTION_KIND, input.deadline, input.max_ticks, input.target_seq)
     if cerr or not caught then return nil, cerr end
     if not caught.done or not caught.last_seq then
         return nil, errors.new({ kind = errors.UNAVAILABLE, retryable = true, message = "board projection has not reached its command position", details = { code = "projection_pending" } })

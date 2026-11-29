@@ -6,6 +6,7 @@ local M = {}
 
 M.PROJECTION_KIND = "kickside.work:board_model"
 M.BOARD_IMPL = "kickside.work.binding:board"
+M.EXECUTION_SERVICE = "kickside.work.execution"
 M.BOARD_CONTRACT = "kickside.work:board"
 M.THREAD_CLASS = "work.board"
 M.REGISTRY_IMPL = "kickside.work.binding:registry"

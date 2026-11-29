@@ -70,45 +70,34 @@ entries:
     plugin_lifecycle: kickside.work.command:plugin_lifecycle
 - name: sync
   kind: function.lua
-  meta:
-    private: true
-    comment: Checks command authority and waits under the board execution identity.
+  meta: {private: true}
   source: file://sync.lua
   method: cover
+  modules: [funcs]
   security:
-    policies:
-    - kickside.work.security:sync_call
-    - kickside.work.security:sync_defer
-    - kickside.work.security:sync_actor
-    - kickside.work.security:sync_frame
-  imports:
+    policies: [kickside.work.security:sync_position_call]
+  imports: &sync_imports
     limits: kickside.work.settings:limits
     read_threads: kickside.work.read:threads
     threads: kickside.work.command:threads
     types: kickside.work.command:types
     component: kickside.component:component
-    execution_identity: kickside.execution:execution_identity
     writer: kickside.work.command:writer
     consts: kickside.work.domain:consts
     receipts: kickside.work.command:receipts
-    domain: kickside.work:types
 - name: sync_position
   kind: function.lua
-  meta:
-    private: true
+  meta: {private: true}
   source: file://sync.lua
   method: position
-  imports:
-    limits: kickside.work.settings:limits
-    read_threads: kickside.work.read:threads
-    threads: kickside.work.command:threads
-    types: kickside.work.command:types
-    component: kickside.component:component
-    execution_identity: kickside.execution:execution_identity
-    writer: kickside.work.command:writer
-    consts: kickside.work.domain:consts
-    receipts: kickside.work.command:receipts
-    domain: kickside.work:types
+  modules: [funcs]
+  imports: *sync_imports
+  security:
+    actor: &execution_actor {id: 'principal:service:kickside.work.execution'}
+    policies:
+    - kickside.work.security:execution_threads_open
+    - kickside.work.security:execution_contract_frame
+    - kickside.work.security:sync_position_read
 - name: receipts
   kind: library.lua
   meta:
