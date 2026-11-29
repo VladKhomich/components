@@ -25,13 +25,14 @@ entries:
 - name: guards
   kind: library.lua
   source: file://guards.lua
-  modules: [contract, funcs]
+  modules: [contract]
   imports:
     call: kickside.work.plugins:call
     catalog: kickside.work.plugins:catalog
     failure: kickside.work.domain:failure
     rules: kickside.work.domain:access_rules
     fields: kickside.work.domain:fields
+    local_types: kickside.work.plugins:types
     values: kickside.work.domain:values
     types: kickside.work:types
 - name: seams
@@ -87,5 +88,6 @@ entries:
 - name: types
   kind: library.lua
   source: file://types.lua
+  modules: [funcs]
   imports:
     work: kickside.work:types

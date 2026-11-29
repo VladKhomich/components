@@ -4,7 +4,7 @@ local catalog = require("catalog")
 local contract = require("contract")
 local failure = require("failure")
 local fields = require("fields")
-local funcs = require("funcs")
+local local_types = require("local_types")
 local rules = require("rules")
 local types = require("types")
 local values = require("values")
@@ -12,24 +12,21 @@ local M = {}
 local GUARD = "kickside.work:guard"
 local MAX_RESULT_BYTES = 65536
 
-type GuardClient = { evaluate_async: (GuardClient, types.GuardRequest) -> (funcs.Future?, error?) }
-type GuardDeclarations = { [string]: { [string]: types.AuthoringChoice } }
-
 local function unavailable(id: string): error
     return errors.new({ kind = errors.UNAVAILABLE, message = "guard " .. id .. " unavailable",
         details = { code = "guard_unavailable", guard = id } })
 end
 
-function M.open(id: string): (GuardClient?, error?)
+function M.open(id: string): (local_types.GuardClient?, error?)
     local definition, err = contract.get(GUARD)
     if err then return nil, err end
     local client, refusal = definition:open(id)
     if refusal and refusal:kind() ~= errors.NOT_FOUND and refusal:kind() ~= errors.PERMISSION_DENIED then return nil, refusal end
     if not client or not contract.is(client, GUARD) then return nil, unavailable(id) end
-    return (client :: unknown) :: GuardClient, nil
+    return (client :: unknown) :: local_types.GuardClient, nil
 end
 
-local function declared(active: { types.PluginDecl }?, cache: GuardDeclarations, id: string): types.AuthoringChoice?
+local function declared(active: { types.PluginDecl }?, cache: local_types.GuardDeclarations, id: string): types.AuthoringChoice?
     local namespace = id:match("^([^:]+):")
     if not namespace then return nil end
     local by_id = cache[namespace]
@@ -49,7 +46,7 @@ local function declared(active: { types.PluginDecl }?, cache: GuardDeclarations,
 end
 
 function M.validate(compiled: types.Compiled): error?
-    local cache: GuardDeclarations = {}
+    local cache: local_types.GuardDeclarations = {}
     for _, process in ipairs(compiled.processes) do
         local function check(ids: { string }?): error?
             for _, id in ipairs(ids or {}) do
@@ -112,7 +109,7 @@ function M.evaluate(board: types.Board, item: types.Item, transition: types.Tran
     if not ids or #ids == 0 then return true, {}, nil end
     if board.caller_error then return false, nil, board.caller_error end
     -- Reuse descriptions across this snapshot and open each binding in the caller's frame.
-    local cache: GuardDeclarations = board.guard_declarations or {}
+    local cache: local_types.GuardDeclarations = board.guard_declarations or {}
     board.guard_declarations = cache
     for _, id in ipairs(ids) do
         local guard = declared(board.compiled.plugins, cache, id)
