@@ -51,8 +51,13 @@ entries:
   modules: [channel]
   imports: {types: 'kickside.work:types'}
 - name: threshold
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:operand
+    methods: {evaluate: 'app.review_plugin:evaluate_threshold'}
+- name: evaluate_threshold
   kind: function.lua
-  meta: {type: kickside.work.operand, plugin: 'app.review_plugin:plugin'}
+  meta: {private: true}
   source: file://hooks.lua
   method: operand
   modules: [channel]

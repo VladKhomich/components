@@ -16,10 +16,8 @@ function M.plugin(): { [string]: unknown }
         manifest = "app.review_plugin:plugin_custody",
         capabilities = {
             guards = { { id = "app.review_plugin:review", reads = { "title", "risk" } } },
-            seams = {
-                "app.review_plugin:risk",
-                "app.review_plugin:threshold",
-            },
+            seams = { "app.review_plugin:risk" },
+            operands = { "app.review_plugin:threshold" },
             schema = { provider = "app.review_plugin:schema" },
             scopes = { { id = "app.review_plugin:register", projection = "app.review_plugin:register",
                 filters = { risk = { type = "integer", ops = { "eq", "gte" } } } } },
