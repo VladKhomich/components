@@ -2,29 +2,29 @@
 local migration_api = require("migration")
 
 local UP = {
-    [[CREATE TABLE kickside_work_template_attachment (
+    [[CREATE TABLE kickside_work_templates_attachment (
         board_id text PRIMARY KEY, attachment_id text NOT NULL UNIQUE)]],
-    [[CREATE TABLE kickside_work_template_version (
+    [[CREATE TABLE kickside_work_templates_version (
         attachment_id text NOT NULL, template_id text NOT NULL, version text NOT NULL,
         record text NOT NULL, published bigint NOT NULL DEFAULT 0, archived bigint NOT NULL DEFAULT 0,
         PRIMARY KEY (attachment_id, template_id, version))]],
-    [[CREATE INDEX kickside_work_template_expiry ON kickside_work_template_version
+    [[CREATE INDEX kickside_work_templates_expiry ON kickside_work_templates_version
         (attachment_id, archived, template_id, version) WHERE archived > 0]],
-    [[CREATE TABLE kickside_work_template_request (
+    [[CREATE TABLE kickside_work_templates_request (
         board_id text NOT NULL, actor_id text NOT NULL, key text NOT NULL,
         request text NOT NULL, seq bigint,
         PRIMARY KEY (board_id, actor_id, key))]],
-    [[CREATE INDEX kickside_work_template_request_expiry ON kickside_work_template_request
+    [[CREATE INDEX kickside_work_templates_request_expiry ON kickside_work_templates_request
         (board_id, seq, actor_id, key) WHERE seq IS NOT NULL]],
-    [[CREATE TABLE kickside_work_template_retirement (
+    [[CREATE TABLE kickside_work_templates_retirement (
         id integer PRIMARY KEY CHECK (id = 1), cursor text NOT NULL)]],
 }
 
 local DOWN = {
-    "DROP TABLE kickside_work_template_retirement",
-    "DROP TABLE kickside_work_template_request",
-    "DROP TABLE kickside_work_template_version",
-    "DROP TABLE kickside_work_template_attachment",
+    "DROP TABLE kickside_work_templates_retirement",
+    "DROP TABLE kickside_work_templates_request",
+    "DROP TABLE kickside_work_templates_version",
+    "DROP TABLE kickside_work_templates_attachment",
 }
 
 local function execute(db, statements: { string }, sqlite: boolean)
