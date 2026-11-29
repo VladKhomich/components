@@ -28,24 +28,32 @@ function M.open(id: string): (GuardClient?, error?)
     return (client :: unknown) :: GuardClient, nil
 end
 
-local function declarations(active: { types.PluginDecl }?): { [string]: types.AuthoringChoice }
-    local out: { [string]: types.AuthoringChoice } = {}
-    for _, activation in ipairs(active or {}) do
-        local plugin = catalog.load(activation.use)
-        if plugin then
-            for _, guard in ipairs(plugin.guards) do out[guard.id] = guard end
+local function declared(active: { types.PluginDecl }?, cache: { [string]: { [string]: types.AuthoringChoice } },
+    id: string): types.AuthoringChoice?
+    local namespace = id:match("^([^:]+):")
+    if not namespace then return nil end
+    local by_id = cache[namespace]
+    if not by_id then
+        by_id = {}
+        for _, activation in ipairs(active or {}) do
+            if activation.use:match("^([^:]+):") == namespace then
+                local plugin = catalog.load(activation.use)
+                if plugin then
+                    for _, guard in ipairs(plugin.guards) do by_id[guard.id] = guard end
+                end
+            end
         end
+        cache[namespace] = by_id
     end
-    return out
+    return by_id[id]
 end
 
 function M.validate(compiled: types.Compiled): error?
-    local declared: { [string]: types.AuthoringChoice }? = nil
+    local cache: { [string]: { [string]: types.AuthoringChoice } } = {}
     for _, process in ipairs(compiled.processes) do
         local function check(ids: { string }?): error?
             for _, id in ipairs(ids or {}) do
-                declared = declared or declarations(compiled.plugins)
-                local guard = declared[id]
+                local guard = declared(compiled.plugins, cache, id)
                 if not guard then return failure.invalid("guard " .. id .. " requires its declared plugin", { code = "plugin_seam_unowned" }) end
                 local _, err = M.open(id)
                 if err then return err end
@@ -103,11 +111,11 @@ end
 function M.evaluate(board: types.Board, item: types.Item, transition: types.Transition?, ids: { string }?): (boolean, { types.Finding }?, error?)
     if not ids or #ids == 0 then return true, {}, nil end
     if board.caller_error then return false, nil, board.caller_error end
-    -- Reuse descriptions across items in this snapshot. Open each binding in the caller's frame.
-    local declared = board.guard_declarations or declarations(board.compiled.plugins)
-    board.guard_declarations = declared
+    -- Reuse descriptions across this snapshot and open each binding in the caller's frame.
+    local cache = board.guard_declarations or {}
+    board.guard_declarations = cache
     for _, id in ipairs(ids) do
-        local guard = declared[id]
+        local guard = declared(board.compiled.plugins, cache, id)
         if not guard then return false, nil, unavailable(id) end
         local client, err = M.open(id)
         if err or not client then return false, nil, err end
