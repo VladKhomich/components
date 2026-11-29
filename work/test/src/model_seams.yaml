@@ -12,6 +12,7 @@ entries:
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps
+    scoped: app:scoped
     database: kickside.work.persist:db
     board_fold: kickside.work.persist:board_fold
     item_repo: kickside.work.persist:item_repo
@@ -29,6 +30,13 @@ entries:
 - name: model_plugin_custody
   kind: registry.entry
   meta: {type: kickside.work.attachment, attachment: 'app:work_attachment'}
+- name: model_plugin_admission
+  kind: security.policy
+  groups: [kickside.work.security:plugins]
+  policy:
+    resources: ['app:model_plugin']
+    actions: [contract.open]
+    effect: allow
 - name: model_guard_admission
   kind: security.policy
   groups: [kickside.work.security:plugins]

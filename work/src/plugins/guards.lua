@@ -40,12 +40,13 @@ local function declarations(active: { types.PluginDecl }?): { [string]: types.Au
 end
 
 function M.validate(compiled: types.Compiled): error?
-    local declared = declarations(compiled.plugins)
+    local declared: { [string]: types.AuthoringChoice }? = nil
     for _, process in ipairs(compiled.processes) do
         local function check(ids: { string }?): error?
             for _, id in ipairs(ids or {}) do
+                declared = declared or declarations(compiled.plugins)
                 local guard = declared[id]
-                if not guard then return failure.invalid("guard requires its declared plugin", { code = "plugin_seam_unowned" }) end
+                if not guard then return failure.invalid("guard " .. id .. " requires its declared plugin", { code = "plugin_seam_unowned" }) end
                 local _, err = M.open(id)
                 if err then return err end
                 for _, code in ipairs(guard.reads) do
@@ -102,6 +103,7 @@ end
 function M.evaluate(board: types.Board, item: types.Item, transition: types.Transition?, ids: { string }?): (boolean, { types.Finding }?, error?)
     if not ids or #ids == 0 then return true, {}, nil end
     if board.caller_error then return false, nil, board.caller_error end
+    -- Reuse descriptions across items in this snapshot. Open each binding in the caller's frame.
     local declared = board.guard_declarations or declarations(board.compiled.plugins)
     board.guard_declarations = declared
     for _, id in ipairs(ids) do

@@ -184,11 +184,12 @@ function M.describe(id: string, raw: unknown): (types.Plugin?, error?, types.Jso
     local requires, seams = string_list(capabilities.requires), string_list(capabilities.seams)
     if not requires or not seams then return nil, invalid(id .. " requires and seams are lists of ids") end
     local guards: { types.AuthoringChoice } = table.create(1, 0)
-    local raw_guards = capabilities.guards or {}
+    local raw_guards = capabilities.guards
+    if raw_guards == nil then raw_guards = {} end
     if type(raw_guards) ~= "table" or #raw_guards > 200 then return nil, invalid(id .. " guards are a list of at most 200 bindings") end
     for index, guard in pairs(raw_guards) do
         if type(index) ~= "number" or index % 1 ~= 0 or index < 1 or index > #raw_guards or type(guard) ~= "table"
-            or type(guard.id) ~= "string" or guard.id:match("^([^:]+):[^:]+$") ~= namespace then
+            or type(guard.id) ~= "string" or not namespace or guard.id:match("^([^:%s]+):[^:%s]+$") ~= namespace then
             return nil, invalid(id .. " guards name bindings in the plugin namespace")
         end
         local reads = string_list(guard.reads)
