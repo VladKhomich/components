@@ -33,7 +33,7 @@ entries:
     rules: kickside.work.domain:access_rules
     fields: kickside.work.domain:fields
     local_types: kickside.work.plugins:types
-    values: kickside.work.domain:values
+    plugin_rules: kickside.work.domain:plugin_rules
     types: kickside.work:types
 - name: seams
   kind: library.lua

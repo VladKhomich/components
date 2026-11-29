@@ -356,5 +356,7 @@ entries:
   source: file://plugin_rules.lua
   imports:
     registry_values: kickside.work.domain:registry_values
+    failure: kickside.work.domain:failure
+    values: kickside.work.domain:values
     shape: kickside.work.domain:shape
     types: kickside.work:types

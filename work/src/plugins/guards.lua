@@ -7,10 +7,9 @@ local fields = require("fields")
 local local_types = require("local_types")
 local rules = require("rules")
 local types = require("types")
-local values = require("values")
+local plugin_rules = require("plugin_rules")
 local M = {}
 local GUARD = "kickside.work:guard"
-local MAX_RESULT_BYTES = 65536
 
 local function unavailable(id: string): error
     return errors.new({ kind = errors.UNAVAILABLE, message = "guard " .. id .. " unavailable",
@@ -47,62 +46,12 @@ end
 
 function M.validate(compiled: types.Compiled): error?
     local cache: local_types.GuardDeclarations = {}
-    for _, process in ipairs(compiled.processes) do
-        local function check(ids: { string }?): error?
-            for _, id in ipairs(ids or {}) do
-                local guard = declared(compiled.plugins, cache, id)
-                if not guard then return failure.invalid("guard " .. id .. " requires its declared plugin", { code = "plugin_seam_unowned" }) end
-                local _, err = M.open(id)
-                if err then return err end
-                for _, code in ipairs(guard.reads) do
-                    local found = false
-                    for _, f in ipairs(compiled.fields) do if f.code == code then found = true end end
-                    if not found then return failure.invalid("guard reads unknown field " .. code, { code = "guard_field_unknown" }) end
-                end
-            end
-            return nil
-        end
-        for _, state in ipairs(process.states) do
-            local err = check(state.invariants)
-            if err then return err end
-        end
-        for _, transition in ipairs(process.transitions) do
-            local err = check(transition.guards)
-            if err then return err end
-        end
-    end
-    return nil
-end
-
-local function invalid_guard(message: string): error
-    return errors.new({ kind = errors.UNAVAILABLE, message = message, details = { code = "guard_result_invalid" } })
-end
-
-local function guard_result(answer: unknown): (types.GuardResult?, error?)
-    if type(answer) ~= "table" or type(answer.allow) ~= "boolean" or type(answer.findings) ~= "table" or #answer.findings > 64 then
-        return nil, invalid_guard("guard returns allow and bounded findings")
-    end
-    local bytes = 0
-    for key, finding in pairs(answer.findings) do
-        if type(key) ~= "number" or math.tointeger(key) == nil or key < 1 or key > #answer.findings then
-            return nil, invalid_guard("guard findings are a list")
-        end
-        if type(finding) ~= "table" or type(finding.code) ~= "string" or type(finding.message) ~= "string"
-            or (finding.field ~= nil and type(finding.field) ~= "string") then
-            return nil, invalid_guard("guard finding requires code and message and may name a field")
-        end
-        for name in pairs(finding) do
-            if name ~= "code" and name ~= "message" and name ~= "field" then
-                return nil, invalid_guard("guard finding contains an unknown property")
-            end
-        end
-        bytes = bytes + #finding.code + #finding.message + #(finding.field or "")
-        if bytes > MAX_RESULT_BYTES then return nil, invalid_guard("guard findings hold at most 64 KB") end
-    end
-    if #values.canonical(answer.findings) > MAX_RESULT_BYTES then
-        return nil, invalid_guard("guard findings hold at most 64 KB")
-    end
-    return answer :: types.GuardResult, nil
+    return plugin_rules.validate_guards(compiled, function(id: string): (types.AuthoringChoice?, error?)
+        local guard = declared(compiled.plugins, cache, id)
+        if not guard then return nil, failure.invalid("guard " .. id .. " requires its declared plugin", { code = "plugin_seam_unowned" }) end
+        local _, err = M.open(id)
+        return guard, err
+    end)
 end
 
 function M.evaluate(board: types.Board, item: types.Item, transition: types.Transition?, ids: { string }?): (boolean, { types.Finding }?, error?)
@@ -133,7 +82,7 @@ function M.evaluate(board: types.Board, item: types.Item, transition: types.Tran
         local future, start_err = client:evaluate_async(request)
         local answer, aerr = call.await(id, future, start_err)
         if aerr then return false, nil, errors.wrap(aerr, "guard " .. id .. " unavailable") end
-        local result, rerr = guard_result(answer)
+        local result, rerr = plugin_rules.guard_result(answer)
         if rerr or not result then return false, nil, rerr end
         if not result.allow then return false, result.findings, nil end
     end

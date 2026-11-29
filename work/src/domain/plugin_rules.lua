@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local registry_values = require("registry_values")
 -- Plugin declarations define admission, effective configuration and declared seams.
+local failure = require("failure")
+local values = require("values")
 local shape = require("shape")
 local types = require("types")
 
@@ -8,6 +10,7 @@ local M = {}
 
 M.INTERFACE_VERSION = 1
 
+local MAX_RESULT_BYTES = 65536
 local EMPTY_SCHEMA: types.JsonObject = { type = "object", additionalProperties = false }
 
 local function invalid(message: string): error
@@ -209,6 +212,63 @@ function M.describe(id: string, raw: unknown): (types.Plugin?, error?, types.Jso
         title = m.title :: string?, description = m.description :: string?, icon = m.icon :: string?, category = m.category :: string?,
         settings = m.settings_namespace :: string?, config_schema = schema, requires = requires, seams = seams, guards = guards,
         tools = declared_tools :: { types.PluginTool }, projections = declared :: { types.PluginProjection } }, nil
+end
+
+function M.validate_guards(compiled: types.Compiled, admit: (string) -> (types.AuthoringChoice?, error?)): error?
+    for _, process in ipairs(compiled.processes) do
+        local function check(ids: { string }?): error?
+            for _, id in ipairs(ids or {}) do
+                local guard, err = admit(id)
+                if err or not guard then return err end
+                for _, code in ipairs(guard.reads) do
+                    local found = false
+                    for _, f in ipairs(compiled.fields) do if f.code == code then found = true end end
+                    if not found then return failure.invalid("guard reads unknown field " .. code, { code = "guard_field_unknown" }) end
+                end
+            end
+            return nil
+        end
+        for _, state in ipairs(process.states) do
+            local err = check(state.invariants)
+            if err then return err end
+        end
+        for _, transition in ipairs(process.transitions) do
+            local err = check(transition.guards)
+            if err then return err end
+        end
+    end
+    return nil
+end
+
+local function invalid_guard(message: string): error
+    return errors.new({ kind = errors.UNAVAILABLE, message = message, details = { code = "guard_result_invalid" } })
+end
+
+function M.guard_result(answer: unknown): (types.GuardResult?, error?)
+    if type(answer) ~= "table" or type(answer.allow) ~= "boolean" or type(answer.findings) ~= "table" or #answer.findings > 64 then
+        return nil, invalid_guard("guard returns allow and bounded findings")
+    end
+    local bytes = 0
+    for key, finding in pairs(answer.findings) do
+        if type(key) ~= "number" or math.tointeger(key) == nil or key < 1 or key > #answer.findings then
+            return nil, invalid_guard("guard findings are a list")
+        end
+        if type(finding) ~= "table" or type(finding.code) ~= "string" or type(finding.message) ~= "string"
+            or (finding.field ~= nil and type(finding.field) ~= "string") then
+            return nil, invalid_guard("guard finding requires code and message and may name a field")
+        end
+        for name in pairs(finding) do
+            if name ~= "code" and name ~= "message" and name ~= "field" then
+                return nil, invalid_guard("guard finding contains an unknown property")
+            end
+        end
+        bytes = bytes + #finding.code + #finding.message + #(finding.field or "")
+        if bytes > MAX_RESULT_BYTES then return nil, invalid_guard("guard findings hold at most 64 KB") end
+    end
+    if #values.canonical(answer.findings) > MAX_RESULT_BYTES then
+        return nil, invalid_guard("guard findings hold at most 64 KB")
+    end
+    return answer :: types.GuardResult, nil
 end
 
 -- Effective configuration overlays board values on deployment values.
