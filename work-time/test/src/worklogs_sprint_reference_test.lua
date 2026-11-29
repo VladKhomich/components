@@ -2,7 +2,6 @@
 local channel = require("channel")
 local ctx = require("ctx")
 local json = require("json")
-local security = require("security")
 local sql = require("sql")
 local time = require("time")
 local board_client = require("board_client")
@@ -128,6 +127,7 @@ end
 M.run = test.run_cases(function()
     test.describe("Worklog sprint attribution", function()
         test.it("keeps consumer permissions out of the optional capability provider scopes", function()
+            local security = require("security")
             local actor = assert(security.new_actor("system:work-time-test.unrelated", {}))
             for _, capability in ipairs({
                 { group = "kickside.work.planning.security:sprint_reference_providers",
