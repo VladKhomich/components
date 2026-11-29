@@ -24,7 +24,14 @@ local function define()
     test.describe("Work plugin discovery", function()
         local restore: registry.Entry?
         local job: registry.Entry?
+        local temporary: string?
         test.after_each(function()
+            if temporary then
+                local changes = assert(registry.snapshot()):changes()
+                changes:delete(temporary)
+                assert(changes:apply())
+                temporary = nil
+            end
             if job then
                 local changes = assert(registry.snapshot()):changes()
                 changes:update(job)
@@ -59,11 +66,77 @@ local function define()
             steps.call(board, "grant", { subject_id = session.id, mask = 15 })
             local options = assert(session.call("schema_options", {}, board.id))
             test.eq(options.generation, 0)
-            test.is_true(#options.field_types > 0)
+            local field_types: { [string]: string } = {}
+            for _, descriptor in ipairs(options.field_types) do field_types[descriptor.id] = descriptor.form end
+            test.eq(field_types.option, "text")
+            test.eq(field_types["app:discovery_score"], "int")
             local titles: { [string]: string } = {}
             for _, plugin in ipairs(options.plugins) do titles[plugin.plugin] = plugin.title end
             test.eq(titles[JOINED], "Discovery fixture")
             test.is_nil(titles[UNJOINED])
+        end)
+
+        test.it("refuses a field type outside the describing plugin namespace", function()
+            local board = scoped.board(scoped.admin())
+            local _, err = board.call("plan_schema", { declaration = { plugins = { { use = "app:foreign_type_plugin" } } } })
+            test.eq(assert(err):details().code, "plugin_seam_foreign")
+        end)
+
+        test.it("refuses conflicting field types declared by two admitted plugins", function()
+            local board = scoped.board(scoped.admin())
+            local id = "app:discovery_conflict_open"
+            local changes = assert(registry.snapshot()):changes()
+            changes:create({ id = id, kind = "security.policy", groups = { "kickside.work.security:plugins" },
+                policy = { resources = { UNJOINED }, actions = { "contract.open" }, effect = "allow" } })
+            assert(changes:apply())
+            temporary = id
+            local _, err = board.call("plan_schema", { declaration = {
+                plugins = { { use = JOINED }, { use = UNJOINED } },
+                fields = { { code = "score", type = "app:discovery_score" } },
+            } })
+            test.eq(assert(err):details().code, "plugin_seam_conflict")
+        end)
+
+        test.it("returns card summary and hides placements and foreign scope targets when admission is removed", function()
+            local admin = scoped.admin()
+            local board = scoped.board(admin)
+            steps.call(board, "apply_schema", { declaration = { plugins = { { use = JOINED }, { use = "app:work_plugin" } } } })
+            local function extensions(): { [string]: steps.Map }
+                local schema = assert(admin.call("contract_request", {
+                    contract = "kickside.work:consumer_board", method = "get_schema",
+                    value = { board_id = board.id, include_extensions = true },
+                }))
+                local by_id: { [string]: steps.Map } = {}
+                for _, entry in ipairs(schema.extensions) do by_id[entry.id] = entry end
+                return by_id
+            end
+            local before = extensions()
+            local badge = assert(before["app:discovery_badge"])
+            test.eq(badge.summary.method, "POST")
+            test.eq(badge.summary.path, "/work/boards/{board}/discovery/summary")
+            test.not_nil(before["app:discovery_scope"])
+
+            local policy = assert(registry.get("app:fixture_plugin_open"))
+            local replacement = assert(registry.get("app:fixture_plugin_open"))
+            local resources = replacement.policy.resources
+            for index, resource in ipairs(resources) do
+                if resource == "app:work_plugin" then table.remove(resources, index); break end
+            end
+            local changes = assert(registry.snapshot()):changes()
+            changes:update(replacement)
+            assert(changes:apply())
+            local without_scope = extensions()
+            changes = assert(registry.snapshot()):changes()
+            changes:update(policy)
+            assert(changes:apply())
+            test.not_nil(without_scope["app:discovery_badge"])
+            test.is_nil(without_scope["app:discovery_scope"])
+
+            restore = assert(registry.get(POLICY))
+            changes = assert(registry.snapshot()):changes()
+            changes:delete(POLICY)
+            assert(changes:apply())
+            test.is_nil(extensions()["app:discovery_badge"])
         end)
 
         test.it("sees policy removal and reinstallation without restart", function()

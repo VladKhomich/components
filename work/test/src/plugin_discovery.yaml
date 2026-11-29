@@ -34,11 +34,20 @@ entries:
   contracts:
   - contract: kickside.work:plugin
     methods: {describe: 'app:discovery_describe', validate_config: 'app:discovery_validate', attached: 'app:accept_plugin_config', detached: 'app:accept_plugin_config'}
+- name: foreign_type_plugin
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:plugin
+    methods: {describe: 'app:discovery_foreign', validate_config: 'app:discovery_validate', attached: 'app:accept_plugin_config', detached: 'app:accept_plugin_config'}
+- name: discovery_foreign
+  kind: function.lua
+  source: file://plugin_discovery_fixture.lua
+  method: foreign
 - name: discovery_plugin_open
   kind: security.policy
   meta: {private: true}
   groups: [kickside.work.security:plugins]
-  policy: {resources: ['app:discovery_plugin'], actions: [contract.open], effect: allow}
+  policy: {resources: ['app:discovery_plugin', 'app:foreign_type_plugin'], actions: [contract.open], effect: allow}
 - name: plugin_revision
   kind: library.lua
   source: file://plugin_revision.lua
