@@ -23,9 +23,7 @@ const capabilityMethods = operations.filter(op => op.capability)
 const httpMethods = operations.filter(op => op.http)
 const toolMethods = operations.filter(op => op.tool)
 const routeId = op => api + ':' + op.method + '.endpoint'
-const toolId = op => traits + ':' + op.method
 const handlerId = op => binding + ':handle_' + op.method
-const list = values => '[' + values.map(quote).join(', ') + ']'
 
 function expand(value) {
   if (Array.isArray(value)) return value.map(expand)
@@ -75,7 +73,7 @@ function contract(name, methods) {
     default: true
     methods:
 `
-  for (const op of methods) result += `      ${op.method}: ${binding}:handle_${op.method}\n`
+  for (const op of methods) result += `      ${op.method}: ${handlerId(op)}\n`
   return result
 }
 
@@ -177,7 +175,7 @@ await writeBlock('src/security/_index.yaml', 'TRANSPORT ACCESS', `- name: module
     title: Work Planning
     surface: ${namespace}
     intent: module_access
-    includes: ${list(['module_runtime', 'member_endpoints', 'tool_access'].map(name => security + ':' + name))}
+    includes: [${['module_runtime', 'member_endpoints', 'tool_access'].map(name => quote(security + ':' + name)).join(', ')}]
   groups: []
   policy:
     resources:
@@ -219,7 +217,7 @@ await writeBlock('src/security/_index.yaml', 'TRANSPORT ACCESS', `- name: module
   groups: []
   policy:
     resources:
-    - ${toolMethods.map(toolId).join('\n    - ')}
+    - ${toolMethods.map(op => traits + ':' + op.method).join('\n    - ')}
     actions: [registry.get, registry.find, funcs.call]
     effect: allow
 `)
