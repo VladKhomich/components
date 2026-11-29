@@ -259,7 +259,7 @@ local function define()
             settle_lifecycle(h, function()
                 steps.call(h, "bulk", { key = "reconcile-empty-bulk",
                     query = { where = { field = "title", op = "eq", value = "No match" } },
-                    ops_template = { { op = "set", set = { title = "Reconciled" } } } })
+                    ops_template = { { op = "set", values = { title = "Reconciled" } } } })
             end, function() return view(h).lifecycle.state == "ready" end)
         end)
 

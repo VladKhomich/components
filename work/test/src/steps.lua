@@ -170,10 +170,10 @@ function M.wait_for_job(id: string, settled: (Map) -> boolean, budget: string?):
     error("job " .. id .. " did not settle: " .. json.encode(job), 0)
 end
 
-function M.rebuilt(h: fixture.Handle, kind: string)
-    M.wait_for_meta(h.id, kind .. " completion", function(): boolean
-        local meta = M.call(h, "get_meta", {}).meta
-        return meta.status == "ready"
+function M.rebuilt(h: fixture.Handle, field: string, value: unknown)
+    M.wait_for_meta(h.id, field .. " rebuild", function(): boolean
+        local page = M.call(h, "query", { where = { field = field, op = "eq", value = value }, limit = 1 })
+        return page.reindexing == false
     end)
 end
 

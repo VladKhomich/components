@@ -14,7 +14,9 @@ function M.publish(input: storage.MetaInput): (storage.Published?, error?)
     end)
     if err then return nil, err end
     if not fields then return { published = false }, nil end
-    local ok, write_err = component.set_meta(board_id, fields, { delete_keys = { "item_count", "open_count", "completed_count", "trashed_count", "category_counts" } })
+    local ok, write_err = component.set_meta(board_id, fields, {
+        delete_keys = { "item_count", "open_count", "completed_count", "trashed_count", "category_counts", "generation", "last_event_seq" },
+    })
     if not ok then return nil, write_err end
     return { published = true }, nil
 end

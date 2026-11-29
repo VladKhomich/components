@@ -49,15 +49,14 @@ local function define()
             test.eq(sweep(before).items[1].life, "trashed")
             test.eq(#sweep(after).items, 0)
 
-            local facts = steps.call(board, "events", {})
             local purged = 0
-            for _, event in ipairs(facts.events) do
+            for _, event in ipairs(steps.events(board)) do
                 if event.type == "kickside.work.events:item.purged" and event.body.item == id then
                     test.eq(event.body.at, after)
                     purged = purged + 1
                 end
             end
-            test.eq(purged, 1)
+            test.eq(purged, 1, "one purge fact records the supplied instant")
         end)
     end)
 end
