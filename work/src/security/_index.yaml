@@ -51,17 +51,12 @@ entries:
     - kickside.work.binding:registry
     - kickside.work.binding:view
     - kickside.work.binding:wait
-    - kickside.work.jobs:plugin_projections
-    - kickside.work.command:publish_meta
     - kickside.work.binding:consumer_board
     - kickside.work.binding:consumer_get_schema
     - kickside.work.read:resolve_memberships
     - kickside.work.read:resolve_principal
     - kickside.work.binding:apply
     - kickside.work.binding:apply_schema
-    - kickside.work.command:stage_binding
-    - kickside.work.command:stage_binding_preflight
-    - kickside.work.command:stage_binding_selected
     - kickside.work.binding:approve
     - kickside.work.binding:board_service
     - kickside.work.binding:bulk
@@ -135,6 +130,20 @@ entries:
   meta: {private: true, service_only: true}
   policy:
     resources: kickside.work.persist:config
+    actions: registry.get
+    effect: allow
+- name: projection_job_declarations
+  kind: security.policy
+  meta: {private: true, service_only: true, producers: [kickside.work.persist:projection]}
+  policy:
+    resources:
+    - kickside.work.jobs:advance
+    - kickside.work.jobs:migrate
+    - kickside.work.jobs:plugins
+    - kickside.work.jobs:process
+    - kickside.work.jobs:rebalance
+    - kickside.work.jobs:recompute
+    - kickside.work.jobs:reindex
     actions: registry.get
     effect: allow
 - name: plugin_feed_db
@@ -571,6 +580,13 @@ entries:
   policy:
     resources: [kickside.work.command:publish_meta]
     actions: work.meta.publish
+    effect: allow
+- name: board_meta_call
+  kind: security.policy
+  meta: {private: true, service_only: true}
+  policy:
+    resources: kickside.work.command:publish_meta
+    actions: funcs.call
     effect: allow
 
 - name: board_kind_create
@@ -1009,6 +1025,13 @@ entries:
     resources: [kickside.work.events:plugin.rebuild]
     actions: threads.output.publish
     effect: allow
+- name: stage_binding_call
+  kind: security.policy
+  meta: {private: true, service_only: true}
+  policy:
+    resources: [kickside.work.command:stage_binding, kickside.work.command:stage_binding_preflight]
+    actions: funcs.call
+    effect: allow
 - name: stage_binding_defer
   kind: security.policy
   meta: { private: true, service_only: true, producers: [kickside.work.command:stage_binding] }
@@ -1027,8 +1050,11 @@ entries:
   kind: security.policy
   meta: { private: true, service_only: true, producers: [kickside.work.command:stage_binding] }
   policy:
-    resources: [security, custom]
+  - resources: [security, custom]
     actions: [funcs.security, security.scope.create]
+    effect: allow
+  - resources: kickside.work.command:stage_binding_selected
+    actions: funcs.call
     effect: allow
 - name: work_tools
   kind: security.policy

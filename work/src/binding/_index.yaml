@@ -310,6 +310,8 @@ entries:
     comment: Publishes metadata and relation hints after the board projection commits.
   source: file://board_meta.lua
   method: after_commit
+  security:
+    policies: [kickside.work.security:board_meta_call]
   modules: [funcs, logger]
   imports:
     component: kickside.component:component
@@ -489,6 +491,7 @@ entries:
   security:
     groups: [kickside.work.security:plugins]
     policies:
+    - kickside.work.security:stage_binding_call
     - kickside.work.security:database_config
     - kickside.work.security:plugin_dispatch
     - kickside.work.security:operation_retirement_call
@@ -508,6 +511,7 @@ entries:
   security:
     groups: [kickside.work.security:plugins]
     policies:
+    - kickside.work.security:board_meta_call
     - kickside.work.security:database_config
     - kickside.work.security:plugin_dispatch
     - kickside.work.security:sync_call
@@ -534,7 +538,7 @@ entries:
   imports: *board_imports
   security:
     groups: [kickside.work.security:plugins]
-    policies: [kickside.work.security:plugin_dispatch, kickside.work.security:database_config]
+    policies: [kickside.work.security:plugin_dispatch, kickside.work.security:database_config, kickside.work.security:stage_binding_call]
 - name: apply_schema
   kind: function.lua
   source: file://board.lua
@@ -543,6 +547,7 @@ entries:
   security:
     groups: [kickside.work.security:plugins]
     policies:
+    - kickside.work.security:stage_binding_call
     - kickside.work.security:database_config
     - kickside.work.security:plugin_dispatch
     - kickside.work.security:sync_call
@@ -698,6 +703,7 @@ entries:
   security:
     groups: [kickside.work.security:plugins]
     policies:
+    - kickside.work.security:stage_binding_call
     - kickside.work.security:database_config
     - kickside.work.security:plugin_dispatch
     - kickside.work.security:sync_call

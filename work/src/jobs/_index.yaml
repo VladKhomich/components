@@ -136,6 +136,7 @@ entries:
     receipts: kickside.work.command:receipts
   security:
     policies:
+    - kickside.work.security:board_meta_call
     - kickside.work.security:database_config
     - kickside.work.security:sync_call
     - kickside.work.security:recompute_output_publish
@@ -180,6 +181,7 @@ entries:
     deadline: kickside.work.command:deadline
   security:
     policies:
+    - kickside.work.security:board_meta_call
     - kickside.work.security:database_config
     - kickside.work.security:sync_call
 - name: types
@@ -335,6 +337,7 @@ entries:
   security:
     groups: [kickside.work.security:plugins]
     policies:
+    - kickside.work.security:stage_binding_call
     - kickside.work.security:database_config
     - kickside.work.security:plugin_dispatch
     - kickside.work.security:board_kind_update

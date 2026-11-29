@@ -239,7 +239,7 @@ entries:
   source: file://projection.lua
   method: run
   security:
-    policies: [kickside.work.security:database_config]
+    policies: [kickside.work.security:database_config, kickside.work.security:projection_job_declarations]
   modules: [logger, sql]
   imports:
     limits: kickside.work.settings:limits
