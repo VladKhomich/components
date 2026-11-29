@@ -63,7 +63,7 @@ entries:
   modules:
   - sql
   - json
-  - contract
+  - registry
   imports:
     item_repo: kickside.work.persist:item_repo
     board_repo: kickside.work.persist:board_repo

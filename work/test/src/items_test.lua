@@ -8,7 +8,7 @@ local fixture = require("fixture")
 local steps = require("steps")
 local database = require("database")
 local json = require("json")
-local contract = require("contract")
+local registry = require("registry")
 
 local function board_row(h: fixture.Handle): { [string]: unknown }
     for _, board in ipairs(assert(h.call("list", {})).boards) do
@@ -25,9 +25,15 @@ local function define()
     test.describe("operation dispatch", function()
         test.it("accepts declared operations and rejects an unknown operation", function()
             local h = fixture.board()
-            local definition = assert(assert(contract.get("kickside.work:board")):method("apply"))
-            local schema = assert(json.decode(definition.input_schemas[1].definition))
-            for _, name in ipairs(schema.properties.ops.items.properties.op.enum) do
+            local operations: { string } = {}
+            for _, method in ipairs(assert(registry.get("kickside.work:board")).data.methods) do
+                if method.name == "apply" then
+                    local schema = assert(json.decode(method.input_schemas[1].definition))
+                    operations = schema.properties.ops.items.properties.op.enum
+                end
+            end
+            test.is_true(#operations > 0)
+            for _, name in ipairs(operations) do
                 local result = assert(h.call("apply", { ops = { { op = name } } }))
                 local finding = (result.outcomes[1].findings or {})[1]
                 if finding then test.is_true(finding.code ~= "unsupported_op", name) end

@@ -206,12 +206,13 @@ local function define()
                 idempotency_key = "agent-override", declaration = fixture.declaration(fixture.fresh_prefix()),
             }))
             local result, err = h.executor:call("app:call_work_agent_tools", { board_id = h.id, calls = {
-                { name = "WorkGetSchema", arguments = "{}" },
+                { name = "WorkGetSchema", arguments = { include_extensions = true } },
                 { name = "WorkUpdateBoard", arguments = { board_id = explicit.board_id, title = "Agent-selected board" } },
                 { name = "WorkResumeMigration", arguments = "{}" },
             } })
             test.is_nil(err, tostring(err))
             test.eq(result.WorkGetSchema.result.key_prefix, h.prefix)
+            test.eq(#result.WorkGetSchema.result.extensions, 0)
             test.eq(result.WorkUpdateBoard.result.board_id, explicit.board_id)
             test.eq(result.WorkResumeMigration.kind, errors.INVALID)
             test.eq(result.WorkResumeMigration.code, "no_parked_migration")

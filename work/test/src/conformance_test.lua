@@ -92,6 +92,8 @@ local function define()
             local router = assert(registry.get("kickside.work:api_router"))
             local targets = {}
             for _, target in ipairs(router.data.targets) do targets[target.entry] = target.path end
+            local shared_source = assert(registry.get("kickside.work.api:list_packs")).data.source
+            test.not_nil(shared_source)
             for _, method in ipairs(expected) do
                 test.is_true(methods[method] == true, method)
                 local id = "kickside.work.api:" .. method
@@ -99,7 +101,7 @@ local function define()
                 local endpoint = assert(registry.get(id .. ".endpoint"))
                 test.eq(handler.kind, "function.lua", id)
                 test.eq(handler.data.method, method, id)
-                test.is_true(handler.data.source:match("handlers%.lua$") ~= nil, id)
+                test.eq(handler.data.source, shared_source, id)
                 test.eq(endpoint.kind, "http.endpoint", id)
                 test.eq(endpoint.data.func, method, id)
                 test.eq(targets[id .. ".endpoint"], ".meta.router", id)
