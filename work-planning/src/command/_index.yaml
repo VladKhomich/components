@@ -25,7 +25,7 @@ entries:
     types: kickside.work.planning:types
 - name: feed
   kind: function.lua
-  meta: {type: projection.worker, private: true}
+  meta: {type: projection.worker}
   source: file://feed.lua
   method: run
   imports:
