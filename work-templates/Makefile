@@ -22,4 +22,5 @@ test-pg:
 structure:
 	$(MAKE) -C ../work structure STRUCTURE_MODULE=work-templates
 
-verify: lint test
+verify: setup
+	$(MAKE) lint test

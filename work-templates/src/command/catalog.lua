@@ -23,6 +23,15 @@ local function inactive(): error
     return problem(errors.NOT_FOUND, "plugin_inactive", "Work Templates is inactive on this board")
 end
 
+local function preset_size(preset: types.Preset): error?
+    local encoded, err = canonical.encode(preset)
+    if err or not encoded then return err end
+    if #encoded > 65536 then
+        return problem(errors.INVALID, "template_preset_too_large", "template preset exceeds 65536 bytes")
+    end
+    return nil
+end
+
 local function version(input: types.Pinned): (types.Version?, string?, error?)
     local attachment: string?
     local found, err = db.with_db(function(handle)
@@ -48,6 +57,10 @@ function M.publish(input: types.Publish): (types.Record?, error?)
     if client_err or not client then return nil, client_err end
     local context, err = client:schema_options({ board_id = input.board_id })
     if err or not context then return nil, err end
+    local generation = context.generation
+    if not generation then
+        return nil, problem(errors.UNAVAILABLE, "template_generation_unavailable", "Work returned no schema generation")
+    end
     local eligible: string?
     for _, plugin in ipairs(context.plugins) do
         if plugin.plugin == "kickside.work.templates:plugin" and plugin.active then
@@ -57,13 +70,10 @@ function M.publish(input: types.Publish): (types.Record?, error?)
     end
     if not eligible then return nil, inactive() end
     local record: types.Record = { template_id = input.template_id, version = uuid.v4(), title = input.title,
-        description = input.description, schema_generation = context.generation, preset = input.preset,
+        description = input.description, schema_generation = generation, preset = input.preset,
         override_fields = input.override_fields or {} }
-    local size, size_err = canonical.encode(record.preset)
-    if size_err or not size then return nil, size_err end
-    if #size > 65536 then
-        return nil, problem(errors.INVALID, "template_preset_too_large", "template preset exceeds 65536 bytes")
-    end
+    local size_err = preset_size(record.preset)
+    if size_err then return nil, size_err end
     local body, body_err = canonical.encode(record)
     if body_err or not body then return nil, body_err end
     local attachment: string?
@@ -111,6 +121,8 @@ function M.instantiate(input: types.Instantiate, channel: string, replay_only: b
     if not actor then return nil, problem(errors.PERMISSION_DENIED, "access_denied", "authentication required") end
     local _, admission = component.validate_access(input.board_id, component.ACCESS.WRITE)
     if admission then return nil, admission end
+    local client, client_err = board.board()
+    if client_err or not client then return nil, client_err end
     local actor_id, board_id = actor:id(), input.board_id
     local key, key_err = hash.sha256("work-templates/" .. channel .. "/" .. input.key)
     if key_err or not key then return nil, key_err end
@@ -132,6 +144,8 @@ function M.instantiate(input: types.Instantiate, channel: string, replay_only: b
         end
         local preset, merge_err = presets.merge(selected, input.overrides)
         if merge_err or not preset then return nil, merge_err end
+        local size_err = preset_size(preset)
+        if size_err then return nil, size_err end
         request = { board_id = board_id, mode = "atomic", ops = { preset :: work.Op }, key = key,
             expected_generation = selected.record.schema_generation, source = "work-templates", origin = origin, trace_context = trace }
         local encoded, encode_err = canonical.encode(request)
@@ -149,8 +163,6 @@ function M.instantiate(input: types.Instantiate, channel: string, replay_only: b
         return nil, conflict()
     end
     request.replay_only = not fresh or nil
-    local client, client_err = board.board()
-    if client_err or not client then return nil, client_err end
     local result, apply_err = client:apply(request)
     local code = apply_err and (apply_err:details() or {}).code
     if code == "replay_unavailable" then return nil, unavailable() end
