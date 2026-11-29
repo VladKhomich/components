@@ -317,7 +317,14 @@ entries:
     api_access: kickside.work.api:access
     component_envelope: kickside.component:envelope
   security:
-    policies: [app:placement_fixture_discovery, app:operation_retirement_call, app:schemaless_fixture_call, app:feed_probe_frame]
+    policies: [app:placement_fixture_discovery, app:operation_retirement_call, app:pack_owner_inputs, app:schemaless_fixture_call, app:feed_probe_frame]
+- name: pack_owner_inputs
+  kind: security.policy
+  meta: {private: true, service_only: true, producers: [app:work_call]}
+  policy:
+    resources: [kickside.work.persist:config, kickside.work.jobs:pack]
+    actions: registry.get
+    effect: allow
 - name: feed_probe_frame
   kind: security.policy
   meta: {private: true, service_only: true, producers: [app:work_call]}
