@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: '1.0'
+namespace: app
+entries:
+- name: third_plugin_test
+  kind: function.lua
+  meta: {type: test, suite: kickside_work}
+  source: file://third_plugin_test.lua
+  method: run
+  modules: [registry]
+  imports:
+    test: wippy.test:test
+    fixture: app:fixture
+    scoped: app:scoped
+    steps: app:steps
+- name: bare_work_test
+  kind: function.lua
+  meta: {type: test, suite: kickside_work}
+  source: file://bare_work_test.lua
+  method: run
+  modules: [contract, registry]
+  imports:
+    test: wippy.test:test
+    fixture: app:fixture
+    scoped: app:scoped
+    steps: app:steps

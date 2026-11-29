@@ -116,6 +116,8 @@ workspace:
     kickside/agent-onboarding: ../../agent-onboarding
     kickside/sso: ../../sso
     kickside/dashboard: ../../dashboard
+disable:
+  entries: ['app:bare_work_test']
 vars:
   pg_host: localhost
   pg_port: 5434
@@ -123,6 +125,9 @@ vars:
   pg_username: kickside
   pg_password: kickside
 profiles:
+  bare:
+    disable:
+      entries.remove: ['app:bare_work_test']
   postgres:
     override:
       app:db:kind: db.sql.postgres

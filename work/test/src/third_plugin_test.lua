@@ -1,0 +1,119 @@
+-- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local fixture = require("fixture")
+local registry = require("registry")
+local scoped = require("scoped")
+local steps = require("steps")
+local test = require("test")
+
+local PLUGIN = "example.dispatch:plugin"
+local SCOPE = "example.dispatch:by_code"
+local SEARCH = "example.dispatch:search"
+local OPERAND = "example.dispatch:code"
+local FIELD_TYPE = "example.dispatch:dispatch_code"
+local APP = "example.dispatch:app"
+local PACK = "example.dispatch:pack"
+local PROJECTION = "example.dispatch:delivery"
+local TOOL = "example.dispatch.traits:record_code"
+local EVENT = "example.dispatch.events:code.recorded"
+local PORT = "example.dispatch.events:code_recorded_port"
+
+local function find(rows: { steps.Map }, key: string, value: string): steps.Map?
+    for _, row in ipairs(rows) do
+        if row[key] == value then return row end
+    end
+    return nil
+end
+
+local function define()
+    test.describe("independent Dispatch plugin", function()
+        test.it("discovers the pack and UI app from the installed plugin", function()
+            local admin = scoped.admin()
+            local board = scoped.board(admin)
+            local options = steps.call(board, "schema_options", {})
+            local plugin = assert(find(options.plugins, "plugin", PLUGIN), "Dispatch plugin is discoverable")
+            test.eq(plugin.active, false)
+            test.eq(assert(find(options.ui_apps, "id", APP)).page, "/work/dispatch")
+            test.eq(assert(find(options.field_types, "id", FIELD_TYPE)).form, "text")
+            local pack = assert(find(steps.call(board, "list_packs", {}).packs, "id", PACK))
+            local packed = scoped.board(admin, { key_prefix = fixture.fresh_prefix() }, PACK)
+            local schema = steps.call(packed, "get_schema", {})
+            test.eq(schema.pack.id, PACK)
+            test.eq(schema.pack.version, pack.version)
+        end)
+
+        test.it("runs its schema, guard, preparer, projection, query seams, tool and attachment port", function()
+            local admin = scoped.admin()
+            local board = scoped.board(admin)
+            steps.call(board, "apply_schema", { declaration = {
+                plugins = { { use = PLUGIN } }, scopes = { SCOPE, SEARCH },
+                processes = { { id = "delivery", initial = "open",
+                    states = { { id = "open", category = "started" }, { id = "sent", category = "completed" } },
+                    transitions = { { id = "send", from = { "open" }, to = "sent",
+                        guards = { "example.dispatch:has_code" }, preparer = "example.dispatch:prepare" } },
+                } },
+            } })
+            local context: steps.Map = {}
+            steps.wait_for("Dispatch attachment and projection", function(): boolean
+                context = steps.call(board, "plugin_context", { plugin = PLUGIN })
+                return context.lifecycle.state == "ready" and context.projections[PROJECTION] ~= nil
+            end)
+            local field = assert(find(steps.call(board, "get_schema", {}).compiled.fields, "code", "dispatch_code"))
+            test.eq(field.plugin, PLUGIN)
+            test.eq(field.form, "text")
+            local item = steps.create(board, "task", { title = "Parcel", dispatch_code = "north" })
+            local missing = steps.create(board, "task", { title = "No route" })
+            local function send(id: string): steps.Map
+                local current = assert(steps.get(board, id))
+                return steps.call(board, "apply", { key = "send-" .. id, expected_head = current.as_of,
+                    ops = { { op = "transition", item = id, transition = "send", input = { title = "Sent parcel" } } },
+                })
+            end
+            test.is_false(send(missing).applied)
+            local committed = send(item)
+            test.is_true(committed.applied)
+            test.eq(#committed.outcomes, 2)
+            local sent = assert(steps.get(board, item)).item
+            test.eq(sent.state, "sent")
+            test.eq(sent.values.title, "Sent parcel")
+
+            local caught = steps.call(board, "contract_request", {
+                contract = "kickside.core:threads", method = "catch_up_projection",
+                value = { thread_id = board.id, kind = PROJECTION, projection_key = "kickside.work.plugin:" .. PLUGIN,
+                    target_seq = committed.seq, max_ticks = 40 },
+            })
+            test.is_true(caught.done)
+            for _, selection in ipairs({
+                { where = { match = "north" } },
+                { scopes = { { id = SCOPE, where = { code = { op = "eq", value = "north" } } } } },
+                { where = { field = "dispatch_code", op = "eq",
+                    value = { ["$operand"] = { id = OPERAND, config = { code = "north" } } } } },
+            }) do
+                local page = steps.call(board, "query", selection)
+                test.eq(#page.items, 1)
+                test.eq(page.items[1].id, item)
+            end
+
+            local placement = admin.http("POST", admin.route(board.id, "get_schema"), { include_extensions = true })
+            test.eq(placement.status, 200, placement.raw)
+            local badge = assert(find(placement.body.data.extensions, "id", "example.dispatch:badge"))
+            test.eq(badge.slot, "card_badge")
+            test.eq(badge.plugin, PLUGIN)
+
+            local trait = assert(registry.get("kickside.work.traits:work")).data
+            local contribution = assert(board.executor:call(trait.build_func_id, trait.prompt, { board_id = board.id }))
+            test.not_nil(find(contribution.tools, "id", TOOL))
+            local saved = assert(board.executor:call(TOOL, { board_id = board.id, code = "north" }))
+            test.eq(saved.attachment_id, context.attachment_id)
+            local port = assert(registry.get(PORT)).data
+            test.eq(port.binding, "example.dispatch:attachment")
+            test.eq(port.event, EVENT)
+            local events = steps.call(board, "contract_request", { contract = "kickside.core:threads", method = "list_events",
+                value = { thread_id = context.attachment_id, from_seq = 1, ascending = true, limit = 10 },
+            })
+            local fact = assert(find(events.events, "type", EVENT))
+            test.eq(fact.body.code, "north")
+        end)
+    end)
+end
+
+return { run = test.run_cases(define) }
