@@ -11,14 +11,6 @@ entries:
   kind: ns.dependency
   component: kickside/work
   version: '>=0.1.45'
-- name: dep.planning
-  kind: ns.dependency
-  component: kickside/work-planning
-  version: '>=0.1.5'
-- name: dep.search
-  kind: ns.dependency
-  component: kickside/work-search
-  version: '>=0.1.4'
 - name: ui_server
   kind: ns.requirement
   meta:
