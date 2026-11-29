@@ -12,6 +12,7 @@ entries:
 - name: delete_func
   kind: function.lua
   meta:
+    private: true
     comment: Removes a board's rows from the fixed work tables; its key prefixes are released by the retention owner.
   source: file://delete_func.lua
   method: handle

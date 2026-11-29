@@ -6,6 +6,7 @@ entries:
   kind: function.lua
   meta:
     private: true
+    type: kickside.core.jobs.worker
     comment: Follow-migration job - moves items to the current definition of their process under the board's execution identity.
   source: file://board_slot.lua
   method: migrate
@@ -46,6 +47,7 @@ entries:
   kind: function.lua
   meta:
     private: true
+    type: kickside.core.jobs.worker
     comment: Bounded rank rebalance under the board execution identity.
   source: file://board_slot.lua
   method: rebalance
@@ -98,6 +100,7 @@ entries:
   kind: function.lua
   meta:
     private: true
+    type: kickside.core.jobs.worker
     comment: Bounded rollup recompute under the board execution identity.
   source: file://board_slot.lua
   method: recompute
@@ -150,6 +153,7 @@ entries:
   kind: function.lua
   meta:
     private: true
+    type: kickside.core.jobs.worker
     comment: Bounded index backfill under the board execution identity.
   source: file://board_slot.lua
   method: reindex
@@ -210,6 +214,7 @@ entries:
   kind: function.lua
   meta:
     private: true
+    type: kickside.core.jobs.worker
   source: file://process.lua
   method: process
   imports: &process_imports
@@ -241,6 +246,7 @@ entries:
   kind: function.lua
   meta:
     private: true
+    type: kickside.core.jobs.worker
   source: file://process.lua
   method: advance
   imports: *process_imports
@@ -308,6 +314,7 @@ entries:
   method: run
   meta:
     private: true
+    type: kickside.core.jobs.worker
   imports: &id001
     work_types: kickside.work:types
     limits: kickside.work.settings:limits
@@ -332,6 +339,7 @@ entries:
   method: run
   meta:
     private: true
+    type: kickside.core.jobs.worker
   imports: *id001
   security:
     policies:
@@ -363,6 +371,7 @@ entries:
   method: run
   meta:
     private: true
+    type: kickside.core.jobs.worker
   imports: *id001
   security:
     policies:
@@ -391,6 +400,7 @@ entries:
   kind: function.lua
   meta:
     private: true
+    type: kickside.core.jobs.worker
     comment: Converges desired plugin resources in leased bounded batches under the board identity.
   source: file://board_slot.lua
   method: plugins
@@ -408,6 +418,8 @@ entries:
     policies:
     - kickside.work.security:database_config
     - kickside.work.security:plugins_defer
+    - kickside.work.security:board_meta_call
+    - kickside.work.security:board_meta_publish
 - name: slots
   kind: library.lua
   source: file://slots.lua
@@ -498,6 +510,7 @@ entries:
     types: kickside.work:types
 - name: plugins_batch
   kind: function.lua
+  meta: {private: true}
   security:
     groups: [kickside.work.security:plugins]
     policies:
@@ -520,7 +533,7 @@ entries:
   imports: *plugin_batch_imports
 - name: plugins_reconcile
   kind: function.lua
-  meta: { private: true }
+  meta: {private: true, type: kickside.core.jobs.worker}
   source: file://plugins.lua
   method: reconcile
   modules: *plugin_batch_modules
