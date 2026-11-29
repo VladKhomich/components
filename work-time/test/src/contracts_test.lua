@@ -14,9 +14,30 @@ local test = require("test")
 
 local PLUGIN = "kickside.work.time:plugin"
 local API = "kickside.work.time.api:"
+local TRAITS = "kickside.work.time.traits:"
 
 return { run = test.run_cases(function()
     test.describe("Generated Work Time transports", function()
+        test.it("mounts the eight Time endpoints through the root router and grants their exact IDs", function()
+            local router = assert(registry.get("kickside.work.time:api_router"))
+            local access = assert(registry.get("kickside.work.time.security:member_endpoints"))
+            local resources = {}
+            for _, id in ipairs(access.data.policy.resources) do resources[id] = true end
+            local targets = {}
+            for _, target in ipairs(router.data.targets) do
+                test.eq(target.path, ".meta.router")
+                test.eq(assert(registry.get(target.entry)).meta.router, "app:api")
+                test.is_true(resources[target.entry] == true, target.entry)
+                targets[target.entry] = true
+                resources[target.entry] = nil
+            end
+            test.is_nil(next(resources))
+            for _, method in ipairs({ "create", "edit", "delete", "list", "totals", "summary", "export", "context" }) do
+                test.is_true(targets[API .. method .. ".endpoint"] == true, method)
+            end
+            test.eq(#router.data.targets, 8)
+        end)
+
         test.it("keeps contract, HTTP and tool schemas aligned and declares exact MCP scopes", function()
             local definition = assert(registry.get("kickside.work.time:time"))
             for _, method in ipairs(definition.data.methods) do
@@ -40,6 +61,7 @@ return { run = test.run_cases(function()
                 local id = tool.id
                 local entry = assert(registry.get(id))
                 local spec = assert(aliases[entry.name or id:match(":(.*)$")])
+                test.eq(id, TRAITS .. id:match(":(.*)$"))
                 test.eq(entry.meta.llm_alias, spec[2])
                 test.eq(entry.meta.mcp.required_scopes[1], spec[3])
                 test.eq("state." .. tool.access, spec[3])
@@ -70,10 +92,10 @@ return { run = test.run_cases(function()
             local exec = funcs.new():with_actor(caller.actor):with_scope(caller.scope)
             local input = { board_id = board.id, item = item, minutes = 10, key = "tool",
                 work_date = time.now():utc():format("2006-01-02") }
-            local result, err = exec:call(API .. "log_time", input)
+            local result, err = exec:call(TRAITS .. "log_time", input)
             assert(result, steps.detail(err))
             test.is_true(result.success)
-            local entry = assert(registry.get(API .. "log_time"))
+            local entry = assert(registry.get(TRAITS .. "log_time"))
             test.is_true(json.validate(assert(json.decode(entry.meta.output_schema)), result) == true)
 
             local path = "/" .. board.id .. "/time/worklogs"
@@ -84,8 +106,72 @@ return { run = test.run_cases(function()
             input.person = owner.id
             local spoofed = caller.http("POST", path, input)
             test.eq(spoofed.status, 400, spoofed.raw)
+            input.person, input.key = nil, "http"
+            local created = caller.http("POST", path, input)
+            test.eq(created.status, 200, created.raw)
+            local worklog = path .. "/" .. created.body.data.id
+            local edited = caller.http("PATCH", worklog, { expected_version = 1, minutes = 12 })
+            test.eq(edited.status, 200, edited.raw)
+            test.eq(edited.body.data.version, 2)
+            local conflict = caller.http("DELETE", worklog, { expected_version = 1 })
+            test.eq(conflict.status, 409, conflict.raw)
+            test.eq(conflict.body.details.code, "worklog_version_conflict")
+            local deleted = caller.http("DELETE", worklog, { expected_version = 2 })
+            test.eq(deleted.status, 200, deleted.raw)
+            local missing = caller.http("PATCH", worklog, { expected_version = 2, minutes = 12 })
+            test.eq(missing.status, 404, missing.raw)
+            test.eq(missing.body.details.code, "worklog_not_found")
             local outsider = scoped.member().http("GET", path .. "?item=" .. item)
             test.eq(outsider.status, 403, outsider.raw)
+        end)
+
+        test.it("returns effective Time settings, date bounds and the caller's permission to log", function()
+            local owner = scoped.admin()
+            local board = scoped.board(owner)
+            local route = "/" .. board.id
+            local path = route .. "/time/context"
+            local inactive = owner.http("GET", path)
+            test.eq(inactive.status, 404, inactive.raw)
+            test.eq(inactive.body.details.code, "plugin_inactive")
+            local applied = owner.http("POST", route .. "/apply_schema", {
+                declaration = { plugins = { { use = PLUGIN } } },
+                plugin_configs = { [PLUGIN] = { rounding_minutes = 15, entry_visibility = "self", item_types = { "task" } } },
+            })
+            test.eq(applied.status, 200, applied.raw)
+            steps.wait_for(board.id, "Time attachment ready", function()
+                return steps.call(board, "plugin_context", { plugin = PLUGIN }).lifecycle.state == "ready"
+            end)
+            local item, epic = steps.create(board, "task"), steps.create(board, "epic")
+            local context = owner.http("GET", path .. "?item=" .. item)
+            test.eq(context.status, 200, context.raw)
+            local data = context.body.data
+            test.is_true(json.validate(schemas.context.output, data) == true)
+            test.eq(data.rounding_minutes, 15)
+            test.eq(data.entry_visibility, "self")
+            local now = time.now():utc()
+            test.eq(data.max_date, now:format("2006-01-02"))
+            test.eq(data.min_date, now:add(-364 * 24 * time.HOUR):format("2006-01-02"))
+            test.is_true(data.can_log)
+            test.is_false(owner.http("GET", path .. "?item=" .. epic).body.data.can_log)
+            test.eq(owner.http("GET", path .. "?unexpected=1").status, 400)
+            test.eq(owner.http("GET", path .. "?item=missing").status, 404)
+
+            local member = scoped.member()
+            test.eq(member.http("GET", path).status, 403)
+            assert(board.call("grant", { subject_id = member.id, mask = 1 }))
+            local reply = member.http("GET", path .. "?item=" .. item)
+            test.eq(reply.status, 200, reply.raw)
+            test.is_false(reply.body.data.can_log)
+            assert(board.call("grant", { subject_id = member.id, mask = 3 }))
+            reply = member.http("GET", path .. "?item=" .. item)
+            test.eq(reply.status, 200, reply.raw)
+            test.is_false(reply.body.data.can_log)
+            local attachment = steps.call(board, "plugin_context", { plugin = PLUGIN }).attachment_id
+            assert(owner.call("grant", { subject_id = member.id, mask = 3 }, attachment))
+            reply = member.http("GET", path .. "?item=" .. item)
+            test.eq(reply.status, 200, reply.raw)
+            test.is_true(reply.body.data.can_log)
+            test.is_true(member.http("GET", path).body.data.can_log)
         end)
 
         test.it("quotes all CSV cells and neutralizes formulas in resolved display names", function()
