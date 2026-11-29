@@ -6,8 +6,6 @@ local component = require("component")
 local envelope = require("envelope")
 local funcs = require("funcs")
 local uuid = require("uuid")
-local threads = require("threads")
-local prefix_registry = require("prefix_registry")
 local M = {}
 type Map = { [string]: unknown }
 type Service = { [string]: (Service, unknown) -> (unknown, error?) }
@@ -19,7 +17,9 @@ function M.register_schemaless(): (unknown, error?)
     if err then return nil, err end
     local failure = envelope.error_of(result, "register")
     if failure then return nil, failure end
-    local _, thread_err = assert(threads.open()):ensure_thread({ component_id = id, impl_id = "kickside.work.binding:board", thread_class = "work.board" })
+    local definition = assert(contract.get("kickside.core:threads"))
+    local client = assert(definition:with_actor(security.actor()):with_scope(security.scope()):open())
+    local _, thread_err = client:ensure_thread({ component_id = id, impl_id = "kickside.work.binding:board", thread_class = "work.board" })
     if thread_err then return nil, thread_err end
     return { board_id = id }, nil
 end
@@ -28,9 +28,9 @@ function M.run(input: Map): (unknown, error?)
     local op = input.op :: string
     local req = (input.request or {}) :: Map
     if op == "prefix_registry_ready" then
-        local client, err = threads.open()
-        if not client then return nil, err end
-        return prefix_registry.version(client, "TEST-READY")
+        local rows, err = component.query({ impl_ids = { "kickside.work.binding:registry" }, include = { meta = false }, limit = 1 })
+        if not rows then return nil, err end
+        return rows[1] ~= nil, nil
     end
     if op == "register_schemaless" then return funcs.call("app:register_schemaless_board") end
     if op == "publish_flow" then return funcs.call("app:publish_flow") end

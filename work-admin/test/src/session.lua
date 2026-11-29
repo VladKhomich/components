@@ -89,8 +89,8 @@ end
 function M.admin(): Session
     local actor = actors.admin((uuid.v4()))
     local session = open(actor, members(actor))
-    local version, err = session.call("prefix_registry_ready", {})
-    assert(version ~= nil, tostring(err or "Work prefix registry was not provisioned"))
+    local ready, err = session.call("prefix_registry_ready", {})
+    assert(ready == true, tostring(err or "Work prefix registry was not provisioned"))
     return session
 end
 
