@@ -17,6 +17,11 @@ Sprint totals can use Planning membership across an index rebuild and require
 a fresh report after a Work content change.
 Worklog lists default to oldest first. Set `sort=newest` to reverse the order.
 Report continuation tokens are encrypted and each page checks current access.
+The `time.context` method and `GET /work/boards/{board}/time/context` return
+effective rounding, entry visibility, and inclusive UTC date bounds. Pass
+`item` to check logging eligibility for a specific visible, live item.
+`capabilities.sprints` reports whether the optional sprint reference contract
+can be opened. Individual sprint reports still check board and sprint access.
 
 In Work Admin, enable `kickside.work.time:plugin` and select the existing item
 types that accept time. Work reviews and applies the schema change. Time adds

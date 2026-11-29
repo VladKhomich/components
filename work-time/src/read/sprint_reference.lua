@@ -6,7 +6,7 @@ local CAPABILITY = "kickside.work.planning:sprint_reference"
 type Sprint = { as_of: integer, items: { string }, unit: string, points_field: string?, coverage: string }
 M.Sprint = Sprint
 
-local function open()
+function M.open()
     local definition, err = contract.get(CAPABILITY)
     if not definition then
         if errors.is(err, errors.NOT_FOUND) then return nil, nil end
@@ -17,14 +17,8 @@ local function open()
     return client, open_err
 end
 
-function M.available(): (boolean?, error?)
-    local client, err = open()
-    if err then return nil, err end
-    return client ~= nil, nil
-end
-
 function M.resolve(board_id: string, item: string, work_date: string, sprint_id: string?): (string?, error?)
-    local client, err = open()
+    local client, err = M.open()
     if not client then return nil, err end
     local result, failure = client:resolve({ board_id = board_id, item = item, work_date = work_date, sprint_id = sprint_id })
     local resolve_err = failure :: error?
@@ -42,7 +36,7 @@ local function unavailable(): error
 end
 
 function M.report(board_id: string, sprint_id: string, limit: integer): (Sprint?, error?)
-    local client, err = open()
+    local client, err = M.open()
     if not client then return nil, err or unavailable() end
     local report, failure = client:report({ board_id = board_id, sprint_id = sprint_id, limit = limit })
     local report_err = failure :: error?

@@ -23,11 +23,11 @@ local function context(request: { board_id: string, item: string? }): (types.Tim
         if denied and not errors.is(denied, errors.PERMISSION_DENIED) then return nil, denied end
         can_log = denied == nil
     end
-    local sprints, capability_err = sprint_reference.available()
+    local sprints, capability_err = sprint_reference.open()
     if capability_err then return nil, capability_err end
     local today, cutoff = dates.dates(time.now())
     return { rounding_minutes = settings.rounding_minutes, entry_visibility = settings.entry_visibility,
-        min_date = cutoff, max_date = today, can_log = can_log, capabilities = { sprints = sprints == true } }, nil
+        min_date = cutoff, max_date = today, can_log = can_log, capabilities = { sprints = sprints ~= nil } }, nil
 end
 
 return { context = context }

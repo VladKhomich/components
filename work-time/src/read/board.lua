@@ -42,7 +42,8 @@ local function changed(): error
         details = { code = "access_projection_changed" } })
 end
 
-function M.item(ctx: Context, item: string): (work.ItemView?, error?)
+function M.item(ctx: Context, item: string?): (work.ItemView?, error?)
+    if not item then return nil, nil end
     local raw, err = client.call("get", { board_id = ctx.board_id, item = { id = item }, min_seq = ctx.as_of })
     if not raw then
         if err and (err:details() or {}).code == "item_not_found" then return nil, input.missing() end

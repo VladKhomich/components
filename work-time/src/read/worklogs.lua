@@ -14,10 +14,8 @@ function M.list(request: types.Request): (types.Listing?, error?)
     if not range then return nil, range_err end
     local ctx, err = board.context(request.board_id)
     if not ctx then return nil, err end
-    if request.item then
-        local _, denied = board.item(ctx, request.item)
-        if denied then return nil, denied end
-    end
+    local _, denied = board.item(ctx, request.item)
+    if denied then return nil, denied end
     local person, person_err = board.person_filter(ctx, request.person)
     if person_err then return nil, person_err end
     local matches, match_err = cursor.context(ctx, request, "list")
