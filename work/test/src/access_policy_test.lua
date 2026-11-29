@@ -191,6 +191,14 @@ local function define()
                 test.eq(policy:evaluate(actor, "funcs.call", id), "undefined", id)
             end
         end)
+
+        test.it("lets a resolved execution identity read the private stage sink declaration", function()
+            local member = scoped.member()
+            local port = "kickside.work.sink:stage_launch_port"
+            test.eq(member.scope:evaluate(member.actor, "registry.get", port), "undefined")
+            local selected = assert(security.new_actor(member.id, { execution_identity = { version = 2 } }))
+            test.eq(member.scope:evaluate(selected, "registry.get", port), "allow")
+        end)
         test.it("requires the independent tool capability for discovery and invocation", function()
             local actor = security.new_actor("work-member", {})
             local member = assert(security.policy("kickside.work.security:module_runtime"))
