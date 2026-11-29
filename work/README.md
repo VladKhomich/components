@@ -192,9 +192,9 @@ The functional test harness explicitly configures read and command budgets to 60
 
 ### Task templates and recurring creation
 
-Declare `kickside.work.templates:plugin` on a board to enable its versioned create presets. Use `kickside.work.templates:templates` to list, publish, archive, or instantiate a version. The Work trait contributes the corresponding tools on active boards. Board ADMIN publishes and archives versions. Board READ lists active versions, with default values limited by current field and item visibility. Board WRITE instantiates an exact version with an explicit key. Overrides replace only the declared field codes. The standard create command enforces current field access, parent visibility, entry requirements and workflow effects.
+Install `kickside/work-templates` and declare `kickside.work.templates:plugin` on a board to enable its versioned create presets. Use `kickside.work.templates:templates` to list, publish, archive, or instantiate a version. The Work trait contributes the corresponding tools on active boards. Board ADMIN publishes and archives versions. Board READ lists active versions, with default values limited by current field and item visibility. Board WRITE instantiates an exact version with an explicit key. Overrides replace only the declared field codes. Work validates the expanded create against current field access, parent visibility, entry requirements and workflow effects.
 
-The catalog retains up to 128 versions per board. Archive hides a version from listing and refuses fresh creates. Existing keyed Work receipts replay while their evidence is retained. A version whose field identity changed needs a new publication and pin. The attachment emits publish and archive facts and removes the catalog on teardown.
+The catalog retains up to 128 versions per board. Archive hides a version from listing and refuses fresh creates. Existing keyed Work receipts replay while their evidence is retained. A schema generation change requires a new publication for fresh creates. The attachment emits publish and archive facts and removes the catalog on teardown.
 
 Install `kickside.automation.recurring:task` through Automation's standard installation and pass the board ID as the parent. Placement requires board WRITE. The target below pins a template version and supplies an override.
 

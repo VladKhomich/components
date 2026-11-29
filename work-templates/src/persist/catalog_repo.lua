@@ -17,7 +17,7 @@ end
 
 function M.attachment(ex: db.Executor, board: string): (string?, error?)
     local rows, err = ex:query("SELECT attachment_id FROM kickside_work_template_attachment WHERE board_id = $1", { board })
-    return rows and rows[1] and rows[1].attachment_id, err
+    return rows and rows[1] and (rows[1].attachment_id :: string), err
 end
 
 local function decode(row: { [string]: unknown }): (types.Version?, error?)

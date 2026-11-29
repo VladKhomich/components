@@ -255,6 +255,28 @@ entries:
     value: app:db
   - name: kickside.work.templates:api_router
     value: app:api
+- name: dep.sync
+  kind: ns.dependency
+  version: '*'
+  component: kickside/sync
+  parameters:
+  - {name: 'kickside.sync:ui_server', value: 'app:gateway'}
+- name: dep.transform
+  kind: ns.dependency
+  version: '*'
+  component: kickside/transform
+  parameters:
+  - {name: 'kickside.transform:ui_server', value: 'app:gateway'}
+  - {name: 'kickside.transform:api_router', value: 'app:api'}
+- name: dep.workflows
+  kind: ns.dependency
+  version: '*'
+  component: kickside/workflows
+  parameters:
+  - {name: 'kickside.workflows:target_db', value: 'app:db'}
+  - {name: 'kickside.workflows:api_router', value: 'app:api'}
+  - {name: 'kickside.workflows:ui_server', value: 'app:gateway'}
+  - {name: 'kickside.workflows:process_host', value: 'app:processes'}
 - name: steps
   kind: library.lua
   source: file://steps.lua

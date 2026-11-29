@@ -298,6 +298,22 @@ jobs:
             cd "$source_root"
             version=$(jq -er --arg path work '.[$path]' .release-please-manifest.json)
             wippy publish --config work --version "$version" --dry-run --create --module-visibility public --module-type plugin
+        - module: work-templates
+          engine: sqlite
+          commands: |
+            node work-templates/scripts/generate-contracts.mjs --check
+            make -C work-templates setup verify
+            version=$(jq -r '."work-templates" // "0.1.0"' .release-please-manifest.json)
+            wippy publish --config work-templates --version "$version" --dry-run --create --module-visibility public --module-type plugin
+        - module: work-templates
+          engine: postgres
+          commands: |
+            set -euo pipefail
+            database="ci_${GITHUB_RUN_ID}_${GITHUB_RUN_ATTEMPT}_work_templates"
+            createdb "$database"
+            trap 'dropdb "$database"' EXIT
+            make -C work-templates setup
+            make -C work-templates test TEST_ARGS="--profile postgres --set vars.pg_database=$database --set vars.pg_host=127.0.0.1 --set vars.pg_port=$PGPORT"
         - module: work-planning
           engine: sqlite
           commands: |
@@ -608,7 +624,7 @@ jobs:
         python3 -B scripts/test_check_structure.py
         make structure-mail-platform
     - name: Report Work family structure findings
-      if: ${{ matrix.engine == 'sqlite' && contains(fromJSON('["work","work-planning","work-time","work-search","work-kanban","work-admin"]'), matrix.module) }}
+      if: ${{ matrix.engine == 'sqlite' && contains(fromJSON('["work","work-planning","work-time","work-search","work-kanban","work-admin","work-templates"]'), matrix.module) }}
       env:
         MODULE: ${{ matrix.module }}
       run: |

@@ -8,7 +8,7 @@ function M.get(ex: db.Executor, board: string, actor: string, key: string): (wor
     local rows, err = ex:query([[SELECT request FROM kickside_work_template_request
         WHERE board_id = $1 AND actor_id = $2 AND key = $3]], { board, actor, key })
     if err or not rows or not rows[1] then return nil, err end
-    local request, decode_err = json.decode(rows[1].request)
+    local request, decode_err = json.decode(rows[1].request :: string)
     return request :: work.ApplyRequest?, decode_err
 end
 

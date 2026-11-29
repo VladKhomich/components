@@ -112,6 +112,16 @@
         "pim-admin/ui/coverage"
       ]
     },
+    "work-templates": {
+      "component": "work-templates",
+      "changelog-path": "CHANGELOG.md",
+      "initial-version": "0.1.0",
+      "exclude-paths": [
+        "work-templates/test",
+        "work-templates/.wippy",
+        "work-templates/wippy.lock"
+      ]
+    },
     "work-planning": {
       "component": "work-planning",
       "changelog-path": "CHANGELOG.md",

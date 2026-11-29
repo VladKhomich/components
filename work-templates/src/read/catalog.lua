@@ -22,7 +22,7 @@ local function list(input: types.BoardRequest): (types.List?, error?)
     if err or not client then return nil, err end
     local schema, schema_err = client:get_schema(input)
     if schema_err or not schema then return nil, schema_err end
-    local records, read_err = db.with_db(function(handle)
+    local records, read_err = db.with_db(function(handle): ({ types.Record }?, error?)
         local attachment, aerr = repo.attachment(handle, input.board_id)
         if aerr then return nil, aerr end
         if not attachment then

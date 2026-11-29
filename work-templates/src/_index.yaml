@@ -21,6 +21,10 @@ entries:
   kind: ns.dependency
   version: '>=0.3.13'
   component: kickside/contract
+- name: dep.automation
+  kind: ns.dependency
+  version: '>=0.2.44'
+  component: kickside/automation
 - name: dep.migration
   kind: ns.dependency
   version: '>=0.3.26'

@@ -44,7 +44,9 @@ local function version(input: types.Pinned): (types.Version?, string?, error?)
 end
 
 function M.publish(input: types.Publish): (types.Record?, error?)
-    local context, err = board.call("schema_options", { board_id = input.board_id })
+    local client, client_err = board.board()
+    if client_err or not client then return nil, client_err end
+    local context, err = client:schema_options({ board_id = input.board_id })
     if err or not context then return nil, err end
     local record: types.Record = { template_id = input.template_id, version = uuid.v4(), title = input.title,
         description = input.description, schema_generation = context.generation, preset = input.preset,
@@ -155,7 +157,11 @@ function M.instantiate(input: types.Instantiate, channel: string, replay_only: b
     end
     local outcome = result.outcomes[1]
     if outcome.status ~= "applied" and outcome.status ~= "unchanged" then
-        if outcome.error then return nil, errors.new(outcome.error) end
+        local failure = outcome.error
+        if failure then
+            return nil, errors.new({ kind = failure.kind, message = failure.message, retryable = failure.retryable,
+                details = failure.details })
+        end
         local finding = outcome.findings and outcome.findings[1]
         local kind = outcome.status == "denied" and errors.PERMISSION_DENIED or outcome.status == "conflict" and errors.CONFLICT
             or outcome.status == "unavailable" and errors.UNAVAILABLE or errors.INVALID
