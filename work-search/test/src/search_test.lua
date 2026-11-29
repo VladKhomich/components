@@ -87,14 +87,15 @@ end
 
 local function await_search(call: Call, id: string): integer
     local deadline = time.now():utc():add(30 * time.SECOND)
-    local context: Map
+    local target: integer? = nil
     wait_for(id, "Search attachment readiness", deadline, function()
-        context = checked(call("plugin_context", { plugin = PLUGIN }, id))
+        local context = checked(call("plugin_context", { plugin = PLUGIN }, id))
+        target = context.as_of :: integer
         return context.lifecycle.state == "ready"
     end)
     local result = checked(call("catch_up_projection", {
         thread_id = id, kind = PROJECTION, projection_key = "kickside.work.plugin:" .. PLUGIN,
-        target_seq = context.as_of, deadline = deadline:format("2006-01-02T15:04:05.000000000Z"), max_ticks = 1000,
+        target_seq = assert(target), deadline = deadline:format("2006-01-02T15:04:05.000000000Z"), max_ticks = 1000,
     }, id))
     test.is_true(result.done)
     return result.ticks :: integer
@@ -351,7 +352,7 @@ local function define()
         end)
 
         test.it("switches generations on scope and prefix changes and retires old rows", function()
-            local admin = session(true)
+            local admin: Call = session(true)
             local id = create(admin, declaration(TEXT))
             local issue = apply(admin, id, { op = "create", type = "issue", values = { title = "Orchid" } }).item
             local attachment = checked(admin("plugin_context", { plugin = PLUGIN }, id)).attachment_id :: string
