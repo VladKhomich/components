@@ -86,13 +86,13 @@ local function define()
                 { code = "points", form = "int", index = "number" },
                 { code = "total", type = "rollup", form = "int", of = "children", fn = "sum", field = "points", where = { field = "points", op = "gt", value = 5 } },
             } } }))
-            steps.rebuilt(h, "points", 0)
-            steps.rebuilt(h, "total", 0)
+            steps.rebuilt(h, "reindex")
+            steps.rebuilt(h, "recompute")
             test.eq(values(h, p).total, 8)
             assert(h.call("apply_schema", { declaration = { fields = {
                 { code = "total", type = "rollup", form = "int", of = "children", fn = "sum", field = "points", where = { field = "points", op = "gt", value = 9 } },
             } } }))
-            steps.rebuilt(h, "total", 0)
+            steps.rebuilt(h, "recompute")
             test.eq(values(h, p).total, 0)
         end)
 

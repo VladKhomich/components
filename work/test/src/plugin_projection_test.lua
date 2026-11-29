@@ -258,7 +258,7 @@ local function define()
 
             settle_lifecycle(h, function()
                 steps.call(h, "bulk", { key = "reconcile-empty-bulk",
-                    query = { where = { field = "title", op = "eq", value = "No match" } },
+                    query = { where = { field = "estimate", op = "eq", value = 999 } },
                     ops_template = { { op = "set", values = { title = "Reconciled" } } } })
             end, function() return view(h).lifecycle.state == "ready" end)
         end)

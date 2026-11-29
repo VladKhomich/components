@@ -170,10 +170,12 @@ function M.wait_for_job(id: string, settled: (Map) -> boolean, budget: string?):
     error("job " .. id .. " did not settle: " .. json.encode(job), 0)
 end
 
-function M.rebuilt(h: fixture.Handle, field: string, value: unknown)
-    M.wait_for_meta(h.id, field .. " rebuild", function(): boolean
-        local page = M.call(h, "query", { where = { field = field, op = "eq", value = value }, limit = 1 })
-        return page.reindexing == false
+function M.rebuilt(h: fixture.Handle, kind: string)
+    local slots = assert(jobs.list_owner_jobs({ kind = "component", id = h.id },
+        { job_type = "kickside.work.jobs:" .. kind }))
+    local slot = assert(slots[1], "no " .. kind .. " slot for " .. h.id)
+    M.wait_for_job(slot.id, function(job): boolean
+        return job.execution_seq > 0 and job.status == "pending" and job.scheduled_at == nil and job.last_error == nil
     end)
 end
 

@@ -38,7 +38,7 @@ local function define()
                 fields={{code="child_count",type="rollup",form="int",of="children",fn="count"}},
                 item_types={{id="task",process="delivery",fields={"title","estimate","child_count"}}}
             }}))
-            steps.rebuilt(h, "child_count", 0)
+            steps.rebuilt(h, "recompute")
             local ranges=0
             local db=assert(database.open())
             for _,event in ipairs(steps.events(h)) do
