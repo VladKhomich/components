@@ -6,10 +6,10 @@ type Map = { [string]: unknown }
 type Input = { op: string, board_id: string?, request: Map }
 local function resolve(input: Input): (unknown, error?)
     local request = input.request
-    local def, err = contract.get("kickside.work:search_resolver")
-    if err or not def then return nil, err end
+    local def = assert(contract.get("kickside.work:search_resolver"))
     local client, cerr = def:open(request.binding or "kickside.work.search:key")
     if cerr or not client then return nil, cerr end
+    if input.op == "open_resolver" then return true, nil end
     return client:resolve_ids({ board_id = input.board_id, query = request.query, limit = request.limit or 10,
         stamp = request.stamp, restricted = request.restricted == true })
 end
@@ -28,7 +28,7 @@ local function run(input: Input): (unknown, error?)
         return assert(component.get_service()):grant_subtree({ root_component_id = input.board_id,
             subject = { subject_id = request.subject_id, subject_type = "user" }, access_mask = request.mask })
     end
-    if input.op == "direct_resolve" then
+    if input.op == "open_resolver" then
         return resolve(input)
     end
     request.board_id = input.board_id

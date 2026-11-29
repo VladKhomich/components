@@ -171,11 +171,7 @@ local function define()
 
         test.it("refuses to open a resolver outside the Work plugins group", function()
             local admin = session(true)
-            local id = create(admin, declaration(KEY))
-            local context = checked(admin("plugin_context", { plugin = PLUGIN }, id))
-            local answer, err = admin("direct_resolve", {
-                query = "matches", stamp = { as_of = context.as_of, generation = context.generation },
-            }, id)
+            local answer, err = admin("open_resolver", {})
             test.is_nil(answer)
             test.eq(assert(err):kind(), errors.PERMISSION_DENIED)
         end)
