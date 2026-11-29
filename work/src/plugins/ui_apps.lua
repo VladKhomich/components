@@ -25,7 +25,7 @@ local function host_apps(installed: { string }, id: string?): ({ types.UIAppOpti
             if app then apps[#apps + 1] = app end
         end
     end
-    return apps, nil
+    return apps :: { types.UIAppOption }, nil
 end
 
 function M.list(plugins: { [string]: types.Plugin }): ({ types.UIAppOption }?, error?)
@@ -44,7 +44,7 @@ function M.list(plugins: { [string]: types.Plugin }): ({ types.UIAppOption }?, e
         if a.title == b.title then return a.id < b.id end
         return a.title < b.title
     end)
-    return apps, nil
+    return apps :: { types.UIAppOption }, nil
 end
 
 function M.validate(id: string): error?
