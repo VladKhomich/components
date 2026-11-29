@@ -130,7 +130,7 @@ end
 function M.revision(id: string): (types.PackRevision?, error?)
     local all, err = sources(id)
     if err then
-        if err:kind() == errors.NOT_FOUND then return nil, nil end
+        if err:kind() == errors.NOT_FOUND or err:kind() == errors.PERMISSION_DENIED then return nil, nil end
         return nil, err
     end
     local pack = all and all[id]
