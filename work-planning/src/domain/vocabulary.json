@@ -517,8 +517,8 @@
     }
   },
   "operations": [
-    {"method":"plan_close","title":"Preview sprint closure","sprints":true,"tool":"WorkPlanCloseSprint","scope":"state.write","output":"close_preview"},
-    {"method":"close","title":"Commit the exact sprint closure preview","sprints":true,"tool":"WorkCloseSprint","scope":"state.write","output":"close_result"},
+    {"method":"plan_close","title":"Preview sprint closure","sprints":true,"http":"POST","tool":"WorkPlanCloseSprint","scope":"state.write","output":"close_preview"},
+    {"method":"close","title":"Commit the exact sprint closure preview","sprints":true,"http":"POST","tool":"WorkCloseSprint","scope":"state.write","output":"close_result"},
     {
       "method": "plan_sprint",
       "output": "apply_result",

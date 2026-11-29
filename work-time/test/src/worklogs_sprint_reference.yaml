@@ -9,7 +9,7 @@ entries:
   parameters:
   - name: kickside.work.planning:target_db
     value: app:db
-  - name: kickside.work.planning.api:api_router
+  - name: kickside.work.planning:api_router
     value: app:api
 - name: work_time_sprint_reference_test
   kind: function.lua

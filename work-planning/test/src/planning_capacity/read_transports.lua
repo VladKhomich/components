@@ -11,7 +11,7 @@ local test = require("test")
 local values = require("values")
 
 local PLANNING = "kickside.work.planning:"
-local API = "kickside.work.planning.api:"
+local TRAITS = "kickside.work.planning.traits:"
 local ROUTE = "/api/work/planning/"
 
 local function board(admin, reader)
@@ -46,7 +46,7 @@ local function board(admin, reader)
 end
 
 local function tool(caller, method, input)
-    return funcs.new():with_actor(caller.actor):with_scope(caller.scope):call(API .. method, input)
+    return funcs.new():with_actor(caller.actor):with_scope(caller.scope):call(TRAITS .. method, input)
 end
 
 local function read(caller, method, input)
@@ -60,7 +60,7 @@ local function read(caller, method, input)
     }, reply.raw)
     test.is_true(valid, tostring(detail))
 
-    local entry = assert(registry.get(API .. method))
+    local entry = assert(registry.get(TRAITS .. method))
     local output, err = tool(caller, method, input)
     assert(output, steps.detail(err))
     valid, detail = json.validate(assert(json.decode(entry.meta.output_schema)), output)
@@ -175,7 +175,7 @@ return { run = test.run_cases(function()
                 test.is_nil(result)
                 test.eq(assert(err):kind(), errors.INVALID)
 
-                local id = API .. method
+                local id = TRAITS .. method
                 local listed = false
                 for _, tool in ipairs(described.capabilities.tools) do
                     if tool.id == id and tool.access == "read" then listed = true end

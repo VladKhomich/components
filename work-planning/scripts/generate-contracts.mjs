@@ -11,6 +11,8 @@ const namespace = 'kickside.work.planning'
 const api = namespace + '.api'
 const domain = namespace + '.domain'
 const binding = namespace + '.binding'
+const traits = namespace + '.traits'
+const security = namespace + '.security'
 const quote = value => "'" + value.replaceAll("'", "''") + "'"
 const schema = value => quote(JSON.stringify(value))
 const input = op => expand(definitions[op.method])
@@ -18,6 +20,12 @@ const output = op => expand(definitions[op.output])
 const publicMethods = operations.filter(op => !op.capability && !op.sprints)
 const sprintMethods = operations.filter(op => op.sprints)
 const capabilityMethods = operations.filter(op => op.capability)
+const httpMethods = operations.filter(op => op.http)
+const toolMethods = operations.filter(op => op.tool)
+const routeId = op => api + ':' + op.method + '.endpoint'
+const toolId = op => traits + ':' + op.method
+const handlerId = op => binding + ':handle_' + op.method
+const list = values => '[' + values.map(quote).join(', ') + ']'
 
 function expand(value) {
   if (Array.isArray(value)) return value.map(expand)
@@ -71,27 +79,29 @@ function contract(name, methods) {
   return result
 }
 
-const index = 'src/_index.yaml'
-const rootIndex = await readFile(resolve(root, index), 'utf8')
-const start = '# BEGIN GENERATED CONTRACTS\n'
-const end = '# END GENERATED CONTRACTS'
-const from = rootIndex.indexOf(start) + start.length
-const to = rootIndex.indexOf(end)
-if (from < start.length || to < from) throw new Error('Missing Planning contract block in ' + index)
-await write(index, rootIndex.slice(0, from) +
-  contract('planning', publicMethods) + contract('sprints', sprintMethods) + contract('sprint_reference', capabilityMethods) + rootIndex.slice(to))
+async function writeBlock(path, section, generated) {
+  const content = await readFile(resolve(root, path), 'utf8')
+  const start = `# BEGIN GENERATED ${section}\n`
+  const end = `# END GENERATED ${section}`
+  const from = content.indexOf(start) + start.length
+  const to = content.indexOf(end)
+  if (from < start.length || to < from) throw new Error('Missing generated block in ' + path)
+  await write(path, content.slice(0, from) + generated + content.slice(to))
+}
 
-let transports = yaml(api) + `- name: api_router
+const router = `- name: api_router
   kind: ns.requirement
   meta: {value_kind: http.router, comment: Bind to the authenticated Work router.}
   targets:
-`
-for (const op of publicMethods) transports += `  - {entry: '${api}:${op.method}.endpoint', path: .meta.router}\n`
+` + httpMethods.map(op => `  - {entry: ${quote(routeId(op))}, path: .meta.router}\n`).join('')
+await writeBlock('src/_index.yaml', 'CONTRACTS AND ROUTER',
+  router + contract('planning', publicMethods) + contract('sprints', sprintMethods) +
+  contract('sprint_reference', capabilityMethods))
 
 let contractHandlers = ''
 for (const op of operations) {
   const usesEstimates = op.method === 'check_capacity' || op.method === 'workload'
-  const security = op.storage ? `  security:\n    policies: [${namespace}.security:db_access, ${namespace}.security:db_config_read]\n` +
+  const storage = op.storage ? `  security:\n    policies: [${namespace}.security:db_access, ${namespace}.security:db_config_read]\n` +
     (usesEstimates ? '    groups: [kickside.work.time.security:estimate_fields_providers]\n' : '') : ''
   const imports = contractHandlers ? '  imports: *contract_imports' : `  imports: &contract_imports
     close: ${namespace}.command:close
@@ -102,28 +112,45 @@ for (const op of operations) {
     reference: ${namespace}.read:sprint_reference
     schemas: ${domain}:schemas
     roadmap: ${namespace}.read:roadmap`
-  const sprintTool = op.sprints ? `  meta:
-    type: tool
-    public: true
-    title: ${quote(op.title)}
-    llm_alias: ${op.tool}
-    llm_description: ${quote(op.title)}
-    mcp: {required_scopes: [${op.scope}]}
-    input_schema: ${schema(input(op))}
-    output_schema: ${schema(output(op))}
-` : ''
   contractHandlers += `- name: handle_${op.method}
   kind: function.lua
-${sprintTool}  source: file://contracts.lua
+  source: file://contracts.lua
   method: ${op.method}
   modules: [json]
 ${imports}
-${security}`
-  if (op.tool && !op.sprints) {
-    const result = output(op)
-    result.properties.success = { type: 'boolean', const: true }
-    result.required.push('success')
-    transports += `- name: ${op.method}
+${storage}`
+}
+await writeBlock('src/binding/_index.yaml', 'CONTRACT HANDLERS', contractHandlers)
+
+let transports = yaml(api) + `- name: request
+  kind: library.lua
+  source: file://request.lua
+  modules: [http, json]
+  imports:
+    client: ${namespace}:client
+    http_errors: kickside.contract:http_errors
+`
+for (const op of httpMethods) {
+  transports += `- name: http_${op.method}
+  kind: function.lua
+  source: file://handlers.lua
+  method: ${op.method}
+  imports: {request: '${api}:request'}
+- name: ${op.method}.endpoint
+  kind: http.endpoint
+  method: ${op.http}
+  func: http_${op.method}
+  path: /work/${op.sprints ? 'sprints' : 'planning'}/${op.method}
+`
+}
+await write('src/api/_index.yaml', transports)
+
+let tools = yaml(traits)
+for (const op of toolMethods) {
+  const result = output(op)
+  result.properties.success = { type: 'boolean', const: true }
+  result.required.push('success')
+  tools += `- name: ${op.method}
   kind: function.lua
   meta:
     type: tool
@@ -136,75 +163,66 @@ ${security}`
     output_schema: ${schema(result)}
   source: file://tools.lua
   method: ${op.method}
-  imports: {client: '${namespace}:client', work: 'kickside.work:types'}
+  imports: {client: '${namespace}:client'}
 `
-  }
-  if (op.http) {
-    transports += `- name: http_${op.method}
-  kind: function.lua
-  source: file://http.lua
-  method: ${op.method}
-  modules: [http, json]
-  imports:
-    client: ${namespace}:client
-    http_errors: kickside.contract:http_errors
-- name: ${op.method}.endpoint
-  kind: http.endpoint
-  method: ${op.http}
-  func: http_${op.method}
-  path: /work/planning/${op.method}
-`
-  }
 }
+await write('src/traits/_index.yaml', tools)
 
-const contractIds = ['planning', 'planning_binding'].map(name => namespace + ':' + name)
-const handlers = publicMethods.map(op => binding + ':handle_' + op.method)
-const tools = publicMethods.map(op => api + ':' + op.method)
-const endpoints = publicMethods.map(op => api + ':' + op.method + '.endpoint')
-transports += `- name: contract_access
+const contracts = ['planning', 'planning_binding', 'sprints', 'sprints_binding']
+  .map(name => namespace + ':' + name)
+const handlers = httpMethods.map(handlerId)
+await writeBlock('src/security/_index.yaml', 'TRANSPORT ACCESS', `- name: module_access
+  kind: security.policy
+  meta:
+    title: Work Planning
+    surface: ${namespace}
+    intent: module_access
+    includes: ${list(['module_runtime', 'member_endpoints', 'tool_access'].map(name => security + ':' + name))}
+  groups: []
+  policy:
+    resources:
+    - ${namespace}:pack
+    - ${namespace}:attachment_manifest
+    - ${namespace}:close_preparer
+    - ${namespace}:attachment
+    - ${namespace}:schema_provider
+    - ${contracts.join('\n    - ')}
+    - ${handlers.join('\n    - ')}
+    actions: [registry.get, registry.find]
+    effect: allow
+- name: module_runtime
   kind: security.policy
   meta: {private: true}
   groups: []
   policy:
-    resources: [${[...contractIds, ...handlers].map(quote).join(', ')}]
-    actions: [registry.get, contract.get, contract.open, contract.call, funcs.call]
+    resources:
+    - ${namespace}:attachment
+    - ${binding}:delete_attachment
+    - ${namespace}:schema_provider
+    - ${binding}:resolve_schema
+    - ${contracts.join('\n    - ')}
+    - ${handlers.join('\n    - ')}
+    actions: [contract.get, contract.open, contract.call, contract.security, funcs.call, funcs.security]
+    effect: allow
+- name: member_endpoints
+  kind: security.policy
+  meta: {private: true}
+  groups: []
+  policy:
+    resources:
+    - ${httpMethods.map(routeId).join('\n    - ')}
+    actions: [access]
     effect: allow
 - name: tool_access
   kind: security.policy
   meta: {private: true}
   groups: []
   policy:
-    resources: [${tools.map(quote).join(', ')}]
+    resources:
+    - ${toolMethods.map(toolId).join('\n    - ')}
     actions: [registry.get, registry.find, funcs.call]
     effect: allow
-- name: endpoint_access
-  kind: security.policy
-  meta: {private: true}
-  groups: []
-  policy:
-    resources: [${endpoints.map(quote).join(', ')}]
-    actions: [access]
-    effect: allow
-`
-transports += `- name: user_security_scope
-  kind: ns.requirement
-  meta: {value_kind: security.scope}
-  default: kickside.security.groups:members
-  targets:
-  - {entry: '${api}:contract_access', path: '.groups +='}
-  - {entry: '${api}:tool_access', path: '.groups +='}
-  - {entry: '${api}:endpoint_access', path: '.groups +='}
-`
-await write('src/api/_index.yaml', transports)
-
-const bindingIndex = 'src/binding/_index.yaml'
-const bindings = await readFile(resolve(root, bindingIndex), 'utf8')
-const bindingStart = '# BEGIN GENERATED CONTRACT HANDLERS\n'
-const bindingEnd = '# END GENERATED CONTRACT HANDLERS'
-const bindingFrom = bindings.indexOf(bindingStart) + bindingStart.length
-const bindingTo = bindings.indexOf(bindingEnd)
-if (bindingFrom < bindingStart.length || bindingTo < bindingFrom) throw new Error('Missing Planning handler block')
-await write(bindingIndex, bindings.slice(0, bindingFrom) + contractHandlers + bindings.slice(bindingTo))
+`)
 
 const header = '-- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0\n' +
   `-- Generated from ${vocabulary}.\nlocal json = require("json")\n`

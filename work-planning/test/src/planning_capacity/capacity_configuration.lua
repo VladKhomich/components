@@ -42,14 +42,14 @@ local function define()
             end
             test.is_true(found)
             local expected = {
-                "kickside.work.planning.binding:handle_plan_close",
-                "kickside.work.planning.binding:handle_close",
-                "kickside.work.planning.api:plan_sprint",
-                "kickside.work.planning.api:move_dates",
-                "kickside.work.planning.api:check_capacity",
-                "kickside.work.planning.api:set_capacity",
-                "kickside.work.planning.api:workload",
-                "kickside.work.planning.api:roadmap",
+                "kickside.work.planning.traits:plan_close",
+                "kickside.work.planning.traits:close",
+                "kickside.work.planning.traits:plan_sprint",
+                "kickside.work.planning.traits:move_dates",
+                "kickside.work.planning.traits:check_capacity",
+                "kickside.work.planning.traits:set_capacity",
+                "kickside.work.planning.traits:workload",
+                "kickside.work.planning.traits:roadmap",
             }
             test.eq(#plugin.tools, #expected)
             for i, id in ipairs(expected) do test.eq(plugin.tools[i], id) end

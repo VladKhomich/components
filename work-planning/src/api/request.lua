@@ -5,7 +5,7 @@ local json = require("json")
 local client = require("client")
 local M = {}
 
-local function run(method: string)
+function M.run(method: string)
     local res, req = http.response(), http.request()
     if not res or not req then return end
     local body = req:body()
@@ -25,10 +25,4 @@ local function run(method: string)
     return res:write_json({ success = true, data = result })
 end
 
-function M.plan_sprint() return run("plan_sprint") end
-function M.move_dates() return run("move_dates") end
-function M.check_capacity() return run("check_capacity") end
-function M.set_capacity() return run("set_capacity") end
-function M.workload() return run("workload") end
-function M.roadmap() return run("roadmap") end
 return M

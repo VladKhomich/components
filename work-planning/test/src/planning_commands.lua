@@ -9,7 +9,7 @@ local steps = require("steps")
 local test = require("test")
 
 local PLUGIN = "kickside.work.planning:plugin"
-local API = "kickside.work.planning.api:"
+local TRAITS = "kickside.work.planning.traits:"
 
 local function board(admin)
     local h = scoped.board(admin, { key_prefix = fixture.fresh_prefix() }, "kickside.work.planning:pack")
@@ -250,8 +250,8 @@ local function define()
             local h = board(admin)
             local target = sprint(h, "Capacity")
             local exec = funcs.new():with_actor(admin.actor):with_scope(admin.scope)
-            local a = assert(exec:async(API .. "set_capacity", capacity(h, target, "alice", 0, 12)))
-            local b = assert(exec:async(API .. "set_capacity", capacity(h, target, "bob", 0, 20)))
+            local a = assert(exec:async(TRAITS .. "set_capacity", capacity(h, target, "alice", 0, 12)))
+            local b = assert(exec:async(TRAITS .. "set_capacity", capacity(h, target, "bob", 0, 20)))
             local result_a, err_a = complete(a)
             local result_b, err_b = complete(b)
             test.is_true((result_a ~= nil) ~= (result_b ~= nil), steps.detail(err_a) .. " / " .. steps.detail(err_b))
@@ -299,10 +299,10 @@ local function define()
 
         test.it("registers the Planning tools with their declared access scopes", function()
             local expected = {
-                [API .. "plan_sprint"] = { "WorkPlanSprint", "state.write" },
-                [API .. "move_dates"] = { "WorkMovePlanningDates", "state.write" },
-                [API .. "check_capacity"] = { "WorkCheckSprintCapacity", "state.read" },
-                [API .. "set_capacity"] = { "WorkSetSprintCapacity", "state.write" },
+                [TRAITS .. "plan_sprint"] = { "WorkPlanSprint", "state.write" },
+                [TRAITS .. "move_dates"] = { "WorkMovePlanningDates", "state.write" },
+                [TRAITS .. "check_capacity"] = { "WorkCheckSprintCapacity", "state.read" },
+                [TRAITS .. "set_capacity"] = { "WorkSetSprintCapacity", "state.write" },
             }
             local binding = assert(assert(contract.get("kickside.work:plugin")):open(PLUGIN))
             local described = assert(binding:describe(table.create(0, 1)))

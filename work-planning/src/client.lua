@@ -6,9 +6,14 @@ local work = require("work")
 local M = {}
 
 local PLANNING = "kickside.work.planning:planning"
+local SPRINTS = "kickside.work.planning:sprints"
 type Method = { name: string, input_schemas: { { definition: string } } }
 
 function M.call(method: string, input: work.Row, wire: string?): (unknown, error?)
+    if method == "plan_close" or method == "close" then
+        -- The binding accepts the empty members table from a signed preview.
+        return client.call(method, input, SPRINTS)
+    end
     if wire then
         local entry, err = registry.get(PLANNING)
         if not entry then return nil, err end

@@ -514,8 +514,8 @@ local function define()
             assert(agent, steps.detail(err))
             local tools = {}
             for _, tool in pairs(agent.tools) do tools[tool.registry_id] = true end
-            test.is_true(tools["kickside.work.planning.binding:handle_plan_close"])
-            test.is_true(tools["kickside.work.planning.binding:handle_close"])
+            test.is_true(tools["kickside.work.planning.traits:plan_close"])
+            test.is_true(tools["kickside.work.planning.traits:close"])
             test.is_true(tools["kickside.work.traits:pack_plan"])
             test.is_true(tools["kickside.work.traits:pack_apply"])
             local source = sprint(board, "sprint", true)

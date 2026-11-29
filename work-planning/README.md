@@ -53,9 +53,9 @@ request with the same key and preview returns the Work receipt.
 The Work trait contributes `WorkPlanCloseSprint` and `WorkCloseSprint` on boards
 with Planning active.
 
-Work mounts sprint preview and closure on the authenticated router already bound
-to `kickside.work:api_router`. The Work Planning member policy grants access to
-the two endpoints. Both call the Planning contract as the request actor and
+Bind `kickside.work.planning:api_router` to the authenticated Work router to
+mount the Planning endpoints, including sprint preview and closure. The Work
+Planning member policy grants access to these endpoints. Both call the Planning contract as the request actor and
 return the standard Work HTTP envelope.
 
 - `POST /work/sprints/plan_close` accepts `board_id`, `sprint_id`, and optional

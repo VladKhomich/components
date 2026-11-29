@@ -113,7 +113,19 @@ entries:
   - contract: kickside.work:transition_preparer
     methods: {prepare: 'kickside.work.planning.binding:prepare_close'}
 
-# BEGIN GENERATED CONTRACTS
+# BEGIN GENERATED CONTRACTS AND ROUTER
+- name: api_router
+  kind: ns.requirement
+  meta: {value_kind: http.router, comment: Bind to the authenticated Work router.}
+  targets:
+  - {entry: 'kickside.work.planning.api:plan_close.endpoint', path: .meta.router}
+  - {entry: 'kickside.work.planning.api:close.endpoint', path: .meta.router}
+  - {entry: 'kickside.work.planning.api:plan_sprint.endpoint', path: .meta.router}
+  - {entry: 'kickside.work.planning.api:move_dates.endpoint', path: .meta.router}
+  - {entry: 'kickside.work.planning.api:check_capacity.endpoint', path: .meta.router}
+  - {entry: 'kickside.work.planning.api:set_capacity.endpoint', path: .meta.router}
+  - {entry: 'kickside.work.planning.api:workload.endpoint', path: .meta.router}
+  - {entry: 'kickside.work.planning.api:roadmap.endpoint', path: .meta.router}
 - name: planning
   kind: contract.definition
   methods:
@@ -231,4 +243,4 @@ entries:
     methods:
       resolve: kickside.work.planning.binding:handle_resolve
       report: kickside.work.planning.binding:handle_report
-# END GENERATED CONTRACTS
+# END GENERATED CONTRACTS AND ROUTER

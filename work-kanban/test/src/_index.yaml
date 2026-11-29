@@ -288,7 +288,7 @@ entries:
   version: '*'
   parameters:
   - {name: 'kickside.work.planning:target_db', value: 'app:db'}
-  - {name: 'kickside.work.planning.api:api_router', value: 'app:api'}
+  - {name: 'kickside.work.planning:api_router', value: 'app:api'}
 - name: dep.kanban
   kind: ns.dependency
   version: '*'
