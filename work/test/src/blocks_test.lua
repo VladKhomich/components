@@ -61,6 +61,23 @@ local function define()
             test.eq(direct_denial:kind(), errors.PERMISSION_DENIED)
         end)
 
+        test.it("registers the Work execution principal with only board ADMIN", function()
+            local owner = scoped.admin()
+            local h = scoped.board(owner)
+            local grants = assert(owner.call("contract_request", {
+                contract = "kickside.component:component_service", method = "list_access",
+                value = { component_id = h.id },
+            }))
+            test.is_true(grants.success)
+            local mask
+            for _, grant in ipairs(grants.access) do
+                if grant.subject_type == "service" and grant.subject_id == "kickside.work.execution" then
+                    mask = grant.access_mask
+                end
+            end
+            test.eq(mask, 8)
+        end)
+
         test.it("offers public tools as virtual Blocks", function()
             local catalog = assert(blocks.catalog())
             for _, name in ipairs({"find_items","get_item","apply","transition","comment","report",
