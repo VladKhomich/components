@@ -5,6 +5,7 @@ local item_repo = require("item_repo")
 local test = require("test")
 local sql = require("sql")
 local fixture = require("fixture")
+local scoped = require("scoped")
 local steps = require("steps")
 local database = require("database")
 local json = require("json")
@@ -24,7 +25,7 @@ end
 local function define()
     test.describe("operation dispatch", function()
         test.it("accepts declared operations and rejects an unknown operation", function()
-            local h = fixture.board()
+            local h = scoped.board(scoped.admin())
             local operations: { string } = {}
             for _, method in ipairs(assert(registry.get("kickside.work:board")).data.methods) do
                 if method.name == "apply" then
