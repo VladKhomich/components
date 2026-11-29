@@ -1,0 +1,116 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: '1.0'
+namespace: kickside.work.templates.security
+entries:
+- name: user_security_scope
+  kind: ns.requirement
+  default: kickside.security.groups:members
+  meta: {value_kind: security.scope}
+  targets:
+  - {entry: 'kickside.work.templates.security:module_access', path: '.groups +='}
+  - {entry: 'kickside.work.templates.security:module_runtime', path: '.groups +='}
+  - {entry: 'kickside.work.templates.security:member_endpoints', path: '.groups +='}
+- name: module_access
+  kind: security.policy
+  meta:
+    title: Work Templates
+    surface: kickside.work.templates
+    intent: module_access
+    includes: [kickside.work.templates.security:module_runtime, kickside.work.templates.security:member_endpoints]
+  groups: []
+  policy:
+    resources:
+    - kickside.work.templates:plugin
+    - kickside.work.templates:attachment
+    - kickside.work.templates:attachment_manifest
+    - kickside.work.templates:templates
+    - kickside.work.templates:service
+    - kickside.work.templates:action
+    - kickside.work.templates:recurring
+    - kickside.work.templates.traits:tool_list
+    - kickside.work.templates.traits:tool_publish
+    - kickside.work.templates.traits:tool_archive
+    - kickside.work.templates.traits:tool_instantiate
+    actions: [registry.get, registry.find]
+    effect: allow
+- name: module_runtime
+  kind: security.policy
+  meta: {private: true}
+  groups: []
+  policy:
+    resources:
+    - kickside.work.templates:templates
+    - kickside.work.templates:service
+    - kickside.work.templates.binding:list
+    - kickside.work.templates.binding:publish
+    - kickside.work.templates.binding:archive
+    - kickside.work.templates.binding:instantiate
+    - kickside.work.templates.api:list
+    - kickside.work.templates.api:instantiate
+    - kickside.work.templates:action
+    - kickside.work.templates.binding:write
+    - kickside.work.templates.traits:tool_list
+    - kickside.work.templates.traits:tool_publish
+    - kickside.work.templates.traits:tool_archive
+    - kickside.work.templates.traits:tool_instantiate
+    actions: [contract.get, contract.open, contract.call, contract.security, funcs.call, funcs.security]
+    effect: allow
+- name: member_endpoints
+  kind: security.policy
+  meta: {private: true}
+  groups: []
+  policy:
+    resources:
+    - kickside.work.templates.api:list.endpoint
+    - kickside.work.templates.api:instantiate.endpoint
+    actions: access
+    effect: allow
+- name: work_plugin
+  kind: security.policy
+  meta: {private: true}
+  groups: [kickside.work.security:plugins]
+  policy:
+    resources: [kickside.work.templates:plugin]
+    actions: [contract.open]
+    effect: allow
+- name: db_config_access
+  kind: security.policy
+  meta: {private: true, service_only: true}
+  policy: {resources: ['kickside.work.templates:db_config'], actions: [registry.get], effect: allow}
+- name: db_access
+  kind: security.policy
+  meta: {private: true, service_only: true}
+  policy: {resources: [], actions: [db.get], effect: allow}
+- name: writer_actor
+  kind: registry.entry
+  meta: {type: kickside.execution.maintenance_actor, actor_id: 'system:kickside.work.templates.writer'}
+- name: threads_call
+  kind: security.policy
+  meta: {private: true, service_only: true}
+  policy: {resources: ['kickside.work.templates.command:threads'], actions: [funcs.call], effect: allow}
+- name: threads_contract
+  kind: security.policy
+  meta: {private: true, service_only: true}
+  policy: {resources: ['kickside.core:threads', 'kickside.core:threads_binding'], actions: [contract.get, contract.open], effect: allow}
+- name: threads_frame
+  kind: security.policy
+  meta: {private: true, service_only: true}
+  policy: {resources: [security], actions: [contract.security], effect: allow}
+- name: threads_write
+  kind: security.policy
+  meta: {private: true, service_only: true}
+  policy: {resources: [ensure_thread, catch_up_projection, append_events, prune_boundary], actions: [contract.call], effect: allow}
+- name: publish
+  kind: security.policy
+  meta: {private: true, service_only: true}
+  policy:
+    resources: [kickside.work.templates:template.published, kickside.work.templates:template.archived]
+    actions: [threads.output.publish]
+    effect: allow
+- name: prune_boundary
+  kind: security.policy
+  meta: {private: true, service_only: true}
+  policy:
+    resources: [work.templates, work.board]
+    actions: [threads.prune_boundary.read]
+    effect: allow

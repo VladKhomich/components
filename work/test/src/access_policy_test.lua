@@ -296,10 +296,6 @@ local function define()
         test.it("admits members to exactly the member endpoints and administrators to board creation", function()
             exact("kickside.work.security:member_endpoints", MEMBER_ENDPOINTS)
             exact("kickside.work.security:admin_endpoints", ADMIN_ENDPOINTS)
-            exact("kickside.work.templates:member_endpoints", {
-                ["kickside.work.templates.api:list.endpoint"] = true,
-                ["kickside.work.templates.api:instantiate.endpoint"] = true,
-            })
         end)
 
         test.it("publishes a member policy and an administration policy that include private ones", function()

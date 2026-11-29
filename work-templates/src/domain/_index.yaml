@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: '1.0'
+namespace: kickside.work.templates.domain
+entries:
+- name: presets
+  kind: library.lua
+  source: file://presets.lua
+  imports: {types: 'kickside.work.templates:types'}
+- name: schemas
+  kind: library.lua
+  source: file://schemas.lua
+  modules: [json]

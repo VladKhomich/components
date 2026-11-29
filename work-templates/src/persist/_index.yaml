@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: '1.0'
+namespace: kickside.work.templates.persist
+entries:
+- name: db
+  kind: library.lua
+  source: file://db.lua
+  modules: [registry, sql]
+- name: catalog_repo
+  kind: library.lua
+  source: file://catalog_repo.lua
+  modules: [json]
+  imports:
+    db: kickside.work.templates.persist:db
+    types: kickside.work.templates:types
+- name: request_repo
+  kind: library.lua
+  source: file://request_repo.lua
+  modules: [json]
+  imports:
+    db: kickside.work.templates.persist:db
+    work: kickside.work:types
+- name: projection
+  kind: function.lua
+  meta: {type: projection.worker, private: true, component_owned: true}
+  source: file://projection.lua
+  method: run
+  imports:
+    db: kickside.work.templates.persist:db
+    repo: kickside.work.templates.persist:catalog_repo
+    types: kickside.work.templates:types
+  security: {policies: [kickside.work.templates.security:db_access, kickside.work.templates.security:db_config_access]}

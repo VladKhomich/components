@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: '1.0'
+namespace: kickside.work.templates.command
+entries:
+- name: catalog
+  kind: library.lua
+  source: file://catalog.lua
+  modules: [security, funcs, uuid, hash]
+  imports:
+    board: kickside.work:client
+    work: kickside.work:types
+    canonical: kickside.contract:canonical_json
+    component: kickside.component:component
+    db: kickside.work.templates.persist:db
+    repo: kickside.work.templates.persist:catalog_repo
+    requests: kickside.work.templates.persist:request_repo
+    presets: kickside.work.templates.domain:presets
+    types: kickside.work.templates:types
+- name: threads
+  kind: function.lua
+  meta: {private: true}
+  source: file://threads.lua
+  method: run
+  modules: [contract, security, time]
+  imports:
+    types: kickside.work.templates:types
+    work: kickside.work:types
+  security:
+    actor: {id: 'system:kickside.work.templates.writer'}
+    policies:
+    - kickside.work.templates.security:threads_contract
+    - kickside.work.templates.security:threads_write
+    - kickside.work.templates.security:threads_frame
+    - kickside.work.templates.security:publish
+    - kickside.work.templates.security:prune_boundary

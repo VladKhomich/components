@@ -1,0 +1,337 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: '1.0'
+namespace: app
+entries:
+- name: definition
+  kind: ns.definition
+  meta:
+    title: Work Templates Test Harness
+- name: db
+  kind: db.sql.sqlite
+  foreign_keys: true
+  meta:
+    comment: Test database; the postgres profile replaces it.
+  file: ./.wippy/work-templates-test.sqlite
+- name: env_storage
+  kind: env.storage.file
+  meta:
+    type: envstorage
+  file_path: ./.wippy/test.env
+  auto_create: true
+- name: processes
+  kind: process.host
+  lifecycle:
+    auto_start: true
+- name: api
+  kind: http.router
+  meta:
+    server: gateway
+  middleware:
+  - token_auth
+  post_middleware:
+  - endpoint_firewall
+  options:
+    token_store: kickside.users.security:tokens
+  prefix: /api
+- name: user
+  kind: security.policy
+  meta:
+    comment: Permissive scope for harness actors.
+  groups:
+  - app.security:work_test
+  policy:
+    resources: '*'
+    actions: '*'
+    effect: allow
+- name: work_admin
+  kind: security.scope
+  meta:
+    comment: Work administrator group as an installation composes it - the Member policies and the work administration policy.
+  policies: []
+- name: work_admin_composition
+  kind: registry.entry
+  meta:
+    type: kickside.security.group_composition
+  group_id: app.security:work_admin
+  groups:
+  - kickside.security.groups:members
+  policies:
+  - kickside.work.security:work_admin
+- name: dep.test
+  kind: ns.dependency
+  version: '*'
+  component: wippy/test
+- name: dep.migration
+  kind: ns.dependency
+  version: '*'
+  component: wippy/migration
+  parameters:
+  - name: wippy.migration:app_db
+    value: app:db
+- name: dep.users
+  kind: ns.dependency
+  version: '*'
+  component: kickside/users
+  parameters:
+  - name: kickside.users:target_db
+    value: app:db
+  - name: kickside.users:env_storage
+    value: app:env_storage
+  - name: kickside.users:api_router
+    value: app:api
+  - name: kickside.users:public_router
+    value: app:api
+  - name: kickside.users:ui_server
+    value: app:gateway
+  - name: kickside.users:user_security_scope
+    value: app.security:work_test
+  - name: kickside.users:admin_security_scope
+    value: app.security:work_test
+  - name: kickside.users:login_role_resource
+    value: app:user
+- name: dep.settings
+  kind: ns.dependency
+  version: '*'
+  component: kickside/settings
+  parameters:
+  - name: kickside.settings:target_db
+    value: app:db
+  - name: kickside.settings:api_router
+    value: app:api
+  - name: kickside.settings:ui_server
+    value: app:gateway
+- name: dep.component
+  kind: ns.dependency
+  version: '*'
+  component: kickside/component
+  parameters:
+  - name: kickside.component:target_db
+    value: app:db
+  - name: kickside.component:api_router
+    value: app:api
+  - name: kickside.component:lifecycle_impl
+    value: kickside.core.lifecycle:component_lifecycle_impl
+- name: dep.jobs
+  kind: ns.dependency
+  version: '*'
+  component: kickside/jobs
+  parameters:
+  - name: kickside.core.jobs:target_db
+    value: app:db
+  - name: kickside.core.jobs:process_host
+    value: app:processes
+- name: dep.core
+  kind: ns.dependency
+  version: '*'
+  component: kickside/core
+  parameters:
+  - name: kickside.core:target_db
+    value: app:db
+  - name: kickside.core.lifecycle:process_host
+    value: app:processes
+  - name: kickside.core.threads:api_router
+    value: app:api
+  - name: kickside.core.threads:process_host
+    value: app:processes
+  - name: kickside.core.projections:api_router
+    value: app:api
+  - name: kickside.core.retention:api_router
+    value: app:api
+  - name: kickside.core.retention:process_host
+    value: app:processes
+  - name: kickside.core.lifecycle:admin_lifecycle_grant
+    value:
+      subject_id: app.security:work_admin
+      subject_type: group
+      access_mask: 11
+  - name: kickside.core.lifecycle:user_lifecycle_grant
+    value:
+      subject_id: app:user
+      subject_type: group
+      access_mask: 2
+- name: dep.contract
+  kind: ns.dependency
+  version: '*'
+  component: kickside/contract
+- name: dep.security
+  kind: ns.dependency
+  version: '*'
+  component: kickside/security
+  parameters:
+  - name: kickside.security:target_db
+    value: app:db
+  - name: kickside.security:api_router
+    value: app:api
+  - name: kickside.security:ui_server
+    value: app:gateway
+  - name: kickside.security:process_host
+    value: app:processes
+- name: dep.module
+  kind: ns.dependency
+  version: '*'
+  component: kickside/work
+  parameters:
+  - name: kickside.work:board_event_retention_days
+    value: 17
+  - name: kickside.work:target_db
+    value: app:db
+  - name: kickside.work:api_router
+    value: app:api
+  - name: kickside.work:registry_admin_grant
+    value:
+      subject_id: app.security:work_admin
+      subject_type: group
+      access_mask: 3
+- name: dep.bootloader
+  kind: ns.dependency
+  version: '*'
+  component: wippy/bootloader
+  parameters:
+  - name: wippy.bootloader:application_host
+    value: app:processes
+  - name: wippy.bootloader:env_storage
+    value: app:env_storage
+- name: dep.views
+  kind: ns.dependency
+  version: '*'
+  component: wippy/views
+  parameters:
+  - name: wippy.views:api_router
+    value: app:api
+  - name: wippy.views:env_storage
+    value: app:env_storage
+- name: dep.automation
+  kind: ns.dependency
+  version: '*'
+  component: kickside/automation
+  parameters:
+  - name: kickside.automation:target_db
+    value: app:db
+  - name: kickside.automation:api_router
+    value: app:api
+  - name: kickside.automation:ui_server
+    value: app:gateway
+- name: actors
+  kind: library.lua
+  meta:
+    comment: Persists harness users so deferred projections resolve their principals.
+  source: file://actors.lua
+  modules:
+  - sql
+  - security
+- name: fixture
+  kind: library.lua
+  meta:
+    comment: Creates boards with the reference delivery schema.
+  source: file://fixture.lua
+  modules:
+  - security
+  - uuid
+  - funcs
+  - json
+  imports:
+    actors: app:actors
+- name: scoped
+  kind: library.lua
+  meta:
+    comment: Sessions holding exactly the scope an installation composes for members, work administrators and outsiders.
+  source: file://scoped.lua
+  modules:
+  - security
+  - funcs
+  - uuid
+  - json
+  - http_client
+  imports:
+    actors: app:actors
+    fixture: app:fixture
+    gateway: app:gateway_url
+- name: dep.templates
+  kind: ns.dependency
+  version: '*'
+  component: kickside/work-templates
+  parameters:
+  - name: kickside.work.templates:target_db
+    value: app:db
+  - name: kickside.work.templates:api_router
+    value: app:api
+- name: steps
+  kind: library.lua
+  source: file://steps.lua
+  modules: [json, time, channel, process, sql]
+  imports:
+    fixture: app:fixture
+    core_prune: kickside.core.retention:prune
+    component: kickside.component:component
+- name: work_call
+  kind: function.lua
+  source: file://work_call.lua
+  method: run
+  modules: [contract, security, funcs]
+  imports:
+    component: kickside.component:component
+- name: templates_test
+  kind: function.lua
+  meta: {type: test, suite: work_templates}
+  source: file://templates_test.lua
+  method: run
+  modules: [uuid, sql, hash, registry]
+  imports:
+    test: wippy.test:test
+    fixture: app:fixture
+    scoped: app:scoped
+    steps: app:steps
+    delivery_identity: kickside.automation:delivery_identity
+- name: templates_recurring
+  kind: function.lua
+  source: file://templates_recurring.lua
+  method: run
+  imports:
+    automations: kickside.automation:automation
+    component: kickside.component:component
+- name: caller_only
+  kind: security.policy
+  meta:
+    comment: Lets a harness actor run the harness caller function and nothing else; stands for a caller outside the module member group.
+  groups:
+  - app.security:work_test
+  policy:
+    resources:
+    - app:work_call
+    actions:
+    - funcs.call
+    - funcs.security
+    effect: allow
+- name: realtime_capture
+  kind: function.lua
+  source: file://realtime_capture.lua
+  method: notify
+  modules:
+  - sql
+  - json
+  - security
+  - process
+  security:
+    policies: [app:realtime_capture_events]
+- name: realtime_capture_events
+  kind: security.policy
+  policy:
+    resources: ['*']
+    actions: [process.send]
+    effect: allow
+- name: realtime_binding
+  kind: contract.binding
+  contracts:
+  - contract: kickside.contract:realtime
+    default: true
+    methods:
+      notify: app:realtime_capture
+      broadcast: app:realtime_broadcast
+- name: realtime_broadcast
+  kind: function.lua
+  source: file://realtime_capture.lua
+  method: broadcast
+  modules:
+  - sql
+  - json
+  - security

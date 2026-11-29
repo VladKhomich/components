@@ -1,0 +1,168 @@
+-- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local board = require("board")
+local canonical = require("canonical")
+local component = require("component")
+local db = require("db")
+local funcs = require("funcs")
+local hash = require("hash")
+local presets = require("presets")
+local repo = require("repo")
+local requests = require("requests")
+local security = require("security")
+local types = require("types")
+local uuid = require("uuid")
+local work = require("work")
+local M = {}
+local THREADS = "kickside.work.templates.command:threads"
+
+local function problem(kind: string, code: string, message: string): error
+    return errors.new({ kind = kind, message = message, details = { code = code } })
+end
+
+local function inactive(): error
+    return problem(errors.NOT_FOUND, "plugin_inactive", "Work Templates is inactive on this board")
+end
+
+local function version(input: types.Pinned): (types.Version?, string?, error?)
+    local attachment: string?
+    local found, err = db.with_db(function(handle)
+        local aerr: error?
+        attachment, aerr = repo.attachment(handle, input.board_id)
+        if aerr or not attachment then return nil, aerr or inactive() end
+        return repo.version(handle, attachment, input.template_id, input.version)
+    end)
+    if err or not attachment then return nil, nil, err end
+    if found and found.archived > 0 then
+        local boundary, boundary_err = funcs.call(THREADS, { attachment = attachment, boundary = true })
+        if boundary_err then return nil, nil, boundary_err end
+        if found.archived <= (boundary :: integer) then found = nil end
+    end
+    if not found then
+        return nil, nil, problem(errors.NOT_FOUND, "template_version_not_found", "template version is unavailable on this board")
+    end
+    return found, attachment, nil
+end
+
+function M.publish(input: types.Publish): (types.Record?, error?)
+    local context, err = board.call("schema_options", { board_id = input.board_id })
+    if err or not context then return nil, err end
+    local record: types.Record = { template_id = input.template_id, version = uuid.v4(), title = input.title,
+        description = input.description, schema_generation = context.generation, preset = input.preset,
+        override_fields = input.override_fields or {} }
+    local size, size_err = canonical.encode(record.preset)
+    if size_err or not size then return nil, size_err end
+    if #size > 65536 then
+        return nil, problem(errors.INVALID, "template_preset_too_large", "template preset exceeds 65536 bytes")
+    end
+    local body, body_err = canonical.encode(record)
+    if body_err or not body then return nil, body_err end
+    local attachment: string?
+    local staged, stage_err = db.with_db(function(handle)
+        return db.with_tx(handle, function(tx)
+            local aerr: error?
+            attachment, aerr = repo.attachment(tx, input.board_id)
+            if aerr or not attachment then return nil, aerr or inactive() end
+            return repo.stage(tx, attachment, record, body)
+        end)
+    end)
+    if stage_err then return nil, stage_err end
+    if not staged then
+        return nil, problem(errors.CONFLICT, "template_catalog_full", "this board retains 128 template versions")
+    end
+    local _, append_err = funcs.call(THREADS, { attachment = attachment, record = record,
+        event = "kickside.work.templates:template.published" })
+    if append_err then return nil, append_err end
+    return record, nil
+end
+
+function M.archive(input: types.Pinned): (types.Archive?, error?)
+    local _, admission = component.validate_access(input.board_id, component.ACCESS.ADMIN)
+    if admission then return nil, admission end
+    local selected, attachment, err = version(input)
+    if err or not selected then return nil, err end
+    if selected.archived == 0 then
+        local _, archive_err = funcs.call(THREADS, { attachment = attachment, record = selected.record,
+            event = "kickside.work.templates:template.archived" })
+        if archive_err then return nil, archive_err end
+    end
+    return { template_id = input.template_id, version = input.version, archived = true }, nil
+end
+
+local function conflict(): error
+    return problem(errors.CONFLICT, "idempotency_conflict", "idempotency key reused with a different request")
+end
+
+local function unavailable(): error
+    return problem(errors.CONFLICT, "template_replay_unavailable", "the request has no retained Work receipt")
+end
+
+function M.instantiate(input: types.Instantiate, channel: string, replay_only: boolean?, trace: work.TraceContext?): (work.ApplyResult?, error?)
+    local actor = security.actor()
+    if not actor then return nil, problem(errors.PERMISSION_DENIED, "access_denied", "authentication required") end
+    local _, admission = component.validate_access(input.board_id, component.ACCESS.WRITE)
+    if admission then return nil, admission end
+    local actor_id, board_id = actor:id(), input.board_id
+    local key, key_err = hash.sha256("work-templates/" .. channel .. "/" .. input.key)
+    if key_err or not key then return nil, key_err end
+    local digest, digest_err = canonical.hash(input.overrides or {})
+    if digest_err or not digest then return nil, digest_err end
+    local origin = { template_id = input.template_id, version = input.version, overrides_hash = digest }
+    local function stored()
+        return db.with_db(function(handle) return requests.get(handle, board_id, actor_id, key) end)
+    end
+    local request, err = stored()
+    if err then return nil, err end
+    local fresh = false
+    if not request then
+        if replay_only then return nil, unavailable() end
+        local selected, _, version_err = version(input)
+        if version_err or not selected then return nil, version_err end
+        if selected.archived > 0 then
+            return nil, problem(errors.CONFLICT, "template_archived", "template version is archived; pin an active version")
+        end
+        local preset, merge_err = presets.merge(selected, input.overrides)
+        if merge_err or not preset then return nil, merge_err end
+        request = { board_id = board_id, mode = "atomic", ops = { preset :: work.Op }, key = key,
+            expected_generation = selected.record.schema_generation, source = "work-templates", origin = origin, trace_context = trace }
+        local encoded, encode_err = canonical.encode(request)
+        if encode_err or not encoded then return nil, encode_err end
+        local claimed, claim_err = db.with_db(function(handle) return requests.claim(handle, board_id, actor_id, key, encoded) end)
+        if claim_err then return nil, claim_err end
+        fresh = claimed == true
+        if not fresh then
+            request, err = stored()
+            if err or not request then return nil, err or unavailable() end
+        end
+    end
+    local pinned = request.origin or {}
+    if pinned.template_id ~= origin.template_id or pinned.version ~= origin.version or pinned.overrides_hash ~= origin.overrides_hash then
+        return nil, conflict()
+    end
+    request.replay_only = not fresh or nil
+    local client, client_err = board.board()
+    if client_err or not client then return nil, client_err end
+    local result, apply_err = client:apply(request)
+    local code = apply_err and (apply_err:details() or {}).code
+    if code == "replay_unavailable" then return nil, unavailable() end
+    if fresh and ((result and not result.applied) or code == "generation_changed") then
+        local _, forget_err = db.with_db(function(handle) return requests.refused(handle, board_id, actor_id, key) end)
+        if forget_err then return nil, forget_err end
+    end
+    if apply_err or not result then return nil, apply_err end
+    if result.seq and result.applied then
+        local _, save_err = db.with_db(function(handle) return requests.complete(handle, board_id, actor_id, key, result.seq :: integer) end)
+        if save_err then return nil, save_err end
+    end
+    local outcome = result.outcomes[1]
+    if outcome.status ~= "applied" and outcome.status ~= "unchanged" then
+        if outcome.error then return nil, errors.new(outcome.error) end
+        local finding = outcome.findings and outcome.findings[1]
+        local kind = outcome.status == "denied" and errors.PERMISSION_DENIED or outcome.status == "conflict" and errors.CONFLICT
+            or outcome.status == "unavailable" and errors.UNAVAILABLE or errors.INVALID
+        return nil, errors.new({ kind = kind, message = finding and finding.message or "item command refused",
+            details = { code = finding and finding.code or "command_refused", findings = outcome.findings } })
+    end
+    return result, nil
+end
+
+return M

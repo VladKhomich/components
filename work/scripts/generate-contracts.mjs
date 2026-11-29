@@ -188,15 +188,6 @@ await updateLuaSchemas('src/read/feed.lua', {
   TOKEN_SCHEMA: `${luaSchema('plugin_feed_token')} :: work.JsonObject`,
 })
 
-await output('src/templates/schemas.lua', `local json = require("json")
-local shape = require("shape")
-local types = require("types")
-return {
-    config = shape.tolerant(${luaSchema('templates_pinned')} :: types.Map),
-    input = shape.tolerant(${luaSchema('templates_action_input')} :: types.Map),
-}
-`)
-
 await updateLuaSchemas('src/binding/wait.lua', {
   INPUT_SCHEMA: `shape.tolerant(${luaSchema('wait_for_item_input')} :: types.Map)`,
   CONFIG_SCHEMA: `shape.tolerant(${luaSchema('wait_for_item_config')} :: types.Map)`,

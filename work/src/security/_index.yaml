@@ -270,12 +270,6 @@ entries:
     path: .groups +=
   - entry: kickside.work.security:stage_sink_runtime
     path: .groups +=
-  - entry: kickside.work.templates:module_access
-    path: .groups +=
-  - entry: kickside.work.templates:module_runtime
-    path: .groups +=
-  - entry: kickside.work.templates:member_endpoints
-    path: .groups +=
 - name: board_public_meta
   kind: security.policy
   meta:
@@ -573,7 +567,6 @@ entries:
     - kickside.work.binding:report
     - kickside.work.binding:complete_stage
     - kickside.work.binding:stage_launch
-    - kickside.work.templates:instantiate
     - kickside.work.command:sync
     - kickside.work.jobs:migrate_batch
     - kickside.work.jobs:rebalance_batch
@@ -673,7 +666,6 @@ entries:
     - kickside.work.binding:complete_stage
     - kickside.work.binding:move
     - kickside.work.binding:stage_launch
-    - kickside.work.templates:instantiate
     - kickside.work.jobs:process_batch
     - kickside.work.jobs:advance_batch
     - kickside.work.jobs:operation_batch
@@ -896,8 +888,6 @@ entries:
     - kickside.work.binding:report
     - kickside.work.binding:complete_stage
     - kickside.work.binding:stage_launch
-    - kickside.work.templates:instantiate
-    - kickside.work.templates:write
     - kickside.work.jobs:process_batch
     - kickside.work.jobs:advance_batch
     - kickside.work.jobs:migrate_batch

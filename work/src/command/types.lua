@@ -2,10 +2,6 @@
 local domain = require("domain")
 local storage = require("storage")
 
-type AtomicPreparation = { ops: { domain.Op }, admit: (domain.Board) -> error? }
-type Preparation = {
-    namespace: string, fingerprint: domain.JsonObject, prepare: () -> (AtomicPreparation?, error?),
-}
 type SchemaSnapshot = { board: domain.Board?, declaration: domain.Declaration? }
 type ReferenceNarrowing = { field: domain.Field, target_type: string, change: domain.SchemaChange }
 type FieldDrop = { item: string, patch: { domain.PatchStep } }
@@ -87,7 +83,6 @@ return {
     Token = Token, StageEntry = StageEntry, Completion = Completion, LaunchRequest = LaunchRequest, WorkflowResult = WorkflowResult,
     StageBindingRequest = StageBindingRequest,
     ComponentMeta = ComponentMeta, ComponentRow = ComponentRow,
-    AtomicPreparation = AtomicPreparation,
     Preparation = Preparation, SchemaSnapshot = SchemaSnapshot, ReferenceNarrowing = ReferenceNarrowing,
     FieldDrop = FieldDrop, FieldRemovalScan = FieldRemovalScan, SchemaPlan = SchemaPlan,
     ReviewedSchema = ReviewedSchema, Planned = Planned,

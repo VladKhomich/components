@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: '1.0'
+namespace: kickside.work.templates.read
+entries:
+- name: catalog
+  kind: library.lua
+  source: file://catalog.lua
+  imports:
+    board: kickside.work:client
+    work: kickside.work:types
+    db: kickside.work.templates.persist:db
+    repo: kickside.work.templates.persist:catalog_repo
+    types: kickside.work.templates:types

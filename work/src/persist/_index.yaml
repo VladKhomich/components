@@ -457,10 +457,3 @@ entries:
     consts: kickside.work.domain:consts
   modules:
   - sql
-- name: template_repo
-  kind: library.lua
-  source: file://template_repo.lua
-  imports:
-    storage: kickside.work.persist:types
-    types: kickside.work:types
-    codec: kickside.work.persist:codec

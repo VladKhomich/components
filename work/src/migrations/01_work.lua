@@ -176,15 +176,6 @@ local POSTGRES = {
         created_at text NOT NULL,
         edited_at text,
         PRIMARY KEY (board_id, comment_id))]],
-    [[CREATE TABLE kickside_work_template_version (
-        attachment_id text NOT NULL, template_id text NOT NULL, version text NOT NULL,
-        record text NOT NULL, field_identities text NOT NULL, type_identity text NOT NULL,
-        archived bigint NOT NULL DEFAULT 0,
-        PRIMARY KEY (attachment_id, template_id, version))]],
-    [[CREATE INDEX kickside_work_template_active ON kickside_work_template_version
-        (attachment_id, template_id, version) WHERE archived = 0]],
-    [[CREATE INDEX kickside_work_template_expiry ON kickside_work_template_version
-        (attachment_id, archived, template_id, version) WHERE archived > 0]],
     [[CREATE INDEX kickside_work_comment_item ON kickside_work_comment (board_id, item_id, created_at, comment_id) WHERE deleted=0]],
     [[CREATE TABLE kickside_work_job (
         board_id text NOT NULL,
@@ -230,7 +221,6 @@ for dialect, statements in pairs({ postgres = POSTGRES, sqlite = SQLITE }) do
 end
 
 local DROP = {
-    "DROP TABLE kickside_work_template_version",
     "DROP TABLE kickside_work_board_meta",
     "DROP TABLE kickside_work_key_alias",
     "DROP TABLE kickside_work_operation",
