@@ -50,7 +50,10 @@ local function define()
 
         test.it("registers request validation and removes the old service namespace", function()
             test.eq(assert(registry.get("kickside.work.read:requests")).kind, "library.lua")
-            test.eq(#assert(registry.find({ [".namespace"] = "kickside.work.service" })), 0)
+            for _, entry in ipairs(assert(registry.find({}))) do
+                local id = tostring(entry.id)
+                test.is_nil(id:match("^kickside%.work%.service:"), id)
+            end
         end)
 
         test.it("registers the process engine and failure mapping in the domain", function()
