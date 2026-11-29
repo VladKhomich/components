@@ -268,6 +268,8 @@ entries:
     path: .groups +=
   - entry: kickside.work.security:member_endpoints
     path: .groups +=
+  - entry: kickside.work.security:stage_sink_runtime
+    path: .groups +=
   - entry: kickside.work.templates:module_access
     path: .groups +=
   - entry: kickside.work.templates:module_runtime
@@ -695,6 +697,7 @@ entries:
     includes:
     - kickside.work.security:module_runtime
     - kickside.work.security:member_endpoints
+    - kickside.work.security:stage_sink_runtime
   groups: []
   policy:
     resources:
@@ -1046,6 +1049,18 @@ entries:
     resources: [kickside.work.command:stage_binding, kickside.work.command:stage_binding_preflight]
     actions: funcs.call
     effect: allow
+- name: stage_sink_runtime
+  kind: security.policy
+  meta: {private: true}
+  groups: []
+  policy:
+    resources: kickside.work.sink:stage_launch_port
+    actions: registry.get
+    effect: allow
+    conditions:
+    - field: actor.meta.execution_identity.version
+      operator: eq
+      value: 2
 - name: stage_binding_defer
   kind: security.policy
   meta: { private: true, service_only: true, producers: [kickside.work.command:stage_binding] }

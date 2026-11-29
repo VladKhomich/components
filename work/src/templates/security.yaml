@@ -14,6 +14,7 @@ entries:
     resources:
     - kickside.work.templates:plugin
     - kickside.work.templates:attachment
+    - kickside.work.templates:attachment_manifest
     - kickside.work.templates:templates
     - kickside.work.templates:service
     - kickside.work.templates:action

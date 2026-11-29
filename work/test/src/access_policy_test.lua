@@ -309,7 +309,7 @@ local function define()
                 test.eq(public.meta.intent, c[2])
                 test.eq(public.meta.surface, "kickside.work")
                 test.is_nil(public.meta.private)
-                test.eq(#public.meta.includes, c[1] == "work_admin" and 3 or 2)
+                test.eq(#public.meta.includes, 3)
                 for _, id in ipairs(public.meta.includes) do
                     test.is_true(assert(registry.get(id)).meta.private == true, id)
                 end
@@ -322,7 +322,7 @@ local function define()
             test.eq(scope.data.default, "kickside.security.groups:members")
             local targets = {}
             for _, t in ipairs(scope.data.targets) do targets[t.entry] = t.path end
-            for _, id in ipairs({ "module_access", "module_runtime", "member_endpoints" }) do
+            for _, id in ipairs({ "module_access", "module_runtime", "member_endpoints", "stage_sink_runtime" }) do
                 test.eq(targets["kickside.work.security:" .. id], ".groups +=", id)
             end
             local expected = { ["kickside.work:api_router"] = "http.router", ["kickside.work:target_db"] = "db.sql" }
