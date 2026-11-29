@@ -4,8 +4,6 @@ local fixture = require("fixture")
 local steps = require("steps")
 local rows = require("rows")
 local time = require("time")
-local channel = require("channel")
-local jobs = require("jobs")
 
 type Map = { [string]: unknown }
 
@@ -70,24 +68,9 @@ end
 
 local function await_timer_completion(id: string): integer
     -- The trashed timer settles through complete_tx without a release notice.
-    local ticker = time.ticker("100ms")
-    local ticks = ticker:channel()
-    local deadline = time.after("60s")
-    local reads = 0
-    local settled: boolean
-    repeat
-        local statuses, err = jobs.get_job_statuses({ id })
-        assert(statuses, steps.detail(err))
-        reads = reads + 1
-        local status = statuses[id]
-        settled = status == "done" or status == "dead" or status == "cancelled"
-        if settled then break end
-        local notice = channel.select({ ticks:case_receive(), deadline:case_receive() })
-        if notice.channel == deadline then break end
-    until settled
-    ticker:stop()
-    assert(settled, "timed out waiting for the native deadline to settle while the item is trashed")
-    return reads
+    return steps.wait_for_job(id, function(job): boolean
+        return job.status == "done" or job.status == "dead" or job.status == "cancelled"
+    end)
 end
 
 local function waiting_timer(decl, field: string)

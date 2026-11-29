@@ -150,6 +150,26 @@ function M.wait_for_meta(id: string, what: string, check: () -> boolean, budget:
     if timed_out then error("timed out waiting for " .. what, 0) end
 end
 
+function M.wait_for_job(id: string, settled: (Map) -> boolean, budget: string?): integer
+    local until_at = budget and assert(time.after(budget)) or assert(time.after("60s"))
+    local ticker = time.ticker("100ms")
+    local ticks = ticker:channel()
+    local reads = 0
+    local job, err
+    repeat
+        job, err = jobs.get_job(id)
+        reads = reads + 1
+        if err then break end
+        if job and settled(job :: Map) then
+            ticker:stop()
+            return reads
+        end
+    until channel.select({ ticks:case_receive(), until_at:case_receive() }).channel == until_at
+    ticker:stop()
+    assert(not err, M.detail(err))
+    error("job " .. id .. " did not settle: " .. json.encode(job), 0)
+end
+
 function M.rebuilt(h: fixture.Handle, kind: string)
     local generation: unknown
     M.wait_for_meta(h.id, kind .. " completion", function(): boolean

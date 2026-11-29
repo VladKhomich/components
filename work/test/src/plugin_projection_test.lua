@@ -163,17 +163,11 @@ local function define()
             local previous = lifecycle_jobs(h)[1]
             local sequence = previous and previous.execution_seq or 0
             trigger()
-            local ticker = time.ticker("100ms")
-            local ticks, deadline = ticker:channel(), assert(time.after("8s"))
-            local settled, job
-            repeat
-                job = lifecycle_jobs(h)[1]
-                settled = job and job.execution_seq > sequence and job.status == "pending" and job.scheduled_at == nil
+            local job = assert(lifecycle_jobs(h)[1], "the board plugin job is enrolled")
+            steps.wait_for_job(job.id :: string, function(current): boolean
+                return current.execution_seq > sequence and current.status == "pending" and current.scheduled_at == nil
                     and (not committed or committed())
-                if settled then break end
-            until channel.select({ ticks:case_receive(), deadline:case_receive() }).channel == deadline
-            ticker:stop()
-            assert(settled, "the board plugin job settles: " .. json.encode(job))
+            end, "8s")
         end
 
         local function updated_projection(h: fixture.Handle, kind: string, revision: integer, trigger: () -> ())
