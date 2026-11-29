@@ -33,6 +33,8 @@ entries:
   kind: library.lua
   source: file://client.lua
   modules: [contract, security]
+  imports:
+    types: kickside.work.time:types
 - name: types
   kind: library.lua
   source: file://types.lua

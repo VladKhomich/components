@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local client = require("client")
-local work = require("work")
 local attachment_repo = require("attachment_repo")
 local capacity_repo = require("capacity_repo")
 local planning_db = require("planning_db")
@@ -24,12 +23,13 @@ function M.run(input: Projection): (Result?, error?)
         or input.projection.kind ~= "kickside.work.planning:capacity_lifecycle" then
         return nil, errors.new({ kind = errors.INVALID, message = "Invalid Planning capacity projection." })
     end
-    local raw, err = client.call("plugin_feed", {
+    local handle, open_err = client.board()
+    if not handle then return nil, open_err end
+    local page, err = handle:plugin_feed({
         board_id = input.thread_id, plugin = config.plugin, attachment_id = config.attachment_id,
         projection_id = input.projection.id, kind = input.projection.kind, token = body.token,
     })
-    if not raw then return nil, err end
-    local page = raw :: work.PluginFeed
+    if not page then return nil, err end
     if page.attachment_id ~= config.attachment_id then
         return nil, errors.new({ kind = errors.CONFLICT, message = "Planning attachment changed during the projection." })
     end
@@ -47,12 +47,11 @@ function M.run(input: Projection): (Result?, error?)
         end)
         if not sprints then return nil, list_err end
         if #sprints > 0 then
-            local raw, query_err = client.call("query", {
+            local held, query_err = handle:query({
                 board_id = input.thread_id, where = { field = "id", op = "in", value = sprints },
                 min_seq = page.as_of, limit = #sprints, include_trashed = true, require_complete = true,
             })
-            if not raw then return nil, query_err end
-            local held = raw :: work.QueryResult
+            if not held then return nil, query_err end
             if held.after or held.incomplete or held.reindexing then
                 return nil, errors.new({ kind = errors.UNAVAILABLE, message = "Sprint liveness is incomplete.",
                     details = { code = "planning_capacity_lifecycle_incomplete" } })

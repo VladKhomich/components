@@ -91,6 +91,9 @@ test('endpoints grow with the registry and each handler has exactly one route', 
 test('every endpoint resolves a local or qualified handler function', async () => {
   const { checkEndpoints } = await import(rulesPath)
   assert.deepEqual(checkEndpoints([handler('read'), endpoint('read', 'kickside.work.api:read')]), [])
+  const named = { ...handler('read'), method: 'read', source: 'file://handlers.lua' }
+  assert.deepEqual(checkEndpoints([named, endpoint('read')], { namedHandlers: true }), [])
+  assert.match(checkEndpoints([named], { namedHandlers: true }).join('\n'), /read.*exactly one endpoint/)
   for (const entry of [undefined, { id: 'kickside.work.api:read', kind: 'library.lua' }, { ...handler('read'), method: 'run' }]) {
     assert.match(checkEndpoints([endpoint('read'), ...entry ? [entry] : []]).join('\n'), /read.endpoint.*handler/)
   }

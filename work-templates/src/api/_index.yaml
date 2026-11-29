@@ -2,20 +2,15 @@
 version: '1.0'
 namespace: kickside.work.templates.api
 entries:
-- name: access
-  kind: library.lua
-  source: file://access.lua
-  modules: [http, json, security]
-  imports:
+- name: list
+  kind: function.lua
+  source: file://handlers.lua
+  method: list
+  modules: &handler_modules [http, json, security]
+  imports: &handler_imports
     client: kickside.work.templates:client
     types: kickside.work.templates:types
     http_errors: kickside.contract:http_errors
-- name: list
-  kind: function.lua
-  source: file://list.lua
-  method: handler
-  imports:
-    access: kickside.work.templates.api:access
 - name: list.endpoint
   kind: http.endpoint
   method: GET
@@ -23,10 +18,10 @@ entries:
   path: /work/boards/{id}/templates
 - name: instantiate
   kind: function.lua
-  source: file://instantiate.lua
-  method: handler
-  imports:
-    access: kickside.work.templates.api:access
+  source: file://handlers.lua
+  method: instantiate
+  modules: *handler_modules
+  imports: *handler_imports
 - name: instantiate.endpoint
   kind: http.endpoint
   method: POST

@@ -13,19 +13,21 @@ type Move = { board_id: string, item: string, key: string, expected_version: int
 M.Plan = Plan
 M.Move = Move
 
-local function apply(board_id: string, key: string, source: string, ops: { work.Row }, origin: work.JsonObject?): (unknown, error?)
-    return client.call("apply", { board_id = board_id, key = key, source = source, mode = "atomic", ops = ops, origin = origin })
+local function apply(board_id: string, key: string, source: string, ops: { work.Op }, origin: work.JsonObject?): (unknown, error?)
+    local handle, open_err = client.board()
+    if not handle then return nil, open_err end
+    return handle:apply({ board_id = board_id, key = key, source = source, mode = "atomic", ops = ops, origin = origin })
 end
 
 function M.plan_sprint(request: Plan): (unknown, error?)
-    local ops: { work.Row } = {}
+    local ops: { work.Op } = {}
     local seen: { [string]: boolean } = {}
     for _, change in ipairs(request.changes) do
         if seen[change.item] then
             return nil, board.problem(errors.INVALID, "planning_duplicate_item", "Plan each item once.")
         end
         seen[change.item] = true
-        local op: work.Row = { op = "set", item = change.item, expect_version = change.expected_version }
+        local op: work.Op = { op = "set", item = change.item, expect_version = change.expected_version }
         if change.sprint_id then
             if change.sprint_id ~= request.sprint_id then
                 return nil, board.problem(errors.INVALID, "planning_sprint_mismatch", "Each assignment must name the sprint being planned.")

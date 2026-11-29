@@ -33,6 +33,16 @@ type TimeContext = {
     rounding_minutes: integer, entry_visibility: string, min_date: string, max_date: string,
     can_log: boolean, capabilities: { sprints: boolean },
 }
-return { Group = Group, Report = Report, Create = Create, Edit = Edit, Delete = Delete, Result = Result, Entry = Entry,
+type TimeClient = {
+    create: (TimeClient, unknown) -> (Result?, error?),
+    edit: (TimeClient, unknown) -> (Result?, error?),
+    delete: (TimeClient, unknown) -> (Result?, error?),
+    list: (TimeClient, unknown) -> (Listing?, error?),
+    totals: (TimeClient, unknown) -> (Report?, error?),
+    summary: (TimeClient, unknown) -> (SummaryResult?, error?),
+    context: (TimeClient, unknown) -> (TimeContext?, error?),
+}
+
+return { TimeClient = TimeClient, Group = Group, Report = Report, Create = Create, Edit = Edit, Delete = Delete, Result = Result, Entry = Entry,
     Position = Position, Request = Request, Row = Row, Summary = Summary, SummaryResult = SummaryResult,
     Worklog = Worklog, Listing = Listing, TimeContext = TimeContext }

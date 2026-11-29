@@ -3,14 +3,13 @@ local http = require("http")
 local json = require("json")
 local http_errors = require("http_errors")
 local client = require("client")
+local types = require("types")
 local M = {}
 
-type Body = { [string]: unknown }
-
-function M.parse(req: http.Request, query: boolean, entry: boolean?): (Body?, error?)
-    local input: Body
+function M.parse(req: http.Request, query: boolean, entry: boolean?): (types.Row?, error?)
+    local input: types.Row
     if query then
-        input = (req:query_params() or {}) :: Body
+        input = (req:query_params() or {}) :: types.Row
         if input.limit ~= nil then input.limit = tonumber(input.limit) or input.limit end
     else
         local body = req:body()
@@ -18,7 +17,7 @@ function M.parse(req: http.Request, query: boolean, entry: boolean?): (Body?, er
         if type(decoded) ~= "table" then
             return nil, errors.new({ kind = errors.INVALID, message = "invalid json", details = { code = "invalid_json" } })
         end
-        input = decoded :: Body
+        input = decoded :: types.Row
     end
     input.board_id = req:param("board")
     if entry then input.id = req:param("id") end
@@ -30,15 +29,20 @@ function M.reject(res: http.Response, err: error)
     return res:write_json(http_errors.response(err))
 end
 
-function M.run(method: string, query: boolean?, entry: boolean?)
-    local res, req = http.response(), http.request()
-    if not res or not req then return end
-    local input, invalid = M.parse(req, query == true, entry)
-    if invalid or not input then return M.reject(res, invalid :: error) end
-    local result, err = client.call(method, input)
-    if err then return M.reject(res, err) end
-    res:set_status(http.STATUS.OK)
-    return res:write_json({ success = true, data = result })
+function M.endpoint(invoke: (types.TimeClient, unknown) -> (unknown, error?),
+    query: boolean?, entry: boolean?): () -> ()
+    return function()
+        local res, req = http.response(), http.request()
+        if not res or not req then return end
+        local input, invalid = M.parse(req, query == true, entry)
+        if not input then return M.reject(res, invalid :: error) end
+        local handle, open_err = client.time()
+        if not handle then return M.reject(res, open_err :: error) end
+        local result, err = invoke(handle, input)
+        if err then return M.reject(res, err) end
+        res:set_status(http.STATUS.OK)
+        return res:write_json({ success = true, data = result })
+    end
 end
 
 return M

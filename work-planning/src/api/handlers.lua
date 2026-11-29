@@ -1,13 +1,14 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local client = require("client")
 local request = require("request")
 
 return {
-    plan_close = function() return request.run("plan_close") end,
-    close = function() return request.run("close") end,
-    plan_sprint = function() return request.run("plan_sprint") end,
-    move_dates = function() return request.run("move_dates") end,
-    check_capacity = function() return request.run("check_capacity") end,
-    set_capacity = function() return request.run("set_capacity") end,
-    workload = function() return request.run("workload") end,
-    roadmap = function() return request.run("roadmap") end,
+    plan_close = request.endpoint(client.sprints, function(handle, input) return handle:plan_close(input) end),
+    close = request.endpoint(client.sprints, function(handle, input) return handle:close(input) end),
+    plan_sprint = request.endpoint(client.planning, function(handle, input) return handle:plan_sprint(input) end, "plan_sprint"),
+    move_dates = request.endpoint(client.planning, function(handle, input) return handle:move_dates(input) end, "move_dates"),
+    check_capacity = request.endpoint(client.planning, function(handle, input) return handle:check_capacity(input) end, "check_capacity"),
+    set_capacity = request.endpoint(client.planning, function(handle, input) return handle:set_capacity(input) end, "set_capacity"),
+    workload = request.endpoint(client.planning, function(handle, input) return handle:workload(input) end, "workload"),
+    roadmap = request.endpoint(client.planning, function(handle, input) return handle:roadmap(input) end, "roadmap"),
 }

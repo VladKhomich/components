@@ -37,13 +37,15 @@ function M.close(request: types.CloseRequest): (work.ApplyResult?, error?)
     if err then return nil, err end
     local context, context_err = board.context(snapshot.board_id)
     if not context then return nil, context_err end
-    local result, apply_err = client.call("apply", { board_id = snapshot.board_id, mode = "atomic", expected_head = snapshot.head,
+    local handle, open_err = client.board()
+    if not handle then return nil, open_err end
+    local result, apply_err = handle:apply({ board_id = snapshot.board_id, mode = "atomic", expected_head = snapshot.head,
         key = "planning-close/" .. request.key, source = "planning",
         origin = { close_key = request.key, sprint_id = snapshot.sprint_id, rollover_id = snapshot.rollover_id },
         ops = { { op = "transition", item = snapshot.sprint_id, transition = "close", expect_version = snapshot.sprint_version,
             input = { snapshot = snapshot, token = request.token } } } })
     if apply_err and (apply_err:details() or {}).code == "head_changed" then return nil, board.stale() end
-    return result :: work.ApplyResult?, apply_err
+    return result, apply_err
 end
 
 return M

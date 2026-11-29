@@ -137,6 +137,7 @@ let transports = index(api) + `- name: csv
   modules: [http, json]
   imports:
     client: ${namespace}:client
+    types: ${namespace}:types
     http_errors: kickside.contract:http_errors
 `
 for (const op of routes) {
@@ -177,7 +178,7 @@ for (const op of tools) {
     output_schema: ${schema(result)}
   source: file://tools.lua
   method: ${op.method}
-  imports: {client: '${namespace}:client'}
+  imports: {client: '${namespace}:client', types: '${namespace}:types'}
 `
 }
 await write('src/traits/_index.yaml', toolEntries)

@@ -13,6 +13,7 @@ entries:
   modules: [http, json]
   imports:
     client: kickside.work.time:client
+    types: kickside.work.time:types
     http_errors: kickside.contract:http_errors
 - name: http_create
   kind: function.lua

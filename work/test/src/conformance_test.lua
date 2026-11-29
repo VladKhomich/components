@@ -83,7 +83,7 @@ local function define()
             test.eq(#waiters, 0)
         end)
 
-        test.it("publishes verb methods with one handler source and exact router target per endpoint", function()
+        test.it("publishes named handlers with an exact router target per endpoint", function()
             local expected = { "list_packs", "pack_plan", "pack_apply", "create", "update", "list", "get_schema", "plan_schema", "apply_schema", "resume_migration",
                 "apply", "approve", "report", "get", "query", "count", "list_changes", "list_history", "get_time_in_state", "list_links", "list_comments", "list_stage_runs", "explain", "configure_plugin", "bulk", "bulk_status", "cancel_bulk", "plan_move", "move", "move_status" }
             local definition = assert(registry.get("kickside.work:board"))
@@ -92,16 +92,14 @@ local function define()
             local router = assert(registry.get("kickside.work:api_router"))
             local targets = {}
             for _, target in ipairs(router.data.targets) do targets[target.entry] = target.path end
-            local sources = {}
             for _, method in ipairs(expected) do
                 test.is_true(methods[method] == true, method)
                 local id = "kickside.work.api:" .. method
                 local handler = assert(registry.get(id))
                 local endpoint = assert(registry.get(id .. ".endpoint"))
                 test.eq(handler.kind, "function.lua", id)
-                test.eq(handler.data.method, "handler", id)
-                test.is_nil(sources[handler.data.source], id)
-                sources[handler.data.source] = true
+                test.eq(handler.data.method, method, id)
+                test.is_true(handler.data.source:match("handlers%.lua$") ~= nil, id)
                 test.eq(endpoint.kind, "http.endpoint", id)
                 test.eq(endpoint.data.func, method, id)
                 test.eq(targets[id .. ".endpoint"], ".meta.router", id)
@@ -115,7 +113,6 @@ local function define()
             test.is_true(methods.delete == true, "board teardown contract")
             test.eq(#definition.data.methods, #expected + 4)
             test.eq(assert(registry.get("kickside.work:types")).kind, "library.lua")
-            test.eq(assert(registry.get("kickside.work.api:access")).kind, "library.lua")
         end)
 
         test.it("grants deferred identity resolution to each exact worker", function()

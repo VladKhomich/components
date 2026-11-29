@@ -106,10 +106,7 @@ local function define()
             local board = scoped.board(admin)
             steps.call(board, "apply_schema", { declaration = { plugins = { { use = JOINED }, { use = "app:work_plugin" } } } })
             local function extensions(): ({ [string]: steps.Map }, string)
-                local schema = assert(admin.call("contract_request", {
-                    contract = "kickside.work:consumer_board", method = "get_schema",
-                    value = { board_id = board.id, include_extensions = true },
-                }))
+                local schema = assert(board.call("get_schema", { include_extensions = true }))
                 local by_id: { [string]: steps.Map } = {}
                 for _, entry in ipairs(schema.extensions) do by_id[entry.id] = entry end
                 local status: { string } = {}

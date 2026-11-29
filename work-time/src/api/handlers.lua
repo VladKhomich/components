@@ -1,25 +1,25 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local http = require("http")
 local client = require("client")
-local types = require("types")
 local csv = require("csv")
 local request = require("request")
 local M = {}
 
-function M.create() return request.run("create") end
-function M.edit() return request.run("edit", false, true) end
-function M.delete() return request.run("delete", false, true) end
-function M.list() return request.run("list", true) end
-function M.totals() return request.run("totals") end
-function M.summary() return request.run("summary") end
-function M.context() return request.run("context", true) end
+M.create = request.endpoint(function(handle, input) return handle:create(input) end)
+M.edit = request.endpoint(function(handle, input) return handle:edit(input) end, false, true)
+M.delete = request.endpoint(function(handle, input) return handle:delete(input) end, false, true)
+M.list = request.endpoint(function(handle, input) return handle:list(input) end, true)
+M.totals = request.endpoint(function(handle, input) return handle:totals(input) end)
+M.summary = request.endpoint(function(handle, input) return handle:summary(input) end)
+M.context = request.endpoint(function(handle, input) return handle:context(input) end, true)
 
 function M.export()
     local res, req = http.response(), http.request()
     if not res or not req then return end
     local input = request.parse(req, true)
-    local data, err = client.call("totals", input or {})
-    local report = data :: types.Report?
+    local handle, open_err = client.time()
+    if not handle then return request.reject(res, open_err :: error) end
+    local report, err = handle:totals(input or {})
     if err or not report then
         local failure = (err or errors.new({ kind = errors.INTERNAL, message = "Time export returned no report",
             details = { code = "time_export_missing_report" } })) :: error

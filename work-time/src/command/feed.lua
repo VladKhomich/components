@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local time = require("time")
-local work = require("work")
 local client = require("client")
 local storage = require("storage")
 local attachment_repo = require("attachment_repo")
@@ -31,15 +30,15 @@ local function run(input: Request): (Result?, error?)
             details = { code = "time_projection_binding" } })
     end
     local position = { board_id = input.thread_id, attachment_id = config.attachment_id }
-    local raw, err = client.call("plugin_feed", {
+    local handle, open_err = client.board()
+    if not handle then return nil, open_err end
+    local page, err = handle:plugin_feed({
         board_id = position.board_id, plugin = PLUGIN, kind = PROJECTION, token = body.token,
         attachment_id = position.attachment_id, projection_id = input.projection.id,
     })
-    if not raw then return nil, err end
-    local page = raw :: work.PluginFeed
-    local schema, schema_err = client.call("get_schema", { board_id = position.board_id })
-    if not schema then return nil, schema_err end
-    local current = schema :: work.SchemaView
+    if not page then return nil, err end
+    local current, schema_err = handle:get_schema({ board_id = position.board_id })
+    if not current then return nil, schema_err end
     if current.generation ~= page.generation then
         return nil, errors.new({ kind = errors.UNAVAILABLE, retryable = true, message = "Work schema changed during Time projection",
             details = { code = "time_projection_schema_changed" } })

@@ -18,26 +18,25 @@ function M.stale(): error
 end
 
 function M.context(board_id: string): (work.PluginContext?, error?)
-    local result, err = client.call("plugin_context", { board_id = board_id, plugin = M.PLUGIN })
-    return result :: work.PluginContext?, err
-end
-
-local function same_stamp(method: string, input: work.Row, as_of: integer?): (work.Row?, error?)
-    local raw, err = client.call(method, input)
-    if not raw then return nil, err end
-    local result = raw :: work.Row
-    if result.as_of ~= as_of then return nil, M.stale() end
-    return result, nil
+    local handle, err = client.board()
+    if not handle then return nil, err end
+    return handle:plugin_context({ board_id = board_id, plugin = M.PLUGIN })
 end
 
 function M.schema(board_id: string, as_of: integer?): (work.SchemaView?, error?)
-    local result, err = same_stamp("get_schema", { board_id = board_id }, as_of)
-    return result :: work.SchemaView?, err
+    local handle, err = client.board()
+    if not handle then return nil, err end
+    local result, read_err = handle:get_schema({ board_id = board_id })
+    if result and result.as_of ~= as_of then return nil, M.stale() end
+    return result, read_err
 end
 
 function M.get(board_id: string, item: string, as_of: integer?): (work.GetResult?, error?)
-    local result, err = same_stamp("get", { board_id = board_id, item = { id = item } }, as_of)
-    return result :: work.GetResult?, err
+    local handle, err = client.board()
+    if not handle then return nil, err end
+    local result, read_err = handle:get({ board_id = board_id, item = { id = item } })
+    if result and result.as_of ~= as_of then return nil, M.stale() end
+    return result, read_err
 end
 
 function M.sprint(board_id: string, item: string, as_of: integer?): (work.GetResult?, error?)
@@ -50,12 +49,13 @@ function M.sprint(board_id: string, item: string, as_of: integer?): (work.GetRes
 end
 
 function M.pages(request: work.QueryRequest, take: ({ work.ItemView }) -> (), limit: integer?): (boolean?, error?)
+    local handle, open_err = client.board()
+    if not handle then return nil, open_err end
     local remaining = limit or 200000
     repeat
         request.limit = math.min(200, remaining)
-        local raw, err = client.call("query", request :: work.Row)
-        if not raw then return nil, err end
-        local page = raw :: work.QueryResult
+        local page, err = handle:query(request)
+        if not page then return nil, err end
         if page.as_of ~= request.min_seq then return nil, M.stale() end
         take(page.items)
         remaining = remaining - #page.items

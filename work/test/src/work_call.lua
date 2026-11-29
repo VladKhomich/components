@@ -9,7 +9,6 @@ local pack_batch = require("pack_batch")
 local automations = require("automations")
 local pack_views = require("pack_views")
 local registry = require("registry")
-local api_access = require("api_access")
 local component_envelope = require("component_envelope")
 local threads = require("threads")
 local uuid = require("uuid")
@@ -80,10 +79,6 @@ function M.run(input: unknown): (unknown, error?)
         if not service then return nil, err end
         local method = string.match(op :: string, "^(%a+)_views?$")
         return invoke(service, method :: string, req)
-    end
-    if op == "api_call" then
-        local status, body = api_access.call(req.method, {})
-        return { status = status, body = body }
     end
     if op == "view_revision" then
         local context, err = assert(component.get_service()):get_access_context({ component_id = req.view_id, access_mask = component.ACCESS.ADMIN, include_context = true })

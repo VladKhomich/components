@@ -30,8 +30,16 @@ type Projection = { thread_id: string, events: { { seq: integer, type: string, b
     range: { to_seq: integer } }
 type ThreadRequest = { attachment: string, event: string?, record: Record?, boundary: boolean? }
 
+type TemplatesClient = {
+    list: (TemplatesClient, unknown) -> (List?, error?),
+    publish: (TemplatesClient, unknown) -> (Record?, error?),
+    archive: (TemplatesClient, unknown) -> (Archive?, error?),
+    instantiate: (TemplatesClient, unknown) -> (domain.ApplyResult?, error?),
+}
+
 local M = { Fact = Fact, Projection = Projection, ThreadRequest = ThreadRequest }
 M.Map, M.BoardRequest, M.Pinned, M.Preset = Map, BoardRequest, Pinned, Preset
 M.Publish, M.Instantiate, M.Record, M.Version, M.List, M.Archive = Publish, Instantiate, Record, Version, List, Archive
 M.ActionInput, M.Write, M.WriteResult = ActionInput, Write, WriteResult
+M.TemplatesClient = TemplatesClient
 return M

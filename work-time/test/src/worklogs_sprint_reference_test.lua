@@ -18,12 +18,14 @@ local PLANNING = "kickside.work.planning:plugin"
 -- Planning's optional resolver makes an authenticated Work read on a separate
 -- call frame, the same connection boundary used by the installed capability.
 function M.resolve(request)
-    local context, context_err = board_client.call("plugin_context", { board_id = request.board_id, plugin = PLANNING })
+    local handle, open_err = board_client.board()
+    if not handle then return nil, open_err end
+    local context, context_err = handle:plugin_context({ board_id = request.board_id, plugin = PLANNING })
     if context_err and context_err:kind() == errors.NOT_FOUND and (context_err:details() or {}).code == "plugin_inactive" then
         return table.create(0, 1)
     end
     if not context then return nil, context_err end
-    local result, err = board_client.call("get", { board_id = request.board_id, item = { id = request.item } })
+    local result, err = handle:get({ board_id = request.board_id, item = { id = request.item } })
     if err then return nil, err end
     local membership = result.item.values.planning_sprint
     return { sprint_id = request.sprint_id or (membership and membership.item) }
@@ -45,26 +47,28 @@ local function rebuild(board_id, as_of, generation, through)
 end
 
 function M.report(request)
-    local context, context_err = board_client.call("plugin_context", { board_id = request.board_id, plugin = PLANNING })
+    local handle, open_err = board_client.board()
+    if not handle then return nil, open_err end
+    local context, context_err = handle:plugin_context({ board_id = request.board_id, plugin = PLANNING })
     if context_err and context_err:kind() == errors.NOT_FOUND and (context_err:details() or {}).code == "plugin_inactive" then
         return { available = false }
     end
     if not context then return nil, context_err end
-    local result, err = board_client.call("query", {
+    local result, err = handle:query({
         board_id = request.board_id, limit = math.min(request.limit, 50),
         where = { field = "planning_sprint", op = "eq", value = { board = request.board_id, item = request.sprint_id } },
     })
     if err then return nil, err end
     local items = {}
     for _, item in ipairs(result.items) do items[#items + 1] = item.id end
-    local sprint, sprint_err = board_client.call("get", { board_id = request.board_id, item = { id = request.sprint_id } })
+    local sprint, sprint_err = handle:get({ board_id = request.board_id, item = { id = request.sprint_id } })
     if sprint_err then return nil, sprint_err end
     -- Interleave after Planning's reads and before Time acquires its report snapshot.
     local change = ctx.get("time_sprint_report_interleave")
     if change == "rebuild" then
         rebuild(request.board_id, result.as_of, result.generation, items[1])
     elseif change == "membership" then
-        local written, write_err = board_client.call("apply", { board_id = request.board_id, key = "interleaved-membership",
+        local written, write_err = handle:apply({ board_id = request.board_id, key = "interleaved-membership",
             mode = "atomic", ops = { { op = "set", item = items[1], clear = { "planning_sprint" } } } })
         assert(written, steps.detail(write_err))
         test.eq(written.outcomes[1].status, "applied")

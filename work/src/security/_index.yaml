@@ -51,8 +51,6 @@ entries:
     - kickside.work.binding:registry
     - kickside.work.binding:view
     - kickside.work.binding:wait
-    - kickside.work.binding:consumer_board
-    - kickside.work.binding:consumer_get_schema
     - kickside.work.read:resolve_memberships
     - kickside.work.read:resolve_principal
     - kickside.work.binding:apply
@@ -109,7 +107,6 @@ entries:
     - kickside.work.binding:pull_changes
     - kickside.work.binding:pull_items
     - kickside.work:board
-    - kickside.work:consumer_board
     - kickside.work:packs
     - kickside.work:schema_provider
     - kickside.work:search_resolver
@@ -659,7 +656,6 @@ entries:
     - kickside.work:transition_preparer
     - kickside.work:plugin
     - kickside.work:board
-    - kickside.work:consumer_board
     - kickside.work:packs
     - kickside.work:guard
     - kickside.work:schema_provider

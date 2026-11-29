@@ -10,9 +10,10 @@ local function changed(): error
 end
 
 local function match(request: work.ScopeRequest, minutes: integer?, over: integer?): (work.ScopeResult?, error?)
-    local raw, err = client.call("plugin_context", { board_id = request.board_id, plugin = "kickside.work.time:plugin" })
-    if err or not raw then return nil, err end
-    local selected = raw :: work.PluginContext
+    local handle, open_err = client.board()
+    if not handle then return nil, open_err end
+    local selected, err = handle:plugin_context({ board_id = request.board_id, plugin = "kickside.work.time:plugin" })
+    if err or not selected then return nil, err end
     if selected.as_of ~= request.stamp.as_of or selected.generation ~= request.stamp.generation then return nil, changed() end
     local attachment = selected.attachment_id
     if not attachment then return { ids = table.create(1, 0) }, nil end

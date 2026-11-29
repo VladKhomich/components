@@ -25,7 +25,20 @@ type Fragment = { fields: { work.FieldDecl }, item_types: { FragmentType }, proc
 type SchemaResult = { fragment: Fragment }
 type EstimateFields = { original: string, remaining: string }
 
-return {
+type PlanningClient = {
+    plan_sprint: (PlanningClient, unknown) -> (unknown, error?),
+    move_dates: (PlanningClient, unknown) -> (unknown, error?),
+    check_capacity: (PlanningClient, unknown) -> (unknown, error?),
+    set_capacity: (PlanningClient, unknown) -> (unknown, error?),
+    workload: (PlanningClient, unknown) -> (CapacityReport?, error?),
+    roadmap: (PlanningClient, unknown) -> (unknown, error?),
+}
+type SprintsClient = {
+    plan_close: (SprintsClient, unknown) -> (Preview?, error?),
+    close: (SprintsClient, unknown) -> (work.ApplyResult?, error?),
+}
+
+return { PlanningClient = PlanningClient, SprintsClient = SprintsClient,
     Member = Member, PreviewRequest = PreviewRequest, Snapshot = Snapshot, Preview = Preview, CloseRequest = CloseRequest,
     Config = Config, SchemaRequest = SchemaRequest, FragmentType = FragmentType, Fragment = Fragment, SchemaResult = SchemaResult,
     EstimateFields = EstimateFields, CapacityUnit = CapacityUnit, CapacityRow = CapacityRow, Capacity = Capacity,

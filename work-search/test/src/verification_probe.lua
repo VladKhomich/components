@@ -6,7 +6,9 @@ local funcs = require("funcs")
 local function query(input: { [string]: unknown }): (unknown, error?)
     local item = ctx.get("search_interleave_item")
     if item and input.where and input.where.field == "id" then
-        local written, err = client.call("apply", { board_id = input.board_id, key = "search-verification-interleave",
+        local handle, open_err = client.board()
+        if not handle then return nil, open_err end
+        local written, err = handle:apply({ board_id = input.board_id, key = "search-verification-interleave",
             ops = { { op = "set", item = item, values = { title = "Edited beryl" } } } })
         assert(written, tostring(err))
         assert(written.outcomes[1].status == "applied")

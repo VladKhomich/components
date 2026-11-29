@@ -86,12 +86,10 @@ local function define()
             test.eq(reply.body.details.code, "invalid_json")
         end)
 
-        test.it("retains native contract-open failures in API responses", function()
+        test.it("refuses board list HTTP requests outside module access", function()
             local outsider = scoped.outsider()
-            local result = assert(outsider.call("api_call", { method = "list" }))
-            test.eq(result.status, 403)
-            test.eq(result.body.kind, errors.PERMISSION_DENIED)
-            test.is_false(result.body.success)
+            local reply = outsider.http("GET", "/api/work/boards")
+            test.eq(reply.status, 403)
         end)
 
         for _, method in ipairs({ "create", "list", "get_schema", "plan_schema", "apply_schema", "resume_migration", "apply", "get", "query", "count", "list_changes", "list_history", "get_time_in_state" }) do

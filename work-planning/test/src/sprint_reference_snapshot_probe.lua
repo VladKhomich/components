@@ -8,7 +8,9 @@ local function read(method, input)
     if not result then return nil, err end
     local sprint = ctx.get("planning_interleaved_sprint")
     if sprint and ctx.get("planning_edit_after") == method then
-        local written, write_err = client.call("apply", { board_id = input.board_id, key = "interleaved-date", mode = "atomic",
+        local handle, open_err = client.board()
+        if not handle then return nil, open_err end
+        local written, write_err = handle:apply({ board_id = input.board_id, key = "interleaved-date", mode = "atomic",
             ops = { { op = "set", item = sprint, values = { planning_end = "2026-11-05" } } } })
         assert(written, tostring(write_err))
         assert(written.outcomes[1].status == "applied")

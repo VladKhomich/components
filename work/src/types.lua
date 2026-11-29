@@ -484,7 +484,6 @@ type UnavailableView = { view_id: string, board_id: string, status: string }
 type ViewListEntry = SavedView | UnavailableView
 type ViewList = { views: { ViewListEntry }, after: string? }
 type ListViewsRequest = { board_id: string, after: string?, limit: integer? }
-type ContractName = "board" | "view" | "packs" | "consumer_board"
 type ProcessRequest = { board_id: string?, item: string, visit: integer, key: string?, source: string?,
     origin: JsonObject?, trace_context: TraceContext? }
 type ApproveRequest = ProcessRequest & { decision: string? }
@@ -535,7 +534,6 @@ type ViewClient = {
     list: (ViewClient, ListViewsRequest) -> (ViewList?, error?),
 }
 type PacksClient = { list: (PacksClient, { pack: string?, limit: integer?, after: integer? }) -> (PackFleet?, error?) }
-type ConsumerBoardClient = { get_schema: (ConsumerBoardClient, SchemaGetRequest) -> (SchemaView?, error?) }
 type Failure = { success: boolean, error: { code: string, message: string, retriable: boolean, scope: string, kind: string, details: unknown } }
 
 type WhenCheck = (Item, unknown) -> (boolean, error?)
@@ -613,7 +611,7 @@ return {
     TransitionView = TransitionView, GetResult = GetResult, Order = Order, BoardSelection = BoardSelection,
     CrossCursor = CrossCursor, ReadBudget = ReadBudget, QueryRequest = QueryRequest, MeasureValue = MeasureValue,
     QueryGroupRow = QueryGroupRow, QueryGroup = QueryGroup, QueryResult = QueryResult, BoardClient = BoardClient,
-    ViewClient = ViewClient, PacksClient = PacksClient, ConsumerBoardClient = ConsumerBoardClient, ContractName = ContractName,
+    ViewClient = ViewClient, PacksClient = PacksClient,
     TargetRef = TargetRef, Op = Op, ApplyRequest = ApplyRequest, SchemaRequest = SchemaRequest,
     UpdateRequest = UpdateRequest, UpdateResult = UpdateResult, CreateRequest = CreateRequest, Outcome = Outcome,
     ApplyResult = ApplyResult, SchemaResult = SchemaResult, SchemaPlanResult = SchemaPlanResult,

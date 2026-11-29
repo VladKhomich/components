@@ -2,22 +2,25 @@
 local ctx = require("ctx")
 local client = require("client")
 local types = require("types")
-local M = {}
 
-local function run(method: string, input: types.Map): (types.Map?, error?)
-    local request: types.Map = {}
-    for key, value in pairs(input) do request[key] = value end
-    if request.board_id == nil then request.board_id = ctx.get("board_id") end
-    local result, err = client.call(method, request)
-    if err then return nil, err end
-    local answer = result :: types.Map
-    answer.success = true
-    return answer, nil
+local function tool(invoke: (types.TemplatesClient, unknown) -> (unknown, error?)): (types.Map) -> (types.Map?, error?)
+    return function(input: types.Map): (types.Map?, error?)
+        local request: types.Map = {}
+        for key, value in pairs(input) do request[key] = value end
+        if request.board_id == nil then request.board_id = ctx.get("board_id") end
+        local handle, err = client.templates()
+        if not handle then return nil, err end
+        local result, invoke_err = invoke(handle, request)
+        if invoke_err then return nil, invoke_err end
+        local answer = result :: types.Map
+        answer.success = true
+        return answer, nil
+    end
 end
 
-function M.list(input: types.Map): (types.Map?, error?) return run("list", input) end
-function M.publish(input: types.Map): (types.Map?, error?) return run("publish", input) end
-function M.archive(input: types.Map): (types.Map?, error?) return run("archive", input) end
-function M.instantiate(input: types.Map): (types.Map?, error?) return run("instantiate", input) end
-
-return M
+return {
+    list = tool(function(handle, input) return handle:list(input) end),
+    publish = tool(function(handle, input) return handle:publish(input) end),
+    archive = tool(function(handle, input) return handle:archive(input) end),
+    instantiate = tool(function(handle, input) return handle:instantiate(input) end),
+}

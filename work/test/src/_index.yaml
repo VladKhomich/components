@@ -335,7 +335,6 @@ entries:
     pack_views: kickside.work.command:views
     pack_batch: kickside.work.jobs:pack_commands
     component: kickside.component:component
-    api_access: kickside.work.api:access
     component_envelope: kickside.component:envelope
   security:
     policies: [app:placement_fixture_discovery, app:schemaless_fixture_call, app:feed_probe_frame]

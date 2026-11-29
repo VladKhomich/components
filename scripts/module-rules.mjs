@@ -22,7 +22,9 @@ export function checkDependencies(entries) {
     .map(entry => `${entry.name} ns.dependency must declare a compatibility range, never an exact version`)
 }
 
-export function checkEndpoints(entries) {
+export function checkEndpoints(entries, { namedHandlers = false } = {}) {
+  const isHandler = entry => entry?.kind === 'function.lua' && (entry.method === 'handler' ||
+    (namedHandlers && entry.source === 'file://handlers.lua' && entry.method === entry.id.split(':')[1]))
   const failures = []
   const byId = new Map(entries.map(entry => [entry.id, entry]))
   const incoming = new Map()
@@ -30,13 +32,13 @@ export function checkEndpoints(entries) {
     const namespace = endpoint.id.split(':')[0]
     const target = typeof endpoint.func === 'string' && (endpoint.func.includes(':') ? endpoint.func : `${namespace}:${endpoint.func}`)
     const handler = byId.get(target)
-    if (!handler || handler.kind !== 'function.lua' || handler.method !== 'handler') {
+    if (!isHandler(handler)) {
       failures.push(`${endpoint.id} must resolve to a handler function`)
       continue
     }
     incoming.set(target, (incoming.get(target) || 0) + 1)
   }
-  for (const handler of entries.filter(entry => entry.kind === 'function.lua' && entry.method === 'handler')) {
+  for (const handler of entries.filter(isHandler)) {
     if (incoming.get(handler.id) !== 1) failures.push(`${handler.id} must be reachable from exactly one endpoint`)
   }
   return failures

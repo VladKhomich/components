@@ -41,9 +41,9 @@ entries:
 - name: client
   kind: library.lua
   source: file://client.lua
-  modules: [contract, json, registry, security]
+  modules: [contract, security]
   imports:
-    work: kickside.work:types
+    types: kickside.work.planning:types
 - name: plugin
   kind: contract.binding
   contracts:

@@ -6,15 +6,14 @@ entries:
 - name: request
   kind: library.lua
   source: file://request.lua
-  modules: [http, json]
+  modules: [http, json, registry]
   imports:
-    client: kickside.work.planning:client
     http_errors: kickside.contract:http_errors
 - name: http_plan_close
   kind: function.lua
   source: file://handlers.lua
   method: plan_close
-  imports: {request: 'kickside.work.planning.api:request'}
+  imports: {request: 'kickside.work.planning.api:request', client: 'kickside.work.planning:client'}
 - name: plan_close.endpoint
   kind: http.endpoint
   method: POST
@@ -24,7 +23,7 @@ entries:
   kind: function.lua
   source: file://handlers.lua
   method: close
-  imports: {request: 'kickside.work.planning.api:request'}
+  imports: {request: 'kickside.work.planning.api:request', client: 'kickside.work.planning:client'}
 - name: close.endpoint
   kind: http.endpoint
   method: POST
@@ -34,7 +33,7 @@ entries:
   kind: function.lua
   source: file://handlers.lua
   method: plan_sprint
-  imports: {request: 'kickside.work.planning.api:request'}
+  imports: {request: 'kickside.work.planning.api:request', client: 'kickside.work.planning:client'}
 - name: plan_sprint.endpoint
   kind: http.endpoint
   method: POST
@@ -44,7 +43,7 @@ entries:
   kind: function.lua
   source: file://handlers.lua
   method: move_dates
-  imports: {request: 'kickside.work.planning.api:request'}
+  imports: {request: 'kickside.work.planning.api:request', client: 'kickside.work.planning:client'}
 - name: move_dates.endpoint
   kind: http.endpoint
   method: POST
@@ -54,7 +53,7 @@ entries:
   kind: function.lua
   source: file://handlers.lua
   method: check_capacity
-  imports: {request: 'kickside.work.planning.api:request'}
+  imports: {request: 'kickside.work.planning.api:request', client: 'kickside.work.planning:client'}
 - name: check_capacity.endpoint
   kind: http.endpoint
   method: POST
@@ -64,7 +63,7 @@ entries:
   kind: function.lua
   source: file://handlers.lua
   method: set_capacity
-  imports: {request: 'kickside.work.planning.api:request'}
+  imports: {request: 'kickside.work.planning.api:request', client: 'kickside.work.planning:client'}
 - name: set_capacity.endpoint
   kind: http.endpoint
   method: POST
@@ -74,7 +73,7 @@ entries:
   kind: function.lua
   source: file://handlers.lua
   method: workload
-  imports: {request: 'kickside.work.planning.api:request'}
+  imports: {request: 'kickside.work.planning.api:request', client: 'kickside.work.planning:client'}
 - name: workload.endpoint
   kind: http.endpoint
   method: POST
@@ -84,7 +83,7 @@ entries:
   kind: function.lua
   source: file://handlers.lua
   method: roadmap
-  imports: {request: 'kickside.work.planning.api:request'}
+  imports: {request: 'kickside.work.planning.api:request', client: 'kickside.work.planning:client'}
 - name: roadmap.endpoint
   kind: http.endpoint
   method: POST

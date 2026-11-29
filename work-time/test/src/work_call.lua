@@ -66,7 +66,12 @@ local function run(input: Map): (unknown, error?)
 
     if id then request.board_id = id end
     local time_method = op:match("^time%.(.+)$")
-    if time_method then return time_client.call(time_method, request) end
+    if time_method then
+        local handle, err = time_client.time()
+        if not handle then return nil, err end
+        local methods = handle :: { [string]: (unknown, unknown) -> (unknown, error?) }
+        return methods[time_method](handle, request)
+    end
     local board = open("kickside.work:board")
     return board[op](board, request)
 end

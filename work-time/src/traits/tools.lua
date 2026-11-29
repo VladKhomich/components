@@ -1,21 +1,23 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local client = require("client")
-local M = {}
+local types = require("types")
 
-type Body = { [string]: unknown }
-
-local function invoke(method: string, input: unknown): (unknown, error?)
-    local out, err = client.call(method, input :: Body)
-    if err or not out then return nil, err end
-    local result = out :: { [string]: unknown }
-    result.success = true
-    return result, nil
+local function tool(invoke: (types.TimeClient, unknown) -> (unknown, error?)): (unknown) -> (unknown, error?)
+    return function(input: unknown): (unknown, error?)
+        local handle, err = client.time()
+        if not handle then return nil, err end
+        local out, call_err = invoke(handle, input)
+        if not out then return nil, call_err end
+        local result = out :: types.Row
+        result.success = true
+        return result, nil
+    end
 end
 
-function M.create(input: unknown): (unknown, error?) return invoke("create", input) end
-function M.edit(input: unknown): (unknown, error?) return invoke("edit", input) end
-function M.delete(input: unknown): (unknown, error?) return invoke("delete", input) end
-function M.list(input: unknown): (unknown, error?) return invoke("list", input) end
-function M.totals(input: unknown): (unknown, error?) return invoke("totals", input) end
-
-return M
+return {
+    create = tool(function(handle, input) return handle:create(input) end),
+    edit = tool(function(handle, input) return handle:edit(input) end),
+    delete = tool(function(handle, input) return handle:delete(input) end),
+    list = tool(function(handle, input) return handle:list(input) end),
+    totals = tool(function(handle, input) return handle:totals(input) end),
+}

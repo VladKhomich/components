@@ -123,9 +123,8 @@ await writeBlock('src/binding/_index.yaml', 'CONTRACT HANDLERS', contractHandler
 let transports = yaml(api) + `- name: request
   kind: library.lua
   source: file://request.lua
-  modules: [http, json]
+  modules: [http, json, registry]
   imports:
-    client: ${namespace}:client
     http_errors: kickside.contract:http_errors
 `
 for (const op of httpMethods) {
@@ -133,7 +132,7 @@ for (const op of httpMethods) {
   kind: function.lua
   source: file://handlers.lua
   method: ${op.method}
-  imports: {request: '${api}:request'}
+  imports: {request: '${api}:request', client: '${namespace}:client'}
 - name: ${op.method}.endpoint
   kind: http.endpoint
   method: ${op.http}

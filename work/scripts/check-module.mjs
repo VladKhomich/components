@@ -181,7 +181,7 @@ for (let index = 0; index < registries.length; index += 1) {
   }
   for (const failure of checkDependencies(registry.entries)) report(`${relative(root, file)}:${failure}`)
 }
-for (const failure of checkEndpoints(entries)) report(failure)
+for (const failure of checkEndpoints(entries, { namedHandlers: true })) report(failure)
 const installedIds = new Map(installed.map(entry => [entry.id, entry.kind]))
 for (const entry of entries) {
   if (installedIds.get(entry.id) !== entry.kind) report(`${entry.id} is missing or has a different kind in the installed registry; run make setup`)

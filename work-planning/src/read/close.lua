@@ -38,9 +38,10 @@ function M.token(snapshot: types.Snapshot, token: string?): (string?, error?)
 end
 
 function M.collect(request: types.PreviewRequest, stamp: work.ReadStamp): (types.Snapshot?, error?)
-    local raw, err = client.call("get", { board_id = request.board_id, item = { id = request.sprint_id }, include = { "transitions" } })
-    if not raw then return nil, err end
-    local source = raw :: work.GetResult
+    local handle, open_err = client.board()
+    if not handle then return nil, open_err end
+    local source, err = handle:get({ board_id = request.board_id, item = { id = request.sprint_id }, include = { "transitions" } })
+    if not source then return nil, err end
     if source.as_of ~= stamp.as_of or source.generation ~= stamp.generation then return nil, board.stale() end
     if not source.access.write then
         return nil, board.problem(errors.PERMISSION_DENIED, "planning_write_required", "Sprint closure requires board WRITE.")
@@ -70,10 +71,10 @@ function M.collect(request: types.PreviewRequest, stamp: work.ReadStamp): (types
     -- Prove visibility across the whole membership, including completed items.
     for _, filter in ipairs({ membership, { ["and"] = { membership,
         { field = "category", op = "in", value = { "triage", "backlog", "unstarted", "started" } } } } }) do
-        local raw, err = client.call("query", { board_id = request.board_id, min_seq = stamp.as_of, where = filter,
+        local raw, err = handle:query({ board_id = request.board_id, min_seq = stamp.as_of, where = filter,
             limit = filter == membership and 1 or MAX_MEMBERS + 1, require_complete = true })
         if not raw then return nil, err end
-        selected = raw :: work.QueryResult
+        selected = raw
         if selected.as_of ~= stamp.as_of or selected.generation ~= stamp.generation then return nil, board.stale() end
         if selected.incomplete or selected.reindexing then
             return nil, board.problem(errors.UNAVAILABLE, "projection_pending", "Sprint membership selection is incomplete.")

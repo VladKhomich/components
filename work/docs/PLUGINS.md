@@ -72,7 +72,7 @@ An event worker receives the selected retained events through its Core registrat
 
 ## UI slot protocol v1
 
-Ask `consumer_board.get_schema`, or the authenticated `POST /work/boards/{board}/get_schema`, for `include_extensions: true`. Work returns active, admitted placements as `{id, slot, tag?, title, order, access, plugin, target, summary?}`. Historical generations omit placements. Work checks the caller's board access and filter targets, orders by `order` (default 100) then ID, caps each slot at 16, and picks the first eligible panel for each board role.
+Ask `board.get_schema`, or the authenticated `POST /work/boards/{board}/get_schema`, for `include_extensions: true`. Work returns active, admitted placements as `{id, slot, tag?, title, order, access, plugin, target, summary?}`. Historical generations omit placements. Work checks the caller's board access and filter targets, orders by `order` (default 100) then ID, caps each slot at 16, and picks the first eligible panel for each board role.
 
 - **Card badge**. `kind: "card"`. Target `item` or use `type_ref` to target one item type. Render inline and compact. A card shows up to two optional badges, with overflow available in the drawer. Props are `item` (authorized card data), `summary` (optional batch result for that card). The badge emits no events.
 - **Drawer panel**. `kind: "panel"`, target `item` and optional `type_ref`. Fit the drawer width and mount when the drawer opens. Props are `board`, `item`. Events are `item-changed` to invalidate the item.
