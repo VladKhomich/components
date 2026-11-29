@@ -80,7 +80,7 @@ entries:
     types: kickside.work:types
 - name: state
   kind: function.lua
-  meta: {type: projection.worker}
+  meta: {type: projection.worker, private: true}
   source: file://register.lua
   method: state
   modules: [sql, ctx]
@@ -90,7 +90,7 @@ entries:
     types: kickside.work:types
 - name: events
   kind: function.lua
-  meta: {type: projection.worker}
+  meta: {type: projection.worker, private: true}
   source: file://register.lua
   method: events
   modules: [sql, ctx]
@@ -163,13 +163,6 @@ entries:
 - name: competing_plugin_custody
   kind: registry.entry
   meta: {type: kickside.work.attachment, attachment: 'app.review_plugin:attachment'}
-- name: worker_access
-  kind: security.policy
-  groups: [wippy.security:process]
-  policy:
-    resources: [app.review_plugin:state, app.review_plugin:events]
-    actions: [registry.get, funcs.call]
-    effect: allow
 - name: review_plugin_test
   kind: function.lua
   meta: {type: test, suite: kickside_work, timeout: 300s}

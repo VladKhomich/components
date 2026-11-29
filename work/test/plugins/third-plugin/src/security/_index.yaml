@@ -35,13 +35,6 @@ entries:
     resources: ['example.dispatch.traits:normalize_code']
     actions: [registry.get, registry.find, funcs.call]
     effect: allow
-- name: worker_access
-  kind: security.policy
-  groups: [wippy.security:process]
-  policy:
-    resources: ['example.dispatch.jobs:feed']
-    actions: [registry.get, funcs.call]
-    effect: allow
 - name: threads_open
   kind: security.policy
   meta: {private: true, service_only: true}

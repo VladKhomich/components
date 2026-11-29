@@ -64,6 +64,8 @@ A state worker uses `board.plugin_feed` in its registered projection execution f
 
 Omit `token` on the first page and reuse the returned token unchanged. `bootstrap` marks the current-state scan. `reset` means the previous position is unusable and the worker must discard or replace its old index before following the new scan. Every change carries `item_id`, `op`, `updated_seq` and `life`. The life values are `live`, `trashed`, `purged` and `moved`. A live upsert includes the snapshot to index. Remove the corresponding row when an item leaves the indexed set. Commit the page before persisting the returned token in the projection checkpoint. Make repeats idempotent. Advance through the worker's input range only when `done` is true. The current feed worker exposes progress through `token` and `done`. Obtain a board read stamp from `plugin_context` or the board read you are combining with the projection.
 
+Declare each worker as a private function with `meta.type: projection.worker`. Attach any required permissions as service-only policies with no groups. Core validates the declaration and invokes the worker as the projection owner.
+
 An event worker receives the selected retained events through its Core registration. Choose state input when current item state is sufficient. Event consumers must account for the retention floor and handle a gap visibly.
 
 ## UI slot protocol v1
@@ -79,7 +81,7 @@ Hosts load each tag lazily through the shell. A card's optional `summary: {metho
 
 ## Optional capabilities and boundaries
 
-For a capability shared between plugins, put the public contract definition and provider group in the capability owner's module. The provider joins that group with `contract.open` on its own binding and declares the binding as the default. The consumer declares the optional dependency, applies the provider group to the calling function, and opens the contract by definition ID so the platform selects the default. Treat absence as feature off. Keep real provider errors visible.
+For a capability shared between plugins, put the public contract definition and provider group in the capability owner's module. The provider joins that group with `contract.open` on its own binding and declares the binding as the default. Document the optional dependency in the consumer module description. The installation selects the provider independently. On the calling function, apply the provider group and a private policy for the contract definition and methods the function uses. Open the contract by definition ID so the platform selects the default. Treat absence as feature off. Keep real provider errors visible.
 
 Use your own `target_db` requirement and put SQL in `persist/` and migrations. Work and other modules expose data through their public contracts. Keep host and platform private entries, tables, and libraries outside your dependency surface. Put plugin events and automation ports on your own attachment component. Keep Work's host source independent of plugin IDs.
 
@@ -228,7 +230,6 @@ entries:
   - {entry: 'example.shelf.security:module_access', path: '.groups +='}
   - {entry: 'example.shelf.security:tool_access', path: '.groups +='}
   - {entry: 'example.shelf.security:summary_access', path: '.groups +='}
-  - {entry: 'example.shelf.security:worker_discovery', path: '.groups +='}
 - name: module_access
   kind: security.policy
   groups: []
@@ -259,20 +260,6 @@ entries:
   kind: security.policy
   meta: {private: true, service_only: true}
   policy: {resources: [], actions: [db.get], effect: allow}
-- name: worker_discovery
-  kind: security.policy
-  groups: [wippy.security:process]
-  policy:
-    resources: ['example.shelf.jobs:feed', 'example.shelf.security:db_access', 'example.shelf.security:db_config_access']
-    actions: [registry.get]
-    effect: allow
-- name: worker_run
-  kind: security.policy
-  groups: [wippy.security:process]
-  policy:
-    resources: ['example.shelf.jobs:feed']
-    actions: [registry.get, funcs.call]
-    effect: allow
 ```
 
 ### binding/_index.yaml
@@ -691,7 +678,7 @@ namespace: example.shelf.jobs
 entries:
 - name: feed
   kind: function.lua
-  meta: {type: projection.worker}
+  meta: {type: projection.worker, private: true}
   source: file://feed.lua
   method: run
   imports:

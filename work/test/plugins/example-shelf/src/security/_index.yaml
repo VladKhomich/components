@@ -18,7 +18,6 @@ entries:
   - {entry: 'example.shelf.security:module_access', path: '.groups +='}
   - {entry: 'example.shelf.security:tool_access', path: '.groups +='}
   - {entry: 'example.shelf.security:summary_access', path: '.groups +='}
-  - {entry: 'example.shelf.security:worker_discovery', path: '.groups +='}
 - name: module_access
   kind: security.policy
   groups: []
@@ -49,17 +48,3 @@ entries:
   kind: security.policy
   meta: {private: true, service_only: true}
   policy: {resources: [], actions: [db.get], effect: allow}
-- name: worker_discovery
-  kind: security.policy
-  groups: [wippy.security:process]
-  policy:
-    resources: ['example.shelf.jobs:feed', 'example.shelf.security:db_access', 'example.shelf.security:db_config_access']
-    actions: [registry.get]
-    effect: allow
-- name: worker_run
-  kind: security.policy
-  groups: [wippy.security:process]
-  policy:
-    resources: ['example.shelf.jobs:feed']
-    actions: [registry.get, funcs.call]
-    effect: allow

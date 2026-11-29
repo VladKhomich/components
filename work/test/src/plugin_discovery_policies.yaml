@@ -17,7 +17,7 @@ entries:
   policy: {resources: ['app:work_plugin'], actions: [contract.open], effect: allow}
 - name: fixture_plugin_custody
   kind: security.policy
-  groups: [kickside.security.groups:members, wippy.security:process]
+  groups: [kickside.security.groups:members]
   policy:
     resources: [app:discovery_custody, app:trait_plugin_custody, app:consumer_private_manifest_custody, app:work_plugin_custody, app:hidden_plugin_custody, app:schema_template_custody, app:schema_provider_custody, app:settings_provider_custody, app:schema_ungranted_custody, app:schema_unresolvable_custody, app:shelf_plugin_custody, app:fields_plugin_custody, app:failing_plugin_custody, app:malformed_plugin_custody, app:two_sources_plugin_custody, app:string_template_plugin_custody, app:leaky_plugin_custody, app:bare_plugin_custody, app:listed_plugin_custody, app:secret_anyOf_custody, app:secret_oneOf_custody, app:secret_allOf_custody, app:secret_items_custody, app:secret_additionalProperties_custody, app:secret_ref_custody, app:secret_recursive_custody, app:model_plugin_custody, app:feed_contract_plugin_custody, app:event_projection_plugin_custody, app:folding_plugin_custody, app:missing_worker_plugin_custody, app:wrong_worker_plugin_custody, app:credential_plugin_custody, app:contract_plugin_custody, app:mapped_requires_plugin_custody, app:mapped_seams_plugin_custody, app:false_revision_plugin_custody, app:numeric_category_plugin_custody, app:query_text_search_plugin_custody]
     actions: [registry.get]

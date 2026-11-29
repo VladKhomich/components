@@ -4,7 +4,7 @@ namespace: example.shelf.jobs
 entries:
 - name: feed
   kind: function.lua
-  meta: {type: projection.worker}
+  meta: {type: projection.worker, private: true}
   source: file://feed.lua
   method: run
   imports:
