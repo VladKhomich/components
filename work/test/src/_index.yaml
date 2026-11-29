@@ -67,13 +67,6 @@ entries:
     actions:
     - threads.output.publish
     effect: deny
-- name: deny_board_open
-  kind: security.policy
-  groups: []
-  policy:
-    resources: [kickside.work.binding:board_service]
-    actions: [contract.open]
-    effect: deny
 - name: caller_only
   kind: security.policy
   meta:
@@ -338,6 +331,7 @@ entries:
   - json
   imports: &work_call_imports
     threads: kickside.work.read:threads
+    board_client: kickside.work:client
     automations: kickside.automation:automation
     pack_views: kickside.work.command:views
     pack_batch: kickside.work.jobs:pack_commands

@@ -2,6 +2,7 @@
 -- Runs one work operation under the caller's actor (harness only): board
 -- methods through the kickside.work:board contract, plus thread helpers.
 local contract = require("contract")
+local board_client = require("board_client")
 local security = require("security")
 local component = require("component")
 local funcs = require("funcs")
@@ -56,6 +57,10 @@ end
 function M.run(input: unknown): (unknown, error?)
     local op, id, req = input.op, input.board_id, input.request or {}
     if op == "register_schemaless" then return funcs.call("app:register_schemaless_board") end
+    if op == "open_board" then
+        local board, err = board_client.board()
+        return board and true or nil, err
+    end
     if op == "contract_request" then
         local service, err = open(req.contract, req.binding)
         if err or not service then return nil, err end

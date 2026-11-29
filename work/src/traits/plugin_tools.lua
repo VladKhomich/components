@@ -10,8 +10,8 @@ local function build(context: types.Map, reads_only: boolean): (types.Contributi
     local tools: { types.Tool } = {}
     if context.board_id == nil then return { tools = tools }, nil end
     local board, err = board_client.board()
-    if not board then return nil, err end
-    local schema, err = board:get_schema({ board_id = context.board_id :: string })
+    local schema: domain.SchemaView?
+    if board then schema, err = board:get_schema({ board_id = context.board_id :: string }) end
     if err then
         if err:kind() == errors.PERMISSION_DENIED then return { tools = tools }, nil end
         return nil, err
