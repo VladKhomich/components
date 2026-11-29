@@ -83,9 +83,7 @@ const page = usePage(route, work, navigate, (id, revalidate) => {
     await views.value?.refresh({ ...request, minSeq })
   })
   live = coordinator
-  const stop = subscribeBoard(id, coordinator, () => schema.value && board.value?.board_id === id
-    ? { generation: schema.value.generation, title: board.value.title }
-    : undefined)
+  const stop = subscribeBoard(id, coordinator)
   return () => {
     stop()
     coordinator.stop()
