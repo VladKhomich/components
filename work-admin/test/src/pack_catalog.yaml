@@ -2,6 +2,12 @@
 version: '1.0'
 namespace: app.pack_catalog
 entries:
+- name: settings_view_type
+  kind: registry.entry
+  meta:
+    type: kickside.work.ui.view
+    id: list
+    config_schema: { type: object, additionalProperties: false }
 - name: delivery_pack
   kind: registry.entry
   meta:
