@@ -220,3 +220,8 @@ entries:
     clock: kickside.work.domain:clock
     core_prune: kickside.core.retention:prune
     gateway: app:gateway_url
+- name: finish
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:transition_preparer
+    methods: {prepare: 'app:prepare_transition_fixture'}

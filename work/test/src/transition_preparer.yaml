@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: '1.0'
+namespace: app
+entries:
+- name: transition_preparer_test
+  kind: function.lua
+  meta: {type: test, suite: kickside_work}
+  source: file://transition_preparer_test.lua
+  method: run
+  modules: [security]
+  imports: &imports
+    board: kickside.work:client
+    fixture: app:fixture
+    scoped: app:scoped
+    steps: app:steps
+    test: wippy.test:test
+- name: prepare_transition_fixture
+  kind: function.lua
+  source: file://transition_preparer_test.lua
+  method: prepare
+  modules: [security]
+  imports: *imports
