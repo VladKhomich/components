@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local registry = require("registry")
+local guards = require("guards")
 local types = require("types")
 local work = require("work")
 local ui_app = require("ui_app")
@@ -29,7 +30,7 @@ local function nonblank(value: unknown): boolean
     return type(value) == "string" and value:match("%S") ~= nil
 end
 
-local function rule(entry: registry.Entry, owner: string, kind: string): work.AuthoringChoice
+local function rule(entry: registry.Entry, owner: string): work.AuthoringChoice
     local meta = entry.meta or {}
     local name = entry.id:match("([^:]+)$") or entry.id
     local title = nonblank(meta.title) and meta.title :: string or name:gsub("[_%.%-]+", " "):gsub("^%l", string.upper)
@@ -42,23 +43,29 @@ local function rule(entry: registry.Entry, owner: string, kind: string): work.Au
         description = type(meta.description) == "string" and meta.description or nil }
 end
 
-function M.list(seams: { [string]: types.IdSet }): (types.Choices?, error?)
+function M.list(plugins: { [string]: work.Plugin }): (types.Choices?, error?)
     local out: types.Choices = { guards = table.create(1, 0), scopes = table.create(1, 0), ui_apps = table.create(1, 0) }
-    local rules: { types.RuleKind } = {
-        { kind = "function.lua", name = "guard", target = out.guards },
-        { kind = "registry.entry", name = "scope", target = out.scopes },
-    }
-    for _, spec in ipairs(rules) do
-        local found, err = entries(spec.kind, spec.name)
-        if err then return nil, err end
-        for _, entry in ipairs(found or {}) do
-            local owner = (entry.meta or {}).plugin
-            if type(owner) == "string" and seams[owner] and seams[owner][entry.id] then
-                spec.target[#spec.target + 1] = rule(entry, owner, spec.name)
+    for _, plugin in pairs(plugins) do
+        for _, guard in ipairs(plugin.guards) do
+            local client, err = guards.open(guard.id)
+            if client then out.guards[#out.guards + 1] = guard
+            elseif err and (err:details() or {}).code ~= "guard_unavailable" then return nil, err end
+        end
+    end
+    if #out.guards > MAX_CHOICES then return nil, limit_error("guard") end
+    table.sort(out.guards, ordered)
+    local scopes, serr = entries("registry.entry", "scope")
+    if serr then return nil, serr end
+    for _, entry in ipairs(scopes or {}) do
+        local owner = (entry.meta or {}).plugin
+        local plugin = type(owner) == "string" and plugins[owner]
+        if plugin then
+            for _, seam in ipairs(plugin.seams) do
+                if seam == entry.id then out.scopes[#out.scopes + 1] = rule(entry, owner :: string); break end
             end
         end
-        table.sort(spec.target, ordered)
     end
+    table.sort(out.scopes, ordered)
     local apps, err = entries("registry.entry", "ui.app")
     if err then return nil, err end
     for _, entry in ipairs(apps or {}) do

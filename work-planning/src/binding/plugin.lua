@@ -46,7 +46,7 @@ local function describe(): { [string]: unknown }
         },
         manifest = "kickside.work.planning:attachment_manifest",
         capabilities = {
-            seams = { "kickside.work.planning.binding:date_order" },
+            guards = { { id = "kickside.work.planning:date_order", reads = { "planning_start", "planning_end" } } },
             schema = { provider = "kickside.work.planning:schema_provider" },
             projections = {
                 {

@@ -139,7 +139,7 @@ type PluginClient = {
     attached: (PluginClient, PluginActivation) -> (boolean?, error?),
     detached: (PluginClient, PluginDetachment) -> (boolean?, error?),
 }
-type Plugin = { manifest: string, attachment_actor: string?, interface_version: integer, tools: { PluginTool }, projections: { PluginProjection }, id: string, title: string?, description: string?, icon: string?, category: string?, settings: string?, attachment: string, config_schema: JsonObject, schema: PluginSchemaSource?, requires: { string }, seams: { string }, described_digest: string? }
+type Plugin = { manifest: string, attachment_actor: string?, interface_version: integer, tools: { PluginTool }, projections: { PluginProjection }, id: string, title: string?, description: string?, icon: string?, category: string?, settings: string?, attachment: string, config_schema: JsonObject, schema: PluginSchemaSource?, requires: { string }, seams: { string }, guards: { AuthoringChoice }, described_digest: string? }
 -- ProviderResult is what a schema_provider binding answers.
 type ProviderResult = { fragment: JsonObject, version: string? }
 type Provider = { resolve: (self: Provider, request: JsonObject) -> (unknown, error?) }
@@ -285,7 +285,7 @@ type UsageTargets = { item_types: { string }, links: { string }, states: { State
 
 -- Rows.
 type Board = { memberships: Memberships?, pack: string?, pack_version: string?, pack_digest: string?, pack_base: JsonObject?, caller_error: error?,
-    schema_version: integer,
+    schema_version: integer, guard_declarations: { [string]: AuthoringChoice }?,
     dialect: string?, caller: AccessCaller?, board_id: string, key_prefix: string, generation: integer, compiled: Compiled, model: Model, digest: string,
     applied_seq: integer, counter: integer,
     tombstone_floor_seq: integer, layout: Layout?,

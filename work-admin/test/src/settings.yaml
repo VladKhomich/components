@@ -37,14 +37,13 @@ entries:
   - contract: kickside.work:plugin
     methods: {describe: 'app:describe_ui_plugin', validate_config: 'app:accept_plugin_config', attached: 'app:accept_plugin_config', detached: 'app:accept_plugin_config'}
 - name: admin_check
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:guard
+    methods: {evaluate: 'app:evaluate_admin_check'}
+- name: evaluate_admin_check
   kind: function.lua
-  meta:
-    type: kickside.work.guard
-    plugin: app:ui_plugin
-    title: Check release title
-    reads: [title]
-    cost: interactive
-    enforce: write
+  meta: {private: true}
   source: file://attachment.lua
   method: guard
 - name: admin_filter
@@ -61,15 +60,15 @@ entries:
   kind: registry.entry
   meta: {type: kickside.work.scope, plugin: 'app:missing_plugin', title: Uninstalled filter}
 - name: unowned_check
-  kind: function.lua
-  meta: {type: kickside.work.guard, plugin: 'app:ui_plugin', title: Undeclared check}
-  source: file://attachment.lua
-  method: guard
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:guard
+    methods: {evaluate: 'app:evaluate_admin_check'}
 - name: hidden_check
-  kind: function.lua
-  meta: {type: kickside.work.guard, plugin: 'app:ui_plugin', title: Hidden check}
-  source: file://attachment.lua
-  method: guard
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:guard
+    methods: {evaluate: 'app:evaluate_admin_check'}
 - name: hidden_filter
   kind: registry.entry
   meta: {type: kickside.work.scope, plugin: 'app:ui_plugin', title: Hidden filter}
@@ -120,10 +119,8 @@ entries:
   policy:
     resources:
     - app:ui_plugin
-    - app:admin_check
     - app:admin_filter
     - app:uninstalled_filter
-    - app:unowned_check
     - app:admin_board_app
     - app:invalid_board_app
     - app:malformed_ui_plugin

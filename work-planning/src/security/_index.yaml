@@ -26,7 +26,6 @@ entries:
     resources:
     - kickside.work.planning:pack
     - kickside.work.planning:attachment_manifest
-    - kickside.work.planning.binding:date_order
     - kickside.work.planning:attachment
     - kickside.work.planning:schema_provider
     - kickside.work.planning:sprints
@@ -42,7 +41,6 @@ entries:
   groups: []
   policy:
     resources:
-    - kickside.work.planning.binding:date_order
     - kickside.work.planning:attachment
     - kickside.work.planning.binding:delete_attachment
     - kickside.work.planning:schema_provider
@@ -112,7 +110,7 @@ entries:
   meta: {private: true}
   groups: [kickside.work.security:plugins]
   policy:
-    resources: [kickside.work.planning:plugin, kickside.work.planning:schema_provider]
+    resources: [kickside.work.planning:plugin, kickside.work.planning:schema_provider, kickside.work.planning:date_order]
     actions: [contract.open]
     effect: allow
 - name: sprint_reference_provider

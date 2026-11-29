@@ -53,7 +53,7 @@ local function define()
             test.eq(err:kind(), errors.INVALID)
             test.eq(err:details().code, "plugin_required")
         end)
-        test.it("requires both board activation and manifest membership for a guard", function()
+        test.it("requires both board activation and plugin declaration for a guard", function()
             local h = fixture.board()
             local d = declaration()
             d.plugins = {}

@@ -78,8 +78,6 @@ entries:
   policy:
     resources:
     - app:model_plugin
-    - app:model_guard
-    - app:unlisted_guard
     - app:model_operand
     - app:work_plugin
     - app:missing_plugin

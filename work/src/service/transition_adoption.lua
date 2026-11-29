@@ -21,6 +21,7 @@ local row_decode = require("row_decode")
 local rules = require("rules")
 local schema = require("schema")
 local search = require("search")
+local guards = require("guards")
 local seams = require("seams")
 local plugins = require("plugins")
 local defaults = require("defaults")
@@ -135,7 +136,7 @@ local function inspect(db: storage.Transaction, board: domain.Board, id: string,
     local chosen, activation_err = plugins.compile(base.plugins, defaults.namespace)
     if activation_err or not chosen then return nil, activation_err end
     local baseline, err = schema.compile(nil, base, 1, chosen, {
-        field = plugins.field, seam = plugins.seam, guards = seams.validate, scope = search.validate_scope,
+        field = plugins.field, seam = plugins.seam, guards = guards.validate, scope = search.validate_scope,
         predicates = { operand = seams.operand, search = search.predicate },
     })
     if err or not baseline then return nil, err end

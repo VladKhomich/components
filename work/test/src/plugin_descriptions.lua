@@ -363,9 +363,11 @@ function M.model_plugin(): { [string]: unknown }
         manifest = "app:model_plugin_custody",
         capabilities = {
             requires = { "app:work_plugin" },
+            guards = {
+                { id = "app:model_guard", reads = { "estimate" } },
+                { id = "app:model_group_guard" },
+            },
             seams = {
-                "app:model_guard",
-                "app:model_group_guard",
                 "app:model_operand",
                 "app:model_search",
                 "app:model_search_ids",

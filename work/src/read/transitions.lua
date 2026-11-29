@@ -5,6 +5,7 @@ local item_index = require("item_index")
 local storage_types = require("storage_types")
 local process = require("process")
 local transition_rules = require("transition_rules")
+local guards = require("guards")
 local seams = require("seams")
 local search = require("search")
 local conditions = require("conditions")
@@ -91,7 +92,7 @@ function M.list(tx: storage_types.Executor, board: domain.Board, items: { domain
         for _, candidate in ipairs(group.candidates) do
             if not matches or matches[candidate.item.item_id] then
                 local t = candidate.transition
-                local admitted, _, err = seams.guard(board, candidate.item, t, t.guards)
+                local admitted, _, err = guards.evaluate(board, candidate.item, t, t.guards)
                 if err then return nil, err end
                 if admitted and now then
                     local principal, principal_err = identity.principal_of_key(actor)
@@ -99,7 +100,7 @@ function M.list(tx: storage_types.Executor, board: domain.Board, items: { domain
                         return conditions.check(tx, board, group.model, item, where, actor, dialect, nil, nil, hooks)
                     end
                     local run: domain.Run = { actor = actor :: string, at = now, principal = principal :: domain.PrincipalDecl?,
-                        principal_error = principal_err :: error?, check = check, guard = seams.guard, budget = { steps = 0, chain = {} } }
+                        principal_error = principal_err :: error?, check = check, guard = guards.evaluate, budget = { steps = 0, chain = {} } }
                     local projected = flow.copy(candidate.root)
                     local events, _, err = flow.transition(board, projected, t, {}, group.process, group.model, candidate.region, run)
                     if err then return nil, err end

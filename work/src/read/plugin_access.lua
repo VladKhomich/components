@@ -48,11 +48,11 @@ function M.options(request: domain.SchemaGetRequest): (domain.PluginOptions?, er
             selected = { as_of = 0, generation = 0, states = {}, activations = {} }
         end
         if not selected then return nil, err end
-        local listed, lerr, seams = plugins.list(request.board_id, selected.states, selected.activations, false, true)
+        local listed, lerr, admitted = plugins.list(request.board_id, selected.states, selected.activations, false, true)
         if lerr or not listed then return nil, lerr end
         local field_types, terr = catalog.field_types()
         if terr or not field_types then return nil, terr end
-        local options, oerr = authoring.list(seams or {})
+        local options, oerr = authoring.list(admitted or {})
         if oerr or not options then return nil, oerr end
         plugins.projections(request.board_id, listed)
         return { as_of = selected.as_of, generation = selected.generation, plugins = listed, field_types = field_types,

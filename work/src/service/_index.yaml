@@ -145,6 +145,7 @@ entries:
     item_repo: kickside.work.persist:item_repo
     board_repo: kickside.work.persist:board_repo
     defaults: kickside.work.settings:defaults
+    guards: kickside.work.plugins:guards
     seams: kickside.work.plugins:seams
     search: kickside.work.plugins:search
     plugins: kickside.work.plugins:catalog

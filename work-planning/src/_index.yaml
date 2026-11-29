@@ -83,6 +83,11 @@ entries:
 - name: attachment_manifest
   kind: registry.entry
   meta: {type: kickside.work.attachment, attachment: kickside.work.planning:attachment}
+- name: date_order
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:guard
+    methods: {evaluate: 'kickside.work.planning.binding:date_order'}
 - name: schema_provider
   kind: contract.binding
   contracts:

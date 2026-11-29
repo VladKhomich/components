@@ -39,8 +39,13 @@ entries:
       required: [range]
       additionalProperties: false
 - name: review
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:guard
+    methods: {evaluate: 'app.review_plugin:evaluate_review'}
+- name: evaluate_review
   kind: function.lua
-  meta: {type: kickside.work.guard, plugin: 'app.review_plugin:plugin', reads: [title, risk]}
+  meta: {private: true}
   source: file://hooks.lua
   method: guard
   modules: [channel]

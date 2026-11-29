@@ -12,7 +12,7 @@ local process = require("process")
 local process_context = require("process_context")
 local security = require("security")
 local transition_rules = require("transition_rules")
-local seams = require("seams")
+local guards = require("guards")
 
 local rules = require("rules")
 local M = require("prepare_context")
@@ -242,7 +242,7 @@ local function plan_transition(ctx: types.PrepareContext, op: domain.Op): domain
     if serr or not steps then return serr or plan_rules.invalid("invalid_value", "invalid values") end
     document.apply_patch(work.document, steps)
     local candidate = op.region and process.region(work, op.region, p) or work
-    local allowed, findings, gerr = seams.guard(ctx.board, candidate, t, t.guards)
+    local allowed, findings, gerr = guards.evaluate(ctx.board, candidate, t, t.guards)
     if gerr then return plan_rules.failed(gerr) end
     if not allowed then return { status = "denied", events = {}, group = group, findings = findings } end
     local events, ferr, terr = flow.transition(ctx.board, work, t, steps, p, model, op.region, run, op.force)

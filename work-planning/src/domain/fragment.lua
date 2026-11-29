@@ -13,7 +13,7 @@ local function period(id: string, prepare: string?): work.ProcessDecl
             { id = "closed", name = "Closed", category = "completed", require = { "planning_name" } },
         },
         transitions = {
-            { id = "start", from = { "planned" }, to = "active", guards = { "kickside.work.planning.binding:date_order" } },
+            { id = "start", from = { "planned" }, to = "active", guards = { "kickside.work.planning:date_order" } },
             { id = "close", from = { "active" }, to = "closed", prepare_command = prepare },
         },
     }

@@ -4,6 +4,7 @@ local conditions = require("conditions")
 local plan_rules = require("plan_rules")
 local process = require("process")
 local flow = require("flow")
+local guards = require("guards")
 local seams = require("seams")
 local search = require("search")
 local M = require("prepare_context")
@@ -18,7 +19,7 @@ function C.run(ctx: types.PrepareContext, recorded: domain.Model): domain.Run
             { items = ctx.items, links = ctx.links }, function() ctx.head_guard = ctx.board.applied_seq end, hooks)
     end
     local run: domain.Run = { actor = ctx.actor, at = ctx.now, principal = ctx.principal, principal_error = ctx.principal_error,
-        check = check, guard = seams.guard, budget = ctx.auto }
+        check = check, guard = guards.evaluate, budget = ctx.auto }
     return run
 end
 
@@ -45,7 +46,7 @@ function C.take(ctx: types.PrepareContext, item: domain.StateItem, p: domain.Pro
     local allowed, err = run.check(item, transition.when)
     if err then return plan_rules.failed(err) end
     if not allowed then return plan_rules.result("denied", plan_rules.item_group(item.item_id), "when_failed", "transition condition fails") end
-    local admitted, findings, gerr = seams.guard(ctx.board, item, transition, transition.guards)
+    local admitted, findings, gerr = guards.evaluate(ctx.board, item, transition, transition.guards)
     if gerr then return plan_rules.failed(gerr) end
     if not admitted then return { status = "denied", events = {}, group = plan_rules.item_group(item.item_id), findings = findings } end
     process.sync(item)

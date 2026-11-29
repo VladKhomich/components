@@ -33,26 +33,34 @@ entries:
   kind: security.policy
   groups: [kickside.work.security:plugins]
   policy:
-    resources: ['app:model_guard']
+    resources: ['app:model_guard', 'app:model_group_guard']
     actions: [contract.open]
     effect: allow
 - name: model_guard
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:guard
+    methods: {evaluate: 'app:evaluate_model_guard'}
+- name: evaluate_model_guard
   kind: function.lua
-  meta: {type: kickside.work.guard, plugin: 'app:model_plugin', reads: [estimate], cost: interactive, enforce: write}
+  meta: {private: true}
   source: file://model_seams_fixture.lua
   method: guard
   modules: [security]
   imports: { types: 'kickside.work:types' }
 - name: unlisted_guard
-  kind: function.lua
-  meta: {type: kickside.work.guard, plugin: 'app:model_plugin'}
-  source: file://model_seams_fixture.lua
-  method: guard
-  modules: [security]
-  imports: { types: 'kickside.work:types' }
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:guard
+    methods: {evaluate: 'app:evaluate_model_guard'}
 - name: model_group_guard
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:guard
+    methods: {evaluate: 'app:evaluate_model_group_guard'}
+- name: evaluate_model_group_guard
   kind: function.lua
-  meta: {type: kickside.work.guard, plugin: 'app:model_plugin'}
+  meta: {private: true}
   source: file://model_seams_fixture.lua
   method: group_guard
   modules: [security]

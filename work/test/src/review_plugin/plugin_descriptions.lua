@@ -15,9 +15,9 @@ function M.plugin(): { [string]: unknown }
         },
         manifest = "app.review_plugin:plugin_custody",
         capabilities = {
+            guards = { { id = "app.review_plugin:review", reads = { "title", "risk" } } },
             seams = {
                 "app.review_plugin:risk",
-                "app.review_plugin:review",
                 "app.review_plugin:threshold",
                 "app.review_plugin:register",
                 "app.review_plugin:exact",

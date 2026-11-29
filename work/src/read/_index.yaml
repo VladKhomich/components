@@ -367,6 +367,7 @@ entries:
     flow: kickside.work.domain:flow
     identity: kickside.execution:execution_identity
     clock: kickside.work.domain:clock
+    guards: kickside.work.plugins:guards
     seams: kickside.work.plugins:seams
     process: kickside.work.domain:process
     conditions: kickside.work.persist:conditions

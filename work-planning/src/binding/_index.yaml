@@ -11,12 +11,7 @@ entries:
     fragment: kickside.work.planning.domain:fragment
 - name: date_order
   kind: function.lua
-  meta:
-    type: kickside.work.guard
-    plugin: kickside.work.planning:plugin
-    reads: [planning_start, planning_end]
-    cost: interactive
-    enforce: write
+  meta: {private: true}
   source: file://guard.lua
   method: date_order
   imports:

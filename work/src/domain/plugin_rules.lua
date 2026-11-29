@@ -140,6 +140,16 @@ function M.tool_ids(tools: { types.PluginTool }): { string }
     return ids
 end
 
+local function string_list(raw: unknown): { string }?
+    if raw == nil then return {} end
+    if type(raw) ~= "table" then return nil end
+    for index, value in pairs(raw) do
+        if type(index) ~= "number" or index % 1 ~= 0 or index < 1 or index > #raw
+            or type(value) ~= "string" or value == "" then return nil end
+    end
+    return raw :: { string }
+end
+
 function M.describe(id: string, raw: unknown): (types.Plugin?, error?, types.JsonObject?)
     if type(raw) ~= "table" then return nil, invalid(id .. " must describe an object") end
     local m = registry_values.canonical(raw) :: types.JsonObject
@@ -171,18 +181,23 @@ function M.describe(id: string, raw: unknown): (types.Plugin?, error?, types.Jso
         if m[field] ~= nil and type(m[field]) ~= "string" then return nil, invalid(id .. " " .. field .. " must be a string") end
     end
     if type(m.attachment) ~= "string" or m.attachment == "" then return nil, invalid(id .. " attachment is required") end
-    local lists: { [string]: { string } } = { requires = {}, seams = {} }
-    for key, list in pairs(lists) do
-        if capabilities[key] ~= nil and type(capabilities[key]) ~= "table" then return nil, invalid(id .. " " .. key .. " is a list of ids") end
-        for index in pairs((capabilities[key] or {}) :: { [unknown]: unknown }) do
-            if type(index) ~= "number" or index % 1 ~= 0 or index < 1 or index > #(capabilities[key] :: { unknown }) then
-                return nil, invalid(id .. " " .. key .. " is a list of ids")
-            end
+    local requires, seams = string_list(capabilities.requires), string_list(capabilities.seams)
+    if not requires or not seams then return nil, invalid(id .. " requires and seams are lists of ids") end
+    local guards: { types.AuthoringChoice } = table.create(1, 0)
+    local raw_guards = capabilities.guards or {}
+    if type(raw_guards) ~= "table" or #raw_guards > 200 then return nil, invalid(id .. " guards are a list of at most 200 bindings") end
+    for index, guard in pairs(raw_guards) do
+        if type(index) ~= "number" or index % 1 ~= 0 or index < 1 or index > #raw_guards or type(guard) ~= "table"
+            or type(guard.id) ~= "string" or guard.id:match("^([^:]+):[^:]+$") ~= namespace then
+            return nil, invalid(id .. " guards name bindings in the plugin namespace")
         end
-        for _, value in ipairs((capabilities[key] or {}) :: { unknown }) do
-            if type(value) ~= "string" or value == "" then return nil, invalid(id .. " " .. key .. " is a list of ids") end
-            list[#list + 1] = value
-        end
+        local reads = string_list(guard.reads)
+        if not reads or #reads > 200 then return nil, invalid(guard.id .. " reads are a list of at most 200 field codes") end
+        local name = guard.id:match("([^:]+)$") :: string
+        local title = type(guard.title) == "string" and guard.title:match("%S") and guard.title
+            or name:gsub("[_%.%-]+", " "):gsub("^%l", string.upper)
+        guards[#guards + 1] = { id = guard.id, title = title, plugin = id, reads = reads,
+            description = type(guard.description) == "string" and guard.description or nil }
     end
     local declared_tools, terr = M.tool_list(id, capabilities.tools)
     if terr then return nil, terr end
@@ -191,7 +206,7 @@ function M.describe(id: string, raw: unknown): (types.Plugin?, error?, types.Jso
     return { id = id, manifest = m.manifest :: string, attachment = m.attachment :: string,
         attachment_actor = m.attachment_actor :: string?, interface_version = M.INTERFACE_VERSION,
         title = m.title :: string?, description = m.description :: string?, icon = m.icon :: string?, category = m.category :: string?,
-        settings = m.settings_namespace :: string?, config_schema = schema, requires = lists.requires :: { string }, seams = lists.seams :: { string },
+        settings = m.settings_namespace :: string?, config_schema = schema, requires = requires, seams = seams, guards = guards,
         tools = declared_tools :: { types.PluginTool }, projections = declared :: { types.PluginProjection } }, nil
 end
 

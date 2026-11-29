@@ -29,11 +29,13 @@ function M.ui_plugin(): { [string]: unknown }
         },
         manifest = "app:ui_plugin_custody",
         capabilities = {
+            guards = {
+                { id = "app:admin_check", title = "Check release title", reads = { "title" } },
+                { id = "app:hidden_check", title = "Hidden check" },
+            },
             seams = {
                 "app:score_type",
-                "app:admin_check",
                 "app:admin_filter",
-                "app:hidden_check",
                 "app:hidden_filter",
             },
             tools = { { id = "kickside.work.traits:get_schema", access = "read" } },

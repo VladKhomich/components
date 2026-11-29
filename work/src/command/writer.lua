@@ -9,7 +9,7 @@ local threads = require("threads")
 local receipts = require("receipts")
 local domain = require("domain")
 local limits = require("limits")
-local seams = require("seams")
+local guards = require("guards")
 
 local database = require("database")
 local board_repo = require("board_repo")
@@ -70,7 +70,7 @@ function M.owner_access(board_id: string, actor_id: string): error?
 end
 
 function M.invariants(board: domain.Board, item: domain.Item, ids: { string }): { domain.Finding }
-    local allowed, findings, err = seams.guard(board, item, nil, ids)
+    local allowed, findings, err = guards.evaluate(board, item, nil, ids)
     if err then return { { code = "guard_unavailable", message = err:message() } } end
     return not allowed and findings or {}
 end

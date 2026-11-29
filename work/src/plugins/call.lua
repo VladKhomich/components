@@ -2,6 +2,7 @@
 local channel = require("channel")
 local contract = require("contract")
 local funcs = require("funcs")
+local security = require("security")
 local time = require("time")
 local types = require("types")
 
@@ -32,8 +33,15 @@ function M.open(id: string, listed: boolean?): (types.PluginClient?, error?)
     return client :: types.PluginClient, nil
 end
 
-function M.invoke(id: string, request: types.GuardRequest | types.OperandRequest): (unknown, error?)
-    local future, err = funcs.async(id, request)
+function M.actor(board: types.Board?): types.HookActor
+    local current = security.actor()
+    local groups: { string } = {}
+    for id in pairs(board and board.caller and board.caller.groups or {}) do groups[#groups + 1] = id end
+    table.sort(groups)
+    return { id = current and current:id(), groups = groups }
+end
+
+function M.await(id: string, future: funcs.Future?, err: error?): (unknown, error?)
     if err or not future then return nil, err end
     local timer = time.timer("1s")
     local deadline = timer:channel()

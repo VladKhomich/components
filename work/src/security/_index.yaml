@@ -440,7 +440,7 @@ entries:
   kind: security.policy
   meta: {private: true, service_only: true}
   policy:
-    resources: [kickside.work:plugin, kickside.work:schema_provider, describe, validate_config, resolve]
+    resources: [kickside.work:plugin, kickside.work:schema_provider, kickside.work:guard, describe, validate_config, resolve, evaluate]
     actions: [contract.get, contract.implementations, contract.call]
     effect: allow
 - name: plugin_lifecycle_call

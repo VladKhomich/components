@@ -25,7 +25,7 @@ function M.failure(err: error): types.PluginError
         floor = code == "plugin_projection_gap" and details.floor :: integer? or nil }
 end
 
-function M.list(board_id: string, desired: { types.PluginState }, activations: { types.PluginDecl }, historical: boolean?, options: boolean?): ({ types.PluginView }?, error?, { [string]: { [string]: boolean } }?)
+function M.list(board_id: string, desired: { types.PluginState }, activations: { types.PluginDecl }, historical: boolean?, options: boolean?): ({ types.PluginView }?, error?, { [string]: types.Plugin }?)
     local installed, err = contract.find_implementations("kickside.work:plugin")
     if err then return nil, err end
     local ids: { [string]: boolean } = {}
@@ -38,7 +38,7 @@ function M.list(board_id: string, desired: { types.PluginState }, activations: {
         for id in pairs(owned) do if ids[id] == nil then ids[id] = false end end
     end
     local out: { types.PluginView } = {}
-    local seams: { [string]: { [string]: boolean } } = {}
+    local admitted_plugins: { [string]: types.Plugin } = {}
     for id in pairs(ids) do
         local activation, row = active[id], owned[id]
         local plugin, perr, known_config_schema = catalog.load(id, ids[id])
@@ -53,8 +53,7 @@ function M.list(board_id: string, desired: { types.PluginState }, activations: {
                 view.requires, view.tools = plugin.requires, plugin_rules.tool_ids(plugin.tools)
                 if options then
                     view.config_schema = plugin.config_schema
-                    seams[id] = {}
-                    for _, seam in ipairs(plugin.seams) do seams[id][seam] = true end
+                    admitted_plugins[id] = plugin
                 end
             elseif options then
                 view.config_schema = known_config_schema
@@ -86,7 +85,7 @@ function M.list(board_id: string, desired: { types.PluginState }, activations: {
         if a.active ~= b.active then return a.active end
         return a.plugin < b.plugin
     end)
-    return out, nil, seams
+    return out, nil, admitted_plugins
 end
 function M.projection_states(board_id: string, plugin: types.Plugin): { [string]: types.PluginProjectionState }
     local out: { [string]: types.PluginProjectionState } = table.create(0, 1)

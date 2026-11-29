@@ -5,7 +5,7 @@ entries:
 - name: call
   kind: library.lua
   source: file://call.lua
-  modules: [channel, contract, funcs, time]
+  modules: [channel, contract, funcs, security, time]
   imports:
     types: kickside.work:types
 - name: catalog
@@ -22,18 +22,26 @@ entries:
     values: kickside.work.domain:values
     types: kickside.work:types
     shape: kickside.work.domain:shape
+- name: guards
+  kind: library.lua
+  source: file://guards.lua
+  modules: [contract, funcs]
+  imports:
+    call: kickside.work.plugins:call
+    catalog: kickside.work.plugins:catalog
+    failure: kickside.work.domain:failure
+    rules: kickside.work.domain:access_rules
+    fields: kickside.work.domain:fields
+    values: kickside.work.domain:values
+    types: kickside.work:types
 - name: seams
   kind: library.lua
   source: file://seams.lua
-  modules:
-  - registry
-  - security
+  modules: [registry, funcs]
   imports:
     call: kickside.work.plugins:call
     registry_values: kickside.work.domain:registry_values
-    rules: kickside.work.domain:access_rules
     plugins: kickside.work.plugins:catalog
-    fields: kickside.work.domain:fields
     values: kickside.work.domain:values
     types: kickside.work:types
 - name: search
@@ -74,6 +82,7 @@ entries:
   imports:
     work: kickside.work:types
     types: kickside.work.plugins:types
+    guards: kickside.work.plugins:guards
     ui_app: kickside.work.plugins:ui_apps
 - name: types
   kind: library.lua

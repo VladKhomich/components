@@ -7,7 +7,7 @@ entries:
   meta: {private: true}
   groups: [kickside.work.security:plugins]
   policy:
-    resources: [app:settings_plugin, app:ui_plugin, app:malformed_ui_plugin]
+    resources: [app:settings_plugin, app:ui_plugin, app:malformed_ui_plugin, app:admin_check, app:unowned_check]
     actions: [contract.open]
     effect: allow
 - name: fixture_plugin_custody
