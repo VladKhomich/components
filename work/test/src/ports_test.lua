@@ -45,7 +45,7 @@ local function define()
                 test.eq(listed["kickside.work.events:" .. name .. "_port"] == true, public, name)
             end
             local surfaces = {
-                binding = { "items", "changes", "items_port", "changes_port", "pull_items", "pull_changes", "write", "stage_launch" },
+                binding = { "items", "changes", "items_port", "changes_port" },
                 sink = { "items", "items_port" },
                 traits = { "work", "work_readonly", "work_admin", "build_work", "build_readonly", "find_items", "get_item", "apply", "transition", "comment", "get_schema", "explain" },
             }
@@ -58,6 +58,9 @@ local function define()
                         test.is_true(tools[id] == true, id)
                     else test.is_true(listed[id] == true, id) end
                 end
+            end
+            for _, name in ipairs({ "pull_items", "pull_changes", "write", "stage_launch" }) do
+                test.is_nil(listed["kickside.work.binding:" .. name], name)
             end
         end)
         test.it("emits schema-valid command, schema, item, relation, comment and lifecycle bodies", function()
