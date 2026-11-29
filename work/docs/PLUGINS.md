@@ -81,7 +81,7 @@ Hosts load each tag lazily through the shell. A card's optional `summary: {metho
 
 ## Optional capabilities and boundaries
 
-For a capability shared between plugins, put the public contract definition and provider group in the capability owner's module. The provider joins that group with `contract.open` on its own binding and declares the binding as the default. Document the optional dependency in the consumer module description. The installation selects the provider independently. On the calling function, apply the provider group and a private policy for the contract definition and methods the function uses. Open the contract by definition ID so the platform selects the default. Treat absence as feature off. Keep real provider errors visible.
+For a capability shared between plugins, put the public contract definition and provider group in the capability owner's module. The provider joins that group with `contract.open` on its own binding and declares the binding as the default. Document optional integrations in the consumer module description. Wippy v0.3.70a requires every policy group declared on a function to resolve when the function runs. For an installed provider, the consumer opens the contract by definition ID so the platform selects the default. Treat absence as feature off. Keep real provider errors visible.
 
 Use your own `target_db` requirement and put SQL in `persist/` and migrations. Work and other modules expose data through their public contracts. Keep host and platform private entries, tables, and libraries outside your dependency surface. Put plugin events and automation ports on your own attachment component. Keep Work's host source independent of plugin IDs.
 
