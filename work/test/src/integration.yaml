@@ -77,7 +77,7 @@ entries:
   meta: { type: test, suite: kickside_work, timeout: 120s }
   source: file://agent_queue_test.lua
   method: run
-  modules: [funcs, json, time, security]
+  modules: [funcs, json, time, security, registry]
   imports:
     test: wippy.test:test
     fixture: app:fixture

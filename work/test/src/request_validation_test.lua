@@ -6,6 +6,24 @@ local registry = require("registry")
 
 local function define()
     test.describe("contract request validation", function()
+        test.it("rejects malformed pack requests even when the provider is admitted", function()
+            local admin = scoped.admin()
+            local pack = "kickside.work.agent_queue:pack"
+            local found = false
+            for _, entry in ipairs(assert(admin.call("list_packs", {})).packs) do
+                if entry.id == pack then found = true end
+            end
+            test.is_true(found, "Agent Queue is missing from the pack catalog")
+            local board = scoped.board(admin)
+            local before = #steps.events(board)
+            for _, method in ipairs({ "pack_plan", "pack_apply" }) do
+                local result, err = board.call(method, { pack = pack, expected_generation = "invalid" })
+                test.is_nil(result)
+                test.eq(assert(err):details().code, "invalid_shape")
+            end
+            test.eq(#steps.events(board), before)
+        end)
+
         test.it("returns the specific refusal for item-addressed bulk templates", function()
             local h=scoped.board(scoped.admin())
             for _,item in ipairs({"unselected",false}) do

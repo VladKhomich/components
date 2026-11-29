@@ -1,20 +1,76 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local test = require("test")
 local fixture = require("fixture")
+local registry = require("registry")
 local scoped = require("scoped")
 local steps = require("steps")
 local time = require("time")
+
+local PACK = "kickside.work.agent_queue:pack"
+local ADMISSION = "kickside.work.agent_queue.security:work_plugin"
 
 local function expiry(duration: string): string
     return time.now():add(assert(time.parse_duration(duration))):utc():format("2006-01-02T15:04:05.000000000Z")
 end
 
 local function queue(admin: scoped.Session): fixture.Handle
-    return scoped.board(admin, { key_prefix = fixture.fresh_prefix() }, "kickside.work.packs:agent_queue")
+    return scoped.board(admin, { key_prefix = fixture.fresh_prefix() }, PACK)
+end
+
+local function listed(session: scoped.Session): steps.Map?
+    for _, pack in ipairs(assert(session.call("list_packs", {})).packs) do
+        if pack.id == PACK then return pack :: steps.Map end
+    end
+    return nil
 end
 
 local function define()
     test.describe("Agent Queue pack", function()
+        local admission: registry.Entry?
+
+        test.after_each(function()
+            if admission then
+                local changes = assert(registry.snapshot()):changes()
+                changes:create(admission)
+                assert(changes:apply())
+                admission = nil
+            end
+        end)
+
+        test.it("lists and applies the pack only while its provider is admitted", function()
+            local admin = scoped.admin()
+            local pack = assert(listed(scoped.member()), "Agent Queue is missing from the pack catalog")
+            test.eq(pack.title, "Agent Queue")
+            local board = fixture.board({ bare = true })
+            steps.call(board, "grant", { subject_id = admin.id, mask = 15 })
+            local request = { board_id = board.id, pack = PACK, version = pack.version, expected_generation = 0, key = "queue" }
+            test.eq(assert(admin.call("pack_apply", request)).status, "done")
+            local schema = assert(admin.call("get_schema", {}, board.id))
+            test.eq(schema.pack.id, PACK)
+            test.eq(schema.outdated, false)
+            local item = steps.create(board, "task", { title = "Run job" })
+            test.eq(assert(steps.get(board, item)).item.state, "queued")
+
+            local policy = assert(registry.get(ADMISSION))
+            local changes = assert(registry.snapshot()):changes()
+            changes:delete(ADMISSION)
+            assert(changes:apply())
+            admission = policy
+
+            test.is_nil(listed(admin))
+            test.eq(assert(admin.call("get_schema", {}, board.id)).outdated, true)
+            local fleet = assert(admin.call("contract_request", { contract = "kickside.work:packs", method = "list", value = { pack = PACK } }))
+            test.eq(fleet.boards[1].board_id, board.id)
+            test.eq(fleet.boards[1].outdated, true)
+            request.expected_generation = schema.generation
+            request.key = "revoked"
+            for _, method in ipairs({ "pack_plan", "pack_apply" }) do
+                local result, err = admin.call(method, request)
+                test.is_nil(result)
+                test.eq(assert(err):details().code, "pack_unavailable")
+            end
+        end)
+
         test.it("owns the lease fields through claim and renew", function()
             local admin = scoped.admin()
             local h = queue(admin)
