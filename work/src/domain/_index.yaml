@@ -105,6 +105,7 @@ entries:
   modules:
   - hash
   imports:
+    shape: kickside.work.domain:shape
     formula: kickside.work.domain:formula
     consts: kickside.work.domain:consts
     process: kickside.work.domain:process
@@ -354,6 +355,7 @@ entries:
   kind: library.lua
   source: file://plugin_rules.lua
   imports:
+    board_schema: kickside.work.domain:schema
     registry_values: kickside.work.domain:registry_values
     failure: kickside.work.domain:failure
     values: kickside.work.domain:values

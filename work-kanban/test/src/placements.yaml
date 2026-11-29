@@ -2,25 +2,50 @@
 version: '1.0'
 namespace: test.kanban
 entries:
-- name: search_panel
+- name: search_plugin
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:plugin
+    methods: {describe: 'test.kanban:describe_search', validate_config: 'test.kanban:accept', attached: 'test.kanban:accept', detached: 'test.kanban:accept'}
+- name: time_plugin
+  kind: contract.binding
+  contracts:
+  - contract: kickside.work:plugin
+    methods: {describe: 'test.kanban:describe_time', validate_config: 'test.kanban:accept', attached: 'test.kanban:accept', detached: 'test.kanban:accept'}
+- name: describe_search
+  kind: function.lua
+  source: file://placements.lua
+  method: search
+- name: describe_time
+  kind: function.lua
+  source: file://placements.lua
+  method: time
+- name: accept
+  kind: function.lua
+  source: 'return { run = function() return true end }'
+  method: run
+- name: search_custody
   kind: registry.entry
-  meta:
-    type: kickside.work.ui.panel
-    title: Search fixture
-    tag: test-kanban-search
-    target: board:search
-    plugin: kickside.work.search:plugin
-- name: logged_time
+  meta: {type: kickside.work.attachment, attachment: 'test.kanban:attachment'}
+- name: time_custody
   kind: registry.entry
-  meta:
-    type: kickside.work.ui.filter
-    title: Logged time
-    target: scope:kickside.work.time:logged_time
-    plugin: kickside.work.time:plugin
-- name: discovery
+  meta: {type: kickside.work.attachment, attachment: 'test.kanban:attachment'}
+- name: attachment
+  kind: contract.binding
+  contracts:
+  - contract: kickside.contract:component
+    methods: {get_status: 'kickside.core.threads:thread_status'}
+- name: admission
   kind: security.policy
-  groups: ['kickside.security.groups:members']
+  groups: [kickside.work.security:plugins]
   policy:
-    resources: ['test.kanban:search_panel', 'test.kanban:logged_time']
-    actions: [registry.get, registry.find]
+    resources: ['test.kanban:search_plugin', 'test.kanban:time_plugin']
+    actions: [contract.open]
+    effect: allow
+- name: custody
+  kind: security.policy
+  groups: [kickside.security.groups:members, wippy.security:process]
+  policy:
+    resources: ['test.kanban:search_custody', 'test.kanban:time_custody', 'test.kanban:attachment']
+    actions: [registry.get]
     effect: allow

@@ -40,7 +40,11 @@ function M.get()
         local _, read_err = board:get_schema({ board_id = id })
         if read_err and not schema_missing(read_err) then return fail(res, read_err) end
     end
-    res:write_json({ success = true, data = { access = granted, schema_options = options, installed_types = options.field_types,
+    local installed_types: { types.FieldTypeOption } = table.create(1, 0)
+    for _, descriptor in ipairs(options.field_types) do
+        if descriptor.id:find(":", 1, true) then installed_types[#installed_types + 1] = descriptor end
+    end
+    res:write_json({ success = true, data = { access = granted, schema_options = options, installed_types = installed_types,
         guards = options.guards, filters = options.scopes, board_apps = options.ui_apps } })
 end
 return M

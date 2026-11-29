@@ -6,6 +6,7 @@ local consts = require("consts")
 local values = require("values")
 local process = require("process")
 local types = require("types")
+local shape = require("shape")
 local rollup = require("rollup")
 
 local predicates = require("predicates")
@@ -38,21 +39,78 @@ function M.model(compiled: types.Compiled): types.Model
     return m
 end
 
-local function form_of(decl: types.FieldDecl, entries: { types.PluginDecl }?, in_use: boolean?, checks: types.PluginChecks): (string?, string?, error?)
+function M.describe_types(plugin: string, raw: unknown): ({ types.FieldTypeOption }?, error?)
+    if raw == nil then return {}, nil end
+    if type(raw) ~= "table" or #raw > 200 then return nil, invalid("field types must be a bounded list", { code = "unknown_type" }) end
+    local out: { types.FieldTypeOption } = {}
+    local namespace = plugin:match("^([^:]+):")
+    for key, field in pairs(raw) do
+        if type(key) ~= "number" or math.tointeger(key) == nil or key < 1 or key > #raw or type(field) ~= "table" then
+            return nil, invalid("field types must be a list", { code = "unknown_type" })
+        end
+        local id = field.id
+        if type(id) ~= "string" or id:match("^([^:%s]+):[^:%s]+$") ~= namespace then
+            return nil, invalid("field type must belong to its plugin namespace", { code = "plugin_seam_foreign", plugin = plugin })
+        end
+        if field.normalize ~= nil or field.validate ~= nil then
+            return nil, invalid("field types take no normalize or validate callbacks", { code = "plugin_type_callbacks_unsupported" })
+        end
+        if type(field.form) ~= "string" or not consts.FORMS[field.form]
+            or (field.config_schema ~= nil and (type(field.config_schema) ~= "table" or field.config_schema.type ~= "object")) then
+            return nil, invalid("field type needs a valid form and optional object config schema", { code = "unknown_type", type = id })
+        end
+        if field.indexes ~= nil then
+            if type(field.indexes) ~= "table" then return nil, invalid("field type indexes must be a list", { code = "unknown_type" }) end
+            for index, name in pairs(field.indexes) do
+                if type(index) ~= "number" or math.tointeger(index) == nil or index < 1 or index > #field.indexes
+                    or type(name) ~= "string" or not consts.INDEXES[name] then
+                    return nil, invalid("field type indexes name supported indexes", { code = "unknown_type" })
+                end
+            end
+        end
+        out[#out + 1] = { id = id, title = type(field.title) == "string" and field.title or "Custom field type",
+            form = field.form, indexes = field.indexes :: { string }?, config_schema = field.config_schema :: types.JsonObject? }
+    end
+    return out, nil
+end
+
+function M.plugin_types(plugins: { [string]: types.Plugin }): ({ [string]: types.FieldTypeOption }?, error?)
+    local by_id: { [string]: types.FieldTypeOption } = {}
+    for _, plugin in pairs(plugins) do
+        for _, descriptor in ipairs(plugin.field_types) do
+            if by_id[descriptor.id] then
+                return nil, invalid("multiple declarations of field type " .. descriptor.id, { code = "plugin_seam_conflict", type = descriptor.id })
+            end
+            by_id[descriptor.id] = descriptor
+        end
+    end
+    return by_id, nil
+end
+
+local function form_of(decl: types.FieldDecl, in_use: boolean, checks: types.PluginChecks): (string?, string?, error?)
     local kind = decl.type
     if kind ~= nil then
-        if not consts.KINDS[kind] then
+        local form = consts.KINDS[kind]
+        if not form then
             if not kind:find(":", 1, true) then return nil, nil, invalid("unknown field type " .. kind, { field = decl.code }) end
-            local form, err = checks.field(decl, entries, in_use)
-            if err or not form then return nil, nil, err end
-            if not consts.FORMS[form] then return nil, nil, invalid("plugin field declares an unknown form") end
-            return kind, form, nil
+            local descriptor, err = checks.field(kind, in_use)
+            if err or not descriptor then return nil, nil, err end
+            if decl.form and decl.form ~= descriptor.form then return nil, nil, invalid("field form differs from its declared type") end
+            if decl.index and decl.index ~= "none" and descriptor.indexes then
+                local allowed = false
+                for _, index in ipairs(descriptor.indexes) do if index == decl.index then allowed = true; break end end
+                if not allowed then return nil, nil, invalid("field type refuses this index") end
+            end
+            if descriptor.config_schema then
+                local config_err = shape.check(shape.tolerant(descriptor.config_schema), decl.config or {}, "field config")
+                if config_err then return nil, nil, config_err end
+            end
+            return kind, descriptor.form, nil
         end
         if kind == "rollup" or kind == "formula" then
             if not decl.form or not consts.FORMS[decl.form] then return nil, nil, invalid(kind .. " needs a result form") end
             return kind, decl.form, nil
         end
-        local form = (kind == "option" or kind == "rank" or kind == "rich_text") and "text" or (kind == "principal" or kind == "item") and "ref" or "int"
         if decl.form ~= nil and decl.form ~= form then return nil, nil, invalid("field " .. decl.code .. " of type " .. kind .. " has form " .. form) end
         return kind, form, nil
     end
@@ -81,13 +139,13 @@ end
 
 local NUMBER_FORMS = { int = true, dec = true, quantity = true }
 
-local function compile_field(decl: types.FieldDecl, id: integer, entries: { types.PluginDecl }?, in_use: boolean?, checks: types.PluginChecks): (types.Field?, error?)
+local function compile_field(decl: types.FieldDecl, id: integer, in_use: boolean, checks: types.PluginChecks): (types.Field?, error?)
     if type(decl.code) ~= "string" or not valid_id(decl.code) then return nil, invalid("field code must match " .. consts.ID_PATTERN) end
     if decl.title ~= nil then
         if not decl.title:find("%S") then return nil, invalid("field title must be nonblank", { code = "field_title_blank", field = decl.code }) end
         if #decl.title > 255 then return nil, invalid("field title exceeds 255 bytes", { code = "field_title_too_long", field = decl.code }) end
     end
-    local kind, form, kerr = form_of(decl, entries, in_use, checks)
+    local kind, form, kerr = form_of(decl, in_use, checks)
     if kerr or not kind or not form then return nil, kerr end
     local cardinality = decl.cardinality or "one"
     if not consts.CARDINALITIES[cardinality] then return nil, invalid("field " .. decl.code .. " has unknown cardinality " .. tostring(cardinality), { field = decl.code }) end
@@ -163,7 +221,7 @@ local function compile_fields(prev: types.Compiled?, decl: types.Declaration, ch
             id = next_id
             next_id = next_id + 1
         end
-        local field, ferr = compile_field(fd, id, decl.plugins, prev_by_id[id] ~= nil, checks)
+        local field, ferr = compile_field(fd, id, prev_by_id[id] ~= nil, checks)
         if ferr or not field then return nil, nil, nil, ferr end
         if ids[field.id] then return nil, nil, nil, invalid("field id " .. field.id .. " is declared twice") end
         ids[field.id] = true

@@ -5,6 +5,7 @@
 local test = require("test")
 local manifests = require("manifests")
 local rules = require("rules")
+local schema = require("schema")
 local plugin_views = require("plugin_views")
 local types = require("types")
 local sql = require("sql")
@@ -47,7 +48,7 @@ local function define()
             end
         end)
         test.it("refuses mapped id lists and an explicit noninteger revision", function()
-            for id, code in pairs({ ["app:mapped_requires_plugin"] = "plugin_invalid", ["app:mapped_seams_plugin"] = "plugin_invalid", ["app:false_revision_plugin"] = "plugin_projection_invalid" }) do
+            for id, code in pairs({ ["app:mapped_requires_plugin"] = "plugin_invalid", ["app:mapped_seams_plugin"] = "unknown_type", ["app:false_revision_plugin"] = "plugin_projection_invalid" }) do
                 local value, err = manifests.load(id)
                 test.is_nil(value, id); test.not_nil(err, id)
                 test.eq(err:kind(), errors.INVALID); test.eq(err:details().code, code)
@@ -120,7 +121,7 @@ local function define()
         test.it("digests a fragment by content, not by key order", function()
             local function manifest(fragment: types.JsonObject): types.Plugin
                 return { id = "app:inline", manifest = "app:inline_custody", attachment = "app:work_attachment", interface_version = 1,
-                    config_schema = { type = "object" }, schema = { template = fragment }, requires = {}, seams = {}, operands = {}, ui_apps = {},
+                    config_schema = { type = "object" }, schema = { template = fragment }, requires = {}, field_types = {}, placements = {}, operands = {}, ui_apps = {},
                     guards = {}, scopes = {}, search_resolvers = {}, preparers = {}, projections = {}, tools = {} }
             end
             local a = assert(manifests.resolve_schema(manifest({ aspects = { { namespace = "z", attributes = { { code = "k", type = "text", index = "key" } } } }, vocabularies = {} }),
@@ -213,32 +214,32 @@ local function define()
     end)
 
     test.describe("field type seams", function()
-        test.it("classifies unknown seam entries before testing ownership", function()
-            local _, err = manifests.field({ code = "missing", type = "app:absent_type" }, {})
-            test.not_nil(err); test.eq(err:details().code, "unknown_type")
-            local scope = manifests.seam("app:absent_scope", {}, false, "scope")
-            test.not_nil(scope); test.eq(scope:details().code, "unknown_scope")
-        end)
-        test.it("reads a declared type", function()
-            local t = assert((manifests.load_type("app:text_type")))
-            test.eq(t.form, "text")
-            test.eq(#(t.indexes :: { string }), 2)
-            test.is_nil(t.config_schema)
-            test.eq(assert(assert((manifests.load_type("app:configured_type"))).config_schema).type, "object")
+        test.it("reads types from the plugin description", function()
+            local list = assert(schema.describe_types("app:plugin", {
+                { id = "app:text_type", form = "text", indexes = { "none", "key" } },
+                { id = "app:configured_type", form = "text", config_schema = { type = "object" } },
+            }))
+            test.eq(list[1].form, "text")
+            test.eq(#assert(list[1].indexes), 2)
+            test.is_nil(list[1].config_schema)
+            test.eq(assert(list[2].config_schema).type, "object")
         end)
 
-        test.it("refuses what is not a declared type", function()
-            for _, id in ipairs({ "app:nope", "app:formless_type", "app:undeclared_type", "app:listed_config_type" }) do
-                local _, err = manifests.load_type(id)
-                test.not_nil(err, id)
-                test.eq((err :: error):kind(), errors.INVALID, id)
-                test.eq((err :: error):details().code, "unknown_type", id)
+        test.it("refuses a missing form and nonobject configuration schema", function()
+            local descriptors = {
+                { id = "app:formless_type" },
+                { id = "app:listed_config_type", form = "text", config_schema = { type = "array" } },
+            }
+            for _, descriptor in ipairs(descriptors) do
+                local _, err = schema.describe_types("app:plugin", { descriptor })
+                test.eq(assert(err):kind(), errors.INVALID)
+                test.eq(assert(err):details().code, "unknown_type")
             end
         end)
 
         test.it("refuses a type that names callbacks", function()
-            local _, err = manifests.load_type("app:callback_type")
-            test.eq((err :: error):details().code, "plugin_type_callbacks_unsupported")
+            local _, err = schema.describe_types("app:plugin", { { id = "app:callback_type", form = "text", normalize = "app:fields_resolve" } })
+            test.eq(assert(err):details().code, "plugin_type_callbacks_unsupported")
         end)
     end)
 end

@@ -50,7 +50,7 @@ function M.options(request: domain.SchemaGetRequest): (domain.PluginOptions?, er
         if not selected then return nil, err end
         local listed, lerr, admitted = plugins.list(request.board_id, selected.states, selected.activations, false, true)
         if lerr or not listed then return nil, lerr end
-        local field_types, terr = catalog.field_types()
+        local field_types, terr = catalog.field_types(admitted or {})
         if terr or not field_types then return nil, terr end
         local options, oerr = authoring.list(admitted or {})
         if oerr or not options then return nil, oerr end

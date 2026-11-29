@@ -14,9 +14,17 @@ function M.plugin(): { [string]: unknown }
             properties = { threshold = { ["type"] = "integer", minimum = 1, maximum = 10 } },
         },
         manifest = "app.review_plugin:plugin_custody",
+        placements = {
+            { kind = "view", id = "change_review", component_tag = "work-test-change-register",
+                config_schema = { type = "object", properties = { show_score = { type = "boolean" } }, additionalProperties = false } },
+        },
         capabilities = {
             guards = { { id = "app.review_plugin:review", reads = { "title", "risk" } } },
-            seams = { "app.review_plugin:risk" },
+            field_types = {
+                { id = "app.review_plugin:risk", title = "Change risk score", form = "int", indexes = { "number" },
+                    config_schema = { type = "object", properties = { range = { type = "array", items = { type = "integer" }, minItems = 2, maxItems = 2 } },
+                        required = { "range" }, additionalProperties = false } },
+            },
             operands = { "app.review_plugin:threshold" },
             schema = { provider = "app.review_plugin:schema" },
             scopes = { { id = "app.review_plugin:register", projection = "app.review_plugin:register",

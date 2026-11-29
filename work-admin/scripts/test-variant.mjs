@@ -57,11 +57,18 @@ try {
     const declarations = readYaml(declarationsPath)
     const settingsPlugin = declarations.entries.find(entry => entry.name === 'settings_plugin')
     const custody = declarations.entries.find(entry => entry.name === 'settings_plugin_custody')
-    const fields = declarations.entries.filter(entry => entry.meta?.plugin === 'app:settings_plugin')
+    const descriptions = readFileSync(join(cwd, 'src/plugin_descriptions.lua'), 'utf8')
+    const fields = JSON.parse(/local settings_types = \[\[([\s\S]*?)\]\]/.exec(descriptions)[1])
+    for (const { id, ...descriptor } of fields) {
+      declarations.entries.push({ name: id.split(':')[1], kind: 'registry.entry',
+        meta: { ...descriptor, type: 'kickside.work.type', plugin: 'app:settings_plugin' } })
+    }
+    const access = declarations.entries.find(entry => entry.name === 'settings_declarations_access')
+    access.policy.resources.push(...fields.map(field => field.id))
     delete settingsPlugin.contracts
     settingsPlugin.kind = 'registry.entry'
     settingsPlugin.meta = { type: 'kickside.work.plugin', interface_version: 1, attachment: custody.meta.attachment,
-      seams: fields.map(field => `app:${field.name}`) }
+      seams: fields.map(field => field.id) }
     writeFileSync(declarationsPath, stringify(declarations))
 
     execFileSync('./run.sh', [...args, 'flow_compatibility_test', 'board_administration_test'], options)

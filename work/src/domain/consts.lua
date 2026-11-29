@@ -88,7 +88,7 @@ M.PRINCIPAL_KINDS = { user = true, group = true, service = true }
 M.FORMS = { text = true, int = true, dec = true, quantity = true, bool = true, time = true, ref = true, record = true }
 M.CARDINALITIES = { one = true, list = true, set = true }
 M.INDEXES = { none = true, key = true, number = true }
-M.KINDS = { option = true, principal = true, counter = true, rollup = true, item = true, rank = true, formula = true, rich_text = true }
+M.KINDS = { option = "text", principal = "ref", counter = "int", rollup = "int", item = "ref", rank = "text", formula = "int", rich_text = "text" }
 
 M.KEY_PREFIX_PATTERN = "^[A-Z][A-Z0-9]*$"
 M.KEY_PREFIX_MIN = 2

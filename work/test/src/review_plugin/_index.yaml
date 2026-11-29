@@ -24,20 +24,6 @@ entries:
   - contract: kickside.contract:deletable
     context_required: [component_id]
     methods: {delete: 'app.review_plugin:delete'}
-- name: risk
-  kind: registry.entry
-  meta:
-    type: kickside.work.type
-    plugin: app.review_plugin:plugin
-    title: Change risk score
-    form: int
-    indexes: [number]
-    config_schema:
-      type: object
-      properties:
-        range: {type: array, items: {type: integer}, minItems: 2, maxItems: 2}
-      required: [range]
-      additionalProperties: false
 - name: review
   kind: contract.binding
   contracts:
@@ -141,17 +127,6 @@ entries:
   method: list
   modules: [sql, ctx]
   imports: *register_imports
-- name: table
-  kind: registry.entry
-  meta:
-    type: kickside.work.ui.view
-    id: change_review
-    plugin: app.review_plugin:plugin
-    component_tag: work-test-change-register
-    config_schema:
-      type: object
-      properties: {show_score: {type: boolean}}
-      additionalProperties: false
 - name: ui_files
   kind: fs.directory
   directory: ./src/review_plugin/ui
@@ -216,7 +191,7 @@ entries:
   meta: {type: test, suite: kickside_work, timeout: 300s}
   source: file://review_plugin_test.lua
   method: run
-  modules: [registry, funcs, json, channel, time, sql, http_client]
+  modules: [contract, registry, funcs, json, channel, time, sql, http_client]
   imports:
     revision: app:plugin_revision
     test: wippy.test:test

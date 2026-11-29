@@ -14,14 +14,15 @@ entries:
   modules:
   - registry
   - hash
+  - contract
   imports:
-    registry_values: kickside.work.domain:registry_values
+    schema: kickside.work.domain:schema
+    consts: kickside.work.domain:consts
     call: kickside.work.plugins:call
     plugin_rules: kickside.work.domain:plugin_rules
     plugin_schema: kickside.contract:plugin_schema
     values: kickside.work.domain:values
     types: kickside.work:types
-    shape: kickside.work.domain:shape
 - name: guards
   kind: library.lua
   source: file://guards.lua

@@ -131,7 +131,7 @@ type PluginView = { plugin: string, interface_version: integer?, title: string?,
     lifecycle: PluginLifecycle, projections: { [string]: PluginProjectionState }, problem: PluginProblem?,
     version: string?, digest: string?, outdated: boolean? }
 type PluginTool = { id: string, access: "read" | "write" }
-type PluginDescription = { capabilities: { schema: unknown?, tools: { PluginTool }? }? }
+type PluginDescription = { placements: { JsonObject }?, capabilities: { schema: unknown?, tools: { PluginTool }?, field_types: { FieldTypeOption }? }? }
 type PluginDetachment = { board_id: string, attachment_id: string }
 type PluginActivation = PluginDetachment & { config: JsonObject }
 type PluginClient = {
@@ -140,11 +140,11 @@ type PluginClient = {
     attached: (PluginClient, PluginActivation) -> (boolean?, error?),
     detached: (PluginClient, PluginDetachment) -> (boolean?, error?),
 }
-type Plugin = { manifest: string, attachment_actor: string?, interface_version: integer, tools: { PluginTool }, projections: { PluginProjection }, id: string, title: string?, description: string?, icon: string?, category: string?, settings: string?, attachment: string, config_schema: JsonObject, schema: PluginSchemaSource?, requires: { string }, seams: { string }, operands: { string }, ui_apps: { UIAppOption }, guards: { AuthoringChoice }, scopes: { PluginSelection }, search_resolvers: { PluginSelection }, preparers: { string }, described_digest: string? }
+type Plugin = { manifest: string, attachment_actor: string?, interface_version: integer, tools: { PluginTool }, projections: { PluginProjection }, id: string, title: string?, description: string?, icon: string?, category: string?, settings: string?, attachment: string, config_schema: JsonObject, schema: PluginSchemaSource?, requires: { string }, field_types: { FieldTypeOption }, placements: { JsonObject }, operands: { string }, ui_apps: { UIAppOption }, guards: { AuthoringChoice }, scopes: { PluginSelection }, search_resolvers: { PluginSelection }, preparers: { string }, described_digest: string? }
 -- ProviderResult is what a schema_provider binding answers.
 type ProviderResult = { fragment: JsonObject, version: string? }
 type Provider = { resolve: (self: Provider, request: JsonObject) -> (unknown, error?) }
--- FieldType is what a kickside.work.type entry declares.
+-- FieldType describes a data-only field type.
 type FieldType = { form: string, indexes: { string }?, config_schema: JsonObject? }
 type FieldTypeOption = FieldType & { id: string, title: string }
 
@@ -241,8 +241,7 @@ type Process = {
 }
 type Policy = { stage_timeout: string?, stage_max_visits: integer?, comments_per_item: integer?, wip: Wip?, audit: string, audit_days: integer?, trash_days: integer?, tombstone_days: integer?, interval_days: integer? }
 type PluginChecks = {
-    field: (FieldDecl, { PluginDecl }?, boolean?) -> (string?, error?),
-    seam: (string, { PluginDecl }?, boolean?, string?) -> error?,
+    field: (string, boolean) -> (FieldTypeOption?, error?),
     guards: (Compiled) -> error?,
     preparers: (Compiled) -> error?,
     scope: (Compiled, string) -> error?,
@@ -329,7 +328,8 @@ type ChangeItem = { awaiting: AwaitingView?, gate: GateView?, rank: string?, lif
 }
 type PluginFeedRequest = { board_id: string, plugin: string, attachment_id: string, projection_id: string, kind: string, token: string? }
 type PluginFeed = ReadStamp & { attachment_id: string, config: JsonObject, bootstrap: boolean, reset: boolean, generation: integer, changes: { ChangeItem }, token: string, done: boolean }
-type ConsumerPlacement = { id: string, slot: string, tag: string?, title: string, order: integer, access: string, plugin: string, target: string }
+type PlacementSummary = { method: string, path: string }
+type ConsumerPlacement = { summary: PlacementSummary?, id: string, slot: string, tag: string?, title: string, order: integer, access: string, plugin: string, target: string }
 type SchemaView = ReadStamp & { pack: JsonObject?, outdated: boolean?, plugins: { PluginView }?, extensions: { ConsumerPlacement }?, declaration: Declaration, compiled: JsonObject, digest: string, key_prefix: string, migration_error: string? }
 type ApprovalView = { principal: PrincipalDecl, decision: string, at: string }
 type GateView = { entered_by: PrincipalDecl, entered_at: string, approvals: { ApprovalView }, can_approve: boolean }
@@ -553,7 +553,7 @@ return {
     TraceContext = TraceContext, Event = Event, BoardAccess = BoardAccess, BoardMeta = BoardMeta,
     DeleteResult = DeleteResult, ReadStamp = ReadStamp,
     PluginContext = PluginContext, ChangeLife = ChangeLife, ChangeItem = ChangeItem,
-    PluginFeedRequest = PluginFeedRequest, PluginFeed = PluginFeed, ConsumerPlacement = ConsumerPlacement,
+    PluginFeedRequest = PluginFeedRequest, PluginFeed = PluginFeed, ConsumerPlacement = ConsumerPlacement, PlacementSummary = PlacementSummary,
     SchemaView = SchemaView, ApprovalView = ApprovalView, GateView = GateView, AwaitingView = AwaitingView,
     ItemView = ItemView, LinkView = LinkView, CommentRow = CommentRow, CommentView = CommentView, StageRun = StageRun,
     PrepareRequest = PrepareRequest, PrepareResult = PrepareResult,

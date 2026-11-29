@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local access = require("access")
 local budget = require("budget")
-local consumer_extensions = require("consumer_extensions")
+local placements = require("placements")
 local defaults = require("defaults")
 local domain = require("domain")
 local job_repo = require("job_repo")
@@ -43,14 +43,9 @@ local function get_schema(request: domain.SchemaGetRequest, context: types.ReadC
         end
         local desired, derr = plugin_rows.list(tx, board.board_id)
         if derr then return nil, derr end
-        local selected, perr = plugins.list(board.board_id, desired or {}, row.compiled.plugins or {}, request.generation ~= nil)
+        local selected, perr, admitted = plugins.list(board.board_id, desired or {}, row.compiled.plugins or {}, request.generation ~= nil)
         if perr then return nil, perr end
-        local extensions: { domain.ConsumerPlacement }? = nil
-        if grants then
-            local listed, lerr = consumer_extensions.list(board, grants, selected or {})
-            if lerr then return nil, lerr end
-            extensions = listed
-        end
+        local extensions = grants and placements.list(board, grants, selected or {}, admitted or {}) or nil
         local parked, perr = job_repo.parked_migration(tx, board.board_id)
         if perr then return nil, perr end
         return { pack = row.pack, plugins = selected, extensions = extensions, declaration = row.declaration, compiled = compiled, digest = row.digest, key_prefix = row.compiled.key_prefix,

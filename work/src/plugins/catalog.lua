@@ -3,14 +3,13 @@ local call = require("call")
 local plugin_rules = require("plugin_rules")
 local plugin_schema = require("plugin_schema")
 local values = require("values")
-local registry_values = require("registry_values")
+local schema = require("schema")
+local consts = require("consts")
+local contract = require("contract")
 local registry = require("registry")
-local shape = require("shape")
 local types = require("types")
 local hash = require("hash")
 local M = {}
-
-local FIELD_TYPE = "kickside.work.type"
 
 local function invalid(code: string, message: string): error
     return errors.new({ kind = errors.INVALID, message = message, details = { code = code } })
@@ -62,7 +61,7 @@ function M.effective(plugin: types.Plugin, load_defaults: (string) -> (types.Jso
     return plugin_rules.effective(plugin, app, own)
 end
 
-function M.compile(entries: { types.PluginDecl }?, load_defaults: (string) -> (types.JsonObject?, error?), configs: { [string]: types.JsonObject }?, board_id: string?, previous: { types.PluginDecl }?): ({ types.PluginDecl }?, error?)
+function M.compile(entries: { types.PluginDecl }?, load_defaults: (string) -> (types.JsonObject?, error?), configs: { [string]: types.JsonObject }?, board_id: string?, previous: { types.PluginDecl }?): ({ types.PluginDecl }?, error?, { [string]: types.Plugin }?)
     if #(entries or {}) > 200 then return nil, invalid("plugin_limit", "a board activates at most 200 plugins") end
     local out: { types.PluginDecl } = {}
     local seen: { [string]: types.Plugin } = {}
@@ -89,26 +88,21 @@ function M.compile(entries: { types.PluginDecl }?, load_defaults: (string) -> (t
             if not seen[required] then return nil, invalid("plugin_required", activation.use .. " requires " .. required) end
         end
     end
-    return out, nil
+    return out, nil, seen
 end
-function M.seam(id: string, entries: { types.PluginDecl }?, in_use: boolean?, kind: string?): error?
-    local entry, err = registry.get(id)
-    if err and err:kind() ~= errors.NOT_FOUND then return err end
-    if kind and (not entry or (entry.meta or {}).type ~= "kickside.work." .. kind) then
-        return invalid("unknown_" .. kind, "unknown " .. kind .. " " .. id)
-    end
-    if err or not entry then return invalid("plugin_seam_unowned", "seam is unavailable or its plugin is unlisted") end
-    local owner = (entry.meta or {}).plugin
-    for _, plugin in ipairs(entries or {}) do
-        if plugin.use == owner then
-            local manifest, merr = M.load(plugin.use)
-            if merr or not manifest then return merr end
-            for _, seam in ipairs(manifest.seams) do if seam == id then return nil end end
-            return invalid("plugin_seam_unowned", "plugin does not declare seam " .. id)
+
+function M.owns(active: { types.Plugin }, id: string, capability: "scopes" | "search_resolvers" | "operands"): (boolean, types.PluginSelection?)
+    for _, plugin in ipairs(active) do
+        if capability == "operands" then
+            for _, binding in ipairs(plugin.operands) do if binding == id then return true, nil end end
+        else
+            local choices = capability == "scopes" and plugin.scopes or plugin.search_resolvers
+            for _, choice in ipairs(choices) do if choice.id == id then return true, choice end end
         end
     end
-    return invalid(in_use and "plugin_seam_in_use" or "plugin_seam_unowned", "seam " .. id .. " requires its listed plugin")
+    return false, nil
 end
+
 function M.selection(active: { types.PluginDecl }?, id: string, capability: "scopes" | "search_resolvers"): (types.PluginSelection?, error?)
     local namespace = id:match("^([^:]+):")
     for _, activation in ipairs(active or {}) do
@@ -124,53 +118,17 @@ function M.selection(active: { types.PluginDecl }?, id: string, capability: "sco
     return nil, nil
 end
 
--- A field type declares data only. Validation and discovery read the same descriptor.
-local function descriptor(entry: registry.Entry): (types.FieldType?, error?)
-    local id = entry.id
-    local meta = registry_values.canonical(entry.meta)
-    if type(meta) ~= "table" then return nil, errors.new({ details = { code = "unknown_type" }, kind = errors.INVALID, message = id .. " is not a work type" }) end
-    local m = meta :: { [string]: unknown }
-    if m.type ~= FIELD_TYPE or type(m.form) ~= "string" then return nil, errors.new({ details = { code = "unknown_type" }, kind = errors.INVALID, message = id .. " is not a work type" }) end
-    if m.normalize ~= nil or m.validate ~= nil then
-        return nil, invalid("plugin_type_callbacks_unsupported", "field types take no normalize or validate callbacks")
-    end
-    local indexes: { string }? = nil
-    if type(m.indexes) == "table" then
-        local list: { string } = {}
-        for _, k in ipairs(m.indexes :: { unknown }) do
-            if type(k) == "string" then list[#list + 1] = k end
-        end
-        indexes = list
-    end
-    local config_schema: types.JsonObject? = nil
-    if m.config_schema ~= nil then
-        if type(m.config_schema) ~= "table" or (m.config_schema :: { [string]: unknown }).type ~= "object" then
-            return nil, errors.new({ details = { code = "unknown_type" }, kind = errors.INVALID, message = id .. " config_schema must describe an object" })
-        end
-        config_schema = m.config_schema :: types.JsonObject
-    end
-    return { form = m.form :: string, indexes = indexes, config_schema = config_schema }, nil
-end
-
-function M.load_type(id: string): (types.FieldType?, error?)
-    local entry, err = registry.get(id)
-    if err and err:kind() ~= errors.NOT_FOUND then return nil, err end
-    if not entry then return nil, invalid("unknown_type", "unknown type " .. id) end
-    return descriptor(entry)
-end
-
-function M.field_types(): ({ types.FieldTypeOption }?, error?)
-    local entries, err = registry.find({ [".kind"] = "registry.entry", ["meta.type"] = FIELD_TYPE })
-    if err then return nil, err end
+function M.field_types(admitted: { [string]: types.Plugin }): ({ types.FieldTypeOption }?, error?)
+    local field_types, err = schema.plugin_types(admitted)
+    if err or not field_types then return nil, err end
     local out: { types.FieldTypeOption } = {}
-    for _, entry in ipairs(entries or {}) do
-        local kind = descriptor(entry)
-        if kind then
-            local meta = entry.meta or {}
-            local title = type(meta.title) == "string" and meta.title :: string or "Custom field type"
-            out[#out + 1] = { id = entry.id, title = title, form = kind.form, indexes = kind.indexes, config_schema = kind.config_schema }
-        end
+    for id in pairs(consts.FORMS) do
+        out[#out + 1] = { id = id, title = id:gsub("^%l", string.upper), form = id }
     end
+    for id, form in pairs(consts.KINDS) do
+        out[#out + 1] = { id = id, title = id:gsub("_", " "):gsub("^%l", string.upper), form = form }
+    end
+    for _, descriptor in pairs(field_types) do out[#out + 1] = descriptor end
     table.sort(out, function(a: types.FieldTypeOption, b: types.FieldTypeOption): boolean
         if a.title == b.title then return a.id < b.id end
         return a.title < b.title
@@ -178,23 +136,20 @@ function M.field_types(): ({ types.FieldTypeOption }?, error?)
     return out, nil
 end
 
-function M.field(declaration: types.FieldDecl, entries: { types.PluginDecl }?, in_use: boolean?): (string?, error?)
-    local id = declaration.type :: string
-    local err = M.seam(id, entries, in_use, "type")
-    if err then return nil, err end
-    local kind, kerr = M.load_type(id)
-    if kerr or not kind then return nil, kerr end
-    if declaration.form and declaration.form ~= kind.form then return nil, invalid("invalid_schema", "field form differs from its declared type") end
-    if declaration.index and declaration.index ~= "none" and kind.indexes then
-        local found = false
-        for _, index in ipairs(kind.indexes) do if index == declaration.index then found = true end end
-        if not found then return nil, invalid("invalid_schema", "field type refuses this index") end
+function M.inactive_type(id: string, in_use: boolean): error
+    if in_use then return invalid("plugin_seam_in_use", "field type " .. id .. " requires its plugin") end
+    local namespace = id:match("^([^:]+):")
+    local bindings, err = contract.find_implementations("kickside.work:plugin")
+    if err then return err end
+    for _, binding in ipairs(bindings or {}) do
+        if binding:match("^([^:]+):") == namespace then
+            local plugin = M.load(binding, true)
+            for _, descriptor in ipairs(plugin and plugin.field_types or {}) do
+                if descriptor.id == id then return invalid("plugin_seam_unowned", "field type " .. id .. " requires its plugin") end
+            end
+        end
     end
-    if kind.config_schema then
-        local cerr = shape.check(shape.tolerant(kind.config_schema :: types.JsonObject), declaration.config or {}, "field config")
-        if cerr then return nil, cerr end
-    end
-    return kind.form, nil
+    return invalid("unknown_type", "unknown type " .. id)
 end
 
 return M

@@ -21,6 +21,9 @@ function M.consumer_private_manifest(): { [string]: unknown }
         interface_version = 1,
         attachment = "app:work_attachment",
         manifest = "app:consumer_private_manifest_custody",
+        placements = {
+            { id = "app:consumer_private_placement", kind = "panel", title = "Private placement", tag = "fixture-private", access = "admin" },
+        },
     }
 end
 
@@ -34,8 +37,24 @@ function M.work_plugin(): { [string]: unknown }
             additionalProperties = false,
         },
         manifest = "app:work_plugin_custody",
+        placements = {
+            { id = "app:consumer_card", kind = "card", tag = "fixture-badge", title = "Badge", type_ref = "task", order = -5, data = { internal = "excluded" } },
+            { id = "app:consumer_drawer", kind = "panel", tag = "fixture-drawer", title = "Drawer", order = 2 },
+            { id = "app:consumer_writer", kind = "panel", tag = "fixture-writer", title = "Writer", access = "write", order = 2 },
+            { id = "app:consumer_admin", kind = "panel", tag = "fixture-admin", title = "Admin", target = "item", access = "admin" },
+            { id = "app:consumer_board", kind = "panel", tag = "fixture-board", title = "Sprints", target = "board:sprints", order = 3 },
+            { id = "app:consumer_duplicate", kind = "panel", tag = "fixture-duplicate", title = "Other sprints", target = "board:sprints", order = 3 },
+            { id = "app:consumer_filter", kind = "filter", title = "Priority", target = "field:priority" },
+            { id = "app:consumer_missing_field", kind = "filter", title = "Absent", target = "field:absent" },
+            { id = "app:consumer_private_field", kind = "filter", title = "Private field", target = "field:private_flag" },
+            { id = "app:consumer_scope", kind = "filter", title = "Scope", target = "scope:app:work_scope" },
+            { id = "app:consumer_malformed", kind = "panel", tag = "InvalidTag", title = "Broken" },
+        },
         capabilities = {
-            seams = { "app:work_type" },
+            field_types = {
+                { id = "app:work_type", title = "Custom field type", form = "int", indexes = { "none", "number" },
+                    config_schema = { type = "object", additionalProperties = false } },
+            },
             scopes = { { id = "app:work_scope" } },
             ui_apps = {
                 { id = "app:tracker_ui", title = "Tracker", icon = "tabler:layout-kanban", page = "/tracker" },
@@ -364,7 +383,17 @@ function M.secret_recursive(): { [string]: unknown }
 end
 
 function M.model_plugin(): { [string]: unknown }
+    local placements: { { [string]: unknown } } = {
+        { id = "app:consumer_drawer", kind = "panel", tag = "fixture-drawer", title = "Drawer", order = 2 },
+        { id = "app:consumer_operand", kind = "filter", title = "Operand", target = "operand:app:model_operand" },
+        { id = "app:consumer_unknown_operand", kind = "filter", title = "Missing operand", target = "operand:app:unlisted_guard" },
+    }
+    for i = 1, 17 do
+        placements[#placements + 1] = { id = string.format("app:consumer_%02d", i), kind = "card", title = "Overflow",
+            tag = string.format("fixture-overflow-%02d", i) }
+    end
     return {
+        placements = placements,
         interface_version = 1,
         attachment = "app:work_attachment",
         manifest = "app:model_plugin_custody",
@@ -553,7 +582,7 @@ function M.mapped_seams_plugin(): { [string]: unknown }
         interface_version = 1,
         attachment = "app:fold_attachment",
         manifest = "app:mapped_seams_plugin_custody",
-        capabilities = { seams = { hidden = "app:text_type" } },
+        capabilities = { field_types = { hidden = { id = "app:text_type", form = "text" } } },
     }
 end
 

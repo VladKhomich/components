@@ -4,6 +4,7 @@ local registry_values = require("registry_values")
 local failure = require("failure")
 local values = require("values")
 local shape = require("shape")
+local board_schema = require("board_schema")
 local types = require("types")
 
 local M = {}
@@ -189,14 +190,17 @@ local function selections(plugin: string, namespace: string?, key: string, raw: 
     return out, nil
 end
 
+function M.local_path(path: string): boolean
+    return path:sub(1, 1) == "/" and path:sub(1, 2) ~= "//" and not path:match("[\\%s%c?#]")
+end
+
 function M.ui_app(id: string, meta: types.JsonObject): types.UIAppOption?
     if not id:match("^[^:%s]+:[^:%s]+$") then return nil end
     if type(meta.title) ~= "string" or not meta.title:match("%S")
         or type(meta.icon) ~= "string" or not meta.icon:match("%S") then return nil end
     local page, component = meta.page, meta.component
     if page ~= nil then
-        if component ~= nil or type(page) ~= "string" or page:sub(1, 1) ~= "/" or page:sub(1, 2) == "//"
-            or page:match("[\\%s%c?#]") then return nil end
+        if component ~= nil or type(page) ~= "string" or not M.local_path(page) then return nil end
     elseif type(component) ~= "string" or not component:match("^[a-z][a-z0-9]*%-[a-z0-9][a-z0-9%-]*$") then
         return nil
     end
@@ -234,8 +238,12 @@ function M.describe(id: string, raw: unknown): (types.Plugin?, error?, types.Jso
         if m[field] ~= nil and type(m[field]) ~= "string" then return nil, invalid(id .. " " .. field .. " must be a string") end
     end
     if type(m.attachment) ~= "string" or m.attachment == "" then return nil, invalid(id .. " attachment is required") end
-    local requires, seams = string_list(capabilities.requires), string_list(capabilities.seams)
-    if not requires or not seams then return nil, invalid(id .. " requires and seams are lists of ids") end
+    local requires = string_list(capabilities.requires)
+    if not requires then return nil, invalid(id .. " requires must be a list of ids") end
+    local field_types, type_err = board_schema.describe_types(id, capabilities.field_types)
+    if type_err or not field_types then return nil, type_err, schema end
+    local placements = m.placements or {}
+    if type(placements) ~= "table" or #placements > 200 then return nil, invalid(id .. " placements must be a bounded list") end
     local guards: { types.AuthoringChoice } = table.create(1, 0)
     local raw_guards = capabilities.guards
     if raw_guards == nil then raw_guards = {} end
@@ -290,7 +298,7 @@ function M.describe(id: string, raw: unknown): (types.Plugin?, error?, types.Jso
     return { id = id, manifest = m.manifest :: string, attachment = m.attachment :: string,
         attachment_actor = m.attachment_actor :: string?, interface_version = M.INTERFACE_VERSION,
         title = m.title :: string?, description = m.description :: string?, icon = m.icon :: string?, category = m.category :: string?,
-        settings = m.settings_namespace :: string?, config_schema = schema, requires = requires, seams = seams, operands = operands, ui_apps = apps, guards = guards, scopes = scopes, search_resolvers = search_resolvers,
+        settings = m.settings_namespace :: string?, config_schema = schema, requires = requires, field_types = field_types, placements = placements :: { types.JsonObject }, operands = operands, ui_apps = apps, guards = guards, scopes = scopes, search_resolvers = search_resolvers,
         tools = declared_tools :: { types.PluginTool }, projections = declared, preparers = preparers }, nil
 end
 

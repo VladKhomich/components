@@ -51,10 +51,8 @@ function M.list(board_id: string, desired: { types.PluginState }, activations: {
                 view.interface_version = plugin.interface_version
                 view.title, view.description, view.icon, view.category = plugin.title, plugin.description, plugin.icon, plugin.category
                 view.requires, view.tools = plugin.requires, plugin_rules.tool_ids(plugin.tools)
-                if options then
-                    view.config_schema = plugin.config_schema
-                    admitted_plugins[id] = plugin
-                end
+                admitted_plugins[id] = plugin
+                if options then view.config_schema = plugin.config_schema end
             elseif options then
                 view.config_schema = known_config_schema
             end

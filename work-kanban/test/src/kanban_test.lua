@@ -189,7 +189,7 @@ local function define()
             local owner = session("admin")
             local board = ok(owner.http("POST", BOARDS, draft("Sprints"))).board_id :: string
             ok(owner.http("POST", BOARDS .. "/" .. board .. "/apply_schema", {
-                declaration = { plugins = { { use = PLANNING }, { use = "kickside.work.search:plugin" } },
+                declaration = { plugins = { { use = PLANNING }, { use = "kickside.work.search:plugin" }, { use = "test.kanban:search_plugin" } },
                     scopes = { "kickside.work.search:text" } },
                 plugin_configs = { [PLANNING] = { issue_types = ISSUE_TYPES } },
             }))
@@ -273,7 +273,7 @@ local function define()
             local path = BOARDS .. "/" .. board
             local plugin = "kickside.work.time:plugin"
             ok(owner.http("POST", path .. "/apply_schema", {
-                declaration = { plugins = { { use = plugin } } },
+                declaration = { plugins = { { use = plugin }, { use = "test.kanban:time_plugin" } } },
                 plugin_configs = { [plugin] = { item_types = { "task" } } },
             }))
             local root = create_item(owner, board, "epic", { title = "Time tracker" })

@@ -27,6 +27,7 @@ entries:
 - name: describe_ui_plugin
   kind: function.lua
   source: file://plugin_descriptions.lua
+  modules: [json]
   method: ui_plugin
 - name: ui_plugin_custody
   kind: registry.entry
@@ -39,13 +40,11 @@ entries:
 - name: describe_forbidden_plugin
   kind: function.lua
   source: file://plugin_descriptions.lua
+  modules: [json]
   method: forbidden_plugin
 - name: forbidden_plugin_custody
   kind: registry.entry
   meta: {type: kickside.work.attachment, attachment: 'app:ui_attachment'}
-- name: forbidden_board_app
-  kind: registry.entry
-  meta: {type: kickside.work.ui.app, plugin: 'app:forbidden_plugin', title: Forbidden app, icon: 'tabler:rocket', page: /forbidden}
 - name: admin_check
   kind: contract.binding
   contracts:
@@ -94,6 +93,7 @@ entries:
 - name: describe_malformed_ui_plugin
   kind: function.lua
   source: file://plugin_descriptions.lua
+  modules: [json]
   method: malformed_ui_plugin
 - name: malformed_ui_plugin_custody
   kind: registry.entry
@@ -126,7 +126,6 @@ entries:
     - app:ui_plugin
     - app:admin_filter
     - app:uninstalled_filter
-    - app:forbidden_board_app
     - app:malformed_ui_plugin
     - app:ui_attachment
     actions:

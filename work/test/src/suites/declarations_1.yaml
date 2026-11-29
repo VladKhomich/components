@@ -251,6 +251,7 @@ entries:
   imports:
     test: wippy.test:test
     manifests: kickside.work.plugins:catalog
+    schema: kickside.work.domain:schema
     rules: kickside.work.domain:plugin_rules
     plugin_views: kickside.work.read:plugins
     types: kickside.work:types

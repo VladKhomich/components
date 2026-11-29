@@ -935,7 +935,7 @@ entries:
     - kickside.work.read:access
     - kickside.work.read:budget
     - kickside.work.binding:consumer_board
-    - kickside.work.read:consumer_extensions
+    - kickside.work.read:placements
     - kickside.work.binding:consumer_get_schema
     - kickside.work.read:cross_board
     - kickside.work.read:feeds

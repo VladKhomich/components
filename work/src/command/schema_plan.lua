@@ -119,10 +119,17 @@ local function compile_schema(db: storage.Database, board_id: string, generation
     if compose_err or not composed or not owners then return nil, compose_err end
     local settings, setting_err = defaults.read()
     if setting_err or not settings then return nil, setting_err end
-    local chosen, activation_err = plugins.compile(composed.plugins, defaults.namespace, configs)
-    if activation_err or not chosen then return nil, activation_err end
+    local chosen, activation_err, admitted = plugins.compile(composed.plugins, defaults.namespace, configs)
+    if activation_err or not chosen or not admitted then return nil, activation_err end
+    local field_types, type_err = schema.plugin_types(admitted)
+    if type_err or not field_types then return nil, type_err end
     local built, cerr = schema.compile(current, composed, generation, chosen, {
-        field = plugins.field, seam = plugins.seam, guards = guards.validate, preparers = preparers.validate,
+        field = function(id: string, in_use: boolean): (domain.FieldTypeOption?, error?)
+            local descriptor = field_types[id]
+            if descriptor then return descriptor, nil end
+            return nil, plugins.inactive_type(id, in_use)
+        end,
+        guards = guards.validate, preparers = preparers.validate,
         scope = scopes.validate_adoption,
         predicate = function(compiled: domain.Compiled, where: unknown): error?
             local actor = "00000000-0000-0000-0000-000000000001"

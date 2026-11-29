@@ -84,7 +84,6 @@ entries:
     - app:work_scope
     - app:work_attachment
     - app:list_view_type
-    - app:work_type
     actions:
     - registry.get
     - registry.find
@@ -103,18 +102,6 @@ entries:
     - kickside.settings.api:put_settings.endpoint
     actions: access
     effect: allow
-- name: work_type
-  kind: registry.entry
-  meta:
-    type: kickside.work.type
-    plugin: app:work_plugin
-    form: int
-    indexes:
-    - none
-    - number
-    config_schema:
-      type: object
-      additionalProperties: false
 - name: schema_template
   kind: contract.binding
   contracts:
@@ -412,24 +399,6 @@ entries:
   security:
     groups: [kickside.work.security:plugins]
     policies: [kickside.work.security:plugin_dispatch]
-- name: text_type
-  kind: registry.entry
-  meta: {type: kickside.work.type, form: text, indexes: [none, key], comment: Harness field type.}
-- name: configured_type
-  kind: registry.entry
-  meta: {type: kickside.work.type, form: text, config_schema: {type: object}, comment: Harness field type with a config schema.}
-- name: formless_type
-  kind: registry.entry
-  meta: {type: kickside.work.type, comment: Harness type without a form.}
-- name: undeclared_type
-  kind: registry.entry
-  meta: {type: other, comment: Harness entry that is no seam.}
-- name: listed_config_type
-  kind: registry.entry
-  meta: {type: kickside.work.type, form: text, config_schema: {type: array}, comment: Harness type whose config schema is not an object schema.}
-- name: callback_type
-  kind: registry.entry
-  meta: {type: kickside.work.type, form: text, normalize: app:fields_resolve, comment: Harness type naming a callback.}
 - name: filter_fixture
   kind: library.lua
   meta:

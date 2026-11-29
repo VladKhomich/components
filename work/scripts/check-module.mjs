@@ -73,8 +73,23 @@ for (const entry of installed) {
   if (!sourceIds.has(entry.id)) report(`${entry.id} is absent from the source registry; run make setup`)
 }
 
+// Work plugin data comes from describe. Registry reads still resolve host data and Component bindings.
+const registryReads = new Map([
+  ['src/binding/write.lua', ['get(source)']],
+  ['src/command/plugin_lifecycle.lua', ['get(row.impl_id)']],
+  ['src/jobs/pack.lua', ['get(id)']],
+  ['src/persist/db.lua', ['get(CONFIG)']],
+  ['src/plugins/catalog.lua', ['get(plugin.attachment)']],
+  ['src/plugins/packs.lua', ['get(id)', 'find({ [".kind"] = "registry.entry", ["meta.type"] = "kickside.work.pack" })']],
+  ['src/plugins/ui_apps.lua', ['find(selector)']],
+  ['src/read/views.lua', ['find({ [".kind"] = "registry.entry", ["meta.type"] = "kickside.work.ui.view", ["meta.id"] = id })']],
+])
 for (const file of (await walk(resolve(root, 'src'))).filter(path => path.endsWith('.lua'))) {
   const source = await readFile(file, 'utf8')
+  const sourcePath = relative(root, file).split(sep).join('/')
+  for (const [, call] of source.matchAll(/\bregistry\s*\.\s*((?:find|get)\s*\([^)]*\))/g)) {
+    if (!registryReads.get(sourcePath)?.includes(call)) report(`${sourcePath} must discover Work plugin data through describe`)
+  }
   if (/errors\.wrap\([^\n]*\bor\s+["']missing["']|error\(tostring\(err\)\)/.test(source)) report(`${relative(root, file)} loses a native error boundary`)
   if (/:\s*any\b/.test(source)) report(`${relative(root, file)} uses any`)
   if (!file.endsWith('/types.lua') && /^type\s/m.test(source)) report(`${relative(root, file)} declares types outside types.lua`)

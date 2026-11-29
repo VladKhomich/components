@@ -61,7 +61,6 @@ local function define()
             local flow = require("flow")
             local compiled = assert(schema.compile(nil, fixture.workflow("ACT"), 1, {}, {
                 field = function() error("unexpected plugin field") end,
-                seam = function() error("unexpected plugin seam") end,
                 guards = function() return nil end,
                 preparers = function() return nil end,
                 scope = function() error("unexpected plugin scope") end,

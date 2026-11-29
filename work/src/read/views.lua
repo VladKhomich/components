@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local access = require("access")
 local component = require("component")
+local catalog = require("catalog")
 local component_types = require("component_types")
 local cross_board = require("cross_board")
 local domain = require("domain")
@@ -53,14 +54,44 @@ local function validate_fields(view: domain.View, model: domain.Model, requires:
     return nil
 end
 
-local function view_type(id: string): (domain.JsonObject?, error?)
+local function view_type(board_id: string, id: string, proposed: domain.Compiled?): (domain.JsonObject?, error?)
     local matches, err = registry.find({ [".kind"] = "registry.entry", ["meta.type"] = "kickside.work.ui.view", ["meta.id"] = id })
-    if err or not matches or #matches ~= 1 then return nil, err end
-    return registry_values.canonical(matches[1].meta or {}) :: domain.JsonObject, nil
+    if err then return nil, err end
+    local host: domain.JsonObject? = nil
+    for _, entry in ipairs(matches or {}) do
+        local meta = registry_values.canonical(entry.meta or {}) :: domain.JsonObject
+        if meta.plugin == nil then
+            if host then return nil, nil end
+            host = meta
+        end
+    end
+    if host then return host, nil end
+    local compiled = proposed
+    if not compiled then
+        local snapshot, read_err = access.with_snapshot(board_id, nil, function(_tx: storage_types.Executor, board: domain.Board, _dialect: string): (domain.Compiled?, error?)
+            return board.compiled, nil
+        end)
+        if read_err or not snapshot then return nil, read_err end
+        compiled = snapshot
+    end
+    local found: domain.JsonObject? = nil
+    for _, active in ipairs(compiled.plugins or {}) do
+        local plugin, load_err = catalog.load(active.use)
+        if load_err and load_err:kind() ~= errors.INVALID and (load_err:details() or {}).code ~= "plugin_not_admitted" then
+            return nil, load_err
+        end
+        for _, placement in ipairs(plugin and plugin.placements or {}) do
+            if type(placement) == "table" and placement.kind == "view" and placement.id == id then
+                if found then return nil, nil end
+                found = placement
+            end
+        end
+    end
+    return found, nil
 end
 
 function M.validate(board_id: string, view: domain.View, proposed: domain.Compiled?): error?
-    local meta, merr = view_type(view.type)
+    local meta, merr = view_type(board_id, view.type, proposed)
     if merr then return merr end
     if not meta then return failure.invalid("view type is unavailable", { code = "invalid_view" }) end
     local requires = meta.requires :: domain.ViewRequirements?
@@ -94,7 +125,7 @@ function M.run(request: domain.RunViewRequest): (domain.QueryResult?, error?)
     local view = context.view
     local aerr = access.admit(context.board_id)
     if aerr then return nil, aerr end
-    local meta, merr = view_type(view.type)
+    local meta, merr = view_type(context.board_id, view.type)
     if merr then return nil, merr end
     if not meta then
         local serr = selection_error(view)
