@@ -235,7 +235,7 @@ local function define()
 
         test.it("refuses a scope that names an undeclared projection", function()
             local h = fixture.board()
-            revise(REGISTER, function(meta) meta.projection = NS .. "typo" end)
+            revise(PLUGIN, function(meta) meta.capabilities.scopes[1].projection = NS .. "typo" end)
             local request = { declaration = { plugins = { { use = PLUGIN } }, scopes = { REGISTER } } }
             rejected(h, "plan_schema", request, "plugin_scope_projection_unknown")
             rejected(h, "apply_schema", request, "plugin_scope_projection_unknown")

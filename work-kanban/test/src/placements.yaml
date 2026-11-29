@@ -10,10 +10,17 @@ entries:
     tag: test-kanban-search
     target: board:search
     plugin: kickside.work.search:plugin
+- name: logged_time
+  kind: registry.entry
+  meta:
+    type: kickside.work.ui.filter
+    title: Logged time
+    target: scope:kickside.work.time:logged_time
+    plugin: kickside.work.time:plugin
 - name: discovery
   kind: security.policy
   groups: ['kickside.security.groups:members']
   policy:
-    resources: ['test.kanban:search_panel']
+    resources: ['test.kanban:search_panel', 'test.kanban:logged_time']
     actions: [registry.get, registry.find]
     effect: allow

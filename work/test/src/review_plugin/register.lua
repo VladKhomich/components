@@ -89,9 +89,12 @@ end
 function M.match(input: types.ScopeRequest): (types.ScopeResult?, error?)
     local risk = input.params.risk or {}
     local db = assert(sql.get("app:db"))
-    local rows, err = db:query([[SELECT item_id FROM work_test_review_register WHERE board_id = $1 AND item_id > $2
-        AND (CAST($3 AS BIGINT) IS NULL OR risk = $3) AND (CAST($4 AS BIGINT) IS NULL OR risk >= $4)
-        ORDER BY item_id LIMIT $5]], { input.board_id, input.after or "", risk.eq or sql.NULL, risk.gte or sql.NULL, input.limit + 1 })
+    local statement = "SELECT item_id FROM work_test_review_register WHERE board_id = $1 AND item_id > $2"
+    local args: { unknown } = { input.board_id, input.after or "" }
+    if risk.eq ~= nil then args[#args + 1] = risk.eq; statement = statement .. " AND risk = $" .. #args end
+    if risk.gte ~= nil then args[#args + 1] = risk.gte; statement = statement .. " AND risk >= $" .. #args end
+    args[#args + 1] = input.limit + 1
+    local rows, err = db:query(statement .. " ORDER BY item_id LIMIT $" .. #args, args)
     db:release()
     if err then return nil, err end
     local ids: { string } = table.create(1, 0)
@@ -102,9 +105,9 @@ end
 function M.resolve_ids(input: { board_id: string, query: string, limit: integer }): (Map?, error?)
     local title = input.query:lower():match("^change:(.+)$")
     local db = assert(sql.get("app:db"))
-    local rows, err = db:query([[SELECT item_id FROM work_test_review_register
-        WHERE board_id = $1 AND (title = $2 OR title LIKE $3) ORDER BY item_id LIMIT $4]],
-        { input.board_id, title or sql.NULL, title and sql.NULL or "%" .. input.query:lower() .. "%", input.limit })
+    local predicate = title and "title = $2" or "title LIKE $2"
+    local rows, err = db:query("SELECT item_id FROM work_test_review_register WHERE board_id = $1 AND "
+        .. predicate .. " ORDER BY item_id LIMIT $3", { input.board_id, title or "%" .. input.query:lower() .. "%", input.limit })
     db:release()
     if err then return nil, err end
     local ids: { string } = {}

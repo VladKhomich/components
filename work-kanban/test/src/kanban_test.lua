@@ -284,8 +284,11 @@ local function define()
             ok(owner.http("POST", path .. "/time/worklogs", {
                 item = logged, key = (uuid.v4()), minutes = 15, work_date = time.now():utc():format("2006-01-02"),
             }))
+            local schema = ok(owner.http("POST", path .. "/get_schema", { include_extensions = true }))
+            local target = schema.extensions[1].target :: string
+            test.eq(target, "scope:kickside.work.time:logged_time")
             local page = ok(owner.http("POST", path .. "/query", {
-                scopes = { { id = "kickside.work.time:logged_time", where = { minutes = { gt = 0 } } } },
+                scopes = { { id = target:sub(#"scope:" + 1), where = { minutes = { gt = 0 } } } },
                 group_by = "state", limit = 1,
             }))
             test.eq(#page.items, 1)

@@ -261,7 +261,6 @@ local function compile(tx: storage_types.Executor, dialect: string, board: domai
     if verr or not visibility then return nil, verr end
     local conditions: { domain.Condition } = { query_sql.life_condition(request.include_trashed) }
     if not unfiltered then conditions[#conditions + 1] = visibility end
-    if scope_ids then conditions[#conditions + 1] = item_index.candidates(scope_ids) end
     for _, condition in ipairs(additional or {}) do conditions[#conditions + 1] = condition end
     local groups: { string }? = nil
     if request.group_by then groups = { request.group_by } end
@@ -278,6 +277,7 @@ local function compile(tx: storage_types.Executor, dialect: string, board: domai
         if cerr or not condition then return nil, cerr end
         filters[1] = condition
     end
+    if scope_ids then filters[#filters + 1] = item_index.candidates(scope_ids) end
     return query_sql.plan(t, dialect, board.board_id, {
         scan = scan or (request.budget and request.budget.rows or 200000), live_only = not request.include_trashed,
         groups = groups, measures = request.measures, sorts = order or sort, after = request.after, count = counted and 10000 or nil,
@@ -402,7 +402,6 @@ end
 -- Verify visibility across the filter before applying any page or grouping.
 local function complete(tx: storage_types.Executor, board: domain.Board, dialect: string, request: domain.QueryRequest,
     grants: { [string]: boolean }?, scan: integer?, ids: domain.SearchResults?, scope_ids: types.ScopeSelection?): error?
-    if scope_ids and scope_ids.incomplete then return selection_incomplete() end
     local visibility = board.compiled.visibility
     if not visibility or (visibility.bypass == "admin" and board.caller and board.caller.admin) then return nil end
     local selection: domain.QueryRequest = { board_id = board.board_id, where = request.where, scopes = request.scopes,
@@ -465,6 +464,9 @@ function M.page(request: domain.QueryRequest, context: types.ReadContext?, check
         if err or not plan then return nil, err end
         local rebuilding, perr = pending(tx, board, request, false)
         if perr then return nil, perr end
+        if request.require_complete and scope_ids and (scope_ids.incomplete or rebuilding or (search_ids and search_ids.incomplete)) then
+            return nil, selection_incomplete()
+        end
         if rebuilding then return { items = {}, cursors = {}, reindexing = true }, nil end
         if request.require_complete then
             if search_ids and search_ids.incomplete then return { items = {}, cursors = {}, reindexing = false, incomplete = true }, nil end

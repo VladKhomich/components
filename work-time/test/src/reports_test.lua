@@ -181,6 +181,16 @@ return { run = test.run_cases(function()
             test.eq(steps.call(board, "count", { scopes = request.scopes, where = request.where }).total, 2)
         end)
 
+        test.it("checks declared scope filter types and operators", function()
+            local _, board = setup()
+            for _, filter in ipairs({ { minutes = { lt = 1 } }, { minutes = { gt = "10" } }, { unknown = { eq = 1 } } }) do
+                local answer, err = board.call("query", { scopes = { { id = SCOPE, where = filter } } })
+                test.is_nil(answer)
+                test.eq(assert(err):kind(), errors.INVALID)
+                test.eq(err:details().code, "invalid_query")
+            end
+        end)
+
         test.it("filters by the active attachment even while retired totals still exist", function()
             local admin, board, attachment = setup()
             local old = steps.create(board, "task")

@@ -427,7 +427,6 @@ entries:
     - kickside.work.security:plugin_dispatch
     - kickside.work.security:operation_retirement_call
     - kickside.work.security:sync_call
-    - kickside.work.security:search_invocation
     - kickside.work.security:projection_cursor_call
 
 - name: bulk_status

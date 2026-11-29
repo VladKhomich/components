@@ -39,13 +39,13 @@ function M.list(plugins: { [string]: work.Plugin }): (types.Choices?, error?)
     end
     if #out.guards > MAX_CHOICES then return nil, limit_error("guard") end
     table.sort(out.guards, ordered)
+    local function add(choice: work.PluginSelection)
+        out.scopes[#out.scopes + 1] = { id = choice.id, title = choice.title, plugin = choice.plugin,
+            description = choice.description, reads = choice.reads, filters = choice.filters }
+    end
     for _, plugin in pairs(plugins) do
-        for _, choice in ipairs(plugin.scopes) do
-            if scopes.open(choice.id) then out.scopes[#out.scopes + 1] = choice end
-        end
-        for _, choice in ipairs(plugin.search_resolvers) do
-            if search.open(choice.id) then out.scopes[#out.scopes + 1] = choice end
-        end
+        for _, choice in ipairs(plugin.scopes) do if scopes.open(choice.id) then add(choice) end end
+        for _, choice in ipairs(plugin.search_resolvers) do if search.open(choice.id) then add(choice) end end
     end
     if #out.scopes > MAX_CHOICES then return nil, limit_error("scope") end
     table.sort(out.scopes, ordered)
