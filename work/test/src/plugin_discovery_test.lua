@@ -10,6 +10,8 @@ local test = require("test")
 local JOINED = "app:discovery_plugin"
 local UNJOINED = "app:unjoined_plugin"
 local POLICY = "app:discovery_plugin_open"
+local CONFLICT = "app:discovery_conflict_plugin"
+local CONFLICT_POLICY = "app:discovery_conflict_open"
 local JOB = "kickside.work.jobs:plugins_batch"
 
 local function option(board: fixture.Handle, id: string): steps.Map?
@@ -23,21 +25,15 @@ end
 local function define()
     test.describe("Work plugin discovery", function()
         local restore: registry.Entry?
-        local restore_update: registry.Entry?
         local job: registry.Entry?
-        local temporary: string?
+        local temporary = false
         test.after_each(function()
             if temporary then
                 local changes = assert(registry.snapshot()):changes()
-                changes:delete(temporary)
+                changes:delete(CONFLICT_POLICY)
+                changes:delete(CONFLICT)
                 assert(changes:apply())
-                temporary = nil
-            end
-            if restore_update then
-                local changes = assert(registry.snapshot()):changes()
-                changes:update(restore_update)
-                assert(changes:apply())
-                restore_update = nil
+                temporary = false
             end
             if job then
                 local changes = assert(registry.snapshot()):changes()
@@ -91,20 +87,21 @@ local function define()
 
         test.it("refuses conflicting field types declared by two admitted plugins", function()
             local board = scoped.board(scoped.admin())
-            local id = "app:discovery_conflict_open"
+            local binding = assert(registry.get(JOINED))
             local changes = assert(registry.snapshot()):changes()
-            changes:create({ id = id, kind = "security.policy", data = { groups = { "kickside.work.security:plugins" },
-                policy = { resources = { UNJOINED }, actions = { "contract.open" }, effect = "allow" } } })
+            changes:create({ id = CONFLICT, kind = binding.kind, data = binding.data })
+            changes:create({ id = CONFLICT_POLICY, kind = "security.policy", data = { groups = { "kickside.work.security:plugins" },
+                policy = { resources = { CONFLICT }, actions = { "contract.open" }, effect = "allow" } } })
             assert(changes:apply())
-            temporary = id
+            temporary = true
             local _, err = board.call("plan_schema", { declaration = {
-                plugins = { { use = JOINED }, { use = UNJOINED } },
+                plugins = { { use = JOINED }, { use = CONFLICT } },
                 fields = { { code = "score", type = "app:discovery_score" } },
             } })
             test.eq(assert(err):details().code, "plugin_seam_conflict")
         end)
 
-        test.it("returns card summary and hides placements and foreign scope targets when admission is removed", function()
+        test.it("returns card summary and hides placements and unadmitted scope targets when admission is removed", function()
             local admin = scoped.admin()
             local board = scoped.board(admin)
             steps.call(board, "apply_schema", { declaration = { plugins = { { use = JOINED }, { use = "app:work_plugin" } } } })
@@ -123,20 +120,15 @@ local function define()
             test.eq(badge.summary.path, "/work/boards/{board}/discovery/summary")
             test.not_nil(before["app:discovery_scope"])
 
-            restore_update = assert(registry.get("app:fixture_plugin_open"))
-            local replacement = assert(registry.get("app:fixture_plugin_open"))
-            local resources = replacement.data.policy.resources
-            for index, resource in ipairs(resources) do
-                if resource == "app:work_plugin" then table.remove(resources, index); break end
-            end
+            restore = assert(registry.get("app:fixture_work_plugin_open"))
             local changes = assert(registry.snapshot()):changes()
-            changes:update(replacement)
+            changes:delete(restore.id)
             assert(changes:apply())
             local without_scope = extensions()
             changes = assert(registry.snapshot()):changes()
-            changes:update(restore_update)
+            changes:create(restore)
             assert(changes:apply())
-            restore_update = nil
+            restore = nil
             test.not_nil(without_scope["app:discovery_badge"])
             test.is_nil(without_scope["app:discovery_scope"])
 

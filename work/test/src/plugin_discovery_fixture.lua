@@ -23,10 +23,16 @@ local function validate_config(config: { [string]: unknown }): (boolean?, error?
     return true, nil
 end
 
+local function unjoined(): { [string]: unknown }
+    local plugin = describe()
+    plugin.capabilities = nil
+    return plugin
+end
+
 local function foreign(): { [string]: unknown }
     local plugin = describe()
     plugin.capabilities = { field_types = { { id = "another.plugin:score", form = "int", title = "Foreign score" } } }
     return plugin
 end
 
-return { describe = describe, validate_config = validate_config, foreign = foreign }
+return { describe = describe, validate_config = validate_config, unjoined = unjoined, foreign = foreign }

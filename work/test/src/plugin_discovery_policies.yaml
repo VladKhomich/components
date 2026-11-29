@@ -7,9 +7,14 @@ entries:
   meta: {private: true}
   groups: [kickside.work.security:plugins]
   policy:
-    resources: [app:trait_plugin, app:consumer_private_manifest, app:work_plugin, app:schema_template, app:schema_provider, app:settings_provider, app:schema_ungranted, app:schema_unresolvable, app:shelf_plugin, app:fields_plugin, app:failing_plugin, app:malformed_plugin, app:two_sources_plugin, app:string_template_plugin, app:leaky_plugin, app:bare_plugin, app:listed_plugin, app:secret_anyOf, app:secret_oneOf, app:secret_allOf, app:secret_items, app:secret_additionalProperties, app:secret_ref, app:secret_recursive, app:feed_contract_plugin, app:event_projection_plugin, app:folding_plugin, app:missing_worker_plugin, app:wrong_worker_plugin, app:credential_plugin, app:contract_plugin, app:mapped_requires_plugin, app:mapped_seams_plugin, app:false_revision_plugin, app:numeric_category_plugin, app:query_text_search_plugin]
+    resources: [app:trait_plugin, app:consumer_private_manifest, app:schema_template, app:schema_provider, app:settings_provider, app:schema_ungranted, app:schema_unresolvable, app:shelf_plugin, app:fields_plugin, app:failing_plugin, app:malformed_plugin, app:two_sources_plugin, app:string_template_plugin, app:leaky_plugin, app:bare_plugin, app:listed_plugin, app:secret_anyOf, app:secret_oneOf, app:secret_allOf, app:secret_items, app:secret_additionalProperties, app:secret_ref, app:secret_recursive, app:feed_contract_plugin, app:event_projection_plugin, app:folding_plugin, app:missing_worker_plugin, app:wrong_worker_plugin, app:credential_plugin, app:contract_plugin, app:mapped_requires_plugin, app:mapped_seams_plugin, app:false_revision_plugin, app:numeric_category_plugin, app:query_text_search_plugin]
     actions: [contract.open]
     effect: allow
+- name: fixture_work_plugin_open
+  kind: security.policy
+  meta: {private: true}
+  groups: [kickside.work.security:plugins]
+  policy: {resources: ['app:work_plugin'], actions: [contract.open], effect: allow}
 - name: fixture_plugin_custody
   kind: security.policy
   groups: [kickside.security.groups:members, wippy.security:process]

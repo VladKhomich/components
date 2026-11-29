@@ -79,7 +79,6 @@ entries:
   policy:
     resources:
     - app:model_operand
-    - app:work_plugin
     - app:missing_plugin
     - app:work_scope
     - app:work_attachment
