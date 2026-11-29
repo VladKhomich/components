@@ -118,7 +118,7 @@ local function define()
             local badge = assert(before["app:discovery_badge"])
             test.eq(badge.summary.method, "POST")
             test.eq(badge.summary.path, "/work/boards/{board}/discovery/summary")
-            test.not_nil(before["app:discovery_scope"])
+            test.not_nil(before["app:discovery_scope"], "the scope is visible before policy removal")
 
             restore = assert(registry.get("app:fixture_work_plugin_open"))
             local changes = assert(registry.snapshot()):changes()
@@ -129,7 +129,7 @@ local function define()
             changes:create(restore)
             assert(changes:apply())
             restore = nil
-            test.not_nil(without_scope["app:discovery_badge"])
+            test.not_nil(without_scope["app:discovery_badge"], "the unrelated card stays visible after scope policy removal")
             test.is_nil(without_scope["app:discovery_scope"])
 
             restore = assert(registry.get(POLICY))

@@ -126,7 +126,7 @@ local function compile_schema(db: storage.Database, board_id: string, generation
     local built, cerr = schema.compile(current, composed, generation, chosen, {
         field = function(id: string, in_use: boolean): (domain.FieldTypeOption?, error?)
             local descriptor = field_types[id]
-            if descriptor then return descriptor, nil end
+            if descriptor then return descriptor :: domain.FieldTypeOption, nil end
             return nil, plugins.inactive_type(id, in_use)
         end,
         guards = guards.validate, preparers = preparers.validate,
