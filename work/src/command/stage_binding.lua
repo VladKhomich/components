@@ -3,6 +3,8 @@
 -- board child. The selected installer owns interruption recovery and collisions.
 local component = require("component")
 local component_types = require("component_types")
+local funcs = require("funcs")
+local values = require("values")
 local execution_identity = require("execution_identity")
 local identifiers = require("identifiers")
 local automations = require("automations")
@@ -23,6 +25,24 @@ function M.matches(child: component_types.ComponentRow, board_id: string): boole
         and type(input.sink_config) == "table" and input.sink_config.board_id == board_id
         and type(input.trigger) == "table" and input.trigger.source == SOURCE
         and type(input.trigger.config) == "table" and input.trigger.config.thread_id == board_id
+end
+
+local function occupied(): error
+    return errors.new({ kind = errors.CONFLICT, message = "owned launcher ID is occupied", details = { code = "stage_launcher_occupied" } })
+end
+
+function M.launcher(request: { board_id: string, id: string, execution: unknown? }): (boolean?, error?)
+    local rows, err = component.query({ component_ids = { request.id }, access_mask = component.ACCESS.ADMIN,
+        include = { placement = true, meta = false }, limit = 1 })
+    if err then return nil, err :: error end
+    local child = rows and rows[1]
+    if not child then return false, nil end
+    if child.parent_id ~= request.board_id or child.impl_id ~= SYNC then return nil, occupied() end
+    local context, cerr = component.get_context(request.id, component.ACCESS.ADMIN)
+    if cerr then return nil, cerr :: error end
+    child.private_context = context
+    if not M.matches(child, request.board_id) then return nil, occupied() end
+    return request.execution == nil or values.equal(request.execution, context and context[execution_identity.CONTEXT_KEY]), nil
 end
 
 local function bound(compiled: types.Compiled): boolean
@@ -56,7 +76,7 @@ end
 function M.selected(request: command_types.StageBindingRequest): (boolean?, error?)
     local aerr = writer.require_access(request.board_id, writer.admin_access())
     if aerr then return nil, aerr end
-    local context, cerr = component.get_private_context(request.board_id)
+    local context, cerr = component.get_context(request.board_id, component.ACCESS.ADMIN)
     if cerr then return nil, cerr :: error end
     local identity = context and context[execution_identity.CONTEXT_KEY]
     local valid, ierr = execution_identity.validate(identity)
@@ -70,13 +90,9 @@ function M.selected(request: command_types.StageBindingRequest): (boolean?, erro
     if not request.install then return true, nil end
     local id, id_err = identifiers.uuid("kickside.work.launcher.v1\0" .. request.board_id)
     if id_err or not id then return nil, id_err end
-    local existing, eerr = component.list_system({ component_ids = { id },
-        include = { placement = true, private_context = true }, limit = 1 })
+    local lookup = { board_id = request.board_id, id = id }
+    local _, eerr = funcs.call("kickside.work.command:stage_launcher", lookup)
     if eerr then return nil, eerr :: error end
-    local child = existing and existing[1]
-    if child and not M.matches(child, request.board_id) then
-        return nil, errors.new({ kind = errors.CONFLICT, message = "owned launcher ID is occupied", details = { code = "stage_launcher_occupied" } })
-    end
     local installed, install_err = automations.install_type_selected(SYNC, {
         title = "Work stage launcher", enabled = true,
         trigger = { v = 2, source = SOURCE, config = { thread_id = request.board_id }, backfill = "none" },
@@ -85,6 +101,10 @@ function M.selected(request: command_types.StageBindingRequest): (boolean?, erro
     if install_err then return nil, install_err :: error end
     if not installed then return nil, errors.new({ kind = errors.INTERNAL, message = "launcher installation returned no acknowledgement",
         details = { code = "stage_launcher_unacknowledged" } }) end
+    -- A success receipt can outlive the original placement.
+    local owned, ownership_err = funcs.call("kickside.work.command:stage_launcher", lookup)
+    if ownership_err then return nil, ownership_err end
+    if owned ~= true then return nil, occupied() end
     return true, nil
 end
 
@@ -94,7 +114,7 @@ function M.admit(request: command_types.StageBindingRequest): (boolean?, error?)
     if not bound(request.compiled) then return true, nil end
     local err = validate(request)
     if err then return nil, err end
-    local context, cerr = component.get_private_context(request.board_id)
+    local context, cerr = component.get_context(request.board_id, component.ACCESS.ADMIN)
     if cerr then return nil, cerr :: error end
     local identity = context and context[execution_identity.CONTEXT_KEY]
     if not identity then return nil, failure.invalid("board holds no execution identity", { code = "board_identity_absent" }) end

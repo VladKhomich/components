@@ -22,6 +22,7 @@ local function denied(): error
 end
 
 type Anchor = { board_id: string, personal: boolean }
+type MutationResult = domain.ViewResult | domain.DeleteViewResult
 
 function M.anchor(request: { view_id: string }): (Anchor?, error?)
     local rows, err = component.query({ component_ids = { request.view_id }, impl_ids = { KIND },
@@ -71,7 +72,7 @@ function M.delete(request: { view_id: string }): (domain.DeleteViewResult?, erro
     return result :: domain.DeleteViewResult?, delete_err
 end
 
-function M.mutate(request: { view_id: string, title: string? }): ((domain.ViewResult | domain.DeleteViewResult)?, error?)
+function M.mutate(request: { view_id: string, title: string? }): (MutationResult?, error?)
     if request.title then
         local updated, err = component.set_meta(request.view_id, { title = request.title })
         if not updated or err then return nil, err :: error? end

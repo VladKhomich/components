@@ -349,6 +349,8 @@ entries:
     - kickside.work.security:sync_call
     - kickside.work.security:prune_boundary_read
     - kickside.work.security:apply_output_publish
+    - kickside.work.security:stage_launcher_call
+    - kickside.work.security:stage_completion_principal_call
 - name: complete_stage
   kind: function.lua
   source: file://stage.lua
@@ -364,6 +366,7 @@ entries:
     - kickside.work.security:sync_call
     - kickside.work.security:prune_boundary_read
     - kickside.work.security:apply_output_publish
+    - kickside.work.security:stage_completion_principal_call
 - name: delete
   kind: function.lua
   source: file://delete.lua

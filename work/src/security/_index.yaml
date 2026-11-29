@@ -993,6 +993,14 @@ entries:
     resources: kickside.work.command:stage_binding_selected
     actions: funcs.call
     effect: allow
+- name: stage_launcher_call
+  kind: security.policy
+  meta: {private: true, service_only: true}
+  policy: {resources: ['kickside.work.command:stage_launcher'], actions: [funcs.call], effect: allow}
+- name: stage_completion_principal_call
+  kind: security.policy
+  meta: {private: true, service_only: true}
+  policy: {resources: ['kickside.work.command:stage_completion_principal'], actions: [funcs.call], effect: allow}
 - name: work_tools
   kind: security.policy
   meta:

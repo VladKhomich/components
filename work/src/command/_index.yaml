@@ -552,13 +552,12 @@ entries:
 - name: stages
   kind: library.lua
   source: file://stages.lua
-  modules: [contract, hash, security, uuid]
-  imports:
+  modules: &stage_modules [contract, funcs, hash, security, uuid]
+  imports: &stage_command_imports
     board_repo: kickside.work.persist:board_repo
     values: kickside.work.domain:values
     identifiers: kickside.work.domain:identifiers
     identity: kickside.execution:execution_identity
-    automations: kickside.automation:automation
     writable_sink: kickside.data:writable_sink
     database: kickside.work.persist:db
     principals: kickside.work.read:principals
@@ -575,16 +574,31 @@ entries:
     apply_ops: kickside.work.command:apply_ops
     component: kickside.component:component
     domain: kickside.work:types
+- name: stage_completion_principal
+  kind: function.lua
+  meta: {private: true}
+  source: file://stages.lua
+  method: completion_principal
+  modules: *stage_modules
+  imports: *stage_command_imports
+  security: &stage_component_security
+    actor: *execution_actor
+    policies:
+    - kickside.work.security:execution_component_open
+    - kickside.work.security:execution_contract_frame
+    - kickside.work.security:execution_component_read
 - name: stage_binding
   kind: function.lua
   source: file://stage_binding.lua
   method: admit
+  modules: &stage_binding_modules [funcs]
   meta: { private: true }
   imports: &stage_binding_imports
     component: kickside.component:component
     component_types: kickside.component:types
     execution_identity: kickside.execution:execution_identity
     identifiers: kickside.work.domain:identifiers
+    values: kickside.work.domain:values
     automations: kickside.automation:automation
     failure: kickside.work.domain:failure
     writer: kickside.work.command:writer
@@ -600,18 +614,31 @@ entries:
   kind: function.lua
   source: file://stage_binding.lua
   method: preflight
+  modules: *stage_binding_modules
   meta: { private: true }
   imports: *stage_binding_imports
 - name: stage_binding_selected
   kind: function.lua
   source: file://stage_binding.lua
   method: selected
+  modules: *stage_binding_modules
   meta: { private: true }
   imports: *stage_binding_imports
+  security:
+    policies: [kickside.work.security:stage_launcher_call]
+- name: stage_launcher
+  kind: function.lua
+  meta: {private: true}
+  source: file://stage_binding.lua
+  method: launcher
+  modules: *stage_binding_modules
+  imports: *stage_binding_imports
+  security: *stage_component_security
 - name: launcher_ownership
   kind: library.lua
   source: file://stage_binding.lua
   meta: { private: true }
+  modules: *stage_binding_modules
   imports: *stage_binding_imports
 - name: board_delete
   kind: library.lua
