@@ -249,7 +249,7 @@ entries:
   - name: template_access
     kind: security.policy
     meta: { private: true }
-    groups: []
+    groups: [kickside.mail.security:local_publisher]
     policy:
       resources:
         - kickside.mail.views:templates
@@ -485,6 +485,28 @@ entries:
     policy:
       resources: [kickside.mail.projection:marker]
       actions: [registry.overlay.create.registry.entry, registry.overlay.update.registry.entry]
+      effect: allow
+  - name: local_publisher
+    kind: security.scope
+  - name: local_publish_hint
+    kind: security.policy
+    meta: {private: true}
+    policy:
+      resources: [kickside.mail.publication]
+      actions: [events.send]
+      effect: allow
+  - name: local_publish_listen
+    kind: security.policy
+    policy:
+      resources: [kickside.mail.publication]
+      actions: [events.subscribe]
+      effect: allow
+  - name: local_publish_call
+    kind: security.policy
+    meta: {private: true}
+    policy:
+      resources: [kickside.mail.jobs:publish_local]
+      actions: [funcs.call]
       effect: allow
   - name: live_marker_read
     kind: security.policy

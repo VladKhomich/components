@@ -125,6 +125,13 @@ entries:
       fixtures: app.mail_library:fixtures
       api_fixtures: app.mail_api:fixtures
       autoinit: kickside.component:autoinit
+  - name: publisher_fixture_catalog
+    kind: security.policy
+    groups: [kickside.mail.security:local_publisher]
+    policy:
+      resources: [app.templates:reminder_template, app.mail_library:invalid_module_update, app.mail_library:invalid_template]
+      actions: [registry.get]
+      effect: allow
   - name: deny_marker_read
     kind: security.policy
     policy:

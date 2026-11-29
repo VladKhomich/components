@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local events = require("events")
 local types = require("types")
 local security = require("security")
 local client = require("client")
@@ -184,11 +185,22 @@ local function fence(ex: database.Executor, snapshot_seq: integer?): error?
     return live.fence(mark.template_seq :: integer, snapshot_seq)
 end
 
+-- A stale caller only wakes this runtime. Publication uses the service's own
+-- authority and reads committed data after the caller releases its DB handle.
+local function notify_stale(err: error?): error?
+    local details = err and err:details()
+    if details and details.code == "mail_library_publishing" and details.published ~= details.template_seq then
+        local _, notify_err = events.send("kickside.mail.publication", "stale", "/library", details.template_seq)
+        if notify_err then return notify_err end
+    end
+    return err
+end
+
 function M.require_live(): error?
     local _, err = database.with_db(function(ex: database.Executor): (boolean?, error?)
         return true, fence(ex)
     end)
-    return err
+    return notify_stale(err)
 end
 
 function M.live_message(name: unknown): (types.Resource?, error?, types.OriginalMap?)
@@ -217,7 +229,7 @@ function M.live_message(name: unknown): (types.Resource?, error?, types.Original
         if fenced then return nil, fenced end
         return item, nil
     end)
-    return selected, select_err, originals
+    return selected, notify_stale(select_err), originals
 end
 
 function M.get(input: types.ResourceKey): (types.Resource?, error?)

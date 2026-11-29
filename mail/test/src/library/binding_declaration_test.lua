@@ -66,8 +66,11 @@ local function cases()
     end)
 
     test.it("publishes through Mail's own live registry library", function()
-        local worker = job("live")
-        local publisher = imported(worker, "live")
+        local worker = entry("kickside.mail.jobs:library_sync")
+        local target = granted("kickside.mail.security:local_publish_call")
+        test.eq("kickside.mail.security:local_publish_call", worker.data.security.policies[1])
+        test.is_true(target.meta.private)
+        local publisher = imported(target, "live")
         test.eq(jet.owner, publisher.data.imports.live)
         for _, id in ipairs(worker.data.security.policies) do
             test.is_nil(id:match("^app[.:]"), id)

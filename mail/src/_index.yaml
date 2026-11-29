@@ -42,6 +42,11 @@ entries:
     kind: ns.dependency
     version: "*"
     component: kickside/users
+  - name: process_host
+    kind: ns.requirement
+    meta: {value_kind: process.host, description: Host for the local Mail template publisher.}
+    targets:
+      - {entry: kickside.mail.jobs:local_repair.service, path: ".host"}
   - name: target_db
     kind: ns.requirement
     meta: { value_kind: db.sql, comment: The SQL database configured for Jobs. }

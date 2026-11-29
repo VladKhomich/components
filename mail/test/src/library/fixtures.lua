@@ -173,7 +173,7 @@ local function foreign_list(input)
     return library:list(input)
 end
 
-return {sync_job = sync_job, await_current_live = await_current_live, await_sync_idle = await_sync_idle, await_live = await_live, await_sync_failure = await_sync_failure, await = await, remove = remove, invoke = invoke, call = call, async = async, editor = editor, foreign_list = foreign_list,
+return {sync_jobs = sync_jobs, sync_job = sync_job, await_current_live = await_current_live, await_sync_idle = await_sync_idle, await_live = await_live, await_sync_failure = await_sync_failure, await = await, remove = remove, invoke = invoke, call = call, async = async, editor = editor, foreign_list = foreign_list,
     render = render, mailer = mailer, invoke_mailer = invoke_mailer,
     library_component_id = library_component_id, retention_id = retention_id, boot = boot,
     start_retention = retention_fixture.start}
