@@ -14,11 +14,9 @@ local work = require("work")
 local M = {}
 local result_schema = shape.tolerant(operation_batch.preparer_result :: work.JsonObject)
 
-type Selection = work.ReadStamp & { binding: string, compiled: work.Compiled }
-
 function M.prepare(ctx: types.PlanContext, op: work.Op, generation: integer?): ({ work.Op }?, types.TransitionAuthority?, error?)
     local item_id = op.item :: string
-    local selected, err = access.with_snapshot(ctx.board_id, ctx.head, function(tx: storage.Executor, board: work.Board): (Selection?, error?)
+    local selected, err = access.with_snapshot(ctx.board_id, ctx.head, function(tx: storage.Executor, board: work.Board): (types.PreparedTransition?, error?)
         if board.applied_seq ~= ctx.head then return nil, failure.head_changed() end
         if generation and generation ~= board.generation then return nil, failure.generation_changed(board.generation) end
         local item, err = item_view.find(tx, board, { id = item_id })

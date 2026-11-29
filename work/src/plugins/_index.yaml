@@ -106,6 +106,7 @@ entries:
   source: file://preparers.lua
   modules: [contract]
   imports:
+    local_types: kickside.work.plugins:types
     catalog: kickside.work.plugins:catalog
     failure: kickside.work.domain:failure
     types: kickside.work:types

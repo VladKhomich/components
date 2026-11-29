@@ -2,19 +2,18 @@
 local catalog = require("catalog")
 local contract = require("contract")
 local failure = require("failure")
+local local_types = require("local_types")
 local types = require("types")
 
 local M = {}
 local CONTRACT = "kickside.work:transition_preparer"
 
-type Client = { prepare: (Client, types.PrepareRequest) -> (unknown, error?) }
-
-function M.open(id: string): (Client?, error?)
+function M.open(id: string): (local_types.PreparerClient?, error?)
     local definition, err = contract.get(CONTRACT)
     if not definition then return nil, err end
     local client, open_err = definition:open(id)
     if not client then return nil, open_err end
-    return (client :: unknown) :: Client, nil
+    return (client :: unknown) :: local_types.PreparerClient, nil
 end
 
 function M.owner(compiled: types.Compiled, id: string): (string?, error?)

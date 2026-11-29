@@ -7,7 +7,11 @@ type Label = { id: string, title: string }
 type GuardClient = { evaluate_async: (GuardClient, work.GuardRequest) -> (funcs.Future?, error?) }
 type GuardDeclarations = { [string]: { [string]: work.AuthoringChoice } }
 
+type PreparerClient = { prepare: (PreparerClient, work.PrepareRequest) -> (unknown, error?) }
 type SearchClient = { resolve_ids: (SearchClient, work.SearchRequest) -> (work.SearchMatch?, error?) }
 type ScopeClient = { match: (ScopeClient, work.ScopeRequest) -> (work.ScopeResult?, error?) }
 type ScopePages = { batches: { { string } }, remaining: integer, incomplete: boolean? }
-return { SearchClient = SearchClient, ScopeClient = ScopeClient, ScopePages = ScopePages, Choices = Choices, Label = Label, GuardClient = GuardClient, GuardDeclarations = GuardDeclarations }
+return {
+    SearchClient = SearchClient, ScopeClient = ScopeClient, ScopePages = ScopePages, PreparerClient = PreparerClient,
+    Choices = Choices, Label = Label, GuardClient = GuardClient, GuardDeclarations = GuardDeclarations,
+}

@@ -20,6 +20,7 @@ type ReviewedSchema = {
     plan: (db: storage.Database, snapshot: SchemaSnapshot) -> (SchemaPlan?, error?),
 }
 type Planned = { plans: { domain.OpPlan }, writes: { domain.Write }, ok: boolean }
+type PreparedTransition = domain.ReadStamp & { binding: string, compiled: domain.Compiled }
 type TransitionAuthority = { owner: string, operation: domain.Op }
 type PrepareContext = {
     transition_authority: TransitionAuthority?,
@@ -89,7 +90,8 @@ return {
     AtomicPreparation = AtomicPreparation,
     Preparation = Preparation, SchemaSnapshot = SchemaSnapshot, ReferenceNarrowing = ReferenceNarrowing,
     FieldDrop = FieldDrop, FieldRemovalScan = FieldRemovalScan, SchemaPlan = SchemaPlan,
-    ReviewedSchema = ReviewedSchema, Planned = Planned, TransitionAuthority = TransitionAuthority,
+    ReviewedSchema = ReviewedSchema, Planned = Planned,
+    PreparedTransition = PreparedTransition, TransitionAuthority = TransitionAuthority,
     PrepareContext = PrepareContext, Durable = Durable, ApplyContext = ApplyContext,
     Command = Command, PlanContext = PlanContext, WritePlan = WritePlan,
     ConfigureSelection = ConfigureSelection, Job = Job, Input = Input, ProcessTarget = ProcessTarget,
