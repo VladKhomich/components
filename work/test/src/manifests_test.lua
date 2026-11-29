@@ -122,7 +122,7 @@ local function define()
             local function manifest(fragment: types.JsonObject): types.Plugin
                 return { id = "app:inline", manifest = "app:inline_custody", attachment = "app:work_attachment", interface_version = 1,
                     config_schema = { type = "object" }, schema = { template = fragment }, requires = {}, field_types = {}, placements = {}, operands = {}, ui_apps = {},
-                    guards = {}, scopes = {}, search_resolvers = {}, preparers = {}, projections = {}, tools = {} }
+                    guards = {}, scopes = {}, search_resolvers = {}, preparers = {}, projections = {}, tools = {}, packs = {} }
             end
             local a = assert(manifests.resolve_schema(manifest({ aspects = { { namespace = "z", attributes = { { code = "k", type = "text", index = "key" } } } }, vocabularies = {} }),
                 { board_id = "o", config = {} }))
