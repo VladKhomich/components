@@ -72,6 +72,12 @@ entries:
     config_schema:
       type: object
       additionalProperties: false
+- name: plugin_registry_view
+  kind: registry.entry
+  meta:
+    type: kickside.work.ui.view
+    id: plugin_registry_view
+    config_schema: {type: object, additionalProperties: false}
 - name: plugin_scope_access
   kind: security.policy
   groups:
@@ -83,6 +89,7 @@ entries:
     - app:work_scope
     - app:work_attachment
     - app:list_view_type
+    - app:plugin_registry_view
     actions:
     - registry.get
     - registry.find
