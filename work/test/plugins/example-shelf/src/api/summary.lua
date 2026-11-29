@@ -5,8 +5,8 @@ local http_errors = require("http_errors")
 local board_client = require("board_client")
 local label = require("label")
 
-local INPUT = [[{"type":"object","required":["items"],"properties":{"items":{"type":"array","minItems":1,"maxItems":200,
-    "uniqueItems":true,"items":{"type":"string","minLength":1,"maxLength":255}}},"additionalProperties":false}]]
+local INPUT = assert(json.decode([[{"type":"object","required":["items"],"properties":{"items":{"type":"array","minItems":1,
+    "maxItems":200,"uniqueItems":true,"items":{"type":"string","minLength":1,"maxLength":255}}},"additionalProperties":false}]]))
 type Badge = { item: string, badge: string }
 
 local function summary(board_id: string, items: { string }): ({ items: { Badge } }?, error?)

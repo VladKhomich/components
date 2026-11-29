@@ -5,7 +5,8 @@ entries:
 - name: files
   kind: fs.directory
   directory: ./src/ui
-  auto_init: true
+  base: module
+  readonly: true
 - name: static
   kind: http.static
   path: /example-shelf
