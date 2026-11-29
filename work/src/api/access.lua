@@ -55,6 +55,15 @@ local function body_of(req: http.Request): types.Body?
     return decoded :: types.Body
 end
 
+function M.call(method: string, input: types.Body, name: work.ContractName?,
+    dispatch: ((string, unknown) -> (unknown, error?))?): (number, types.Envelope)
+    local data, err
+    if dispatch then data, err = dispatch(method, input)
+    else data, err = board_client.call(method, input, name) end
+    if err then return failure(err) end
+    return http.STATUS.OK, { success = true, data = data }
+end
+
 function M.endpoint(method: string, param: string?, name: work.ContractName?,
     dispatch: ((string, unknown) -> (unknown, error?))?)
     local res, req = begin()
@@ -79,11 +88,8 @@ function M.endpoint(method: string, param: string?, name: work.ContractName?,
     if method == "get_schema" and name == nil and input.include_extensions ~= nil then
         name = "consumer_board"
     end
-    local data, call_err
-    if dispatch then data, call_err = dispatch(method, input)
-    else data, call_err = board_client.call(method, input, name) end
-    if call_err then return M.reject(res, call_err) end
-    if method == "list_packs" then
+    local status, body = M.call(method, input, name, dispatch)
+    if method == "list_packs" and status == http.STATUS.OK then
         local endpoint, endpoint_err = security.can("access", "kickside.work.api:create.endpoint")
         if endpoint_err then return M.reject(res, endpoint_err) end
         local can_create = false
@@ -92,9 +98,9 @@ function M.endpoint(method: string, param: string?, name: work.ContractName?,
             if err then return M.reject(res, err) end
             can_create = allowed == true
         end
-        (data :: types.Body).can_create_board = can_create
+        (body.data :: types.Body).can_create_board = can_create
     end
-    M.respond(res, http.STATUS.OK, { success = true, data = data })
+    M.respond(res, status, body)
 end
 
 return M
