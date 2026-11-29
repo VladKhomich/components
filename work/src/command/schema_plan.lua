@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local time = require("time")
 local board_repo = require("board_repo")
 local item_repo = require("item_repo")
 local schema_repo = require("schema_repo")
@@ -70,7 +71,7 @@ local function references_match(field: domain.Field, target_type: string, item: 
         if not board_id or not item_id then return false, nil end
         local key = target_type .. ":" .. ref[2]
         if cache[key] == nil then
-            if clock.passed(deadline) then
+            if clock.passed(deadline, time.now()) then
                 return false, errors.new({ kind = errors.TIMEOUT, message = "schema validation deadline passed", details = { code = "schema_validation_deadline" } })
             end
             local matches, err = peers.visible(board_id, item_id, target_type)
@@ -278,7 +279,7 @@ function M.plan(db: storage.Database, snapshot: types.SchemaSnapshot, board_id: 
         if settings_err or not settings then return nil, settings_err end
         local after = ""
         while true do
-            if clock.passed(until_at) then return nil, errors.new({ kind = errors.TIMEOUT, message = "schema validation deadline passed", details = { code = "schema_validation_deadline" } }) end
+            if clock.passed(until_at, time.now()) then return nil, errors.new({ kind = errors.TIMEOUT, message = "schema validation deadline passed", details = { code = "schema_validation_deadline" } }) end
             local ids, err = item_repo.page_live_ids(db, board_id, after, settings.rebuild_batch)
             if err then return nil, err end
             if not ids or #ids == 0 then break end
@@ -286,7 +287,7 @@ function M.plan(db: storage.Database, snapshot: types.SchemaSnapshot, board_id: 
             if ierr then return nil, ierr end
             local matches: { [string]: boolean } = {}
             for _, item in ipairs(items or {}) do
-                if clock.passed(until_at) then return nil, errors.new({ kind = errors.TIMEOUT, message = "schema validation deadline passed", details = { code = "schema_validation_deadline" } }) end
+                if clock.passed(until_at, time.now()) then return nil, errors.new({ kind = errors.TIMEOUT, message = "schema validation deadline passed", details = { code = "schema_validation_deadline" } }) end
                 local _, verr = fields.document(selected, item.document)
                 if verr then return nil, verr end
                 for index = 1, #narrowing do

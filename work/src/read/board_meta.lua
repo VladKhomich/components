@@ -26,7 +26,7 @@ function M.public_fields(db: storage.Executor, board_id: string): ({ [string]: u
         if row.status == "failed" then rebuild_error = codec.text(row.error) or "board rebuild failed"
         else rebuilding = true end
     end
-    fields.key_prefix, fields.generation, fields.last_event_seq = board.key_prefix, board.generation, board.applied_seq
+    fields.key_prefix = board.key_prefix
     fields.reindexing, fields.rebuild_error = rebuilding, rebuild_error
     fields.status = rebuild_error ~= "" and "error" or rebuilding and "reindexing" or "ready"
     return fields, nil

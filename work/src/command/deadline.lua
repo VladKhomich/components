@@ -18,7 +18,7 @@ function M.bound(boundary: string?): (types.Deadline?, error?)
         local ns = instant:unix_nano()
         if ns < deadline.ns then deadline = { at = boundary, ns = ns } end
     end
-    if clock.passed(deadline) then
+    if clock.passed(deadline, time.now()) then
         return nil, errors.new({ kind = errors.TIMEOUT, retryable = true,
             message = "job deadline passed", details = { code = "job_deadline" } })
     end

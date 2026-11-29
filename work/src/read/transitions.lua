@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local time = require("time")
 local schema_repo = require("schema_repo")
 local item_index = require("item_index")
 -- Point reads and pages share one transition catalogue and batched predicate evaluation.
@@ -80,7 +81,7 @@ function M.list(tx: storage_types.Executor, board: domain.Board, items: { domain
     end
     local caller = security.actor()
     local actor = caller and caller:id()
-    local now = #full > 0 and clock.now() or nil
+    local now = #full > 0 and clock.timestamp(time.now()) or nil
     for _, group in ipairs(groups) do
         local matches: { [string]: boolean }? = nil
         if group.where ~= nil then

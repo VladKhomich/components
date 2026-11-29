@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local time = require("time")
 local work_types = require("work_types")
 local storage = require("storage")
 local funcs = require("funcs")
@@ -26,7 +27,7 @@ end
 function M.get(board_id: string, id: string?, kind: string?, key: string?): (work_types.OperationRow?, error?)
     local base, err = defaults.read()
     if err or not base then return nil, err end
-    local now = clock.deadline(0)
+    local now = clock.deadline(0, time.now())
     return database.with_db(function(db: storage.Database, dialect: string): (work_types.OperationRow?, error?)
         local before, cutoff_err = M.audit_cutoff(db, board_id, base, now)
         if cutoff_err or not before then return nil, cutoff_err end

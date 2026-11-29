@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local time = require("time")
 local test = require("test")
 local fixture = require("fixture")
 local steps = require("steps")
@@ -113,13 +114,13 @@ local function define()
             for _,key in ipairs({"command_deadline_ms","read_deadline_ms"}) do
                 assert(h.call("set_setting",{namespace="kickside.work",key=key,value=10000}).success)
             end
-            local before=clock.deadline(0).ns
+            local before=clock.deadline(0, time.now()).ns
             local command=assert(job_deadline.bound(nil))
             local read=assert(budget.start(nil))
             for _,key in ipairs({"command_deadline_ms","read_deadline_ms"}) do assert(h.call("unset_setting",{namespace="kickside.work",key=key})) end
             test.is_true(command.ns-before>8000000000)
             test.is_true(read.deadline.ns-before>8000000000)
-            local caller=clock.deadline(10)
+            local caller=clock.deadline(10, time.now())
             local short=assert(budget.start({deadline=caller.at}))
             test.eq(short.deadline.ns,caller.ns)
         end)

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local time = require("time")
 local defaults = require("defaults")
 local clock = require("clock")
 local types = require("types")
@@ -50,6 +51,6 @@ end
 function M.deadline(key: string): (types.Deadline?, error?)
     local values, err = M.read()
     if err or not values then return nil, err end
-    return clock.deadline(values[key] :: integer), nil
+    return clock.deadline(values[key] :: integer, time.now()), nil
 end
 return M

@@ -20,17 +20,23 @@ local item_index = require("item_index")
 local trim = require("text").trim
 local M = {}
 
--- counts reads one aggregate statement for the caller's bounded board page.
-function M.counts(out: { domain.BoardSummary }): error?
+-- Summarize the caller's bounded board page.
+function M.summarize(out: { domain.BoardSummary }, include_counts: boolean): error?
     if #out == 0 then return nil end
     local ids: { unknown } = {}
-    for i, board in ipairs(out) do ids[i] = board.board_id end
+    local summaries: { [string]: domain.BoardSummary } = {}
+    for i, board in ipairs(out) do
+        ids[i] = board.board_id
+        summaries[board.board_id] = board
+    end
     local db, err = database.open()
     if not db then return err end
     local dialect = db:type()
     local boards, read_err = board_repo.many(db, ids)
     db:release()
     if read_err or not boards then return read_err end
+    for _, board in ipairs(boards) do summaries[board.board_id].generation = board.generation end
+    if not include_counts then return nil end
     local filters: { { board_id: string, condition: domain.Condition } } = {}
     local digests: { [string]: string } = {}
     local context: reads.ReadContext = { admitted = {}, holders = {} }
@@ -55,8 +61,6 @@ function M.counts(out: { domain.BoardSummary }): error?
         return item_index.board_counts(tx, filters)
     end)
     if cerr then return cerr end
-    local summaries: { [string]: domain.BoardSummary } = {}
-    for _, summary in ipairs(out) do summaries[summary.board_id] = summary end
     for _, row in ipairs(counted or {}) do
         local id, ierr = codec.need(row, "board_id")
         if ierr or not id then return ierr end
@@ -91,7 +95,6 @@ function M.readable(limit: integer?, offset: integer?, ui_app: string?): ({ doma
             out[#out + 1] = { board_id = id, access = grants, title = properties.title, description = properties.description, icon = properties.icon,
                 ui_app = properties.ui_app ~= "" and properties.ui_app or nil,
                 key_prefix = type(meta.key_prefix) == "string" and meta.key_prefix or nil,
-                generation = meta.generation and math.tointeger(meta.generation) or nil,
                 status = type(meta.status) == "string" and meta.status or nil }
         end
     end

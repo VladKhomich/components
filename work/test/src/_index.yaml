@@ -486,7 +486,7 @@ entries:
     timeout: 600s
   source: file://read_surface_test.lua
   method: run
-  modules: [registry]
+  modules: [registry, time]
   imports:
     authorization: app:authorization_probe
     database: kickside.work.persist:db
@@ -532,6 +532,7 @@ entries:
 - name: process_deadline_batch
   kind: function.lua
   source: file://process_deadline_batch.lua
+  modules: [time]
   method: advance_batch
   imports:
     storage: kickside.work.persist:types

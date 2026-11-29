@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- Retention owner: key prefixes of deleted boards are released on the registry and removed,
 -- in bounded batches, under the owner's own authority.
+local time = require("time")
 local test = require("test")
 local funcs = require("funcs")
 local uuid = require("uuid")
@@ -71,7 +72,7 @@ local function define()
         test.it("carries an earlier page's deadline through sweep completion", function()
             local board = fixture.board()
             drain()
-            local deadline = clock.deadline(300000).ns // 1000000
+            local deadline = clock.deadline(300000, time.now()).ns // 1000000
             local db = assert(database.open())
             local last = assert(db:query("SELECT MAX(board_id) AS board_id FROM kickside_work_board", {}))[1].board_id
             assert(db:execute("UPDATE kickside_work_board SET retention_due_ms=$1 WHERE board_id=$2", { deadline, board.id }))
@@ -109,7 +110,7 @@ local function define()
             local row = assert(db:query("SELECT actor_context FROM kickside_work_operation WHERE board_id=$1 AND operation_id=$2",
                 { h.id, started.bulk_id }))[1]
             local identity = assert(codec.stored(row.actor_context, {} :: Map))
-            identity.captured_at = clock.offset(-10 * 86400)
+            identity.captured_at = clock.offset(-10 * 86400, time.now())
             assert(db:execute("UPDATE kickside_work_operation SET actor_context=$1 WHERE board_id=$2 AND operation_id=$3",
                 { codec.encode(identity), h.id, started.bulk_id }))
             db:release()
@@ -138,7 +139,7 @@ local function define()
             local db = assert(database.open())
             local row = assert(db:query("SELECT actor_context FROM kickside_work_operation WHERE board_id = $1 AND operation_id = $2", { h.id, operation.bulk_id }))[1]
             local identity = assert(codec.stored(row.actor_context, {} :: Map))
-            identity.captured_at = clock.offset(-120 * 86400)
+            identity.captured_at = clock.offset(-120 * 86400, time.now())
             assert(db:execute("UPDATE kickside_work_operation SET actor_context = $1 WHERE board_id = $2 AND operation_id = $3", { codec.encode(identity), h.id, operation.bulk_id }))
             db:release()
             drain()
@@ -146,7 +147,7 @@ local function define()
             local retry = assert(h.call("bulk", { key = "retired-operation", query = {}, ops_template = { { op = "set", values = { title = "Unused" } } } }))
             test.eq(retry.bulk_id, operation.bulk_id)
             db = assert(database.open())
-            identity.captured_at = clock.offset(-366 * 86400)
+            identity.captured_at = clock.offset(-366 * 86400, time.now())
             assert(db:execute("UPDATE kickside_work_operation SET actor_context = $1 WHERE board_id = $2 AND operation_id = $3", { codec.encode(identity), h.id, operation.bulk_id }))
             db:release()
             local expired, err = h.call("bulk_status", { bulk_id = operation.bulk_id })

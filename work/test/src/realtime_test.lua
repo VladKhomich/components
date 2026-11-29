@@ -48,6 +48,9 @@ local function define()
             local admin, member = scoped.admin(), scoped.member()
             local h = scoped.board(admin)
             assert(h.call("grant", { subject_id = member.id, mask = 1 }))
+            steps.wait_for_meta(h.id, "initial board metadata", function()
+                return assert(member.call("get_meta", {}, h.id)).meta.status == "ready"
+            end)
             local meta = assert(member.call("get_meta", {}, h.id)).meta
             test.is_nil(meta.last_event_seq)
             test.is_nil(meta.generation)

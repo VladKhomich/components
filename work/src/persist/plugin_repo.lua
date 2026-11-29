@@ -124,11 +124,14 @@ function M.boards(ex: storage.Executor, after: string, limit: integer): ({ domai
         WHERE active = 1 AND board_id > $1 ORDER BY board_id LIMIT $2]], { after, limit })
 end
 
-function M.refresh(tx: storage.Executor, board_id: string, row: domain.PluginState, digest: string, token: string): (boolean?, error?)
-    local updated, err = tx:query([[UPDATE kickside_work_plugin SET applied_revision = 0, progress = $1,
-        lifecycle = '{"state":"pending"}', described_digest = $2
-        WHERE board_id = $3 AND plugin = $4 AND revision = $5 AND active = 1 AND described_digest = $6 RETURNING plugin]],
-        { json.encode({ refresh = token }), digest, board_id, row.plugin, row.revision, row.described_digest })
+function M.refresh(tx: storage.Executor, board_id: string, row: domain.PluginState, digest: string, token: string,
+    lifecycle: domain.PluginLifecycle): (boolean?, error?)
+    local updated, err = tx:query([[UPDATE kickside_work_plugin SET applied_revision = $1, progress = $2,
+        lifecycle = $3, described_digest = $4
+        WHERE board_id = $5 AND plugin = $6 AND revision = $7 AND active = 1 AND described_digest = $8
+            AND applied_revision = $9 AND progress = $10 RETURNING plugin]],
+        { lifecycle.state == "pending" and 0 or row.revision, json.encode({ refresh = token }), json.encode(lifecycle),
+            digest, board_id, row.plugin, row.revision, row.described_digest, row.applied_revision, row.stored_progress })
     if err or not updated then return nil, err end
     return #updated > 0, nil
 end

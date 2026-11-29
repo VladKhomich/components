@@ -9,6 +9,7 @@ entries:
     type: kickside.core.jobs.worker
     comment: Follow-migration job - moves items to the current definition of their process under the board's execution identity.
   source: file://board_slot.lua
+  modules: [time]
   method: migrate
   imports:
     limits: kickside.work.settings:limits
@@ -49,6 +50,7 @@ entries:
     type: kickside.core.jobs.worker
     comment: Bounded rank rebalance under the board execution identity.
   source: file://board_slot.lua
+  modules: [time]
   method: rebalance
   imports:
     limits: kickside.work.settings:limits
@@ -101,6 +103,7 @@ entries:
     type: kickside.core.jobs.worker
     comment: Bounded rollup recompute under the board execution identity.
   source: file://board_slot.lua
+  modules: [time]
   method: recompute
   imports:
     limits: kickside.work.settings:limits
@@ -153,6 +156,7 @@ entries:
     type: kickside.core.jobs.worker
     comment: Bounded index backfill under the board execution identity.
   source: file://board_slot.lua
+  modules: [time]
   method: reindex
   imports:
     limits: kickside.work.settings:limits
@@ -200,7 +204,7 @@ entries:
 - name: failures
   kind: library.lua
   source: file://failures.lua
-  modules: [funcs, logger]
+  modules: [funcs, logger, time]
   imports:
     database: kickside.work.persist:db
     clock: kickside.work.domain:clock
@@ -212,6 +216,7 @@ entries:
     private: true
     type: kickside.core.jobs.worker
   source: file://process.lua
+  modules: [time]
   method: process
   imports: &process_imports
     storage: kickside.work.persist:types
@@ -244,6 +249,7 @@ entries:
     private: true
     type: kickside.core.jobs.worker
   source: file://process.lua
+  modules: [time]
   method: advance
   imports: *process_imports
   security:
@@ -255,6 +261,7 @@ entries:
   meta:
     private: true
   source: file://process.lua
+  modules: [time]
   method: process_batch
   imports: *process_imports
   security:
@@ -271,6 +278,7 @@ entries:
   meta:
     private: true
   source: file://process.lua
+  modules: [time]
   method: advance_batch
   imports: *process_imports
   security:
@@ -307,6 +315,7 @@ entries:
 - name: bulk
   kind: function.lua
   source: file://operations.lua
+  modules: [time]
   method: run
   meta:
     private: true
@@ -332,6 +341,7 @@ entries:
 - name: move
   kind: function.lua
   source: file://operations.lua
+  modules: [time]
   method: run
   meta:
     private: true
@@ -344,6 +354,7 @@ entries:
 - name: operation_batch
   kind: function.lua
   source: file://operations.lua
+  modules: [time]
   method: batch
   meta:
     private: true
@@ -365,6 +376,7 @@ entries:
 - name: pack
   kind: function.lua
   source: file://operations.lua
+  modules: [time]
   method: run
   meta:
     private: true
@@ -379,7 +391,9 @@ entries:
   source: file://pack.lua
   modules:
   - registry
+  - time
   imports:
+    identity: kickside.execution:execution_identity
     work_types: kickside.work:types
     limits: kickside.work.settings:limits
     clock: kickside.work.domain:clock
@@ -400,6 +414,7 @@ entries:
     type: kickside.core.jobs.worker
     comment: Converges desired plugin resources in leased bounded batches under the board identity.
   source: file://board_slot.lua
+  modules: [time]
   method: plugins
   imports:
     limits: kickside.work.settings:limits
@@ -429,9 +444,9 @@ entries:
     type: kickside.retention.owner
     private: true
     comment: Purges expired trash and collects board data and orphan prefixes in bounded resumable batches.
-  source: file://owner.lua
+  source: file://owner_entry.lua
   method: run
-  modules: [security]
+  modules: [security, time]
   security:
     actor:
       id: system:kickside.work.retention
@@ -441,8 +456,19 @@ entries:
     - kickside.work.security:prune_boundary_read
     - kickside.work.security:retention_output_publish
   imports:
-    read_threads: kickside.work.read:threads
+    database: kickside.work.persist:db
+    defaults: kickside.work.settings:defaults
     limits: kickside.work.settings:limits
+    owner: kickside.work.jobs:retention
+    types: kickside.work.jobs:types
+
+- name: retention
+  kind: library.lua
+  meta: {private: true}
+  source: file://owner.lua
+  modules: [time]
+  imports:
+    read_threads: kickside.work.read:threads
     component: kickside.component:component
     rows: kickside.work.persist:retention_repo
     board_repo: kickside.work.persist:board_repo
@@ -452,7 +478,6 @@ entries:
     policy: kickside.work.domain:policy
     retention_rules: kickside.work.domain:retention
     clock: kickside.work.domain:clock
-    defaults: kickside.work.settings:defaults
     database: kickside.work.persist:db
     codec: kickside.work.persist:codec
     domain: kickside.work:types
@@ -476,6 +501,7 @@ entries:
   kind: function.lua
   meta: {private: true, comment: Retires terminal unreferenced operation identities past the audit cutoff.}
   source: file://retire_operation.lua
+  modules: [time]
   method: run
   security:
     actor: {id: 'system:kickside.work.retention'}
@@ -492,7 +518,7 @@ entries:
   method: run
   security:
     policies: [kickside.work.security:database_config, kickside.work.security:plugin_job_declaration]
-  modules: &plugin_batch_modules [uuid]
+  modules: &plugin_batch_modules [uuid, time]
   imports: &plugin_batch_imports
     clock: kickside.work.domain:clock
     component: kickside.component:component

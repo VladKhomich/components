@@ -211,12 +211,12 @@ entries:
   modules:
   - json
   - sql
+  - time
   imports:
     fold_rank: kickside.work.persist:fold_rank
     receipt_repo: kickside.work.persist:receipt_repo
     item_repo: kickside.work.persist:item_repo
     board_repo: kickside.work.persist:board_repo
-    clock: kickside.work.domain:clock
     fold_process: kickside.work.persist:fold_process
     consts: kickside.work.domain:consts
     history_repo: kickside.work.persist:history_repo

@@ -4,7 +4,7 @@ local item_repo = require("item_repo")
 -- Folds board events into the work tables. Runs inside the projection
 -- transaction; board.applied_seq covers every event at or below it.
 local json = require("json")
-local clock = require("clock")
+local time = require("time")
 local sql = require("sql")
 local consts = require("consts")
 local history_repo = require("history_repo")
@@ -185,7 +185,10 @@ function M.fold(tx: sql.Transaction, dialect: string, per: integer, board_id: st
     if not err then err = index_rows.changed(tx, board, applied, result.last_seq, per) end
     if err then return nil, err end
     if result.last_seq > board.applied_seq then
-        local due = clock.deadline(0).ns // 1000000
+        local instant, at_err
+        if batch.at then instant, at_err = time.parse(time.RFC3339, batch.at) end
+        if at_err then return nil, codec.corrupt("board event time is invalid") end
+        local due = instant and instant:unix_nano() // 1000000 or 0
         -- This checkpoint commits with the rows that can change eligibility.
         -- A coalesced Core wake can therefore recover their board from storage.
         local _, err = board_repo.checkpoint(tx, board_id, result.last_seq, board.counter, due)

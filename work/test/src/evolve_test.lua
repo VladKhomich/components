@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- Schema evolution through the public plan and apply methods.
+local time = require("time")
 local test = require("test")
 local fixture = require("fixture")
 local steps = require("steps")
@@ -26,7 +27,7 @@ local function define()
             test.eq(assert(h.call("plan_schema", request)).class, "refused", "trashed items can be restored")
             assert(h.call("trusted_append", { thread_id = h.id, events = {
                 { type = "kickside.work.events:item.purged", subject = "i:" .. id,
-                    body = { item = id, actor = "system:kickside.work.retention", at = clock.now(), source = "retention" } },
+                    body = { item = id, actor = "system:kickside.work.retention", at = clock.timestamp(time.now()), source = "retention" } },
             } }))
             assert(h.call("settle", {}))
             test.eq(steps.count_rows("kickside_work_item", h.id, " AND life = 'purged'"), 1)
@@ -83,7 +84,7 @@ local function define()
             test.eq(assert(h.call("plan_schema", request)).class, "refused")
             assert(h.call("trusted_append", { thread_id = h.id, events = {
                 { type = "kickside.work.events:item.purged", subject = "i:" .. item,
-                    body = { item = item, actor = "system:kickside.work.retention", at = clock.now(), source = "retention" } },
+                    body = { item = item, actor = "system:kickside.work.retention", at = clock.timestamp(time.now()), source = "retention" } },
             } }))
             assert(h.call("settle", {}))
             test.eq(assert(h.call("plan_schema", request)).class, "semantic")

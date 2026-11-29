@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local time = require("time")
 local test = require("test")
 local db = require("db")
 local clock = require("clock")
@@ -29,7 +30,7 @@ local function define()
 
         test.it("rejects an expired snapshot before running its callback", function()
             local called = false
-            local result, err = db.with_snapshot(clock.deadline(0), function(_tx: sql.Transaction): (boolean?, error?)
+            local result, err = db.with_snapshot(clock.deadline(0, time.now()), function(_tx: sql.Transaction): (boolean?, error?)
                 called = true
                 return true, nil
             end)

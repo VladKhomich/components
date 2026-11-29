@@ -374,7 +374,7 @@ local function define()
             local h = fixture.board()
             local old = steps.create(h, "task", {})
             local db = assert(sql.get("app:db"))
-            local gap = assert(core_prune.prune_thread(db, h.id, { cutoff = clock.offset(86400) }))
+            local gap = assert(core_prune.prune_thread(db, h.id, { cutoff = clock.offset(86400, time.now()) }))
             db:release()
             local floor = gap.max_pruned_seq + 1
             revise(PLUGIN, function(meta) meta.capabilities.projections[2].start_seq = floor - 1 end)

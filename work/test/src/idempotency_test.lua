@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- Idempotency keys: replay, conflicts, namespaces and what is stored.
+local time = require("time")
 local test = require("test")
 local fixture = require("fixture")
 local steps = require("steps")
@@ -86,7 +87,7 @@ local function define()
             test.eq(replay.seq, first.seq)
 
             local db = assert(database.open())
-            local pruned, err = core_prune.prune_thread(db, h.id, { cutoff = clock.offset(86400) })
+            local pruned, err = core_prune.prune_thread(db, h.id, { cutoff = clock.offset(86400, time.now()) })
             db:release()
             test.is_nil(err)
             test.eq(assert(pruned).max_pruned_seq, first.seq)

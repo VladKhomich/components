@@ -46,6 +46,7 @@ entries:
   modules:
   - security
   - uuid
+  - time
   imports:
     error_envelope: kickside.contract:error_envelope
     component: kickside.component:component
@@ -121,7 +122,7 @@ entries:
 - name: schema_commands
   kind: library.lua
   source: file://schema_commands.lua
-  modules: [funcs]
+  modules: [funcs, time]
   imports:
     plugin_lifecycle: kickside.work.command:plugin_lifecycle
     board_repo: kickside.work.persist:board_repo
@@ -145,6 +146,7 @@ entries:
 - name: field_removals
   kind: library.lua
   source: file://field_removals.lua
+  modules: [time]
   imports:
     storage: kickside.work.persist:types
     item_repo: kickside.work.persist:item_repo
@@ -384,6 +386,7 @@ entries:
   kind: library.lua
   source: file://bulk.lua
   imports:
+    plugin_lifecycle: kickside.work.command:plugin_lifecycle
     operation_status: kickside.work.domain:operations
     work_types: kickside.work:types
     limits: kickside.work.settings:limits
@@ -427,6 +430,7 @@ entries:
   kind: library.lua
   source: file://move.lua
   imports:
+    plugin_lifecycle: kickside.work.command:plugin_lifecycle
     threads: kickside.work.command:threads
     operation_status: kickside.work.domain:operations
     peers: kickside.work.read:peers
@@ -477,6 +481,7 @@ entries:
   modules:
   - funcs
   imports:
+    plugin_lifecycle: kickside.work.command:plugin_lifecycle
     work_types: kickside.work:types
     planner: kickside.work.command:pack_plan
     receipts: kickside.work.command:receipts
@@ -536,7 +541,7 @@ entries:
 - name: operations
   kind: library.lua
   source: file://operations.lua
-  modules: [funcs, uuid]
+  modules: [funcs, uuid, time]
   imports:
     board_repo: kickside.work.persist:board_repo
     defaults: kickside.work.settings:defaults
@@ -655,7 +660,7 @@ entries:
 - name: schema_plan
   kind: library.lua
   source: file://schema_plan.lua
-  modules: [funcs]
+  modules: [funcs, time]
   imports:
     board_repo: kickside.work.persist:board_repo
     item_repo: kickside.work.persist:item_repo
@@ -778,9 +783,8 @@ entries:
   kind: library.lua
   source: file://maintenance.lua
   imports:
-    clock: kickside.work.domain:clock
     codec: kickside.work.persist:codec
-    database: kickside.work.persist:db
+    storage: kickside.work.persist:types
     registry: kickside.work.command:prefix_registry
     retention: kickside.work.persist:retention_repo
     threads: kickside.work.command:threads
@@ -801,6 +805,7 @@ entries:
   source: file://plugin_lifecycle.lua
   modules: &plugin_lifecycle_modules [json, logger, uuid]
   imports: &plugin_lifecycle_imports
+    plugins: kickside.work.read:plugins
     attachments: kickside.work.command:attachments
     catalog: kickside.work.plugins:catalog
     component: kickside.component:component

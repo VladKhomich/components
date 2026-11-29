@@ -21,6 +21,7 @@ entries:
     local_types: kickside.work.command:types
     jobs: kickside.core.jobs:jobs
     plugin_call: kickside.work.plugins:call
+    plugins: kickside.work.read:plugins
     plugin_rows: kickside.work.persist:plugin_repo
     read_threads: app:round8_threads_fixture
     threads: kickside.work.command:threads

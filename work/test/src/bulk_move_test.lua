@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local time = require("time")
 local test = require("test")
 local fixture = require("fixture")
 local steps = require("steps")
@@ -376,7 +377,7 @@ local function define()
             local h = fixture.board()
             local from = steps.create(h, "task")
             local to = steps.create(h, "task")
-            local at = clock.now()
+            local at = clock.timestamp(time.now())
             local db = assert(sql.get("app:db"))
             assert(db:execute([[INSERT INTO kickside_work_key_alias (board_id,key,item_id,to_board_id,to_item_id,at)
                 VALUES ($1,$2,'old',$1,'intermediate',$3), ($1,$4,'intermediate',$1,$5,$3)]],

@@ -53,10 +53,8 @@ function M.list(input: unknown): (work.ListResult?, error?)
     if berr or not page then return nil, berr end
     local more = #page > limit
     if more then table.remove(page) end
-    if request.include_counts ~= false then
-        local cerr = boards.counts(page)
-        if cerr then return nil, cerr end
-    end
+    local cerr = boards.summarize(page, request.include_counts ~= false)
+    if cerr then return nil, cerr end
     return { boards = page, next = more and (after + limit) or nil }, nil
 end
 

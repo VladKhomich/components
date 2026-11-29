@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local time = require("time")
 local component = require("component")
 local clock = require("clock")
 local database = require("database")
@@ -82,10 +83,10 @@ function M.reconcile(input: { job: { deadline: string? }?, payload: { sweep: str
     if err or not page then return nil, err end
     local after = payload.after
     for i = 1, math.min(BOOT_PAGE, #page) do
-        if clock.passed(bound) then break end
+        if clock.passed(bound, time.now()) then break end
         local board_id = page[i].board_id :: string
-        local stale_err = lifecycle_command.stale(board_id)
-        if stale_err then return nil, stale_err end
+        local reconcile_err = lifecycle_command.reconcile(board_id)
+        if reconcile_err then return nil, reconcile_err end
         after = board_id
     end
     if #page > 0 and after ~= page[#page].board_id then

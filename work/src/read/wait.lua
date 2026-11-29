@@ -56,7 +56,7 @@ local function follow(ctx: types.WaitContext): (types.WaitMatch?, error?)
     if not cursor or cursor.status ~= "active" then return nil, projection_unavailable() end
 
     local observed = (ctx.cursor :: domain.ChangesCursor).seq
-    while not clock.passed(ctx.deadline) do
+    while not clock.passed(ctx.deadline, time.now()) do
         local ms = math.max(1, math.ceil((ctx.deadline.ns - time.now():unix_nano()) / time.MILLISECOND))
         -- Register before the point read so a concurrent commit is read here or wakes the waiter.
         local waiter, listen_err = waiters.begin_wait(cursor.id, observed + 1, ms)
@@ -75,12 +75,12 @@ local function follow(ctx: types.WaitContext): (types.WaitMatch?, error?)
 end
 
 function M.wait(board_id: string, id: string, state: string, timeout_ms: integer): (types.WaitResult?, error?)
-    local deadline = clock.deadline(timeout_ms)
+    local deadline = clock.deadline(timeout_ms, time.now())
     local ctx: types.WaitContext = { board_id = board_id, item = id, state = state, budget = { deadline = deadline.at }, deadline = deadline }
     local item, read_err = check_item(ctx)
     if read_err then return nil, read_err end
     if not item then item, read_err = follow(ctx) end
-    if read_err and not (read_err:kind() == errors.TIMEOUT and clock.passed(deadline)) then return nil, read_err end
+    if read_err and not (read_err:kind() == errors.TIMEOUT and clock.passed(deadline, time.now())) then return nil, read_err end
     local cursor = ctx.cursor :: domain.ChangesCursor
     local floor, floor_err = threads.prune_boundary(board_id)
     if floor_err or not floor then return nil, floor_err end

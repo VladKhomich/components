@@ -41,7 +41,7 @@ function M.before_append(board_id: string, writes: { {events: {domain.Event}, ex
                     local _, err = funcs.call("app:trusted_append", { thread_id = board_id,
                         expect = { subject = event.subject, version = write.expect and write.expect.version },
                         events = { { type = "kickside.work.events:item.restored", subject = event.subject,
-                            body = { item = event.body.item, actor = "harness-restore", at = clock.now(), source = "api" } } } })
+                            body = { item = event.body.item, actor = "harness-restore", at = clock.timestamp(time.now()), source = "api" } } } })
                     if err then return err end
                     db = open()
                     assert(db:execute("UPDATE app_work_retention_restore SET fired=1 WHERE board_id=$1 AND item_id=$2", { board_id, event.body.item }))

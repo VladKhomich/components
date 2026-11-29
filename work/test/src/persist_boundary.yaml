@@ -7,7 +7,7 @@ entries:
   meta: {type: test, suite: kickside_work}
   source: file://persist_boundary_test.lua
   method: run
-  modules: [registry, sql, uuid]
+  modules: [registry, sql, uuid, time]
   imports: &persist_boundary_imports
     board_repo: kickside.work.persist:board_repo
     test: wippy.test:test
@@ -19,12 +19,12 @@ entries:
   meta: {type: test, suite: kickside_work}
   source: file://persist_boundary_test.lua
   method: configuration
-  modules: [registry, sql, uuid]
+  modules: [registry, sql, uuid, time]
   imports: *persist_boundary_imports
 - name: persist_publication_test
   kind: function.lua
   meta: {type: test, suite: kickside_work}
   source: file://persist_boundary_test.lua
   method: publication
-  modules: [registry, sql, uuid]
+  modules: [registry, sql, uuid, time]
   imports: *persist_boundary_imports

@@ -13,7 +13,7 @@ function M.start(asked: work_types.ReadBudget?, now: time.Time?): (types.ReadAll
     end
     local settings, err = limits.read()
     if err or not settings then return nil, err end
-    local deadline = clock.deadline(settings.read_deadline_ms, now)
+    local deadline = clock.deadline(settings.read_deadline_ms, now or time.now())
     if asked and asked.deadline then
         local at, err = time.parse(time.RFC3339, asked.deadline)
         if err or not at then return nil, errors.new({ kind = errors.INVALID, message = "read deadline is an instant", details = { code = "invalid_read_budget" } }) end
@@ -22,19 +22,20 @@ function M.start(asked: work_types.ReadBudget?, now: time.Time?): (types.ReadAll
     return { rows = rows, remaining = rows, deadline = deadline }, nil
 end
 function M.expired(allowance: types.ReadAllowance): boolean
-    return allowance.remaining <= 0 or clock.passed(allowance.deadline)
+    return allowance.remaining <= 0 or clock.passed(allowance.deadline, time.now())
 end
 function M.check(allowance: types.ReadAllowance, now: time.Time?): error?
-    if clock.passed(allowance.deadline, now) then
+    if clock.passed(allowance.deadline, now or time.now()) then
         return errors.new({ kind = errors.TIMEOUT, message = "read deadline passed", details = { code = "read_deadline" } })
     end
     return nil
 end
 function M.usage(allowance: types.ReadAllowance): (work_types.BudgetUsage?, error?)
-    local err = M.check(allowance)
+    local now = time.now()
+    local err = M.check(allowance, now)
     if err then return nil, err end
     return { rows_scanned = allowance.rows - allowance.remaining, rows_remaining = allowance.remaining,
-        deadline_remaining_ms = math.max(0, math.floor((allowance.deadline.ns - time.now():unix_nano()) / 1000000)) }, nil
+        deadline_remaining_ms = math.max(0, math.floor((allowance.deadline.ns - now:unix_nano()) / 1000000)) }, nil
 end
 
 -- Point reads keep one deadline through snapshot work and reference resolution.

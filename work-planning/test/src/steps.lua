@@ -75,11 +75,9 @@ function M.wait_for(owner_id: string, what: string, check: () -> boolean)
 end
 
 function M.rebuilt(h: fixture.Handle, kind: string)
-    local generation: unknown
     M.wait_for(h.id, kind .. " completion", function(): boolean
-        generation = generation or M.call(h, "get_schema", {}).generation
         local meta = M.call(h, "get_meta", {}).meta
-        return tonumber(meta.generation) == generation and meta.status == "ready"
+        return meta.status == "ready"
     end)
 end
 

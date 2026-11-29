@@ -14,6 +14,7 @@ entries:
   - sql
   - registry
   - json
+  - time
   imports:
     operations: kickside.work.persist:operation_repo
     operation_steps: app:operation_steps

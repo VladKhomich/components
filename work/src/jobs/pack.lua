@@ -1,4 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local time = require("time")
+local identity = require("identity")
 local work_types = require("work_types")
 local schema_commands = require("schema_commands")
 local apply_ops = require("apply_ops")
@@ -22,7 +24,7 @@ function M.batch(owner: work_types.OperationRow): (boolean?, error?)
     local total = 1 + #plan.views + #plan.automations + 1 + (owner.data.starter and 1 or 0)
     local through = math.min(owner.processed + settings.pack_steps_per_run, total)
     while owner.processed < through do
-        if owner.deadline and clock.passed(owner.deadline) then return false, nil end
+        if owner.deadline and clock.passed(owner.deadline, time.now()) then return false, nil end
         local aerr = writer.require_access(owner.board_id, writer.admin_access())
         if aerr then return nil, aerr end
         local step = owner.processed
@@ -56,9 +58,11 @@ function M.batch(owner: work_types.OperationRow): (boolean?, error?)
                     err = aerr :: error?
                 end
             else
+                local selected, identity_err = identity.from_row(owner.actor_id, owner.actor_context)
+                if not selected then return nil, identity_err :: error? end
                 local _, aerr = automations.install_type_selected(entry.type, entry.input, { component_id = id,
                     request_id = "pack/" .. owner.operation_id .. "/" .. entry.id, parent_id = owner.board_id,
-                    principal = { kind = "user", id = owner.actor_id } })
+                    principal = selected.principal })
                 err = aerr :: error?
             end
         elseif step == 1 + #plan.views + #plan.automations then

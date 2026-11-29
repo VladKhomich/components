@@ -125,6 +125,7 @@ entries:
   - security
   - funcs
   - uuid
+  - time
   imports:
     clock: kickside.work.domain:clock
     test: wippy.test:test
@@ -330,7 +331,7 @@ entries:
     timeout: 600s
   source: file://../retention_policy_test.lua
   method: run
-  modules: [uuid, funcs]
+  modules: [uuid, funcs, time]
   imports:
     item_repo: kickside.work.persist:item_repo
     board_repo: kickside.work.persist:board_repo

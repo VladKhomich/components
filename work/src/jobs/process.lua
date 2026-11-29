@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local time = require("time")
 local board_repo = require("board_repo")
 local item_repo = require("item_repo")
 local component = require("component")
@@ -43,7 +44,7 @@ local function batch(input: types.ProcessRequest, timer: boolean): (types.Proces
         op.scheduled_at = current_deadline(current, input)
         if not op.scheduled_at then return { settle = current.life == "trashed", record = { status = "completed" } }, nil end
         op.timer_life_at = current.life_at
-        if clock.now() < op.scheduled_at then return { rearm = op.scheduled_at, record = { status = "completed" } }, nil end
+        if clock.timestamp(time.now()) < op.scheduled_at then return { rearm = op.scheduled_at, record = { status = "completed" } }, nil end
     end
     if current.life == "live" then
         local result, err = apply_ops.apply({ board_id = input.board_id, ops = { op }, mode = "atomic", source = "process", trace_context = input.trace_context }, until_at)

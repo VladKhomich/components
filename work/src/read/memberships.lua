@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local time = require("time")
 local schema_repo = require("schema_repo")
 -- Memberships resolve before a snapshot opens; predicate compilation uses the same live set on every path.
 local funcs = require("funcs")
@@ -14,7 +15,7 @@ local M = {}
 function M.prepare(db: storage.Executor, board: domain.Board, where: unknown, proposed: unknown?, deadline: domain.Deadline?, allowance: integer?): error?
     local limit = math.min(allowance or 1000, 1000)
     local function check(): error?
-        if deadline and clock.passed(deadline) then
+        if deadline and clock.passed(deadline, time.now()) then
             return errors.new({ kind = errors.TIMEOUT, message = "membership resolution deadline passed", details = { code = "membership_deadline" } })
         end
         return nil

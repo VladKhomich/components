@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local time = require("time")
 local test = require("test")
 local registry = require("registry")
 local security = require("security")
@@ -19,7 +20,7 @@ local function define()
         test.it("preserves process refusal kinds so temporary failures remain resumable", function()
             local kinds = { unavailable = errors.UNAVAILABLE, conflict = errors.CONFLICT, denied = errors.PERMISSION_DENIED, invalid = errors.INVALID }
             for status, kind in pairs(kinds) do
-                local result, err = funcs.call("app:process_deadline_batch", { board_id = status, item = "item", deadline = clock.deadline(1000).at })
+                local result, err = funcs.call("app:process_deadline_batch", { board_id = status, item = "item", deadline = clock.deadline(1000, time.now()).at })
                 test.is_nil(result)
                 test.not_nil(err)
                 test.eq(err:kind(), kind, status)
@@ -40,7 +41,7 @@ local function define()
         end)
 
         test.it("passes a future process deadline into the command", function()
-            local deadline = clock.deadline(1000)
+            local deadline = clock.deadline(1000, time.now())
             local result, err = funcs.call("app:process_deadline_batch", { board_id = "deadline", item = "item", deadline = deadline.at })
             test.is_nil(result)
             test.not_nil(err)

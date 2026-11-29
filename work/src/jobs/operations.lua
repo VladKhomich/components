@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local time = require("time")
 local work_types = require("work_types")
 local jobs = require("jobs")
 local identity = require("identity")
@@ -38,7 +39,7 @@ function M.run(input: types.Input): (unknown, error?)
     local until_at, derr = deadline.bound(input.job.deadline)
     if derr or not until_at then return nil, derr end
     for _ = 1, settings.operation_batches_per_run do
-        if clock.passed(until_at) then break end
+        if clock.passed(until_at, time.now()) then break end
         local valid, lerr = jobs.lease_valid(input.job.id, { token = input.job.lease_token, execution_seq = input.job.execution_seq })
         if lerr then return nil, lerr end
         if not valid then return { self_completed = true }, nil end
@@ -59,7 +60,7 @@ function M.run(input: types.Input): (unknown, error?)
         end
         if done then return { record = { status = "completed" } }, nil end
     end
-    local completion, err = jobs.complete(input.job.id, { token = input.job.lease_token, execution_seq = input.job.execution_seq }, { rearm = clock.now() })
+    local completion, err = jobs.complete(input.job.id, { token = input.job.lease_token, execution_seq = input.job.execution_seq }, { rearm = clock.timestamp(time.now()) })
     if err then return nil, err end
     return { self_completed = true, completion = completion }, nil
 end

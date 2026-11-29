@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local time = require("time")
 local security = require("security")
 local component = require("component")
 local clock = require("clock")
@@ -28,7 +29,7 @@ local M = {}
 
 -- stamp_now is the command time in canonical UTC precision.
 function M.stamp_now(): string
-    return clock.now()
+    return clock.timestamp(time.now())
 end
 
 -- Commands carry WRITE; read surfaces check READ independently.
@@ -186,7 +187,7 @@ end
 local function run_atomic(ctx: types.ApplyContext, plan: (types.PlanContext) -> (types.WritePlan?, error?)): (domain.ApplyResult?, error?)
     local expected_head = ctx.command.expected_head
     for _ = 1, consts.LIMITS.prepare_retries + 1 do
-        if clock.passed(ctx.until_at) then break end
+        if clock.passed(ctx.until_at, time.now()) then break end
         local hit, ferr = receipts.atomic_apply(ctx)
         if ferr then return nil, ferr end
         if hit then return finish(ctx, receipts.apply_outcomes(hit), true, hit.seq, true) end
@@ -209,7 +210,7 @@ local function run_atomic(ctx: types.ApplyContext, plan: (types.PlanContext) -> 
         if recovery_err then return nil, recovery_err end
         if hit then return finish(ctx, receipts.apply_outcomes(hit), true, hit.seq, true) end
         if expected_head ~= nil and selected.as_of > expected_head then return nil, failure.head_changed() end
-        if clock.passed(ctx.until_at) then return nil, failure.busy() end
+        if clock.passed(ctx.until_at, time.now()) then return nil, failure.busy() end
         local writes: { domain.Write } = selected.writes
         if selected.refused then
             for _, outcome in ipairs(outcomes) do
@@ -276,7 +277,7 @@ local function run_independent(ctx: types.ApplyContext, plan: (types.PlanContext
         return nil
     end
     for _ = 1, consts.LIMITS.prepare_retries + 1 do
-        if #pending == 0 or clock.passed(ctx.until_at) then break end
+        if #pending == 0 or clock.passed(ctx.until_at, time.now()) then break end
         local recovery_err = recover()
         if recovery_err then return nil, recovery_err end
         if #pending == 0 then break end
@@ -340,7 +341,7 @@ local function run_independent(ctx: types.ApplyContext, plan: (types.PlanContext
         table.sort(retry)
         pending = retry
     end
-    if #pending > 0 and not next(outcomes) and clock.passed(ctx.until_at) then return nil, failure.busy() end
+    if #pending > 0 and not next(outcomes) and clock.passed(ctx.until_at, time.now()) then return nil, failure.busy() end
     for _, i in ipairs(pending) do
         outcomes[i] = { op = i, status = "conflict", findings = { { code = "busy", message = "item kept changing while the command ran" } } }
     end
@@ -363,10 +364,10 @@ function M.run(command: types.Command, plan: (types.PlanContext) -> (types.Write
     local until_at, deadline_err = limits.deadline("command_deadline_ms")
     if not until_at then return nil, deadline_err end
     if command.deadline and command.deadline.ns < until_at.ns then until_at = command.deadline end
-    if clock.passed(until_at) then return nil, failure.busy() end
+    if clock.passed(until_at, time.now()) then return nil, failure.busy() end
     if not command.replay_only then
-        local stale_err = plugin_lifecycle.stale(board_id)
-        if stale_err then return nil, stale_err end
+        local reconcile_err = plugin_lifecycle.reconcile(board_id)
+        if reconcile_err then return nil, reconcile_err end
     end
     local boundary: integer?
     local boundary_err: error?

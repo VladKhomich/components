@@ -13,6 +13,8 @@ function M.after_commit(input: storage.ProjectionInput): (storage.Published?, er
     if err then logger:warn("Work board metadata publication failed", { board_id = input.thread_id, error = tostring(err) }) end
     local committed = input.range and input.range.to_seq
     if committed then
+        local _, notify_err = component.notify_access(input.thread_id, nil, { event = "work.board.invalidated" })
+        if notify_err then logger:warn("Work board invalidation failed", { board_id = input.thread_id, error = tostring(notify_err) }) end
         local notified: { [string]: boolean } = {}
         for _, raw in ipairs(input.events or {}) do
             if raw.type == consts.EVENTS.ITEM_LINKED or raw.type == consts.EVENTS.ITEM_UNLINKED then

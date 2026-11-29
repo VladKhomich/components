@@ -11,6 +11,7 @@ local logger = require("logger")
 local local_types = require("local_types")
 local plugin_call = require("plugin_call")
 local plugin_rows = require("plugin_rows")
+local plugins = require("plugins")
 local read_threads = require("read_threads")
 local threads = require("threads")
 local types = require("types")
@@ -26,18 +27,23 @@ end
 
 local PREFIX = "kickside.work.plugin:"
 
-function M.stale(board_id: string): error?
+function M.reconcile(board_id: string): error?
     local rows, err = database.with_db(function(db) return plugin_rows.list(db, board_id, "active") end)
     if err or not rows then return err end
-    local changed: { { row: types.PluginState, digest: string } } = {}
+    local changed: { { row: types.PluginState, digest: string, lifecycle: types.PluginLifecycle } } = {}
     for _, row in ipairs(rows) do
         local plugin, describe_err = catalog.load(row.plugin)
-        if describe_err and describe_err:kind() ~= errors.INVALID and describe_err:kind() ~= errors.PERMISSION_DENIED then
-            logger:warn("Work plugin description unavailable", { plugin = row.plugin, error = tostring(describe_err) })
-        end
         local digest = plugin and plugin.described_digest
-        if digest and digest ~= row.described_digest and (row.described_digest ~= "" or row.lifecycle.state ~= "pending") then
-            changed[#changed + 1] = { row = row, digest = digest }
+        local previous_failure = row.lifecycle.error and row.lifecycle.error.source == "describe"
+        if describe_err and describe_err:kind() ~= errors.INVALID then
+            local failure = plugins.failure(describe_err)
+            failure.source = "describe"
+            if not values.equal(row.lifecycle.error, failure) then
+                changed[#changed + 1] = { row = row, digest = row.described_digest, lifecycle = { state = "failed", error = failure } }
+            end
+        elseif digest and (previous_failure or (digest ~= row.described_digest and
+            (row.described_digest ~= "" or row.lifecycle.state ~= "pending"))) then
+            changed[#changed + 1] = { row = row, digest = digest, lifecycle = { state = "pending" } }
         end
     end
     if #changed == 0 then return nil end
@@ -46,9 +52,9 @@ function M.stale(board_id: string): error?
     local job, refresh_err = database.with_tx(function(tx, dialect)
         local updated = false
         for _, entry in ipairs(changed) do
-            local enrolled, err = plugin_rows.refresh(tx, board_id, entry.row, entry.digest, token)
+            local enrolled, err = plugin_rows.refresh(tx, board_id, entry.row, entry.digest, token, entry.lifecycle)
             if err then return nil, err end
-            updated = updated or enrolled == true
+            updated = updated or (enrolled == true and entry.lifecycle.state == "pending")
         end
         if updated then return plugin_rows.enroll(tx, dialect, board_id) end
         return nil, nil

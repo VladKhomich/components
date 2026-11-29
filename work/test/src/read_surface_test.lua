@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local time = require("time")
 local test = require("test")
 local clock = require("clock")
 local scoped = require("scoped")
@@ -83,7 +84,7 @@ local function define()
             local h = scoped.board(scoped.admin())
             for i = 1, 3 do steps.create(h, "task", { estimate = i }) end
             local out = assert(h.call("explain", { where = { field = "estimate", op = "eq", value = 2 },
-                order = { field = "estimate" }, budget = { rows = 1, deadline = clock.deadline(10000).at } }))
+                order = { field = "estimate" }, budget = { rows = 1, deadline = clock.deadline(10000, time.now()).at } }))
             test.not_nil(out.plan.indexes)
             test.is_true(#out.plan.indexes > 0)
             local previous = ""
@@ -97,7 +98,7 @@ local function define()
             test.is_true(out.budget.deadline_remaining_ms > 0)
             test.is_true(out.budget.deadline_remaining_ms <= 10000)
             test.is_nil(out.items)
-            local deadline = clock.deadline(1000).at
+            local deadline = clock.deadline(1000, time.now()).at
             out = assert(h.call("explain", { budget = { rows = 7, deadline = deadline } }))
             test.eq(out.budget.rows_remaining, 7)
             test.is_true(out.budget.deadline_remaining_ms <= 1000)
@@ -282,7 +283,7 @@ local function define()
             table.sort(ids)
             local db = assert(database.open())
             assert(db:execute("UPDATE kickside_work_comment SET created_at=$1 WHERE board_id=$2 AND item_id=$3",
-                { clock.now(), board.id, item }))
+                { clock.timestamp(time.now()), board.id, item }))
             db:release()
             local cursor: string? = nil
             for i, id in ipairs(ids) do

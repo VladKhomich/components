@@ -168,6 +168,7 @@ entries:
     comment: Idempotency keys - replay
     conflict and scope.: null
   source: file://../idempotency_test.lua
+  modules: [time]
   method: run
   imports:
     test: wippy.test:test
@@ -191,6 +192,7 @@ entries:
   modules:
   - json
   - uuid
+  - time
   imports:
     board_repo: kickside.work.persist:board_repo
     row_checks: app:rows
@@ -311,6 +313,7 @@ entries:
   - funcs
   - uuid
   - sql
+  - time
   imports:
     clock: kickside.work.domain:clock
     operation_steps: app:operation_steps
@@ -350,7 +353,7 @@ entries:
     comment: Effective declarations and field usage.
   source: file://../evolve_test.lua
   method: run
-  modules: [json]
+  modules: [json, time]
   imports:
     clock: kickside.work.domain:clock
     test: wippy.test:test

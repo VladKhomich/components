@@ -126,6 +126,7 @@ entries:
 - name: limits
   kind: library.lua
   source: file://limits.lua
+  modules: [time]
   imports:
     defaults: kickside.work.settings:defaults
     clock: kickside.work.domain:clock

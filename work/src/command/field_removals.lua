@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local time = require("time")
 local item_repo = require("item_repo")
 local item_index = require("item_index")
 local changes = require("changes")
@@ -20,7 +21,7 @@ local function scan(db: storage.Database, board_id: string, targets: { domain.Fi
     local state, after = "", ""
     local item_type = targets[1].item_type
     while true do
-        if clock.passed(deadline) then
+        if clock.passed(deadline, time.now()) then
             return errors.new({ kind = errors.TIMEOUT, message = "schema review deadline passed", details = { code = "schema_validation_deadline" } })
         end
         local limit = math.min(size, REVIEW_ROWS - found.checked + 1)
@@ -113,7 +114,7 @@ function M.review(db: storage.Database, board: domain.Board, proposed: domain.Mo
     if next(groups) then
         local settings, err = limits.read()
         if err or not settings then return nil, nil, false, err end
-        local deadline = clock.deadline(settings.command_deadline_ms)
+        local deadline = clock.deadline(settings.command_deadline_ms, time.now())
         for _, group in pairs(groups) do
             local scan_err = scan(db, board.board_id, group, choices, found, deadline, settings.rebuild_batch, settings.storage_batch)
             if scan_err then return nil, nil, false, scan_err end

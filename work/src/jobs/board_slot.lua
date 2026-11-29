@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- Board slots share identity validation, leases, dispatch and immediate rearm.
+local time = require("time")
 local jobs = require("jobs")
 local component = require("component")
 local execution_identity = require("execution_identity")
@@ -69,7 +70,7 @@ local function run(input: types.SlotInput, config: types.Slot): (types.Migration
             return {}, nil
         end
     end
-    local completion, err = jobs.complete(job.id, lease, { rearm = clock.now() })
+    local completion, err = jobs.complete(job.id, lease, { rearm = clock.timestamp(time.now()) })
     if err then return nil, err end
     return { self_completed = true, completion = completion }, nil
 end

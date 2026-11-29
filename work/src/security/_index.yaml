@@ -414,6 +414,13 @@ entries:
     resources: [kickside.work:plugin, kickside.work:schema_provider, kickside.work:guard, kickside.work:operand, kickside.work:scope, kickside.work:search_resolver, kickside.work:transition_preparer, describe, validate_config, resolve, evaluate, match, resolve_ids, prepare]
     actions: [contract.get, contract.implementations, contract.call]
     effect: allow
+- name: plugin_describe
+  kind: security.policy
+  meta: {private: true, service_only: true}
+  policy:
+    resources: [kickside.work:plugin, describe]
+    actions: [contract.get, contract.implementations, contract.call]
+    effect: allow
 - name: plugin_lifecycle_call
   kind: security.policy
   meta: {private: true, service_only: true, producers: [kickside.work.jobs:plugins_batch]}

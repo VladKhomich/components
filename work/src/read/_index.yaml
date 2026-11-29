@@ -357,7 +357,7 @@ entries:
 - name: transitions
   kind: library.lua
   source: file://transitions.lua
-  modules: [security]
+  modules: [security, time]
   imports:
     search: kickside.work.plugins:search
     schema_repo: kickside.work.persist:schema_repo
@@ -459,6 +459,7 @@ entries:
 - name: resolve_memberships
   kind: function.lua
   source: file://resolve_memberships.lua
+  modules: [time]
   method: resolve_memberships
   imports:
     principals: kickside.work.read:principals
@@ -530,7 +531,7 @@ entries:
 - name: memberships
   kind: library.lua
   source: file://memberships.lua
-  modules: [funcs, security]
+  modules: [funcs, security, time]
   imports:
     schema_repo: kickside.work.persist:schema_repo
     item_repo: kickside.work.persist:item_repo

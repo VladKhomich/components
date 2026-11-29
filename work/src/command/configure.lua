@@ -50,8 +50,8 @@ function M.configure_plugin(request: domain.ConfigureRequest): (domain.Configure
     end
     local deadline, deadline_err = limits.deadline("command_deadline_ms")
     if deadline_err or not deadline then return nil, deadline_err end
-    local stale_err = plugin_lifecycle.stale(request.board_id)
-    if stale_err then return nil, stale_err end
+    local reconcile_err = plugin_lifecycle.reconcile(request.board_id)
+    if reconcile_err then return nil, reconcile_err end
     local selected = snapshot.plugin
     local seq, err
     if config == nil then

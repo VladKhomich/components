@@ -66,7 +66,7 @@ function M.retention_run(): Map
 end
 
 function M.prune_events(db: sql.DB, board_id: string): integer
-    local pruned = assert(core_prune.prune_thread(db, board_id, { cutoff = clock.offset(86400) }))
+    local pruned = assert(core_prune.prune_thread(db, board_id, { cutoff = clock.offset(86400, time.now()) }))
     return pruned.max_pruned_seq :: integer
 end
 
@@ -76,7 +76,7 @@ function M.retention_visit(db: sql.DB, board_id: string, base: domain.Policy, no
     local compiled = assert(codec.compiled(board.compiled))
     local effective = assert(policy.effective(base :: domain.JsonObject, compiled.policy_overrides))
     return assert(retention_rules.prepare(board_id, board.tombstone_floor_seq :: integer,
-        assert(read_threads.prune_boundary(board_id)), codec.text(board.retention_after), effective, now or clock.deadline(0), {}))
+        assert(read_threads.prune_boundary(board_id)), codec.text(board.retention_after), effective, now or clock.deadline(0, time.now()), {}))
 end
 
 function M.retention_prune(board_id: string, base: domain.Policy, limit: integer, cursor: string?): retention_types.Pruned
@@ -171,11 +171,9 @@ function M.wait_for_job(id: string, settled: (Map) -> boolean, budget: string?):
 end
 
 function M.rebuilt(h: fixture.Handle, kind: string)
-    local generation: unknown
     M.wait_for_meta(h.id, kind .. " completion", function(): boolean
-        generation = generation or M.call(h, "get_schema", {}).generation
         local meta = M.call(h, "get_meta", {}).meta
-        return tonumber(meta.generation) == generation and meta.status == "ready"
+        return meta.status == "ready"
     end)
 end
 

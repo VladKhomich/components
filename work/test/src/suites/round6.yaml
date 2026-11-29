@@ -6,6 +6,7 @@ entries:
   kind: function.lua
   meta: {type: test, suite: kickside_work}
   source: file://../round6_test.lua
+  modules: [time]
   method: run
   imports:
     operations: app:operation_steps

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- Job status records retain the failure the worker returns to Jobs.
+local time = require("time")
 local job_repo = require("job_repo")
 local database = require("database")
 local clock = require("clock")
@@ -14,7 +15,7 @@ function M.publish(board_id: string)
 end
 
 function M.status(board_id: string, job_id: string, status: string, message: string?): error?
-    local at = status == "failed" and clock.now() or nil
+    local at = status == "failed" and clock.timestamp(time.now()) or nil
     local _, err = database.with_db(function(db) return job_repo.record(db, board_id, job_id, status, message, at) end)
     if not err then M.publish(board_id) end
     return err

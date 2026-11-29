@@ -256,10 +256,11 @@ local function define()
             test.eq(lifecycle.error.code, "fixture_describe_unavailable")
             test.eq(assert(steps.get(h, item)).item.values.title, "Work continues")
 
-            steps.call(h, "update", { title = "Reconciled" })
-            steps.wait_for_meta(h.id, "reconciliation after describe recovers", function()
-                return view(h).lifecycle.state == "ready"
-            end)
+            settle_lifecycle(h, function()
+                steps.call(h, "bulk", { key = "reconcile-empty-bulk",
+                    query = { where = { field = "title", op = "eq", value = "No match" } },
+                    ops_template = { { op = "set", set = { title = "Reconciled" } } } })
+            end, function() return view(h).lifecycle.state == "ready" end)
         end)
 
         test.it("boots one sweep and enrolls only boards with changed descriptions", function()
@@ -394,7 +395,7 @@ local function define()
             local item = steps.create(h, "task")
             local item_seq = assert(steps.get(h, item)).item.updated_seq :: integer
             local db = assert(sql.get("app:db"))
-            local boundary = assert(core_prune.prune_thread(db, h.id, { cutoff = clock.offset(86400) }))
+            local boundary = assert(core_prune.prune_thread(db, h.id, { cutoff = clock.offset(86400, time.now()) }))
             db:release()
             local pruned = boundary.max_pruned_seq
             test.is_true(pruned >= item_seq)

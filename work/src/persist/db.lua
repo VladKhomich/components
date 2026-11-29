@@ -76,8 +76,8 @@ local function transaction<T>(snapshot: boolean, deadline: types.Deadline?, run:
     return M.with_db(on_db)
 end
 
-function M.with_tx<T>(run: (sql.Transaction, string) -> (T?, error?)): (T?, error?)
-    return transaction(false, nil, run, nil)
+function M.with_tx<T>(run: (sql.Transaction, string) -> (T?, error?), db: sql.DB?): (T?, error?)
+    return transaction(false, nil, run, db)
 end
 
 function M.with_snapshot<T>(deadline: types.Deadline?, run: (sql.Transaction, string) -> (T?, error?), db: sql.DB?): (T?, error?)

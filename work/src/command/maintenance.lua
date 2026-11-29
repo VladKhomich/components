@@ -2,9 +2,8 @@
 local consts = require("consts")
 local types = require("types")
 local writer = require("writer")
-local clock = require("clock")
 local codec = require("codec")
-local database = require("database")
+local storage = require("storage")
 local registry = require("registry")
 local retention = require("retention")
 local threads = require("threads")
@@ -27,7 +26,7 @@ end
 -- release appends the registry release of the claim the row records and removes the
 -- row. A claim already released needs only the row removal. A version conflict leaves
 -- the row for the next run.
-function M.release_prefix(c: types.ThreadClient, prefix: string, claim_version: integer, board_id: string, at: string): (boolean, error?)
+function M.release_prefix(db: storage.Executor, c: types.ThreadClient, prefix: string, claim_version: integer, board_id: string, at: string): (boolean, error?)
     local write, werr = registry.release(c, prefix, claim_version, board_id, at)
     if werr then return false, werr end
     if write then
@@ -37,15 +36,12 @@ function M.release_prefix(c: types.ThreadClient, prefix: string, claim_version: 
             return false, errors.wrap(aerr, "prefix release failed")
         end
     end
-    local db, err = database.open()
-    if not db then return false, err end
     local derr = retention.remove_prefix(db, prefix, board_id)
-    db:release()
     if derr then return false, errors.wrap(derr, "prefix row delete failed") end
     return true, nil
 end
 
-function M.purge_items(client: types.ThreadClient, board_id: string, expired: { types.Row }): (integer?, error?)
+function M.purge_items(client: types.ThreadClient, board_id: string, expired: { types.Row }, at: string): (integer?, error?)
     local purged = 0
     for _, item in ipairs(expired) do
         local id, err = codec.need(item, "item_id")
@@ -54,7 +50,7 @@ function M.purge_items(client: types.ThreadClient, board_id: string, expired: { 
         if version_err or not version then return nil, version_err end
         local subject = "i:" .. id
         local event: types.Event = { type = consts.EVENTS.ITEM_PURGED, subject = subject,
-            body = { item = id, actor = writer.actor_id(), at = clock.now(), source = "retention" } }
+            body = { item = id, actor = writer.actor_id(), at = at, source = "retention" } }
         local _, append_err = threads.append(client, board_id, { { group = subject, ops = {}, events = { event },
             expect_subject = subject, expect_version = version, caller_expect = false } })
         if append_err and not threads.mismatch(append_err, "version_mismatch") then return nil, append_err end
