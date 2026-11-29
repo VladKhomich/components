@@ -11,7 +11,6 @@ entries:
   - {entry: 'kickside.work.time.security:module_runtime', path: '.groups +='}
   - {entry: 'kickside.work.time.security:member_endpoints', path: '.groups +='}
   - {entry: 'kickside.work.time.security:tool_access', path: '.groups +='}
-  - {entry: 'kickside.work.time.command:worker_discovery', path: '.groups +='}
 # BEGIN generated from src/domain/vocabulary.json
 - name: module_access
   kind: security.policy
@@ -27,7 +26,6 @@ entries:
     - kickside.work.time:attachment
     - kickside.work.time:attachment_manifest
     - kickside.work.time:schema_provider
-    - kickside.work.time.command:feed
     - kickside.work.time:logged_time
     - kickside.work.time:estimate_fields
     - kickside.work.time.events:worklog.changed
@@ -166,7 +164,6 @@ entries:
 - name: sprint_reference_consumer
   kind: security.policy
   meta: {private: true, service_only: true}
-  groups: [kickside.work.planning.security:sprint_reference_providers]
   policy:
     resources: [kickside.work.planning:sprint_reference, resolve, report]
     actions: [contract.get, contract.call]
