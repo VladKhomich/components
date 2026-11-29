@@ -56,7 +56,7 @@ local function body_of(req: http.Request): types.Body?
 end
 
 function M.endpoint(method: string, param: string?, name: work.ContractName?,
-    dispatch: ((string, types.Body) -> (unknown, error?))?)
+    dispatch: ((string, unknown) -> (unknown, error?))?)
     local res, req = begin()
     if not res or not req then return end
     local input = body_of(req)

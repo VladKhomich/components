@@ -6,8 +6,6 @@ entries:
   kind: library.lua
   source: file://client.lua
   modules: [contract, security]
-  imports:
-    types: kickside.work.templates:types
 - name: plugin
   kind: contract.binding
   contracts:
