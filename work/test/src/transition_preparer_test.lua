@@ -33,10 +33,13 @@ local function define()
                 processes = { { id = "flow", initial = "open",
                     states = { { id = "open", category = "started" }, { id = "done", category = "completed" } },
                     transitions = { { id = "finish", from = { "open" }, to = "done", preparer = "app.review_plugin:finish" } } } },
-                plugins = { { use = "app.review_plugin:plugin" } },
+                plugins = { { use = "app.review_plugin:competing_plugin" } },
                 visibility = { field = "level", bypass = "admin",
                     levels = { { id = "private", holders = { { user = owner.id } } } } },
             })
+            steps.wait_for(h.id, "preparer attachment ready", function()
+                return steps.call(h, "plugin_context", { plugin = "app.review_plugin:competing_plugin" }).lifecycle.state == "ready"
+            end)
             assert(h.call("grant", { subject_id = member.id, mask = 3 }))
             local source = steps.create(h, "task")
             local public = steps.create(h, "task", { title = "Public" })

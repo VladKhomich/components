@@ -15,7 +15,6 @@ function M.plugin(): { [string]: unknown }
         },
         manifest = "app.review_plugin:plugin_custody",
         capabilities = {
-            preparers = { { id = "app.review_plugin:finish" } },
             guards = { { id = "app.review_plugin:review", reads = { "title", "risk" } } },
             seams = {
                 "app.review_plugin:risk",
@@ -48,7 +47,10 @@ function M.competing_plugin(): { [string]: unknown }
         interface_version = 1,
         attachment = "app.review_plugin:attachment",
         manifest = "app.review_plugin:competing_plugin_custody",
-        capabilities = { schema = { template = { fields = { { code = "risk", form = "int" } } } } },
+        capabilities = {
+            preparers = { { id = "app.review_plugin:finish" } },
+            schema = { template = { fields = { { code = "risk", form = "int" } } } },
+        },
     }
 end
 

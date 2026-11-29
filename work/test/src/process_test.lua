@@ -42,7 +42,7 @@ local function define()
             local transition = decl.processes[1].transitions[2]
             transition.preparer = "app.review_plugin:finish"
             refused(h, decl, "unowned preparer", "plugin_seam_unowned")
-            decl.plugins = { { use = "app.review_plugin:plugin" } }
+            decl.plugins = { { use = "app.review_plugin:competing_plugin" } }
             assert(h.call("plan_schema", { declaration = decl }))
             transition.auto = true
             refused(h, decl, "prepared automatic transition", "invalid_schema")
