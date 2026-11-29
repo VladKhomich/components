@@ -44,19 +44,19 @@ function M.prepare(where: unknown, board_id: string, actor: string?, active: { t
         if inspect_err then return nil, inspect_err end
         for field in pairs(used) do
             local _, access_err = resolve(field)
-            if access_err then return nil, access_err end
+            if access_err and access_err:kind() == errors.PERMISSION_DENIED then return nil, access_err end
         end
     end
     local now = time.now()
     local resolved: { [string]: types.OperandResult } = {}
-    local caller = call.actor()
+    local caller = next(refs) and call.actor() or nil
     for key, ref in pairs(refs) do
         local _, owner_err = M.owner(active, ref.id)
         if owner_err then return nil, owner_err end
         local client, open_err = M.open(ref.id)
         if open_err or not client then return nil, open_err end
         local future, start_err = client:evaluate_async({ board_id = board_id, config = ref.config or table.create(0, 1),
-            actor = caller, ref = ref })
+            actor = caller :: types.HookActor, ref = ref })
         local result, evaluation_err = call.await(ref.id, future, start_err)
         if evaluation_err then return nil, errors.wrap(evaluation_err, "operand unavailable") end
         local result_err = plugin_rules.operand_result(result)

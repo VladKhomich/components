@@ -25,6 +25,7 @@ local EXCLUDED = {
     ["board.plugin_context"] = "Host service admission adds no agent tool.",
     ["board.plugin_feed"] = "Only registered state projection workers can read the plugin feed.",
     ["consumer_board.get_schema"] = "Consumer presentation discovery adds no agent tool.",
+    ["operand.evaluate"] = "Work resolves operands from active plugins while planning predicates.",
     ["guard.evaluate"] = "Work invokes plugin guards during transition and invariant evaluation.",
     ["plugin.describe"] = "The host discovers plugin and attachment declarations through this callback.",
     ["plugin.validate_config"] = "Work calls this provider callback during board plugin configuration.",

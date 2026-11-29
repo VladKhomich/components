@@ -6,15 +6,21 @@ local registry = require("registry")
 local types = require("types")
 local M = {}
 
-local function host_apps(id: string?): ({ types.UIAppOption }?, error?)
+local function host_apps(installed: { string }, id: string?): ({ types.UIAppOption }?, error?)
     -- Kanban publishes a host app paired with its board pack.
     local selector = { [".kind"] = "registry.entry", ["meta.type"] = "kickside.work.ui.app", [".id"] = id }
     local entries, err = registry.find(selector)
     if err then return nil, err end
+    local plugin_namespaces: { [string]: boolean } = {}
+    for _, binding in ipairs(installed) do
+        local namespace = binding:match("^([^:]+):")
+        if namespace then plugin_namespaces[namespace] = true end
+    end
     local apps: { types.UIAppOption } = table.create(1, 0)
     for _, entry in ipairs(entries or {}) do
         local meta = (entry.meta or {}) :: types.JsonObject
-        if meta.plugin == nil and type(meta.packs) == "table" and #meta.packs > 0 then
+        local namespace = entry.id:match("^([^:]+):")
+        if namespace and not plugin_namespaces[namespace] and meta.plugin == nil and type(meta.packs) == "table" and #meta.packs > 0 then
             local app = rules.ui_app(entry.id, meta)
             if app then apps[#apps + 1] = app end
         end
@@ -23,7 +29,9 @@ local function host_apps(id: string?): ({ types.UIAppOption }?, error?)
 end
 
 function M.list(plugins: { [string]: types.Plugin }): ({ types.UIAppOption }?, error?)
-    local apps, err = host_apps()
+    local installed, find_err = contract.find_implementations("kickside.work:plugin")
+    if find_err then return nil, find_err end
+    local apps, err = host_apps(installed or {})
     if err or not apps then return nil, err end
     for _, plugin in pairs(plugins) do
         for _, app in ipairs(plugin.ui_apps) do apps[#apps + 1] = app end
@@ -42,11 +50,11 @@ end
 function M.validate(id: string): error?
     local namespace = id:match("^([^:%s]+):[^:%s]+$")
     if namespace then
-        local apps, err = host_apps(id)
-        if err then return err end
-        if apps and #apps == 1 then return nil end
         local installed, find_err = contract.find_implementations("kickside.work:plugin")
         if find_err then return find_err end
+        local apps, err = host_apps(installed or {}, id)
+        if err then return err end
+        if apps and #apps == 1 then return nil end
         for _, binding in ipairs(installed or {}) do
             if binding:match("^([^:]+):") == namespace then
                 local plugin, load_err = catalog.load(binding, true)

@@ -127,7 +127,7 @@ local function compile_schema(db: storage.Database, board_id: string, generation
         predicate = function(compiled: domain.Compiled, where: unknown): error?
             local actor = "00000000-0000-0000-0000-000000000001"
             local resolver = predicates.targets(compiled, nil, {})
-            local env, err = operands.prepare(where, board_id, actor, compiled.plugins, resolver)
+            local env, err = operands.prepare(where, board_id, actor, compiled.plugins)
             if err or not env then return err end
             local _, compile_err = predicates.compile(compiled, board_id, actor, where, resolver, { operands = operands.prepare, search = search.predicate }, env)
             return compile_err
