@@ -96,7 +96,7 @@ function M.create(input: domain.CreateRequest): (domain.CreateResult?, error?)
         local result, call_err = service:register({ component_id = board_id, impl_id = consts.BOARD_IMPL,
             parent_id = parent_id ~= "" and parent_id or nil,
             additional_access = { { subject_id = consts.EXECUTION_SERVICE, subject_type = "service",
-                access_mask = component.ACCESS.ADMIN } },
+                access_mask = component.ACCESS.ADMIN | component.ACCESS.READ | component.ACCESS.WRITE } },
             meta = { title = title, icon = ICON, ui_app = binding }, private_context = { work_creation = fingerprint } })
         local creation_err = call_err :: error? or envelope.error_of(result :: component_types.ServiceEnvelope, "register")
         if creation_err then

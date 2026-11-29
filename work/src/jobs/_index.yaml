@@ -25,7 +25,6 @@ entries:
     - kickside.work.security:database_config
     - kickside.work.security:migrate_defer
     - kickside.work.security:board_meta_call
-    - kickside.work.security:board_meta_publish
 - name: migrate_batch
   kind: function.lua
   meta:
@@ -66,7 +65,6 @@ entries:
     - kickside.work.security:database_config
     - kickside.work.security:rebalance_defer
     - kickside.work.security:board_meta_call
-    - kickside.work.security:board_meta_publish
 - name: rebalance_batch
   kind: function.lua
   meta:
@@ -119,7 +117,6 @@ entries:
     - kickside.work.security:database_config
     - kickside.work.security:recompute_defer
     - kickside.work.security:board_meta_call
-    - kickside.work.security:board_meta_publish
 - name: recompute_batch
   kind: function.lua
   meta:
@@ -172,7 +169,6 @@ entries:
     - kickside.work.security:database_config
     - kickside.work.security:reindex_defer
     - kickside.work.security:board_meta_call
-    - kickside.work.security:board_meta_publish
 - name: reindex_batch
   kind: function.lua
   meta:
@@ -365,6 +361,7 @@ entries:
     - kickside.work.security:operations_output_publish
     - kickside.work.security:apply_output_publish
     - kickside.work.security:schema_output_publish
+    - kickside.work.security:view_anchor_call
 - name: pack
   kind: function.lua
   source: file://operations.lua
@@ -419,7 +416,6 @@ entries:
     - kickside.work.security:database_config
     - kickside.work.security:plugins_defer
     - kickside.work.security:board_meta_call
-    - kickside.work.security:board_meta_publish
 - name: slots
   kind: library.lua
   source: file://slots.lua

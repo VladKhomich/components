@@ -312,7 +312,7 @@ entries:
   source: file://board_meta.lua
   method: after_commit
   security:
-    policies: [kickside.work.security:board_meta_call, kickside.work.security:board_meta_publish]
+    policies: [kickside.work.security:board_meta_call]
   modules: [funcs, logger]
   imports:
     component: kickside.component:component
@@ -391,7 +391,7 @@ entries:
   imports: *view_imports
   security:
     groups: [kickside.work.security:plugins]
-    policies: [kickside.work.security:plugin_dispatch, kickside.work.security:database_config]
+    policies: [kickside.work.security:plugin_dispatch, kickside.work.security:database_config, kickside.work.security:view_anchor_call]
 
 - name: rename_view
   kind: function.lua
@@ -399,15 +399,13 @@ entries:
   method: rename
   imports: *view_imports
   security:
-    policies:
-    - kickside.work.security:database_config
-    - kickside.work.security:view_public_meta
+    policies: &view_mutation_policies [kickside.work.security:view_anchor_call, kickside.work.security:view_mutation_call]
 - name: delete_view
   kind: function.lua
   source: file://views.lua
   method: delete
   security:
-    policies: [kickside.work.security:database_config]
+    policies: *view_mutation_policies
   imports: *view_imports
 - name: run_view
   kind: function.lua

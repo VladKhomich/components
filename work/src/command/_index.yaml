@@ -520,12 +520,14 @@ entries:
     comment: Writes caller-independent board metadata.
   source: file://board_meta.lua
   method: publish
-  modules: [security]
   security:
+    actor: *execution_actor
     policies:
     - kickside.work.security:database_config
     - kickside.work.security:board_kind_update
-    - kickside.work.security:board_public_meta
+    - kickside.work.security:execution_component_open
+    - kickside.work.security:execution_contract_frame
+    - kickside.work.security:board_meta_write
   imports:
     component: kickside.component:component
     database: kickside.work.persist:db
@@ -663,16 +665,44 @@ entries:
 - name: views
   kind: library.lua
   source: file://views.lua
-  modules: [security]
-  imports:
+  modules: &view_modules [funcs, security]
+  imports: &view_command_imports
     child_registration: kickside.component.binding:child_registration
     values: kickside.work.domain:values
+    consts: kickside.work.domain:consts
     component: kickside.component:component
     component_envelope: kickside.component:envelope
     views: kickside.work.read:views
     access: kickside.work.read:access
     domain: kickside.work:types
     component_types: kickside.component:types
+    identity: kickside.execution:execution_identity
+- name: view_anchor
+  kind: function.lua
+  meta: {private: true}
+  source: file://views.lua
+  method: anchor
+  modules: *view_modules
+  imports: *view_command_imports
+  security:
+    actor: *execution_actor
+    policies:
+    - kickside.work.security:execution_component_open
+    - kickside.work.security:execution_contract_frame
+    - kickside.work.security:execution_component_read
+- name: view_mutation
+  kind: function.lua
+  meta: {private: true}
+  source: file://views.lua
+  method: mutate
+  modules: *view_modules
+  imports: *view_command_imports
+  security:
+    actor: *execution_actor
+    policies:
+    - kickside.work.security:execution_component_open
+    - kickside.work.security:execution_contract_frame
+    - kickside.work.security:view_mutation_write
 - name: process_commands
   kind: library.lua
   source: file://process_commands.lua

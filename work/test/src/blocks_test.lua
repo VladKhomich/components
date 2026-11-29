@@ -61,7 +61,7 @@ local function define()
             test.eq(direct_denial:kind(), errors.PERMISSION_DENIED)
         end)
 
-        test.it("registers the Work execution principal with only board ADMIN", function()
+        test.it("registers the Work execution principal for board reads and publication", function()
             local owner = scoped.admin()
             local h = scoped.board(owner)
             local grants = assert(owner.call("contract_request", {
@@ -75,7 +75,7 @@ local function define()
                     mask = grant.access_mask
                 end
             end
-            test.eq(mask, 8)
+            test.eq(mask, 1 | 2 | 8)
         end)
 
         test.it("offers public tools as virtual Blocks", function()

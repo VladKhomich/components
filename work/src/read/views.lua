@@ -3,7 +3,6 @@ local access = require("access")
 local component = require("component")
 local catalog = require("catalog")
 local contract = require("contract")
-local component_types = require("component_types")
 local cross_board = require("cross_board")
 local domain = require("domain")
 local failure = require("failure")
@@ -174,23 +173,19 @@ function M.list(request: domain.ListViewsRequest): (domain.ViewList?, error?)
     if not offset or offset < 0 then return nil, failure.invalid("after is a view-list cursor", { code = "invalid_view" }) end
     local limit = request.limit or 100
     local rows, err = component.query({ impl_ids = { KIND }, access_mask = component.ACCESS.READ :: integer,
-        meta = { board_id = request.board_id }, include = { meta = false },
+        meta = { board_id = request.board_id }, include = { meta = true },
         order_by = { field = "created_at", direction = "ASC" }, offset = offset, limit = limit + 1 })
     if err or not rows then return nil, err :: error? end
-    local ids: { string } = {}
-    for i = 1, math.min(#rows, limit) do ids[i] = rows[i].component_id end
     local views: { domain.ViewListEntry } = {}
-    if #ids == 0 then return { views = views }, nil end
-    -- Component gates batch private-context reads separately. Hydrate only the admitted page.
-    local page, perr = component.list_system({ component_ids = ids, impl_ids = { KIND },
-        include = { meta = true, private_context = true }, limit = #ids })
-    if perr or not page then return nil, perr :: error? end
-    local by_id: { [string]: component_types.ComponentRow } = {}
-    for _, row in ipairs(page) do by_id[row.component_id] = row end
-    for _, id in ipairs(ids) do
-        local row = by_id[id]
-        if not row then return nil, access.changed() end
-        local held = row.private_context :: domain.ViewContext?
+    for i = 1, math.min(#rows, limit) do
+        local row = rows[i]
+        local id = row.component_id
+        local context, context_err = component.get_context(id, component.ACCESS.READ)
+        if context_err then
+            if errors.is(context_err, errors.PERMISSION_DENIED) or errors.is(context_err, errors.NOT_FOUND) then return nil, access.changed() end
+            return nil, context_err :: error
+        end
+        local held = context :: domain.ViewContext?
         if not held or held.board_id ~= request.board_id then
             return nil, errors.new({ kind = errors.INTERNAL, message = "view board reference does not match its index", details = { code = "row_corrupt" } })
         end

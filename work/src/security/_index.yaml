@@ -267,22 +267,6 @@ entries:
     path: .groups +=
   - entry: kickside.work.security:stage_sink_runtime
     path: .groups +=
-- name: board_public_meta
-  kind: security.policy
-  meta:
-    private: true
-    comment: Lets the board meta publisher write public meta on board components only.
-    service_only: true
-    producers:
-    - kickside.work.command:publish_meta
-  policy:
-    resources: '*'
-    actions: component.runtime_meta.write
-    effect: allow
-    conditions:
-    - field: meta.impl_id
-      operator: eq
-      value: kickside.work.binding:board
 - name: migrate_defer
   kind: security.policy
   meta:
@@ -441,21 +425,29 @@ entries:
   kind: security.policy
   meta: {private: true, service_only: true, producers: [kickside.work.jobs:plugins_batch]}
   policy: {resources: ['kickside.contract:component'], actions: [contract.implementations], effect: allow}
-- name: view_public_meta
+- name: execution_component_open
   kind: security.policy
-  meta:
-    private: true
-    service_only: true
-    producers:
-    - kickside.work.binding:rename_view
+  meta: {private: true, service_only: true}
   policy:
-    resources: '*'
-    actions: component.runtime_meta.write
+    resources: [kickside.component:component_service, kickside.component.binding:component_service_impl]
+    actions: [contract.get, contract.open]
     effect: allow
-    conditions:
-    - field: meta.impl_id
-      operator: eq
-      value: kickside.work.binding:view
+- name: execution_component_read
+  kind: security.policy
+  meta: {private: true, service_only: true}
+  policy: {resources: [query, get_access_context], actions: [contract.call], effect: allow}
+- name: view_anchor_call
+  kind: security.policy
+  meta: {private: true, service_only: true}
+  policy: {resources: ['kickside.work.command:view_anchor'], actions: [funcs.call], effect: allow}
+- name: view_mutation_call
+  kind: security.policy
+  meta: {private: true, service_only: true}
+  policy: {resources: ['kickside.work.command:view_mutation'], actions: [funcs.call], effect: allow}
+- name: view_mutation_write
+  kind: security.policy
+  meta: {private: true, service_only: true}
+  policy: {resources: [set_meta, delete], actions: [contract.call], effect: allow}
 
 - name: pack_batch_call
   kind: security.policy
@@ -509,13 +501,10 @@ entries:
     actions: funcs.call
     effect: allow
 
-- name: board_meta_publish
+- name: board_meta_write
   kind: security.policy
-  meta: { private: true, service_only: true }
-  policy:
-    resources: [kickside.work.command:publish_meta]
-    actions: work.meta.publish
-    effect: allow
+  meta: {private: true, service_only: true}
+  policy: {resources: [set_meta], actions: [contract.call], effect: allow}
 - name: board_meta_call
   kind: security.policy
   meta: {private: true, service_only: true}
