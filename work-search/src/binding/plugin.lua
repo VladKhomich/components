@@ -10,7 +10,10 @@ local function describe(): { [string]: unknown }
         attachment = "kickside.work.search:attachment",
         manifest = "kickside.work.search:attachment_manifest",
         capabilities = {
-            seams = { "kickside.work.search:text", "kickside.work.search:key" },
+            search_resolvers = {
+                { id = "kickside.work.search:text", reads = { "title", "description" }, projection = "kickside.work.search:items" },
+                { id = "kickside.work.search:key", projection = "kickside.work.search:items" },
+            },
             projections = {
                 {
                     kind = "kickside.work.search:items",

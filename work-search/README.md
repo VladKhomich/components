@@ -7,9 +7,8 @@ Work Search adds lexical issue search to Work on SQLite and PostgreSQL. It requi
 with SQLite FTS5 or PostgreSQL full-text search support. Search can use a
 database separate from Work, including for boards with item visibility rules.
 
-The `kickside.work.search:issue_board` pack activates `kickside.work.search:plugin`
-and adopts `kickside.work.search:text`. On an existing board, use Work's schema
-plan and apply operations to activate the plugin and adopt one scope:
+Use Work's schema plan and apply operations to activate
+`kickside.work.search:plugin` and adopt a search resolver.
 
 - `kickside.work.search:text` indexes the current issue key and the plain-text
   `title` and `description` field codes. Both fields must be readable by every

@@ -10,5 +10,4 @@ entries:
     board_client: kickside.work:client
     db: kickside.work.search.persist:db
     index_repo: kickside.work.search.persist:index_repo
-    types: kickside.work.search:types
     work: kickside.work:types

@@ -13,17 +13,25 @@ entries:
   source: file://plugin.lua
   method: validate_config
   imports: *attachment_imports
-- name: resolve_ids
+- name: resolve_text
   kind: function.lua
+  meta: {private: true}
   source: file://resolver.lua
-  method: resolve_ids
-  modules: [ctx, security]
-  imports:
+  method: resolve_text
+  imports: &resolver_imports
     resolve: kickside.work.search.read:resolve
     text: kickside.work.search.domain:text
-    types: kickside.work.search:types
+    work: kickside.work:types
   security:
     policies: &db_policies [kickside.work.search.security:db_config_access, kickside.work.search.security:db_access]
+- name: resolve_key
+  kind: function.lua
+  meta: {private: true}
+  source: file://resolver.lua
+  method: resolve_key
+  imports: *resolver_imports
+  security:
+    policies: *db_policies
 - name: delete_attachment
   kind: function.lua
   meta: { private: true }

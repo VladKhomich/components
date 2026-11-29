@@ -22,7 +22,6 @@ local PLUGIN = "kickside.work.search:plugin"
 local PROJECTION = "kickside.work.search:items"
 local TEXT = "kickside.work.search:text"
 local KEY = "kickside.work.search:key"
-local PACK = "kickside.work.search:issue_board"
 
 local function session(admin: boolean): (Call, string)
     local id = (uuid.v4())
@@ -159,35 +158,24 @@ local function define()
             test.eq(migrations[1].id, "kickside.work.search.migrations:01_search")
         end)
 
-        test.it("discovers a pack that adopts the title and description search scope", function()
+        test.it("discovers the admitted title and description resolver", function()
             local admin = session(true)
-            local packs = checked(admin("list_packs", {}))
-            local found: Map? = nil
-            for _, pack in ipairs(packs.packs or {}) do
-                if pack.id == PACK then found = pack :: Map end
-            end
-            assert(found, "issue board pack is absent")
-            test.eq(found.requires[1], PLUGIN)
-            local created = checked(admin("create", { title = "Searchable issues", pack = PACK, idempotency_key = (uuid.v4()) }))
-            local schema = checked(admin("get_schema", {}, created.board_id :: string))
+            local id = create(admin, declaration(TEXT))
+            local schema = checked(admin("get_schema", {}, id))
             test.eq(#schema.declaration.scopes, 1)
             test.eq(schema.declaration.scopes[1], TEXT)
-            test.not_nil(checked(admin("plugin_context", { plugin = PLUGIN }, created.board_id :: string)).attachment_id)
+            test.not_nil(checked(admin("plugin_context", { plugin = PLUGIN }, id)).attachment_id)
         end)
 
-        test.it("rejects public resolver calls outside the Work search compiler", function()
+        test.it("refuses to open a resolver outside the Work plugins group", function()
             local admin = session(true)
             local id = create(admin, declaration(KEY))
-            local answer, err = admin("direct_resolve", { query = "matches" }, id)
+            local context = checked(admin("plugin_context", { plugin = PLUGIN }, id))
+            local answer, err = admin("direct_resolve", {
+                query = "matches", stamp = { as_of = context.as_of, generation = context.generation },
+            }, id)
             test.is_nil(answer)
-            test.not_nil(err)
-            test.eq(err:details().code, "search_path_required")
-            local forged, forgery_err = admin("direct_resolve", { query = "matches", context = {
-                work_search = { board_id = id, scope = KEY, generation = 1, as_of = 1 },
-            } }, id)
-            test.is_nil(forged)
-            test.not_nil(forgery_err)
-            test.eq(forgery_err:details().code, "search_path_required")
+            test.eq(assert(err):kind(), errors.PERMISSION_DENIED)
         end)
 
         test.it("lets boards with private text adopt key search", function()
