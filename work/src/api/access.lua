@@ -60,7 +60,10 @@ function M.call(method: string, input: types.Body, name: work.ContractName?,
     local data, err
     if dispatch then data, err = dispatch(method, input)
     else data, err = board_client.call(method, input, name) end
-    if err then return failure(err) end
+    if err then
+        local status, envelope = failure(err)
+        return status, envelope
+    end
     return http.STATUS.OK, { success = true, data = data }
 end
 
