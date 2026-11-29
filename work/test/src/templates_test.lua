@@ -139,9 +139,31 @@ return { run = test.run_cases(function()
             local other = fixture.board()
             activate(other)
             test.eq(#assert(invoke(other.call, "list", { board_id = other.id })).templates, 0)
-            local _, invalid = invoke(h.call, "publish", { board_id = h.id, template_id = "bad", title = "Bad",
-                preset = { op = "create", type = "task", values = { estimate = "bad" } } })
+        end)
+
+        test.it("lets Work refuse invalid preset values submitted by a WRITE-only executor", function()
+            local h = fixture.board()
+            activate(h)
+            local preset = publish(h, "Invalid estimate", { title = "Invalid estimate", estimate = "bad" })
+            local executor, id = fixture.user(h, nil, true)
+            assert(h.call("grant", { subject_id = id, mask = 2 }))
+            for _, method in ipairs({ "get_schema", "plugin_context" }) do
+                local request = { board_id = h.id }
+                if method == "plugin_context" then request.plugin = PLUGIN end
+                local _, denied = executor("contract_request", { contract = "kickside.work:board",
+                    method = method, value = request })
+                test.eq(assert(denied):kind(), errors.PERMISSION_DENIED)
+            end
+            local _, invalid = invoke(executor, "instantiate", { board_id = h.id, template_id = "weekly",
+                version = preset.version, key = "invalid-estimate" })
             code(invalid, "invalid_value")
+            test.eq(steps.call(h, "count", {}).total, 0)
+
+            local valid = publish(h, "WRITE-only preset")
+            local created = assert(invoke(executor, "instantiate", { board_id = h.id, template_id = "weekly",
+                version = valid.version, key = "write-only" }))
+            test.is_true(created.applied)
+            test.eq(assert(steps.get(h, created.outcomes[1].item)).item.values.title, "WRITE-only preset")
         end)
 
         test.it("checks current board access and hides defaults without static field read access", function()
@@ -210,7 +232,7 @@ return { run = test.run_cases(function()
             test.eq(#assert(h.call("query", {})).items, 2)
         end)
 
-        test.it("checks stored field identities when schema changes and keeps successful replays", function()
+        test.it("uses Work's generation fence for fresh creates and keeps successful replays", function()
             local h = fixture.board()
             activate(h)
             local first = publish(h, "First")
@@ -222,7 +244,7 @@ return { run = test.run_cases(function()
             steps.archive_fields(h, declaration)
             assert(h.call("apply_schema", { declaration = fixture.declaration(h.prefix) }))
             local _, stale = instantiate(h, first, "after")
-            code(stale, "template_schema_changed")
+            code(stale, "generation_changed")
             local replay = assert(instantiate(h, first, "before"))
             test.eq(replay.outcomes[1].item, receipt.outcomes[1].item)
         end)
