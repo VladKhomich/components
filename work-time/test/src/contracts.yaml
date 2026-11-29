@@ -7,8 +7,8 @@ entries:
   meta: {type: test, suite: work_time_contracts, timeout: 120s}
   source: file://contracts_test.lua
   method: run
-  modules: [json, registry, funcs, time, contract]
-  imports:
+  modules: &modules [json, registry, funcs, time, contract]
+  imports: &imports
     test: wippy.test:test
     scoped: app:scoped
     steps: app:steps
@@ -22,24 +22,11 @@ entries:
   modules: [json]
 - name: work_time_empty_export_test
   kind: function.lua
-  meta: {type: test, suite: work_time_empty_export, timeout: 120s}
+  meta: {suite: work_time_empty_export, timeout: 120s}
   source: file://contracts_test.lua
   method: empty_export
-  modules: [json, registry, funcs, time, contract]
-  imports:
-    test: wippy.test:test
-    scoped: app:scoped
-    steps: app:steps
-    schemas: kickside.work.time.domain:schemas
-    values: kickside.work.domain:values
-    fixtures: app:work_time_contract_cases
-    csv: kickside.work.time.api:csv
-- name: work_time_empty_export_binding
-  kind: contract.binding
-  contracts:
-  - contract: kickside.work.time:time
-    default: true
-    methods: {totals: 'app:work_time_empty_report'}
+  modules: *modules
+  imports: *imports
 - name: work_time_empty_report
   kind: function.lua
   source: |
@@ -49,6 +36,6 @@ entries:
   kind: security.policy
   groups: [kickside.security.groups:members]
   policy:
-    resources: [app:work_time_empty_export_binding, app:work_time_empty_report]
-    actions: [contract.open, funcs.call]
+    resources: [app:work_time_empty_report]
+    actions: [funcs.call]
     effect: allow
