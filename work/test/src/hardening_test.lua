@@ -11,7 +11,6 @@ local outcomes = require("outcomes")
 local database = require("database")
 local sql = require("sql")
 local json = require("json")
-local registry = require("registry")
 local security = require("security")
 local uuid = require("uuid")
 local identifiers = require("identifiers")
@@ -32,16 +31,6 @@ end
 
 local function define()
     test.describe("Work hardening regressions", function()
-        test.it("grants exact framework calls for both plugin lifecycle entrypoints", function()
-            local entry = assert(registry.get("kickside.work.security:framework_callbacks"))
-            local policy = entry.data.policy
-            for _, id in ipairs({ "kickside.work.jobs:plugins", "kickside.work.jobs:plugins_batch" }) do
-                local found = false
-                for _, resource in ipairs(policy.resources) do if resource == id then found = true end end
-                test.is_true(found,id)
-            end
-        end)
-
         test.it("keeps native named-scope dependency conditions in principal resolution", function()
             local _, native = security.named_scope("app:no_such_holder")
             local h=fixture.board()

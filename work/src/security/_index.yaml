@@ -326,29 +326,26 @@ entries:
     - kickside.work.jobs:reindex
     actions: kickside.execution.defer
     effect: allow
-- name: principal_lookup
+- name: principal_directory_get
   kind: security.policy
-  meta:
-    private: true
-    service_only: true
-    producers:
-    - kickside.work.read:resolve_principal
-    - kickside.work.read:resolve_memberships
-    comment: Resolves live directory memberships for caller authority and principal predicates.
+  meta: {private: true, service_only: true}
   policy:
-    resources:
-    - kickside.contract:directory
-    - kickside.users.directory:directory_binding
-    - kickside.users.directory:directory_groups
-    actions:
-    - registry.get
-    - contract.get
-    - contract.open
-    - contract.call
-    - contract.implementations
-    - contract.security
-    - funcs.call
-    - funcs.security
+    resources: [kickside.contract:directory]
+    actions: [contract.get]
+    effect: allow
+- name: principal_directory_open
+  kind: security.policy
+  meta: {private: true, service_only: true}
+  policy:
+    resources: [kickside.users.directory:directory_binding]
+    actions: [contract.open]
+    effect: allow
+- name: principal_directory_groups
+  kind: security.policy
+  meta: {private: true, service_only: true}
+  policy:
+    resources: [groups]
+    actions: [contract.call]
     effect: allow
 - name: principal_groups
   kind: security.policy
@@ -486,47 +483,6 @@ entries:
       operator: eq
       value: kickside.work.binding:view
 
-- name: framework_callbacks
-  kind: security.policy
-  meta:
-    private: true
-    service_only: true
-  groups:
-  - wippy.security:process
-  policy:
-    resources:
-    - kickside.work.jobs:plugins
-    - kickside.work.jobs:plugins_reconcile
-    - kickside.work.jobs:plugins_batch
-    - kickside.work.command:publish_meta
-    - kickside.work.jobs:migrate
-    - kickside.work.jobs:migrate_batch
-    - kickside.work.jobs:rebalance
-    - kickside.work.jobs:rebalance_batch
-    - kickside.work.jobs:recompute
-    - kickside.work.jobs:recompute_batch
-    - kickside.work.jobs:reindex
-    - kickside.work.jobs:reindex_batch
-    - kickside.work.jobs:process
-    - kickside.work.jobs:advance
-    - kickside.work.jobs:process_batch
-    - kickside.work.jobs:advance_batch
-    - kickside.work.jobs:bulk
-    - kickside.work.jobs:move
-    - kickside.work.jobs:operation_batch
-    - kickside.work.jobs:pack
-    - kickside.work.jobs:owner
-    - kickside.work.command:sync
-    - kickside.work.command:sync_position
-    - kickside.work.persist:projection
-    - kickside.work.binding:projection_committed
-    - kickside.work.binding:delete_func
-    actions:
-    - registry.get
-    - funcs.call
-    - funcs.security
-    effect: allow
-
 - name: pack_batch_call
   kind: security.policy
   meta:
@@ -582,10 +538,9 @@ entries:
     actions: funcs.call
     effect: allow
 
-- name: framework_meta
+- name: board_meta_publish
   kind: security.policy
   meta: { private: true, service_only: true }
-  groups: [wippy.security:process]
   policy:
     resources: [kickside.work.command:publish_meta]
     actions: work.meta.publish

@@ -23,6 +23,8 @@ entries:
     policies:
     - kickside.work.security:database_config
     - kickside.work.security:migrate_defer
+    - kickside.work.security:board_meta_call
+    - kickside.work.security:board_meta_publish
 - name: migrate_batch
   kind: function.lua
   meta:
@@ -61,6 +63,8 @@ entries:
     policies:
     - kickside.work.security:database_config
     - kickside.work.security:rebalance_defer
+    - kickside.work.security:board_meta_call
+    - kickside.work.security:board_meta_publish
 - name: rebalance_batch
   kind: function.lua
   meta:
@@ -111,6 +115,8 @@ entries:
     policies:
     - kickside.work.security:database_config
     - kickside.work.security:recompute_defer
+    - kickside.work.security:board_meta_call
+    - kickside.work.security:board_meta_publish
 - name: recompute_batch
   kind: function.lua
   meta:
@@ -161,6 +167,8 @@ entries:
     policies:
     - kickside.work.security:database_config
     - kickside.work.security:reindex_defer
+    - kickside.work.security:board_meta_call
+    - kickside.work.security:board_meta_publish
 - name: reindex_batch
   kind: function.lua
   meta:

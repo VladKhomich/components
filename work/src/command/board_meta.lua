@@ -10,9 +10,9 @@ local M = {}
 function M.publish(input: storage.MetaInput): (storage.Published?, error?)
     local board_id = input.thread_id
     if type(board_id) ~= "string" or board_id == "" then return { published = false }, nil end
-    local framework, permission_err = security.can("work.meta.publish", "kickside.work.command:publish_meta")
+    local can_publish, permission_err = security.can("work.meta.publish", "kickside.work.command:publish_meta")
     if permission_err then return nil, permission_err end
-    if not framework then
+    if not can_publish then
         local admitted = false
         local denial: error? = nil
         for _, mask in ipairs({ component.ACCESS.READ, component.ACCESS.WRITE, component.ACCESS.ADMIN }) do

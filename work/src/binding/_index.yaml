@@ -311,7 +311,7 @@ entries:
   source: file://board_meta.lua
   method: after_commit
   security:
-    policies: [kickside.work.security:board_meta_call]
+    policies: [kickside.work.security:board_meta_call, kickside.work.security:board_meta_publish]
   modules: [funcs, logger]
   imports:
     component: kickside.component:component

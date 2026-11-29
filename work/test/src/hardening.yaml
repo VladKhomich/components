@@ -7,7 +7,7 @@ entries:
   meta: { type: test, suite: kickside_work, timeout: 300s }
   source: file://hardening_test.lua
   method: run
-  modules: [sql, json, registry, security, uuid]
+  modules: [sql, json, security, uuid]
   imports:
     item_repo: kickside.work.persist:item_repo
     board_repo: kickside.work.persist:board_repo
