@@ -16,7 +16,7 @@ entries:
     board: kickside.work:client
 - name: feed_contract_worker
   kind: function.lua
-  meta: {type: projection.worker, private: true}
+  meta: {type: projection.worker}
   source: file://plugin_feed_contract_test.lua
   method: project
   modules: [contract, ctx, json, security, time]
@@ -81,7 +81,7 @@ entries:
     jobs: kickside.core.jobs:jobs
 - name: plugin_projection_worker
   kind: function.lua
-  meta: {type: projection.worker, private: true}
+  meta: {type: projection.worker}
   source: file://plugin_projection_worker.lua
   method: run
   modules: &fold_worker_modules [sql, security, ctx, json, events, channel, time]
@@ -91,7 +91,7 @@ entries:
     component: kickside.component:component
 - name: plugin_event_worker
   kind: function.lua
-  meta: {type: projection.worker, private: true}
+  meta: {type: projection.worker}
   source: file://plugin_projection_worker.lua
   method: events
   modules: *fold_worker_modules

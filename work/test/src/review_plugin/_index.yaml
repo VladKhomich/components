@@ -80,7 +80,7 @@ entries:
     types: kickside.work:types
 - name: state
   kind: function.lua
-  meta: {type: projection.worker, private: true}
+  meta: {type: projection.worker}
   source: file://register.lua
   method: state
   modules: [sql, ctx]
@@ -90,7 +90,7 @@ entries:
     types: kickside.work:types
 - name: events
   kind: function.lua
-  meta: {type: projection.worker, private: true}
+  meta: {type: projection.worker}
   source: file://register.lua
   method: events
   modules: [sql, ctx]

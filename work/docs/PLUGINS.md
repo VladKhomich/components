@@ -64,7 +64,7 @@ A state worker uses `board.plugin_feed` in its registered projection execution f
 
 Omit `token` on the first page and reuse the returned token unchanged. `bootstrap` marks the current-state scan. `reset` means the previous position is unusable and the worker must discard or replace its old index before following the new scan. Every change carries `item_id`, `op`, `updated_seq` and `life`. The life values are `live`, `trashed`, `purged` and `moved`. A live upsert includes the snapshot to index. Remove the corresponding row when an item leaves the indexed set. Commit the page before persisting the returned token in the projection checkpoint. Make repeats idempotent. Advance through the worker's input range only when `done` is true. The current feed worker exposes progress through `token` and `done`. Obtain a board read stamp from `plugin_context` or the board read you are combining with the projection.
 
-Declare each worker as a private function with `meta.type: projection.worker`. Attach any required permissions as service-only policies with no groups. Core validates the declaration and invokes the worker as the projection owner.
+Declare each worker as a function with `meta.type: projection.worker`. Attach any required permissions as service-only policies with no groups. Core validates and dispatches the registered worker. Its component-owned projection configuration applies to a component's installed primary worker.
 
 An event worker receives the selected retained events through its Core registration. Choose state input when current item state is sufficient. Event consumers must account for the retention floor and handle a gap visibly.
 
@@ -678,7 +678,7 @@ namespace: example.shelf.jobs
 entries:
 - name: feed
   kind: function.lua
-  meta: {type: projection.worker, private: true}
+  meta: {type: projection.worker}
   source: file://feed.lua
   method: run
   imports:
