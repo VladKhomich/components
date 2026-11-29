@@ -179,14 +179,17 @@ local sqlite: { [string]: Golden } = {
     match = {
         sql = [=[(root.item_id IN (?,?))]=],
         args = "[\"r1\",\"r2\"]",
+        residual = false,
     },
     match_empty = {
         sql = [=[(1 = 0)]=],
         args = "[]",
+        residual = false,
     },
     match_incomplete = {
         sql = [=[((root.item_id IN (?)) OR EXISTS (SELECT 1 FROM gold_set s WHERE s.item_id = root.item_id AND s.col = ?))]=],
         args = "[\"r1\",\"f3\"]",
+        residual = false,
         incomplete = true,
     },
     not_incomplete = {
@@ -222,14 +225,17 @@ local postgres: { [string]: Golden } = {
     match = {
         sql = [=[(root.item_id IN (?,?))]=],
         args = "[\"r1\",\"r2\"]",
+        residual = false,
     },
     match_empty = {
         sql = [=[(1 = 0)]=],
         args = "[]",
+        residual = false,
     },
     match_incomplete = {
         sql = [=[((root.item_id IN (?)) OR EXISTS (SELECT 1 FROM gold_set s WHERE s.item_id = root.item_id AND s.col = ?))]=],
         args = "[\"r1\",\"f3\"]",
+        residual = false,
         incomplete = true,
     },
     some_incomplete = {
