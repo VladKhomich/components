@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 version: '1.0'
-namespace: app
+namespace: app.pack_catalog
 entries:
 - name: kanban_pack
   kind: registry.entry
@@ -230,91 +230,6 @@ entries:
     traits: *id007
     requires: *id007
     starter: *id008
-- name: pack_discovery
-  kind: security.policy
-  groups: &id014
-  - kickside.security.groups:members
-  policy:
-    resources:
-    - app:numeric_pack
-    - app:numeric_plugin
-    - app:kanban_pack
-    - app:tracker_pack
-    - app:kanban_next_pack
-    - app:renamed_pack
-    - app:invalid_form_pack
-    - app:pipeline_pack
-    - app:missing_pack
-    - app:absent_plugin
-    - app:pack_automation
-    - app:pack_configurable
-    - app:pack_prepare
-    - app:pack_trait
-    - app:policy_pack
-    - app:visibility_pack
-    - app:automation_type_pack
-    - app:replacement_automation
-    actions:
-    - registry.get
-    - registry.find
-    effect: allow
-- name: pack_automation
-  kind: contract.binding
-  meta: &id018
-    type: kickside.automation
-    title: Stage consumer
-    reconfigurable: true
-    actions: [reconfigure]
-    inputs:
-      type: object
-      required:
-      - board_id
-      properties:
-        board_id:
-          type: string
-      additionalProperties: false
-  contracts: &id019
-  - contract: kickside.contract:component
-    methods:
-      get_status: kickside.core.threads:thread_status
-  - contract: app:pack_configurable
-    methods:
-      reconfigure: app:pack_reconfigure
-  - contract: kickside.automation:prepared_installable
-    methods:
-      prepare_install: app:pack_prepare
-  - contract: kickside.contract:deletable
-    methods:
-      delete: kickside.automation:noop_delete
-- name: pack_prepare
-  kind: function.lua
-  source: file://../pack_automation.lua
-  method: prepare
-  modules: [ctx]
-  imports:
-    automations: kickside.automation:automation
-    pause: app:pack_pause_fixture
-- name: pack_trait
-  kind: registry.entry
-  meta:
-    type: agent.trait
-    title: Pack helper
-  tools: *id007
-- name: pack_pause_fixture
-  kind: library.lua
-  source: file://../pack_pause_fixture.lua
-  modules:
-  - sql
-- name: pack_runtime
-  kind: security.policy
-  groups: *id014
-  policy:
-    resources:
-    - app:pack_prepare
-    actions:
-    - funcs.call
-    - funcs.security
-    effect: allow
 - name: policy_pack
   kind: registry.entry
   meta:
@@ -391,10 +306,6 @@ entries:
     traits: *id006
     requires: *id007
     starter: *id008
-- name: replacement_automation
-  kind: contract.binding
-  meta: *id018
-  contracts: *id019
 - name: numeric_pack
   kind: registry.entry
   meta:
@@ -442,57 +353,3 @@ entries:
     traits: []
     requires: []
     starter: {items: [], default: false}
-- name: numeric_plugin
-  kind: contract.binding
-  contracts:
-  - contract: kickside.work:plugin
-    methods: {describe: 'app:describe_numeric_plugin', validate_config: 'app:accept_plugin_config', attached: 'app:accept_plugin_config', detached: 'app:accept_plugin_config'}
-- name: describe_numeric_plugin
-  kind: function.lua
-  source: file://plugin_descriptions.lua
-  method: numeric_plugin
-- name: numeric_plugin_custody
-  kind: registry.entry
-  meta: {type: kickside.work.attachment, attachment: 'app:work_attachment'}
-- name: pack_configurable
-  kind: contract.definition
-  methods:
-  - name: reconfigure
-- name: pack_reconfigure
-  kind: function.lua
-  source: file://../pack_automation.lua
-  method: reconfigure
-  modules: [ctx]
-  imports:
-    automations: kickside.automation:automation
-    pause: app:pack_pause_fixture
-- name: pack_reconfigure_access
-  kind: security.policy
-  groups: [kickside.security.groups:members]
-  policy:
-    resources: [app:pack_configurable, app:pack_automation, app:pack_reconfigure, app:pack_run]
-    actions: [registry.get, contract.get, contract.open, contract.call, contract.security, funcs.call]
-    effect: allow
-
-- name: pack_run
-  kind: function.lua
-  source: file://../pack_run.lua
-  method: run
-  modules: [funcs]
-  imports: {operations: kickside.work.command:operations}
-  security:
-    policies: [app:pack_run_admission, app:operation_retirement_call, app:pack_owner_inputs]
-- name: pack_owner_inputs
-  kind: security.policy
-  meta: {private: true, service_only: true, producers: [app:pack_run]}
-  policy:
-    resources: [kickside.work.persist:config, kickside.work.jobs:pack]
-    actions: registry.get
-    effect: allow
-- name: pack_run_admission
-  kind: security.policy
-  meta: {private: true, service_only: true, producers: [app:pack_run]}
-  policy:
-    resources: [kickside.work.jobs:operation_batch]
-    actions: funcs.call
-    effect: allow

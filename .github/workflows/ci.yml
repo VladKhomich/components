@@ -314,6 +314,21 @@ jobs:
             trap 'dropdb "$database"' EXIT
             make -C work-templates setup
             make -C work-templates test TEST_ARGS="--profile postgres --set vars.pg_database=$database --set vars.pg_host=127.0.0.1 --set vars.pg_port=$PGPORT"
+        - module: work-agent-queue
+          engine: sqlite
+          commands: |
+            make -C work-agent-queue verify
+            version=$(jq -r '."work-agent-queue" // "0.1.0"' .release-please-manifest.json)
+            wippy publish --config work-agent-queue --version "$version" --dry-run --create --module-visibility public --module-type plugin
+        - module: work-agent-queue
+          engine: postgres
+          commands: |
+            set -euo pipefail
+            database="ci_${GITHUB_RUN_ID}_${GITHUB_RUN_ATTEMPT}_work_agent_queue"
+            createdb "$database"
+            trap 'dropdb "$database"' EXIT
+            make -C work-agent-queue setup
+            make -C work-agent-queue test TEST_ARGS="--profile postgres --set vars.pg_database=$database --set vars.pg_host=127.0.0.1 --set vars.pg_port=$PGPORT"
         - module: work-planning
           engine: sqlite
           commands: |
@@ -624,7 +639,7 @@ jobs:
         python3 -B scripts/test_check_structure.py
         make structure-mail-platform
     - name: Report Work family structure findings
-      if: ${{ matrix.engine == 'sqlite' && contains(fromJSON('["work","work-planning","work-time","work-search","work-kanban","work-admin","work-templates"]'), matrix.module) }}
+      if: ${{ matrix.engine == 'sqlite' && contains(fromJSON('["work","work-planning","work-time","work-search","work-kanban","work-admin","work-templates","work-agent-queue"]'), matrix.module) }}
       env:
         MODULE: ${{ matrix.module }}
       run: |

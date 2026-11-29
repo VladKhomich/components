@@ -9,7 +9,7 @@ local time = require("time")
 
 type Call = (string, unknown) -> (unknown, error?)
 type Map = { [string]: unknown }
-local PACK = "app:maintainer_pipeline"
+local PACK = "app.pack_catalog:maintainer_pipeline"
 local EVENT = "kickside.work.events:"
 
 local AUTOMATED = {

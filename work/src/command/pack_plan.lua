@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local resources = require("resources")
 local catalog = require("catalog")
+local pack_catalog = require("pack_catalog")
 local merge = require("merge")
 local schema_commands = require("schema_commands")
 local schema_plan = require("schema_plan")
@@ -32,8 +33,8 @@ function M.plan(request: domain.PackRequest): (commands.PackExecution?, error?)
     local admission_err = not pack.data.additive and schema_plan.check_pack_install(db, request.board_id, board)
     if admission_err then db:release(); return nil, admission_err end
     db:release()
-    local incoming = catalog.declaration(pack.data)
-    local base = board and board.pack_base and catalog.declaration(board.pack_base :: domain.PackData) or nil
+    local incoming = pack_catalog.declaration(pack.data)
+    local base = board and board.pack_base and pack_catalog.declaration(board.pack_base :: domain.PackData) or nil
     if pack.data.additive and not base then base = { policy = {}, scopes = {} } end
     local merged, conflicts = merge.schema(base, local_decl, incoming, request.resolutions)
     merged.key_prefix = board and board.key_prefix or M.initial_prefix(request.board_id, request.declaration and request.declaration.key_prefix, incoming.key_prefix)

@@ -13,6 +13,7 @@ test('Work harness replaces only modules in this repository', async () => {
   })
   assert.deepEqual(Object.fromEntries(entries), {
     'kickside/work': '..',
+    'kickside/work-agent-queue': '../../work-agent-queue',
     'kickside/agent-onboarding': '../../agent-onboarding',
     'kickside/sso': '../../sso',
     'kickside/dashboard': '../../dashboard',

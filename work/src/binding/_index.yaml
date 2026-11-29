@@ -759,7 +759,8 @@ entries:
   source: file://packs.lua
   method: fleet
   security:
-    policies: [kickside.work.security:database_config]
+    groups: [kickside.work.security:plugins]
+    policies: [kickside.work.security:plugin_dispatch, kickside.work.security:database_config]
   imports: *pack_imports
 - name: packs_service
   kind: contract.binding

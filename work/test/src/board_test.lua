@@ -17,8 +17,8 @@ local function define()
                 })).board_id
             end
             local first = create(owner, "Tracker board", app)
-            local second = create(owner, "Pack board", nil, "app:tracker_pack")
-            local other = create(owner, "Alternate board", alternate, "app:tracker_pack")
+            local second = create(owner, "Pack board", nil, "app.pack_catalog:tracker_pack")
+            local other = create(owner, "Alternate board", alternate, "app.pack_catalog:tracker_pack")
             local unbound = create(owner, "Unbound board", nil)
             local hidden = create(hidden_owner, "Hidden board", app)
             for _, id in ipairs({ first, second, other, unbound }) do
@@ -57,7 +57,7 @@ local function define()
 
             local _, denied = reader.call("update", { ui_app = alternate }, first)
             test.eq(denied:kind(), errors.PERMISSION_DENIED)
-            local _, invalid = owner.call("update", { ui_app = "app:tracker_pack" }, first)
+            local _, invalid = owner.call("update", { ui_app = "app.pack_catalog:tracker_pack" }, first)
             test.eq(invalid:kind(), errors.INVALID)
             test.eq(invalid:details().code, "invalid_ui_app")
             local _, unknown = owner.call("create", { idempotency_key = "Missing UI", ui_app = "app:absent_ui" })

@@ -2,6 +2,15 @@
 version: '1.0'
 namespace: kickside.work.domain
 entries:
+- name: pack_catalog
+  kind: library.lua
+  source: file://pack_catalog.lua
+  modules: [json]
+  imports:
+    domain: kickside.work:types
+    declaration: kickside.work.domain:declaration
+    registry_values: kickside.work.domain:registry_values
+    shape: kickside.work.domain:shape
 - name: clock
   kind: library.lua
   meta:

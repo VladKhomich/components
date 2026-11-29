@@ -151,22 +151,6 @@ entries:
     entry_point: register.js
     props:
       items: {type: array, default: [], description: Visible changes returned by the saved view}
-- name: pack
-  kind: registry.entry
-  meta: {type: kickside.work.pack, title: Change Review, icon: tabler:checklist, description: Review the risk of operational changes., version: '1.0.0'}
-  data:
-    schema:
-      fields: [{code: title, form: text}]
-      plugins: [{use: 'app.review_plugin:plugin'}]
-      scopes: [app.review_plugin:register, app.review_plugin:exact]
-    views:
-    - id: change-register
-      title: Change register
-      view: {type: change_review, columns: [title, risk]}
-    requires: [app.review_plugin:plugin]
-    automations: []
-    traits: []
-    starter: {items: [], default: false}
 - name: competing_plugin
   kind: contract.binding
   contracts:

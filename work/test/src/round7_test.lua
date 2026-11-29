@@ -173,7 +173,7 @@ local function define()
             for key,value in pairs({pack_steps_per_run=1}) do
                 assert(h.call("set_setting",{namespace="kickside.work",key=key,value=value}).success)
             end
-            local plan=assert(h.call("pack_plan",{board_id=h.id,pack="app:kanban_pack",expected_generation=1}))
+            local plan=assert(h.call("pack_plan",{board_id=h.id,pack="app.pack_catalog:kanban_pack",expected_generation=1}))
             local owner=assert(h.call("pack_owner",{key="one-step",data={plan=plan,expected_generation=1,starter=false}}))
             local done,err=h.call("pack_step",owner)
             test.is_nil(err,tostring(err));test.is_false(done)

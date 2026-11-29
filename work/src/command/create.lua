@@ -13,6 +13,7 @@ local trim = require("text").trim
 local domain = require("domain")
 local command_types = require("command_types")
 local catalog = require("catalog")
+local pack_catalog = require("pack_catalog")
 local planner = require("planner")
 local receipts = require("receipts")
 local envelope = require("envelope")
@@ -55,7 +56,7 @@ local function preflight(board_id: string, input: domain.CreateRequest, initial:
         local pack, perr = catalog.load(input.pack, input.version)
         if perr or not pack then return nil, perr end
         binding = binding or pack.data.ui_app
-        local incoming = catalog.declaration(pack.data)
+        local incoming = pack_catalog.declaration(pack.data)
         incoming.key_prefix = planner.initial_prefix(board_id, input.declaration and input.declaration.key_prefix, incoming.key_prefix)
         initial = incoming
     end

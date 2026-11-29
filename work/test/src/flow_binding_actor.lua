@@ -32,10 +32,10 @@ function M.run(input)
         return true, nil
     end
     if input.op == "pack" then
-        local entry = assert(registry.get("app:binding_pack"))
+        local entry = assert(registry.get("app.pack_catalog:binding_pack"))
         local d = input.declaration
         local changes = assert(registry.snapshot()):changes()
-        changes:update({ id = "app:binding_pack", kind = entry.kind, meta = entry.meta, data = {
+        changes:update({ id = "app.pack_catalog:binding_pack", kind = entry.kind, meta = entry.meta, data = {
             schema = { key_prefix = d.key_prefix, fields = d.fields, item_types = d.item_types }, processes = d.processes,
             views = {}, automations = {}, traits = {}, requires = {}, starter = { items = {}, default = false },
         } })

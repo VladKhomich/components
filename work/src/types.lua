@@ -131,7 +131,7 @@ type PluginView = { plugin: string, interface_version: integer?, title: string?,
     lifecycle: PluginLifecycle, projections: { [string]: PluginProjectionState }, problem: PluginProblem?,
     version: string?, digest: string?, outdated: boolean? }
 type PluginTool = { id: string, access: "read" | "write" }
-type PluginDescription = { placements: { JsonObject }?, capabilities: { schema: unknown?, tools: { PluginTool }?, field_types: { FieldTypeOption }? }? }
+type PluginDescription = { placements: { JsonObject }?, capabilities: { schema: unknown?, tools: { PluginTool }?, field_types: { FieldTypeOption }?, packs: { PackDefinition }? }? }
 type PluginDetachment = { board_id: string, attachment_id: string }
 type PluginActivation = PluginDetachment & { config: JsonObject }
 type PluginClient = {
@@ -140,7 +140,7 @@ type PluginClient = {
     attached: (PluginClient, PluginActivation) -> (boolean?, error?),
     detached: (PluginClient, PluginDetachment) -> (boolean?, error?),
 }
-type Plugin = { manifest: string, attachment_actor: string?, interface_version: integer, tools: { PluginTool }, projections: { PluginProjection }, id: string, title: string?, description: string?, icon: string?, category: string?, settings: string?, attachment: string, config_schema: JsonObject, schema: PluginSchemaSource?, requires: { string }, field_types: { FieldTypeOption }, placements: { JsonObject }, operands: { string }, ui_apps: { UIAppOption }, guards: { AuthoringChoice }, scopes: { PluginSelection }, search_resolvers: { PluginSelection }, preparers: { string }, described_digest: string? }
+type Plugin = { manifest: string, attachment_actor: string?, interface_version: integer, tools: { PluginTool }, projections: { PluginProjection }, id: string, title: string?, description: string?, icon: string?, category: string?, settings: string?, attachment: string, config_schema: JsonObject, schema: PluginSchemaSource?, requires: { string }, field_types: { FieldTypeOption }, placements: { JsonObject }, operands: { string }, ui_apps: { UIAppOption }, guards: { AuthoringChoice }, scopes: { PluginSelection }, search_resolvers: { PluginSelection }, preparers: { string }, packs: { PackDefinition }, described_digest: string? }
 -- ProviderResult is what a schema_provider binding answers.
 type ProviderResult = { fragment: JsonObject, version: string? }
 type Provider = { resolve: (self: Provider, request: JsonObject) -> (unknown, error?) }
@@ -453,6 +453,7 @@ type PackView = { id: string, title: string, view: View, revision: integer? }
 type PackAutomation = { id: string, type: string, input: JsonObject, revision: integer? }
 type PackData = { additive: boolean?, ui_app: string?, schema: Declaration, processes: { ProcessDecl }?, views: { PackView }, automations: { PackAutomation },
     traits: { string }, requires: { string }, starter: { items: { Op }, default: boolean } }
+type PackDefinition = { id: string, title: string, version: string, icon: string, description: string, data: PackData }
 type PackSummary = { id: string, title: string?, version: string?, icon: string?, description: string?, digest: string?, requires: { string }?, plugins: { PluginView }?, problem: { code: string, message: string }? }
 type Pack = { id: string, title: string, version: string, icon: string, description: string, digest: string, requires: { string }, plugins: { PluginView }, data: PackData }
 type PackDiscovery = { packs: { PackSummary } }
@@ -629,7 +630,7 @@ return {
     CountResult = CountResult, LinksRequest = LinksRequest,
     LinkPeer = LinkPeer, RelationView = RelationView, LinksResult = LinksResult, CommentsRequest = CommentsRequest,
     CommentsResult = CommentsResult, BudgetUsage = BudgetUsage, ExplainResult = ExplainResult, PackView = PackView,
-    PackAutomation = PackAutomation, PackData = PackData, PackSummary = PackSummary, Pack = Pack,
+    PackAutomation = PackAutomation, PackData = PackData, PackDefinition = PackDefinition, PackSummary = PackSummary, Pack = Pack,
     PackDiscovery = PackDiscovery, PackRevision = PackRevision, FleetRow = FleetRow, PackFleet = PackFleet,
     PackRequest = PackRequest, PackConflict = PackConflict, PackPlan = PackPlan, PackResult = PackResult, View = View,
     ViewContext = ViewContext, ViewRequirements = ViewRequirements,

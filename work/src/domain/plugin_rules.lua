@@ -289,6 +289,14 @@ function M.describe(id: string, raw: unknown): (types.Plugin?, error?, types.Jso
     end
     local declared_tools, terr = M.tool_list(id, capabilities.tools)
     if terr then return nil, terr end
+    local packs = capabilities.packs or {}
+    if type(packs) ~= "table" or #packs > 200 then return nil, invalid(id .. " packs must be a bounded list"), schema end
+    for index, pack in pairs(packs) do
+        if type(index) ~= "number" or index % 1 ~= 0 or index < 1 or index > #packs or type(pack) ~= "table"
+            or type(pack.id) ~= "string" or pack.id:match("^([^:%s]+):[^:%s]+$") ~= namespace then
+            return nil, invalid(id .. " packs must belong to the plugin namespace"), schema
+        end
+    end
     local declared, perr = projections(id, capabilities.projections)
     if perr or not declared then return nil, perr, schema end
     local scopes, scope_err = selections(id, namespace, "scopes", capabilities.scopes, declared)
@@ -299,7 +307,8 @@ function M.describe(id: string, raw: unknown): (types.Plugin?, error?, types.Jso
         attachment_actor = m.attachment_actor :: string?, interface_version = M.INTERFACE_VERSION,
         title = m.title :: string?, description = m.description :: string?, icon = m.icon :: string?, category = m.category :: string?,
         settings = m.settings_namespace :: string?, config_schema = schema, requires = requires, field_types = field_types, placements = placements :: { types.JsonObject }, operands = operands, ui_apps = apps, guards = guards, scopes = scopes, search_resolvers = search_resolvers,
-        tools = declared_tools :: { types.PluginTool }, projections = declared, preparers = preparers }, nil
+        tools = declared_tools :: { types.PluginTool }, projections = declared, preparers = preparers,
+        packs = packs :: { types.PackDefinition } }, nil
 end
 
 function M.validate_guards(compiled: types.Compiled, admit: (string) -> (types.AuthoringChoice?, error?)): error?

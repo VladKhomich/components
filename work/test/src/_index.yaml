@@ -190,6 +190,10 @@ entries:
     value: app:gateway
   - name: kickside.security:process_host
     value: app:processes
+- name: dep.agent_queue
+  kind: ns.dependency
+  version: '*'
+  component: kickside/work-agent-queue
 - name: dep.module
   kind: ns.dependency
   version: '*'

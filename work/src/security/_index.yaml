@@ -815,7 +815,6 @@ entries:
     - kickside.work.events:item_moved_out_port
     - kickside.work.events:item_moved_in_port
     - kickside.work.events:board_updated_port
-    - kickside.work.packs:agent_queue
     - kickside.work.settings:audit
     - kickside.work.settings:audit_days
     - kickside.work.settings:trash_days

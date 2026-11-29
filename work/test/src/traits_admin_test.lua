@@ -49,8 +49,8 @@ local function define()
             local h, other = fixture.board(), fixture.board()
             for _, case in ipairs({
                 { name = "update_board", args = { title = "Context title" } },
-                { name = "pack_plan", args = { pack = "app:numeric_pack", expected_generation = 1 } },
-                { name = "pack_apply", args = { pack = "app:numeric_pack", expected_generation = 1, key = "context-pack" } },
+                { name = "pack_plan", args = { pack = "app.pack_catalog:numeric_pack", expected_generation = 1 } },
+                { name = "pack_apply", args = { pack = "app.pack_catalog:numeric_pack", expected_generation = 1, key = "context-pack" } },
                 { name = "create_view", args = { view = { type = "list" } } },
                 { name = "list_views", args = {} },
                 { name = "schema_options", args = {} },
@@ -131,7 +131,7 @@ local function define()
         test.it("encodes empty pack planning maps as objects", function()
             local h = fixture.board()
             local created = tool(h, "create_board", { idempotency_key = "map-plan", title = "Pack maps" })
-            local plan = tool(h, "pack_plan", { board_id = created.board_id, pack = "app:numeric_pack", expected_generation = created.generation })
+            local plan = tool(h, "pack_plan", { board_id = created.board_id, pack = "app.pack_catalog:numeric_pack", expected_generation = created.generation })
             test.eq(json.encode(plan.maps), "{}")
         end)
         test.it("encodes empty cross-board positions and continuation maps as objects", function()

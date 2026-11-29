@@ -197,7 +197,7 @@ local function define()
             local missing = { kind = "flow", id = uuid.v4(), version = 1 }
             assert(actor(h, { op = "pack", declaration = declaration(h, missing) }))
             for _, method in ipairs({ "pack_plan", "pack_apply" }) do
-                local result, err = h.call(method, { pack = "app:binding_pack", expected_generation = 0, key = "binding-pack" })
+                local result, err = h.call(method, { pack = "app.pack_catalog:binding_pack", expected_generation = 0, key = "binding-pack" })
                 test.is_nil(result)
                 test.not_nil(err)
             end

@@ -3,7 +3,7 @@
 WIPPY ?= wippy
 PLATFORM_SOURCE ?= ../../kickside
 STRUCTURE_MODULE ?= work
-STRUCTURE_PEERS := work work-planning work-time work-search work-kanban work-admin work-templates
+STRUCTURE_PEERS := work work-planning work-time work-search work-kanban work-admin work-templates work-agent-queue
 STRUCTURE_PLATFORM_ARGS ?= $(foreach dir,$(wildcard $(PLATFORM_SOURCE)/core $(PLATFORM_SOURCE)/platform),--platform "$(dir)")
 SHELL := bash
 .SHELLFLAGS := -o pipefail -ec

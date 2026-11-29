@@ -19,6 +19,25 @@ function M.plugin(): { [string]: unknown }
                 config_schema = { type = "object", properties = { show_score = { type = "boolean" } }, additionalProperties = false } },
         },
         capabilities = {
+            packs = { {
+                id = "app.review_plugin:pack",
+                title = "Change Review",
+                version = "1.0.0",
+                icon = "tabler:checklist",
+                description = "Review the risk of operational changes.",
+                data = {
+                    schema = {
+                        fields = { { code = "title", form = "text" } },
+                        plugins = { { use = "app.review_plugin:plugin" } },
+                        scopes = { "app.review_plugin:register", "app.review_plugin:exact" },
+                    },
+                    views = { { id = "change-register", title = "Change register",
+                        view = { type = "change_review", columns = { "title", "risk" } } } },
+                    requires = { "app.review_plugin:plugin" },
+                    automations = {}, traits = {},
+                    starter = { items = {}, default = false },
+                },
+            } },
             guards = { { id = "app.review_plugin:review", reads = { "title", "risk" } } },
             field_types = {
                 { id = "app.review_plugin:risk", title = "Change risk score", form = "int", indexes = { "number" },

@@ -210,6 +210,7 @@ entries:
     identifiers: kickside.work.domain:identifiers
     packs: kickside.work.command:packs
     catalog: kickside.work.plugins:packs
+    pack_catalog: kickside.work.domain:pack_catalog
     planner: kickside.work.command:pack_plan
     ui_app: kickside.work.plugins:ui_apps
 - name: prepare
@@ -472,6 +473,7 @@ entries:
   imports:
     commands: kickside.work.command:types
     catalog: kickside.work.plugins:packs
+    pack_catalog: kickside.work.domain:pack_catalog
     merge: kickside.work.domain:pack_merge
     schema_commands: kickside.work.command:schema_commands
     writer: kickside.work.command:writer

@@ -72,18 +72,15 @@ entries:
 - name: packs
   kind: library.lua
   source: file://packs.lua
-  modules:
-  - registry
-  - hash
-  - json
+  modules: [contract, hash, registry, security]
   imports:
     plugin_rules: kickside.work.domain:plugin_rules
     registry_values: kickside.work.domain:registry_values
-    domain: kickside.work:types
+    types: kickside.work:types
+    local_types: kickside.work.plugins:types
     values: kickside.work.domain:values
-    shape: kickside.work.domain:shape
     catalog: kickside.work.plugins:catalog
-    declaration: kickside.work.domain:declaration
+    pack_catalog: kickside.work.domain:pack_catalog
 - name: ui_apps
   kind: library.lua
   source: file://ui_apps.lua

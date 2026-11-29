@@ -180,7 +180,7 @@ async function updateLuaSchemas(path, schemas) {
   }
   await output(path, source)
 }
-await updateLuaSchemas('src/plugins/packs.lua', {
+await updateLuaSchemas('src/domain/pack_catalog.lua', {
   VIEW_CREATE: `shape.tolerant(${luaSchema('view_create_request')} :: domain.JsonObject)`,
 })
 

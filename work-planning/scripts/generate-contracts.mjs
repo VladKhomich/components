@@ -179,7 +179,7 @@ await writeBlock('src/security/_index.yaml', 'TRANSPORT ACCESS', `- name: module
   groups: []
   policy:
     resources:
-    - ${namespace}:pack
+    - ${namespace}:plugin
     - ${namespace}:attachment_manifest
     - ${namespace}:close_preparer
     - ${namespace}:attachment

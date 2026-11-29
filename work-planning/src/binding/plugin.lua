@@ -46,6 +46,35 @@ local function describe(): { [string]: unknown }
         },
         manifest = "kickside.work.planning:attachment_manifest",
         capabilities = {
+            packs = { {
+                id = "kickside.work.planning:pack",
+                title = "Planning",
+                version = "1.0.0",
+                icon = "tabler:calendar",
+                description = "Plan sprints and milestones and track issue membership.",
+                data = {
+                    additive = true,
+                    schema = {
+                        fields = { { code = "title", form = "text" } },
+                        item_types = { { id = "issue", title = "Issue", process = "planning_issue",
+                            fields = { "title", "planning_sprint", "planning_milestone" } } },
+                    },
+                    processes = { {
+                        id = "planning_issue",
+                        initial = "open",
+                        states = {
+                            { id = "open", name = "Open", category = "backlog" },
+                            { id = "done", name = "Done", category = "completed" },
+                            { id = "canceled", name = "Canceled", category = "canceled" },
+                        },
+                        transitions = { { id = "complete", from = { "open" }, to = "done" },
+                            { id = "cancel", from = { "open" }, to = "canceled" } },
+                    } },
+                    requires = { "kickside.work.planning:plugin" },
+                    views = {}, automations = {}, traits = {},
+                    starter = { items = {}, default = false },
+                },
+            } },
             preparers = { { id = "kickside.work.planning:close_preparer" } },
             guards = { { id = "kickside.work.planning:date_order", reads = { "planning_start", "planning_end" } } },
             schema = { provider = "kickside.work.planning:schema_provider" },

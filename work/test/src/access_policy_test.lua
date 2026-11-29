@@ -110,7 +110,7 @@ local function define()
                     or namespace == "kickside.work.events" and name ~= "item.checked"
                     or namespace == "kickside.work.settings" and entry.meta.type == "kickside.settings:definition"
                     or namespace == "kickside.work.sink" and (entry.kind == "contract.binding" or name == "items_port")
-                    or id == "kickside.work.blocks:wait_for_item" or id == "kickside.work.packs:agent_queue"
+                    or id == "kickside.work.blocks:wait_for_item"
                 test.is_true(public == true, id)
                 test.is_nil(entry.meta.private, id)
                 test.is_nil(entry.meta.service_only, id)

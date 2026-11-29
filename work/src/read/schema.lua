@@ -72,9 +72,9 @@ local function get_schema(request: domain.SchemaGetRequest, context: types.ReadC
         end
     end
     if result.pack then
-        local outdated, perr = pack_catalog.outdated(result.pack.id :: string, result.pack.version :: string, result.pack.digest :: string)
+        local current, perr = pack_catalog.revision(result.pack.id :: string)
         if perr then return nil, perr end
-        result.outdated = outdated
+        result.outdated = pack_catalog.is_outdated(current, result.pack.version :: string, result.pack.digest :: string)
     end
     result.generation = request.generation or result.generation
     return result :: domain.SchemaView, nil

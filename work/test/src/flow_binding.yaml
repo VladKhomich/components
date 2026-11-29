@@ -81,14 +81,3 @@ entries:
         if err then return nil, err end
         return funcs.call("kickside.sync:sync_prepare_install", input)
     end }
-- name: binding_pack
-  kind: registry.entry
-  meta: { type: kickside.work.pack, title: Binding test pack, version: 1.0.0 }
-  data:
-    schema: { fields: [], item_types: [] }
-    processes: []
-    views: []
-    automations: []
-    traits: []
-    requires: []
-    starter: { items: [], default: false }

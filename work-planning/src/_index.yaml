@@ -9,7 +9,7 @@ entries:
 - name: dep.work
   kind: ns.dependency
   component: kickside/work
-  version: '>=0.1.52'
+  version: '>=0.1.53'
 - name: dep.migration
   kind: ns.dependency
   component: wippy/migration
@@ -44,36 +44,6 @@ entries:
   modules: [contract, json, registry, security]
   imports:
     work: kickside.work:types
-- name: pack
-  kind: registry.entry
-  meta:
-    type: kickside.work.pack
-    title: Planning
-    version: '1.0.0'
-    icon: tabler:calendar
-    description: Plan sprints and milestones and track issue membership.
-  data:
-    additive: true
-    schema:
-      fields:
-      - {code: title, form: text}
-      item_types:
-      - {id: issue, title: Issue, process: planning_issue, fields: [title, planning_sprint, planning_milestone]}
-    processes:
-    - id: planning_issue
-      initial: open
-      states:
-      - {id: open, name: Open, category: backlog}
-      - {id: done, name: Done, category: completed}
-      - {id: canceled, name: Canceled, category: canceled}
-      transitions:
-      - {id: complete, from: [open], to: done}
-      - {id: cancel, from: [open], to: canceled}
-    requires: ['kickside.work.planning:plugin']
-    views: []
-    automations: []
-    traits: []
-    starter: {items: [], default: false}
 - name: plugin
   kind: contract.binding
   contracts:

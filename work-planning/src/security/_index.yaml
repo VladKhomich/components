@@ -13,7 +13,7 @@ entries:
   groups: []
   policy:
     resources:
-    - kickside.work.planning:pack
+    - kickside.work.planning:plugin
     - kickside.work.planning:attachment_manifest
     - kickside.work.planning:close_preparer
     - kickside.work.planning:attachment

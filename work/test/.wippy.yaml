@@ -111,6 +111,7 @@ override:
 workspace:
   replacements:
     kickside/work: ..
+    kickside/work-agent-queue: ../../work-agent-queue
     kickside/agent-onboarding: ../../agent-onboarding
     kickside/sso: ../../sso
     kickside/dashboard: ../../dashboard
