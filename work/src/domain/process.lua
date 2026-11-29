@@ -153,13 +153,9 @@ local function compile_transition(decl: types.TransitionDecl, ids: { [string]: b
     local default = decl.default == true
     if decl.auto ~= nil and type(decl.auto) ~= "boolean" then return nil, invalid(where .. " auto is true or false") end
     if decl.people ~= nil and type(decl.people) ~= "boolean" then return nil, invalid(where .. " people is true or false") end
-    local owner = decl.command
-    if decl.prepare_command ~= nil then
-        if owner ~= nil then return nil, invalid(where .. " takes either command or prepare_command") end
-        owner = decl.prepare_command
-    end
+    local owner = decl.preparer
     if owner ~= nil and (type(owner) ~= "string" or not owner:match("^[^:]+:[^:]+$") or auto or decl.people ~= nil) then
-        return nil, invalid(where .. " command names the owner of a manual transition")
+        return nil, invalid(where .. " preparer names the binding for a manual transition")
     end
     if decl.default ~= nil and type(decl.default) ~= "boolean" then return nil, invalid(where .. " default is true or false") end
     if default and not auto then return nil, invalid(where .. " is a default but not auto") end
@@ -179,7 +175,7 @@ local function compile_transition(decl: types.TransitionDecl, ids: { [string]: b
     end
     return { id = decl.id, name = decl.name or decl.id, from = from, any = any, to = decl.to, require = require, set = set, auto = auto,
         order = decl.order or 0, default = default, when = decl.when, guards = decl.guards, people = decl.people,
-        command = decl.command, prepare_command = decl.prepare_command }, nil
+        preparer = decl.preparer }, nil
 end
 
 -- Automatic edges without effects form an acyclic graph, including conditional branches.
@@ -275,7 +271,7 @@ function M.compile(decl: types.ProcessDecl, by_key: { [string]: types.Field }, p
         end
         if s.run and s.run.on_exhausted then
             local route = seen[s.run.on_exhausted]
-            if not route or route.auto or route.command or route.prepare_command then
+            if not route or route.auto or route.preparer then
                 return nil, invalid("on_exhausted names a process transition", "stage_on_exhausted_unknown")
             end
             exhausted[s.id] = { route }

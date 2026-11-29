@@ -86,8 +86,6 @@ return { run = test.run_cases(function()
             exact("kickside.work.planning.security:member_endpoints", {
                 ["kickside.work.api.sprints:plan_close.endpoint"] = true,
                 ["kickside.work.api.sprints:close.endpoint"] = true,
-                ["kickside.work.api.sprints:plan_adoption.endpoint"] = true,
-                ["kickside.work.api.sprints:apply_adoption.endpoint"] = true,
             })
             exact("kickside.work.planning.api:endpoint_access", PLANNING_ENDPOINTS)
         end)

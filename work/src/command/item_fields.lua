@@ -10,8 +10,6 @@ local document = require("document")
 local fields = require("fields")
 local process = require("process")
 local process_context = require("process_context")
-local security = require("security")
-local transition_rules = require("transition_rules")
 local guards = require("guards")
 
 local rules = require("rules")
@@ -202,15 +200,11 @@ local function plan_transition(ctx: types.PrepareContext, op: domain.Op): domain
         return plan_rules.result("invalid", group, "unknown_transition", "process " .. p.id .. " has no transition " .. tostring(op.transition), "transition")
     end
     local authority = ctx.transition_authority
-    local owner = transition_rules.owner(ctx.board.compiled, item.type, p.id, t)
+    local owner = t.preparer
     if owner then
         if not authority or authority.owner ~= owner or authority.operation ~= op then
-            return plan_rules.result("denied", group, "transition_command_required", "transition must run through " .. owner, "transition")
+            return plan_rules.result("denied", group, "transition_preparer_required", "transition requires preparer " .. owner, "transition")
         end
-    elseif t.command then
-        local permitted, err = security.can("work.transition.command", t.command)
-        if err then return plan_rules.failed(err) end
-        if not permitted then return plan_rules.result("denied", group, "transition_command_required", "transition must run through " .. t.command, "transition") end
     end
     local state = process.state_of(p, item.state) :: domain.State
     local source = item.state

@@ -4,7 +4,6 @@ local item_index = require("item_index")
 -- Point reads and pages share one transition catalogue and batched predicate evaluation.
 local storage_types = require("storage_types")
 local process = require("process")
-local transition_rules = require("transition_rules")
 local guards = require("guards")
 local seams = require("seams")
 local search = require("search")
@@ -39,7 +38,7 @@ function M.list(tx: storage_types.Executor, board: domain.Board, items: { domain
             local function leaving(active: domain.Item, region: string?): error?
                 local state = process.state_of(definition :: domain.Process, active.state) :: domain.State
                 for _, t in ipairs(process.people(definition :: domain.Process, active.state)) do
-                    if not transition_rules.owner(board.compiled, item.type, definition.id, t) and not process.named_refusal(state, t) then
+                    if not process.named_refusal(state, t) then
                         local key = identity .. ":" .. t.id .. ":" .. (region or "")
                         local group = by_key[key]
                         if not group then

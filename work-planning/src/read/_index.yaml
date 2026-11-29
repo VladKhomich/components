@@ -40,3 +40,13 @@ entries:
     types: kickside.work.planning:types
     work: kickside.work:types
     dates: kickside.work.planning.domain:dates
+- name: close
+  kind: library.lua
+  source: file://close.lua
+  modules: [base64, crypto, env, security]
+  imports:
+    board: kickside.work.planning.read:board
+    canonical_json: kickside.contract:canonical_json
+    client: kickside.work:client
+    types: kickside.work.planning:types
+    work: kickside.work:types

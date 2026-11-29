@@ -14,6 +14,7 @@ local schema = require("schema")
 local search = require("search")
 local scopes = require("scopes")
 local guards = require("guards")
+local preparers = require("preparers")
 local seams = require("seams")
 local declaration = require("declaration")
 local changes = require("changes")
@@ -120,7 +121,7 @@ local function compile_schema(db: storage.Database, board_id: string, generation
     local chosen, activation_err = plugins.compile(composed.plugins, defaults.namespace, configs)
     if activation_err or not chosen then return nil, activation_err end
     local built, cerr = schema.compile(current, composed, generation, chosen, {
-        field = plugins.field, seam = plugins.seam, guards = guards.validate,
+        field = plugins.field, seam = plugins.seam, guards = guards.validate, preparers = preparers.validate,
         scope = scopes.validate_adoption,
         predicates = { operand = seams.operand, search = search.predicate },
     }, settings :: domain.JsonObject)

@@ -67,3 +67,12 @@ entries:
     capacity_repo: kickside.work.planning.persist:capacity_repo
     planning_db: kickside.work.planning.persist:db
   modules: [time]
+- name: close
+  kind: library.lua
+  source: file://close.lua
+  imports:
+    board: kickside.work.planning.read:board
+    client: kickside.work:client
+    preview: kickside.work.planning.read:close
+    types: kickside.work.planning:types
+    work: kickside.work:types

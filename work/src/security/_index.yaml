@@ -433,7 +433,7 @@ entries:
   kind: security.policy
   meta: {private: true, service_only: true}
   policy:
-    resources: [kickside.work:plugin, kickside.work:schema_provider, kickside.work:guard, kickside.work:scope, kickside.work:search_resolver, describe, validate_config, resolve, evaluate, match, resolve_ids]
+    resources: [kickside.work:plugin, kickside.work:schema_provider, kickside.work:guard, kickside.work:scope, kickside.work:search_resolver, kickside.work:transition_preparer, describe, validate_config, resolve, evaluate, match, resolve_ids, prepare]
     actions: [contract.get, contract.implementations, contract.call]
     effect: allow
 - name: plugin_lifecycle_call
@@ -534,10 +534,7 @@ entries:
     - kickside.work.service:create
     - kickside.work.service:update
     - kickside.work.service:apply_schema
-    - kickside.work.service:plan_transition_adoption
-    - kickside.work.service:apply_transition_adoption
     - kickside.work.service:apply
-    - kickside.work.service:transition_command
     - kickside.work.service:configure_plugin
     - kickside.work.binding:approve
     - kickside.work.binding:report
@@ -630,9 +627,7 @@ entries:
     - kickside.work.binding:wait
     - kickside.work.service:create
     - kickside.work.service:apply_schema
-    - kickside.work.service:apply_transition_adoption
     - kickside.work.service:apply
-    - kickside.work.service:transition_command
     - kickside.work.binding:approve
     - kickside.work.binding:report
     - kickside.work.binding:complete_stage
@@ -1134,7 +1129,6 @@ entries:
     - kickside.work.service:create
     - kickside.work.service:apply_schema
     - kickside.work.service:configure_plugin
-    - kickside.work.service:apply_transition_adoption
     - kickside.work.jobs:operation_batch
   policy:
     resources:
@@ -1161,7 +1155,6 @@ entries:
     service_only: true
     producers:
     - kickside.work.service:apply
-    - kickside.work.service:transition_command
     - kickside.work.binding:approve
     - kickside.work.binding:report
     - kickside.work.binding:complete_stage

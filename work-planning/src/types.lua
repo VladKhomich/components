@@ -16,8 +16,6 @@ type PreviewRequest = { board_id: string, sprint_id: string, rollover_id: string
 type Snapshot = PreviewRequest & { head: integer, generation: integer, sprint_version: integer, members: { Member } }
 type Preview = { snapshot: Snapshot, token: string }
 type CloseRequest = Preview & { key: string }
-type AdoptionRequest = { board_id: string }
-type ApplyAdoptionRequest = { review: work.TransitionAdoptionReview, token: string, key: string }
 type Config = {
     issue_types: { string }?, epic_types: { string }?, epic_due_field: string?, points_field: string?,
 }
@@ -28,8 +26,7 @@ type SchemaResult = { fragment: Fragment }
 type EstimateFields = { original: string, remaining: string }
 
 return {
-    PreviewRequest = PreviewRequest, Snapshot = Snapshot, Preview = Preview, CloseRequest = CloseRequest,
-    AdoptionRequest = AdoptionRequest, ApplyAdoptionRequest = ApplyAdoptionRequest,
+    Member = Member, PreviewRequest = PreviewRequest, Snapshot = Snapshot, Preview = Preview, CloseRequest = CloseRequest,
     Config = Config, SchemaRequest = SchemaRequest, FragmentType = FragmentType, Fragment = Fragment, SchemaResult = SchemaResult,
     EstimateFields = EstimateFields, CapacityUnit = CapacityUnit, CapacityRow = CapacityRow, Capacity = Capacity,
     Bucket = Bucket, Person = Person, CapacityReport = CapacityReport,

@@ -175,6 +175,8 @@ entries:
     comment: The item command path - access, idempotency, append under per-item expectations, catch-up.
   source: file://apply_ops.lua
   imports:
+    transitions: kickside.work.command:transitions
+    values: kickside.work.domain:values
     plan_rules: kickside.work.domain:plans
     consts: kickside.work.domain:consts
     database: kickside.work.persist:db
@@ -274,14 +276,11 @@ entries:
 - name: item_fields
   kind: library.lua
   source: file://item_fields.lua
-  modules:
-  - security
-  - uuid
+  modules: [uuid]
   imports:
     process_context: kickside.work.command:process_context
     schema_repo: kickside.work.persist:schema_repo
     plan_rules: kickside.work.domain:plans
-    transition_rules: kickside.work.domain:transition_rules
     guards: kickside.work.plugins:guards
     rules: kickside.work.domain:access_rules
     flow: kickside.work.domain:flow
@@ -655,6 +654,7 @@ entries:
     types: kickside.work.command:types
     plugin_schema: kickside.work.domain:plugin_schema
     guards: kickside.work.plugins:guards
+    preparers: kickside.work.plugins:preparers
     seams: kickside.work.plugins:seams
     search: kickside.work.plugins:search
     scopes: kickside.work.plugins:scopes
@@ -771,3 +771,18 @@ entries:
   imports: *plugin_lifecycle_imports
   security:
     policies: [kickside.work.security:plugin_rebuild_output_publish, kickside.work.security:prune_boundary_read]
+- name: transitions
+  kind: library.lua
+  source: file://transitions.lua
+  imports:
+    access: kickside.work.read:access
+    failure: kickside.work.domain:failure
+    item_view: kickside.work.read:item_view
+    operation_batch: kickside.work.domain:operation_batch
+    plugin_access: kickside.work.read:plugin_access
+    preparers: kickside.work.plugins:preparers
+    schema_repo: kickside.work.persist:schema_repo
+    shape: kickside.work.domain:shape
+    storage: kickside.work.persist:types
+    types: kickside.work.command:types
+    work: kickside.work:types

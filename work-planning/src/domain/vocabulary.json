@@ -1,5 +1,10 @@
 {
   "definitions": {
+    "plan_close": {"type":"object","properties":{"board_id":{"type":"string","minLength":1,"maxLength":255},"sprint_id":{"type":"string","minLength":1,"maxLength":255},"rollover_id":{"type":"string","minLength":1,"maxLength":255,"description":"Another planned or active sprint on this board. Omit to return unfinished issues to the backlog."}},"required":["board_id","sprint_id"],"additionalProperties":false},
+    "close_snapshot": {"type":"object","properties":{"board_id":{"type":"string","minLength":1,"maxLength":255},"sprint_id":{"type":"string","minLength":1,"maxLength":255},"rollover_id":{"type":"string","minLength":1,"maxLength":255},"head":{"type":"integer","minimum":0},"generation":{"type":"integer","minimum":1},"sprint_version":{"type":"integer","minimum":1},"members":{"type":"array","maxItems":199,"items":{"type":"object","properties":{"item_id":{"type":"string","minLength":1,"maxLength":255},"version":{"type":"integer","minimum":1}},"required":["item_id","version"],"additionalProperties":false}}},"required":["board_id","sprint_id","head","generation","sprint_version","members"],"additionalProperties":false},
+    "close_preview": {"type":"object","properties":{"snapshot":{"$planning_ref":"close_snapshot"},"token":{"type":"string","minLength":1,"maxLength":512}},"required":["snapshot","token"],"additionalProperties":false},
+    "close": {"type":"object","properties":{"key":{"type":"string","minLength":1,"maxLength":240},"snapshot":{"$planning_ref":"close_snapshot"},"token":{"type":"string","minLength":1,"maxLength":512}},"required":["key","snapshot","token"],"additionalProperties":false},
+    "close_result": {"type":"object","properties":{"outcomes":{"type":"array","items":{"type":"object"}},"applied":{"type":"boolean"},"seq":{"type":"integer","minimum":0},"as_of":{"type":"integer","minimum":0},"replayed":{"type":"boolean"}},"required":["outcomes","applied"],"additionalProperties":false},
     "id": {
       "type": "string",
       "minLength": 1,
@@ -512,6 +517,8 @@
     }
   },
   "operations": [
+    {"method":"plan_close","title":"Preview sprint closure","sprints":true,"tool":"WorkPlanCloseSprint","scope":"state.write","output":"close_preview"},
+    {"method":"close","title":"Commit the exact sprint closure preview","sprints":true,"tool":"WorkCloseSprint","scope":"state.write","output":"close_result"},
     {
       "method": "plan_sprint",
       "output": "apply_result",

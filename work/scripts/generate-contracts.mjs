@@ -124,9 +124,11 @@ for (const [path, replacements] of Object.entries(vocabulary.adapters)) {
 }
 
 await output('src/domain/operation_batch.lua', `-- Generated from ${vocabularyPath}.
+local json = require("json")
 return {
     operations = { ${operations.map(op => JSON.stringify(op)).join(', ')} },
     max_ops = ${maxOps},
+    preparer_result = assert(json.decode([==[${JSON.stringify(expand(definitions.preparer_result))}]==])),
 }
 `)
 

@@ -10,10 +10,12 @@ local receipts = require("receipts")
 local trim = require("text").trim
 local types = require("types")
 local writer = require("writer")
+local transitions = require("transitions")
+local values = require("values")
 
 local M = {}
 
-function M.apply(request: domain.ApplyRequest, boundary: domain.Deadline?, preparation: types.Preparation?, authority: types.TransitionAuthority?): (domain.ApplyResult?, error?)
+function M.apply(request: domain.ApplyRequest, boundary: domain.Deadline?, preparation: types.Preparation?): (domain.ApplyResult?, error?)
     local mode = request.mode or "atomic"
     if mode ~= "atomic" and mode ~= "independent" then return nil, failure.invalid("mode must be atomic or independent") end
     if request.expected_head ~= nil and (mode ~= "atomic" or math.tointeger(request.expected_head) == nil or request.expected_head < 0) then
@@ -31,6 +33,22 @@ function M.apply(request: domain.ApplyRequest, boundary: domain.Deadline?, prepa
     if #request.ops > consts.LIMITS.ops then return nil, failure.invalid("an apply takes at most " .. consts.LIMITS.ops .. " ops") end
     local key = request.key
     if key ~= nil and (key == "" or #key > 255) then return nil, failure.invalid("key is 1 to 255 characters") end
+    local transition: domain.Op?
+    for _, op in ipairs(request.ops) do
+        if op.input ~= nil then
+            if preparation or #request.ops ~= 1 or mode ~= "atomic" or not key or request.expected_head == nil
+                or op.op ~= "transition" or not op.item or not op.transition then
+                return nil, failure.invalid("preparer input requires one atomic transition with an expected head and key")
+            end
+            for field in pairs(op) do
+                if field ~= "op" and field ~= "item" and field ~= "transition" and field ~= "input" and field ~= "expect_version" then
+                    return nil, failure.invalid("unsupported prepared transition option " .. field)
+                end
+            end
+            if #values.canonical(op.input) > 65536 then return nil, failure.invalid("preparer input exceeds 65,536 canonical bytes") end
+            transition = op
+        end
+    end
     local source = request.source or "api"
     local board_id = trim(request.board_id)
     local groups: { string }? = nil
@@ -53,7 +71,12 @@ function M.apply(request: domain.ApplyRequest, boundary: domain.Deadline?, prepa
             settings = selected
         end
         local ops, prepared = request.ops, nil :: types.AtomicPreparation?
-        if preparation then
+        local authority: types.TransitionAuthority?
+        if transition then
+            local expanded, admitted, err = transitions.prepare(ctx, transition, generation)
+            if not expanded then return nil, err end
+            ops, authority = expanded, admitted
+        elseif preparation then
             local err: error?
             prepared, err = preparation.prepare()
             if not prepared then return nil, err end

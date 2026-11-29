@@ -15,7 +15,8 @@ const quote = value => "'" + value.replaceAll("'", "''") + "'"
 const schema = value => quote(JSON.stringify(value))
 const input = op => expand(definitions[op.method])
 const output = op => expand(definitions[op.output])
-const publicMethods = operations.filter(op => !op.capability)
+const publicMethods = operations.filter(op => !op.capability && !op.sprints)
+const sprintMethods = operations.filter(op => op.sprints)
 const capabilityMethods = operations.filter(op => op.capability)
 
 function expand(value) {
@@ -78,7 +79,7 @@ const from = rootIndex.indexOf(start) + start.length
 const to = rootIndex.indexOf(end)
 if (from < start.length || to < from) throw new Error('Missing Planning contract block in ' + index)
 await write(index, rootIndex.slice(0, from) +
-  contract('planning', publicMethods) + contract('sprint_reference', capabilityMethods) + rootIndex.slice(to))
+  contract('planning', publicMethods) + contract('sprints', sprintMethods) + contract('sprint_reference', capabilityMethods) + rootIndex.slice(to))
 
 let transports = yaml(api) + `- name: api_router
   kind: ns.requirement
@@ -93,20 +94,32 @@ for (const op of operations) {
   const security = op.storage ? `  security:\n    policies: [${namespace}.security:db_access, ${namespace}.security:db_config_read]\n` +
     (usesEstimates ? '    groups: [kickside.work.time.security:estimate_fields_providers]\n' : '') : ''
   const imports = contractHandlers ? '  imports: *contract_imports' : `  imports: &contract_imports
+    close: ${namespace}.command:close
+    close_reads: ${namespace}.read:close
     capacity: ${namespace}.command:capacity
     capacity_reads: ${namespace}.read:capacity
     edits: ${namespace}.command:membership
     reference: ${namespace}.read:sprint_reference
     schemas: ${domain}:schemas
     roadmap: ${namespace}.read:roadmap`
+  const sprintTool = op.sprints ? `  meta:
+    type: tool
+    public: true
+    title: ${quote(op.title)}
+    llm_alias: ${op.tool}
+    llm_description: ${quote(op.title)}
+    mcp: {required_scopes: [${op.scope}]}
+    input_schema: ${schema(input(op))}
+    output_schema: ${schema(output(op))}
+` : ''
   contractHandlers += `- name: handle_${op.method}
   kind: function.lua
-  source: file://contracts.lua
+${sprintTool}  source: file://contracts.lua
   method: ${op.method}
   modules: [json]
 ${imports}
 ${security}`
-  if (op.tool) {
+  if (op.tool && !op.sprints) {
     const result = output(op)
     result.properties.success = { type: 'boolean', const: true }
     result.required.push('success')

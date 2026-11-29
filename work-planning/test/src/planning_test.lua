@@ -470,7 +470,7 @@ local function define()
         end)
 
         test.it("requires a preview to close a sprint and refuses new membership after closure", function()
-            local owner, writer = scoped.admin("app:planning_ambient_command"), scoped.member()
+            local owner, writer = scoped.admin(), scoped.member()
             local board = create_board(owner)
             assert(board.call("grant", { subject_id = writer.id, mask = 3 }))
             local source = sprint(board, "sprint", true)
@@ -479,12 +479,12 @@ local function define()
             local direct = { op = "transition", item = source, transition = "close" }
             local bypass = assert(writer.call("apply", { ops = { direct }, source = "planning",
                 origin = { close_key = "spoofed", sprint_id = source } }, board.id)).outcomes[1]
-            test.eq(bypass.findings and bypass.findings[1].code, "transition_command_required")
-            local wildcard = steps.one(board, direct)
-            test.eq(wildcard.findings and wildcard.findings[1].code, "transition_command_required")
+            test.eq(bypass.findings and bypass.findings[1].code, "transition_preparer_required")
+            local ordinary = steps.one(board, direct)
+            test.eq(ordinary.findings and ordinary.findings[1].code, "transition_preparer_required")
             direct.force = true
             local forced = steps.one(board, direct)
-            test.eq(forced.findings[1].code, "transition_command_required")
+            test.eq(forced.findings[1].code, "transition_preparer_required")
             local key = assert(steps.get(board, source)).item.key
             for _, force in ipairs({ false, true }) do
                 local bulk = assert(board.call("bulk", { key = "protected-bulk-" .. tostring(force),
@@ -495,13 +495,8 @@ local function define()
                 test.eq(status.applied, 0)
             end
             local offered = assert(steps.get(board, source, { "transitions" })).transitions
-            test.is_nil(find(offered, "close", "id"))
+            test.not_nil(find(offered, "close", "id"))
             local preview = assert(planning(writer, "plan_close", { board_id = board.id, sprint_id = source }))
-            local desc = { board_id = board.id, key = "other-command", expected_head = preview.snapshot.head,
-                mode = "atomic", ops = { { op = "transition", item = source, transition = "close" } } }
-            local alternate = assert(owner.call("direct", { target = "kickside.work.service:transition_command",
-                input = { command = "app:planning_other_command", input = desc } }))
-            test.eq(alternate.outcomes[1].findings[1].code, "transition_command_required")
             local request = { key = "protected-close", snapshot = preview.snapshot, token = preview.token }
             local closed = assert(planning(writer, "close", request))
             test.is_true(closed.applied)
@@ -523,8 +518,8 @@ local function define()
             assert(agent, steps.detail(err))
             local tools = {}
             for _, tool in pairs(agent.tools) do tools[tool.registry_id] = true end
-            test.is_true(tools["kickside.work.planning:plan_close"])
-            test.is_true(tools["kickside.work.planning:close"])
+            test.is_true(tools["kickside.work.planning.binding:handle_plan_close"])
+            test.is_true(tools["kickside.work.planning.binding:handle_close"])
             test.is_true(tools["kickside.work.traits:pack_plan"])
             test.is_true(tools["kickside.work.traits:pack_apply"])
             local source = sprint(board, "sprint", true)
@@ -671,4 +666,4 @@ local function define()
 
 end
 
-return { run = test.run_cases(define), prepare = function(input: unknown): unknown return input end }
+return { run = test.run_cases(define) }

@@ -339,7 +339,6 @@ entries:
     schema_repo: kickside.work.persist:schema_repo
     item_index: kickside.work.persist:item_index
     storage_types: kickside.work.persist:types
-    transition_rules: kickside.work.domain:transition_rules
     flow: kickside.work.domain:flow
     identity: kickside.execution:execution_identity
     clock: kickside.work.domain:clock

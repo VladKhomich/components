@@ -492,51 +492,6 @@ function M.page(request: domain.QueryRequest, context: types.ReadContext?, check
     return result :: types.QueryPage, nil
 end
 
--- An edit can affect a subset of a scope, while visibility must cover the whole
--- scope. Both filters use the ordinary indexed query compiler in one snapshot.
-function M.select_for_edit(request: domain.QueryRequest, scope: domain.Where, field_code: string): (domain.EditSelection?, error?)
-    local err = validate(request, false)
-    if err then return nil, err end
-    local mask = (component.ACCESS.READ :: integer) | (component.ACCESS.WRITE :: integer)
-    local grants = { read = true }
-    return with_query_snapshot(request, grants, function(tx: storage_types.Executor, board: domain.Board, dialect: string, ids: domain.SearchResults?, scope_ids: types.ScopeSelection?): (domain.EditSelection?, error?)
-        local field = board.model.fields[field_code]
-        if not field or not rules.field(board, field, "read") then return nil, restricted() end
-        local rebuilding, rerr = pending(tx, board, request, false)
-        if rerr then return nil, rerr end
-        if rebuilding then
-            return nil, errors.new({ kind = errors.UNAVAILABLE, retryable = true, message = "Selection awaits its indexes.",
-                details = { code = "projection_pending" } })
-        end
-        local coverage_err = complete(tx, board, dialect, { board_id = board.board_id, where = scope })
-        if coverage_err then return nil, coverage_err end
-        local plan, plan_err = compile(tx, dialect, board, request, false, grants, nil, nil, nil, nil, ids, nil, scope_ids and scope_ids.ids)
-        if plan_err or not plan then return nil, plan_err end
-        local page, rows_err = query_sql.rows(tx, plan)
-        if rows_err or not page then return nil, rows_err end
-        if page.scan_cursor then return nil, restricted() end
-        local rows = page.rows
-        if #rows > plan.take then return { members = {}, over_limit = true }, nil end
-        local ids: { string } = {}
-        for _, row in ipairs(rows) do ids[#ids + 1] = row.item_id :: string end
-        local settings, settings_err = limits.read()
-        if settings_err or not settings then return nil, settings_err end
-        local items, items_err = item_repo.many(tx, board.board_id, ids, settings.storage_batch)
-        if items_err or not items then return nil, items_err end
-        if #items ~= #ids then
-            return nil, errors.new({ kind = errors.INTERNAL, message = "Selection index names a missing item.", details = { code = "row_corrupt" } })
-        end
-        local by_id: { [string]: integer } = {}
-        for _, item in ipairs(items) do
-            if not rules.field(board, field, "write", item.document) then return nil, restricted() end
-            by_id[item.item_id] = item.version
-        end
-        local members: { domain.EditMember } = table.create(0, 1)
-        for _, id in ipairs(ids) do members[#members + 1] = { item_id = id, version = by_id[id] } end
-        return { members = members }, nil
-    end, nil, mask)
-end
-
 function M.freeze(request: domain.QueryRequest): ({ string }?, error?)
     local err = validate(request, true)
     if err then return nil, err end

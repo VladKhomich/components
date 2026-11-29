@@ -104,12 +104,6 @@ function M.live_process_generations(db: storage.Executor, board_id: string): ({ 
     return db:query("SELECT DISTINCT type,process_generation FROM kickside_work_item WHERE board_id=$1 AND life='live'", { board_id })
 end
 
-function M.adoption_cohorts(db: storage.Executor, board_id: string, item_type: string): ({ types.Row }?, error?)
-    return db:query([[SELECT process_generation, life, state, COUNT(*) AS count
-        FROM kickside_work_item WHERE board_id=$1 AND type=$2 AND life IN ('live','trashed')
-        GROUP BY process_generation, life, state ORDER BY process_generation, life, state]], { board_id, item_type })
-end
-
 function M.changes(tx: storage.Executor, board_id: string, applied: integer, seq: integer, item_id: string, limit: integer): ({ types.Row }?, error?)
     return tx:query([[SELECT updated_seq, item_id FROM kickside_work_item WHERE board_id = $1 AND updated_seq <= $2
         AND (updated_seq, item_id) > ($3, $4) ORDER BY updated_seq, item_id LIMIT $5]],

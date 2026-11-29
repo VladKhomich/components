@@ -36,15 +36,14 @@ end
 
 local function define()
     test.describe("process compile", function()
-        test.it("accepts a prepared manual transition with one command owner", function()
+        test.it("accepts a prepared manual transition with its installed binding", function()
             local h = fixture.board({ bare = true })
             local decl = flow(h.prefix)
             local transition = decl.processes[1].transitions[2]
-            transition.prepare_command = "app:prepare_finish"
+            transition.preparer = "app.review_plugin:finish"
+            refused(h, decl, "unowned preparer", "plugin_seam_unowned")
+            decl.plugins = { { use = "app.review_plugin:plugin" } }
             assert(h.call("plan_schema", { declaration = decl }))
-            transition.command = "app:legacy_finish"
-            refused(h, decl, "two command owners", "invalid_schema")
-            transition.command = nil
             transition.auto = true
             refused(h, decl, "prepared automatic transition", "invalid_schema")
             transition.auto = nil

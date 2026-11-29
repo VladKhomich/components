@@ -42,8 +42,8 @@ local function define()
             end
             test.is_true(found)
             local expected = {
-                "kickside.work.planning:plan_close",
-                "kickside.work.planning:close",
+                "kickside.work.planning.binding:handle_plan_close",
+                "kickside.work.planning.binding:handle_close",
                 "kickside.work.planning.api:plan_sprint",
                 "kickside.work.planning.api:move_dates",
                 "kickside.work.planning.api:check_capacity",

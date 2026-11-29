@@ -101,3 +101,11 @@ entries:
   modules: [funcs]
   imports:
     work: kickside.work:types
+- name: preparers
+  kind: library.lua
+  source: file://preparers.lua
+  modules: [contract]
+  imports:
+    catalog: kickside.work.plugins:catalog
+    failure: kickside.work.domain:failure
+    types: kickside.work:types

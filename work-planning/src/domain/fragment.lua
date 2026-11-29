@@ -14,7 +14,7 @@ local function period(id: string, prepare: string?): work.ProcessDecl
         },
         transitions = {
             { id = "start", from = { "planned" }, to = "active", guards = { "kickside.work.planning:date_order" } },
-            { id = "close", from = { "active" }, to = "closed", prepare_command = prepare },
+            { id = "close", from = { "active" }, to = "closed", preparer = prepare },
         },
     }
 end
@@ -54,7 +54,7 @@ function M.build(config: types.Config): (types.Fragment?, error?)
             { code = "planning_milestone", type = "item", config = { item_type = "milestone" }, index = "key", track = true, title = "Milestone" },
         },
         item_types = item_types,
-        processes = { period("planning_period", nil), period("planning_sprint", "kickside.work.planning:prepare_close") },
+        processes = { period("planning_period", nil), period("planning_sprint", "kickside.work.planning:close_preparer") },
     }, nil
 end
 

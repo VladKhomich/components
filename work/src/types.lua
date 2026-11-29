@@ -140,7 +140,7 @@ type PluginClient = {
     attached: (PluginClient, PluginActivation) -> (boolean?, error?),
     detached: (PluginClient, PluginDetachment) -> (boolean?, error?),
 }
-type Plugin = { manifest: string, attachment_actor: string?, interface_version: integer, tools: { PluginTool }, projections: { PluginProjection }, id: string, title: string?, description: string?, icon: string?, category: string?, settings: string?, attachment: string, config_schema: JsonObject, schema: PluginSchemaSource?, requires: { string }, seams: { string }, guards: { AuthoringChoice }, scopes: { PluginSelection }, search_resolvers: { PluginSelection }, described_digest: string? }
+type Plugin = { manifest: string, attachment_actor: string?, interface_version: integer, tools: { PluginTool }, projections: { PluginProjection }, id: string, title: string?, description: string?, icon: string?, category: string?, settings: string?, attachment: string, config_schema: JsonObject, schema: PluginSchemaSource?, requires: { string }, seams: { string }, guards: { AuthoringChoice }, scopes: { PluginSelection }, search_resolvers: { PluginSelection }, preparers: { string }, described_digest: string? }
 -- ProviderResult is what a schema_provider binding answers.
 type ProviderResult = { fragment: JsonObject, version: string? }
 type Provider = { resolve: (self: Provider, request: JsonObject) -> (unknown, error?) }
@@ -184,7 +184,7 @@ type StateDecl = {
 type EffectDecl = { field: string, value: unknown, clear: boolean?, copy: string? }
 type TransitionDecl = {
     id: string, name: string?, from: unknown, to: string, require: { string }?, set: { EffectDecl }?, auto: boolean?, people: boolean?, order: integer?,
-    default: boolean?, when: unknown, guards: { string }?, command: string?, prepare_command: string?,
+    default: boolean?, when: unknown, guards: { string }?, preparer: string?,
 }
 type ProcessDecl = {
     id: string, name: string?, states: { StateDecl }, initial: string?, transitions: { TransitionDecl }?, migration: string?,
@@ -224,7 +224,7 @@ type State = {
 type Effect = { field: string, op: string, value: Value?, from: string? }
 type Transition = {
     id: string, name: string, from: { string }, any: boolean, to: string, require: { string }, set: { Effect }, auto: boolean, people: boolean?,
-    order: integer, default: boolean, when: unknown, guards: { string }?, command: string?, prepare_command: string?,
+    order: integer, default: boolean, when: unknown, guards: { string }?, preparer: string?,
 }
 type HookActor = { id: string?, groups: { string } }
 type GuardRequest = { config: JsonObject, actor: HookActor, transition: Transition?,
@@ -238,37 +238,17 @@ type Process = {
     id: string, name: string, initial: string, migration: string, generation: integer, states: { State }, transitions: { Transition },
 }
 type Policy = { stage_timeout: string?, stage_max_visits: integer?, comments_per_item: integer?, wip: Wip?, audit: string, audit_days: integer?, trash_days: integer?, tombstone_days: integer?, interval_days: integer? }
-type TransitionSelector = { item_type: string, process: string, transition: string, command: string, plugin: string, fields: { string } }
-type TransitionRule = TransitionSelector & { digest: string }
-type TransitionDefinitions = { [string]: JsonObject }
-type TransitionProof = {
-    process: { initial: string, migration: string, states: TransitionDefinitions, transitions: TransitionDefinitions },
-    fields: TransitionDefinitions,
-}
-type TransitionAdoptionSpec = {
-    item_type: string, process: string, transition: string, command: string, plugin: string, fields: { string },
-    pack: string, base_digest: string,
-}
-type TransitionAdoptionCohort = { generation: integer, life: string, state: string, count: integer }
-type TransitionAdoptionReview = {
-    board_id: string, selector: string, head: integer, generation: integer,
-    selector_digest: string, base_digest: string, installed_digest: string, rule_digest: string,
-}
-type TransitionAdoptionResult = {
-    status: string, cohorts: { TransitionAdoptionCohort }?, conflict: { path: string, generation: integer? }?,
-    review: TransitionAdoptionReview?, token: string?,
-}
 type PluginChecks = {
     field: (FieldDecl, { PluginDecl }?, boolean?) -> (string?, error?),
     seam: (string, { PluginDecl }?, boolean?, string?) -> error?,
     guards: (Compiled) -> error?,
+    preparers: (Compiled) -> error?,
     scope: (Compiled, string) -> error?,
     predicates: PredicateHooks,
 }
 type Compiled = {
     visibility: Visibility?, key_prefix: string, fields: { Field }, item_types: { ItemType }, relation_types: { Relation }, processes: { Process },
     plugins: { PluginDecl }?, scopes: { string }?, policy_overrides: PolicyDecl?, policy: Policy, next_field_id: integer, counter_field: integer?,
-    transition_rules: { [string]: TransitionRule }?,
 }
 -- Model indexes a compiled schema by code and id.
 type Model = {
@@ -386,6 +366,7 @@ type BoardClient = { [string]: (BoardClient, Row) -> (unknown, error?) }
 -- boundary; the planner checks their meaning.
 type TargetRef = { board: string?, item: string?, kind: string?, id: string? }
 type Op = {
+    input: JsonObject?,
     completion: boolean?, -- Private receiver marker; public request schemas reject this field.
     moved_from: Target?, operation_id: string?,
     visit: integer?, attempt: integer?, kind: string?, outcome: string?, outputs: JsonObject?, progress: JsonObject?, decision: string?, timer: string?, scheduled_at: string?, timer_life_at: string?, force: boolean?,
@@ -393,6 +374,11 @@ type Op = {
     region: string?, state: string?, item: string?, expect_version: integer?, transition: string?, target: TargetRef?, comment: string?,
     body: string?, delete: boolean?, expect_comment_version: integer?, mentions: unknown, after: unknown, before: unknown,
 }
+type PrepareRequest = {
+    board_id: string, attachment_id: string, config: JsonObject, item: string, transition: string,
+    input: JsonObject, as_of: integer, generation: integer,
+}
+type PrepareResult = { ops: { Op } }
 type ApplyRequest = { expected_head: integer?, expected_generation: integer?, replay_only: boolean?, trace_context: TraceContext?, board_id: string, key: string?, mode: string?, ops: { Op }, source: string?, origin: JsonObject? }
 type SchemaRequest = { pack: JsonObject?, trace_context: TraceContext?, plugin_configs: { [string]: JsonObject }?, board_id: string,
     declaration: Declaration, expected_generation: integer?, resolutions: { [string]: string }?, key: string?, source: string?, origin: JsonObject? }
@@ -451,8 +437,6 @@ type HistoryEntry = {
 type HistoryResult = ReadStamp & { entries: { HistoryEntry }, next: string?, intervals: { IntervalView }? }
 type TimeInStateRequest = { budget: ReadBudget?, after: integer?, board_id: string, item: ItemRef, field: string?, min_seq: integer? }
 type TimeInStateResult = ReadStamp & { after: integer?, field: string, periods: { IntervalView }, totals: { [string]: integer } }
-type EditMember = { item_id: string, version: integer }
-type EditSelection = ReadStamp & { members: { EditMember }, over_limit: boolean? }
 type CountResult = ReadStamp & { incomplete: boolean?, total: integer?, estimated: boolean?, reindexing: boolean }
 -- Link continuations are opaque and bound to the board and selector.
 type LinksRequest = { budget: ReadBudget?, board_id: string, item: ItemRef?, target: Target?, direction: string?, after: string?, limit: integer?, min_seq: integer? }
@@ -560,10 +544,6 @@ return {
     ItemType = ItemType, Relation = Relation, State = State, Effect = Effect, Transition = Transition,
     HookActor = HookActor, GuardRequest = GuardRequest, GuardResult = GuardResult, OperandRequest = OperandRequest,
     OperandResult = OperandResult, Process = Process, Policy = Policy,
-    TransitionSelector = TransitionSelector, TransitionRule = TransitionRule,
-    TransitionDefinitions = TransitionDefinitions, TransitionProof = TransitionProof,
-    TransitionAdoptionSpec = TransitionAdoptionSpec, TransitionAdoptionCohort = TransitionAdoptionCohort,
-    TransitionAdoptionReview = TransitionAdoptionReview, TransitionAdoptionResult = TransitionAdoptionResult,
     PluginChecks = PluginChecks, Compiled = Compiled, Model = Model, SchemaChange = SchemaChange, FieldRemoval = FieldRemoval, Usage = Usage,
     StateUsageTarget = StateUsageTarget, UsageTargets = UsageTargets, Board = Board, Cell = Cell, Document = Document,
     ProcessData = ProcessData, Item = Item, StateItem = StateItem, RankRange = RankRange, PatchStep = PatchStep,
@@ -574,6 +554,7 @@ return {
     PluginFeedRequest = PluginFeedRequest, PluginFeed = PluginFeed, ConsumerPlacement = ConsumerPlacement,
     SchemaView = SchemaView, ApprovalView = ApprovalView, GateView = GateView, AwaitingView = AwaitingView,
     ItemView = ItemView, LinkView = LinkView, CommentRow = CommentRow, CommentView = CommentView, StageRun = StageRun,
+    PrepareRequest = PrepareRequest, PrepareResult = PrepareResult,
     TransitionView = TransitionView, GetResult = GetResult, Order = Order, BoardSelection = BoardSelection,
     CrossCursor = CrossCursor, ReadBudget = ReadBudget, QueryRequest = QueryRequest, MeasureValue = MeasureValue,
     QueryGroupRow = QueryGroupRow, QueryGroup = QueryGroup, QueryResult = QueryResult, BoardClient = BoardClient,
@@ -590,7 +571,7 @@ return {
     ChangesCursor = ChangesCursor, ChangesRequest = ChangesRequest, FeedGap = FeedGap, ChangesResult = ChangesResult,
     HistoryRequest = HistoryRequest, IntervalView = IntervalView, HistoryEntry = HistoryEntry,
     HistoryResult = HistoryResult, TimeInStateRequest = TimeInStateRequest, TimeInStateResult = TimeInStateResult,
-    EditMember = EditMember, EditSelection = EditSelection, CountResult = CountResult, LinksRequest = LinksRequest,
+    CountResult = CountResult, LinksRequest = LinksRequest,
     LinkPeer = LinkPeer, RelationView = RelationView, LinksResult = LinksResult, CommentsRequest = CommentsRequest,
     CommentsResult = CommentsResult, BudgetUsage = BudgetUsage, ExplainResult = ExplainResult, PackView = PackView,
     PackAutomation = PackAutomation, PackData = PackData, PackSummary = PackSummary, Pack = Pack,

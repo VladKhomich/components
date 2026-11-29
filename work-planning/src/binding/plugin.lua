@@ -46,6 +46,7 @@ local function describe(): { [string]: unknown }
         },
         manifest = "kickside.work.planning:attachment_manifest",
         capabilities = {
+            preparers = { { id = "kickside.work.planning:close_preparer" } },
             guards = { { id = "kickside.work.planning:date_order", reads = { "planning_start", "planning_end" } } },
             schema = { provider = "kickside.work.planning:schema_provider" },
             projections = {
@@ -56,8 +57,8 @@ local function describe(): { [string]: unknown }
                 },
             },
             tools = {
-                { id = "kickside.work.planning:plan_close", access = "write" },
-                { id = "kickside.work.planning:close", access = "write" },
+                { id = "kickside.work.planning.binding:handle_plan_close", access = "write" },
+                { id = "kickside.work.planning.binding:handle_close", access = "write" },
                 { id = "kickside.work.planning.api:plan_sprint", access = "write" },
                 { id = "kickside.work.planning.api:move_dates", access = "write" },
                 { id = "kickside.work.planning.api:check_capacity", access = "read" },

@@ -2,18 +2,6 @@
 version: '1.0'
 namespace: kickside.work.planning.security
 entries:
-- name: commit_sprint
-  kind: security.policy
-  meta:
-    private: true
-    service_only: true
-    producers: ['kickside.work.planning:close']
-  policy:
-    resources:
-    - kickside.work.service:transition_command
-    - kickside.work.planning:prepare_close
-    actions: [funcs.call, registry.get]
-    effect: allow
 - name: module_access
   kind: security.policy
   meta:
@@ -26,13 +14,12 @@ entries:
     resources:
     - kickside.work.planning:pack
     - kickside.work.planning:attachment_manifest
+    - kickside.work.planning:close_preparer
     - kickside.work.planning:attachment
     - kickside.work.planning:schema_provider
     - kickside.work.planning:sprints
-    - kickside.work.planning:plan_close
-    - kickside.work.planning:close
-    - kickside.work.planning:plan_adoption
-    - kickside.work.planning:apply_adoption
+    - kickside.work.planning.binding:handle_plan_close
+    - kickside.work.planning.binding:handle_close
     actions: [registry.get, registry.find]
     effect: allow
 - name: module_runtime
@@ -45,16 +32,12 @@ entries:
     - kickside.work.planning.binding:delete_attachment
     - kickside.work.planning:schema_provider
     - kickside.work.planning:sprints
-    - kickside.work.planning:plan_close
-    - kickside.work.planning:close
-    - kickside.work.planning:plan_adoption
-    - kickside.work.planning:apply_adoption
+    - kickside.work.planning.binding:handle_plan_close
+    - kickside.work.planning.binding:handle_close
     - kickside.work.planning.binding:resolve_schema
     - kickside.work.planning:sprints_binding
     - kickside.work.api.sprints:plan_close
     - kickside.work.api.sprints:close
-    - kickside.work.api.sprints:plan_adoption
-    - kickside.work.api.sprints:apply_adoption
     actions: [contract.get, contract.open, contract.call, contract.security, funcs.call, funcs.security]
     effect: allow
 - name: member_endpoints
@@ -65,23 +48,7 @@ entries:
     resources:
     - kickside.work.api.sprints:plan_close.endpoint
     - kickside.work.api.sprints:close.endpoint
-    - kickside.work.api.sprints:plan_adoption.endpoint
-    - kickside.work.api.sprints:apply_adoption.endpoint
     actions: access
-    effect: allow
-- name: adopt_sprint_close
-  kind: security.policy
-  meta:
-    private: true
-    service_only: true
-    producers: ['kickside.work.planning:plan_adoption', 'kickside.work.planning:apply_adoption']
-  policy:
-    resources:
-    - kickside.work.service:plan_transition_adoption
-    - kickside.work.service:apply_transition_adoption
-    - kickside.work.planning:legacy_sprint_close_adoption
-    - kickside.work.planning:prepare_close
-    actions: [funcs.call, registry.get]
     effect: allow
 - name: user_security_scope
   kind: ns.requirement
@@ -110,7 +77,7 @@ entries:
   meta: {private: true}
   groups: [kickside.work.security:plugins]
   policy:
-    resources: [kickside.work.planning:plugin, kickside.work.planning:schema_provider, kickside.work.planning:date_order]
+    resources: [kickside.work.planning:plugin, kickside.work.planning:schema_provider, kickside.work.planning:date_order, kickside.work.planning:close_preparer]
     actions: [contract.open]
     effect: allow
 - name: sprint_reference_provider

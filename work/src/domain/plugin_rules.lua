@@ -239,6 +239,16 @@ function M.describe(id: string, raw: unknown): (types.Plugin?, error?, types.Jso
         guards[#guards + 1] = { id = guard.id, title = title, plugin = id, reads = reads,
             description = type(guard.description) == "string" and guard.description or nil }
     end
+    local preparers: { string } = {}
+    local raw_preparers = capabilities.preparers or {}
+    if type(raw_preparers) ~= "table" or #raw_preparers > 200 then return nil, invalid(id .. " preparers must be a bounded list") end
+    for index, preparer in pairs(raw_preparers) do
+        if type(index) ~= "number" or index % 1 ~= 0 or index < 1 or index > #raw_preparers or type(preparer) ~= "table"
+            or type(preparer.id) ~= "string" or preparer.id:match("^([^:%s]+):[^:%s]+$") ~= namespace then
+            return nil, invalid(id .. " preparers name bindings in the plugin namespace")
+        end
+        preparers[#preparers + 1] = preparer.id
+    end
     local declared_tools, terr = M.tool_list(id, capabilities.tools)
     if terr then return nil, terr end
     local declared, perr = projections(id, capabilities.projections)
@@ -251,7 +261,7 @@ function M.describe(id: string, raw: unknown): (types.Plugin?, error?, types.Jso
         attachment_actor = m.attachment_actor :: string?, interface_version = M.INTERFACE_VERSION,
         title = m.title :: string?, description = m.description :: string?, icon = m.icon :: string?, category = m.category :: string?,
         settings = m.settings_namespace :: string?, config_schema = schema, requires = requires, seams = seams, guards = guards, scopes = scopes, search_resolvers = search_resolvers,
-        tools = declared_tools :: { types.PluginTool }, projections = declared }, nil
+        tools = declared_tools :: { types.PluginTool }, projections = declared, preparers = preparers }, nil
 end
 
 function M.validate_guards(compiled: types.Compiled, admit: (string) -> (types.AuthoringChoice?, error?)): error?

@@ -25,7 +25,7 @@ test('Work retains the published sprint endpoint IDs and the host router binding
     readFile(new URL('../../src/api/sprints/_index.yaml', import.meta.url), 'utf8'),
     readFile(new URL('../../../work-planning/src/_index.yaml', import.meta.url), 'utf8'),
   ]))
-  const expectedEndpoints = ['plan_close', 'close', 'plan_adoption', 'apply_adoption'].map(name => ({
+  const expectedEndpoints = ['plan_close', 'close'].map(name => ({
     id: `${sprints.namespace}:${name}.endpoint`, path: `/work/sprints/${name}`, method: 'POST',
   }))
   const endpointIds = expectedEndpoints.map(endpoint => endpoint.id)

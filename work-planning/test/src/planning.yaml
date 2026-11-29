@@ -9,26 +9,16 @@ entries:
   parameters:
   - {name: 'kickside.work.planning:target_db', value: 'app:db'}
   - {name: 'kickside.work.planning.api:api_router', value: 'app:api'}
-- name: planning_ambient_command
-  kind: security.policy
-  policy: {resources: '*', actions: [work.transition.command, funcs.call, registry.get], effect: allow}
-- name: planning_other_command
-  kind: function.lua
-  meta: { type: kickside.work.transition_command }
-  source: file://planning_test.lua
-  method: prepare
-  modules: [uuid, funcs, security, json]
-  imports: &planning_imports
-    test: wippy.test:test
-    scoped: app:scoped
-    fixture: app:fixture
-    operations: app:operation_steps
-    steps: app:steps
-    database: kickside.work.persist:db
 - name: planning_test
   kind: function.lua
   meta: {type: test, suite: kickside_work_planning, timeout: 300s}
   source: file://planning_test.lua
   method: run
   modules: [uuid, funcs, security, json]
-  imports: *planning_imports
+  imports:
+    test: wippy.test:test
+    scoped: app:scoped
+    fixture: app:fixture
+    operations: app:operation_steps
+    steps: app:steps
+    database: kickside.work.persist:db
