@@ -602,6 +602,7 @@ entries:
     - kickside.work.security:stage_binding_defer
     - kickside.work.security:stage_binding_actor
     - kickside.work.security:stage_binding_frame
+    - kickside.work.security:stage_binding_selected_call
 - name: stage_binding_preflight
   kind: function.lua
   source: file://stage_binding.lua

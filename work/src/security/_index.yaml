@@ -1050,10 +1050,14 @@ entries:
   kind: security.policy
   meta: { private: true, service_only: true, producers: [kickside.work.command:stage_binding] }
   policy:
-  - resources: [security, custom]
+    resources: [security, custom]
     actions: [funcs.security, security.scope.create]
     effect: allow
-  - resources: kickside.work.command:stage_binding_selected
+- name: stage_binding_selected_call
+  kind: security.policy
+  meta: {private: true, service_only: true, producers: [kickside.work.command:stage_binding]}
+  policy:
+    resources: kickside.work.command:stage_binding_selected
     actions: funcs.call
     effect: allow
 - name: work_tools
