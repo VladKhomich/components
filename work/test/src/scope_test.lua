@@ -40,6 +40,23 @@ end
 
 local function define()
     test.describe("module discovery", function()
+        test.it("refuses private Work callbacks to an unrelated process actor", function()
+            local actor = assert(security.new_actor("system:work-test.unrelated-process", {}))
+            local scope = assert(security.named_scope("wippy.security:process"))
+            local executor = assert(funcs.new():with_actor(actor):with_scope(scope))
+            local out, err = executor:call("kickside.work.command:publish_meta", {})
+            test.is_nil(out)
+            denied(err, "publish_meta")
+            for _, id in ipairs({
+                "kickside.work.jobs:plugins", "kickside.work.jobs:plugins_batch",
+                "kickside.work.jobs:owner", "kickside.work.persist:projection",
+                "kickside.work.binding:projection_committed", "kickside.work.binding:delete_func",
+            }) do
+                test.neq("allow", scope:evaluate(actor, "funcs.call", id), id)
+            end
+            test.neq("allow", scope:evaluate(actor, "work.meta.publish", "kickside.work.command:publish_meta"))
+        end)
+
         test.it("exposes exact contract and component declarations to members and conceals them from outsiders", function()
             local member, outsider = scoped.member(), scoped.outsider()
             for _, declaration in ipairs({
