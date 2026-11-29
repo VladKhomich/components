@@ -8,6 +8,8 @@ local sql = require("sql")
 local hash = require("hash")
 local delivery_identity = require("delivery_identity")
 local registry = require("registry")
+local http_client = require("http_client")
+local gateway = require("gateway")
 
 local CONTRACT = "kickside.work.templates:templates"
 local PLUGIN = "kickside.work.templates:plugin"
@@ -68,6 +70,24 @@ end
 
 return { run = test.run_cases(function()
     test.describe("Work Templates HTTP", function()
+
+        test.it("requires authentication and module access for template endpoints", function()
+            local outsider = scoped.outsider()
+            local board = "00000000-0000-0000-0000-000000000000"
+            local templates = "/api/work/boards/" .. board .. "/templates"
+            local cases = {
+                { "GET", templates },
+                { "POST", templates .. "/instantiate" },
+            }
+            for _, c in ipairs(cases) do
+                local res, err = http_client.request(c[1], gateway.url(c[2]), {
+                    body = "{}", headers = { ["Content-Type"] = "application/json" },
+                })
+                test.is_nil(err, c[2])
+                test.eq(res.status_code, 401, c[2])
+                test.eq(outsider.http(c[1], c[2]).status, 403, c[2])
+            end
+        end)
         test.it("publishes the member access policy for exactly the two Templates endpoints", function()
             local entry = assert(registry.get("kickside.work.templates.security:member_endpoints"))
             local resources = entry.data.policy.resources

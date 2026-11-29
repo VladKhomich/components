@@ -297,13 +297,14 @@ entries:
   meta: {type: test, suite: work_templates}
   source: file://templates_test.lua
   method: run
-  modules: [uuid, sql, hash, registry]
+  modules: [uuid, sql, hash, registry, http_client]
   imports:
     test: wippy.test:test
     fixture: app:fixture
     scoped: app:scoped
     steps: app:steps
     delivery_identity: kickside.automation:delivery_identity
+    gateway: app:gateway_url
 - name: templates_recurring
   kind: function.lua
   source: file://templates_recurring.lua
@@ -357,3 +358,16 @@ entries:
   - sql
   - json
   - security
+- name: dep.blocks
+  kind: ns.dependency
+  version: '*'
+  component: kickside/blocks
+  parameters:
+  - name: kickside.blocks:process_host
+    value: app:processes
+  - name: wippy.session:api_router
+    value: app:api
+  - name: wippy.session:env_storage
+    value: app:env_storage
+  - name: wippy.session:delegation_func_id
+    value: userspace.dataflow.session:delegate

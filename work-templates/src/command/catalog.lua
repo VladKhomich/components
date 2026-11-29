@@ -48,6 +48,14 @@ function M.publish(input: types.Publish): (types.Record?, error?)
     if client_err or not client then return nil, client_err end
     local context, err = client:schema_options({ board_id = input.board_id })
     if err or not context then return nil, err end
+    local eligible: string?
+    for _, plugin in ipairs(context.plugins) do
+        if plugin.plugin == "kickside.work.templates:plugin" and plugin.active then
+            eligible = plugin.attachment_id
+            break
+        end
+    end
+    if not eligible then return nil, inactive() end
     local record: types.Record = { template_id = input.template_id, version = uuid.v4(), title = input.title,
         description = input.description, schema_generation = context.generation, preset = input.preset,
         override_fields = input.override_fields or {} }
@@ -63,7 +71,7 @@ function M.publish(input: types.Publish): (types.Record?, error?)
         return db.with_tx(handle, function(tx)
             local aerr: error?
             attachment, aerr = repo.attachment(tx, input.board_id)
-            if aerr or not attachment then return nil, aerr or inactive() end
+            if aerr or attachment ~= eligible then return nil, aerr or inactive() end
             return repo.stage(tx, attachment, record, body)
         end)
     end)

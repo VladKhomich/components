@@ -51,8 +51,6 @@ test('Work creates and drops the final schema with an empty retention position',
     assert.doesNotMatch(up.join('\n'), /\b(?:INSERT INTO|ALTER TABLE|IF NOT EXISTS|PRAGMA|snapshot_seq)\b/i)
     for (const ddl of [
       "ui_app text NOT NULL DEFAULT ''",
-      'CREATE INDEX kickside_work_template_expiry ON kickside_work_template_version',
-      '(attachment_id, archived, template_id, version) WHERE archived > 0',
       "described_digest text NOT NULL DEFAULT ''",
       'CREATE INDEX kickside_work_key_alias_endpoint ON kickside_work_key_alias (board_id, item_id, key)',
       'CREATE INDEX kickside_work_key_alias_destination ON kickside_work_key_alias (to_board_id, to_item_id)',
@@ -68,8 +66,6 @@ import json, sqlite3, sys
 up, down = json.load(sys.stdin)
 db = sqlite3.connect(':memory:')
 for sql in up: db.execute(sql)
-db.execute("INSERT INTO kickside_work_template_version (attachment_id, template_id, version, record, field_identities, type_identity) VALUES ('owner', 'bug', '1', '{}', '{}', 'issue')")
-assert db.execute("SELECT archived FROM kickside_work_template_version").fetchone()==(0,)
 assert db.execute("SELECT COUNT(*) FROM kickside_work_retention").fetchone() == (0,)
 db.execute("INSERT INTO kickside_work_board_meta (board_id, title, description, icon, applied_seq) VALUES ('board','Title','','',1)")
 assert db.execute("SELECT ui_app FROM kickside_work_board_meta").fetchone() == ('',)

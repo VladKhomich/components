@@ -76,7 +76,7 @@ local function exact(policy_id: string, expected: { [string]: boolean })
             test.eq(policy:evaluate(actor, "access", id), expected[id] and "allow" or "undefined", id)
         end
     end
-    test.eq(seen, 40)
+    test.eq(seen, 38)
     test.eq(policy:evaluate(actor, "access", "kickside.work.api:get.endpoint.unlisted"), "undefined")
 end
 
@@ -358,24 +358,6 @@ local function define()
                     test.eq(res.status_code, 401, endpoint.id)
                     test.eq(outsider.http(method, path).status, 403, endpoint.id)
                 end
-            end
-        end)
-
-        test.it("requires authentication and module access for template endpoints", function()
-            local outsider = scoped.outsider()
-            local board = "00000000-0000-0000-0000-000000000000"
-            local templates = "/api/work/boards/" .. board .. "/templates"
-            local cases = {
-                { "GET", templates },
-                { "POST", templates .. "/instantiate" },
-            }
-            for _, c in ipairs(cases) do
-                local res, err = http_client.request(c[1], gateway.url(c[2]), {
-                    body = "{}", headers = { ["Content-Type"] = "application/json" },
-                })
-                test.is_nil(err, c[2])
-                test.eq(res.status_code, 401, c[2])
-                test.eq(outsider.http(c[1], c[2]).status, 403, c[2])
             end
         end)
     end)
