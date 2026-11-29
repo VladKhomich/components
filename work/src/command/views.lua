@@ -8,6 +8,7 @@ local consts = require("consts")
 local identity = require("identity")
 local component_envelope = require("component_envelope")
 local component_types = require("component_types")
+local types = require("types")
 local access = require("access")
 local domain = require("domain")
 local values = require("values")
@@ -21,10 +22,7 @@ local function denied(): error
     return errors.new({ kind = errors.PERMISSION_DENIED, message = "view owner or board ADMIN required", details = { code = "access_denied" } })
 end
 
-type Anchor = { board_id: string, personal: boolean }
-type MutationResult = domain.ViewResult | domain.DeleteViewResult
-
-function M.anchor(request: { view_id: string }): (Anchor?, error?)
+function M.anchor(request: { view_id: string }): (types.ViewAnchor?, error?)
     local rows, err = component.query({ component_ids = { request.view_id }, impl_ids = { KIND },
         access_mask = component.ACCESS.WRITE, include = { placement = true, meta = false }, limit = 1 })
     if err then return nil, err :: error end
@@ -42,7 +40,7 @@ end
 local function managed(view_id: string, mask: integer): error?
     local result, err = funcs.call("kickside.work.command:view_anchor", { view_id = view_id })
     if err then return err end
-    local anchor = result :: Anchor
+    local anchor = result :: types.ViewAnchor
     if anchor.personal then
         local _, aerr = component.validate_access(view_id, mask)
         if not aerr then
@@ -72,7 +70,7 @@ function M.delete(request: { view_id: string }): (domain.DeleteViewResult?, erro
     return result :: domain.DeleteViewResult?, delete_err
 end
 
-function M.mutate(request: { view_id: string, title: string? }): (MutationResult?, error?)
+function M.mutate(request: { view_id: string, title: string? }): (types.ViewMutationResult?, error?)
     if request.title then
         local updated, err = component.set_meta(request.view_id, { title = request.title })
         if not updated or err then return nil, err :: error? end

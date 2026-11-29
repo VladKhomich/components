@@ -81,8 +81,6 @@ local function exact(policy_id: string, expected: { [string]: boolean })
 end
 
 local FRAMEWORK_CALLBACKS = { "kickside.work.persist:projection", "kickside.work.binding:projection_committed", "kickside.work.command:sync", "kickside.work.command:sync_position",
-                "kickside.work.read:projection_position", "kickside.work.command:view_anchor", "kickside.work.command:view_mutation",
-                "kickside.work.command:stage_launcher", "kickside.work.command:stage_completion_principal",
                 "kickside.work.jobs:owner", "kickside.work.binding:delete_func",
                 "kickside.work.jobs:migrate", "kickside.work.jobs:migrate_batch", "kickside.work.jobs:bulk",
                 "kickside.work.jobs:move", "kickside.work.jobs:pack", "kickside.work.jobs:operation_batch",

@@ -62,6 +62,8 @@ type SyncRequest = { board_id: string, deadline: domain.Deadline, command_key: s
 
 type ComponentMeta = { [string]: unknown }
 type ComponentRow = { component_id: string?, impl_id: string?, parent_id: string?, meta: ComponentMeta?, access_level: integer? }
+type ViewAnchor = { board_id: string, personal: boolean }
+type ViewMutationResult = domain.ViewResult | domain.DeleteViewResult
 
 type StageBindingRequest = { board_id: string, compiled: domain.Compiled, install: boolean? }
 
@@ -83,6 +85,7 @@ return {
     Token = Token, StageEntry = StageEntry, Completion = Completion, LaunchRequest = LaunchRequest, WorkflowResult = WorkflowResult,
     StageBindingRequest = StageBindingRequest,
     ComponentMeta = ComponentMeta, ComponentRow = ComponentRow,
+    ViewAnchor = ViewAnchor, ViewMutationResult = ViewMutationResult,
     Preparation = Preparation, SchemaSnapshot = SchemaSnapshot, ReferenceNarrowing = ReferenceNarrowing,
     FieldDrop = FieldDrop, FieldRemovalScan = FieldRemovalScan, SchemaPlan = SchemaPlan,
     ReviewedSchema = ReviewedSchema, Planned = Planned,

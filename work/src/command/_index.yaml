@@ -704,6 +704,7 @@ entries:
     domain: kickside.work:types
     component_types: kickside.component:types
     identity: kickside.execution:execution_identity
+    types: kickside.work.command:types
 - name: view_anchor
   kind: function.lua
   meta: {private: true}
