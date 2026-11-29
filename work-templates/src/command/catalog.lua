@@ -108,10 +108,6 @@ function M.archive(input: types.Pinned): (types.Archive?, error?)
     return { template_id = input.template_id, version = input.version, archived = true }, nil
 end
 
-local function conflict(): error
-    return problem(errors.CONFLICT, "idempotency_conflict", "idempotency key reused with a different request")
-end
-
 local function unavailable(): error
     return problem(errors.CONFLICT, "template_replay_unavailable", "the request has no retained Work receipt")
 end
@@ -160,7 +156,7 @@ function M.instantiate(input: types.Instantiate, channel: string, replay_only: b
     end
     local pinned = request.origin or {}
     if pinned.template_id ~= origin.template_id or pinned.version ~= origin.version or pinned.overrides_hash ~= origin.overrides_hash then
-        return nil, conflict()
+        return nil, problem(errors.CONFLICT, "idempotency_conflict", "idempotency key reused with a different request")
     end
     request.replay_only = not fresh or nil
     local result, apply_err = client:apply(request)
