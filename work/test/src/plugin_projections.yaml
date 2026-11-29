@@ -148,14 +148,14 @@ entries:
   kind: function.lua
   source: file://plugin_projection_worker.lua
   method: match
-  modules: [sql]
-  imports: { types: 'kickside.work:types' }
+  modules: *fold_worker_modules
+  imports: *fold_worker_imports
 - name: resolve_fold_ids
   kind: function.lua
   source: file://plugin_projection_worker.lua
   method: resolve_ids
-  modules: [sql]
-  imports: { types: 'kickside.work:types' }
+  modules: *fold_worker_modules
+  imports: *fold_worker_imports
 - name: missing_worker_plugin
   kind: contract.binding
   contracts:

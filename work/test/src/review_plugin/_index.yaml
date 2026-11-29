@@ -82,8 +82,8 @@ entries:
   kind: function.lua
   source: file://register.lua
   method: match
-  modules: [sql]
-  imports: &scope_imports
+  modules: [sql, ctx]
+  imports:
     board: kickside.work:client
     component: kickside.component:component
     types: kickside.work:types

@@ -14,11 +14,16 @@ local function invalid(code: string, message: string): error
     return errors.new({ kind = errors.INVALID, message = message, details = { code = code } })
 end
 
+local function unavailable(): error
+    return errors.new({ kind = errors.UNAVAILABLE, message = "Scope binding is unavailable", details = { code = "scope_unavailable" } })
+end
+
 function M.open(id: string): (local_types.ScopeClient?, error?)
     local definition, err = contract.get(SCOPE)
-    if err or not definition then return nil, err end
+    if err or not definition then return nil, err or unavailable() end
     local client, refusal = definition:open(id)
-    return (client :: unknown) :: local_types.ScopeClient?, refusal
+    if refusal or not client then return nil, refusal or unavailable() end
+    return (client :: unknown) :: local_types.ScopeClient, nil
 end
 
 local function validate_params(choice: types.PluginSelection, params: types.ScopeParams?): error?
@@ -95,8 +100,8 @@ function M.match(id: string, board: types.Board, params: types.ScopeParams?, rem
         if err and (err:details() or {}).code == "scope_page_changed" then
             return { batches = {}, remaining = remaining - request.limit, incomplete = true }, nil
         end
-        if err or not result then return nil, err end
-        if type(result.ids) ~= "table" or #result.ids > request.limit
+        if err then return nil, err end
+        if not result or type(result.ids) ~= "table" or #result.ids > request.limit
             or (result.after and (type(result.after) ~= "string" or result.after == "" or seen[result.after])) then
             return nil, invalid("scope_result_invalid", "scope returned an invalid candidate page")
         end

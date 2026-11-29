@@ -219,6 +219,8 @@ local function define()
         local function replace_projection()
             original = revision.revise(PLUGIN, function(meta)
                 meta.capabilities.projections = { { kind = "app:updated_fold", worker = "app:plugin_projection_worker", input = "state" } }
+                meta.capabilities.scopes[1].projection = "app:updated_fold"
+                meta.capabilities.search_resolvers[1].projection = "app:updated_fold"
             end, true)
         end
 

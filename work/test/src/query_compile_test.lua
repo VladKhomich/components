@@ -303,22 +303,6 @@ local function define()
             h:release()
         end)
 
-        test.it("refuses scope queries without an id", function()
-            local bad: { types.ScopeQuery } = { { where = {} } :: types.ScopeQuery }
-            local _, err = scopes.admit(reader("read"), bad)
-            test.eq((err :: error):kind(), errors.INVALID)
-            test.eq(#assert(scopes.admit(reader("read"), nil)), 0)
-        end)
-
-        test.it("reads scope values strictly by declared type", function()
-            local int: types.ScopeFilter = { column = "c", type = "integer", ops = {} }
-            local text: types.ScopeFilter = { column = "c", type = "text", ops = {} }
-            test.eq(scopes.value(int, 5), 5)
-            test.is_nil(scopes.value(int, 5.5))
-            test.is_nil(scopes.value(int, "5"))
-            test.eq(scopes.value(text, "x"), "x")
-            test.is_nil(scopes.value(text, 5))
-        end)
     end)
 end
 

@@ -183,7 +183,7 @@ return { run = test.run_cases(function()
 
         test.it("checks declared scope filter types and operators", function()
             local _, board = setup()
-            for _, filter in ipairs({ { minutes = { lt = 1 } }, { minutes = { gt = "10" } }, { unknown = { eq = 1 } } }) do
+            for _, filter in ipairs({ { minutes = { lt = 1 } }, { minutes = { gt = "10" } }, { minutes = { gt = 5.5 } }, { unknown = { eq = 1 } } }) do
                 local answer, err = board.call("query", { scopes = { { id = SCOPE, where = filter } } })
                 test.is_nil(answer)
                 test.eq(assert(err):kind(), errors.INVALID)
