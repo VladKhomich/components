@@ -98,7 +98,7 @@ entries:
     methods: {describe: 'app:describe_numeric_plugin', validate_config: 'app:accept_plugin_config', attached: 'app:accept_plugin_config', detached: 'app:accept_plugin_config'}
 - name: describe_numeric_plugin
   kind: function.lua
-  source: file://plugin_descriptions.lua
+  source: file://pack_plugin_descriptions.lua
   method: numeric_plugin
 - name: numeric_plugin_custody
   kind: registry.entry
