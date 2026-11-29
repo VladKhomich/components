@@ -131,6 +131,7 @@ entries:
 - name: estimate_fields_consumer
   kind: security.policy
   meta: {private: true, service_only: true}
+  groups: [kickside.work.time.security:estimate_fields_providers]
   policy:
     resources: [kickside.work.time:estimate_fields, fields]
     actions: [contract.get, contract.call]
