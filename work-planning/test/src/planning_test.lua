@@ -657,6 +657,14 @@ local function define()
             local result, err = planning(owner, "close", request)
             test.is_nil(result)
             test.eq(err:details().code, "planning_snapshot_invalid")
+            local snapshot = ready.snapshot
+            local direct, direct_err = board.call("apply", {
+                key = "invalid-direct", expected_head = snapshot.head,
+                ops = { { op = "transition", item = source, transition = "close", expect_version = snapshot.sprint_version,
+                    input = { snapshot = snapshot, token = ready.token } } },
+            })
+            test.is_nil(direct)
+            test.eq(assert(direct_err):details().code, "planning_snapshot_invalid")
             test.eq(assert(steps.get(board, source)).item.state, "active")
         end)
     end)
