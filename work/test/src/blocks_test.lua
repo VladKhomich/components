@@ -16,6 +16,26 @@ local function define()
             local item = steps.create(h, "task", { title = "Target" })
             local reader = scoped.member()
             assert(h.call("grant", { subject_id = reader.id, mask = 1 }))
+            local writer = scoped.member()
+            assert(h.call("grant", { subject_id = writer.id, mask = 2 }))
+            for _, holder in ipairs({ { reader, 1 }, { writer, 2 } }) do
+                local caller, mask = holder[1], holder[2]
+                local context = assert(caller.call("contract_request", {
+                    contract = "kickside.component:component_service", method = "get_access_context",
+                    value = { component_id = h.id, access_mask = mask, include_context = true },
+                }))
+                test.is_true(context.success)
+                test.eq(context.access_level, mask)
+                test.is_nil(context.context._execution_identity)
+            end
+            local written = assert(writer.call("apply", {
+                key = "write-only-context", ops = { { op = "create", type = "task", values = { title = "Writer" } } },
+            }, h.id))
+            test.eq(written.outcomes[1].status, "applied")
+            local replayed = assert(writer.call("apply", {
+                key = "write-only-context", ops = { { op = "create", type = "task", values = { title = "Writer" } } },
+            }, h.id))
+            test.eq(replayed.outcomes[1].item, written.outcomes[1].item)
             local raw, denial = reader.call("contract_request", {
                 contract = "kickside.core:threads", method = "get_projection_cursor",
                 value = { thread_id = h.id, kind = "kickside.work:board_model" },
