@@ -122,9 +122,6 @@ function M.field_types(admitted: { [string]: types.Plugin }): ({ types.FieldType
     local field_types, err = schema.plugin_types(admitted)
     if err or not field_types then return nil, err end
     local out: { types.FieldTypeOption } = {}
-    for id in pairs(consts.FORMS) do
-        out[#out + 1] = { id = id, title = id:gsub("^%l", string.upper), form = id }
-    end
     for id, form in pairs(consts.KINDS) do
         out[#out + 1] = { id = id, title = id:gsub("_", " "):gsub("^%l", string.upper), form = form }
     end
