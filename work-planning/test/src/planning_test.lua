@@ -375,9 +375,9 @@ local function define()
                 item_types = { { id = "issue", process = "planning_issue", fields = { "title", "planning_sprint", "planning_milestone", "level" } } },
                 visibility = { field = "level", bypass = "admin", levels = { { id = "private", holders = { { user = owner.id } } } } },
             } }))
-            steps.rebuilt(board, "reindex")
+            steps.rebuilt(board, "level", "private")
             test.eq(steps.one(board, { op = "set", item = hidden, values = { level = "private" } }).status, "applied")
-            steps.rebuilt(board, "the already-committed visibility index")
+            steps.rebuilt(board, "level", "private")
             test.eq(steps.one(board, { op = "transition", item = hidden, transition = "complete" }).status, "applied")
             assert(board.call("grant", { subject_id = writer.id, mask = 3 }))
             local result, err = planning(writer, "plan_close", { board_id = board.id, sprint_id = source })

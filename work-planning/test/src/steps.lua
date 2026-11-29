@@ -74,10 +74,10 @@ function M.wait_for(owner_id: string, what: string, check: () -> boolean)
     assert(ready, "timed out waiting for " .. what)
 end
 
-function M.rebuilt(h: fixture.Handle, kind: string)
-    M.wait_for(h.id, kind .. " completion", function(): boolean
-        local meta = M.call(h, "get_meta", {}).meta
-        return meta.status == "ready"
+function M.rebuilt(h: fixture.Handle, field: string, value: unknown)
+    M.wait_for(h.id, field .. " rebuild", function(): boolean
+        local page = M.call(h, "query", { where = { field = field, op = "eq", value = value }, limit = 1 })
+        return page.reindexing == false
     end)
 end
 
