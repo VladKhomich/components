@@ -7,19 +7,17 @@ A Work plugin is an independently installed module. Work owns boards, their sche
 
 The following signatures describe the request and result shapes. A question mark marks an optional member. `ReadStamp` is `{as_of: integer, generation: integer}`, the committed board position and schema generation. Treat both values as part of the snapshot. Native errors carry a kind and a stable `details.code`. [Generated JSON schemas](../src/_index.yaml) · [Schema sources](../contract-sources/vocabulary.json)
 
-| Contract | Method | Request | Result |
-| --- | --- | --- | --- |
-| `kickside.work:plugin` | `describe` | Empty object | The description below |
-| `kickside.work:plugin` | `validate_config` | Effective config object | Boolean acceptance or a native error |
-| `kickside.work:plugin` | `attached` | `{board_id, attachment_id, config}` | Boolean acceptance after initialization |
-| `kickside.work:plugin` | `detached` | `{board_id, attachment_id}` | Boolean acceptance after fencing the attachment |
-| `kickside.work:schema_provider` | `resolve` | `{board_id, plugin, config, current?, trace_context?}` | `{fragment, version?}` |
-| `kickside.work:guard` | `evaluate` | `{config, actor: {id?, groups}, transition?, item: {id, type, state, category, parent?, rank?, values}}` | `{allow: boolean, findings: [{code, message, field?}]}` |
-| `kickside.work:operand` | `evaluate` | `{board_id, config, actor: {id?, groups}, ref: {id, config?}}` | Boolean, number, string, array or object |
-| `kickside.work:scope` | `match` | `{board_id, stamp: ReadStamp, params, after?, limit}` | `{ids, after?}` |
-| `kickside.work:search_resolver` | `resolve_ids` | `{board_id, stamp: ReadStamp, query, limit, restricted}` | `{ids, incomplete?}` in rank order |
-| `kickside.work:transition_preparer` | `prepare` | `{board_id, attachment_id, config, item, transition, input, as_of, generation}` | `{ops}`, up to 199 ordinary Work operations |
-| `kickside.work:board` | `plugin_feed` | `{board_id, plugin, attachment_id, projection_id, kind, token?}` | `{attachment_id, config, generation, bootstrap, reset, changes, token, done}`. The declared schema also lists `as_of`. |
+- **`kickside.work:plugin` / `describe`** takes an empty object and returns the description below.
+- **`kickside.work:plugin` / `validate_config`** takes the effective config object and returns boolean acceptance or a native error.
+- **`kickside.work:plugin` / `attached`** takes `{board_id, attachment_id, config}` and returns boolean acceptance after initialization.
+- **`kickside.work:plugin` / `detached`** takes `{board_id, attachment_id}` and returns boolean acceptance after fencing the attachment.
+- **`kickside.work:schema_provider` / `resolve`** takes `{board_id, plugin, config, current?, trace_context?}` and returns `{fragment, version?}`.
+- **`kickside.work:guard` / `evaluate`** takes `{config, actor: {id?, groups}, transition?, item: {id, type, state, category, parent?, rank?, values}}` and returns `{allow: boolean, findings: [{code, message, field?}]}`.
+- **`kickside.work:operand` / `evaluate`** takes `{board_id, config, actor: {id?, groups}, ref: {id, config?}}` and returns a boolean, number, string, array or object.
+- **`kickside.work:scope` / `match`** takes `{board_id, stamp: ReadStamp, params, after?, limit}` and returns `{ids, after?}`.
+- **`kickside.work:search_resolver` / `resolve_ids`** takes `{board_id, stamp: ReadStamp, query, limit, restricted}` and returns `{ids, incomplete?}` in rank order.
+- **`kickside.work:transition_preparer` / `prepare`** takes `{board_id, attachment_id, config, item, transition, input, as_of, generation}` and returns `{ops}`, up to 199 ordinary Work operations.
+- **`kickside.work:board` / `plugin_feed`** takes `{board_id, plugin, attachment_id, projection_id, kind, token?}` and returns `{attachment_id, config, generation, bootstrap, reset, changes, token, done}`. The declared schema also lists `as_of`.
 
 - `schema_provider.resolve` receives the plugin binding ID and optional `current: {fragment, digest, version?}`. Return a fragment in the board declaration vocabulary. It can contribute fields, types and processes, or extend an existing type's field membership. Work stores the resolved fragment and its digest in the board generation.
 - A guard receives the item snapshot with the fields declared in its `reads` list, subject to the caller's field access. Use it for transition guards and state invariants. Return at most 64 findings. Guard and operand calls have a one-second execution limit, and their result data is bounded to 65,536 canonical JSON bytes.
@@ -34,20 +32,18 @@ Set `interface_version: 1`, `manifest` to your custody entry ID, and `attachment
 
 Optional top-level fields are `title`, `description`, `icon`, `category`, `config_schema`, `settings_namespace`, `attachment_actor`, `capabilities` and `placements`. Supply an object JSON Schema for `config_schema` and keep secrets in the attachment's private data or a connection. A plugin that writes to its attachment thread declares its own `system:<plugin namespace>.<actor>` as `attachment_actor`. Work grants it attachment access when registering custody. Give the writer exact Threads policies for its own component and ensure its declared projection before appending. Raw attachment events stay ADMIN-only.
 
-| Declaration | Shape |
-| --- | --- |
-| `capabilities.schema` | `{provider}` for your `schema_provider` binding, or `{template}` for a static fragment |
-| `capabilities.requires` | Plugin binding IDs that must also be active on the board |
-| `capabilities.projections` | `[{kind, worker, input, revision?, events?, start_seq?}]` with a distinct kind, exact `projection.worker` entry ID and positive revision (default 1). Choose `state` for the public feed, or `events` with an event ID list and optional positive start sequence. |
-| `capabilities.guards` | `[{id, reads?, title?, description?}]` with the binding ID and field codes it reads |
-| `capabilities.scopes` and `capabilities.search_resolvers` | `[{id, access?, reads?, filters?, projection?, title?, description?}]`. `access` is `read` (default), `write` or `admin`. `filters` maps names to `{type, ops}`, with `type` equal to `text` or `integer`. `projection` is a kind declared by this plugin. Match access to every field or fact the result can reveal. |
-| `capabilities.operands` | Operand binding IDs |
-| `capabilities.preparers` | `[{id}]` with preparer binding IDs |
-| `capabilities.field_types` | `[{id, form, title?, indexes?, config_schema?}]` backed by Work's existing value forms and index modes |
-| `capabilities.tools` | `[{id, access}]` with exact tool IDs and `read` or `write`. Work contributes tools for active plugins on the context board, and the read-only trait lists the tools marked `read`. |
-| `capabilities.ui_apps` | `[{id, title, icon, page or component}]`. `page` is a same-origin path. `component` is a registered custom element tag. |
-| `capabilities.packs` | `[{id, title, description, icon, version, data}]`. `data` contains the pack schema and optional views, starter items and other pack resources. |
-| `placements` | `[{id, kind, title, tag?, access?, order?, target?, type_ref?, summary?}]` for consumer slots. A saved-view descriptor uses `{kind: "view", id, component_tag, config_schema?}`. |
+- **`capabilities.schema`** uses `{provider}` for your `schema_provider` binding, or `{template}` for a static fragment.
+- **`capabilities.requires`** lists plugin binding IDs that must also be active on the board.
+- **`capabilities.projections`** uses `[{kind, worker, input, revision?, events?, start_seq?}]` with a distinct kind, exact `projection.worker` entry ID and positive revision (default 1). Choose `state` for the public feed, or `events` with an event ID list and optional positive start sequence.
+- **`capabilities.guards`** uses `[{id, reads?, title?, description?}]` with the binding ID and field codes it reads.
+- **`capabilities.scopes` and `capabilities.search_resolvers`** use `[{id, access?, reads?, filters?, projection?, title?, description?}]`. `access` is `read` (default), `write` or `admin`. `filters` maps names to `{type, ops}`, with `type` equal to `text` or `integer`. `projection` is a kind declared by this plugin. Match access to every field or fact the result can reveal.
+- **`capabilities.operands`** lists operand binding IDs.
+- **`capabilities.preparers`** uses `[{id}]` with preparer binding IDs.
+- **`capabilities.field_types`** uses `[{id, form, title?, indexes?, config_schema?}]` backed by Work's existing value forms and index modes.
+- **`capabilities.tools`** uses `[{id, access}]` with exact tool IDs and `read` or `write`. Work contributes tools for active plugins on the context board, and the read-only trait lists the tools marked `read`.
+- **`capabilities.ui_apps`** uses `[{id, title, icon, page or component}]`. `page` is a same-origin path. `component` is a registered custom element tag.
+- **`capabilities.packs`** uses `[{id, title, description, icon, version, data}]`. `data` contains the pack schema and optional views, starter items and other pack resources.
+- **`placements`** lists `{id, kind, title, tag?, access?, order?, target?, type_ref?, summary?}` descriptors for consumer slots. A saved-view descriptor uses `{kind: "view", id, component_tag, config_schema?}`.
 
 Keep binding and capability IDs in your own namespaces. Join `kickside.work.security:plugins` with one private policy granting only `contract.open` on your own Work bindings. Work finds implementations of the plugin contract and admits those it can open in that group. Grant discovery for Component custody and any assets or tools separately to the intended audience. Work trusts the declared tool access and reports an invocation failure when a declared tool is absent. [Example group policy](#security_indexyaml)
 
@@ -74,12 +70,10 @@ An event worker receives the selected retained events through its Core registrat
 
 Ask `consumer_board.get_schema`, or the authenticated `POST /work/boards/{board}/get_schema`, for `include_extensions: true`. Work returns active, admitted placements as `{id, slot, tag?, title, order, access, plugin, target, summary?}`. Historical generations omit placements. Work checks the caller's board access and filter targets, orders by `order` (default 100) then ID, caps each slot at 16, and picks the first eligible panel for each board role.
 
-| Slot | Declaration and sizing | Props | Events |
-| --- | --- | --- | --- |
-| Card badge | `kind: "card"`. Target `item` or use `type_ref` to target one item type. Render inline and compact. A card shows up to two optional badges, with overflow available in the drawer. | `item` (authorized card data), `summary` (optional batch result for that card) | None |
-| Drawer panel | `kind: "panel"`, target `item` and optional `type_ref`. Fit the drawer width and mount when the drawer opens. | `board`, `item` | `item-changed` to invalidate the item |
-| Board panel | `kind: "panel"`, target `board:<role>`. Fill the panel width and let the host own the tab and scrolling. | `board-id`, `can-write`, `sequence` | `issue-open` with the item ID, `board-changed` with the committed `seq`, `error` for an unavailable panel |
-| Filter | `kind: "filter"`, target `field:<code>`, `scope:<binding ID>` or `operand:<binding ID>`. Fit the filter row. A tagless declaration can use a host control. | `board`, `target`, `selection` | `work-filter` with a typed filter or scope selection |
+- **Card badge**. `kind: "card"`. Target `item` or use `type_ref` to target one item type. Render inline and compact. A card shows up to two optional badges, with overflow available in the drawer. Props are `item` (authorized card data), `summary` (optional batch result for that card). The badge emits no events.
+- **Drawer panel**. `kind: "panel"`, target `item` and optional `type_ref`. Fit the drawer width and mount when the drawer opens. Props are `board`, `item`. Events are `item-changed` to invalidate the item.
+- **Board panel**. `kind: "panel"`, target `board:<role>`. Fill the panel width and let the host own the tab and scrolling. Props are `board-id`, `can-write`, `sequence`. Events are `issue-open` with the item ID, `board-changed` with the committed `seq`, `error` for an unavailable panel.
+- **Filter**. `kind: "filter"`, target `field:<code>`, `scope:<binding ID>` or `operand:<binding ID>`. Fit the filter row. A tagless declaration can use a host control. Props are `board`, `target`, `selection`. Events are `work-filter` with a typed filter or scope selection.
 
 Hosts load each tag lazily through the shell. A card's optional `summary: {method, path}` names a same-origin endpoint. Prefer `POST` with `{items: [id, ...]}` for a batch. Substitute the encoded board ID into `{board}`. The host batches up to 200 visible IDs per placement per loaded window and passes a card only its own returned summary, keyed by item ID. Return entries only for the requested items and fields admitted under live access. A host without a summary loader can still render the base card. Use your own `api_router` requirement for routes under `/work/` and bind it to the authenticated installation router. Keep route paths unique to your module. The route's access policy and Work calls still apply under the request actor. [Example batch endpoint](#apisummarylua)
 
