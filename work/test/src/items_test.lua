@@ -8,8 +8,7 @@ local fixture = require("fixture")
 local steps = require("steps")
 local database = require("database")
 local json = require("json")
-local items = require("items")
-local operation_batch = require("operation_batch")
+local contract = require("contract")
 
 local function board_row(h: fixture.Handle): { [string]: unknown }
     for _, board in ipairs(assert(h.call("list", {})).boards) do
@@ -24,14 +23,18 @@ end
 
 local function define()
     test.describe("operation dispatch", function()
-        test.it("dispatches exactly the declared item operations", function()
-            local actual = items.operation_names()
-            local declared: { string } = {}
-            for i, name in ipairs(operation_batch.operations) do declared[i] = name end
-            table.sort(actual)
-            table.sort(declared)
-            test.eq(#actual, #declared)
-            for i, name in ipairs(declared) do test.eq(actual[i], name) end
+        test.it("accepts declared operations and rejects an unknown operation", function()
+            local h = fixture.board()
+            local definition = assert(assert(contract.get("kickside.work:board")):method("apply"))
+            local schema = assert(json.decode(definition.input_schemas[1].definition))
+            for _, name in ipairs(schema.properties.ops.items.properties.op.enum) do
+                local result = assert(h.call("apply", { ops = { { op = name } } }))
+                local finding = (result.outcomes[1].findings or {})[1]
+                if finding then test.is_true(finding.code ~= "unsupported_op", name) end
+            end
+            local result, err = h.call("apply", { ops = { { op = "unknown" } } })
+            test.is_nil(result)
+            test.eq(assert(err):details().code, "invalid_shape")
         end)
     end)
 

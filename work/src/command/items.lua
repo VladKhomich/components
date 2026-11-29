@@ -74,12 +74,6 @@ local HANDLERS: { [string]: (types.PrepareContext, domain.Op) -> domain.OpPlan }
     restore = function(ctx: types.PrepareContext, op: domain.Op): domain.OpPlan return item_tree.plan_life(ctx, op, false) end,
 }
 
-function M.operation_names(): { string }
-    local names: { string } = {}
-    for name in pairs(HANDLERS) do names[#names + 1] = name end
-    return names
-end
-
 -- plan_op plans one op.
 local function plan_op(ctx: types.PrepareContext, op: domain.Op): domain.OpPlan
     local handler = HANDLERS[op.op]

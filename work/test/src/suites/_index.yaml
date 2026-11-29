@@ -63,6 +63,7 @@ entries:
   modules:
   - sql
   - json
+  - contract
   imports:
     item_repo: kickside.work.persist:item_repo
     board_repo: kickside.work.persist:board_repo
@@ -70,8 +71,6 @@ entries:
     fixture: app:fixture
     steps: app:steps
     database: kickside.work.persist:db
-    items: kickside.work.command:items
-    operation_batch: kickside.work.domain:operation_batch
 - name: process_test
   kind: function.lua
   meta:

@@ -164,16 +164,6 @@ function M.drop(db: storage.Executor, names: types.GeneratedNames): error?
     return nil
 end
 
--- delete_rows removes the generated rows of the given items.
-function M.delete_rows(db: storage.Executor, t: types.GeneratedTable, ids: { string }, per: integer): error?
-    local verr = validate(t)
-    if verr then return verr end
-    local names = t.names
-    local _, err = bulk.delete_in(db, names.item, nil, {}, "item_id", ids, per)
-    if not err then _, err = bulk.delete_in(db, names.set, nil, {}, "item_id", ids, per) end
-    return err
-end
-
 -- write_rows upserts item rows and replaces their set memberships.
 function M.write_rows(db: storage.Executor, t: types.GeneratedTable, rows: { types.IndexRow }, per: integer): error?
     local ids: { string } = {}
