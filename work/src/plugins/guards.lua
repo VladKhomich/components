@@ -13,6 +13,7 @@ local GUARD = "kickside.work:guard"
 local MAX_RESULT_BYTES = 65536
 
 type GuardClient = { evaluate_async: (GuardClient, types.GuardRequest) -> (funcs.Future?, error?) }
+type GuardDeclarations = { [string]: { [string]: types.AuthoringChoice } }
 
 local function unavailable(id: string): error
     return errors.new({ kind = errors.UNAVAILABLE, message = "guard " .. id .. " unavailable",
@@ -28,8 +29,7 @@ function M.open(id: string): (GuardClient?, error?)
     return (client :: unknown) :: GuardClient, nil
 end
 
-local function declared(active: { types.PluginDecl }?, cache: { [string]: { [string]: types.AuthoringChoice } },
-    id: string): types.AuthoringChoice?
+local function declared(active: { types.PluginDecl }?, cache: GuardDeclarations, id: string): types.AuthoringChoice?
     local namespace = id:match("^([^:]+):")
     if not namespace then return nil end
     local by_id = cache[namespace]
@@ -49,7 +49,7 @@ local function declared(active: { types.PluginDecl }?, cache: { [string]: { [str
 end
 
 function M.validate(compiled: types.Compiled): error?
-    local cache: { [string]: { [string]: types.AuthoringChoice } } = {}
+    local cache: GuardDeclarations = {}
     for _, process in ipairs(compiled.processes) do
         local function check(ids: { string }?): error?
             for _, id in ipairs(ids or {}) do
@@ -112,7 +112,7 @@ function M.evaluate(board: types.Board, item: types.Item, transition: types.Tran
     if not ids or #ids == 0 then return true, {}, nil end
     if board.caller_error then return false, nil, board.caller_error end
     -- Reuse descriptions across this snapshot and open each binding in the caller's frame.
-    local cache = board.guard_declarations or {}
+    local cache: GuardDeclarations = board.guard_declarations or {}
     board.guard_declarations = cache
     for _, id in ipairs(ids) do
         local guard = declared(board.compiled.plugins, cache, id)
