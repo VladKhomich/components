@@ -128,18 +128,19 @@ local function define()
             end
         end)
 
-        test.it("lets the schema options frame open an admitted binding", function()
+        test.it("opens an admitted plugin only in a frame with plugin access", function()
             local member = scoped.member()
             local h = scoped.board(scoped.admin())
-            assert(h.call("grant", { subject_id = member.id, mask = 1 }))
+            assert(h.call("grant", { subject_id = member.id, mask = 9 }))
             local options = assert(member.call("schema_options", {}, h.id))
             local joined = false
             for _, plugin in ipairs(options.plugins) do
                 if plugin.plugin == "app:discovery_plugin" then joined = true end
             end
             test.is_true(joined)
-            local executor = funcs.new():with_actor(member.actor)
-                :with_scope(member.scope:with(assert(security.policy("app:caller_only"))))
+            local scope = member.scope:with(assert(security.policy("app:caller_only")))
+                :with(assert(security.policy("app:inspect_plugin_definition")))
+            local executor = funcs.new():with_actor(member.actor):with_scope(scope)
             local value, err = executor:call("app:work_call", {
                 op = "contract_request", request = {
                     contract = "kickside.work:plugin", binding = "app:discovery_plugin", method = "describe",

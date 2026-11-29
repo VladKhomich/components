@@ -224,8 +224,7 @@ entries:
     type: test
     suite: kickside_work
     timeout: 300s
-    comment: Module access policy
-    requirements and unauthenticated HTTP.: null
+    comment: Module discovery, endpoint scope, and service authority.
   source: file://../access_policy_test.lua
   method: run
   modules:
@@ -240,6 +239,12 @@ entries:
     steps: app:steps
     composition: kickside.security:policy_composition
     gateway: app:gateway_url
+- name: inspect_plugin_definition
+  kind: security.policy
+  policy:
+    resources: kickside.work:plugin
+    actions: [contract.get, contract.implementations, contract.security]
+    effect: allow
 - name: teardown_test
   kind: function.lua
   meta:
