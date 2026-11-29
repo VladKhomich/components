@@ -189,7 +189,7 @@ local sqlite: { [string]: Golden } = {
     match_incomplete = {
         sql = [=[((root.item_id IN (?)) OR EXISTS (SELECT 1 FROM gold_set s WHERE s.item_id = root.item_id AND s.col = ?))]=],
         args = "[\"r1\",\"f3\"]",
-        residual = false,
+        residual = true,
         incomplete = true,
     },
     not_incomplete = {
@@ -235,7 +235,7 @@ local postgres: { [string]: Golden } = {
     match_incomplete = {
         sql = [=[((root.item_id IN (?)) OR EXISTS (SELECT 1 FROM gold_set s WHERE s.item_id = root.item_id AND s.col = ?))]=],
         args = "[\"r1\",\"f3\"]",
-        residual = false,
+        residual = true,
         incomplete = true,
     },
     some_incomplete = {
