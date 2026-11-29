@@ -103,6 +103,11 @@ local notice = channel:subscribe()
 local state = client.board():get(input)
 return state or notice:receive()
 `)
+  write('work/test/src/jobs_wait.lua', `for attempt = 1, 20 do
+  if jobs.get_job(id).status == "done" then return end
+  time.after("50ms"):receive()
+end
+`)
   write('work/test/.wippy.yaml', 'override:\n  app:db:kind: db.sql.postgres\n')
   write('work/test/src/public.yaml', `namespace: app
 entries:
@@ -128,12 +133,20 @@ funcs.call("kickside.work.jobs:owner")
 funcs.call("kickside.security.binding:materialize_group_set")
 fixture.call("trusted_append", facts)
 actors.make(id)
+test.is_true(state == "a" or state == "b")
+if dialect ~= "postgres" then return end
+funcs.call("kickside.work.jobs:" .. worker, args)
+db:execute("INSERT INTO public.kickside_event VALUES (?)")
+time.after("1s"):receive()
 `)
   write('work-search/test/.wippy.yaml', 'profiles:\n  postgres:\n    override:\n      kickside.core:policy:meta.retention.events: 24h\n')
   write('work-search/test/src/private.yaml', `namespace: app
 entries:
 - name: fixture
   imports: {private: 'kickside.work.persist:fold_index'}
+  kind: library.lua
+- name: foreign_repository
+  imports: {rows: 'kickside.work.persist:retention_repo'}
   kind: library.lua
 - name: all
   kind: security.policy
@@ -146,10 +159,12 @@ entries:
     /work\/test\/src\/copied.lua.*copied production Lua/,
     ...['SQL write', 'SQL write', 'backdating', 'foreign table', 'database trigger',
       'private prune', 'wall-clock wait', 'wall-clock wait', 'polling',
-      'private Work', 'private platform', 'forged event', 'permissive actor']
+      'private Work', 'private platform', 'forged event', 'permissive actor', 'either-or assertion',
+      'conditional engine skip', 'private Work', 'SQL write', 'wall-clock wait']
       .map((message, index) => new RegExp(`work-search/test/src/case.lua:${index + 1}.*${message}`)),
     /work-search\/test\/\.wippy.yaml:4.*override/,
     /work-search\/test\/src\/private.yaml:4.*private Work/,
+    /work-search\/test\/src\/private.yaml:7.*private Work/,
     /work-search\/test\/src\/private.yaml.*wildcard allow/,
     /work-search\/test\/src\/private.yaml.*process group/,
   ]) assert.match(result.output, diagnostic)

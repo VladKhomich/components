@@ -50,23 +50,25 @@ for (const file of (await walk(resolve(root, 'src'))).filter(path => path.endsWi
 
 const family = ['work', 'work-planning', 'work-time', 'work-search', 'work-kanban', 'work-admin', 'work-templates', 'work-agent-queue']
 const table = 'kickside_(?:work_|job|event|component|thread|setting|retention|user|projection)\\w*|app_users?\\w*|wippy_\\w+'
-const writes = new RegExp(`\\b(?:insert\\s+(?:or\\s+\\w+\\s+)?into|update(?:\\s+or\\s+\\w+)?|delete\\s+from)\\s+["]?(?:${table})\\b`, 'i')
-const reads = new RegExp(`\\b(?:from|join)\\s+["]?(?<table>${table})\\b`, 'gi')
+const tableStart = '(?:"?\\w+"?\\s*\\.\\s*)?"?'
+const writes = new RegExp(`\\b(?:insert\\s+(?:or\\s+\\w+\\s+)?into|replace\\s+into|update(?:\\s+or\\s+\\w+)?|delete\\s+from|truncate(?:\\s+table)?)\\s+${tableStart}(?:${table})\\b`, 'i')
+const reads = new RegExp(`\\b(?:from|join)\\s+${tableStart}(?<table>${table})\\b`, 'gi')
 const tableOwners = [...family.slice(1), 'work'].map(module => [`kickside_${module.replaceAll('-', '_')}_`, module])
-const privateWork = /\bkickside\.work(?:\.(?:planning|time|search|kanban|admin|templates|agent_queue))?\.(?:api|binding|command|jobs|persist|plugins|read):[\w.-]+/g
-const allowedWorkTestRefs = /(?:\.api:[\w.-]+\.endpoint$|\.persist:(?:retention_repo|attachment_repo|item_repo|request_repo|catalog_repo)$)/
+const privateWork = /\bkickside\.work(?:\.(?:planning|time|search|kanban|admin|templates|agent_queue))?\.(?:api|binding|command|jobs|persist|plugins|read):[\w.-]*/g
+const retentionRepo = /:(?:retention_repo|attachment_repo|item_repo|request_repo|catalog_repo)$/
 const privatePlatform = /\bkickside\.(?:core\.retention:prune|core\.retention\.service:runner|core\.lifecycle:(?:component_lifecycle_impl|consts)|core\.jobs:lease_release_listener|jobs\.lease_released|component:autoinit|security:trigger_reconcile|security\.binding:materialize_group_set|users\.binding:scope_resolver_func|users\.directory:(?:directory_lib|directory_groups)|sync:sync_prepare_install)\b/
 const harnessRules = [
   ['SQL write into module or platform state', writes],
-  ['backdating persisted state', /\bupdate\s+["]?(?:kickside_|app_user|wippy_)\w+[^;]*?\bset\s+[^;]*?\b\w+_at\s*=/i],
+  ['backdating persisted state', new RegExp(`\\bupdate\\s+${tableStart}(?:${table})"?\\s+set\\s+[^;"\\r\\n]*\\b\\w+_at"?\\s*=`, 'i')],
   ['database trigger', /\bcreate\s+(?:or\s+replace\s+)?(?:constraint\s+)?trigger\b/i],
   ['private prune', /\bprune_thread\s*\(/],
-  ['wall-clock wait', /\b(?:time\.sleep|pg_sleep)\s*\(|\btime\.after\(\s*(?:remaining\b[^)]*|["']\d+ms["'])\s*\)\s*:receive\(/],
+  ['wall-clock wait', /\b(?:time\.sleep|pg_sleep)\s*\(|\btime\.after\(\s*[^)\n]*\)\s*:receive\(/],
   ['private platform reference', privatePlatform],
   ['forged event fixture', /\bcall\(\s*["'](?:app:)?trusted_append["']/],
   ['permissive actor factory', /\bactors\.make\s*\(/],
   ['override of a private or production entry', /^\s*["']?kickside\.[\w./-]+:[\w.-]+:(?!(?:contracts)["']?\s*:)\w[\w.]*["']?\s*:/m],
-  ['either-or assertion', /\b(?:assert|test\.ok)\(.*==.*\bor\b.*==/],
+  ['either-or assertion', /\b(?:assert|test\.(?:ok|is_true))\(.*==.*\bor\b.*==/],
+  ['conditional engine skip', /\bif[^\n]*(?:["'](?:postgres|sqlite)["']|sql\.type\.(?:POSTGRES|SQLITE))\s+then\s+return\s+end\b/],
 ]
 const newline = /\r?\n/g
 const registrySources = await Promise.all(family.map(async module => {
@@ -85,6 +87,7 @@ for (const { module, files, sources } of registrySources) {
   }
 
   const testRoot = resolve(root, '..', module, 'test')
+  const namespace = 'kickside.' + module.replace('-', '.').replace('-', '_')
   const testFiles = (await walk(testRoot))
     .filter(file => /\.(lua|ya?ml|[cm]?js|ts|sh|sql)$/.test(file)).sort()
   const policyFiles = []
@@ -107,14 +110,15 @@ for (const { module, files, sources } of registrySources) {
     for (const [message, pattern] of harnessRules) {
       const matches = source.matchAll(new RegExp(pattern.source, pattern.flags + 'g'))
       for (const match of matches) {
-        if (boundedJobsWait && message === 'wall-clock wait' && match[0].includes('after(') && !match[0].includes('remaining')) continue
+        if (boundedJobsWait && message === 'wall-clock wait' && /^\btime\.after\(\s*["']\d+ms["']/.test(match[0])) continue
         const line = source.slice(0, match.index).split(newline).length
         if (!/^\s*(?:--|#|\/\/)/.test(lines[line - 1])) report(`${path}:${line}: ${message}`)
       }
     }
     for (const [index, line] of lines.entries()) {
       if (/^\s*(?:--|#|\/\/)/.test(line)) continue
-      if ([...line.matchAll(privateWork)].some(([id]) => !allowedWorkTestRefs.test(id))) {
+      if ([...line.matchAll(privateWork)].some(([id]) => !/\.api:[\w.-]+\.endpoint$/.test(id)
+        && !(id.startsWith(namespace + '.persist:') && retentionRepo.test(id)))) {
         report(`${path}:${index + 1}: private Work reference`)
       }
     }
