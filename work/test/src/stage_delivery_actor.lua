@@ -26,12 +26,17 @@ function M.run(a)
     if a.op == "launch" then
         return funcs.call("kickside.work.binding:stage_launch", a.request)
     end
-    if a.op == "deliver" then
+    if a.op == "deliver" or a.op == "replay_workflow" then
         local launcher = assert(identifiers.uuid("kickside.work.launcher.v1\0" .. a.board_id))
         local actor = assert(security.actor())
         local meta = actor:meta()
         meta.execution_identity = assert(component.get_private_context(launcher))._execution_identity
         local execution = assert(security.new_actor(actor:id(), meta))
+        if a.op == "replay_workflow" then
+            local sink = assert(assert(require("contract").get("kickside.data:writable")):with_actor(execution)
+                :with_scope(security.scope()):open("app:real_workflow_run"))
+            return sink:write(a.request)
+        end
         return assert(funcs.new():with_actor(execution)):call("kickside.work.binding:stage_launch", a.request)
     end
     if a.op == "teardown" then

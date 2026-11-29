@@ -14,9 +14,16 @@ function M.run(input)
     if input.op == nil then return {} end
     if input.op == "grant_flow_read" then
         local granted, err = assert(component.get_service()):grant_subtree({ root_component_id = input.ref.id,
-            subject = { subject_type = "user", subject_id = input.subject_id }, access_mask = component.ACCESS.READ })
+            subject = { subject_type = "user", subject_id = input.subject_id }, access_mask = input.mask or component.ACCESS.READ })
         if err then return nil, err end
         assert(granted.success, json.encode(granted))
+        return true, nil
+    end
+    if input.op == "revoke_flow_read" then
+        local revoked, err = assert(component.get_service()):revoke_subtree({ root_component_id = input.ref.id,
+            subject = { subject_type = "user", subject_id = input.subject_id } })
+        if err then return nil, err end
+        assert(revoked.success, json.encode(revoked))
         return true, nil
     end
     if input.op == "flow_read" then
