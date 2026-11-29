@@ -8,7 +8,7 @@ local function query(input: { [string]: unknown }): (unknown, error?)
     if item and input.where and input.where.field == "id" then
         local handle, open_err = client.board()
         if not handle then return nil, open_err end
-        local written, err = handle:apply({ board_id = input.board_id, key = "search-verification-interleave",
+        local written, err = handle:apply({ board_id = input.board_id :: string, key = "search-verification-interleave",
             ops = { { op = "set", item = item, values = { title = "Edited beryl" } } } })
         assert(written, tostring(err))
         assert(written.outcomes[1].status == "applied")
