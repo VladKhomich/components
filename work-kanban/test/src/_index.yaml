@@ -282,13 +282,6 @@ entries:
   parameters:
   - {name: 'kickside.work.time:target_db', value: 'app:db'}
   - {name: 'kickside.work.time:api_router', value: 'app:api'}
-- name: dep.planning
-  kind: ns.dependency
-  component: kickside/work-planning
-  version: '*'
-  parameters:
-  - {name: 'kickside.work.planning:target_db', value: 'app:db'}
-  - {name: 'kickside.work.planning:api_router', value: 'app:api'}
 - name: dep.kanban
   kind: ns.dependency
   version: '*'
