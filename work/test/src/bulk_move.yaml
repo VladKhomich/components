@@ -18,7 +18,7 @@ entries:
   imports:
     operations: kickside.work.persist:operation_repo
     admission: app:admission_gate
-    scoped: app:scoped
+    actors: app:actors
     operation_steps: app:operation_steps
     test: wippy.test:test
     fixture: app:fixture
