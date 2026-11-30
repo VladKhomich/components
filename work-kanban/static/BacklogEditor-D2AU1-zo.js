@@ -1,8 +1,8 @@
 import { defineComponent as V, shallowRef as E, ref as w, computed as S, watch as j, openBlock as a, createBlock as h, unref as s, withCtx as D, createElementBlock as d, createCommentVNode as v, createTextVNode as z, toDisplayString as p, createVNode as O, Fragment as B, createElementVNode as R, withModifiers as U, renderList as F, resolveDynamicComponent as J } from "vue";
 import x from "primevue/button";
-import L from "primevue/dialog";
-import { Q as $, L as b } from "./kanban-page-C83Dfa9G.js";
-function I(e, k, c) {
+import M from "primevue/dialog";
+import { M as $, H as b } from "./kanban-page-BfDxqFKJ.js";
+function H(e, k, c) {
   const n = {}, t = [];
   for (const o of c) {
     if (e.field_edit?.[o] !== "editable" || !Object.hasOwn(k, o)) continue;
@@ -18,15 +18,15 @@ function I(e, k, c) {
       ...t.length ? { clear: t } : {}
     };
 }
-const M = {
+const I = {
   key: 0,
   class: "kx-loading",
   role: "status"
-}, P = {
+}, L = {
   key: 1,
   class: "kx-notice error",
   role: "alert"
-}, Q = {
+}, P = {
   key: 0,
   class: "kx-notice error kanban-view-notice",
   role: "alert"
@@ -61,10 +61,10 @@ const M = {
     }, { immediate: !0 });
     function N() {
       if (!t.value || c.locked) return;
-      const m = I(t.value, o.value, y.value.map((r) => r.code));
+      const m = H(t.value, o.value, y.value.map((r) => r.code));
       m ? n("apply", [m]) : n("close");
     }
-    return (m, r) => (a(), h(s(L), {
+    return (m, r) => (a(), h(s(M), {
       visible: !0,
       modal: "",
       closable: !e.pending,
@@ -76,8 +76,8 @@ const M = {
       })
     }, {
       default: D(() => [
-        i.value ? (a(), d("p", M, "Checking editable fields…")) : v("", !0),
-        u.value ? (a(), d("div", P, [
+        i.value ? (a(), d("p", I, "Checking editable fields…")) : v("", !0),
+        u.value ? (a(), d("div", L, [
           z(p(s(b)(u.value).message) + " ", 1),
           O(s(x), {
             label: "Retry",
@@ -86,7 +86,7 @@ const M = {
             onClick: r[0] || (r[0] = (l) => C.value++)
           })
         ])) : !i.value && t.value ? (a(), d(B, { key: 2 }, [
-          e.mutationError ? (a(), d("div", Q, [
+          e.mutationError ? (a(), d("div", P, [
             R("span", null, p(s(b)(e.mutationError).message), 1),
             s(b)(e.mutationError).code ? (a(), d("small", T, p(s(b)(e.mutationError).code), 1)) : v("", !0),
             e.locked ? (a(), h(s(x), {

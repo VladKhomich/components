@@ -1,10 +1,10 @@
-import { defineComponent as w, ref as x, shallowRef as N, onDeactivated as E, openBlock as i, createElementBlock as c, createVNode as s, unref as a, withCtx as o, createElementVNode as r, toDisplayString as y, createBlock as p, createCommentVNode as C, renderSlot as z, createTextVNode as A } from "vue";
-import { Icon as P } from "@iconify/vue";
+import { defineComponent as S, ref as x, shallowRef as N, onDeactivated as E, openBlock as i, createElementBlock as c, createVNode as s, unref as a, withCtx as l, createElementVNode as r, toDisplayString as y, createBlock as p, createCommentVNode as C, renderSlot as z, createTextVNode as P } from "vue";
+import { Icon as V } from "@iconify/vue";
 import f from "primevue/button";
 import b from "primevue/column";
-import V from "primevue/datatable";
-import j from "primevue/menu";
-import { y as D, n as v, A as L, M, o as B, j as T } from "./kanban-page-C83Dfa9G.js";
+import A from "primevue/datatable";
+import D from "primevue/menu";
+import { w as L, l as v, y as T, I as j, m as B, g as M } from "./kanban-page-BfDxqFKJ.js";
 import { _ as O } from "./IssueStatus.vue_vue_type_script_setup_true_lang-DGHjBxZ-.js";
 const R = ["aria-busy"], q = ["data-backlog-id"], F = ["aria-label", "title", "onClick"], G = { class: "kanban-backlog-key" }, H = {
   class: "kanban-backlog-summary",
@@ -24,7 +24,7 @@ const R = ["aria-busy"], q = ["data-backlog-id"], F = ["aria-label", "title", "o
 }, W = {
   key: 0,
   class: "kanban-backlog-pager"
-}, X = { "aria-current": "page" }, le = /* @__PURE__ */ w({
+}, X = { "aria-current": "page" }, oe = /* @__PURE__ */ S({
   __name: "BacklogTable",
   props: {
     page: {},
@@ -40,17 +40,17 @@ const R = ["aria-busy"], q = ["data-backlog-id"], F = ["aria-label", "title", "o
   setup(t, { expose: I, emit: _ }) {
     const d = _, k = x(), h = N([]), g = x();
     E(() => k.value?.hide());
-    function m(l) {
-      return typeof l.state == "string" ? l.state : Object.values(l.state).join(", ");
+    function m(o) {
+      return typeof o.state == "string" ? o.state : Object.values(o.state).join(", ");
     }
-    function $(l, n) {
-      h.value = [{ label: "Edit fields", command: () => d("edit", n) }], k.value?.toggle(l);
+    function $(o, n) {
+      h.value = [{ label: "Edit fields", command: () => d("edit", n) }], k.value?.toggle(o);
     }
-    function S(l) {
-      const n = g.value?.querySelector('[data-backlog-id="' + CSS.escape(l) + '"] button');
+    function w(o) {
+      const n = g.value?.querySelector('[data-backlog-id="' + CSS.escape(o) + '"] button');
       n ? n.focus() : g.value?.focus();
     }
-    return I({ restore: S }), (l, n) => (i(), c("section", {
+    return I({ restore: w }), (o, n) => (i(), c("section", {
       ref_key: "viewport",
       ref: g,
       class: "kanban-backlog kx-focus-outline",
@@ -58,26 +58,26 @@ const R = ["aria-busy"], q = ["data-backlog-id"], F = ["aria-label", "title", "o
       tabindex: "-1",
       "aria-busy": t.fetching
     }, [
-      s(a(V), {
+      s(a(A), {
         value: t.page.items,
         "data-key": "id",
         size: "small",
         class: "kanban-backlog-table",
         pt: { table: { "aria-label": "Backlog issues" } }
       }, {
-        empty: o(() => [
-          z(l.$slots, "empty", {}, () => [
-            n[2] || (n[2] = A("No issues in the backlog.", -1))
+        empty: l(() => [
+          z(o.$slots, "empty", {}, () => [
+            n[2] || (n[2] = P("No issues in the backlog.", -1))
           ])
         ]),
-        default: o(() => [
+        default: l(() => [
           s(a(b), { header: "Issue" }, {
-            body: o(({ data: e }) => [
+            body: l(({ data: e }) => [
               r("div", {
                 class: "kanban-backlog-issue",
                 "data-backlog-id": e.id
               }, [
-                s(D, {
+                s(L, {
                   type: e.type,
                   label: t.context.typeLabels[e.type]
                 }, null, 8, ["type", "label"]),
@@ -100,10 +100,10 @@ const R = ["aria-busy"], q = ["data-backlog-id"], F = ["aria-label", "title", "o
             "header-class": "kanban-backlog-status",
             "body-class": "kanban-backlog-status"
           }, {
-            body: o(({ data: e }) => [
+            body: l(({ data: e }) => [
               s(O, {
                 label: t.context.statusLabels[m(e)] ?? m(e),
-                tone: a(L)(t.context.statuses.find((u) => u.id === m(e)))
+                tone: a(T)(t.context.statuses.find((u) => u.id === m(e)))
               }, null, 8, ["label", "tone"])
             ]),
             _: 1
@@ -113,8 +113,8 @@ const R = ["aria-busy"], q = ["data-backlog-id"], F = ["aria-label", "title", "o
             "header-class": "kanban-backlog-secondary",
             "body-class": "kanban-backlog-secondary"
           }, {
-            body: o(({ data: e }) => [
-              typeof e.values.priority == "string" ? (i(), p(M, {
+            body: l(({ data: e }) => [
+              typeof e.values.priority == "string" ? (i(), p(j, {
                 key: 0,
                 priority: e.values.priority,
                 label: t.context.priorityLabels[e.values.priority],
@@ -128,8 +128,8 @@ const R = ["aria-busy"], q = ["data-backlog-id"], F = ["aria-label", "title", "o
             "header-class": "kanban-backlog-secondary",
             "body-class": "kanban-backlog-secondary"
           }, {
-            body: o(({ data: e }) => [
-              a(B)(e.values.assignee) ? (i(), p(T, {
+            body: l(({ data: e }) => [
+              a(B)(e.values.assignee) ? (i(), p(M, {
                 key: 0,
                 id: a(B)(e.values.assignee).id,
                 name: t.person(e),
@@ -143,7 +143,7 @@ const R = ["aria-busy"], q = ["data-backlog-id"], F = ["aria-label", "title", "o
             "header-class": "kanban-backlog-secondary",
             "body-class": "kanban-backlog-secondary"
           }, {
-            body: o(({ data: e }) => [
+            body: l(({ data: e }) => [
               typeof e.values.story_points == "number" ? (i(), c("span", Q, y(e.values.story_points), 1)) : (i(), c("span", U, "—"))
             ]),
             _: 1
@@ -153,10 +153,10 @@ const R = ["aria-busy"], q = ["data-backlog-id"], F = ["aria-label", "title", "o
             "header-class": "kanban-backlog-actions",
             "body-class": "kanban-backlog-actions"
           }, {
-            header: o(() => [...n[3] || (n[3] = [
+            header: l(() => [...n[3] || (n[3] = [
               r("span", { class: "kanban-visually-hidden" }, "Actions", -1)
             ])]),
-            body: o(({ data: e }) => [
+            body: l(({ data: e }) => [
               s(a(f), {
                 "aria-label": "Actions for " + e.key,
                 text: "",
@@ -165,8 +165,8 @@ const R = ["aria-busy"], q = ["data-backlog-id"], F = ["aria-label", "title", "o
                 disabled: t.pendingIds.has(e.id),
                 onClick: (u) => $(u, e)
               }, {
-                icon: o(() => [
-                  s(a(P), { icon: "tabler:dots" })
+                icon: l(() => [
+                  s(a(V), { icon: "tabler:dots" })
                 ]),
                 _: 1
               }, 8, ["aria-label", "disabled", "onClick"])
@@ -195,7 +195,7 @@ const R = ["aria-busy"], q = ["data-backlog-id"], F = ["aria-label", "title", "o
           onClick: n[1] || (n[1] = (e) => d("page", 1))
         }, null, 8, ["disabled"])
       ])) : C("", !0),
-      s(a(j), {
+      s(a(D), {
         ref_key: "menu",
         ref: k,
         model: h.value,
@@ -205,5 +205,5 @@ const R = ["aria-busy"], q = ["data-backlog-id"], F = ["aria-label", "title", "o
   }
 });
 export {
-  le as default
+  oe as default
 };

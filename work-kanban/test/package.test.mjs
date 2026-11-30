@@ -44,12 +44,19 @@ test('the built portable component agrees with the registry entry and the pinned
   }
   const eager = await closure(['index.js'])
   const lazy = new Set()
-  for (const file of eager) {
-    for (const [, chunk] of (await source(file)).matchAll(/\bimport\(["']\.\/([^"']+)["']\)/g)) lazy.add(chunk)
+  async function dynamicImports(files) {
+    for (const file of files) {
+      for (const [, chunk] of (await source(file)).matchAll(/\bimport\(["']\.\/([^"']+)["']\)/g)) {
+        if (lazy.has(chunk)) continue
+        lazy.add(chunk)
+        await dynamicImports(await closure([chunk]))
+      }
+    }
   }
-  for (const component of ['IssueDrawer', 'CreateIssue', 'SearchPanel', 'NewBoardDialog', 'BacklogTable']) {
+  await dynamicImports(eager)
+  for (const file of [...eager, ...lazy]) assert.doesNotMatch(await source(file), /["']\.\/index\.js["']/, `${file} imports the entry`)
+  for (const component of ['kanban-page', 'IssueDrawer', 'CreateIssue', 'SearchPanel', 'NewBoardDialog', 'BacklogTable']) {
     assert.ok([...lazy].some(chunk => chunk.startsWith(component + '-')), `Missing lazy chunk for ${component}`)
     assert.ok([...eager].every(chunk => !chunk.startsWith(component + '-')), `${component} is loaded with the entry`)
   }
-  await closure(lazy)
 })

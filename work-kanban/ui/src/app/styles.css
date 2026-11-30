@@ -24,6 +24,9 @@
   block-size: 100%;
 }
 
+/* The loader takes the viewport height as an only child, so it is held to this surface. */
+wippy-loading, wippy-error { height: 100%; }
+
 .kanban-page {
   display: flex;
   flex-direction: column;

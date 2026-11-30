@@ -1,6 +1,6 @@
-import { defineComponent as M, computed as B, openBlock as r, createBlock as y, unref as e, withCtx as x, createVNode as p, createElementVNode as h, toDisplayString as q, createElementBlock as v, useId as Q, ref as j, watch as R, createCommentVNode as k, withModifiers as X, createTextVNode as Y } from "vue";
-import { g as Z, y as ee, t as N, s as se, M as ae, e as L, j as te, A as oe, i as re, L as ie, c as ne, u as A, z as le, N as ce, C as ue, O as de } from "./kanban-page-C83Dfa9G.js";
-import z from "primevue/button";
+import { defineComponent as j, computed as B, openBlock as r, createBlock as y, unref as e, withCtx as x, createVNode as p, createElementVNode as h, toDisplayString as q, createElementBlock as v, useId as Q, ref as A, watch as R, createCommentVNode as k, withModifiers as X, createTextVNode as Y } from "vue";
+import { e as Z, w as ee, t as I, s as se, I as ae, d as L, g as te, y as oe, i as re, H as ie, c as ne, u as D, x as le, J as ce, A as ue, L as de } from "./kanban-page-BfDxqFKJ.js";
+import N from "primevue/button";
 import me from "primevue/inputtext";
 import be from "primevue/select";
 import V from "primevue/column";
@@ -15,7 +15,7 @@ const ve = { class: "kanban-backlog-issue" }, ye = ["aria-label", "title", "onCl
 }, we = {
   key: 1,
   class: "kanban-empty-value"
-}, ge = /* @__PURE__ */ M({
+}, ge = /* @__PURE__ */ j({
   __name: "IssueResults",
   props: {
     rows: {},
@@ -53,12 +53,12 @@ const ve = { class: "kanban-backlog-issue" }, ye = ["aria-label", "title", "onCl
               h("button", {
                 type: "button",
                 class: "kanban-backlog-title kanban-result-link kx-focus-outline",
-                "aria-label": s.key + " " + e(N)(s),
-                title: e(N)(s),
+                "aria-label": s.key + " " + e(I)(s),
+                title: e(I)(s),
                 onClick: ($) => a("open", s.id)
               }, [
                 h("span", _e, q(s.key), 1),
-                h("span", fe, q(e(N)(s)), 1)
+                h("span", fe, q(e(I)(s)), 1)
               ], 8, ye)
             ])
           ]),
@@ -112,12 +112,12 @@ const ve = { class: "kanban-backlog-issue" }, ye = ["aria-label", "title", "onCl
     }, 8, ["value", "pt"]));
   }
 });
-function D(u, l, i) {
+function U(u, l, i) {
   const a = u.trim(), _ = { limit: re, ...i === void 0 ? {} : { after: i } };
   if (l) return { view: l, body: _ };
   if (a) return { body: { ..._, where: { match: a } } };
 }
-function I(u) {
+function z(u) {
   const l = ie(u), i = {
     search_indexing: "Search is indexing this board. Try again when the index is ready.",
     search_unavailable: "Search is unavailable on this board.",
@@ -140,7 +140,7 @@ const xe = {
   key: 2,
   class: "kx-notice",
   role: "status"
-}, Ae = /* @__PURE__ */ M({
+}, De = /* @__PURE__ */ j({
   __name: "SearchPanel",
   props: {
     work: {},
@@ -150,32 +150,32 @@ const xe = {
   },
   emits: ["open", "denied"],
   setup(u, { expose: l, emit: i }) {
-    const a = u, _ = i, w = Q(), m = j(""), d = j(), g = B(() => D(m.value, d.value)), n = B(() => ne(a.schema)), b = (o) => _("denied", o), s = A(async (o) => {
+    const a = u, _ = i, w = Q(), m = A(""), d = A(), g = B(() => U(m.value, d.value)), n = B(() => ne(a.schema)), b = (o) => _("denied", o), s = D(async (o) => {
       const t = await a.work.boardRead(a.board.board_id, "list_views", { limit: 20, after: o });
       return { rows: ue(t.views).filter((c) => c.view && ["kanban_list", "kanban_table"].includes(c.view.type)), after: t.after };
-    }, (o) => o.view_id, b), { rows: $, error: S, after: U, pending: F } = s, f = A(async (o) => {
-      const t = D(m.value, d.value, o);
+    }, (o) => o.view_id, b), { rows: $, error: S, after: F, pending: H } = s, f = D(async (o) => {
+      const t = U(m.value, d.value, o);
       if (!t) return { rows: [] };
       const c = { ...t.body, min_seq: a.sequence }, T = t.view ? await a.work.runView(t.view, c) : await a.work.boardRead(a.board.board_id, "query", c);
       return de(T, !0);
-    }, (o) => o.id, b), { rows: P, after: K, error: C, loaded: O, pending: E, incomplete: W } = f;
-    function G(o) {
+    }, (o) => o.id, b), { rows: P, after: J, error: C, loaded: E, pending: O, incomplete: K } = f;
+    function M(o) {
       m.value = o ?? "", d.value = void 0;
     }
-    function H(o) {
+    function W(o) {
       d.value = o, o && (m.value = "");
     }
-    function J() {
+    function G() {
       return Promise.all([s.load(), g.value ? f.load() : void 0]);
     }
-    return l({ refresh: J }), R(() => a.board.board_id, () => {
+    return l({ refresh: G }), R(() => a.board.board_id, () => {
       m.value = "", d.value = void 0, s.reset(), s.load();
     }, { immediate: !0 }), R([() => m.value.trim(), d, () => a.board.board_id], (o, t, c) => {
       if (f.reset(), !g.value) return;
       const T = setTimeout(f.load, d.value ? 0 : 220);
       c(() => clearTimeout(T));
     }), R(() => a.sequence, () => {
-      g.value && O.value && f.load();
+      g.value && E.value && f.load();
     }), (o, t) => (r(), v("section", xe, [
       h("div", $e, [
         h("div", null, [
@@ -188,7 +188,7 @@ const xe = {
             "model-value": m.value,
             placeholder: "Key, title, or description",
             fluid: "",
-            "onUpdate:modelValue": G
+            "onUpdate:modelValue": M
           }, null, 8, ["id", "model-value"])
         ]),
         h("div", null, [
@@ -202,15 +202,15 @@ const xe = {
             options: e($),
             "option-label": "title",
             "option-value": "view_id",
-            "aria-busy": e(F),
+            "aria-busy": e(H),
             placeholder: "Choose a saved search",
             "show-clear": "",
             fluid: "",
-            "onUpdate:modelValue": H
+            "onUpdate:modelValue": W
           }, {
             footer: x(() => [
               e(S) ? (r(), v("span", Ve, "Could not load saved searches.")) : k("", !0),
-              e(U) || e(S) ? (r(), y(e(z), {
+              e(F) || e(S) ? (r(), y(e(N), {
                 key: 1,
                 type: "button",
                 text: "",
@@ -226,19 +226,19 @@ const xe = {
       g.value ? (r(), v("div", {
         key: 0,
         class: "kanban-search-results",
-        "aria-busy": e(E)
+        "aria-busy": e(O)
       }, [
         e(C) ? (r(), v("div", Pe, [
-          Y(q(e(I)(e(C)).message) + " ", 1),
-          e(I)(e(C)).code ? (r(), v("small", Te, q(e(I)(e(C)).code), 1)) : k("", !0),
-          p(e(z), {
+          Y(q(e(z)(e(C)).message) + " ", 1),
+          e(z)(e(C)).code ? (r(), v("small", Te, q(e(z)(e(C)).code), 1)) : k("", !0),
+          p(e(N), {
             type: "button",
             label: "Retry search",
             text: "",
             size: "small",
             onClick: t[1] || (t[1] = (c) => e(f).retry())
           })
-        ])) : e(O) ? e(W) ? (r(), v("p", Re, "Search returned partial results. Try a narrower search.")) : e(P).length ? k("", !0) : (r(), y(ce, {
+        ])) : e(E) ? e(K) ? (r(), v("p", Re, "Search returned partial results. Try a narrower search.")) : e(P).length ? k("", !0) : (r(), y(ce, {
           key: 3,
           icon: "tabler:search",
           title: "No matching issues.",
@@ -255,14 +255,14 @@ const xe = {
           label: "Search results",
           onOpen: t[2] || (t[2] = (c) => _("open", c))
         }, null, 8, ["rows", "schema"])) : k("", !0),
-        e(K) ? (r(), y(e(z), {
+        e(J) ? (r(), y(e(N), {
           key: 5,
           type: "button",
           severity: "secondary",
           outlined: "",
           size: "small",
           label: "Load more",
-          loading: e(E),
+          loading: e(O),
           onClick: t[3] || (t[3] = (c) => e(f).load(!0))
         }, null, 8, ["loading"])) : k("", !0)
       ], 8, qe)) : k("", !0)
@@ -270,5 +270,5 @@ const xe = {
   }
 });
 export {
-  Ae as default
+  De as default
 };

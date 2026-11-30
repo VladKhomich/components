@@ -4,8 +4,8 @@ import { _ as me } from "./Disclosure.vue_vue_type_script_setup_true_lang-Dr2H22
 import T from "primevue/button";
 import fe from "primevue/dialog";
 import Y from "primevue/select";
-import { _ as $ } from "./FieldControl.vue_vue_type_script_setup_true_lang-3hh_dL3p.js";
-import { f as be, i as ye, c as _e, u as he, t as ke, a as Z, b as j, K as ge, d as we, q as Ve } from "./kanban-page-C83Dfa9G.js";
+import { _ as $ } from "./FieldControl.vue_vue_type_script_setup_true_lang-D2U6DUaD.js";
+import { f as be, i as ye, c as _e, u as he, t as ke, p as Z, a as j, K as ge, b as we, q as Ve } from "./kanban-page-BfDxqFKJ.js";
 function ae(s) {
   return s.item_types.filter((c) => !c.plugin);
 }
