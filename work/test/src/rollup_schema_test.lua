@@ -196,11 +196,12 @@ local function define()
             local count = 0
             for _, event in ipairs(events) do if event.type == "kickside.work.events:rollups.recomputed" then count = count + 1 end end
             test.is_true(count >= 3)
-            local db = assert(database.open())
-            local rows = assert(db:query("SELECT * FROM kickside_work_job WHERE board_id = $1 AND job_type = 'recompute'", { h.id }))
-            db:release()
-            test.eq(#rows, 1)
-            test.is_nil(rows[1].identity)
+            local job = assert(jobs.get_job(steps.board_job(h, "kickside.work.jobs:recompute")))
+            test.is_true(job.slot)
+            local payload = assert(require("json").decode(job.payload :: string)) :: Map
+            test.eq(payload.board_id, h.id)
+            test.is_nil(payload.identity)
+            test.is_nil(payload.actor_context)
         end)
     end)
 end
