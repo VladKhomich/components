@@ -4,11 +4,11 @@ import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 
-const origin = 'http://localhost:' + process.env.KANBAN_FIRE_PORT
+const origin = 'http://localhost:' + process.env.KANBAN_BROWSER_PORT
 const { after: release } = JSON.parse(await readFile(new URL('../.run/visual.json', import.meta.url), 'utf8'))
-const { chromium } = createRequire(import.meta.url)(process.env.KANBAN_FIRE_PLAYWRIGHT)
+const { chromium } = createRequire(import.meta.url)(process.env.KANBAN_BROWSER_PLAYWRIGHT)
 let browser
-beforeAll(async () => { browser = await chromium.connect(process.env.KANBAN_FIRE_WS) })
+beforeAll(async () => { browser = await chromium.connect(process.env.KANBAN_BROWSER_WS) })
 afterAll(async () => { await browser?.close() })
 
 async function spacing(app, selector) {
@@ -87,14 +87,14 @@ test.each([[1440, 'light'], [1440, 'dark'], [390, 'light'], [390, 'dark']])(
       viewport: { width, height: width === 390 ? 844 : 900 },
       colorScheme, reducedMotion: 'reduce',
       storageState: { cookies: [], origins: [{ origin, localStorage: [
-        { name: '@wippy_token_info', value: JSON.stringify({ token: process.env.KANBAN_FIRE_OWNER }) },
+        { name: '@wippy_token_info', value: JSON.stringify({ token: process.env.KANBAN_BROWSER_OWNER }) },
       ] }] },
     })
     const page = await context.newPage()
     const metrics = {}
     const phase = process.env.KANBAN_BENCH_BASELINE ? 'before' : 'after'
     const capture = name => page.screenshot({
-      path: join(process.env.KANBAN_FIRE_EVIDENCE, `spacing-${phase}-${width}-${colorScheme}-${name}.png`),
+      path: join(process.env.KANBAN_BROWSER_EVIDENCE, `spacing-${phase}-${width}-${colorScheme}-${name}.png`),
       animations: 'disabled',
     })
     try {
@@ -162,7 +162,7 @@ test.each([[1440, 'light'], [1440, 'dark'], [390, 'light'], [390, 'dark']])(
         }
       }
     } finally {
-      await writeFile(join(process.env.KANBAN_FIRE_EVIDENCE, `spacing-${phase}-${width}-${colorScheme}.json`),
+      await writeFile(join(process.env.KANBAN_BROWSER_EVIDENCE, `spacing-${phase}-${width}-${colorScheme}.json`),
         JSON.stringify(metrics, null, 2) + '\n')
       await context.close()
     }

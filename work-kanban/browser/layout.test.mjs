@@ -4,14 +4,14 @@ import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 
-const origin = 'http://localhost:' + process.env.KANBAN_FIRE_PORT
+const origin = 'http://localhost:' + process.env.KANBAN_BROWSER_PORT
 const { after: { main: board } } = JSON.parse(await readFile(new URL('../.run/visual.json', import.meta.url)))
 const route = '/work-kanban/board/' + board
 let browser
 
 beforeAll(async () => {
-  const { chromium } = createRequire(import.meta.url)(process.env.KANBAN_FIRE_PLAYWRIGHT)
-  browser = await chromium.connect(process.env.KANBAN_FIRE_WS)
+  const { chromium } = createRequire(import.meta.url)(process.env.KANBAN_BROWSER_PLAYWRIGHT)
+  browser = await chromium.connect(process.env.KANBAN_BROWSER_WS)
 })
 afterAll(async () => { await browser?.close() })
 
@@ -22,7 +22,7 @@ async function openBoard(page, scheme) {
     if (window.top === window && location.pathname === '/login') {
       localStorage.setItem('@wippy_token_info', JSON.stringify({ token: marker }))
     }
-  }, process.env.KANBAN_FIRE_OWNER)
+  }, process.env.KANBAN_BROWSER_OWNER)
   await page.goto(origin + '/login', { waitUntil: 'domcontentloaded' })
   await page.goto(origin + route, { waitUntil: 'domcontentloaded' })
   const shell = page.frameLocator('iframe').first()
@@ -136,7 +136,7 @@ test.each([[1440, 'light'], [1440, 'dark'], [390, 'light'], [390, 'dark']])(
     const page = await context.newPage()
     const errors = []
     page.on('pageerror', error => errors.push(error.message))
-    const file = (name, ext) => join(process.env.KANBAN_FIRE_EVIDENCE, 'split-' + name + '-' + width + '-' + scheme + '.' + ext)
+    const file = (name, ext) => join(process.env.KANBAN_BROWSER_EVIDENCE, 'split-' + name + '-' + width + '-' + scheme + '.' + ext)
     try {
       const app = await openBoard(page, scheme)
       const card = app.locator('.kanban-card[data-key="ROPS-13"]')
@@ -201,7 +201,7 @@ test.each([1120, 390])('reveals a deep-linked issue in an offscreen column at %i
       const lane = columns.find(column => column.state === 'blocked')
       return !!lane && viewport.scroll > 0 && lane.x >= viewport.x - 1 && lane.right <= viewport.right + 1
     }).toBe(true)
-    await writeFile(join(process.env.KANBAN_FIRE_EVIDENCE, 'split-reveal-' + width + '.json'),
+    await writeFile(join(process.env.KANBAN_BROWSER_EVIDENCE, 'split-reveal-' + width + '.json'),
       JSON.stringify(await measure(app), null, 2))
   } finally {
     await context.close()

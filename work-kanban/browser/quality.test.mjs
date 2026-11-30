@@ -4,18 +4,18 @@ import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 
-const origin = 'http://localhost:' + process.env.KANBAN_FIRE_PORT
+const origin = 'http://localhost:' + process.env.KANBAN_BROWSER_PORT
 const { after: release } = JSON.parse(await readFile(new URL('../.run/visual.json', import.meta.url), 'utf8'))
-const { chromium } = createRequire(import.meta.url)(process.env.KANBAN_FIRE_PLAYWRIGHT)
+const { chromium } = createRequire(import.meta.url)(process.env.KANBAN_BROWSER_PLAYWRIGHT)
 let browser
-beforeAll(async () => { browser = await chromium.connect(process.env.KANBAN_FIRE_WS) })
+beforeAll(async () => { browser = await chromium.connect(process.env.KANBAN_BROWSER_WS) })
 afterAll(async () => { await browser?.close() })
 
 async function setup(width, colorScheme = 'dark') {
   const context = await browser.newContext({
     viewport: { width, height: width === 390 ? 844 : 900 }, colorScheme, reducedMotion: 'reduce',
     storageState: { cookies: [], origins: [{ origin, localStorage: [
-      { name: '@wippy_token_info', value: JSON.stringify({ token: process.env.KANBAN_FIRE_OWNER }) },
+      { name: '@wippy_token_info', value: JSON.stringify({ token: process.env.KANBAN_BROWSER_OWNER }) },
     ] }] },
   })
   const page = await context.newPage()
@@ -92,7 +92,7 @@ test.each([1440, 390])('AA contrast, keyboard focus, tooltip and reduced motion 
     await page.keyboard.press('Escape')
     await expect.poll(() => app.locator(`[data-card-id="${id}"] .kanban-card-title:focus`).count()).toBe(1)
     const findings = { ...board, ...panel }
-    await writeFile(join(process.env.KANBAN_FIRE_EVIDENCE, 'quality-contrast-' + width + '.json'),
+    await writeFile(join(process.env.KANBAN_BROWSER_EVIDENCE, 'quality-contrast-' + width + '.json'),
       JSON.stringify(findings, null, 2) + '\n')
     expect.soft(Object.keys(findings)).toHaveLength(9)
     for (const [label, value] of Object.entries(findings)) {
