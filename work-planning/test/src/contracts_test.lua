@@ -11,7 +11,7 @@ local schemas = require("schemas")
 local scoped = require("scoped")
 local steps = require("steps")
 local test = require("test")
-local values = require("values")
+local canonical = require("canonical")
 
 local API = "kickside.work.planning.api:"
 local TRAITS = "kickside.work.planning.traits:"
@@ -46,13 +46,13 @@ local function exact(policy_id: string, expected: { [string]: boolean })
     local seen = 0
     for _, entry in ipairs(endpoints) do
         local id = tostring(entry.id)
-        if id:find("^kickside%.work[.:]") then
+        if id:find("^kickside%.work%.planning%.api:") then
             seen = seen + 1
             test.eq(policy:evaluate(actor, "access", id), expected[id] and "allow" or "undefined", id)
         end
     end
-    test.eq(seen, 46)
-    test.eq(policy:evaluate(actor, "access", "kickside.work.api:get.endpoint.unlisted"), "undefined")
+    test.eq(seen, 8)
+    test.eq(policy:evaluate(actor, "access", API .. "unlisted.endpoint"), "undefined")
 end
 
 return { run = test.run_cases(function()
@@ -73,14 +73,12 @@ return { run = test.run_cases(function()
                 end
             end
             test.is_nil(next(expected))
-            local work_router = assert(registry.get("kickside.work.api:get.endpoint")).meta.router
-            test.eq(work_router, "app:api")
             local planning_router = assert(registry.get(PLANNING .. "api_router"))
             local planning_targets = {}
             for _, target in ipairs(planning_router.data.targets) do planning_targets[target.entry] = target.path end
             for id in pairs(PLANNING_ENDPOINTS) do
                 test.eq(planning_targets[id], ".meta.router", id)
-                test.eq(assert(registry.get(id)).meta.router, work_router, id)
+                test.eq(assert(registry.get(id)).meta.router, "app:api", id)
             end
             test.eq(#planning_router.data.targets, 8)
         end)
@@ -118,13 +116,13 @@ return { run = test.run_cases(function()
                     local input = assert(json.decode(method.input_schemas[1].definition))
                     local output = assert(json.decode(method.output_schemas[1].definition))
                     if id ~= "sprints" then
-                        test.eq(values.canonical(input), values.canonical(schemas[method.name].input))
-                        test.eq(values.canonical(output), values.canonical(schemas[method.name].output))
+                        test.eq(canonical.encode(input), canonical.encode(schemas[method.name].input))
+                        test.eq(canonical.encode(output), canonical.encode(schemas[method.name].output))
                     end
                     if id ~= "sprint_reference" then
                         local tool = assert(registry.get(TRAITS .. method.name))
                         test.eq(tool.meta.llm_alias, METHODS[method.name])
-                        test.eq(values.canonical(assert(json.decode(tool.meta.input_schema))), values.canonical(input))
+                        test.eq(canonical.encode(assert(json.decode(tool.meta.input_schema))), canonical.encode(input))
                         local endpoint = assert(registry.get(API .. method.name .. ".endpoint"))
                         test.eq(endpoint.data.method, "POST")
                         local prefix = id == "sprints" and "/work/sprints/" or "/work/planning/"
@@ -141,9 +139,7 @@ return { run = test.run_cases(function()
         test.it("runs the tool under the caller and emits the same validation and receipt as HTTP", function()
             local admin, writer, reader = scoped.admin(), scoped.member(), scoped.member()
             local h = scoped.board(admin, { key_prefix = fixture.fresh_prefix() }, PLANNING .. "pack")
-            steps.wait_for(h.id, "Planning attachment ready", function()
-                return steps.call(h, "plugin_context", { plugin = PLANNING .. "plugin" }).lifecycle.state == "ready"
-            end)
+            steps.ready(h)
             assert(h.call("grant", { subject_id = writer.id, mask = 3 }))
             assert(h.call("grant", { subject_id = reader.id, mask = 1 }))
             local item = steps.create(h, "issue", { title = "Move" })

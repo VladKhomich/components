@@ -8,7 +8,7 @@ local schemas = require("schemas")
 local scoped = require("scoped")
 local steps = require("steps")
 local test = require("test")
-local values = require("values")
+local canonical = require("canonical")
 
 local PLANNING = "kickside.work.planning:"
 local TRAITS = "kickside.work.planning.traits:"
@@ -67,7 +67,7 @@ local function read(caller, method, input)
     test.is_true(valid, tostring(detail))
     test.is_true(output.success)
     output.success = nil
-    test.eq(values.canonical(output), values.canonical(result))
+    test.eq(canonical.encode(output), canonical.encode(result))
     return result
 end
 
@@ -103,8 +103,8 @@ return { run = test.run_cases(function()
             test.eq(result.rows[1].capacity, 8)
             test.eq(result.rows[1].items, 1)
             test.eq(result.rows[1].missing_estimates, 0)
-            test.eq(values.canonical(result.total), values.canonical({ load = 3, capacity = 8, items = 2, missing_estimates = 1 }))
-            test.eq(values.canonical(result.unassigned), values.canonical({ load = 0, items = 1, missing_estimates = 1 }))
+            test.eq(canonical.encode(result.total), canonical.encode({ load = 3, capacity = 8, items = 2, missing_estimates = 1 }))
+            test.eq(canonical.encode(result.unassigned), canonical.encode({ load = 0, items = 1, missing_estimates = 1 }))
             local all = read(admin, "workload", request)
             test.eq(all.total.load, 12)
             test.eq(all.total.items, 3)
@@ -114,7 +114,7 @@ return { run = test.run_cases(function()
             local admin, reader = scoped.admin(), scoped.member()
             local h = board(admin, reader)
             local result = read(reader, "roadmap", { board_id = h.id })
-            test.eq(values.canonical(result), values.canonical({ types = {
+            test.eq(canonical.encode(result), canonical.encode({ types = {
                 epic = { start = "planning_start", finish = "due_date" },
                 milestone = { start = "planning_start", finish = "planning_end", membership = "planning_milestone" },
             } }))
@@ -185,7 +185,7 @@ return { run = test.run_cases(function()
                 test.eq(entry.meta.llm_alias, expected[method])
                 test.eq(#entry.meta.mcp.required_scopes, 1)
                 test.eq(entry.meta.mcp.required_scopes[1], "state.read")
-                test.eq(values.canonical(assert(json.decode(entry.meta.input_schema))), values.canonical(schemas[method].input))
+                test.eq(canonical.encode(assert(json.decode(entry.meta.input_schema))), canonical.encode(schemas[method].input))
             end
         end)
     end)
