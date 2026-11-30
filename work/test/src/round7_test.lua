@@ -167,13 +167,14 @@ local function define()
             test.eq(count,5)
         end)
         test.it("limits pack effects with committed settings",function()
-            local h=fixture.board();held=h
+            local h = fixture.board({ policy = "app:worker_fixture_calls" })
+            held = h
             for key,value in pairs({pack_steps_per_run=1}) do
                 assert(h.call("set_setting",{namespace="kickside.work",key=key,value=value}).success)
             end
             local plan=assert(h.call("pack_plan",{board_id=h.id,pack="app.pack_catalog:kanban_pack",expected_generation=1}))
             local owner=assert(h.call("pack_owner",{key="one-step",data={plan=plan,expected_generation=1,starter=false}}))
-            local done,err=h.call("pack_step",owner)
+            local done,err=h.call("operation_batch",{operation_id=owner.operation_id})
             test.is_nil(err,tostring(err));test.is_false(done)
             local db=assert(database.open())
             local progress=assert(db:query("SELECT processed FROM kickside_work_operation WHERE board_id=$1 AND operation_id=$2",{h.id,owner.operation_id}))[1]
