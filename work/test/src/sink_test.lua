@@ -18,7 +18,7 @@ end
 local function define()
     test.describe("Work item sink", function()
         test.it("admits only registered sources with the dedicated source capability", function()
-            local h = fixture.board()
+            local h = fixture.board({ policy = "app:sink_fixture_sources" })
             local id = steps.create(h, "task", { title = "Before" })
             local req: Map = { config = { board_id = h.id, source = "app:missing_write_source" }, origin = "sync",
                 identity_key = id, sink_op = "upsert", idempotency_key = "source-admission", input = { values = { title = "After" } } }
@@ -63,7 +63,7 @@ local function define()
             test.is_true(apply_only)
         end)
         test.it("applies as the caller and replays delivery receipts without a second item version", function()
-            local h = fixture.board()
+            local h = fixture.board({ policy = "app:sink_fixture_sources" })
             local id = steps.create(h, "task", { title = "Before" })
             local key = h.prefix .. "-1"
             local req: Map = { config = { board_id = h.id, source = "app:work_write_source" }, origin = "test-sync",
@@ -85,7 +85,7 @@ local function define()
             test.eq(((assert(steps.get(h, id)).item :: Map).values :: Map).title, "Different")
         end)
         test.it("accepts the immutable item identity a Work source supplies", function()
-            local h = fixture.board()
+            local h = fixture.board({ policy = "app:sink_fixture_sources" })
             local id = steps.create(h, "task", { title = "Before" })
             local page = assert(h.executor:call("kickside.work.binding:pull_items", { config = { board_id = h.id } }))
             test.eq(page.items[1].item_key, id)
@@ -96,7 +96,7 @@ local function define()
             test.eq((result.dest_ref :: Map).item_id, id)
         end)
         test.it("keeps full delivery identities and causal trace when key parts exceed the command-key limit", function()
-            local h = fixture.board()
+            local h = fixture.board({ policy = "app:sink_fixture_sources" })
             local id = steps.create(h, "task", { title = "Before" })
             local trace = { trace_id = "sink-trace", run_id = "sink-run", caused_by_event_id = steps.events(h)[1].id }
             local req: Map = { config = { board_id = h.id, source = "app:work_write_source" }, origin = string.rep("o", 200),
@@ -113,7 +113,7 @@ local function define()
             test.eq(steps.version(h, id), version)
         end)
         test.it("refuses missing identity, origin and source and preserves board access", function()
-            local h = fixture.board()
+            local h = fixture.board({ policy = "app:sink_fixture_sources" })
             steps.create(h, "task", { title = "A" })
             local base: Map = { config = { board_id = h.id, source = "app:work_write_source" }, origin = "sync", sink_op = "upsert",
                 idempotency_key = "one", input = { values = { title = "B" } } }
@@ -125,7 +125,7 @@ local function define()
             base.config = { board_id = h.id }
             test.eq((write(h, base).error :: Map).code, "invalid_config")
             base.config = { board_id = h.id, source = "app:work_write_source" }
-            local other = fixture.board()
+            local other = fixture.board({ policy = "app:sink_fixture_sources" })
             local denied = write(other, base)
             test.is_false(denied.success == true)
             test.eq((denied.error :: Map).kind, errors.PERMISSION_DENIED)

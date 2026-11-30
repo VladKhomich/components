@@ -7,7 +7,7 @@ entries:
   meta: {type: test, suite: kickside_work, timeout: 300s}
   source: file://example_shelf_test.lua
   method: run
-  modules: [registry, http_client]
+  modules: [registry, contract, http_client]
   imports:
     test: wippy.test:test
     fixture: app:fixture

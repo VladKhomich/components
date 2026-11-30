@@ -4,6 +4,7 @@ local fixture = require("fixture")
 local scoped = require("scoped")
 local steps = require("steps")
 local registry = require("registry")
+local contract = require("contract")
 local http_client = require("http_client")
 local gateway = require("gateway")
 
@@ -94,10 +95,9 @@ local function define()
             })
             local attachment = context.attachment_id :: string
             steps.deleted(attachment, "Example Shelf owned rows and attachment")
-            local raw = steps.call(board, "contract_request", { contract = "kickside.work:scope", binding = SCOPE,
-                method = "match", value = { board_id = board.id, stamp = { as_of = context.as_of, generation = context.generation },
-                    params = table.create(0, 1), limit = 10 },
-            })
+            local binding = assert(assert(contract.get("kickside.work:scope")):open(SCOPE))
+            local raw = assert(binding:match({ board_id = board.id, stamp = { as_of = context.as_of, generation = context.generation },
+                params = table.create(0, 1), limit = 10 }))
             test.eq(#raw.ids, 0)
             local _, err = board.call("plugin_context", { plugin = PLUGIN })
             test.eq(assert(err):details().code, "plugin_inactive")

@@ -104,3 +104,9 @@ entries:
   kind: registry.entry
   meta:
     type: kickside.work.write_source
+- name: sink_fixture_sources
+  kind: security.policy
+  policy:
+    resources: [app:work_write_source, app:missing_write_source]
+    actions: [registry.get, work.source.write]
+    effect: allow

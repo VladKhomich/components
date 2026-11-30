@@ -20,7 +20,7 @@ entries:
   method: run
   modules: [security, json, registry]
   security:
-    policies: [app:flow_fixture_pack_write]
+    policies: [app:flow_fixture_pack_write, kickside.work.security:database_config]
   imports:
     schema_commands: kickside.work.command:schema_commands
     probe: app:binding_probe

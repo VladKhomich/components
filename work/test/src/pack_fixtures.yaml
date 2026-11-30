@@ -11,6 +11,7 @@ entries:
     - app.pack_catalog:numeric_pack
     - app:numeric_plugin
     - app.pack_catalog:kanban_pack
+    - app.pack_catalog:maintainer_pipeline
     - app.pack_catalog:tracker_pack
     - app.pack_catalog:kanban_next_pack
     - app.pack_catalog:renamed_pack

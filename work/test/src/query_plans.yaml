@@ -60,6 +60,8 @@ entries:
   method: write
 - name: query_plan_read_page
   kind: function.lua
+  security:
+    policies: [kickside.work.security:database_config]
   source: |
     local query = require("query")
     return { run = function(request) return query.page(request) end }
