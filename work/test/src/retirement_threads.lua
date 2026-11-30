@@ -6,8 +6,6 @@ local M = {}
 function M.after(board_id: string, subjects: {string}): error?
     local db,err=database.open()
     if not db then return err end
-    local _,setup_err=db:execute("CREATE TABLE IF NOT EXISTS app_work_retirement_retry (board_id TEXT PRIMARY KEY,phase INTEGER NOT NULL,names TEXT NOT NULL)",{})
-    if setup_err then db:release();return setup_err end
     local present,perr=db:query("SELECT phase,names FROM app_work_retirement_retry WHERE board_id=$1",{board_id})
     db:release()
     if perr then return perr end

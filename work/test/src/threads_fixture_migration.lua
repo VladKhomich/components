@@ -9,6 +9,7 @@ local statements = {
         calls INTEGER NOT NULL DEFAULT 0, request TEXT)]],
     [[CREATE TABLE app_work_retention_restore (board_id TEXT PRIMARY KEY, item_id TEXT NOT NULL,
         arrived INTEGER NOT NULL, released INTEGER NOT NULL)]],
+    [[CREATE TABLE app_work_retirement_retry (board_id TEXT PRIMARY KEY, phase INTEGER NOT NULL, names TEXT NOT NULL)]],
     [[CREATE TABLE work_test_reindex_gate (board_id TEXT PRIMARY KEY, refuse INTEGER NOT NULL)]],
     [[CREATE TABLE work_receipt_probe (board_id TEXT PRIMARY KEY, seq BIGINT NOT NULL)]],
     [[CREATE TABLE work_receipt_probe_hidden AS SELECT * FROM kickside_work_receipt WHERE 1 = 0]],
