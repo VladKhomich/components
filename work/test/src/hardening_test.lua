@@ -186,8 +186,9 @@ local function define()
             steps.create(h, "task", { level = "private" })
             reindex.hold(h.id, true)
             steps.call(h, "apply_schema", { declaration = { visibility = visibility } })
-            local job = steps.board_job(h.id, "kickside.work.jobs:reindex")
-            steps.wait_for_job(job, function(status): boolean return status.status == "dead" end)
+            steps.wait_for_meta(h.id, "failed visibility backfill", function(): boolean
+                return steps.call(h, "get_meta", {}).meta.status == "error"
+            end)
             reindex.release()
             local _, before = member.call("query", {}, h.id)
             test.eq((before:details() or {}).code, "rebuild_failed")
