@@ -73,8 +73,10 @@ function M.board(session: Session, declaration: Json?, pack: string?): fixture.H
     if declaration then prefix = declaration.key_prefix :: string end
     local created, err = session.call("create", { idempotency_key = (uuid.v4()), title = "Scoped board",
         declaration = first, pack = pack })
-    assert(not err, tostring(err))
-    local board_id = (created :: Json).board_id :: string
+    assert(not err and created, tostring(err))
+    local board = created :: Json
+    assert(board.generation == 1, "schema generation")
+    local board_id = board.board_id :: string
     return {
         id = board_id, prefix = prefix, actor = session.actor, executor = session,
         call = function(op: string, request: unknown): (unknown, error?) return session.call(op, request, board_id) end,
