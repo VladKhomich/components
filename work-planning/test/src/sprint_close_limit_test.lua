@@ -12,12 +12,12 @@ return { run = test.run_cases(function()
             local board = scoped.board(admin, {
                 key_prefix = fixture.fresh_prefix(),
                 fields = { { code = "title", form = "text" } },
-                item_types = { { id = "issue", process = "delivery", fields = { "title" } } },
+                item_types = { { id = "task", process = "delivery", fields = { "title" } } },
                 processes = { { id = "delivery", initial = "open", states = { { id = "open", category = "started" } } } },
             })
             local plugin = "kickside.work.planning:plugin"
             steps.call(board, "apply_schema", { declaration = { plugins = { { use = plugin } } },
-                plugin_configs = { [plugin] = { issue_types = { "issue" } } } })
+                plugin_configs = { [plugin] = { issue_types = { "task" } } } })
             steps.ready(board)
             local sprint = steps.create(board, "sprint", {
                 planning_name = "Period", planning_start = "2026-11-01", planning_end = "2026-11-14",
@@ -28,7 +28,7 @@ return { run = test.run_cases(function()
             for batch = 1, 4 do
                 local ops = {}
                 for _ = 1, 50 do
-                    ops[#ops + 1] = { op = "create", type = "issue", values = { planning_sprint = { board = board.id, item = sprint } } }
+                    ops[#ops + 1] = { op = "create", type = "task", values = { planning_sprint = { board = board.id, item = sprint } } }
                 end
                 local created = steps.call(board, "apply", { ops = ops })
                 test.is_true(created.applied, "seed sprint members in batch " .. batch)
