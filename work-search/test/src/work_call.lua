@@ -23,9 +23,12 @@ local function run(input: Input): (unknown, error?)
             arbitrary_method = security.can("contract.call", "unrelated_contract_method"),
         }, nil
     end
-    if input.op == "catch_up_projection" then
+    if input.op == "components" then
+        return component.query({ component_ids = { assert(input.board_id) }, limit = 1 })
+    end
+    if input.op == "catch_up_projection" or input.op == "pause_projection" or input.op == "resume_projection" then
         local threads = assert(assert(contract.get("kickside.core:threads")):open())
-        return threads:catch_up_projection(request)
+        return threads[input.op](threads, request)
     end
     if input.op == "revoke" then
         return assert(component.get_service()):revoke_subtree({ root_component_id = input.board_id,

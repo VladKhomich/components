@@ -31,13 +31,36 @@ entries:
       comment: Application baseline group of every signed-in user.
     policies: []
 
-  - name: user.unrestricted_runtime_actions
+  - name: user.contract_methods
     kind: security.policy
-    meta: {type: app.security.policy_binding, surface: app.runtime, intent: trusted_product_runtime}
     groups: [app.security:user]
     policy:
-      resources: '*'
-      actions: [contract.call, http_client.private_ip, process.send]
+      resources:
+        - apply
+        - apply_schema
+        - catch_up_projection
+        - count
+        - create
+        - describe
+        - get_access_context
+        - get_projection_cursor
+        - get_schema
+        - grant_subtree
+        - groups
+        - list_owner_jobs
+        - members
+        - notify
+        - pause_projection
+        - plan_schema
+        - plugin_context
+        - query
+        - resolve
+        - resolve_ids
+        - resume_projection
+        - revoke_subtree
+        - validate_access
+        - validate_config
+      actions: [contract.call]
       effect: allow
 
   - name: user.context_runtime
@@ -47,15 +70,6 @@ entries:
     policy:
       resources: [context]
       actions: [contract.context, funcs.context]
-      effect: allow
-
-  - name: user.runtime_data_access
-    kind: security.policy
-    meta: {type: app.security.policy_binding, surface: app.runtime.data, intent: trusted_product_runtime}
-    groups: [app.security:user]
-    policy:
-      resources: [app:db, app:uploads, kickside.models:cache, app:cache]
-      actions: [db.get, fs.get, store.get, store.info, store.key.get, store.key.list, store.key.set, store.key.delete, store.key.has]
       effect: allow
 
   - name: user.runtime_contracts
@@ -72,8 +86,8 @@ entries:
     meta: {type: app.security.policy_binding, surface: app.runtime.identity, intent: trusted_product_runtime}
     groups: [app.security:user]
     policy:
-      resources: [kickside.users:scope_resolver_binding, kickside.users.binding:scope_resolver_func]
-      actions: [contract.get, contract.open, funcs.call]
+      resources: [kickside.users:scope_resolver_binding]
+      actions: [contract.open]
       effect: allow
 
   - name: user.runtime_process_context
