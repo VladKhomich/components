@@ -98,7 +98,8 @@ local function await_search(call: Call, id: string): Map
     return result
 end
 
-local function create_items(call: Call, id: string, count: integer, values: Map)
+local function create_items(call: Call, id: string, count: integer, values: Map): { string }
+    local ids: { string } = {}
     for first = 1, count, 200 do
         local ops: { Map } = {}
         for i = first, math.min(count, first + 199) do
@@ -106,8 +107,12 @@ local function create_items(call: Call, id: string, count: integer, values: Map)
         end
         local outcomes = checked(call("apply", { ops = ops }, id)).outcomes
         test.eq(#outcomes, #ops)
-        for _, outcome in ipairs(outcomes) do test.eq(outcome.status, "applied", json.encode(outcome)) end
+        for _, outcome in ipairs(outcomes) do
+            test.eq(outcome.status, "applied", json.encode(outcome))
+            ids[#ids + 1] = outcome.item :: string
+        end
     end
+    return ids
 end
 
 local function find(call: Call, id: string, text: string): { Map }?
@@ -261,15 +266,46 @@ local function define()
             test.eq(indexed(admin, id, "viridian", 1)[1].id, second)
         end)
 
+        test.it("verifies every hit after a full page of non-lexical edits", function()
+            local admin = session(true)
+            local schema = declaration(TEXT)
+            schema.fields[3] = { code = "points", form = "int", index = "none" }
+            schema.item_types[1].fields[3] = "points"
+            local id = create(admin, schema)
+            local ids = create_items(admin, id, 201, { title = "Lazuli", points = 1 })
+            await_search(admin, id)
+            local untouched = { item = { id = ids[201] } }
+            local prior = checked(admin("get", untouched, id)).item.updated_seq
+
+            local edits: { Map } = {}
+            for i = 1, 200 do edits[i] = { op = "set", item = ids[i], values = { points = 2 } } end
+            local outcomes = checked(admin("apply", { ops = edits }, id)).outcomes
+            test.eq(#outcomes, #edits)
+            for _, outcome in ipairs(outcomes) do test.eq(outcome.status, "applied", json.encode(outcome)) end
+            await_search(admin, id)
+
+            local context = checked(admin("plugin_context", { plugin = PLUGIN }, id))
+            local matches = checked(admin("admitted_resolve", { binding = TEXT, query = "lazuli", limit = 201,
+                stamp = { as_of = context.as_of, generation = context.generation } }, id))
+            test.eq(#matches.ids, 201)
+            test.is_nil(matches.incomplete)
+            local found: { [string]: boolean } = {}
+            for _, item in ipairs(matches.ids) do found[item] = true end
+            for _, item in ipairs(ids) do test.is_true(found[item]) end
+            test.eq(checked(admin("get", untouched, id)).item.updated_seq, prior)
+        end)
+
         test.it("switches generations on scope and prefix changes and removes detached search", function()
             local admin = session(true)
             local id = create(admin, declaration(TEXT))
             local issue = apply(admin, id, { op = "create", type = "issue", values = { title = "Orchid" } }).item
             local attachment = checked(admin("plugin_context", { plugin = PLUGIN }, id)).attachment_id :: string
             local original = indexed(admin, id, "orchid", 1)[1]
+            local cursor = checked(admin("list_changes", {}, id)).next
             local prefix = declaration().key_prefix :: string
             checked(admin("apply_schema", { declaration = { key_prefix = prefix, scopes = { KEY } } }, id))
             local result = indexed(admin, id, prefix .. "-1", 1)
+            test.not_nil(checked(admin("list_changes", { cursor = cursor }, id)).gap)
             test.eq(result[1].id, issue)
             test.eq(result[1].key, prefix .. "-1")
             indexed(admin, id, "orchid", 0)

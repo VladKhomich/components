@@ -79,7 +79,9 @@ entries:
         - retire_subjects
         - revoke_subtree
         - set_meta
+        - set_placement
         - status
+        - update
         - validate_access
         - validate_config
       actions: [contract.call]
