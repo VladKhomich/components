@@ -54,6 +54,66 @@ entries:
     context_required: [component_id]
     methods:
       delete: kickside.work.search.binding:delete_attachment
+- name: ui_server
+  kind: ns.requirement
+  meta:
+    value_kind: http.service
+    comment: HTTP service that serves the Search board panel bundle.
+  targets:
+  - { entry: 'kickside.work.search:ui_static', path: .meta.server }
+- name: ui_fs
+  kind: fs.directory
+  meta:
+    comment: Built board panel component from ui/.
+  directory: ./static
+  auto_init: true
+- name: ui_static
+  kind: http.static
+  meta:
+    comment: Serves the board panel bundle at /kickside-work-search.
+  path: /kickside-work-search
+  fs: kickside.work.search:ui_fs
+  options:
+    mime_types:
+      .js: application/javascript
+- name: search_panel
+  kind: registry.entry
+  meta:
+    type: view.component
+    title: Search
+    announced: true
+    auto_register: true
+    tag_name: kickside-work-search-panel
+    base_path: kickside-work-search
+    entry_point: search.js
+    icon: tabler:search
+    description: Search a board's issues by key, title or description, or run one of its saved searches.
+      Opening a result opens the issue in the host.
+  props:
+    type: object
+    properties:
+      board-id:
+        type: string
+        description: Work board ID.
+      can-write:
+        type: boolean
+        default: false
+        description: Whether the viewer can edit the board.
+      sequence:
+        type: integer
+        description: Lowest committed board sequence the panel reads at.
+  events:
+    issue-open:
+      type: object
+      properties:
+        itemId:
+          type: string
+      required: [itemId]
+    error:
+      type: object
+      properties:
+        message:
+          type: string
 - name: types
   kind: library.lua
   source: file://types.lua

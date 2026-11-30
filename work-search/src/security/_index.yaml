@@ -8,6 +8,7 @@ entries:
   default: kickside.security.groups:members
   targets:
   - { entry: 'kickside.work.search.security:module_access', path: '.groups +=' }
+  - { entry: 'kickside.work.search.security:member_ui', path: '.groups +=' }
 - name: db_config_access
   kind: security.policy
   meta: { private: true, service_only: true }
@@ -25,13 +26,23 @@ entries:
     title: Work Search
     surface: kickside.work.search
     intent: module_access
+    includes: ['kickside.work.search.security:member_ui']
   policy:
     resources:
     - kickside.work.search:attachment_manifest
     - kickside.work.search:text
     - kickside.work.search:key
     - kickside.work.search:attachment
+    - kickside.work.search:search_panel
     actions: [registry.get, registry.find]
+    effect: allow
+- name: member_ui
+  kind: security.policy
+  meta: { private: true }
+  groups: []
+  policy:
+    resources: [kickside.work.search:ui_static, kickside.work.search:search_panel]
+    actions: [access]
     effect: allow
 - name: tool_access
   kind: security.policy
