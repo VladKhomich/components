@@ -37,15 +37,8 @@ function M.interleave(client: domain.ThreadClient, board_id: string): domain.Thr
     if not row then return client end
     if row.action ~= "" then
         local action = assert(json.decode(row.action)) :: domain.Row
-        if action.rank_item then
-            local result, err = client:append_events({ writes = { { thread_id = board_id, events = {
-                { type = "kickside.work.events:item.ranked", subject = "rank", body = { item = action.rank_item } },
-            } } } })
-            assert(result, tostring(err))
-        else
-            local result, err = funcs.call("app:work_call", { board_id = board_id, op = action.method, request = action.request })
-            assert(result, tostring(err))
-        end
+        local result, err = funcs.call("app:work_call", { board_id = board_id, op = action.method, request = action.request })
+        assert(result, tostring(err))
     end
     return ({
         append_events = function(_self: domain.ThreadClient, request: domain.ThreadRequest): (unknown, error?)

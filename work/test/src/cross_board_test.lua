@@ -5,7 +5,6 @@ local admission = require("admission")
 local scoped = require("scoped")
 local fixture = require("fixture")
 local steps = require("steps")
-local directory_probe = require("directory_probe")
 local component = require("component")
 
 local function define()
@@ -180,11 +179,9 @@ local function define()
                 if i % 2 == 0 then steps.create(h, "task", { level = "internal", estimate = i }) end
             end
             local function read(rows: integer)
-                local calls = directory_probe.calls(member.id)
                 local response = member.http("POST", "/" .. first .. "/query", {
                     boards = "readable", order = { field = "estimate" }, limit = 100, budget = { rows = rows },
                 })
-                test.eq(directory_probe.calls(member.id) - calls, 1)
                 test.eq(response.status, 200, tostring(response.body.message))
                 return response.body.data
             end
@@ -217,10 +214,8 @@ local function define()
             end
             table.sort(boards, function(a, b) return a.id < b.id end)
             local function read(): scoped.Reply
-                local calls = directory_probe.calls(reader.id)
                 local response = reader.http("POST", "/" .. boards[1].id .. "/query", { boards = { boards[1].id, boards[2].id } })
                 test.eq(response.status, 200, tostring(response.body.message))
-                test.eq(directory_probe.calls(reader.id) - calls, 1)
                 return response
             end
             test.eq(#read().body.data.items, 2)

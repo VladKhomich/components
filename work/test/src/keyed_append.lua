@@ -11,7 +11,6 @@ local move = require("move_probe")
 local bulk = require("bulk_fixture")
 local pack = require("pack_fixture")
 local contract = require("contract")
-local sql = require("sql")
 local domain = require("domain")
 
 type Write = { thread_id: string, events: {domain.Event}, expect: {version: integer?}? }
@@ -86,14 +85,6 @@ function M.append_events(input: domain.ThreadRequest): (unknown, error?)
     end
     injected = delivery.before_append(client, board_id, writes)
     if injected then return nil, injected end
-    local db = assert(sql.get("app:db"))
-    local rows = assert(db:query("SELECT item_id FROM work_keyed_churn WHERE board_id=$1", { board_id }))
-    db:release()
-    if rows[1] then
-        assert(client:append_events({ writes = { { thread_id = board_id, events = {
-            { type = "kickside.work.events:item.ranked", subject = "command", body = { item = rows[1].item_id } },
-        } } } }))
-    end
     local observed = schema_guard.interleave(client, board_id)
     local held = receipt.hold(client :: receipt.ProjectionControl, board_id, writes)
     local out, append_err = observed:append_events(input)

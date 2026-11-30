@@ -5,7 +5,6 @@ local statements = {
         arrived INTEGER NOT NULL, released INTEGER NOT NULL)]],
     [[CREATE TABLE work_binding_fault (board_id TEXT PRIMARY KEY, fault TEXT NOT NULL,
         installs INTEGER NOT NULL DEFAULT 0, appends INTEGER NOT NULL DEFAULT 0, installation TEXT)]],
-    [[CREATE TABLE work_keyed_churn (board_id TEXT PRIMARY KEY, item_id TEXT NOT NULL)]],
     [[CREATE TABLE work_schema_guard_probe (board_id TEXT PRIMARY KEY, action TEXT NOT NULL, calls TEXT NOT NULL)]],
     [[CREATE TABLE work_delivery_probe (board_id TEXT PRIMARY KEY, mode TEXT NOT NULL,
         calls INTEGER NOT NULL DEFAULT 0, request TEXT)]],

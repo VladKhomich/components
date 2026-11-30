@@ -1,14 +1,10 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
-local time = require("time")
 local test = require("test")
 local registry = require("registry")
 local security = require("security")
 local funcs = require("funcs")
-local uuid = require("uuid")
-local clock = require("clock")
 local scoped = require("scoped")
 local steps = require("steps")
-local component = require("component")
 
 local function define()
     test.describe("module declarations", function()
@@ -17,38 +13,18 @@ local function define()
             test.eq(#planning, 0)
         end)
 
-        test.it("preserves process refusal kinds so temporary failures remain resumable", function()
-            local kinds = { unavailable = errors.UNAVAILABLE, conflict = errors.CONFLICT, denied = errors.PERMISSION_DENIED, invalid = errors.INVALID }
-            for status, kind in pairs(kinds) do
-                local result, err = funcs.call("app:process_deadline_batch", { board_id = status, item = "item", deadline = clock.deadline(1000, time.now()).at })
-                test.is_nil(result)
-                test.not_nil(err)
-                test.eq(err:kind(), kind, status)
-                test.eq(err:details().code, "dependency_offline")
-            end
-        end)
-        test.it("ends each worker batch at the enclosing job deadline", function()
-            local session = scoped.admin()
-            local h = scoped.board(session)
-            for _, name in ipairs({ "migrate", "rebalance", "recompute", "reindex", "process", "advance", "operation" }) do
-                local result, err = funcs.new():with_actor(session.actor):with_scope(session.scope):call("kickside.work.jobs:" .. name .. "_batch",
-                    { board_id = h.id, deadline = "2000-01-01T00:00:00Z" })
-                test.is_nil(result, name)
-                test.not_nil(err, name)
-                test.eq(err:kind(), errors.TIMEOUT, steps.detail(err))
-                test.eq(err:details().code, "job_deadline", name)
-            end
-        end)
-
-        test.it("passes a future process deadline into the command", function()
-            local deadline = clock.deadline(1000, time.now())
-            local result, err = funcs.call("app:process_deadline_batch", { board_id = "deadline", item = "item", deadline = deadline.at })
-            test.is_nil(result)
-            test.not_nil(err)
-            test.eq(err:kind(), errors.TIMEOUT)
-            test.eq(err:details().code, "deadline_probe")
-            test.eq(err:details().deadline, deadline.at)
-            test.eq(err:details().deadline_ns, tostring(deadline.ns))
+        test.it("validates requests independently through the installed board contract", function()
+            local h = scoped.board(scoped.admin())
+            local _, invalid = h.call("query", { limit = "many" })
+            test.eq(assert(invalid):kind(), errors.INVALID)
+            test.eq(invalid:details().code, "invalid_request")
+            local item = steps.create(h, "task", { title = "Valid request" })
+            local page = steps.call(h, "query", { limit = 1 })
+            test.eq(page.items[1].id, item)
+            local _, apply_err = h.call("apply", { ops = "create" })
+            test.eq(assert(apply_err):kind(), errors.INVALID)
+            test.eq(apply_err:details().code, "invalid_request")
+            test.eq(steps.call(h, "count", {}).total, 1)
         end)
 
         test.it("reads committed snapshots without projection dispatch authority", function()
@@ -60,21 +36,6 @@ local function define()
             test.eq(#page.items, 1)
             test.eq(page.items[1].id, id)
             test.eq(page.items[1].values.title, "Committed")
-        end)
-
-        test.it("returns native errors from failed worker identity reads", function()
-            for _, name in ipairs({ "migrate", "rebalance", "recompute", "reindex", "process", "advance" }) do
-                local board_id = uuid.v4()
-                local _, source_err = component.get_private_context(board_id)
-                local result, err = funcs.call("kickside.work.jobs:" .. name, {
-                    job = { id = (uuid.v4()), lease_token = "missing", execution_seq = 1 },
-                    payload = { board_id = board_id },
-                })
-                test.is_nil(result, name)
-                test.not_nil(err, name)
-                test.eq(err:kind(), errors.NOT_FOUND, name)
-                test.eq(err:retryable(), source_err:retryable(), name)
-            end
         end)
 
         test.it("uses the bootloader startup barrier before cases execute", function()

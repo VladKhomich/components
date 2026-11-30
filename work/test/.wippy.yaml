@@ -90,10 +90,6 @@ override:
   - contract: kickside.contract:deletable
     methods:
       delete: kickside.automation:noop_delete
-  # Functional suites assert data semantics; deadline tests select their own budget.
-  kickside.work.settings:read_deadline_ms:default: 60000
-  kickside.work.settings:command_deadline_ms:default: 60000
-  kickside.users.directory:directory_groups:imports.directory: app:directory_probe
 workspace:
   replacements:
     example/dispatch: ./plugins/third-plugin

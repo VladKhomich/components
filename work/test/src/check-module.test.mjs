@@ -46,6 +46,21 @@ async function luaFiles(directory) {
   return paths
 }
 
+test('executes the installed Work sources without harness copies', async () => {
+  const sources = new Set(await Promise.all((await luaFiles(resolve(root, 'src'))).map(path => readFile(path, 'utf8'))))
+  const copies = []
+  for (const path of await luaFiles(resolve(root, 'test/src'))) {
+    if (sources.has(await readFile(path, 'utf8'))) copies.push(path.slice(root.length + 1))
+  }
+  assert.deepEqual(copies.sort(), [])
+})
+
+test('leaves installed Work settings and private entries intact', async () => {
+  const { parseYamlDocuments } = await import(rulesPath)
+  const [config] = await parseYamlDocuments([await readFile(resolve(root, 'test/.wippy.yaml'), 'utf8')])
+  assert.deepEqual(Object.keys(config.override).filter(key => !key.endsWith(':contracts')), [])
+})
+
 test('retention uses the owner callback without a subscriber or notification authority', async () => {
   const { parseYamlDocuments } = await import(rulesPath)
   for (const path of ['src/_index.yaml', 'src/persist/_index.yaml', 'src/jobs/_index.yaml']) {

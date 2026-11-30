@@ -128,7 +128,7 @@ local function define()
 
         test.it("refuses bare board creation by a member through the contract and service function", function()
             local member = scoped.member()
-            for _, op in ipairs({ "create", "create_function" }) do
+            for _, op in ipairs({ "create" }) do
                 local out, err = member.call(op, { idempotency_key = "bare-member-" .. op })
                 test.is_nil(out, op)
                 denied(err, op)

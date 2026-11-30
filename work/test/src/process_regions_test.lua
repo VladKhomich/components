@@ -134,12 +134,7 @@ local function define()
             test.eq(members("live"), 1)
             test.eq(members("trashed"), 0)
             lifecycle("delete")
-            local last = table.remove(steps.events(h))
-            assert(steps.trusted_append(h, { thread_id = h.id, events = {
-                { type = "kickside.work.events:item.purged", subject = "i:" .. item,
-                    body = { item = item, actor = "system:kickside.work.retention", at = last.body.at, source = "retention" } },
-            } }))
-            assert(h.call("settle", {}))
+            steps.purge(h, item)
             test.eq(members("trashed"), 0)
         end)
         test.it("enforces regional WIP per live item and releases capacity after its last region leaves", function()

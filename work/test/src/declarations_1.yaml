@@ -237,12 +237,6 @@ entries:
     values: kickside.work.domain:values
     domain: kickside.work.persist:types
 
-- name: directory_probe
-  kind: library.lua
-  source: file://directory_probe.lua
-  modules: [sql]
-  imports:
-    directory: kickside.users.directory:directory_lib
 - name: shelf_plugin
   kind: contract.binding
   contracts:

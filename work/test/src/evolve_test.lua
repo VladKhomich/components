@@ -1,11 +1,9 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- Schema evolution through the public plan and apply methods.
-local time = require("time")
 local test = require("test")
 local fixture = require("fixture")
 local steps = require("steps")
 local rows = require("rows")
-local clock = require("clock")
 local json = require("json")
 local database = require("database")
 local board_fold = require("board_fold")
@@ -25,11 +23,7 @@ local function define()
             test.eq(steps.one(h, { op = "delete", item = id }).status, "applied")
             local request = { declaration = { remove = { item_types = { "task" } } } }
             test.eq(assert(h.call("plan_schema", request)).class, "refused", "trashed items can be restored")
-            assert(steps.trusted_append(h, { thread_id = h.id, events = {
-                { type = "kickside.work.events:item.purged", subject = "i:" .. id,
-                    body = { item = id, actor = "system:kickside.work.retention", at = clock.timestamp(time.now()), source = "retention" } },
-            } }))
-            assert(h.call("settle", {}))
+            steps.purge(h, id)
             test.eq(steps.count_rows("kickside_work_item", h.id, " AND life = 'purged'"), 1)
 
             local plan, err = h.call("plan_schema", request)
@@ -82,11 +76,7 @@ local function define()
                 states = { { id = "ready", category = "started" } },
             } } } }
             test.eq(assert(h.call("plan_schema", request)).class, "refused")
-            assert(steps.trusted_append(h, { thread_id = h.id, events = {
-                { type = "kickside.work.events:item.purged", subject = "i:" .. item,
-                    body = { item = item, actor = "system:kickside.work.retention", at = clock.timestamp(time.now()), source = "retention" } },
-            } }))
-            assert(h.call("settle", {}))
+            steps.purge(h, item)
             test.eq(assert(h.call("plan_schema", request)).class, "semantic")
             test.eq(assert(h.call("apply_schema", request)).class, "semantic")
         end)

@@ -152,7 +152,9 @@ local function define()
             local disjoint = steps.create(h, "task")
             local ids = {}
             for i = 1, 5 do ids[i] = steps.create(h, "task", { estimate = 1 }) end
-            probe.arm(h.id, { rank_item = disjoint })
+            probe.arm(h.id, { method = "apply", request = {
+                ops = { { op = "set", item = disjoint, values = { title = "Competing" } } },
+            } })
             local started = operations.call(h, "bulk", { key = "guarded-bulk",
                 query = { where = { field = "estimate", op = "eq", value = 1 } },
                 ops_template = { { op = "transition", transition = "finish" } },
@@ -160,7 +162,7 @@ local function define()
             local status = operations.finished(h, started.bulk_id)
             test.eq(status.status, "done")
             test.eq(status.applied, 5)
-            test.eq(#probe.calls(h.id), 5)
+            test.eq(#probe.calls(h.id), 6)
             for _, item in ipairs(ids) do
                 local guarded = expectations(h, item)
                 test.eq(#guarded, 1)

@@ -92,14 +92,15 @@ local function define()
             test.eq(sent.state, "sent")
             test.eq(sent.values.title, "Sent parcel")
 
-            local caught = steps.call(board, "contract_request", {
-                contract = "kickside.core:threads", method = "catch_up_projection",
-                value = { thread_id = board.id, kind = PROJECTION, projection_key = "kickside.work.plugin:" .. PLUGIN,
-                    target_seq = committed.seq, max_ticks = 40 },
+            local projections = steps.call(board, "contract_request", {
+                contract = "kickside.core:threads", method = "list_projections",
+                value = { thread_id = board.id },
             })
-            test.is_true(caught.done)
-            local projected = steps.call(board, "plugin_context", { plugin = PLUGIN }).projections[PROJECTION]
-            test.is_true(projected.last_seq >= committed.seq)
+            local cursor = assert(find(projections.cursors, "kind", PROJECTION), "missing Dispatch cursor")
+            steps.wait_for_job(cursor.job_id, function(): boolean
+                local projected = steps.call(board, "plugin_context", { plugin = PLUGIN }).projections[PROJECTION]
+                return projected.last_seq >= committed.seq
+            end)
             for _, selection in ipairs({
                 { where = { match = "north" } },
                 { scopes = { { id = SCOPE, where = { code = { eq = "north" } } } } },

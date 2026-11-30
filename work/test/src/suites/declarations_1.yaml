@@ -207,9 +207,8 @@ entries:
   - time
   - sql
   - json
-  - funcs
   imports:
-    actors: app:actors
+    scoped: app:scoped
     fixture: app:fixture
     steps: app:steps
     item_repo: kickside.work.persist:item_repo

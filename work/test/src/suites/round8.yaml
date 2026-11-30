@@ -26,8 +26,6 @@ entries:
     policy: kickside.work.domain:policy
     retention_repo: kickside.work.persist:retention_repo
     clock: kickside.work.domain:clock
-    probe: app:round8_probe
-    lifecycle_command: app:round8_plugin_lifecycle
 - name: round8_read_budget
   kind: function.lua
   source: file://../round8_read_budget.lua

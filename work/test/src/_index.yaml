@@ -68,9 +68,6 @@ entries:
 - name: resolve_probe_call
   kind: security.policy
   policy: {resources: ['app:resolve_probe'], actions: [registry.get, funcs.call], effect: allow}
-- name: writer_request_call
-  kind: security.policy
-  policy: {resources: ['app:writer_request'], actions: [registry.get, funcs.call], effect: allow}
 - name: dep.test
   kind: ns.dependency
   version: '*'
@@ -366,40 +363,6 @@ entries:
   source: file://rollup_fixture.lua
   imports:
     fixture: app:fixture
-- name: trusted_fixture_publish
-  kind: security.policy
-  meta:
-    private: true
-    service_only: true
-  policy:
-    actions: threads.output.publish
-    effect: allow
-    resources:
-    - kickside.work.events:schema.applied
-    - kickside.work.events:prefix.claimed
-    - kickside.work.events:item.created
-    - kickside.work.events:item.changed
-    - kickside.work.events:item.transitioned
-    - kickside.work.events:item.ranked
-    - kickside.work.events:item.parented
-    - kickside.work.events:item.linked
-    - kickside.work.events:item.unlinked
-    - kickside.work.events:item.deleted
-    - kickside.work.events:item.purged
-    - kickside.work.events:item.restored
-    - kickside.work.events:comment.added
-    - kickside.work.events:comment.edited
-    - kickside.work.events:comment.deleted
-    - kickside.work.events:item.migrated
-    - kickside.work.events:rank.rebalanced
-    - kickside.work.events:rollups.recomputed
-    - kickside.work.events:prefix.released
-- name: trusted_append_call
-  kind: security.policy
-  policy:
-    resources: [app:trusted_append]
-    actions: [funcs.call, work.testing.append]
-    effect: allow
 - name: worker_fixture_calls
   kind: security.policy
   policy:
@@ -415,16 +378,6 @@ entries:
     resources: [kickside.work.jobs:plugins_batch, kickside.work.jobs:plugin_projections]
     actions: funcs.call
     effect: allow
-- name: trusted_append
-  kind: function.lua
-  source: file://trusted_append.lua
-  method: run
-  modules:
-  - contract
-  - security
-  security:
-    policies:
-    - app:trusted_fixture_publish
 - name: system_delete
   kind: function.lua
   source: file://system_delete.lua
@@ -536,37 +489,6 @@ entries:
     value: app:env_storage
   - name: wippy.session:delegation_func_id
     value: userspace.dataflow.session:delegate
-- name: deadline_apply_probe
-  kind: library.lua
-  source: file://deadline_apply_probe.lua
-  imports:
-    commands: kickside.work:types
-- name: process_deadline_batch
-  kind: function.lua
-  source: file://process_deadline_batch.lua
-  modules: [time]
-  method: advance_batch
-  imports:
-    storage: kickside.work.persist:types
-    item_repo: app:deadline_item_repo_probe
-    board_repo: kickside.work.persist:board_repo
-    database: kickside.work.persist:db
-    outcomes: kickside.work.domain:outcomes
-    component: kickside.component:component
-    execution_identity: kickside.execution:execution_identity
-    process: kickside.work.domain:process
-    apply_ops: app:deadline_apply_probe
-    schema_repo: kickside.work.persist:schema_repo
-    principals: kickside.work.read:principals
-    writer: kickside.work.command:writer
-    threads: kickside.work.command:threads
-    consts: kickside.work.domain:consts
-    values: kickside.work.domain:values
-    jobs: kickside.core.jobs:jobs
-    deadline: kickside.work.command:deadline
-    clock: kickside.work.domain:clock
-    types: kickside.work.jobs:types
-    domain: kickside.work:types
 - name: dep.automation
   kind: ns.dependency
   version: '*'
@@ -582,18 +504,6 @@ entries:
   kind: ns.dependency
   version: '*'
   component: wippy/agent
-
-- name: deadline_item_repo_probe
-  kind: library.lua
-  source: |
-    local domain = require("domain")
-    local M = {}
-    function M.get(_db: unknown, _board: string, _id: string): (domain.Item?, error?)
-        return ({life = "live"} :: unknown) :: domain.Item, nil
-    end
-    return M
-  imports:
-    domain: kickside.work:types
 
 - name: trim_test
   kind: function.lua

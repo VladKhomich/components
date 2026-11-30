@@ -20,6 +20,7 @@ local identifiers = require("identifiers")
 local policy = require("policy")
 local clock = require("clock")
 local reindex = require("reindex")
+local schema_guard = require("schema_guard")
 local time = require("time")
 
 local function declaration()
@@ -153,12 +154,13 @@ local function define()
         test.it("rejects a head change between atomic preparation and append", function()
             local h = fixture.board()
             local id = steps.create(h, "task", { title = "Before" })
+            local other = steps.create(h, "task")
             local head = assert(steps.get(h, id)).as_of :: integer
-            local db = assert(database.open())
-            assert(db:execute("INSERT INTO work_keyed_churn VALUES ($1,$2)", { h.id, id })); db:release()
+            schema_guard.arm(h.id, { method = "apply", request = {
+                ops = { { op = "set", item = other, values = { title = "Competing" } } },
+            } })
             local result, err = h.call("apply", { key = "guarded-append", expected_head = head,
                 ops = { { op = "set", item = id, values = { title = "After" } } } })
-            db = assert(database.open()); assert(db:execute("DELETE FROM work_keyed_churn WHERE board_id=$1", { h.id })); db:release()
             test.is_nil(result)
             test.eq(err:details().code, "head_changed")
             test.eq(assert(steps.get(h, id)).item.values.title, "Before")
@@ -167,10 +169,11 @@ local function define()
         test.it("keeps keyed item CAS when unrelated commands advance the board", function()
             local h = fixture.board()
             local id = steps.create(h,"task",{ title = "Before" })
-            local db = assert(database.open())
-            assert(db:execute("INSERT INTO work_keyed_churn VALUES ($1,$2)",{h.id,id})); db:release()
+            local other = steps.create(h, "task")
+            schema_guard.arm(h.id, { method = "apply", request = {
+                ops = { { op = "set", item = other, values = { title = "Competing" } } },
+            } })
             local result, err = h.call("apply",{ key = "head-independent",ops = { { op = "set", item = id, expect_version = 1, values = { title = "After" } } } })
-            db = assert(database.open()); assert(db:execute("DELETE FROM work_keyed_churn WHERE board_id=$1",{h.id})); db:release()
             test.is_nil(err); test.eq(result.outcomes[1].status,"applied")
             test.eq(assert(steps.get(h,id)).item.values.title,"After")
         end)
@@ -369,11 +372,7 @@ local function define()
             assert(h.call("grant", { subject_id = member.id, mask = 1 }))
             local id = steps.create(h, "task", { title = "Retained secret", level = "private" })
             steps.one(h, { op = "delete", item = id })
-            assert(steps.trusted_append(h, { writes = { { thread_id = h.id, events = {
-                { type = "kickside.work.events:item.purged", subject = "i:" .. id,
-                    body = { item = id, at = "2026-11-13T00:00:00Z", actor = h.actor:id(), source = "test" } },
-            } } } }))
-            assert(h.call("settle", {}))
+            steps.purge(h, id)
             local history = assert(member.call("list_history", {}, h.id))
             for _, entry in ipairs(history.entries) do test.is_true(entry.subject ~= "i:" .. id) end
             test.is_true(#assert(h.call("list_history", {})).entries > 0)

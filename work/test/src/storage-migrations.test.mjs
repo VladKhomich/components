@@ -258,14 +258,3 @@ INSERT INTO kickside_work_visibility SELECT 'board',lpad(n::text,6,'0'),n,'{}','
 
 // Execute the actual candidate SQL builder and collection declarations under Lua;
 // measure rows inspected against retained populations, not merely returned rows.
-
-// The runtime fixture exercises precisely the batch source in production, with
-// deterministic platform clients; refuse stale generated source in that fixture.
-test('round 8 plugin probe executes the current production callback source', async () => {
-  const {readFile}=await import('node:fs/promises')
-  const {parseYamlDocuments}=await import('../../../scripts/module-rules.mjs')
-  const [fixture]=await parseYamlDocuments([await readFile(resolve(root,'test/src/round8_lifecycle.yaml'),'utf8')])
-  const source=await readFile(resolve(root,'src/command/plugin_lifecycle.lua'),'utf8')
-  assert.equal(fixture.entries.find(e=>e.name==='round8_plugin_lifecycle').source,'file://round8_plugin_lifecycle.lua')
-  assert.equal(await readFile(resolve(root,'test/src/round8_plugin_lifecycle.lua'),'utf8'),source)
-})

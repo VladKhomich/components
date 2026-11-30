@@ -53,19 +53,16 @@ local function define()
             test.eq(current.compiled.key_prefix, h.prefix)
         end)
 
-        test.it("rolls back a registry write when the other thread's write conflicts", function()
-            local h = fixture.board({ bare = true })
+        test.it("leaves a proposed prefix free after a failed schema apply", function()
+            local first = fixture.board()
             local prefix = fixture.fresh_prefix()
-            local _, err = steps.trusted_append(h, { writes = {
-                { thread_id = registry_id(), events = { claim_event(prefix, h.id) }, expect = { subject = "prefix:" .. prefix, version = 0 } },
-                { thread_id = h.id, events = { { type = "kickside.work.events:comment.deleted", subject = "c:x",
-                    body = { comment = "x", item = "y", actor = "probe", at = "2026-11-03T00:00:00.000Z" } } }, expect = { head = 99 } },
-            } })
+            local _, err = first.call("apply_schema", {
+                expected_generation = 0, declaration = { key_prefix = prefix },
+            })
             test.not_nil(err)
-            test.eq((err :: error):details().reason, "head_mismatch", steps.detail(err))
-            local _, again = steps.trusted_append(h, { thread_id = registry_id(),
-                events = { claim_event(prefix, h.id) }, expect = { subject = "prefix:" .. prefix, version = 0 } })
-            test.is_nil(again, steps.detail(again))
+            test.eq(assert(first.call("get_schema", {})).compiled.key_prefix, first.prefix)
+            local second = fixture.board({ declaration = fixture.declaration(prefix) })
+            test.eq(assert(second.call("get_schema", {})).compiled.key_prefix, prefix)
         end)
     end)
 end

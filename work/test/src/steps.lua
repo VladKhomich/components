@@ -40,9 +40,14 @@ function M.call(h: fixture.Handle, method: string, input: unknown): Map
     return out :: Map
 end
 
-function M.trusted_append(h: fixture.Handle, input: unknown): (unknown, error?)
-    local scope = actors.scope(h.actor, "app:trusted_append_call")
-    return funcs.new():with_actor(h.actor):with_scope(scope):call("app:trusted_append", input)
+function M.purge(h: fixture.Handle, id: string)
+    local now = time.now():add(15 * 24 * time.HOUR)
+    M.retention_sweep(function(): boolean
+        for _, event in ipairs(M.events(h)) do
+            if event.type == "kickside.work.events:item.purged" and event.body.item == id then return true end
+        end
+        return false
+    end, function() return M.retention_run(now) end)
 end
 
 function M.archive_fields(h: fixture.Handle, declaration: unknown): Map
