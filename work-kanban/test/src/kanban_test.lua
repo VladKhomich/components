@@ -257,13 +257,19 @@ local function define()
             local path = BOARDS .. "/" .. board
             local schema = ok(owner.http("POST", path .. "/get_schema", { include_extensions = true }))
             test.eq(schema.declaration.scopes[1], "kickside.work.search:text")
-            test.eq(schema.extensions[1].id, "test.kanban:search_panel")
+            -- One board panel per role: Search's own placement orders before the fixture's for board:search.
+            test.eq(#schema.extensions, 2)
+            test.eq(schema.extensions[1].id, "kickside.work.planning:sprints_panel")
+            test.eq(schema.extensions[1].target, "board:sprints")
+            test.eq(schema.extensions[2].id, "kickside.work.search:search_panel")
+            test.eq(schema.extensions[2].target, "board:search")
             ok(owner.http("POST", path .. "/apply_schema", {
                 expected_generation = schema.generation,
                 declaration = { scopes = {}, plugins = { { use = PLANNING } } },
             }))
             local deactivated = ok(owner.http("POST", path .. "/get_schema", { include_extensions = true }))
-            test.eq(#deactivated.extensions, 0)
+            test.eq(#deactivated.extensions, 1)
+            test.eq(deactivated.extensions[1].id, "kickside.work.planning:sprints_panel")
             local views = ok(owner.http("POST", path .. "/list_views", {})).views
             for _, view in ipairs(views) do
                 if view.title == "Board" or view.title == "Backlog" then
