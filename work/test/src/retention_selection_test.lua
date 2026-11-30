@@ -72,6 +72,16 @@ local function define()
             db:release()
             test.eq(assert(steps.apply(board, ops, { key = key })).seq, seq)
         end)
+
+        test.it("does not query the next row class when its allowance is exhausted", function()
+            local db = assert(database.open())
+            local removed, more, err = retention.page(db, "unused_retention_fixture_table", "id",
+                "board_id = $1", { "unused" }, 0)
+            db:release()
+            test.is_nil(err)
+            test.eq(removed, 0)
+            test.is_true(more)
+        end)
     end)
 end
 

@@ -306,25 +306,14 @@ entries:
   meta:
     type: test
     suite: kickside_work
-    timeout: 600s
-    comment: Prefix release by the retention owner and release authority.
+    timeout: 120s
+    comment: Orphan prefix release after board deletion.
   source: file://../retention_test.lua
   method: run
-  modules:
-  - funcs
-  - uuid
-  - sql
-  - time
   imports:
-    clock: kickside.work.domain:clock
-    operation_steps: app:operation_steps
     test: wippy.test:test
     fixture: app:fixture
-    scoped: app:scoped
     steps: app:steps
-    database: kickside.work.persist:db
-    codec: kickside.work.persist:codec
-    autoinit: kickside.component:autoinit
 - name: scope_test
   kind: function.lua
   meta:

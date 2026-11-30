@@ -14,7 +14,6 @@ type Map = { [string]: unknown }
 
 local READ, WRITE, ADMIN = 1, 2, 8
 
-local RETENTION_OWNER = "kickside.work.jobs:owner"
 
 local ROUTES = { "get_schema", "plan_schema", "apply_schema", "resume_migration", "apply", "get", "query", "count", "list_changes", "list_history", "get_time_in_state", "list_links", "list_comments", "list_stage_runs", "explain", "configure_plugin", "views" }
 
@@ -316,23 +315,6 @@ local function define()
             test.eq(summary.status, "ready")
         end)
 
-        test.it("releases the prefixes of a deleted board on the retention owner's own authority", function()
-            local admin = scoped.admin()
-            local h = scoped.board(admin)
-            test.eq(rows.held(h.prefix), 1)
-            local _, derr = admin.call("delete", {}, h.id)
-            test.is_nil(derr, steps.detail(derr))
-            steps.deleted(h.id)
-            local frame = assert(security.named_scope("wippy.security:process"))
-            local executor = funcs.new():with_actor(security.new_actor("harness-sweeper", {})):with_scope(frame)
-            steps.retention_sweep(function(): boolean return rows.held(h.prefix) == 0 end, function(): Map
-                local out, err = executor:call(RETENTION_OWNER, {})
-                test.is_nil(err, steps.detail(err))
-                test.is_true((out :: Map).success == true, steps.detail((out :: Map).error))
-                return out :: Map
-            end)
-            test.eq(rows.held(h.prefix), 0)
-        end)
     end)
 end
 

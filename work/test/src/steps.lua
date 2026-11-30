@@ -63,8 +63,7 @@ function M.ensure_retention_position(executor: sql.DB | sql.Transaction)
 end
 
 function M.retention_run(): Map
-    local executor = funcs.new()
-    local out, err = executor:call("kickside.work.jobs:owner", {})
+    local out, err = funcs.call("app:retention_at", { at = clock.timestamp(time.now()) })
     assert(not err, M.detail(err))
     local result = out :: Map
     assert(result.success == true, M.detail(result.error))
@@ -178,11 +177,11 @@ function M.wait_for_rollup(h: fixture.Handle, item: string, field: string, expec
 end
 
 function M.migrated(h: fixture.Handle)
-    M.wait_for("migration completion", function(): boolean
-        local found = assert(jobs.list_owner_jobs({ kind = "component", id = h.id },
-            { job_type = "kickside.work.jobs:migrate" }, 1))
-        local job = found[1]
-        return job ~= nil and job.status == "pending" and job.scheduled_at == nil and job.last_error == nil
+    local found = assert(jobs.list_owner_jobs({ kind = "component", id = h.id },
+        { job_type = "kickside.work.jobs:migrate" }, 1))
+    local job = assert(found[1], "missing migration job for " .. h.id)
+    M.wait_for_job(job.id, function(current): boolean
+        return current.status == "pending" and current.scheduled_at == nil and current.last_error == nil
     end)
 end
 
