@@ -19,7 +19,7 @@ local uuid = require("uuid")
 local fixture = require("fixture")
 local steps = require("steps")
 local funcs = require("funcs")
-local security = require("security")
+local actors = require("actors")
 
 type Map = { [string]: unknown }
 type Named = { name: string }
@@ -28,8 +28,8 @@ local function check_write()
     local board = fixture.board()
     local request: types.ApplyRequest = { board_id = board.id, ops = { { op = "create", type = "task" } },
         trace_context = { trace_id = "", run_id = "malformed" } }
-    local actor = security.new_actor(uuid.v4())
-    local scope = assert(security.new_scope({ assert(security.policy("app:user")) }))
+    local actor = actors.user()
+    local scope = actors.scope(actor, "app:writer_request_call")
     local _, denied = funcs.new():with_actor(actor):with_scope(scope):call("app:writer_request", { request = request })
     test.eq(assert(denied):details().code, "board_access_denied")
 end
@@ -55,7 +55,7 @@ local function define()
         test.it("reports busy at an expired deadline in both modes", function()
             local board = fixture.board()
             local before = #steps.events(board)
-            local scope = assert(security.new_scope({ assert(security.policy("app:user")) }))
+            local scope = actors.scope(board.actor, "app:writer_request_call")
             local executor = funcs.new():with_actor(board.actor):with_scope(scope)
             for _, mode in ipairs({ "atomic", "independent" }) do
                 local _, err = executor:call("app:writer_request", { deadline = clock.deadline(-1000, time.now()),

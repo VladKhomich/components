@@ -379,7 +379,7 @@ local function define()
     test.describe("prefix release authority", function()
         test.it("denies a work administrator appending a release directly", function()
             local h = fixture.board()
-            local admin = fixture.user(h, { "app:user", "app:no_output_publish" })
+            local admin = fixture.user(h, "admin")
             local out, err = admin("append", { thread_id = registry_id(), expect = { subject = "prefix:" .. h.prefix, version = 1 },
                 events = { release_event(h.prefix, h.id) } })
             test.is_nil(out)

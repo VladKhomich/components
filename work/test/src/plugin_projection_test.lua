@@ -841,7 +841,7 @@ local function define()
                 { id = "internal", holders = { { user = owner.id } } },
             } }
             local h = scoped.board(owner, declaration)
-            local reader, reader_id = fixture.user(h, nil, true)
+            local reader, reader_id = fixture.user(h, "member")
             assert(h.call("grant", { subject_id = reader_id, mask = 1 }))
             local hidden = steps.create(h, "task", { level = "internal" })
             activate(h, true)

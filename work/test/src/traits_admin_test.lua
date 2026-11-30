@@ -172,7 +172,7 @@ local function define()
         test.it("publishes advanced persisted process states in schema answers", function()
             local d = fixture.declaration(fixture.fresh_prefix())
             d.processes = { { id = "delivery", initial = "human", states = {
-                { id = "human", category = "started", due = "PT1H", awaiting = { group = "app.security:work_test" },
+                { id = "human", category = "started", due = "PT1H", awaiting = { group = "kickside.security.groups:members" },
                   timers = { { id = "remind", after = "PT30M", ["then"] = { emit = "reminder" } } } },
                 { id = "gate", category = "started", kind = "gate", release_when = { wait = "PT1H" } },
                 { id = "build", category = "started", kind = "automated", run = { stage = "build" } },

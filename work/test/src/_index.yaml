@@ -33,16 +33,6 @@ entries:
   options:
     token_store: kickside.users.security:tokens
   prefix: /api
-- name: user
-  kind: security.policy
-  meta:
-    comment: Permissive scope for harness actors.
-  groups:
-  - app.security:work_test
-  policy:
-    resources: '*'
-    actions: '*'
-    effect: allow
 - name: work_admin
   kind: security.scope
   meta:
@@ -57,22 +47,11 @@ entries:
   - kickside.security.groups:members
   policies:
   - kickside.work.security:work_admin
-- name: no_output_publish
-  kind: security.policy
-  meta:
-    comment: Withholds the producer capability for declared output events; stands for a work administrator without framework maintenance authority.
-  groups: []
-  policy:
-    resources: '*'
-    actions:
-    - threads.output.publish
-    effect: deny
 - name: caller_only
   kind: security.policy
   meta:
     comment: Lets a harness actor run the harness caller function and nothing else; stands for a caller outside the module member group.
-  groups:
-  - app.security:work_test
+  groups: []
   policy:
     resources:
     - app:work_call
@@ -82,6 +61,15 @@ entries:
     - funcs.call
     - funcs.security
     effect: allow
+- name: user_status_change
+  kind: security.policy
+  policy: {resources: ['kickside.users.api:update_user.endpoint'], actions: access, effect: allow}
+- name: resolve_probe_call
+  kind: security.policy
+  policy: {resources: ['app:resolve_probe'], actions: [registry.get, funcs.call], effect: allow}
+- name: writer_request_call
+  kind: security.policy
+  policy: {resources: ['app:writer_request'], actions: [registry.get, funcs.call], effect: allow}
 - name: dep.test
   kind: ns.dependency
   version: '*'
@@ -109,11 +97,11 @@ entries:
   - name: kickside.users:ui_server
     value: app:gateway
   - name: kickside.users:user_security_scope
-    value: app.security:work_test
+    value: kickside.security.groups:members
   - name: kickside.users:admin_security_scope
-    value: app.security:work_test
+    value: app.security:work_admin
   - name: kickside.users:login_role_resource
-    value: app:user
+    value: app.security:work_admin
 - name: dep.settings
   kind: ns.dependency
   version: '*'
@@ -171,7 +159,7 @@ entries:
       access_mask: 11
   - name: kickside.core.lifecycle:user_lifecycle_grant
     value:
-      subject_id: app:user
+      subject_id: kickside.security.groups:members
       subject_type: group
       access_mask: 2
 - name: dep.contract
@@ -253,8 +241,10 @@ entries:
     comment: Persists harness users so deferred projections resolve their principals.
   source: file://actors.lua
   modules:
-  - sql
+  - contract
+  - funcs
   - security
+  - uuid
 - name: fixture
   kind: library.lua
   meta:
@@ -263,7 +253,6 @@ entries:
   modules:
   - security
   - uuid
-  - funcs
   - json
   imports:
     storage: kickside.work.persist:types

@@ -137,6 +137,7 @@ entries:
   modules:
   - json
   imports:
+    scoped: app:scoped
     authorization_probe: app:authorization_probe
     test: wippy.test:test
     fixture: app:fixture
@@ -582,8 +583,9 @@ entries:
   meta: {type: test, suite: kickside_work, timeout: 300s}
   source: file://../gate_reads_test.lua
   method: run
-  modules: [sql, json]
+  modules: [json]
   imports:
+    actors: app:actors
     authorization: app:authorization_probe
     test: wippy.test:test
     fixture: app:fixture
@@ -595,6 +597,7 @@ entries:
   method: run
   modules: [sql]
   imports:
+    actors: app:actors
     tables: kickside.work.persist:generated
     test: wippy.test:test
     fixture: app:fixture
@@ -604,8 +607,9 @@ entries:
   meta: {type: test, suite: kickside_work, timeout: 300s}
   source: file://../awaiting_test.lua
   method: run
-  modules: [sql, json, registry]
+  modules: [json, registry]
   imports:
+    actors: app:actors
     shape: kickside.work.domain:shape
     test: wippy.test:test
     fixture: app:fixture

@@ -41,7 +41,7 @@ local function define()
         test.it("checks peer visibility in the shared schema snapshot", function()
             local h = fixture.board({ declaration = with_field({ code = "peer", type = "item", index = "key" }) })
             local d = fixture.declaration(fixture.fresh_prefix())
-            d.fields[2].access = { read = { { group = "app.security:work_test" } } }
+            d.fields[2].access = { read = { { group = "kickside.security.groups:members" } } }
             local foreign = fixture.board({ declaration = d })
             local target = steps.create(foreign, "task")
             assert(foreign.call("grant", { subject_id = h.actor:id(), mask = 1 }))

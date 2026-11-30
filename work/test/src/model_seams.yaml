@@ -9,6 +9,7 @@ entries:
   source: file://model_seams_test.lua
   method: run
   imports:
+    actors: app:actors
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps

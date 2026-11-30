@@ -392,7 +392,7 @@ local function define()
         test.it("lists people actions without automation-only routes on point and awaiting pages", function()
             local d = transition_process()
             d.processes[1].initial = "waiting"
-            d.processes[1].states[4] = { id = "waiting", category = "started", awaiting = { group = "app.security:work_test" } }
+            d.processes[1].states[4] = { id = "waiting", category = "started", awaiting = { group = "kickside.security.groups:members" } }
             d.processes[1].states[1].run = { stage = "build", on_pass = "passed", on_fail = "failed", on_cancel = "canceled", on_exhausted = "exhausted" }
             d.processes[1].transitions = {
                 { id = "passed", from = "any", to = "done" },

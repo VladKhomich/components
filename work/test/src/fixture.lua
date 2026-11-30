@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- Creates boards under a persisted harness actor and runs work operations as it.
 local security = require("security")
-local funcs = require("funcs")
 local uuid = require("uuid")
 local json = require("json")
 local actors = require("actors")
@@ -101,8 +100,7 @@ type Handle = { id: string, prefix: string, actor: security.Actor, executor: unk
 M.Handle = Handle
 
 local function handle_for(actor: security.Actor, board_id: string, prefix: string): Handle
-    local scope = assert(security.new_scope({ assert(security.policy("app:user")) }))
-    local executor = funcs.new():with_actor(actor):with_scope(scope)
+    local executor = actors.executor(actor, actors.scope(actor))
     return {
         id = board_id, prefix = prefix, actor = actor, executor = executor,
         call = function(op: string, request: unknown): (unknown, error?)
@@ -128,9 +126,8 @@ end
 -- actor (outside the work administrator group when member_only); returns a handle whose
 -- call(op, request) runs as that actor.
 function M.board(opts: { bare: boolean?, declaration: unknown?, member_only: boolean?, actor: security.Actor? }?): Handle
-    local actor = opts and opts.actor or actors.make((uuid.v4()), opts and opts.member_only)
-    local scope = assert(security.new_scope({ assert(security.policy("app:user")) }))
-    local executor = funcs.new():with_actor(actor):with_scope(scope)
+    local actor = opts and opts.actor or actors.user(not (opts and opts.member_only))
+    local executor = actors.executor(actor, actors.scope(actor))
     local bare = opts and opts.bare == true
     local prefix = M.fresh_prefix()
     local declaration = opts and opts.declaration or M.declaration(prefix)
@@ -142,7 +139,7 @@ function M.board(opts: { bare: boolean?, declaration: unknown?, member_only: boo
     assert(created, tostring(cerr))
     local h = handle_for(actor, created.board_id, prefix)
     if opts and opts.actor and not bare then
-        local admin = handle_for(actors.real((uuid.v4()), true), h.id, prefix)
+        local admin = handle_for(actors.user(true), h.id, prefix)
         assert(h.call("grant", { subject_id = admin.actor:id(), mask = 15 }))
         local applied, err = admin.call("apply_schema", { declaration = declaration })
         assert(not err, tostring(err))
@@ -158,20 +155,14 @@ function M.board(opts: { bare: boolean?, declaration: unknown?, member_only: boo
     return h
 end
 
--- user(h, policies?) returns a call function that runs operations on h's board (any board
--- when h is nil) as a new actor, and that actor's id. The caller's scope holds the given policies, by
--- default the permissive harness policy. A member_only actor is outside the work administrator group.
-function M.user(h: Handle?, policies: { string }?, member_only: boolean?): (Call, string)
-    local id = (uuid.v4())
-    local actor = actors.make(id, member_only)
-    local list = {}
-    for _, name in ipairs(policies or { "app:user" }) do list[#list + 1] = assert(security.policy(name)) end
-    local scope = assert(security.new_scope(list))
-    local executor = funcs.new():with_actor(actor):with_scope(scope)
+-- user returns a call against the given board and the persisted caller id.
+function M.user(h: Handle?, role: ("member" | "admin" | "outsider")?, extra_policy: string?): (Call, string)
+    local actor = role == "outsider" and actors.outsider() or actors.user(role ~= "member")
+    local executor = actors.executor(actor, actors.scope(actor, extra_policy))
     local call = function(op: string, request: unknown): (unknown, error?)
         return executor:call("app:work_call", { op = op, board_id = h and h.id or nil, request = request })
     end
-    return call, id
+    return call, actor:id()
 end
 
 function M.count(db: storage.Executor, statement: string, params: { unknown }): integer

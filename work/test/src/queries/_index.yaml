@@ -111,6 +111,7 @@ entries:
   method: run
   modules: [registry, sql, json]
   imports:
+    actors: app:actors
     test: wippy.test:test
     scoped: app:scoped
     fixture: app:fixture
@@ -124,6 +125,7 @@ entries:
   source: file://../cross_board_test.lua
   method: run
   imports:
+    actors: app:actors
     item_repo: kickside.work.persist:item_repo
     component: kickside.component:component
     directory_probe: app:directory_probe

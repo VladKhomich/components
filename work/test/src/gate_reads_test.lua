@@ -2,7 +2,7 @@
 local test = require("test")
 local fixture = require("fixture")
 local steps = require("steps")
-local sql = require("sql")
+local actors = require("actors")
 local json = require("json")
 local authorization = require("authorization")
 
@@ -10,7 +10,7 @@ type Map = { [string]: unknown }
 
 local function setup(): (fixture.Handle, string, (string, unknown) -> (unknown, error?), string)
     local h = fixture.board({ bare = true })
-    local reviewer, reviewer_id = fixture.user(h, nil, true)
+    local reviewer, reviewer_id = fixture.user(h, "member")
     assert(h.call("grant", { subject_id = reviewer_id, mask = 3 }))
     local d = { key_prefix = h.prefix, fields = { { code = "level", form = "text", index = "key" } },
         item_types = { { id = "task", process = "flow", fields = { "level" } } },
@@ -18,7 +18,7 @@ local function setup(): (fixture.Handle, string, (string, unknown) -> (unknown, 
         processes = { { id = "flow", initial = "todo", migration = "pin", states = {
             { id = "todo", category = "unstarted" },
             { id = "review", category = "started", kind = "gate", release_when = {
-                approvals = { min = 1, from = { group = "app.security:work_test" }, prevent_self = true }, when = { field = "level", op = "eq", value = "release" } } },
+                approvals = { min = 1, from = { group = "kickside.security.groups:members" }, prevent_self = true }, when = { field = "level", op = "eq", value = "release" } } },
             { id = "done", category = "completed" },
         }, transitions = { { id = "review", from = { "todo" }, to = "review" }, { id = "release", from = { "review" }, to = "done", auto = true, default = true } } } } }
     assert(h.call("apply_schema", { declaration = d }))
@@ -77,9 +77,7 @@ local function define()
             test.is_nil(plain.items[1].gate)
             local changes = assert(reviewer("list_changes", {}))
             test.eq((json.encode(changes.items[1].gate)), (json.encode(gate)))
-            local db = assert(sql.get("app:db"))
-            assert(db:execute("DELETE FROM app_user_groups WHERE user_id=$1 AND group_id=$2", { reviewer_id, "app.security:work_test" }))
-            db:release()
+            actors.set_groups(reviewer_id, {})
             test.is_false(assert(reviewer("get", { item = { id = id } })).item.gate.can_approve)
             test.eq(assert(reviewer("approve", { item = id, visit = 2, decision = "reject" })).outcomes[1].findings[1].code, "approval_ineligible")
         end)
@@ -97,7 +95,7 @@ local function define()
         test.it("matches group principals inside the declared approver list", function()
             local h, _, reviewer = setup()
             local d = assert(h.call("get_schema", {})).declaration
-            d.processes[1].states[2].release_when.approvals.from = { { kind = "group", id = "app.security:work_test" } }
+            d.processes[1].states[2].release_when.approvals.from = { { kind = "group", id = "kickside.security.groups:members" } }
             assert(h.call("apply_schema", { declaration = d }))
             local id = steps.create(h, "task")
             steps.one(h, { op = "transition", item = id, transition = "review" })
@@ -107,11 +105,11 @@ local function define()
 
         test.it("counts independent group members toward a quorum in a principal source list", function()
             local h, _, reviewer = setup()
-            local other, other_id = fixture.user(h, nil, true)
+            local other, other_id = fixture.user(h, "member")
             assert(h.call("grant", { subject_id = other_id, mask = 3 }))
             local d = assert(h.call("get_schema", {})).declaration
             local release = d.processes[1].states[2].release_when
-            release.approvals.from = { { kind = "group", id = "app.security:work_test" } }
+            release.approvals.from = { { kind = "group", id = "kickside.security.groups:members" } }
             release.approvals.min = 2
             release.when = nil
             assert(h.call("apply_schema", { declaration = d }))

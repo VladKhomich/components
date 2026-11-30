@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local item_repo = require("item_repo")
 local test = require("test")
+local actors = require("actors")
 local scoped = require("scoped")
 local fixture = require("fixture")
 local steps = require("steps")
@@ -220,9 +221,7 @@ local function define()
                 return response
             end
             test.eq(#read().body.data.items, 2)
-            local db = assert(database.open())
-            assert(db:execute("DELETE FROM app_user_groups WHERE user_id=$1 AND group_id=$2", { reader.id, "app.security:work_admin" }))
-            db:release()
+            actors.set_groups(reader.id, { actors.MEMBERS })
             test.eq(#read().body.data.items, 0)
             assert(boards[1].call("grant", { subject_id = reader.id, mask = component.ACCESS.READ + component.ACCESS.ADMIN }))
             local response = read()

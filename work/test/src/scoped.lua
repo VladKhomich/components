@@ -31,8 +31,7 @@ M.Session = Session
 M.Reply = Reply
 
 local function open(actor: security.Actor, scope: security.Scope): Session
-    local caller = assert(security.policy("app:caller_only"))
-    local executor = funcs.new():with_actor(actor):with_scope(scope:with(caller))
+    local executor = actors.executor(actor, scope)
     local tokens = assert(security.token_store("kickside.users.security:tokens"))
     local token = assert(tokens:create(actor, scope, { expiration = "1h" }))
     tokens:close()
@@ -81,33 +80,22 @@ function M.board(session: Session, declaration: Json?, pack: string?): fixture.H
     }
 end
 
-function M.initialize()
-    for _, groups in ipairs({ { actors.PLATFORM_MEMBERS }, { actors.PLATFORM_MEMBERS, actors.ADMIN_GROUP } }) do
-        local result, err = funcs.call("kickside.security.binding:materialize_group_set", { groups = groups })
-        assert(result and not err, tostring(err))
-    end
-end
-
 -- member is a user of the platform Members group.
 function M.member(): Session
-    M.initialize()
-    local actor = actors.real((uuid.v4()), false)
-    return open(actor, assert(security.named_scope(actors.PLATFORM_MEMBERS)))
+    local actor = actors.user()
+    return open(actor, actors.scope(actor))
 end
 
 -- admin is a user of the Members group and the work administration group.
 function M.admin(extra_policy: string?): Session
-    M.initialize()
-    local actor = actors.real((uuid.v4()), true)
-    local scope = assert(security.named_scope(actors.ADMIN_GROUP))
-    if extra_policy then scope = scope:with(assert(security.policy(extra_policy))) end
-    return open(actor, scope)
+    local actor = actors.user(true)
+    return open(actor, actors.scope(actor, extra_policy))
 end
 
 -- outsider is a user outside every module group.
 function M.outsider(): Session
     local actor = actors.outsider((uuid.v4()))
-    return open(actor, assert(security.new_scope({})))
+    return open(actor, actors.scope(actor))
 end
 
 return M

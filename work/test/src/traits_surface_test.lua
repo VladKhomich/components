@@ -127,7 +127,7 @@ local function define()
         test.it("records approval and automated reports through the item contract", function()
             local d = fixture.declaration(fixture.fresh_prefix())
             d.processes = { { id = "delivery", initial = "review", states = {
-                { id = "review", category = "started", kind = "gate", release_when = { approvals = { min = 1, from = { group = "app.security:work_test" } } } },
+                { id = "review", category = "started", kind = "gate", release_when = { approvals = { min = 1, from = { group = "kickside.security.groups:members" } } } },
                 { id = "done", category = "completed" },
             }, transitions = { { id = "release", from = { "review" }, to = "done", auto = true, default = true } } } }
             local h = fixture.board({ declaration = d })

@@ -104,7 +104,7 @@ local function board(): (fixture.Handle, Call, string)
     })
     assert(installed, steps.detail(install_err))
     test.eq(installed.status, "done")
-    local owner, owner_id = fixture.user(h, nil, true)
+    local owner, owner_id = fixture.user(h, "member")
     assert(h.call("grant", { subject_id = owner_id, mask = 3 }))
     return h, owner, owner_id
 end

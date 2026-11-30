@@ -9,6 +9,7 @@ entries:
   method: run
   modules: [sql, json, security, uuid]
   imports:
+    actors: app:actors
     item_repo: kickside.work.persist:item_repo
     board_repo: kickside.work.persist:board_repo
     policy: kickside.work.domain:policy

@@ -125,14 +125,14 @@ local function define()
 
         test.it("accepts a live group holder at a pinned gate after its declaration changes", function()
             local h = fixture.board({ bare = true })
-            local reviewer, reviewer_id = fixture.user(h, nil, true)
+            local reviewer, reviewer_id = fixture.user(h, "member")
             assert(h.call("grant", { subject_id = reviewer_id, mask = 3 }))
             local d = definition()
             d.key_prefix = h.prefix
             local p = d.processes[1]
             p.migration = "pin"
             p.states[2] = { id = "doing", category = "started", kind = "gate", release_when = {
-                approvals = { min = 1, from = { group = "app.security:work_test" }, prevent_self = true },
+                approvals = { min = 1, from = { group = "kickside.security.groups:members" }, prevent_self = true },
             } }
             p.transitions[2].auto, p.transitions[2].default = true, true
             assert(h.call("apply_schema", { declaration = d }))

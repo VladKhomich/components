@@ -4,7 +4,7 @@ local types = require("types")
 local M = {}
 function M.group_guard(request: types.GuardRequest): (types.GuardResult?, error?)
     for _, group in ipairs(request.actor.groups) do
-        if group == "app.security:work_test" then return { allow = true, findings = {} }, nil end
+        if group == "kickside.security.groups:members" then return { allow = true, findings = {} }, nil end
     end
     return { allow = false, findings = { { code = "model_group_required", message = "caller belongs to the model group" } } }, nil
 end

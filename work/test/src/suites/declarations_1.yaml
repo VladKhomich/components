@@ -207,8 +207,8 @@ entries:
   - json
   - uuid
   - funcs
-  - security
   imports:
+    actors: app:actors
     fixture: app:fixture
     steps: app:steps
     item_repo: kickside.work.persist:item_repo
@@ -250,6 +250,7 @@ entries:
   - security
   - funcs
   imports:
+    actors: app:actors
     test: wippy.test:test
     manifests: kickside.work.plugins:catalog
     schema: kickside.work.domain:schema
