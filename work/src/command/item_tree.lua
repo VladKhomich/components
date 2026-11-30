@@ -194,7 +194,7 @@ local function plan_life(ctx: types.PrepareContext, op: domain.Op, deleting: boo
     local affected: { domain.Item } = { item }
     for _, row in ipairs(descendants or {}) do
         if row.item_id ~= item.item_id then
-            local child = ctx.items[row.item_id] or row
+            local child: domain.Item = ctx.items[row.item_id] or row
             local reserved = plan_rules.reservation(child.move_id)
             if reserved then return plan_rules.failed(reserved) end
             if not ctx.items[row.item_id] then
