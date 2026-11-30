@@ -12,6 +12,7 @@ local registry = require("registry")
 local http_client = require("http_client")
 local gateway = require("gateway")
 local requests = require("requests")
+local database = require("database")
 
 local CONTRACT = "kickside.work.templates:templates"
 local PLUGIN = "kickside.work.templates:plugin"
@@ -442,10 +443,11 @@ return { run = test.run_cases(function()
             assert(instantiate(h, template, "second"))
             local handle = assert(sql.get("app:db"))
             local queries = 0
-            local page, err = requests.boards({ query = function(_, statement, params)
+            local recording: unknown = { query = function(_, statement, params)
                 queries = queries + 1
                 return handle:query(statement, params)
-            end }, "", 32)
+            end }
+            local page, err = requests.boards(recording :: database.Executor, "", 32)
             handle:release()
             assert(page, steps.detail(err))
             local matches = 0
