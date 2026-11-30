@@ -94,7 +94,7 @@ end
 
 -- outsider is a user outside every module group.
 function M.outsider(): Session
-    local actor = actors.outsider((uuid.v4()))
+    local actor = actors.outsider()
     return open(actor, actors.scope(actor))
 end
 

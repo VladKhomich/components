@@ -136,7 +136,8 @@ entries:
   security:
     groups: [kickside.work.security:plugins]
     policies: [app:pack_run_admission, app:operation_retirement_call, app:pack_owner_inputs,
-      kickside.work.security:plugin_dispatch, kickside.work.security:view_anchor_call]
+      kickside.work.security:plugin_dispatch, kickside.work.security:prune_boundary_read,
+      kickside.work.security:view_anchor_call]
 - name: pack_owner_inputs
   kind: security.policy
   meta: {private: true, service_only: true, producers: [app:pack_run]}
