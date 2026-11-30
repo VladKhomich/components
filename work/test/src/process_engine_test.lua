@@ -691,7 +691,7 @@ local function define()
             d.processes[1].transitions[1].id = "begin"
             assert(h.call("apply_schema", { declaration = d }))
             steps.migrated(h)
-            test.eq(rows.job(h.id).status, "done")
+            test.is_nil(steps.call(h, "get_schema", {}).migration_error)
             test.eq(view(h, old).process_generation, 1)
             test.eq(steps.one(h, { op = "transition", item = old, transition = "start" }).status, "applied")
             local fresh = steps.create(h, "task")

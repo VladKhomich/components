@@ -518,7 +518,7 @@ local function define()
         end)
         test.it("distinguishes restorable trash from purged items in the plugin feed", function()
             local h = fixture.board()
-            assert(h.call("apply_schema", { declaration = { policy = { trash_days = 0, tombstone_days = 30 } } }))
+            assert(h.call("apply_schema", { declaration = { policy = { trash_days = 1, tombstone_days = 30 } } }))
             local item = steps.create(h, "task", { title = "Capacity owner" })
             activate(h, true)
             ready(h, false)
@@ -534,9 +534,9 @@ local function define()
             local restored = assert(h.call("projection_feed_probe", request))
             test.eq(restored.changes[1].life, "live")
             test.eq(steps.one(h, { op = "delete", item = item }).status, "applied")
-            steps.retention_sweep(function()
-                assert(h.call("settle", {}))
-                return steps.count_rows("kickside_work_item", h.id, " AND life = 'purged'") == 1
+            steps.call(h, "apply_schema", { declaration = { policy = { trash_days = 0, tombstone_days = 30 } } })
+            steps.wait_for_meta(h.id, "the installed sweeper to purge the item", function(): boolean
+                return steps.call(h, "count", { include_trashed = true }).total == 0
             end)
             request.token = restored.token
             local purged = assert(h.call("projection_feed_probe", request))
