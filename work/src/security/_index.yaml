@@ -403,6 +403,11 @@ entries:
     resources: [kickside.work.jobs:plugins]
     actions: kickside.execution.defer
     effect: allow
+- name: plugin_discovery
+  kind: security.policy
+  meta: {private: true}
+  groups: [kickside.work.security:plugins]
+  policy: {resources: ['kickside.work:plugin'], actions: [contract.implementations], effect: allow}
 - name: plugin_dispatch
   kind: security.policy
   meta: {private: true, service_only: true}
