@@ -264,6 +264,11 @@ return { run = test.run_cases(function()
                     item = items[1], minutes = 5, key = "live", work_date = today,
                 }))
                 seed(db, board, attachment, items, sprint, now)
+                local facts, err = admin.call("events", {
+                    event_type = "kickside.work.time.events:worklog.created",
+                }, attachment)
+                assert(facts, steps.detail(err))
+                test.is_true(#facts.events >= ITEMS, "the load is backed by committed Time commands")
                 test.eq(count(db, "kickside_work_time_worklog", "attachment_id = $1", { attachment }), TOTAL // BOARD_COUNT)
                 subjects[i] = { board = board, attachment = attachment, items = items, sprint = sprint }
             end

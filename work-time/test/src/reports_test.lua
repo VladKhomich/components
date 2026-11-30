@@ -281,7 +281,11 @@ return { run = test.run_cases(function()
             test.eq(#second.groups, 1)
             test.is_nil(second.cursor)
             test.is_true(first.groups[1].person < second.groups[1].person)
-            test.eq(first.groups[1].minutes + second.groups[1].minutes, 30)
+            local expected = { [admin.id] = 10, [member.id] = 20 }
+            for _, group in ipairs({ first.groups[1], second.groups[1] }) do
+                test.eq(group.entry_count, 2051, "every worklog belongs to a visible Work item")
+                test.eq(group.minutes, expected[group.person] + 2050)
+            end
         end)
 
         test.it("returns the same grouped rows in the report and CSV and binds list cursors to selectors", function()
