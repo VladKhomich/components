@@ -109,7 +109,7 @@ local function define()
             test.eq(first.examined, 3)
             test.eq(first.removed, 0)
             test.is_true(first.more)
-            local retained, removed = first.examined, first.removed
+            local retained, removed = first.examined :: integer, first.removed
             local cursor = assert(first.cursor)
             local pages = 1
             while true do
