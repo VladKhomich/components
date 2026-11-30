@@ -93,14 +93,14 @@ local function define()
                 for _, period in ipairs(page.periods) do
                     if period.ended_at then
                         local state = period.value :: string
-                        totals[state] = totals[state] + (period.duration_ms :: integer)
-                        counts[state] = counts[state] + 1
+                        totals[state] = assert(totals[state]) + (period.duration_ms :: integer)
+                        counts[state] = assert(counts[state]) + 1
                     end
                 end
             end
             test.eq(counts.open, 103)
             test.eq(counts.active, 102)
-            test.is_true(totals.open + totals.active > 0)
+            test.is_true(assert(totals.open) + assert(totals.active) > 0)
             test.eq(next_page.periods[6].value, "done")
             test.is_nil(next_page.periods[6].ended_at)
             for _, state in ipairs({ "open", "active" }) do
