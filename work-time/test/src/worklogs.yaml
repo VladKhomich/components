@@ -7,42 +7,10 @@ entries:
   meta: {type: test, suite: work_time_worklogs, timeout: 600s}
   source: file://worklogs_test.lua
   method: run
-  modules: [funcs, sql, time, json]
+  modules: [funcs, time, json]
   imports:
     component: kickside.component:component
     test: wippy.test:test
     scoped: app:scoped
     steps: app:steps
     fixture: app:fixture
-- name: work_time_writer_threads
-  kind: function.lua
-  source: file://writer_threads_probe.lua
-  method: run
-  modules: [contract, security]
-  security:
-    actor: {id: 'system:work_time_command_probe'}
-    policies: [app:work_time_writer_contract, app:work_time_writer_methods, app:work_time_writer_frame]
-- name: work_time_writer_contract
-  kind: security.policy
-  meta: &private {private: true, service_only: true}
-  policy:
-    resources: [kickside.core:threads, kickside.core:threads_binding]
-    actions: [contract.get, contract.open]
-    effect: allow
-- name: work_time_writer_methods
-  kind: security.policy
-  meta: *private
-  policy:
-    resources: [find_event_by_external, append_events, catch_up_projection]
-    actions: [contract.call]
-    effect: allow
-- name: work_time_writer_frame
-  kind: security.policy
-  meta: *private
-  policy:
-    resources: [security]
-    actions: [contract.security]
-    effect: allow
-- name: work_time_command_probe_actor
-  kind: registry.entry
-  meta: {type: kickside.execution.maintenance_actor, actor_id: 'system:work_time_command_probe'}

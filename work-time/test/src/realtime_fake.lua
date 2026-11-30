@@ -5,7 +5,7 @@ local M = {}
 type Result = { success: boolean, error: string? }
 
 function M.notify(input: { topic: string }): Result
-    local sent, err = events.send("work.time.fixture.realtime", input.topic, input.topic)
+    local sent, err = events.send("work.time.fixture.realtime", "component.changed", input.topic, { topic = input.topic })
     if not sent then return { success = false, error = tostring(err) } end
     return { success = true }
 end

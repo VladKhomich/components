@@ -27,16 +27,21 @@ function M.call(h: fixture.Handle, method: string, input: unknown): Map
 end
 
 function M.wait_for_change(id: string, what: string, check: () -> boolean)
-    local subscription = assert(events.subscribe("work.time.fixture.realtime", "component." .. id))
+    local topic = "component." .. id
+    local subscription = assert(events.subscribe("work.time.fixture.realtime", "component.changed"))
     local inbox = subscription:channel()
     local deadline = time.after("60s")
     local ready = check()
     while not ready do
-        if channel.select({ inbox:case_receive(), deadline:case_receive() }).channel == deadline then break end
-        ready = check()
+        local selected = channel.select({ inbox:case_receive(), deadline:case_receive() })
+        if selected.channel == deadline then break end
+        if selected.value.path == topic then ready = check() end
     end
     subscription:close()
-    assert(ready, "timed out waiting for " .. what)
+    if not ready then
+        error("timed out waiting for " .. what .. " on " .. id
+            .. (check() and " (state was committed but no notice was delivered)" or " (state is still pending)"), 0)
+    end
 end
 
 local function settled(job: Map): boolean

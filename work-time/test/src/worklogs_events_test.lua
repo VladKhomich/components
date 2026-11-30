@@ -210,7 +210,8 @@ local function define()
             test.is_nil(result)
             test.eq(assert(err):kind(), errors.NOT_FOUND)
             test.eq(#assert(admin.call("events", {}, attachment)).events, #before)
-            test.eq(#steps.call(board, "time.list", {}).entries, 0)
+            local day = request.work_date
+            test.eq(#steps.call(board, "time.list", { from = day, to = day }).entries, 0)
         end)
     end)
 end

@@ -56,6 +56,7 @@ entries:
       - deliver
       - describe
       - detached
+      - edit
       - ensure_thread
       - evaluate
       - explain

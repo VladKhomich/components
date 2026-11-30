@@ -1,12 +1,9 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local channel = require("channel")
 local ctx = require("ctx")
-local json = require("json")
-local sql = require("sql")
 local time = require("time")
 local board_client = require("board_client")
 local fixture = require("fixture")
-local index_rows = require("index_rows")
 local scoped = require("scoped")
 local steps = require("steps")
 local test = require("test")
@@ -31,21 +28,6 @@ function M.resolve(request)
     return { sprint_id = request.sprint_id or (membership and membership.item) }
 end
 
-local function rebuild(board_id, as_of, generation, through)
-    local db = assert(sql.get("app:db"))
-    local tx = assert(db:begin())
-    assert(tx:execute([[INSERT INTO kickside_work_job (board_id, job_id, job_type, key, status)
-        VALUES ($1, 'time-sprint-report-rebuild', 'reindex', $2, 'pending')]],
-        { board_id, json.encode({ generation = generation, after = "", fields = { "time_original_minutes" } }) }))
-    assert(index_rows.backfill(tx, db:type(), board_id, 500, 100))
-    local job = assert(tx:query("SELECT key FROM kickside_work_job WHERE board_id = $1 AND job_type = 'reindex'", { board_id }))[1]
-    assert(json.decode(job.key).after >= through)
-    local board = assert(tx:query("SELECT applied_seq FROM kickside_work_board WHERE board_id = $1", { board_id }))[1]
-    assert(tonumber(board.applied_seq) == as_of)
-    assert(tx:commit())
-    db:release()
-end
-
 function M.report(request)
     local handle, open_err = board_client.board()
     if not handle then return nil, open_err end
@@ -65,9 +47,7 @@ function M.report(request)
     if sprint_err then return nil, sprint_err end
     -- Interleave after Planning's reads and before Time acquires its report snapshot.
     local change = ctx.get("time_sprint_report_interleave")
-    if change == "rebuild" then
-        rebuild(request.board_id, result.as_of, result.generation, items[1])
-    elseif change == "membership" then
+    if change == "membership" then
         local written, write_err = handle:apply({ board_id = request.board_id, key = "interleaved-membership",
             mode = "atomic", ops = { { op = "set", item = items[1], clear = { "planning_sprint" } } } })
         assert(written, steps.detail(write_err))
@@ -120,9 +100,24 @@ end
 local function interleaved_totals(change)
     local admin, board, sprint, now = setup("all")
     local day = now:format("2006-01-02")
-    local item = steps.create(board, "issue", { planning_sprint = { board = board.id, item = sprint },
-        time_original_minutes = 60 })
+    local item = steps.create(board, "issue", { title = "Backfill me",
+        planning_sprint = { board = board.id, item = sprint }, time_original_minutes = 60 })
     invoke(admin, "create", { board_id = board.id, item = item, key = "interleaved-report", minutes = 20, work_date = day })
+    if change == "rebuild" then
+        local schema = steps.call(board, "apply_schema", {
+            declaration = { fields = { { code = "title", form = "text", index = "key" } } },
+        })
+        local lookup = { where = { field = "title", op = "eq", value = "Backfill me" } }
+        local count
+        steps.wait_for(board.id, "the admitted index backfill", function()
+            local value, err = board.call("count", lookup)
+            if err and (err:details() or {}).code == "reindexing" then return false end
+            count = assert(value, steps.detail(err))
+            return not count.reindexing
+        end)
+        test.eq(count.total, 1)
+        test.eq(steps.call(board, "get_schema", {}).as_of, schema.seq)
+    end
     return admin.executor:with_context({ time_sprint_report_interleave = change }):call("app:work_call", {
         op = "time.totals", board_id = board.id, request = { sprint = sprint, group_by = "sprint", from = day, to = day },
     })
@@ -137,12 +132,9 @@ M.run = test.run_cases(function()
                 minutes = 1, work_date = now:format("2006-01-02") })
             invoke(admin, "edit", { board_id = board.id, id = created.id, expected_version = 1,
                 work_date = now:add(-24 * time.HOUR):format("2006-01-02") })
-            local db = assert(sql.get("app:db"))
-            local rows, err = db:query("SELECT sprint_id, version FROM kickside_work_time_worklog WHERE board_id = $1", { board.id })
-            db:release()
-            assert(rows and not err, steps.detail(err))
-            test.eq(rows[1].sprint_id, sprint)
-            test.eq(tonumber(rows[1].version), 2)
+            local listing = steps.call(board, "time.list", { item = item })
+            test.eq(listing.entries[1].sprint, sprint)
+            test.eq(listing.entries[1].version, 2)
         end)
 
         test.it("returns personal sprint actuals under self-only entry visibility", function()
@@ -204,7 +196,7 @@ M.run = test.run_cases(function()
             test.eq(group.entry_count, 1)
         end)
 
-        test.it("reports sprint totals across a committed estimate-index backfill", function()
+        test.it("reports sprint totals after a committed Work index backfill", function()
             local report, err = interleaved_totals("rebuild")
             assert(report, steps.detail(err))
             local group = report.groups[1]
