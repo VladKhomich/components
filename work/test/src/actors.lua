@@ -46,7 +46,7 @@ function M.scope(actor: security.Actor, extra_policy: string?): security.Scope
     local scoped = assert(caller:with_scope(security.scope()))
     local resolver = assert(scoped:open())
     local resolved = assert(resolver:resolve({ principal = { kind = "user", id = actor:id() } }))
-    local scope = assert(execution_identity.scope_from_groups(resolved.scope_groups, resolved.scope_policy_ids))
+    local scope = assert(execution_identity.scope_from_groups(resolved.scope_groups or {}, resolved.scope_policy_ids))
     if extra_policy then scope = scope:with(assert(security.policy(extra_policy))) end
     return scope
 end

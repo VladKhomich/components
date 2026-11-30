@@ -99,8 +99,7 @@ type Call = (string, unknown) -> (unknown, error?)
 type Handle = { id: string, prefix: string, actor: security.Actor, executor: unknown, call: Call }
 M.Handle = Handle
 
-local function handle_for(actor: security.Actor, board_id: string, prefix: string): Handle
-    local executor = actors.executor(actor, actors.scope(actor))
+local function handle_for(actor: security.Actor, board_id: string, prefix: string, executor: funcs.Executor): Handle
     return {
         id = board_id, prefix = prefix, actor = actor, executor = executor,
         call = function(op: string, request: unknown): (unknown, error?)
@@ -137,9 +136,10 @@ function M.board(opts: { bare: boolean?, declaration: unknown?, member_only: boo
         op = "create", request = { idempotency_key = "fixture", title = "Fixture board", declaration = declaration },
     })
     assert(created, tostring(cerr))
-    local h = handle_for(actor, created.board_id, prefix)
+    local h = handle_for(actor, created.board_id, prefix, executor)
     if opts and opts.actor and not bare then
-        local admin = handle_for(actors.user(true), h.id, prefix)
+        local admin_actor = actors.user(true)
+        local admin = handle_for(admin_actor, h.id, prefix, actors.executor(admin_actor, actors.scope(admin_actor)))
         assert(h.call("grant", { subject_id = admin.actor:id(), mask = 15 }))
         local applied, err = admin.call("apply_schema", { declaration = declaration })
         assert(not err, tostring(err))
