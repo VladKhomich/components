@@ -14,7 +14,9 @@ entries:
     fixture: app:fixture
     steps: app:steps
     database: kickside.work.persist:db
-    observer: app:cleanup_observer
+    scoped: app:scoped
+    retention: kickside.work.persist:retention_repo
+    links: kickside.work.persist:link_repo
     durations: kickside.work.domain:process_time
     budget: kickside.work.read:budget
     job_deadline: kickside.work.command:deadline

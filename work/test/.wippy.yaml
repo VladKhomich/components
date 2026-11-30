@@ -93,18 +93,6 @@ override:
   # Functional suites assert data semantics; deadline tests select their own budget.
   kickside.work.settings:read_deadline_ms:default: 60000
   kickside.work.settings:command_deadline_ms:default: 60000
-  kickside.work.binding:board:contracts:
-  - contract: kickside.contract:component
-    methods:
-      get_status: kickside.core.threads:thread_status
-  - contract: kickside.contract:deletable
-    context_required: [component_id]
-    methods:
-      delete: app:observe_cleanup
-  - contract: kickside.workflows:run_completion
-    context_required: [component_id]
-    methods:
-      complete: kickside.work.binding:complete_stage
   kickside.users.directory:directory_groups:imports.directory: app:directory_probe
 workspace:
   replacements:

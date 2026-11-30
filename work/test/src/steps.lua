@@ -200,8 +200,16 @@ local function component_exists(id: string): boolean
 end
 
 -- deleted waits until the component deletion job has removed the component.
-function M.deleted(id: string, what: string?)
-    M.wait_for(what or "component deletion", function(): boolean return not component_exists(id) end)
+function M.deleted(id: string, what: string?, job_id: string?)
+    if not component_exists(id) then return end
+    if job_id then
+        M.wait_for_job(job_id, function(job): boolean
+            return job.status == "done" or job.status == "dead" or job.status == "cancelled"
+        end)
+        assert(not component_exists(id), what or "component deletion job left the component present")
+    else
+        M.wait_for(what or "component deletion", function(): boolean return not component_exists(id) end)
+    end
 end
 
 function M.delete_with_attachment(board: fixture.Handle, attachment: string)
@@ -209,8 +217,8 @@ function M.delete_with_attachment(board: fixture.Handle, attachment: string)
         component_ids = { attachment }, meta = { owner = board.id }, limit = 1,
     }))[1]
     assert(owned and owned.deleting_at == nil, "expected a live attachment under board custody: " .. attachment)
-    M.call(board, "delete", {})
-    M.deleted(board.id)
+    local deletion = M.call(board, "delete", {})
+    M.deleted(board.id, nil, deletion.job_id :: string?)
     local event_type = lifecycle.EVENT.COMPONENT_DELETED
     local result = M.call(board, "contract_request", {
         contract = "kickside.core:threads",

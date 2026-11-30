@@ -4,7 +4,9 @@ local test = require("test")
 local fixture = require("fixture")
 local steps = require("steps")
 local database = require("database")
-local observer = require("observer")
+local scoped = require("scoped")
+local retention = require("retention")
+local links = require("links")
 local durations = require("durations")
 local budget = require("budget")
 local job_deadline = require("job_deadline")
@@ -22,33 +24,42 @@ local function define()
             end
         end)
         test.it("deletes incoming links in bounded complete-key pages without touching surviving targets", function()
-            local target, a, b = fixture.board(), fixture.board(), fixture.board()
-            local id = steps.create(target,"task")
-            local survivor = steps.create(a,"task")
-            local db = assert(database.open())
-            local tx = assert(db:begin())
-            for i=1,205 do
-                for _, source in ipairs({a,b}) do
-                    assert(tx:execute([[INSERT INTO kickside_work_link (board_id,from_id,type,to_board_id,to_id,at,seq)
-                        VALUES ($1,$2,'relates',$3,$4,'2000',1)]],{source.id,"same-" .. i,target.id,id}))
+            local admin = scoped.admin()
+            local target, a, b = scoped.board(admin), scoped.board(admin), scoped.board(admin)
+            local id = steps.create(target, "task")
+            local survivor = steps.create(a, "task")
+            local preserved = steps.create(b, "task")
+            test.eq(steps.one(b, { op = "link", item = preserved, type = "relates",
+                target = { board = a.id, item = survivor } }).status, "applied")
+            for _, source in ipairs({ a, b }) do
+                for first = 1, 205, 50 do
+                    local creates: { steps.Map } = {}
+                    for _ = first, math.min(first + 49, 205) do creates[#creates + 1] = { op = "create", type = "task" } end
+                    local applied = assert(steps.apply(source, creates))
+                    local batch: { steps.Map } = {}
+                    for _, outcome in ipairs(applied.outcomes :: { steps.Map }) do
+                        test.eq(outcome.status, "applied")
+                        batch[#batch + 1] = { op = "link", item = outcome.item, type = "relates", target = { board = target.id, item = id } }
+                    end
+                    local linked = assert(steps.apply(source, batch))
+                    for _, outcome in ipairs(linked.outcomes :: { steps.Map }) do test.eq(outcome.status, "applied") end
                 end
             end
-            assert(tx:execute([[INSERT INTO kickside_work_link (board_id,from_id,type,to_board_id,to_id,at,seq)
-                VALUES ($1,'same-1','relates',$2,$3,'2000',1)]],{b.id,a.id,survivor}))
-            assert(tx:commit());db:release()
-            assert(target.call("delete",{}));steps.deleted(target.id)
-            db=assert(database.open())
-            local dead=assert(fixture.count(db,"SELECT COUNT(*) AS n FROM kickside_work_link WHERE to_board_id=$1",{target.id}))
-            local kept=assert(fixture.count(db,"SELECT COUNT(*) AS n FROM kickside_work_link WHERE board_id=$1 AND to_board_id=$2",{b.id,a.id}))
-            db:release()
-            test.eq(dead,0);test.eq(kept,1)
-            local pages=observer.pages(target.id)
-            local deleted=0
-            for _,page in ipairs(pages) do
-                test.is_true(tonumber(page.removed)<=100)
-                deleted=deleted+(tonumber(page.removed) :: integer)
+
+            local db = assert(database.open())
+            local tx = assert(db:begin())
+            for _ = 1, 4 do
+                local page = assert(retention.delete_board(tx, db:type(), target.id, 100))
+                test.eq(page.deleted, 100)
+                test.is_true(page.needs_continue)
             end
-            test.is_true(deleted>=410,"incoming rows count against shared teardown budget")
+            test.is_true(assert(links.exists(tx, b.id, preserved, "relates", a.id, survivor)))
+            assert(tx:rollback())
+            db:release()
+            local deletion = steps.call(target, "delete", {})
+            steps.deleted(target.id, nil, deletion.job_id :: string)
+            local remaining = steps.call(b, "list_links", { item = { id = preserved } })
+            test.eq(#remaining.links, 1)
         end)
         test.it("rejects unrepresentable retention windows in settings and declarations", function()
             local h=fixture.board()

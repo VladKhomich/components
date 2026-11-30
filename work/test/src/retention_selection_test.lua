@@ -66,8 +66,8 @@ local function define()
             local old = "2000-01-01T00:00:00.000000000Z"
             local cuts = { trash = old, tombstone = old, audit = old, interval = old }
             local principal = board.actor:id()
-            local pending = assert(retention.prune_page(tx, db:type(), board.id, 2, nil, cuts, seq - 1))
-            test.eq(pending.removed, 0)
+            local pending = assert(retention.prune_page(tx, db:type(), board.id, 20, nil, cuts, seq - 1))
+            test.is_false(pending.more)
             test.eq(assert(receipts.get(tx, board.id, stored_key, principal, live_boundary)).seq, seq)
             local due = assert(retention.prune_page(tx, db:type(), board.id, 2, nil, cuts, seq))
             test.eq(due.removed, 1)

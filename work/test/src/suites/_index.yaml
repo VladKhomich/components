@@ -258,15 +258,15 @@ entries:
   source: file://../teardown_test.lua
   method: run
   modules:
-  - sql
   - funcs
   imports:
     component: kickside.component:component
-    observer: app:cleanup_observer
+    boards: kickside.work.persist:board_repo
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps
     database: kickside.work.persist:db
+    retention: kickside.work.persist:retention_repo
 - name: registry_test
   kind: function.lua
   meta:
