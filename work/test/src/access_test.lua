@@ -36,6 +36,14 @@ local function define()
             test.is_false(found.user.provisioning_pending)
         end)
 
+        test.it("deletes a board with its Work ownership grant", function()
+            local h = fixture.board()
+            local deleted, err = h.call("contract_request", { contract = "kickside.work:board",
+                method = "delete", value = { board_id = h.id } })
+            test.is_nil(err, tostring(err))
+            test.is_true(assert(deleted).success)
+        end)
+
         test.it("propagates native authorization outages from command preparation transition reads and scopes", function()
             local h = fixture.board()
             local id = steps.create(h, "task", { title = "Preserved" })
