@@ -410,14 +410,16 @@ entries:
 - name: filter_fixture
   kind: library.lua
   meta:
-    comment: A generated table set with eight items for filter tree tests.
+    comment: Committed filter data and compiler inputs.
   source: file://filter_fixture.lua
-  modules: [sql, time, uuid]
+  modules: [sql, time]
   imports:
     clock: kickside.work.domain:clock
     generated: kickside.work.persist:generated
     query_sql: kickside.work.persist:query_sql
     filter: kickside.work.domain:filter
     storage: kickside.work.persist:types
-    values: kickside.work.domain:values
+    fixture: app:fixture
+    steps: app:steps
+    layout: kickside.work.domain:layout
     types: kickside.work:types

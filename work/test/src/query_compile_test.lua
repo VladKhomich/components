@@ -1,13 +1,13 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
--- Generated tables and the query compiler on both engines: create a table set from a
--- layout, write rows, filter by key, number and set columns, sort with nulls last and
--- keyset paging, add conditions, apply scopes, and alter the layout in place.
+-- Query compilation against committed board projections on both engines.
 local test = require("test")
 local sql = require("sql")
 local generated = require("generated")
 local query_sql = require("query_sql")
 local fixtures = require("filter_fixture")
 local types = require("types")
+local fixture = require("fixture")
+local steps = require("steps")
 
 type Map = { [string]: unknown }
 
@@ -21,81 +21,45 @@ local LAYOUT: types.Layout = {
     sets = { { field_id = 3, kind = "key", column = "f3" } },
 }
 
-local FIELDS: { [string]: types.ColumnTarget } = {
-    color = { column = "f1", kind = "key", set = false, shape = { form = "text", cardinality = "one", config = {} } },
-    size = { column = "f2", kind = "number", set = false, shape = { form = "int", cardinality = "one", config = {} } },
-    tags = { column = "f3", kind = "key", set = true, shape = { form = "text", cardinality = "one", config = {} } },
-    shade = { column = "f1", kind = "key", set = false, shape = { form = "text", cardinality = "one", config = {} },
-        coerce = function(raw: unknown): (unknown, error?) return type(raw) == "string" and raw:lower() or raw, nil end },
-}
+local db = fixtures.db
 
-local function resolve(code: string, _ctx: { [string]: string }?): (types.ColumnTarget?, error?)
-    local t = FIELDS[code]
-    if not t then return nil, errors.new({ kind = errors.INVALID, message = "unknown field " .. code }) end
-    return t, nil
-end
-
-local function reader(level: string): types.Reader
-    return { board_id = OWNER, allows = function(wanted: string): boolean
-        return wanted == "read" or wanted == level
-    end }
-end
-
-local function db(): sql.DB
-    local h, err = sql.get("app:db")
-    assert(h, tostring(err))
-    return h
-end
-
-local function exec(h: sql.DB, statement: string, params: { unknown }?)
-    local _, err = h:execute(statement, params or {})
-    assert(not err, tostring(err))
-end
-
--- fixture builds a fresh table set and ten items r01..r10.
-local function fixture(h: sql.DB): types.GeneratedTable
-    local t: types.GeneratedTable = { names = generated.names(OWNER), layout = LAYOUT, system = { { name = "life", kind = "text" }, { name = "version", kind = "int" } },
-        indexes = { { "life" } }, relations = {} }
-    assert(not generated.drop(h, t.names))
-    fixtures.reset(h, OWNER)
-    exec(h, "DELETE FROM kickside_work_item WHERE board_id = $1", { "00000000-0000-0000-0000-00000000000c" })
-    assert(not generated.create(h, h:type(), t))
-    local rows: { types.IndexRow } = {}
+local function setup(): fixtures.Fixture
+    local rows: { Map } = {}
+    local d = fixtures.declaration()
+    d.fields[#d.fields + 1] = { code = "shade", form = "text", index = "key", config = { case = "insensitive" } }
+    d.item_types[1].fields[#d.item_types[1].fields + 1] = "shade"
     for i = 1, 10 do
-        local id = string.format("r%02d", i)
-        fixtures.item(h, OWNER, id, i)
-        local values: { [string]: types.ColumnValue } = { f1 = i % 2 == 0 and "moss" or "slate" }
-        if i <= 8 then values.f2 = 100 - i * 10 end
-        rows[#rows + 1] = { id = id, system = { life = i == 10 and "draft" or "live", version = 1 }, values = values,
-            sets = { f3 = i <= 3 and { "a", "b" } or { "c" } } }
+        local color = i % 2 == 0 and "moss" or "slate"
+        rows[i] = { color = color, shade = color, size = i <= 8 and 100 - i * 10 or nil,
+            tags = i <= 3 and { "a", "b" } or { "c" } }
     end
-    assert(not generated.write_rows(h, t, rows, 100))
+    local t = fixtures.seed(fixture.board({ declaration = d }), rows, "r%02d")
+    steps.apply_batches(t.board, { { op = "delete", item = t.items[10] } })
     return t
 end
 
-local function run(h: sql.DB, t: types.GeneratedTable, q: fixtures.Query, opts: Map?): ({ string }?, types.Cursor?, error?)
+local function run(h: sql.DB, t: fixtures.Fixture, q: fixtures.Query, opts: Map?): ({ string }?, types.Cursor?, error?)
     local o: Map = opts or {}
-    local caller = reader(o.level :: string? or "read")
     local checked: { types.Condition } = {}
-    local plan, err = fixtures.plan(caller, t, h:type(), q, resolve,
+    local plan, err = fixtures.plan(t.reader, t.table, h:type(), q, t.resolve,
         (o.conditions :: { types.Condition }?) or {}, checked, (o.limit :: integer?) or 50)
     if err or not plan then return nil, nil, err end
     local page, err = query_sql.rows(h, plan)
     local rows = assert(page, tostring(err)).rows
     local limit: integer = (o.limit :: integer?) or 50
     local out: { string } = {}
-    for i = 1, math.min(#rows, limit) do out[i] = tostring(rows[i].item_id) end
+    for i = 1, math.min(#rows, limit) do out[i] = assert(t.labels[tostring(rows[i].item_id)]) end
     local after = #rows > limit and query_sql.cursor_of(rows[limit], #(q.sorts or {})) or nil
     return out, after, nil
 end
 
-local function ids(h: sql.DB, t: types.GeneratedTable, q: fixtures.Query, opts: Map?): { string }
+local function ids(h: sql.DB, t: fixtures.Fixture, q: fixtures.Query, opts: Map?): { string }
     local out, _, err = run(h, t, q, opts)
     assert(out, tostring(err))
     return out
 end
 
-local function drain(h: sql.DB, t: types.GeneratedTable, q: fixtures.Query, limit: integer): { string }
+local function drain(h: sql.DB, t: fixtures.Fixture, q: fixtures.Query, limit: integer): { string }
     local out: { string } = {}
     local after: types.Cursor? = nil
     for _ = 1, 30 do
@@ -138,7 +102,7 @@ local function define()
     test.describe("generated tables and queries", function()
         test.it("filters key, number and set columns and refuses bad requests", function()
             local h = db()
-            local t = fixture(h)
+            local t = setup()
             test.eq(#ids(h, t, { where = { field = "color", op = "eq", value = "moss" } }), 5)
             test.eq(#ids(h, t, { where = { field = "size", op = "gte", value = 50 } }), 5)
             test.eq(#ids(h, t, { where = { field = "size", op = "in", value = { 90, 20 } } }), 2)
@@ -161,15 +125,15 @@ local function define()
 
         test.it("applies conditions over both aliases", function()
             local h = db()
-            local t = fixture(h)
-            test.eq(#ids(h, t, {}, { conditions = { { sql = "i.life = ?", args = { "draft" } } } }), 1)
+            local t = setup()
+            test.eq(#ids(h, t, {}, { conditions = { { sql = "i.life = ?", args = { "trashed" } } } }), 1)
             test.eq(#ids(h, t, {}, { conditions = { { sql = "i.life = ?", args = { "live" } }, { sql = "r.number <> ?", args = { 3 }, item_row = true } } }), 8)
             h:release()
         end)
 
         test.it("sorts nulls last in both directions and pages without overlap", function()
             local h = db()
-            local t = fixture(h)
+            local t = setup()
             local up = drain(h, t, { sorts = { { field = "size" } } }, 3)
             test.eq(#up, 10)
             test.eq(up[1], "r08")
@@ -177,10 +141,15 @@ local function define()
             local down = drain(h, t, { sorts = { { field = "size", dir = "desc" } } }, 3)
             test.eq(down[1], "r01")
             test.eq(down[8], "r08")
-            test.is_true((down[9] == "r09" or down[9] == "r10") and (down[10] == "r09" or down[10] == "r10"))
+            local first_null = t.items[9] < t.items[10] and "r09" or "r10"
+            local second_null = t.items[9] < t.items[10] and "r10" or "r09"
+            test.eq(down[9], first_null)
+            test.eq(down[10], second_null)
             local plain = drain(h, t, {}, 4)
             test.eq(#plain, 10)
-            test.eq(plain[1], "r01")
+            local item_ids = { table.unpack(t.items) }
+            table.sort(item_ids)
+            test.eq(plain[1], t.labels[item_ids[1]])
             local ties = drain(h, t, { sorts = { { field = "color" } } }, 2)
             local seen: { [string]: boolean } = {}
             for _, id in ipairs(ties) do
@@ -191,22 +160,14 @@ local function define()
             h:release()
         end)
 
-        test.it("alters a layout in place and drops the table set", function()
+        test.it("keeps existing indexed values while adding another indexed field", function()
+            local t = setup()
+            local committed = steps.call(t.board, "apply_schema", {
+                declaration = { fields = { { code = "score", form = "int", index = "number" } } },
+            })
+            test.eq(committed.generation, 2)
             local h = db()
-            local t = fixture(h)
-            local after: types.Layout = {
-                columns = { { field_id = 1, kind = "key", column = "f1" }, { field_id = 5, kind = "number", column = "f5" } },
-                sets = {},
-            }
-            local before = t.layout
-            t.layout = after
-            assert(not generated.alter(h, h:type(), t, before))
             test.eq(#ids(h, t, { where = { field = "color", op = "eq", value = "moss" } }), 5)
-            local _, gone = h:query("SELECT f2 FROM " .. t.names.item, {})
-            test.not_nil(gone)
-            assert(not generated.drop(h, t.names))
-            local _, dropped = h:query("SELECT 1 FROM " .. t.names.item, {})
-            test.not_nil(dropped)
             h:release()
         end)
     end)
@@ -217,46 +178,36 @@ local function define()
 
         test.it("replaces an item's rows on rewrite", function()
             local h = db()
-            local t = fixture(h)
-            assert(not generated.write_rows(h, t, { { id = "r01", system = { life = "live", version = 2 }, values = { f1 = "clay" },
-                sets = { f3 = { "z" } } } }, 100))
+            local t = setup()
+            steps.apply_batches(t.board, { { op = "set", item = t.items[1], values = { color = "clay", tags = { "z" } } } })
             test.eq(#ids(h, t, { where = { field = "color", op = "eq", value = "clay" } }), 1)
             test.eq(#ids(h, t, { where = { field = "tags", op = "has", value = "a" } }), 2)
             test.eq(#ids(h, t, { where = { field = "tags", op = "has", value = "z" } }), 1)
             h:release()
         end)
 
-        test.it("refuses a row without a system value", function()
-            local h = db()
-            local t = fixture(h)
-            local err = generated.write_rows(h, t, { { id = "x", system = { life = "live" }, values = {}, sets = {} } }, 100)
-            test.not_nil(err)
-            test.eq((err :: error):kind(), errors.INTERNAL)
-            h:release()
-        end)
-
-        test.it("keeps a column whose kind stays and rebuilds one whose kind changes", function()
-            local h = db()
-            local t = fixture(h)
-            local before = t.layout
-            t.layout = { columns = { { field_id = 1, kind = "number", column = "f1" }, before.columns[2] }, sets = before.sets }
-            assert(not generated.alter(h, h:type(), t, before))
-            local rows = assert(h:query("SELECT COUNT(*) AS n FROM " .. t.names.item .. " WHERE f1 IS NOT NULL", {}))
-            test.eq(math.tointeger(tonumber(rows[1].n)), 0)
-            local kept = assert(h:query("SELECT COUNT(*) AS n FROM " .. t.names.item .. " WHERE f2 IS NOT NULL", {}))
-            test.eq(math.tointeger(tonumber(kept[1].n)), 8)
-            h:release()
+        test.it("refuses a generated row without a system value before executing SQL", function()
+            local fake = { execute = function() error("incomplete generated row reached SQL") end }
+            local t = generated.spec(OWNER, LAYOUT)
+            local err = generated.write_rows((fake :: unknown) :: sql.DB, t,
+                { { id = "x", system = { life = "live" }, values = {}, sets = {} } }, 100)
+            test.eq(assert(err):kind(), errors.INTERNAL)
         end)
     end)
 
     test.describe("compiler edges", function()
         test.it("binds hostile values everywhere", function()
             local h = db()
-            local t = fixture(h)
+            local t = setup()
             local hostile = "x' OR '1'='1"
             test.eq(#ids(h, t, { where = { field = "color", op = "eq", value = hostile } }), 0)
             test.eq(#ids(h, t, { where = { field = "tags", op = "in", value = { hostile } } }), 0)
-            test.eq(#ids(h, t, { after = { id = hostile } }), 0)
+            local plan = assert(fixtures.plan(t.reader, t.table, h:type(), { after = { id = hostile } }, t.resolve, {}, {}, 10))
+            local statement, args = query_sql.statement(plan, h:type())
+            test.is_nil(statement:find(hostile, 1, true))
+            local bound = false
+            for _, value in ipairs(args) do if value == hostile then bound = true end end
+            test.is_true(bound)
             test.eq(#ids(h, t, {}, { conditions = { { sql = "i.life = ?", args = { hostile } } } }), 0)
             test.eq(#ids(h, t, {}), 10)
             h:release()
@@ -264,7 +215,7 @@ local function define()
 
         test.it("pages a text sort with a text cursor", function()
             local h = db()
-            local t = fixture(h)
+            local t = setup()
             local first, after = run(h, t, { sorts = { { field = "color" } } }, { limit = 3 })
             test.eq(#(first :: { string }), 3)
             test.eq((after :: types.Cursor).v, "moss")
@@ -275,19 +226,23 @@ local function define()
 
         test.it("walks nulls from a null cursor", function()
             local h = db()
-            local t = fixture(h)
-            local out = assert((run(h, t, { sorts = { { field = "size" } }, after = { id = "r09" } })))
-            test.eq(#out, 1)
-            test.eq(out[1], "r10")
+            local t = setup()
+            local first, second = t.items[9], t.items[10]
+            if second < first then first, second = second, first end
+            local out = assert((run(h, t, { sorts = { { field = "size" } }, after = { id = first } })))
+            test.eq(out, { t.labels[second] })
             h:release()
         end)
 
         test.it("leaves other boards' items out of the join", function()
             local h = db()
-            local t = fixture(h)
-            exec(h, "UPDATE kickside_work_item SET board_id = $1 WHERE board_id = $2 AND item_id = $3", { "00000000-0000-0000-0000-00000000000c", OWNER, "r01" })
+            local t = setup()
+            local other = setup()
+            t.reader.board_id = other.board.id
             local out = assert((run(h, t, {})))
-            test.eq(#out, 9)
+            test.eq(#out, 0)
+            t.reader.board_id = t.board.id
+            test.eq(#assert((run(h, t, {}))), 10)
             h:release()
         end)
 

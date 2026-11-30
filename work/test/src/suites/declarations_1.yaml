@@ -287,13 +287,14 @@ entries:
     comment: History conditions and operands in the filter tree.
   source: file://../filter_history_test.lua
   method: run
-  modules:
-  - sql
+  modules: [time]
   imports:
     test: wippy.test:test
     filter_fixture: app:filter_fixture
-    values: kickside.work.domain:values
-    types: kickside.work:types
+    fixture: app:fixture
+    steps: app:steps
+    clock: kickside.work.domain:clock
+    filter: kickside.work.domain:filter
 - name: filter_relation_test
   kind: function.lua
   meta:
@@ -303,12 +304,12 @@ entries:
     comment: Relation conditions in the filter tree.
   source: file://../filter_relation_test.lua
   method: run
-  modules:
-  - sql
   imports:
     test: wippy.test:test
     filter_fixture: app:filter_fixture
-    types: kickside.work:types
+    fixture: app:fixture
+    scoped: app:scoped
+    steps: app:steps
 - name: query_compile_test
   kind: function.lua
   meta:
@@ -326,6 +327,8 @@ entries:
     query_sql: kickside.work.persist:query_sql
     filter_fixture: app:filter_fixture
     types: kickside.work:types
+    fixture: app:fixture
+    steps: app:steps
 - name: retention_policy_test
   kind: function.lua
   meta:

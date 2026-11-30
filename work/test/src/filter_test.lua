@@ -12,15 +12,12 @@ local types = require("types")
 type Map = { [string]: unknown }
 
 local ALL = fixtures.ALL
-local READER = fixtures.READER
-local resolve = fixtures.resolve
 local fixture, run, ids, leaf, db = fixtures.table, fixtures.run, fixtures.ids, fixtures.leaf, fixtures.db
 
 local function define()
     test.describe("filter tree", function()
         test.it("answers each operator over values and empty values", function()
-            local h = db()
-            local t = fixture(h)
+            local t = fixture()
             local cases: { { unknown } } = {
                 { leaf("color", "eq", "moss"), "r1,r2" },
                 { leaf("color", "neq", "moss"), "r3,r4,r5,r6,r7,r8" },
@@ -49,26 +46,22 @@ local function define()
             }
             for _, c in ipairs(cases) do
                 local where = c[1] :: Map
-                test.eq(ids(h, t, where), c[2], tostring(where.field) .. " " .. tostring(where.op))
+                test.eq(ids(t, where), c[2], tostring(where.field) .. " " .. tostring(where.op))
             end
-            h:release()
         end)
 
         test.it("reads pattern characters in contains and starts_with as text", function()
-            local h = db()
-            local t = fixture(h)
-            test.eq(ids(h, t, leaf("color", "contains", "%")), "r6")
-            test.eq(ids(h, t, leaf("color", "contains", "_")), "r6")
-            test.eq(ids(h, t, leaf("color", "starts_with", "%")), "")
-            test.eq(ids(h, t, leaf("color", "starts_with", "m_ss")), "")
-            test.eq(ids(h, t, leaf("color", "contains", "MOSS")), "")
-            test.eq(ids(h, t, leaf("color", "starts_with", "MOSS")), "")
-            h:release()
+            local t = fixture()
+            test.eq(ids(t, leaf("color", "contains", "%")), "r6")
+            test.eq(ids(t, leaf("color", "contains", "_")), "r6")
+            test.eq(ids(t, leaf("color", "starts_with", "%")), "")
+            test.eq(ids(t, leaf("color", "starts_with", "m_ss")), "")
+            test.eq(ids(t, leaf("color", "contains", "MOSS")), "")
+            test.eq(ids(t, leaf("color", "starts_with", "MOSS")), "")
         end)
 
         test.it("makes not the exact complement of every operator", function()
-            local h = db()
-            local t = fixture(h)
+            local t = fixture()
             local leaves: { Map } = {
                 leaf("color", "eq", "moss"), leaf("color", "neq", "moss"), leaf("color", "in", { "moss" }), leaf("color", "nin", { "moss" }),
                 leaf("color", "contains", "o"), leaf("color", "starts_with", "m"), leaf("color", "is_null", true),
@@ -78,38 +71,34 @@ local function define()
             }
             for _, l in ipairs(leaves) do
                 local label = tostring(l.field) .. " " .. tostring(l.op)
-                local yes = ids(h, t, l)
-                local no = ids(h, t, { ["not"] = l })
+                local yes = ids(t, l)
+                local no = ids(t, { ["not"] = l })
                 local seen: { [string]: integer } = {}
                 for id in (yes .. "," .. no):gmatch("[^,]+") do seen[id] = (seen[id] or 0) + 1 end
                 for i = 1, ALL do test.eq(seen["r" .. i], 1, label .. " r" .. i) end
-                test.eq(ids(h, t, { ["not"] = { ["not"] = l } }), yes, label)
+                test.eq(ids(t, { ["not"] = { ["not"] = l } }), yes, label)
             end
-            h:release()
         end)
 
         test.it("combines and, or and not over empty values", function()
-            local h = db()
-            local t = fixture(h)
+            local t = fixture()
             local moss, big = leaf("color", "eq", "moss"), leaf("size", "gt", 15)
-            test.eq(ids(h, t, { ["and"] = { moss, big } }), "r2")
-            test.eq(ids(h, t, { ["or"] = { moss, big } }), "r1,r2,r3,r4,r5,r6")
-            test.eq(ids(h, t, { ["and"] = { moss } }), "r1,r2")
-            test.eq(ids(h, t, { ["not"] = { ["and"] = { moss, big } } }), "r1,r3,r4,r5,r6,r7,r8")
-            test.eq(ids(h, t, { ["or"] = { { ["not"] = moss }, { ["not"] = big } } }), "r1,r3,r4,r5,r6,r7,r8")
-            test.eq(ids(h, t, { ["not"] = { ["or"] = { moss, big } } }), "r7,r8")
-            test.eq(ids(h, t, { ["and"] = { { ["not"] = moss }, { ["not"] = big } } }), "r7,r8")
-            test.eq(ids(h, t, { ["and"] = { { ["or"] = { moss, leaf("tags", "has", "c") } }, { ["not"] = leaf("size", "eq", 30) } } }), "r1,r2,r4")
-            h:release()
+            test.eq(ids(t, { ["and"] = { moss, big } }), "r2")
+            test.eq(ids(t, { ["or"] = { moss, big } }), "r1,r2,r3,r4,r5,r6")
+            test.eq(ids(t, { ["and"] = { moss } }), "r1,r2")
+            test.eq(ids(t, { ["not"] = { ["and"] = { moss, big } } }), "r1,r3,r4,r5,r6,r7,r8")
+            test.eq(ids(t, { ["or"] = { { ["not"] = moss }, { ["not"] = big } } }), "r1,r3,r4,r5,r6,r7,r8")
+            test.eq(ids(t, { ["not"] = { ["or"] = { moss, big } } }), "r7,r8")
+            test.eq(ids(t, { ["and"] = { { ["not"] = moss }, { ["not"] = big } } }), "r7,r8")
+            test.eq(ids(t, { ["and"] = { { ["or"] = { moss, leaf("tags", "has", "c") } }, { ["not"] = leaf("size", "eq", 30) } } }), "r1,r2,r4")
         end)
 
         test.it("binds every value and refuses unknown shapes of a tree", function()
-            local h = db()
-            local t = fixture(h)
+            local t = fixture()
             local hostile = "x' OR 1=1; DROP TABLE kickside_work_item; --"
-            test.eq(ids(h, t, leaf("color", "eq", hostile)), "")
-            test.eq(ids(h, t, leaf("color", "contains", hostile)), "")
-            test.eq(ids(h, t, leaf("tags", "nin", { hostile })), "r1,r2,r3,r4,r5,r6,r7,r8")
+            test.eq(ids(t, leaf("color", "eq", hostile)), "")
+            test.eq(ids(t, leaf("color", "contains", hostile)), "")
+            test.eq(ids(t, leaf("tags", "nin", { hostile })), "r1,r2,r3,r4,r5,r6,r7,r8")
             local refused: { Map } = {
                 {},
                 { field = "color" },
@@ -132,16 +121,14 @@ local function define()
                 leaf("nope", "eq", "moss"),
             }
             for i, where in ipairs(refused) do
-                local _, err = run(h, t, where)
+                local _, err = run(t.board, where)
                 test.not_nil(err, "shape " .. i)
                 test.eq((err :: error):kind(), errors.INVALID, "shape " .. i)
             end
-            h:release()
         end)
 
         test.it("refuses an operator or operand the field's shape does not take", function()
-            local h = db()
-            local t = fixture(h)
+            local t = fixture()
             local refused: { Map } = {
                 { field = "color", op = "eq" },
                 { field = "color", op = "in" },
@@ -178,17 +165,16 @@ local function define()
                 leaf("tags", "has", 3),
             }
             for i, where in ipairs(refused) do
-                local _, err = run(h, t, where)
+                local _, err = run(t.board, where)
                 test.not_nil(err, "case " .. i .. " " .. tostring(where.field) .. " " .. tostring(where.op))
             end
-            h:release()
         end)
 
         test.it("counts matches apart from the page and the cursor, and caps the count", function()
+            local t = fixture()
             local h = db()
-            local t = fixture(h)
             local function counted(q: fixtures.Query): (integer, boolean)
-                local plan = assert((fixtures.plan(READER, t, h:type(), q, resolve, {}, {}, 1)))
+                local plan = assert((fixtures.plan(t.reader, t.table, h:type(), q, t.resolve, {}, {}, 1)))
                 local count, err = query_sql.total(h, plan.count :: reads.Count)
                 local result = assert(count, tostring(err))
                 return result.total, result.estimated
@@ -197,7 +183,7 @@ local function define()
             local total, estimated = counted({ where = moss, count = 100 })
             test.eq(total, 3)
             test.is_false(estimated)
-            total, estimated = counted({ where = moss, count = 100, after = { id = "r2" } })
+            total, estimated = counted({ where = moss, count = 100, after = { id = t.items[2] } })
             test.eq(total, 3)
             test.is_false(estimated)
             total, estimated = counted({ where = moss, count = 3 })
@@ -212,14 +198,13 @@ local function define()
             total, estimated = counted({ where = leaf("color", "eq", "none"), count = 100 })
             test.eq(total, 0)
             test.is_false(estimated)
-            local plain = assert((fixtures.plan(READER, t, h:type(), {}, resolve, {}, {}, 1)))
+            local plain = assert((fixtures.plan(t.reader, t.table, h:type(), {}, t.resolve, {}, {}, 1)))
             test.is_nil(plain.count)
             h:release()
         end)
 
         test.it("holds a tree to its depth, leaf and value limits", function()
-            local h = db()
-            local t = fixture(h)
+            local t = fixture()
             local function nested(depth: integer): Map
                 local node: Map = leaf("color", "eq", "moss")
                 for _ = 2, depth do node = { ["and"] = { node } } end
@@ -235,17 +220,16 @@ local function define()
                 for i = 1, n do list[i] = 1000 + i end
                 return leaf("size", "in", list)
             end
-            test.eq(ids(h, t, nested(filter.LIMITS.depth)), "r1,r2")
+            test.eq(ids(t, nested(filter.LIMITS.depth)), "r1,r2")
             local function refused(where: Map)
-                local _, err = run(h, t, where)
+                local _, err = run(t.board, where)
                 test.not_nil(err)
             end
             refused(nested(filter.LIMITS.depth + 1))
-            test.eq(ids(h, t, leaves(filter.LIMITS.leaves)), "")
+            test.eq(ids(t, leaves(filter.LIMITS.leaves)), "")
             refused(leaves(filter.LIMITS.leaves + 1))
-            test.eq(ids(h, t, listed(filter.LIMITS.values)), "")
+            test.eq(ids(t, listed(filter.LIMITS.values)), "")
             refused(listed(filter.LIMITS.values + 1))
-            h:release()
         end)
     end)
 end
