@@ -405,7 +405,7 @@ local function define()
         test.it("recovers the final atomic sequence after a post-append catch-up timeout", function()
             local h = fixture.board({ declaration = declaration() })
             local first, second = start(h), start(h)
-            local input = { key = receipt_probe.key, ops = {
+            local input = { key = receipt_probe.key, origin = { fixture = receipt_probe.key }, ops = {
                 { op = "report", item = first, visit = 2, attempt = 1, outcome = "failed" },
                 { op = "report", item = second, visit = 2, attempt = 1, outcome = "passed" },
             } }

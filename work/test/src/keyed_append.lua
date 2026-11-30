@@ -48,14 +48,13 @@ function M.append_events(input: domain.ThreadRequest): (unknown, error?)
         if first and first.type:match("^kickside%.work%.events:") and not first.type:match(":prefix%.") then
             board_id = board_id or write.thread_id
             for _, event in ipairs(write.events) do
-                local key = event.body and event.body.command_key
                 if event.type == "kickside.work.events:bulk.progress" then bulk_progress = event end
                 if event.body and event.body.source == "bulk" then bulk_chunk = true end
                 if event.type == "kickside.work.events:schema.applied" and event.body.source == "pack" then pack_schema = true end
                 if event.type == "kickside.work.events:item.move_prepared" or event.type == "kickside.work.events:item.moved_out" then
                     move_phase = event.type
                 end
-                if event.type == "kickside.work.events:schema.applied" or key and key:match("^schema/") then schema = true end
+                if event.type == "kickside.work.events:schema.applied" then schema = true end
             end
         end
     end
