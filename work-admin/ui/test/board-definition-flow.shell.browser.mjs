@@ -6,7 +6,7 @@ import { chromium } from 'playwright'
 
 const [session, board] = (await readFile('/dev/stdin', 'utf8')).trim().split('\n')
 assert.ok(session && board, 'Provide a fresh session and scratch board on stdin')
-const origin = 'http://localhost:' + (process.env.WORK_ADMIN_FIRE_PORT || '18160')
+const origin = 'http://localhost:' + (process.env.WORK_ADMIN_PORT || '18160')
 const candidatePort = process.env.WORK_ADMIN_ASSETS_PORT
 const baseline = !!process.env.WORK_ADMIN_BASELINE
 const browser = await chromium.launch()

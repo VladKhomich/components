@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { chromium } from 'playwright'
 
 const origin = 'http://localhost:18160'
-const tunnel = process.env.ADMIN_SHELL_FIRE_PORT || '18160'
+const tunnel = process.env.ADMIN_SHELL_PORT || '18160'
 const evidence = process.env.ADMIN_SHELL_SHOTS || 'shots'
 const runs = Number(process.env.ADMIN_SHELL_RUNS || 1)
 assert.ok(Number.isSafeInteger(runs) && runs > 0, 'ADMIN_SHELL_RUNS must be a positive integer')
@@ -104,14 +104,14 @@ async function run(browser, width, colorScheme, capture) {
     const pickerHeadText = await picker.locator('.kx-railhead').innerText()
     const pickerHead = picker.locator('.kx-railhead-title')
     const pickerHeadBox = await css(pickerHead)
-    await check(route + ' S5 single-group label', async () => {
+    await check(route + ' single-group label', async () => {
       assert.equal(await picker.getByText('Available', { exact: true }).count(), 0)
     })
     await row.click()
     await button(rail, first).waitFor()
     await header().getByRole('heading', { name: first, exact: true }).waitFor()
     await shot(route + '-' + first.toLowerCase())
-    await check(route + ' S1 stable rail and header', async () => {
+    await check(route + ' stable rail and header', async () => {
       if (tag === 'work-admin') {
         assert.ok(await rail.evaluate(node => node.parentElement.classList.contains('kx-settings-rail-standalone')))
         assert.equal(await root.locator('.kx-railhead:visible').count(), 0, 'directory heading stays in the picker')
@@ -129,7 +129,7 @@ async function run(browser, width, colorScheme, capture) {
       assert.equal(await root.locator('.kx-railhead:visible button').count(), 0)
       assert.ok(await all.isVisible())
     })
-    await check(route + ' S3 clean actions', clean)
+    await check(route + ' clean actions', clean)
     const activeColor = await settledBackground(button(rail, first))
     const sections = tag === 'work-admin' && await button(rail, 'Items').count()
       ? other.map(name => name === 'Item types' ? 'Items' : name).filter(name => !['Fields', 'Links'].includes(name))
@@ -140,7 +140,7 @@ async function run(browser, width, colorScheme, capture) {
       await header().getByRole('heading', { name: section, exact: true }).waitFor()
       const hoveredColor = await settledBackground(item)
       await shot(route + '-' + (section === 'Item types' ? 'items' : section.toLowerCase().replaceAll(' ', '-')))
-      await check(route + ' S2 ' + section + ' selection', async () => {
+      await check(route + ' ' + section + ' selection', async () => {
         assert.equal(await item.getAttribute('aria-current'), 'true')
         assert.equal(await rail.locator('[aria-current="true"]').count(), 1)
         assert.equal(hoveredColor, activeColor, 'pointer must not replace primary tint')
@@ -148,7 +148,7 @@ async function run(browser, width, colorScheme, capture) {
         assert.equal(await settledBackground(item), activeColor, 'selected tint persists after pointer leaves')
         assert.notEqual(await settledBackground(button(rail, first)), activeColor)
       })
-      await check(route + ' S4 ' + section + ' header', async () => {
+      await check(route + ' ' + section + ' header', async () => {
         assert.equal(await header().locator('h1').count(), 1)
         assert.equal(await header().locator('p').count(), 1)
         assert.equal(await root.locator('.work-section-facts:visible, .pim-section-facts:visible, .work-section-summary:visible').count(), 0)
@@ -171,7 +171,7 @@ async function run(browser, width, colorScheme, capture) {
     }
 
     if (tag === 'work-admin') {
-      await check(route + ' S3 board sharing in Access', async () => {
+      await check(route + ' board sharing in Access', async () => {
         await button(rail, 'Access').click()
         await button(root, 'Share board').waitFor()
         await shot(route + '-access')
@@ -251,7 +251,7 @@ async function run(browser, width, colorScheme, capture) {
       await add.click()
     }
     await shot(route + '-dirty')
-    await check(route + ' S3 dirty actions and discard', async () => {
+    await check(route + ' dirty actions and discard', async () => {
       const changes = header().getByText('Unsaved changes', { exact: true })
       const discard = button(header(), 'Discard')
       const review = button(header(), 'Review changes')
@@ -347,6 +347,6 @@ for (let index = 1; index <= runs; index++) {
     await browser.close()
   }
   if (failures) break
-  console.log('PASS Fire run ' + index + '/' + runs)
+  console.log('PASS run ' + index + '/' + runs)
 }
 if (failures) process.exitCode = 1

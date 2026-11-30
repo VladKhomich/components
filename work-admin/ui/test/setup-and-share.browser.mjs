@@ -7,7 +7,7 @@ import { chromium } from 'playwright'
 const [session, fixtureId] = (await readFile('/dev/stdin', 'utf8')).trim().split('\n')
 assert.ok(session && fixtureId, 'Pass a fresh administrator session and a unique fixture ID on stdin')
 const origin = 'http://localhost:18160'
-const port = process.env.WORK_SETUP_FIRE_PORT || '18160'
+const port = process.env.WORK_SETUP_PORT || '18160'
 const baseline = process.env.WORK_SETUP_BASELINE === '1'
 const scope = process.env.WORK_SETUP_CHECKS || 'tasks'
 const candidate = process.env.WORK_SETUP_STATIC
