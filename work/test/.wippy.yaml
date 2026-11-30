@@ -116,7 +116,7 @@ profiles:
       - app:dep.agent_queue
       - app:dep.example_shelf
       - app:dep.third_plugin
-      # The remaining plugin bindings are inline harness fixtures.
+      # Inline plugin bindings and their independently registered contributions.
       - app:bare_plugin
       - app:consumer_private_manifest
       - app:contract_plugin
@@ -124,22 +124,37 @@ profiles:
       - app:discovery_plugin
       - app:event_projection_plugin
       - app:failing_plugin
+      - app:failing_provider
       - app:false_revision_plugin
       - app:feed_contract_plugin
       - app:fields_plugin
+      - app:fields_provider
+      - app:fold_scope
+      - app:fold_search
       - app:folding_plugin
       - app:foreign_type_plugin
       - app:hidden_plugin
       - app:leaky_plugin
       - app:listed_plugin
       - app:malformed_plugin
+      - app:malformed_provider
       - app:mapped_requires_plugin
       - app:mapped_seams_plugin
       - app:missing_worker_plugin
       - app:model_plugin
+      - app:model_group_guard
+      - app:model_guard
+      - app:model_operand
+      - app:model_search
+      - app:model_search_admin_ids
+      - app:model_search_field_ids
+      - app:model_search_ids
       - app:numeric_category_plugin
       - app:numeric_plugin
+      - app:plugin_schema_binding
+      - app:private_schema_binding
       - app:query_text_search_plugin
+      - app:query_text_search_scope
       - app:schema_provider
       - app:schema_template
       - app:schema_ungranted
@@ -157,7 +172,9 @@ profiles:
       - app:trait_plugin
       - app:two_sources_plugin
       - app:unjoined_plugin
+      - app:unlisted_guard
       - app:work_plugin
+      - app:work_scope
       - app:wrong_worker_plugin
   postgres:
     override:

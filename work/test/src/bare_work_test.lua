@@ -23,6 +23,12 @@ local function define()
                 end
             end
             test.eq(table.concat(unexpected, "\n"), "")
+            for _, name in ipairs({ "board", "view", "packs" }) do
+                local id = "kickside.work:" .. name
+                local bindings = assert(contract.find_implementations(id))
+                test.eq(#bindings, 1, id)
+                test.not_nil(bindings[1]:match("^kickside%.work%.binding:"), id)
+            end
         end)
 
         test.it("serves schema, item commands and queries without installed plugin bindings", function()
