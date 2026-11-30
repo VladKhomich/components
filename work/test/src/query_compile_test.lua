@@ -40,9 +40,8 @@ end
 
 local function run(h: sql.DB, t: fixtures.Fixture, q: fixtures.Query, opts: Map?): ({ string }?, types.Cursor?, error?)
     local o: Map = opts or {}
-    local checked: { types.Condition } = {}
     local plan, err = fixtures.plan(t.reader, t.table, h:type(), q, t.resolve,
-        (o.conditions :: { types.Condition }?) or {}, checked, (o.limit :: integer?) or 50)
+        (o.conditions :: { types.Condition }?) or {}, (o.limit :: integer?) or 50)
     if err or not plan then return nil, nil, err end
     local page, err = query_sql.rows(h, plan)
     local rows = assert(page, tostring(err)).rows
@@ -208,7 +207,7 @@ local function define()
             local hostile = "x' OR '1'='1"
             test.eq(#ids(h, t, { where = { field = "color", op = "eq", value = hostile } }), 0)
             test.eq(#ids(h, t, { where = { field = "tags", op = "in", value = { hostile } } }), 0)
-            local plan = assert(fixtures.plan(t.reader, t.table, h:type(), { after = { id = hostile } }, t.resolve, {}, {}, 10))
+            local plan = assert(fixtures.plan(t.reader, t.table, h:type(), { after = { id = hostile } }, t.resolve, {}, 10))
             local statement, args = query_sql.statement(plan, h:type())
             test.is_true(statement:find(hostile, 1, true) == nil)
             local bound = false

@@ -208,27 +208,26 @@ local function define()
             local third = steps.create(h, "task", { estimate = 9 })
             steps.one(h, { op = "set", item = first, values = { estimate = 11 } })
             local events = steps.events(h)
-            local removed = assert(database.with_tx(function(tx, dialect)
-                return lifecycle.delete_board(tx, dialect, h.id, 100)
-            end))
-            test.is_true(removed.success)
-
             local db = assert(database.open())
+            local board = assert(board_repo.get(db, h.id))
             local names = tables.names(h.id)
-            local _, missing = db:query("SELECT * FROM " .. names.item, {})
-            test.not_nil(missing)
+            local column = "f" .. board.model.fields.estimate.id .. "_number"
+            local tx = assert(db:begin())
+            local removed = assert(lifecycle.delete_board(tx, db:type(), h.id, 100))
+            test.is_true(removed.success)
             for _, event in ipairs(events) do
-                local tx = assert(db:begin())
                 assert(board_fold.fold(tx, db:type(), 100, h.id, { event }, event.seq, 5000))
-                assert(tx:commit())
             end
-            test.eq(assert(fixture.count(db, "SELECT COUNT(*) AS n FROM " .. names.item, {})), 3)
+            local rows = assert(tx:query("SELECT item_id, " .. column .. " AS estimate FROM " .. names.item, {}))
+            assert(tx:rollback())
             db:release()
-            for _, expected in ipairs({ { first, 11 }, { second, 7 }, { third, 9 } }) do
-                local page = steps.call(h, "query", { where = { field = "estimate", op = "eq", value = expected[2] } })
-                test.eq(#page.items, 1)
-                test.eq(page.items[1].id, expected[1])
+            test.eq(#rows, 3)
+            local expected = { [first] = 11, [second] = 7, [third] = 9 }
+            for _, row in ipairs(rows) do
+                test.eq(tonumber(row.estimate), expected[row.item_id])
+                expected[row.item_id] = nil
             end
+            test.is_true(next(expected) == nil)
         end)
 
         test.it("refuses schemas beyond index capabilities and limits", function()

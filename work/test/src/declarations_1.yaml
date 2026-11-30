@@ -422,4 +422,5 @@ entries:
     fixture: app:fixture
     steps: app:steps
     layout: kickside.work.domain:layout
+    predicates: kickside.work.domain:predicates
     types: kickside.work:types

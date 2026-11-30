@@ -10,6 +10,7 @@ local storage = require("storage")
 local fixture = require("fixture")
 local steps = require("steps")
 local layout = require("layout")
+local predicates = require("predicates")
 local types = require("types")
 
 type Map = { [string]: unknown }
@@ -25,7 +26,6 @@ local FIELDS: { [string]: types.ColumnTarget } = {
     size = { column = "f2", kind = "number", set = false, field_id = 2, shape = { form = "int", cardinality = "one", config = {} } },
     at = { column = "f5", kind = "key", set = false, field_id = 5, shape = { form = "time", cardinality = "one", config = {} } },
     folded = { column = "f1", kind = "key", set = false, field_id = 1, shape = { form = "text", cardinality = "one", config = { case = "insensitive" } } },
-    shade = { column = "f6", kind = "key", set = false, shape = { form = "text", cardinality = "one", config = { case = "insensitive" } } },
     tags = { column = "f3", kind = "key", set = true, field_id = 3, shape = { form = "text", cardinality = "one", config = {} } },
 }
 
@@ -82,18 +82,9 @@ function M.seed(board: fixture.Handle, rows: { Map }, prefix: string?): Fixture
     end
     local schema = steps.call(board, "get_schema", {})
     local compiled = schema.compiled :: types.Compiled
-    local fields: { [string]: types.Field } = {}
-    for _, field in ipairs(compiled.fields) do fields[field.code] = field end
     local generated_table = generated.spec(board.id, layout.layout(compiled))
-    local function column(code: string, ctx: { [string]: string }?): (types.ColumnTarget?, error?)
-        local target, err = resolve(code, ctx)
-        if not target then return nil, err end
-        local field = fields[code]
-        local name = "f" .. field.id .. "_" .. (target.set and "set" or target.kind)
-        return { column = name, kind = target.kind, set = target.set, field_id = field.id, shape = target.shape }, nil
-    end
     return { board = board, table = generated_table, items = items, labels = labels,
-        reader = { board_id = board.id, actor = board.actor:id(), allows = allows }, resolve = column }
+        reader = { board_id = board.id, actor = board.actor:id(), allows = allows }, resolve = predicates.targets(compiled) }
 end
 
 function M.table(rows: { Map }?, board: fixture.Handle?): Fixture
@@ -101,17 +92,17 @@ function M.table(rows: { Map }?, board: fixture.Handle?): Fixture
 end
 
 function M.plan(reader: types.Reader, t: types.GeneratedTable, dialect: string, q: Query, resolve: types.Resolver,
-    conditions: { types.Condition }, checked: { types.Condition }, limit: integer, now: time.Time?): (storage.Plan?, error?)
+    conditions: { types.Condition }, limit: integer): (storage.Plan?, error?)
     local filters: { types.Condition } = {}
     if q.where then
-        local env: types.OperandEnv = { actor = reader.actor, now = function(seconds: integer): string return clock.offset(seconds, now or time.now()) end }
+        local now = time.now()
+        local env: types.OperandEnv = { actor = reader.actor, now = function(seconds: integer): string return clock.offset(seconds, now) end }
         local node, err = filter.compile(q.where, { reader = reader, operands = env, relations = t.relations, resolve = resolve })
         if err or not node then return nil, err end
         local condition, cerr = query_sql.render(node, { names = t.names, dialect = dialect, board_id = reader.board_id })
         if cerr or not condition then return nil, cerr end
         filters[1] = condition
     end
-    for _, condition in ipairs(checked) do filters[#filters + 1] = condition end
     return query_sql.plan(t, dialect, reader.board_id, { count = q.count, sorts = q.sorts, after = q.after }, resolve,
         conditions, filters, limit)
 end

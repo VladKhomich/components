@@ -131,14 +131,17 @@ local function define()
                 plan = explain(db, statement, params, tx)
             end)
             local root_item = assert(item_repo.get(tx, board.id, root))
-            local rows = assert(item_index.live_subtree(probe, root_item, 5001, db:type()))
-            local capped = assert(item_index.live_subtree(tx, root_item, 3, db:type()))
+            local rows = assert(item_index.live_subtree(tx, root_item, 5001, db:type()))
+            local dense = assert(item_repo.get(tx, board.id, other))
+            local capped = assert(item_index.live_subtree(probe, dense, 3, db:type()))
             assert(tx:rollback())
             db:release()
 
             test.eq(#rows, #chain)
             for i, id in ipairs(chain) do test.eq(rows[i].item_id, id) end
             test.eq(#capped, 3)
+            test.eq(capped[1].item_id, other)
+            test.is_true(capped[2].item_id < capped[3].item_id)
             test.is_true(plan:find(ancestors .. "_lookup", 1, true) ~= nil, plan)
             test.is_true(plan:find("col=? AND value_key=?", 1, true) ~= nil
                 or plan:find("Index Cond:", 1, true) ~= nil and plan:find("value_key =", 1, true) ~= nil, plan)
@@ -227,19 +230,20 @@ local function define()
             local declaration = fixture.declaration(fixture.fresh_prefix())
             declaration.fields[1].index = "key"
             declaration.fields[4].index = "key"
+            declaration.policy = { audit = "off" }
             board = fixture.board({ declaration = declaration, policy = "app:query_fixture_calls" })
             local ops: { steps.Map } = {}
-            for i = 1, 1201 do
-                local value = i == 1201 and "needle" or "common-" .. i
+            for i = 1, 5201 do
+                local value = i == 5201 and "needle" or "common-" .. i
                 ops[i] = { op = "create", type = "task", values = {
-                    title = value, estimate = i, labels = { i == 1201 and "needle" or "common" },
+                    title = value, estimate = i, labels = { i == 5201 and "needle" or "common" },
                 } }
             end
             local outcomes = steps.apply_batches(board, ops)
             local parent = steps.create(board, "task")
             steps.create(board, "task", nil, parent)
-            needle = outcomes[1201].item
-            local before = steps.call(board, "get", { item = { id = outcomes[1200].item } }).item
+            needle = outcomes[5201].item
+            local before = steps.call(board, "get", { item = { id = outcomes[5200].item } }).item
             numeric_after = { id = before.id, v = before.values.estimate }
             rank_after = { id = before.id, v = before.rank }
             updated = before.updated_seq

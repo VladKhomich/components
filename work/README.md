@@ -198,6 +198,10 @@ Core's public prune boundary is a read. The bounded harness uses an explicit seq
 
 The harness configures a 17-day event window through Work's installation requirement. It exercises feed gaps, resync and plugin bootstrap with a collected Work tombstone. It checks ordinary and protected receipt selection at a supplied Core sequence and uses Work's audit cutoff to test retained field states and intervals. End-to-end feed and plugin projection gaps caused by actual Core event expiry, fresh-key reuse after that expiry, and creation replay after its schema receipt expires require an aged installation. The repeating and departed-visit timer cases use real timer jobs. They read the public job status for terminal settlement, which has no notice.
 
+### Harness query coverage
+
+Query fixtures use committed board data. The index cases check read fencing and convergence after an edit while backfill is held. The public contract does not expose the transaction cursor or a way to interrupt a range inside its transaction. Board deletion checks generated-table cleanup, and the prefix suite checks subsequent orphan reassignment. The public delete path drains generated tables before removing the board row, so the harness cannot stage a boardless generated table through that path.
+
 ### Task templates and recurring creation
 
 Install `kickside/work-templates` and declare `kickside.work.templates:plugin` on a board to enable its versioned create presets. Use `kickside.work.templates:templates` to list, publish, archive, or instantiate a version. The Work trait contributes the corresponding tools on active boards. Board ADMIN publishes and archives versions. Board READ lists active versions, with default values limited by current field and item visibility. Board WRITE instantiates an exact version with an explicit key. Overrides replace only the declared field codes. Work validates the expanded create against current field access, parent visibility, entry requirements and workflow effects.
