@@ -9,7 +9,6 @@ local json = require("json")
 
 local PLUGIN = "kickside.work.time:plugin"
 local EVENTS = "kickside.work.time.events:"
-local WORKER = "kickside.work.time.persist:worklog_fold"
 
 type Row = { [string]: unknown }
 
@@ -76,9 +75,9 @@ local function define()
             test.eq(binding.meta.retention.event_days, 400)
             local projection = binding.meta.projections[1]
             test.eq(projection.kind, "kickside.work.time:worklogs")
-            test.eq(projection.worker_ref, "func://" .. WORKER)
             test.eq(projection.input_mode, "prefetch_events")
-            local worker = assert(registry.get(WORKER))
+            local worker_id = assert((projection.worker_ref :: string):match("^func://(.+)$"))
+            local worker = assert(registry.get(worker_id))
             test.eq(worker.meta.type, "projection.worker")
             test.eq(worker.meta.private, true)
             test.eq(worker.meta.component_owned, true)

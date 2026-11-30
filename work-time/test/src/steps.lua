@@ -3,7 +3,8 @@
 local json = require("json")
 local time = require("time")
 local channel = require("channel")
-local events = require("events")
+local process = require("process")
+local registry = require("registry")
 local jobs = require("jobs")
 local domain = require("domain")
 local fixture = require("fixture")
@@ -26,19 +27,30 @@ function M.call(h: fixture.Handle, method: string, input: unknown): Map
     return out :: Map
 end
 
+local function allow_notices(resources: { string })
+    local policy = assert(registry.get("app:realtime_notices"))
+    policy.data.policy.resources = resources
+    local changes = assert(registry.snapshot()):changes()
+    changes:update(policy)
+    assert(changes:apply())
+end
+
 function M.wait_for_change(id: string, what: string, start: () -> (), check: () -> boolean)
-    local topic = "component." .. id
-    local subscription = assert(events.subscribe("work.time.fixture.realtime", "component.changed"))
-    local inbox = subscription:channel()
+    local topic = "work.time.fixture.realtime.component." .. id
+    local inbox = assert(process.listen(topic))
+    assert(process.registry.register(topic))
+    allow_notices({ assert(process.pid()) })
     local deadline = time.after("60s")
     start()
     local ready = check()
     while not ready do
         local selected = channel.select({ inbox:case_receive(), deadline:case_receive() })
         if selected.channel == deadline then break end
-        if selected.value.path == topic then ready = check() end
+        ready = check()
     end
-    subscription:close()
+    assert(process.registry.unregister(topic))
+    process.unlisten(inbox)
+    allow_notices({})
     if not ready then
         error("timed out waiting for " .. what .. " on " .. id
             .. (check() and " (state was committed but no notice was delivered)" or " (state is still pending)"), 0)
@@ -57,12 +69,16 @@ local function wait_jobs(ids: { string }, what: string)
     local deadline = time.after("60s")
     local current, err
     repeat
-        current, err = jobs.get_jobs(ids)
-        if err or not current then break end
+        current = {}
         local done = true
         for _, id in ipairs(ids) do
-            if not current[id] or not settled(current[id]) then done = false end
+            local job
+            job, err = jobs.get_job(id)
+            if err then break end
+            current[id] = job or "missing"
+            if not job or not settled(job) then done = false end
         end
+        if err then break end
         if done then
             ticker:stop()
             return
