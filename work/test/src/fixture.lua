@@ -156,7 +156,7 @@ function M.board(opts: { bare: boolean?, declaration: unknown?, member_only: boo
 end
 
 -- user returns a call against the given board and the persisted caller id.
-function M.user(h: Handle?, role: ("member" | "admin" | "outsider")?, extra_policy: string?): (Call, string)
+function M.user(h: Handle?, role: string?, extra_policy: string?): (Call, string)
     local actor = role == "outsider" and actors.outsider() or actors.user(role ~= "member")
     local executor = actors.executor(actor, actors.scope(actor, extra_policy))
     local call = function(op: string, request: unknown): (unknown, error?)
