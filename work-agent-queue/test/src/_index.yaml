@@ -259,6 +259,7 @@ entries:
   kind: function.lua
   meta: {type: test, suite: work_agent_queue}
   source: file://agent_queue_test.lua
+  modules: [security]
   method: run
   imports:
     test: wippy.test:test

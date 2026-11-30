@@ -153,6 +153,15 @@ return { run = test.run_cases(function()
     end)
 
     test.describe("Work templates", function()
+        test.it("creates fixture boards under the installed Work administrator role", function()
+            local board = fixture.board()
+            local groups = board.actor:meta().security_groups
+            test.eq(#groups, 2)
+            test.eq(groups[1], "kickside.security.groups:members")
+            test.eq(groups[2], "app.security:work_admin")
+            test.not_nil((board.call("get_schema", {})))
+        end)
+
         test.it("replays the exact submitted public apply request after attachment teardown", function()
             local h = fixture.board()
             local attachment = activate(h)

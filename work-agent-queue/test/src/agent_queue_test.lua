@@ -1,9 +1,14 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local test = require("test")
 local work = require("work")
+local security = require("security")
 
 local function define()
     test.describe("Work Agent Queue plugin", function()
+        test.it("ships no unrestricted user policy in the harness", function()
+            test.is_nil((security.policy("app:user")))
+        end)
+
         test.it("advertises its queue through the Work board catalog", function()
             local board = assert(work.board())
             local listing = assert(board:list_packs({}))

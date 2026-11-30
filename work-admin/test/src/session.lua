@@ -114,6 +114,16 @@ end
 
 local function define_scope_tests()
     test.describe("installation scope resolution", function()
+        test.it("uses active passwordless Users accounts for Work Admin members", function()
+            local member = M.member()
+            local users = assert(assert(contract.get("kickside.users:user_provisioning")):open())
+            local found = assert(users:get_user({ identifier = member.id }))
+            test.is_true(found.ok, found.error)
+            test.eq(found.user.status, "active")
+            test.is_false(found.user.has_password)
+            test.is_false(found.user.provisioning_pending)
+        end)
+
         test.it("resolves member capability with public identity authority only", function()
             local actor = actors.member((uuid.v4()))
             local policy = assert(security.policy("app:public_identity_only"))

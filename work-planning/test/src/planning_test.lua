@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local test = require("test")
 local uuid = require("uuid")
+local contract = require("contract")
 local scoped = require("scoped")
 local fixture = require("fixture")
 local operations = require("operations")
@@ -61,6 +62,16 @@ local function define()
     test.describe("Work Planning HTTP", function()
         local preview_path = "/api/work/sprints/plan_close"
         local close_path = "/api/work/sprints/close"
+
+        test.it("uses active passwordless Users accounts for Planning members", function()
+            local member = scoped.member()
+            local users = assert(assert(contract.get("kickside.users:user_provisioning")):open())
+            local found = assert(users:get_user({ identifier = member.id }))
+            test.is_true(found.ok, found.error)
+            test.eq(found.user.status, "active")
+            test.is_false(found.user.has_password)
+            test.is_false(found.user.provisioning_pending)
+        end)
 
         test.it("previews and commits rollover as a board writer", function()
             local owner, member = scoped.admin(), scoped.member()
