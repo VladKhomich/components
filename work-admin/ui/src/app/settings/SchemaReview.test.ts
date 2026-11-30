@@ -56,3 +56,17 @@ it('shows a readable refusal with the backend reason code', () => {
   expect(w.get('tbody tr').text()).toContain('Order · 2 → 1')
   w.unmount()
 })
+
+it('names board item type choices in any plugin configuration by their titles', () => {
+  const declaration: Declaration = { item_types: [{ id: 'support_request', title: 'Support request', process: 'delivery', fields: [] }] }
+  const plugin = {
+    plugin: 'acme.planner:plugin', title: 'Planner', installed: true, active: true, requires: [], tools: [],
+    lifecycle: { state: 'ready' as const }, projections: {},
+    config_schema: { type: 'object', properties: { tracked: { type: 'array', title: 'Track these item types', items: { type: 'string', 'x-choices': 'board_item_types' } } } },
+  }
+  const w = mount(SchemaReview, { props: { original: {}, declaration, generation: 1, follows: [], configCount: 1,
+    plan: { class: 'cosmetic', generation: 2, refused: [], changes: [] }, plugins: [plugin], pluginConfigs: { [plugin.plugin]: { tracked: ['support_request', 'field_visit'] } } } })
+  const summary = w.get('[aria-label="Plugin configuration"]').text()
+  expect(summary).toContain('Track these item types')
+  expect(summary).toContain('Support request, Field visit')
+})

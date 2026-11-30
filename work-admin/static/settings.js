@@ -3,7 +3,7 @@ import "./wc-runtime-UUwuoPn6.js";
 import "pinia";
 import { e as i } from "./element-5YeCskF_.js";
 import { define as o } from "@wippy-fe/proxy";
-const e = i(() => import("./settings-config-D-4YPCJ3.js").then((t) => t.config), {
+const e = i(() => import("./settings-config-DpYnphqe.js").then((t) => t.config), {
   type: "object",
   properties: {
     "board-id": { type: "string", default: "", description: "Board to administer." },
