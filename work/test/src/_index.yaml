@@ -362,13 +362,6 @@ entries:
   source: file://rollup_fixture.lua
   imports:
     fixture: app:fixture
-- name: worker_fixture_calls
-  kind: security.policy
-  policy:
-    resources:
-    - kickside.work.jobs:operation_batch
-    actions: funcs.call
-    effect: allow
 - name: system_delete
   kind: function.lua
   source: file://system_delete.lua
@@ -425,10 +418,7 @@ entries:
   kind: function.lua
   source: file://realtime_capture.lua
   method: broadcast
-  modules:
-  - sql
-  - json
-  - security
+  modules: [sql, json, security, events]
 - name: read_surface_test
   kind: function.lua
   meta:

@@ -80,7 +80,7 @@ function M.append_events(input: domain.ThreadRequest): (unknown, error?)
         end
         local refused = binding.before_append(board_id)
         if refused then return nil, refused end
-        return schema_guard.interleave(client, board_id):append_events(input)
+        return schema_guard.interleave(client, board_id, false):append_events(input)
     end
     injected = delivery.before_append(client, board_id, writes)
     if injected then return nil, injected end

@@ -11,6 +11,8 @@ entries:
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps
+    scoped: app:scoped
+    jobs: kickside.core.jobs:jobs
     database: kickside.work.persist:db
     operations: app:operation_steps
     gates: app:bulk_threads_fixture

@@ -89,11 +89,6 @@ function M.run(input: unknown): (unknown, error?)
         if err then return nil, err end
         return context.context_revision, nil
     end
-    if op == "pack_view" then return funcs.call("app:pack_run", { view = req }) end
-    if op == "pack_step" then return funcs.call("app:pack_run", { step = req }) end
-    if op == "pack_owner" then
-        return funcs.call("app:pack_run", { board_id = id, key = req.key, data = req.data })
-    end
     if op == "automation_reconfigure" then return automations.reconfigure(req.id,req.input,{expected_revision=req.revision}) end
     if op == "component_update" then return component.update(id,req) end
     if op == "component_meta" then return component.set_meta(id,req) end
@@ -113,9 +108,6 @@ function M.run(input: unknown): (unknown, error?)
         return out,nil
     end
     if op == "direct" then return funcs.call(req.target, req.input) end
-    if op == "operation_batch" then
-        return funcs.call("kickside.work.jobs:operation_batch", { board_id = id, operation_id = req.operation_id })
-    end
     if op == "discover" then
         return registry.find({ [".kind"] = req.kind, [".id"] = req.id })
     end

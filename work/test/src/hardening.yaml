@@ -57,11 +57,3 @@ entries:
   imports:
     database: kickside.work.persist:db
     codec: kickside.work.persist:codec
-
-- name: operation_retirement_call
-  kind: security.policy
-  meta: {private: true, service_only: true, producers: [app:pack_run]}
-  policy:
-    resources: [kickside.work.jobs:retire_operation]
-    actions: [registry.get, funcs.call]
-    effect: allow

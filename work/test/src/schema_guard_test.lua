@@ -2,6 +2,7 @@
 local test = require("test")
 local fixture = require("fixture")
 local steps = require("steps")
+local sql = require("sql")
 local operations = require("operations")
 local probe = require("probe")
 
@@ -152,13 +153,20 @@ local function define()
             local disjoint = steps.create(h, "task")
             local ids = {}
             for i = 1, 5 do ids[i] = steps.create(h, "task", { estimate = 1 }) end
-            probe.arm(h.id, { method = "apply", request = {
-                ops = { { op = "set", item = disjoint, values = { title = "Competing" } } },
-            } })
+            probe.arm(h.id, { wait = true })
             local started = operations.call(h, "bulk", { key = "guarded-bulk",
                 query = { where = { field = "estimate", op = "eq", value = 1 } },
                 ops_template = { { op = "transition", transition = "finish" } },
             })
+            steps.wait_for("the Bulk append after preparation", function(): boolean
+                local db = assert(sql.get("app:db"))
+                local rows = assert(db:query("SELECT arrived FROM work_schema_guard_probe WHERE board_id=$1", { h.id }))
+                db:release()
+                return tonumber(rows[1].arrived) == 1
+            end)
+            local edit_result = steps.one(h, edit(disjoint))
+            operations.release(h, "work_schema_guard_probe")
+            test.eq(edit_result.status, "applied")
             local status = operations.finished(h, started.bulk_id)
             test.eq(status.status, "done")
             test.eq(status.applied, 5, "bulk terminal result " .. require("json").encode(status))

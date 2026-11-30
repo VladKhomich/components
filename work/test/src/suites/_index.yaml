@@ -514,21 +514,16 @@ entries:
 
 - name: pack_bounds_test
   kind: function.lua
-  meta:
-    type: test
-    suite: kickside_work
+  meta: {type: test, suite: kickside_work}
   source: file://../pack_bounds_test.lua
   method: run
+  modules: [registry]
   imports:
     identifiers: kickside.work.domain:identifiers
     test: wippy.test:test
     scoped: app:scoped
     fixture: app:fixture
-    batch: kickside.work.jobs:pack_commands
-    planner: kickside.work.command:pack_plan
-    component: kickside.component:component
-    views: kickside.work.command:views
-
+    probe: app:pack_pause_fixture
 
 - name: stage_runs_test
   kind: function.lua

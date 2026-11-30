@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local test=require("test")
+local scoped = require("scoped")
+local jobs = require("jobs")
 local fixture=require("fixture")
 local steps=require("steps")
 local database = require("database")
@@ -92,20 +94,21 @@ local function define()
             for _,n in pairs(times) do test.eq(n,1);count=count+n end
             test.eq(count,5)
         end)
-        test.it("limits pack effects with committed settings",function()
-            local h = fixture.board({ policy = "app:worker_fixture_calls" })
+        test.it("limits pack effects per run with committed settings", function()
+            local admin = scoped.admin()
+            local h = scoped.board(admin, { key_prefix = fixture.fresh_prefix() }, "app.pack_catalog:kanban_pack")
             held = h
-            for key,value in pairs({pack_steps_per_run=1}) do
-                assert(h.call("set_setting",{namespace="kickside.work",key=key,value=value}).success)
+            for _, key in ipairs({ "pack_steps_per_run", "operation_batches_per_run" }) do
+                test.is_true(steps.call(h, "set_setting", { namespace = "kickside.work", key = key, value = 1 }).success)
             end
-            local plan=assert(h.call("pack_plan",{board_id=h.id,pack="app.pack_catalog:kanban_pack",expected_generation=1}))
-            local owner=assert(h.call("pack_owner",{key="one-step",data={plan=plan,expected_generation=1,starter=false}}))
-            local done,err=h.call("operation_batch",{operation_id=owner.operation_id})
-            test.is_nil(err,tostring(err));test.is_false(done)
-            local db=assert(database.open())
-            local progress=assert(db:query("SELECT processed FROM kickside_work_operation WHERE board_id=$1 AND operation_id=$2",{h.id,owner.operation_id}))[1]
-            test.eq(tonumber(progress.processed),1)
-            db:release()
+            local request = { pack = "app.pack_catalog:kanban_next_pack", key = "one-step", expected_generation = 1 }
+            local started = steps.call(h, "pack_apply", request)
+            test.eq(started.status, "running")
+            local job_id = started.job_id :: string
+            steps.wait_for_slot(job_id)
+            test.is_true(assert(jobs.get_job(job_id)).execution_seq >= 2)
+            test.eq(steps.call(h, "pack_apply", request).status, "done")
+            test.eq(steps.call(h, "get_schema", {}).pack.version, "2.0.0")
         end)
         test.it("validates install throughput controls and preserves defaults",function()
             local h=fixture.board();held=h

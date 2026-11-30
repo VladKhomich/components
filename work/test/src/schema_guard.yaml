@@ -8,11 +8,12 @@ entries:
   modules: [funcs, json, sql]
   imports:
     domain: kickside.work:types
+    gates: app:bulk_threads_fixture
 - name: schema_guard_test
   kind: function.lua
   meta: {type: test, suite: kickside_work_schema_guard, timeout: 300s}
   source: file://schema_guard_test.lua
-  modules: [json]
+  modules: [json, sql]
   method: run
   imports:
     test: wippy.test:test

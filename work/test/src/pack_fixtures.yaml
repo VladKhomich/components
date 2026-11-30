@@ -120,34 +120,6 @@ entries:
   kind: security.policy
   groups: [kickside.security.groups:members]
   policy:
-    resources: [app:pack_configurable, app:pack_automation, app:pack_reconfigure, app:pack_run]
+    resources: [app:pack_configurable, app:pack_automation, app:pack_reconfigure]
     actions: [registry.get, contract.get, contract.open, contract.call, contract.security, funcs.call]
-    effect: allow
-
-- name: pack_run
-  kind: function.lua
-  source: file://pack_run.lua
-  method: run
-  modules: [funcs]
-  imports:
-    operations: kickside.work.command:operations
-    pack: kickside.work.jobs:pack_commands
-    views: kickside.work.command:views
-  security:
-    groups: [kickside.work.security:plugins]
-    policies: [app:pack_run_admission, app:operation_retirement_call, app:pack_owner_inputs,
-      kickside.work.security:plugin_dispatch, kickside.work.security:view_anchor_call]
-- name: pack_owner_inputs
-  kind: security.policy
-  meta: {private: true, service_only: true, producers: [app:pack_run]}
-  policy:
-    resources: [kickside.work.persist:config, kickside.work.jobs:pack]
-    actions: registry.get
-    effect: allow
-- name: pack_run_admission
-  kind: security.policy
-  meta: {private: true, service_only: true, producers: [app:pack_run]}
-  policy:
-    resources: [kickside.work.jobs:operation_batch]
-    actions: funcs.call
     effect: allow
