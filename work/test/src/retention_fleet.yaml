@@ -54,6 +54,7 @@ entries:
     test: wippy.test:test
     clock: kickside.work.domain:clock
     fixture: app:fixture
+    operation_steps: app:operation_steps
     operations: kickside.work.persist:operation_repo
     receipts: kickside.work.persist:receipt_repo
     retention: kickside.work.persist:retention_repo
