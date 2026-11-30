@@ -201,7 +201,7 @@ local function define()
             local task = create_item(owner, board, "task", {
                 title = "Kanban Alpha task", planning_sprint = { board = board, item = sprint },
             }, epic)
-            local bug = create_item(owner, board, "bug", { title = "Kanban Beta bug" }, epic)
+            create_item(owner, board, "bug", { title = "Kanban Beta bug" }, epic)
             local preview = checked(owner.call("plan_close", { sprint_id = sprint, rollover_id = next_sprint }, board))
             test.eq(#preview.snapshot.members, 1)
             test.eq(preview.snapshot.members[1].item_id, task)

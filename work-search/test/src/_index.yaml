@@ -56,6 +56,8 @@ entries:
   - contract
   - security
   - uuid
+  imports:
+    execution_identity: kickside.execution:execution_identity
 - name: realtime_notify
   kind: function.lua
   meta:
