@@ -55,7 +55,7 @@ local function cases()
             test.eq(response.status, 200, json.encode(response.body))
             test.is_true(response.body.data.access.admin)
             test.not_nil(response.body.data.schema_options.plugins)
-            test.not_nil(response.body.data.installed_types)
+            test.not_nil(response.body.data.schema_options.field_types)
             test.is_nil(response.body.data.panels); test.is_nil(response.body.data.cards)
         end)
         test.it("keeps independent board access and hides configuration options from readers and writers", function()
@@ -71,7 +71,7 @@ local function cases()
                 test.eq(response.body.data.access.admin, mask == 9)
                 if mask ~= 9 then
                     test.eq(#response.body.data.schema_options.plugins, 0)
-                    test.eq(#response.body.data.installed_types, 0)
+                    test.eq(#response.body.data.schema_options.field_types, 0)
                 end
             end
         end)
@@ -81,20 +81,17 @@ local function cases()
             local response = owner.get(path(id, "options"))
             test.eq(response.status, 200, json.encode(response.body))
             local data = response.body.data
-            for _, options in ipairs({ data.installed_types, data.schema_options.field_types }) do
-                local descriptor = score_type(options)
-                test.eq(descriptor.title, "Score")
-                test.eq(descriptor.form, "int")
-                test.eq(#descriptor.indexes, 1)
-                test.eq(descriptor.indexes[1], "number")
-                local schema = descriptor.config_schema
-                test.eq(schema.type, "object")
-                test.eq(#schema.required, 1)
-                test.eq(schema.required[1], "limit")
-                test.eq(schema.properties.limit.type, "integer")
-                test.eq(schema.properties.limit.minimum, 1)
-            end
             local descriptor = score_type(data.schema_options.field_types)
+            test.eq(descriptor.title, "Score")
+            test.eq(descriptor.form, "int")
+            test.eq(#descriptor.indexes, 1)
+            test.eq(descriptor.indexes[1], "number")
+            local schema = descriptor.config_schema
+            test.eq(schema.type, "object")
+            test.eq(#schema.required, 1)
+            test.eq(schema.required[1], "limit")
+            test.eq(schema.properties.limit.type, "integer")
+            test.eq(schema.properties.limit.minimum, 1)
             local plan = owner.post("/work/boards/" .. id .. "/plan_schema", {
                 expected_generation = 1,
                 declaration = {
@@ -114,11 +111,10 @@ local function cases()
             local data = options.body.data
             test.eq(data.schema_options.generation, 0)
             test.eq(data.schema_options.as_of, 0)
-            test.eq(score_type(data.installed_types).form, "int")
-            test.eq(json.encode(data.guards), json.encode(data.schema_options.guards))
-            test.eq(json.encode(data.filters), json.encode(data.schema_options.scopes))
-            test.eq(json.encode(data.board_apps), json.encode(data.schema_options.ui_apps))
-            test.eq(data.board_apps[1].id, "app:admin_board_app")
+            test.eq(score_type(data.schema_options.field_types).form, "int")
+            test.eq(data.schema_options.guards[1].id, "app:admin_check")
+            test.eq(data.schema_options.scopes[1].id, "app:admin_filter")
+            test.eq(data.schema_options.ui_apps[1].id, "app:admin_board_app")
             local request = { declaration = { key_prefix = "INITIAL" }, expected_generation = 0 }
             local plan = owner.post("/work/boards/" .. id .. "/plan_schema", request)
             test.eq(plan.status, 200, json.encode(plan.body))

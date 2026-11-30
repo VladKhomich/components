@@ -37,13 +37,25 @@ assert.deepEqual(endpoints.map(entry => `${entry.method} ${entry.path}`).sort(),
 ])
 const access = owned.get('kickside.work.admin.security:member_endpoints').policy
 const runtime = owned.get('kickside.work.admin.security:module_runtime').policy
+const uiAccess = owned.get('kickside.work.admin.security:member_ui').policy
+const moduleAccess = owned.get('kickside.work.admin.security:module_access')
+const scope = owned.get('kickside.work.admin.security:user_security_scope')
+assert.equal(moduleAccess.meta.intent, 'module_access')
+assert.deepEqual([...moduleAccess.meta.includes].sort(), [
+  'kickside.work.admin.security:member_endpoints',
+  'kickside.work.admin.security:member_ui',
+  'kickside.work.admin.security:module_runtime',
+])
+assert.deepEqual(scope.targets.map(target => [target.entry, target.path]).sort(),
+  [moduleAccess.id, ...moduleAccess.meta.includes].sort().map(id => [id, '.groups +=']))
 assert.equal(access.actions, 'access')
+assert.equal(uiAccess.actions, 'access')
 assert.deepEqual(runtime.actions, ['registry.get', 'funcs.call'])
-assert.deepEqual([...access.resources].sort(), [
+assert.deepEqual([...access.resources].sort(), endpoints.map(entry => entry.id).sort())
+assert.deepEqual([...uiAccess.resources].sort(), [
   'kickside.work.admin:admin', 'kickside.work.admin:board_settings', 'kickside.work.admin:defaults', 'kickside.work.admin:ui_static',
-  ...endpoints.map(entry => entry.id),
-].sort())
-assert.deepEqual([...runtime.resources].sort(), endpoints.flatMap(entry => [entry.id, `kickside.work.admin.api:${entry.func}`]).sort())
+])
+assert.deepEqual([...runtime.resources].sort(), endpoints.map(entry => `kickside.work.admin.api:${entry.func}`).sort())
 for (const endpoint of endpoints) {
   const handler = owned.get(`kickside.work.admin.api:${endpoint.func}`)
   assert.equal(handler?.kind, 'function.lua', endpoint.id)
