@@ -246,7 +246,7 @@ local function define()
             end
             local first = assert(time.parse(time.RFC3339, fired[1].scheduled_at :: string))
             local next_at = assert(time.parse(time.RFC3339, fired[2].scheduled_at :: string))
-            test.eq(next_at:sub(first), 50 * time.MILLISECOND)
+            test.eq(next_at:unix_nano() - first:unix_nano(), 50 * time.MILLISECOND)
             local slot = steps.board_job(h.id, "kickside.work.jobs:process")
             await_timer_completion(slot)
             test.eq(view(h, id).state, "done")

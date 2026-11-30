@@ -740,15 +740,22 @@ local function define()
             steps.delete_with_attachment(board, reactivated)
         end)
 
-        test.it("bootstraps live items after their source events expire", function()
-            local h = fixture.board()
-            steps.create(h, "task", { title = "Durable item" })
-            local db = assert(sql.get("app:db"))
-            assert(db:execute("DELETE FROM kickside_event WHERE thread_id=$1", { h.id })); db:release()
+        test.it("bootstraps live items past a collected tombstone", function()
+            local declaration = fixture.declaration(fixture.fresh_prefix())
+            declaration.policy = { trash_days = 0, tombstone_days = 0 }
+            local h = fixture.board({ declaration = declaration })
+            local live = steps.create(h, "task", { title = "Durable item" })
+            local cursor = steps.call(h, "list_changes", {}).next
+            local retired = steps.create(h, "task")
+            steps.one(h, { op = "delete", item = retired })
+            steps.retention_sweep(function(): boolean
+                return steps.call(h, "list_changes", { cursor = cursor }).gap ~= nil
+            end)
             activate(h, true)
             ready(h, false)
             test.eq(#rows(h), 1)
             test.eq(rows(h)[1].event_type, "upsert")
+            test.eq(steps.get(h, live).item.values.title, "Durable item")
         end)
         test.it("bounds feed pages and keeps bootstrap and registration in the opaque token", function()
             local h = fixture.board()

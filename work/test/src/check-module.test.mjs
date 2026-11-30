@@ -72,6 +72,7 @@ test('the Work harness exercises retention with the installed sweeper and explic
     if (/\bUPDATE\s+kickside_work_\w+\s+SET\s+[^;"\n]*\b\w+_at\s*=/i.test(source)) {
       violations.push(`${path}: rewritten timestamps`)
     }
+    if (/\bDELETE\s+FROM\s+kickside_event\b/i.test(source)) violations.push(`${path}: deleted Core events`)
     if (/\btime\.after\(remaining\)/.test(source)) violations.push(`${path}: wait for eligibility`)
   }
   assert.deepEqual(violations, [])

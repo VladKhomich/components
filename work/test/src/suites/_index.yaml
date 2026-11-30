@@ -466,7 +466,10 @@ entries:
     timeout: 300s
   source: file://../model_values_test.lua
   method: run
+  modules: [time]
   imports:
+    clock: kickside.work.domain:clock
+    policy: kickside.work.domain:policy
     item_repo: kickside.work.persist:item_repo
     test: wippy.test:test
     fixture: app:fixture
