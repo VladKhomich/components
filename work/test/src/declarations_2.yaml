@@ -127,10 +127,10 @@ entries:
 - name: retention_append
   kind: library.lua
   source: file://retention_append.lua
-  modules: [sql, funcs, time]
+  modules: [sql]
   imports:
     domain: kickside.work:types
-    clock: kickside.work.domain:clock
+    gates: app:bulk_threads_fixture
 
 - name: authorization_probe
   kind: library.lua

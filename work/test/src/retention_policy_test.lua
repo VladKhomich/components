@@ -9,7 +9,6 @@ local steps = require("steps")
 local database = require("database")
 local uuid = require("uuid")
 local tables = require("tables")
-local race = require("race")
 local rows = require("rows")
 local policy = require("policy")
 local jobs = require("jobs")
@@ -512,22 +511,6 @@ local function define()
                     test.is_true(definition:find(class.predicate, 1, true) ~= nil, definition)
                 end
             end
-        end)
-
-        test.it("preserves a restore accepted after the retention scan and before purge acceptance", function()
-            local h = fixture.board()
-            local id = steps.create(h, "task", { title = "Restored" })
-            test.eq(steps.one(h, { op = "delete", item = id }).status, "applied")
-            local db = assert(database.open())
-            assert(db:execute("UPDATE kickside_work_item SET life_at = $1 WHERE board_id = $2", { OLD, h.id }))
-            db:release()
-            race.seed(h.id, id)
-            sweep(function(): boolean return race.fired(h.id) end)
-            assert(h.call("settle", {}))
-            local got = assert(h.call("get", { item = { id = id } })).item
-            test.eq(got.life, "live")
-            test.eq(got.values.title, "Restored")
-            for _, event in ipairs(steps.events(h)) do test.is_true(event.type ~= "kickside.work.events:item.purged") end
         end)
 
         test.it("purges expired trash through a trusted version-checked event and preserves live items", function()

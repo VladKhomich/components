@@ -338,7 +338,6 @@ entries:
     board_repo: kickside.work.persist:board_repo
     operations: app:operation_steps
     clock: kickside.work.domain:clock
-    race: app:retention_append
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps

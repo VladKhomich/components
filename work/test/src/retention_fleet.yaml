@@ -30,7 +30,7 @@ entries:
   meta: {type: test, suite: kickside_work, timeout: 120s}
   source: file://retention_instant_test.lua
   method: run
-  modules: [funcs, time]
+  modules: [channel, funcs, time]
   security:
     policies: [app:retention_at_call, kickside.work.security:database_config]
   imports:
@@ -40,6 +40,7 @@ entries:
     fixture: app:fixture
     items: kickside.work.persist:item_repo
     policy: kickside.work.domain:policy
+    race: app:retention_append
     retention: kickside.work.persist:retention_repo
     rules: kickside.work.domain:retention
     steps: app:steps

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local channel = require("channel")
 local funcs = require("funcs")
 local time = require("time")
 local test = require("test")
@@ -7,6 +8,7 @@ local database = require("database")
 local fixture = require("fixture")
 local items = require("items")
 local policy = require("policy")
+local race = require("race")
 local retention = require("retention")
 local rules = require("rules")
 local steps = require("steps")
@@ -59,6 +61,34 @@ local function define()
                 end
             end
             test.eq(purged, 1)
+        end)
+
+        test.it("preserves a restore accepted after the retention scan and before purge acceptance", function()
+            local declaration = fixture.declaration(fixture.fresh_prefix())
+            declaration.policy = { trash_days = 1 }
+            local h = fixture.board({ declaration = declaration })
+            local id = steps.create(h, "task", { title = "Restored" })
+            test.eq(steps.one(h, { op = "delete", item = id }).status, "applied")
+            local deletion = steps.call(h, "list_history", { item = { id = id } }).entries[1]
+            local at = assert(time.parse(time.RFC3339, deletion.at)):add(24 * time.HOUR + time.MILLISECOND)
+            race.seed(h.id, id)
+            local finished = channel.new(1)
+            coroutine.spawn(function()
+                steps.retention_sweep(function() return race.arrived(h.id) end, function()
+                    return assert(funcs.call("app:retention_at", { at = clock.timestamp(at) }))
+                end)
+                finished:send(true)
+            end)
+            steps.wait_for("the guarded purge append", function() return race.arrived(h.id) end)
+            local restored = steps.one(h, { op = "restore", item = id })
+            race.release(h.id)
+            test.eq(restored.status, "applied")
+            local deadline = time.after("60s")
+            test.eq(channel.select({ finished:case_receive(), deadline:case_receive() }).channel, finished)
+            local got = assert(h.call("get", { item = { id = id } })).item
+            test.eq(got.life, "live")
+            test.eq(got.values.title, "Restored")
+            for _, event in ipairs(steps.events(h)) do test.is_true(event.type ~= "kickside.work.events:item.purged") end
         end)
     end)
 end
