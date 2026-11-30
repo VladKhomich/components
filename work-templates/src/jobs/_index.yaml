@@ -7,7 +7,7 @@ entries:
   meta: {type: kickside.retention.owner, private: true}
   source: file://retire.lua
   method: run
-  modules: [funcs]
+  modules: [funcs, time]
   imports:
     db: kickside.work.templates.persist:db
     catalog: kickside.work.templates.persist:catalog_repo

@@ -5,7 +5,7 @@ entries:
 - name: catalog
   kind: library.lua
   source: file://catalog.lua
-  modules: [security, funcs, uuid, hash]
+  modules: [security, funcs, uuid, hash, time]
   imports:
     board: kickside.work:client
     work: kickside.work:types
