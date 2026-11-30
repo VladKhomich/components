@@ -62,7 +62,7 @@ const workRetentionImports = new Map([
   ['work/test/src/suites/declarations_1.yaml', new Set(['kickside.work.persist:comment_repo'])],
   ['work/test/src/suites/round6.yaml', new Set(['kickside.work.persist:link_repo'])],
 ])
-const publicJobLocator = /\bboard_job\([^,]+, "(kickside\.work\.jobs:(?:migrate|plugins|rebalance|recompute))"\)/
+const publicJobLocator = /\bboard_job\([^,]+, "(kickside\.work\.jobs:(?:migrate|pack|plugins|rebalance|recompute))"\)/
 const timeRetentionImports = new Set([
   'kickside.work.time.persist:db',
   'kickside.work.time.persist:worklog_repo',
