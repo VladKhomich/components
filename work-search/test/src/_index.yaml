@@ -246,7 +246,7 @@ entries:
     component: kickside.component:component
 - name: admitted_resolve
   kind: function.lua
-  source: file://work_call.lua
+  source: file://admitted_resolve.lua
   method: resolve
   modules: [contract]
   security:

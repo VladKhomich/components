@@ -3,16 +3,6 @@ local contract = require("contract")
 
 type Map = { [string]: unknown }
 type Input = { op: string, board_id: string?, request: Map }
-local function resolve(input: Input): (unknown, error?)
-    local request = input.request
-    local def = assert(contract.get("kickside.work:search_resolver"))
-    local client, cerr = def:open(request.binding or "kickside.work.search:key")
-    if cerr or not client then return nil, cerr end
-    if input.op == "open_resolver" then return true, nil end
-    return client:resolve_ids({ board_id = input.board_id, query = request.query, limit = request.limit or 10,
-        stamp = request.stamp, restricted = request.restricted == true })
-end
-
 local function run(input: Input): (unknown, error?)
     local component = require("component")
     local request = input.request
@@ -39,7 +29,10 @@ local function run(input: Input): (unknown, error?)
             subject = { subject_id = request.subject_id, subject_type = "user" }, access_mask = request.mask })
     end
     if input.op == "open_resolver" then
-        return resolve(input)
+        local def = assert(contract.get("kickside.work:search_resolver"))
+        local resolver, err = def:open("kickside.work.search:key")
+        if not resolver then return nil, err end
+        return true, nil
     end
     request.board_id = input.board_id
     local def, err = contract.get("kickside.work:board")
@@ -49,4 +42,4 @@ local function run(input: Input): (unknown, error?)
     local invoke = client[input.op]
     return invoke(client, request)
 end
-return { run = run, resolve = resolve }
+return { run = run }

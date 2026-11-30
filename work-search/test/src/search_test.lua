@@ -318,7 +318,8 @@ local function define()
 
             checked(admin("apply_schema", { declaration = { scopes = {}, plugins = {} } }, id))
             await_attachment(id)
-            local components = checked(admin("components", {}, attachment))
+            local rows, component_err = admin("components", {}, attachment)
+            local components = assert(rows, tostring(component_err)) :: { Map }
             if components[1] then
                 test.not_nil(components[1].deleting_at, "Search hands off the retired attachment for deletion")
             end
