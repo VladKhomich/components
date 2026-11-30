@@ -28,14 +28,14 @@ end
 
 function M.version(ex: db.Executor, attachment: string, template: string, version: string): (types.Version?, error?)
     local rows, err = ex:query([[SELECT record, archived FROM kickside_work_templates_version
-        WHERE attachment_id = $1 AND template_id = $2 AND version = $3 AND published > 0]], { attachment, template, version })
+        WHERE attachment_id = $1 AND template_id = $2 AND version = $3]], { attachment, template, version })
     if err or not rows or not rows[1] then return nil, err end
     return decode(rows[1])
 end
 
 function M.active(ex: db.Executor, attachment: string): ({ types.Record }?, error?)
     local rows, err = ex:query([[SELECT record, archived FROM kickside_work_templates_version
-        WHERE attachment_id = $1 AND published > 0 AND archived = 0 ORDER BY template_id, version LIMIT 128]], { attachment })
+        WHERE attachment_id = $1 AND archived = 0 ORDER BY template_id, version LIMIT 128]], { attachment })
     if err or not rows then return nil, err end
     local result: { types.Record } = {}
     for _, row in ipairs(rows) do
@@ -46,27 +46,24 @@ function M.active(ex: db.Executor, attachment: string): ({ types.Record }?, erro
     return result, nil
 end
 
-function M.stage(tx: db.Transaction, attachment: string, record: types.Record, body: string): (boolean?, error?)
-    local locked, err = tx:execute([[UPDATE kickside_work_templates_attachment SET attachment_id = attachment_id
-        WHERE attachment_id = $1]], { attachment })
-    if err or not locked then return nil, err end
-    if locked.rows_affected == 0 then
-        return nil, errors.new({ kind = errors.NOT_FOUND, message = "Work Templates is inactive on this board",
-            details = { code = "plugin_inactive" } })
-    end
-    local saved, save_err = tx:execute([[INSERT INTO kickside_work_templates_version (attachment_id, template_id, version, record)
-        SELECT $1,$2,$3,$4 WHERE NOT EXISTS (SELECT 1 FROM kickside_work_templates_version
-            WHERE attachment_id = $1 ORDER BY template_id, version LIMIT 1 OFFSET 127)]],
-        { attachment, record.template_id, record.version, body })
-    return saved and saved.rows_affected == 1, save_err
+function M.full(ex: db.Executor, attachment: string): (boolean?, error?)
+    local rows, err = ex:query([[SELECT 1 FROM kickside_work_templates_version
+        WHERE attachment_id = $1 ORDER BY template_id, version LIMIT 1 OFFSET 127]], { attachment })
+    return rows and rows[1] ~= nil, err
 end
 
-function M.fold(ex: db.Executor, attachment: string, id: string, version: string, seq: integer, published: boolean): (boolean?, error?)
-    local statement = published and [[UPDATE kickside_work_templates_version SET published = $1
-        WHERE attachment_id = $2 AND template_id = $3 AND version = $4 AND published = 0]]
-        or [[UPDATE kickside_work_templates_version SET archived = $1
-        WHERE attachment_id = $2 AND template_id = $3 AND version = $4 AND published > 0 AND archived = 0]]
-    local _, err = ex:execute(statement, { seq, attachment, id, version })
+function M.publish(ex: db.Executor, attachment: string, record: types.Record, seq: integer): (boolean?, error?)
+    local encoded, encode_err = json.encode(record)
+    if encode_err then return nil, encode_err end
+    local _, err = ex:execute([[INSERT INTO kickside_work_templates_version (attachment_id, template_id, version, record, published)
+        VALUES ($1,$2,$3,$4,$5) ON CONFLICT (attachment_id, template_id, version) DO NOTHING]],
+        { attachment, record.template_id, record.version, encoded, seq })
+    return err == nil, err
+end
+
+function M.archive(ex: db.Executor, attachment: string, id: string, version: string, seq: integer): (boolean?, error?)
+    local _, err = ex:execute([[UPDATE kickside_work_templates_version SET archived = $1
+        WHERE attachment_id = $2 AND template_id = $3 AND version = $4 AND archived = 0]], { seq, attachment, id, version })
     return err == nil, err
 end
 

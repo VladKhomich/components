@@ -83,21 +83,8 @@ function M.publish(input: types.Publish): (types.Record?, error?)
         override_fields = input.override_fields or {} }
     local size_err = preset_size(record.preset)
     if size_err then return nil, size_err end
-    local body, body_err = canonical.encode(record)
-    if body_err or not body then return nil, body_err end
-    local attachment: string?
-    local staged, stage_err = db.with_db(function(handle)
-        return db.with_tx(handle, function(tx)
-            local aerr: error?
-            attachment, aerr = repo.attachment(tx, input.board_id)
-            if aerr or not attachment then return nil, aerr or inactive() end
-            return repo.stage(tx, attachment, record, body)
-        end)
-    end)
-    if stage_err then return nil, stage_err end
-    if not staged then
-        return nil, problem(errors.CONFLICT, "template_catalog_full", "this board retains 128 template versions")
-    end
+    local attachment, read_err = db.with_db(function(handle) return repo.attachment(handle, input.board_id) end)
+    if read_err or not attachment then return nil, read_err or inactive() end
     local _, append_err = funcs.call(THREADS, { attachment = attachment, record = record,
         event = "kickside.work.templates:template.published" })
     if append_err then return nil, append_err end
