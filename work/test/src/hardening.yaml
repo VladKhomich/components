@@ -7,7 +7,7 @@ entries:
   meta: { type: test, suite: kickside_work, timeout: 300s }
   source: file://hardening_test.lua
   method: run
-  modules: [sql, json, security, uuid]
+  modules: [sql, json, security, uuid, funcs]
   imports:
     actors: app:actors
     item_repo: kickside.work.persist:item_repo

@@ -20,7 +20,7 @@ entries:
   method: run
   modules: [funcs, contract, security, sql]
   security:
-    policies: [app:fixture_actor_metadata]
+    policies: [app:fixture_actor_metadata, app:real_workflow_fixture_open]
   imports:
     component: kickside.component:component
     identifiers: kickside.work.domain:identifiers
@@ -47,6 +47,14 @@ entries:
   source: file://stage_delivery_probe.lua
   method: write
   modules: [sql, json, contract]
+  security:
+    policies: [app:real_workflow_fixture_open]
+- name: real_workflow_fixture_open
+  kind: security.policy
+  policy:
+    resources: [app:real_workflow_run]
+    actions: [registry.get, contract.open]
+    effect: allow
 - name: real_workflow_run
   kind: contract.binding
   meta: { delivery: exactly_once, input_shape: record }

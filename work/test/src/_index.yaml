@@ -55,12 +55,16 @@ entries:
   policy:
     resources:
     - app:work_call
-    - app:hardening_probe
-    - app:client_openings
     actions:
     - funcs.call
     - funcs.security
     effect: allow
+- name: hardening_probe_call
+  kind: security.policy
+  policy: {resources: ['app:hardening_probe'], actions: funcs.call, effect: allow}
+- name: client_openings_call
+  kind: security.policy
+  policy: {resources: ['app:client_openings'], actions: funcs.call, effect: allow}
 - name: resolve_probe_call
   kind: security.policy
   policy: {resources: ['app:resolve_probe'], actions: [registry.get, funcs.call], effect: allow}

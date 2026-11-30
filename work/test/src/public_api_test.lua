@@ -31,7 +31,7 @@ end
 local function define()
     test.describe("public Work API", function()
         test.it("opens the three Work contracts through caller-scoped handles", function()
-            local owner = scoped.admin()
+            local owner = scoped.admin("app:client_openings_call")
             local board = scoped.board(owner)
             local prefix = assert(owner.call("direct", { target = "app:client_openings", input = { board_id = board.id } }))
             test.eq(prefix, board.prefix)
