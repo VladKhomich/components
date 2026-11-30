@@ -227,7 +227,7 @@ local function define()
             test.eq(dead,0);test.eq(kept,1)
             test.is_true(pages>=3)
             test.eq(steps.one(h,{op="set",item=live,values={title="still live"}}).status,"applied")
-            local out,err=h.call("trusted_append",{thread_id=h.id,expect={subject="i:" .. id,version=1},events={
+            local out,err=steps.trusted_append(h, {thread_id=h.id,expect={subject="i:" .. id,version=1},events={
                 {type="kickside.work.events:item.deleted",subject="i:" .. id,body={item=id,actor=h.actor:id(),at=OLD,source="retirement_test"}}
             }})
             test.is_nil(out);test.eq(err:kind(),errors.CONFLICT);test.eq(err:details().reason,"version_mismatch")

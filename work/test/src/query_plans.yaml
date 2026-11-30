@@ -66,3 +66,9 @@ entries:
   method: run
   imports:
     query: kickside.work.read:query
+- name: query_fixture_calls
+  kind: security.policy
+  policy:
+    resources: [app:query_text_search_write, app:query_plan_read_page]
+    actions: [registry.get, funcs.call]
+    effect: allow

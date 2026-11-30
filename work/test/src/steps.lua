@@ -7,6 +7,7 @@ local channel = require("channel")
 local process = require("process")
 local funcs = require("funcs")
 local fixture = require("fixture")
+local actors = require("actors")
 local retention = require("retention")
 local retention_types = require("retention_types")
 local codec = require("codec")
@@ -38,6 +39,11 @@ function M.call(h: fixture.Handle, method: string, input: unknown): Map
     local out, err = h.call(method, input)
     assert(not err and out, M.detail(err))
     return out :: Map
+end
+
+function M.trusted_append(h: fixture.Handle, input: unknown): (unknown, error?)
+    local scope = actors.scope(h.actor, "app:trusted_append_call")
+    return funcs.new():with_actor(h.actor):with_scope(scope):call("app:trusted_append", input)
 end
 
 function M.archive_fields(h: fixture.Handle, declaration: unknown): Map

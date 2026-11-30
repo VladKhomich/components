@@ -135,7 +135,7 @@ local function define()
             test.eq(members("trashed"), 0)
             lifecycle("delete")
             local last = table.remove(steps.events(h))
-            assert(h.call("trusted_append", { thread_id = h.id, events = {
+            assert(steps.trusted_append(h, { thread_id = h.id, events = {
                 { type = "kickside.work.events:item.purged", subject = "i:" .. item,
                     body = { item = item, actor = "system:kickside.work.retention", at = last.body.at, source = "retention" } },
             } }))

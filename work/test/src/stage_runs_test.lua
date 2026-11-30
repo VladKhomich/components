@@ -531,7 +531,7 @@ local function define()
         test.it("keeps a finished visit timer from failing the next stage", function()
             local d = declaration()
             d.processes[1].states[1].run.timeout = "PT0.5S"
-            local h = fixture.board({ declaration = d })
+            local h = fixture.board({ policy = "app:worker_fixture_calls", declaration = d })
             local id = steps.create(h, "task")
             local db = assert(database.open())
             local before = assert(item_repo.get(db, h.id, id))

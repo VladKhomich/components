@@ -160,9 +160,6 @@ function M.run(input: unknown): (unknown, error?)
         if not threads then return nil, err end
         return invoke(threads, "list_events", { thread_id = id, from_seq = (req :: { from_seq: integer? }).from_seq or 1, ascending = true, limit = 1000 })
     end
-    if op == "trusted_append" then
-        return funcs.call("app:trusted_append", req)
-    end
     if op == "retire_subjects" then
         local threads, err = open("kickside.core:threads")
         if not threads then return nil, err end

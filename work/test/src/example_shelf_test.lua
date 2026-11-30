@@ -42,7 +42,7 @@ end
 local function define()
     test.describe("Example Shelf plugin", function()
         test.it("discovers and activates an independently installed plugin with a schema guard and state projection", function()
-            local board = fixture.board()
+            local board = fixture.board({ tools = true })
             local found = false
             for _, option in ipairs(steps.call(board, "schema_options", {}).plugins) do
                 if option.plugin == PLUGIN then

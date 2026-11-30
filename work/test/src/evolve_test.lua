@@ -25,7 +25,7 @@ local function define()
             test.eq(steps.one(h, { op = "delete", item = id }).status, "applied")
             local request = { declaration = { remove = { item_types = { "task" } } } }
             test.eq(assert(h.call("plan_schema", request)).class, "refused", "trashed items can be restored")
-            assert(h.call("trusted_append", { thread_id = h.id, events = {
+            assert(steps.trusted_append(h, { thread_id = h.id, events = {
                 { type = "kickside.work.events:item.purged", subject = "i:" .. id,
                     body = { item = id, actor = "system:kickside.work.retention", at = clock.timestamp(time.now()), source = "retention" } },
             } }))
@@ -82,7 +82,7 @@ local function define()
                 states = { { id = "ready", category = "started" } },
             } } } }
             test.eq(assert(h.call("plan_schema", request)).class, "refused")
-            assert(h.call("trusted_append", { thread_id = h.id, events = {
+            assert(steps.trusted_append(h, { thread_id = h.id, events = {
                 { type = "kickside.work.events:item.purged", subject = "i:" .. item,
                     body = { item = item, actor = "system:kickside.work.retention", at = clock.timestamp(time.now()), source = "retention" } },
             } }))

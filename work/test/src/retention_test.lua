@@ -236,7 +236,7 @@ local function define()
             local dead = uuid.v4()
             local live = uuid.v4()
             local function append(expected: integer, event: Map)
-                local _, err = admin.call("trusted_append", { thread_id = registry_id(), expect = { subject = "prefix:" .. prefix, version = expected },
+                local _, err = steps.trusted_append(admin, { thread_id = registry_id(), expect = { subject = "prefix:" .. prefix, version = expected },
                     events = { event } })
                 assert(not err, steps.detail(err))
             end
@@ -351,7 +351,7 @@ local function define()
             for _ = 1, total do
                 local prefix = "B" .. fixture.fresh_prefix():sub(2)
                 seeded[#seeded + 1] = prefix
-                local _, err = admin.call("trusted_append", { thread_id = registry_id(), expect = { subject = "prefix:" .. prefix, version = 0 },
+                local _, err = steps.trusted_append(admin, { thread_id = registry_id(), expect = { subject = "prefix:" .. prefix, version = 0 },
                     events = { { type = "kickside.work.events:prefix.claimed", subject = "prefix:" .. prefix,
                         body = { prefix = prefix, board = "orphan", actor = "probe", at = "2026-11-03T00:00:00.000Z" } } } })
                 assert(not err, steps.detail(err))

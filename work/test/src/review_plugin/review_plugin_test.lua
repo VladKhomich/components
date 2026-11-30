@@ -280,7 +280,7 @@ local function define()
             local seq = call(h, "get", { item = { id = item } }).as_of :: integer
             settled(h, seq)
             local view = call(h, "create_view", { board_id = h.id, title = "Change register", view = VIEW })
-            local unused = fixture.board()
+            local unused = fixture.board({ policy = "app:plugin_job_fixture_calls" })
             enable(unused)
             local attachment = active(unused).attachment_id :: string
             steps.wait_for("unused attachment", function(): boolean return active(unused).lifecycle.state == "ready" end)
@@ -332,7 +332,7 @@ local function define()
         end)
 
         test.it("upgrades and downgrades the declared projection revision with bounded state replays", function()
-            local h = fixture.board()
+            local h = fixture.board({ policy = "app:plugin_job_fixture_calls" })
             enable(h)
             for batch = 1, 3 do
                 local ops: { Map } = {}
@@ -371,7 +371,7 @@ local function define()
         end)
 
         test.it("reports a retained-history gap while the state index and core remain usable", function()
-            local h = fixture.board()
+            local h = fixture.board({ policy = "app:plugin_job_fixture_calls" })
             local old = steps.create(h, "task", {})
             local db = assert(sql.get("app:db"))
             local gap = assert(core_prune.prune_thread(db, h.id, { cutoff = clock.offset(86400, time.now()) }))

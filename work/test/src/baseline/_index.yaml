@@ -41,6 +41,16 @@ entries:
     group_id: app.security:users_admin
     policies: [kickside.users.security:module_access]
 
+  - name: work_tools
+    kind: security.scope
+    policies: []
+
+  - name: work_tools_composition
+    kind: registry.entry
+    meta: {type: kickside.security.group_composition}
+    group_id: app.security:work_tools
+    policies: [kickside.work.security:work_tools]
+
   - name: user.contract_methods
     kind: security.policy
     meta: {comment: Call admitted public contracts using the runtime's method-name resources.}

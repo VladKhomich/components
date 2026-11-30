@@ -284,7 +284,7 @@ local function define()
             local a = steps.create(h, "task", { title = "A" })
             local b = steps.create(h, "task", { title = "B" })
             local function move(item: string, parent: string)
-                local _, err = h.call("trusted_append", { thread_id = h.id, events = { { type = "kickside.work.events:item.parented",
+                local _, err = steps.trusted_append(h, { thread_id = h.id, events = { { type = "kickside.work.events:item.parented",
                     subject = "i:" .. item, body = { item = item, parent = parent } } } })
                 assert(not err, steps.detail(err))
             end

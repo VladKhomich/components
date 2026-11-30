@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- Creates boards under a persisted harness actor and runs work operations as it.
 local security = require("security")
+local funcs = require("funcs")
 local uuid = require("uuid")
 local json = require("json")
 local actors = require("actors")
@@ -124,9 +125,10 @@ end
 -- board(opts?) creates a board through the contract's create method as a fresh
 -- actor (outside the work administrator group when member_only); returns a handle whose
 -- call(op, request) runs as that actor.
-function M.board(opts: { bare: boolean?, declaration: unknown?, member_only: boolean?, actor: security.Actor? }?): Handle
-    local actor = opts and opts.actor or actors.user(not (opts and opts.member_only))
-    local executor = actors.executor(actor, actors.scope(actor))
+function M.board(opts: { bare: boolean?, declaration: unknown?, member_only: boolean?, actor: security.Actor?, policy: string?, tools: boolean? }?): Handle
+    local tools = opts and opts.tools and "app.security:work_tools" or nil
+    local actor = opts and opts.actor or actors.user(not (opts and opts.member_only), tools)
+    local executor = actors.executor(actor, actors.scope(actor, opts and opts.policy))
     local bare = opts and opts.bare == true
     local prefix = M.fresh_prefix()
     local declaration = opts and opts.declaration or M.declaration(prefix)

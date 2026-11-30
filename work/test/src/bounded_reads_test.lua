@@ -143,7 +143,7 @@ local function define()
             local declaration = fixture.declaration(fixture.fresh_prefix())
             declaration.plugins = { { use = "app:query_text_search_plugin" } }
             declaration.scopes = { "app:query_text_search_scope" }
-            local board = fixture.board({ declaration = declaration })
+            local board = fixture.board({ declaration = declaration, policy = "app:query_fixture_calls" })
             local item = steps.create(board, "task")
             assert(board.call("direct", { target = "app:query_text_search_write",
                 input = { board = board.id, item = item, text = "Needle École Straße ΟΣ" } }))

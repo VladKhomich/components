@@ -228,7 +228,7 @@ local function define()
             local declaration = fixture.declaration(fixture.fresh_prefix())
             declaration.fields[1].index = "key"
             declaration.fields[4].index = "key"
-            board = fixture.board({ declaration = declaration })
+            board = fixture.board({ declaration = declaration, policy = "app:query_fixture_calls" })
             local seed = steps.create(board, "task", { title = "seed", estimate = 1 })
             local parent = steps.create(board, "task")
             local child = steps.create(board, "task", nil, parent)

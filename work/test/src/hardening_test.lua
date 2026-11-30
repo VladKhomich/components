@@ -194,7 +194,7 @@ local function define()
         end)
 
         test.it("keeps pending move phase receipts at the Core prune boundary", function()
-            local h, target = fixture.board(), fixture.board()
+            local h, target = fixture.board({ policy = "app:worker_fixture_calls" }), fixture.board()
             operations.grant(h, target); operations.gate(h, false)
             local id = steps.create(h, "task")
             local started = assert(h.call("move", operations.move_request(target, id, "old-phase")))
@@ -372,7 +372,7 @@ local function define()
             assert(h.call("grant", { subject_id = member.id, mask = 1 }))
             local id = steps.create(h, "task", { title = "Retained secret", level = "private" })
             steps.one(h, { op = "delete", item = id })
-            assert(h.call("trusted_append", { writes = { { thread_id = h.id, events = {
+            assert(steps.trusted_append(h, { writes = { { thread_id = h.id, events = {
                 { type = "kickside.work.events:item.purged", subject = "i:" .. id,
                     body = { item = id, at = "2026-11-13T00:00:00Z", actor = h.actor:id(), source = "test" } },
             } } } }))

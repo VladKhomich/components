@@ -6,7 +6,7 @@ local sql = require("sql")
 local function define()
     test.describe("plugin lifecycle batches", function()
         test.it("continues lifecycle cleanup after a bounded projection page", function()
-            local h = fixture.board()
+            local h = fixture.board({ policy = "app:plugin_job_fixture_calls" })
             assert(h.call("apply_schema", { declaration = { plugins = { { use = "app:work_plugin" } } } }))
             steps.wait_for("attachment ready", function(): boolean
                 for _, plugin in ipairs(assert(h.call("get_schema", {})).plugins) do
@@ -44,7 +44,7 @@ local function define()
             end
         end)
         test.it("converges a committed plugin intent in one lifecycle batch", function()
-            local h = fixture.board()
+            local h = fixture.board({ policy = "app:plugin_job_fixture_calls" })
             assert(h.call("apply_schema", { declaration = { plugins = { { use = "app:folding_plugin" } } } }))
             local result = assert(h.call("direct", { target = "kickside.work.jobs:plugins_batch", input = { board_id = h.id } }))
             test.is_true(result.done)

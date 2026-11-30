@@ -22,3 +22,9 @@ entries:
   imports:
     clock: kickside.work.domain:clock
     budget: kickside.work.read:budget
+- name: read_budget_fixture_calls
+  kind: security.policy
+  policy:
+    resources: [app:read_budget_probe, app:round8_read_budget]
+    actions: [registry.get, funcs.call]
+    effect: allow

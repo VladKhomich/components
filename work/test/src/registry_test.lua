@@ -56,14 +56,14 @@ local function define()
         test.it("rolls back a registry write when the other thread's write conflicts", function()
             local h = fixture.board({ bare = true })
             local prefix = fixture.fresh_prefix()
-            local _, err = h.call("trusted_append", { writes = {
+            local _, err = steps.trusted_append(h, { writes = {
                 { thread_id = registry_id(), events = { claim_event(prefix, h.id) }, expect = { subject = "prefix:" .. prefix, version = 0 } },
                 { thread_id = h.id, events = { { type = "kickside.work.events:comment.deleted", subject = "c:x",
                     body = { comment = "x", item = "y", actor = "probe", at = "2026-11-03T00:00:00.000Z" } } }, expect = { head = 99 } },
             } })
             test.not_nil(err)
             test.eq((err :: error):details().reason, "head_mismatch", steps.detail(err))
-            local _, again = h.call("trusted_append", { thread_id = registry_id(),
+            local _, again = steps.trusted_append(h, { thread_id = registry_id(),
                 events = { claim_event(prefix, h.id) }, expect = { subject = "prefix:" .. prefix, version = 0 } })
             test.is_nil(again, steps.detail(again))
         end)

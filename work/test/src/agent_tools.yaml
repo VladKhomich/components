@@ -32,6 +32,12 @@ entries:
   source: file://compile_work_agent.lua
   method: execute
   imports: *agent_imports
+- name: agent_fixture_calls
+  kind: security.policy
+  policy:
+    resources: [app:compile_work_agent, app:call_work_agent_tools]
+    actions: [registry.get, funcs.call, funcs.security]
+    effect: allow
 - name: trait_plugins_test
   kind: function.lua
   meta:

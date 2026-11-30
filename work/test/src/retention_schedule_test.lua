@@ -33,7 +33,7 @@ local function first_of_trash_boards(): fixture.Handle
 end
 
 local function trash_at(board: fixture.Handle, item: string, at: string)
-    assert(board.call("trusted_append", { thread_id = board.id, events = {
+    assert(steps.trusted_append(board, { thread_id = board.id, events = {
         { type = "kickside.work.events:item.deleted", subject = "i:" .. item,
             body = { item = item, actor = board.actor:id(), at = at, source = "retention_schedule_test" } },
     } }))
@@ -243,7 +243,7 @@ local function define()
             local h=fixture.board({declaration=d})
             local id=steps.create(h,"task")
             local future=clock.deadline(10000, time.now())
-            assert(h.call("trusted_append",{thread_id=h.id,events={{type="kickside.work.events:item.deleted",subject="i:"..id,
+            assert(steps.trusted_append(h, {thread_id=h.id,events={{type="kickside.work.events:item.deleted",subject="i:"..id,
                 body={item=id,actor=h.actor:id(),at=future.at,source="retention_schedule_test"}}}}))
             assert(h.call("settle",{}))
             local db=assert(database.open())

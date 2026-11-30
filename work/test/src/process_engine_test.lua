@@ -235,7 +235,7 @@ local function define()
         test.it("re-arms repeating timers from their exact deadline and leaves stale visits unchanged", function()
             local d = definition()
             d.processes[1].states[2].timers = { { id = "sla", after = "PT0.05S", ["repeat"] = "PT0.05S", interrupting = false, ["then"] = { emit = "sla.breached" } } }
-            local h = fixture.board({ declaration = d })
+            local h = fixture.board({ policy = "app:worker_fixture_calls", declaration = d })
             local id = steps.create(h, "task")
             steps.one(h, { op = "transition", item = id, transition = "start" })
             steps.wait_for("repeated escalation", function() return event_count(h, "timer.fired") >= 2 end)

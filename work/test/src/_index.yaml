@@ -251,6 +251,7 @@ entries:
   source: file://fixture.lua
   modules:
   - security
+  - funcs
   - uuid
   - json
   imports:
@@ -291,6 +292,7 @@ entries:
   - funcs
   - process
   imports:
+    actors: app:actors
     fixture: app:fixture
     retention: kickside.work.persist:retention_repo
     retention_types: kickside.work.persist:types
@@ -381,6 +383,7 @@ entries:
     - kickside.work.events:item.linked
     - kickside.work.events:item.unlinked
     - kickside.work.events:item.deleted
+    - kickside.work.events:item.purged
     - kickside.work.events:item.restored
     - kickside.work.events:comment.added
     - kickside.work.events:comment.edited
@@ -389,6 +392,27 @@ entries:
     - kickside.work.events:rank.rebalanced
     - kickside.work.events:rollups.recomputed
     - kickside.work.events:prefix.released
+- name: trusted_append_call
+  kind: security.policy
+  policy:
+    resources: [app:trusted_append]
+    actions: [funcs.call, work.testing.append]
+    effect: allow
+- name: worker_fixture_calls
+  kind: security.policy
+  policy:
+    resources:
+    - kickside.work.jobs:advance_batch
+    - kickside.work.jobs:operation_batch
+    - kickside.work.jobs:process_batch
+    actions: funcs.call
+    effect: allow
+- name: plugin_job_fixture_calls
+  kind: security.policy
+  policy:
+    resources: [kickside.work.jobs:plugins_batch, kickside.work.jobs:plugin_projections]
+    actions: funcs.call
+    effect: allow
 - name: trusted_append
   kind: function.lua
   source: file://trusted_append.lua

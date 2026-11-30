@@ -31,7 +31,7 @@ local function define()
             for _=1,6 do ids[#ids+1]=steps.create(h,"task",{estimate=1}) end
             table.sort(ids)
             steps.one(h,{op="delete",item=ids[1]})
-            assert(h.call("trusted_append",{thread_id=h.id,events={{type="kickside.work.events:item.purged",subject="i:" .. ids[1],body={item=ids[1],actor="system:kickside.work.retention",at=clock.timestamp(time.now()),source="retention"}}}}))
+            assert(steps.trusted_append(h, {thread_id=h.id,events={{type="kickside.work.events:item.purged",subject="i:" .. ids[1],body={item=ids[1],actor="system:kickside.work.retention",at=clock.timestamp(time.now()),source="retention"}}}}))
             assert(h.call("settle",{}))
             test.is_nil(threads.retire(h.id,{"i:" .. ids[1]}))
             assert(h.call("apply_schema",{declaration={
@@ -63,10 +63,10 @@ local function define()
         end)
 
         test.it("settles advance and timer admission after permanent retirement",function()
-            local h=fixture.board()
+            local h=fixture.board({ policy = "app:worker_fixture_calls" })
             local id=steps.create(h,"task")
             steps.one(h,{op="delete",item=id})
-            assert(h.call("trusted_append",{thread_id=h.id,events={{type="kickside.work.events:item.purged",subject="i:" .. id,body={item=id,actor="system:kickside.work.retention",at=clock.timestamp(time.now()),source="retention"}}}}))
+            assert(steps.trusted_append(h, {thread_id=h.id,events={{type="kickside.work.events:item.purged",subject="i:" .. id,body={item=id,actor="system:kickside.work.retention",at=clock.timestamp(time.now()),source="retention"}}}}))
             assert(h.call("settle",{}))
             test.is_nil(threads.retire(h.id,{"i:" .. id}))
             local before=#steps.events(h)
@@ -130,7 +130,7 @@ local function define()
         test.it("runs a three second PostgreSQL read with a raised setting and honors a shorter caller deadline",function()
             local db=assert(database.open());local dialect=db:type();db:release()
             if dialect~="postgres" then return end
-            local h=fixture.board();held=h
+            local h = fixture.board({ policy = "app:read_budget_fixture_calls" }); held = h
             assert(h.call("set_setting",{namespace="kickside.work",key="read_deadline_ms",value=10000}).success)
             local result,err=h.executor:call("app:round8_read_budget",{board_id=h.id,seconds=3})
             test.is_nil(err,tostring(err));test.not_nil(result)

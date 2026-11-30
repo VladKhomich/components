@@ -196,14 +196,9 @@ local function define()
             test.eq(#steps.get(h, item).item.findings, 0)
             steps.create(h, "source", { points = 1 }, item)
             test.eq(steps.get(h, item).item.values.estimate, 1)
-            local _, err = h.call("direct", {
-                target = "kickside.work.jobs:advance", input = { payload = { board_id = h.id, item = item }, job = {} },
-            })
-            if err then
-                test.eq(err:kind(), errors.CONFLICT, steps.detail(err))
-                test.eq(err:details().code, "head_changed")
-            end
-            assert(h.call("settle", {}))
+            steps.wait_for("the rollup invariant finding", function()
+                return #steps.get(h, item).item.findings == 1
+            end)
             local checked = false
             for _, event in ipairs(steps.events(h)) do
                 if event.type == "kickside.work.events:item.checked" and event.body.item == item then
