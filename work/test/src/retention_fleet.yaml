@@ -2,6 +2,15 @@
 version: '1.0'
 namespace: app
 entries:
+- name: retention_installed_test
+  kind: function.lua
+  meta: {type: test, suite: kickside_work, timeout: 90s}
+  source: file://retention_installed_test.lua
+  method: run
+  imports:
+    test: wippy.test:test
+    fixture: app:fixture
+    steps: app:steps
 - name: aa_retention_fleet_test
   kind: function.lua
   meta:
