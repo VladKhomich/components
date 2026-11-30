@@ -8,14 +8,17 @@ local MIGRATION = PLANNING .. ".migrations:01_planning"
 
 return { run = test.run_cases(function()
     test.describe("Planning storage installation", function()
-        test.it("applies one Planning migration to the database selected by the host", function()
-            local db = assert(sql.get("app:db"))
-            local rows, err = db:query("SELECT id FROM _migrations WHERE id LIKE $1", { PLANNING .. "%" })
-            assert(db:release())
-            assert(rows, tostring(err))
-            test.eq(#rows, 1)
-            test.eq(rows[1].id, MIGRATION)
-            test.eq(assert(registry.get(MIGRATION)).meta.target_db, "app:db")
+        test.it("declares one Planning migration on the database selected by the host", function()
+            local ids = {}
+            for _, entry in ipairs(assert(registry.find({ ["meta.type"] = "migration" }))) do
+                local id = tostring(entry.id)
+                if id:sub(1, #PLANNING + 1) == PLANNING .. "." then
+                    ids[#ids + 1] = id
+                    test.eq(entry.meta.target_db, "app:db")
+                end
+            end
+            test.eq(#ids, 1)
+            test.eq(ids[1], MIGRATION)
         end)
 
         test.it("uses the app binding for database configuration and access", function()

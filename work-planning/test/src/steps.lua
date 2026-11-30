@@ -58,20 +58,25 @@ function M.wait_for_job(id: string, slot: boolean?)
     error("job " .. id .. " did not settle: " .. json.encode(last))
 end
 
+function M.wait_for_plugins(h: fixture.Handle)
+    local owned = assert(jobs.list_owner_jobs({ kind = "component", id = h.id }))
+    -- Jobs encodes its public identity as length-prefixed namespace, scope and key.
+    local identity = ("13:kickside.work7:plugins%d:%s"):format(#h.id, h.id)
+    for _, job in ipairs(owned) do
+        if job.job_identity == identity then
+            M.wait_for_job(job.id, true)
+            return
+        end
+    end
+    error("missing plugin reconciliation slot for " .. h.id)
+end
+
 function M.ready(h: fixture.Handle): Map
     local request = { plugin = "kickside.work.planning:plugin" }
     local state = M.call(h, "plugin_context", request)
     if state.lifecycle.state == "pending" then
-        local owned = assert(jobs.list_owner_jobs({ kind = "component", id = h.id }))
-        -- Jobs encodes its public identity as length-prefixed namespace, scope and key.
-        local identity = ("13:kickside.work7:plugins%d:%s"):format(#h.id, h.id)
-        for _, job in ipairs(owned) do
-            if job.job_identity == identity then
-                M.wait_for_job(job.id, true)
-                state = M.call(h, "plugin_context", request)
-                break
-            end
-        end
+        M.wait_for_plugins(h)
+        state = M.call(h, "plugin_context", request)
     end
     assert(state.lifecycle.state == "ready", json.encode(state.lifecycle))
     return state
