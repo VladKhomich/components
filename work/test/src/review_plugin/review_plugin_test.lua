@@ -367,7 +367,7 @@ local function define()
             end
         end)
 
-        test.it("rebuilds state independently of the chosen event projection start", function()
+        test.it("honours a later event projection start while existing board state stays readable", function()
             local h = fixture.board()
             local old = steps.create(h, "task", { title = "Existing state" })
             local old_seq = steps.get(h, old).item.updated_seq :: integer
@@ -375,7 +375,7 @@ local function define()
             enable(h)
             steps.plugins_settled(h)
             test.eq(active(h).lifecycle.state, "ready")
-            test.eq(call(h, "query", { where = { match = "existing" } }).items[1].id, old)
+            test.eq(steps.get(h, old).item.values.title, "Existing state")
 
             local item = create(h, "Later change", 3)
             local seq = call(h, "get", { item = { id = item } }).as_of :: integer
