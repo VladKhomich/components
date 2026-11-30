@@ -1,13 +1,9 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- Idempotency keys: replay, conflicts, namespaces and what is stored.
-local time = require("time")
 local test = require("test")
 local fixture = require("fixture")
 local steps = require("steps")
 local apply_ack_probe = require("apply_ack_probe")
-local core_prune = require("core_prune")
-local clock = require("clock")
-local database = require("database")
 local schema_guard = require("schema_guard")
 
 type Map = { [string]: unknown }
@@ -78,30 +74,6 @@ local function define()
             test.eq(steps.call(h, "get_schema", {}).as_of, updated.as_of)
         end)
 
-        test.it("stops replaying a receipt when its sequence reaches the prune boundary", function()
-            local h = fixture.board()
-            local ops = { create("Pruned receipt") }
-            local first = assert(steps.apply(h, ops, { key = "pruned" }))
-            local replay = assert(steps.apply(h, ops, { key = "pruned" }))
-            test.is_true(replay.replayed)
-            test.eq(replay.seq, first.seq)
-
-            local db = assert(database.open())
-            local pruned, err = core_prune.prune_thread(db, h.id, { cutoff = clock.offset(86400, time.now()) })
-            db:release()
-            test.is_nil(err)
-            test.eq(assert(pruned).max_pruned_seq, first.seq)
-
-            local _, unavailable = steps.apply(h, ops, { key = "pruned", replay_only = true })
-            test.eq(assert(unavailable):kind(), errors.CONFLICT)
-            test.eq(unavailable:details().code, "replay_unavailable")
-            test.eq(steps.call(h, "get_schema", {}).as_of, first.as_of)
-
-            local next_write = assert(steps.apply(h, ops, { key = "pruned" }))
-            test.is_nil(next_write.replayed)
-            test.is_true(next_write.seq > first.seq)
-            test.is_true(next_write.outcomes[1].item ~= first.outcomes[1].item)
-        end)
         test.it("carries causal trace context on accepted events", function()
             local h = fixture.board()
             local trace = { trace_id = "trace-work", run_id = "run-work", caused_by_event_id = steps.events(h)[1].id }

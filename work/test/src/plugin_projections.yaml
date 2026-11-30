@@ -80,8 +80,6 @@ entries:
     fixture: app:fixture
     steps: app:steps
     scoped: app:scoped
-    clock: kickside.work.domain:clock
-    core_prune: kickside.core.retention:prune
     operations: app:operation_steps
     jobs: kickside.core.jobs:jobs
 - name: plugin_projection_worker

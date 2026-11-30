@@ -58,11 +58,12 @@ const privateWork = /\bkickside\.work(?:\.(?:planning|time|search|kanban|admin|t
 const retentionRepo = /:(?:retention_repo|attachment_repo|item_repo|request_repo|catalog_repo)$/
 const workRetentionImports = new Map([
   ['work/test/src/retention_fleet.yaml', new Set(['kickside.work.persist:operation_repo', 'kickside.work.persist:receipt_repo'])],
-  ['work/test/src/suites/_index.yaml', new Set(['kickside.work.persist:board_repo'])],
+  ['work/test/src/suites/_index.yaml', new Set(['kickside.work.persist:board_repo', 'kickside.work.persist:process_repo'])],
+  ['work/test/src/hardening.yaml', new Set(['kickside.work.persist:receipt_repo'])],
   ['work/test/src/suites/declarations_1.yaml', new Set(['kickside.work.persist:comment_repo'])],
   ['work/test/src/suites/round6.yaml', new Set(['kickside.work.persist:link_repo'])],
 ])
-const publicJobLocator = /\bboard_job\([^,]+, "(kickside\.work\.jobs:(?:migrate|pack|plugins|rebalance|recompute))"\)/
+const publicJobLocator = /\bboard_job\([^,]+, "(kickside\.work\.jobs:(?:migrate|pack|plugins|process|rebalance|recompute))"\)/
 const timeRetentionImports = new Set([
   'kickside.work.time.persist:db',
   'kickside.work.time.persist:worklog_repo',

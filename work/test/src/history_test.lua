@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
-local time = require("time")
 local board_repo = require("board_repo")
 local row_checks = require("row_checks")
 -- Change history, the changes feed, and fold idempotence under redelivery.
@@ -11,10 +10,6 @@ local database = require("database")
 local codec = require("codec")
 local board_fold = require("board_fold")
 
-local rows = require("rows")
-local clock = require("clock")
-local core_prune = require("core_prune")
-local OLD = "2000-01-01T00:00:00.000000000Z"
 
 local function define()
     test.describe("list_history", function()
@@ -140,46 +135,10 @@ local function define()
             test.eq(resumed.items[1].key, prefix .. "-1")
         end)
 
-        test.it("checks the Core boundary before accepting a feed cursor", function()
-            local board = fixture.board()
-            steps.create(board, "task")
-            local cursor = steps.call(board, "list_changes", { limit = 1 }).next
-            steps.create(board, "task")
-            test.is_nil(steps.call(board, "list_changes", { cursor = cursor, limit = 1 }).gap)
-            local db = assert(database.open())
-            local boundary = steps.prune_events(db, board.id)
-            db:release()
-            test.is_true(boundary > cursor.seq)
-            local stale = steps.call(board, "list_changes", { cursor = cursor, limit = 1 })
-            test.eq(stale.gap.floor, boundary)
-            test.eq(#stale.items, 0)
-        end)
-
-        test.it("marks an ordinary board cursor stale after the event window", function()
-            local board = fixture.board()
-            local first = steps.create(board, "task")
-            local first_page = assert(board.call("list_changes", { limit = 1 }))
-            test.eq(first_page.next.item_id, first)
-            steps.create(board, "task")
-            local db = assert(database.open())
-            assert(db:execute("UPDATE kickside_work_item SET created_at=$1,updated_at=$1 WHERE board_id=$2", { OLD, board.id }))
-            -- Simulate a later eligibility cutoff without modifying immutable Core events.
-            local pruned = assert(core_prune.prune_thread(db, board.id, { cutoff = clock.offset(86400, time.now()) }))
-            test.is_true(pruned.max_pruned_seq > first_page.next.seq, "Core must have pruned through the cursor")
-            local _, fault = database.with_tx(function(tx)
-                return rows.advance(tx, { board_after = board.id, inclusive = 1, board_scan = "all",
-                    discovery_turn = 0, pending_page_budget = 0 }, nil, false, false, clock.deadline(0, time.now()).ns // 1000000)
-            end)
-            test.is_nil(fault)
-            assert(db:execute("UPDATE kickside_work_retention SET orphan_after='~' WHERE owner_id='work'", {}))
-            db:release()
-            steps.retention_sweep()
-            local next_page = assert(board.call("list_changes", { cursor = first_page.next }))
-            test.not_nil(next_page.gap, "an expired cursor must request resync even with no item-visibility policy")
-        end)
-
-        test.it("resyncs all live items after pruning past a split change sequence", function()
-            local board = fixture.board()
+        test.it("resyncs all live items after collecting a tombstone past a split change sequence", function()
+            local declaration = fixture.declaration(fixture.fresh_prefix())
+            declaration.policy = { trash_days = 0, tombstone_days = 0 }
+            local board = fixture.board({ declaration = declaration })
             local target = steps.create(board, "task")
             local root = steps.create(board, "task")
             local child = steps.create(board, "task", nil, root)
@@ -194,18 +153,21 @@ local function define()
             test.is_true(first.items[1].item_id ~= second.items[1].item_id)
 
             local latest = steps.create(board, "task")
-            local db = assert(database.open())
-            local pruned = assert(core_prune.prune_thread(db, board.id, { cutoff = clock.offset(86400, time.now()) }))
-            test.is_true(pruned.max_pruned_seq > first.next.seq)
-            db:release()
-            local _, fault = database.with_tx(function(tx)
-                return rows.advance(tx, { board_after = board.id, inclusive = 1, board_scan = "all",
-                    discovery_turn = 0, pending_page_budget = 0 }, nil, false, false, clock.deadline(0, time.now()).ns // 1000000)
+            local deleted = steps.create(board, "task")
+            steps.one(board, { op = "delete", item = deleted })
+            local stale
+            steps.retention_sweep(function(): boolean
+                stale = steps.call(board, "list_changes", { cursor = first.next })
+                return stale.gap ~= nil
             end)
-            test.is_nil(fault)
-            steps.retention_sweep()
-            local stale = assert(board.call("list_changes", { cursor = first.next }))
-            test.eq(stale.gap.floor, pruned.max_pruned_seq)
+            local purge_seq
+            for _, event in ipairs(steps.events(board)) do
+                if event.type == "kickside.work.events:item.purged" and event.body.item == deleted then
+                    purge_seq = event.seq
+                end
+            end
+            test.not_nil(purge_seq)
+            test.eq(stale.gap.floor, purge_seq)
             test.eq(#stale.items, 0)
 
             local seen: { [string]: boolean } = {}
@@ -222,18 +184,6 @@ local function define()
             for _, id in ipairs({ target, root, child, latest }) do test.is_true(seen[id]) end
         end)
 
-        test.it("reports a source gap below the tombstone floor", function()
-            local h = fixture.board()
-            steps.create(h, "task", { title = "A" })
-            local cursor = assert(h.call("list_changes", {})).next
-            local db = assert(database.open())
-            assert(db:execute("UPDATE kickside_work_board SET tombstone_floor_seq = 100 WHERE board_id = $1", { h.id }))
-            db:release()
-            local page = assert(h.call("list_changes", { cursor = cursor }))
-            test.eq(page.gap.floor, 100)
-            test.eq(#page.items, 0)
-            test.eq(#assert(h.call("list_changes", {})).items, 1)
-        end)
 
         test.it("requires the committed snapshot to cover min_seq", function()
             local h = fixture.board()

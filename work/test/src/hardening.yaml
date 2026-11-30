@@ -20,6 +20,8 @@ entries:
     scoped: app:scoped
     steps: app:steps
     operations: app:operation_steps
+    receipts: kickside.work.persist:receipt_repo
+    retention: kickside.work.persist:retention_repo
     plans: kickside.work.domain:plans
     outcomes: kickside.work.domain:outcomes
     database: kickside.work.persist:db
@@ -29,9 +31,8 @@ entries:
   source: file://hardening_probe.lua
   method: run
   security:
-    policies: [kickside.work.security:database_config, kickside.work.security:prune_boundary_read]
+    policies: [kickside.work.security:database_config]
   imports:
-    receipts: kickside.work.command:receipts
     move: kickside.work.jobs:move_commands
 
 - name: apply_ack_probe

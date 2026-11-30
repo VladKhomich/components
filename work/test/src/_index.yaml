@@ -305,7 +305,6 @@ entries:
     policy: kickside.work.domain:policy
     retention_rules: kickside.work.domain:retention
     domain: kickside.work:types
-    core_prune: kickside.core.retention:prune
     read_threads: kickside.work.read:threads
     clock: kickside.work.domain:clock
     component: kickside.component:component

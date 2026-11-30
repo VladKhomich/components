@@ -278,13 +278,16 @@ local function define()
         test.it("orders equal comment timestamps by id and rejects a malformed continuation", function()
             local board = fixture.board()
             local item = steps.create(board, "task")
+            local ops: { steps.Map } = {}
+            for i = 1, 3 do ops[i] = { op = "comment", item = item, body = tostring(i) } end
+            local result = assert(steps.apply(board, ops, { mode = "atomic" }))
             local ids: { string } = {}
-            for i = 1, 3 do ids[i] = steps.one(board, { op = "comment", item = item, body = tostring(i) }).comment end
+            for _, outcome in ipairs(result.outcomes) do ids[#ids + 1] = outcome.comment end
             table.sort(ids)
-            local db = assert(database.open())
-            assert(db:execute("UPDATE kickside_work_comment SET created_at=$1 WHERE board_id=$2 AND item_id=$3",
-                { clock.timestamp(time.now()), board.id, item }))
-            db:release()
+            local comments = steps.call(board, "list_comments", { item = { id = item } }).comments
+            test.eq(#comments, 3)
+            test.eq(comments[1].created_at, comments[2].created_at)
+            test.eq(comments[2].created_at, comments[3].created_at)
             local cursor: string? = nil
             for i, id in ipairs(ids) do
                 local page = assert(board.call("list_comments", { item = { id = item }, limit = 1, after = cursor }))

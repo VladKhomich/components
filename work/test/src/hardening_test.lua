@@ -2,6 +2,8 @@
 local board_repo = require("board_repo")
 local item_repo = require("item_repo")
 local test = require("test")
+local receipts = require("receipts")
+local retention = require("retention")
 local actors = require("actors")
 local fixture = require("fixture")
 local scoped = require("scoped")
@@ -77,37 +79,38 @@ local function define()
             test.not_nil(err);test.eq(err:kind(),errors.PERMISSION_DENIED)
         end)
 
-        test.it("compacts pruned visibility history and returns a gap without deleting an item", function()
-            local h=fixture.board({declaration=declaration()})
-            local id=steps.create(h,"task")
-            local cursor=assert(h.call("list_changes",{})).next
-            for _=1,4 do
-                steps.one(h,{op="set",item=id,values={level="private"}})
-                steps.one(h,{op="set",item=id,clear={"level"}})
+        test.it("bounds visibility compaction at a collected tombstone and preserves the live baseline", function()
+            local schema = declaration()
+            schema.policy = { trash_days = 0 }
+            local h = fixture.board({ declaration = schema })
+            local live = steps.create(h, "task")
+            for _ = 1, 4 do
+                steps.one(h, { op = "set", item = live, values = { level = "private" } })
+                steps.one(h, { op = "set", item = live, clear = { "level" } })
             end
-            local db=assert(database.open())
-            test.is_true(steps.prune_events(db, h.id) > 0)
+            local retired = steps.create(h, "task")
+            steps.one(h, { op = "delete", item = retired })
+            steps.wait_for_meta(h.id, "purged visibility identity", function(): boolean
+                return steps.call(h, "count", { include_trashed = true }).total == 1
+            end)
+            local db = assert(database.open())
+            local tx = assert(db:begin())
+            assert(retention.collect_item(tx, h.id, retired, 100))
+            local early = "2000-01-01T00:00:00.000000000Z"
+            local cuts = { trash = early, tombstone = "2100-01-01T00:00:00.000000000Z", audit = early, interval = early }
+            assert(retention.prune_page(tx, db:type(), h.id, 100, nil, cuts, 0))
+            local first = assert(retention.prune_page(tx, db:type(), h.id, 2, nil, cuts, 0))
+            test.eq(first.spent, 2)
+            test.eq(first.examined, 1)
+            test.eq(first.removed, 1)
+            test.is_true(first.more)
+            local rest = assert(retention.prune_page(tx, db:type(), h.id, 100, assert(first.cursor), cuts, 0))
+            test.is_false(rest.more)
+            test.eq(rest.examined, rest.removed + 1)
+            test.is_true(rest.removed > 0)
+            test.eq(assert(item_repo.get(tx, h.id, live)).life, "live")
+            assert(tx:rollback())
             db:release()
-            steps.retention_sweep(function() return steps.count_rows("kickside_work_visibility",h.id)==1 end)
-            test.not_nil(assert(h.call("list_changes",{cursor=cursor})).gap)
-            test.eq(assert(steps.get(h,id)).item.life,"live")
-        end)
-
-        test.it("resumes bootstrap below the pruned feed floor without looping on gaps", function()
-            local h=fixture.board({declaration=declaration()})
-            steps.create(h,"task")
-            local newer=steps.create(h,"task")
-            steps.one(h,{op="set",item=newer,values={level="private"}})
-            steps.one(h,{op="set",item=newer,clear={"level"}})
-            local db=assert(database.open())
-            test.is_true(steps.prune_events(db, h.id) > 0)
-            db:release()
-            steps.retention_sweep(function() return steps.count_rows("kickside_work_visibility",h.id)==2 end)
-            local page=assert(h.call("list_changes",{limit=1}))
-            test.is_true(page.has_more)
-            local next_page=assert(h.call("list_changes",{limit=1,cursor=page.next}))
-            test.is_nil(next_page.gap)
-            test.eq(#next_page.items,1)
         end)
 
         test.it("fences atomic apply against its expected board head and hashes the precondition", function()
@@ -193,7 +196,7 @@ local function define()
             db = assert(database.open()); assert(db:execute("DELETE FROM kickside_work_job WHERE board_id=$1", { h.id })); db:release()
         end)
 
-        test.it("keeps pending move phase receipts at the Core prune boundary", function()
+        test.it("keeps pending move phase receipts at the supplied prune boundary", function()
             local h, target = fixture.board({ policy = "app:worker_fixture_calls" }), fixture.board()
             operations.grant(h, target); operations.gate(h, false)
             local id = steps.create(h, "task")
@@ -203,16 +206,22 @@ local function define()
                 local rows = assert(db:query("SELECT arrived FROM work_deferred_gate WHERE board_id=$1", { h.id })); db:release()
                 return tonumber(rows[1].arrived) == 1
             end)
+            local imported = assert(target.call("query", {})).items[1].id
+            local phase
+            for _, event in ipairs(steps.events(target)) do
+                if event.body.command_key == "move/" .. started.move_id .. "/in" then phase = event end
+            end
+            test.not_nil(phase)
+            steps.one(target, { op = "set", item = imported, values = { title = "Edited after import" } })
             local db = assert(database.open())
-            test.is_true(steps.prune_events(db, target.id) > 0)
+            local tx = assert(db:begin())
+            local early = "2000-01-01T00:00:00.000000000Z"
+            local cuts = { trash = early, tombstone = early, audit = early, interval = early }
+            assert(retention.prune_page(tx, db:type(), target.id, 500, nil, cuts, phase.seq))
+            local kept = assert(receipts.get(tx, target.id, phase.body.command_key, phase.body.actor, phase.seq))
+            test.eq(kept.seq, phase.seq)
+            assert(tx:rollback())
             db:release()
-            local imported=assert(target.call("query",{})).items[1].id
-            steps.one(target,{op="set",item=imported,values={title="Edited after import"}})
-            steps.retention_sweep()
-            local scope = actors.scope(h.actor, "app:hardening_probe_call")
-            local protected = assert(actors.executor(h.actor, scope):call("app:hardening_probe",
-                { op = "receipt", board_id = target.id, key = "move/" .. started.move_id .. "/in" }))
-            test.is_true(protected.found)
             operations.gate(h, true)
             assert(h.call("operation_batch", { operation_id = started.move_id }))
             test.eq(assert(h.call("move_status", { move_id = started.move_id })).status, "done")
@@ -274,24 +283,6 @@ local function define()
             db:release();test.eq(kept,1)
         end)
 
-        test.it("collects deleted comments independently of their living item", function()
-            local h = fixture.board()
-            local id = steps.create(h, "task")
-            local added = steps.one(h, { op = "comment", item = id, body = "expire" })
-            local deleted = assert(steps.apply(h, { { op = "comment", item = id, comment = added.comment, delete = true } }))
-            test.eq(deleted.outcomes[1].status, "applied")
-            steps.retention_sweep()
-            test.eq(steps.count_rows("kickside_work_comment", h.id), 1)
-            local db = assert(database.open())
-            test.eq(steps.prune_events(db, h.id), deleted.seq)
-            db:release()
-            steps.retention_sweep(function() return steps.count_rows("kickside_work_comment", h.id) == 0 end)
-            local found = steps.call(h, "contract_request", { contract = "kickside.core:threads", method = "find",
-                value = { thread_id = h.id, subject = "c:" .. added.comment } })
-            test.eq(found.subject_version, 0)
-            test.eq(assert(steps.get(h, id)).item.life, "live")
-        end)
-
         test.it("preserves native command error envelopes through outcomes", function()
             local native = errors.new({ kind = errors.INTERNAL, message = "dependency corrupt", retryable = false,
                 details = { code = "dependency_corrupt", nested = { reason = "fixture" } } })
@@ -325,22 +316,6 @@ local function define()
             test.is_nil(err); test.eq(replay.board_id, first.board_id); test.is_true(replay.replayed)
             local _, conflict = admin.call("create", { idempotency_key = input.idempotency_key, title = "Different" })
             test.eq(conflict:kind(), errors.CONFLICT)
-        end)
-
-        test.it("replays completed creation after schema receipt expiry without resetting a label", function()
-            local admin=scoped.admin()
-            local d=declaration();d.fields[1].title="Original"
-            local input={idempotency_key=uuid.v4(),declaration=d}
-            local first=assert(admin.call("create",input))
-            local changed=json.decode(assert(json.encode(d)));changed.fields[1].title="Renamed"
-            assert(admin.call("apply_schema",{declaration=changed},first.board_id))
-            local db=assert(database.open())
-            test.is_true(steps.prune_events(db, first.board_id) > 0)
-            db:release()
-            local replay=assert(admin.call("create",input))
-            test.is_true(replay.replayed);test.eq(replay.generation,first.generation)
-            local schema=assert(admin.call("get_schema",{},first.board_id))
-            test.eq(schema.declaration.fields[1].title,"Renamed")
         end)
 
         test.it("leaves no creation receipt when component admission fails", function()

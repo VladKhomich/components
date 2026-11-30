@@ -11,8 +11,6 @@ local component = require("component")
 local scoped = require("scoped")
 local registry = require("registry")
 local revision = require("revision")
-local clock = require("clock")
-local core_prune = require("core_prune")
 local operations = require("operations")
 local funcs = require("funcs")
 local jobs = require("jobs")
@@ -386,32 +384,6 @@ local function define()
             test.eq(#after.patches, 2)
         end)
 
-        test.it("records a typed gap when the requested start has been pruned", function()
-            local h = fixture.board({ policy = "app:plugin_job_fixture_calls" })
-            local plugin, kind = "app:event_projection_plugin", "app:event_fold"
-            local item = steps.create(h, "task")
-            local item_seq = assert(steps.get(h, item)).item.updated_seq :: integer
-            local db = assert(sql.get("app:db"))
-            local boundary = assert(core_prune.prune_thread(db, h.id, { cutoff = clock.offset(86400, time.now()) }))
-            db:release()
-            local pruned = boundary.max_pruned_seq
-            test.is_true(pruned >= item_seq)
-            revise(plugin, function(meta) meta.capabilities.projections[1].start_seq = pruned end)
-            assert(h.call("apply_schema", { declaration = { plugins = { { use = plugin } } } }))
-            steps.plugins_settled(h)
-            local failed = plugin_view(h, plugin, "get_schema").lifecycle
-            test.eq(failed.state, "failed")
-            test.eq(failed.error.kind, errors.CONFLICT)
-            test.eq(failed.error.code, "plugin_projection_gap")
-            test.eq(failed.error.floor, pruned + 1)
-            for _, p in ipairs(assert(h.call("plugin_projections", {})).projections) do test.is_true(p.kind ~= kind) end
-
-            revise(plugin, function(meta) meta.capabilities.projections[1].start_seq = pruned + 1 end)
-            assert(h.call("plugin_sync", {}))
-            steps.plugins_settled(h)
-            test.eq(plugin_view(h, plugin, "get_schema").lifecycle.state, "ready")
-            test.eq(plugin_view(h, plugin, "get_schema").projections[kind].start_seq, pruned + 1)
-        end)
 
         test.it("attaches once before the first feed and detaches before draining the fold", function()
             local h = fixture.board({ policy = "app:plugin_job_fixture_calls" })

@@ -22,6 +22,8 @@ entries:
     fixture: app:fixture
     steps: app:steps
     clock: kickside.work.domain:clock
+    policy: kickside.work.domain:policy
+    retention: kickside.work.persist:retention_repo
     jobs: kickside.core.jobs:jobs
 - name: deferred_scope_fixture
   kind: function.lua

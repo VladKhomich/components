@@ -16,7 +16,6 @@ local policy = require("policy")
 local retention_rules = require("retention_rules")
 local domain = require("domain")
 local clock = require("clock")
-local core_prune = require("core_prune")
 local read_threads = require("read_threads")
 local component = require("component")
 local jobs = require("jobs")
@@ -68,11 +67,6 @@ function M.retention_run(now: time.Time?): Map
     local result = out :: Map
     assert(result.success == true, M.detail(result.error))
     return result
-end
-
-function M.prune_events(db: sql.DB, board_id: string): integer
-    local pruned = assert(core_prune.prune_thread(db, board_id, { cutoff = clock.offset(86400, time.now()) }))
-    return pruned.max_pruned_seq :: integer
 end
 
 function M.retention_visit(db: sql.DB, board_id: string, base: domain.Policy, now: domain.Deadline?): domain.RetentionVisit

@@ -166,10 +166,8 @@ entries:
     type: test
     suite: kickside_work
     timeout: 300s
-    comment: Idempotency keys - replay
-    conflict and scope.: null
+    comment: "Idempotency keys: replay, conflict and scope."
   source: file://../idempotency_test.lua
-  modules: [time]
   method: run
   imports:
     test: wippy.test:test
@@ -177,23 +175,18 @@ entries:
     steps: app:steps
     apply_ack_probe: app:apply_ack_probe
     schema_guard: app:schema_guard_probe
-    core_prune: kickside.core.retention:prune
-    clock: kickside.work.domain:clock
-    database: kickside.work.persist:db
 - name: history_test
   kind: function.lua
   meta:
     type: test
     suite: kickside_work
     timeout: 300s
-    comment: Change history
-    the changes feed and fold idempotence under redelivery.: null
+    comment: "Change history, the changes feed and fold idempotence under redelivery."
   source: file://../history_test.lua
   method: run
   modules:
   - json
   - uuid
-  - time
   imports:
     board_repo: kickside.work.persist:board_repo
     row_checks: app:rows
@@ -202,9 +195,6 @@ entries:
     steps: app:steps
     database: kickside.work.persist:db
     codec: kickside.work.persist:codec
-    clock: kickside.work.domain:clock
-    rows: kickside.work.persist:retention_repo
-    core_prune: kickside.core.retention:prune
     board_fold: kickside.work.persist:board_fold
 - name: access_test
   kind: function.lua
@@ -558,9 +548,10 @@ entries:
   modules:
   - funcs
   - json
-  - time
   imports:
     item_repo: kickside.work.persist:item_repo
+    retention: kickside.work.persist:retention_repo
+    process_repo: kickside.work.persist:process_repo
     board_repo: kickside.work.persist:board_repo
     test: wippy.test:test
     scoped: app:scoped

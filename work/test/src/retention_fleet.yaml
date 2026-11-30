@@ -55,6 +55,7 @@ entries:
     clock: kickside.work.domain:clock
     fixture: app:fixture
     operation_steps: app:operation_steps
+    items: kickside.work.persist:item_repo
     operations: kickside.work.persist:operation_repo
     receipts: kickside.work.persist:receipt_repo
     retention: kickside.work.persist:retention_repo

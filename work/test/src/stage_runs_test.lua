@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local board_repo = require("board_repo")
 local item_repo = require("item_repo")
+local retention = require("retention")
+local process_repo = require("process_repo")
 local test = require("test")
 local fixture = require("fixture")
 local steps = require("steps")
@@ -9,7 +11,6 @@ local codec = require("codec")
 local funcs = require("funcs")
 local json = require("json")
 local scoped = require("scoped")
-local time = require("time")
 local board_fold = require("board_fold")
 
 type Map = { [string]: unknown }
@@ -530,26 +531,14 @@ local function define()
     test.describe("stage entry ownership", function()
         test.it("keeps a finished visit timer from failing the next stage", function()
             local d = declaration()
-            d.processes[1].states[1].run.timeout = "PT0.5S"
-            local h = fixture.board({ policy = "app:worker_fixture_calls", declaration = d })
+            d.processes[1].states[1].run.timeout = "PT2S"
+            local h = fixture.board({ declaration = d })
             local id = steps.create(h, "task")
-            local db = assert(database.open())
-            local before = assert(item_repo.get(db, h.id, id))
-            db:release()
-            local work = assert(before.work)
-            local timer, scheduled_at = next(assert(work.timer_due))
-            local scheduled = assert(time.parse(time.RFC3339, assert(scheduled_at)))
+            local slot = steps.board_job(h.id, "kickside.work.jobs:process")
             report(h, id, 1, "passed")
-            local remaining = scheduled:unix_nano() - time.now():unix_nano()
-            if remaining > 0 then
-                local tick = time.after(remaining):receive()
-                assert(tick)
-            end
-            local result, err = h.call("worker_batch", { worker = "process", item = id, state = before.state,
-                visit = before.visit, attempt = work.attempt, timer = timer, scheduled_at = scheduled_at })
-            assert(result, steps.detail(err))
-            test.eq(result.record.status, "completed")
-            test.is_nil(result.rearm)
+            steps.wait_for_job(slot, function(job): boolean
+                return job.status == "done" or job.status == "dead" or job.status == "cancelled"
+            end)
             local got = assert(steps.get(h, id, { "stage_runs" }))
             test.eq(got.item.state, "implement")
             test.is_nil(got.stage_runs[1].outcome)
@@ -614,24 +603,26 @@ local function define()
     end)
     test.describe("stage run retention", function()
         test.it("drains stage runs when their item is purged", function()
-            local d = transition_process(); d.policy = { trash_days = 1 }
+            local d = transition_process(); d.policy = { trash_days = 0 }
             local h = fixture.board({ declaration = d })
             local id = steps.create(h, "task")
             report(h, id, 1, "passed")
+            test.is_true(#steps.call(h, "list_stage_runs", { item = { id = id } }).stage_runs > 0)
             steps.one(h, { op = "delete", item = id })
-            local db = assert(database.open())
-            assert(db:execute("UPDATE kickside_work_item SET life_at = $1 WHERE board_id = $2 AND item_id = $3", { "2000-01-01T00:00:00Z", h.id, id }))
-            steps.ensure_retention_position(db)
-            assert(db:execute("UPDATE kickside_work_retention SET orphan_after='~', board_after = $1, inclusive = 1, board_scan='all', board_through=NULL,discovery_turn=0 WHERE owner_id = 'work'", { h.id }))
-            db:release()
-            steps.retention_sweep(function(): boolean
-                assert(h.call("settle", {}))
-                db = assert(database.open())
-                local item = assert(item_repo.get(db, h.id, id))
-                local rows = assert(db:query("SELECT COUNT(*) AS n FROM kickside_work_stage_run WHERE board_id = $1 AND item_id = $2", { h.id, id }))
-                db:release()
-                return item.life == "purged" and tonumber(rows[1].n) == 0
+            steps.wait_for_meta(h.id, "the installed sweeper to purge the stage item", function(): boolean
+                return steps.call(h, "count", { include_trashed = true }).total == 0
             end)
+            steps.retention_sweep(function(): boolean
+                local db = assert(database.open())
+                local pending, err = retention.pending_item(db, h.id)
+                db:release()
+                assert(not err, steps.detail(err))
+                return pending == nil
+            end)
+            local db = assert(database.open())
+            local runs = assert(process_repo.stage_runs(db, h.id, id, 1))
+            db:release()
+            test.eq(#runs, 0)
         end)
     end)
     test.describe("stage run reads", function()

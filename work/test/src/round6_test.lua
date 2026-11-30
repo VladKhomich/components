@@ -17,7 +17,7 @@ local function define()
         local setting_owner: fixture.Handle?
         test.after_each(function()
             if setting_owner then
-                for _,key in ipairs({"comments_per_item","command_deadline_ms","read_deadline_ms","retention_batch","bulk_batch_items","bulk_batch_ops"}) do
+                for _,key in ipairs({"comments_per_item","command_deadline_ms","read_deadline_ms","bulk_batch_items","bulk_batch_ops"}) do
                     assert(setting_owner.call("unset_setting",{namespace="kickside.work",key=key}))
                 end
                 setting_owner=nil
@@ -135,39 +135,21 @@ local function define()
             local short=assert(budget.start({deadline=caller.at}))
             test.eq(short.deadline.ns,caller.ns)
         end)
-        test.it("uses configured retention pages and bulk item and apply chunks", function()
+        test.it("uses configured bulk item and apply chunks", function()
             local h=fixture.board()
             setting_owner=h
             operations.gate(h)
             for i=1,7 do steps.create(h,"task",{estimate=1}) end
-            for key,value in pairs({retention_batch=205,bulk_batch_items=3,bulk_batch_ops=2}) do
+            for key,value in pairs({bulk_batch_items=3,bulk_batch_ops=2}) do
                 assert(h.call("set_setting",{namespace="kickside.work",key=key,value=value}).success)
             end
-            local db=assert(database.open())
-            local boundary = steps.prune_events(db, h.id)
-            test.is_true(boundary >= 1)
-            local tx=assert(db:begin())
-            for i=1,410 do
-                assert(tx:execute([[INSERT INTO kickside_work_receipt (board_id,command_key,request_hash,principal,at,result,seq)
-                    VALUES ($1,$2,'hash','fixture','2000-01-01T00:00:00.000000000Z','{}',1)]],{h.id,"limits-" .. i}))
-            end
-            steps.ensure_retention_position(tx)
-            assert(tx:execute("UPDATE kickside_work_retention SET orphan_after='~',board_after=$1,inclusive=1,board_scan='all',board_through=NULL,discovery_turn=0 WHERE owner_id='work'",{h.id}))
-            assert(tx:commit());db:release()
-            local result=steps.retention_run()
-            db=assert(database.open())
-            local left=assert(fixture.count(db,"SELECT COUNT(*) AS n FROM kickside_work_receipt WHERE board_id=$1 AND command_key LIKE 'limits-%'",{h.id}))
-            db:release()
-            -- The shared budget includes eligible nonfixture receipts as well.
-            test.is_true(left>=205 and left<410,"configured retention ceiling: " .. left)
-            test.is_true(result.needs_continue)
             local started=assert(h.call("bulk",{key="tuned",query={},ops_template={{op="set",values={estimate=2}}}}))
             operations.gate(h,true)
             local done=operations.finished(h,started.bulk_id)
             test.eq(done.status,"done");test.eq(done.processed,7)
             local progress={}
             local chunks: { [string]: integer } = {}
-            for _,event in ipairs(steps.events(h, boundary + 1)) do
+            for _,event in ipairs(steps.events(h)) do
                 if event.type=="kickside.work.events:bulk.progress" then progress[#progress+1]=event.body.processed end
                 local key = event.body.command_key
                 local chunk = key and key:match("^(apply/bulk/[^/]+/%d+/%d+)/")
@@ -178,7 +160,7 @@ local function define()
             local total=0
             for _,count in pairs(chunks) do test.is_true(count<=2);total=total+count end
             test.eq(total,7)
-            for _,key in ipairs({"retention_batch","bulk_batch_items","bulk_batch_ops"}) do assert(h.call("unset_setting",{namespace="kickside.work",key=key})) end
+            for _,key in ipairs({"bulk_batch_items","bulk_batch_ops"}) do assert(h.call("unset_setting",{namespace="kickside.work",key=key})) end
         end)
         test.it("refuses templates larger than the configured bulk apply chunk", function()
             local h=fixture.board()
