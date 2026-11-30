@@ -4,6 +4,7 @@ local item_repo = require("item_repo")
 -- Item commands: create, set, parent, link, comment, delete and restore, and the reads over them.
 local test = require("test")
 local sql = require("sql")
+local time = require("time")
 local fixture = require("fixture")
 local scoped = require("scoped")
 local steps = require("steps")
@@ -284,8 +285,9 @@ local function define()
             local a = steps.create(h, "task", { title = "A" })
             local b = steps.create(h, "task", { title = "B" })
             local function move(item: string, parent: string)
+                local at = time.now():utc():format("2006-01-02T15:04:05.000000000Z")
                 local _, err = steps.trusted_append(h, { thread_id = h.id, events = { { type = "kickside.work.events:item.parented",
-                    subject = "i:" .. item, body = { item = item, parent = parent } } } })
+                    subject = "i:" .. item, body = { item = item, parent = parent, at = at, actor = h.actor:id() } } } })
                 assert(not err, steps.detail(err))
             end
             move(a, b)

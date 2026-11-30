@@ -62,6 +62,7 @@ entries:
   method: run
   modules:
   - sql
+  - time
   - json
   - registry
   imports:
