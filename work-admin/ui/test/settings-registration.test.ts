@@ -19,7 +19,8 @@ it('announces the shared settings component with both host inputs and an emitted
   expect(entry.events?.['dirty-change']).toMatchObject({ type: 'object', properties: { dirty: { type: 'boolean' } }, required: ['dirty'] })
   expect(existsSync(resolve(root, 'static/settings.js'))).toBe(true)
   const access = entries('src/security/_index.yaml')
-  for (const name of ['module_access', 'member_endpoints']) expect(access.find(entry => entry.name === name)?.policy?.resources).toContain('kickside.work.admin:board_settings')
+  for (const name of ['module_access', 'member_ui']) expect(access.find(entry => entry.name === name)?.policy?.resources).toContain('kickside.work.admin:board_settings')
+  expect(access.find(entry => entry.name === 'member_endpoints')?.policy?.resources).not.toContain('kickside.work.admin:board_settings')
 })
 
 it('documents every published entry at the shared mount and points to the module check', () => {

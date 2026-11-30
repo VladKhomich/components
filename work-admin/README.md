@@ -76,8 +76,8 @@ The standalone harness uses the real authenticated platform stack and the
 sibling Work source. It validates `structuredContent` against the advertised
 output schemas for all 41 static Work tools through MCP 0.2.13 or later. The
 published Work probe installs the exact minimum Work release and exercises a
-published Flow binding, ADMIN-only schema options, visibility removal, and
-saved-view rejection.
+published Flow binding, the separate schema options contract and HTTP access
+checks, visibility removal, and saved-view rejection.
 The custom scope probe exercises both helpers with a host-selected group. Each
 harness instance uses its own OS-assigned loopback port for API, asset and MCP
 requests, so variants can run alongside other instances. The harness fails for
