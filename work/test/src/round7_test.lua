@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
-local board_repo = require("board_repo")
 local test=require("test")
 local fixture=require("fixture")
 local steps=require("steps")
@@ -7,11 +6,9 @@ local database = require("database")
 local operations=require("operations")
 local gates=require("gates")
 local durations=require("durations")
-local rows=require("rows")
-local defaults=require("defaults")
 local limits=require("limits")
 local function define()
-    test.describe("visibility retention, projection and pack budgets",function()
+    test.describe("projection and pack budgets",function()
         local held: fixture.Handle?
         test.after_each(function()
             if held then
@@ -61,77 +58,6 @@ local function define()
             test.eq(done.status,"done");test.eq(done.processed,5);test.eq(done.applied,5)
             local items=assert(h.call("query",{})).items
             for _,item in ipairs(items) do test.eq(item.version,2);test.eq(item.values.estimate,2) end
-        end)
-        test.it("continues an idle pass across 20000 surviving visibility baselines",function()
-            local h=fixture.board()
-            local id=steps.create(h,"task")
-            local db=assert(database.open());local tx=assert(db:begin())
-            assert(tx:execute([[WITH RECURSIVE numbers(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM numbers WHERE n<20000)
-                INSERT INTO kickside_work_item
-                (board_id,item_id,number,type,state,category,process_generation,visit,path,version,life,document,created_seq,updated_seq,created_at,updated_at)
-                SELECT i.board_id,'baseline-' || n,100000+n,i.type,i.state,i.category,i.process_generation,i.visit,i.path,i.version,'live',i.document,1,1,i.created_at,i.updated_at
-                FROM numbers CROSS JOIN kickside_work_item i WHERE i.board_id=$1 AND i.item_id=$2]],{h.id,id}))
-            assert(tx:execute([[WITH RECURSIVE numbers(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM numbers WHERE n<20000)
-                INSERT INTO kickside_work_visibility (board_id,item_id,seq,document,at)
-                SELECT $1,'baseline-' || n,1000+n,'{}','2000' FROM numbers]],{h.id}))
-            assert(tx:execute("UPDATE kickside_work_board SET tombstone_floor_seq=22000 WHERE board_id=$1",{h.id}))
-            assert(tx:commit());db:release()
-            local base=assert(defaults.read())
-            local first=assert(steps.retention_prune(h.id,base,100,""))
-            local second=assert(steps.retention_prune(h.id,base,100,first.cursor))
-            test.is_true(first.more);test.is_true(second.more)
-            test.is_true(first.examined<=50);test.is_true(second.examined<=50)
-            test.is_true(first.cursor~=second.cursor,"keyset advances through surviving baselines")
-            test.is_true(first.spent<=100);test.is_true(second.spent<=100)
-            db=assert(database.open())
-            local snapshot=assert(board_repo.get(db,h.id))
-            steps.ensure_retention_position(db)
-            db:release()
-            local position = { board_after = h.id, inclusive = 1, board_scan = "all", discovery_turn = 0, pending_page_budget = 0 }
-            local _, save_err = database.with_tx(function(tx)
-                return rows.advance(tx, position, {{board_id=h.id,applied_seq=snapshot.applied_seq,after=second.cursor,due_ms=0}},
-                    false, false, 0)
-            end)
-            test.is_nil(save_err)
-            db=assert(database.open())
-            assert(db:execute("UPDATE kickside_work_retention SET orphan_after='~' WHERE owner_id='work'",{}))
-            db:release()
-            test.is_true(steps.retention_run().needs_continue)
-            db=assert(database.open())
-            local saved=assert(db:query("SELECT retention_after FROM kickside_work_board WHERE board_id=$1",{h.id}))[1]
-            db:release()
-            test.is_true(type(saved.retention_after) == "string")
-            test.is_true(saved.retention_after~=second.cursor,"the owner persists inspection continuation")
-            db=assert(database.open())
-            test.eq(assert(fixture.count(db,"SELECT COUNT(*) AS n FROM kickside_work_visibility WHERE board_id=$1 AND item_id LIKE 'baseline-%'",{h.id})),20000)
-            -- Release the large synthetic population before unrelated harness cases.
-            assert(db:execute("DELETE FROM kickside_work_visibility WHERE board_id=$1 AND item_id LIKE 'baseline-%'",{h.id}))
-            assert(db:execute("DELETE FROM kickside_work_item WHERE board_id=$1 AND item_id LIKE 'baseline-%'",{h.id}))
-            db:release()
-        end)
-        test.it("bounds visibility candidate work and continues past retained baselines",function()
-            local h=fixture.board()
-            local id=steps.create(h,"task")
-            local db=assert(database.open());local tx=assert(db:begin())
-            for i=1,600 do
-                assert(tx:execute("INSERT INTO kickside_work_visibility (board_id,item_id,seq,document,at) VALUES ($1,$2,$3,'{}','2000')",{h.id,id,1000+i}))
-            end
-            assert(tx:execute("UPDATE kickside_work_board SET tombstone_floor_seq=2000 WHERE board_id=$1",{h.id}))
-            assert(tx:commit());db:release()
-            local base=assert(defaults.read())
-            local cursor=""
-            local scanned=0
-            for _=1,20 do
-                local page=assert(steps.retention_prune(h.id,base,100,cursor)) :: {examined: integer?, cursor: string?, more: boolean}
-                test.is_true((page.examined or 0)<=100)
-                scanned=scanned+(page.examined or 0)
-                cursor=page.cursor or ""
-                if not page.more then break end
-            end
-            test.is_true(scanned>=600,"candidate work is accounted")
-            db=assert(database.open())
-            test.eq(assert(fixture.count(db,"SELECT COUNT(*) AS n FROM kickside_work_visibility WHERE board_id=$1 AND seq<=2000",{h.id})),1)
-            db:release()
         end)
         test.it("executes rebuild and follow migration in configured one-item batches",function()
             local h=fixture.board();held=h

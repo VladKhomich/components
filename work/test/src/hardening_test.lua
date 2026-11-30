@@ -83,6 +83,11 @@ local function define()
             local schema = declaration()
             schema.policy = { trash_days = 0 }
             local h = fixture.board({ declaration = schema })
+            local creates: { steps.Map } = {}
+            for i = 1, 12 do creates[i] = { op = "create", type = "task" } end
+            local populated = assert(steps.apply(h, creates, { mode = "atomic" }))
+            test.eq(#populated.outcomes, 12)
+            for _, outcome in ipairs(populated.outcomes) do test.eq(outcome.status, "applied") end
             local live = steps.create(h, "task")
             for _ = 1, 4 do
                 steps.one(h, { op = "set", item = live, values = { level = "private" } })
@@ -91,7 +96,7 @@ local function define()
             local retired = steps.create(h, "task")
             steps.one(h, { op = "delete", item = retired })
             steps.wait_for_meta(h.id, "purged visibility identity", function(): boolean
-                return steps.call(h, "count", { include_trashed = true }).total == 1
+                return steps.call(h, "count", { include_trashed = true }).total == 13
             end)
             local db = assert(database.open())
             local tx = assert(db:begin())
@@ -99,15 +104,28 @@ local function define()
             local early = "2000-01-01T00:00:00.000000000Z"
             local cuts = { trash = early, tombstone = "2100-01-01T00:00:00.000000000Z", audit = early, interval = early }
             assert(retention.prune_page(tx, db:type(), h.id, 100, nil, cuts, 0))
-            local first = assert(retention.prune_page(tx, db:type(), h.id, 2, nil, cuts, 0))
-            test.eq(first.spent, 2)
-            test.eq(first.examined, 1)
-            test.eq(first.removed, 1)
+            local first = assert(retention.prune_page(tx, db:type(), h.id, 6, nil, cuts, 0))
+            test.eq(first.spent, 3)
+            test.eq(first.examined, 3)
+            test.eq(first.removed, 0)
             test.is_true(first.more)
-            local rest = assert(retention.prune_page(tx, db:type(), h.id, 100, assert(first.cursor), cuts, 0))
-            test.is_false(rest.more)
-            test.eq(rest.examined, rest.removed + 1)
-            test.is_true(rest.removed > 0)
+            local retained, removed = first.examined, first.removed
+            local cursor = assert(first.cursor)
+            local pages = 1
+            while true do
+                local page = assert(retention.prune_page(tx, db:type(), h.id, 6, cursor, cuts, 0))
+                test.is_true(page.spent <= 6)
+                retained = retained + (page.examined or 0) - page.removed
+                removed = removed + page.removed
+                pages = pages + 1
+                if not page.more then break end
+                test.is_true(page.cursor ~= cursor)
+                cursor = assert(page.cursor)
+                assert(pages < 16, "the committed visibility population must drain")
+            end
+            test.is_true(pages > 3)
+            test.eq(retained, 13)
+            test.is_true(removed > 0)
             test.eq(assert(item_repo.get(tx, h.id, live)).life, "live")
             assert(tx:rollback())
             db:release()

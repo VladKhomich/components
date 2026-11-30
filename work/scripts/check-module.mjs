@@ -59,6 +59,7 @@ const retentionRepo = /:(?:retention_repo|attachment_repo|item_repo|request_repo
 const workRetentionImports = new Map([
   ['work/test/src/retention_fleet.yaml', new Set(['kickside.work.persist:operation_repo', 'kickside.work.persist:receipt_repo'])],
   ['work/test/src/suites/_index.yaml', new Set(['kickside.work.persist:board_repo', 'kickside.work.persist:process_repo'])],
+  ['work/test/src/bulk_move.yaml', new Set(['kickside.work.persist:operation_repo'])],
   ['work/test/src/hardening.yaml', new Set(['kickside.work.persist:receipt_repo'])],
   ['work/test/src/suites/declarations_1.yaml', new Set(['kickside.work.persist:comment_repo'])],
   ['work/test/src/suites/round6.yaml', new Set(['kickside.work.persist:link_repo'])],

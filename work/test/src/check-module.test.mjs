@@ -73,6 +73,9 @@ test('the Work harness exercises retention with the installed sweeper and explic
       violations.push(`${path}: rewritten timestamps`)
     }
     if (/\bDELETE\s+FROM\s+kickside_event\b/i.test(source)) violations.push(`${path}: deleted Core events`)
+    if (/\b(?:SET\s+tombstone_floor_seq|UPDATE\s+kickside_work_retention|INSERT\s+INTO\s+kickside_work_visibility)\b/i.test(source)) {
+      violations.push(`${path}: fabricated retention state`)
+    }
     if (/\btime\.after\(remaining\)/.test(source)) violations.push(`${path}: wait for eligibility`)
   }
   assert.deepEqual(violations, [])

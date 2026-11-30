@@ -8,7 +8,6 @@ entries:
   source: file://../round7_test.lua
   method: run
   imports:
-    board_repo: kickside.work.persist:board_repo
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps
@@ -16,6 +15,4 @@ entries:
     operations: app:operation_steps
     gates: app:bulk_threads_fixture
     durations: kickside.work.domain:process_time
-    rows: kickside.work.persist:retention_repo
-    defaults: kickside.work.settings:defaults
     limits: kickside.work.settings:limits

@@ -56,11 +56,6 @@ function M.archive_fields(h: fixture.Handle, declaration: unknown): Map
     return M.call(h, "apply_schema", { declaration = declaration, expected_generation = (plan.generation :: integer) - 1, resolutions = choices })
 end
 
-function M.ensure_retention_position(executor: sql.DB | sql.Transaction)
-    assert(executor:execute([[INSERT INTO kickside_work_retention (owner_id, orphan_after, board_after, inclusive, board_scan)
-        VALUES ('work', '', '', 0, 'all') ON CONFLICT (owner_id) DO NOTHING]], {}))
-end
-
 function M.retention_run(now: time.Time?): Map
     local out, err = funcs.call("app:retention_at", { at = clock.timestamp(now or time.now()) })
     assert(not err, M.detail(err))
@@ -108,6 +103,23 @@ function M.retention_sweep(check: (() -> boolean)?, invoke: (() -> Map)?): (inte
             assert(completed < 2, "retention does not reach the declared result after a complete sweep")
         end
     end
+end
+
+function M.collect_tombstone(h: fixture.Handle, cursor: unknown): Map
+    local retired = M.create(h, "task")
+    assert(M.one(h, { op = "delete", item = retired }).status == "applied")
+    local stale: Map = {}
+    M.retention_sweep(function(): boolean
+        stale = M.call(h, "list_changes", { cursor = cursor })
+        return stale.gap ~= nil
+    end)
+    for _, event in ipairs(M.events(h)) do
+        if event.type == "kickside.work.events:item.purged" and event.body.item == retired then
+            assert(event.seq == stale.gap.floor, "the committed tombstone advances the feed floor")
+            return stale
+        end
+    end
+    error("missing committed purge " .. retired)
 end
 
 function M.wait_for(what: string, check: () -> boolean, until_at: time.Time?)

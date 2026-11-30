@@ -153,21 +153,7 @@ local function define()
             test.is_true(first.items[1].item_id ~= second.items[1].item_id)
 
             local latest = steps.create(board, "task")
-            local deleted = steps.create(board, "task")
-            steps.one(board, { op = "delete", item = deleted })
-            local stale
-            steps.retention_sweep(function(): boolean
-                stale = steps.call(board, "list_changes", { cursor = first.next })
-                return stale.gap ~= nil
-            end)
-            local purge_seq
-            for _, event in ipairs(steps.events(board)) do
-                if event.type == "kickside.work.events:item.purged" and event.body.item == deleted then
-                    purge_seq = event.seq
-                end
-            end
-            test.not_nil(purge_seq)
-            test.eq(stale.gap.floor, purge_seq)
+            local stale = steps.collect_tombstone(board, first.next)
             test.eq(#stale.items, 0)
 
             local seen: { [string]: boolean } = {}

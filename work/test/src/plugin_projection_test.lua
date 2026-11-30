@@ -746,11 +746,7 @@ local function define()
             local h = fixture.board({ declaration = declaration })
             local live = steps.create(h, "task", { title = "Durable item" })
             local cursor = steps.call(h, "list_changes", {}).next
-            local retired = steps.create(h, "task")
-            steps.one(h, { op = "delete", item = retired })
-            steps.retention_sweep(function(): boolean
-                return steps.call(h, "list_changes", { cursor = cursor }).gap ~= nil
-            end)
+            steps.collect_tombstone(h, cursor)
             activate(h, true)
             ready(h, false)
             test.eq(#rows(h), 1)
@@ -758,7 +754,9 @@ local function define()
             test.eq(steps.get(h, live).item.values.title, "Durable item")
         end)
         test.it("bounds feed pages and keeps bootstrap and registration in the opaque token", function()
-            local h = fixture.board()
+            local declaration = fixture.declaration(fixture.fresh_prefix())
+            declaration.policy = { trash_days = 0, tombstone_days = 0 }
+            local h = fixture.board({ declaration = declaration })
             local ops: { Map } = {}
             for _ = 1, 200 do ops[#ops + 1] = { op = "create", type = "task", values = {} } end
             assert(h.call("apply", { ops = ops }))
@@ -792,12 +790,10 @@ local function define()
             local _, foreign_registration = other.call("projection_feed_probe", { plugin = PLUGIN, kind = "app:item_fold",
                 projection_id = projection(h, "app:item_fold") })
             test.eq(foreign_registration:details().code, "plugin_projection_binding")
-            local db = assert(sql.get("app:db"))
-            assert(db:execute("UPDATE kickside_work_board SET tombstone_floor_seq = applied_seq WHERE board_id=$1", { h.id }))
-            db:release()
+            test.eq(#rows(h), 205)
+            steps.collect_tombstone(h, steps.call(h, "list_changes", {}).next)
             local reset = assert(h.call("projection_feed_probe", { plugin = PLUGIN, kind = "app:item_fold", token = first.token }))
             test.is_true(reset.bootstrap); test.eq(#reset.changes, 200); test.is_false(reset.done)
-            test.eq(#rows(h), 205)
         end)
         test.it("keeps restricted projection pages off the caller read surface", function()
             local owner = scoped.admin()

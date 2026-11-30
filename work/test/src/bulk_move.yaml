@@ -90,6 +90,7 @@ entries:
     fixture: app:fixture
     steps: app:steps
     operation_steps: app:operation_steps
+    operation_repo: kickside.work.persist:operation_repo
     tables: kickside.work.persist:generated
 - name: bulk_threads_fixture
   kind: library.lua
