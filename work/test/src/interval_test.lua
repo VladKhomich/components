@@ -87,12 +87,14 @@ local function define()
             test.eq(#next_page.periods, 6)
             test.is_nil(next_page.after)
 
-            local totals, counts = { open = 0, active = 0 }, { open = 0, active = 0 }
+            local totals: { [string]: integer } = { open = 0, active = 0 }
+            local counts: { [string]: integer } = { open = 0, active = 0 }
             for _, page in ipairs({ result, next_page }) do
                 for _, period in ipairs(page.periods) do
                     if period.ended_at then
-                        totals[period.value] = totals[period.value] + period.duration_ms
-                        counts[period.value] = counts[period.value] + 1
+                        local state = period.value :: string
+                        totals[state] = totals[state] + (period.duration_ms :: integer)
+                        counts[state] = counts[state] + 1
                     end
                 end
             end

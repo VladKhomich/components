@@ -274,7 +274,9 @@ function M.apply_batches(h: fixture.Handle, ops: { Map }): { Map }
         for i = first, math.min(first + 199, #ops) do batch[#batch + 1] = ops[i] end
         local result, err = M.apply(h, batch)
         assert(result, M.detail(err))
-        for _, outcome in ipairs(result.outcomes :: { Map }) do
+        local applied = result.outcomes :: { Map }
+        assert(#applied == #batch, "setup command returned the wrong number of outcomes")
+        for _, outcome in ipairs(applied) do
             assert(outcome.status == "applied", json.encode(outcome))
             outcomes[#outcomes + 1] = outcome
         end
