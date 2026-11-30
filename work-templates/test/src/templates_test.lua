@@ -36,7 +36,7 @@ end
 
 local function catalog_events(h: fixture.Handle, attachment: string): { Map }
     return steps.call(h, "contract_request", { contract = "kickside.core:threads", method = "list_events",
-        value = { thread_id = attachment, from_seq = 1, limit = 10 } }).events :: { Map }
+        value = { thread_id = attachment, from_seq = 1, limit = 10, ascending = true } }).events :: { Map }
 end
 
 local function publish(h: fixture.Handle, title: string, values: Map?): Map
@@ -190,7 +190,7 @@ return { run = test.run_cases(function()
             assert(first, steps.detail(write_err))
             test.is_true(first.applied)
             local updated = steps.call(h, "apply_schema", { declaration = { plugins = {} } })
-            steps.deleted(h.id, attachment)
+            steps.detached(h, attachment)
             local _, inactive = invoke(h.call, "list", { board_id = h.id })
             code(inactive, "plugin_inactive")
 
@@ -578,6 +578,8 @@ return { run = test.run_cases(function()
             local _, expired = instantiate(h, first, "expired")
             code(expired, "template_version_not_found")
             test.is_true(assert(instantiate(h, second, "active")).applied)
+            local components = assert(h.call("components", { component_id = attachment })) :: { Map }
+            test.eq(#components, 1)
             assert(h.call("apply_schema", { declaration = { plugins = {} } }))
             steps.detached(h, attachment)
             test.is_true(activate(h) ~= attachment)
@@ -597,8 +599,9 @@ return { run = test.run_cases(function()
             local function control(action: string, key: string)
                 automation(h, { op = "control", automation_id = id, control = action, request_id = key })
             end
-            control("run_now", "first-occurrence")
-            steps.wait_for_board(h.id, "the pinned recurring item", function(): boolean
+            steps.wait_for_board(h.id, "the pinned recurring item", function()
+                control("run_now", "first-occurrence")
+            end, function(): boolean
                 local items = assert(h.call("query", {})).items
                 return #items == 1 and items[1].values.title == "Pinned title"
             end)
@@ -612,8 +615,9 @@ return { run = test.run_cases(function()
             automation(h, { op = "reconfigure", automation_id = id, board_id = h.id,
                 version = second.version, overrides = { title = "Reconfigured" } })
             control("resume", "resume")
-            control("run_now", "second-occurrence")
-            steps.wait_for_board(h.id, "the reconfigured recurring item", function(): boolean
+            steps.wait_for_board(h.id, "the reconfigured recurring item", function()
+                control("run_now", "second-occurrence")
+            end, function(): boolean
                 local items = assert(h.call("query", {})).items
                 return #items == 2 and items[2].values.title == "Reconfigured"
             end)

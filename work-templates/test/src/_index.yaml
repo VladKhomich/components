@@ -263,7 +263,7 @@ entries:
 - name: steps
   kind: library.lua
   source: file://steps.lua
-  modules: [json, time, channel, process]
+  modules: [json, time, channel, process, registry]
   imports:
     fixture: app:fixture
     jobs: kickside.core.jobs:jobs

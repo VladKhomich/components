@@ -4,6 +4,7 @@ local time = require("time")
 local channel = require("channel")
 local jobs = require("jobs")
 local process = require("process")
+local registry = require("registry")
 local fixture = require("fixture")
 
 type Map = { [string]: unknown }
@@ -31,7 +32,9 @@ function M.archive_fields(h: fixture.Handle, declaration: unknown): Map
     return M.call(h, "apply_schema", { declaration = declaration, expected_generation = (plan.generation :: integer) - 1, resolutions = choices })
 end
 
-local function wait_for_job(id: string, settled: (Map) -> boolean)
+function M.plugins_settled(board_id: string)
+    local rows = assert(jobs.list_owner_jobs({ kind = "component", id = board_id }, nil, 1))
+    local id = assert(rows[1], "missing attachment lifecycle job for " .. board_id).id
     local ticker = time.ticker("100ms")
     local ticks = ticker:channel()
     local deadline = time.after("60s")
@@ -39,7 +42,7 @@ local function wait_for_job(id: string, settled: (Map) -> boolean)
     repeat
         job, err = jobs.get_job(id)
         if err then break end
-        if job and settled(job :: Map) then
+        if job and job.status == "pending" and job.scheduled_at == nil then
             ticker:stop()
             assert(not job.last_error, tostring(job.last_error))
             return
@@ -47,14 +50,6 @@ local function wait_for_job(id: string, settled: (Map) -> boolean)
     until channel.select({ ticks:case_receive(), deadline:case_receive() }).channel == deadline
     ticker:stop()
     error("job " .. id .. " did not settle: " .. (err and M.detail(err) or json.encode(job)), 0)
-end
-
-function M.plugins_settled(board_id: string)
-    local rows = assert(jobs.list_owner_jobs({ kind = "component", id = board_id }, nil, 1))
-    local job = assert(rows[1], "missing attachment lifecycle job for " .. board_id)
-    wait_for_job(job.id, function(job): boolean
-        return job.status == "pending" and job.scheduled_at == nil
-    end)
 end
 
 function M.detached(h: fixture.Handle, id: string)
@@ -65,11 +60,21 @@ function M.detached(h: fixture.Handle, id: string)
     assert(not rows[1] or rows[1].deleting_at, "attachment was not handed off for deletion: " .. id)
 end
 
-function M.wait_for_board(id: string, description: string, ready: () -> boolean)
+local function allow_notices(resource: string)
+    local policy = assert(registry.get("app:realtime_notices"))
+    policy.data.policy.resources = { resource }
+    local changes = assert(registry.snapshot()):changes()
+    changes:update(policy)
+    assert(changes:apply())
+end
+
+function M.wait_for_board(id: string, description: string, start: () -> (), ready: () -> boolean)
     local name = "work.templates.fixture.component." .. id
     local inbox = assert(process.listen(name))
     assert(process.registry.register(name))
+    allow_notices(assert(process.pid()))
     local deadline = time.after("60s")
+    start()
     local observed = ready()
     while not observed do
         local selected = channel.select({ inbox:case_receive(), deadline:case_receive() })
@@ -78,7 +83,11 @@ function M.wait_for_board(id: string, description: string, ready: () -> boolean)
     end
     assert(process.registry.unregister(name))
     process.unlisten(inbox)
-    assert(observed, "timed out waiting for " .. description)
+    allow_notices("app:realtime_notify")
+    if not observed then
+        error("timed out waiting for " .. description
+            .. (ready() and " (state committed without a notice)" or " (state is pending)"), 0)
+    end
 end
 
 function M.apply(h: fixture.Handle, ops: { Map }, extra: Map?): (Map?, error?)
