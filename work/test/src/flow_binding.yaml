@@ -79,24 +79,33 @@ entries:
 - name: binding_prepare_install
   kind: function.lua
   method: run
-  modules: [funcs]
+  modules: [contract]
   security:
     policies: [app:prepare_fixture_delegate]
   imports:
     probe: app:binding_probe
   source: |
-    local funcs = require("funcs")
+    local contract = require("contract")
     local probe = require("probe")
     return { run = function(input)
         local err = probe.prepare_install(input)
         if err then return nil, err end
-        return funcs.call("kickside.sync:sync_prepare_install", input)
+        local definition, get_err = contract.get("kickside.automation:prepared_installable")
+        if not definition then return nil, get_err end
+        local binding, open_err = definition:open("app:real_sync_prepare")
+        if not binding then return nil, open_err end
+        return binding:prepare_install(input)
     end }
+- name: real_sync_prepare
+  kind: contract.binding
+  contracts:
+  - contract: kickside.automation:prepared_installable
+    methods: {prepare_install: 'kickside.sync:sync_prepare_install'}
 - name: prepare_fixture_delegate
   kind: security.policy
   policy:
-    resources: [kickside.sync:sync_prepare_install]
-    actions: funcs.call
+    resources: [app:real_sync_prepare]
+    actions: contract.open
     effect: allow
 - name: prepare_fixture_call
   kind: security.policy

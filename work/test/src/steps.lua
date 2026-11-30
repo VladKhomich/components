@@ -19,7 +19,6 @@ local clock = require("clock")
 local read_threads = require("read_threads")
 local component = require("component")
 local jobs = require("jobs")
-local lifecycle = require("lifecycle")
 
 local M = {}
 
@@ -245,12 +244,12 @@ function M.delete_with_attachment(board: fixture.Handle, attachment: string)
     assert(owned and owned.deleting_at == nil, "expected a live attachment under board custody: " .. attachment)
     local deletion = M.call(board, "delete", {})
     M.deleted(board.id, nil, deletion.job_id :: string?)
-    local event_type = lifecycle.EVENT.COMPONENT_DELETED
+    local event_type = "kickside.lifecycle.events:component.deleted"
     local result = M.call(board, "contract_request", {
         contract = "kickside.core:threads",
         method = "find_event_by_external",
         value = {
-            thread_id = lifecycle.thread_id(),
+            thread_id = assert(component.singleton_component_id("system", "lifecycle")),
             event_type = event_type,
             external_source = "lifecycle",
             external_id = event_type .. ":" .. board.id,

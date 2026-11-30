@@ -126,14 +126,12 @@ local function define()
             test.eq(outsider.http("POST", "", request).status, 403)
         end)
 
-        test.it("refuses bare board creation by a member through the contract and service function", function()
+        test.it("refuses a member without Work creation authority at the board contract", function()
             local member = scoped.member()
-            for _, op in ipairs({ "create" }) do
-                local out, err = member.call(op, { idempotency_key = "bare-member-" .. op })
-                test.is_nil(out, op)
-                denied(err, op)
-                test.eq(err:details().code, "board_creation_denied")
-            end
+            local out, err = member.call("create", { idempotency_key = "bare-member" })
+            test.is_nil(out)
+            denied(err, "board creation")
+            test.eq(err:details().code, "board_creation_denied")
         end)
 
         test.it("refuses a member a prefix claim at the contract", function()

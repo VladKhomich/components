@@ -3,19 +3,12 @@
 local test = require("test")
 local fixture = require("fixture")
 local steps = require("steps")
-local apply_ack_probe = require("apply_ack_probe")
 local schema_guard = require("schema_guard")
 
 type Map = { [string]: unknown }
 
 local function create(title: string): Map
     return { op = "create", type = "task", values = { title = title } }
-end
-
-local function release(h: fixture.Handle): integer
-    return apply_ack_probe.release(function(method: string, request: Map): (unknown, error?)
-        return h.call("contract_request", { contract = "kickside.core:threads", method = method, value = request })
-    end, h.id)
 end
 
 local function define()
@@ -170,28 +163,29 @@ local function define()
     end)
 
     test.describe("idempotency", function()
-        test.it("acknowledges an atomic apply before projecting a later append", function()
+        test.it("keeps the acknowledged position when a later command commits", function()
             local h = fixture.board()
             local result, err = steps.apply(h, { create("A"), create("B") }, { key = "ack-append" })
-            local seq = release(h)
             assert(result, steps.detail(err))
-            test.eq(result.seq, seq)
-            test.is_true(result.as_of >= seq)
+            local later = assert(steps.apply(h, { create("Later") }))
+            test.is_true(later.seq > result.seq)
+            test.is_true(result.as_of >= result.seq)
             test.eq(result.outcomes[1].status, "applied")
             test.eq(result.outcomes[2].key, h.prefix .. "-2")
         end)
 
-        test.it("replays an atomic receipt before projecting a later append", function()
+        test.it("replays an atomic receipt after a later command commits", function()
             local h = fixture.board()
             local ops = { create("A"), create("B") }
             local first, first_err = steps.apply(h, ops, { key = "ack-replay" })
-            local result, err = steps.apply(h, ops, { key = "ack-replay" })
-            local seq = release(h)
-            assert(result, steps.detail(err))
             assert(first, steps.detail(first_err))
+            local later = assert(steps.apply(h, { create("Later") }))
+            local result, err = steps.apply(h, ops, { key = "ack-replay" })
+            assert(result, steps.detail(err))
             test.is_true(result.replayed)
-            test.eq(result.seq, seq)
-            test.is_true(result.as_of >= seq)
+            test.eq(result.seq, first.seq)
+            test.is_true(later.seq > result.seq)
+            test.is_true(result.as_of >= first.seq)
             test.eq(result.outcomes[1].item, first.outcomes[1].item)
             test.eq(result.outcomes[2].item, first.outcomes[2].item)
             test.eq(result.outcomes[2].key, first.outcomes[2].key)

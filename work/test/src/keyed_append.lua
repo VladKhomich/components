@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
-local apply_ack = require("apply_ack_probe")
 local receipt = require("receipt_probe")
 local schema_guard = require("schema_guard_probe")
 local delivery = require("delivery_probe")
@@ -51,7 +50,7 @@ function M.append_events(input: domain.ThreadRequest): (unknown, error?)
             for _, event in ipairs(write.events) do
                 local key = event.body and event.body.command_key
                 if event.type == "kickside.work.events:bulk.progress" then bulk_progress = event end
-                if key and key:match("^apply/bulk/") then bulk_chunk = true end
+                if event.body and event.body.source == "bulk" then bulk_chunk = true end
                 if event.type == "kickside.work.events:schema.applied" and event.body.source == "pack" then pack_schema = true end
                 if event.type == "kickside.work.events:item.move_prepared" or event.type == "kickside.work.events:item.moved_out" then
                     move_phase = event.type
@@ -81,7 +80,7 @@ function M.append_events(input: domain.ThreadRequest): (unknown, error?)
         end
         local refused = binding.before_append(board_id)
         if refused then return nil, refused end
-        return client:append_events(input)
+        return schema_guard.interleave(client, board_id):append_events(input)
     end
     injected = delivery.before_append(client, board_id, writes)
     if injected then return nil, injected end
@@ -95,7 +94,6 @@ function M.append_events(input: domain.ThreadRequest): (unknown, error?)
             if result.thread_id == board_id then top = math.max(top, result.max_seq) end
         end
         if bulk_chunk then bulk.record_page_seq(board_id, top) end
-        apply_ack.after_append(client :: apply_ack.TestThreadClient, board_id, writes, top)
     end
     return out, append_err
 end
@@ -105,8 +103,6 @@ function M.catch_up_projection(input: domain.ThreadRequest): (unknown, error?)
     if err or not client then return nil, err end
     local receipt_err = receipt.cover(client :: receipt.ProjectionControl, input.thread_id :: string, input.target_seq)
     if receipt_err then return nil, receipt_err end
-    local covered, covered_err = apply_ack.covered(client, input)
-    if covered or covered_err then return covered, covered_err end
     local out, catch_err = client:catch_up_projection(input)
     if catch_err or not out then return out, catch_err end
     if input.target_seq ~= nil then

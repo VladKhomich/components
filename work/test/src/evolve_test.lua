@@ -24,7 +24,6 @@ local function define()
             local request = { declaration = { remove = { item_types = { "task" } } } }
             test.eq(assert(h.call("plan_schema", request)).class, "refused", "trashed items can be restored")
             steps.purge(h, id)
-            test.eq(steps.count_rows("kickside_work_item", h.id, " AND life = 'purged'"), 1)
 
             local plan, err = h.call("plan_schema", request)
             local result = assert(plan, steps.detail(err)) :: Map

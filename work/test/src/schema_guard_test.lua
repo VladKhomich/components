@@ -161,7 +161,7 @@ local function define()
             })
             local status = operations.finished(h, started.bulk_id)
             test.eq(status.status, "done")
-            test.eq(status.applied, 5)
+            test.eq(status.applied, 5, "bulk terminal result " .. require("json").encode(status))
             test.eq(#probe.calls(h.id), 6)
             for _, item in ipairs(ids) do
                 local guarded = expectations(h, item)

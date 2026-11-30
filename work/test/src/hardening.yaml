@@ -37,12 +37,6 @@ entries:
   imports:
     move: kickside.work.jobs:move_commands
 
-- name: apply_ack_probe
-  kind: library.lua
-  source: file://apply_ack_probe.lua
-  modules: [sql]
-  imports:
-    types: kickside.work:types
 - name: placement_folder
   kind: contract.binding
   contracts:

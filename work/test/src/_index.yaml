@@ -306,7 +306,6 @@ entries:
     clock: kickside.work.domain:clock
     component: kickside.component:component
     jobs: kickside.core.jobs:jobs
-    lifecycle: kickside.core.lifecycle:consts
 - name: work_call
   kind: function.lua
   meta:

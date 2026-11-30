@@ -12,6 +12,7 @@ entries:
   kind: function.lua
   meta: {type: test, suite: kickside_work_schema_guard, timeout: 300s}
   source: file://schema_guard_test.lua
+  modules: [json]
   method: run
   imports:
     test: wippy.test:test

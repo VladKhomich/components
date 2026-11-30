@@ -2,13 +2,14 @@
 -- The prefix registry: a system component whose thread holds the claims, writable by
 -- work administrators only, appended atomically with a board write.
 local test = require("test")
-local autoinit = require("autoinit")
+local component = require("component")
 local fixture = require("fixture")
 local scoped = require("scoped")
+local probe = require("probe")
 local steps = require("steps")
 
 local function registry_id(): string
-    return autoinit.component_id(autoinit.SYSTEM_SCOPE_KEY, "work_registry") :: string
+    return assert(component.singleton_component_id("system", "work_registry")) :: string
 end
 
 local function claim_event(prefix: string, board: string): { [string]: unknown }
@@ -53,13 +54,16 @@ local function define()
             test.eq(current.compiled.key_prefix, h.prefix)
         end)
 
-        test.it("leaves a proposed prefix free after a failed schema apply", function()
+        test.it("rolls back a prefix claim when a competing schema wins", function()
             local first = fixture.board()
             local prefix = fixture.fresh_prefix()
+            probe.arm(first.id, { method = "apply_schema", request = {
+                declaration = { fields = { { code = "competing", form = "text" } } },
+            } })
             local _, err = first.call("apply_schema", {
-                expected_generation = 0, declaration = { key_prefix = prefix },
+                expected_generation = 1, declaration = { key_prefix = prefix },
             })
-            test.not_nil(err)
+            test.eq(assert(err):kind(), errors.CONFLICT)
             test.eq(assert(first.call("get_schema", {})).compiled.key_prefix, first.prefix)
             local second = fixture.board({ declaration = fixture.declaration(prefix) })
             test.eq(assert(second.call("get_schema", {})).compiled.key_prefix, prefix)

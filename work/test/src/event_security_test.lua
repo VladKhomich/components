@@ -5,7 +5,7 @@ local scoped = require("scoped")
 local fixture = require("fixture")
 local steps = require("steps")
 local rows = require("rows")
-local autoinit = require("autoinit")
+local component = require("component")
 local component = require("component")
 local execution_identity = require("execution_identity")
 local consts = require("consts")
@@ -59,7 +59,7 @@ local function define()
             local admin = scoped.admin()
             local h = scoped.board(admin)
             local prefix = fixture.fresh_prefix()
-            local id = autoinit.component_id(autoinit.SYSTEM_SCOPE_KEY, "work_registry")
+            local id = assert(component.singleton_component_id("system", "work_registry"))
             local out, err = admin.call("append", { thread_id = id, events = {
                 { type = "kickside.work.events:prefix.claimed", subject = "prefix:" .. prefix,
                   body = { prefix = prefix, board = h.id, actor = admin.id, at = "2026-11-04T00:00:00.000Z" } },

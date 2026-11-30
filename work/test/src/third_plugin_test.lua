@@ -97,7 +97,7 @@ local function define()
                 value = { thread_id = board.id },
             })
             local cursor = assert(find(projections.cursors, "kind", PROJECTION), "missing Dispatch cursor")
-            steps.wait_for_job(cursor.job_id, function(): boolean
+            steps.wait_for_job(cursor.job_id :: string, function(): boolean
                 local projected = steps.call(board, "plugin_context", { plugin = PLUGIN }).projections[PROJECTION]
                 return projected.last_seq >= committed.seq
             end)

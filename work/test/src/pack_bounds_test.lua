@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local test = require("test")
 local scoped = require("scoped")
-local reconcile = require("reconcile")
+
 local fixture = require("fixture")
 local batch = require("batch")
 local planner = require("planner")
@@ -11,7 +11,6 @@ local identifiers = require("identifiers")
 local function define()
     test.describe("pack execution bounds", function()
         test.it("requires live ADMIN before a resumed view installation", function()
-            assert(reconcile.trigger({ source = "pack_authority_test" }))
             local admin, member = scoped.admin(), scoped.member()
             local h = scoped.board(admin)
             assert(h.call("grant", { subject_id = member.id, mask = 3 }))

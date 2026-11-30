@@ -77,7 +77,7 @@ entries:
     fixture: app:fixture
     steps: app:steps
     rows: app:rows
-    autoinit: kickside.component:autoinit
+    component: kickside.component:component
     component: kickside.component:component
     execution_identity: kickside.execution:execution_identity
     consts: kickside.work.domain:consts

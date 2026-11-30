@@ -11,7 +11,6 @@ entries:
     policies: [app:fixture_threads_open, app:realtime_capture_events, app:fixture_gate_registry]
   imports: &threads_fixture_imports
     delivery_probe: app:stage_delivery_probe
-    apply_ack_probe: app:apply_ack_probe
     receipt_probe: app:receipt_probe
     schema_guard_probe: app:schema_guard_probe
     binding_probe: app:binding_probe

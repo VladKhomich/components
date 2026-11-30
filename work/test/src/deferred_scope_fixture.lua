@@ -7,7 +7,7 @@ local function resolve(input)
     if input.deferred_owner ~= nil then
         local db = assert(sql.get("app:db"))
         local waiting = assert(db:query([[UPDATE work_deferred_gate SET arrived = 1
-            WHERE principal_id = $1 AND released = 0 RETURNING board_id]], { input.principal.id }))
+            WHERE principal_id = $1 AND released = 0 AND mode = 'bulk' RETURNING board_id]], { input.principal.id }))
         db:release()
         if waiting[1] then
             gates.arrived()
