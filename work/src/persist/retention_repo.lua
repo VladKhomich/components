@@ -259,10 +259,10 @@ local function protected_page(tx: sql.Transaction, board_id: string, entry: loca
             args[#args+1]=value
             conditions[#conditions+1]=key .. "=$" .. #args
         end
-        if codec.int(row.eligible)==1 then
-            local action="DELETE FROM " .. entry.name
-            if entry.name=="kickside_work_job" and (row.job_type=="reindex" or row.job_type=="recompute") then
-                action="UPDATE kickside_work_job SET error=NULL, failed_at=NULL"
+        if codec.int(row.eligible) == 1 then
+            local action = "DELETE FROM " .. entry.name
+            if entry.name == "kickside_work_job" and (row.job_type == "reindex" or row.job_type == "recompute") then
+                action = "UPDATE kickside_work_job SET error = NULL, failed_at = NULL"
             end
             local _,derr=tx:execute(action .. " WHERE " .. entry.where .. " AND " .. table.concat(conditions," AND ") .. " AND (" .. (entry.protection or "1=1") .. ")",args)
             if derr then return nil,derr end
@@ -278,7 +278,7 @@ end
 -- items. Rows remain the retry addresses until Core commits the exact page.
 function M.pending_item(ex: local_types.Executor, board_id: string): (string?, error?)
     local rows, err = ex:query([[SELECT item_id FROM kickside_work_item
-        WHERE board_id=$1 AND life='purged' AND purge_pending=1 ORDER BY life_at,item_id LIMIT 1]], { board_id })
+        WHERE board_id = $1 AND life = 'purged' AND purge_pending = 1 ORDER BY life_at, item_id LIMIT 1]], { board_id })
     if err or not rows or not rows[1] then return nil, err end
     return codec.need(rows[1], "item_id")
 end
@@ -287,12 +287,12 @@ function M.collect_item(tx: sql.Transaction, board_id: string, id: string, limit
     local left = limit
     local names = generated.names(board_id)
     local classes = {
-        {name=names.set, keys="item_id, col, value_key", where="item_id=$1", params={id}},
-        {name="kickside_work_interval", keys="item_id, field_id, start_seq", where="board_id=$1 AND item_id=$2", params={board_id,id}},
-        {name="kickside_work_stage_run", keys="item_id, visit, attempt", where="board_id=$1 AND item_id=$2", params={board_id,id}},
-        {name="kickside_work_approval", keys="item_id, visit, actor", where="board_id=$1 AND item_id=$2", params={board_id,id}},
-        {name="kickside_work_link", keys="from_id, type, to_board_id, to_id", where="board_id=$1 AND from_id=$2", params={board_id,id}},
-        {name="kickside_work_link", keys="board_id, from_id, type, to_board_id, to_id", where="to_board_id=$1 AND to_id=$2", params={board_id,id}, order="board_id, from_id, type"},
+        {name = names.set, keys = "item_id, col, value_key", where = "item_id = $1", params = { id }},
+        {name = "kickside_work_interval", keys = "item_id, field_id, start_seq", where = "board_id = $1 AND item_id = $2", params = { board_id, id }},
+        {name = "kickside_work_stage_run", keys = "item_id, visit, attempt", where = "board_id = $1 AND item_id = $2", params = { board_id, id }},
+        {name = "kickside_work_approval", keys = "item_id, visit, actor", where = "board_id = $1 AND item_id = $2", params = { board_id, id }},
+        {name = "kickside_work_link", keys = "from_id, type, to_board_id, to_id", where = "board_id = $1 AND from_id = $2", params = { board_id, id }},
+        {name = "kickside_work_link", keys = "board_id, from_id, type, to_board_id, to_id", where = "to_board_id = $1 AND to_id = $2", params = { board_id, id }, order = "board_id, from_id, type"},
     }
     for _, class in ipairs(classes) do
         local removed, more, perr = M.page(tx,class.name,class.keys,class.where,class.params,left-1,class.order)
@@ -338,9 +338,9 @@ function M.prune_page(tx: sql.Transaction, dialect: string, board_id: string, li
         { name = "kickside_work_generation", keys = "generation", where = "board_id = $1 AND applied_at < $2", protection=[[generation < (SELECT generation FROM kickside_work_board WHERE board_id = $1)
             AND NOT EXISTS (SELECT 1 FROM kickside_work_item i WHERE i.board_id = $1 AND i.life IN ('live','trashed') AND i.process_generation <= kickside_work_generation.generation)
             AND NOT EXISTS (SELECT 1 FROM kickside_work_job j WHERE j.board_id = $1 AND j.status BETWEEN 'pending' AND 'running')]], before = cuts.audit, age="applied_at", order = "applied_at, generation" },
-        { name="kickside_work_approval", keys="item_id, visit, actor", where="board_id=$1 AND at<$2", protection=past_visit("kickside_work_approval",dialect), before=cuts.audit, age="at", order="at, item_id, visit, actor" },
-        { name="kickside_work_stage_run", keys="item_id, visit, attempt", where="board_id=$1 AND COALESCE(finished, started)<$2", protection=past_visit("kickside_work_stage_run",dialect), before=cuts.audit, age="COALESCE(finished, started)", order="COALESCE(finished, started), item_id, visit, attempt" },
-        { name="kickside_work_job", keys="job_id", where="board_id=$1 AND status='failed' AND failed_at<$2", before=cuts.audit, age="failed_at", order="failed_at, job_id" },
+        { name = "kickside_work_approval", keys = "item_id, visit, actor", where = "board_id = $1 AND at < $2", protection = past_visit("kickside_work_approval", dialect), before = cuts.audit, age = "at", order = "at, item_id, visit, actor" },
+        { name = "kickside_work_stage_run", keys = "item_id, visit, attempt", where = "board_id = $1 AND COALESCE(finished, started) < $2", protection = past_visit("kickside_work_stage_run", dialect), before = cuts.audit, age = "COALESCE(finished, started)", order = "COALESCE(finished, started), item_id, visit, attempt" },
+        { name = "kickside_work_job", keys = "job_id", where = "board_id = $1 AND status = 'failed' AND failed_at < $2", before = cuts.audit, age = "failed_at", order = "failed_at, job_id" },
     }
     if not in_visibility then
         local reached = row_anchor == nil
@@ -405,8 +405,8 @@ function M.prune_page(tx: sql.Transaction, dialect: string, board_id: string, li
             return {removed=limit-left-examined,spent=limit-left,examined=examined,more=true,cursor="visibility:" .. codec.encode(anchor)},nil
         end
     end
-    local tombs, terr = tx:query([[SELECT item_id, updated_seq FROM kickside_work_item WHERE board_id = $1 AND life <> 'live' AND life = 'purged'
-        AND purge_pending=0 AND life_at < $2 ORDER BY life_at, item_id LIMIT $3]], { board_id, cuts.tombstone, left })
+    local tombs, terr = tx:query([[SELECT item_id, updated_seq FROM kickside_work_item WHERE board_id = $1 AND life = 'purged'
+        AND purge_pending = 0 AND life_at < $2 ORDER BY life_at, item_id LIMIT $3]], { board_id, cuts.tombstone, left })
     if terr then return nil, terr end
     local next_floor = floor
     for _, tomb in ipairs(tombs or {}) do
@@ -431,8 +431,8 @@ end
 -- timestamp is read independently so a protected old row cannot hide it.
 local function age_classes(dialect: string): { { name: string, column: string, window: string, filter: string? } }
     return {
-        { name = "kickside_work_item", column = "life_at", window = "trash", filter = "life <> 'live' AND life = 'trashed'" },
-        { name = "kickside_work_item", column = "life_at", window = "tombstone", filter = "life <> 'live' AND life = 'purged'" },
+        { name = "kickside_work_item", column = "life_at", window = "trash", filter = "life = 'trashed'" },
+        { name = "kickside_work_item", column = "life_at", window = "tombstone", filter = "life = 'purged'" },
         { name = "kickside_work_key_alias", column = "at", window = "tombstone" },
         { name = "kickside_work_change", column = "at", window = "audit" },
         { name = "kickside_work_interval", column = "ended_at", window = "interval", filter = "ended_at IS NOT NULL" },

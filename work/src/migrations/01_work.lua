@@ -101,7 +101,7 @@ local POSTGRES = {
         updated_at text NOT NULL,
         purge_pending integer NOT NULL DEFAULT 0,
         PRIMARY KEY (board_id, item_id))]],
-    [[CREATE INDEX kickside_work_item_expiry ON kickside_work_item (board_id, life, life_at, item_id) WHERE life <> 'live']],
+    [[CREATE INDEX kickside_work_item_expiry ON kickside_work_item (board_id, life, life_at, item_id) WHERE life = 'trashed' OR life = 'purged']],
     [[CREATE TABLE kickside_work_approval (
         board_id text NOT NULL, item_id text NOT NULL, visit integer NOT NULL, actor text NOT NULL, decision text NOT NULL, at text NOT NULL,
         PRIMARY KEY (board_id, item_id, visit, actor))]],
