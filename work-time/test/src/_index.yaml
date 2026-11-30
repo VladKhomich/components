@@ -65,7 +65,7 @@ entries:
   kind: security.policy
   meta: {private: true}
   policy:
-    resources: []
+    resources: [app:realtime_notify]
     actions: [process.send]
     effect: allow
 - name: realtime_broadcast

@@ -50,7 +50,7 @@ function M.wait_for_change(id: string, what: string, start: () -> (), check: () 
     end
     assert(process.registry.unregister(topic))
     process.unlisten(inbox)
-    allow_notices({})
+    allow_notices({ "app:realtime_notify" })
     if not ready then
         error("timed out waiting for " .. what .. " on " .. id
             .. (check() and " (state was committed but no notice was delivered)" or " (state is still pending)"), 0)
