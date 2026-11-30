@@ -4,6 +4,7 @@ local json = require("json")
 local time = require("time")
 local channel = require("channel")
 local events = require("events")
+local process = require("process")
 local jobs = require("jobs")
 local fixture = require("fixture")
 
@@ -27,6 +28,8 @@ end
 function M.wait_for(topic: string, what: string, check: () -> boolean)
     local subscription = assert(events.subscribe("work_planning.fixture"))
     local inbox = subscription:channel()
+    local subscriber = "work_planning.fixture." .. topic
+    assert(process.registry.register(subscriber))
     local deadline = time.after("60s")
     local ready = check()
     while not ready do
@@ -34,6 +37,7 @@ function M.wait_for(topic: string, what: string, check: () -> boolean)
         if selected.channel == deadline then break end
         if selected.value.path == topic then ready = check() end
     end
+    assert(process.registry.unregister(subscriber))
     subscription:close()
     assert(ready, "timed out waiting for " .. what)
 end
