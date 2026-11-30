@@ -9,14 +9,16 @@ entries:
   parameters:
   - {name: 'kickside.work.planning:target_db', value: 'app:db'}
   - {name: 'kickside.work.planning:api_router', value: 'app:api'}
+  - {name: 'kickside.work.planning:ui_server', value: 'app:gateway'}
 - name: planning_test
   kind: function.lua
   meta: {type: test, suite: kickside_work_planning, timeout: 300s}
   source: file://planning_test.lua
   method: run
-  modules: [uuid, contract, funcs]
+  modules: [uuid, contract, funcs, http_client]
   imports:
     test: wippy.test:test
+    gateway: app:gateway_url
     scoped: app:scoped
     fixture: app:fixture
     operations: app:operation_steps

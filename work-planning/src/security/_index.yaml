@@ -9,7 +9,7 @@ entries:
     title: Work Planning
     surface: kickside.work.planning
     intent: module_access
-    includes: ['kickside.work.planning.security:module_runtime', 'kickside.work.planning.security:member_endpoints', 'kickside.work.planning.security:tool_access']
+    includes: ['kickside.work.planning.security:module_runtime', 'kickside.work.planning.security:member_endpoints', 'kickside.work.planning.security:member_ui', 'kickside.work.planning.security:tool_access']
   groups: []
   policy:
     resources:
@@ -18,6 +18,7 @@ entries:
     - kickside.work.planning:close_preparer
     - kickside.work.planning:attachment
     - kickside.work.planning:schema_provider
+    - kickside.work.planning:sprints_panel
     - kickside.work.planning:planning
     - kickside.work.planning:planning_binding
     - kickside.work.planning:sprints
@@ -72,6 +73,16 @@ entries:
     - kickside.work.planning.api:roadmap.endpoint
     actions: [access]
     effect: allow
+- name: member_ui
+  kind: security.policy
+  meta: {private: true}
+  groups: []
+  policy:
+    resources:
+    - kickside.work.planning:ui_static
+    - kickside.work.planning:sprints_panel
+    actions: [access]
+    effect: allow
 - name: tool_access
   kind: security.policy
   meta: {private: true}
@@ -97,6 +108,7 @@ entries:
   - {entry: 'kickside.work.planning.security:module_access', path: '.groups +='}
   - {entry: 'kickside.work.planning.security:module_runtime', path: '.groups +='}
   - {entry: 'kickside.work.planning.security:member_endpoints', path: '.groups +='}
+  - {entry: 'kickside.work.planning.security:member_ui', path: '.groups +='}
   - {entry: 'kickside.work.planning.security:tool_access', path: '.groups +='}
 - name: db_access
   kind: security.policy

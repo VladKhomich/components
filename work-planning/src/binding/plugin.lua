@@ -45,6 +45,15 @@ local function describe(): { [string]: unknown }
             additionalProperties = false,
         },
         manifest = "kickside.work.planning:attachment_manifest",
+        placements = { {
+            id = "kickside.work.planning:sprints_panel",
+            kind = "panel",
+            target = "board:sprints",
+            title = "Sprints",
+            tag = "kickside-work-planning-sprints",
+            access = "read",
+            order = 10,
+        } },
         capabilities = {
             packs = { {
                 id = "kickside.work.planning:pack",

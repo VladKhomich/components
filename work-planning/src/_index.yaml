@@ -82,6 +82,72 @@ entries:
   - contract: kickside.work:transition_preparer
     methods: {prepare: 'kickside.work.planning.binding:prepare_close'}
 
+- name: ui_server
+  kind: ns.requirement
+  meta:
+    value_kind: http.service
+    comment: HTTP service that serves the Planning board panel bundle.
+  targets:
+  - {entry: 'kickside.work.planning:ui_static', path: .meta.server}
+- name: ui_fs
+  kind: fs.directory
+  meta:
+    comment: Built board panel components from ui/.
+  directory: ./static
+  auto_init: true
+- name: ui_static
+  kind: http.static
+  meta:
+    comment: Serves the board panel bundle at /kickside-work-planning.
+  path: /kickside-work-planning
+  fs: kickside.work.planning:ui_fs
+  options:
+    mime_types:
+      .js: application/javascript
+- name: sprints_panel
+  kind: registry.entry
+  meta:
+    type: view.component
+    title: Sprints
+    announced: true
+    auto_register: true
+    tag_name: kickside-work-planning-sprints
+    base_path: kickside-work-planning
+    entry_point: sprints.js
+    icon: tabler:calendar
+    description: Show a board's active, upcoming and closed sprints and its backlog with issue counts and story points.
+      Board editors close an active sprint and choose where unfinished issues go.
+  props:
+    type: object
+    properties:
+      board-id:
+        type: string
+        description: Work board ID.
+      can-write:
+        type: boolean
+        default: false
+        description: Whether the viewer can edit the board.
+      sequence:
+        type: integer
+        description: Lowest committed board sequence the panel reads at.
+  events:
+    issue-open:
+      type: object
+      properties:
+        itemId:
+          type: string
+      required: [itemId]
+    board-changed:
+      type: object
+      properties:
+        seq:
+          type: integer
+    error:
+      type: object
+      properties:
+        message:
+          type: string
+
 # BEGIN GENERATED CONTRACTS AND ROUTER
 - name: api_router
   kind: ns.requirement

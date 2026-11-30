@@ -174,7 +174,7 @@ await writeBlock('src/security/_index.yaml', 'TRANSPORT ACCESS', `- name: module
     title: Work Planning
     surface: ${namespace}
     intent: module_access
-    includes: [${['module_runtime', 'member_endpoints', 'tool_access'].map(name => quote(security + ':' + name)).join(', ')}]
+    includes: [${['module_runtime', 'member_endpoints', 'member_ui', 'tool_access'].map(name => quote(security + ':' + name)).join(', ')}]
   groups: []
   policy:
     resources:
@@ -183,6 +183,7 @@ await writeBlock('src/security/_index.yaml', 'TRANSPORT ACCESS', `- name: module
     - ${namespace}:close_preparer
     - ${namespace}:attachment
     - ${namespace}:schema_provider
+    - ${namespace}:sprints_panel
     - ${contracts.join('\n    - ')}
     - ${handlers.join('\n    - ')}
     actions: [registry.get, registry.find]
@@ -208,6 +209,16 @@ await writeBlock('src/security/_index.yaml', 'TRANSPORT ACCESS', `- name: module
   policy:
     resources:
     - ${httpMethods.map(routeId).join('\n    - ')}
+    actions: [access]
+    effect: allow
+- name: member_ui
+  kind: security.policy
+  meta: {private: true}
+  groups: []
+  policy:
+    resources:
+    - ${namespace}:ui_static
+    - ${namespace}:sprints_panel
     actions: [access]
     effect: allow
 - name: tool_access
