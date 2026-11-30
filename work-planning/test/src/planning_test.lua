@@ -404,6 +404,20 @@ local function define()
             test.eq(assert(err):details().code, "selection_restricted")
             local denied = assert(writer.call("apply", { ops = { { op = "set", item = member, clear = { "planning_sprint" } } } }, board.id))
             test.eq(denied.outcomes[1].status, "denied")
+
+            local permitted = scoped.admin()
+            assert(board.call("grant", { subject_id = permitted.id, mask = 3 }))
+            local ready = assert(planning(permitted, "plan_close", { board_id = board.id, sprint_id = source }))
+            local users = assert(assert(contract.get("kickside.users:user_provisioning")):open())
+            local revoked = assert(users:apply_sourced_groups({
+                identifier = permitted.id, source = "work-planning-harness", group_ids = { "kickside.security.groups:members" },
+            }))
+            test.is_true(revoked.ok)
+            test.eq(revoked.groups_removed, 1)
+            local closed, close_err = planning(permitted, "close", { key = "revoked-field", snapshot = ready.snapshot, token = ready.token })
+            test.is_nil(closed)
+            test.eq(assert(close_err):details().code, "selection_restricted")
+            test.eq(assert(steps.get(board, source)).item.state, "active")
             test.eq(assert(steps.get(board, member)).item.values.planning_sprint.item, source)
         end)
 
