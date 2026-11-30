@@ -9,26 +9,29 @@ type Map = steps.Map
 local function define()
     test.describe("bounded reads", function()
         test.it("refuses an event whose dependency fan-out exceeds 5000 items before append", function()
-            local h = fixture.board()
-            local source = steps.create(h, "story", { estimate = 1 })
-            local children: { Map } = {}
-            for i = 1, 5000 do children[i] = { op = "create", type = "task", parent = source } end
-            steps.apply_batches(h, children)
-            local task = fixture.declaration(h.prefix).item_types[3]
+            local declaration = fixture.declaration(fixture.fresh_prefix())
+            local task = declaration.item_types[3]
             task.fields[#task.fields + 1] = "total"
-            assert(h.call("apply_schema", { declaration = {
-                fields = { { code = "total", type = "rollup", form = "int", of = "children", fn = "count",
-                    where = { children = true, q = "some" } } },
-                item_types = { task },
-            } }))
+            local fields = declaration.fields :: { Map }
+            fields[#fields + 1] = { code = "total", type = "rollup", form = "int", of = "children", fn = "count",
+                where = { children = true, q = "some", where = { children = true, q = "some" } } }
+            local h = fixture.board({ declaration = declaration })
+            local left, right = steps.create(h, "task"), steps.create(h, "task")
+            local branches: { Map } = {}
+            for i = 1, 50 do branches[i] = { op = "create", type = "task", parent = i <= 25 and left or right } end
+            local parents = steps.apply_batches(h, branches)
+            local leaves: { Map } = {}
+            for i = 1, 4949 do
+                leaves[i] = { op = "create", type = "task", parent = parents[(i - 1) // 99 + 1].item }
+            end
+            steps.apply_batches(h, leaves)
+
             local before = assert(h.call("get_schema", {})).as_of :: integer
-            local result = steps.one(h, { op = "set", item = source, values = { estimate = 2 } })
+            local result = steps.one(h, { op = "link", item = left, type = "blocks", target = { item = right } })
             test.eq(result.status, "invalid")
             test.eq(result.findings[1].code, "event_fanout_limit")
-            test.eq(steps.get(h, source).item.values.estimate, 1)
-            for _, event in ipairs(steps.events(h, before + 1)) do
-                test.eq(event.type, "kickside.work.events:rollups.recomputed")
-            end
+            test.eq(#assert(h.call("list_links", { item = { id = left } })).links, 0)
+            test.eq(assert(h.call("get_schema", {})).as_of, before)
         end)
         test.it("continues a sparse filtered scan from its last examined visible item", function()
             local declaration = fixture.declaration(fixture.fresh_prefix())
