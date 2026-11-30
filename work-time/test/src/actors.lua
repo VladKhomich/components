@@ -1,33 +1,36 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
--- Harness users with persisted rows so deferred projections resolve their principals.
-local sql = require("sql")
+local contract = require("contract")
+local execution_identity = require("execution_identity")
 local security = require("security")
+local uuid = require("uuid")
 
 local M = {}
 
-M.ADMIN_GROUP = "app.security:work_admin"
-M.PLATFORM_MEMBERS = "kickside.security.groups:members"
+local ADMIN = "app.security:work_admin"
+local MEMBERS = "kickside.security.groups:members"
 
-local function persist(id: string, groups: { string }): security.Actor
-    local db = assert(sql.get("app:db"))
-    local _, user_err = db:execute([[INSERT INTO app_users (user_id, email, full_name, password_hash, status)
-        VALUES ($1, $2, 'Work test user', 'test-only', 'active') ON CONFLICT (user_id) DO NOTHING]], { id, id .. "@work.test" })
-    assert(not user_err, tostring(user_err))
-    for _, group in ipairs(groups) do
-        local _, group_err = db:execute([[INSERT INTO app_user_groups (user_id, group_id)
-            VALUES ($1, $2) ON CONFLICT (user_id, group_id) DO NOTHING]], { id, group })
-        assert(not group_err, tostring(group_err))
-    end
-    db:release()
-    return security.new_actor(id, { user_id = id, status = "active", security_groups = groups })
+function M.user(admin: boolean?): security.Actor
+    local groups = admin and { MEMBERS, ADMIN } or { MEMBERS }
+    local users = assert(assert(contract.get("kickside.users:user_provisioning")):open())
+    local created = assert(users:create_passwordless_user({
+        email = uuid.v4() .. "@work.test", full_name = "Work Time test user",
+    }))
+    assert(created.ok, tostring(created.error))
+    local id = assert(created.user_id)
+    local completed = assert(users:complete_passwordless_user({
+        identifier = id, source = "work-time-harness", group_ids = groups,
+    }))
+    assert(completed.ok, tostring(completed.error))
+    return assert(security.new_actor(id, { user_id = id, status = "active", security_groups = groups }))
 end
 
--- real persists a user in the groups an installation assigns: the platform Members group and,
--- for a work administrator, the administration group. Neither carries a permissive harness policy.
-function M.real(id: string, admin: boolean?): security.Actor
-    local groups = { M.PLATFORM_MEMBERS }
-    if admin then groups[#groups + 1] = M.ADMIN_GROUP end
-    return persist(id, groups)
+function M.scope(actor: security.Actor): security.Scope
+    local definition = assert(contract.get("kickside.contract:scope_resolver"))
+    local acting = assert(definition:with_actor(actor))
+    local scoped = assert(acting:with_scope(security.scope()))
+    local resolver = assert(scoped:open())
+    local resolved = assert(resolver:resolve({ principal = { kind = "user", id = actor:id() } }))
+    return assert(execution_identity.scope_from_groups(resolved.scope_groups or {}, resolved.scope_policy_ids))
 end
 
 return M

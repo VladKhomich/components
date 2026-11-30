@@ -17,10 +17,6 @@ disable:
   - app:work_time_estimate_malformed_test
   - app:work_time_without_provider_policies_test
   - kickside.work.planning:sprint_reference_binding
-override:
-  kickside.work.settings:read_deadline_ms:default: 10000
-  kickside.work.settings:command_deadline_ms:default: 10000
-  kickside.core.retention.service:sweeper.service:lifecycle.auto_start: false
 workspace:
   replacements:
     kickside/work: ../../work
