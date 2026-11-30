@@ -2,10 +2,10 @@
 version: '1.0'
 namespace: app
 entries:
-- name: round7_test
+- name: background_batch_limits_test
   kind: function.lua
   meta: {type: test, suite: kickside_work}
-  source: file://../round7_test.lua
+  source: file://../background_batch_limits_test.lua
   method: run
   imports:
     test: wippy.test:test

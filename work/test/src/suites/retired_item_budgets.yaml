@@ -2,12 +2,12 @@
 version: '1.0'
 namespace: app
 entries:
-- name: round8_test
+- name: retired_item_budgets_test
   kind: function.lua
   meta:
     type: test
     suite: kickside_work
-  source: file://../round8_test.lua
+  source: file://../retired_item_budgets_test.lua
   method: run
   modules:
   - time

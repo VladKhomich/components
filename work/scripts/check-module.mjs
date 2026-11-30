@@ -62,7 +62,7 @@ const workRetentionImports = new Map([
   ['work/test/src/bulk_move.yaml', new Set(['kickside.work.persist:operation_repo'])],
   ['work/test/src/hardening.yaml', new Set(['kickside.work.persist:receipt_repo'])],
   ['work/test/src/suites/declarations_1.yaml', new Set(['kickside.work.persist:comment_repo'])],
-  ['work/test/src/suites/round6.yaml', new Set(['kickside.work.persist:link_repo'])],
+  ['work/test/src/suites/board_policy_limits.yaml', new Set(['kickside.work.persist:link_repo'])],
 ])
 const publicJobLocator = /\bboard_job\([^,]+, "(kickside\.work\.jobs:(?:migrate|pack|plugins|process|rebalance|recompute))"\)/
 const timeRetentionImports = new Set([
