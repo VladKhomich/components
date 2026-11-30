@@ -33,16 +33,6 @@ entries:
   options:
     token_store: kickside.users.security:tokens
   prefix: /api
-- name: user
-  kind: security.policy
-  meta:
-    comment: Permissive scope for harness actors.
-  groups:
-  - app.security:work_test
-  policy:
-    resources: '*'
-    actions: '*'
-    effect: allow
 - name: work_admin
   kind: security.scope
   meta:
@@ -84,11 +74,11 @@ entries:
   - name: kickside.users:ui_server
     value: app:gateway
   - name: kickside.users:user_security_scope
-    value: app.security:work_test
+    value: kickside.security.groups:members
   - name: kickside.users:admin_security_scope
-    value: app.security:work_test
+    value: app.security:work_admin
   - name: kickside.users:login_role_resource
-    value: app:user
+    value: kickside.security.groups:members
 - name: dep.settings
   kind: ns.dependency
   version: '*'
@@ -146,7 +136,7 @@ entries:
       access_mask: 11
   - name: kickside.core.lifecycle:user_lifecycle_grant
     value:
-      subject_id: app:user
+      subject_id: kickside.security.groups:members
       subject_type: group
       access_mask: 2
 - name: dep.contract
@@ -213,10 +203,10 @@ entries:
     value: app:gateway
 - name: actors
   kind: library.lua
-  meta:
-    comment: Persists harness users so deferred projections resolve their principals.
   source: file://actors.lua
-  modules: [contract, security]
+  modules: [contract, security, uuid]
+  imports:
+    execution_identity: kickside.execution:execution_identity
 - name: fixture
   kind: library.lua
   meta:
@@ -225,17 +215,13 @@ entries:
   modules:
   - security
   - uuid
-  - funcs
   - json
-  imports:
-    actors: app:actors
 - name: scoped
   kind: library.lua
   meta:
     comment: Sessions holding exactly the scope an installation composes for members, work administrators and outsiders.
   source: file://scoped.lua
   modules:
-  - contract
   - security
   - funcs
   - uuid
@@ -245,7 +231,6 @@ entries:
     actors: app:actors
     fixture: app:fixture
     gateway: app:gateway_url
-    execution_identity: kickside.execution:execution_identity
 - name: dep.templates
   kind: ns.dependency
   version: '*'
@@ -297,7 +282,7 @@ entries:
   meta: {type: test, suite: work_templates}
   source: file://templates_test.lua
   method: run
-  modules: [uuid, sql, hash, registry, http_client]
+  modules: [uuid, sql, funcs, hash, registry, http_client]
   imports:
     test: wippy.test:test
     fixture: app:fixture
@@ -313,12 +298,17 @@ entries:
   imports:
     automations: kickside.automation:automation
     component: kickside.component:component
+- name: recurring_fixture_call
+  kind: security.policy
+  groups: [app.security:work_admin]
+  policy:
+    resources: [app:templates_recurring]
+    actions: [funcs.call]
+    effect: allow
 - name: caller_only
   kind: security.policy
   meta:
     comment: Lets a harness actor run the harness caller function and nothing else; stands for a caller outside the module member group.
-  groups:
-  - app.security:work_test
   policy:
     resources:
     - app:work_call

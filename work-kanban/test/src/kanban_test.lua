@@ -22,19 +22,14 @@ local SCOPE = "?ui_app=kickside.work.kanban%3Aboard_app&include_counts=false"
 local ISSUE_TYPES = { "epic", "story", "task", "bug", "sub_task" }
 
 local function session(role: string)
-    local id = (uuid.v4())
-    local group = role == "admin" and "app.security:work_admin" or actors.PLATFORM_MEMBERS
-    local actor = role == "admin" and actors.admin(id) or role == "member" and actors.member(id) or actors.outsider(id)
-    if role ~= "outsider" then
-        assert(funcs.call("kickside.security.binding:materialize_group_set", { groups = { group } }))
-    end
-    local scope = role == "outsider" and assert(security.new_scope({})) or assert(security.named_scope(group))
+    local actor = role == "admin" and actors.admin() or role == "member" and actors.member() or actors.outsider()
+    local scope = actors.scope(actor)
     local tokens = assert(security.token_store("kickside.users.security:tokens"))
     local token = assert(tokens:create(actor, scope, { expiration = "10m" }))
     tokens:close()
     local executor = funcs.new():with_actor(actor):with_scope(scope:with(assert(security.policy("app:caller_only"))))
     return {
-        id = id,
+        id = actor:id(),
         http = function(method: string, path: string, input: Map?): (number, Map, string)
             local response, err = http_client.request(method, gateway.url(path), {
                 body = input and json.encode(input),

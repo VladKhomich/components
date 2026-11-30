@@ -3,8 +3,6 @@
 -- composed policies, the same plus the work administration policy, or no module policy at all.
 -- A session reaches the board contract through the harness caller and the HTTP endpoints through a bearer token.
 local security = require("security")
-local contract = require("contract")
-local execution_identity = require("execution_identity")
 local funcs = require("funcs")
 local uuid = require("uuid")
 local json = require("json")
@@ -83,32 +81,23 @@ function M.board(session: Session, declaration: Json?, pack: string?): fixture.H
     }
 end
 
-local function installed_scope(actor: security.Actor): security.Scope
-    local definition = assert(contract.get("kickside.contract:scope_resolver"))
-    local as_actor = assert(definition:with_actor(actor))
-    local scoped = assert(as_actor:with_scope(security.scope()))
-    local resolver = assert(scoped:open())
-    local resolved = assert(resolver:resolve({ principal = { kind = "user", id = actor:id() } }))
-    return assert(execution_identity.scope_from_groups(resolved.scope_groups or {}, resolved.scope_policy_ids))
-end
-
 -- member is a user of the platform Members group.
 function M.member(): Session
-    local actor = actors.real((uuid.v4()), false)
-    return open(actor, installed_scope(actor))
+    local actor = actors.member()
+    return open(actor, actors.scope(actor))
 end
 
 -- admin is a user of the Members group and the work administration group.
 function M.admin(extra_policy: string?): Session
-    local actor = actors.real((uuid.v4()), true)
-    local scope = installed_scope(actor)
+    local actor = actors.admin()
+    local scope = actors.scope(actor)
     if extra_policy then scope = scope:with(assert(security.policy(extra_policy))) end
     return open(actor, scope)
 end
 
 -- outsider is a user outside every module group.
 function M.outsider(): Session
-    local actor = actors.outsider((uuid.v4()))
+    local actor = actors.outsider()
     return open(actor, assert(security.new_scope({})))
 end
 

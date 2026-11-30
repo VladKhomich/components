@@ -47,12 +47,10 @@ entries:
     effect: allow
 - name: actors
   kind: library.lua
-  meta:
-    comment: Persists harness users so deferred projections resolve their principals.
   source: file://actors.lua
-  modules:
-  - sql
-  - security
+  modules: [contract, security, uuid]
+  imports:
+    execution_identity: kickside.execution:execution_identity
 - name: realtime_notify
   kind: function.lua
   meta:
@@ -254,7 +252,6 @@ entries:
   modules: &id001
   - security
   - funcs
-  - uuid
   - json
   - http_client
   - contract
@@ -271,23 +268,13 @@ entries:
     - app:member_scope_probe
     - kickside.contract:scope_resolver
     - kickside.users:scope_resolver_binding
-    - kickside.users.binding:scope_resolver_func
+    - resolve
     actions:
     - funcs.call
     - contract.get
     - contract.open
     - contract.call
     - contract.security
-    effect: allow
-- name: public_identity_methods
-  kind: security.policy
-  policy:
-    resources: '*'
-    actions:
-    - contract.call
-    - security.policy.get
-    - security.policy_group.get
-    - security.scope.create
     effect: allow
 - name: member_scope_probe
   kind: function.lua

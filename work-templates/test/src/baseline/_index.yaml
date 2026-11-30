@@ -31,13 +31,111 @@ entries:
       comment: Application baseline group of every signed-in user.
     policies: []
 
-  - name: user.unrestricted_runtime_actions
+  - name: user.contract_methods
     kind: security.policy
-    meta: {type: app.security.policy_binding, surface: app.runtime, intent: trusted_product_runtime}
+    meta: {comment: Call admitted public contracts using the runtime's method-name resources.}
     groups: [app.security:user]
     policy:
-      resources: '*'
-      actions: [contract.call, http_client.private_ip, process.send]
+      resources:
+      - approve
+      - apply
+      - apply_schema
+      - append_event
+      - append_events
+      - attached
+      - bulk
+      - bulk_status
+      - broadcast
+      - cancel_bulk
+      - catch_up_projection
+      - complete
+      - configure_plugin
+      - count
+      - create
+      - delete
+      - deliver
+      - describe
+      - detached
+      - ensure_thread
+      - evaluate
+      - explain
+      - find
+      - find_event_by_external
+      - get
+      - get_access_context
+      - get_access_context_by_meta
+      - get_namespace
+      - get_projection_cursor
+      - get_schema
+      - get_status
+      - get_time_in_state
+      - grant_subtree
+      - groups
+      - install
+      - list
+      - list_access
+      - list_changes
+      - list_children
+      - list_classes
+      - list_comments
+      - list_edges
+      - list_events
+      - list_history
+      - list_links
+      - list_owner_jobs
+      - list_packs
+      - list_projections
+      - list_stage_runs
+      - match
+      - members
+      - move
+      - move_status
+      - notify
+      - pack_apply
+      - pack_plan
+      - pause_projection
+      - plan_move
+      - plan_schema
+      - plugin_context
+      - plugin_feed
+      - prepare
+      - prepare_install
+      - prune_boundary
+      - pull
+      - query
+      - reconfigure
+      - register
+      - register_projection
+      - remove_projection
+      - rename
+      - report
+      - resolve
+      - resolve_ids
+      - resume_migration
+      - resume_projection
+      - retire_subjects
+      - revoke_subtree
+      - run
+      - save
+      - schedule
+      - schema_options
+      - search
+      - set
+      - set_meta
+      - set_placement
+      - status
+      - unset
+      - update
+      - validate_access
+      - validate_config
+      - verify_identity_command
+      - write
+      - archive
+      - control
+      - install_type
+      - publish
+      - instantiate
+      actions: contract.call
       effect: allow
 
   - name: user.context_runtime
@@ -72,7 +170,7 @@ entries:
     meta: {type: app.security.policy_binding, surface: app.runtime.identity, intent: trusted_product_runtime}
     groups: [app.security:user]
     policy:
-      resources: [kickside.users:scope_resolver_binding, kickside.users.binding:scope_resolver_func]
+      resources: [kickside.users:scope_resolver_binding]
       actions: [contract.get, contract.open, funcs.call]
       effect: allow
 

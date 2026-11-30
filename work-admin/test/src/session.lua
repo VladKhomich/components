@@ -7,7 +7,6 @@ local security = require("security")
 local contract = require("contract")
 local execution_identity = require("execution_identity")
 local funcs = require("funcs")
-local uuid = require("uuid")
 local json = require("json")
 local http_client = require("http_client")
 local gateway = require("gateway")
@@ -68,48 +67,28 @@ local function open(actor: security.Actor, scope: security.Scope): Session
     }
 end
 
--- members resolves the persisted user's live installation scope through Users.
-local function members(actor: security.Actor): security.Scope
-    local definition = assert(contract.get("kickside.contract:scope_resolver"))
-    local bound, bind_err = definition:with_actor(actor)
-    assert(not bind_err and bound, tostring(bind_err))
-    local scoped, scope_bind_err = bound:with_scope(security.scope())
-    assert(not scope_bind_err and scoped, tostring(scope_bind_err))
-    local resolver, open_err = scoped:open("kickside.users:scope_resolver_binding")
-    assert(not open_err and resolver, tostring(open_err))
-    local result, err = resolver:resolve({ principal = { kind = "user", id = actor:id() } })
-    assert(not err and result, tostring(err))
-    local params = result :: Json
-    -- Users may return explicit policies without named scope groups.
-    local scope, scope_err = execution_identity.scope_from_groups(params.scope_groups or {}, params.scope_policy_ids)
-    assert(not scope_err and scope, tostring(scope_err))
-    return scope :: security.Scope
-end
-
 function M.admin(): Session
-    local actor = actors.admin((uuid.v4()))
-    local session = open(actor, members(actor))
+    local actor = actors.admin()
+    local session = open(actor, actors.scope(actor))
     local ready, err = session.call("prefix_registry_ready", {})
     assert(ready == true, tostring(err or "Work prefix registry was not provisioned"))
     return session
 end
 
 function M.member(work_tools: boolean?): Session
-    local actor = actors.member((uuid.v4()), work_tools)
-    return open(actor, members(actor))
+    local actor = actors.member(work_tools)
+    return open(actor, actors.scope(actor))
 end
 
 -- outsider is a user outside every module group.
 function M.outsider(): Session
-    local actor = actors.outsider((uuid.v4()))
-    return open(actor, members(actor))
+    local actor = actors.outsider()
+    return open(actor, actors.scope(actor))
 end
 
 -- scope_probe reports the member capability through the public installation boundary.
-function M.scope_probe(): boolean
-    local actor = assert(security.actor())
-    local scope = members(actor)
-    return scope:evaluate(actor, "access", "kickside.work.admin.api:options.endpoint") == "allow"
+function M.scope_probe(): (unknown, error?)
+    return actors.resolve(assert(security.actor()))
 end
 
 local function define_scope_tests()
@@ -125,12 +104,14 @@ local function define_scope_tests()
         end)
 
         test.it("resolves member capability with public identity authority only", function()
-            local actor = actors.member((uuid.v4()))
+            local actor = actors.member()
             local policy = assert(security.policy("app:public_identity_only"))
-            local executor = funcs.new():with_actor(actor):with_scope(assert(security.new_scope({ policy, assert(security.policy("app:public_identity_methods")) })))
-            local allowed, err = executor:call("app:member_scope_probe")
+            local executor = funcs.new():with_actor(actor):with_scope(assert(security.new_scope({ policy })))
+            local resolved, err = executor:call("app:member_scope_probe")
             test.is_nil(err, tostring(err))
-            test.eq(allowed, true)
+            assert(resolved)
+            local scope = assert(execution_identity.scope_from_groups(resolved.scope_groups or {}, resolved.scope_policy_ids or {}))
+            test.eq(scope:evaluate(actor, "access", "kickside.work.admin.api:options.endpoint"), "allow")
         end)
     end)
 end

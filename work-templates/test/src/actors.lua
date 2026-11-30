@@ -1,45 +1,55 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
--- Harness users with persisted rows so deferred projections resolve their principals.
 local contract = require("contract")
+local execution_identity = require("execution_identity")
 local security = require("security")
+local uuid = require("uuid")
 
 local M = {}
+local MEMBERS = "kickside.security.groups:members"
+local ADMIN = "app.security:work_admin"
+local SOURCE = "work-templates-harness"
 
-M.MEMBER_GROUP = "app.security:work_test"
-M.ADMIN_GROUP = "app.security:work_admin"
-M.PLATFORM_MEMBERS = "kickside.security.groups:members"
+local function provisioning()
+    return assert(assert(contract.get("kickside.users:user_provisioning")):open())
+end
 
-local function persist(id: string, groups: { string }): security.Actor
-    local provisioning = assert(assert(contract.get("kickside.users:user_provisioning")):open())
-    local created = assert(provisioning:create_passwordless_user({ email = id .. "@work.test", full_name = "Work test user" }))
+local function provision(groups: { string }): security.Actor
+    local users = provisioning()
+    local created = assert(users:create_passwordless_user({
+        email = uuid.v4() .. "@work.test", full_name = "Work test user",
+    }))
     assert(created.ok, tostring(created.error))
-    local user_id = assert(created.user_id)
-    local completed = assert(provisioning:complete_passwordless_user({
-        identifier = user_id, source = "work-templates-harness", group_ids = groups,
+    local id = assert(created.user_id)
+    local completed = assert(users:complete_passwordless_user({
+        identifier = id, source = SOURCE, group_ids = groups,
     }))
     assert(completed.ok, tostring(completed.error))
-    return security.new_actor(user_id, { user_id = user_id, status = "active", security_groups = groups })
+    return assert(security.new_actor(id, { user_id = id, status = "active", security_groups = groups }))
 end
 
--- make persists a harness user in the permissive member group and, unless member_only, in the
--- work administrator group the prefix registry grants WRITE to.
-function M.make(id: string, member_only: boolean?): security.Actor
-    local groups = { M.MEMBER_GROUP }
-    if not member_only then groups[#groups + 1] = M.ADMIN_GROUP end
-    return persist(id, groups)
+function M.member(): security.Actor
+    return provision({ MEMBERS })
 end
 
--- real persists a user in the groups an installation assigns: the platform Members group and,
--- for a work administrator, the administration group. Neither carries a permissive harness policy.
-function M.real(id: string, admin: boolean?): security.Actor
-    local groups = { M.PLATFORM_MEMBERS }
-    if admin then groups[#groups + 1] = M.ADMIN_GROUP end
-    return persist(id, groups)
+function M.admin(): security.Actor
+    return provision({ MEMBERS, ADMIN })
 end
 
--- outsider persists a user that belongs to no group, so its scope holds no module policy.
-function M.outsider(id: string): security.Actor
-    return persist(id, {})
+function M.outsider(): security.Actor
+    return provision({})
+end
+
+local function resolve(actor: security.Actor)
+    local definition = assert(contract.get("kickside.contract:scope_resolver"))
+    local caller = assert(definition:with_actor(actor))
+    local scoped = assert(caller:with_scope(security.scope()))
+    local resolver = assert(scoped:open())
+    return resolver:resolve({ principal = { kind = "user", id = actor:id() } })
+end
+
+function M.scope(actor: security.Actor): security.Scope
+    local resolved = assert(resolve(actor))
+    return assert(execution_identity.scope_from_groups(resolved.scope_groups or {}, resolved.scope_policy_ids or {}))
 end
 
 return M

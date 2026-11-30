@@ -45,12 +45,10 @@ entries:
     effect: allow
 - name: actors
   kind: library.lua
-  meta:
-    comment: Persists harness users so deferred projections resolve their principals.
   source: file://actors.lua
-  modules:
-  - sql
-  - security
+  modules: [contract, security, uuid]
+  imports:
+    execution_identity: kickside.execution:execution_identity
 - name: realtime_notify
   kind: function.lua
   meta:

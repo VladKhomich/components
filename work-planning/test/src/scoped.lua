@@ -75,47 +75,21 @@ function M.board(session: Session, declaration: Json?, pack: string?): fixture.H
     }
 end
 
-function M.bare_board(): fixture.Handle
-    local actor = actors.make((uuid.v4()))
-    local scope = assert(security.new_scope({ assert(security.policy("app:user")) }))
-    local executor = funcs.new():with_actor(actor):with_scope(scope)
-    local created, err = executor:call("app:work_call", { op = "register_schemaless" })
-    assert(created, tostring(err))
-    local board_id = created.board_id :: string
-    return {
-        id = board_id, prefix = fixture.fresh_prefix(), actor = actor, executor = executor,
-        call = function(op: string, request: unknown): (unknown, error?)
-            return executor:call("app:work_call", { op = op, board_id = board_id, request = request })
-        end,
-    }
-end
-
-local function initialize()
-    for _, groups in ipairs({ { actors.PLATFORM_MEMBERS }, { actors.PLATFORM_MEMBERS, actors.ADMIN_GROUP } }) do
-        local result, err = funcs.call("kickside.security.binding:materialize_group_set", { groups = groups })
-        assert(result and not err, tostring(err))
-    end
-end
-
 -- member is a user of the platform Members group.
 function M.member(): Session
-    initialize()
-    local actor = actors.real((uuid.v4()), false)
-    return open(actor, assert(security.named_scope(actors.PLATFORM_MEMBERS)))
+    local actor = actors.member()
+    return open(actor, actors.scope(actor))
 end
 
 -- admin is a user of the Members group and the work administration group.
-function M.admin(extra_policy: string?): Session
-    initialize()
-    local actor = actors.real((uuid.v4()), true)
-    local scope = assert(security.named_scope(actors.ADMIN_GROUP))
-    if extra_policy then scope = scope:with(assert(security.policy(extra_policy))) end
-    return open(actor, scope)
+function M.admin(extra_group: string?): Session
+    local actor = actors.admin(extra_group)
+    return open(actor, actors.scope(actor))
 end
 
 -- outsider is a user outside every module group.
 function M.outsider(): Session
-    local actor = actors.outsider((uuid.v4()))
+    local actor = actors.outsider()
     return open(actor, assert(security.new_scope({})))
 end
 

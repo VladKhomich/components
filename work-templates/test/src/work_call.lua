@@ -14,7 +14,7 @@ local function run(input)
         end
         return service:revoke_subtree({ root_component_id = id, subject = subject })
     end
-    if op == "direct" then return funcs.call(req.target, req.input) end
+    if op == "automation_fixture" then return funcs.call("app:templates_recurring", req) end
     local contract_id, binding, method, value = "kickside.work:board", nil, op, req
     if op == "contract_request" then
         contract_id, binding, method, value = req.contract, req.binding, req.method, req.value

@@ -3,10 +3,8 @@
 local contract = require("contract")
 local security = require("security")
 local component = require("component")
-local funcs = require("funcs")
 local registry = require("registry")
 local component_envelope = require("component_envelope")
-local uuid = require("uuid")
 
 local M = {}
 
@@ -37,28 +35,8 @@ local function invoke(service: Service, method: string, arg: unknown): (unknown,
     return fn(service, arg)
 end
 
-function M.register_schemaless(): (unknown, error?)
-    local id = uuid.v4()
-    local result, err = assert(component.get_service()):register({
-        component_id = id, impl_id = "kickside.work.binding:board", meta = { title = "Schema-less board" },
-        additional_access = { { subject_id = "kickside.work.execution", subject_type = "service",
-            access_mask = component.ACCESS.ADMIN | component.ACCESS.READ | component.ACCESS.WRITE } },
-    })
-    if err then return nil, err end
-    local failure = component_envelope.error_of(result, "register")
-    if failure then return nil, failure end
-    local threads, open_err = open("kickside.core:threads")
-    if not threads then return nil, open_err end
-    local _, thread_err = invoke(threads, "ensure_thread", {
-        component_id = id, impl_id = "kickside.work.binding:board", thread_class = "work.board",
-    })
-    if thread_err then return nil, thread_err end
-    return { board_id = id }, nil
-end
-
 function M.run(input: unknown): (unknown, error?)
     local op, id, req = input.op, input.board_id, input.request or {}
-    if op == "register_schemaless" then return funcs.call("app:register_schemaless_board") end
     if op == "contract_request" then
         local service, err = open(req.contract, req.binding)
         if err or not service then return nil, err end
@@ -70,7 +48,6 @@ function M.run(input: unknown): (unknown, error?)
         if not service then return nil, err end
         return invoke(service, op, req)
     end
-    if op == "direct" then return funcs.call(req.target, req.input) end
     if op == "declaration" then return registry.get(req.id) end
     if op == "settle" then
         local threads, err = open("kickside.core:threads")

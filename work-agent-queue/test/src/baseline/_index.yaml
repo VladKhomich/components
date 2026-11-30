@@ -31,13 +31,13 @@ entries:
       comment: Application baseline group of every signed-in user.
     policies: []
 
-  - name: user.unrestricted_runtime_actions
+  - name: user.contract_methods
     kind: security.policy
-    meta: {type: app.security.policy_binding, surface: app.runtime, intent: trusted_product_runtime}
+    meta: {comment: Call admitted public contracts using the runtime's method-name resources.}
     groups: [app.security:user]
     policy:
-      resources: '*'
-      actions: [contract.call, http_client.private_ip, process.send]
+      resources: [describe, list_packs]
+      actions: contract.call
       effect: allow
 
   - name: user.context_runtime
@@ -72,7 +72,7 @@ entries:
     meta: {type: app.security.policy_binding, surface: app.runtime.identity, intent: trusted_product_runtime}
     groups: [app.security:user]
     policy:
-      resources: [kickside.users:scope_resolver_binding, kickside.users.binding:scope_resolver_func]
+      resources: [kickside.users:scope_resolver_binding]
       actions: [contract.get, contract.open, funcs.call]
       effect: allow
 

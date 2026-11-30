@@ -2,6 +2,7 @@
 local test = require("test")
 local uuid = require("uuid")
 local contract = require("contract")
+local funcs = require("funcs")
 local scoped = require("scoped")
 local fixture = require("fixture")
 local operations = require("operations")
@@ -519,9 +520,15 @@ local function define()
             test.eq(steps.one(board, { op = "transition", item = milestone, transition = "close" }).status, "applied")
         end)
         test.it("exposes sprint operations alongside the Work agent's pack administration tools", function()
-            local board = scoped.bare_board()
-            test.eq(assert(board.call("pack_apply", { pack = PACK, expected_generation = 0, key = "planning-trait" })).status, "done")
-            local agent, err = board.executor:call("app:compile_work_agent", { board_id = board.id })
+            local owner = scoped.admin("app:work_agent_tools")
+            local created = assert(owner.call("create", { idempotency_key = uuid.v4(), title = "Planning agent tools" }))
+            local board = { id = created.board_id, call = function(op, request)
+                return owner.call(op, request, created.board_id)
+            end }
+            test.eq(assert(board.call("pack_apply", { pack = PACK, expected_generation = created.generation,
+                key = "planning-trait" })).status, "done")
+            local executor = funcs.new():with_actor(owner.actor):with_scope(owner.scope)
+            local agent, err = executor:call("app:compile_work_agent", { board_id = board.id })
             assert(agent, steps.detail(err))
             local tools = {}
             for _, tool in pairs(agent.tools) do tools[tool.registry_id] = true end
@@ -530,12 +537,12 @@ local function define()
             test.is_true(tools["kickside.work.traits:pack_plan"])
             test.is_true(tools["kickside.work.traits:pack_apply"])
             local source = sprint(board, "sprint", true)
-            local preview, preview_err = board.executor:call("app:call_work_agent_tools", { board_id = board.id, calls = {
+            local preview, preview_err = executor:call("app:call_work_agent_tools", { board_id = board.id, calls = {
                 { name = "WorkPlanCloseSprint", arguments = { board_id = board.id, sprint_id = source } },
             } })
             assert(preview, steps.detail(preview_err))
             local ready = assert(preview.WorkPlanCloseSprint.result)
-            local close, close_err = board.executor:call("app:call_work_agent_tools", { board_id = board.id, calls = {
+            local close, close_err = executor:call("app:call_work_agent_tools", { board_id = board.id, calls = {
                 { name = "WorkCloseSprint", arguments = { key = "agent-close", snapshot = ready.snapshot, token = ready.token } },
             } })
             assert(close, steps.detail(close_err))
