@@ -32,12 +32,16 @@ return { run = test.run_cases(function()
             local admin, board, sprint = subject()
             local result, err = funcs.new():with_actor(admin.actor):with_scope(admin.scope)
                 :with_context({ planning_edit_after = "get", planning_interleaved_sprint = sprint })
-                :call("kickside.work.planning.binding:handle_set_capacity", {
-                    board_id = board.id, sprint_id = sprint, expected_version = 0, unit = "points",
-                    rows = { { person = "alice", amount = 8 } },
-                })
+                :call("app:work_call", { op = "contract_request", request = {
+                    contract = "kickside.work.planning:planning", method = "set_capacity",
+                    value = { board_id = board.id, sprint_id = sprint, expected_version = 0, unit = "points",
+                        rows = { { person = admin.id, amount = 8 } } },
+                } })
             test.is_nil(result)
             test.eq(assert(err):details().code, "planning_snapshot_stale")
+            local read = steps.call(board, "contract_request", { contract = "kickside.work.planning:planning",
+                method = "check_capacity", value = { board_id = board.id, sprint_id = sprint } })
+            test.is_nil(read.version)
         end)
     end)
 end) }
