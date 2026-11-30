@@ -3,8 +3,6 @@ local test = require("test")
 local actors = require("actors")
 local fixture = require("fixture")
 local steps = require("steps")
-local sql = require("sql")
-local tables = require("tables")
 
 type Map = { [string]: unknown }
 local GROUP = "app.security:work_admin"
@@ -21,13 +19,11 @@ local function define()
     test.describe("principal group conditions", function()
         test.it("bounds membership expansion by the enclosing read allowance", function()
             local h = fixture.board({ declaration = declaration() })
-            local db = assert(sql.get("app:db"))
-            local names = tables.names(h.id)
-            local id = steps.create(h, "task")
-            assert(db:execute("INSERT INTO " .. names.item .. " (item_id,type,state,category,path,rank,number,life,version,created_seq,updated_seq,created_at,updated_at,f1_key) " ..
-                "SELECT 'budget-' || n, type,state,category,path,rank,number,life,version,created_seq,updated_seq,created_at,updated_at,'principal:user:' || n FROM " .. names.item ..
-                " CROSS JOIN (SELECT 1 AS n UNION ALL SELECT 2 AS n) numbers WHERE item_id=$1", { id }))
-            db:release()
+            local _, other_id = fixture.user(h, "member")
+            steps.apply_batches(h, {
+                { op = "create", type = "task", values = { author = { kind = "user", id = h.actor:id() } } },
+                { op = "create", type = "task", values = { author = { kind = "user", id = other_id } } },
+            })
             local result, err = h.call("query", { where = { field = "author", op = "member_of", value = GROUP }, budget = { rows = 1 } })
             test.is_nil(result)
             test.not_nil(err)
