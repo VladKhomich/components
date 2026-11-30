@@ -18,7 +18,8 @@ function M.after(board_id: string, subjects: {string}): error?
         local _,uerr=db:execute("UPDATE app_work_retirement_retry SET phase=1,names=$1 WHERE board_id=$2",{codec.encode(subjects),board_id})
         db:release()
         if uerr then return uerr end
-        return errors.new({kind=errors.UNAVAILABLE,message="fixture lost retirement response",retryable=true})
+        return errors.new({kind=errors.UNAVAILABLE,message="fixture lost retirement response",retryable=true,
+            details={code="fixture_retirement_response_lost"}})
     elseif row and row.phase==1 then
         if row.names~=codec.encode(subjects) then return errors.new({kind=errors.INTERNAL,message="retirement retry changed exact names"}) end
         db,err=database.open()

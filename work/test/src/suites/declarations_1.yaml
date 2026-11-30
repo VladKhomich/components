@@ -332,10 +332,10 @@ entries:
     timeout: 600s
   source: file://../retention_policy_test.lua
   method: run
-  modules: [uuid, funcs, time]
+  modules: [funcs, time]
   imports:
     item_repo: kickside.work.persist:item_repo
-    board_repo: kickside.work.persist:board_repo
+    comments: kickside.work.persist:comment_repo
     operations: app:operation_steps
     clock: kickside.work.domain:clock
     test: wippy.test:test
@@ -344,7 +344,6 @@ entries:
     database: kickside.work.persist:db
     rows: kickside.work.persist:retention_repo
     policy: kickside.work.domain:policy
-    jobs: kickside.core.jobs:jobs
     tables: kickside.work.persist:generated
 - name: board_retention_backlog_test
   kind: function.lua

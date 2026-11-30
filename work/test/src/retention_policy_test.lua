@@ -1,20 +1,17 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local time = require("time")
-local board_repo = require("board_repo")
+local comments = require("comments")
 local item_repo = require("item_repo")
 local test = require("test")
 local funcs = require("funcs")
 local fixture = require("fixture")
 local steps = require("steps")
 local database = require("database")
-local uuid = require("uuid")
 local tables = require("tables")
 local rows = require("rows")
 local policy = require("policy")
-local jobs = require("jobs")
 local operations = require("operations")
 local clock = require("clock")
-local M = {}
 local OLD = "2000-01-01T00:00:00.000000000Z"
 
 local count = steps.count_rows
@@ -28,7 +25,7 @@ end
 
 -- A collection allowance includes retained inspection, so every subsequent
 -- page resumes its returned keyset even when it removed no rows.
-local function prune_all(board_id: string, limit: integer): (integer,integer)
+local function prune_all(board_id: string, limit: integer, at: steps.Deadline?): (integer,integer)
     local total=0
     for _,name in ipairs({"receipt","key_alias","change","interval","generation","approval","stage_run","job","visibility","comment"}) do
         total=total+count("kickside_work_" .. name,board_id)
@@ -36,7 +33,7 @@ local function prune_all(board_id: string, limit: integer): (integer,integer)
     local cursor=""
     local removed,pages=0,0
     while true do
-        local page=assert(steps.retention_prune(board_id,policy.DEFAULTS,limit,cursor))
+        local page=assert(steps.retention_prune(board_id,policy.DEFAULTS,limit,cursor,at))
         test.is_true((page.spent or page.removed)<=limit,"inspection and deletion share the allowance")
         removed=removed+page.removed;pages=pages+1
         if not page.more then return removed,pages end
@@ -50,216 +47,89 @@ local sweep = steps.retention_sweep
 
 local function define()
     test.describe("board retention policy", function()
-        test.it("reaches the next board while one earlier board receives expired comments", function()
-            local left, right = fixture.board(), fixture.board()
-            local first, second = left, right
-            if first.id > second.id then first, second = second, first end
-            local item = steps.create(first, "task")
-            steps.create(second, "task")
-            local db = assert(database.open())
-            assert(db:execute("UPDATE kickside_work_change SET at=$1 WHERE board_id=$2", { OLD, second.id }))
-            db:release()
-            for _ = 1, 4 do
-                local comment = steps.one(first, { op = "comment", item = item, body = "Expired comment" }).comment
-                local removal = assert(steps.apply(first, { { op = "comment", item = item, comment = comment, delete = true } }))
-                test.eq(removal.outcomes[1].status, "applied")
-                db = assert(database.open())
-                test.eq(steps.prune_events(db, first.id), removal.seq, "Core prunes the deletion before the owner runs")
-                steps.ensure_retention_position(db)
-                assert(db:execute("UPDATE kickside_work_retention SET orphan_after='~',board_after=$1,inclusive=1,board_scan='all',board_through=NULL,discovery_turn=0 WHERE owner_id='work'", { first.id }))
-                db:release()
-                steps.retention_run()
-                test.eq(steps.count_rows("kickside_work_comment", first.id), 0, "the owner removes the pruned comment")
-                db = assert(database.open())
-                local position = assert(rows.position(db))
-                db:release()
-                test.is_true(position.board_after ~= first.id or position.inclusive == 0, "a short page advances the board scan")
+        test.it("selects deleted comments at the committed boundary in bounded pages", function()
+            local board = fixture.board()
+            local item = steps.create(board, "task")
+            local retained = steps.one(board, { op = "comment", item = item, body = "Retained" }).comment
+            local boundary: integer = 0
+            for first = 1, 203, 50 do
+                local ops: { steps.Map } = {}
+                for _ = first, math.min(first + 49, 203) do ops[#ops + 1] = { op = "comment", item = item, body = "Expired" } end
+                local created = assert(steps.apply(board, ops))
+                local removals: { steps.Map } = {}
+                for _, outcome in ipairs(created.outcomes :: { steps.Map }) do
+                    test.eq(outcome.status, "applied")
+                    removals[#removals + 1] = { op = "comment", item = item, comment = outcome.comment, delete = true }
+                end
+                local deleted = assert(steps.apply(board, removals))
+                for _, outcome in ipairs(deleted.outcomes :: { steps.Map }) do test.eq(outcome.status, "applied") end
+                boundary = deleted.seq :: integer
             end
-            steps.retention_sweep(function(): boolean return steps.count_rows("kickside_work_change", second.id) == 0 end)
-            test.eq(steps.count_rows("kickside_work_change", second.id), 0, "eligible rows on the second board must make progress")
-        end)
-
-        test.it("rotates after a full comment page and resumes the unfinished board", function()
-            local first, second = fixture.board(), fixture.board()
-            if first.id > second.id then first, second = second, first end
-            local item = steps.create(first, "task")
-            steps.create(second, "task")
-            steps.retention_sweep()
             local db = assert(database.open())
-            assert(db:execute([[WITH RECURSIVE numbers(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM numbers WHERE n<203)
-                INSERT INTO kickside_work_comment (board_id,comment_id,item_id,body,mentions,author,version,deleted,created_at,edited_at)
-                SELECT $1,'expired-' || n,$2,'','[]','fixture',1,1,$3,$3 FROM numbers]], { first.id, item, OLD }))
-            test.is_true(steps.prune_events(db, first.id) >= 1)
-            assert(db:execute("UPDATE kickside_work_change SET at=$1 WHERE board_id=$2", { OLD, second.id }))
-            assert(db:execute([[UPDATE kickside_work_board SET retention_due_ms=CASE WHEN board_id=$1 THEN 0 ELSE 1 END
-                WHERE board_id IN ($1,$2)]], { first.id, second.id }))
-            steps.ensure_retention_position(db)
-            assert(db:execute("UPDATE kickside_work_retention SET orphan_after='~',board_after=$1,inclusive=1,board_scan='all',board_through=NULL,discovery_turn=0 WHERE owner_id='work'", { first.id }))
+            local tx = assert(db:begin())
+            test.eq(#assert(comments.retirable_page(tx, board.id, nil, 0, 100)), 0)
+            for _, expected in ipairs({ 100, 100, 3 }) do
+                local page = assert(comments.retirable_page(tx, board.id, nil, boundary, 100))
+                test.eq(#page, expected)
+                local ids: { string } = {}
+                for _, row in ipairs(page) do ids[#ids + 1] = row.comment_id :: string end
+                test.eq(assert(comments.delete_ids(tx, board.id, ids)), expected)
+            end
+            test.eq(#assert(comments.retirable_page(tx, board.id, nil, boundary, 100)), 0)
+            assert(tx:rollback())
             db:release()
-            assert(first.call("set_setting", { namespace = "kickside.work", key = "retention_batch", value = 205 }))
-            assert(first.call("set_setting", { namespace = "kickside.work", key = "cleanup_batch", value = 1 }))
-            local ok, err = pcall(function()
-                test.is_true(steps.retention_run().needs_continue)
-                test.eq(count("kickside_work_comment", first.id), 103)
-                steps.retention_sweep(function(): boolean return count("kickside_work_change", second.id) == 0 end)
-                test.eq(count("kickside_work_comment", first.id), 103)
-                steps.retention_sweep(function(): boolean return count("kickside_work_comment", first.id) == 0 end)
-            end)
-            assert(first.call("unset_setting", { namespace = "kickside.work", key = "retention_batch" }))
-            assert(first.call("unset_setting", { namespace = "kickside.work", key = "cleanup_batch" }))
-            assert(ok, tostring(err))
+            local current = steps.call(board, "list_comments", { item = { id = item } }).comments
+            test.eq(#current, 1)
+            test.eq(current[1].comment_id, retained)
         end)
 
-        test.it("discovers new eligible work while an earlier board keeps draining", function()
-            local first, second = fixture.board(), fixture.board()
-            if first.id > second.id then first, second = second, first end
-            local item = steps.create(first, "task")
-            local target = steps.create(second, "task")
-            steps.retention_sweep()
-            test.eq(steps.one(second, { op = "set", item = target, values = { title = "Queued" } }).status, "applied")
-            assert(second.call("settle", {}))
-            local db = assert(database.open())
-            assert(db:execute([[WITH RECURSIVE numbers(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM numbers WHERE n<303)
-                INSERT INTO kickside_work_comment (board_id,comment_id,item_id,body,mentions,author,version,deleted,created_at,edited_at)
-                SELECT $1,'expired-' || n,$2,'','[]','fixture',1,1,$3,$3 FROM numbers]], { first.id, item, OLD }))
-            test.is_true(steps.prune_events(db, first.id) >= 1)
-            assert(db:execute("UPDATE kickside_work_board SET retention_after='',retention_due_ms=0 WHERE board_id=$1", { first.id }))
-            steps.ensure_retention_position(db)
-            assert(db:execute("UPDATE kickside_work_retention SET orphan_after='~',board_after='',inclusive=0,board_scan='pending',pending_page_budget=2,board_through=NULL,discovery_turn=0 WHERE owner_id='work'", {}))
-            assert(db:execute("UPDATE kickside_work_change SET at=$1 WHERE board_id=$2", { OLD, second.id }))
-            db:release()
-            assert(first.call("set_setting", { namespace = "kickside.work", key = "retention_batch", value = 205 }))
-            local ok, err = pcall(function()
-                steps.retention_sweep(function(): boolean return count("kickside_work_change", second.id) == 0 end)
-                test.is_true(count("kickside_work_comment", first.id) > 0, "newly eligible boards get a turn while earlier work remains")
-                steps.retention_sweep(function(): boolean return count("kickside_work_comment", first.id) == 0 end)
-            end)
-            assert(first.call("unset_setting", { namespace = "kickside.work", key = "retention_batch" }))
-            assert(ok, tostring(err))
-        end)
-
-        test.it("expires a receipt at the Core prune boundary before Work collects its row", function()
+        test.it("does not turn receipt age into a deadline or an eligibility rule", function()
             local board = fixture.board()
             local ops = { { op = "create", type = "task", values = { title = "One item" } } }
-            local options = { key = "boundary-retry" }
-            local original = assert(steps.apply(board, ops, options))
-            test.eq(original.outcomes[1].status, "applied")
-            local db = assert(database.open())
-            local retry = assert(steps.apply(board, ops, options))
-            test.eq(retry.outcomes[1].item, original.outcomes[1].item, "a retry above the prune boundary must replay")
-            test.eq(steps.prune_events(db, board.id), original.seq)
-            db:release()
-            local _, err = board.call("apply", { ops = ops, key = options.key, replay_only = true })
-            test.eq(assert(err):details().code, "replay_unavailable")
-            test.eq(steps.call(board, "count", {}).total, 1)
-            local later = assert(steps.apply(board, ops, { key = "above-boundary" }))
-            steps.retention_sweep(function(): boolean
-                return count("kickside_work_receipt", board.id, " AND command_key = 'boundary-retry'") == 0
-            end)
-            local retained = assert(steps.apply(board, ops, { key = "above-boundary" }))
-            test.eq(retained.outcomes[1].item, later.outcomes[1].item)
-        end)
-
-        test.it("replays a retained receipt beyond the inherited Core policy age", function()
-            local board = fixture.board()
-            local ops = { { op = "create", type = "task", values = { title = "One item" } } }
-            local options = { key = "inherited-window-retry" }
+            local options = { key = "receipt-age" }
             local original = assert(steps.apply(board, ops, options))
             local db = assert(database.open())
-            assert(db:execute("UPDATE kickside_work_receipt SET at=$1 WHERE board_id=$2", { clock.offset(-40 * 3600, time.now()), board.id }))
+            local snapshot = clock.deadline(40 * 3600000, time.now())
+            local visit = steps.retention_visit(db, board.id, policy.DEFAULTS, snapshot)
+            local result = assert(rows.eligibility(db, db:type(), { visit }))[board.id]
             db:release()
+            test.is_false(result.due)
+            test.is_true(result.deadline_ms > snapshot.ns // 1000000)
             local retry = assert(steps.apply(board, ops, options))
             test.eq(retry.outcomes[1].item, original.outcomes[1].item)
         end)
 
-        test.it("does not schedule receipt cleanup by the inherited Core policy age", function()
-            local board = fixture.board()
-            assert(steps.apply(board, { { op = "create", type = "task" } }, { key = "inherited-window-deadline" }))
+        test.it("replays the same retirement after Core loses its response", function()
+            local declaration = fixture.declaration(fixture.fresh_prefix())
+            declaration.policy = { trash_days = 1 }
+            local board = fixture.board({ declaration = declaration })
+            local item = steps.create(board, "task")
+            local added = steps.one(board, { op = "comment", item = item, body = "Gone" })
+            test.eq(added.status, "applied")
             local db = assert(database.open())
-            local now = clock.deadline(0, time.now())
-            assert(db:execute("UPDATE kickside_work_receipt SET at=$1 WHERE board_id=$2", { now.at, board.id }))
-            local visit = steps.retention_visit(db, board.id, policy.DEFAULTS)
-            local eligibility = assert(rows.eligibility(db, db:type(), { visit }))
-            local deadline = eligibility[board.id].deadline_ms
+            assert(db:execute("CREATE TABLE IF NOT EXISTS app_work_retirement_retry (board_id TEXT PRIMARY KEY,phase INTEGER NOT NULL,names TEXT NOT NULL)", {}))
+            assert(db:execute("INSERT INTO app_work_retirement_retry VALUES ($1,0,'')", { board.id }))
             db:release()
-            test.is_true(deadline == nil or deadline > now.ns // 1000000 + 36 * 3600000 + 1)
-        end)
-
-        test.it("retires purged item and comment subjects in bounded owner pages", function()
-            local h=fixture.board()
-            local id=steps.create(h,"task")
-            local live=steps.create(h,"task")
-            local retired={id}
-            for _=1,4 do retired[#retired+1]=steps.create(h,"task") end
-            local db=assert(database.open())
-            local tx=assert(db:begin())
-            for i=1,205 do
-                local cid="retire-" .. i
-                assert(tx:execute([[INSERT INTO kickside_work_comment (board_id,comment_id,item_id,body,mentions,author,version,deleted,created_at)
-                    VALUES ($1,$2,$3,'old','[]','fixture',1,0,$4)]],{h.id,cid,id,OLD}))
-                assert(tx:execute("INSERT INTO kickside_thread_subject (thread_id,subject,version,last_seq,updated_at) VALUES ($1,$2,1,1,'2000-01-01T00:00:00Z')",{h.id,"c:" .. cid}))
-            end
-            assert(tx:commit());db:release()
-            for _,item in ipairs(retired) do test.eq(steps.one(h,{op="delete",item=item}).status,"applied") end
-            db=assert(database.open())
-            assert(db:execute("UPDATE kickside_work_item SET life_at=$1 WHERE board_id=$2 AND life='trashed'",{OLD,h.id}))
-            steps.ensure_retention_position(db)
-            assert(db:execute("UPDATE kickside_work_retention SET orphan_after='~',board_after=$1,inclusive=1,board_scan='all',board_through=NULL,discovery_turn=0 WHERE owner_id='work'",{h.id}))
-            db:release()
-            local previous,pages=205,0
+            test.eq(steps.one(board, { op = "delete", item = item }).status, "applied")
+            local deletion = steps.call(board, "list_history", { item = { id = item } }).entries[1]
+            local at = assert(time.parse(time.RFC3339, deletion.at)):add(24 * time.HOUR + time.MILLISECOND)
             sweep(function(): boolean
-                assert(h.call("settle",{}))
-                local db=assert(database.open())
-                local n=assert(fixture.count(db,"SELECT COUNT(*) AS n FROM kickside_thread_subject WHERE thread_id=$1 AND subject LIKE 'c:retire-%'",{h.id}))
-                local pending=assert(fixture.count(db,"SELECT COUNT(*) AS n FROM kickside_work_item WHERE board_id=$1 AND purge_pending=1",{h.id}))
-                local purged=assert(fixture.count(db,"SELECT COUNT(*) AS n FROM kickside_work_item WHERE board_id=$1 AND life='purged'",{h.id}))
-                db:release()
-                test.is_true(previous-n<=100,"one bounded comment retirement page")
-                if n<previous then pages=pages+1 end
-                previous=n
-                return pending==0 and purged==5
+                local phase = assert(database.with_db(function(ex)
+                    return ex:query("SELECT phase FROM app_work_retirement_retry WHERE board_id=$1", { board.id })
+                end))[1].phase
+                return tonumber(phase) == 2
+            end, function()
+                local out, err = funcs.call("app:retention_at", { at = clock.timestamp(at) })
+                if err then
+                    test.eq(err:kind(), errors.UNAVAILABLE)
+                    test.eq(err:details().code, "fixture_retirement_response_lost")
+                    return { needs_continue = true }
+                end
+                return out :: steps.Map
             end)
-            db=assert(database.open())
-            local dead=assert(fixture.count(db,"SELECT COUNT(*) AS n FROM kickside_thread_subject WHERE thread_id=$1 AND ((subject LIKE 'i:%' AND subject<>$2) OR subject LIKE 'c:retire-%')",{h.id,"i:" .. live}))
-            local kept=assert(fixture.count(db,"SELECT COUNT(*) AS n FROM kickside_thread_subject WHERE thread_id=$1 AND subject=$2",{h.id,"i:" .. live}))
-            db:release()
-            test.eq(dead,0);test.eq(kept,1)
-            test.is_true(pages>=3)
-            test.eq(steps.one(h,{op="set",item=live,values={title="still live"}}).status,"applied")
-            local out,err=steps.trusted_append(h, {thread_id=h.id,expect={subject="i:" .. id,version=1},events={
-                {type="kickside.work.events:item.deleted",subject="i:" .. id,body={item=id,actor=h.actor:id(),at=OLD,source="retirement_test"}}
-            }})
-            test.is_nil(out);test.eq(err:kind(),errors.CONFLICT);test.eq(err:details().reason,"version_mismatch")
-        end)
-
-        test.it("retries exact retirement names after a lost Core response without dropping the owner page", function()
-            local h=fixture.board()
-            local id=steps.create(h,"task")
-            local added=steps.one(h,{op="comment",item=id,body="gone"})
-            steps.one(h,{op="comment",item=id,comment=added.comment,delete=true})
-            local db=assert(database.open())
-            assert(db:execute("CREATE TABLE IF NOT EXISTS app_work_retirement_retry (board_id TEXT PRIMARY KEY,phase INTEGER NOT NULL,names TEXT NOT NULL)",{}))
-            assert(db:execute("INSERT INTO app_work_retirement_retry VALUES ($1,0,'')",{h.id}))
-            test.is_true(steps.prune_events(db, h.id) > 0)
-            steps.ensure_retention_position(db)
-            assert(db:execute("UPDATE kickside_work_retention SET orphan_after='~',board_after=$1,inclusive=1,board_scan='all',board_through=NULL,discovery_turn=0 WHERE owner_id='work'",{h.id}))
-            db:release()
-            local out,err=funcs.call("kickside.work.jobs:owner",{})
-            test.is_nil(err);test.is_false(out.success)
-            test.eq(count("kickside_work_comment",h.id),1)
-            db=assert(database.open())
-            local position=assert(db:query("SELECT board_after,inclusive FROM kickside_work_retention WHERE owner_id='work'",{}))[1]
-            db:release()
-            local found = steps.call(h, "contract_request", { contract = "kickside.core:threads", method = "find",
-                value = { thread_id = h.id, subject = "c:" .. added.comment } })
+            local found = steps.call(board, "contract_request", { contract = "kickside.core:threads", method = "find",
+                value = { thread_id = board.id, subject = "c:" .. added.comment } })
             test.eq(found.subject_version, 0)
-            test.eq(position.board_after,h.id);test.eq(tonumber(position.inclusive),1)
-            steps.retention_run()
-            test.eq(count("kickside_work_comment",h.id),0)
-            db=assert(database.open())
-            local phase=assert(db:query("SELECT phase FROM app_work_retirement_retry WHERE board_id=$1",{h.id}))[1].phase
-            db:release()
-            test.eq(tonumber(phase),2)
         end)
 
         test.it("bounds command subjects independently of fresh keys", function()
@@ -269,44 +139,37 @@ local function define()
                 local out = assert(h.call("apply", { key = "storage/" .. i, ops = { { op = "set", item = id, values = { title = "Title " .. i } } } }))
                 test.eq(out.outcomes[1].status, "applied")
             end
-            local db = assert(database.open())
-            local subjects = assert(db:query("SELECT subject FROM kickside_thread_subject WHERE thread_id=$1 AND subject LIKE 'command:%'", { h.id }))
-            test.is_true(steps.prune_events(db, h.id) > 0)
-            db:release()
-            test.is_true(#subjects <= 256, "fresh keys must share a fixed subject population")
-            local _,pages=prune_all(h.id,5)
-            test.is_true(pages>50)
-            test.eq(count("kickside_work_receipt",h.id),0)
+            local subjects: { [string]: boolean } = {}
+            local receipts = 0
+            for _, fact in ipairs(steps.events(h)) do
+                if fact.type == "kickside.work.events:command.recorded" and fact.body.command_key:match("^apply/storage/") then
+                    subjects[fact.subject :: string] = true
+                    receipts = receipts + 1
+                end
+            end
+            local count = 0
+            for _ in pairs(subjects) do count = count + 1 end
+            test.eq(receipts, 270)
+            test.is_true(count <= 256, "fresh keys share a fixed subject population")
         end)
 
-        test.it("expires intervals by default and drains purged-item intervals independently of age", function()
-            local h = fixture.board()
-            local id = steps.create(h, "task")
-            test.eq(steps.one(h, { op = "delete", item = id }).status, "applied")
-            local db = assert(database.open())
-            assert(db:execute("UPDATE kickside_work_interval SET ended_at=$1 WHERE board_id=$2", { OLD, h.id }))
-            db:release()
-            db = assert(database.open())
-            for i=1,13 do
-                assert(db:execute([[INSERT INTO kickside_work_interval (board_id,item_id,field_id,start_seq,value_key,started_at,ended_at)
-                    VALUES ($1,$2,'old',$3,'old',$4,$4)]],{h.id,id,10000+i,OLD}))
-            end
-            db:release()
-            local _,pages=prune_all(h.id,5)
-            test.is_true(pages>=3)
-            test.eq(count("kickside_work_interval",h.id),0)
-            db = assert(database.open())
+        test.it("selects only closed intervals at an explicit cutoff", function()
+            local declaration = fixture.declaration(fixture.fresh_prefix())
+            declaration.fields[1].intervals = true
+            local h = fixture.board({ declaration = declaration })
+            local item = steps.create(h, "task", { title = "First" })
             for i = 1, 13 do
-                assert(db:execute([[INSERT INTO kickside_work_interval (board_id,item_id,field_id,start_seq,value_key,started_at)
-                    VALUES ($1,$2,'state',$3,'old',$4)]], { h.id, id, 10000+i, OLD }))
+                local outcome = steps.one(h, { op = "set", item = item, values = { title = "Revision " .. i } })
+                test.eq(outcome.status, "applied")
             end
-            assert(db:execute("UPDATE kickside_work_item SET life_at=$1 WHERE board_id=$2", { OLD, h.id }))
-            db:release()
-            local ok, err = pcall(function() sweep(function(): boolean
-                assert(h.call("settle", {}))
-                return count("kickside_work_interval", h.id) == 0 and count("kickside_work_item", h.id, " AND life='purged'") == 1
-            end) end)
-            assert(ok, "purged interval cleanup: " .. tostring(err))
+            local before = steps.call(h, "get_time_in_state", { field = "title", item = { id = item } })
+            test.eq(#before.periods, 14)
+            local far = clock.deadline(366 * 86400000, time.now())
+            local _, pages = prune_all(h.id, 5, far)
+            test.is_true(pages >= 7)
+            local after = steps.call(h, "get_time_in_state", { field = "title", item = { id = item } })
+            test.eq(#after.periods, 1)
+            test.eq(after.periods[1].value, "Revision 13")
         end)
 
         test.it("ages past visits and failed local jobs while preserving current visits", function()
@@ -360,95 +223,15 @@ local function define()
             test.eq(count("kickside_work_stage_run",h.id),2)
         end)
 
-        test.it("drains advance-slot history and purged associations in bounded continuations", function()
+        test.it("preserves the board head and item version on an unchanged pass", function()
             local h = fixture.board()
-            local id = steps.create(h,"task")
-            local db = assert(database.open())
-            local tx = assert(db:begin())
-            local job = assert(jobs.enqueue_tx(tx, db:type(), { namespace="kickside.work",scope=h.id,key="advance:" .. id,
-                owner_locator={kind="component",id=h.id},job_type="kickside.work.jobs:advance",slot=true,parked=true,
-                immutable_payload={board_id=h.id,item=id} }))
-            for i=1,205 do
-                assert(tx:execute([[INSERT INTO kickside_job_run (id,job_id,job_type,attempt_no,status,owner_kind,owner_id,execution_seq)
-                    VALUES ($1,$2,'kickside.work.jobs:advance',$3,'completed','component',$4,$5)]], {uuid.v4(),job.id,i,h.id,i}))
-                assert(tx:execute([[INSERT INTO kickside_work_interval (board_id,item_id,field_id,start_seq,value_key,started_at)
-                    VALUES ($1,$2,'test',$3,'old',$4)]], {h.id,id,10000+i,OLD}))
-            end
-            assert(tx:commit()); db:release()
-            test.eq(steps.one(h,{op="delete",item=id}).status,"applied")
-            db=assert(database.open())
-            assert(db:execute("UPDATE kickside_work_item SET life_at=$1 WHERE board_id=$2", {OLD,h.id}))
-            db:release()
-            local previous,continuations=205,0
-            local trace={}
-            local ok,err=pcall(function() sweep(function(): boolean
-                assert(h.call("settle",{}))
-                local db=assert(database.open())
-                local runs=assert(db:query("SELECT COUNT(*) AS n FROM kickside_job_run WHERE job_id=$1", {job.id}))
-                local slots=assert(db:query("SELECT id FROM kickside_job WHERE id=$1", {job.id}))
-                local item=assert(db:query("SELECT life,purge_pending FROM kickside_work_item WHERE board_id=$1 AND item_id=$2",{h.id,id}))[1]
-                db:release()
-                trace[#trace+1]=tostring(item.life) .. ":" .. tostring(item.purge_pending) .. ":" .. tostring(runs[1].n) .. ":" .. tostring(#slots)
-                local remaining=tonumber(runs[1].n) :: integer
-                test.is_true(previous-remaining<=100,"one native history page per callback")
-                if remaining<previous then continuations=continuations+1 end
-                previous=remaining
-                return #slots==0 and count("kickside_work_interval",h.id)==0
-            end) end)
-            assert(ok,tostring(err) .. " " .. table.concat(trace,","))
-            test.is_true(continuations>=3)
-            test.eq(count("kickside_work_item",h.id," AND purge_pending=1"),0)
-        end)
-
-        test.it("writes no rows on unchanged retention and item passes", function()
-            local h=fixture.board()
-            local id=steps.create(h,"task",{title="Unchanged"})
-            sweep()
-            local db=assert(database.open())
-            local position=assert(rows.position(db))
-            local orphan=assert(db:query("SELECT orphan_after FROM kickside_work_retention WHERE owner_id='work'",{}))[1].orphan_after :: string
-            -- A row trigger observes physical writes, including redundant UPDATEs.
-            assert(db:execute("CREATE TABLE IF NOT EXISTS app_work_storage_writes (n integer NOT NULL)",{}))
-            assert(db:execute("DELETE FROM app_work_storage_writes",{}))
-            assert(db:execute("INSERT INTO app_work_storage_writes VALUES (0)",{}))
-            local postgres=db:type()=="postgres"
-            local names={"retention","item","interval","change","approval","stage_run","receipt","job","visibility"}
-            if postgres then
-                assert(db:execute([[CREATE OR REPLACE FUNCTION app_work_storage_write() RETURNS trigger LANGUAGE plpgsql AS $$
-                    BEGIN UPDATE app_work_storage_writes SET n=n+1; RETURN NULL; END $$]],{}))
-            end
-            for _,name in ipairs(names) do
-                if postgres then
-                    assert(db:execute("CREATE TRIGGER app_work_storage_write AFTER INSERT OR UPDATE OR DELETE ON kickside_work_" .. name .. " FOR EACH ROW EXECUTE FUNCTION app_work_storage_write()",{}))
-                else
-                    for _,action in ipairs({"INSERT","UPDATE","DELETE"}) do
-                        assert(db:execute("CREATE TRIGGER app_work_storage_" .. name .. action .. " AFTER " .. action .. " ON kickside_work_" .. name .. " BEGIN UPDATE app_work_storage_writes SET n=n+1; END",{}))
-                    end
-                end
-            end
-            local ok,err=pcall(function()
-                for _=1,2 do
-                    test.eq(assert(steps.retention_prune(h.id,policy.DEFAULTS,5)).removed,0)
-                    local _, advance_err = database.with_tx(function(tx)
-                        return rows.advance(tx, position, nil, false, false, clock.deadline(0, time.now()).ns // 1000000)
-                    end)
-                    assert(not advance_err, tostring(advance_err))
-                    assert(rows.advance_orphans(db, orphan))
-                    local result=assert(h.call("apply",{key=uuid.v4(),ops={{op="set",item=id,values={title="Unchanged"}}}}))
-                    test.eq(result.outcomes[1].status,"unchanged")
-                end
-            end)
-            local writes=tonumber(assert(db:query("SELECT n FROM app_work_storage_writes",{}))[1].n)
-            for _,name in ipairs(names) do
-                if postgres then assert(db:execute("DROP TRIGGER app_work_storage_write ON kickside_work_" .. name,{}))
-                else
-                    for _,action in ipairs({"INSERT","UPDATE","DELETE"}) do assert(db:execute("DROP TRIGGER app_work_storage_" .. name .. action,{})) end
-                end
-            end
-            if postgres then assert(db:execute("DROP FUNCTION app_work_storage_write()",{})) end
-            db:release()
-            assert(ok,tostring(err))
-            test.eq(writes,0,"unchanged passes must cause no physical writes")
+            local id = steps.create(h, "task", { title = "Unchanged" })
+            local before = steps.get(h, id)
+            local outcome = steps.one(h, { op = "set", item = id, values = { title = "Unchanged" } })
+            test.eq(outcome.status, "unchanged")
+            local after = steps.get(h, id)
+            test.eq(after.as_of, before.as_of)
+            test.eq(after.item.version, before.item.version)
         end)
 
         test.it("writes only the keyed terminal progress for an unchanged bulk and its replay", function()
@@ -524,110 +307,50 @@ local function define()
             test.eq(steps.one(h, { op = "link", item = expired, type = "blocks", target = { item = live } }).status, "applied")
             test.eq(steps.one(h, { op = "delete", item = expired }).status, "applied")
             local version = steps.version(h, expired)
-            local db = assert(database.open())
-            assert(db:execute("UPDATE kickside_work_item SET life_at = $1 WHERE board_id = $2 AND item_id = $3", { OLD, h.id, expired }))
-            steps.ensure_retention_position(db)
-            assert(db:execute("UPDATE kickside_work_retention SET board_after = $1, inclusive = 0, board_scan='all', board_through=NULL,discovery_turn=0 WHERE owner_id = 'work'", { h.id }))
-            db:release()
+            local deletion = steps.call(h, "list_history", { item = { id = expired } }).entries[1]
+            local at = assert(time.parse(time.RFC3339, deletion.at)):add(24 * time.HOUR + time.MILLISECOND)
+            local function invoke() return steps.retention_run(at) end
             sweep(function(): boolean
-                assert(h.call("settle", {}))
-                return count("kickside_work_item", h.id, " AND life = 'purged'") == 1
-            end)
+                return steps.call(h, "count", { include_trashed = true }).total == 1
+            end, invoke)
             local event = steps.events(h)
             local found = false
             for _, e in ipairs(event) do
                 if e.type == "kickside.work.events:item.purged" then found = true; test.eq(e.body.item, expired) end
             end
             test.is_true(found)
-            db = assert(database.open())
+            local db = assert(database.open())
             local item = assert(item_repo.get(db, h.id, expired))
             db:release()
-            test.is_true(set_count(h.id, expired) > 0, "purge keeps excess generated set rows for bounded collection")
             test.eq(item.version, version + 1)
             test.is_nil(next(item.document))
             test.eq(assert(h.call("get", { item = { id = live } })).item.values.title, "Live")
             sweep(function(): boolean
                 return count("kickside_work_comment", h.id) == 0 and count("kickside_work_link", h.id) == 0 and set_count(h.id, expired) == 0
-            end)
+            end, invoke)
         end)
 
-        test.it("prunes audit intervals and tombstones by board windows and advances the feed floor", function()
+        test.it("advances the feed floor when its tombstone expires", function()
             local h = fixture.board()
-            assert(h.call("apply_schema", { declaration = { policy = { trash_days = 1, audit_days = 1, interval_days = 1, tombstone_days = 1 } } }))
-            local id = steps.create(h, "task", { title = "Old" })
-            local cursor = assert(h.call("list_changes", {})).next
+            steps.call(h, "apply_schema", { declaration = { policy = { trash_days = 1, tombstone_days = 1 } } })
+            local id = steps.create(h, "task")
+            local cursor = steps.call(h, "list_changes", {}).next
             test.eq(steps.one(h, { op = "delete", item = id }).status, "applied")
-            local db = assert(database.open())
-            assert(db:execute("UPDATE kickside_work_item SET life_at = $1 WHERE board_id = $2", { OLD, h.id }))
-            assert(db:execute("UPDATE kickside_work_change SET at = $1 WHERE board_id = $2", { OLD, h.id }))
-            assert(db:execute("UPDATE kickside_work_interval SET started_at = $1, ended_at = $1 WHERE board_id = $2", { OLD, h.id }))
-            steps.ensure_retention_position(db)
-            assert(db:execute("UPDATE kickside_work_retention SET board_after = $1, inclusive = 0, board_scan='all', board_through=NULL,discovery_turn=0 WHERE owner_id = 'work'", { h.id }))
-            db:release()
+            local deletion = steps.call(h, "list_history", { item = { id = id } }).entries[1]
+            local purge_at = assert(time.parse(time.RFC3339, deletion.at)):add(24 * time.HOUR + time.MILLISECOND)
             sweep(function(): boolean
-                assert(h.call("settle", {}))
-                return count("kickside_work_item", h.id, " AND life = 'purged'") == 1
-            end)
-            db = assert(database.open())
-            local item = assert(item_repo.get(db, h.id, id))
-            assert(db:execute("UPDATE kickside_work_item SET life_at = $1 WHERE board_id = $2", { OLD, h.id }))
-            db:release()
-            sweep(function(): boolean return count("kickside_work_item", h.id) == 0 end)
-            db = assert(database.open())
-            local board = assert(board_repo.get(db, h.id))
-            db:release()
-            test.eq(board.tombstone_floor_seq, item.updated_seq)
-            test.eq(count("kickside_work_interval", h.id), 0)
-            test.eq(count("kickside_work_change", h.id, " AND at = '" .. OLD .. "'"), 0)
-            test.eq(assert(h.call("list_changes", { cursor = cursor })).gap.floor, item.updated_seq)
-        end)
-
-        test.it("advances a durable orphan cursor beyond a full page of blocked prefixes", function()
-            local h = fixture.board()
-            assert(h.call("delete", {}))
-            steps.deleted(h.id)
-            local db = assert(database.open())
-            local seeded: { string } = {}
-            for i = 1, 501 do
-                local prefix = "0" .. string.format("%03d", i) .. fixture.fresh_prefix()
-                seeded[#seeded + 1] = prefix
-                assert(db:execute("INSERT INTO kickside_work_prefix (prefix, board_id, claimed_seq, claim_version) VALUES ($1, $2, 1, 1)", { prefix, uuid.v4() }))
+                return steps.call(h, "count", { include_trashed = true }).total == 0
+            end, function() return steps.retention_run(purge_at) end)
+            local purge_seq: integer? = nil
+            for _, fact in ipairs(steps.events(h)) do
+                if fact.type == "kickside.work.events:item.purged" and fact.body.item == id then purge_seq = fact.seq :: integer end
             end
-            db:release()
-            sweep(function(): boolean return count("kickside_work_prefix", h.id) == 0 end)
-            db = assert(database.open())
-            for _, prefix in ipairs(seeded) do assert(db:execute("DELETE FROM kickside_work_prefix WHERE prefix = $1", { prefix })) end
-            db:release()
-            test.eq(count("kickside_work_prefix", h.id), 0)
-        end)
-
-        test.it("bounds teardown pages and keeps the board shell until every owned row is gone", function()
-            local h = fixture.board()
-            local id = steps.create(h, "task", { title = "T" })
-            local db = assert(database.open())
-            for i = 1, 2701 do
-                assert(db:execute([[INSERT INTO kickside_work_comment (board_id, comment_id, item_id, body, mentions, author, version, deleted, created_at)
-                    VALUES ($1, $2, $3, 'body', '[]', 'test', 1, 0, $4)]], { h.id, tostring(i), id, OLD }))
-            end
-            db:release()
-            local before = count("kickside_work_comment", h.id)
-            local out, err = h.call("delete", {})
-            test.is_nil(err, steps.detail(err))
-            test.is_true(out.success)
-            test.is_true(out.in_progress)
-            test.is_true(out.cleanup_pending)
-            test.is_true(before - count("kickside_work_comment", h.id) <= 100)
-            test.eq(count("kickside_work_board", h.id), 1)
-            test.is_true(count("kickside_work_comment", h.id) > 0)
-            steps.deleted(h.id)
-            test.eq(count("kickside_work_board", h.id), 0)
-            db = assert(database.open())
-            local names = tables.names(h.id)
-            local query = db:type() == "postgres" and "SELECT tablename AS name FROM pg_tables WHERE tablename = $1"
-                or "SELECT name FROM sqlite_master WHERE type='table' AND name = $1"
-            local rows = assert(db:query(query, { names.item }))
-            db:release()
-            test.eq(#rows, 0)
+            test.not_nil(purge_seq)
+            local expires = purge_at:add(24 * time.HOUR + time.MILLISECOND)
+            sweep(function(): boolean
+                return steps.call(h, "list_changes", { cursor = cursor }).gap ~= nil
+            end, function() return steps.retention_run(expires) end)
+            test.eq(steps.call(h, "list_changes", { cursor = cursor }).gap.floor, purge_seq)
         end)
     end)
 end

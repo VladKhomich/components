@@ -28,6 +28,7 @@ type Map = { [string]: unknown }
 type PluginView = domain.PluginView
 M.Map = Map
 M.PluginView = PluginView
+M.Deadline = domain.Deadline
 
 -- detail renders an error with its details for assertion messages.
 function M.detail(err: unknown): string
@@ -62,8 +63,8 @@ function M.ensure_retention_position(executor: sql.DB | sql.Transaction)
         VALUES ('work', '', '', 0, 'all') ON CONFLICT (owner_id) DO NOTHING]], {}))
 end
 
-function M.retention_run(): Map
-    local out, err = funcs.call("app:retention_at", { at = clock.timestamp(time.now()) })
+function M.retention_run(now: time.Time?): Map
+    local out, err = funcs.call("app:retention_at", { at = clock.timestamp(now or time.now()) })
     assert(not err, M.detail(err))
     local result = out :: Map
     assert(result.success == true, M.detail(result.error))
@@ -84,9 +85,9 @@ function M.retention_visit(db: sql.DB, board_id: string, base: domain.Policy, no
         assert(read_threads.prune_boundary(board_id)), codec.text(board.retention_after), effective, now or clock.deadline(0, time.now()), {}))
 end
 
-function M.retention_prune(board_id: string, base: domain.Policy, limit: integer, cursor: string?): retention_types.Pruned
+function M.retention_prune(board_id: string, base: domain.Policy, limit: integer, cursor: string?, at: domain.Deadline?): retention_types.Pruned
     local db = assert(sql.get("app:db"))
-    local visit = M.retention_visit(db, board_id, base)
+    local visit = M.retention_visit(db, board_id, base, at)
     db:release()
     return assert(database.with_tx(function(tx, dialect)
         return retention.prune_page(tx, dialect, board_id, limit, cursor, visit.cutoffs, visit.boundary)
