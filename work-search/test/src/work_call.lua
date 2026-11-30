@@ -1,7 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local contract = require("contract")
-local component = require("component")
-local security = require("security")
 
 type Map = { [string]: unknown }
 type Input = { op: string, board_id: string?, request: Map }
@@ -16,8 +14,10 @@ local function resolve(input: Input): (unknown, error?)
 end
 
 local function run(input: Input): (unknown, error?)
+    local component = require("component")
     local request = input.request
     if input.op == "caller_access" then
+        local security = require("security")
         return {
             foreign_db = security.can("db.get", "app:db"),
             arbitrary_method = security.can("contract.call", "unrelated_contract_method"),

@@ -25,7 +25,7 @@ entries:
   kind: process.host
   lifecycle:
     auto_start: true
-- name: gateway
+- name: search_gateway
   kind: http.service
   addr: 127.0.0.1:0
   lifecycle:
@@ -37,7 +37,7 @@ entries:
     local system = require("system")
 
     local function url(path: string): string
-        local gateway = assert(system.supervisor.state("app:gateway"))
+        local gateway = assert(system.supervisor.state("app:search_gateway"))
         local details = assert(gateway.details, "Test gateway did not report a listener")
         local address = assert(details:match("^service listening on (127%.0%.0%.1:[1-9]%d*)$"), details)
         return "http://" .. address .. path
@@ -47,7 +47,7 @@ entries:
 - name: api
   kind: http.router
   meta:
-    server: gateway
+    server: search_gateway
   middleware:
   - token_auth
   post_middleware:
@@ -122,7 +122,7 @@ entries:
   - name: kickside.users:public_router
     value: app:api
   - name: kickside.users:ui_server
-    value: app:gateway
+    value: app:search_gateway
   - name: kickside.users:user_security_scope
     value: kickside.security.groups:members
   - name: kickside.users:admin_security_scope
@@ -139,7 +139,7 @@ entries:
   - name: kickside.settings:api_router
     value: app:api
   - name: kickside.settings:ui_server
-    value: app:gateway
+    value: app:search_gateway
 - name: dep.component
   kind: ns.dependency
   version: '*'
@@ -203,7 +203,7 @@ entries:
   - name: kickside.security:api_router
     value: app:api
   - name: kickside.security:ui_server
-    value: app:gateway
+    value: app:search_gateway
   - name: kickside.security:process_host
     value: app:processes
 - name: dep.automation
@@ -216,7 +216,7 @@ entries:
   - name: kickside.automation:api_router
     value: app:api
   - name: kickside.automation:ui_server
-    value: app:gateway
+    value: app:search_gateway
 - name: dep.module
   kind: ns.dependency
   version: '*'
@@ -265,7 +265,7 @@ entries:
   kind: function.lua
   source: file://work_call.lua
   method: resolve
-  modules: [contract, security]
+  modules: [contract]
   security:
     groups: [kickside.work.security:plugins]
     policies: [app:resolver_dispatch]
@@ -282,20 +282,20 @@ entries:
   parameters:
   - { name: 'kickside.workflows:target_db', value: 'app:db' }
   - { name: 'kickside.workflows:api_router', value: 'app:api' }
-  - { name: 'kickside.workflows:ui_server', value: 'app:gateway' }
+  - { name: 'kickside.workflows:ui_server', value: 'app:search_gateway' }
   - { name: 'kickside.workflows:process_host', value: 'app:processes' }
 - name: dep.sync
   kind: ns.dependency
   component: kickside/sync
   version: '*'
   parameters:
-  - { name: 'kickside.sync:ui_server', value: 'app:gateway' }
+  - { name: 'kickside.sync:ui_server', value: 'app:search_gateway' }
 - name: dep.transform
   kind: ns.dependency
   component: kickside/transform
   version: '*'
   parameters:
-  - { name: 'kickside.transform:ui_server', value: 'app:gateway' }
+  - { name: 'kickside.transform:ui_server', value: 'app:search_gateway' }
   - { name: 'kickside.transform:api_router', value: 'app:api' }
 - name: dep.blocks
   kind: ns.dependency
@@ -317,7 +317,7 @@ entries:
   meta: { type: test, suite: kickside_work_search, timeout: 300s }
   source: file://search_test.lua
   method: run
-  modules: [contract, funcs, security, time, uuid, sql, json, channel, http_client]
+  modules: [funcs, security, time, uuid, sql, json, channel, http_client]
   imports:
     test: wippy.test:test
     actors: app:actors
