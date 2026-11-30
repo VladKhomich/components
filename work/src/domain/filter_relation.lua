@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local failure = require("failure")
 -- Relation quantifiers: { rel, dir?, q = some|every|none, where? } asks about the
 -- items a typed link reaches. The range is the live items of the same board; a
 -- link counts while its target is live. A link across boards reaches an item this
@@ -14,9 +15,7 @@ M.MAX_HOPS = 3
 local KEYS: { [string]: boolean } = { rel = true, dir = true, q = true, where = true, children = true }
 local QUANTIFIERS: { [string]: boolean } = { some = true, every = true, none = true }
 
-local function invalid(message: string): error
-    return errors.new({ details = { code = "invalid_filter" }, kind = errors.INVALID, message = message })
-end
+local invalid = failure.invalid_for("invalid_filter")
 
 function M.parse(relations: { [string]: types.Relation }, raw: { [string]: unknown }, hop: integer): (types.RelationPredicate?, error?)
     for k in pairs(raw) do

@@ -1,12 +1,11 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local failure = require("failure")
 local rules = require("rules")
 local consts = require("consts")
 local types = require("types")
 local M = {}
 
-local function invalid(code: string, message: string): error
-    return errors.new({ kind = errors.INVALID, message = message, details = { code = code } })
-end
+local invalid = failure.invalid_code
 
 function M.validate(source: types.PrincipalSource, fields: { [string]: types.Field }): error?
     if type(source) ~= "table" or next(source) == nil then return invalid("approval_from_required", "principal source is a nonempty principal list, group or field") end

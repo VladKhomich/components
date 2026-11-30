@@ -7,6 +7,18 @@ function M.invalid(message: string, details: { [string]: unknown }?): error
     return errors.new({ kind = errors.INVALID, message = message, details = metadata })
 end
 
+function M.invalid_code(code: string, message: string, details: { [string]: unknown }?): error
+    local metadata = details or {}
+    metadata.code = code
+    return M.invalid(message, metadata)
+end
+
+function M.invalid_for(code: string): (string) -> error
+    return function(message: string): error
+        return M.invalid(message, { code = code })
+    end
+end
+
 -- authorization distinguishes an explicit refusal from a failed lookup.
 function M.authorization(err: error?): (boolean, error?)
     if not err then return true, nil end

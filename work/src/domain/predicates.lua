@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local failure = require("failure")
 local tables = require("tables")
 local identifiers = require("identifiers")
 local types = require("types")
@@ -68,9 +69,7 @@ end
 
 -- Stored predicates compile through the filter tree at schema apply and execution.
 
-local function invalid(code: string, message: string): error
-    return errors.new({ kind = errors.INVALID, message = message, details = { code = code } })
-end
+local invalid = failure.invalid_code
 
 -- Bind recorded custom fields before compiling against the live layout and access rules.
 function M.rebind(raw: unknown, recorded: types.Model, live: types.Model): (unknown, error?)

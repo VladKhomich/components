@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local failure = require("failure")
 local json = require("json")
 -- types.Field kinds on top of the value forms: how a declared field turns a request
 -- value into its canonical value, and a stored value into the shape readers see.
@@ -7,9 +8,7 @@ local consts = require("consts")
 local values = require("values")
 local types = require("types")
 
-local function invalid(message: string): error
-    return errors.new({ kind = errors.INVALID, message = message, details = { code = "invalid_value" } })
-end
+local invalid = failure.invalid_for("invalid_value")
 
 local M = {}
 

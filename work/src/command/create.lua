@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local failure = require("failure")
 -- The board creation authority. A request owns one actor-scoped, deterministic
 -- component id; Component atomically creates its identity and declared thread.
 -- Initialization uses ordinary keyed commands. Its permanent completion result
@@ -25,10 +26,6 @@ local M = {}
 
 local ID_NAMESPACE = "kickside.work.create.v1"
 local ICON = "tabler:layout-kanban"
-
-local function invalid(message: string): error
-    return errors.new({ details = { code = "invalid_request" }, kind = errors.INVALID, message = message })
-end
 
 -- board_id derives the caller's board id for an idempotency key.
 function M.board_id(key: string): (string?, error?)
@@ -72,8 +69,8 @@ function M.create(input: domain.CreateRequest): (domain.CreateResult?, error?)
     if permission_err then return nil, permission_err end
     if not allowed then return nil, errors.new({ kind = errors.PERMISSION_DENIED, message = "board creation requires the Work administration capability", details = { code = "board_creation_denied" } }) end
     local key = trim(input.idempotency_key)
-    if key == "" then return nil, invalid("idempotency_key is required") end
-    if #key > 255 then return nil, invalid("idempotency_key must be at most 255 characters") end
+    if key == "" then return nil, failure.invalid("idempotency_key is required") end
+    if #key > 255 then return nil, failure.invalid("idempotency_key must be at most 255 characters") end
     local title = trim(input.title)
     if title == "" then title = "Board" end
     local parent_id = trim(input.parent_id)

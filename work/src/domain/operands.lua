@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local failure = require("failure")
 -- Operands: request values resolved when a query compiles. { "$actor": "id" }
 -- is the reader's actor and { "$now": "<ISO 8601 duration>" } the canonical
 -- time at that offset from now, in weeks, days, hours, minutes and seconds.
@@ -12,9 +13,7 @@ local M = {}
 -- MAX_OFFSET_SECONDS bounds a $now offset to the range of canonical timestamps.
 local MAX_OFFSET_SECONDS = 86400 * 366 * 1000
 
-local function invalid(message: string): error
-    return errors.new({ details = { code = "invalid_operand" }, kind = errors.INVALID, message = message })
-end
+local invalid = failure.invalid_for("invalid_operand")
 
 -- operand_name names the operand raw states, if it states one.
 local function operand_name(raw: { [string]: unknown }): string?

@@ -1,11 +1,10 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local failure = require("failure")
 local types = require("types")
 
 local M = {}
 
-local function invalid(message: string): error
-    return errors.new({ kind = errors.INVALID, message = message, details = { code = "invalid_query" } })
-end
+local invalid = failure.invalid_for("invalid_query")
 
 function M.spec(t: types.GeneratedTable, resolve: types.Resolver, order: { types.Sort }, groups: { string }?,
     measures: { types.Measure }?): (types.QueryColumns?, error?)

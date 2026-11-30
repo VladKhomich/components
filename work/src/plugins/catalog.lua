@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local failure = require("failure")
 local call = require("call")
 local plugin_rules = require("plugin_rules")
 local plugin_schema = require("plugin_schema")
@@ -10,9 +11,7 @@ local types = require("types")
 local hash = require("hash")
 local M = {}
 
-local function invalid(code: string, message: string): error
-    return errors.new({ kind = errors.INVALID, message = message, details = { code = code } })
-end
+local invalid = failure.invalid_code
 
 function M.load(id: string, listed: boolean?): (types.Plugin?, error?, types.JsonObject?)
     local client, oerr = call.open(id, listed)

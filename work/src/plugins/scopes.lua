@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local failure = require("failure")
 local catalog = require("catalog")
 local search = require("search")
 local contract = require("contract")
@@ -10,9 +11,7 @@ local SCOPE = "kickside.work:scope"
 local PAGE = 200
 M.VERIFICATION_LIMIT = 5000
 
-local function invalid(code: string, message: string): error
-    return errors.new({ kind = errors.INVALID, message = message, details = { code = code } })
-end
+local invalid = failure.invalid_code
 
 local function unavailable(): error
     return errors.new({ kind = errors.UNAVAILABLE, message = "Scope binding is unavailable", details = { code = "scope_unavailable" } })

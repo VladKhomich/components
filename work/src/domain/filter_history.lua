@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local failure = require("failure")
 -- Validate history predicates and normalize comparison values.
 local values = require("values")
 local operands = require("operands")
@@ -8,9 +9,7 @@ local M = {}
 
 local KEYS: { [string]: boolean } = { field = true, ctx = true, was = true, changed = true, from = true, to = true, by = true, during = true }
 
-local function invalid(message: string): error
-    return errors.new({ details = { code = "invalid_filter" }, kind = errors.INVALID, message = message })
-end
+local invalid = failure.invalid_for("invalid_filter")
 
 -- comparable reports whether a value's stored JSON identifies it: a field whose
 -- equality folds case or converts units stores values that differ and compare equal.

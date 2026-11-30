@@ -13,6 +13,7 @@ entries:
   source: file://catalog.lua
   modules: [hash, contract]
   imports:
+    failure: kickside.work.domain:failure
     schema: kickside.work.domain:schema
     consts: kickside.work.domain:consts
     call: kickside.work.plugins:call
@@ -51,6 +52,7 @@ entries:
   source: file://scopes.lua
   modules: [contract]
   imports:
+    failure: kickside.work.domain:failure
     search: kickside.work.plugins:search
     catalog: kickside.work.plugins:catalog
     local_types: kickside.work.plugins:types

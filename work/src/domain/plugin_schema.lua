@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local failure = require("failure")
 -- Stored plugin fragments compose with the board's own declaration in prepare.
 local declaration = require("declaration")
 local values = require("values")
@@ -7,11 +8,7 @@ local types = require("types")
 local M = {}
 local SECTIONS = { "fields", "item_types", "processes", "relation_types" }
 
-local function invalid(code: string, message: string, details: types.JsonObject?): error
-    local info = details or {}
-    info.code = code
-    return errors.new({ kind = errors.INVALID, message = message, details = info })
-end
+local invalid = failure.invalid_code
 
 function M.check(fragment: types.JsonObject): error?
     local allowed: { [string]: boolean } = {}

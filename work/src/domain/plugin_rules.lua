@@ -14,9 +14,7 @@ M.INTERFACE_VERSION = 1
 local MAX_RESULT_BYTES = 65536
 local EMPTY_SCHEMA: types.JsonObject = { type = "object", additionalProperties = false }
 
-local function invalid(message: string): error
-    return errors.new({ details = { code = "plugin_invalid" }, kind = errors.INVALID, message = message })
-end
+local invalid = failure.invalid_for("plugin_invalid")
 
 -- Schema inspection follows local references and every JSON Schema container.
 local function secret(schema: unknown, path: string): (string?, error?)
@@ -379,9 +377,7 @@ function M.effective(p: types.Plugin, app: types.JsonObject, own: types.JsonObje
 end
 
 function M.operand_result(answer: unknown): error?
-    local function invalid(message: string): error
-        return errors.new({ kind = errors.INVALID, message = message, details = { code = "operand_result_invalid" } })
-    end
+    local invalid = failure.invalid_for("operand_result_invalid")
     local remaining = 4096
     local active: { [table]: boolean } = {}
     local concrete: (unknown, integer) -> error?

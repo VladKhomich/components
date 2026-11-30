@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local failure = require("failure")
 local policy = require("policy")
 local shape = require("shape")
 local declaration_shape = require("declaration_shape")
@@ -6,9 +7,7 @@ local types = require("types")
 
 local M = {}
 
-local function invalid(message: string): error
-    return errors.new({ details = { code = "invalid_schema" }, kind = errors.INVALID, message = message })
-end
+local invalid = failure.invalid_for("invalid_schema")
 
 function M.check_shape(declaration: unknown): error?
     local definition, derr = declaration_shape.get()

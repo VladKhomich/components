@@ -188,6 +188,7 @@ entries:
   - hash
   - security
   imports:
+    failure: kickside.work.domain:failure
     read_threads: kickside.work.read:threads
     command_types: kickside.work.command:types
     receipts: kickside.work.command:receipts

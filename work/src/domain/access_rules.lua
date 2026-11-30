@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local failure = require("failure")
 -- Holder rules share one grammar across item visibility and field access.
 local document = require("document")
 local types = require("types")
@@ -14,9 +15,7 @@ function M.denied(field: string): error
     return errors.new({ kind = errors.PERMISSION_DENIED, message = "field " .. field .. " is denied", details = { code = "field_denied", field = field } })
 end
 
-local function invalid(message: string): error
-    return errors.new({ kind = errors.INVALID, message = message, details = { code = "invalid_access" } })
-end
+local invalid = failure.invalid_for("invalid_access")
 
 local function holders(list: { types.Holder }, by_code: { [string]: types.Field }): error?
     if #list > M.MAX_HOLDERS then return invalid("access holds at most 16 holders") end

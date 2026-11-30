@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local failure = require("failure")
 -- Validate query predicates and normalize their operands.
 local values = require("values")
 local operands = require("operands")
@@ -14,9 +15,7 @@ M.LIMITS = { depth = 6, leaves = 64, values = 500 }
 local RANGE: { [string]: boolean } = { lt = true, lte = true, gt = true, gte = true }
 local LEAF_KEYS: { [string]: boolean } = { field = true, ctx = true, op = true, value = true }
 
-local function invalid(message: string): error
-    return errors.new({ details = { code = "invalid_filter" }, kind = errors.INVALID, message = message })
-end
+local invalid = failure.invalid_for("invalid_filter")
 
 -- stored turns a request value into the column's stored form: the order value
 -- for number columns, the key for the others.

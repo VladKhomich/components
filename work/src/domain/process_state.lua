@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local failure = require("failure")
 local text = require("text")
 local consts = require("consts")
 local durations = require("durations")
@@ -6,11 +7,7 @@ local types = require("types")
 local approvals_rules = require("approvals")
 local M = {}
 
-local function invalid(code: string, message: string, details: types.JsonObject?): error
-    local detail = details or {}
-    detail.code = code
-    return errors.new({ kind = errors.INVALID, message = message, details = detail })
-end
+local invalid = failure.invalid_code
 
 local function keys(raw: unknown, allowed: { [string]: boolean }, code: string): error?
     if type(raw) ~= "table" then return invalid(code, "declaration is an object") end

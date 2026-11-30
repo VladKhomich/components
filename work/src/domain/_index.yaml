@@ -7,6 +7,7 @@ entries:
   source: file://pack_catalog.lua
   modules: [json]
   imports:
+    failure: kickside.work.domain:failure
     domain: kickside.work:types
     declaration: kickside.work.domain:declaration
     registry_values: kickside.work.domain:registry_values
@@ -37,6 +38,7 @@ entries:
   modules:
   - json
   imports:
+    failure: kickside.work.domain:failure
     types: kickside.work:types
 - name: operands
   kind: library.lua
@@ -44,6 +46,7 @@ entries:
     comment: Filter operands - $actor and $now values resolved when a query compiles.
   source: file://operands.lua
   imports:
+    failure: kickside.work.domain:failure
     durations: kickside.work.domain:process_time
     values: kickside.work.domain:values
     types: kickside.work:types
@@ -53,6 +56,7 @@ entries:
     comment: Validation and value normalization for history predicates.
   source: file://filter_history.lua
   imports:
+    failure: kickside.work.domain:failure
     values: kickside.work.domain:values
     operands: kickside.work.domain:operands
     types: kickside.work:types
@@ -62,6 +66,7 @@ entries:
     comment: Relation conditions - some, every and none over the items a typed link reaches.
   source: file://filter_relation.lua
   imports:
+    failure: kickside.work.domain:failure
     types: kickside.work:types
 - name: filter
   kind: library.lua
@@ -69,6 +74,7 @@ entries:
     comment: Typed predicate trees for Work queries and conditions.
   source: file://filter.lua
   imports:
+    failure: kickside.work.domain:failure
     values: kickside.work.domain:values
     operands: kickside.work.domain:operands
     filter_history: kickside.work.domain:filter_history
@@ -82,6 +88,7 @@ entries:
   modules:
   - json
   imports:
+    failure: kickside.work.domain:failure
     document: kickside.work.domain:document
     consts: kickside.work.domain:consts
     values: kickside.work.domain:values
@@ -129,6 +136,7 @@ entries:
   kind: library.lua
   source: file://declaration.lua
   imports:
+    failure: kickside.work.domain:failure
     declaration_shape: kickside.work.domain:declaration_shape
     policy: kickside.work.domain:policy
     shape: kickside.work.domain:shape
@@ -165,6 +173,7 @@ entries:
   kind: library.lua
   source: file://predicates.lua
   imports:
+    failure: kickside.work.domain:failure
     identifiers: kickside.work.domain:identifiers
     tables: kickside.work.domain:layout
     types: kickside.work:types
@@ -175,6 +184,7 @@ entries:
     comment: Query targets and index coverage.
   source: file://query_plan.lua
   imports:
+    failure: kickside.work.domain:failure
     types: kickside.work:types
 - name: layout
   kind: library.lua
@@ -195,6 +205,7 @@ entries:
   kind: library.lua
   source: file://access_rules.lua
   imports:
+    failure: kickside.work.domain:failure
     identifiers: kickside.work.domain:identifiers
     document: kickside.work.domain:document
     types: kickside.work:types
@@ -204,6 +215,7 @@ entries:
   kind: library.lua
   source: file://plugin_schema.lua
   imports:
+    failure: kickside.work.domain:failure
     declaration: kickside.work.domain:declaration
     values: kickside.work.domain:values
     consts: kickside.work.domain:consts
@@ -212,6 +224,7 @@ entries:
   kind: library.lua
   source: file://process_state.lua
   imports:
+    failure: kickside.work.domain:failure
     text: kickside.work.domain:text
     approvals: kickside.work.domain:approvals
     consts: kickside.work.domain:consts
@@ -271,6 +284,7 @@ entries:
   kind: library.lua
   source: file://approvals.lua
   imports:
+    failure: kickside.work.domain:failure
     consts: kickside.work.domain:consts
     rules: kickside.work.domain:access_rules
     types: kickside.work:types

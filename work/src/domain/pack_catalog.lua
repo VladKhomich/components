@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local failure = require("failure")
 local registry_values = require("registry_values")
 local shape = require("shape")
 local domain = require("domain")
@@ -20,9 +21,7 @@ local DATA = shape.tolerant(object({ additive = { type = "boolean" }, ui_app = S
     automations = array(object({ id = STRING, type = STRING, input = { type = "object" } }, { "id", "type", "input" })),
     traits = array(STRING), requires = array(STRING), starter = object({ items = array({ type = "object" }), default = { type = "boolean" } }, { "items", "default" }),
 }, { "schema", "views", "automations", "traits", "requires", "starter" }))
-local function invalid(message: string): error
-    return errors.new({ kind = errors.INVALID, message = message, details = { code = "invalid_pack" } })
-end
+local invalid = failure.invalid_for("invalid_pack")
 local function processes_of(data: domain.PackData): { domain.ProcessDecl }?
     return data.processes or data.schema.processes
 end

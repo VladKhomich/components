@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local failure = require("failure")
 -- Canonical value forms, equality keys and order values. Key and order are
 -- defined only by forms, so every board indexes and compares alike.
 local json = require("json")
@@ -38,9 +39,7 @@ local MAX_SAFE = 9007199254740991
 local MAX_KEY_BYTES = 256
 local MAX_MEMBERS = 1000
 
-local function invalid(message: string): error
-    return errors.new({ details = { code = "invalid_value" }, kind = errors.INVALID, message = message })
-end
+local invalid = failure.invalid_for("invalid_value")
 
 -- valid_text accepts well-formed UTF-8, refusing overlongs, surrogates and NUL.
 local function valid_text(s: string): boolean
