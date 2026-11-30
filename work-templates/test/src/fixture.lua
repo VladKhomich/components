@@ -96,7 +96,7 @@ function M.user(h: Handle?, policies: { string }?, member_only: boolean?): (Call
     local call = function(op: string, request: unknown): (unknown, error?)
         return executor:call("app:work_call", { op = op, board_id = h and h.id or nil, request = request })
     end
-    return call, id
+    return call, actor:id()
 end
 
 return M

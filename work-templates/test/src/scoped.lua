@@ -81,23 +81,14 @@ function M.board(session: Session, declaration: Json?, pack: string?): fixture.H
     }
 end
 
-function M.initialize()
-    for _, groups in ipairs({ { actors.PLATFORM_MEMBERS }, { actors.PLATFORM_MEMBERS, actors.ADMIN_GROUP } }) do
-        local result, err = funcs.call("kickside.security.binding:materialize_group_set", { groups = groups })
-        assert(result and not err, tostring(err))
-    end
-end
-
 -- member is a user of the platform Members group.
 function M.member(): Session
-    M.initialize()
     local actor = actors.real((uuid.v4()), false)
     return open(actor, assert(security.named_scope(actors.PLATFORM_MEMBERS)))
 end
 
 -- admin is a user of the Members group and the work administration group.
 function M.admin(extra_policy: string?): Session
-    M.initialize()
     local actor = actors.real((uuid.v4()), true)
     local scope = assert(security.named_scope(actors.ADMIN_GROUP))
     if extra_policy then scope = scope:with(assert(security.policy(extra_policy))) end

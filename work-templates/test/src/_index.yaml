@@ -216,9 +216,7 @@ entries:
   meta:
     comment: Persists harness users so deferred projections resolve their principals.
   source: file://actors.lua
-  modules:
-  - sql
-  - security
+  modules: [contract, security]
 - name: fixture
   kind: library.lua
   meta:

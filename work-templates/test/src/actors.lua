@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- Harness users with persisted rows so deferred projections resolve their principals.
-local sql = require("sql")
+local contract = require("contract")
 local security = require("security")
 
 local M = {}
@@ -10,17 +10,15 @@ M.ADMIN_GROUP = "app.security:work_admin"
 M.PLATFORM_MEMBERS = "kickside.security.groups:members"
 
 local function persist(id: string, groups: { string }): security.Actor
-    local db = assert(sql.get("app:db"))
-    local _, user_err = db:execute([[INSERT INTO app_users (user_id, email, full_name, password_hash, status)
-        VALUES ($1, $2, 'Work test user', 'test-only', 'active') ON CONFLICT (user_id) DO NOTHING]], { id, id .. "@work.test" })
-    assert(not user_err, tostring(user_err))
-    for _, group in ipairs(groups) do
-        local _, group_err = db:execute([[INSERT INTO app_user_groups (user_id, group_id)
-            VALUES ($1, $2) ON CONFLICT (user_id, group_id) DO NOTHING]], { id, group })
-        assert(not group_err, tostring(group_err))
-    end
-    db:release()
-    return security.new_actor(id, { user_id = id, status = "active", security_groups = groups })
+    local provisioning = assert(assert(contract.get("kickside.users:user_provisioning")):open())
+    local created = assert(provisioning:create_passwordless_user({ email = id .. "@work.test", full_name = "Work test user" }))
+    assert(created.ok, tostring(created.error))
+    local user_id = assert(created.user_id)
+    local completed = assert(provisioning:complete_passwordless_user({
+        identifier = user_id, source = "work-templates-harness", group_ids = groups,
+    }))
+    assert(completed.ok, tostring(completed.error))
+    return security.new_actor(user_id, { user_id = user_id, status = "active", security_groups = groups })
 end
 
 -- make persists a harness user in the permissive member group and, unless member_only, in the

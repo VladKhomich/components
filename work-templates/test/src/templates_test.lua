@@ -420,7 +420,7 @@ return { run = test.run_cases(function()
         end)
 
         test.it("selects a page of distinct request boards in one repository query", function()
-            local h = fixture.board()
+            local h = scoped.board(scoped.admin())
             activate(h)
             local template = publish(h, "Request board")
             assert(instantiate(h, template, "first"))
