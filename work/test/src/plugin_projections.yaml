@@ -23,7 +23,7 @@ entries:
   modules: [contract, ctx, json, security, time]
   imports: *feed_contract_imports
   security:
-    policies: [app:frame_contract_access]
+    policies: [app:frame_contract_access, app:frame_contract_method]
 - name: frame_contract_access
   kind: security.policy
   meta: { private: true, service_only: true, producers: [app:feed_contract_worker] }
@@ -31,6 +31,10 @@ entries:
     resources: [app:projection_frame, app:projection_frame_binding, app:inspect_projection_frame]
     actions: [contract.get, contract.open, contract.call, funcs.call]
     effect: allow
+- name: frame_contract_method
+  kind: security.policy
+  meta: {private: true, service_only: true, producers: [app:feed_contract_worker]}
+  policy: {resources: [inspect], actions: contract.call, effect: allow}
 - name: projection_frame
   kind: contract.definition
   methods:
