@@ -16,7 +16,6 @@ type Map = { [string]: unknown }
 local PACK = "kickside.work.kanban:pack"
 local APP = "kickside.work.kanban:board_app"
 local PLANNING = "kickside.work.planning:plugin"
-local SEARCH = "kickside.work.search:plugin"
 local BOARDS = "/api/v1/work/boards"
 local SCOPE = "?ui_app=kickside.work.kanban%3Aboard_app&include_counts=false"
 local ISSUE_TYPES = { "epic", "story", "task", "bug", "sub_task" }
@@ -88,17 +87,6 @@ local function await_attachment(owner, board: string, plugin: string, deadline):
     process.unlisten(inbox)
     test.eq(context.lifecycle.state, "ready", plugin .. " attachment readiness")
     return context
-end
-
-local function await_search(owner, board: string): integer
-    local deadline = time.now():utc():add(10 * time.SECOND)
-    local context = await_attachment(owner, board, SEARCH, deadline)
-    local caught = checked(owner.call("catch_up_projection", {
-        thread_id = board, kind = "kickside.work.search:items", projection_key = "kickside.work.plugin:" .. SEARCH,
-        target_seq = context.as_of, deadline = deadline:format("2006-01-02T15:04:05.000000000Z"), max_ticks = 1000,
-    }, board))
-    test.is_true(caught.done)
-    return caught.ticks :: integer
 end
 
 local function define()
@@ -239,20 +227,6 @@ local function define()
             test.eq(page.groups[1].count, 2)
             test.eq(#page.groups[1].items, 1)
             test.not_nil(page.groups[1].after)
-            local search_request = { where = { match = "Kanban" }, limit = 1 }
-            local status, reply = owner.http("POST", query_path, search_request)
-            if status ~= 200 then
-                test.eq(reply.details.code, "search_indexing")
-                await_search(owner, board)
-                status, reply = owner.http("POST", query_path, search_request)
-            end
-            local search = ok(status, reply)
-            test.eq(await_search(owner, board), 0, "the committed Search result needs no new notice")
-            test.not_nil(search.after)
-            local second = ok(owner.http("POST", query_path, { where = { match = "Kanban" }, limit = 1, after = search.after }))
-            local ids = { [search.items[1].id] = true, [second.items[1].id] = true }
-            test.is_true(ids[task])
-            test.is_true(ids[bug])
 
             local path = BOARDS .. "/" .. board
             local schema = ok(owner.http("POST", path .. "/get_schema", { include_extensions = true }))

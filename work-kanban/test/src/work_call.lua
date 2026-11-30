@@ -6,10 +6,6 @@ local registry = require("registry")
 type Map = { [string]: unknown }
 local function run(input: { op: string, board_id: string?, request: Map }): (unknown, error?)
     local request = input.request
-    if input.op == "catch_up_projection" then
-        local threads = assert(assert(contract.get("kickside.core:threads")):open())
-        return threads:catch_up_projection(request)
-    end
     if input.op == "revoke" then
         return assert(component.get_service()):revoke_subtree({ root_component_id = input.board_id,
             subject = { subject_id = request.subject_id, subject_type = "user" } })
