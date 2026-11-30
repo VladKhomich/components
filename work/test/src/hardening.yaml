@@ -28,6 +28,8 @@ entries:
   kind: function.lua
   source: file://hardening_probe.lua
   method: run
+  security:
+    policies: [kickside.work.security:database_config, kickside.work.security:prune_boundary_read]
   imports:
     receipts: kickside.work.command:receipts
     move: kickside.work.jobs:move_commands

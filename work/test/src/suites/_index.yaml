@@ -130,8 +130,7 @@ entries:
     type: test
     suite: kickside_work
     timeout: 600s
-    comment: Process plans
-    state maps and the follow migration job.: null
+    comment: "Process plans, state maps and the follow migration job."
   source: file://../migration_test.lua
   method: run
   modules:

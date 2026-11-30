@@ -68,10 +68,12 @@ entries:
       - broadcast
       - cancel_bulk
       - catch_up_projection
+      - complete
       - configure_plugin
       - count
       - create
       - delete
+      - deliver
       - describe
       - detached
       - ensure_thread

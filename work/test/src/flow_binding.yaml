@@ -19,6 +19,8 @@ entries:
   source: file://flow_binding_actor.lua
   method: run
   modules: [security, json, registry]
+  security:
+    policies: [app:flow_fixture_pack_write]
   imports:
     schema_commands: kickside.work.command:schema_commands
     probe: app:binding_probe
@@ -28,6 +30,9 @@ entries:
     component: kickside.component:component
     automations: kickside.automation:automation
     identifiers: kickside.work.domain:identifiers
+- name: flow_fixture_pack_write
+  kind: security.policy
+  policy: {resources: ['app.pack_catalog:binding_pack'], actions: registry.apply, effect: allow}
 - name: binding_block
   kind: registry.entry
   meta: { type: kickside.block, title: Binding test block }
@@ -71,6 +76,8 @@ entries:
   kind: function.lua
   method: run
   modules: [funcs]
+  security:
+    policies: [app:prepare_fixture_delegate]
   imports:
     probe: app:binding_probe
   source: |
@@ -81,3 +88,16 @@ entries:
         if err then return nil, err end
         return funcs.call("kickside.sync:sync_prepare_install", input)
     end }
+- name: prepare_fixture_delegate
+  kind: security.policy
+  policy:
+    resources: [kickside.sync:sync_prepare_install]
+    actions: funcs.call
+    effect: allow
+- name: prepare_fixture_call
+  kind: security.policy
+  groups: [kickside.security.groups:members]
+  policy:
+    resources: [app:binding_prepare_install]
+    actions: [funcs.call, funcs.security]
+    effect: allow

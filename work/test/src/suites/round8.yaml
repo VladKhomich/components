@@ -31,6 +31,8 @@ entries:
   kind: function.lua
   source: file://../round8_read_budget.lua
   method: run
+  security:
+    policies: [kickside.work.security:database_config]
   imports:
     storage_types: kickside.work.persist:types
     types: kickside.work:types

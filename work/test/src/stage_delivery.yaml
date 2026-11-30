@@ -19,6 +19,8 @@ entries:
   source: file://stage_delivery_actor.lua
   method: run
   modules: [funcs, contract, security, sql]
+  security:
+    policies: [app:fixture_actor_metadata]
   imports:
     component: kickside.component:component
     identifiers: kickside.work.domain:identifiers

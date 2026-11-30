@@ -216,7 +216,7 @@ local function define()
                 end)
             end
             local function remaining(): { steps.Map }
-                return steps.call(board, "query", { include_trashed = true }).items
+                return steps.call(board, "query", { include_trashed = true }).items :: { steps.Map }
             end
             sweep(cutoff)
             steps.wait_for_meta(board.id, "the earlier purge", function()

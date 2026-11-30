@@ -329,13 +329,14 @@ entries:
     component: kickside.component:component
     component_envelope: kickside.component:envelope
   security:
-    policies: [app:placement_fixture_discovery, app:schemaless_fixture_call, app:feed_probe_frame]
-- name: feed_probe_frame
-  kind: security.policy
-  meta: {private: true, service_only: true, producers: [app:work_call]}
+    policies: [app:placement_fixture_discovery, app:schemaless_fixture_call, app:fixture_actor_metadata]
+- name: fixture_actor_metadata
+  kind: security.policy.expr
+  meta: {private: true, service_only: true, producers: [app:work_call, app:stage_delivery_actor]}
   policy:
-    resources: ['*']
-    actions: [funcs.context, security.actor.create]
+    resources: '*'
+    actions: security.actor.create
+    expression: resource == actor.ID
     effect: allow
 - name: register_schemaless_board
   kind: function.lua
