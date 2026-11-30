@@ -66,11 +66,10 @@ local function define()
                         guards = { "example.dispatch:has_code" }, preparer = "example.dispatch:prepare" } },
                 } },
             } })
-            local context: steps.Map = {}
-            steps.wait_for("Dispatch attachment and projection", function(): boolean
-                context = steps.call(board, "plugin_context", { plugin = PLUGIN })
-                return context.lifecycle.state == "ready" and context.projections[PROJECTION] ~= nil
-            end)
+            steps.plugins_settled(board)
+            local context = steps.call(board, "plugin_context", { plugin = PLUGIN })
+            test.eq(context.lifecycle.state, "ready")
+            test.not_nil(context.projections[PROJECTION])
             local field = assert(find(steps.call(board, "get_schema", {}).compiled.fields, "code", "dispatch_code"))
             test.eq(field.plugin, PLUGIN)
             test.eq(field.form, "text")
@@ -160,10 +159,9 @@ local function define()
             })
             local _, detached = board.call("plugin_context", { plugin = PLUGIN })
             test.eq(assert(detached):details().code, "plugin_inactive")
-            steps.wait_for("Dispatch custody handed to Component", function(): boolean
-                local found = assert(component.list_system({ component_ids = { context.attachment_id }, limit = 1 }))[1]
-                return not found or found.deleting_at ~= nil
-            end)
+            steps.plugins_settled(board)
+            local found = assert(component.list_system({ component_ids = { context.attachment_id }, limit = 1 }))[1]
+            if found then test.not_nil(found.deleting_at) end
         end)
     end)
 end
