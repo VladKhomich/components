@@ -305,6 +305,7 @@ entries:
     steps: app:steps
     delivery_identity: kickside.automation:delivery_identity
     gateway: app:gateway_url
+    requests: kickside.work.templates.persist:request_repo
 - name: templates_recurring
   kind: function.lua
   source: file://templates_recurring.lua
@@ -325,6 +326,12 @@ entries:
     - funcs.call
     - funcs.security
     effect: allow
+- name: no_schema_options
+  kind: security.policy
+  policy:
+    resources: [schema_options]
+    actions: [contract.call]
+    effect: deny
 - name: realtime_capture
   kind: function.lua
   source: file://realtime_capture.lua
