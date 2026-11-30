@@ -10,6 +10,7 @@ local presets = require("presets")
 local repo = require("repo")
 local requests = require("requests")
 local security = require("security")
+local time = require("time")
 local types = require("types")
 local uuid = require("uuid")
 local work = require("work")
@@ -134,7 +135,7 @@ function M.instantiate(input: types.Instantiate, channel: string, replay_only: b
     assert(key)
     local digest, digest_err = canonical.hash(input.overrides or {})
     if digest_err then return nil, sourced(digest_err, "template_override_encoding_failed") end
-    local origin = { template_id = input.template_id, version = input.version, overrides_hash = digest }
+    local origin = { template_id = input.template_id, version = input.version, overrides_hash = digest, request_key = key }
     local function stored()
         local result, err = db.with_db(function(handle) return requests.get(handle, board_id, actor_id, key) end)
         return result, err and sourced(err, "template_request_read_failed")
@@ -157,7 +158,8 @@ function M.instantiate(input: types.Instantiate, channel: string, replay_only: b
             expected_generation = selected.record.schema_generation, source = "work-templates", origin = origin, trace_context = trace }
         local encoded, encode_err = canonical.encode(request)
         if encode_err then return nil, sourced(encode_err, "template_request_encoding_failed") end
-        local claimed, claim_err = db.with_db(function(handle) return requests.claim(handle, board_id, actor_id, key, assert(encoded)) end)
+        local now = time.now():unix_nano() // 1000000
+        local claimed, claim_err = db.with_db(function(handle) return requests.claim(handle, board_id, actor_id, key, encoded, now) end)
         if claim_err then return nil, sourced(claim_err, "template_request_claim_failed") end
         fresh = claimed == true
         if not fresh then
