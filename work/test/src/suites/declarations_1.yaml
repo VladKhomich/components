@@ -359,7 +359,6 @@ entries:
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps
-    database: kickside.work.persist:db
 - name: zz_retention_schedule_test
   kind: function.lua
   meta:
@@ -368,18 +367,7 @@ entries:
     timeout: 300s
   source: file://../retention_schedule_test.lua
   method: run
-  modules: [process, channel, time, funcs]
-  security:
-    policies: [app:retention_at_call]
   imports:
-    item_repo: kickside.work.persist:item_repo
-    scoped: app:scoped
-    runner: kickside.core.retention.service:runner
-    clock: kickside.work.domain:clock
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps
-    database: kickside.work.persist:db
-    codec: kickside.work.persist:codec
-    policy: kickside.work.domain:policy
-    retention: kickside.work.persist:retention_repo

@@ -1,0 +1,78 @@
+-- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local test = require("test")
+local time = require("time")
+local codec = require("codec")
+local clock = require("clock")
+local database = require("database")
+local fixture = require("fixture")
+local operations = require("operations")
+local receipts = require("receipts")
+local retention = require("retention")
+local steps = require("steps")
+
+local function define()
+    test.describe("retention selection", function()
+        test.it("pages terminal operations by committed age and key", function()
+            local board = fixture.board()
+            local started: { steps.Map } = {}
+            for _, key in ipairs({ "first", "second" }) do
+                local operation = steps.call(board, "bulk", { key = key, query = {},
+                    ops_template = { { op = "set", values = { title = key } } } })
+                steps.wait_for_job(operation.job_id :: string, function(job): boolean
+                    return job.status == "done" or job.status == "dead" or job.status == "cancelled"
+                end)
+                test.eq(steps.call(board, "bulk_status", { bulk_id = operation.bulk_id }).status, "done")
+                started[#started + 1] = operation
+            end
+
+            local db = assert(database.open())
+            local dialect = db:type()
+            local future = clock.offset(1, time.now())
+            local first = assert(operations.retirement_candidate(db, dialect, board.id, future))
+            local second = assert(operations.retirement_candidate(db, dialect, board.id, future, nil, nil,
+                codec.encode({ at = first.retention_at, id = first.operation_id })))
+            local selected = { [first.operation_id :: string] = true, [second.operation_id :: string] = true }
+            test.eq(first.eligible, 1)
+            test.eq(second.eligible, 1)
+            test.is_true(selected[started[1].bulk_id :: string])
+            test.is_true(selected[started[2].bulk_id :: string])
+            test.is_nil(operations.retirement_candidate(db, dialect, board.id, first.retention_at :: string))
+            local named = assert(operations.retirement_candidate(db, dialect, board.id, future, "bulk", "second"))
+            test.eq(named.operation_id, started[2].bulk_id)
+            test.is_nil(operations.retirement_candidate(db, dialect, board.id, future, nil, nil,
+                codec.encode({ at = second.retention_at, id = second.operation_id })))
+            db:release()
+        end)
+
+        test.it("collects a receipt only when the supplied sequence reaches its committed fact", function()
+            local board = fixture.board()
+            local ops = { { op = "create", type = "task" } }
+            local key = "retained"
+            local first = assert(steps.apply(board, ops, { key = key }))
+            local seq = first.seq :: integer
+            test.is_true(assert(steps.apply(board, ops, { key = key })).replayed)
+            local live_boundary = steps.call(board, "events", {}).max_pruned_seq :: integer
+            test.is_true(live_boundary < seq)
+
+            local db = assert(database.open())
+            local tx = assert(db:begin())
+            local old = "2000-01-01T00:00:00.000000000Z"
+            local cuts = { trash = old, tombstone = old, audit = old, interval = old }
+            local principal = board.actor:id()
+            local pending = assert(retention.prune_page(tx, db:type(), board.id, 1, nil, cuts, seq - 1))
+            test.eq(pending.removed, 0)
+            test.eq(assert(receipts.get(tx, board.id, key, principal, live_boundary)).seq, seq)
+            local due = assert(retention.prune_page(tx, db:type(), board.id, 1, nil, cuts, seq))
+            test.eq(due.removed, 1)
+            test.is_true(due.more)
+            local found, err = receipts.get(tx, board.id, key, principal, live_boundary)
+            test.is_nil(err)
+            test.is_nil(found)
+            assert(tx:rollback())
+            db:release()
+            test.eq(assert(steps.apply(board, ops, { key = key })).seq, seq)
+        end)
+    end)
+end
+
+return { run = test.run_cases(define) }

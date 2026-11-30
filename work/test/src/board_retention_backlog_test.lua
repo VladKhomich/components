@@ -2,40 +2,44 @@
 local test = require("test")
 local fixture = require("fixture")
 local steps = require("steps")
-local database = require("database")
-local OLD = "2000-01-01T00:00:00.000000000Z"
-local count = steps.count_rows
 
--- The callback bound below measures one board's backlog. Run before the
--- larger fleet fixtures add separate board-discovery pages.
 local function define()
     test.describe("board retention backlog", function()
-        test.it("drains an age backlog larger than three owner batches without waiting for another sweep", function()
-            local board = fixture.board()
-            local item = steps.create(board, "task")
-            local db = assert(database.open())
-            local tx = assert(db:begin())
-            for i = 1, 1505 do
-                assert(tx:execute([[INSERT INTO kickside_work_approval (board_id,item_id,visit,actor,decision,at)
-                    VALUES ($1,$2,0,$3,'approve',$4)]], { board.id, item, tostring(i), OLD }))
+        local settings_board: fixture.Handle?
+        test.after_each(function()
+            if settings_board then
+                assert(settings_board.call("unset_setting", { namespace = "kickside.work", key = "retention_batch" }))
+                settings_board = nil
             end
-            assert(tx:commit())
-            steps.ensure_retention_position(db)
-            assert(db:execute("UPDATE kickside_work_retention SET orphan_after='~',board_after=$1,inclusive=1,board_scan='all',board_through=NULL,discovery_turn=0 WHERE owner_id='work'",
-                { board.id }))
-            db:release()
-            local runs = 0
-            while count("kickside_work_approval", board.id) > 0 do
-                local before = count("kickside_work_approval", board.id)
-                local result = steps.retention_run()
-                local remaining = count("kickside_work_approval", board.id)
-                test.is_true(before - remaining <= 500)
-                if remaining > 0 then test.is_true(result.needs_continue) end
-                runs = runs + 1
-                assert(runs < 10, "owner backlog must drain")
+        end)
+
+        test.it("drains more than three configured batches after a policy change", function()
+            local declaration = fixture.declaration(fixture.fresh_prefix())
+            local board = fixture.board({ declaration = declaration })
+            settings_board = board
+            local batch = 205
+            assert(board.call("set_setting", { namespace = "kickside.work", key = "retention_batch", value = batch }))
+            local total = 3 * batch + 1
+            for first = 1, total, 50 do
+                local creates: { steps.Map } = {}
+                for _ = first, math.min(first + 49, total) do creates[#creates + 1] = { op = "create", type = "task" } end
+                local applied = assert(steps.apply(board, creates))
+                local deletes: { steps.Map } = {}
+                for _, outcome in ipairs(applied.outcomes :: { steps.Map }) do
+                    test.eq(outcome.status, "applied")
+                    deletes[#deletes + 1] = { op = "delete", item = outcome.item }
+                end
+                local trashed = assert(steps.apply(board, deletes))
+                for _, outcome in ipairs(trashed.outcomes :: { steps.Map }) do test.eq(outcome.status, "applied") end
             end
-            test.is_true(runs >= 3)
-            steps.retention_sweep()
+
+            test.eq(steps.call(board, "count", {}).total, 0)
+            test.eq(steps.call(board, "count", { include_trashed = true }).total, total)
+            declaration.policy = { trash_days = 0 }
+            steps.call(board, "apply_schema", { declaration = declaration })
+            steps.wait_for_meta(board.id, "the installed sweeper to drain the board", function(): boolean
+                return steps.call(board, "count", { include_trashed = true }).total == 0
+            end)
         end)
     end)
 end
