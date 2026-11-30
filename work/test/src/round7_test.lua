@@ -167,8 +167,7 @@ local function define()
             test.eq(count,5)
         end)
         test.it("limits pack effects with committed settings",function()
-            local h = fixture.board({ policy = "kickside.work.security:database_config" })
-            held = h
+            local h=fixture.board();held=h
             for key,value in pairs({pack_steps_per_run=1}) do
                 assert(h.call("set_setting",{namespace="kickside.work",key=key,value=value}).success)
             end

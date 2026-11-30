@@ -129,9 +129,14 @@ entries:
   source: file://pack_run.lua
   method: run
   modules: [funcs]
-  imports: {operations: kickside.work.command:operations}
+  imports:
+    operations: kickside.work.command:operations
+    pack: kickside.work.jobs:pack_commands
+    views: kickside.work.command:views
   security:
-    policies: [app:pack_run_admission, app:operation_retirement_call, app:pack_owner_inputs]
+    groups: [kickside.work.security:plugins]
+    policies: [app:pack_run_admission, app:operation_retirement_call, app:pack_owner_inputs,
+      kickside.work.security:plugin_dispatch, kickside.work.security:view_anchor_call]
 - name: pack_owner_inputs
   kind: security.policy
   meta: {private: true, service_only: true, producers: [app:pack_run]}

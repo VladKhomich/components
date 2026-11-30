@@ -328,8 +328,6 @@ entries:
     threads: kickside.work.read:threads
     board_client: kickside.work:client
     automations: kickside.automation:automation
-    pack_views: kickside.work.command:views
-    pack_batch: kickside.work.jobs:pack_commands
     component: kickside.component:component
     component_envelope: kickside.component:envelope
   security:

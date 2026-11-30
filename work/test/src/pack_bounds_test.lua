@@ -24,7 +24,7 @@ local function define()
             test.eq(err:kind(), errors.PERMISSION_DENIED)
         end)
         test.it("conflicts when a managed view changes after its reviewed revision", function()
-            local h = fixture.board({ policy = "kickside.work.security:view_anchor_call" })
+            local h = fixture.board()
             local id = assert(h.call("create_view", { board_id = h.id, title = "View", view = { type = "list", columns = { "title" } } })).view_id
             local revision = assert(h.call("view_revision", { view_id = id }))
             assert(h.call("save_view", { view_id = id, view = { type = "list", columns = { "estimate" } } }))

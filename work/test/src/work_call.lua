@@ -6,9 +6,7 @@ local board_client = require("board_client")
 local security = require("security")
 local component = require("component")
 local funcs = require("funcs")
-local pack_batch = require("pack_batch")
 local automations = require("automations")
-local pack_views = require("pack_views")
 local registry = require("registry")
 local component_envelope = require("component_envelope")
 local threads = require("threads")
@@ -92,8 +90,8 @@ function M.run(input: unknown): (unknown, error?)
         if err then return nil, err end
         return context.context_revision, nil
     end
-    if op == "pack_view" then return pack_views.install(req.view_id, req.request, req.revision) end
-    if op == "pack_step" then return pack_batch.batch(req) end
+    if op == "pack_view" then return funcs.call("app:pack_run", { view = req }) end
+    if op == "pack_step" then return funcs.call("app:pack_run", { step = req }) end
     if op == "pack_owner" then
         return funcs.call("app:pack_run", { board_id = id, key = req.key, data = req.data })
     end
