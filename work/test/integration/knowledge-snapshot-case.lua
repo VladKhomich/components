@@ -2,14 +2,18 @@
         test.it("indexes all 201 comments from one complete Work snapshot per version", function()
             local h=fixture.board()
             local id=create(h,"Complete comments")
-            local db=assert(sql.get("app:db"))
-            assert(db:execute([[WITH RECURSIVE numbers(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM numbers WHERE n<201)
-                INSERT INTO kickside_work_comment (board_id,comment_id,item_id,body,mentions,author,version,deleted,created_at)
-                SELECT $1,'snapshot-' || n,$2,'comment-' || n || '-complete','[]','fixture',1,0,'2020-01-01T00:00:00Z' FROM numbers]],{h.id,id}))
-            db:release()
+            for first = 1, 201, 100 do
+                local comments = {}
+                for n = first, math.min(first + 99, 201) do
+                    comments[#comments + 1] = { op = "comment", item = id, body = "comment-" .. n .. "-complete" }
+                end
+                local applied = fixture.apply(h, comments)
+                test.eq(#applied.outcomes, #comments)
+                for _, outcome in ipairs(applied.outcomes) do test.eq(outcome.status, "applied") end
+            end
             activate(h)
             local kb=call(h,"status",{}).kb_id
-            db=assert(sql.get("app:db"))
+            local db=assert(sql.get("app:db"))
             local docs=assert(db:query("SELECT content,version FROM app_kb_doc WHERE kb_id=$1",{kb}));db:release()
             test.eq(#docs,1)
             for n=1,201 do test.not_nil(docs[1].content:find("comment-"..n.."-complete",1,true),"missing comment "..n) end

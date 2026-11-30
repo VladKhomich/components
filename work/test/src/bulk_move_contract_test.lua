@@ -197,7 +197,9 @@ local function define()
             test.eq(tonumber(rows[1].n), 0)
         end)
         test.it("starts selective indexed bulk work while a residual query exhausts its allowance", function()
-            local h = operations.board()
+            local declaration = fixture.declaration(fixture.fresh_prefix())
+            declaration.fields[1].index = "key"
+            local h = operations.board({ declaration = declaration })
             local target = steps.create(h, "task", { title = "needle", estimate = 1 })
             local rows: { steps.Map } = {}
             for i = 1, 400 do rows[i] = { op = "create", type = "task", values = { title = "other", estimate = 0 } } end
