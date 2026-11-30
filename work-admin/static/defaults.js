@@ -1,10 +1,10 @@
 import "vue";
-import "./wc-runtime-DRGsYlWr.js";
+import "./wc-runtime-UUwuoPn6.js";
 import "pinia";
-import { e as o } from "./element-DN8RMT_f.js";
+import { e as o } from "./element-5YeCskF_.js";
 import { define as r } from "@wippy-fe/proxy";
 const t = o(
-  () => import("./defaults-config--vWOFamW.js").then((e) => e.config),
+  () => import("./defaults-config-O0HBSfQf.js").then((e) => e.config),
   { type: "object", properties: {} }
 );
 async function c() {

@@ -1,5 +1,5 @@
-import { P as u } from "./wc-runtime-DRGsYlWr.js";
-import { defineComponent as k, ref as r, onMounted as f, openBlock as o, createElementBlock as t, createElementVNode as l, createVNode as c, unref as s, createTextVNode as m } from "vue";
+import { u, P as k } from "./wc-runtime-UUwuoPn6.js";
+import { defineComponent as f, ref as n, openBlock as o, createElementBlock as t, createElementVNode as l, createVNode as c, unref as s, createTextVNode as m } from "vue";
 import { host as g } from "@wippy-fe/proxy";
 import d from "primevue/button";
 import { e as v } from "./mount-BIPmh404.js";
@@ -14,24 +14,24 @@ const y = {
   key: 2,
   class: "kx-err",
   role: "alert"
-}, B = /* @__PURE__ */ k({
+}, V = /* @__PURE__ */ f({
   __name: "WorkDefaults",
-  setup(C) {
-    const n = r(!1), i = r(!0), p = JSON.stringify({ namespace: "kickside.work", title: "Work application defaults", icon: "tabler:settings", help: "Defaults apply to boards without a policy override. Use board settings for items, workflows, access and plugins." });
-    async function a() {
-      i.value = !0, n.value = await v("kickside-settings-provider"), i.value = !1;
+  setup(h) {
+    const a = n(!1), i = n(!0), p = JSON.stringify({ namespace: "kickside.work", title: "Work application defaults", icon: "tabler:settings", help: "Defaults apply to boards without a policy override. Use board settings for items, workflows, access and plugins." });
+    async function r() {
+      i.value = !0, a.value = await v("kickside-settings-provider"), i.value = !1;
     }
-    return f(a), (N, e) => (o(), t("section", y, [
+    return u(r), (B, e) => (o(), t("section", y, [
       l("div", w, [
         e[1] || (e[1] = l("p", { class: "work-muted work-small work-spacer" }, "Manage individual boards in Work Admin.", -1)),
         c(s(d), {
           label: "Board settings",
           severity: "secondary",
           outlined: "",
-          onClick: e[0] || (e[0] = (V) => s(g).navigate("/system/work"))
+          onClick: e[0] || (e[0] = (C) => s(g).navigate("/system/work"))
         })
       ]),
-      n.value ? (o(), t("kickside-settings-provider", {
+      a.value ? (o(), t("kickside-settings-provider", {
         key: 0,
         config: s(p)
       }, null, 8, _)) : i.value ? (o(), t("p", b, "Loading application settings…")) : (o(), t("p", x, [
@@ -40,12 +40,12 @@ const y = {
           label: "Retry",
           severity: "secondary",
           outlined: "",
-          onClick: a
+          onClick: r
         })
       ]))
     ]));
   }
-}), E = { rootComponent: B, plugins: [u] };
+}), E = { rootComponent: V, plugins: [k] };
 export {
   E as config
 };
