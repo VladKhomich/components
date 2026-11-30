@@ -50,6 +50,9 @@ return { run = test.run_cases(function()
             assert(closed, "close 199 members: " .. steps.detail(close_err))
             test.is_true(closed.applied)
             test.eq(#closed.outcomes, 200)
+            test.eq(steps.call(board, "count", {
+                where = { field = "planning_sprint", op = "eq", value = { board = board.id, item = sprint } },
+            }).total, 0)
             test.eq(assert(steps.get(board, sprint)).item.state, "closed")
         end)
     end)
