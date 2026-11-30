@@ -116,11 +116,22 @@ entries:
   imports: {client: 'kickside.work:client', expiry: 'kickside.work.persist:retention_repo'}
   kind: library.lua
 `)
+  write('work-time/test/src/lifecycle.yaml', `namespace: app
+entries:
+- name: expiry
+  kind: function.lua
+  imports:
+    db: kickside.work.time.persist:db
+    rows: kickside.work.time.persist:worklog_repo
+    retention: kickside.work.time.jobs:sweep
+`)
   const clean = conformance()
   assert.equal(clean.status, 0, clean.output)
 
   write('work/src/real.lua', 'return { native = true }\n')
   write('work/test/src/copied.lua', 'return { native = true }\n')
+  write('work-time/test/src/private.lua', 'funcs.call("kickside.work.time.jobs:retention")\n')
+  write('work-time/test/src/private.yaml', "imports: {db: 'kickside.work.time.persist:db'}\n")
   write('work-search/test/src/case.lua', `db:execute("INSERT INTO kickside_work_item VALUES (?)")
 db:execute("DELETE FROM kickside_event WHERE id = ?")
 db:execute("UPDATE kickside_work_search_index SET created_at = ?")
@@ -149,6 +160,9 @@ entries:
 - name: foreign_repository
   imports: {rows: 'kickside.work.persist:retention_repo'}
   kind: library.lua
+- name: foreign_sweep
+  imports: {retention: 'kickside.work.time.jobs:sweep'}
+  kind: library.lua
 - name: all
   kind: security.policy
   groups: [wippy.security:process]
@@ -159,6 +173,8 @@ entries:
   assert.doesNotMatch(result.output, /work-search\/test\/src\/case.lua:2: foreign table read/)
   for (const diagnostic of [
     /work\/test\/src\/copied.lua.*copied production Lua/,
+    /work-time\/test\/src\/private.lua:1.*private Work/,
+    /work-time\/test\/src\/private.yaml:1.*private Work/,
     ...['SQL write', 'SQL write', 'backdating', 'foreign table', 'database trigger',
       'private prune', 'wall-clock wait', 'wall-clock wait', 'polling',
       'private Work', 'private platform', 'forged event', 'permissive actor', 'either-or assertion',
@@ -167,6 +183,7 @@ entries:
     /work-search\/test\/\.wippy.yaml:4.*override/,
     /work-search\/test\/src\/private.yaml:4.*private Work/,
     /work-search\/test\/src\/private.yaml:7.*private Work/,
+    /work-search\/test\/src\/private.yaml:10.*private Work/,
     /work-search\/test\/src\/private.yaml.*wildcard allow/,
     /work-search\/test\/src\/private.yaml.*process group/,
   ]) assert.match(result.output, diagnostic)

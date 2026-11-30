@@ -56,6 +56,13 @@ const reads = new RegExp(`(?<!\\bdelete\\s+)\\b(?:from|join)\\s+${tableStart}(?<
 const tableOwners = [...family.slice(1), 'work'].map(module => [`kickside_${module.replaceAll('-', '_')}_`, module])
 const privateWork = /\bkickside\.work(?:\.(?:planning|time|search|kanban|admin|templates|agent_queue))?\.(?:api|binding|command|jobs|persist|plugins|read):[\w.-]*/g
 const retentionRepo = /:(?:retention_repo|attachment_repo|item_repo|request_repo|catalog_repo)$/
+const timeRetentionImports = new Set([
+  'kickside.work.time.persist:db',
+  'kickside.work.time.persist:worklog_repo',
+  'kickside.work.time.jobs:sweep',
+])
+const timeRetentionFixtures = new Set(['integration.yaml', 'lifecycle.yaml', 'worklogs_events.yaml']
+  .map(file => `work-time/test/src/${file}`))
 const privatePlatform = /\bkickside\.(?:core\.retention:prune|core\.retention\.service:runner|core\.lifecycle:(?:component_lifecycle_impl|consts)|core\.jobs:lease_release_listener|jobs\.lease_released|component:autoinit|security:trigger_reconcile|security\.binding:materialize_group_set|users\.binding:scope_resolver_func|users\.directory:(?:directory_lib|directory_groups)|sync:sync_prepare_install)\b/
 const harnessRules = [
   ['SQL write into module or platform state', writes],
@@ -118,7 +125,8 @@ for (const { module, files, sources } of registrySources) {
     for (const [index, line] of lines.entries()) {
       if (/^\s*(?:--|#|\/\/)/.test(line)) continue
       if ([...line.matchAll(privateWork)].some(([id]) => !/\.api:[\w.-]+\.endpoint$/.test(id)
-        && !(id.startsWith(namespace + '.persist:') && retentionRepo.test(id)))) {
+        && !(id.startsWith(namespace + '.persist:') && retentionRepo.test(id))
+        && !(timeRetentionFixtures.has(path) && timeRetentionImports.has(id)))) {
         report(`${path}:${index + 1}: private Work reference`)
       }
     }
