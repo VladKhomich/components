@@ -170,6 +170,18 @@ function M.wait_for_job(id: string, settled: (Map) -> boolean, budget: string?):
     error("job " .. id .. " did not settle: " .. json.encode(job), 0)
 end
 
+function M.wait_for_slot(id: string)
+    M.wait_for_job(id, function(job): boolean
+        return job.status == "done" or job.status == "dead" or job.status == "cancelled"
+            or (job.status == "pending" and job.scheduled_at == nil)
+    end)
+end
+
+function M.board_job(h: fixture.Handle, job_type: string): string
+    local found = assert(jobs.list_owner_jobs({ kind = "component", id = h.id }, { job_type = job_type }, 1))
+    return assert(found[1], "missing " .. job_type .. " job for " .. h.id).id
+end
+
 function M.wait_for_rollup(h: fixture.Handle, item: string, field: string, expected: number)
     M.wait_for_meta(h.id, field .. " rollup", function(): boolean
         return (assert(M.get(h, item)).item :: Map).values[field] == expected
@@ -177,10 +189,7 @@ function M.wait_for_rollup(h: fixture.Handle, item: string, field: string, expec
 end
 
 function M.migrated(h: fixture.Handle)
-    local found = assert(jobs.list_owner_jobs({ kind = "component", id = h.id },
-        { job_type = "kickside.work.jobs:migrate" }, 1))
-    local job = assert(found[1], "missing migration job for " .. h.id)
-    M.wait_for_job(job.id, function(current): boolean
+    M.wait_for_job(M.board_job(h, "kickside.work.jobs:migrate"), function(current): boolean
         return current.status == "pending" and current.scheduled_at == nil and current.last_error == nil
     end)
 end

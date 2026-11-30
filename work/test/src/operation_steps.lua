@@ -5,7 +5,7 @@ local sql = require("sql")
 local test = require("test")
 local gates = require("gates")
 type Map = steps.Map
-type Status = Map & { status: string, bulk_id: string?, move_id: string? }
+type Status = Map & { status: string, bulk_id: string?, move_id: string?, job_id: string }
 local call = steps.call
 local function grant(source: fixture.Handle, target: fixture.Handle)
     assert(target.call("grant", { subject_id = source.actor:id(), mask = 15 }))
@@ -21,13 +21,11 @@ local function gate(h: fixture.Handle, release: boolean?, principal_id: string?)
     if release then gates.released(h.id, "work_deferred_gate") end
 end
 local function finished(h: fixture.Handle, id: unknown): Status
-    local status: Status?
-    steps.wait_for("bulk completion", function(): boolean
-        local current = call(h, "bulk_status", { bulk_id = id }) :: Status
-        status = current
-        return current.status == "done" or current.status == "failed" or current.status == "cancelled"
-    end)
-    return assert(status)
+    local request = { bulk_id = id }
+    local current = call(h, "bulk_status", request) :: Status
+    if current.status == "done" or current.status == "failed" or current.status == "cancelled" then return current end
+    steps.wait_for_slot(current.job_id)
+    return call(h, "bulk_status", request) :: Status
 end
 local function bulk(h: fixture.Handle, key: string): Status
     return call(h, "bulk", { key = key, query = { where = { field = "estimate", op = "eq", value = 1 } },
@@ -35,13 +33,8 @@ local function bulk(h: fixture.Handle, key: string): Status
 end
 local function moved(h: fixture.Handle, request: Map): Status
     local started = call(h, "move", request) :: Status
-    local status: Status?
-    steps.wait_for("move completion", function(): boolean
-        local current = call(h, "move_status", { board_id = request.board_id, move_id = started.move_id }) :: Status
-        status = current
-        return current.status == "done" or current.status == "failed"
-    end)
-    local result = assert(status)
+    steps.wait_for_slot(started.job_id)
+    local result = call(h, "move_status", { board_id = request.board_id, move_id = started.move_id }) :: Status
     test.eq(result.status, "done")
     return result
 end
@@ -68,8 +61,8 @@ local function board(options: { bare: boolean?, declaration: unknown?, member_on
 end
 local function cleanup()
     for _, h in ipairs(owned) do
-        assert(h.call("delete", {}))
-        steps.deleted(h.id)
+        local deletion = steps.call(h, "delete", {})
+        steps.deleted(h.id, nil, deletion.job_id :: string)
     end
     if #owned > 0 then
         steps.retention_sweep(function(): boolean

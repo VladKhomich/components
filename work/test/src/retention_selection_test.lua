@@ -18,9 +18,7 @@ local function define()
             for _, key in ipairs({ "first", "second" }) do
                 local operation = steps.call(board, "bulk", { key = key, query = {},
                     ops_template = { { op = "set", values = { title = key } } } })
-                steps.wait_for_job(operation.job_id :: string, function(job): boolean
-                    return job.status == "pending" and job.scheduled_at == nil
-                end)
+                steps.wait_for_slot(operation.job_id :: string)
                 test.eq(steps.call(board, "bulk_status", { bulk_id = operation.bulk_id }).status, "done")
                 started[#started + 1] = operation
             end
