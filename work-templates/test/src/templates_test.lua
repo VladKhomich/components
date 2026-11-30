@@ -25,14 +25,10 @@ end
 
 local function activate(h: fixture.Handle): string
     assert(h.call("apply_schema", { declaration = { plugins = { { use = PLUGIN } } } }))
-    local attachment: string? = nil
-    steps.wait_for("template attachment", function(): boolean
-        local state = assert(h.call("contract_request", { contract = "kickside.work:board", method = "plugin_context",
-            value = { board_id = h.id, plugin = PLUGIN } }))
-        if state.lifecycle.state == "ready" then attachment = state.attachment_id end
-        return attachment ~= nil
-    end)
-    return assert(attachment)
+    steps.plugins_settled(h.id)
+    local state = steps.call(h, "plugin_context", { plugin = PLUGIN })
+    assert(state.lifecycle.state == "ready", "Templates attachment did not become ready")
+    return assert(state.attachment_id) :: string
 end
 
 local function publish(h: fixture.Handle, title: string, values: Map?): Map
@@ -179,7 +175,7 @@ return { run = test.run_cases(function()
             assert(first, steps.detail(write_err))
             test.is_true(first.applied)
             local updated = steps.call(h, "apply_schema", { declaration = { plugins = {} } })
-            steps.deleted(attachment)
+            steps.deleted(h.id, attachment)
             local _, inactive = invoke(h.call, "list", { board_id = h.id })
             code(inactive, "plugin_inactive")
 
@@ -478,7 +474,7 @@ return { run = test.run_cases(function()
             test.is_true(replay.replayed)
             test.eq(replay.outcomes[1].item, created.outcomes[1].item)
             assert(h.call("apply_schema", { declaration = { plugins = {} } }))
-            steps.deleted(attachment)
+            steps.deleted(h.id, attachment)
             local detached = assert(instantiate(h, first, "receipt", { title = "Result" }))
             test.is_true(detached.replayed)
             test.eq(detached.seq, created.seq)
@@ -498,7 +494,7 @@ return { run = test.run_cases(function()
             local identity = uuid.v4()
             test.is_true(deliver(h, first, identity, 0).success)
             assert(h.call("apply_schema", { declaration = { plugins = {} } }))
-            steps.deleted(attachment)
+            steps.deleted(h.id, attachment)
             local replay = deliver(h, first, identity, 1)
             test.is_true(replay.success, tostring(replay.error and replay.error.code))
             local db = assert(sql.get("app:db"))
@@ -554,7 +550,7 @@ return { run = test.run_cases(function()
             local retired = assert(funcs.call("kickside.work.templates.jobs:retire"))
             test.is_true(retired.deleted >= 1)
             assert(h.call("apply_schema", { declaration = { plugins = {} } }))
-            steps.deleted(attachment)
+            steps.deleted(h.id, attachment)
             local db = assert(sql.get("app:db"))
             local rows = assert(db:query("SELECT version FROM kickside_work_templates_version WHERE attachment_id = $1", { attachment }))
             db:release()
@@ -576,8 +572,9 @@ return { run = test.run_cases(function()
             local function control(action: string, key: string)
                 automation(h, { op = "control", automation_id = id, control = action, request_id = key })
             end
+            local job = steps.owner_job("automation", id)
             control("run_now", "first-occurrence")
-            steps.wait_for("first recurring item", function(): boolean
+            steps.wait_for_job(job, function(): boolean
                 local items = assert(h.call("query", {})).items
                 return #items == 1 and items[1].values.title == "Pinned title"
             end)
@@ -592,7 +589,7 @@ return { run = test.run_cases(function()
                 version = second.version, overrides = { title = "Reconfigured" } })
             control("resume", "resume")
             control("run_now", "second-occurrence")
-            steps.wait_for("second recurring item", function(): boolean
+            steps.wait_for_job(steps.owner_job("automation", id), function(): boolean
                 local items = assert(h.call("query", {})).items
                 return #items == 2 and items[2].values.title == "Reconfigured"
             end)

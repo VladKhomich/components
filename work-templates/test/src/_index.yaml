@@ -267,9 +267,10 @@ entries:
 - name: steps
   kind: library.lua
   source: file://steps.lua
-  modules: [json, time, channel, process, sql]
+  modules: [json, time, channel, sql]
   imports:
     fixture: app:fixture
+    jobs: kickside.core.jobs:jobs
     core_prune: kickside.core.retention:prune
     component: kickside.component:component
 - name: work_call
@@ -324,39 +325,6 @@ entries:
     resources: [schema_options]
     actions: [contract.call]
     effect: deny
-- name: realtime_capture
-  kind: function.lua
-  source: file://realtime_capture.lua
-  method: notify
-  modules:
-  - sql
-  - json
-  - security
-  - process
-  security:
-    policies: [app:realtime_capture_events]
-- name: realtime_capture_events
-  kind: security.policy
-  policy:
-    resources: ['*']
-    actions: [process.send]
-    effect: allow
-- name: realtime_binding
-  kind: contract.binding
-  contracts:
-  - contract: kickside.contract:realtime
-    default: true
-    methods:
-      notify: app:realtime_capture
-      broadcast: app:realtime_broadcast
-- name: realtime_broadcast
-  kind: function.lua
-  source: file://realtime_capture.lua
-  method: broadcast
-  modules:
-  - sql
-  - json
-  - security
 - name: dep.blocks
   kind: ns.dependency
   version: '*'

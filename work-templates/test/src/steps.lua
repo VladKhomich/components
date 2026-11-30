@@ -2,7 +2,7 @@
 local json = require("json")
 local time = require("time")
 local channel = require("channel")
-local process = require("process")
+local jobs = require("jobs")
 local sql = require("sql")
 local core_prune = require("core_prune")
 local component = require("component")
@@ -38,34 +38,47 @@ function M.prune_events(db: sql.DB, board_id: string): integer
     return pruned.max_pruned_seq :: integer
 end
 
-function M.wait_for(what: string, check: () -> boolean, until_at: time.Time?)
-    local meta = "work.fixture.realtime"
-    local lease = "kickside.core.jobs:lease_release_listener"
-    local updates = assert(process.listen(meta))
-    local releases = assert(process.listen("kickside.jobs.lease_released"))
-    assert(process.registry.register(meta))
-    assert(process.registry.register(lease, nil, process.registry.CONSISTENT))
-    local deadline = time.after(until_at and until_at:sub(time.now()) or 60 * time.SECOND)
-    local ready = check()
-    while not ready do
-        local selected = channel.select({ updates:case_receive(), releases:case_receive(), deadline:case_receive() })
-        if selected.channel == deadline then break end
-        ready = check()
+function M.owner_job(kind: string, id: string, job_type: string?): string
+    local rows = assert(jobs.list_owner_jobs({ kind = kind, id = id }, job_type and { job_type = job_type }, 1))
+    return assert(rows[1], "missing job for " .. id).id :: string
+end
+
+function M.wait_for_job(id: string, ready: (Map) -> boolean)
+    local ticker = time.ticker("100ms")
+    local ticks = ticker:channel()
+    local deadline = time.after("60s")
+    repeat
+        local job, err = jobs.get_job(id)
+        if err then
+            ticker:stop()
+            error(err)
+        end
+        if job and ready(job :: Map) then
+            ticker:stop()
+            return
+        end
+    until channel.select({ ticks:case_receive(), deadline:case_receive() }).channel == deadline
+    ticker:stop()
+    error("job " .. id .. " did not reach the expected state", 0)
+end
+
+function M.plugins_settled(board_id: string)
+    M.wait_for_job(M.owner_job("component", board_id, "kickside.work.jobs:plugins"), function(job): boolean
+        return job.status == "pending" and job.scheduled_at == nil
+    end)
+end
+
+-- Wait for Work to hand the attachment to Component, then for deletion to finish.
+function M.deleted(board_id: string, id: string)
+    M.plugins_settled(board_id)
+    local function exists(): boolean
+        return #assert(component.list_system({ component_ids = { id }, limit = 1 })) ~= 0
     end
-    assert(process.registry.unregister(lease, process.registry.CONSISTENT))
-    assert(process.registry.unregister(meta))
-    process.unlisten(updates)
-    process.unlisten(releases)
-    assert(ready, "timed out waiting for " .. what)
-end
-
-local function component_exists(id: string): boolean
-    return #assert(component.list_system({ component_ids = { id }, limit = 1 })) ~= 0
-end
-
--- deleted waits until the component deletion job has removed the component.
-function M.deleted(id: string, what: string?)
-    M.wait_for(what or "component deletion", function(): boolean return not component_exists(id) end)
+    if not exists() then return end
+    M.wait_for_job(M.owner_job("component", id, "kickside.component:delete_worker"), function(job): boolean
+        return job.status == "done"
+    end)
+    assert(not exists(), "deletion job left attachment " .. id .. " present")
 end
 
 function M.apply(h: fixture.Handle, ops: { Map }, extra: Map?): (Map?, error?)
