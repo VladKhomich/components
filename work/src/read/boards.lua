@@ -29,7 +29,7 @@ function M.summarize(out: { domain.BoardSummary }, include_counts: boolean): err
         ids[i] = board.board_id
         summaries[board.board_id] = board
     end
-    local selected, read_err = database.with_db(function(db, dialect): ({ boards: { domain.Board }, dialect: string }?, error?)
+    local selected, read_err = database.with_db(function(db: storage.Database, dialect: string): ({ boards: { domain.Board }, dialect: string }?, error?)
         local boards, err = board_repo.many(db, ids)
         if not boards then return nil, err end
         return { boards = boards, dialect = dialect }, nil
