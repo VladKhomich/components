@@ -185,6 +185,29 @@ local function define()
             h:release()
         end)
 
+        test.it("rebuilds the changed column and keeps the column whose kind stays", function()
+            local h = db()
+            local dialect = h:type()
+            h:release()
+            local statements: { string } = {}
+            local recorder = { execute = function(_, statement: string)
+                statements[#statements + 1] = statement
+                return nil, nil
+            end }
+            local next_layout: types.Layout = {
+                columns = { { field_id = 1, kind = "number", column = "f1" }, LAYOUT.columns[2] },
+                sets = LAYOUT.sets,
+            }
+            local t = generated.spec(OWNER, next_layout)
+            assert(not generated.alter((recorder :: unknown) :: sql.DB, dialect, t, LAYOUT))
+            local ddl = table.concat(statements, "\n")
+            local number = dialect == sql.type.POSTGRES and "bigint" or "INTEGER"
+            test.eq(#statements, 5)
+            test.is_true(ddl:find("DROP COLUMN f1", 1, true) ~= nil, ddl)
+            test.is_true(ddl:find("ADD COLUMN f1 " .. number, 1, true) ~= nil, ddl)
+            test.is_true(ddl:find("f2", 1, true) == nil, ddl)
+        end)
+
         test.it("refuses a generated row without a system value before inserting it", function()
             local statements: { string } = {}
             local fake = { execute = function(_, statement: string)
