@@ -195,7 +195,7 @@ local function define()
             local key = item(h, anchor).rank :: string
             local moves: { Map } = {}
             local last_move: Map? = nil
-            for _ = 1, 320 do
+            for _ = 1, 385 do
                 local op = { op = "rank", item = moving, after = anchor }
                 key = rank.midpoint(key, nil)
                 if #key > 64 then
@@ -206,8 +206,9 @@ local function define()
                 anchor, moving = moving, moving == ids[1] and ids[2] or ids[1]
             end
             steps.apply_batches(h, moves)
+            test.eq(#(item(h, anchor).rank :: string), 64)
             local before = assert(h.call("get_schema", {})).as_of :: integer
-            test.eq(steps.one(h, assert(last_move)).status, "applied")
+            test.eq(steps.one(h, assert(last_move, "rank moves did not reach the rebalance threshold")).status, "applied")
             steps.wait_for_slot(steps.board_job(h.id, "kickside.work.jobs:rebalance"))
             test.eq(rows.scalar("SELECT COUNT(*) AS n FROM kickside_work_item WHERE board_id = $1 AND length(rank) > 64", { h.id }), 0)
             test.eq(rows.scalar("SELECT COUNT(*) AS n FROM kickside_work_item WHERE board_id = $1 AND version <> 1", { h.id }), 0)
