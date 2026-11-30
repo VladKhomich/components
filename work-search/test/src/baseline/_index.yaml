@@ -36,28 +36,50 @@ entries:
     groups: [app.security:user]
     policy:
       resources:
+        - append_events
         - apply
         - apply_schema
+        - attached
         - catch_up_projection
         - count
         - create
+        - delete
         - describe
+        - detached
+        - ensure_thread
+        - find
+        - find_event_by_external
+        - get
         - get_access_context
+        - get_access_context_by_meta
+        - get_namespace
         - get_projection_cursor
         - get_schema
+        - get_status
         - grant_subtree
         - groups
+        - list_access
+        - list_changes
         - list_owner_jobs
+        - list_projections
         - members
         - notify
         - pause_projection
         - plan_schema
         - plugin_context
+        - prune_boundary
         - query
+        - reconfigure
+        - register
+        - register_projection
+        - remove_projection
         - resolve
         - resolve_ids
         - resume_projection
+        - retire_subjects
         - revoke_subtree
+        - set_meta
+        - status
         - validate_access
         - validate_config
       actions: [contract.call]
