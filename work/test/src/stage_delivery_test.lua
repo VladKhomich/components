@@ -392,9 +392,9 @@ local function define()
             local filter = { job_type = "kickside.automation:round" }
             local before = assert(jobs.list_owner_jobs(owner, filter, 1))[1]
             assert(binding(h, { op = "resume_launcher" }))
-            steps.wait_for("the launcher round to settle while the item is trashed", function()
-                local job = assert(jobs.list_owner_jobs(owner, filter, 1))[1]
-                return job and job.execution_seq > (before and before.execution_seq or 0)
+            local round = assert(assert(jobs.list_owner_jobs(owner, filter, 1))[1], "launcher round is enrolled")
+            steps.wait_for_job(round.id :: string, function(job): boolean
+                return job.execution_seq > (before and before.execution_seq or 0)
                     and job.status == "pending" and job.scheduled_at ~= nil and job.last_error == nil
             end)
             local pending = steps.call(h, "list_stage_runs", { item = item }).stage_runs

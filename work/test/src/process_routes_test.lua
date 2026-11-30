@@ -102,8 +102,10 @@ local function define()
             decl.processes[1].transitions[3].when = { field = "points", op = "gte", value = 1 }
             local h = fixture.board({ declaration = decl })
             local item = start(h, { points = 0 })
-            steps.wait_for("terminal native timeout job", function()
-                return #steps.process_jobs(h, { done = true, dead = true, cancelled = true }) == 1
+            local jobs = steps.process_jobs(h, { pending = true, running = true, done = true, dead = true, cancelled = true })
+            test.eq(#jobs, 1)
+            steps.wait_for_job(jobs[1].id :: string, function(job): boolean
+                return job.status == "done" or job.status == "dead" or job.status == "cancelled"
             end)
             local run = runs(h, item)[1]
             test.eq(run.outcome, "failed")
