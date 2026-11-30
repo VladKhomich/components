@@ -200,7 +200,7 @@ The harness configures a 17-day event window through Work's installation require
 
 ### Harness query coverage
 
-Query fixtures use committed board data. The index cases check read fencing and convergence after an edit while backfill is held. The public contract does not expose the transaction cursor or a way to interrupt a range inside its transaction. Board deletion checks generated-table cleanup, and the prefix suite checks subsequent orphan reassignment. The public delete path drains generated tables before removing the board row, so the harness cannot stage a boardless generated table through that path.
+Filter and query-plan fixtures use committed board data. The index cases check read fencing and convergence after an edit while backfill is held. The public contract does not expose the transaction cursor or a way to interrupt a range inside its transaction. Board deletion checks generated-table cleanup, and the prefix suite checks subsequent orphan reassignment. The public delete path drains generated tables before removing the board row, so the harness cannot stage a boardless generated table through that path.
 
 ### Task templates and recurring creation
 
