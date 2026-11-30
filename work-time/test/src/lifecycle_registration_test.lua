@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local registry = require("registry")
 local contract = require("contract")
+local fixture = require("fixture")
 local scoped = require("scoped")
 local steps = require("steps")
 local test = require("test")
@@ -18,7 +19,10 @@ local function define()
             test.is_false(loaded.user.has_password)
             test.eq(#loaded.user.security_groups, 1)
             test.eq(loaded.user.security_groups[1], "kickside.security.groups:members")
-            local _, denied = member.call("create", { title = "Unprivileged board" })
+            local prefix = fixture.fresh_prefix()
+            local _, denied = member.call("create", {
+                title = "Unprivileged board", idempotency_key = prefix, declaration = fixture.declaration(prefix),
+            })
             local failure = assert(denied)
             test.eq(failure:kind(), errors.PERMISSION_DENIED)
             test.eq(failure:details().code, "board_creation_denied")

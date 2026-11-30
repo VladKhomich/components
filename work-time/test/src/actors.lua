@@ -13,7 +13,7 @@ function M.user(admin: boolean?): security.Actor
     local groups = admin and { MEMBERS, ADMIN } or { MEMBERS }
     local users = assert(assert(contract.get("kickside.users:user_provisioning")):open())
     local created = assert(users:create_passwordless_user({
-        email = uuid.v4() .. "@work.test", full_name = "Work Time test user",
+        email = uuid.v4() .. "@work.test", full_name = "Work test user",
     }))
     assert(created.ok, tostring(created.error))
     local id = assert(created.user_id)
