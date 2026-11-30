@@ -45,6 +45,15 @@ function M.close(request: types.CloseRequest): (work.ApplyResult?, error?)
         ops = { { op = "transition", item = snapshot.sprint_id, transition = "close", expect_version = snapshot.sprint_version,
             input = { snapshot = snapshot, token = request.token } } } })
     if apply_err and (apply_err:details() or {}).code == "head_changed" then return nil, board.stale() end
+    if result and not result.applied then
+        for _, outcome in ipairs(result.outcomes) do
+            local finding = outcome.findings and outcome.findings[1]
+            if outcome.op <= #snapshot.members and finding and finding.code == "field_denied"
+                and finding.field == board.SPRINT_FIELD then
+                return nil, preview.selection_restricted()
+            end
+        end
+    end
     return result, apply_err
 end
 

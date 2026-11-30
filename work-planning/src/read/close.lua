@@ -13,6 +13,10 @@ local M = {}
 local FIELD = board.SPRINT_FIELD
 local MAX_MEMBERS = 199
 
+function M.selection_restricted(): error
+    return board.problem(errors.PERMISSION_DENIED, "selection_restricted", "Selection is unavailable under the caller's access.")
+end
+
 function M.token(snapshot: types.Snapshot, token: string?): (string?, error?)
     local hex, err = env.get("ENCRYPTION_KEY")
     if err or not hex or #hex ~= 64 or hex:find("[^%x]") then
@@ -86,12 +90,6 @@ function M.collect(request: types.PreviewRequest, stamp: work.ReadStamp): (types
     end
     local members: { types.Member } = {}
     for _, item in ipairs(page.items) do
-        local current, get_err = board.get(request.board_id, item.id, stamp.as_of)
-        if not current then return nil, get_err end
-        if current.generation ~= stamp.generation or current.item.version ~= item.version then return nil, board.stale() end
-        if not current.field_edit or current.field_edit[FIELD] ~= "editable" then
-            return nil, board.problem(errors.PERMISSION_DENIED, "selection_restricted", "Selection is unavailable under the caller's access.")
-        end
         members[#members + 1] = { item_id = item.id, version = item.version }
     end
     return { board_id = request.board_id, sprint_id = request.sprint_id, rollover_id = rollover,
@@ -103,6 +101,12 @@ function M.plan_close(request: types.PreviewRequest): (types.Preview?, error?)
     if not context then return nil, err end
     local snapshot, read_err = M.collect(request, context)
     if not snapshot then return nil, read_err end
+    for _, member in ipairs(snapshot.members) do
+        local current, get_err = board.get(snapshot.board_id, member.item_id, snapshot.head)
+        if not current then return nil, get_err end
+        if current.generation ~= snapshot.generation or current.item.version ~= member.version then return nil, board.stale() end
+        if not current.field_edit or current.field_edit[FIELD] ~= "editable" then return nil, M.selection_restricted() end
+    end
     local token, token_err = M.token(snapshot)
     if not token then return nil, token_err end
     return { snapshot = snapshot, token = token }, nil
