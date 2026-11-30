@@ -125,6 +125,7 @@ entries:
     actors: app:actors
     component: kickside.component:component
     directory_probe: app:directory_probe
+    admission: app:admission_gate
     test: wippy.test:test
     scoped: app:scoped
     fixture: app:fixture

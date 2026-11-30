@@ -17,6 +17,8 @@ entries:
   - time
   imports:
     operations: kickside.work.persist:operation_repo
+    admission: app:admission_gate
+    scoped: app:scoped
     operation_steps: app:operation_steps
     test: wippy.test:test
     fixture: app:fixture
@@ -58,15 +60,11 @@ entries:
   imports:
     work: kickside.work:client
     gates: app:bulk_threads_fixture
-- name: move_admission_probe
+- name: admission_gate
   kind: library.lua
-  source: file://move_admission_probe.lua
+  source: file://admission_gate.lua
   modules: [sql]
-  imports: {work: 'kickside.work:client'}
-- name: operation_admission_probe
-  kind: library.lua
-  source: file://operation_admission_probe.lua
-  modules: [sql, security]
+  imports: {gates: 'app:bulk_threads_fixture'}
 - name: operation_steps
   kind: library.lua
   source: file://operation_steps.lua

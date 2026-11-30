@@ -8,15 +8,13 @@ entries:
   modules: [contract, security]
   imports:
     authorization: app:authorization_probe
-    operation: app:operation_admission_probe
-    move: app:move_admission_probe
+    admission: app:admission_gate
   security:
-    policies: [app:fixture_component_open]
+    policies: [app:fixture_component_open, app:realtime_capture_events, app:fixture_gate_registry]
   source: |
     local contract = require("contract")
     local authorization = require("authorization")
-    local operation = require("operation")
-    local move = require("move")
+    local admission = require("admission")
     local security = require("security")
     return {run = function(input)
         if not input.include_context then
@@ -28,11 +26,8 @@ entries:
                 local err = authorization.fault(id, mask)
                 if err then return nil, err end
             end
-            if mask == authorization.ACCESS.READ then
-                local err = operation.publish(id)
-                if err then return nil, err end
-            elseif mask == authorization.ACCESS.ADMIN then
-                local err = move.change(id)
+            if actor and (mask == authorization.ACCESS.READ or mask == authorization.ACCESS.ADMIN) then
+                local err = admission.block(id, actor:id(), mask)
                 if err then return nil, err end
             end
         end

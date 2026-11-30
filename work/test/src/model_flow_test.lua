@@ -3,7 +3,7 @@ local test = require("test")
 local fixture = require("fixture")
 local steps = require("steps")
 local reindex = require("reindex")
-local directory_probe = require("directory_probe")
+local admission = require("admission")
 
 local function with_field(field: { [string]: unknown }): { [string]: unknown }
     local d = fixture.declaration(fixture.fresh_prefix())
@@ -46,8 +46,16 @@ local function define()
             local target = steps.create(foreign, "task")
             assert(foreign.call("grant", { subject_id = h.actor:id(), mask = 1 }))
             local id = steps.create(h, "task", { peer = { board = foreign.id, item = target } })
-            directory_probe.change_digest(h.actor:id(), foreign.id)
-            local result, err = steps.get(h, id)
+            admission.arm(foreign.id, h.actor:id(), 8)
+            local pending = assert(h.executor:async("app:work_call", {
+                op = "get", board_id = h.id, request = { item = { id = id } },
+            }))
+            steps.wait_for("peer schema admission", function(): boolean return admission.arrived(foreign.id) end)
+            steps.call(foreign, "apply_schema", { declaration = { fields = {
+                { code = "title", form = "text", track = true, title = "Changed during admission" },
+            } } })
+            admission.release(foreign.id)
+            local result, err = pending:result()
             test.is_nil(result)
             test.not_nil(err)
             test.eq(err:kind(), errors.UNAVAILABLE)

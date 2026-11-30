@@ -90,7 +90,7 @@ local function define()
             local tx = assert(h:begin())
             for _, kind in ipairs({ "reindex", "recompute" }) do
                 local demand = assert(job_rows.state(tx, board.id, kind, true))[1]
-                local done, err = job_rows.finish_rebuild(tx, board.id, demand.job_id, kind, "older demand")
+                local done, err = job_rows.finish_rebuild(tx, board.id, demand.job_id :: string, kind, "older demand")
                 test.is_nil(err)
                 test.is_false(done)
                 local current = assert(job_rows.state(tx, board.id, kind, true))[1]

@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local test = require("test")
 local actors = require("actors")
+local admission = require("admission")
 local scoped = require("scoped")
 local fixture = require("fixture")
 local steps = require("steps")
@@ -254,10 +255,17 @@ local function define()
                 } }
                 local h = scoped.board(owner, d)
                 assert(h.call("grant", { subject_id = reader.id, mask = 1 }))
-                directory_probe.change_digest(reader.id, h.id)
-                local response = reader.http("POST", "/" .. h.id .. "/query", cross and { boards = { h.id } } or {})
-                test.eq(response.status, 503)
-                test.eq(response.body.details.code, "access_projection_changed")
+                admission.arm(h.id, reader.id, 8)
+                local pending = assert(reader.async_call("query", cross and { boards = { h.id } } or {}, h.id))
+                steps.wait_for("query schema admission", function(): boolean return admission.arrived(h.id) end)
+                steps.call(h, "apply_schema", { declaration = { fields = {
+                    { code = "title", form = "text", track = true, title = "Changed during admission" },
+                } } })
+                admission.release(h.id)
+                local result, err = pending:result()
+                test.is_nil(result)
+                test.eq(assert(err):kind(), errors.UNAVAILABLE)
+                test.eq(err:details().code, "access_projection_changed")
             end
         end)
 

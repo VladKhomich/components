@@ -62,6 +62,7 @@ override:
       register_projection: kickside.core.threads:register_projection_method
       list_projections: kickside.core.threads:list_projections_method
       get_projection_cursor: kickside.core.threads:get_projection_cursor_method
+      find: kickside.core.threads:find_method
       catch_up_projection: app:fixture_catch_up_projection
       pause_projection: kickside.core.threads:pause_projection_method
       resume_projection: kickside.core.threads:resume_projection_method
