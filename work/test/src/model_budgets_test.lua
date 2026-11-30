@@ -11,9 +11,9 @@ local function define()
         test.it("refuses an event whose dependency fan-out exceeds 5000 items before append", function()
             local declaration = fixture.declaration(fixture.fresh_prefix())
             local task = declaration.item_types[3]
-            task.fields[#task.fields + 1] = "total"
+            task.fields[#task.fields + 1] = "largest_estimate"
             local fields = declaration.fields :: { Map }
-            fields[#fields + 1] = { code = "total", type = "rollup", form = "int", of = "children", fn = "count",
+            fields[#fields + 1] = { code = "largest_estimate", type = "rollup", form = "int", of = "children", fn = "max", field = "estimate",
                 where = { children = true, q = "some", where = { children = true, q = "some" } } }
             local h = fixture.board({ declaration = declaration })
             local left, right = steps.create(h, "task"), steps.create(h, "task")
@@ -26,6 +26,7 @@ local function define()
             end
             steps.apply_batches(h, leaves)
 
+            -- Linking the roots would touch both trees in one event.
             local before = assert(h.call("get_schema", {})).as_of :: integer
             local result = steps.one(h, { op = "link", item = left, type = "blocks", target = { item = right } })
             test.eq(result.status, "invalid")

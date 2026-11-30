@@ -127,7 +127,8 @@ local function define()
 
         test.it("refuses a link past the bound of a relation rollup and counts both ends of a symmetric one", function()
             local h = fixture.board()
-            local p, a, b = steps.create(h, "task"), steps.create(h, "task"), steps.create(h, "task")
+            local p, b = steps.create(h, "story"), steps.create(h, "story")
+            local a = steps.create(h, "task")
             local creates: { Map } = {}
             for i = 1, 2000 do creates[i] = { op = "create", type = "task" } end
             local links: { Map } = {}
@@ -137,14 +138,13 @@ local function define()
                 links[#links + 1] = { op = "link", item = id, type = "relates", target = { item = b } }
             end
             steps.apply_batches(h, links)
-            local schema = fixture.declaration(h.prefix)
-            local task = schema.item_types[3]
-            task.fields[#task.fields + 1] = "outgoing"
-            task.fields[#task.fields + 1] = "symmetric"
+            local holder_type = fixture.declaration(h.prefix).item_types[2]
+            holder_type.fields[#holder_type.fields + 1] = "outgoing"
+            holder_type.fields[#holder_type.fields + 1] = "symmetric"
             assert(h.call("apply_schema", { declaration = {
                 fields = { { code = "outgoing", type = "rollup", form = "int", of = "blocks", fn = "count" },
                     { code = "symmetric", type = "rollup", form = "int", of = "relates", fn = "count" } },
-                item_types = { task },
+                item_types = { holder_type },
             } }))
             steps.wait_for_rollup(h, p, "outgoing", 2000)
             steps.wait_for_rollup(h, b, "symmetric", 2000)
