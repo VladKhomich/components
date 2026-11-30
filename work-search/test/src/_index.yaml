@@ -50,11 +50,14 @@ entries:
 - name: actors
   kind: library.lua
   meta:
-    comment: Persists harness users so deferred projections resolve their principals.
+    comment: Provisions Users accounts for Search callers.
   source: file://actors.lua
   modules:
-  - sql
+  - contract
   - security
+  - uuid
+  imports:
+    execution_identity: kickside.execution:execution_identity
 - name: realtime_notify
   kind: function.lua
   meta:
@@ -239,16 +242,13 @@ entries:
   modules:
   - contract
   - security
-  - registry
   imports:
     component: kickside.component:component
 - name: admitted_resolve
   kind: function.lua
-  source: file://work_call.lua
+  source: file://admitted_resolve.lua
   method: resolve
   modules: [contract]
-  imports:
-    component: kickside.component:component
   security:
     groups: [kickside.work.security:plugins]
     policies: [app:resolver_dispatch]
@@ -300,15 +300,12 @@ entries:
   meta: { type: test, suite: kickside_work_search, timeout: 300s }
   source: file://search_test.lua
   method: run
-  modules: [contract, funcs, security, time, uuid, sql, json, hash, channel, process]
+  modules: [funcs, security, time, uuid, sql, json, channel, http_client]
   imports:
-    component: kickside.component:component
     test: wippy.test:test
     actors: app:actors
-    index: kickside.search_index:index
-    search_db: kickside.work.search.persist:db
-    index_repo: kickside.work.search.persist:index_repo
-    types: kickside.work.search:types
+    jobs: kickside.core.jobs:jobs
+    gateway: app:gateway_url
 - name: dep.views
   kind: ns.dependency
   version: '*'
@@ -318,17 +315,3 @@ entries:
     value: app:api
   - name: wippy.views:env_storage
     value: app:env_storage
-- name: search_verification_query
-  kind: function.lua
-  source: file://verification_probe.lua
-  method: query
-  modules: [ctx, funcs]
-  imports:
-    client: kickside.work:client
-- name: search_verification_probe_access
-  kind: security.policy
-  groups: [kickside.security.groups:members]
-  policy:
-    resources: [app:search_verification_query]
-    actions: [funcs.call]
-    effect: allow

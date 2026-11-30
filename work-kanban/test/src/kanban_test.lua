@@ -88,17 +88,6 @@ local function await_attachment(owner, board: string, plugin: string, deadline):
     return context
 end
 
-local function await_search(owner, board: string): integer
-    local deadline = time.now():utc():add(10 * time.SECOND)
-    local context = await_attachment(owner, board, SEARCH, deadline)
-    local caught = checked(owner.call("catch_up_projection", {
-        thread_id = board, kind = "kickside.work.search:items", projection_key = "kickside.work.plugin:" .. SEARCH,
-        target_seq = context.as_of, deadline = deadline:format("2006-01-02T15:04:05.000000000Z"), max_ticks = 1000,
-    }, board))
-    test.is_true(caught.done)
-    return caught.ticks :: integer
-end
-
 local function define()
     test.describe("Kanban over Work", function()
         test.it("uses active passwordless Users accounts for Kanban members", function()
@@ -193,12 +182,12 @@ local function define()
             local owner = session("admin")
             local board = ok(owner.http("POST", BOARDS, draft("Grouped items"))).board_id :: string
             ok(owner.http("POST", BOARDS .. "/" .. board .. "/apply_schema", {
-                declaration = { plugins = { { use = "kickside.work.search:plugin" }, { use = "test.kanban:search_plugin" } },
+                declaration = { plugins = { { use = SEARCH }, { use = "test.kanban:search_plugin" } },
                     scopes = { "kickside.work.search:text" } },
             }))
             local epic = create_item(owner, board, "epic", { title = "Delivery Epic" })
-            local task = create_item(owner, board, "task", { title = "Kanban Alpha task" }, epic)
-            local bug = create_item(owner, board, "bug", { title = "Kanban Beta bug" }, epic)
+            create_item(owner, board, "task", { title = "Kanban Alpha task" }, epic)
+            create_item(owner, board, "bug", { title = "Kanban Beta bug" }, epic)
             local query_path = BOARDS .. "/" .. board .. "/query"
             local page = ok(owner.http("POST", query_path, {
                 where = { field = "type", op = "in", value = { "task", "bug" } },
@@ -208,20 +197,6 @@ local function define()
             test.eq(page.groups[1].count, 2)
             test.eq(#page.groups[1].items, 1)
             test.not_nil(page.groups[1].after)
-            local search_request = { where = { match = "Kanban" }, limit = 1 }
-            local status, reply = owner.http("POST", query_path, search_request)
-            if status ~= 200 then
-                test.eq(reply.details.code, "search_indexing")
-                await_search(owner, board)
-                status, reply = owner.http("POST", query_path, search_request)
-            end
-            local search = ok(status, reply)
-            test.eq(await_search(owner, board), 0, "the committed Search result needs no new notice")
-            test.not_nil(search.after)
-            local second = ok(owner.http("POST", query_path, { where = { match = "Kanban" }, limit = 1, after = search.after }))
-            local ids = { [search.items[1].id] = true, [second.items[1].id] = true }
-            test.is_true(ids[task])
-            test.is_true(ids[bug])
 
             local path = BOARDS .. "/" .. board
             local schema = ok(owner.http("POST", path .. "/get_schema", { include_extensions = true }))
