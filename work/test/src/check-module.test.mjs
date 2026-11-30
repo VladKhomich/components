@@ -59,6 +59,24 @@ test('retention uses the owner callback without a subscriber or notification aut
   }
 })
 
+test('the Work harness exercises retention with the installed sweeper and explicit cutoffs', async () => {
+  const violations = []
+  const harness = resolve(root, 'test')
+  const paths = (await readdir(harness, { recursive: true }))
+    .filter(path => !path.startsWith('.wippy/') && /\.(lua|ya?ml)$/.test(path))
+  for (const path of paths) {
+    const source = await readFile(resolve(harness, path), 'utf8')
+    if (/kickside\.core\.(?:retention:prune|retention\.service:(?:runner|sweeper\.service))\b|kickside\.core:policy:meta\.retention/.test(source)) {
+      violations.push(`${path}: private Core retention or override`)
+    }
+    if (/\bUPDATE\s+kickside_work_\w+\s+SET\s+[^;"\n]*\b\w+_at\s*=/i.test(source)) {
+      violations.push(`${path}: rewritten timestamps`)
+    }
+    if (/\btime\.after\(remaining\)/.test(source)) violations.push(`${path}: wait for eligibility`)
+  }
+  assert.deepEqual(violations, [])
+})
+
 
 
 
