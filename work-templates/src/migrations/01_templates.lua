@@ -6,7 +6,7 @@ local UP = {
         board_id text PRIMARY KEY, attachment_id text NOT NULL UNIQUE)]],
     [[CREATE TABLE kickside_work_templates_version (
         attachment_id text NOT NULL, template_id text NOT NULL, version text NOT NULL,
-        record text NOT NULL, published bigint NOT NULL DEFAULT 0, archived bigint NOT NULL DEFAULT 0,
+        record text NOT NULL, published bigint NOT NULL, archived bigint NOT NULL DEFAULT 0,
         PRIMARY KEY (attachment_id, template_id, version))]],
     [[CREATE INDEX kickside_work_templates_expiry ON kickside_work_templates_version
         (attachment_id, archived, template_id, version) WHERE archived > 0]],
