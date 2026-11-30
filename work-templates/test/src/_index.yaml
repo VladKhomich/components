@@ -235,6 +235,7 @@ entries:
     comment: Sessions holding exactly the scope an installation composes for members, work administrators and outsiders.
   source: file://scoped.lua
   modules:
+  - contract
   - security
   - funcs
   - uuid
@@ -244,6 +245,7 @@ entries:
     actors: app:actors
     fixture: app:fixture
     gateway: app:gateway_url
+    execution_identity: kickside.execution:execution_identity
 - name: dep.templates
   kind: ns.dependency
   version: '*'
