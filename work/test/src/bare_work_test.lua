@@ -6,10 +6,26 @@ local scoped = require("scoped")
 local steps = require("steps")
 local test = require("test")
 
+local EXTENSION_CONTRACTS = {
+    "plugin", "guard", "operand", "schema_provider", "scope", "search_resolver", "transition_preparer",
+}
+
 local function define()
     test.describe("Work without plugins", function()
+        test.it("registers no bindings for any Work extension contract", function()
+            local unexpected = {}
+            for _, name in ipairs(EXTENSION_CONTRACTS) do
+                local id = "kickside.work:" .. name
+                local bindings = assert(contract.find_implementations(id))
+                if #bindings > 0 then
+                    table.sort(bindings)
+                    table.insert(unexpected, id .. ": " .. table.concat(bindings, ", "))
+                end
+            end
+            test.eq(table.concat(unexpected, "\n"), "")
+        end)
+
         test.it("serves schema, item commands and queries without installed plugin bindings", function()
-            test.eq(#assert(contract.find_implementations("kickside.work:plugin")), 0)
             for _, namespace in ipairs({ "kickside.work.agent_queue", "example.shelf", "example.dispatch" }) do
                 local entry = registry.get(namespace .. ":definition")
                 test.is_nil(entry)
