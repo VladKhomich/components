@@ -36,7 +36,7 @@ function M.board(tx: storage_types.Executor, board_id: string, admitted: domain.
     return board, nil
 end
 
-function M.read(db: storage_types.Database, board_id: string, ops: { domain.Op }, indices: { integer }, actor: string, at: string, settings: domain.Policy, deadline: domain.Deadline?, keyed: boolean?, authority: types.TransitionAuthority?, generation: integer?): (domain.Board?, { domain.OpPlan }, error?)
+function M.read(db: storage_types.Database, board_id: string, ops: { domain.Op }, indices: { integer }, actor: string, at: string, settings: domain.Policy, deadline: domain.Deadline?, keyed: boolean?, authority: types.TransitionAuthority?, generation: integer?): ({ board: domain.Board, ops: { domain.OpPlan } }?, error?)
     local access: { [string]: boolean } = {}
     local function cache(id: string, mask: integer): error?
         local key = id .. ":" .. mask
@@ -48,7 +48,7 @@ function M.read(db: storage_types.Database, board_id: string, ops: { domain.Op }
         return nil
     end
     local admitted, perr = board_repo.get(db, board_id)
-    if perr then return nil, {}, perr end
+    if perr then return nil, perr end
     local targets: { [string]: boolean } = {}
     local approval_groups: { string } = {}
     local proposed: { unknown } = { ops }
@@ -82,7 +82,7 @@ function M.read(db: storage_types.Database, board_id: string, ops: { domain.Op }
             if type(op.parent) == "string" then referenced[#referenced + 1] = op.parent end
             for _, id in ipairs(referenced) do
                 local item, err = item_repo.get(db, board_id, id :: string)
-                if err then return nil, {}, err end
+                if err then return nil, err end
                 if item then
                     proposed[#proposed + 1] = item.document
                     local model = admitted.model
@@ -93,7 +93,7 @@ function M.read(db: storage_types.Database, board_id: string, ops: { domain.Op }
                         models[item.process_generation] = recorded
                         if not recorded[item.type] then
                             local loaded, lerr = schema_repo.process_model(db, admitted, item)
-                            if lerr or not loaded then return nil, {}, lerr end
+                            if lerr or not loaded then return nil, lerr end
                             recorded[item.type] = loaded
                             route_peers(loaded.processes[loaded.item_types[item.type].process] :: domain.Process, loaded)
                         end
@@ -119,17 +119,17 @@ function M.read(db: storage_types.Database, board_id: string, ops: { domain.Op }
         local op = ops[i]
         if op.force then
             local err = cache(board_id, component.ACCESS.ADMIN :: integer)
-            if err then return nil, {}, err end
+            if err then return nil, err end
         end
         if op.op == "delete" or op.op == "restore" then
             local err = cache(board_id, component.ACCESS.DELETE :: integer)
-            if err then return nil, {}, err end
+            if err then return nil, err end
         end
         if op.op == "link" or op.op == "unlink" then
             local ref=references.target(op.target,board_id)
             if ref then
                 local target, err = alias_repo.endpoint(db, ref)
-                if err or not target then return nil, {}, err end
+                if err or not target then return nil, err end
                 op.target = target
                 if target.board ~= board_id then targets[target.board] = true end
             end
@@ -153,9 +153,9 @@ function M.read(db: storage_types.Database, board_id: string, ops: { domain.Op }
     end
     if admitted then
         local merr = memberships.prepare(db, admitted, nil, proposed, deadline)
-        if merr then return nil, {}, merr end
+        if merr then return nil, merr end
         local aerr = principals.resolve(admitted, nil, approval_groups)
-        if aerr then return nil, {}, aerr end
+        if aerr then return nil, aerr end
     end
     local plans: { domain.OpPlan } = {}
     local board, err = database.with_snapshot(deadline, function(tx, dialect): (domain.Board?, error?)
@@ -180,7 +180,8 @@ function M.read(db: storage_types.Database, board_id: string, ops: { domain.Op }
         end
         return board, nil
     end, db)
-    return board, plans, err
+    if not board then return nil, err end
+    return { board = board, ops = plans }, nil
 end
 
 return M

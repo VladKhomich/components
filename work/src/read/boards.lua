@@ -29,12 +29,13 @@ function M.summarize(out: { domain.BoardSummary }, include_counts: boolean): err
         ids[i] = board.board_id
         summaries[board.board_id] = board
     end
-    local dialect: string
-    local boards, read_err = database.with_db(function(db, engine)
-        dialect = engine
-        return board_repo.many(db, ids)
+    local selected, read_err = database.with_db(function(db, dialect): ({ boards: { domain.Board }, dialect: string }?, error?)
+        local boards, err = board_repo.many(db, ids)
+        if not boards then return nil, err end
+        return { boards = boards, dialect = dialect }, nil
     end)
-    if read_err or not boards then return read_err end
+    if not selected then return read_err end
+    local boards, dialect = selected.boards, selected.dialect
     for _, board in ipairs(boards) do summaries[board.board_id].generation = board.generation end
     if not include_counts then return nil end
     local filters: { { board_id: string, condition: domain.Condition } } = {}

@@ -174,17 +174,14 @@ function M.prepare(plan: domain.MovePlan, operation_id: string?): ({ domain.Writ
     for i = 1, #ops do indices[i] = i end
     local settings, serr = defaults.read()
     if serr or not settings then return nil, serr end
-    local planned: { domain.OpPlan }
-    local board, perr = database.with_db(function(db): (domain.Board?, error?)
-        local selected, built, err = prepare.read(db, plan.to_board, ops, indices, writer.actor_id(), writer.stamp_now(), settings, deadline)
-        planned = built
-        return selected, err
+    local prepared, perr = database.with_db(function(db)
+        return prepare.read(db, plan.to_board, ops, indices, writer.actor_id(), writer.stamp_now(), settings, deadline)
     end)
     if perr then return nil, perr end
-    if not board then return nil, errors.new({ kind = errors.NOT_FOUND, message = "move target is absent", details = { code = "move_board_not_found" } }) end
-    plan.target_seq = math.max(board.applied_seq, covered)
-    for _, result in ipairs(planned) do if not mapped(plan, result) then return {}, nil end end
-    return plan_rules.writes(planned, indices, ops), nil
+    if not prepared then return nil, errors.new({ kind = errors.NOT_FOUND, message = "move target is absent", details = { code = "move_board_not_found" } }) end
+    plan.target_seq = math.max(prepared.board.applied_seq, covered)
+    for _, result in ipairs(prepared.ops) do if not mapped(plan, result) then return {}, nil end end
+    return plan_rules.writes(prepared.ops, indices, ops), nil
 end
 function M.plan(request: domain.MoveRequest): (domain.MovePlan?, error?)
     local aerr = M.access(request)
