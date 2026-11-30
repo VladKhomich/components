@@ -78,7 +78,6 @@ entries:
     steps: app:steps
     rows: app:rows
     component: kickside.component:component
-    component: kickside.component:component
     execution_identity: kickside.execution:execution_identity
     consts: kickside.work.domain:consts
 - name: request_validation_test

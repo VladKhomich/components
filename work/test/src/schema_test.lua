@@ -43,9 +43,17 @@ local function define()
                 trace_context = { trace_id = "schema-trace", run_id = "schema-run" } }))
             local event_id: string? = nil
             for _, event in ipairs(steps.events(h)) do if event.type == "kickside.work.events:schema.applied" then event_id = event.id end end
-            local job = assert(jobs.get_job(steps.board_job(h.id, "kickside.work.jobs:reindex")))
-            local payload = job.payload
-            if type(payload) == "string" then payload = assert(json.decode(payload)) end
+            local payload
+            local started = assert(jobs.list_owner_jobs({ kind = "component", id = h.id }, nil, 16))
+            for _, job in ipairs(started) do
+                local value = job.payload
+                if type(value) == "string" then value = assert(json.decode(value)) end
+                if value and value.trace_context and value.trace_context.trace_id == "schema-trace" then
+                    test.is_nil(payload, "one rebuild demand carries the schema trace")
+                    payload = value
+                end
+            end
+            test.not_nil(payload)
             test.eq(payload.trace_context.trace_id, "schema-trace")
             test.eq(payload.trace_context.run_id, "schema-run")
             test.eq(payload.trace_context.caused_by_event_id, event_id)
