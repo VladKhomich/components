@@ -43,7 +43,7 @@ local function define()
             local packs = {}
             for _, pack in ipairs(assert(admin.call("list_packs", {})).packs) do
                 packs[pack.id] = pack
-                for _, dependency in ipairs(pack.plugins) do
+                for _, dependency in ipairs(pack.plugins or {}) do
                     test.is_false(dependency.installed, dependency.plugin)
                 end
             end

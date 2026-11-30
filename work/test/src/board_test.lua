@@ -9,7 +9,7 @@ local json = require("json")
 local function define()
     local extension_case = fixture.extension_cases(test)
     test.describe("board", function()
-        test.it("lets a consumer discover only its readable boards for a configured UI app", function()
+        extension_case("lets a consumer discover only its readable boards for a configured UI app", function()
             local owner, reader, hidden_owner = scoped.admin(), scoped.member(), scoped.admin()
             local app, alternate = "app:tracker_ui", "app:alternate_ui"
             local function create(session: scoped.Session, key: string, ui_app: string?, pack: string?): string

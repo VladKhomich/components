@@ -112,7 +112,7 @@ local function define()
             local path = "/api/work/packs"
             test.is_true(data(owner.http("GET", path)).can_create_board)
             test.is_false(data(member.http("GET", path)).can_create_board)
-            local input = { title = "Consumer packed create", pack = "app.pack_catalog:tracker_pack", starter = false, idempotency_key = uuid.v4() }
+            local input = { title = "Consumer packed create", pack = "app.pack_catalog:kanban_pack", starter = false, idempotency_key = uuid.v4() }
             local created = data(owner.http("POST", "/api/work/boards", input))
             test.eq(data(owner.http("POST", "/api/work/boards", input)).board_id, created.board_id)
             test.eq(member.http("POST", "/api/work/boards", input).status, 403)
