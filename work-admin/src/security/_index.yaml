@@ -7,8 +7,10 @@ entries:
   meta:
     title: KickSide Work administration
     surface: kickside.work.admin
+    intent: module_access
     includes:
     - kickside.work.admin.security:member_endpoints
+    - kickside.work.admin.security:member_ui
     - kickside.work.admin.security:module_runtime
   groups: []
   policy:
@@ -29,12 +31,21 @@ entries:
   groups: []
   policy:
     resources:
-    - kickside.work.admin:ui_static
+    - kickside.work.admin.api:options.endpoint
+    - kickside.work.admin.api:principals.endpoint
+    actions: access
+    effect: allow
+- name: member_ui
+  kind: security.policy
+  meta:
+    private: true
+  groups: []
+  policy:
+    resources:
     - kickside.work.admin:admin
     - kickside.work.admin:board_settings
     - kickside.work.admin:defaults
-    - kickside.work.admin.api:options.endpoint
-    - kickside.work.admin.api:principals.endpoint
+    - kickside.work.admin:ui_static
     actions: access
     effect: allow
 - name: module_runtime
@@ -45,9 +56,7 @@ entries:
   policy:
     resources:
     - kickside.work.admin.api:options
-    - kickside.work.admin.api:options.endpoint
     - kickside.work.admin.api:principals
-    - kickside.work.admin.api:principals.endpoint
     actions:
     - registry.get
     - funcs.call
@@ -62,6 +71,8 @@ entries:
   - entry: kickside.work.admin.security:module_access
     path: .groups +=
   - entry: kickside.work.admin.security:member_endpoints
+    path: .groups +=
+  - entry: kickside.work.admin.security:member_ui
     path: .groups +=
   - entry: kickside.work.admin.security:module_runtime
     path: .groups +=
