@@ -210,7 +210,7 @@
   .kanban-issue-drawer { grid-area: content; border-inline-start: 0; }
 }
 
-.kanban-search, .kanban-sprints {
+.kanban-search {
   flex: 1;
   min-block-size: 0;
   min-inline-size: 0;
@@ -231,17 +231,6 @@
   .kanban-issue-results .kanban-result-status { inline-size: 6.5rem; }
   .kanban-issue-results button.kanban-result-link { display: grid; gap: 2px; }
 }
-
-.kanban-sprint-summary { min-inline-size: 0; display: flex; align-items: center; gap: var(--kanban-half); flex-wrap: wrap; letter-spacing: normal; }
-.kanban-sprint-name { display: grid; gap: 2px; text-align: start; overflow-wrap: anywhere; }
-.kanban-sprint-name strong { font-size: 13px; font-weight: 600; line-height: 20px; color: var(--p-text-color); }
-.kanban-sprint-summary small { font-size: 12px; font-weight: 400; line-height: 16px; color: var(--p-text-muted-color); }
-.kanban-sprint-issues { display: grid; justify-items: start; gap: var(--kanban-half); min-inline-size: 0; }
-.kanban-sprint-issues .kanban-issue-results { inline-size: 100%; }
-.kanban-sprint-close { justify-self: end; }
-.kanban-sprint-preview { display: grid; gap: var(--kanban-half); }
-.kanban-sprint-preview p { margin: 0; }
-.kanban-sprint-preview small { display: block; }
 
 .kanban-plugin-state { margin: var(--kanban-gutter); }
 

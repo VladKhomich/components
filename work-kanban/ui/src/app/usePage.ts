@@ -2,20 +2,30 @@
 import { latestRequest } from '@kickside/ui-kit/latestRequest'
 import { computed, onScopeDispose, ref, shallowRef, watch, type Ref } from 'vue'
 import { checkPlacements } from '../extensions/placements'
-import { createViewReader, runFirstViewPage, viewType, type FirstViewRead, type ViewReader } from '../presentation/query'
+import { createViewReader, runFirstViewPage, viewType, type FirstViewRead, type ViewReader, type ViewTab } from '../presentation/query'
 import { boardPath, dismissIssue, issuePath, kanbanRoot, switchBoard, type KanbanRoute, type KanbanTab, type Navigate } from '../route'
-import { isAccessLoss, planningPlugin, searchPlugin, WorkError, type WorkClient } from '../work/client'
+import { isAccessLoss, searchPlugin, WorkError, type WorkClient } from '../work/client'
 import { BoardDirectory } from '../work/directory'
-import type { BoardAccess, BoardOption, BoardSchema } from '../work/types'
+import type { BoardAccess, BoardOption, BoardSchema, WorkExtension } from '../work/types'
+
+const ownTabs: KanbanTab[] = ['board', 'backlog']
+const reservedRoles = new Set([...ownTabs, 'issue'])
+
+export function panelRole(entry: WorkExtension): KanbanTab {
+  return entry.target.slice('board:'.length)
+}
+
+// Board panels of active plugins, one per role, in placement order.
+export function boardPanels(schema?: BoardSchema, access?: BoardAccess): WorkExtension[] {
+  if (!access) return []
+  const active = new Set(schema?.plugins?.filter(plugin => plugin.active).map(plugin => plugin.plugin))
+  return checkPlacements(schema?.extensions, access)
+    .filter(entry => entry.slot === 'board_panel' && active.has(entry.plugin) && !reservedRoles.has(panelRole(entry)))
+}
 
 export function availableTabs(schema?: BoardSchema, access?: BoardAccess): KanbanTab[] {
-  const items: KanbanTab[] = ['board', 'backlog']
-  const panels = access && checkPlacements(schema?.extensions, access)
-  const active = new Set(schema?.plugins?.filter(plugin => plugin.active).map(plugin => plugin.plugin))
-  for (const [role, pluginId] of [['sprints', planningPlugin], ['search', searchPlugin]] as const) {
-    const panel = panels?.some(entry => entry.slot === 'board_panel' && entry.target === 'board:' + role && active.has(entry.plugin))
-    if (panel || active.has(pluginId)) items.push(role)
-  }
+  const items = [...ownTabs, ...boardPanels(schema, access).map(panelRole)]
+  if (!items.includes('search') && schema?.plugins?.some(plugin => plugin.active && plugin.plugin === searchPlugin)) items.push('search')
   return items
 }
 
@@ -101,7 +111,7 @@ export function usePage(
     loading.value = true
     const source = revalidate ? new BoardDirectory(work.boards) : directory
     let found: BoardOption | undefined
-    const tab = active.tab === 'board' || active.tab === 'backlog' ? active.tab : undefined
+    const tab: ViewTab | undefined = active.tab === 'board' ? 'board' : active.tab === 'backlog' ? 'backlog' : undefined
     const selection = source.resolve(requested)
     function prepareView(id: string, lookup: ViewReader) {
       if (!changing || known || !tab) return

@@ -14,7 +14,7 @@ describe('New board', () => {
     for (const catalog of [
       { ...ready, can_create_board: false },
       { ...ready, packs: [{ ...pack, problem: { code: 'invalid_pack' } }] },
-      { ...ready, packs: [{ ...pack, plugins: [{ plugin: 'planning', installed: false }] }] },
+      { ...ready, packs: [{ ...pack, plugins: [{ plugin: 'acme.reports:plugin', installed: false }] }] },
     ]) {
       expect(form.configure(catalog).enabled).toBe(false)
       expect(await form.submit('Delivery', '')).toBeUndefined()

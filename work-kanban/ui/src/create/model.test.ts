@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 import { expect, it } from 'vitest'
 import type { Schema } from '../issue/types'
-import { createFields, initialIssueType, parentQuery, needsParent } from './model'
+import { createFields, initialIssueType, issueTypes, parentQuery, needsParent } from './model'
 
 const schema: Schema = {
   fields: [
@@ -14,12 +14,15 @@ const schema: Schema = {
     { id: 'sub_task', title: 'Sub-task', process: 'delivery', parent_types: ['story', 'bug'], fields: ['details', 'title'] },
     { id: 'epic', title: 'Epic', process: 'delivery', parent_types: [], fields: ['details', 'title', 'locked'] },
     { id: 'task', title: 'Task', process: 'delivery', parent_types: [false, 'epic'], fields: ['title'] },
-    { id: 'sprint', title: 'Sprint', process: 'planning', parent_types: [], fields: ['planning_name'] },
+    { id: 'release', title: 'Release', process: 'delivery', parent_types: [], fields: ['name'], plugin: 'acme.releases:plugin' },
   ],
   processes: [{ id: 'delivery', initial: 'todo', states: [{ id: 'todo', name: 'To Do', require: ['title'] }] }],
   relation_types: [],
 }
 
+it('offers the board’s own item types and leaves plugin-owned types to their plugin', () => {
+  expect(issueTypes(schema).map(type => type.id)).toEqual(['sub_task', 'epic', 'task'])
+})
 it('defaults to the first root issue and fronts its required compiled fields', () => {
   const type = initialIssueType(schema)
   expect(type?.id).toBe('epic')

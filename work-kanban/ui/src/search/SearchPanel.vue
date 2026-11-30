@@ -95,7 +95,7 @@ watch(() => props.sequence, () => { if (criteria.value && loaded.value) void res
       <KanbanSkeleton v-else-if="!loaded" variant="rows" label="Searching issues…" />
       <p v-else-if="incomplete" class="kx-notice" role="status">Search returned partial results. Try a narrower search.</p>
       <EmptyState v-else-if="!rows.length" icon="tabler:search" title="No matching issues." role="status" />
-      <IssueResults v-if="rows.length" :rows="rows" :schema="schema" details="search" label="Search results" @open="emit('open', $event)" />
+      <IssueResults v-if="rows.length" :rows="rows" :schema="schema" label="Search results" @open="emit('open', $event)" />
       <Button v-if="after" type="button" severity="secondary" outlined size="small" label="Load more"
         :loading="pending" @click="results.load(true)" />
     </div>

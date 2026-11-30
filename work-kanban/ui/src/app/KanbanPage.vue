@@ -13,7 +13,7 @@ import { provideMarkdown } from '../issue/markdownContext'
 import { readIssue } from '../issue/work'
 import { createCoordinator } from '../live/coordinator'
 import { subscribeBoard } from '../live/subscribe'
-import BoardPluginPanel from '../planning/BoardPluginPanel.vue'
+import BoardPanel from '../extensions/BoardPanel.vue'
 import { checkPlacements, DrawerExtensions, KanbanViews, type ItemDetail, type MovePlan } from '../presentation'
 import type { ItemSummary } from '../presentation/query'
 import { routeInSurface, type KanbanRoute, type Navigate } from '../route'
@@ -22,13 +22,14 @@ import { workFailure } from '../work/errors'
 import GlyphSprite from '../presentation/GlyphSprite.vue'
 import BoardShell from './BoardShell.vue'
 import KanbanSkeleton from './KanbanSkeleton.vue'
-import { usePage } from './usePage'
+import { boardPanels, panelRole, usePage } from './usePage'
 
 const CreateIssue = defineAsyncComponent(() => import('../create/CreateIssue.vue'))
 const FieldControl = defineAsyncComponent(() => import('../issue/FieldControl.vue'))
 const loadIssueDrawer = () => import('../issue/IssueDrawer.vue')
 const IssueDrawer = defineAsyncComponent(loadIssueDrawer)
 const NewBoardDialog = defineAsyncComponent(() => import('./NewBoardDialog.vue'))
+const SearchPanel = defineAsyncComponent(() => import('../search/SearchPanel.vue'))
 const props = useProps<{ route: string }>()
 const tabPanel = useId()
 const emit = useEvents<{ navigate: Navigate }>()
@@ -63,7 +64,7 @@ const openIssueState = computed(() => {
   const item = drawer.value?.openedItem
   return item?.id === route.value?.issue ? item?.state : undefined
 })
-const plugin = ref<InstanceType<typeof BoardPluginPanel>>()
+const search = ref<InstanceType<typeof SearchPanel>>()
 const sequence = ref<number>()
 const move = shallowRef<{ item: string; plan: MovePlan }>()
 const plannedMove = computed(() => move.value?.item === route.value?.issue ? move.value?.plan : undefined)
@@ -185,7 +186,12 @@ provideMarkdown({
   },
 })
 const placements = computed(() => board.value ? checkPlacements(schema.value?.extensions, board.value.access) : [])
-const panel = computed(() => placements.value.find(entry => entry.slot === 'board_panel' && entry.target === 'board:' + route.value?.tab))
+const panels = computed(() => boardPanels(schema.value, board.value?.access))
+const panel = computed(() => panels.value.find(entry => panelRole(entry) === route.value?.tab))
+const ownTabLabels: Record<string, string> = { board: 'Board', backlog: 'Backlog', search: 'Search' }
+const tabs = computed(() => allowedTabs.value.map(value => ({
+  value, label: ownTabLabels[value] ?? panels.value.find(entry => panelRole(entry) === value)?.title ?? value,
+})))
 watch(route, () => {
   fullIssue.value = false
   copyStatus.value = ''
@@ -224,7 +230,7 @@ function invalidate(seq?: number, revalidate = false) {
 function refresh() {
   if (live) invalidate(undefined, true)
   else void page.refresh(true)
-  void plugin.value?.refresh()
+  void search.value?.refresh()
 }
 function denied(problem: unknown) {
   if (isAccessLoss(problem)) invalidate(undefined, true)
@@ -265,7 +271,7 @@ async function copy(kind: 'board' | 'issue') {
 <template>
   <section ref="surface" class="kanban-page" aria-label="Kanban" :data-issue-full="fullIssue" :data-issue-open="!!(drawer && route?.issue)">
     <BoardShell
-      :boards="boards" :active="board" :summary="views?.boardSummary" :tab="route?.tab" :tabs="allowedTabs" :panel="tabPanel"
+      :boards="boards" :active="board" :summary="views?.boardSummary" :tab="route?.tab" :tabs="tabs" :panel="tabPanel"
       :has-more="hasMore" :paging="paging" :page-error="pagingError ? workFailure(pagingError).message : undefined"
       :issue-open="!!route?.issue" :compact="compact" :refreshing="loading"
       @select="page.select" @load-more="page.loadMore" @create="openNewBoard" @copy="copy" @tab="page.openTab"
@@ -312,12 +318,13 @@ async function copy(kind: 'board' | 'issue') {
                 @prefetch-issue="prefetchIssue" @cancel-prefetch="cancelPrefetch" />
             </KeepAlive>
             <div v-if="unavailableTab" class="kanban-notice" role="status">
-              {{ unavailableTab === 'sprints' ? 'Sprints' : 'Search' }} is not enabled for this board.
+              This view is not enabled for this board.
             </div>
             <KeepAlive v-else :key="board.board_id" :max="2">
-              <BoardPluginPanel v-if="route.tab === 'sprints' || route.tab === 'search'" ref="plugin" :key="route.tab"
-                :role="route.tab" :board="board" :schema="schema" :work="work" :sequence="sequence" :placement="panel"
-                @open="openIssue" @changed="invalidate" @denied="denied" />
+              <BoardPanel v-if="panel" :key="panel.id" :placement="panel" :board="board" :sequence="sequence"
+                @open="openIssue" @changed="invalidate" />
+              <SearchPanel v-else-if="route.tab === 'search'" ref="search" key="search" :board="board" :schema="schema"
+                :work="work" :sequence="sequence" @open="openIssue" @denied="denied" />
             </KeepAlive>
           </template>
         </div>

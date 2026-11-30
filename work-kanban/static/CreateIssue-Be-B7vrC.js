@@ -4,10 +4,10 @@ import { _ as me } from "./Disclosure.vue_vue_type_script_setup_true_lang-Dr2H22
 import T from "primevue/button";
 import fe from "primevue/dialog";
 import Y from "primevue/select";
-import { _ as $ } from "./FieldControl.vue_vue_type_script_setup_true_lang-Dzu85g8z.js";
-import { f as be, i as ye, c as _e, u as he, t as ke, a as Z, b as j, K as we, d as ge, q as Ve } from "./kanban-page-CMPCMz6K.js";
+import { _ as $ } from "./FieldControl.vue_vue_type_script_setup_true_lang-3hh_dL3p.js";
+import { f as be, i as ye, c as _e, u as he, t as ke, a as Z, b as j, K as ge, d as we, q as Ve } from "./kanban-page-C83Dfa9G.js";
 function ae(s) {
-  return s.item_types.filter((c) => c.id !== "sprint" && c.id !== "milestone");
+  return s.item_types.filter((c) => !c.plugin);
 }
 function U(s) {
   return !!s?.parent_types.length && !s.parent_types.includes(!1);
@@ -57,25 +57,25 @@ const xe = { class: "kanban-modal-heading" }, Ie = { class: "kx-modal-head-icon"
   }),
   emits: /* @__PURE__ */ X(["created", "denied"], ["update:visible"]),
   setup(s, { emit: c }) {
-    const i = s, C = c, v = ne(), f = ue(s, "visible"), t = I(!1), d = I(!1), x = I(), k = I(), n = I({}), _ = ce(), w = b(() => _e(i.schema)), R = b(() => ae(w.value)), p = b(() => R.value.find((e) => e.id === x.value)), le = b(() => p.value?.parent_types.filter((e) => typeof e == "string") ?? []), V = b(() => qe(w.value, p.value)), F = ["description", "priority", "assignee"], L = b(() => F.flatMap((e) => V.value.optional.filter((o) => o.code === e))), z = b(() => V.value.optional.filter((e) => !F.includes(e.code))), g = he(
+    const i = s, C = c, v = ne(), f = ue(s, "visible"), t = I(!1), d = I(!1), x = I(), k = I(), n = I({}), _ = ce(), g = b(() => _e(i.schema)), R = b(() => ae(g.value)), p = b(() => R.value.find((e) => e.id === x.value)), le = b(() => p.value?.parent_types.filter((e) => typeof e == "string") ?? []), V = b(() => qe(g.value, p.value)), F = ["description", "priority", "assignee"], L = b(() => F.flatMap((e) => V.value.optional.filter((o) => o.code === e))), z = b(() => V.value.optional.filter((e) => !F.includes(e.code))), w = he(
       (e) => p.value ? Ve(i.work, i.board.board_id, Ce(p.value, e)) : Promise.resolve({ rows: [] }),
       (e) => e.id
-    ), { rows: te, after: oe, pending: se, error: M } = g, ie = b(() => te.value.map((e) => ({ id: e.id, label: e.key + " · " + ke(e) }))), D = b(() => !p.value || U(p.value) && !k.value || V.value.required.some((e) => !Z(n.value[e.code]) || typeof n.value[e.code] == "string" && !String(n.value[e.code]).trim())), K = /* @__PURE__ */ new Map();
+    ), { rows: te, after: oe, pending: se, error: M } = w, ie = b(() => te.value.map((e) => ({ id: e.id, label: e.key + " · " + ke(e) }))), D = b(() => !p.value || U(p.value) && !k.value || V.value.required.some((e) => !Z(n.value[e.code]) || typeof n.value[e.code] == "string" && !String(n.value[e.code]).trim())), K = /* @__PURE__ */ new Map();
     function Q(e) {
       let o = K.get(e);
-      return o || (o = new we((l) => ge(i.work, e, l)), K.set(e, o)), o;
+      return o || (o = new ge((l) => we(i.work, e, l)), K.set(e, o)), o;
     }
     function B(e) {
       x.value = e;
       const o = new Set([...V.value.required, ...V.value.optional].map((l) => l.code));
-      n.value = Object.fromEntries(Object.entries(n.value).filter(([l]) => o.has(l))), k.value = void 0, _.value = void 0, g.reset();
+      n.value = Object.fromEntries(Object.entries(n.value).filter(([l]) => o.has(l))), k.value = void 0, _.value = void 0, w.reset();
     }
     E(() => i.board.board_id, () => {
-      f.value = !1, x.value = void 0, k.value = void 0, n.value = {}, _.value = void 0, t.value = !1, d.value = Q(i.board.board_id).uncertain, g.reset();
+      f.value = !1, x.value = void 0, k.value = void 0, n.value = {}, _.value = void 0, t.value = !1, d.value = Q(i.board.board_id).uncertain, w.reset();
     }), E(() => i.board.access.write, (e) => {
       e || (f.value = !1);
     }), E(f, (e) => {
-      e && !p.value && B(ee(w.value)?.id);
+      e && !p.value && B(ee(g.value)?.id);
     }, { immediate: !0 });
     function W(e) {
       (e || !t.value && !d.value) && (f.value = e);
@@ -92,7 +92,7 @@ const xe = { class: "kanban-modal-heading" }, Ie = { class: "kx-modal-head-icon"
         });
         if (e !== i.board.board_id) return;
         const A = u.outcomes[0]?.item;
-        f.value = !1, n.value = {}, B(ee(w.value)?.id), A && C("created", A, u.seq ?? u.as_of);
+        f.value = !1, n.value = {}, B(ee(g.value)?.id), A && C("created", A, u.seq ?? u.as_of);
       } catch (u) {
         if (e !== i.board.board_id) return;
         _.value = u, C("denied", u);
@@ -150,8 +150,8 @@ const xe = { class: "kanban-modal-heading" }, Ie = { class: "kx-modal-head-icon"
           onSubmit: G(re, ["prevent"])
         }, [
           _.value ? (r(), y("div", Me, [
-            H(J(a(j)(_.value, w.value).message) + " ", 1),
-            a(j)(_.value, w.value).code ? (r(), y("small", Be, J(a(j)(_.value, w.value).code), 1)) : h("", !0)
+            H(J(a(j)(_.value, g.value).message) + " ", 1),
+            a(j)(_.value, g.value).code ? (r(), y("small", Be, J(a(j)(_.value, g.value).code), 1)) : h("", !0)
           ])) : h("", !0),
           m("div", Ee, [
             m("div", Ne, [
@@ -195,7 +195,7 @@ const xe = { class: "kanban-modal-heading" }, Ie = { class: "kx-modal-head-icon"
                 disabled: t.value || d.value,
                 loading: a(se),
                 "empty-message": "No eligible parents",
-                onShow: o[2] || (o[2] = (l) => !a(g).loaded.value && a(g).load())
+                onShow: o[2] || (o[2] = (l) => !a(w).loaded.value && a(w).load())
               }, {
                 footer: P(() => [
                   a(M) ? (r(), y("span", Re, "Could not load eligible parents.")) : h("", !0),
@@ -205,7 +205,7 @@ const xe = { class: "kanban-modal-heading" }, Ie = { class: "kx-modal-head-icon"
                     size: "small",
                     text: "",
                     label: a(M) ? "Retry" : "Load more parents",
-                    onClick: o[0] || (o[0] = G((l) => a(M) ? a(g).retry() : a(g).load(!0), ["stop"]))
+                    onClick: o[0] || (o[0] = G((l) => a(M) ? a(w).retry() : a(w).load(!0), ["stop"]))
                   }, null, 8, ["label"])) : h("", !0)
                 ]),
                 _: 1

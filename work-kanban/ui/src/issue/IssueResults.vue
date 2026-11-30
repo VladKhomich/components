@@ -12,11 +12,10 @@ import { stateLabel, title } from './model'
 import { principal, usePrincipalNames } from './principals'
 import type { Issue, Schema } from './types'
 
-const props = defineProps<{ rows: Issue[]; schema: Schema; label: string; details: 'search' | 'planning' }>()
+const props = defineProps<{ rows: Issue[]; schema: Schema; label: string }>()
 const emit = defineEmits<{ open: [id: string] }>()
 const option = computed(() => props.schema.fields.find(row => row.code === 'priority')?.options ?? [])
-const points = computed(() => props.schema.fields.some(row => row.code === 'story_points'))
-const name = usePrincipalNames(() => props.details === 'search' ? props.rows.map(row => principal(row.values.assignee)) : [])
+const name = usePrincipalNames(() => props.rows.map(row => principal(row.values.assignee)))
 
 function priority(item: Issue) {
   return option.value.find(row => row.id === item.values.priority)?.label
@@ -46,22 +45,16 @@ function tone(item: Issue) {
     <Column header="Status" header-class="kanban-result-status" body-class="kanban-result-status">
       <template #body="{ data }"><IssueStatus :label="stateLabel(schema, data)" :tone="tone(data)" /></template>
     </Column>
-    <Column v-if="details === 'search'" header="Priority" header-class="kanban-result-extra" body-class="kanban-result-extra">
+    <Column header="Priority" header-class="kanban-result-extra" body-class="kanban-result-extra">
       <template #body="{ data }">
         <IssuePriority v-if="typeof data.values.priority === 'string'" :priority="data.values.priority" :label="priority(data)" text />
         <span v-else class="kanban-empty-value">—</span>
       </template>
     </Column>
-    <Column v-if="details === 'search'" header="Assignee" header-class="kanban-result-extra" body-class="kanban-result-extra">
+    <Column header="Assignee" header-class="kanban-result-extra" body-class="kanban-result-extra">
       <template #body="{ data }">
         <IssueAssignee v-if="principal(data.values.assignee)" :id="principal(data.values.assignee)!.id"
           :name="name(data.values.assignee) ?? 'Person unavailable'" text />
-        <span v-else class="kanban-empty-value">—</span>
-      </template>
-    </Column>
-    <Column v-if="details === 'planning' && points" header="Points" header-class="kanban-result-extra" body-class="kanban-result-extra">
-      <template #body="{ data }">
-        <span v-if="typeof data.values.story_points === 'number'" class="kanban-points">{{ data.values.story_points }}</span>
         <span v-else class="kanban-empty-value">—</span>
       </template>
     </Column>

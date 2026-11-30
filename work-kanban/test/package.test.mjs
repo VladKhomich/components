@@ -47,7 +47,7 @@ test('the built portable component agrees with the registry entry and the pinned
   for (const file of eager) {
     for (const [, chunk] of (await source(file)).matchAll(/\bimport\(["']\.\/([^"']+)["']\)/g)) lazy.add(chunk)
   }
-  for (const component of ['IssueDrawer', 'CreateIssue', 'SprintsPanel', 'SearchPanel', 'NewBoardDialog', 'BacklogTable']) {
+  for (const component of ['IssueDrawer', 'CreateIssue', 'SearchPanel', 'NewBoardDialog', 'BacklogTable']) {
     assert.ok([...lazy].some(chunk => chunk.startsWith(component + '-')), `Missing lazy chunk for ${component}`)
     assert.ok([...eager].every(chunk => !chunk.startsWith(component + '-')), `${component} is loaded with the entry`)
   }
