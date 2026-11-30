@@ -51,4 +51,5 @@ check-module: structure check-plugin-docs check-plugin-ids
 	node test/src/published-harness.test.mjs
 	WIPPY="$(WIPPY)" node scripts/check-module.mjs
 verify: setup
-	$(MAKE) lint typecheck check-module test test-bare
+	$(MAKE) lint typecheck check-module test
+	$(MAKE) test-bare
