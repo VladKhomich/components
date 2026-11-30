@@ -411,22 +411,28 @@ local function define()
             local owner = scoped.admin()
             local board = create_board(owner)
             local source = sprint(board, "sprint", true)
-            local ops = {}
-            for _ = 1, 200 do
-                ops[#ops + 1] = { op = "create", type = "issue", values = { planning_sprint = { board = board.id, item = source } } }
+            local first
+            for batch = 1, 4 do
+                local ops = {}
+                for _ = 1, 50 do
+                    ops[#ops + 1] = { op = "create", type = "issue", values = { planning_sprint = { board = board.id, item = source } } }
+                end
+                local created = steps.call(board, "apply", { ops = ops })
+                test.is_true(created.applied, "seed sprint members in batch " .. batch)
+                if batch == 1 then first = created.outcomes[1].key end
             end
-            local created = assert(steps.apply(board, ops))
-            test.is_true(created.applied)
             local result, err = planning(owner, "plan_close", { board_id = board.id, sprint_id = source })
             test.is_nil(result)
             test.eq(err:details().code, "planning_rollover_limit")
             local reduced = assert(board.call("bulk", { key = "reduce-sprint", query = {
-                where = { field = "key", op = "eq", value = created.outcomes[1].key },
+                where = { field = "key", op = "eq", value = assert(first) },
             }, ops_template = { { op = "set", clear = { "planning_sprint" } } } }))
             test.eq(operations.finished(board, reduced).applied, 1)
-            local ready = assert(planning(owner, "plan_close", { board_id = board.id, sprint_id = source }))
+            local ready, preview_err = planning(owner, "plan_close", { board_id = board.id, sprint_id = source })
+            assert(ready, "preview 199 members: " .. steps.detail(preview_err))
             test.eq(#ready.snapshot.members, 199)
-            local closed = assert(planning(owner, "close", { key = "limit", snapshot = ready.snapshot, token = ready.token }))
+            local closed, close_err = planning(owner, "close", { key = "limit", snapshot = ready.snapshot, token = ready.token })
+            assert(closed, "close 199 members: " .. steps.detail(close_err))
             test.is_true(closed.applied)
             test.eq(#closed.outcomes, 200)
             test.eq(assert(steps.get(board, source)).item.state, "closed")
