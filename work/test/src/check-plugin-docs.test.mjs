@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -22,6 +23,11 @@ try {
   const examples = fence(packageFile, packageText) + '\n' + fence(source, sourceText)
   writeFileSync(doc, examples)
   assert.deepEqual(checkPluginDocs(root), [])
+  const cli = fileURLToPath(new URL('../../scripts/check-plugin-docs.mjs', import.meta.url))
+  const result = spawnSync(process.execPath, [cli, root], { encoding: 'utf8' })
+  assert.ifError(result.error)
+  assert.equal(result.status, 0, result.stderr)
+  assert.equal(result.stdout.trim(), 'Matched 2 plugin documentation blocks')
 
   writeFileSync(doc, examples.replace('namespace:', 'name:'))
   assert.match(checkPluginDocs(root).join('\n'), /differs.*_index\.yaml/)
