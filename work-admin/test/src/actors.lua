@@ -33,8 +33,10 @@ function M.member(work_tools: boolean?): security.Actor
     return provision(groups)
 end
 
-function M.admin(): security.Actor
-    return provision({ MEMBERS, ADMIN, "app.security:work_mcp_tools" })
+function M.admin(work_tools: boolean?): security.Actor
+    local groups = { MEMBERS, ADMIN }
+    if work_tools then groups[#groups + 1] = "app.security:work_mcp_tools" end
+    return provision(groups)
 end
 
 function M.outsider(): security.Actor

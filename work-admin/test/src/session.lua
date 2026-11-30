@@ -67,8 +67,8 @@ local function open(actor: security.Actor, scope: security.Scope): Session
     }
 end
 
-function M.admin(): Session
-    local actor = actors.admin()
+function M.admin(work_tools: boolean?): Session
+    local actor = actors.admin(work_tools)
     local session = open(actor, actors.scope(actor))
     local ready, err = session.call("prefix_registry_ready", {})
     assert(ready == true, tostring(err or "Work prefix registry was not provisioned"))
