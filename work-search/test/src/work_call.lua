@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local contract = require("contract")
 local component = require("component")
+local security = require("security")
 
 type Map = { [string]: unknown }
 type Input = { op: string, board_id: string?, request: Map }
@@ -16,6 +17,12 @@ end
 
 local function run(input: Input): (unknown, error?)
     local request = input.request
+    if input.op == "caller_access" then
+        return {
+            foreign_db = security.can("db.get", "app:db"),
+            arbitrary_method = security.can("contract.call", "unrelated_contract_method"),
+        }, nil
+    end
     if input.op == "catch_up_projection" then
         local threads = assert(assert(contract.get("kickside.core:threads")):open())
         return threads:catch_up_projection(request)

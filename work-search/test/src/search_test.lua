@@ -137,6 +137,13 @@ end
 
 local function define()
     test.describe("Work Search as a Work consumer", function()
+        test.it("gives Search callers only the installed public surface", function()
+            local member = session(false)
+            local access = checked(member("caller_access", {}))
+            test.is_false(access.foreign_db)
+            test.is_false(access.arbitrary_method)
+        end)
+
         test.it("installs one migration with the engine's search index", function()
             local db = assert(search_db.open())
             local sqlite = db:type() == sql.type.SQLITE
