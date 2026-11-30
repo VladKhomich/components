@@ -1,17 +1,23 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- Harness realtime binding accepts targeted notifications.
-local process = require("process")
+local events = require("events")
+local uuid = require("uuid")
 local M = {}
 type Result = { success: boolean, error: string? }
 
 function M.notify(input: { topic: string }): (Result?, error?)
-    local name = "work_planning.fixture." .. input.topic
-    local pid, err = process.registry.lookup(name, process.registry.LOCAL)
-    if err and not errors.is(err, errors.NOT_FOUND) then return nil, err end
-    if pid then
-        local sent, send_err = process.send(pid, name, input.topic)
-        if not sent then return nil, send_err end
+    local system = "work_planning.fixture"
+    local delivery = uuid.v4()
+    local subscription, subscribe_err = events.subscribe(system, delivery)
+    if not subscription then return nil, subscribe_err end
+    local sent, send_err = events.send(system, delivery, input.topic)
+    if not sent then
+        subscription:close()
+        return nil, send_err
     end
+    -- Keep the publisher open until the bus delivers its notice.
+    subscription:channel():receive()
+    subscription:close()
     return { success = true }, nil
 end
 
