@@ -174,10 +174,12 @@ function M.prepare(plan: domain.MovePlan, operation_id: string?): ({ domain.Writ
     for i = 1, #ops do indices[i] = i end
     local settings, serr = defaults.read()
     if serr or not settings then return nil, serr end
-    local db, err = database.open()
-    if not db then return nil, err end
-    local board, planned, perr = prepare.read(db, plan.to_board, ops, indices, writer.actor_id(), writer.stamp_now(), settings, deadline)
-    db:release()
+    local planned: { domain.OpPlan }
+    local board, perr = database.with_db(function(db): (domain.Board?, error?)
+        local selected, built, err = prepare.read(db, plan.to_board, ops, indices, writer.actor_id(), writer.stamp_now(), settings, deadline)
+        planned = built
+        return selected, err
+    end)
     if perr then return nil, perr end
     if not board then return nil, errors.new({ kind = errors.NOT_FOUND, message = "move target is absent", details = { code = "move_board_not_found" } }) end
     plan.target_seq = math.max(board.applied_seq, covered)
@@ -192,18 +194,21 @@ function M.plan(request: domain.MoveRequest): (domain.MovePlan?, error?)
     if deadline_err or not deadline then return nil, deadline_err end
     local covered, cerr = receipts.covered(request.board_id, deadline)
     if cerr or not covered then return nil, cerr end
-    local db, err = database.open()
-    if not db then return nil, err end
-    local source, serr = board_repo.get(db, request.board_id)
-    local target, terr = board_repo.get(db, request.to_board)
-    if serr or terr then db:release(); return nil, serr or terr end
-    if not source or not target then db:release(); return nil, errors.new({ kind = errors.NOT_FOUND, message = "move board is absent", details = { code = "move_board_not_found" } }) end
-    local perr = principals.resolve(source)
-    if not perr then perr = principals.resolve(target) end
-    if perr then db:release(); return nil, perr end
+    local pair, read_err = database.with_db(function(db): ({ source: domain.Board, target: domain.Board }?, error?)
+        local source, serr = board_repo.get(db, request.board_id)
+        local target, terr = board_repo.get(db, request.to_board)
+        if serr or terr then return nil, serr or terr end
+        if not source or not target then
+            return nil, errors.new({ kind = errors.NOT_FOUND, message = "move board is absent", details = { code = "move_board_not_found" } })
+        end
+        return { source = source, target = target }, nil
+    end)
+    if not pair then return nil, read_err end
+    local source, target = pair.source, pair.target
+    local perr = principals.resolve(source) or principals.resolve(target)
+    if perr then return nil, perr end
     local settings, settings_err = defaults.read()
-    if settings_err or not settings then db:release(); return nil, settings_err end
-    db:release()
+    if not settings then return nil, settings_err end
     local plan, err = database.with_snapshot(deadline, function(tx: storage.Transaction, dialect: string): (domain.MovePlan?, error?)
         local source_snapshot, source_err = prepare.board(tx, request.board_id, source, settings, dialect)
         if source_err or not source_snapshot then return nil, source_err end
@@ -218,34 +223,32 @@ function M.plan(request: domain.MoveRequest): (domain.MovePlan?, error?)
 end
 -- Execution rechecks the frozen population under the operation's live identity.
 function M.source(plan: domain.MovePlan, mapping: domain.MoveMap): error?
-    local db, err = database.open()
-    if not db then return err end
-    local board, berr = board_repo.get(db, plan.from_board :: string)
-    if berr or not board then db:release(); return berr or failure.invalid("move source is absent") end
-    local perr = principals.resolve(board)
-    if perr then db:release(); return perr end
-    for _, moved in ipairs(plan.items) do
-        local item, ierr = item_repo.get(db, board.board_id, moved.from)
-        if ierr then db:release(); return ierr end
-        if not item or not rules.visible(board, item.document) then
-            db:release()
-            return errors.new({ kind = errors.PERMISSION_DENIED, retryable = false, message = "move source item is unavailable",
-                details = { code = "move_source_denied" } })
-        end
-        for key in pairs(item.document) do
-            local field = board.model.by_id[math.tointeger(tonumber(key)) :: integer]
-            if not field then db:release(); return failure.invalid("move source field is absent") end
-            if field.type ~= "counter" and field.type ~= "rollup" and field.type ~= "formula" and field.type ~= "rank"
-                and (not mapping.fields or mapping.fields[field.code] ~= false)
-                and not rules.field(board, field, "read", item.document) then
-                db:release()
-                return errors.new({ kind = errors.PERMISSION_DENIED, retryable = false,
-                    message = "move requires reading each mapped field", details = { code = "move_field_denied" } })
+    local _, read_err = database.with_db(function(db): (boolean?, error?)
+        local board, berr = board_repo.get(db, plan.from_board :: string)
+        if berr or not board then return nil, berr or failure.invalid("move source is absent") end
+        local perr = principals.resolve(board)
+        if perr then return nil, perr end
+        for _, moved in ipairs(plan.items) do
+            local item, ierr = item_repo.get(db, board.board_id, moved.from)
+            if ierr then return nil, ierr end
+            if not item or not rules.visible(board, item.document) then
+                return nil, errors.new({ kind = errors.PERMISSION_DENIED, retryable = false, message = "move source item is unavailable",
+                    details = { code = "move_source_denied" } })
+            end
+            for key in pairs(item.document) do
+                local field = board.model.by_id[math.tointeger(tonumber(key)) :: integer]
+                if not field then return nil, failure.invalid("move source field is absent") end
+                if field.type ~= "counter" and field.type ~= "rollup" and field.type ~= "formula" and field.type ~= "rank"
+                    and (not mapping.fields or mapping.fields[field.code] ~= false)
+                    and not rules.field(board, field, "read", item.document) then
+                    return nil, errors.new({ kind = errors.PERMISSION_DENIED, retryable = false,
+                        message = "move requires reading each mapped field", details = { code = "move_field_denied" } })
+                end
             end
         end
-    end
-    db:release()
-    return nil
+        return true, nil
+    end)
+    return read_err
 end
 
 -- New destination ids in the mapped subtree have already been authorized by plan.
@@ -262,10 +265,9 @@ function M.redact(plan: domain.MovePlan): error?
         if err then return err end
         link.target = value :: domain.Target
     end
-    local db, err = database.open()
-    if not db then return err end
-    local board, berr = board_repo.get(db, plan.to_board)
-    db:release()
+    local board, berr = database.with_db(function(db)
+        return board_repo.get(db, plan.to_board)
+    end)
     if berr or not board then return berr end
     for _, item in ipairs(plan.items) do
         for code, value in pairs(item.values) do

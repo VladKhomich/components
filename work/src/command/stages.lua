@@ -112,18 +112,18 @@ function M.launch(req: types.LaunchRequest): types.WorkflowResult
     end
     local token, terr = M.token({ board_id = board_id, item = entry.item, visit = entry.visit, attempt = entry.attempt })
     if terr or not token then return data_error.failure(terr :: error) :: types.WorkflowResult end
-    local db, derr = database.open()
-    if derr or not db then return data_error.failure(derr :: error) :: types.WorkflowResult end
-    local board, berr = board_repo.get(db, board_id)
-    if board and not berr then berr = principals.resolve(board) end
-    local target: types.ProcessTarget? = nil
-    local refusal: domain.OpPlan? = nil
-    if board and not berr then
-        target, refusal = report.current(prepare.context(db, board, writer.actor_id(), writer.stamp_now(), db:type()),
+    local refusal: domain.OpPlan?
+    local target, read_err = database.with_db(function(db, dialect): (types.ProcessTarget?, error?)
+        local board, err = board_repo.get(db, board_id)
+        if not board then return nil, err end
+        local principal_err = principals.resolve(board)
+        if principal_err then return nil, principal_err end
+        local current
+        current, refusal = report.current(prepare.context(db, board, writer.actor_id(), writer.stamp_now(), dialect),
             { op = "report", item = token.item, visit = token.visit, attempt = token.attempt })
-    end
-    db:release()
-    if berr then return data_error.failure(berr) :: types.WorkflowResult end
+        return current, nil
+    end)
+    if read_err then return data_error.failure(read_err) :: types.WorkflowResult end
     if not target then
         if refusal and refusal.status ~= "unchanged" then return data_error.failure(outcomes.error(refusal.status, refusal.findings, refusal.error) :: error) :: types.WorkflowResult end
         return { success = true, result = "noop" }

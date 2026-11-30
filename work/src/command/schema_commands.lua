@@ -53,10 +53,9 @@ end
 -- Create has authorized the caller but has yet to register the board. Use the
 -- ordinary schema compiler and check the registry before giving it an identity.
 function M.preflight_create(request: domain.SchemaRequest): error?
-    local db, err = database.open()
-    if not db then return err end
-    local plan, plan_err = schema_plan.plan(db, {}, request.board_id, request, nil, true)
-    db:release()
+    local plan, plan_err = database.with_db(function(db)
+        return schema_plan.plan(db, {}, request.board_id, request, nil, true)
+    end)
     if plan_err or not plan then return plan_err end
     local size_err = threads.check_event(schema_event(request, plan, nil))
     if size_err then return size_err end
@@ -70,16 +69,12 @@ end
 function M.prepare_schema(request: domain.SchemaRequest, snapshot: types.SchemaSnapshot?): (types.SchemaPlan?, error?)
     local access_err = writer.require_access(request.board_id, writer.admin_access())
     if access_err then return nil, access_err end
-    local db, err = database.open()
-    if not db then return nil, err end
-    local berr: error?
-    if not snapshot then snapshot, berr = M.current_schema(db, request.board_id, request.expected_generation) end
-    local plan: types.SchemaPlan?
-    local perr: error?
-    if not berr and snapshot then plan, perr = schema_plan.plan(db, snapshot, request.board_id, request) end
-    db:release()
-    if berr or perr or not plan then return nil, berr or perr end
-    return plan, nil
+    return database.with_db(function(db)
+        local current, err = snapshot, nil
+        if not current then current, err = M.current_schema(db, request.board_id, request.expected_generation) end
+        if not current then return nil, err end
+        return schema_plan.plan(db, current, request.board_id, request)
+    end)
 end
 
 function M.plan_schema(request: domain.SchemaRequest, snapshot: types.SchemaSnapshot?): (domain.SchemaPlanResult?, error?)
@@ -132,26 +127,19 @@ function M.apply_schema(request: domain.SchemaRequest, frozen: types.SchemaPlan?
         if rerr or stored then return stored, rerr end
         local last_seq, cu_err = receipts.covered(board_id, until_at)
         if cu_err or not last_seq then return nil, cu_err end
-        local db, derr = database.open()
-        if not db then return nil, derr end
-        local snapshot, berr = M.current_schema(db, board_id, request.expected_generation)
-        local board = snapshot and snapshot.board
-        local plan: types.SchemaPlan?
-        local perr: error?
         local head = 0
-        if not berr and snapshot then
-            head = math.max(board and board.applied_seq or 0, last_seq)
+        local plan, perr = database.with_db(function(db): (types.SchemaPlan?, error?)
+            local snapshot, err = M.current_schema(db, board_id, request.expected_generation)
+            if not snapshot then return nil, err end
+            head = math.max(snapshot.board and snapshot.board.applied_seq or 0, last_seq)
             if reviewed then
-                if head ~= reviewed.head then perr = failure.head_changed("Board head changed. Review the schema change again.")
-                else plan, perr = reviewed.plan(db, snapshot) end
-            else
-                plan, perr = schema_plan.plan(db, snapshot, board_id, request, frozen)
+                if head ~= reviewed.head then return nil, failure.head_changed("Board head changed. Review the schema change again.") end
+                return reviewed.plan(db, snapshot)
             end
-        end
-        db:release()
+            return schema_plan.plan(db, snapshot, board_id, request, frozen)
+        end)
         local stored, rerr = replay()
         if rerr or stored then return stored, rerr end
-        if berr then return nil, berr end
         if perr or not plan then return nil, perr end
         if #plan.refused > 0 then
             return nil, failure.invalid("schema change reinterprets stored values", { code = "migration_required",
@@ -219,10 +207,9 @@ function M.resume_migration(request: domain.ResumeMigrationRequest): (domain.Res
     local board_id = request.board_id
     local access_err = writer.require_access(board_id, writer.admin_access())
     if access_err then return nil, access_err end
-    local db, derr = database.open()
-    if not db then return nil, derr end
-    local parked, perr = job_repo.parked_migration(db, board_id)
-    db:release()
+    local parked, perr = database.with_db(function(db)
+        return job_repo.parked_migration(db, board_id)
+    end)
     if perr then return nil, perr end
     if not parked then return nil, failure.invalid("board has no parked migration", { code = "no_parked_migration" }) end
     local reconcile_err = plugin_lifecycle.reconcile(board_id)

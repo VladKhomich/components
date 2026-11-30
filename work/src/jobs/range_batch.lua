@@ -34,39 +34,36 @@ function M.batch(request: types.RecomputeRequest): (types.RecomputeResult?, erro
     if uerr or not caught or not caught.done then
         return nil, uerr or errors.new({ details = { code = "contract_unavailable" }, kind = errors.UNAVAILABLE, retryable = true, message = "recompute waits for the projection" })
     end
-    local db, derr = database.open()
-    if not db then return nil, derr end
-    local pending, perr = job_repo.pending(db, board_id)
-    if perr or pending then
-        db:release()
-        if perr then return nil, perr end
-        return { done = true }, nil
-    end
-    local rows, rerr = job_repo.state(db, board_id, "recompute")
-    if rerr or not rows or not rows[1] then
-        db:release()
-        return nil, rerr or errors.new({ details = { code = "resource_not_found" }, kind = errors.NOT_FOUND, message = "recompute demand is missing" })
-    end
-    if rows[1].status == "done" then db:release(); return { done = true }, nil end
-    local state, decode_err = codec.stored(rows[1].key, {} :: domain.JsonObject)
-    if decode_err then db:release(); return nil, decode_err end
-
-    local after = state.after :: string
-    local items, ierr = item_repo.page_live_ids(db, board_id, after, settings.rebuild_batch)
-    db:release()
-    if ierr then return nil, ierr end
+    local demand, read_err = database.with_db(function(db): ({ row: domain.Row, state: domain.JsonObject, items: { string }? }?, error?)
+        local pending, perr = job_repo.pending(db, board_id)
+        if perr or pending then return nil, perr end
+        local rows, rerr = job_repo.state(db, board_id, "recompute")
+        if rerr or not rows or not rows[1] then
+            return nil, rerr or errors.new({ kind = errors.NOT_FOUND, message = "recompute demand is missing", details = { code = "resource_not_found" } })
+        end
+        local row = rows[1]
+        if row.status == "done" then return nil, nil end
+        local state, decode_err = codec.stored(row.key, {} :: domain.JsonObject)
+        if decode_err then return nil, decode_err end
+        local items, ierr = item_repo.page_live_ids(db, board_id, state.after :: string, settings.rebuild_batch)
+        if ierr then return nil, ierr end
+        return { row = row, state = state, items = items }, nil
+    end)
+    if read_err then return nil, read_err end
+    if not demand then return { done = true }, nil end
+    local row, state, items = demand.row, demand.state, demand.items
     if not items or #items == 0 then
-        local job_id, decode_err = codec.need(rows[1], "job_id")
+        local job_id, decode_err = codec.need(row, "job_id")
         if decode_err or job_id == nil then return nil, decode_err end
 
         local done, err = database.with_db(function(ex)
-            return job_repo.finish_rebuild(ex, board_id, job_id, "recompute", rows[1].key)
+            return job_repo.finish_rebuild(ex, board_id, job_id, "recompute", row.key)
         end)
         if done then failures.publish(board_id) end
         return { done = done :: boolean }, err
     end
     local aerr = maintenance.rebuild_range(board_id,
-        { after = after, through = items[#items], generation = state.generation :: integer }, trace_context, until_at)
+        { after = state.after :: string, through = items[#items], generation = state.generation :: integer }, trace_context, until_at)
     if aerr then return nil, aerr end
     return { done = false }, nil
 end

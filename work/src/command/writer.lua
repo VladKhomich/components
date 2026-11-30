@@ -106,15 +106,16 @@ local function fill_keys(board_id: string, outcomes: { domain.Outcome }, replaye
     if #ids == 0 then return nil end
     local settings, settings_err = limits.read()
     if settings_err or not settings then return settings_err end
-    local db, err = database.open()
-    if not db then return err end
-    local board, berr = board_repo.get(db, board_id)
-    local rows, rerr
-    if board then rows, rerr = item_repo.many(db, board_id, ids, settings.storage_batch) end
-    db:release()
-    if board and not berr and not rerr then berr = principals.resolve(board) end
-    if berr or not board then return berr end
-    if rerr or not rows then return rerr end
+    local board: domain.Board?
+    local rows, err = database.with_db(function(db)
+        local read, read_err = board_repo.get(db, board_id)
+        if not read then return nil, read_err end
+        board = read
+        return item_repo.many(db, board_id, ids, settings.storage_batch)
+    end)
+    if not board or not rows then return err end
+    local principal_err = principals.resolve(board)
+    if principal_err then return principal_err end
     local keys: { [string]: string } = {}
     for _, it in ipairs(rows) do
         if it.life ~= "purged" and rules.visible(board, it.document) then keys[it.item_id] = identifiers.key_of(board.key_prefix, it.number) end

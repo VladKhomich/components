@@ -81,11 +81,13 @@ function M.apply(request: domain.ApplyRequest, boundary: domain.Deadline?): (dom
             indices = {}
             for i = 1, #ops do indices[i] = i end
         end
-        local db, err = database.open()
-        if not db then return nil, err end
-        local board, plans, plan_err = prepare.read(db, ctx.board_id, ops, indices, ctx.actor, ctx.at,
-            settings :: domain.Policy, ctx.deadline, ctx.keyed, authority, generation)
-        db:release()
+        local plans: { domain.OpPlan }
+        local board, plan_err = database.with_db(function(db): (domain.Board?, error?)
+            local selected, built, err = prepare.read(db, ctx.board_id, ops, indices, ctx.actor, ctx.at,
+                settings :: domain.Policy, ctx.deadline, ctx.keyed, authority, generation)
+            plans = built
+            return selected, err
+        end)
         if plan_err then return nil, plan_err end
         if not board then return nil, errors.new({ details = { code = "board_schema_missing" }, kind = errors.NOT_FOUND, message = "board has no schema" }) end
         local outcomes: { domain.Outcome } = {}

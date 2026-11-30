@@ -608,11 +608,10 @@ function M.validate_definition(request: domain.QueryRequest, compiled: domain.Co
         memberships = {} } :: domain.Board
     local aerr = principals.resolve(board)
     if aerr then return aerr end
-    local db, derr = database.open()
-    if derr or not db then return derr end
-    board.dialect = db:type()
-    local err = M.validate_admitted(db, board, db:type(), request)
-    db:release()
+    local _, err = database.with_db(function(db, dialect)
+        board.dialect = dialect
+        return true, M.validate_admitted(db, board, dialect, request)
+    end)
     return err
 end
 

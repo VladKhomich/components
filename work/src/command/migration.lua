@@ -135,42 +135,41 @@ function M.batch(request: types.BatchRequest): (types.BatchResult?, error?)
     if uerr or not caught or not caught.done then
         return nil, uerr or errors.new({ details = { code = "contract_unavailable" },  kind = errors.UNAVAILABLE, retryable = true, message = "board projection did not reach the thread head" })
     end
-    local db, derr = database.open()
-    if not db then return nil, derr end
-    local board, berr = board_repo.get(db, board_id)
-    if berr or not board then
-        db:release()
-        return nil, berr or errors.new({ kind = errors.NOT_FOUND, message = "board has no schema", details = { code = "resource_not_found" } })
-    end
-    local principal_err = principals.resolve(board)
-    if principal_err then db:release(); return nil, principal_err end
-    local generations: { [integer]: { compiled: domain.Compiled, maps: domain.StateMaps } } = {}
-    local actor = (security.actor() :: security.Actor):id()
-    local at = time.now():utc():format(STAMP)
     local result: types.BatchResult = { candidates = 0, moved = 0, stranded = 0 }
-    local writes: { domain.Write } = {}
-    local room = settings.migration_batch
-    for _, p in ipairs(board.compiled.processes) do
-        if p.migration == "follow" and room > 0 then
-            local found, serr = item_repo.stale(db, board, p, room, db:type(), settings.storage_batch)
-            if serr or not found then
-                db:release()
-                return nil, serr
-            end
-            for _, item in ipairs(found) do
-                local state, rerr = route(db, board, item, p, generations)
-                if rerr then db:release(); return nil, rerr end
-                if state then
-                    local events, eerr = migration_events(db, board, item, p, state, actor, at, trace_context)
-                    if eerr or not events then db:release(); return nil, eerr end
-                    writes[#writes + 1] = { group = "i:" .. item.item_id, events = events, ops = {}, caller_expect = false,
-                        expect_subject = "i:" .. item.item_id, expect_version = item.version }
-                else result.stranded = result.stranded + 1 end
-            end
-            room = room - #found
+    local writes, plan_err = database.with_db(function(db, dialect): ({ domain.Write }?, error?)
+        local writes: { domain.Write } = {}
+        local board, berr = board_repo.get(db, board_id)
+        if berr or not board then
+            return nil, berr or errors.new({ kind = errors.NOT_FOUND, message = "board has no schema", details = { code = "resource_not_found" } })
         end
-    end
-    db:release()
+        local principal_err = principals.resolve(board)
+        if principal_err then return nil, principal_err end
+        local generations: { [integer]: { compiled: domain.Compiled, maps: domain.StateMaps } } = {}
+        local actor = (security.actor() :: security.Actor):id()
+        local at = time.now():utc():format(STAMP)
+        local room = settings.migration_batch
+        for _, p in ipairs(board.compiled.processes) do
+            if p.migration == "follow" and room > 0 then
+                local found, serr = item_repo.stale(db, board, p, room, dialect, settings.storage_batch)
+                if serr or not found then
+                            return nil, serr
+                end
+                for _, item in ipairs(found) do
+                    local state, rerr = route(db, board, item, p, generations)
+                    if rerr then return nil, rerr end
+                    if state then
+                        local events, eerr = migration_events(db, board, item, p, state, actor, at, trace_context)
+                        if eerr or not events then return nil, eerr end
+                        writes[#writes + 1] = { group = "i:" .. item.item_id, events = events, ops = {}, caller_expect = false,
+                            expect_subject = "i:" .. item.item_id, expect_version = item.version }
+                    else result.stranded = result.stranded + 1 end
+                end
+                room = room - #found
+            end
+        end
+        return writes, nil
+    end)
+    if not writes then return nil, plan_err end
     result.candidates = #writes
     while #writes > 0 do
         local seq, _, aerr = writer.commit(c, board_id, writes, until_at)

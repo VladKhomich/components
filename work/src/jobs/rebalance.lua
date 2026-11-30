@@ -34,16 +34,22 @@ function M.batch(request: types.RebalanceRequest): (types.RebalanceResult?, erro
     if uerr or not caught or not caught.done then
         return nil, uerr or errors.new({ details = { code = "contract_unavailable" },  kind = errors.UNAVAILABLE, retryable = true, message = "rebalance waits for the projection" })
     end
-    local db, derr = database.open()
-    if not db then return nil, derr end
-    local rows, rerr = job_repo.state(db, board_id, "rebalance")
-    local total, terr = item_repo.count(db, board_id)
-    local long, lerr = item_repo.count_long_ranks(db, board_id, consts.LIMITS.rank_length)
-    db:release()
-    if rerr or terr or lerr or not total or not long then return nil, rerr or terr or lerr end
-    if not rows or not rows[1] then return nil, errors.new({ details = { code = "resource_not_found" },  kind = errors.NOT_FOUND, message = "rebalance demand is missing" }) end
-    local key, decode_err = codec.need(rows[1], "key")
-    if decode_err or key == nil then return nil, decode_err end
+    local demand, read_err = database.with_db(function(db): ({ key: string, total: integer, long: integer }?, error?)
+        local rows, err = job_repo.state(db, board_id, "rebalance")
+        if err then return nil, err end
+        if not rows or not rows[1] then
+            return nil, errors.new({ kind = errors.NOT_FOUND, message = "rebalance demand is missing", details = { code = "resource_not_found" } })
+        end
+        local key, decode_err = codec.need(rows[1], "key")
+        if not key then return nil, decode_err end
+        local total, terr = item_repo.count(db, board_id)
+        if not total then return nil, terr end
+        local long, lerr = item_repo.count_long_ranks(db, board_id, consts.LIMITS.rank_length)
+        if not long then return nil, lerr end
+        return { key = key, total = total, long = long }, nil
+    end)
+    if not demand then return nil, read_err end
+    local key, total, long = demand.key, demand.total, demand.long
 
     local state: storage_types.RebalanceState = { offset = 0, total = total, direction = "left" }
     if key:sub(1, 1) == "{" then state = json.decode(key) :: storage_types.RebalanceState end

@@ -24,15 +24,18 @@ function M.plan(request: domain.PackRequest): (commands.PackExecution?, error?)
         if plugin.problem then return nil, errors.new({ kind = errors.INVALID, message = plugin.problem.message,
             details = { code = plugin.problem.code, plugin = plugin.plugin } }) end
     end
-    local db, derr = database.open()
-    if not db then return nil, derr end
-    local snapshot, serr = schema_commands.current_schema(db, request.board_id, request.expected_generation)
-    if serr or not snapshot then db:release(); return nil, serr end
+    local snapshot, serr = database.with_db(function(db)
+        local current, err = schema_commands.current_schema(db, request.board_id, request.expected_generation)
+        if not current then return nil, err end
+        if not pack.data.additive then
+            err = schema_plan.check_pack_install(db, request.board_id, current.board)
+            if err then return nil, err end
+        end
+        return current, nil
+    end)
+    if not snapshot then return nil, serr end
     local board, local_decl = snapshot.board, snapshot.declaration
     local generation = board and board.generation or 0
-    local admission_err = not pack.data.additive and schema_plan.check_pack_install(db, request.board_id, board)
-    if admission_err then db:release(); return nil, admission_err end
-    db:release()
     local incoming = pack_catalog.declaration(pack.data)
     local base = board and board.pack_base and pack_catalog.declaration(board.pack_base :: domain.PackData) or nil
     if pack.data.additive and not base then base = { policy = {}, scopes = {} } end

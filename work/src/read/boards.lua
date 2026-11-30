@@ -29,11 +29,11 @@ function M.summarize(out: { domain.BoardSummary }, include_counts: boolean): err
         ids[i] = board.board_id
         summaries[board.board_id] = board
     end
-    local db, err = database.open()
-    if not db then return err end
-    local dialect = db:type()
-    local boards, read_err = board_repo.many(db, ids)
-    db:release()
+    local dialect: string
+    local boards, read_err = database.with_db(function(db, engine)
+        dialect = engine
+        return board_repo.many(db, ids)
+    end)
     if read_err or not boards then return read_err end
     for _, board in ipairs(boards) do summaries[board.board_id].generation = board.generation end
     if not include_counts then return nil end
