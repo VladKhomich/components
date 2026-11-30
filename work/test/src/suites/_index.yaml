@@ -61,13 +61,11 @@ entries:
   source: file://../items_test.lua
   method: run
   modules:
-  - sql
   - time
   - json
   - registry
   imports:
     item_repo: kickside.work.persist:item_repo
-    board_repo: kickside.work.persist:board_repo
     test: wippy.test:test
     fixture: app:fixture
     scoped: app:scoped
@@ -369,6 +367,7 @@ entries:
     database: kickside.work.persist:db
     board_fold: kickside.work.persist:board_fold
     domain: kickside.work.persist:types
+    rank: kickside.work.domain:rank
 - name: mentions_test
   kind: function.lua
   meta:

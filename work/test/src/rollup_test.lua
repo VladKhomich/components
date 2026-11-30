@@ -126,17 +126,28 @@ local function define()
         end)
 
         test.it("refuses a link past the bound of a relation rollup and counts both ends of a symmetric one", function()
-            local h = fixture.board({ declaration = declaration() })
-            local p = steps.create(h, "parent")
-            local a, b = steps.create(h, "child"), steps.create(h, "child")
-            local db = assert(database.open())
-            assert(db:execute([[WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2000)
-                INSERT INTO kickside_work_link (board_id, from_id, type, to_board_id, to_id, at, seq)
-                SELECT $1, $2, 'blocks', $1, 'seeded-' || CAST(n.i AS text), 'now', 1 FROM n]], { h.id, p }))
-            assert(db:execute([[WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2000)
-                INSERT INTO kickside_work_link (board_id, from_id, type, to_board_id, to_id, at, seq)
-                SELECT $1, 'seeded-' || CAST(n.i AS text), 'relates', $1, $2, 'now', 1 FROM n]], { h.id, b }))
-            db:release()
+            local h = fixture.board()
+            local p, a, b = steps.create(h, "task"), steps.create(h, "task"), steps.create(h, "task")
+            local creates: { Map } = {}
+            for i = 1, 2000 do creates[i] = { op = "create", type = "task" } end
+            local links: { Map } = {}
+            for _, peer in ipairs(steps.apply_batches(h, creates)) do
+                local id = peer.item :: string
+                links[#links + 1] = { op = "link", item = p, type = "blocks", target = { item = id } }
+                links[#links + 1] = { op = "link", item = id, type = "relates", target = { item = b } }
+            end
+            steps.apply_batches(h, links)
+            local schema = fixture.declaration(h.prefix)
+            local task = schema.item_types[3]
+            task.fields[#task.fields + 1] = "outgoing"
+            task.fields[#task.fields + 1] = "symmetric"
+            assert(h.call("apply_schema", { declaration = {
+                fields = { { code = "outgoing", type = "rollup", form = "int", of = "blocks", fn = "count" },
+                    { code = "symmetric", type = "rollup", form = "int", of = "relates", fn = "count" } },
+                item_types = { task },
+            } }))
+            steps.wait_for_rollup(h, p, "outgoing", 2000)
+            steps.wait_for_rollup(h, b, "symmetric", 2000)
             local over = steps.one(h, { op = "link", item = p, type = "blocks", target = { item = a } })
             test.eq(over.status, "invalid")
             test.eq((over.findings :: { Map })[1].code, "links_limit")
@@ -146,16 +157,20 @@ local function define()
         end)
 
         test.it("refuses activating a relation rollup over a holder past the bound", function()
-            local h = fixture.board({ declaration = declaration() })
-            local p = steps.create(h, "child")
-            local db = assert(database.open())
-            assert(db:execute([[WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2001)
-                INSERT INTO kickside_work_link (board_id, from_id, type, to_board_id, to_id, at, seq)
-                SELECT $1, $2, 'blocks', $1, 'seeded-' || CAST(n.i AS text), 'now', 1 FROM n]], { h.id, p }))
-            db:release()
+            local h = fixture.board()
+            local holder = steps.create(h, "task")
+            local creates: { Map } = {}
+            for i = 1, 2001 do creates[i] = { op = "create", type = "task" } end
+            local links: { Map } = {}
+            for i, peer in ipairs(steps.apply_batches(h, creates)) do
+                links[i] = { op = "link", item = holder, type = "blocks", target = { item = peer.item } }
+            end
+            steps.apply_batches(h, links)
+            local task = fixture.declaration(h.prefix).item_types[3]
+            task.fields[#task.fields + 1] = "held"
             local out, err = h.call("apply_schema", { declaration = {
                 fields = { { code = "held", type = "rollup", form = "int", of = "blocks", fn = "count" } },
-                item_types = { { id = "child", process = "work", parent_types = { false, "parent" }, fields = { "points", "cost", "title", "due", "priority", "symmetric", "held" } } },
+                item_types = { task },
             } })
             test.is_nil(out)
             test.eq((err:details() :: Map).code, "links_limit")

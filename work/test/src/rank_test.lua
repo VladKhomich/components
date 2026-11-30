@@ -12,6 +12,7 @@ local rows = require("rows")
 local database = require("database")
 local board_fold = require("board_fold")
 local domain = require("domain")
+local rank = require("rank")
 
 type Map = { [string]: unknown }
 
@@ -77,39 +78,20 @@ local function define()
         end)
 
         test.it("keeps generated keys open to insertion at a prefix boundary", function()
-            local h = fixture.board()
-            local boundary, a, b, c, d = steps.create(h, "task"), steps.create(h, "task"), steps.create(h, "task"), steps.create(h, "task"), steps.create(h, "task")
-            local edge = item(h, boundary).rank :: string
-            test.is_false(edge:sub(-1) == "0")
+            local edge = rank.encode(123)
             local prefix = edge:sub(1, 2)
-            local db = assert(database.open())
-            assert(db:execute("UPDATE kickside_work_item SET rank = $1 WHERE board_id = $2 AND item_id = $3", { prefix, h.id, a }))
-            db:release()
-            test.eq(steps.one(h, { op = "rank", item = b, after = a, before = boundary }).status, "applied")
-            local inserted = item(h, b).rank :: string
-            test.is_true(prefix < inserted and inserted < edge)
-            test.eq(steps.one(h, { op = "rank", item = c, after = b, before = boundary }).status, "applied")
-            test.eq(steps.one(h, { op = "rank", item = d, after = a, before = b }).status, "applied")
-            test.is_true((item(h, d).rank :: string) < inserted)
+            local inserted = rank.midpoint(prefix, edge)
+            local before = rank.midpoint(prefix, inserted)
+            local after = rank.midpoint(inserted, edge)
+            test.is_true(prefix < before and before < inserted and inserted < after and after < edge)
         end)
 
-        test.it("keeps a crowded midpoint strict while the rebalance demand waits", function()
-            local h = fixture.board()
-            local a, b = steps.create(h, "task"), steps.create(h, "task")
-            local db = assert(database.open())
-            local board = assert(board_repo.get(db, h.id))
-            local tx = assert(db:begin())
-            local bound = string.rep("z", 65)
-            assert(tx:execute("UPDATE kickside_work_item SET rank = $1 WHERE board_id = $2 AND item_id = $3", { bound, h.id, b }))
-            local seq = board.applied_seq + 1
-            local folded = assert(board_fold.fold(tx, db:type(), 100, h.id, {
-                { seq = seq, type = "kickside.work.events:item.ranked", body = { item = a, after = b } },
-            }, seq, 5000))
-            local key = assert(item_repo.get(tx, h.id, a)).rank :: string
-            tx:rollback()
-            db:release()
-            test.is_true(key > bound)
-            test.not_nil(folded.rebalance_job)
+        test.it("keeps a crowded midpoint strictly between its bounds", function()
+            local prefix = string.rep("z", 65)
+            local upper = prefix .. "i"
+            local key = rank.midpoint(prefix, upper)
+            test.is_true(prefix < key and key < upper)
+            test.is_true(#key > 64)
         end)
 
         test.it("checks rank against the edit version and keeps rank history independent", function()
@@ -204,22 +186,33 @@ local function define()
 
         test.it("rebalances more than 500 rows through identity-free slot demand", function()
             local h = scoped.board(scoped.admin())
+            local creates: { Map } = {}
+            for i = 1, 600 do creates[i] = { op = "create", type = "task" } end
             local ids: { string } = {}
-            for _ = 1, 3 do
-                local ops: { Map } = {}
-                for _ = 1, 200 do ops[#ops + 1] = { op = "create", type = "task" } end
-                for _, o in ipairs((assert(steps.apply(h, ops)).outcomes :: { Map })) do ids[#ids + 1] = o.item :: string end
+            for i, outcome in ipairs(steps.apply_batches(h, creates)) do ids[i] = outcome.item :: string end
+
+            local anchor, moving = ids[600], ids[1]
+            local key = item(h, anchor).rank :: string
+            local moves: { Map } = {}
+            local last_move: Map? = nil
+            for _ = 1, 320 do
+                local op = { op = "rank", item = moving, after = anchor }
+                key = rank.midpoint(key, nil)
+                if #key > 64 then
+                    last_move = op
+                    break
+                end
+                moves[#moves + 1] = op
+                anchor, moving = moving, moving == ids[1] and ids[2] or ids[1]
             end
-            local db = assert(database.open())
-            assert(db:execute("UPDATE kickside_work_item SET rank = $1 WHERE board_id = $2 AND item_id = $3",
-                { string.rep("z", 64) .. "i", h.id, ids[#ids] }))
-            db:release()
-            assert(steps.one(h, { op = "rank", item = ids[1], after = ids[#ids] }).status == "applied")
+            steps.apply_batches(h, moves)
+            local before = assert(h.call("get_schema", {})).as_of :: integer
+            test.eq(steps.one(h, assert(last_move)).status, "applied")
             steps.wait_for_slot(steps.board_job(h.id, "kickside.work.jobs:rebalance"))
             test.eq(rows.scalar("SELECT COUNT(*) AS n FROM kickside_work_item WHERE board_id = $1 AND length(rank) > 64", { h.id }), 0)
             test.eq(rows.scalar("SELECT COUNT(*) AS n FROM kickside_work_item WHERE board_id = $1 AND version <> 1", { h.id }), 0)
-            test.eq(rows.scalar("SELECT COUNT(*) AS n FROM kickside_work_change WHERE board_id = $1 AND kind = 'rank'", { h.id }), 1)
-            local events = steps.events(h)
+            test.eq(rows.scalar("SELECT COUNT(*) AS n FROM kickside_work_change WHERE board_id = $1 AND kind = 'rank'", { h.id }), #moves + 1)
+            local events = steps.events(h, before + 1)
             local batches = 0
             for _, e in ipairs(events) do
                 if e.type == "kickside.work.events:rank.rebalanced" then
@@ -229,7 +222,7 @@ local function define()
                 end
             end
             test.is_true(batches >= 2)
-            test.is_true((item(h, ids[600]).rank :: string) < (item(h, ids[1]).rank :: string))
+            test.is_true((item(h, anchor).rank :: string) < (item(h, moving).rank :: string))
         end)
 
         test.it("benchmarks rank fold throughput with durable history and replay", function()

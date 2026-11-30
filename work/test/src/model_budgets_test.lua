@@ -1,33 +1,31 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
-local board_repo = require("board_repo")
 local test = require("test")
 local fixture = require("fixture")
 local steps = require("steps")
-local database = require("database")
 local limits = require("limits")
+
+type Map = steps.Map
 
 local function define()
     test.describe("bounded reads", function()
         test.it("refuses an event whose dependency fan-out exceeds 5000 items before append", function()
-            local d = fixture.declaration(fixture.fresh_prefix())
-            d.fields[#d.fields + 1] = { code = "total", type = "rollup", form = "int", of = "blocks", fn = "sum", field = "estimate" }
-            d.item_types[3].fields[#d.item_types[3].fields + 1] = "total"
-            local h = fixture.board({ declaration = d })
+            local h = fixture.board()
             local source = steps.create(h, "task", { estimate = 1 })
-            local holder = steps.create(h, "task")
-            local db = assert(database.open())
-            assert(db:execute([[WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 5000)
-                INSERT INTO kickside_work_item (board_id,item_id,number,type,state,category,process_generation,visit,parent_id,path,rank,version,life,document,created_seq,updated_seq,created_at,updated_at)
-                SELECT b.board_id, 'fanout-' || CAST(n.i AS text), n.i + 2, b.type,b.state,b.category,b.process_generation,b.visit,b.parent_id,
-                    '/fanout-' || CAST(n.i AS text) || '/',b.rank,b.version,b.life,b.document,b.created_seq,b.updated_seq,b.created_at,b.updated_at
-                FROM n CROSS JOIN kickside_work_item b WHERE b.board_id = $1 AND b.item_id = $2]], { h.id, holder }))
-            assert(db:execute([[INSERT INTO kickside_work_link (board_id,from_id,type,to_board_id,to_id,seq,at)
-                SELECT $1,item_id,'blocks',board_id,$2,updated_seq,updated_at FROM kickside_work_item
-                WHERE board_id = $1 AND item_id LIKE 'fanout-%']], { h.id, source }))
-            test.eq(assert(fixture.count(db, "SELECT COUNT(*) AS n FROM kickside_work_link WHERE board_id = $1", { h.id })), 5000)
-            local board = assert(board_repo.get(db, h.id))
-            local before = board.applied_seq
-            db:release()
+            local creates: { Map } = {}
+            for i = 1, 5000 do creates[i] = { op = "create", type = "task" } end
+            local links: { Map } = {}
+            for i, holder in ipairs(steps.apply_batches(h, creates)) do
+                links[i] = { op = "link", item = holder.item, type = "blocks", target = { item = source } }
+            end
+            steps.apply_batches(h, links)
+            local task = fixture.declaration(h.prefix).item_types[3]
+            task.fields[#task.fields + 1] = "total"
+            assert(h.call("apply_schema", { declaration = {
+                fields = { { code = "total", type = "rollup", form = "int", of = "children", fn = "count" } },
+                item_types = { task },
+            } }))
+            steps.wait_for_slot(steps.board_job(h.id, "kickside.work.jobs:recompute"))
+            local before = assert(h.call("get_schema", {})).as_of
             local result = steps.one(h, { op = "set", item = source, values = { estimate = 2 } })
             test.eq(result.status, "invalid")
             test.eq(result.findings[1].code, "event_fanout_limit")

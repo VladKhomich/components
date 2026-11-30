@@ -266,6 +266,22 @@ function M.apply(h: fixture.Handle, ops: { Map }, extra: Map?): (Map?, error?)
     return out :: Map?, err
 end
 
+-- apply_batches commits setup operations in bounded commands.
+function M.apply_batches(h: fixture.Handle, ops: { Map }): { Map }
+    local outcomes: { Map } = {}
+    for first = 1, #ops, 200 do
+        local batch: { Map } = {}
+        for i = first, math.min(first + 199, #ops) do batch[#batch + 1] = ops[i] end
+        local result, err = M.apply(h, batch)
+        assert(result, M.detail(err))
+        for _, outcome in ipairs(result.outcomes :: { Map }) do
+            assert(outcome.status == "applied", json.encode(outcome))
+            outcomes[#outcomes + 1] = outcome
+        end
+    end
+    return outcomes
+end
+
 -- one applies a single op and returns its outcome, failing the test on a command error.
 function M.one(h: fixture.Handle, op: Map): Map
     local out, err = M.apply(h, { op })

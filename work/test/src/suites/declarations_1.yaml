@@ -57,7 +57,9 @@ entries:
     fixture: app:fixture
     steps: app:steps
     database: kickside.work.persist:db
-    codec: kickside.work.persist:codec
+    rollup: kickside.work.domain:rollup
+    schema: kickside.work.domain:schema
+    rollup_fixture: app:rollup_fixture
     board_fold: kickside.work.persist:board_fold
     domain: kickside.work.persist:types
 - name: event_security_test

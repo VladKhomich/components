@@ -7,7 +7,9 @@ local time = require("time")
 local fixture = require("fixture")
 local steps = require("steps")
 local database = require("database")
-local codec = require("codec")
+local rollup = require("rollup")
+local schema = require("schema")
+local rollup_fixture = require("rollup_fixture")
 local board_fold = require("board_fold")
 local domain = require("domain")
 
@@ -33,19 +35,22 @@ end
 
 local function define()
     test.describe("rollup fold", function()
-        test.it("rejects a stored rollup predicate beyond the traversal limit during schema planning", function()
-            local h = board()
-            steps.create(h, "parent")
-            local db = assert(database.open())
-            local current = assert(board_repo.get(db, h.id))
-            local original = codec.encode(current.compiled)
-            local rollup = assert(current.model.fields.count.rollup)
-            rollup.where = invalid_predicate()
-            assert(db:execute("UPDATE kickside_work_board SET compiled = $1 WHERE board_id = $2", { codec.encode(current.compiled), h.id }))
-            local out, err = h.call("plan_schema", { declaration = { fields = { { code = "points", form = "int", track = true, title = "Story points" } } } })
-            assert(db:execute("UPDATE kickside_work_board SET compiled = $1 WHERE board_id = $2", { original, h.id }))
-            db:release()
-            test.is_nil(out)
+        test.it("rejects a previous rollup predicate beyond the traversal limit", function()
+            local declaration = rollup_fixture.declaration()
+            local checks = {
+                field_types = {},
+                inactive_type = function() error("unexpected plugin field") end,
+                guards = function() return nil end,
+                preparers = function() return nil end,
+                scope = function() error("unexpected plugin scope") end,
+                predicate = function() error("unexpected predicate") end,
+            }
+            local previous = assert(schema.compile(nil, declaration, 1, {}, checks))
+            local next_schema = assert(schema.compile(previous, declaration, 2, {}, checks))
+            local field = assert(schema.model(previous).fields.count.rollup)
+            field.where = invalid_predicate()
+            local changed, err = rollup.changed(previous, next_schema)
+            test.is_false(changed)
             test.not_nil(err)
             test.eq(err:details().code, "invalid_predicate")
         end)
@@ -56,8 +61,8 @@ local function define()
             local current = assert(board_repo.get(db, h.id))
             local next_seq = current.applied_seq + 1
             local declaration = assert(schema_repo.generation(db, h.id, current.generation)).declaration
-            local rollup = assert(current.model.fields.count.rollup)
-            rollup.where = invalid_predicate()
+            local field = assert(current.model.fields.count.rollup)
+            field.where = invalid_predicate()
             local events: { domain.RawEvent } = {
                 { seq = next_seq, type = "kickside.work.events:schema.applied",
                     body = { compiled = current.compiled, declaration = declaration, generation = current.generation + 1, digest = current.digest } },

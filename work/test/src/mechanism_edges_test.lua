@@ -94,6 +94,31 @@ local function define()
     end)
 
     test.describe("row narrowing", function()
+        test.it("returns malformed compiled snapshots as native row errors", function()
+            for _, raw in ipairs({ "42", "{}", '{"fields":false,"item_types":[],"relation_types":[],"processes":[]}' }) do
+                local board, err = codec.compiled(raw)
+                test.is_nil(board)
+                test.not_nil(err)
+                test.eq(err:kind(), errors.INTERNAL)
+                test.eq(err:details().code, "row_corrupt")
+            end
+        end)
+        test.it("preserves the native error kind for malformed item documents", function()
+            local row = {
+                board_id = "board", item_id = "item", type = "task", state = "open", category = "started",
+                path = "/item/", life = "live", created_at = "2026-01-01T00:00:00Z", updated_at = "2026-01-01T00:00:00Z",
+                number = 1, process_generation = 1, visit = 1, version = 1, created_seq = 2, updated_seq = 2,
+                document = "{broken", findings = "{}", process_data = "{}",
+            }
+            local _, source = json.decode(row.document)
+            local out, err = codec.item(row)
+            test.is_nil(out)
+            test.not_nil(err)
+            test.eq(err:kind(), source:kind())
+            test.eq(err:details().code, "row_corrupt")
+            row.document = "{}"
+            test.not_nil(codec.item(row))
+        end)
         test.it("reads integers from numbers and numeric text", function()
             test.eq(codec.int(5), 5)
             test.eq(codec.int("5"), 5)

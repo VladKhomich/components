@@ -503,7 +503,6 @@ entries:
   modules: [registry, time]
   imports:
     authorization: app:authorization_probe
-    database: kickside.work.persist:db
     clock: kickside.work.domain:clock
     test: wippy.test:test
     fixture: app:fixture

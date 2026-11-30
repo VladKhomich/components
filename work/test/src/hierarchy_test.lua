@@ -152,23 +152,14 @@ local function define()
         test.it("refuses a subtree beyond 5000 rows and accepts the boundary", function()
             local h = fixture.board()
             local root, target = steps.create(h, "task"), steps.create(h, "task")
-            local db = assert(database.open())
-            local tx = assert(db:begin())
-            for i = 1, 5000 do
-                local id = "descendant-" .. i
-                assert(tx:execute([[INSERT INTO kickside_work_item (board_id, item_id, number, type, state, category, process_generation, visit,
-                    parent_id, path, rank, version, life, document, created_seq, updated_seq, created_at, updated_at)
-                    SELECT board_id, $1, $2, type, state, category, process_generation, visit, item_id, path || $1 || '/', rank, version, life, document,
-                    created_seq, updated_seq, created_at, updated_at FROM kickside_work_item WHERE board_id = $3 AND item_id = $4]], { id, i + 2, h.id, root }))
-            end
-            assert(tx:commit())
-            db:release()
+            local children: { Map } = {}
+            for i = 1, 5000 do children[i] = { op = "create", type = "task", parent = root } end
+            local created = steps.apply_batches(h, children)
             local refused = steps.one(h, { op = "parent", item = root, parent = target })
             test.eq(refused.status, "invalid")
             test.eq((refused.findings :: { Map })[1].code, "subtree_too_large")
-            local db2 = assert(database.open())
-            assert(db2:execute("DELETE FROM kickside_work_item WHERE board_id = $1 AND item_id = 'descendant-5000'", { h.id }))
-            db2:release()
+            local detached = created[#created].item :: string
+            test.eq(steps.one(h, { op = "parent", item = detached, parent = false }).status, "applied")
             test.eq(steps.one(h, { op = "parent", item = root, parent = target }).status, "applied")
             test.eq(rows.scalar("SELECT COUNT(*) AS n FROM kickside_work_item WHERE board_id = $1 AND path LIKE $2", { h.id, "/" .. target .. "/" .. root .. "/%" }), 5000)
         end)

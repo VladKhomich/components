@@ -57,15 +57,9 @@ local function define()
         test.it("refuses activation on an existing parent beyond the child bound", function()
             local h = fixture.board()
             local p = steps.create(h, "epic")
-            local child = steps.create(h, "story", nil, p)
-            local db = assert(database.open())
-            assert(db:execute([[WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2000)
-                INSERT INTO kickside_work_item (board_id, item_id, number, type, state, category, process_generation, visit,
-                    parent_id, path, rank, version, life, document, created_seq, updated_seq, created_at, updated_at)
-                SELECT b.board_id, $1 || CAST(n.i AS text), n.i + 2, b.type, b.state, b.category, b.process_generation, b.visit,
-                    b.parent_id, b.path || CAST(n.i AS text) || '/', b.rank, b.version, b.life, b.document, b.created_seq, b.updated_seq, b.created_at, b.updated_at
-                FROM n CROSS JOIN kickside_work_item b WHERE b.board_id = $2 AND b.item_id = $3]], { "existing-", h.id, child }))
-            db:release()
+            local children: { Map } = {}
+            for i = 1, 2001 do children[i] = { op = "create", type = "story", parent = p } end
+            steps.apply_batches(h, children)
             local out, err = h.call("apply_schema", { declaration = {
                 fields = { { code = "count", type = "rollup", form = "int", of = "children", fn = "count" } },
                 item_types = { { id = "epic", process = "delivery", fields = { "count" } } },

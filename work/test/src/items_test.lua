@@ -1,9 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
-local board_repo = require("board_repo")
 local item_repo = require("item_repo")
 -- Item commands: create, set, parent, link, comment, delete and restore, and the reads over them.
 local test = require("test")
-local sql = require("sql")
 local time = require("time")
 local fixture = require("fixture")
 local scoped = require("scoped")
@@ -47,41 +45,6 @@ local function define()
     end)
 
     test.describe("index acceptance", function()
-        test.it("returns malformed compiled snapshots as native row errors", function()
-            local h = fixture.board()
-            local db = assert(database.open())
-            local rows = assert(db:query("SELECT * FROM kickside_work_board WHERE board_id = $1", { h.id }))
-            db:release()
-            local row = rows[1]
-            for _, raw in ipairs({ "42", "{}", '{"fields":false,"item_types":[],"relation_types":[],"processes":[]}' }) do
-                row.compiled = raw
-                local fake: unknown = { query = function(_self: unknown, _statement: string, _args: unknown): (unknown, error?)
-                    return { row }, nil
-                end }
-                local board, err = board_repo.get(fake :: sql.DB, h.id)
-                test.is_nil(board)
-                test.not_nil(err)
-                test.eq(err:kind(), errors.INTERNAL)
-                test.eq(err:details().code, "row_corrupt")
-            end
-        end)
-        test.it("returns JSON decode errors and releases the read connection", function()
-            local h = fixture.board()
-            local id = steps.create(h, "task")
-            local db = assert(database.open())
-            assert(db:execute("UPDATE kickside_work_item SET document = '{broken' WHERE board_id = $1 AND item_id = $2", { h.id, id }))
-            db:release()
-            local _, source = json.decode("{broken")
-            local out, err = steps.get(h, id)
-            test.is_nil(out)
-            test.not_nil(err)
-            test.eq(err:kind(), source:kind())
-            test.eq(err:details().code, "row_corrupt")
-            db = assert(database.open())
-            assert(db:execute("UPDATE kickside_work_item SET document = '{}' WHERE board_id = $1 AND item_id = $2", { h.id, id }))
-            db:release()
-            assert(steps.get(h, id))
-        end)
         test.it("refuses unrepresentable keys before appending and leaves the board writable", function()
             local d = fixture.declaration(fixture.fresh_prefix())
             d.fields[1].index = "key"
