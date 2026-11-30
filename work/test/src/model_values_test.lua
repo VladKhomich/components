@@ -131,8 +131,7 @@ local function define()
             for _, intervals in ipairs({ false, true }) do
                 local d = fixture.declaration(fixture.fresh_prefix())
                 d.fields[2].intervals = intervals
-                d.policy = { audit_days = 1 }
-            local h = fixture.board({ declaration = d })
+                local h = fixture.board({ declaration = d })
                 local id = steps.create(h, "task", { estimate = 3 })
                 test.eq(steps.one(h, { op = "set", item = id, values = { estimate = 6 } }).status, "applied")
                 for _, predicate in ipairs({ { changed = true, from = 3, to = 6 }, { changed = true, to = 6 } }) do
@@ -160,6 +159,7 @@ local function define()
         test.it("answers changed from and to from intervals after audit changes expire", function()
             local d = fixture.declaration(fixture.fresh_prefix())
             d.fields[2].intervals = true
+            d.policy = { audit_days = 1 }
             local h = fixture.board({ declaration = d })
             local id = steps.create(h, "task", { estimate = 3 })
             test.eq(steps.one(h, { op = "set", item = id, values = { estimate = 6 } }).status, "applied")
