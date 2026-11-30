@@ -109,9 +109,8 @@ end
 
 local function ready(h: fixture.Handle, parked: boolean): Map
     local deadline = time.now():utc():add(60 * time.SECOND)
-    steps.wait_for("plugin projection registration", function(): boolean
-        return view(h).lifecycle.state == "ready"
-    end, deadline)
+    steps.plugins_settled(h)
+    test.eq(view(h).lifecycle.state, "ready")
     local kind = "app:item_fold"
     if parked then
         local current = view(h).projections[kind]
@@ -368,9 +367,8 @@ local function define()
             end)
             local applied = assert(h.call("apply_schema", { declaration = { plugins = { { use = plugin } } } }))
             local deadline = time.now():utc():add(60 * time.SECOND)
-            steps.wait_for("event projection registration", function(): boolean
-                return plugin_view(h, plugin, "get_schema").lifecycle.state == "ready"
-            end, deadline)
+            steps.plugins_settled(h)
+            test.eq(plugin_view(h, plugin, "get_schema").lifecycle.state, "ready")
             covered(h, plugin, kind, applied.seq, deadline)
             local id, body = projection(h, kind)
             local patches = body.patches or {}
@@ -381,9 +379,8 @@ local function define()
             test.eq(patches[2].schema_generation, second_generation)
             test.eq(plugin_view(h, plugin, "get_schema").projections[kind].start_seq, first_seq)
             assert(h.call("plugin_sync", {}))
-            steps.wait_for("unchanged event registration converges", function(): boolean
-                return plugin_view(h, plugin, "get_schema").lifecycle.state == "ready"
-            end)
+            steps.plugins_settled(h)
+            test.eq(plugin_view(h, plugin, "get_schema").lifecycle.state, "ready")
             local after_id, after = projection(h, kind)
             test.eq(after_id, id)
             test.eq(#after.patches, 2)
@@ -401,9 +398,7 @@ local function define()
             test.is_true(pruned >= item_seq)
             revise(plugin, function(meta) meta.capabilities.projections[1].start_seq = pruned end)
             assert(h.call("apply_schema", { declaration = { plugins = { { use = plugin } } } }))
-            steps.wait_for("event projection registration settles", function(): boolean
-                return plugin_view(h, plugin, "get_schema").lifecycle.state ~= "pending"
-            end)
+            steps.plugins_settled(h)
             local failed = plugin_view(h, plugin, "get_schema").lifecycle
             test.eq(failed.state, "failed")
             test.eq(failed.error.kind, errors.CONFLICT)
@@ -413,9 +408,8 @@ local function define()
 
             revise(plugin, function(meta) meta.capabilities.projections[1].start_seq = pruned + 1 end)
             assert(h.call("plugin_sync", {}))
-            steps.wait_for("the first retained sequence is accepted", function(): boolean
-                return plugin_view(h, plugin, "get_schema").lifecycle.state == "ready"
-            end)
+            steps.plugins_settled(h)
+            test.eq(plugin_view(h, plugin, "get_schema").lifecycle.state, "ready")
             test.eq(plugin_view(h, plugin, "get_schema").projections[kind].start_seq, pruned + 1)
         end)
 
@@ -599,9 +593,8 @@ local function define()
             local item = steps.create(h, "task", { title = "selected" })
             local seq = assert(steps.get(h, item)).item.updated_seq
             local deadline = time.now():utc():add(60 * time.SECOND)
-            steps.wait_for("event projection registration", function(): boolean
-                return plugin_view(h, plugin, "get_schema").lifecycle.state == "ready"
-            end, deadline)
+            steps.plugins_settled(h)
+            test.eq(plugin_view(h, plugin, "get_schema").lifecycle.state, "ready")
             covered(h, plugin, kind, seq, deadline)
             local _, body = projection(h, kind)
             test.eq(body.meta.worker_input_mode, "prefetch_events")
@@ -732,16 +725,11 @@ local function define()
             assert(applied, steps.detail(apply_err))
 
             local function ready_attachment(marker: string): string
-                local attachment_id: string?
-                steps.wait_for("credential attachment is configured", function(): boolean
-                    local status = plugin_view(board, plugin, "get_schema")
-                    if status.lifecycle.state == "failed" then error(json.encode(status.lifecycle), 0) end
-                    if status.lifecycle.state == "ready" and status.config.marker == marker then
-                        attachment_id = status.attachment_id :: string
-                    end
-                    return attachment_id ~= nil
-                end)
-                return assert(attachment_id)
+                steps.plugins_settled(board)
+                local status = plugin_view(board, plugin, "get_schema")
+                test.eq(status.lifecycle.state, "ready", json.encode(status.lifecycle))
+                test.eq(status.config.marker, marker)
+                return assert(status.attachment_id) :: string
             end
             local attachment_id = ready_attachment("first")
             local initial = credential_attachment(attachment_id)
@@ -769,11 +757,10 @@ local function define()
             test.eq(tonumber(reconfigured.secrets_generation), 2)
 
             assert(board.call("apply_schema", { declaration = { plugins = {} } }))
-            steps.wait_for("credential plugin deactivation", function(): boolean
-                local status = plugin_view(board, plugin, "get_schema")
-                assert(status.lifecycle.state ~= "failed", json.encode(status.lifecycle))
-                return status.active == false and status.lifecycle.state == "ready"
-            end)
+            steps.plugins_settled(board)
+            local inactive = plugin_view(board, plugin, "get_schema")
+            test.is_false(inactive.active)
+            test.eq(inactive.lifecycle.state, "ready", json.encode(inactive.lifecycle))
             steps.deleted(attachment_id, "deactivated credential attachment deletion")
             assert(board.call("apply_schema", activation))
             local reactivated = ready_attachment("first")
