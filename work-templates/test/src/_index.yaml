@@ -294,7 +294,6 @@ entries:
     delivery_identity: kickside.automation:delivery_identity
     gateway: app:gateway_url
     requests: kickside.work.templates.persist:request_repo
-    database: kickside.work.templates.persist:db
 - name: templates_recurring
   kind: function.lua
   source: file://templates_recurring.lua

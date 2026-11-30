@@ -63,7 +63,7 @@ function M.wait_for_job(id: string, ready: (Map) -> boolean)
 end
 
 function M.plugins_settled(board_id: string)
-    M.wait_for_job(M.owner_job("component", board_id, "kickside.work.jobs:plugins"), function(job): boolean
+    M.wait_for_job(M.owner_job("component", board_id), function(job): boolean
         return job.status == "pending" and job.scheduled_at == nil
     end)
 end
