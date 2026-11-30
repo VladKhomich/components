@@ -183,6 +183,10 @@ function M.board_job(h: fixture.Handle, job_type: string): string
     return assert(found[1], "missing " .. job_type .. " job for " .. h.id).id
 end
 
+function M.plugins_settled(h: fixture.Handle)
+    M.wait_for_slot(M.board_job(h, "kickside.work.jobs:plugins"))
+end
+
 function M.wait_for_rollup(h: fixture.Handle, item: string, field: string, expected: number)
     M.wait_for_meta(h.id, field .. " rollup", function(): boolean
         return (assert(M.get(h, item)).item :: Map).values[field] == expected

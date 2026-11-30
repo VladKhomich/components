@@ -42,12 +42,10 @@ end
 local function settled(h: fixture.Handle, seq: integer, kind: string?, ready: boolean?): integer
     local expected = kind or REGISTER
     local deadline = time.now():utc():add(60 * time.SECOND)
-    steps.wait_for("Change Review projection registration", function(): boolean
-        local plugin = active(h)
-        if ready and plugin.lifecycle.state ~= "ready" then return false end
-        local p = plugin.projections[expected]
-        return p ~= nil and p.error == nil
-    end, deadline)
+    steps.plugins_settled(h)
+    local registered = active(h)
+    if ready then test.eq(registered.lifecycle.state, "ready") end
+    test.is_nil(assert(registered.projections[expected]).error)
     local caught = call(h, "contract_request", {
         contract = "kickside.core:threads", method = "catch_up_projection",
         value = { thread_id = h.id, kind = expected, projection_key = "kickside.work.plugin:" .. PLUGIN,
@@ -282,7 +280,7 @@ local function define()
             local view = call(h, "create_view", { board_id = h.id, title = "Change register", view = VIEW })
             local unused = fixture.board({ policy = "app:plugin_job_fixture_calls" })
             enable(unused)
-            steps.wait_for_slot(steps.board_job(unused, "kickside.work.jobs:plugins"))
+            steps.plugins_settled(unused)
             local attachment = active(unused).attachment_id :: string
             test.eq(active(unused).lifecycle.state, "ready")
             revise(PLUGIN)
@@ -380,7 +378,7 @@ local function define()
             local floor = gap.max_pruned_seq + 1
             revise(PLUGIN, function(meta) meta.capabilities.projections[2].start_seq = floor - 1 end)
             enable(h)
-            steps.wait_for_slot(steps.board_job(h, "kickside.work.jobs:plugins"))
+            steps.plugins_settled(h)
             test.eq(active(h).lifecycle.state, "failed")
             local failure = active(h).lifecycle.error
             test.eq(failure.code, "plugin_projection_gap")

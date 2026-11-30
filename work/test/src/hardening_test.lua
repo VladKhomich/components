@@ -429,12 +429,10 @@ local function define()
             local admin = scoped.admin()
             local h = scoped.board(admin)
             assert(h.call("apply_schema", { declaration = { plugins = { { use = "app:folding_plugin" } } } }))
-            steps.wait_for("ordinary role plugin activation", function()
-                for _, plugin in ipairs(assert(h.call("get_schema", {})).plugins) do
-                    if plugin.plugin == "app:folding_plugin" then return plugin.lifecycle.state == "ready" end
-                end
-                return false
-            end)
+            steps.plugins_settled(h)
+            local plugin = steps.call(h, "get_schema", {}).plugins[1]
+            test.eq(plugin.plugin, "app:folding_plugin")
+            test.eq(plugin.lifecycle.state, "ready")
         end)
 
         test.it("refuses generic board registration context and metadata outside Work admission", function()
