@@ -33,7 +33,7 @@ type ProjectionInput = {
     thread_id: string?, range: ProjectionRange?, events: { RawEvent }?, projection: { body: ProjectionBody? }?,
 }
 type PathMove = { previous: string, path: string }
-type SubtreeStats = { size: integer, depth: integer }
+type SubtreeStats = { size: integer, depth: integer, move_id: string? }
 type Transaction = sql.Transaction
 type Executor = Database | Transaction
 -- Column names an inserted column; expr wraps its placeholder (the "%s").

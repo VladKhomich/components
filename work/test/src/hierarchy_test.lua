@@ -160,10 +160,7 @@ local function define()
             test.eq((refused.findings :: { Map })[1].code, "subtree_too_large")
             local detached = created[#created].item :: string
             test.eq(steps.one(h, { op = "parent", item = detached, parent = false }).status, "applied")
-            local batch = { namespace = "kickside.work", key = "storage_batch" }
-            test.is_true(steps.call(h, "set_setting", { namespace = batch.namespace, key = batch.key, value = 1000 }).success)
             local accepted, err = steps.apply(h, { { op = "parent", item = root, parent = target } })
-            test.is_true(steps.call(h, "unset_setting", batch).success)
             assert(accepted, "moving the 5000-row subtree: " .. steps.detail(err))
             test.eq(accepted.outcomes[1].status, "applied")
             test.eq(rows.scalar("SELECT COUNT(*) AS n FROM kickside_work_item WHERE board_id = $1 AND path LIKE $2", { h.id, "/" .. target .. "/" .. root .. "/%" }), 5000)

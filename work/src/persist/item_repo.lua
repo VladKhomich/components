@@ -112,14 +112,14 @@ end
 
 local function working_paths(board_id: string, moves: { storage.PathMove }): (string, string, storage.SqlParams)
     local params: storage.SqlParams = { board_id }
-    local clauses = { "p0 AS (SELECT item_id, path FROM kickside_work_item WHERE board_id = $1)" }
+    local clauses = { "p0 AS (SELECT item_id, path, move_id FROM kickside_work_item WHERE board_id = $1)" }
     local current = "p0"
     for i, move in ipairs(moves) do
         local at = #params
         params[at + 1], params[at + 2], params[at + 3] = move.previous .. "%", move.path, #move.previous + 1
         local name = "p" .. i
         clauses[#clauses + 1] = name .. " AS (SELECT item_id, CASE WHEN path LIKE $" .. (at + 1) .. " THEN $" .. (at + 2)
-            .. " || substr(path, $" .. (at + 3) .. ") ELSE path END AS path FROM " .. current .. ")"
+            .. " || substr(path, $" .. (at + 3) .. ") ELSE path END AS path, move_id FROM " .. current .. ")"
         current = name
     end
     return table.concat(clauses, ", "), current, params
@@ -129,14 +129,15 @@ function M.subtree_stats(db: storage.Executor, board_id: string, moves: { storag
     local paths, current, params = working_paths(board_id, moves)
     params[#params + 1] = path .. "%"
     local rows, err = db:query("WITH " .. paths .. " SELECT COUNT(*) AS n, "
-        .. "MAX(length(path) - length(replace(path, '/', '')) - 1) AS depth FROM " .. current .. " WHERE path LIKE $" .. #params, params)
+        .. "MAX(length(path) - length(replace(path, '/', '')) - 1) AS depth, MIN(move_id) AS move_id FROM "
+        .. current .. " WHERE path LIKE $" .. #params, params)
     if err then return nil, err end
     local row = rows and rows[1]
     if not row then return nil, errors.new({ kind = errors.INTERNAL, message = "subtree count has no row", details = { code = "row_corrupt" } }) end
     local decoded_2, decode_err = codec.need_int(row, "n")
     if decode_err then return nil, decode_err end
     local decoded_2 = decoded_2 :: integer
-    return { size = decoded_2, depth = codec.int(row.depth) or depth }, nil
+    return { size = decoded_2, depth = codec.int(row.depth) or depth, move_id = codec.text(row.move_id) }, nil
 end
 
 function M.descendants(db: storage.Executor, board_id: string, moves: { storage.PathMove }, path: string, limit: integer, per: integer): ({ types.Item }?, error?)

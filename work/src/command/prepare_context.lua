@@ -37,7 +37,7 @@ function M.read(ctx: types.PrepareContext, item_id: string): (domain.Item?, erro
         ctx.items[item_id] = item
         ctx.base[item_id] = item.version
     end
-    local err = plan_rules.reservation(item)
+    local err = plan_rules.reservation(item.move_id)
     if err then return nil, err end
     return rules.visible(ctx.board, item.document) and item or nil, nil
 end

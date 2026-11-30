@@ -49,8 +49,8 @@ function M.event(event_type: string, subject: string, body: types.EventBody): ty
     return { type = event_type, subject = subject, body = body }
 end
 
-function M.reservation(item: types.Item): error?
-    if item.move_id then return errors.new({ kind = errors.CONFLICT, message = "item has a prepared board move", details = { code = "item_move_pending" } }) end
+function M.reservation(move_id: string?): error?
+    if move_id then return errors.new({ kind = errors.CONFLICT, message = "item has a prepared board move", details = { code = "item_move_pending" } }) end
     return nil
 end
 
