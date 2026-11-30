@@ -90,7 +90,8 @@ end
 -- admin is a user of the Members group and the work administration group.
 function M.admin(extra_policy: string?): Session
     local actor = actors.real((uuid.v4()), true)
-    local scope = assert(security.named_scope(actors.ADMIN_GROUP))
+    local members = assert(security.named_scope(actors.PLATFORM_MEMBERS))
+    local scope = assert(members:with(assert(security.policy("kickside.work.security:work_admin"))))
     if extra_policy then scope = scope:with(assert(security.policy(extra_policy))) end
     return open(actor, scope)
 end
