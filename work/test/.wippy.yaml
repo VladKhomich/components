@@ -67,7 +67,6 @@ override:
       pause_projection: kickside.core.threads:pause_projection_method
       resume_projection: kickside.core.threads:resume_projection_method
       remove_projection: kickside.core.threads:remove_projection_method
-  kickside.core:policy:meta.retention.events: 36h
   kickside.workflows:run:contracts:
   - contract: kickside.data:writable
     methods:
@@ -107,7 +106,6 @@ override:
     methods:
       complete: kickside.work.binding:complete_stage
   kickside.users.directory:directory_groups:imports.directory: app:directory_probe
-  kickside.core.retention.service:sweeper.service:lifecycle.auto_start: false
 workspace:
   replacements:
     example/dispatch: ./plugins/third-plugin
