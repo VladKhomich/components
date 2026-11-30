@@ -14,9 +14,9 @@ local function open(): sql.DB
     return db
 end
 
-function M.hold(board_id: string)
+function M.hold(board_id: string, refuse: boolean?)
     local db = open()
-    assert(db:execute("INSERT INTO work_test_reindex_gate (board_id) VALUES ($1)", { board_id }))
+    assert(db:execute("INSERT INTO work_test_reindex_gate (board_id, refuse) VALUES ($1, $2)", { board_id, refuse and 1 or 0 }))
     db:release()
 end
 
@@ -42,8 +42,12 @@ function M.wait(board_id: string): error?
     assert(process.registry.register(name))
     while true do
         local db = open()
-        local rows, err = db:query("SELECT board_id FROM work_test_reindex_gate WHERE board_id=$1", { board_id })
+        local rows, err = db:query("SELECT refuse FROM work_test_reindex_gate WHERE board_id=$1", { board_id })
         db:release()
+        if rows and rows[1] and tonumber(rows[1].refuse) == 1 then
+            err = errors.new({ kind = errors.UNAVAILABLE, retryable = false,
+                message = "fixture refused index backfill", details = { code = "fixture_reindex_refused" } })
+        end
         if err or not rows or not rows[1] then
             assert(process.registry.unregister(name))
             process.unlisten(inbox)
