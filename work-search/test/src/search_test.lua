@@ -318,15 +318,15 @@ local function define()
 
             checked(admin("apply_schema", { declaration = { scopes = {}, plugins = {} } }, id))
             await_attachment(id)
-            local rows, component_err = admin("components", {}, attachment)
+            local rows, component_err = (admin :: Call)("components", {}, attachment)
             local components = assert(rows, tostring(component_err)) :: { Map }
             if components[1] then
                 test.not_nil(components[1].deleting_at, "Search hands off the retired attachment for deletion")
             end
-            local detached, detach_err = admin("plugin_context", { plugin = PLUGIN }, id)
+            local detached, detach_err = (admin :: Call)("plugin_context", { plugin = PLUGIN }, id)
             test.is_nil(detached)
             test.eq(assert(detach_err):details().code, "plugin_inactive")
-            local answer, err = admin("query", { where = { match = prefix .. "-1" } }, id)
+            local answer, err = (admin :: Call)("query", { where = { match = prefix .. "-1" } }, id)
             test.is_nil(answer)
             test.eq(assert(err):details().code, "search_unavailable")
         end)
@@ -429,7 +429,7 @@ local function define()
             } }
             test.eq(checked(admin("admitted_resolve", request, id)).ids[1], item)
             apply(admin, id, { op = "create", type = "issue", values = { title = "An unrelated edit" } })
-            local page, err = admin("admitted_resolve", request, id)
+            local page, err = (admin :: Call)("admitted_resolve", request, id)
             test.is_nil(page)
             test.eq(assert(err):details().code, "search_snapshot_changed")
         end)
