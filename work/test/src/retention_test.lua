@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local test = require("test")
+local sql = require("sql")
+local boards = require("boards")
 local fixture = require("fixture")
 local steps = require("steps")
 
@@ -17,11 +19,14 @@ local function define()
             end
 
             local deletion = steps.call(holder, "delete", {})
-            local job_id = assert(deletion.job_id) :: string
-            steps.wait_for_job(job_id, function(job): boolean
-                return job.status == "done" or job.status == "dead" or job.status == "cancelled"
+            steps.deleted(holder.id, nil, deletion.job_id :: string)
+            steps.retention_sweep(function(): boolean
+                local db = assert(sql.get("app:db"))
+                local remaining, err = boards.prefixes(db, holder.id)
+                db:release()
+                assert(remaining, steps.detail(err))
+                return #remaining == 0
             end)
-            steps.retention_sweep()
 
             steps.call(first, "apply_schema", { declaration = fixture.declaration(original) })
             steps.call(second, "apply_schema", { declaration = fixture.declaration(renamed) })

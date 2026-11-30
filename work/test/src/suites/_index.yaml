@@ -311,8 +311,10 @@ entries:
     comment: Orphan prefix release after board deletion.
   source: file://../retention_test.lua
   method: run
+  modules: [sql]
   imports:
     test: wippy.test:test
+    boards: kickside.work.persist:board_repo
     fixture: app:fixture
     steps: app:steps
 - name: scope_test
