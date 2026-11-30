@@ -18,11 +18,12 @@ entries:
   meta: {type: test, suite: work_time_combined_stress, timeout: 300s}
   source: file://stress.lua
   method: run
-  modules: [logger, sql, time]
+  modules: [time]
   imports:
     fixture: app:fixture
     scoped: app:scoped
     steps: app:steps
+    storage: kickside.work.time.persist:db
     retention: kickside.work.time.jobs:sweep
     test: wippy.test:test
 - name: work_time_without_provider_policies_test

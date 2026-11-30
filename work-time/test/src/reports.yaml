@@ -7,7 +7,7 @@ entries:
   meta: {type: test, suite: work_time_reports, timeout: 180s}
   source: file://reports_test.lua
   method: run
-  modules: [base64, sql, time]
+  modules: [base64, time]
   imports:
     test: wippy.test:test
     scoped: app:scoped

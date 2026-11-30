@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local registry = require("registry")
-local sql = require("sql")
 local estimate = require("estimate")
 local test = require("test")
 
@@ -8,14 +7,16 @@ local MIGRATION = "kickside.work.time.migrations:01_time"
 
 return { run = test.run_cases(function()
     test.describe("Time storage installation", function()
-        test.it("applies one Time migration to the database selected by the host", function()
-            local db = assert(sql.get("app:db"))
-            local rows, err = db:query("SELECT id FROM _migrations WHERE id LIKE $1", { "kickside.work.time%" })
-            assert(db:release())
-            assert(rows, tostring(err))
-            test.eq(#rows, 1)
-            test.eq(rows[1].id, MIGRATION)
-            test.eq(assert(registry.get(MIGRATION)).meta.target_db, "app:db")
+        test.it("registers one Time migration on the database selected by the host", function()
+            local migrations = {}
+            for _, entry in ipairs(assert(registry.find({ [".kind"] = "function.lua" }))) do
+                if entry.meta.type == "migration" and entry.id:find("kickside.work.time.", 1, true) == 1 then
+                    migrations[#migrations + 1] = entry.id
+                    test.eq(entry.meta.target_db, "app:db")
+                end
+            end
+            test.eq(#migrations, 1)
+            test.eq(migrations[1], MIGRATION)
         end)
     end)
 

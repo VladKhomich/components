@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local base64 = require("base64")
-local sql = require("sql")
 local time = require("time")
 local scoped = require("scoped")
 local steps = require("steps")
@@ -16,9 +15,7 @@ local function ok(reply)
     return reply.body.data
 end
 
-local function setup(restricted, entry_visibility)
-    local admin = scoped.admin()
-    local board = scoped.board(admin)
+local function activate(admin, board, restricted, entry_visibility)
     local declaration = { plugins = { { use = PLUGIN } } }
     if restricted then
         declaration.fields = { { code = "level", form = "text", index = "key" } }
@@ -38,7 +35,13 @@ local function setup(restricted, entry_visibility)
         attachment = plugin.attachment_id
         return plugin.lifecycle.state == "ready"
     end)
-    return admin, board, attachment
+    return attachment
+end
+
+local function setup(restricted, entry_visibility)
+    local admin = scoped.admin()
+    local board = scoped.board(admin)
+    return admin, board, activate(admin, board, restricted, entry_visibility)
 end
 
 local function path(board, suffix)
@@ -191,16 +194,23 @@ return { run = test.run_cases(function()
             end
         end)
 
-        test.it("filters by the active attachment even while retired totals still exist", function()
+        test.it("filters by the new Time attachment after the previous one is retired", function()
             local admin, board, attachment = setup()
             local old = steps.create(board, "task")
-            local live = steps.create(board, "task")
-            local db = assert(sql.get("app:db"))
-            assert(db:execute([[INSERT INTO kickside_work_time_total
-                (attachment_id, board_id, item_id, minutes, entry_count, over_estimate)
-                VALUES ($1, $2, $3, 80, 1, 1), ($4, $2, $5, 10, 1, 1)]],
-                { "retired-time-attachment", board.id, old, attachment, live }))
-            db:release()
+            create(admin, board, old, "old-attachment", 80)
+            local scopes = { { id = SCOPE, where = { minutes = { gt = 0 } } } }
+            test.eq(steps.call(board, "query", { scopes = scopes }).items[1].id, old)
+
+            steps.call(board, "apply_schema", { declaration = { plugins = {} } })
+            steps.wait_for(board.id, "Time attachment deactivation", function()
+                local components = steps.call(board, "components", { component_id = attachment }).components
+                return #components == 0 or components[1].deleting_at ~= nil
+            end)
+            steps.deleted(board, attachment)
+            test.is_true(activate(admin, board) ~= attachment)
+            local live = steps.create(board, "task", { [ORIGINAL] = 5 })
+            create(admin, board, live, "new-attachment", 10)
+            test.eq(#ok(admin.http("GET", path(board, "worklogs?item=" .. old))).entries, 0)
 
             for _, predicate in ipairs({ { minutes = { gt = 0 } }, { over_estimate = { eq = 1 } } }) do
                 local request = { scopes = { { id = SCOPE, where = predicate } } }
@@ -256,7 +266,7 @@ return { run = test.run_cases(function()
             test.eq(ok(admin.http("POST", path(board, "totals"), { item = elsewhere })).subtree_minutes, 120)
         end)
 
-        test.it("pages complete person-week groups when their combined week exceeds the read budget", function()
+        test.it("pages person-week groups with the requested group limit", function()
             local admin, board, attachment = setup()
             local member = scoped.member()
             assert(board.call("grant", { subject_id = member.id, mask = 3 }))
@@ -264,15 +274,6 @@ return { run = test.run_cases(function()
             create(admin, board, item, "one", 10)
             assert(admin.call("grant", { subject_id = member.id, mask = 3 }, attachment))
             create(member, board, item, "two", 20)
-            local db = assert(sql.get("app:db"))
-            assert(db:execute([[WITH RECURSIVE numbers(n) AS (VALUES (1) UNION ALL SELECT n+1 FROM numbers WHERE n < 2050),
-                seed(attachment, first_person, second_person, day) AS (VALUES ($1, $2, $3, $4))
-                INSERT INTO kickside_work_time_daily
-                (attachment_id, item_id, person_id, work_date, minutes, entry_count)
-                SELECT attachment, 'no-live-item-' || n, first_person, day, 1, 1 FROM numbers CROSS JOIN seed
-                UNION ALL SELECT attachment, 'no-live-item-' || n, second_person, day, 1, 1 FROM numbers CROSS JOIN seed]],
-                { attachment, admin.id, member.id, date() }))
-            db:release()
             local request = { from = date(), to = date(), group_by = "person_week", limit = 1 }
             local first = ok(admin.http("POST", path(board, "totals"), request))
             test.eq(#first.groups, 1)
@@ -283,8 +284,8 @@ return { run = test.run_cases(function()
             test.is_true(first.groups[1].person < second.groups[1].person)
             local expected = { [admin.id] = 10, [member.id] = 20 }
             for _, group in ipairs({ first.groups[1], second.groups[1] }) do
-                test.eq(group.entry_count, 2051, "every worklog belongs to a visible Work item")
-                test.eq(group.minutes, expected[group.person] + 2050)
+                test.eq(group.entry_count, 1)
+                test.eq(group.minutes, expected[group.person])
             end
         end)
 

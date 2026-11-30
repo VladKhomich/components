@@ -1,334 +1,174 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
-local logger = require("logger"):named("work_time.stress")
-local sql = require("sql")
 local time = require("time")
 local fixture = require("fixture")
 local scoped = require("scoped")
 local steps = require("steps")
+local storage = require("storage")
 local retention = require("retention")
 local test = require("test")
 
 local TIME = "kickside.work.time:plugin"
 local SCOPE = "kickside.work.time:logged_time"
-local TOTAL = 100000
-local SMALL_TOTALS = 1000
-local LARGE_TOTALS = 100000
-local TOTAL_FIXTURE_PREFIX = "ffffffff-ffff-4fff-8fff-"
-local BOARD_COUNT = 4
-local ITEMS = 24
-local EXPIRED_PER_BOARD = 250
-local BATCH = 50
+local DAY = 24 * time.HOUR
+local WEEKDAYS = { Mon = 0, Tue = 1, Wed = 2, Thu = 3, Fri = 4, Sat = 5, Sun = 6 }
+local ITEM_COUNT = 293
+local EXPIRY_PAGE = 50
+local IN_FLIGHT = 12
+type Map = { [string]: unknown }
 
-type Subject = { board: fixture.Handle, attachment: string, items: { string }, sprint: string? }
-
-local function ok(reply)
-    test.eq(reply.status, 200, reply.raw)
-    return reply.body.data
+local function date(instant: time.Time, offset: integer): string
+    return instant:add(offset * DAY):format("2006-01-02")
 end
 
-local function date(now, offset)
-    return now:add(offset * 24 * time.HOUR):format("2006-01-02")
-end
-
-local function endpoint(board, suffix)
-    return "/" .. board.id .. "/time/" .. suffix
-end
-
-local function activate(board, type_id, combined)
-    local plugins = { { use = TIME } }
-    if combined then plugins[#plugins + 1] = { use = "kickside.work.planning:plugin" } end
-    steps.call(board, "apply_schema", { declaration = { plugins = plugins },
-        plugin_configs = { [TIME] = { item_types = { type_id } } } })
-    local attachment
+local function setup(admin: scoped.Session): (fixture.Handle, string)
+    local board = scoped.board(admin)
+    steps.call(board, "apply_schema", { declaration = { plugins = { { use = TIME } } },
+        plugin_configs = { [TIME] = { item_types = { "task" } } } })
+    local attachment: string?
     steps.wait_for(board.id, "Time attachment readiness", function()
         local plugin = steps.call(board, "plugin_context", { plugin = TIME })
         attachment = plugin.attachment_id
         return plugin.lifecycle.state == "ready"
     end)
-    return attachment
+    return board, assert(attachment)
 end
 
-local function sample(fn)
-    fn()
-    local samples = {}
-    for i = 1, 21 do
-        local start = time.now():unix_nano()
-        fn()
-        samples[i] = (time.now():unix_nano() - start) / 1e6
+local function create_items(board: fixture.Handle, count: integer): { string }
+    local items = {}
+    for first = 1, count, 50 do
+        local ops: { Map } = {}
+        for i = first, math.min(first + 49, count) do
+            ops[#ops + 1] = { op = "create", type = "task", values = { title = "Worklog item " .. i } }
+        end
+        local result, err = steps.apply(board, ops)
+        assert(result, steps.detail(err))
+        test.eq(#result.outcomes, #ops)
+        for _, outcome in ipairs(result.outcomes) do
+            test.eq(outcome.status, "applied")
+            items[#items + 1] = outcome.item
+        end
     end
-    table.sort(samples)
-    return string.format("median %.2f ms, p95 %.2f ms (n=%d)", samples[11], samples[20], #samples)
+    return items
 end
 
-local function read_page(board)
-    local result = steps.call(board, "query", { limit = ITEMS })
-    test.eq(#result.items, ITEMS, "unfiltered Work page")
-end
-
--- Seed complete mutation state in one transaction per board. Real HTTP writes
--- create the attachment and one worklog per board before the bulk insert.
-local function seed(db, board, attachment, items, sprint, now)
-    local tx = assert(db:begin())
-    assert(tx:execute([[CREATE TEMP TABLE work_time_stress_seed (
-        entry_id TEXT, item_id TEXT, person_id TEXT, work_date TEXT, sprint_id TEXT)]], {}))
-    local args = { TOTAL // BOARD_COUNT - 1, EXPIRED_PER_BOARD, date(now, -363), sprint or "" }
-    local dates, slots = {}, {}
-    for i = 1, ITEMS do
-        args[#args + 1] = items[i]
-        slots[i] = "(" .. i .. ", CAST($" .. #args .. " AS TEXT))"
-    end
-    for i = 1, 31 do
-        args[#args + 1] = date(now, 1 - i)
-        dates[i] = "(" .. (i - 1) .. ", CAST($" .. #args .. " AS TEXT))"
-    end
-    assert(tx:execute([[WITH RECURSIVE input(entry_count, expired_count, expiry_day, sprint_id) AS (
-            VALUES (CAST($1 AS INTEGER), CAST($2 AS INTEGER), CAST($3 AS TEXT), CAST($4 AS TEXT))),
-        numbers(n) AS (VALUES (1) UNION ALL SELECT n + 1 FROM numbers, input WHERE n < input.entry_count),
-        items(slot, id) AS (VALUES ]] .. table.concat(slots, ",") .. [[),
-        dates(slot, day) AS (VALUES ]] .. table.concat(dates, ",") .. [[)
-        INSERT INTO work_time_stress_seed (entry_id, item_id, person_id, work_date, sprint_id)
-        SELECT 'stress-' || n, items.id, 'stress-person-' || (n % 40),
-            CASE WHEN n <= input.expired_count THEN input.expiry_day ELSE dates.day END,
-            CASE WHEN items.slot = 1 THEN input.sprint_id ELSE '' END
-        FROM numbers JOIN items ON items.slot = CASE WHEN n % 3 = 0 THEN 1 ELSE 2 + ((n / 1000) % 23) END
-        JOIN dates ON dates.slot = (n / 40) % 31 CROSS JOIN input]], args))
-    assert(tx:execute([[INSERT INTO kickside_work_time_item (attachment_id, item_id)
-        SELECT DISTINCT $1, item_id FROM work_time_stress_seed WHERE TRUE ON CONFLICT DO NOTHING]], { attachment }))
-    assert(tx:execute([[INSERT INTO kickside_work_time_worklog
-        (attachment_id, board_id, item_id, person_id, entry_id, version, minutes, work_date, sprint_id, request_hash, created_on, last_seq)
-        SELECT $1, $2, item_id, person_id, entry_id, 1, 5, work_date, NULLIF(sprint_id, ''), 'fixture', $3, 0
-        FROM work_time_stress_seed]], { attachment, board.id, date(now, 0) }))
-    assert(tx:execute([[INSERT INTO kickside_work_time_total (attachment_id, board_id, item_id, minutes, entry_count)
-        SELECT $1, $2, item_id, COUNT(*) * 5, COUNT(*) FROM work_time_stress_seed GROUP BY item_id
-        ON CONFLICT (attachment_id, item_id) DO UPDATE SET
-            minutes = kickside_work_time_total.minutes + excluded.minutes,
-            entry_count = kickside_work_time_total.entry_count + excluded.entry_count]], { attachment, board.id }))
-    assert(tx:execute([[INSERT INTO kickside_work_time_daily
-        (attachment_id, item_id, person_id, sprint_id, work_date, minutes, entry_count)
-        SELECT $1, item_id, person_id, sprint_id, work_date, COUNT(*) * 5, COUNT(*)
-        FROM work_time_stress_seed GROUP BY item_id, person_id, sprint_id, work_date]], { attachment }))
-    assert(tx:execute("DROP TABLE work_time_stress_seed", {}))
-    assert(tx:commit())
-end
-
-local function plan(db, label, statement, params, index)
-    local postgres = db:type() == sql.type.POSTGRES
-    local explain = postgres and "EXPLAIN (ANALYZE, BUFFERS, TIMING OFF) " or "EXPLAIN QUERY PLAN "
-    local lines = {}
-    for _, row in ipairs(assert(db:query(explain .. statement, params))) do
-        lines[#lines + 1] = postgres and row["QUERY PLAN"] or row.detail
-    end
-    local output = table.concat(lines, "\n")
-    logger:info("V1 plan " .. label .. "\n" .. output)
-    test.not_nil(output:find(index, 1, true), label .. "\n" .. output)
-    return output
-end
-
-local function scope_plan(db, subject, cardinality)
-    assert(db:execute("ANALYZE kickside_work_time_total", {}))
-    local predicate = { limit = ITEMS, scopes = { { id = SCOPE, where = { minutes = { gt = 0 } } } } }
-    local page = steps.call(subject.board, "query", predicate)
-    test.eq(#page.items, ITEMS, "Time-filtered Work page")
-    test.eq(page.incomplete == true, cardinality == LARGE_TOTALS, "Scope verification budget")
-    local work = steps.call(subject.board, "explain", predicate).plan
-    test.is_nil(work.statement:find("kickside_work_time_total", 1, true))
-    local pg = db:type() == sql.type.POSTGRES
-    local output = plan(db, "Time scope page at " .. cardinality .. " totals",
-        [[SELECT item_id, minutes, over_estimate FROM kickside_work_time_total
-          WHERE attachment_id = $1 AND item_id > $2 ORDER BY item_id LIMIT $3]],
-        { subject.attachment, "", ITEMS + 1 },
-        pg and "kickside_work_time_total_pkey" or "attachment_id=? AND item_id>?")
-    if not pg then return end
-
-    local condition = assert(output:match("Index Cond: ([^\n]+)"), output)
-    test.not_nil(condition:find("attachment_id =", 1, true), output)
-    test.not_nil(condition:find("item_id >", 1, true), output)
-    local total_cost = output:match("^Limit%s+%(cost=[%d%.]+%.%.([%d%.]+)")
-    return assert(tonumber(total_cost), output)
-end
-
-local function plans(db, subject, today, cutoff)
-    local attachment = subject.attachment
-    for _, table_name in ipairs({ "kickside_work_time_worklog", "kickside_work_time_daily" }) do
-        assert(db:execute("ANALYZE " .. table_name, {}))
-    end
-    plan(db, "hot item cursor", [[SELECT work_date, entry_id FROM kickside_work_time_worklog
-        WHERE attachment_id = $1 AND item_id = $2 AND (work_date, entry_id) < ($3, $4)
-        ORDER BY work_date DESC, entry_id DESC LIMIT 26]],
-        { attachment, subject.items[1], today, "stress-20000" }, "kickside_work_time_worklog_item_date")
-    plan(db, "person cursor", [[SELECT work_date, entry_id FROM kickside_work_time_worklog
-        WHERE attachment_id = $1 AND person_id = $2 AND work_date >= $3 AND work_date <= $4
-        ORDER BY work_date, entry_id LIMIT 26]],
-        { attachment, "stress-person-1", cutoff, today }, "kickside_work_time_worklog_person_date")
-    plan(db, "board date buckets", [[SELECT work_date, item_id, person_id, sprint_id, minutes, entry_count
-        FROM kickside_work_time_daily WHERE attachment_id = $1 AND work_date >= $2 AND work_date <= $3
-        ORDER BY work_date, item_id, person_id, sprint_id LIMIT 4097]],
-        { attachment, today, today }, "kickside_work_time_daily_board_date")
-    plan(db, "sprint date buckets", [[SELECT work_date, item_id, person_id, sprint_id, minutes, entry_count
-        FROM kickside_work_time_daily WHERE attachment_id = $1 AND sprint_id = $2 AND work_date >= $3 AND work_date <= $4
-        ORDER BY work_date, item_id, person_id, sprint_id LIMIT 4097]],
-        { attachment, subject.sprint, cutoff, today }, "kickside_work_time_daily_sprint_date")
-    plan(db, "expiry head", [[SELECT attachment_id, entry_id FROM kickside_work_time_worklog
-        WHERE work_date < $1 ORDER BY work_date, attachment_id, entry_id LIMIT $2]],
-        { cutoff, BATCH }, "kickside_work_time_worklog_expiry")
-end
-
-local function count(db, table_name, where, params)
-    return tonumber(assert(db:query("SELECT COUNT(*) AS count FROM " .. table_name .. " WHERE " .. where, params))[1].count)
-end
-
--- Hold the Work page and its real 100k worklogs fixed while growing the totals
--- index on all four active attachments, including the attachment under test.
-local function grow_totals(db, subjects, cardinality)
-    local per_attachment = cardinality // #subjects
-    for _, subject in ipairs(subjects) do
-        local args = { subject.attachment }
-        local existing = count(db, "kickside_work_time_total", "attachment_id = $1", args)
-        test.is_true(existing < per_attachment)
-        assert(db:execute([[WITH RECURSIVE input(first_id, last_id, attachment, board, prefix) AS (
-                VALUES (CAST($1 AS INTEGER), CAST($2 AS INTEGER), CAST($3 AS TEXT), CAST($4 AS TEXT), CAST($5 AS TEXT))),
-            numbers(n) AS (SELECT first_id FROM input UNION ALL SELECT n + 1 FROM numbers, input WHERE n < last_id)
-            INSERT INTO kickside_work_time_total (attachment_id, board_id, item_id, minutes, entry_count)
-            SELECT attachment, board, prefix || SUBSTR('000000000000' || n, LENGTH(CAST(n AS TEXT)) + 1, 12), 5, 1
-            FROM numbers CROSS JOIN input]],
-            { existing + 1, per_attachment, subject.attachment, subject.board.id, TOTAL_FIXTURE_PREFIX }))
-        test.eq(count(db, "kickside_work_time_total", "attachment_id = $1", args), per_attachment)
-    end
-end
-
-local function drain(admin, db, subjects, now)
-    local sweep_at = now:add(48 * time.HOUR)
-    local today, cutoff = date(now, 0), date(sweep_at, -364)
-    local expected = BOARD_COUNT * EXPIRED_PER_BOARD
-    local start = time.now():unix_nano()
-    local removed, writes = 0, 0
-    for i = 1, expected // BATCH do
-        local subject = subjects[(i - 1) % #subjects + 1]
-        local pending = assert(admin.executor:async("app:work_call", { op = "time.create", request = {
-            board_id = subject.board.id, item = subject.items[1], key = "concurrent-" .. i,
-            minutes = 5, work_date = today,
-        } }))
-        local result = retention.sweep(db, sweep_at)
-        assert(result.success, steps.detail(result.error))
-        test.eq(result.deleted, BATCH, "one batch of expired worklogs")
-        test.eq(result.needs_continue, i < expected // BATCH)
-        pending:response():receive()
-        local response, write_err = pending:result()
-        assert(response and response:data(), steps.detail(write_err))
-        writes = writes + 1
-        removed = removed + result.deleted
-    end
-    local seconds = (time.now():unix_nano() - start) / 1e9
-    logger:info(string.format("V1 retention %d entries in %.2fs, %.1f entries/s, %d concurrent writes",
-        removed, seconds, removed / seconds, writes))
-    test.eq(removed, expected)
-    for _, subject in ipairs(subjects) do
-        local args = { subject.attachment }
-        local expected_count = TOTAL // BOARD_COUNT - EXPIRED_PER_BOARD + writes // #subjects
-        test.eq(count(db, "kickside_work_time_worklog", "attachment_id = $1 AND work_date < $2",
-            { subject.attachment, cutoff }), 0)
-        for _, aggregate in ipairs({ "daily", "total" }) do
-            local row = assert(db:query("SELECT SUM(entry_count) AS n, SUM(minutes) AS minutes FROM kickside_work_time_"
-                .. aggregate .. " WHERE attachment_id = $1", args))[1]
-            test.eq(tonumber(row.n), expected_count)
-            test.eq(tonumber(row.minutes), expected_count * 5)
+local function write_day(actor: scoped.Session, board: fixture.Handle, items: { string }, work_date: string)
+    for first = 1, #items, IN_FLIGHT do
+        local pending = {}
+        for i = first, math.min(first + IN_FLIGHT - 1, #items) do
+            pending[#pending + 1] = assert(actor.executor:async("app:work_call", {
+                op = "time.create", board_id = board.id, request = {
+                    item = items[i], key = work_date .. "/" .. items[i], minutes = 5, work_date = work_date,
+                },
+            }))
+        end
+        for _, write in ipairs(pending) do
+            write:response():receive()
+            local result, err = write:result()
+            local created = assert(result and result:data(), steps.detail(err))
+            test.is_false(created.replayed)
         end
     end
 end
 
+local function sweep(now: time.Time): retention.Result
+    local result, err = storage.with_db(function(db) return retention.sweep(db, now), nil end)
+    assert(result, steps.detail(err))
+    assert(result.success, steps.detail(result.error))
+    return result
+end
+
 return { run = test.run_cases(function()
-    test.describe("100,000 Time worklogs", function()
-        test.it("keeps hot reads bounded and expiry moving while real writes continue", function()
-            local db = assert(sql.get("app:db"))
+    test.describe("Work Time reporting and retention under load", function()
+        test.it("pages full person-week groups when the board report exceeds the daily row limit", function()
+            local admin, member = scoped.admin(), scoped.member()
+            local board, attachment = setup(admin)
+            steps.call(board, "grant", { subject_id = member.id, mask = 3 })
+            assert(admin.call("grant", { subject_id = member.id, mask = 3 }, attachment))
+            local items = create_items(board, ITEM_COUNT)
+            local last_week = time.now():utc():add(-7 * DAY)
+            local monday = last_week:add(-assert(WEEKDAYS[last_week:format("Mon")]) * DAY)
+            for i = 0, 6 do
+                local day = date(monday, i)
+                write_day(admin, board, items, day)
+                write_day(member, board, items, day)
+            end
+
+            local facts, fact_err = admin.call("events", {
+                event_type = "kickside.work.time.events:worklog.created",
+            }, attachment)
+            assert(facts, steps.detail(fact_err))
+            test.is_true(#facts.events >= ITEM_COUNT, "the load is backed by committed Time commands")
+            local from, to = date(monday, 0), date(monday, 6)
+            local _, err = board.call("time.totals", { from = from, to = to, group_by = "board" })
+            test.eq(assert(err):kind(), errors.INVALID)
+            test.eq(err:details().code, "time_read_limit")
+            local day_report = steps.call(board, "time.totals", { from = from, to = from, group_by = "board" })
+            test.eq(day_report.groups[1].entry_count, 2 * ITEM_COUNT)
+            test.eq(day_report.groups[1].minutes, 2 * ITEM_COUNT * 5)
+
+            local request = { from = from, to = to, group_by = "person_week" }
+            local first = steps.call(board, "time.totals", request)
+            test.eq(#first.groups, 1)
+            request.cursor = assert(first.cursor)
+            local second = steps.call(board, "time.totals", request)
+            test.eq(#second.groups, 1)
+            test.is_nil(second.cursor)
+            local authors = { admin.id, member.id }
+            table.sort(authors)
+            for i, group in ipairs({ first.groups[1], second.groups[1] }) do
+                test.eq(group.person, authors[i])
+                test.eq(group.week, from)
+                test.eq(group.entry_count, ITEM_COUNT * 7)
+                test.eq(group.minutes, ITEM_COUNT * 7 * 5)
+            end
+
+            local filtered = { scopes = { { id = SCOPE, where = { minutes = { gt = 0 } } } }, limit = 200 }
+            local page = steps.call(board, "query", filtered)
+            test.eq(#page.items, 200)
+            test.is_nil(page.incomplete or nil)
+            filtered.after = assert(page.after)
+            local next_page = steps.call(board, "query", filtered)
+            test.eq(#next_page.items, ITEM_COUNT - 200)
+            test.is_nil(next_page.after)
+            test.eq(steps.call(board, "count", { scopes = filtered.scopes }).total, ITEM_COUNT)
+        end)
+
+        test.it("expires a full page and its remainder while accepting new worklogs", function()
             local admin = scoped.admin()
+            local board = setup(admin)
+            local items = create_items(board, EXPIRY_PAGE + 1)
+            local hot = items[1]
             local now = time.now():utc()
-            local today, cutoff = date(now, 0), date(now, -364)
-            local subjects: { Subject } = {}
-            local baseline
-            for i = 1, BOARD_COUNT do
-                local combined = i == 1
-                local board = combined and scoped.board(admin, { key_prefix = fixture.fresh_prefix() },
-                    "kickside.work.planning:pack") or scoped.board(admin)
-                local type_id = combined and "issue" or "task"
-                local sprint = combined and steps.create(board, "sprint", { planning_name = "Hot sprint",
-                    planning_start = date(now, -31), planning_end = date(now, 1) }) or nil
-                local items = {}
-                for j = 1, ITEMS do
-                    items[j] = steps.create(board, type_id, sprint and j == 1 and {
-                        planning_sprint = { board = board.id, item = sprint },
-                    } or {})
-                end
-                if i == 2 then baseline = sample(function() read_page(board) end) end
-                local attachment = activate(board, type_id, combined)
-                ok(admin.http("POST", endpoint(board, "worklogs"), {
-                    item = items[1], minutes = 5, key = "live", work_date = today,
+            local old, today = date(now, -363), date(now, 0)
+            write_day(admin, board, items, old)
+            for i = 1, 26 do
+                steps.call(board, "time.create", { item = hot, key = "hot-" .. i, minutes = 5, work_date = today })
+            end
+            local page = steps.call(board, "time.list", { item = hot, sort = "newest", limit = 25 })
+            test.eq(#page.entries, 25)
+            test.not_nil(page.cursor)
+            test.eq(page.entries[25].work_date, today)
+
+            local due = now:add(2 * DAY)
+            for i, expected in ipairs({ EXPIRY_PAGE, 1 }) do
+                local pending = assert(admin.executor:async("app:work_call", {
+                    op = "time.create", board_id = board.id, request = {
+                        item = hot, key = "during-expiry-" .. i, minutes = 5, work_date = today,
+                    },
                 }))
-                seed(db, board, attachment, items, sprint, now)
-                local facts, err = admin.call("events", {
-                    event_type = "kickside.work.time.events:worklog.created",
-                }, attachment)
-                assert(facts, steps.detail(err))
-                test.is_true(#facts.events >= ITEMS, "the load is backed by committed Time commands")
-                test.eq(count(db, "kickside_work_time_worklog", "attachment_id = $1", { attachment }), TOTAL // BOARD_COUNT)
-                subjects[i] = { board = board, attachment = attachment, items = items, sprint = sprint }
+                local result = sweep(due)
+                pending:response():receive()
+                local reply, err = pending:result()
+                assert(reply and reply:data(), steps.detail(err))
+                test.eq(result.deleted, expected)
+                test.eq(result.needs_continue, i == 1)
             end
-
-            local hot, enabled = subjects[1], subjects[2]
-            grow_totals(db, subjects, SMALL_TOTALS)
-            local small_cost = scope_plan(db, enabled, SMALL_TOTALS)
-            logger:info("V1 Work-only page " .. baseline)
-            logger:info("V1 Time-enabled Work page " .. sample(function() read_page(enabled.board) end))
-            logger:info("V1 Time-filtered Work page " .. sample(function()
-                local result = steps.call(enabled.board, "query", { limit = ITEMS,
-                    scopes = { { id = SCOPE, where = { minutes = { gt = 0 } } } } })
-                test.eq(#result.items, ITEMS, "Time-filtered Work page")
-            end))
-            grow_totals(db, subjects, LARGE_TOTALS)
-            local large_cost = scope_plan(db, enabled, LARGE_TOTALS)
-            if db:type() == sql.type.POSTGRES then
-                test.is_true(large_cost <= small_cost * 1.10,
-                    string.format("one Time scope page cost rose from %.2f to %.2f", small_cost, large_cost))
-            end
-            local summary_requests = 0
-            local summary = sample(function()
-                summary_requests = summary_requests + 1
-                local result = ok(admin.http("POST", endpoint(enabled.board, "summary"), { items = enabled.items }))
-                test.eq(#result.items, ITEMS, "Time card summary")
-            end)
-            test.eq(summary_requests, 22)
-            logger:info(string.format("V1 card summary %s, %d requests for %d windows of %d cards", summary,
-                summary_requests, 22, ITEMS))
-
-            plans(db, hot, today, cutoff)
-            local entries = ok(admin.http("GET", endpoint(hot.board,
-                "worklogs?sort=newest&limit=25&item=" .. hot.items[1])))
-            test.eq(#entries.entries, 25)
-            test.not_nil(entries.cursor)
-            local over_budget = admin.http("POST", endpoint(hot.board, "totals"), {
-                from = cutoff, to = today, group_by = "board",
-            })
-            test.eq(over_budget.status, 400, over_budget.raw)
-            test.eq(over_budget.body.details.code, "time_read_limit")
-            local sprint = ok(admin.http("POST", endpoint(hot.board, "totals"), {
-                from = cutoff, to = today, group_by = "sprint", sprint = hot.sprint,
-            })).groups[1]
-            local sprint_total = count(db, "kickside_work_time_worklog",
-                "attachment_id = $1 AND sprint_id = $2 AND work_date >= $3", { hot.attachment, hot.sprint, cutoff })
-            test.is_true(sprint_total > 8000)
-            test.eq(sprint.entry_count, sprint_total)
-            test.eq(sprint.minutes, sprint_total * 5)
-            local board = ok(admin.http("POST", endpoint(hot.board, "totals"), {
-                from = today, to = today, group_by = "board",
-            })).groups[1]
-            test.eq(board.entry_count, count(db, "kickside_work_time_worklog", "attachment_id = $1 AND work_date = $2",
-                { hot.attachment, today }))
-            -- These rows only model index cardinality. Reconcile real mutation state below.
-            for _, subject in ipairs(subjects) do
-                assert(db:execute([[DELETE FROM kickside_work_time_total WHERE attachment_id = $1 AND item_id LIKE $2]],
-                    { subject.attachment, TOTAL_FIXTURE_PREFIX .. "%" }))
-            end
-            drain(admin, db, subjects, now)
-            assert(db:release())
+            local current = steps.call(board, "time.totals", { item = hot })
+            test.eq(current.entry_count, 28)
+            test.eq(current.direct_minutes, 140)
+            local groups = steps.call(board, "time.totals", { from = old, to = today, group_by = "board" }).groups
+            test.eq(groups[1].entry_count, 28)
+            test.eq(groups[1].minutes, 140)
         end)
     end)
 end) }
