@@ -14,7 +14,7 @@ lint:
 	cd test && "$(WIPPY)" lint --strict-any --level warning --ns kickside.work.planning --ns 'kickside.work.planning.*' $(TEST_ARGS)
 
 test: setup
-	ifeq ($(strip $(TEST_FILTER)),)
+ifeq ($(strip $(TEST_FILTER)),)
 	cd test && WIPPY="$(WIPPY)" ./run.sh $(TEST_ARGS) app:
 	cd test && WIPPY="$(WIPPY)" ./run.sh $(TEST_ARGS) test.planning_snapshot:
 else
