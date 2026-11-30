@@ -190,6 +190,12 @@ Indexed lists keep the original order and repeated values in the item document. 
 
 The functional test harness explicitly configures read and command budgets to 60000 ms: data and fixture assertions do not impose a production latency target on shared runners. Deadline tests choose their own setting or earlier caller deadline. The snapshot budget probe advances a clock through the existing deadline imports, checks expiry after snapshot work, and restores the real clock before returning; it never sleeps to reach a read deadline. Production defaults remain 2000 ms for reads and 5000 ms for commands.
 
+### Harness retention coverage
+
+The installed Core sweeper processes trash created by board commands. The harness checks the public board outcome after a committed policy change and drains more than three configured batches. Repository cases use command-created rows and explicit time or sequence cutoffs. The same Work sweep that Core invokes accepts a supplied instant in cutoff tests. The harness waits on board notices and uses the public Jobs status for a returned job ID when there is no notice.
+
+Core's public prune boundary is a read. The bounded harness uses an explicit sequence in repository cases to verify receipt collection at that boundary. Its runtime cases exercise real board activity and inherited retention settings. A settings-only wake, an exact point in Core's discovery lap, and individual prefix conflicts caused by corrupt or interrupted storage are outside that public setup. The committed-board selector tests cover bounded keyset order and a fixed lap end. Large synthetic row sets remain useful for schema and index plan checks.
+
 ### Task templates and recurring creation
 
 Install `kickside/work-templates` and declare `kickside.work.templates:plugin` on a board to enable its versioned create presets. Use `kickside.work.templates:templates` to list, publish, archive, or instantiate a version. The Work trait contributes the corresponding tools on active boards. Board ADMIN publishes and archives versions. Board READ lists active versions, with default values limited by current field and item visibility. Board WRITE instantiates an exact version with an explicit key. Overrides replace only the declared field codes. Work validates the expanded create against current field access, parent visibility, entry requirements and workflow effects.

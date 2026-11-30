@@ -53,6 +53,9 @@ local function define()
             test.is_true(assert(steps.apply(board, ops, { key = key })).replayed)
             local live_boundary = steps.call(board, "events", {}).max_pruned_seq :: integer
             test.is_true(live_boundary < seq)
+            local fact = steps.events(board, seq)[1]
+            test.eq(fact.type, "kickside.work.events:command.recorded")
+            local stored_key = assert(fact.body.command_key) :: string
 
             local db = assert(database.open())
             local tx = assert(db:begin())
@@ -61,11 +64,11 @@ local function define()
             local principal = board.actor:id()
             local pending = assert(retention.prune_page(tx, db:type(), board.id, 1, nil, cuts, seq - 1))
             test.eq(pending.removed, 0)
-            test.eq(assert(receipts.get(tx, board.id, key, principal, live_boundary)).seq, seq)
+            test.eq(assert(receipts.get(tx, board.id, stored_key, principal, live_boundary)).seq, seq)
             local due = assert(retention.prune_page(tx, db:type(), board.id, 1, nil, cuts, seq))
             test.eq(due.removed, 1)
             test.is_true(due.more)
-            local found, err = receipts.get(tx, board.id, key, principal, live_boundary)
+            local found, err = receipts.get(tx, board.id, stored_key, principal, live_boundary)
             test.is_nil(err)
             test.is_nil(found)
             assert(tx:rollback())
