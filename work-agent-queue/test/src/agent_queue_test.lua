@@ -1,16 +1,12 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local test = require("test")
-local contract = require("contract")
+local funcs = require("funcs")
 local actors = require("actors")
 local security = require("security")
 
-local function list_as(actor: security.Actor)
-    local definition = assert(contract.get("kickside.work:board"))
-    local bound = assert(definition:with_actor(actor))
-    local scoped = assert(bound:with_scope(actors.scope(actor)))
-    local board, err = scoped:open()
-    if not board then return nil, err end
-    return board:list_packs({})
+local function catalog(actor: security.Actor, scope: security.Scope)
+    local caller = assert(security.policy("app:catalog_fixture_call"))
+    return funcs.new():with_actor(actor):with_scope(scope:with(caller)):call("app:catalog")
 end
 
 local function define()
@@ -20,7 +16,8 @@ local function define()
         end)
 
         test.it("advertises its queue through the Work board catalog for an installed member", function()
-            local listing = assert(list_as(actors.member()))
+            local member = actors.member()
+            local listing = assert(catalog(member, actors.scope(member)))
             local count = 0
             for _, pack in ipairs(listing.packs) do
                 if pack.id == "kickside.work.agent_queue:pack" then
@@ -36,9 +33,11 @@ local function define()
 
         test.it("refuses the catalog after the member's sourced role is removed", function()
             local actor = actors.member()
-            test.not_nil((list_as(actor)))
+            test.not_nil((catalog(actor, actors.scope(actor))))
             test.eq(actors.remove_membership(actor), 1)
-            local listing, err = list_as(actor)
+            local scope = actors.scope(actor)
+            test.is_false(scope:evaluate(actor, "contract.get", "kickside.work:board") == "allow")
+            local listing, err = catalog(actor, scope)
             test.is_nil(listing)
             test.eq(assert(err):kind(), errors.PERMISSION_DENIED)
         end)

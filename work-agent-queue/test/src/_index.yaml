@@ -258,7 +258,19 @@ entries:
   meta: {type: test, suite: work_agent_queue}
   source: file://agent_queue_test.lua
   method: run
-  modules: [contract, security]
+  modules: [funcs, security]
   imports:
     test: wippy.test:test
     actors: app:actors
+- name: catalog
+  kind: function.lua
+  source: file://catalog.lua
+  method: run
+  imports:
+    work: kickside.work:client
+- name: catalog_fixture_call
+  kind: security.policy
+  policy:
+    resources: [app:catalog]
+    actions: [funcs.call]
+    effect: allow
