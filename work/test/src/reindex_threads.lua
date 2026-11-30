@@ -45,7 +45,7 @@ function M.wait(board_id: string): error?
         local rows, err = db:query("SELECT refuse FROM work_test_reindex_gate WHERE board_id=$1", { board_id })
         db:release()
         if rows and rows[1] and tonumber(rows[1].refuse) == 1 then
-            err = errors.new({ kind = errors.UNAVAILABLE, retryable = false,
+            err = errors.new({ kind = errors.INVALID, retryable = false,
                 message = "fixture refused index backfill", details = { code = "fixture_reindex_refused" } })
         end
         if err or not rows or not rows[1] then
