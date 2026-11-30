@@ -59,7 +59,9 @@ end
 
 function M.detached(h: fixture.Handle, id: string)
     M.plugins_settled(h.id)
-    local rows = M.call(h, "components", { component_id = id })
+    local result, err = h.call("components", { component_id = id })
+    assert(result, M.detail(err))
+    local rows = result :: { Map }
     assert(not rows[1] or rows[1].deleting_at, "attachment was not handed off for deletion: " .. id)
 end
 

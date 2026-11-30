@@ -101,8 +101,6 @@ entries:
     value: app:db
   - name: kickside.component:api_router
     value: app:api
-  - name: kickside.component:lifecycle_impl
-    value: kickside.core.lifecycle:component_lifecycle_impl
 - name: dep.jobs
   kind: ns.dependency
   version: '*'
@@ -283,6 +281,10 @@ entries:
     resources: [app:realtime_notify]
     actions: [process.send]
     effect: allow
+- name: realtime_broadcast
+  kind: function.lua
+  source: file://realtime.lua
+  method: broadcast
 - name: realtime_binding
   kind: contract.binding
   contracts:
@@ -290,6 +292,7 @@ entries:
     default: true
     methods:
       notify: app:realtime_notify
+      broadcast: app:realtime_broadcast
 - name: work_call
   kind: function.lua
   source: file://work_call.lua

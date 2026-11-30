@@ -12,4 +12,8 @@ local function notify(input: { topic: string }): ({ success: boolean }?, error?)
     return { success = true }, nil
 end
 
-return { notify = notify }
+local function broadcast(): (nil, error)
+    return nil, errors.new({ kind = errors.PERMISSION_DENIED, message = "The Templates harness expects targeted notifications" })
+end
+
+return { notify = notify, broadcast = broadcast }
