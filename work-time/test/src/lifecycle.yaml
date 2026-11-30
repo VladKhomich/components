@@ -22,4 +22,9 @@ entries:
     scoped: app:scoped
     steps: app:steps
     fixture: app:fixture
+    storage: kickside.work.time.persist:db
+    attachment_repo: kickside.work.time.persist:attachment_repo
+    item_repo: kickside.work.time.persist:item_repo
     test: wippy.test:test
+  security:
+    policies: [kickside.work.time.security:db_config_access, kickside.work.time.security:db_access]
