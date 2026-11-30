@@ -302,7 +302,7 @@ entries:
   modules:
   - json
   - time
-  - events
+  - process
   - channel
   imports:
     fixture: app:fixture
@@ -351,14 +351,16 @@ entries:
   kind: function.lua
   source: file://realtime_fake.lua
   method: notify
-  modules: [events]
+  modules: [process]
   security:
+    actor: {id: 'system:work-planning.fixture.realtime'}
     policies: [app:realtime_events]
 - name: realtime_events
   kind: security.policy
+  meta: {private: true, service_only: true}
   policy:
-    resources: [work_planning.fixture]
-    actions: [events.send]
+    resources: ['*']
+    actions: [process.send]
     effect: allow
 - name: realtime_binding
   kind: contract.binding

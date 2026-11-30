@@ -142,9 +142,11 @@ local function define()
             local workload = assert(report(member, "workload", request))
             test.eq(workload.total.load, 10)
             test.eq(workload.total.items, 4)
+            local person
             for _, row in ipairs(workload.rows) do
-                if row.person == alice then test.eq(row.load, 3) end
+                if row.person == alice then person = row end
             end
+            test.eq(assert(person).load, 3)
         end)
 
         test.it("requires the sprint on the active board and hides capacity in trash", function()
@@ -229,7 +231,7 @@ local function define()
             local id = capacity(source, sprint, "points")
             local started = assert(source.call("move", { item = sprint, to_board = target.id, key = "move-capacity",
                 map = { type = {}, state = {}, fields = {}, relations = {} } }))
-            steps.wait_for_job(started.job_id)
+            steps.wait_for_job(started.job_id, true)
             test.eq(steps.call(source, "move_status", { move_id = started.move_id }).status, "done")
             caught_up(source)
             test.is_nil(stored(id, sprint).version)
@@ -257,7 +259,7 @@ local function define()
             local sprint = steps.create(h, "sprint", { planning_name = "Sprint" })
             local other_sprint = steps.create(other, "sprint", { planning_name = "Another sprint" })
             local id = capacity(h, sprint, "points")
-            local other_id = capacity(other, other_sprint, "minutes")
+            capacity(other, other_sprint, "minutes")
             local refused, err = other.call("apply_schema", { declaration = { plugins = {} } })
             test.is_nil(refused)
             test.eq(assert(err):details().code, "migration_required")
@@ -266,7 +268,8 @@ local function define()
             steps.wait_for("component." .. id, "Planning attachment cleanup", function(): boolean
                 return stored(id, sprint).version == nil
             end)
-            test.eq(stored(other_id, other_sprint).version, 1)
+            local held = assert(report(admin, "check_capacity", { board_id = other.id, sprint_id = other_sprint }))
+            test.eq(held.version, 1)
         end)
 
         test.it("reactivates Planning with a new attachment and unset capacity", function()

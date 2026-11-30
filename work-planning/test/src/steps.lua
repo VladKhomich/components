@@ -3,7 +3,7 @@
 local json = require("json")
 local time = require("time")
 local channel = require("channel")
-local events = require("events")
+local process = require("process")
 local jobs = require("jobs")
 local fixture = require("fixture")
 
@@ -24,33 +24,34 @@ function M.call(h: fixture.Handle, method: string, input: unknown): Map
     return out :: Map
 end
 
-function M.wait_for(topic: string, what: string, check: (unknown?) -> boolean)
-    local subscription = assert(events.subscribe("work_planning.fixture", topic))
-    local inbox = subscription:channel()
+function M.wait_for(topic: string, what: string, check: () -> boolean)
+    local name = "work_planning.fixture." .. topic
+    local inbox = assert(process.listen(name))
+    assert(process.registry.register(name))
     local deadline = time.after("60s")
-    local ready = check(nil)
+    local ready = check()
     while not ready do
         local selected = channel.select({ inbox:case_receive(), deadline:case_receive() })
         if selected.channel == deadline then break end
-        ready = check(selected.value.data)
+        ready = check()
     end
-    subscription:close()
+    assert(process.registry.unregister(name))
+    process.unlisten(inbox)
     assert(ready, "timed out waiting for " .. what)
 end
 
-function M.wait_for_job(id: string, slot: boolean?): integer
+function M.wait_for_job(id: string, slot: boolean?)
     local deadline = time.after("60s")
     local ticker = time.ticker("100ms")
     local ticks = ticker:channel()
-    local last, reads = nil, 0
+    local last
     repeat
         last = assert(jobs.get_job(id))
-        reads = reads + 1
         if last.status == "done" or last.status == "dead" or last.status == "cancelled"
             or (slot and last.status == "pending" and last.scheduled_at == nil) then
             ticker:stop()
             assert(last.status ~= "dead" and last.status ~= "cancelled" and last.last_error == nil, json.encode(last))
-            return reads
+            return
         end
     until channel.select({ ticks:case_receive(), deadline:case_receive() }).channel == deadline
     ticker:stop()
