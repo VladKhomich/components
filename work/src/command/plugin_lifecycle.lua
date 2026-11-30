@@ -25,7 +25,6 @@ local function checkpoint(board_id: string, row: types.PluginState, phase: types
     return err
 end
 
-local PREFIX = "kickside.work.plugin:"
 
 function M.reconcile(board_id: string): error?
     local rows, err = database.with_db(function(db) return plugin_rows.list(db, board_id, "active") end)
@@ -94,7 +93,7 @@ function M.converge(board_id: string, row: types.PluginState, settings: types.Op
         if lerr then return nil, lerr end
         local page = raw :: local_types.PluginProjectionPage
         for _, p in ipairs(page.projections) do
-            if p.projection_key == PREFIX .. row.plugin and not expected[p.kind] then
+            if p.projection_key == consts.PLUGIN_PROJECTION_KEY_PREFIX .. row.plugin and not expected[p.kind] then
                 local _, rerr = client:remove_projection({ thread_id = board_id, projection_id = p.id })
                 if rerr then return nil, rerr end
             end
@@ -145,7 +144,7 @@ function M.converge(board_id: string, row: types.PluginState, settings: types.Op
         local worker: string? = nil
         local subscriptions: { { type: string } }? = nil
         local parked = false
-        local raw, perr = client:get_projection_cursor({ thread_id = board_id, kind = p.kind, projection_key = PREFIX .. row.plugin })
+        local raw, perr = client:get_projection_cursor({ thread_id = board_id, kind = p.kind, projection_key = consts.PLUGIN_PROJECTION_KEY_PREFIX .. row.plugin })
         if perr and perr:kind() ~= errors.NOT_FOUND then return nil, perr end
         if raw then
             local pair = raw :: local_types.PluginProjectionRegistration
@@ -179,7 +178,7 @@ function M.converge(board_id: string, row: types.PluginState, settings: types.Op
             or (p.input == "events" and not values.equal(subscriptions, events)) then
             local start_seq = previous and not reset and previous.start_seq or p.start_seq or row.revision
             if previous and parked and not changed and p.input == "events" then start_seq = previous.start_seq end
-            local _, rerr = client:register_projection({ thread_id = board_id, kind = p.kind, projection_key = PREFIX .. row.plugin,
+            local _, rerr = client:register_projection({ thread_id = board_id, kind = p.kind, projection_key = consts.PLUGIN_PROJECTION_KEY_PREFIX .. row.plugin,
                 worker_ref = "func://" .. p.worker, worker_input_mode = mode,
                 events = { input = events }, start_seq = start_seq - 1, reset = reset,
                 worker_config = { plugin = row.plugin, board_id = board_id, attachment_id = row.attachment_id, config = config,

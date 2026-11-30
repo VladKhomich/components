@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+local consts = require("consts")
 local storage_types = require("storage_types")
 local access = require("access")
 local feeds = require("feeds")
@@ -40,7 +41,7 @@ function M.page(request: work.PluginFeedRequest): (work.PluginFeed?, error?)
     local head, head_err = client:list_projections({ thread_id = request.board_id, limit = 1 })
     if head_err or not head then return nil, head_err end
     local raw, read_err = client:get_projection_cursor({
-        thread_id = request.board_id, kind = request.kind, projection_key = "kickside.work.plugin:" .. request.plugin,
+        thread_id = request.board_id, kind = request.kind, projection_key = consts.PLUGIN_PROJECTION_KEY_PREFIX .. request.plugin,
     })
     if read_err and read_err:kind() ~= errors.NOT_FOUND then return nil, read_err end
     local pair = raw :: types.ProjectionRegistration?

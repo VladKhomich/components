@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- The host answers one plugin shape for schema reads, options and service admission.
+local consts = require("consts")
 local contract = require("contract")
 local catalog = require("catalog")
 local plugin_rules = require("plugin_rules")
@@ -92,7 +93,7 @@ function M.projection_states(board_id: string, plugin: types.Plugin): { [string]
         local state: types.PluginProjectionState = { last_seq = 0, start_seq = p.start_seq, parked = false, bootstrapping = p.input == "state" }
         local failure = err
         if client then
-            local raw, rerr = client:get_projection_cursor({ thread_id = board_id, kind = p.kind, projection_key = "kickside.work.plugin:" .. plugin.id })
+            local raw, rerr = client:get_projection_cursor({ thread_id = board_id, kind = p.kind, projection_key = consts.PLUGIN_PROJECTION_KEY_PREFIX .. plugin.id })
             failure = rerr
             if raw then
                 local pair = raw :: read_types.ProjectionRegistration

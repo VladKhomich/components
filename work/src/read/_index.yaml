@@ -181,6 +181,7 @@ entries:
   source: file://feed.lua
   modules: [ctx, json, security]
   imports:
+    consts: kickside.work.domain:consts
     read_threads: kickside.work.read:threads
     storage_types: kickside.work.persist:types
     access: kickside.work.read:access
@@ -232,6 +233,7 @@ entries:
   modules:
   - security
   imports:
+    consts: kickside.work.domain:consts
     operands: kickside.work.plugins:operands
     query_sql: kickside.work.persist:query_sql
     item_index: kickside.work.persist:item_index
@@ -402,6 +404,7 @@ entries:
   source: file://plugins.lua
   modules: [json, contract]
   imports:
+    consts: kickside.work.domain:consts
     plugin_rules: kickside.work.domain:plugin_rules
     defaults: kickside.work.settings:defaults
     catalog: kickside.work.plugins:catalog

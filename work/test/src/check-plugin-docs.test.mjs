@@ -22,7 +22,7 @@ try {
 
   const examples = fence(packageFile, packageText) + '\n' + fence(source, sourceText)
   writeFileSync(doc, examples)
-  assert.deepEqual(checkPluginDocs(root), [])
+  assert.deepEqual(checkPluginDocs(root), { problems: [], matched: 2 })
   const cli = fileURLToPath(new URL('../../scripts/check-plugin-docs.mjs', import.meta.url))
   const result = spawnSync(process.execPath, [cli, root], { encoding: 'utf8' })
   assert.ifError(result.error)
@@ -30,13 +30,13 @@ try {
   assert.equal(result.stdout.trim(), 'Matched 2 plugin documentation blocks')
 
   writeFileSync(doc, examples.replace('namespace:', 'name:'))
-  assert.match(checkPluginDocs(root).join('\n'), /differs.*_index\.yaml/)
+  assert.match(checkPluginDocs(root).problems.join('\n'), /differs.*_index\.yaml/)
 
   writeFileSync(doc, examples + '\n```lua\nreturn {}\n```\n')
-  assert.match(checkPluginDocs(root).join('\n'), /source marker/)
+  assert.match(checkPluginDocs(root).problems.join('\n'), /source marker/)
 
   writeFileSync(doc, fence(packageFile, packageText))
-  assert.match(checkPluginDocs(root).join('\n'), /Missing.*_index\.yaml/)
+  assert.match(checkPluginDocs(root).problems.join('\n'), /Missing.*_index\.yaml/)
 } finally {
   rmSync(root, { recursive: true, force: true })
 }

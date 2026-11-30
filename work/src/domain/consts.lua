@@ -5,6 +5,7 @@ local operation_batch = require("operation_batch")
 local M = {}
 
 M.PROJECTION_KIND = "kickside.work:board_model"
+M.PLUGIN_PROJECTION_KEY_PREFIX = "kickside.work.plugin:"
 M.BOARD_IMPL = "kickside.work.binding:board"
 M.EXECUTION_SERVICE = "kickside.work.execution"
 M.BOARD_CONTRACT = "kickside.work:board"

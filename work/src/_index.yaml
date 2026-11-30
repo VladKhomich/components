@@ -143,6 +143,7 @@ entries:
   kind: ns.requirement
   default: 90
   meta:
+    value_type: integer
     comment: Initial board event retention in days.
   targets:
   - entry: kickside.work.binding:board
