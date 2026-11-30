@@ -36,7 +36,7 @@ local function declaration()
 end
 
 local function define()
-    local extension_case = fixture.extension_cases(test)
+    local extension_case = fixture.bare_profile() and test.it_skip or test.it
     test.describe("Work hardening regressions", function()
         test.it("keeps native named-scope dependency conditions in principal resolution", function()
             local _, native = security.named_scope("app:no_such_holder")

@@ -6,7 +6,7 @@ local steps = require("steps")
 local attachment_rows = require("attachment_rows")
 local attachments = require("attachments")
 local function define()
-    local extension_case = fixture.extension_cases(test)
+    local extension_case = fixture.bare_profile() and test.it_skip or test.it
     test.describe("component configuration", function()
         extension_case("authorizes a second board administrator through live board grants", function()
             local owner, other = scoped.admin(), scoped.admin()

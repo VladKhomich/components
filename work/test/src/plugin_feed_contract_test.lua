@@ -136,7 +136,7 @@ local function same(left: unknown, right: unknown): boolean
 end
 
 local function define()
-    local extension_case = fixture.extension_cases(test)
+    local extension_case = fixture.bare_profile() and test.it_skip or test.it
     test.describe("Work plugin feed contract", function()
         extension_case("serves an owned state page in a Core worker and refuses a foreign attachment", function()
             local member = scoped.member()

@@ -35,7 +35,7 @@ local function refused(h: fixture.Handle, d: Map, what: string, code: string?)
 end
 
 local function define()
-    local extension_case = fixture.extension_cases(test)
+    local extension_case = fixture.bare_profile() and test.it_skip or test.it
     test.describe("process compile", function()
         extension_case("accepts a prepared manual transition with its installed binding", function()
             local h = fixture.board({ bare = true })

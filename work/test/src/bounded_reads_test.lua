@@ -3,7 +3,7 @@ local test = require("test")
 local fixture = require("fixture")
 local steps = require("steps")
 local function define()
-    local extension_case = fixture.extension_cases(test)
+    local extension_case = fixture.bare_profile() and test.it_skip or test.it
     test.describe("Work bounded reads", function()
         test.it("orders the cross-board results across a bounded continuation", function()
             local left, right = fixture.board(), fixture.board()

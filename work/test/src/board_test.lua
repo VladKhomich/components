@@ -7,7 +7,7 @@ local registry = require("registry")
 local json = require("json")
 
 local function define()
-    local extension_case = fixture.extension_cases(test)
+    local extension_case = fixture.bare_profile() and test.it_skip or test.it
     test.describe("board", function()
         extension_case("lets a consumer discover only its readable boards for a configured UI app", function()
             local owner, reader, hidden_owner = scoped.admin(), scoped.member(), scoped.admin()

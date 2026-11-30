@@ -10,7 +10,7 @@ local function tool(h: fixture.Handle, name: string, args: Map): Map
     return result :: Map
 end
 local function define()
-    local extension_case = fixture.extension_cases(test)
+    local extension_case = fixture.bare_profile() and test.it_skip or test.it
     test.describe("Work full agent surface", function()
         test.it("binds WorkGetItem keys to an explicit board or the board in context", function()
             local a, b = fixture.board({ tools = true }), fixture.board({ tools = true })

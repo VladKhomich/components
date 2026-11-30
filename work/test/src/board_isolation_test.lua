@@ -39,7 +39,7 @@ local function pair(): (fixture.Handle, fixture.Handle, scoped.Session)
 end
 
 local function define()
-    local extension_case = fixture.extension_cases(test)
+    local extension_case = fixture.bare_profile() and test.it_skip or test.it
     test.describe("board isolation", function()
         test.it("reports the resolved board for a key lookup without a board", function()
             local a, other = fixture.board(), fixture.board()

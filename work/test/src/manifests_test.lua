@@ -30,7 +30,7 @@ local function seed(board_id: string, fields: { { string } })
 end
 
 local function define()
-    local extension_case = fixture.extension_cases(test)
+    local extension_case = fixture.bare_profile() and test.it_skip or test.it
     test.describe("plugin manifests", function()
         extension_case("refuses secret annotations through schema applicators references and containers", function()
             for _, name in ipairs({ "anyOf", "oneOf", "allOf", "items", "additionalProperties", "ref", "recursive" }) do

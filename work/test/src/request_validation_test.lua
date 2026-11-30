@@ -6,7 +6,7 @@ local steps = require("steps")
 local registry = require("registry")
 
 local function define()
-    local extension_case = fixture.extension_cases(test)
+    local extension_case = fixture.bare_profile() and test.it_skip or test.it
     test.describe("contract request validation", function()
         extension_case("rejects malformed pack requests even when the provider is admitted", function()
             local admin = scoped.admin()

@@ -90,7 +90,7 @@ local FRAMEWORK_CALLBACKS = { "kickside.work.persist:projection", "kickside.work
                 "kickside.work.jobs:process", "kickside.work.jobs:advance", "kickside.work.jobs:process_batch", "kickside.work.jobs:advance_batch" }
 
 local function define()
-    local extension_case = fixture.extension_cases(test)
+    local extension_case = fixture.bare_profile() and test.it_skip or test.it
     test.describe("module access", function()
         test.it("grants discovery on public entries and hides internal functions and policies", function()
             local policy = assert(registry.get("kickside.work.security:module_access"))

@@ -10,7 +10,7 @@ local function component_request(session, method, request)
     }))
 end
 local function define()
-    local extension_case = fixture.extension_cases(test)
+    local extension_case = fixture.bare_profile() and test.it_skip or test.it
     test.describe("saved work views", function()
         extension_case("accepts plugin view types only through an active plugin description", function()
             local admin = scoped.admin()

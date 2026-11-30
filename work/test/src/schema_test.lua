@@ -24,7 +24,7 @@ local function invalid_declaration(h: fixture.Handle, declaration: { [string]: u
 end
 
 local function define()
-    local extension_case = fixture.extension_cases(test)
+    local extension_case = fixture.bare_profile() and test.it_skip or test.it
     test.describe("accepted index representations", function()
         extension_case("returns historical plugin provenance from the selected generation", function()
             local h = fixture.board()

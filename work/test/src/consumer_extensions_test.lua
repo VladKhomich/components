@@ -25,7 +25,7 @@ local function by_id(list): { [string]: { [string]: unknown } }
 end
 
 local function define()
-    local extension_case = fixture.extension_cases(test)
+    local extension_case = fixture.bare_profile() and test.it_skip or test.it
     test.describe("Work consumer placements", function()
         extension_case("admits visible declarations by board ACL and active plugin, and hides historical placements", function()
             local owner = scoped.admin()

@@ -18,7 +18,7 @@ local function tool(h: fixture.Handle, name: string, args: Map): Map
     return result :: Map
 end
 local function define()
-    local extension_case = fixture.extension_cases(test)
+    local extension_case = fixture.bare_profile() and test.it_skip or test.it
     test.describe("Work administration answers", function()
         test.it("starts and monitors moves through the admin trait alone under source access", function()
             local source, target = fixture.board({ tools = true, policy = "app:agent_fixture_calls" }), fixture.board({ tools = true })

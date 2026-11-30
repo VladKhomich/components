@@ -53,7 +53,7 @@ local function invalid_in_catalog(admin, id)
     test.eq(err:details().code, "invalid_pack")
 end
 local function define()
-    local extension_case = fixture.extension_cases(test)
+    local extension_case = fixture.bare_profile() and test.it_skip or test.it
     test.describe("packs", function()
         test.after_each(function()
             for _, entry in ipairs(originals) do

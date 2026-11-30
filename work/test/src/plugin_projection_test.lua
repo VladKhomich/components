@@ -130,7 +130,7 @@ local function ready(h: fixture.Handle, parked: boolean): Map
 end
 
 local function define()
-    local extension_case = fixture.extension_cases(test)
+    local extension_case = fixture.bare_profile() and test.it_skip or test.it
     test.describe("declared plugin projections", function()
         local original: registry.Entry?
         local custody: registry.Entry?
