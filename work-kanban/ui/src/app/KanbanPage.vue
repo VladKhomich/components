@@ -29,7 +29,6 @@ const FieldControl = defineAsyncComponent(() => import('../issue/FieldControl.vu
 const loadIssueDrawer = () => import('../issue/IssueDrawer.vue')
 const IssueDrawer = defineAsyncComponent(loadIssueDrawer)
 const NewBoardDialog = defineAsyncComponent(() => import('./NewBoardDialog.vue'))
-const SearchPanel = defineAsyncComponent(() => import('../search/SearchPanel.vue'))
 const props = useProps<{ route: string }>()
 const tabPanel = useId()
 const emit = useEvents<{ navigate: Navigate }>()
@@ -64,7 +63,6 @@ const openIssueState = computed(() => {
   const item = drawer.value?.openedItem
   return item?.id === route.value?.issue ? item?.state : undefined
 })
-const search = ref<InstanceType<typeof SearchPanel>>()
 const sequence = ref<number>()
 const move = shallowRef<{ item: string; plan: MovePlan }>()
 const plannedMove = computed(() => move.value?.item === route.value?.issue ? move.value?.plan : undefined)
@@ -188,7 +186,7 @@ provideMarkdown({
 const placements = computed(() => board.value ? checkPlacements(schema.value?.extensions, board.value.access) : [])
 const panels = computed(() => boardPanels(schema.value, board.value?.access))
 const panel = computed(() => panels.value.find(entry => panelRole(entry) === route.value?.tab))
-const ownTabLabels: Record<string, string> = { board: 'Board', backlog: 'Backlog', search: 'Search' }
+const ownTabLabels: Record<string, string> = { board: 'Board', backlog: 'Backlog' }
 const tabs = computed(() => allowedTabs.value.map(value => ({
   value, label: ownTabLabels[value] ?? panels.value.find(entry => panelRole(entry) === value)?.title ?? value,
 })))
@@ -230,7 +228,6 @@ function invalidate(seq?: number, revalidate = false) {
 function refresh() {
   if (live) invalidate(undefined, true)
   else void page.refresh(true)
-  void search.value?.refresh()
 }
 function denied(problem: unknown) {
   if (isAccessLoss(problem)) invalidate(undefined, true)
@@ -323,8 +320,6 @@ async function copy(kind: 'board' | 'issue') {
             <KeepAlive v-else :key="board.board_id" :max="2">
               <BoardPanel v-if="panel" :key="panel.id" :placement="panel" :board="board" :sequence="sequence"
                 @open="openIssue" @changed="invalidate" />
-              <SearchPanel v-else-if="route.tab === 'search'" ref="search" key="search" :board="board" :schema="schema"
-                :work="work" :sequence="sequence" @open="openIssue" @denied="denied" />
             </KeepAlive>
           </template>
         </div>

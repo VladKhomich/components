@@ -4,7 +4,7 @@ import { computed, onScopeDispose, ref, shallowRef, watch, type Ref } from 'vue'
 import { checkPlacements } from '../extensions/placements'
 import { createViewReader, runFirstViewPage, viewType, type FirstViewRead, type ViewReader, type ViewTab } from '../presentation/query'
 import { boardPath, dismissIssue, issuePath, kanbanRoot, switchBoard, type KanbanRoute, type KanbanTab, type Navigate } from '../route'
-import { isAccessLoss, searchPlugin, WorkError, type WorkClient } from '../work/client'
+import { isAccessLoss, WorkError, type WorkClient } from '../work/client'
 import { BoardDirectory } from '../work/directory'
 import type { BoardAccess, BoardOption, BoardSchema, WorkExtension } from '../work/types'
 
@@ -24,9 +24,7 @@ export function boardPanels(schema?: BoardSchema, access?: BoardAccess): WorkExt
 }
 
 export function availableTabs(schema?: BoardSchema, access?: BoardAccess): KanbanTab[] {
-  const items = [...ownTabs, ...boardPanels(schema, access).map(panelRole)]
-  if (!items.includes('search') && schema?.plugins?.some(plugin => plugin.active && plugin.plugin === searchPlugin)) items.push('search')
-  return items
+  return [...ownTabs, ...boardPanels(schema, access).map(panelRole)]
 }
 
 const visitedBoards = 3

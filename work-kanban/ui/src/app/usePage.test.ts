@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { effectScope, ref } from 'vue'
 import type { KanbanRoute } from '../route'
-import { searchPlugin, WorkError } from '../work/client'
+import { WorkError } from '../work/client'
 import type { BoardOption, BoardSchema } from '../work/types'
 import { availableTabs, usePage } from './usePage'
 
@@ -117,9 +117,9 @@ describe('the Kanban page controller', () => {
     expect(availableTabs({ ...snapshot, extensions: [] }, reader)).toEqual(['board', 'backlog'])
   })
 
-  it('keeps the Search view for an active search plugin without a board panel', () => {
-    const schema: BoardSchema = { ...snapshot, plugins: [...snapshot.plugins!, { plugin: searchPlugin, active: true }] }
-    expect(availableTabs(schema, option('linked').access)).toEqual(['board', 'backlog', 'reports', 'search'])
+  it('offers no tab for an active plugin without a board panel', () => {
+    const schema: BoardSchema = { ...snapshot, plugins: [...snapshot.plugins!, { plugin: 'plugin:headless', active: true }] }
+    expect(availableTabs(schema, option('linked').access)).toEqual(['board', 'backlog', 'reports'])
   })
 
   it('revalidates the selected board without replacing its issue deep link', async () => {

@@ -4,12 +4,12 @@ import f from "primevue/button";
 import b from "primevue/column";
 import A from "primevue/datatable";
 import D from "primevue/menu";
-import { w as L, l as v, y as T, I as j, m as B, g as M } from "./kanban-page-BfDxqFKJ.js";
+import { w as L, l as v, y as T, J as j, m as B, g as M } from "./kanban-page-DikkWTYx.js";
 import { _ as O } from "./IssueStatus.vue_vue_type_script_setup_true_lang-DGHjBxZ-.js";
-const R = ["aria-busy"], q = ["data-backlog-id"], F = ["aria-label", "title", "onClick"], G = { class: "kanban-backlog-key" }, H = {
+const R = ["aria-busy"], q = ["data-backlog-id"], F = ["aria-label", "title", "onClick"], J = { class: "kanban-backlog-key" }, G = {
   class: "kanban-backlog-summary",
   dir: "auto"
-}, J = {
+}, H = {
   key: 1,
   class: "kanban-empty-value"
 }, K = {
@@ -88,8 +88,8 @@ const R = ["aria-busy"], q = ["data-backlog-id"], F = ["aria-label", "title", "o
                   title: a(v)(e),
                   onClick: (u) => d("open", e)
                 }, [
-                  r("span", G, y(e.key), 1),
-                  r("span", H, y(a(v)(e)), 1)
+                  r("span", J, y(e.key), 1),
+                  r("span", G, y(a(v)(e)), 1)
                 ], 8, F)
               ], 8, q)
             ]),
@@ -119,7 +119,7 @@ const R = ["aria-busy"], q = ["data-backlog-id"], F = ["aria-label", "title", "o
                 priority: e.values.priority,
                 label: t.context.priorityLabels[e.values.priority],
                 text: ""
-              }, null, 8, ["priority", "label"])) : (i(), c("span", J, "—"))
+              }, null, 8, ["priority", "label"])) : (i(), c("span", H, "—"))
             ]),
             _: 1
           }),

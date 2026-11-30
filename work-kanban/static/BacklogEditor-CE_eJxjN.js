@@ -1,7 +1,7 @@
-import { defineComponent as V, shallowRef as E, ref as w, computed as S, watch as j, openBlock as a, createBlock as h, unref as s, withCtx as D, createElementBlock as d, createCommentVNode as v, createTextVNode as z, toDisplayString as p, createVNode as O, Fragment as B, createElementVNode as R, withModifiers as U, renderList as F, resolveDynamicComponent as J } from "vue";
+import { defineComponent as V, shallowRef as E, ref as w, computed as S, watch as j, openBlock as a, createBlock as h, unref as s, withCtx as D, createElementBlock as d, createCommentVNode as v, createTextVNode as z, toDisplayString as p, createVNode as O, Fragment as B, createElementVNode as R, withModifiers as U, renderList as F, resolveDynamicComponent as I } from "vue";
 import x from "primevue/button";
-import M from "primevue/dialog";
-import { M as $, H as b } from "./kanban-page-BfDxqFKJ.js";
+import J from "primevue/dialog";
+import { I as $, H as b } from "./kanban-page-DikkWTYx.js";
 function H(e, k, c) {
   const n = {}, t = [];
   for (const o of c) {
@@ -18,11 +18,11 @@ function H(e, k, c) {
       ...t.length ? { clear: t } : {}
     };
 }
-const I = {
+const L = {
   key: 0,
   class: "kx-loading",
   role: "status"
-}, L = {
+}, M = {
   key: 1,
   class: "kx-notice error",
   role: "alert"
@@ -64,7 +64,7 @@ const I = {
       const m = H(t.value, o.value, y.value.map((r) => r.code));
       m ? n("apply", [m]) : n("close");
     }
-    return (m, r) => (a(), h(s(M), {
+    return (m, r) => (a(), h(s(J), {
       visible: !0,
       modal: "",
       closable: !e.pending,
@@ -76,8 +76,8 @@ const I = {
       })
     }, {
       default: D(() => [
-        i.value ? (a(), d("p", I, "Checking editable fields…")) : v("", !0),
-        u.value ? (a(), d("div", L, [
+        i.value ? (a(), d("p", L, "Checking editable fields…")) : v("", !0),
+        u.value ? (a(), d("div", M, [
           z(p(s(b)(u.value).message) + " ", 1),
           O(s(x), {
             label: "Retry",
@@ -103,7 +103,7 @@ const I = {
             class: "kanban-row-form",
             onSubmit: U(N, ["prevent"])
           }, [
-            (a(!0), d(B, null, F(y.value, (l) => (a(), h(J(e.fieldControl), {
+            (a(!0), d(B, null, F(y.value, (l) => (a(), h(I(e.fieldControl), {
               key: l.code,
               field: l,
               board: e.board,

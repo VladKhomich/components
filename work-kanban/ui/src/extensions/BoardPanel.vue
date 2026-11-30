@@ -38,7 +38,7 @@ function changed(event: CustomEvent<{ seq?: unknown }>) {
 </script>
 
 <template>
-  <component v-if="registered && !failed" :is="registered" :board-id.attr="board.board_id"
+  <component v-if="registered && !failed" :is="registered" class="kanban-board-panel" :board-id.attr="board.board_id"
     :can-write.attr="String(board.access.write)" :sequence.attr="sequence" @issue-open="open" @board-changed="changed" @error="failed = true" />
   <p v-else-if="loading" class="kanban-plugin-state" role="status">Loading {{ placement.title }}…</p>
   <p v-else class="kanban-plugin-state" role="status">{{ placement.title }} is temporarily unavailable.</p>
