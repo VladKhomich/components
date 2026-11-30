@@ -369,7 +369,7 @@ local function define()
 
         test.it("rebuilds state independently of the chosen event projection start", function()
             local h = fixture.board()
-            local old = create(h, "Existing state", 2)
+            local old = steps.create(h, "task", { title = "Existing state" })
             local old_seq = steps.get(h, old).item.updated_seq :: integer
             revise(PLUGIN, function(meta) meta.capabilities.projections[2].start_seq = old_seq + 1 end)
             enable(h)
