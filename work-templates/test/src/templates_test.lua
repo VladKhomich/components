@@ -245,7 +245,7 @@ return { run = test.run_cases(function()
             local action = assert(registry.get(ACTION))
             test.eq(action.meta.group, "Work")
             local port = assert(registry.get("kickside.work.templates:recurring"))
-            test.eq(port.output_schema.required[1], "id")
+            test.eq(port.data.output_schema.required[1], "id")
         end)
 
         test.it("lets Work refuse invalid preset values submitted by a WRITE-only executor", function()
