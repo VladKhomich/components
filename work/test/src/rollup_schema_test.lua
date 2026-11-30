@@ -196,7 +196,7 @@ local function define()
             local count = 0
             for _, event in ipairs(events) do if event.type == "kickside.work.events:rollups.recomputed" then count = count + 1 end end
             test.is_true(count >= 3)
-            local job = assert(jobs.get_job(steps.board_job(h, "kickside.work.jobs:recompute")))
+            local job = assert(jobs.get_job(steps.board_job(h.id, "kickside.work.jobs:recompute")))
             test.is_true(job.slot)
             local payload = assert(require("json").decode(job.payload :: string)) :: Map
             test.eq(payload.board_id, h.id)

@@ -177,13 +177,13 @@ function M.wait_for_slot(id: string)
     end)
 end
 
-function M.board_job(h: fixture.Handle, job_type: string): string
-    local found = assert(jobs.list_owner_jobs({ kind = "component", id = h.id }, { job_type = job_type }, 1))
-    return assert(found[1], "missing " .. job_type .. " job for " .. h.id).id
+function M.board_job(board_id: string, job_type: string): string
+    local found = assert(jobs.list_owner_jobs({ kind = "component", id = board_id }, { job_type = job_type }, 1))
+    return assert(found[1], "missing " .. job_type .. " job for " .. board_id).id
 end
 
 function M.plugins_settled(h: fixture.Handle)
-    M.wait_for_slot(M.board_job(h, "kickside.work.jobs:plugins"))
+    M.wait_for_slot(M.board_job(h.id, "kickside.work.jobs:plugins"))
 end
 
 function M.wait_for_rollup(h: fixture.Handle, item: string, field: string, expected: number)
@@ -193,7 +193,7 @@ function M.wait_for_rollup(h: fixture.Handle, item: string, field: string, expec
 end
 
 function M.migrated(h: fixture.Handle)
-    M.wait_for_job(M.board_job(h, "kickside.work.jobs:migrate"), function(current): boolean
+    M.wait_for_job(M.board_job(h.id, "kickside.work.jobs:migrate"), function(current): boolean
         return current.status == "pending" and current.scheduled_at == nil and current.last_error == nil
     end)
 end
