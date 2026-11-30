@@ -36,6 +36,7 @@ local function declaration()
 end
 
 local function define()
+    local extension_case = fixture.extension_cases(test)
     test.describe("Work hardening regressions", function()
         test.it("keeps native named-scope dependency conditions in principal resolution", function()
             local _, native = security.named_scope("app:no_such_holder")
@@ -419,7 +420,7 @@ local function define()
             test.is_nil(plan.links[1].target.board);test.is_nil(plan.links[1].target.item)
         end)
 
-        test.it("activates plugins with ordinary installed Work administrator roles", function()
+        extension_case("activates plugins with ordinary installed Work administrator roles", function()
             local admin = scoped.admin()
             local h = scoped.board(admin)
             assert(h.call("apply_schema", { declaration = { plugins = { { use = "app:folding_plugin" } } } }))

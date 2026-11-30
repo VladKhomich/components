@@ -91,6 +91,7 @@ entries:
   modules: [registry]
   imports:
     test: wippy.test:test
+    fixture: app:fixture
     scoped: app:scoped
     steps: app:steps
 - name: event_bounds_test

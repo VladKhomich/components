@@ -25,8 +25,9 @@ local function by_id(list): { [string]: { [string]: unknown } }
 end
 
 local function define()
+    local extension_case = fixture.extension_cases(test)
     test.describe("Work consumer placements", function()
-        test.it("admits visible declarations by board ACL and active plugin, and hides historical placements", function()
+        extension_case("admits visible declarations by board ACL and active plugin, and hides historical placements", function()
             local owner = scoped.admin()
             local writer, reader, stranger = scoped.member(), scoped.member(), scoped.member()
             local declaration = fixture.declaration(fixture.fresh_prefix())
@@ -88,7 +89,7 @@ local function define()
             test.is_true(empty.raw:find('"extensions":%[%]') ~= nil, "the wire result holds an empty array")
         end)
 
-        test.it("bounds placements after admission and resolves tied orders by placement ID", function()
+        extension_case("bounds placements after admission and resolves tied orders by placement ID", function()
             local owner = scoped.admin()
             local declaration = fixture.declaration(fixture.fresh_prefix())
             declaration.plugins = { { use = "app:work_plugin" }, { use = "app:model_plugin" } }

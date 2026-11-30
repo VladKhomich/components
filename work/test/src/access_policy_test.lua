@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- Module access: exact endpoint identities, the requirement contract and unauthenticated HTTP.
 local test = require("test")
+local fixture = require("fixture")
 local scoped = require("scoped")
 local rows = require("rows")
 local steps = require("steps")
@@ -89,6 +90,7 @@ local FRAMEWORK_CALLBACKS = { "kickside.work.persist:projection", "kickside.work
                 "kickside.work.jobs:process", "kickside.work.jobs:advance", "kickside.work.jobs:process_batch", "kickside.work.jobs:advance_batch" }
 
 local function define()
+    local extension_case = fixture.extension_cases(test)
     test.describe("module access", function()
         test.it("grants discovery on public entries and hides internal functions and policies", function()
             local policy = assert(registry.get("kickside.work.security:module_access"))
@@ -129,7 +131,7 @@ local function define()
             end
         end)
 
-        test.it("opens an admitted plugin only in a frame with plugin access", function()
+        extension_case("opens an admitted plugin only in a frame with plugin access", function()
             local member = scoped.member()
             local h = scoped.board(scoped.admin())
             assert(h.call("grant", { subject_id = member.id, mask = 9 }))

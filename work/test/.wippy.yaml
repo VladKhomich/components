@@ -111,7 +111,7 @@ profiles:
   bare:
     disable:
       entries.remove: ['app:bare_work_test']
-      namespaces: ['app.pack_catalog.**', 'app.review_plugin.**', 'example.dispatch.**', 'example.shelf.**', 'kickside.work.agent_queue.**']
+      namespaces: ['app.review_plugin.**', 'example.dispatch.**', 'example.shelf.**', 'kickside.work.agent_queue.**']
       entries.add:
       - app:dep.agent_queue
       - app:dep.example_shelf
@@ -176,6 +176,16 @@ profiles:
       - app:work_plugin
       - app:work_scope
       - app:wrong_worker_plugin
+      # Every case in these test entries requires an installed plugin.
+      - app:agent_queue_test
+      - app:example_shelf_test
+      - app:model_seams_test
+      - app:plugin_discovery_test
+      - app:plugin_lifecycle_test
+      - app:plugin_schema_test
+      - app:third_plugin_test
+      - app:trait_plugins_test
+      - app:transition_preparer_test
   postgres:
     override:
       app:db:kind: db.sql.postgres

@@ -3,6 +3,7 @@ local test = require("test")
 local fixture = require("fixture")
 local steps = require("steps")
 local function define()
+    local extension_case = fixture.extension_cases(test)
     test.describe("Work bounded reads", function()
         test.it("orders the cross-board results across a bounded continuation", function()
             local left, right = fixture.board(), fixture.board()
@@ -137,7 +138,7 @@ local function define()
             test.is_true(sealed, "the hidden raw index position is sealed when it ends a scan")
         end)
 
-        test.it("uses case-insensitive search for non-ASCII plugin scope text", function()
+        extension_case("uses case-insensitive search for non-ASCII plugin scope text", function()
             local declaration = fixture.declaration(fixture.fresh_prefix())
             declaration.plugins = { { use = "app:query_text_search_plugin" } }
             declaration.scopes = { "app:query_text_search_scope" }

@@ -16,6 +16,7 @@ local function define()
             local unexpected = {}
             for _, name in ipairs(EXTENSION_CONTRACTS) do
                 local id = "kickside.work:" .. name
+                assert(contract.get(id))
                 local bindings = assert(contract.find_implementations(id))
                 if #bindings > 0 then
                     table.sort(bindings)
@@ -39,7 +40,16 @@ local function define()
             local admin = scoped.admin()
             local board = scoped.board(admin, fixture.declaration(fixture.fresh_prefix()))
             test.eq(#steps.call(board, "schema_options", {}).plugins, 0)
-            test.eq(#assert(admin.call("list_packs", {})).packs, 0)
+            local packs = {}
+            for _, pack in ipairs(assert(admin.call("list_packs", {})).packs) do
+                packs[pack.id] = pack
+                for _, dependency in ipairs(pack.plugins) do
+                    test.is_false(dependency.installed, dependency.plugin)
+                end
+            end
+            test.not_nil(packs["app.pack_catalog:kanban_pack"])
+            local pipeline = assert(packs["app.pack_catalog:pipeline_pack"])
+            test.eq(pipeline.plugins[1].plugin, "app:schema_template")
             local item = steps.create(board, "task", { title = "Standalone item" })
             local page = steps.call(board, "query", { where = { field = "id", op = "eq", value = item } })
             test.eq(#page.items, 1)

@@ -18,6 +18,7 @@ local function tool(h: fixture.Handle, name: string, args: Map): Map
     return result :: Map
 end
 local function define()
+    local extension_case = fixture.extension_cases(test)
     test.describe("Work administration answers", function()
         test.it("starts and monitors moves through the admin trait alone under source access", function()
             local source, target = fixture.board({ tools = true, policy = "app:agent_fixture_calls" }), fixture.board({ tools = true })
@@ -69,7 +70,7 @@ local function define()
             test.eq(err:kind(), errors.INVALID)
             test.eq(err:details().code, "no_parked_migration")
         end)
-        test.it("encodes empty plugin maps as objects and plugin lists as arrays", function()
+        extension_case("encodes empty plugin maps as objects and plugin lists as arrays", function()
             local h = fixture.board({ tools = true })
             assert(h.call("apply_schema", { declaration = { plugins = { { use = "app:trait_plugin" } } } }))
             for _, name in ipairs({ "get_schema", "schema_options" }) do
@@ -87,7 +88,7 @@ local function define()
                 end
             end
         end)
-        test.it("publishes an installed field type descriptor in board and tool options", function()
+        extension_case("publishes an installed field type descriptor in board and tool options", function()
             local h = fixture.board({ tools = true })
             local options = assert(h.call("contract_request", { contract = "kickside.work:board", method = "schema_options", value = { board_id = h.id } }))
             local contract = assert(registry.get("kickside.work:board"))

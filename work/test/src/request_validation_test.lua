@@ -1,12 +1,14 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local test = require("test")
+local fixture = require("fixture")
 local scoped = require("scoped")
 local steps = require("steps")
 local registry = require("registry")
 
 local function define()
+    local extension_case = fixture.extension_cases(test)
     test.describe("contract request validation", function()
-        test.it("rejects malformed pack requests even when the provider is admitted", function()
+        extension_case("rejects malformed pack requests even when the provider is admitted", function()
             local admin = scoped.admin()
             local pack = "kickside.work.agent_queue:pack"
             local found = false

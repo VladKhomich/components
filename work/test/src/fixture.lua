@@ -4,10 +4,25 @@ local security = require("security")
 local funcs = require("funcs")
 local uuid = require("uuid")
 local json = require("json")
+local registry = require("registry")
 local actors = require("actors")
 
 local storage = require("storage")
 local M = {}
+
+type TestCase = (string, () -> ()) -> ()
+
+function M.bare_profile(): boolean
+    local bare, err = registry.get("app:bare_work_test")
+    if bare then return true end
+    assert(errors.is(err, errors.NOT_FOUND), tostring(err))
+    return false
+end
+
+function M.extension_cases(test: { it: TestCase, it_skip: TestCase }): TestCase
+    if M.bare_profile() then return test.it_skip end
+    return test.it
+end
 
 M.DECLARATION = {
     key_prefix = "ENG",

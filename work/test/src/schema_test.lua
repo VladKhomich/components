@@ -24,8 +24,9 @@ local function invalid_declaration(h: fixture.Handle, declaration: { [string]: u
 end
 
 local function define()
+    local extension_case = fixture.extension_cases(test)
     test.describe("accepted index representations", function()
-        test.it("returns historical plugin provenance from the selected generation", function()
+        extension_case("returns historical plugin provenance from the selected generation", function()
             local h = fixture.board()
             assert(h.call("apply_schema", { declaration = { plugins = { { use = "app:work_plugin" } } } }))
             for _, plugin in ipairs(assert(h.call("get_schema", { generation = 1 })).plugins) do test.eq(plugin.active, false) end

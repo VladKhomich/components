@@ -39,6 +39,7 @@ local function pair(): (fixture.Handle, fixture.Handle, scoped.Session)
 end
 
 local function define()
+    local extension_case = fixture.extension_cases(test)
     test.describe("board isolation", function()
         test.it("reports the resolved board for a key lookup without a board", function()
             local a, other = fixture.board(), fixture.board()
@@ -79,7 +80,7 @@ local function define()
             test.not_nil(cross_err)
         end)
 
-        test.it("keeps plugin activation and configuration on the board that names them", function()
+        extension_case("keeps plugin activation and configuration on the board that names them", function()
             local a, b = pair()
             local entry = { use = "app:work_plugin" }
             assert(a.call("apply_schema", { declaration = { plugins = { entry }, fields = { { code = "external", type = "app:work_type", index = "number" } } },
@@ -100,7 +101,7 @@ local function define()
             test.eq((pb.config :: Map).threshold, 8)
         end)
 
-        test.it("takes plugin config from the board over the app settings of the plugin", function()
+        extension_case("takes plugin config from the board over the app settings of the plugin", function()
             local a, b, admin = pair()
             local fragment = { fields = { { code = "supplied", form = "int", index = "number" } }, item_types = { { id = "task", fields = { "supplied" } } } }
             provider.seed(a.id, fragment)

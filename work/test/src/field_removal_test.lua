@@ -41,8 +41,9 @@ local function migration_choices(plan: { [string]: unknown }, choice: string, it
 end
 
 local function define()
+    local extension_case = fixture.extension_cases(test)
     test.describe("schema review of field removals", function()
-        test.it("keeps estimates until a type is reselected or the removal is explicitly resolved", function()
+        extension_case("keeps estimates until a type is reselected or the removal is explicitly resolved", function()
             local admin = scoped.admin()
             local decl = fixture.declaration(fixture.fresh_prefix())
             local task = decl.item_types[3]

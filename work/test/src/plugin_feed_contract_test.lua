@@ -136,8 +136,9 @@ local function same(left: unknown, right: unknown): boolean
 end
 
 local function define()
+    local extension_case = fixture.extension_cases(test)
     test.describe("Work plugin feed contract", function()
-        test.it("serves an owned state page in a Core worker and refuses a foreign attachment", function()
+        extension_case("serves an owned state page in a Core worker and refuses a foreign attachment", function()
             local member = scoped.member()
             local other = fixture.board({ actor = member.actor })
             local other_attachment = activate(other)
@@ -164,7 +165,7 @@ local function define()
             test.eq(observed.foreign_code, "plugin_projection_binding")
         end)
 
-        test.it("carries distinct attachment authority for identical contract requests", function()
+        extension_case("carries distinct attachment authority for identical contract requests", function()
             local member = scoped.member()
             local owner, other = fixture.board({ actor = member.actor }), fixture.board({ actor = member.actor })
             local attachment = activate(owner)

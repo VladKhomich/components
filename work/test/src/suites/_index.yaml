@@ -226,6 +226,7 @@ entries:
   imports:
     test: wippy.test:test
     scoped: app:scoped
+    fixture: app:fixture
     rows: app:rows
     steps: app:steps
     composition: kickside.security:policy_composition

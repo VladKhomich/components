@@ -252,6 +252,7 @@ entries:
   - funcs
   - uuid
   - json
+  - registry
   imports:
     storage: kickside.work.persist:types
     actors: app:actors
@@ -455,6 +456,7 @@ entries:
     attachments: kickside.work.command:attachments
     attachment_rows: app:attachment_rows
     test: wippy.test:test
+    fixture: app:fixture
     scoped: app:scoped
     steps: app:steps
 - name: dep.blocks

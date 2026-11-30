@@ -35,8 +35,9 @@ local function refused(h: fixture.Handle, d: Map, what: string, code: string?)
 end
 
 local function define()
+    local extension_case = fixture.extension_cases(test)
     test.describe("process compile", function()
-        test.it("accepts a prepared manual transition with its installed binding", function()
+        extension_case("accepts a prepared manual transition with its installed binding", function()
             local h = fixture.board({ bare = true })
             local decl = flow(h.prefix)
             local transition = decl.processes[1].transitions[2]
