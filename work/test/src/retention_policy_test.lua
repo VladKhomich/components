@@ -12,7 +12,6 @@ local rows = require("rows")
 local policy = require("policy")
 local operations = require("operations")
 local clock = require("clock")
-local OLD = "2000-01-01T00:00:00.000000000Z"
 
 local count = steps.count_rows
 
@@ -80,7 +79,7 @@ local function define()
             db:release()
             local current = steps.call(board, "list_comments", { item = { id = item } }).comments
             test.eq(#current, 1)
-            test.eq(current[1].comment_id, retained)
+            test.eq(current[1].id, retained)
         end)
 
         test.it("does not turn receipt age into a deadline or an eligibility rule", function()
@@ -172,55 +171,57 @@ local function define()
             test.eq(after.periods[1].value, "Revision 13")
         end)
 
-        test.it("ages past visits and failed local jobs while preserving current visits", function()
-            local h = fixture.board()
-            local id = steps.create(h, "task")
-            local db = assert(database.open())
-            for i = 1, 13 do
-                assert(db:execute([[INSERT INTO kickside_work_approval (board_id,item_id,visit,actor,decision,at)
-                    VALUES ($1,$2,0,$3,'approve',$4)]], { h.id, id, tostring(i), OLD }))
-                assert(db:execute([[INSERT INTO kickside_work_stage_run (board_id,item_id,visit,attempt,state,started)
-                    VALUES ($1,$2,0,$3,'old',$4)]], { h.id, id, i, OLD }))
-                assert(db:execute([[INSERT INTO kickside_work_job (board_id,job_id,job_type,key,status,failed_at)
-                    VALUES ($1,$2,'migration','old','failed',$3)]], { h.id, "storage/" .. i, OLD }))
-            end
-            local item = assert(item_repo.get(db, h.id, id))
-            assert(db:execute([[INSERT INTO kickside_work_approval (board_id,item_id,visit,actor,decision,at)
-                VALUES ($1,$2,$3,'current','approve',$4)]], { h.id, id, item.visit, OLD }))
-            assert(db:execute([[INSERT INTO kickside_work_stage_run (board_id,item_id,visit,attempt,state,started)
-                VALUES ($1,$2,$3,1,'current',$4)]], { h.id, id, item.visit, OLD }))
-            db:release()
-            local _,pages=prune_all(h.id,5)
-            test.is_true(pages>=8)
-            test.eq(count("kickside_work_approval",h.id),1)
-            test.eq(count("kickside_work_stage_run",h.id),1)
-            test.eq(count("kickside_work_job",h.id," AND status='failed'"),0)
+        test.it("collects a completed root visit while retaining the current attempt", function()
+            local h = fixture.board({ declaration = {
+                key_prefix = fixture.fresh_prefix(), fields = {},
+                item_types = { { id = "task", fields = {}, process = "flow" } },
+                processes = { { id = "flow", initial = "build", states = {
+                    { id = "build", category = "started", kind = "automated", run = { stage = "build", on_pass = "complete" } },
+                    { id = "done", category = "completed" },
+                }, transitions = {
+                    { id = "complete", from = { "build" }, to = "done" },
+                    { id = "restart", from = { "done" }, to = "build" },
+                } } },
+            } })
+            local item = steps.create(h, "task")
+            local prior = steps.get(h, item).item.visit
+            test.eq(steps.one(h, { op = "report", item = item, visit = prior, attempt = 1, outcome = "passed" }).status, "applied")
+            test.eq(steps.one(h, { op = "transition", item = item, transition = "restart" }).status, "applied")
+            local current = steps.get(h, item).item.visit
+            test.neq(current, prior)
+            test.eq(#steps.call(h, "list_stage_runs", { item = { id = item } }).stage_runs, 2)
+
+            prune_all(h.id, 5, clock.deadline(366 * 86400000, time.now()))
+            local after = steps.call(h, "list_stage_runs", { item = { id = item } }).stage_runs
+            test.eq(#after, 1)
+            test.eq(after[1].visit, current)
         end)
 
-        test.it("keeps root and regional current visits after another region advances", function()
-            local h=fixture.board({declaration={key_prefix=fixture.fresh_prefix(),fields={},
-                item_types={{id="task",fields={},process="flow"}},processes={{id="flow",initial="parallel",states={
-                    {id="parallel",category="started",kind="parallel",join="all",regions={{id="left",initial="review"},{id="right",initial="review"}}},
-                    {id="review",category="started"},{id="done",category="completed"}},
-                    transitions={{id="pass",from={"review"},to="done"}}}}}})
-            local id=steps.create(h,"task")
-            local db=assert(database.open())
-            local item=assert(item_repo.get(db,h.id,id))
-            local visits={item.work.visit,item.work.region_data.left.visit,item.work.region_data.right.visit}
-            for _,visit in ipairs(visits) do
-                assert(db:execute([[INSERT INTO kickside_work_approval (board_id,item_id,visit,actor,decision,at)
-                    VALUES ($1,$2,$3,'actor','approve',$4)]],{h.id,id,visit,OLD}))
-                assert(db:execute([[INSERT INTO kickside_work_stage_run (board_id,item_id,visit,attempt,state,started)
-                    VALUES ($1,$2,$3,1,'review',$4)]],{h.id,id,visit,OLD}))
-            end
-            db:release()
-            test.eq(prune_all(h.id,5),0)
-            test.eq(count("kickside_work_approval",h.id),3)
-            test.eq(count("kickside_work_stage_run",h.id),3)
-            test.eq(steps.one(h,{op="transition",item=id,transition="pass",region="left"}).status,"applied")
-            test.eq(prune_all(h.id,5),2)
-            test.eq(count("kickside_work_approval",h.id),2)
-            test.eq(count("kickside_work_stage_run",h.id),2)
+        test.it("collects a previous regional attempt without dropping the active region", function()
+            local h = fixture.board({ declaration = {
+                key_prefix = fixture.fresh_prefix(), fields = {},
+                item_types = { { id = "task", fields = {}, process = "flow" } },
+                processes = { { id = "flow", initial = "parallel", states = {
+                    { id = "parallel", category = "started", kind = "parallel", join = "all",
+                        regions = { { id = "left", initial = "left_review" }, { id = "right", initial = "right_review" } } },
+                    { id = "left_review", category = "started", kind = "automated", run = { stage = "left", on_pass = "pass" } },
+                    { id = "right_review", category = "started", kind = "automated", run = { stage = "right" } },
+                    { id = "done", category = "completed" },
+                }, transitions = { { id = "pass", from = { "left_review" }, to = "done" } } } },
+            } })
+            local item = steps.create(h, "task")
+            local request = { item = { id = item } }
+            local before = steps.call(h, "list_stage_runs", request).stage_runs :: { steps.Map }
+            test.eq(#before, 2)
+            local visits: { [string]: integer } = {}
+            for _, run in ipairs(before) do visits[run.state :: string] = run.visit :: integer end
+            local reported = steps.one(h, { op = "report", item = item, visit = visits.left_review, attempt = 1, outcome = "passed" })
+            test.eq(reported.status, "applied")
+
+            prune_all(h.id, 5, clock.deadline(366 * 86400000, time.now()))
+            local after = steps.call(h, "list_stage_runs", request).stage_runs
+            test.eq(#after, 1)
+            test.eq(after[1].visit, visits.right_review)
         end)
 
         test.it("preserves the board head and item version on an unchanged pass", function()

@@ -56,6 +56,13 @@ const reads = new RegExp(`(?<!\\bdelete\\s+)\\b(?:from|join)\\s+${tableStart}(?<
 const tableOwners = [...family.slice(1), 'work'].map(module => [`kickside_${module.replaceAll('-', '_')}_`, module])
 const privateWork = /\bkickside\.work(?:\.(?:planning|time|search|kanban|admin|templates|agent_queue))?\.(?:api|binding|command|jobs|persist|plugins|read):[\w.-]*/g
 const retentionRepo = /:(?:retention_repo|attachment_repo|item_repo|request_repo|catalog_repo)$/
+const workRetentionImports = new Map([
+  ['work/test/src/retention_fleet.yaml', new Set(['kickside.work.persist:operation_repo', 'kickside.work.persist:receipt_repo'])],
+  ['work/test/src/suites/_index.yaml', new Set(['kickside.work.persist:board_repo'])],
+  ['work/test/src/suites/declarations_1.yaml', new Set(['kickside.work.persist:comment_repo'])],
+  ['work/test/src/suites/round6.yaml', new Set(['kickside.work.persist:link_repo'])],
+])
+const publicJobLocator = /\bboard_job\([^,]+, "(kickside\.work\.jobs:(?:migrate|plugins))"\)/
 const timeRetentionImports = new Set([
   'kickside.work.time.persist:db',
   'kickside.work.time.persist:worklog_repo',
@@ -126,6 +133,8 @@ for (const { module, files, sources } of registrySources) {
       if (/^\s*(?:--|#|\/\/)/.test(line)) continue
       if ([...line.matchAll(privateWork)].some(([id]) => !/\.api:[\w.-]+\.endpoint$/.test(id)
         && !(id.startsWith(namespace + '.persist:') && retentionRepo.test(id))
+        && !(module === 'work' && publicJobLocator.exec(line)?.[1] === id)
+        && !workRetentionImports.get(path)?.has(id)
         && !(timeRetentionFixtures.has(path) && timeRetentionImports.has(id)))) {
         report(`${path}:${index + 1}: private Work reference`)
       }

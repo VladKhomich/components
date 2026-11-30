@@ -1,9 +1,9 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local test = require("test")
 local time = require("time")
-local codec = require("codec")
+local json = require("json")
+local sql = require("sql")
 local clock = require("clock")
-local database = require("database")
 local fixture = require("fixture")
 local operations = require("operations")
 local receipts = require("receipts")
@@ -23,12 +23,12 @@ local function define()
                 started[#started + 1] = operation
             end
 
-            local db = assert(database.open())
+            local db = assert(sql.get("app:db"))
             local dialect = db:type()
             local future = clock.offset(1, time.now())
             local first = assert(operations.retirement_candidate(db, dialect, board.id, future))
             local second = assert(operations.retirement_candidate(db, dialect, board.id, future, nil, nil,
-                codec.encode({ at = first.retention_at, id = first.operation_id })))
+                assert(json.encode({ at = first.retention_at, id = first.operation_id }))))
             local selected = { [first.operation_id :: string] = true, [second.operation_id :: string] = true }
             test.eq(first.eligible, 1)
             test.eq(second.eligible, 1)
@@ -40,7 +40,7 @@ local function define()
             local named = assert(operations.retirement_candidate(db, dialect, board.id, future, "bulk", "second"))
             test.eq(named.operation_id, started[2].bulk_id)
             local exhausted, exhausted_err = operations.retirement_candidate(db, dialect, board.id, future, nil, nil,
-                codec.encode({ at = second.retention_at, id = second.operation_id }))
+                assert(json.encode({ at = second.retention_at, id = second.operation_id })))
             test.is_nil(exhausted_err)
             test.is_nil(exhausted)
             db:release()
@@ -59,7 +59,7 @@ local function define()
             test.eq(fact.type, "kickside.work.events:command.recorded")
             local stored_key = assert(fact.body.command_key) :: string
 
-            local db = assert(database.open())
+            local db = assert(sql.get("app:db"))
             local tx = assert(db:begin())
             local old = "2000-01-01T00:00:00.000000000Z"
             local cuts = { trash = old, tombstone = old, audit = old, interval = old }
@@ -80,7 +80,7 @@ local function define()
         end)
 
         test.it("does not query the next row class when its allowance is exhausted", function()
-            local db = assert(database.open())
+            local db = assert(sql.get("app:db"))
             local removed, more, err = retention.page(db, "unused_retention_fixture_table", "id",
                 "board_id = $1", { "unused" }, 0)
             db:release()

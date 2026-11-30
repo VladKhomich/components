@@ -49,14 +49,10 @@ entries:
   meta: {type: test, suite: kickside_work, timeout: 120s}
   source: file://retention_selection_test.lua
   method: run
-  modules: [time]
-  security:
-    policies: [kickside.work.security:database_config]
+  modules: [json, sql, time]
   imports:
     test: wippy.test:test
     clock: kickside.work.domain:clock
-    codec: kickside.work.persist:codec
-    database: kickside.work.persist:db
     fixture: app:fixture
     operations: kickside.work.persist:operation_repo
     receipts: kickside.work.persist:receipt_repo
