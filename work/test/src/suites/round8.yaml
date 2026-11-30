@@ -12,9 +12,6 @@ entries:
   modules:
   - time
   - sql
-  security:
-    policies:
-    - kickside.work.security:subject_retirement
   imports:
     item_repo: kickside.work.persist:item_repo
     test: wippy.test:test
@@ -22,7 +19,6 @@ entries:
     steps: app:steps
     database: kickside.work.persist:db
     limits: kickside.work.settings:limits
-    threads: kickside.work.command:threads
     policy: kickside.work.domain:policy
     retention_repo: kickside.work.persist:retention_repo
     clock: kickside.work.domain:clock

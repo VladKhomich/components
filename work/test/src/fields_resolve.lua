@@ -22,20 +22,19 @@ local function rows(board_id: string): ({ Row }?, error?)
     return out :: { Row }, nil
 end
 
--- resolve answers one aspect named after the config prefix with the board's
--- rows as attributes; the version counts the rows and reports who asked.
+-- The version records the caller and the previous provider version.
 function M.resolve(request: Request): (unknown, error?)
     local actor = security.actor()
     if not actor then return nil, errors.new({ kind = errors.PERMISSION_DENIED, message = "resolve needs an actor" }) end
     local fields, err = rows(request.board_id)
     if err or not fields then return nil, err end
-    local attributes: { { [string]: unknown } } = {}
-    for _, r in ipairs(fields) do attributes[#attributes + 1] = { code = r.code, type = r.form } end
     local prefix = request.config.prefix
     if type(prefix) ~= "string" then prefix = "fields" end
+    local declared: { { code: string, form: string } } = {}
+    for _, r in ipairs(fields) do declared[#declared + 1] = { code = prefix .. "_" .. r.code, form = r.form } end
     local previous = request.current and request.current.version or "none"
     return {
-        fragment = { aspects = { { namespace = prefix, attributes = attributes } } },
+        fragment = { fields = declared },
         version = tostring(#fields) .. ":" .. actor:id() .. ":" .. request.plugin .. ":" .. previous,
     }, nil
 end

@@ -65,9 +65,6 @@ entries:
 - name: client_openings_call
   kind: security.policy
   policy: {resources: ['app:client_openings'], actions: funcs.call, effect: allow}
-- name: resolve_probe_call
-  kind: security.policy
-  policy: {resources: ['app:resolve_probe'], actions: [registry.get, funcs.call], effect: allow}
 - name: dep.test
   kind: ns.dependency
   version: '*'

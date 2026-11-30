@@ -245,12 +245,10 @@ entries:
     comment: Plugin manifests and field type seams.
   source: file://../manifests_test.lua
   method: run
-  modules:
-  - sql
-  - security
-  - funcs
+  modules: [sql]
   imports:
-    actors: app:actors
+    fixture: app:fixture
+    steps: app:steps
     test: wippy.test:test
     manifests: kickside.work.plugins:catalog
     schema: kickside.work.domain:schema
@@ -259,7 +257,13 @@ entries:
     types: kickside.work:types
   security:
     groups: [kickside.work.security:plugins]
-    policies: [kickside.work.security:plugin_dispatch]
+    policies: [app:manifest_description_read]
+- name: manifest_description_read
+  kind: security.policy
+  policy:
+    resources: [kickside.work:plugin, describe]
+    actions: [contract.get, contract.implementations, contract.call]
+    effect: allow
 - name: filter_test
   kind: function.lua
   meta:

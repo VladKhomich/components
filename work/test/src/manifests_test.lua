@@ -9,17 +9,8 @@ local schema = require("schema")
 local plugin_views = require("plugin_views")
 local types = require("types")
 local sql = require("sql")
-local security = require("security")
-local actors = require("actors")
-local funcs = require("funcs")
-
--- as_actor runs the resolve probe under a fresh harness actor.
-local function as_actor(actor: security.Actor, request: { [string]: unknown }): (types.PluginSchema?, error?)
-    local scope = actors.scope(actor, "app:resolve_probe_call")
-    local out, err = funcs.new():with_actor(actor):with_scope(scope):call("app:resolve_probe", request)
-    if err then return nil, err end
-    return out :: types.PluginSchema, nil
-end
+local fixture = require("fixture")
+local steps = require("steps")
 
 type Aspect = { namespace: string, attributes: { { code: string } } }
 
@@ -135,31 +126,40 @@ local function define()
         end)
 
         test.it("resolves a provider under the caller with board, config and current", function()
-            seed("board-a", { { "weight", "dec" }, { "colour", "text" } })
-            seed("board-b", { { "size", "int" } })
-            local actor = actors.user()
-            local a = assert(as_actor(actor, { plugin = "app:fields_plugin", board_id = "board-a", config = { prefix = "dyn" } }))
-            local aspect = aspects(a)[1]
-            test.eq(aspect.namespace, "dyn")
-            test.eq(#aspect.attributes, 2)
-            test.eq(aspect.attributes[1].code, "colour")
-            test.eq(a.version, "2:" .. actor:id() .. ":app:fields_plugin:none")
+            local first, second = fixture.board(), fixture.board()
+            seed(first.id, { { "weight", "dec" }, { "colour", "text" } })
+            seed(second.id, { { "size", "int" } })
+            local id = "app:fields_plugin"
+            local declaration = { plugins = { { use = id } } }
+            local configured = { declaration = declaration, plugin_configs = { [id] = { prefix = "dyn" } } }
+            steps.call(first, "apply_schema", configured)
+            local schema = steps.call(first, "get_schema", {})
+            local a = schema.plugins[1]
+            local codes = {}
+            for _, field in ipairs(schema.compiled.fields) do
+                if field.plugin == id then codes[#codes + 1] = field.code end
+            end
+            table.sort(codes)
+            test.eq(table.concat(codes, ","), "dyn_colour,dyn_weight")
+            test.eq(a.version, "2:" .. first.actor:id() .. ":app:fields_plugin:none")
             test.is_true(#a.digest >= 32)
-            local b = assert(as_actor(actors.user(), { plugin = "app:fields_plugin", board_id = "board-b", config = {} }))
-            test.eq(aspects(b)[1].namespace, "fields")
-            test.eq(#aspects(b)[1].attributes, 1)
+            steps.call(second, "apply_schema", { declaration = declaration })
+            local b = steps.call(second, "get_schema", {}).plugins[1]
+            test.eq(b.version, "1:" .. second.actor:id() .. ":app:fields_plugin:none")
             test.is_true(b.digest ~= a.digest)
-            local again = assert(as_actor(actor, { plugin = "app:fields_plugin", board_id = "board-a", config = { prefix = "dyn" }, current = a }))
-            test.eq(again.version, "2:" .. actor:id() .. ":app:fields_plugin:" .. tostring(a.version))
+            steps.call(first, "apply_schema", configured)
+            local again = steps.call(first, "get_schema", {}).plugins[1]
+            test.eq(again.version, "2:" .. first.actor:id() .. ":app:fields_plugin:" .. tostring(a.version))
             test.eq(again.digest, a.digest)
         end)
 
         test.it("reports a failing or malformed provider as an error", function()
-            local actor = actors.user()
-            local _, failed = as_actor(actor, { plugin = "app:failing_plugin", board_id = "board-c", config = {} })
+            local h = fixture.board()
+            local _, failed = h.call("plan_schema", { declaration = { plugins = { { use = "app:failing_plugin" } } } })
             test.is_true(tostring(failed):find("field store is offline", 1, true) ~= nil, tostring(failed))
-            local _, malformed = as_actor(actor, { plugin = "app:malformed_plugin", board_id = "board-c", config = {} })
+            local _, malformed = h.call("plan_schema", { declaration = { plugins = { { use = "app:malformed_plugin" } } } })
             test.is_true(tostring(malformed):find("fragment", 1, true) ~= nil, tostring(malformed))
+            test.eq(steps.call(h, "get_schema", {}).generation, 1)
         end)
 
         test.it("checks effective configuration with deployment values for required keys", function()

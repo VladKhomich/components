@@ -383,23 +383,13 @@ entries:
   source: file://fields_resolve.lua
   method: malformed
   modules: [sql, security]
-- name: resolve_probe
-  kind: function.lua
-  meta:
-    comment: Runs a plugin schema resolution under the calling actor.
-  source: file://resolve_probe.lua
-  method: run
-  imports:
-    manifests: kickside.work.plugins:catalog
-    types: kickside.work:types
-  security:
-    groups: [kickside.work.security:plugins]
-    policies: [kickside.work.security:plugin_dispatch, app:resolve_probe_bindings]
-- name: resolve_probe_bindings
+- name: fields_provider_open
   kind: security.policy
+  meta: {private: true}
+  groups: [kickside.work.security:plugins]
   policy:
     resources: [app:fields_provider, app:failing_provider, app:malformed_provider]
-    actions: [contract.open, registry.get]
+    actions: [contract.open]
     effect: allow
 - name: filter_fixture
   kind: library.lua

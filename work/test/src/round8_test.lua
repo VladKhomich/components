@@ -6,7 +6,6 @@ local fixture=require("fixture")
 local steps=require("steps")
 local database = require("database")
 local limits=require("limits")
-local threads=require("threads")
 local retention_repo = require("retention_repo")
 local policy = require("policy")
 local sql=require("sql")
@@ -30,7 +29,13 @@ local function define()
             table.sort(ids)
             steps.one(h,{op="delete",item=ids[1]})
             steps.purge(h, ids[1])
-            test.is_nil(threads.retire(h.id,{"i:" .. ids[1]}))
+            steps.retention_sweep(function(): boolean
+                local facts = steps.call(h, "contract_request", {
+                    contract = "kickside.core:threads", method = "find",
+                    value = { thread_id = h.id, subject = "i:" .. ids[1] },
+                })
+                return facts.subject_version == 0
+            end)
             assert(h.call("apply_schema",{declaration={
                 fields={{code="child_count",type="rollup",form="int",of="children",fn="count"}},
                 item_types={{id="task",process="delivery",fields={"title","estimate","child_count"}}}
