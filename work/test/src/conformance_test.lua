@@ -23,7 +23,7 @@ local function define()
             test.eq(page.items[1].id, item)
             local _, apply_err = h.call("apply", { ops = "create" })
             test.eq(assert(apply_err):kind(), errors.INVALID)
-            test.eq(apply_err:details().code, "invalid_request")
+            test.eq(apply_err:details().code, "invalid_shape")
             test.eq(steps.call(h, "count", {}).total, 1)
         end)
 
