@@ -7,6 +7,7 @@ local UP: { string } = {
         attachment_id TEXT NOT NULL PRIMARY KEY,
         board_id TEXT NOT NULL,
         feed_epoch BIGINT NOT NULL DEFAULT 0,
+        item_retirement_seq BIGINT NOT NULL DEFAULT 0,
         scope_revision BIGINT NOT NULL DEFAULT 0,
         retired_at_ms BIGINT
     )]],

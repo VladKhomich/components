@@ -63,7 +63,7 @@ local function run(input: Request): (Result?, error?)
             for _, change in ipairs(page.changes) do
                 local item_id = change.item_id
                 if change.life == "purged" or change.life == "moved" then
-                    local _, retire_err = item_repo.retire(tx, position.attachment_id, item_id, now_ms)
+                    local _, retire_err = item_repo.retire(tx, position.attachment_id, item_id, now_ms, change.updated_seq)
                     if retire_err then return nil, retire_err end
                 elseif change.life == "live" or epoch then
                     local original = change.values and change.values[estimate.ORIGINAL]
@@ -97,7 +97,7 @@ local function run(input: Request): (Result?, error?)
                 for i = 1, math.min(#keys, RECONCILE_BATCH) do
                     local key = keys[i]
                     if tonumber(key.feed_epoch) ~= epoch then
-                        local _, retire_err = item_repo.retire(tx, position.attachment_id, key.item_id, now_ms)
+                        local _, retire_err = item_repo.retire(tx, position.attachment_id, key.item_id, now_ms, current.as_of :: integer)
                         if retire_err then return nil, retire_err end
                     end
                 end
