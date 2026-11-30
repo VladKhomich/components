@@ -254,12 +254,12 @@ local function define()
             local second = apply(admin, id, { op = "create", type = "issue", values = { title = "Viridian" } }).item
             local before = indexed(admin, id, "viridian", 2)
 
-            local progress = checked(admin("apply", { ops = {
+            local progress = checked(admin("apply", { key = "checkpoint-page", ops = {
                 { op = "report", item = first, visit = 1, attempt = 1, kind = "progress", progress = { step = 1 } },
                 { op = "report", item = second, visit = 1, attempt = 1, kind = "progress", progress = { step = 1 } },
             } }, id))
-            test.eq(progress.outcomes[1].status, "applied")
-            test.eq(progress.outcomes[2].status, "applied")
+            test.eq(progress.outcomes[1].status, "applied", json.encode(progress.outcomes[1]))
+            test.eq(progress.outcomes[2].status, "applied", json.encode(progress.outcomes[2]))
             local after = indexed(admin, id, "viridian", 2)
             for i, item in ipairs(after) do
                 test.eq(item.id, before[i].id)
