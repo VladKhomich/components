@@ -23,12 +23,9 @@ local function define()
         test.it("freezes the complete matching key set at bulk start and processes pages of 200", function()
             local h = fixture.board()
             gate(h)
-            for first = 1, 201, 200 do
-                local ops: { Map } = {}
-                for i = first, math.min(first + 199, 201) do ops[#ops + 1] = { op = "create", type = "task", values = { estimate = 1 } } end
-                local out = call(h, "apply", { ops = ops })
-                for _, o in ipairs(out.outcomes) do test.eq(o.status, "applied") end
-            end
+            local population: { steps.Map } = {}
+            for i = 1, 201 do population[i] = { op = "create", type = "task", values = { estimate = 1 } } end
+            steps.apply_batches(h, population)
             local started = bulk(h, "frozen")
             test.eq(started.total, 201)
             local late = steps.create(h, "task", { estimate = 1 })
@@ -88,11 +85,9 @@ local function define()
             local db = assert(sql.get("app:db"))
             assert(db:execute("UPDATE work_deferred_gate SET stop_after = 1 WHERE board_id = $1", { h.id }))
             db:release()
-            for first = 1, 201, 200 do
-                local ops: { Map } = {}
-                for i = first, math.min(first + 199, 201) do ops[#ops + 1] = { op = "create", type = "task", values = { estimate = 1 } } end
-                call(h, "apply", { ops = ops })
-            end
+            local population: { steps.Map } = {}
+            for i = 1, 201 do population[i] = { op = "create", type = "task", values = { estimate = 1 } } end
+            steps.apply_batches(h, population)
             local started = bulk(h, "partial-cancel")
             steps.wait_for("committed bulk page", function(): boolean
                 return call(h, "bulk_status", { bulk_id = started.bulk_id }).processed == 200

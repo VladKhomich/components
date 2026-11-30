@@ -188,7 +188,7 @@ Known platform gap: Settings 0.3.8 publishes committed revisions through `kicksi
 
 Indexed lists keep the original order and repeated values in the item document. The generated membership table stores one row per distinct indexed key. Rebuild/reindex and rebalance event replay use fixed 500-item protocol bounds, independently of current execution batch settings. The initial schema includes every cleanup tie-breaker in receipt, alias, audit, interval, generation and terminal-operation age indexes. Generation protection uses positive live/trashed item and pending/running job-state seeks per bounded candidate, so the query skips retained rows when the active population is empty. Approval, stage-run, failed-job, item-life, visibility and comment selectors retain their matching complete indexes.
 
-The functional test harness explicitly configures read and command budgets to 60000 ms: data and fixture assertions do not impose a production latency target on shared runners. Deadline tests choose their own setting or earlier caller deadline. The snapshot budget probe advances a clock through the existing deadline imports, checks expiry after snapshot work, and restores the real clock before returning; it never sleeps to reach a read deadline. Production defaults remain 2000 ms for reads and 5000 ms for commands.
+The functional harness uses the installed settings defaults of 2000 ms for reads and 5000 ms for commands. Large setup populations use separate bounded commands. Budget tests use the public Settings contract and an earlier caller deadline. Realtime tests subscribe before reading committed state. A single bounded Jobs status wait covers work with no public completion notice.
 
 ### Harness retention coverage
 
@@ -205,6 +205,8 @@ Filter and query-plan fixtures use committed board data. The index cases check r
 The bulk admission regression compares an indexed selection with a residual public query that exhausts its row allowance. The fixed 200,000-candidate bulk ceiling would require creating more than 200,000 board items and is outside the normal runtime suite. Move tests exercise the full 5,000-item and 5,000-edge ceilings with command-created data. The cross-board tie tests use generated item IDs. The original mixed-case item IDs and multi-hop alias rows cannot be assigned by a Work command. Successive moves test the original locator against the final destination.
 
 For atomic reports, the harness pauses the installed projection before a real append and refuses the acknowledgement catch-up. The retry must recover the final sequence and both original outcomes. The public Threads API cannot pause the projection at a caller-selected intermediate event inside that commit. The attachment mismatch check compares malformed input with a committed Component association. The SQL state of the attachment remains command-created.
+
+Integration tests exercise the shipped contract parser, plugin lifecycle and process jobs. The public API does not expose schema parser cache counters, a worker's injected deadline, or the intermediate projection position between two atomic acknowledgements. Work's public lifecycle shows that an unavailable attachment kind blocks teardown. The blocked row has no public retry command. Prefix claim and item operation races use competing board commands at the Threads append boundary.
 
 ### Task templates and recurring creation
 

@@ -14,13 +14,9 @@ local function define()
             assert(db:execute("UPDATE work_deferred_gate SET stop_after = 1 WHERE board_id = $1", { h.id }))
             db:release()
             operations.page_gate(h, true)
-            for first = 1, 201, 200 do
-                local ops: { { [string]: unknown } } = {}
-                for i = first, math.min(first + 199, 201) do
-                    ops[#ops + 1] = { op = "create", type = "task", values = { estimate = 1 } }
-                end
-                operations.call(h, "apply", { ops = ops })
-            end
+            local population: { steps.Map } = {}
+            for i = 1, 201 do population[i] = { op = "create", type = "task", values = { estimate = 1 } } end
+            steps.apply_batches(h, population)
             local started = operations.bulk(h, "interrupted-page-boundary")
             steps.wait_for("committed page after an interrupted attempt", function(): boolean
                 return operations.call(h, "bulk_status", { bulk_id = started.bulk_id }).processed == 200
