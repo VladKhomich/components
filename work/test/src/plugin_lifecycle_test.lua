@@ -8,12 +8,12 @@ local function define()
         test.it("continues lifecycle cleanup after a bounded projection page", function()
             local h = fixture.board({ policy = "app:plugin_job_fixture_calls" })
             assert(h.call("apply_schema", { declaration = { plugins = { { use = "app:work_plugin" } } } }))
-            steps.wait_for("attachment ready", function(): boolean
-                for _, plugin in ipairs(assert(h.call("get_schema", {})).plugins) do
-                    if plugin.plugin == "app:work_plugin" then return plugin.lifecycle.state == "ready" end
-                end
-                return false
-            end)
+            steps.plugins_settled(h)
+            local ready = false
+            for _, plugin in ipairs(steps.call(h, "get_schema", {}).plugins) do
+                if plugin.plugin == "app:work_plugin" then ready = plugin.lifecycle.state == "ready" end
+            end
+            test.is_true(ready)
             local events = steps.events(h)
             local head = events[#events].seq
             for i = 1, 205 do
