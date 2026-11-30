@@ -89,7 +89,7 @@ local function installed_scope(actor: security.Actor): security.Scope
     local scoped = assert(as_actor:with_scope(security.scope()))
     local resolver = assert(scoped:open())
     local resolved = assert(resolver:resolve({ principal = { kind = "user", id = actor:id() } }))
-    return assert(execution_identity.scope_from_groups(resolved.scope_groups, resolved.scope_policy_ids))
+    return assert(execution_identity.scope_from_groups(resolved.scope_groups or {}, resolved.scope_policy_ids))
 end
 
 -- member is a user of the platform Members group.
