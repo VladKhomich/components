@@ -12,7 +12,6 @@ local UNJOINED = "app:unjoined_plugin"
 local POLICY = "app:discovery_plugin_open"
 local CONFLICT = "app:discovery_conflict_plugin"
 local CONFLICT_POLICY = "app:discovery_conflict_open"
-local JOB = "kickside.work.jobs:plugins_batch"
 
 local function option(board: fixture.Handle, id: string): steps.Map?
     local schema = steps.call(board, "schema_options", {})
@@ -25,7 +24,6 @@ end
 local function define()
     test.describe("Work plugin discovery", function()
         local restore: registry.Entry?
-        local job: registry.Entry?
         local temporary = false
         test.after_each(function()
             if temporary then
@@ -34,12 +32,6 @@ local function define()
                 changes:delete(CONFLICT)
                 assert(changes:apply())
                 temporary = false
-            end
-            if job then
-                local changes = assert(registry.snapshot()):changes()
-                changes:update(job)
-                assert(changes:apply())
-                job = nil
             end
             if restore then
                 local changes = assert(registry.snapshot()):changes()
@@ -191,28 +183,11 @@ local function define()
             test.eq(steps.call(board, "plugin_context", { plugin = JOINED }).as_of, before.as_of)
         end)
 
-        test.it("records the Threads refusal when a projection worker is missing", function()
-            local board = scoped.board(scoped.admin("app:discovery_job_call"))
+        test.it("records the missing worker through the installed plugin lifecycle job", function()
+            local board = scoped.board(scoped.admin())
             local plugin = "app:missing_worker_plugin"
-            job = assert(registry.get(JOB))
-            local bare = assert(registry.get(JOB))
-            bare.data.security.groups = nil
-            local changes = assert(registry.snapshot()):changes()
-            changes:update(bare)
-            assert(changes:apply())
-
             steps.call(board, "apply_schema", { declaration = { plugins = { { use = plugin } } } })
-            steps.call(board, "direct", { target = JOB, input = { board_id = board.id } })
-            local refused = assert(option(board, plugin)).lifecycle
-            test.eq(refused.state, "failed")
-            test.eq(refused.error.code, "plugin_not_admitted")
-
-            changes = assert(registry.snapshot()):changes()
-            changes:update(job)
-            assert(changes:apply())
-            job = nil
-            steps.call(board, "configure_plugin", { plugin = plugin })
-            steps.call(board, "direct", { target = JOB, input = { board_id = board.id } })
+            steps.plugins_settled(board)
             local rejected = assert(option(board, plugin)).lifecycle
             test.eq(rejected.state, "failed")
             test.eq(rejected.error.kind, errors.NOT_FOUND, rejected.error.message)

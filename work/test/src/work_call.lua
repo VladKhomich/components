@@ -123,7 +123,6 @@ function M.run(input: unknown): (unknown, error?)
         return registry.find({ [".kind"] = req.kind, [".id"] = req.id })
     end
     if op == "declaration" then return registry.get(req.id) end
-    if op == "plugin_sync" then return funcs.call("kickside.work.jobs:plugin_projections", { board_id = id }) end
     if op == "plugin_projections" then
         local threads, err = open("kickside.core:threads")
         if not threads then return nil, err end

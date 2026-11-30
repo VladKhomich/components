@@ -275,7 +275,7 @@ local function define()
             local seq = call(h, "get", { item = { id = item } }).as_of :: integer
             settled(h, seq)
             local view = call(h, "create_view", { board_id = h.id, title = "Change register", view = VIEW })
-            local unused = fixture.board({ policy = "app:plugin_job_fixture_calls" })
+            local unused = fixture.board()
             enable(unused)
             steps.plugins_settled(unused)
             local attachment = active(unused).attachment_id :: string
@@ -294,7 +294,7 @@ local function define()
             rejected(h, "apply_schema", removal, "migration_required")
             test.eq(steps.one(h, { op = "create", type = "task", values = { title = "Unrelated work" } }).status, "applied")
             call(unused, "apply_schema", removal)
-            call(unused, "direct", { target = "kickside.work.jobs:plugins_batch", input = { board_id = unused.id } })
+            steps.plugins_settled(unused)
             local pending = active(unused)
             test.is_false(pending.active)
             test.eq(pending.attachment_id, attachment)
@@ -328,7 +328,7 @@ local function define()
         end)
 
         test.it("upgrades and downgrades the declared projection revision with bounded state replays", function()
-            local h = fixture.board({ policy = "app:plugin_job_fixture_calls" })
+            local h = fixture.board()
             enable(h)
             for batch = 1, 3 do
                 local ops: { Map } = {}
@@ -348,7 +348,7 @@ local function define()
             local prior = body(h, REGISTER).token
             for _, revision in ipairs({ 2, 1 }) do
                 revise(PLUGIN, function(meta) meta.capabilities.projections[1].revision = revision end)
-                assert(h.call("plugin_sync", {}))
+                steps.call(h, "update", {})
                 steps.wait_for("state projection revision " .. revision, function(): boolean
                     local got = body(h, REGISTER)
                     local health = active(h).projections[REGISTER]

@@ -56,6 +56,3 @@ entries:
   kind: library.lua
   source: file://plugin_revision.lua
   modules: [contract, json, registry]
-- name: discovery_job_call
-  kind: security.policy
-  policy: {resources: ['kickside.work.jobs:plugins_batch'], actions: [funcs.call], effect: allow}

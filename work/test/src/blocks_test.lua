@@ -11,7 +11,7 @@ local WAIT = "kickside.work.blocks:wait_for_item"
 
 local function define()
     test.describe("Work Blocks", function()
-        local execution = assert(blocks.plan({ block_id = WAIT, config = {} })).config.func_id
+        local execution = assert(assert(blocks.plan({ block_id = WAIT, config = {} })).config.func_id)
         test.it("resolves the wait cursor for a board reader without exposing the Core cursor", function()
             local h = scoped.board(scoped.admin(), fixture.workflow(fixture.fresh_prefix()))
             local item = steps.create(h, "task", { title = "Target" })

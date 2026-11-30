@@ -1,51 +1,69 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local test = require("test")
 local fixture = require("fixture")
+local jobs = require("jobs")
+local registry = require("registry")
+local revision = require("revision")
 local steps = require("steps")
+
+local PLUGIN = "app:work_plugin"
+local FIRST = "app:retire_first"
+local SECOND = "app:retire_second"
+
 local function define()
     test.describe("plugin lifecycle batches", function()
-        test.it("continues lifecycle cleanup after a bounded projection page", function()
-            local h = fixture.board({ policy = "app:plugin_job_fixture_calls" })
-            assert(h.call("apply_schema", { declaration = { plugins = { { use = "app:work_plugin" } } } }))
-            steps.plugins_settled(h)
-            local ready = false
-            for _, plugin in ipairs(steps.call(h, "get_schema", {}).plugins) do
-                if plugin.plugin == "app:work_plugin" then ready = plugin.lifecycle.state == "ready" end
+        test.it("registers and removes declared projections across bounded runs", function()
+            local h = fixture.board()
+            local settings = { "plugin_projection_batch", "plugin_discovery_batch", "plugin_batches_per_run" }
+            for _, key in ipairs(settings) do
+                test.is_true(steps.call(h, "set_setting", { namespace = "kickside.work", key = key, value = 1 }).success)
             end
-            test.is_true(ready)
-            local events = steps.events(h)
-            local head = events[#events].seq
-            for i = 1, 205 do
-                assert(h.call("contract_request", { contract = "kickside.core:threads", method = "register_projection", value = {
-                    thread_id = h.id, kind = string.format("app:retired_%04d", i), projection_key = "kickside.work.plugin:app:work_plugin",
-                    worker_ref = "func://app:plugin_projection_worker", worker_input_mode = "prefetch_events", events = { input = {} }, start_seq = head } }))
-            end
-            local registered = assert(h.call("plugin_projections", {}))
-            local inspected = 0
-            for _, cursor in ipairs(registered.cursors) do
-                if cursor.projection_key == "kickside.work.plugin:app:work_plugin" then
-                    test.eq(cursor.last_seq, head, "retired fixtures do not replay prior board facts")
-                    inspected = inspected + 1
-                end
-            end
-            test.eq(inspected, 205)
+            local original = revision.revise(PLUGIN, function(meta)
+                meta.capabilities.projections = {
+                    { kind = FIRST, worker = "app:plugin_projection_worker", input = "state" },
+                    { kind = SECOND, worker = "app:plugin_projection_worker", input = "state" },
+                }
+            end)
+
+            steps.call(h, "apply_schema", { declaration = { plugins = { { use = PLUGIN } } } })
+            local job = steps.board_job(h.id, "kickside.work.jobs:plugins")
+            steps.wait_for_slot(job)
+            local context = steps.call(h, "plugin_context", { plugin = PLUGIN })
+            local registered = assert(jobs.get_job(job)).execution_seq
             steps.call(h, "apply_schema", { declaration = { plugins = {} } })
-            steps.plugins_settled(h)
-            for _, projection in ipairs(steps.call(h, "plugin_projections", {}).projections) do
-                test.is_true(projection.projection_key ~= "kickside.work.plugin:app:work_plugin")
+            steps.wait_for_slot(job)
+            local removed = assert(jobs.get_job(job)).execution_seq
+            local projections = steps.call(h, "contract_request", {
+                contract = "kickside.core:threads", method = "list_projections",
+                value = { thread_id = h.id },
+            }).projections
+            local changes = assert(registry.snapshot()):changes()
+            changes:update(original)
+            assert(changes:apply())
+            for _, key in ipairs(settings) do
+                test.is_true(steps.call(h, "unset_setting", { namespace = "kickside.work", key = key }).success)
+            end
+
+            test.eq(context.lifecycle.state, "ready")
+            test.not_nil(context.projections[FIRST])
+            test.not_nil(context.projections[SECOND])
+            test.is_true(registered >= 2)
+            test.is_true(removed >= registered + 2)
+            for _, projection in ipairs(projections) do
+                test.neq(projection.kind, FIRST)
+                test.neq(projection.kind, SECOND)
             end
         end)
-        test.it("converges a committed plugin intent in one lifecycle batch", function()
-            local h = fixture.board({ policy = "app:plugin_job_fixture_calls" })
-            assert(h.call("apply_schema", { declaration = { plugins = { { use = "app:folding_plugin" } } } }))
-            local result = assert(h.call("direct", { target = "kickside.work.jobs:plugins_batch", input = { board_id = h.id } }))
-            test.is_true(result.done)
-            test.eq(result.inspected, 1)
-            local state
-            for _, plugin in ipairs(assert(h.call("get_schema", {})).plugins) do if plugin.plugin == "app:folding_plugin" then state = plugin end end
+        test.it("converges a committed plugin intent through its Jobs slot", function()
+            local h = fixture.board()
+            local plugin = "app:folding_plugin"
+            steps.call(h, "apply_schema", { declaration = { plugins = { { use = plugin } } } })
+            steps.plugins_settled(h)
+            local state = steps.call(h, "plugin_context", { plugin = plugin })
             test.eq(state.lifecycle.state, "ready")
             test.not_nil(state.attachment_id)
         end)
     end)
 end
+
 return { run = test.run_cases(define) }

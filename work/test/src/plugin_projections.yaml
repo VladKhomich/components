@@ -246,10 +246,13 @@ entries:
   meta: { type: test, suite: kickside_work, timeout: 120s }
   source: file://plugin_lifecycle_test.lua
   method: run
+  modules: [registry]
   imports:
     steps: app:steps
     test: wippy.test:test
     fixture: app:fixture
+    jobs: kickside.core.jobs:jobs
+    revision: app:plugin_revision
 
 - name: mapped_requires_plugin
   kind: contract.binding

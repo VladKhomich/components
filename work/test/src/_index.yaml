@@ -371,12 +371,6 @@ entries:
     - kickside.work.jobs:process_batch
     actions: funcs.call
     effect: allow
-- name: plugin_job_fixture_calls
-  kind: security.policy
-  policy:
-    resources: [kickside.work.jobs:plugins_batch, kickside.work.jobs:plugin_projections]
-    actions: funcs.call
-    effect: allow
 - name: system_delete
   kind: function.lua
   source: file://system_delete.lua
