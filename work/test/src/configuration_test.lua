@@ -154,6 +154,7 @@ local function define()
             assert(h.call("apply_schema", { declaration = { plugins = {} } }))
             local absent = assert(h.call("get_schema", {}))
             for _, plugin in ipairs(absent.plugins) do test.eq(plugin.active, false) end
+            steps.plugins_settled(h)
             steps.deleted(attachment, "deactivated plugin attachment deletion")
             test.eq(attachment_rows.count(attachment), 0)
         end)

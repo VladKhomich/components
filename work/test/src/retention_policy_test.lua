@@ -24,15 +24,16 @@ end
 
 -- A collection allowance includes retained inspection, so every subsequent
 -- page resumes its returned keyset even when it removed no rows.
-local function prune_all(board_id: string, limit: integer, at: steps.Deadline?): (integer,integer)
+local function prune_all(board_id: string, limit: integer, at: time.Time): (integer,integer)
     local total=0
     for _,name in ipairs({"receipt","key_alias","change","interval","generation","approval","stage_run","job","visibility","comment"}) do
         total=total+count("kickside_work_" .. name,board_id)
     end
     local cursor=""
     local removed,pages=0,0
+    local instant = clock.deadline(0, at)
     while true do
-        local page=assert(steps.retention_prune(board_id,policy.DEFAULTS,limit,cursor,at))
+        local page=assert(steps.retention_prune(board_id,policy.DEFAULTS,limit,cursor,instant))
         test.is_true((page.spent or page.removed)<=limit,"inspection and deletion share the allowance")
         removed=removed+page.removed;pages=pages+1
         if not page.more then return removed,pages end
@@ -163,7 +164,7 @@ local function define()
             end
             local before = steps.call(h, "get_time_in_state", { field = "title", item = { id = item } })
             test.eq(#before.periods, 14)
-            local far = clock.deadline(366 * 86400000, time.now())
+            local far = time.now():add(366 * 24 * time.HOUR)
             local _, pages = prune_all(h.id, 5, far)
             test.is_true(pages >= 7)
             local after = steps.call(h, "get_time_in_state", { field = "title", item = { id = item } })
@@ -191,7 +192,7 @@ local function define()
             test.neq(current, prior)
             test.eq(#steps.call(h, "list_stage_runs", { item = { id = item } }).stage_runs, 2)
 
-            prune_all(h.id, 5, clock.deadline(366 * 86400000, time.now()))
+            prune_all(h.id, 5, time.now():add(366 * 24 * time.HOUR))
             local after = steps.call(h, "list_stage_runs", { item = { id = item } }).stage_runs
             test.eq(#after, 1)
             test.eq(after[1].visit, current)
@@ -218,7 +219,7 @@ local function define()
             local reported = steps.one(h, { op = "report", item = item, visit = visits.left_review, attempt = 1, outcome = "passed" })
             test.eq(reported.status, "applied")
 
-            prune_all(h.id, 5, clock.deadline(366 * 86400000, time.now()))
+            prune_all(h.id, 5, time.now():add(366 * 24 * time.HOUR))
             local after = steps.call(h, "list_stage_runs", request).stage_runs
             test.eq(#after, 1)
             test.eq(after[1].visit, visits.right_review)

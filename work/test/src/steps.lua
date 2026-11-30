@@ -28,7 +28,6 @@ type Map = { [string]: unknown }
 type PluginView = domain.PluginView
 M.Map = Map
 M.PluginView = PluginView
-M.Deadline = domain.Deadline
 
 -- detail renders an error with its details for assertion messages.
 function M.detail(err: unknown): string
@@ -216,14 +215,16 @@ end
 -- deleted waits until the component deletion job has removed the component.
 function M.deleted(id: string, what: string?, job_id: string?)
     if not component_exists(id) then return end
-    if job_id then
-        M.wait_for_job(job_id, function(job): boolean
-            return job.status == "done" or job.status == "dead" or job.status == "cancelled"
-        end)
-        assert(not component_exists(id), what or "component deletion job left the component present")
-    else
-        M.wait_for(what or "component deletion", function(): boolean return not component_exists(id) end)
+    if not job_id then
+        local found = assert(jobs.list_owner_jobs({ kind = "component", id = id },
+            { job_type = "kickside.component:delete_worker" }, 1))
+        if not found[1] and not component_exists(id) then return end
+        job_id = assert(found[1], "component deletion was not queued: " .. id).id :: string
     end
+    M.wait_for_job(job_id, function(job): boolean
+        return job.status == "done" or job.status == "dead" or job.status == "cancelled"
+    end)
+    assert(not component_exists(id), what or "component deletion job left the component present")
 end
 
 function M.delete_with_attachment(board: fixture.Handle, attachment: string)

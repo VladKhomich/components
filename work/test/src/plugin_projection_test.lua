@@ -699,6 +699,7 @@ local function define()
             test.eq(rows(h)[2].event_type, "upsert")
             local attachment = view(h).attachment_id :: string
             activate(h, false)
+            steps.plugins_settled(h)
             steps.deleted(attachment, "attachment teardown")
             test.eq(#attachments(h), 0)
             test.eq(view(h).active, false)

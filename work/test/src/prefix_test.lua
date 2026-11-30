@@ -94,9 +94,8 @@ local function define()
                 test.not_nil(err)
                 test.eq((err :: error):details().code, "key_prefix_taken")
             end
-            local _, derr = holder.call("delete", {})
-            test.is_nil(derr, steps.detail(derr))
-            steps.deleted(holder.id)
+            local deletion = steps.call(holder, "delete", {})
+            steps.deleted(holder.id, nil, deletion.job_id :: string)
             steps.retention_sweep(function(): boolean
                 return count("SELECT COUNT(*) AS n FROM kickside_work_prefix WHERE board_id=$1",{holder.id})==0
             end)

@@ -94,6 +94,7 @@ local function define()
                 } },
             })
             local attachment = context.attachment_id :: string
+            steps.plugins_settled(board)
             steps.deleted(attachment, "Example Shelf owned rows and attachment")
             local binding = assert(assert(contract.get("kickside.work:scope")):open(SCOPE))
             local raw = assert(binding:match({ board_id = board.id, stamp = { as_of = context.as_of, generation = context.generation },

@@ -196,9 +196,9 @@ local function define()
             local resume = admin.http("POST", route(h, "resume_migration"))
             test.eq(resume.status, 400, json.encode(resume.body))
 
-            local _, derr = admin.call("delete", {}, h.id)
-            test.is_nil(derr, steps.detail(derr))
-            steps.deleted(h.id)
+            local deletion, derr = admin.call("delete", {}, h.id)
+            assert(deletion, steps.detail(derr))
+            steps.deleted(h.id, nil, (deletion :: steps.Map).job_id :: string)
             test.eq(admin.http("POST", route(h, "get"), { item = { id = id } }).status >= 400, true)
         end)
 
