@@ -11,6 +11,7 @@ entries:
     work: kickside.work:types
     canonical: kickside.contract:canonical_json
     component: kickside.component:component
+    envelope: kickside.contract:error_envelope
     db: kickside.work.templates.persist:db
     repo: kickside.work.templates.persist:catalog_repo
     requests: kickside.work.templates.persist:request_repo

@@ -3,6 +3,7 @@ local board = require("board")
 local canonical = require("canonical")
 local component = require("component")
 local db = require("db")
+local envelope = require("envelope")
 local funcs = require("funcs")
 local hash = require("hash")
 local presets = require("presets")
@@ -23,9 +24,16 @@ local function inactive(): error
     return problem(errors.NOT_FOUND, "plugin_inactive", "Work Templates is inactive on this board")
 end
 
+local function sourced(err: error, code: string): error
+    local details = err:details()
+    if details and type(details.code) == "string" then return err end
+    return envelope.wrap(err, "Work Templates", { code = code })
+end
+
 local function preset_size(preset: types.Preset): error?
     local encoded, err = canonical.encode(preset)
-    if err or not encoded then return err end
+    if err then return sourced(err, "template_preset_encoding_failed") end
+    assert(encoded)
     if #encoded > 65536 then
         return problem(errors.INVALID, "template_preset_too_large", "template preset exceeds 65536 bytes")
     end
@@ -40,10 +48,10 @@ local function version(input: types.Pinned): (types.Version?, string?, error?)
         if aerr or not attachment then return nil, aerr or inactive() end
         return repo.version(handle, attachment, input.template_id, input.version)
     end)
-    if err or not attachment then return nil, nil, err end
+    if err then return nil, nil, sourced(err, "template_catalog_read_failed") end
     if found and found.archived > 0 then
         local boundary, boundary_err = funcs.call(THREADS, { attachment = attachment, boundary = true })
-        if boundary_err then return nil, nil, boundary_err end
+        if boundary_err then return nil, nil, sourced(boundary_err, "template_boundary_read_failed") end
         if found.archived <= (boundary :: integer) then found = nil end
     end
     if not found then
@@ -53,22 +61,22 @@ local function version(input: types.Pinned): (types.Version?, string?, error?)
 end
 
 function M.publish(input: types.Publish): (types.Record?, error?)
+    local mask, admission = component.validate_access(input.board_id, component.ACCESS.ADMIN)
+    if admission then return nil, sourced(admission, "template_board_access_failed") end
     local client, client_err = board.board()
     if client_err or not client then return nil, client_err end
-    local context, err = client:schema_options({ board_id = input.board_id })
-    if err or not context then return nil, err end
-    local generation = context.generation
-    if not generation then
+    local request = { board_id = input.board_id }
+    local schema, err
+    if (mask & component.ACCESS.READ) ~= 0 then
+        schema, err = client:get_schema(request)
+    else
+        schema, err = client:schema_options(request)
+    end
+    if err then return nil, err end
+    local generation = schema and schema.generation
+    if not generation or generation < 1 then
         return nil, problem(errors.UNAVAILABLE, "template_generation_unavailable", "Work returned no schema generation")
     end
-    local eligible: string?
-    for _, plugin in ipairs(context.plugins) do
-        if plugin.plugin == "kickside.work.templates:plugin" and plugin.active then
-            eligible = plugin.attachment_id
-            break
-        end
-    end
-    if not eligible then return nil, inactive() end
     local record: types.Record = { template_id = input.template_id, version = uuid.v4(), title = input.title,
         description = input.description, schema_generation = generation, preset = input.preset,
         override_fields = input.override_fields or {} }
@@ -81,7 +89,7 @@ function M.publish(input: types.Publish): (types.Record?, error?)
         return db.with_tx(handle, function(tx)
             local aerr: error?
             attachment, aerr = repo.attachment(tx, input.board_id)
-            if aerr or attachment ~= eligible then return nil, aerr or inactive() end
+            if aerr or not attachment then return nil, aerr or inactive() end
             return repo.stage(tx, attachment, record, body)
         end)
     end)
@@ -97,7 +105,7 @@ end
 
 function M.archive(input: types.Pinned): (types.Archive?, error?)
     local _, admission = component.validate_access(input.board_id, component.ACCESS.ADMIN)
-    if admission then return nil, admission end
+    if admission then return nil, sourced(admission, "template_board_access_failed") end
     local selected, attachment, err = version(input)
     if err or not selected then return nil, err end
     if selected.archived == 0 then
@@ -116,17 +124,20 @@ function M.instantiate(input: types.Instantiate, channel: string, replay_only: b
     local actor = security.actor()
     if not actor then return nil, problem(errors.PERMISSION_DENIED, "access_denied", "authentication required") end
     local _, admission = component.validate_access(input.board_id, component.ACCESS.WRITE)
-    if admission then return nil, admission end
+    if admission then return nil, sourced(admission, "template_board_access_failed") end
     local client, client_err = board.board()
-    if client_err or not client then return nil, client_err end
+    if client_err then return nil, sourced(client_err, "template_work_open_failed") end
+    assert(client)
     local actor_id, board_id = actor:id(), input.board_id
     local key, key_err = hash.sha256("work-templates/" .. channel .. "/" .. input.key)
-    if key_err or not key then return nil, key_err end
+    if key_err then return nil, sourced(key_err, "template_request_key_failed") end
+    assert(key)
     local digest, digest_err = canonical.hash(input.overrides or {})
-    if digest_err or not digest then return nil, digest_err end
+    if digest_err then return nil, sourced(digest_err, "template_override_encoding_failed") end
     local origin = { template_id = input.template_id, version = input.version, overrides_hash = digest }
     local function stored()
-        return db.with_db(function(handle) return requests.get(handle, board_id, actor_id, key) end)
+        local result, err = db.with_db(function(handle) return requests.get(handle, board_id, actor_id, key) end)
+        return result, err and sourced(err, "template_request_read_failed")
     end
     local request, err = stored()
     if err then return nil, err end
@@ -145,16 +156,19 @@ function M.instantiate(input: types.Instantiate, channel: string, replay_only: b
         request = { board_id = board_id, mode = "atomic", ops = { preset :: work.Op }, key = key,
             expected_generation = selected.record.schema_generation, source = "work-templates", origin = origin, trace_context = trace }
         local encoded, encode_err = canonical.encode(request)
-        if encode_err or not encoded then return nil, encode_err end
-        local claimed, claim_err = db.with_db(function(handle) return requests.claim(handle, board_id, actor_id, key, encoded) end)
-        if claim_err then return nil, claim_err end
+        if encode_err then return nil, sourced(encode_err, "template_request_encoding_failed") end
+        local claimed, claim_err = db.with_db(function(handle) return requests.claim(handle, board_id, actor_id, key, assert(encoded)) end)
+        if claim_err then return nil, sourced(claim_err, "template_request_claim_failed") end
         fresh = claimed == true
         if not fresh then
             request, err = stored()
             if err or not request then return nil, err or unavailable() end
         end
     end
-    local pinned = request.origin or {}
+    local pinned = request.origin
+    if not pinned then
+        return nil, problem(errors.INTERNAL, "template_request_invalid", "Stored template request has no origin")
+    end
     if pinned.template_id ~= origin.template_id or pinned.version ~= origin.version or pinned.overrides_hash ~= origin.overrides_hash then
         return nil, problem(errors.CONFLICT, "idempotency_conflict", "idempotency key reused with a different request")
     end
@@ -164,25 +178,31 @@ function M.instantiate(input: types.Instantiate, channel: string, replay_only: b
     if code == "replay_unavailable" then return nil, unavailable() end
     if fresh and ((result and not result.applied) or code == "generation_changed") then
         local _, forget_err = db.with_db(function(handle) return requests.refused(handle, board_id, actor_id, key) end)
-        if forget_err then return nil, forget_err end
+        if forget_err then return nil, sourced(forget_err, "template_request_release_failed") end
     end
-    if apply_err or not result then return nil, apply_err end
+    if apply_err then return nil, sourced(apply_err, "template_apply_failed") end
+    local outcome = result and result.outcomes[1]
+    if not result or not outcome then
+        return nil, problem(errors.INTERNAL, "template_apply_missing", "Work returned no template apply outcome")
+    end
     if result.seq and result.applied then
         local _, save_err = db.with_db(function(handle) return requests.complete(handle, board_id, actor_id, key, result.seq :: integer) end)
-        if save_err then return nil, save_err end
+        if save_err then return nil, sourced(save_err, "template_request_complete_failed") end
     end
-    local outcome = result.outcomes[1]
     if outcome.status ~= "applied" and outcome.status ~= "unchanged" then
         local failure = outcome.error
         if failure then
-            return nil, errors.new({ kind = failure.kind, message = failure.message, retryable = failure.retryable,
-                details = failure.details })
+            return nil, sourced(errors.new({ kind = failure.kind, message = failure.message, retryable = failure.retryable,
+                details = failure.details }), "template_apply_refused")
         end
         local finding = outcome.findings and outcome.findings[1]
         local kind = outcome.status == "denied" and errors.PERMISSION_DENIED or outcome.status == "conflict" and errors.CONFLICT
             or outcome.status == "unavailable" and errors.UNAVAILABLE or errors.INVALID
         return nil, errors.new({ kind = kind, message = finding and finding.message or "item command refused",
             details = { code = finding and finding.code or "command_refused", findings = outcome.findings } })
+    end
+    if not outcome.item then
+        return nil, problem(errors.INTERNAL, "template_apply_missing", "Work returned no item id for the template request")
     end
     return result, nil
 end

@@ -22,17 +22,10 @@ local function list(input: types.BoardRequest): (types.List?, error?)
     if err or not client then return nil, err end
     local schema, schema_err = client:get_schema(input)
     if schema_err or not schema then return nil, schema_err end
-    local eligible: string?
-    for _, plugin in ipairs(schema.plugins or {}) do
-        if plugin.plugin == "kickside.work.templates:plugin" and plugin.active then
-            eligible = plugin.attachment_id
-            break
-        end
-    end
     local records, read_err = db.with_db(function(handle): ({ types.Record }?, error?)
         local attachment, aerr = repo.attachment(handle, input.board_id)
         if aerr then return nil, aerr end
-        if not attachment or attachment ~= eligible then
+        if not attachment then
             return nil, errors.new({ kind = errors.NOT_FOUND, message = "Work Templates is inactive on this board",
                 details = { code = "plugin_inactive" } })
         end

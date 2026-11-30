@@ -87,5 +87,6 @@ entries:
     writable: kickside.data:writable_sink
     delivery_identity: kickside.automation:delivery_identity
     canonical: kickside.contract:canonical_json
+    envelope: kickside.contract:error_envelope
   security: {policies: [kickside.work.templates.security:db_access, kickside.work.templates.security:db_config_access,
     kickside.work.templates.security:threads_call]}

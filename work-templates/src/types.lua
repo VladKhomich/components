@@ -18,7 +18,7 @@ type Write = {
     config: Pinned?, input: ActionInput?, sink_op: string?, identity_key: string?, idempotency_key: string?,
     origin: string?, automation_ref: Map?, trace_context: domain.TraceContext?,
 }
-type WriteSuccess = { success: boolean, result: string, dest_ref: { item_id: string? } }
+type WriteSuccess = { success: boolean, result: "created" | "updated", dest_ref: { id: string } }
 type WriteFailure = {
     success: boolean,
     error: { code: string, message: string, retriable: boolean, scope: string, kind: string?, details: unknown },
@@ -27,7 +27,7 @@ type WriteResult = WriteSuccess | WriteFailure
 
 type Fact = { template_id: string, version: string, schema_generation: integer }
 type Projection = { thread_id: string, events: { { seq: integer, type: string, body: Fact } },
-    range: { to_seq: integer } }
+    projection: { body: Map }, range: { to_seq: integer } }
 type ThreadRequest = { attachment: string, event: string?, record: Record?, boundary: boolean? }
 
 type TemplatesClient = {

@@ -68,6 +68,9 @@ entries:
   kind: contract.binding
   meta:
     title: Work Templates catalog
+    class: [work_templates]
+    icon: tabler:template
+    placement: {parents: [root], fixed: true}
     thread: {class: work.templates}
     retention: {event_days: 90}
     projections:
@@ -143,19 +146,20 @@ entries:
   schema: {"type":"object","properties":{"template_id":{"type":"string","minLength":1,"maxLength":64,"pattern":"^[a-z][a-z0-9_-]*$","description":"Board-local template id."},"version":{"type":"string","minLength":1,"maxLength":36,"pattern":"^[0-9a-f-]{36}$","description":"An exact immutable template version from the catalog."},"schema_generation":{"type":"integer","minimum":1,"description":"Work schema generation."}},"required":["template_id","version","schema_generation"],"additionalProperties":false}
 - name: recurring
   kind: registry.entry
-  meta: {type: kickside.automation.port, title: Instantiate Work template, group: Work}
+  meta: {type: kickside.automation.port, title: Instantiate Work template}
   binding: kickside.work.templates:action
   input_mode: transform_output
   capabilities: {receipt_identity: 2, structured_failure: 1}
   operations: {upsert: {}}
   config_schema: {"board_id":{"type":"string","minLength":1,"maxLength":255,"description":"Exact Work board component id.","title":"Board","picker":"wc-component-picker","class":"work_board","role":"primary","required":true},"template_id":{"type":"string","minLength":1,"maxLength":64,"pattern":"^[a-z][a-z0-9_-]*$","description":"Board-local template id.","title":"Template id","required":true},"version":{"type":"string","minLength":1,"maxLength":36,"pattern":"^[0-9a-f-]{36}$","description":"An exact immutable template version from the catalog.","title":"Template version","required":true}}
   input_schema: {"type":"object","properties":{"overrides":{"type":"object","maxProperties":200,"additionalProperties":{},"description":"Work field codes mapped to values accepted on create."}},"required":[],"additionalProperties":false}
-  output_schema: {"type":"object","properties":{"item_id":{"type":"string","minLength":1,"maxLength":255,"description":"Created Work item id."}},"required":["item_id"],"additionalProperties":false}
+  output_schema: {"type":"object","properties":{"id":{"type":"string","minLength":1,"maxLength":255,"description":"Created Work item id."}},"required":["id"],"additionalProperties":false}
 # END generated contracts
 - name: action
   kind: contract.binding
   meta:
     title: Instantiate Work template
+    group: Work
     delivery: at_most_once
     input_shape: record
   contracts:
