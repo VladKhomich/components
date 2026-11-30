@@ -6,6 +6,7 @@ local fixture=require("fixture")
 local steps=require("steps")
 local database = require("database")
 local limits=require("limits")
+local operations = require("operations")
 local threads=require("threads")
 local retention_repo = require("retention_repo")
 local policy = require("policy")
@@ -59,19 +60,25 @@ local function define()
             test.eq(count,5)
         end)
 
-        test.it("settles advance and timer admission after permanent retirement",function()
-            local h=fixture.board({ policy = "app:worker_fixture_calls" })
-            local id=steps.create(h,"task")
-            steps.one(h,{op="delete",item=id})
-            steps.purge(h, id)
-            test.is_nil(threads.retire(h.id,{"i:" .. id}))
-            local before=#steps.events(h)
-            for _,worker in ipairs({"advance","process"}) do
-                local result,err=h.call("worker_batch",{worker=worker,item=id,state="open",visit=1,timer="stale"})
-                test.is_nil(err,tostring(err));test.not_nil(result)
-                test.eq(result.record.status,"completed")
+        test.it("settles an enrolled timer after permanent retirement", function()
+            local declaration = fixture.declaration(fixture.fresh_prefix())
+            declaration.fields[#declaration.fields + 1] = { code = "due", form = "time" }
+            local fields = declaration.item_types[3].fields
+            fields[#fields + 1] = "due"
+            declaration.processes[1].states[1].timers = {
+                { id = "sla", at_field = "due", ["then"] = { emit = "sla.breached" } },
+            }
+            local h = fixture.board({ declaration = declaration })
+            operations.gate(h)
+            local item = steps.create(h, "task", { due = clock.timestamp(time.now()) })
+            local job = steps.board_job(h.id, "kickside.work.jobs:process")
+            test.eq(steps.one(h, { op = "delete", item = item }).status, "applied")
+            steps.purge(h, item)
+            operations.gate(h, true)
+            steps.wait_for_slot(job)
+            for _, event in ipairs(steps.events(h)) do
+                test.neq(event.type, "kickside.work.events:timer.fired")
             end
-            test.eq(#steps.events(h),before)
         end)
         test.it("bounds protected approval and generation inspection and continues",function()
             local h = fixture.board({ bare = true })

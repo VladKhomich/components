@@ -5,4 +5,4 @@ entries:
 - name: reindex_threads
   kind: library.lua
   source: file://reindex_threads.lua
-  modules: [sql, process, ctx]
+  modules: [sql, events, ctx]

@@ -7,6 +7,7 @@ local operation_repo = require("operation_repo")
 local sql = require("sql")
 local registry = require("registry")
 local json = require("json")
+local jobs = require("jobs")
 local reindex = require("reindex")
 type Map = { [string]: unknown }
 local call, grant, gate = operations.call, operations.grant, operations.gate
@@ -236,12 +237,12 @@ local function define()
             steps.create(h, "task", { estimate = 1 })
             local started = operations.bulk(h, "private-owner")
             local db = assert(sql.get("app:db"))
-            local jobs = assert(db:query("SELECT job_type,payload FROM kickside_job WHERE id = $1", { started.job_id }))
             local owners = assert(db:query("SELECT actor_id,actor_context FROM kickside_work_operation WHERE board_id = $1 AND operation_id = $2", { h.id, started.bulk_id }))
             db:release()
             gate(h, true)
-            test.eq(jobs[1].job_type, "kickside.work.jobs:bulk")
-            local payload = jobs[1].payload
+            local job = assert(jobs.get_job(started.job_id :: string))
+            test.eq(job.job_type, "kickside.work.jobs:bulk")
+            local payload = job.payload
             if type(payload) == "string" then payload = assert(json.decode(payload)) end
             test.eq(payload.board_id, h.id)
             test.eq(payload.operation_id, started.bulk_id)

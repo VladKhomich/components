@@ -8,7 +8,7 @@ entries:
   method: append_events
   modules: [sql, contract]
   security:
-    policies: [app:fixture_threads_open, app:realtime_capture_events, app:fixture_gate_registry]
+    policies: [app:fixture_threads_open, app:realtime_capture_events]
   imports: &threads_fixture_imports
     delivery_probe: app:stage_delivery_probe
     receipt_probe: app:receipt_probe
@@ -27,7 +27,7 @@ entries:
   method: catch_up_projection
   modules: [sql, contract]
   security:
-    policies: [app:fixture_threads_open, app:realtime_capture_events, app:fixture_gate_registry]
+    policies: [app:fixture_threads_open, app:realtime_capture_events]
   imports: *threads_fixture_imports
 - name: fixture_retire_subjects
   kind: function.lua

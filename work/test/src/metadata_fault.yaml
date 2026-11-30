@@ -10,7 +10,7 @@ entries:
     authorization: app:authorization_probe
     admission: app:admission_gate
   security:
-    policies: [app:fixture_component_open, app:realtime_capture_events, app:fixture_gate_registry]
+    policies: [app:fixture_component_open, app:realtime_capture_events]
   source: |
     local contract = require("contract")
     local authorization = require("authorization")

@@ -3,7 +3,7 @@
 local test = require("test")
 local fixture = require("fixture")
 local steps = require("steps")
-local database = require("database")
+local jobs = require("jobs")
 local json = require("json")
 
 local READ, WRITE = 1, 2
@@ -43,11 +43,9 @@ local function define()
                 trace_context = { trace_id = "schema-trace", run_id = "schema-run" } }))
             local event_id: string? = nil
             for _, event in ipairs(steps.events(h)) do if event.type == "kickside.work.events:schema.applied" then event_id = event.id end end
-            local db = assert(database.open())
-            local rows = assert(db:query("SELECT j.payload FROM kickside_job j JOIN kickside_work_job w ON w.job_id = CAST(j.id AS text) WHERE w.board_id = $1 AND w.job_type = 'reindex'", { h.id }))
-            db:release()
-            test.eq(#rows, 1)
-            local payload = assert(json.decode(rows[1].payload))
+            local job = assert(jobs.get_job(steps.board_job(h.id, "kickside.work.jobs:reindex")))
+            local payload = job.payload
+            if type(payload) == "string" then payload = assert(json.decode(payload)) end
             test.eq(payload.trace_context.trace_id, "schema-trace")
             test.eq(payload.trace_context.run_id, "schema-run")
             test.eq(payload.trace_context.caused_by_event_id, event_id)

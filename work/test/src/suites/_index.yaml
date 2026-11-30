@@ -50,7 +50,7 @@ entries:
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps
-    database: kickside.work.persist:db
+    jobs: kickside.core.jobs:jobs
 - name: items_test
   kind: function.lua
   meta:

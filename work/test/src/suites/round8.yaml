@@ -20,6 +20,7 @@ entries:
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps
+    operations: app:operation_steps
     database: kickside.work.persist:db
     limits: kickside.work.settings:limits
     threads: kickside.work.command:threads

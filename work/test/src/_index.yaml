@@ -291,7 +291,7 @@ entries:
   - time
   - channel
   - funcs
-  - process
+  - events
   imports:
     actors: app:actors
     fixture: app:fixture
@@ -366,9 +366,7 @@ entries:
   kind: security.policy
   policy:
     resources:
-    - kickside.work.jobs:advance_batch
     - kickside.work.jobs:operation_batch
-    - kickside.work.jobs:process_batch
     actions: funcs.call
     effect: allow
 - name: system_delete
@@ -390,20 +388,14 @@ entries:
   - sql
   - json
   - security
-  - process
+  - events
   security:
     policies: [app:realtime_capture_events]
 - name: realtime_capture_events
   kind: security.policy
   policy:
-    resources: ['*']
-    actions: [process.send]
-    effect: allow
-- name: fixture_gate_registry
-  kind: security.policy
-  policy:
-    resources: ['work.fixture.operation.*', 'work.fixture.reindex.*']
-    actions: [process.registry.register, process.registry.unregister]
+    resources: [work.fixture.realtime]
+    actions: [events.send, events.subscribe]
     effect: allow
 - name: realtime_binding
   kind: contract.binding
@@ -421,9 +413,7 @@ entries:
     timeout: 600s
   source: file://realtime_test.lua
   method: run
-  modules:
-  - json
-  - process
+  modules: [json]
   imports:
     test: wippy.test:test
     scoped: app:scoped

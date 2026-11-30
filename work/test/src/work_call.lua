@@ -116,9 +116,6 @@ function M.run(input: unknown): (unknown, error?)
     if op == "operation_batch" then
         return funcs.call("kickside.work.jobs:operation_batch", { board_id = id, operation_id = req.operation_id })
     end
-    if op == "worker_batch" then
-        return funcs.call("kickside.work.jobs:" .. req.worker .. "_batch", { board_id = id, deadline = req.deadline, item=req.item, state=req.state, visit=req.visit, timer=req.timer, attempt=req.attempt, scheduled_at=req.scheduled_at })
-    end
     if op == "discover" then
         return registry.find({ [".kind"] = req.kind, [".id"] = req.id })
     end
@@ -179,9 +176,6 @@ function M.run(input: unknown): (unknown, error?)
     end
     if op == "set_runtime_meta" then
         return component.set_meta(id, req, { trusted_runtime = true })
-    end
-    if op == "delete_direct" then
-        return funcs.new():with_context({ component_id = id }):call("kickside.work.binding:delete_func")
     end
     if op == "delete" then
         local service, err = component.get_service()

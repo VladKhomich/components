@@ -4,7 +4,7 @@ local json = require("json")
 local time = require("time")
 local sql = require("sql")
 local channel = require("channel")
-local process = require("process")
+local events = require("events")
 local funcs = require("funcs")
 local fixture = require("fixture")
 local actors = require("actors")
@@ -127,9 +127,8 @@ function M.collect_tombstone(h: fixture.Handle, cursor: unknown): Map
 end
 
 function M.wait_for(what: string, check: () -> boolean, until_at: time.Time?)
-    local meta = "work.fixture.realtime"
-    local updates = assert(process.listen(meta))
-    assert(process.registry.register(meta))
+    local subscription = assert(events.subscribe("work.fixture.realtime", "changed"))
+    local updates = subscription:channel()
     local deadline = time.after(until_at and until_at:sub(time.now()) or 60 * time.SECOND)
     local ready = check()
     while not ready do
@@ -137,15 +136,13 @@ function M.wait_for(what: string, check: () -> boolean, until_at: time.Time?)
         if selected.channel == deadline then break end
         ready = check()
     end
-    assert(process.registry.unregister(meta))
-    process.unlisten(updates)
+    subscription:close()
     assert(ready, "timed out waiting for " .. what)
 end
 
 function M.wait_for_meta(id: string, what: string, check: () -> boolean, budget: string?)
-    local name = "work.fixture.realtime.component." .. id
-    local inbox = assert(process.listen(name))
-    assert(process.registry.register(name))
+    local subscription = assert(events.subscribe("work.fixture.realtime", "component." .. id))
+    local inbox = subscription:channel()
     local deadline = time.after(budget or "60s")
     local timed_out = false
     while not check() do
@@ -155,8 +152,7 @@ function M.wait_for_meta(id: string, what: string, check: () -> boolean, budget:
             break
         end
     end
-    assert(process.registry.unregister(name))
-    process.unlisten(inbox)
+    subscription:close()
     if timed_out then error("timed out waiting for " .. what, 0) end
 end
 
@@ -273,9 +269,10 @@ end
 -- apply_batches commits setup operations in bounded commands.
 function M.apply_batches(h: fixture.Handle, ops: { Map }): { Map }
     local outcomes: { Map } = {}
-    for first = 1, #ops, 200 do
+    local batch_size = 64
+    for first = 1, #ops, batch_size do
         local batch: { Map } = {}
-        for i = first, math.min(first + 199, #ops) do batch[#batch + 1] = ops[i] end
+        for i = first, math.min(first + batch_size - 1, #ops) do batch[#batch + 1] = ops[i] end
         local result, err = M.apply(h, batch)
         assert(result, M.detail(err))
         local applied = result.outcomes :: { Map }

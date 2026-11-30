@@ -315,3 +315,9 @@ entries:
 - name: numeric_category_plugin_custody
   kind: registry.entry
   meta: {type: kickside.work.attachment, attachment: 'app:fold_attachment'}
+- name: credential_fixture_read
+  kind: security.policy
+  policy:
+    resources: [app:credential_attachment, get_secrets]
+    actions: [component.secrets.read, contract.call]
+    effect: allow

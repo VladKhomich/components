@@ -35,7 +35,7 @@ entries:
   imports:
     gates: app:bulk_threads_fixture
   security:
-    policies: [app:fixture_scope_open, app:realtime_capture_events, app:fixture_gate_registry]
+    policies: [app:fixture_scope_open, app:realtime_capture_events]
 - name: real_scope_resolver
   kind: contract.binding
   contracts:
@@ -89,10 +89,11 @@ entries:
     steps: app:steps
     operation_steps: app:operation_steps
     operation_repo: kickside.work.persist:operation_repo
+    jobs: kickside.core.jobs:jobs
     reindex: app:reindex_threads
 - name: bulk_threads_fixture
   kind: library.lua
   source: file://bulk_threads_fixture.lua
-  modules: [sql, time, channel, process]
+  modules: [sql, time, channel, events]
   imports:
     domain: kickside.work:types

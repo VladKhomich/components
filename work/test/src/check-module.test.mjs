@@ -41,7 +41,7 @@ async function luaFiles(directory) {
   for (const item of await readdir(directory, { withFileTypes: true })) {
     const path = resolve(directory, item.name)
     if (item.isDirectory()) paths.push(...await luaFiles(path))
-    else if (item.isFile() && path.endsWith('.lua')) paths.push(path)
+    else if ((item.isFile() || item.isSymbolicLink()) && path.endsWith('.lua')) paths.push(path)
   }
   return paths
 }

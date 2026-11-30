@@ -16,7 +16,7 @@ local function gate(h: fixture.Handle, release: boolean?, principal_id: string?,
         ON CONFLICT (board_id) DO UPDATE SET released = excluded.released,
         principal_id = CASE WHEN $4 = 1 THEN excluded.principal_id ELSE work_deferred_gate.principal_id END,
         stop_after = CASE WHEN excluded.released = 1 THEN 0 ELSE work_deferred_gate.stop_after END]],
-        { h.id, principal_id or h.actor:id(), release and 1 or 0, principal_id and 1 or 0, mode or "bulk" }))
+        { h.id, principal_id or h.actor:id(), release and 1 or 0, principal_id and 1 or 0, mode or "execution" }))
     db:release()
     if release then gates.released(h.id, "work_deferred_gate") end
 end
