@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- Board access: the component ACL decides each call, and callers outside the member group never reach the contract.
 local test = require("test")
+local contract = require("contract")
 local fixture = require("fixture")
 local steps = require("steps")
 local failure = require("failure")
@@ -15,6 +16,26 @@ end
 
 local function define()
     test.describe("board access", function()
+        test.it("creates fixture boards under the installed Work administrator role", function()
+            local h = fixture.board()
+            local groups = h.actor:meta().security_groups
+            test.eq(#groups, 2)
+            test.eq(groups[1], "kickside.security.groups:members")
+            test.eq(groups[2], "app.security:work_admin")
+            test.not_nil((h.call("get_schema", {})))
+            test.is_nil((h.call("declaration", { id = "app:db" })))
+        end)
+
+        test.it("provisions fixture owners as active passwordless Users accounts", function()
+            local h = fixture.board()
+            local users = assert(assert(contract.get("kickside.users:user_provisioning")):open())
+            local found = assert(users:get_user({ identifier = h.actor:id() }))
+            test.is_true(found.ok, found.error)
+            test.eq(found.user.status, "active")
+            test.is_false(found.user.has_password)
+            test.is_false(found.user.provisioning_pending)
+        end)
+
         test.it("propagates native authorization outages from command preparation transition reads and scopes", function()
             local h = fixture.board()
             local id = steps.create(h, "task", { title = "Preserved" })

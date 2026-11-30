@@ -214,6 +214,7 @@ entries:
     comment: Board ACL levels and callers outside the member group.
   source: file://../access_test.lua
   method: run
+  modules: [contract]
   imports:
     probe: app:authorization_probe
     test: wippy.test:test
