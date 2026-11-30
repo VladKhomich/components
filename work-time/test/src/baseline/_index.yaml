@@ -48,6 +48,8 @@ entries:
       - broadcast
       - cancel_bulk
       - catch_up_projection
+      - check_capacity
+      - close
       - complete
       - configure_plugin
       - count
@@ -90,13 +92,16 @@ entries:
       - match
       - members
       - move
+      - move_dates
       - move_status
       - notify
       - pack_apply
       - pack_plan
       - pause_projection
       - plan_move
+      - plan_close
       - plan_schema
+      - plan_sprint
       - plugin_context
       - plugin_feed
       - prepare
@@ -115,6 +120,7 @@ entries:
       - resume_migration
       - resume_projection
       - retire_subjects
+      - roadmap
       - revoke_subtree
       - run
       - save
@@ -122,6 +128,7 @@ entries:
       - schema_options
       - search
       - set
+      - set_capacity
       - set_meta
       - set_placement
       - status
@@ -131,6 +138,7 @@ entries:
       - validate_config
       - verify_identity_command
       - write
+      - workload
       - context
       - fields
       - summary

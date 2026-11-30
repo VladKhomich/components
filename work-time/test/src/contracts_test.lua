@@ -7,7 +7,7 @@ local time = require("time")
 local scoped = require("scoped")
 local steps = require("steps")
 local schemas = require("schemas")
-local values = require("values")
+local canonical_json = require("canonical_json")
 local fixtures = require("fixtures")
 local csv = require("csv")
 local test = require("test")
@@ -45,8 +45,8 @@ M.run = test.run_cases(function()
             for _, method in ipairs(definition.data.methods) do
                 local input = assert(json.decode(method.input_schemas[1].definition))
                 local output = assert(json.decode(method.output_schemas[1].definition))
-                test.eq(values.canonical(input), values.canonical(schemas[method.name].input))
-                test.eq(values.canonical(output), values.canonical(schemas[method.name].output))
+                test.eq(assert(canonical_json.encode(input)), assert(canonical_json.encode(schemas[method.name].input)))
+                test.eq(assert(canonical_json.encode(output)), assert(canonical_json.encode(schemas[method.name].output)))
             end
             local aliases = {
                 log_time = { "create", "WorkLogTime", "state.write" },
@@ -67,7 +67,8 @@ M.run = test.run_cases(function()
                 test.eq(entry.meta.llm_alias, spec[2])
                 test.eq(entry.meta.mcp.required_scopes[1], spec[3])
                 test.eq("state." .. tool.access, spec[3])
-                test.eq(values.canonical(assert(json.decode(entry.meta.input_schema))), values.canonical(schemas[spec[1]].input))
+                local input = assert(json.decode(entry.meta.input_schema))
+                test.eq(assert(canonical_json.encode(input)), assert(canonical_json.encode(schemas[spec[1]].input)))
             end
             for method, examples in pairs(fixtures) do
                 for _, input in ipairs(examples.valid) do test.is_true(json.validate(schemas[method].input, input) == true) end
@@ -176,7 +177,7 @@ M.run = test.run_cases(function()
             test.is_true(reply.body.data.can_log)
             test.is_true(member.http("GET", path).body.data.can_log)
             local direct = assert(member.call("time.context", { item = item }, board.id))
-            test.eq(values.canonical(direct), values.canonical(reply.body.data))
+            test.eq(assert(canonical_json.encode(direct)), assert(canonical_json.encode(reply.body.data)))
         end)
 
         test.it("quotes all CSV cells and neutralizes formulas in resolved display names", function()

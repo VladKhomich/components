@@ -26,11 +26,12 @@ function M.call(h: fixture.Handle, method: string, input: unknown): Map
     return out :: Map
 end
 
-function M.wait_for_change(id: string, what: string, check: () -> boolean)
+function M.wait_for_change(id: string, what: string, start: () -> (), check: () -> boolean)
     local topic = "component." .. id
     local subscription = assert(events.subscribe("work.time.fixture.realtime", "component.changed"))
     local inbox = subscription:channel()
     local deadline = time.after("60s")
+    start()
     local ready = check()
     while not ready do
         local selected = channel.select({ inbox:case_receive(), deadline:case_receive() })

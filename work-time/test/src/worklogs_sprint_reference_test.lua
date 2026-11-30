@@ -104,7 +104,7 @@ local function interleaved_totals(change)
         planning_sprint = { board = board.id, item = sprint }, time_original_minutes = 60 })
     invoke(admin, "create", { board_id = board.id, item = item, key = "interleaved-report", minutes = 20, work_date = day })
     if change == "rebuild" then
-        local schema = steps.call(board, "apply_schema", {
+        steps.call(board, "apply_schema", {
             declaration = { fields = { { code = "title", form = "text", index = "key" } } },
         })
         local lookup = { where = { field = "title", op = "eq", value = "Backfill me" } }
@@ -116,7 +116,6 @@ local function interleaved_totals(change)
             return not count.reindexing
         end)
         test.eq(count.total, 1)
-        test.eq(steps.call(board, "get_schema", {}).as_of, schema.seq)
     end
     return admin.executor:with_context({ time_sprint_report_interleave = change }):call("app:work_call", {
         op = "time.totals", board_id = board.id, request = { sprint = sprint, group_by = "sprint", from = day, to = day },

@@ -100,13 +100,18 @@ local function retained(attachment: string, item: string?): integer
 end
 
 local function purge(board: fixture.Handle, item: string)
-    test.eq(steps.one(board, { op = "delete", item = item }).status, "applied")
-    steps.wait_for_change(board.id, "the installed Work sweeper to purge trash", function(): boolean
-        local result = steps.call(board, "query", { include_trashed = true })
-        for _, current in ipairs(result.items) do
-            if current.id == item then return false end
+    steps.wait_for_change(board.id, "the installed Work sweeper to purge trash", function()
+        test.eq(steps.one(board, { op = "delete", item = item }).status, "applied")
+    end, function(): boolean
+        local page = steps.call(board, "events", { event_type = "kickside.work.events:item.purged" })
+        for _, event in ipairs(page.events) do
+            if assert(json.decode(event.body)).item == item then
+                local caught = steps.catch_up(board, "kickside.work:board_model", event.seq)
+                test.is_true(caught.done)
+                return true
+            end
         end
-        return true
+        return false
     end)
 end
 
