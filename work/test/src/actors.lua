@@ -26,8 +26,10 @@ local function provision(groups: { string }): security.Actor
     return assert(security.new_actor(id, { user_id = id, status = "active", security_groups = groups }))
 end
 
-function M.user(admin: boolean?): security.Actor
-    return provision(admin and { M.MEMBERS, M.ADMIN } or { M.MEMBERS })
+function M.user(admin: boolean?, extra_group: string?): security.Actor
+    local groups = admin and { M.MEMBERS, M.ADMIN } or { M.MEMBERS }
+    if extra_group then groups[#groups + 1] = extra_group end
+    return provision(groups)
 end
 
 function M.outsider(): security.Actor

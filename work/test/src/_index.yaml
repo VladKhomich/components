@@ -61,9 +61,6 @@ entries:
     - funcs.call
     - funcs.security
     effect: allow
-- name: user_status_change
-  kind: security.policy
-  policy: {resources: ['kickside.users.api:update_user.endpoint'], actions: access, effect: allow}
 - name: resolve_probe_call
   kind: security.policy
   policy: {resources: ['app:resolve_probe'], actions: [registry.get, funcs.call], effect: allow}

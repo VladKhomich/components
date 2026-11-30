@@ -81,8 +81,8 @@ function M.board(session: Session, declaration: Json?, pack: string?): fixture.H
 end
 
 -- member is a user of the platform Members group.
-function M.member(): Session
-    local actor = actors.user()
+function M.member(extra_group: string?): Session
+    local actor = actors.user(false, extra_group)
     return open(actor, actors.scope(actor))
 end
 

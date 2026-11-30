@@ -374,6 +374,11 @@ entries:
   source: file://fields_resolve.lua
   method: resolve
   modules: [sql, security]
+  security:
+    policies: [app:fields_provider_db]
+- name: fields_provider_db
+  kind: security.policy
+  policy: {resources: ['app:db'], actions: db.get, effect: allow}
 - name: failing_resolve
   kind: function.lua
   source: file://fields_resolve.lua
@@ -395,7 +400,13 @@ entries:
     types: kickside.work:types
   security:
     groups: [kickside.work.security:plugins]
-    policies: [kickside.work.security:plugin_dispatch]
+    policies: [kickside.work.security:plugin_dispatch, app:resolve_probe_bindings]
+- name: resolve_probe_bindings
+  kind: security.policy
+  policy:
+    resources: [app:fields_provider, app:failing_provider, app:malformed_provider]
+    actions: [contract.open, registry.get]
+    effect: allow
 - name: filter_fixture
   kind: library.lua
   meta:
