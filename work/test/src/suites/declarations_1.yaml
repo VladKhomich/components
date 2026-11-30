@@ -207,7 +207,6 @@ entries:
   - time
   - sql
   - json
-  - uuid
   - funcs
   imports:
     actors: app:actors
@@ -223,6 +222,7 @@ entries:
     changes: kickside.work.domain:changes
     threads: kickside.work.command:threads
     types: kickside.work:types
+    reindex: app:reindex_threads
     job_rows: kickside.work.persist:job_repo
 - name: declaration_merge_test
   kind: function.lua

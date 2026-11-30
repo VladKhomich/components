@@ -40,14 +40,6 @@ entries:
   security:
     policies: [app:fixture_threads_open, app:realtime_capture_events, app:fixture_gate_registry]
   imports: *threads_fixture_imports
-- name: fixture_find_thread
-  kind: function.lua
-  source: file://keyed_append.lua
-  method: find
-  modules: [sql, contract]
-  security:
-    policies: [app:fixture_threads_open]
-  imports: *threads_fixture_imports
 - name: fixture_retire_subjects
   kind: function.lua
   source: file://keyed_append.lua
@@ -91,7 +83,7 @@ entries:
   meta:
     private: true
     service_only: true
-    producers: [app:fixture_append_events, app:fixture_catch_up_projection, app:fixture_find_thread, app:fixture_retire_subjects]
+    producers: [app:fixture_append_events, app:fixture_catch_up_projection, app:fixture_retire_subjects]
   policy:
     resources: [app:real_threads]
     actions: [contract.open, registry.get]

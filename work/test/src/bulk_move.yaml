@@ -61,8 +61,8 @@ entries:
 - name: move_admission_probe
   kind: library.lua
   source: file://move_admission_probe.lua
-  modules:
-  - sql
+  modules: [sql]
+  imports: {work: 'kickside.work:client'}
 - name: operation_admission_probe
   kind: library.lua
   source: file://operation_admission_probe.lua
@@ -91,7 +91,7 @@ entries:
     steps: app:steps
     operation_steps: app:operation_steps
     operation_repo: kickside.work.persist:operation_repo
-    tables: kickside.work.persist:generated
+    reindex: app:reindex_threads
 - name: bulk_threads_fixture
   kind: library.lua
   source: file://bulk_threads_fixture.lua

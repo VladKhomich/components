@@ -15,7 +15,7 @@ local threads = require("threads")
 local json = require("json")
 local types = require("types")
 local job_rows = require("job_rows")
-local uuid = require("uuid")
+local reindex = require("reindex")
 local fixture = require("fixture")
 local steps = require("steps")
 local funcs = require("funcs")
@@ -76,20 +76,30 @@ local function define()
             test.eq(err:details().code, "row_corrupt")
         end)
         test.it("preserves newer reindex and recompute demands on stale completion", function()
+            local board = fixture.board()
+            steps.create(board, "task", { title = "Indexed" })
+            local task = fixture.declaration(board.prefix).item_types[3]
+            table.insert(task.fields, "child_count")
+            reindex.hold(board.id)
+            steps.call(board, "apply_schema", { declaration = {
+                fields = { { code = "title", form = "text", track = true, index = "key" },
+                    { code = "child_count", type = "rollup", form = "int", of = "children", fn = "count" } },
+                item_types = { task },
+            } })
             local h = db()
             local tx = assert(h:begin())
-            local board_id = uuid.v4()
             for _, kind in ipairs({ "reindex", "recompute" }) do
-                assert(tx:execute("INSERT INTO kickside_work_job (board_id,job_id,job_type,key,status) VALUES ($1,$2,$3,'new','pending')", { board_id, "job-" .. kind, kind }))
-                local done, err = job_rows.finish_rebuild(tx, board_id, "job-" .. kind, kind, "old")
+                local demand = assert(job_rows.state(tx, board.id, kind, true))[1]
+                local done, err = job_rows.finish_rebuild(tx, board.id, demand.job_id, kind, "older demand")
                 test.is_nil(err)
                 test.is_false(done)
-                local rows = assert(tx:query("SELECT key, status FROM kickside_work_job WHERE board_id = $1 AND job_id = $2", { board_id, "job-" .. kind }))
-                test.eq(rows[1].key, "new")
-                test.eq(rows[1].status, "pending")
+                local current = assert(job_rows.state(tx, board.id, kind, true))[1]
+                test.eq(current.key, demand.key)
+                test.eq(current.status, "pending")
             end
             assert(tx:rollback())
             h:release()
+            reindex.release()
         end)
     end)
 

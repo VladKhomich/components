@@ -525,7 +525,6 @@ entries:
   method: run
   imports:
     identifiers: kickside.work.domain:identifiers
-    database: kickside.work.persist:db
     test: wippy.test:test
     reconcile: kickside.security:trigger_reconcile
     scoped: app:scoped

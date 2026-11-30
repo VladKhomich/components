@@ -484,6 +484,7 @@ entries:
     steps: app:steps
     database: kickside.work.persist:db
     reindex: app:reindex_threads
+    fixture: app:fixture
 - name: realtime_broadcast
   kind: function.lua
   source: file://realtime_capture.lua

@@ -402,24 +402,25 @@ local function define()
             test.eq(facts(h, second, "kickside.work.events:stage.reported"), 1)
         end)
 
-        test.it("replays the final atomic sequence when lookup sees only the first projected group", function()
+        test.it("recovers the final atomic sequence after losing the append acknowledgement", function()
             local h = fixture.board({ declaration = declaration() })
             local first, second = start(h), start(h)
             local input = { key = receipt_probe.key, ops = {
                 { op = "report", item = first, visit = 2, attempt = 1, outcome = "failed" },
                 { op = "report", item = second, visit = 2, attempt = 1, outcome = "passed" },
             } }
-            local result = assert(h.call("apply", input))
-            local prefix
-            for _, event in ipairs(steps.events(h)) do
-                if event.type == "kickside.work.events:item.transitioned" and event.body.item == first and event.body.to == "stopped" then
-                    prefix = event.seq
-                end
-            end
-            test.is_true(prefix and prefix < result.seq)
-            receipt_probe.project_prefix(h.id, prefix)
-            assert_replay(h, "apply", input, result)
-            receipt_probe.assert_recovered(h.id)
+            local out, err = h.call("apply", input)
+            test.is_nil(out)
+            test.eq(assert(err):details().code, "fixture_ack_lost")
+            local events = steps.events(h)
+            local top = events[#events].seq
+            local cursor = steps.call(h, "contract_request", { contract = "kickside.core:threads", method = "get_projection_cursor",
+                value = { thread_id = h.id, kind = "kickside.work:board_model" } }).cursor
+            test.eq(cursor.status, "paused")
+            test.is_true(cursor.last_seq < top)
+            local replay = assert(h.call("apply", input))
+            test.is_true(replay.replayed)
+            test.eq(replay.seq, top)
             test.eq(facts(h, first, "kickside.work.events:stage.reported"), 1)
             test.eq(facts(h, second, "kickside.work.events:stage.reported"), 1)
         end)

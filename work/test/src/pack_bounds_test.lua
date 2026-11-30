@@ -8,7 +8,6 @@ local planner = require("planner")
 local component = require("component")
 local views = require("views")
 local identifiers = require("identifiers")
-local database = require("database")
 local function define()
     test.describe("pack execution bounds", function()
         test.it("requires live ADMIN before a resumed view installation", function()
@@ -42,9 +41,8 @@ local function define()
             local id=assert(identifiers.resource(created.board_id,"automation",entry.id))
             entry.input.board_id=target.id
             local owner=assert(admin.call("pack_owner",{key="reviewed-upgrade",data={plan=plan,expected_generation=1,starter=false}},created.board_id))
-            local db=assert(database.open())
-            assert(db:execute("UPDATE kickside_work_operation SET processed=$1 WHERE board_id=$2 AND operation_id=$3",{1+#plan.views,created.board_id,owner.operation_id}));db:release()
-            local done,err=admin.call("direct",{target="app:pack_run",input={operation_id=owner.operation_id,board_id=created.board_id}})
+            owner.processed = 1 + #plan.views
+            local done,err=admin.call("pack_step",owner,created.board_id)
             test.is_nil(err,tostring(err));test.is_true(done)
             local context=assert(admin.call("attachment_context",{id=id}))
             test.eq(context._portable_input.board_id,target.id)
@@ -59,17 +57,15 @@ local function define()
             assert(admin.call("automation_reconfigure",{id=id,input={board_id=target.id},revision=entry.revision}))
             entry.input.board_id=created.board_id
             local owner=assert(admin.call("pack_owner",{key="stale-upgrade",data={plan=plan,expected_generation=1,starter=false}},created.board_id))
-            local db=assert(database.open())
-            assert(db:execute("UPDATE kickside_work_operation SET processed=$1 WHERE board_id=$2 AND operation_id=$3",{1+#plan.views,created.board_id,owner.operation_id}))
-            local before=assert(db:query("SELECT context_revision FROM kickside_components WHERE component_id=$1",{id}))[1].context_revision
-            db:release()
-            local _,err=admin.call("direct",{target="app:pack_run",input={operation_id=owner.operation_id,board_id=created.board_id}})
+            owner.processed = 1 + #plan.views
+            local request = { contract = "kickside.component:component_service", method = "get_access_context",
+                value = { component_id = id, access_mask = component.ACCESS.ADMIN, include_context = true } }
+            local before = assert(admin.call("contract_request", request)).context_revision
+            local _,err=admin.call("pack_step",owner,created.board_id)
             test.not_nil(err);test.eq(err:kind(),errors.CONFLICT)
             local context=assert(admin.call("attachment_context",{id=id}))
             test.eq(context._portable_input.board_id,target.id)
-            db=assert(database.open())
-            test.eq(assert(db:query("SELECT context_revision FROM kickside_components WHERE component_id=$1",{id}))[1].context_revision,before)
-            db:release()
+            test.eq(assert(admin.call("contract_request", request)).context_revision, before)
         end)
         test.it("starts no resource effect after its enclosing deadline", function()
             local h = fixture.board()

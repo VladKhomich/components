@@ -29,7 +29,7 @@ local function define()
                 end
             end
             test.eq(inspected, 205)
-            steps.call(h, "apply_schema", { declaration = { remove = { plugins = { "app:work_plugin" } } } })
+            steps.call(h, "apply_schema", { declaration = { plugins = {} } })
             steps.wait_for_meta(h.id, "retired projections", function(): boolean
                 for _, projection in ipairs(steps.call(h, "plugin_projections", {}).projections) do
                     if projection.projection_key == "kickside.work.plugin:app:work_plugin" then return false end

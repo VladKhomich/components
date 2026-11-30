@@ -23,7 +23,8 @@ entries:
     database: kickside.work.persist:db
     limits: kickside.work.settings:limits
     threads: kickside.work.command:threads
-    defaults: kickside.work.settings:defaults
+    policy: kickside.work.domain:policy
+    retention_repo: kickside.work.persist:retention_repo
     clock: kickside.work.domain:clock
     probe: app:round8_probe
     lifecycle_command: app:round8_plugin_lifecycle

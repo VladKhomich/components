@@ -46,7 +46,6 @@ override:
       ensure_thread: kickside.core.threads:ensure_thread_method
       emit: kickside.core.threads:emit_method
       purge: kickside.core.threads:purge_method
-      find: app:fixture_find_thread
       upsert: kickside.core.threads:upsert_method
       update: kickside.core.threads:update_method
       delete: kickside.core.threads:delete_method

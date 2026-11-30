@@ -6,12 +6,6 @@ local probe = require("probe")
 local security = require("security")
 local M = {}
 function M.run(a)
-    if a.op == "retire_stage" then
-        local db=assert(require("sql").get("app:db"))
-        assert(db:execute("DELETE FROM kickside_work_stage_run WHERE board_id=$1 AND item_id=$2",{a.board_id,a.item}))
-        db:release()
-        return true
-    end
     if a.op == "resume_work_projection" then
         local threads = assert(assert(require("contract").get("kickside.core:threads")):open())
         return threads:resume_projection({ thread_id = a.board_id, kind = "kickside.work:board_model" })

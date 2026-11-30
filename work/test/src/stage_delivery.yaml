@@ -14,11 +14,13 @@ entries:
     steps: app:steps
     rows: app:rows
     jobs: kickside.core.jobs:jobs
+    clock: kickside.work.domain:clock
+    policy: kickside.work.domain:policy
 - name: stage_delivery_actor
   kind: function.lua
   source: file://stage_delivery_actor.lua
   method: run
-  modules: [funcs, contract, security, sql]
+  modules: [funcs, contract, security]
   security:
     policies: [app:fixture_actor_metadata, app:real_workflow_fixture_open]
   imports:
@@ -80,7 +82,7 @@ entries:
   kind: function.lua
   source: file://stage_delivery_actor.lua
   method: crash
-  modules: [funcs, contract, security, sql]
+  modules: [funcs, contract, security]
   imports:
     component: kickside.component:component
     identifiers: kickside.work.domain:identifiers

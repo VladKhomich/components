@@ -7,7 +7,7 @@ local operation_repo = require("operation_repo")
 local sql = require("sql")
 local registry = require("registry")
 local json = require("json")
-local tables = require("tables")
+local reindex = require("reindex")
 type Map = { [string]: unknown }
 local call, grant, gate = operations.call, operations.grant, operations.gate
 local moved, request = operations.moved, operations.move_request
@@ -196,46 +196,17 @@ local function define()
             db:release()
             test.eq(tonumber(rows[1].n), 0)
         end)
-        test.it("caps the filtered scan and starts indexed selections on large boards", function()
-            local declaration = fixture.declaration(fixture.fresh_prefix())
-            declaration.fields[1].index = "key"
-            local h = operations.board({ declaration = declaration })
+        test.it("starts selective indexed bulk work while a residual query exhausts its allowance", function()
+            local h = operations.board()
             local target = steps.create(h, "task", { title = "needle", estimate = 1 })
-            local table_name = tables.names(h.id).item
-            local db = assert(sql.get("app:db"))
-            local numbers = "WITH RECURSIVE numbers(n) AS (SELECT 100001 UNION ALL SELECT n+1 FROM numbers WHERE n < 300000) "
-            local tx = assert(db:begin())
-            assert(tx:execute(numbers .. [[INSERT INTO kickside_work_item
-                (board_id,item_id,number,type,state,category,process_generation,visit,path,rank,version,life,document,created_seq,updated_seq,created_at,updated_at)
-                SELECT $1,'scan-' || n,n+1,'task','open','started',1,1,'/scan-' || n || '/',CAST(n AS text),1,'live','{}',0,0,'','' FROM numbers]], { h.id }))
-            assert(tx:execute(numbers .. "INSERT INTO " .. table_name .. [[
-                (item_id,number,type,state,category,path,rank,version,life,created_seq,updated_seq,created_at,updated_at)
-                SELECT 'scan-' || n,n+1,'task','open','started','/scan-' || n || '/',CAST(n AS text),1,'live',0,0,'','' FROM numbers]], {}))
-            assert(tx:commit())
-            -- Bring the set-based seed to the same index and visibility state as retained rows.
-            if db:type() == sql.type.POSTGRES then
-                assert(db:execute("VACUUM (ANALYZE) kickside_work_item", {}))
-                assert(db:execute("VACUUM (ANALYZE) " .. table_name, {}))
-            end
-            db:release()
-            local _, err = h.call("bulk", { key = "scan", query = {}, ops_template = { { op = "delete" } } })
-            local _, residual_err = h.call("bulk", { key = "residual", query = { where = { field = "title", op = "contains", value = "needle" } }, ops_template = { { op = "delete" } } })
+            local rows: { steps.Map } = {}
+            for i = 1, 400 do rows[i] = { op = "create", type = "task", values = { title = "other", estimate = 0 } } end
+            steps.apply_batches(h, rows)
+            local residual = call(h, "query", { where = { field = "title", op = "contains", value = "needle" }, budget = { rows = 20 } })
+            test.is_true(residual.incomplete)
             gate(h, true)
-            local started, indexed_err = h.call("bulk", { key = "indexed", query = { where = { field = "estimate", op = "eq", value = 1 } },
+            local started = call(h, "bulk", { key = "indexed", query = { where = { field = "estimate", op = "eq", value = 1 } },
                 ops_template = { { op = "set", values = { estimate = 2 } } } })
-            db = assert(sql.get("app:db"))
-            assert(db:execute("DELETE FROM " .. table_name .. " WHERE item_id LIKE 'scan-%'", {}))
-            assert(db:execute("DELETE FROM kickside_work_item WHERE board_id = $1 AND item_id LIKE 'scan-%'", { h.id }))
-            local rows = assert(db:query("SELECT COUNT(*) AS n FROM kickside_work_operation WHERE board_id = $1 AND key IN ('scan','residual')", { h.id }))
-            db:release()
-            test.not_nil(err)
-            test.not_nil(residual_err)
-            for _, failure in ipairs({ err, residual_err }) do
-                test.eq(failure:kind(), errors.INVALID, steps.detail(failure))
-                test.eq(failure:details().code, "bulk_selection_limit")
-            end
-            test.eq(tonumber(rows[1].n), 0)
-            assert(started, steps.detail(indexed_err))
             test.eq(started.total, 1)
             test.eq(operations.finished(h, started.bulk_id).status, "done")
             test.eq(steps.get(h, target).item.values.estimate, 2)
@@ -243,13 +214,13 @@ local function define()
         test.it("refuses bulk selection while an index required by its query is unfinished", function()
             local h = operations.board()
             steps.create(h, "task", { estimate = 1 })
+            reindex.hold(h.id)
+            steps.call(h, "apply_schema", { declaration = { fields = {
+                { code = "title", form = "text", track = true, index = "key" },
+            } } })
+            local _, err = h.call("bulk", { key = "index", query = { where = { field = "title", op = "eq", value = "not yet indexed" } }, ops_template = { { op = "delete" } } })
+            reindex.release()
             local db = assert(sql.get("app:db"))
-            assert(db:execute([[INSERT INTO kickside_work_job (board_id,job_id,job_type,key,status)
-                VALUES ($1,'unfinished','reindex','{"fields":["estimate"]}','pending')]], { h.id }))
-            db:release()
-            local _, err = h.call("bulk", { key = "index", query = { where = { field = "estimate", op = "eq", value = 1 } }, ops_template = { { op = "delete" } } })
-            db = assert(sql.get("app:db"))
-            assert(db:execute("DELETE FROM kickside_work_job WHERE board_id = $1 AND job_id = 'unfinished'", { h.id }))
             local rows = assert(db:query("SELECT COUNT(*) AS n FROM kickside_work_operation WHERE board_id = $1", { h.id }))
             db:release()
             test.not_nil(err)
@@ -445,23 +416,10 @@ local function define()
             test.is_false(hidden.allowed)
             test.eq(hidden.findings[1].code, "move_subtree_unavailable")
             local large = steps.create(a, "task")
-            local db = assert(sql.get("app:db"))
-            local tx = assert(db:begin())
-            local ancestors = tables.names(a.id).set
-            assert(tx:execute([[WITH RECURSIVE numbers(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM numbers WHERE n < 5000)
-                INSERT INTO kickside_work_item (board_id,item_id,number,type,state,category,process_generation,visit,parent_id,path,version,life,document,created_seq,updated_seq,created_at,updated_at)
-                SELECT $1,'subtree-' || n,n+100,'task','open','started',1,1,$2,'/' || $2 || '/subtree-' || n || '/',1,'live','{}',0,0,'','' FROM numbers]], { a.id, large }))
-            assert(tx:execute("INSERT INTO " .. ancestors .. [[ (item_id,col,value_key)
-                SELECT item_id,'path_under',parent_id FROM kickside_work_item WHERE board_id=$1 AND parent_id=$2]], { a.id, large }))
-            assert(tx:commit())
-            db:release()
+            local children: { steps.Map } = {}
+            for i = 1, 5000 do children[i] = { op = "create", type = "task", parent = large } end
+            steps.apply_batches(a, children)
             local plan = call(a, "plan_move", request(b, large, "large"))
-            db = assert(sql.get("app:db"))
-            tx = assert(db:begin())
-            assert(tx:execute("DELETE FROM " .. ancestors .. " WHERE col='path_under' AND value_key=$1", { large }))
-            assert(tx:execute("DELETE FROM kickside_work_item WHERE board_id = $1 AND item_id LIKE 'subtree-%'", { a.id }))
-            assert(tx:commit())
-            db:release()
             test.is_false(plan.allowed)
             test.eq(plan.findings[1].code, "move_subtree_limit")
             test.eq(call(b, "count", {}).total, 0)

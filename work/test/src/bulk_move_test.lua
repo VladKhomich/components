@@ -212,22 +212,20 @@ local function define()
             local a, b = fixture.board(), fixture.board()
             grant(a, b)
             local root = steps.create(a, "task")
-            local creates = {}
+            local creates: { steps.Map } = {}
             for i = 1, 100 do creates[i] = { op = "create", type = "task", parent = root } end
-            local children = call(a, "apply", { ops = creates }).outcomes
-            local last: string = ""
-            for _, child in ipairs(children) do
-                test.eq(child.status, "applied")
-                if child.item > last then last = child.item end
+            local children = steps.apply_batches(a, creates)
+            local targets: { steps.Map } = {}
+            for i = 1, 51 do targets[i] = { op = "create", type = "task" } end
+            local peers = steps.apply_batches(b, targets)
+            local links: { steps.Map } = {}
+            for _, source in ipairs(children) do
+                for _, peer in ipairs(peers) do
+                    links[#links + 1] = { op = "link", item = source.item, type = "blocks",
+                        target = { board = b.id, item = peer.item } }
+                end
             end
-            local db = assert(sql.get("app:db"))
-            -- A retained projection fixture with a known population even when peer validation fails.
-            for _, source in ipairs({ root, last }) do
-                assert(db:execute([[WITH RECURSIVE edges(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM edges WHERE n < 2501)
-                    INSERT INTO kickside_work_link (board_id, from_id, type, to_board_id, to_id, at, seq)
-                    SELECT $1, $2, 'blocks', $3, CAST(n AS TEXT), '', 1 FROM edges]], { a.id, source, b.id }))
-            end
-            db:release()
+            steps.apply_batches(a, links)
             local plan = call(a, "plan_move", move_request(b, root, "edge-limit"))
             test.is_false(plan.allowed)
             test.eq(plan.findings[1].code, "move_edge_limit")
@@ -382,22 +380,24 @@ local function define()
             test.eq(links[1].target.board, b.id)
             test.eq(links[1].target.item, started.item)
         end)
-        test.it("links and unlinks through two retained aliases without intermediate item rows", function()
-            local h = fixture.board()
-            local from = steps.create(h, "task")
-            local to = steps.create(h, "task")
-            local at = clock.timestamp(time.now())
-            local db = assert(sql.get("app:db"))
-            assert(db:execute([[INSERT INTO kickside_work_key_alias (board_id,key,item_id,to_board_id,to_item_id,at)
-                VALUES ($1,$2,'old',$1,'intermediate',$3), ($1,$4,'intermediate',$1,$5,$3)]],
-                { h.id, h.prefix .. "-1001", at, h.prefix .. "-1002", to }))
-            db:release()
-            test.eq(steps.one(h, { op = "link", item = from, type = "blocks", target = { item = "old" } }).status, "applied")
-            local links = call(h, "list_links", { item = { id = from } }).links
+        test.it("links and unlinks through the original locator after successive moves", function()
+            local a, b, c = fixture.board(), fixture.board(), fixture.board()
+            grant(a, b); grant(a, c)
+            gate(a, true)
+            local from = steps.create(a, "task")
+            local old = steps.create(a, "task")
+            local first = moved(a, move_request(b, old, "alias-first"))
+            local request = move_request(c, first.item :: string, "alias-second")
+            request.board_id = b.id
+            local last = moved(a, request)
+            local target = { item = old }
+            test.eq(steps.one(a, { op = "link", item = from, type = "blocks", target = target }).status, "applied")
+            local links = call(a, "list_links", { item = { id = from } }).links
             test.eq(#links, 1)
-            test.eq(links[1].target.item, to)
-            test.eq(steps.one(h, { op = "unlink", item = from, type = "blocks", target = { item = "old" } }).status, "applied")
-            test.eq(#call(h, "list_links", { item = { id = from } }).links, 0)
+            test.eq(links[1].target.board, c.id)
+            test.eq(links[1].target.item, last.item)
+            test.eq(steps.one(a, { op = "unlink", item = from, type = "blocks", target = target }).status, "applied")
+            test.eq(#call(a, "list_links", { item = { id = from } }).links, 0)
         end)
         test.it("moves a complete subtree and re-resolves internal and external links", function()
             local a, b = fixture.board(), fixture.board()

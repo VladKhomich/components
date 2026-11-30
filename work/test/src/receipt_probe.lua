@@ -1,53 +1,35 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local sql = require("sql")
-local M = {}
+local types = require("types")
 
-M.key = "atomic-projected-prefix"
-local base = "apply/" .. M.key
+type ProjectionControl = types.ThreadClient & {
+    pause_projection: (ProjectionControl, types.ThreadRequest) -> (unknown, error?),
+    resume_projection: (ProjectionControl, types.ThreadRequest) -> (unknown, error?),
+}
 
-function M.project_prefix(board_id: string, seq: integer)
-    local db = assert(sql.get("app:db"))
-    assert(db:execute("INSERT INTO work_receipt_probe (board_id, seq) VALUES ($1, $2)", { board_id, seq }))
-    db:release()
-end
+local M = { key = "atomic-unprojected", ProjectionControl = ProjectionControl }
+local kind = "kickside.work:board_model"
 
--- Hide the receipt beyond the projected prefix when the retry samples its guard.
-function M.before_find(board_id: string, subject: string)
-    if not subject:match("^command:") then return end
-    local db = assert(sql.get("app:db"))
-    local armed = assert(db:query("SELECT seq FROM work_receipt_probe WHERE board_id = $1", { board_id }))
-    if armed[1] then
-        local tx = assert(db:begin())
-        local rows = assert(tx:query("SELECT seq FROM kickside_work_receipt WHERE board_id = $1 AND command_key = $2",
-            { board_id, base }))
-        assert(#rows == 1 and tonumber(rows[1].seq) > tonumber(armed[1].seq))
-        assert(tx:execute([[INSERT INTO work_receipt_probe_hidden
-            SELECT * FROM kickside_work_receipt WHERE board_id = $1 AND command_key = $2]], { board_id, base }))
-        assert(tx:execute("DELETE FROM kickside_work_receipt WHERE board_id = $1 AND command_key = $2", { board_id, base }))
-        assert(tx:commit())
+function M.hold(client: ProjectionControl, board: string, writes: { { events: { types.Event } } }): boolean
+    for _, write in ipairs(writes) do
+        for _, event in ipairs(write.events) do
+            if event.body.command_key == "apply/" .. M.key then
+                assert(client:pause_projection({ thread_id = board, kind = kind }))
+                local db = assert(sql.get("app:db"))
+                assert(db:execute("INSERT INTO work_receipt_probe (board_id) VALUES ($1)", { board }))
+                db:release()
+                return true
+            end
+        end
     end
-    db:release()
+    return false
 end
 
-function M.before_cover(board_id: string)
+function M.resume(client: ProjectionControl, board: string)
     local db = assert(sql.get("app:db"))
-    local hidden = assert(db:query("SELECT board_id FROM work_receipt_probe_hidden WHERE board_id = $1", { board_id }))
-    if hidden[1] then
-        local tx = assert(db:begin())
-        assert(tx:execute([[INSERT INTO kickside_work_receipt
-            SELECT * FROM work_receipt_probe_hidden WHERE board_id = $1]], { board_id }))
-        assert(tx:execute("DELETE FROM work_receipt_probe_hidden WHERE board_id = $1", { board_id }))
-        assert(tx:execute("DELETE FROM work_receipt_probe WHERE board_id = $1", { board_id }))
-        assert(tx:commit())
-    end
+    local held = assert(db:query("DELETE FROM work_receipt_probe WHERE board_id = $1 RETURNING board_id", { board }))
     db:release()
-end
-
-function M.assert_recovered(board_id: string)
-    local db = assert(sql.get("app:db"))
-    local armed = assert(db:query("SELECT board_id FROM work_receipt_probe WHERE board_id = $1", { board_id }))
-    db:release()
-    assert(#armed == 0, "retry did not recover the receipt from the projected prefix")
+    if held[1] then assert(client:resume_projection({ thread_id = board, kind = kind })) end
 end
 
 return M

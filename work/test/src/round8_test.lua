@@ -7,7 +7,8 @@ local steps=require("steps")
 local database = require("database")
 local limits=require("limits")
 local threads=require("threads")
-local defaults=require("defaults")
+local retention_repo = require("retention_repo")
+local policy = require("policy")
 local time=require("time")
 local sql=require("sql")
 local clock=require("clock")
@@ -78,36 +79,52 @@ local function define()
             test.eq(#steps.events(h),before)
         end)
         test.it("bounds protected approval and generation inspection and continues",function()
-            local h=fixture.board()
-            local id=steps.create(h,"task")
-            local db=assert(database.open());local tx=assert(db:begin())
-            assert(tx:execute("UPDATE kickside_work_board SET generation=30000 WHERE board_id=$1",{h.id}))
-            assert(tx:execute([[WITH RECURSIVE numbers(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM numbers WHERE n<20000)
-                INSERT INTO kickside_work_generation (board_id,generation,declaration,compiled,maps,digest,class,actor,applied_seq,applied_at)
-                SELECT g.board_id,n+1,g.declaration,g.compiled,g.maps,g.digest,g.class,g.actor,g.applied_seq,'2000'
-                FROM numbers CROSS JOIN kickside_work_generation g WHERE g.board_id=$1 AND g.generation=1]],{h.id}))
-            assert(tx:execute([[WITH RECURSIVE numbers(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM numbers WHERE n<20000)
-                INSERT INTO kickside_work_approval (board_id,item_id,visit,actor,decision,at)
-                SELECT $1,$2,1,'actor-' || n,'approve','2000' FROM numbers]],{h.id,id}))
-            assert(tx:commit());db:release()
-            local base=assert(defaults.read())
-            local cursor=""
-            local seen=false
-            for _=1,4 do
-                local page=assert(steps.retention_prune(h.id,base,100,cursor))
-                test.is_true((page.spent or page.removed)<=100)
-                test.is_true((page.examined or 0)>0,"retained candidates consume inspection budget")
-                test.is_true(page.more,"a full protected page continues")
-                test.not_nil(page.cursor);test.is_true(page.cursor~=cursor)
-                cursor=page.cursor;seen=true
+            local h = fixture.board({ bare = true })
+            local declaration = fixture.declaration(h.prefix)
+            declaration.processes = { { id = "delivery", initial = "open", migration = "pin", states = {
+                { id = "open", category = "started", kind = "gate", release_when = {
+                    approvals = { min = 1, from = { { kind = "user", id = h.actor:id() } } },
+                } },
+            } } }
+            steps.call(h, "apply_schema", { declaration = declaration })
+            local creates: { steps.Map } = {}
+            for i = 1, 12 do creates[i] = { op = "create", type = "task" } end
+            for _, item in ipairs(steps.apply_batches(h, creates)) do
+                local approved = steps.call(h, "approve", { item = item.item, visit = 1 })
+                test.eq(approved.outcomes[1].status, "applied")
             end
-            test.is_true(seen)
-            db=assert(database.open())
-            test.eq(assert(fixture.count(db,"SELECT COUNT(*) AS n FROM kickside_work_generation WHERE board_id=$1 AND generation>1",{h.id})),20000)
-            test.eq(assert(fixture.count(db,"SELECT COUNT(*) AS n FROM kickside_work_approval WHERE board_id=$1",{h.id})),20000)
-            assert(db:execute("DELETE FROM kickside_work_generation WHERE board_id=$1 AND generation>1",{h.id}))
-            assert(db:execute("DELETE FROM kickside_work_approval WHERE board_id=$1",{h.id}))
-            assert(db:execute("UPDATE kickside_work_board SET generation=1 WHERE board_id=$1",{h.id}));db:release()
+            for i = 1, 12 do
+                steps.call(h, "apply_schema", { declaration = { fields = {
+                    { code = "title", form = "text", track = true, title = "Title " .. i },
+                } } })
+            end
+            local now = clock.deadline(0, time.now():add(366 * 24 * time.HOUR))
+            local db = assert(database.open())
+            local cutoff = steps.retention_visit(db, h.id, policy.DEFAULTS, now).cutoffs
+            local tx = assert(db:begin())
+            local cursor: string? = nil
+            local generations, approvals = false, false
+            for _ = 1, 80 do
+                local page = assert(retention_repo.prune_page(tx, db:type(), h.id, 8, cursor, cutoff, 0))
+                test.is_true((page.spent or page.removed) <= 8)
+                if not page.more then break end
+                local next_cursor = assert(page.cursor)
+                test.is_true(next_cursor ~= cursor)
+                if next_cursor:find("kickside_work_generation", 1, true) then
+                    test.is_true((page.examined or 0) > 0)
+                    generations = true
+                elseif next_cursor:find("kickside_work_approval", 1, true) then
+                    test.is_true((page.examined or 0) > 0)
+                    approvals = true
+                end
+                cursor = next_cursor
+            end
+            test.is_true(generations)
+            test.is_true(approvals)
+            test.eq(assert(fixture.count(tx, "SELECT COUNT(*) AS n FROM kickside_work_generation WHERE board_id=$1", { h.id })), 13)
+            test.eq(assert(fixture.count(tx, "SELECT COUNT(*) AS n FROM kickside_work_approval WHERE board_id=$1", { h.id })), 12)
+            assert(tx:rollback())
+            db:release()
         end)
         test.it("sets PostgreSQL timeout from the remaining deadline",function()
             local statements: {string}={}

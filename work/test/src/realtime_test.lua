@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local test = require("test")
 local scoped = require("scoped")
+local fixture = require("fixture")
 local steps = require("steps")
 local database = require("database")
 local json = require("json")
@@ -8,6 +9,7 @@ local process = require("process")
 local reindex = require("reindex")
 local function define()
     test.describe("board realtime", function()
+        test.after_each(function() reindex.release() end)
         test.it("sets up the shared wait's notice listener before reading committed state", function()
             local h = scoped.board(scoped.admin())
             steps.call(h, "update", { title = "Already committed" })
@@ -143,12 +145,16 @@ local function define()
                 if kind == "reindex" then
                     patch = { fields = { { code = "title", form = "text", index = "key", track = true } } }
                 else
-                    patch = { fields = { { code = "children", type = "rollup", form = "int", of = "children", fn = "count" } },
-                        item_types = { { id = "task", process = "delivery", fields = { "title", "estimate", "children" } } } }
+                    local task = fixture.declaration(h.prefix).item_types[3]
+                    table.insert(task.fields, "child_count")
+                    patch = { fields = { { code = "child_count", type = "rollup", form = "int", of = "children", fn = "count" } },
+                        item_types = { task } }
                 end
                 reindex.hold(h.id)
                 steps.call(h, "apply_schema", { declaration = patch })
-                test.eq(steps.call(h, "get_meta", {}).meta.reindexing, "true")
+                steps.wait_for_meta(h.id, "pending " .. kind, function(): boolean
+                    return steps.call(h, "get_meta", {}).meta.reindexing == "true"
+                end)
                 reindex.refuse(h.id)
                 steps.wait_for_meta(h.id, "failed " .. kind, function(): boolean
                     return assert(member.call("get_meta", {}, h.id)).meta.status == "error"

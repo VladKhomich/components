@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local statements = {
+    [[CREATE TABLE work_test_rollback (id TEXT PRIMARY KEY)]],
     [[CREATE TABLE work_move_schema_race (board_id TEXT PRIMARY KEY)]],
     [[CREATE TABLE work_binding_fault (board_id TEXT PRIMARY KEY, fault TEXT NOT NULL,
         installs INTEGER NOT NULL DEFAULT 0, appends INTEGER NOT NULL DEFAULT 0, installation TEXT)]],
@@ -11,8 +12,7 @@ local statements = {
         arrived INTEGER NOT NULL, released INTEGER NOT NULL)]],
     [[CREATE TABLE app_work_retirement_retry (board_id TEXT PRIMARY KEY, phase INTEGER NOT NULL, names TEXT NOT NULL)]],
     [[CREATE TABLE work_test_reindex_gate (board_id TEXT PRIMARY KEY, refuse INTEGER NOT NULL)]],
-    [[CREATE TABLE work_receipt_probe (board_id TEXT PRIMARY KEY, seq BIGINT NOT NULL)]],
-    [[CREATE TABLE work_receipt_probe_hidden AS SELECT * FROM kickside_work_receipt WHERE 1 = 0]],
+    [[CREATE TABLE work_receipt_probe (board_id TEXT PRIMARY KEY)]],
     [[CREATE TABLE work_apply_ack_hold (board_id TEXT PRIMARY KEY)]],
     [[CREATE TABLE app_work_operation_race (board_id TEXT PRIMARY KEY, actor_id TEXT NOT NULL)]],
     [[CREATE TABLE app_work_authorization_fault (board_id TEXT NOT NULL, mask INTEGER NOT NULL,
