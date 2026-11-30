@@ -15,12 +15,6 @@ local function describe(): { [string]: unknown }
         manifest = "kickside.work.templates:attachment_manifest",
         attachment_actor = "system:kickside.work.templates.writer",
         capabilities = {
-            projections = { {
-                kind = "kickside.work.templates:request_receipts",
-                input = "events",
-                events = { "kickside.work.events:command.recorded" },
-                worker = "kickside.work.templates.persist:request_projection",
-            } },
             tools = {
                 { id = "kickside.work.templates.traits:tool_list", access = "read" },
                 { id = "kickside.work.templates.traits:tool_publish", access = "write" },

@@ -305,7 +305,7 @@ entries:
   meta: {type: test, suite: work_templates}
   source: file://templates_test.lua
   method: run
-  modules: [uuid, sql, hash, registry, http_client, time, json]
+  modules: [uuid, sql, hash, registry, http_client]
   imports:
     test: wippy.test:test
     fixture: app:fixture
@@ -344,12 +344,6 @@ entries:
   kind: security.policy
   policy:
     resources: [schema_options]
-    actions: [contract.call]
-    effect: deny
-- name: no_work_apply
-  kind: security.policy
-  policy:
-    resources: [apply]
     actions: [contract.call]
     effect: deny
 - name: dep.blocks

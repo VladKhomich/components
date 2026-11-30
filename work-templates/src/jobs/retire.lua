@@ -3,19 +3,14 @@ local db = require("db")
 local funcs = require("funcs")
 local catalog = require("catalog")
 local requests = require("requests")
-local time = require("time")
 
 local PAGE = 32
 local LIMIT = 500
-local CLAIM_LIMIT = LIMIT // 2
 
-local function run(): ({ success: boolean, deleted: integer, needs_continue: boolean, deadline_ms: integer? }?, error?)
-    local now = time.now():unix_nano() // 1000000
-    local claims, claim_err = db.with_db(function(handle) return requests.retire_claims(handle, now, CLAIM_LIMIT) end)
-    if claim_err or not claims then return nil, claim_err end
+local function run(): ({ success: boolean, deleted: integer, needs_continue: boolean }?, error?)
     local cursor, err = db.with_db(catalog.position)
     if err or not cursor then return nil, err end
-    local deleted = claims
+    local deleted = 0
     local next_cursor = ""
     for _, phase in ipairs(cursor:sub(1, 1) == "b" and { "b" } or { "a", "b" }) do
         local boards = phase == "b"
@@ -51,9 +46,7 @@ local function run(): ({ success: boolean, deleted: integer, needs_continue: boo
     end
     local _, save_err = db.with_db(function(handle) return catalog.advance(handle, next_cursor) end)
     if save_err then return nil, save_err end
-    local deadline, deadline_err = db.with_db(requests.next_claim_deadline)
-    if deadline_err then return nil, deadline_err end
-    return { success = true, deleted = deleted, needs_continue = claims == CLAIM_LIMIT or next_cursor ~= "", deadline_ms = deadline }, nil
+    return { success = true, deleted = deleted, needs_continue = next_cursor ~= "" }, nil
 end
 
 return { run = run }

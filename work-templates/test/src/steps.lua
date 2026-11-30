@@ -33,7 +33,7 @@ function M.archive_fields(h: fixture.Handle, declaration: unknown): Map
 end
 
 function M.plugins_settled(board_id: string)
-    local rows = assert(jobs.list_owner_jobs({ kind = "component", id = board_id }, { job_type = "kickside.work.jobs:plugins" }, 1))
+    local rows = assert(jobs.list_owner_jobs({ kind = "component", id = board_id }, nil, 1))
     local id = assert(rows[1], "missing attachment lifecycle job for " .. board_id).id
     local ticker = time.ticker("100ms")
     local ticks = ticker:channel()

@@ -3,7 +3,6 @@ local db = require("db")
 local json = require("json")
 local work = require("work")
 local M = {}
-local CLAIM_LEASE_MS = 60 * 1000
 
 function M.get(ex: db.Executor, board: string, actor: string, key: string): (work.ApplyRequest?, error?)
     local rows, err = ex:query([[SELECT request FROM kickside_work_templates_request
@@ -13,9 +12,9 @@ function M.get(ex: db.Executor, board: string, actor: string, key: string): (wor
     return request :: work.ApplyRequest?, decode_err
 end
 
-function M.claim(ex: db.Executor, board: string, actor: string, key: string, request: string, now: integer): (boolean?, error?)
-    local result, err = ex:execute([[INSERT INTO kickside_work_templates_request (board_id, actor_id, key, request, claimed_at)
-        VALUES ($1,$2,$3,$4,$5) ON CONFLICT (board_id, actor_id, key) DO NOTHING]], { board, actor, key, request, now })
+function M.claim(ex: db.Executor, board: string, actor: string, key: string, request: string): (boolean?, error?)
+    local result, err = ex:execute([[INSERT INTO kickside_work_templates_request (board_id, actor_id, key, request)
+        VALUES ($1,$2,$3,$4) ON CONFLICT (board_id, actor_id, key) DO NOTHING]], { board, actor, key, request })
     return result and result.rows_affected == 1, err
 end
 
@@ -58,21 +57,6 @@ function M.retire(ex: db.Executor, board: string, boundary: integer?, limit: int
             WHERE board_id = $1 ORDER BY actor_id, key LIMIT $2)]], { board, limit })
     end
     return result and result.rows_affected, err
-end
-
-function M.retire_claims(ex: db.Executor, now: integer, limit: integer): (integer?, error?)
-    local result, err = ex:execute([[DELETE FROM kickside_work_templates_request
-        WHERE seq IS NULL AND claimed_at <= $1 AND (board_id, actor_id, key) IN (
-            SELECT board_id, actor_id, key FROM kickside_work_templates_request
-            WHERE seq IS NULL AND claimed_at <= $1 ORDER BY claimed_at, board_id, actor_id, key LIMIT $2)]],
-        { now - CLAIM_LEASE_MS, limit })
-    return result and result.rows_affected, err
-end
-
-function M.next_claim_deadline(ex: db.Executor): (integer?, error?)
-    local rows, err = ex:query([[SELECT claimed_at FROM kickside_work_templates_request
-        WHERE seq IS NULL ORDER BY claimed_at LIMIT 1]])
-    return rows and rows[1] and (rows[1].claimed_at :: integer) + CLAIM_LEASE_MS, err
 end
 
 return M

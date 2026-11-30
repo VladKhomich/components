@@ -9,11 +9,9 @@ local function run(input: types.Projection): ({ body: types.Map, last_seq: integ
     return db.with_db(function(handle)
         return db.with_tx(handle, function(tx)
             for _, event in ipairs(input.events) do
-                if event.type == PUBLISHED then
-                    local _, err = repo.publish(tx, input.thread_id, event.body :: types.Record, event.seq)
-                    if err then return nil, err end
-                elseif event.type == ARCHIVED then
-                    local _, err = repo.archive(tx, input.thread_id, event.body.template_id, event.body.version, event.seq)
+                if event.type == PUBLISHED or event.type == ARCHIVED then
+                    local _, err = repo.fold(tx, input.thread_id, event.body.template_id, event.body.version,
+                        event.seq, event.type == PUBLISHED)
                     if err then return nil, err end
                 end
             end

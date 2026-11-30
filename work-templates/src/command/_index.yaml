@@ -5,7 +5,7 @@ entries:
 - name: catalog
   kind: library.lua
   source: file://catalog.lua
-  modules: [security, funcs, uuid, hash, time]
+  modules: [security, funcs, uuid, hash]
   imports:
     board: kickside.work:client
     work: kickside.work:types
@@ -26,8 +26,6 @@ entries:
   imports:
     types: kickside.work.templates:types
     work: kickside.work:types
-    db: kickside.work.templates.persist:db
-    repo: kickside.work.templates.persist:catalog_repo
   security:
     actor: {id: 'system:kickside.work.templates.writer'}
     policies:
@@ -36,5 +34,3 @@ entries:
     - kickside.work.templates.security:threads_frame
     - kickside.work.templates.security:publish
     - kickside.work.templates.security:prune_boundary
-    - kickside.work.templates.security:db_access
-    - kickside.work.templates.security:db_config_access

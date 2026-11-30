@@ -99,7 +99,7 @@ entries:
 - name: threads_write
   kind: security.policy
   meta: {private: true, service_only: true}
-  policy: {resources: [ensure_thread, find, catch_up_projection, append_events, prune_boundary], actions: [contract.call], effect: allow}
+  policy: {resources: [ensure_thread, catch_up_projection, append_events, prune_boundary], actions: [contract.call], effect: allow}
 - name: publish
   kind: security.policy
   meta: {private: true, service_only: true}

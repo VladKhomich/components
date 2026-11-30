@@ -10,7 +10,6 @@ local presets = require("presets")
 local repo = require("repo")
 local requests = require("requests")
 local security = require("security")
-local time = require("time")
 local types = require("types")
 local uuid = require("uuid")
 local work = require("work")
@@ -83,8 +82,21 @@ function M.publish(input: types.Publish): (types.Record?, error?)
         override_fields = input.override_fields or {} }
     local size_err = preset_size(record.preset)
     if size_err then return nil, size_err end
-    local attachment, read_err = db.with_db(function(handle) return repo.attachment(handle, input.board_id) end)
-    if read_err or not attachment then return nil, read_err or inactive() end
+    local body, body_err = canonical.encode(record)
+    if body_err or not body then return nil, body_err end
+    local attachment: string?
+    local staged, stage_err = db.with_db(function(handle)
+        return db.with_tx(handle, function(tx)
+            local aerr: error?
+            attachment, aerr = repo.attachment(tx, input.board_id)
+            if aerr or not attachment then return nil, aerr or inactive() end
+            return repo.stage(tx, attachment, record, body)
+        end)
+    end)
+    if stage_err then return nil, stage_err end
+    if not staged then
+        return nil, problem(errors.CONFLICT, "template_catalog_full", "this board retains 128 template versions")
+    end
     local _, append_err = funcs.call(THREADS, { attachment = attachment, record = record,
         event = "kickside.work.templates:template.published" })
     if append_err then return nil, append_err end
@@ -122,7 +134,7 @@ function M.instantiate(input: types.Instantiate, channel: string, replay_only: b
     assert(key)
     local digest, digest_err = canonical.hash(input.overrides or {})
     if digest_err then return nil, sourced(digest_err, "template_override_encoding_failed") end
-    local origin = { template_id = input.template_id, version = input.version, overrides_hash = digest, request_key = key }
+    local origin = { template_id = input.template_id, version = input.version, overrides_hash = digest }
     local function stored()
         local result, err = db.with_db(function(handle) return requests.get(handle, board_id, actor_id, key) end)
         return result, err and sourced(err, "template_request_read_failed")
@@ -145,8 +157,7 @@ function M.instantiate(input: types.Instantiate, channel: string, replay_only: b
             expected_generation = selected.record.schema_generation, source = "work-templates", origin = origin, trace_context = trace }
         local encoded, encode_err = canonical.encode(request)
         if encode_err then return nil, sourced(encode_err, "template_request_encoding_failed") end
-        local now = time.now():unix_nano() // 1000000
-        local claimed, claim_err = db.with_db(function(handle) return requests.claim(handle, board_id, actor_id, key, encoded, now) end)
+        local claimed, claim_err = db.with_db(function(handle) return requests.claim(handle, board_id, actor_id, key, assert(encoded)) end)
         if claim_err then return nil, sourced(claim_err, "template_request_claim_failed") end
         fresh = claimed == true
         if not fresh then
