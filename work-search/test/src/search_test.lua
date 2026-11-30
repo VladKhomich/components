@@ -79,8 +79,7 @@ local function await_job(id: string)
 end
 
 local function await_attachment(id: string)
-    local slots = assert(jobs.list_owner_jobs({ kind = "component", id = id },
-        { job_type = "kickside.work.jobs:plugins" }, 1))
+    local slots = assert(jobs.list_owner_jobs({ kind = "component", id = id }, nil, 1))
     await_job(assert(slots[1], "missing board attachment lifecycle job").id)
 end
 
