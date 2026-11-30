@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
-local funcs = require("funcs")
 local scoped = require("scoped")
 local steps = require("steps")
 local fixture = require("fixture")
@@ -10,6 +9,8 @@ local json = require("json")
 local storage = require("storage")
 local attachment_repo = require("attachment_repo")
 local item_repo = require("item_repo")
+local worklog_repo = require("worklog_repo")
+local retention = require("retention")
 
 type Map = { [string]: any }
 local PLUGIN = "kickside.work.time:plugin"
@@ -125,12 +126,11 @@ local function assert_empty(attachment: string, item: string?)
     end
 end
 
-local function sweep(): Map
-    local result, err = funcs.call("kickside.work.time.jobs:retention", {})
+local function sweep(now: time.Time): retention.Result
+    local result, err = storage.with_db(function(db) return retention.sweep(db, now), nil end)
     assert(result and not err, steps.detail(err))
-    local report = result :: Map
-    assert(report.success, steps.detail(report.error))
-    return report
+    assert(result.success, steps.detail(result.error))
+    return result
 end
 
 local function estimate(board: fixture.Handle, item: string, minutes: integer): integer
@@ -215,7 +215,7 @@ local function define()
             test.eq(#estimate_events(attachment), 0)
             test.eq(activate(board, 5), attachment)
             caught_up(board, steps.call(board, "get_schema", {}).as_of :: integer)
-            sweep()
+            sweep(time.now())
             test.eq(count("worklog", attachment, item), 1)
             test.eq(#estimate_events(attachment), 0)
         end)
@@ -245,7 +245,19 @@ local function define()
             end)
             caught_up(board, steps.call(board, "query", {}).as_of :: integer)
             test.eq(count("worklog", attachment, item), 1)
-            sweep()
+            local selected, select_err = storage.with_db(function(db) return item_repo.retired(db, math.maxinteger, 1) end)
+            assert(selected and selected[1], steps.detail(select_err))
+            local row = selected[1]
+            test.eq(row.attachment_id, attachment)
+            test.eq(row.item_id, item)
+            local early, err = storage.with_db(function(db) return item_repo.retired(db, row.retired_at_ms - 1, 1) end)
+            assert(early, steps.detail(err))
+            test.eq(#early, 0)
+            local due
+            due, err = storage.with_db(function(db) return item_repo.retired(db, row.retired_at_ms, 1) end)
+            assert(due, steps.detail(err))
+            test.eq(due[1].item_id, item, "the retirement instant is inclusive")
+            sweep(time.now())
             local keys, err = storage.with_db(function(db)
                 return storage.with_tx(db, function(tx) return item_repo.page_keys(tx, attachment, "", 2) end)
             end)
@@ -268,10 +280,11 @@ local function define()
             end
             test.eq(activate(board, 5), attachment)
             caught_up(board, steps.call(board, "query", {}).as_of :: integer)
-            local report = sweep()
+            local now = time.now()
+            local report = sweep(now)
             for _ = 1, 50 do
                 if not report.needs_continue then break end
-                report = sweep()
+                report = sweep(now)
             end
             test.is_false(report.needs_continue)
             assert_empty(attachment, item)
@@ -294,7 +307,7 @@ local function define()
                 return not life or life.life == "purged"
             end)
             caught_up(board, steps.call(board, "query", {}).as_of :: integer)
-            sweep()
+            sweep(time.now())
             assert_empty(attachment, purged)
             test.eq(count("worklog", attachment, live), 1)
         end)
@@ -307,10 +320,17 @@ local function define()
             steps.call(board, "apply_schema", { declaration = { plugins = {} } })
             steps.deleted(retired)
             steps.deleted(retired, "the already-deleted Time attachment")
+            local selected, select_err = storage.with_db(function(db) return attachment_repo.retired(db, math.maxinteger, 1) end)
+            assert(selected and selected[1], steps.detail(select_err))
+            local row = selected[1]
+            test.eq(row.attachment_id, retired)
+            local early, early_err = storage.with_db(function(db) return attachment_repo.retired(db, row.retired_at_ms - 1, 1) end)
+            assert(early, steps.detail(early_err))
+            test.eq(#early, 0)
             local active = activate(board)
             test.is_true(retired ~= active)
             log(admin, board, item, "new")
-            sweep()
+            sweep(time.now())
             local removed, err = storage.with_db(function(db)
                 return storage.with_tx(db, function(tx)
                     local row, read_err = attachment_repo.lock(tx, retired)
@@ -323,7 +343,7 @@ local function define()
             test.eq(count("worklog", active), 1)
             assert(board.call("delete", {}))
             steps.reaped(board, active)
-            sweep()
+            sweep(time.now())
             assert_empty(active)
             local committed = { id = board.id, prefix = board.prefix,
                 call = function(_method: string, _input: unknown): (unknown, error?)
@@ -336,18 +356,35 @@ local function define()
             local admin = scoped.admin()
             local board, attachment = setup(admin)
             local item = steps.create(board, "task", { [ORIGINAL] = 200 })
-            log(admin, board, item, "retained", 60, -364)
-            for i = 1, 51 do log(admin, board, item, "expired-" .. i, 5, -363) end
-            local deleted = log(admin, board, item, "explicit")
-            assert(mutation(admin, board, "delete", { id = deleted.id, expected_version = deleted.version }))
-            execute("UPDATE kickside_work_time_worklog SET work_date = $1 WHERE attachment_id = $2 AND work_date = $3",
-                { date(-365), attachment, date(-363) })
-            execute("UPDATE kickside_work_time_daily SET work_date = $1 WHERE attachment_id = $2 AND work_date = $3",
-                { date(-365), attachment, date(-363) })
-            local report = sweep()
+            local day = 24 * time.HOUR
+            local now = time.now():utc()
+            local expired_day = now:add(-363 * day):format("2006-01-02")
+            local retained_day = now:add(-362 * day):format("2006-01-02")
+            assert(mutation(admin, board, "create", { item = item, key = "retained", minutes = 60, work_date = retained_day }))
+            local ids = {}
+            for i = 1, 51 do
+                local entry = assert(mutation(admin, board, "create", {
+                    item = item, key = "expired-" .. i, minutes = 5, work_date = expired_day,
+                }))
+                ids[#ids + 1] = entry.id
+            end
+            table.sort(ids)
+            local early, early_err = storage.with_db(function(db) return worklog_repo.expired(db, expired_day, 50) end)
+            assert(early, steps.detail(early_err))
+            test.eq(#early, 0, "logs dated on the cutoff are still retained")
+            local page, err = storage.with_db(function(db) return worklog_repo.expired(db, retained_day, 50) end)
+            assert(page, steps.detail(err))
+            test.eq(#page, 50)
+            for i, row in ipairs(page) do
+                test.eq(row.attachment_id, attachment)
+                test.eq(row.entry_id, ids[i])
+            end
+            local due = now:add(2 * day)
+            local report = sweep(due)
             test.is_true(report.needs_continue)
-            test.is_true(count("worklog", attachment) > 1)
-            repeat report = sweep() until not report.needs_continue
+            test.eq(count("worklog", attachment), 2)
+            report = sweep(due)
+            test.is_false(report.needs_continue)
             test.eq(count("worklog", attachment), 1)
             test.eq(count("daily", attachment), 1)
             local total = query("SELECT minutes, entry_count, over_estimate FROM kickside_work_time_total WHERE attachment_id = $1",
@@ -355,7 +392,7 @@ local function define()
             test.eq(tonumber(total.minutes), 60)
             test.eq(tonumber(total.entry_count), 1)
             test.eq(tonumber(total.over_estimate), 0)
-            test.eq(report.deadline_ms, assert(time.parse("2006-01-02", date(1))):unix_nano() // 1000000)
+            test.eq(report.deadline_ms, assert(time.parse("2006-01-02", retained_day)):add(365 * day):unix_nano() // 1000000)
         end)
     end)
 end

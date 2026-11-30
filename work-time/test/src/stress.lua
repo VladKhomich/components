@@ -1,11 +1,11 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
-local funcs = require("funcs")
 local logger = require("logger"):named("work_time.stress")
 local sql = require("sql")
 local time = require("time")
 local fixture = require("fixture")
 local scoped = require("scoped")
 local steps = require("steps")
+local retention = require("retention")
 local test = require("test")
 
 local TIME = "kickside.work.time:plugin"
@@ -207,8 +207,8 @@ local function drain(admin, db, subjects, now)
             board_id = subject.board.id, item = subject.items[1], key = "concurrent-" .. i,
             minutes = 5, work_date = today,
         } }))
-        local result, err = funcs.call("kickside.work.time.jobs:retention", {})
-        assert(result and result.success, steps.detail(err or (result and result.error)))
+        local result = retention.sweep(db, now)
+        assert(result.success, steps.detail(result.error))
         test.eq(result.deleted, BATCH, "one batch of expired worklogs")
         test.eq(result.needs_continue, i < expected // BATCH)
         pending:response():receive()

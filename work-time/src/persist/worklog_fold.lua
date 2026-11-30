@@ -83,7 +83,7 @@ local function run(input: Input): (Result?, error?)
         return db.with_tx(ex, function(tx: db.Transaction): (Result?, error?)
             local position, err = attachment_repo.lock(tx, attachment)
             if err then return nil, err end
-            if position and position.retired then return result, nil end
+            if not position or position.retired then return result, nil end
 
             local mark, mark_err = mark_repo.lock(tx, attachment)
             if mark_err or mark == nil then return nil, mark_err end
@@ -91,18 +91,12 @@ local function run(input: Input): (Result?, error?)
             for _, event in ipairs(input.events) do
                 local apply = handlers[event.type]
                 if event.seq > mark and apply then
-                    if not position then
-                        return nil, errors.new({ kind = errors.NOT_FOUND, message = "Time attachment is unavailable",
-                            details = { code = "time_attachment_missing" } })
-                    end
                     local apply_err = apply(tx, position, event)
                     if apply_err then return nil, apply_err end
                 end
             end
-            if position then
-                local _, save_err = mark_repo.set(tx, attachment, last)
-                if save_err then return nil, save_err end
-            end
+            local _, save_err = mark_repo.set(tx, attachment, last)
+            if save_err then return nil, save_err end
             return result, nil
         end)
     end)

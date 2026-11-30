@@ -7,8 +7,18 @@ entries:
   meta:
     type: kickside.retention.owner
     comment: Drains expired worklogs and retired Time scopes.
-  source: file://retention.lua
+  source: file://retention_owner.lua
   method: run
+  modules: [time]
+  imports:
+    storage: kickside.work.time.persist:db
+    retention: sweep
+  security:
+    actor: {id: 'system:kickside.work.time.retention'}
+    policies: [kickside.work.time.security:db_config_access, kickside.work.time.security:db_access]
+- name: sweep
+  kind: library.lua
+  source: file://retention.lua
   modules: [time]
   imports:
     storage: kickside.work.time.persist:db
@@ -20,6 +30,3 @@ entries:
     types: kickside.work.time:types
     dates: kickside.work.time.domain:dates
     estimate: kickside.work.time.domain:estimate
-  security:
-    actor: {id: 'system:kickside.work.time.retention'}
-    policies: [kickside.work.time.security:db_config_access, kickside.work.time.security:db_access]

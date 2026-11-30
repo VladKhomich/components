@@ -135,6 +135,17 @@ local function run(raw: unknown, operation: string): (types.Result?, error?)
         return storage.with_tx(db, function(tx: storage.Transaction): (aggregate_repo.Total?, error?)
             local _, fence_err = attachment_repo.fence(tx, position)
             if fence_err then return nil, fence_err end
+            local active, active_err = item_repo.active(tx, attachment, item.id)
+            if active_err then return nil, active_err end
+            if not active then
+                -- Recheck Work under the fence before opening a new Time ledger.
+                local current, read_err = handle:get({ board_id = position.board_id, item = { id = item.id } })
+                if not current then return nil, read_err end
+                if current.item.life ~= "live" then return nil, input.missing() end
+                if current.generation ~= view.generation or current.item.updated_seq ~= item.updated_seq then
+                    return nil, item_changed()
+                end
+            end
             local _, item_err = item_repo.set_estimate(tx, attachment, item.id, original, item.updated_seq)
             if item_err then return nil, item_err end
             if prior then

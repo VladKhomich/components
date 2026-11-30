@@ -6,10 +6,9 @@ type Fence = { original_minutes: integer? }
 local M = {}
 
 function M.fence(tx: sql.Transaction, attachment: string, item: string): (Fence?, error?)
-    local rows, err = tx:query([[INSERT INTO kickside_work_time_item (attachment_id, item_id, feed_epoch)
-        SELECT $1, $2, feed_epoch FROM kickside_work_time_attachment WHERE attachment_id = $1
-        ON CONFLICT (attachment_id, item_id) DO UPDATE SET item_id = excluded.item_id
-        WHERE kickside_work_time_item.retired_at_ms IS NULL RETURNING original_minutes]], { attachment, item })
+    local rows, err = tx:query([[UPDATE kickside_work_time_item SET item_id = item_id
+        WHERE attachment_id = $1 AND item_id = $2 AND retired_at_ms IS NULL RETURNING original_minutes]],
+        { attachment, item })
     if err then return nil, err end
     if not rows[1] then return nil, input.missing() end
     return { original_minutes = tonumber(rows[1].original_minutes) :: integer? }, nil
@@ -66,25 +65,24 @@ function M.page_keys(ex: sql.Transaction, attachment: string, after: string, lim
     return rows :: { { item_id: string, feed_epoch: unknown } }?, err
 end
 
-function M.retired(ex: sql.DB, limit: integer): ({ { attachment_id: string, item_id: string } }?, error?)
-    local rows, err = ex:query([[SELECT attachment_id, item_id FROM kickside_work_time_item
-        WHERE retired_at_ms IS NOT NULL AND drained = 0 ORDER BY retired_at_ms, attachment_id, item_id LIMIT $1]], { limit })
-    return rows :: { { attachment_id: string, item_id: string } }?, err
+function M.retired(ex: sql.DB | sql.Transaction, cutoff_ms: integer, limit: integer): ({ { attachment_id: string, item_id: string, retired_at_ms: integer } }?, error?)
+    local rows, err = ex:query([[SELECT attachment_id, item_id, retired_at_ms FROM kickside_work_time_item
+        WHERE retired_at_ms <= $1 ORDER BY retired_at_ms, attachment_id, item_id LIMIT $2]], { cutoff_ms, limit })
+    return rows :: { { attachment_id: string, item_id: string, retired_at_ms: integer } }?, err
 end
 
 function M.remove_keys(tx: sql.Transaction, attachment: string, limit: integer): (integer?, error?)
     local keys, err = M.page_keys(tx, attachment, "", limit)
     if err or not keys then return nil, err end
     for _, key in ipairs(keys) do
-        local _, remove_err = tx:execute([[DELETE FROM kickside_work_time_item
-            WHERE attachment_id = $1 AND item_id = $2]], { attachment, key.item_id })
+        local _, remove_err = M.drain(tx, attachment, key.item_id)
         if remove_err then return nil, remove_err end
     end
     return #keys, nil
 end
 
 function M.drain(tx: sql.Transaction, attachment: string, item: string): (boolean?, error?)
-    local _, err = tx:execute("UPDATE kickside_work_time_item SET drained = 1 WHERE attachment_id = $1 AND item_id = $2",
+    local _, err = tx:execute("DELETE FROM kickside_work_time_item WHERE attachment_id = $1 AND item_id = $2",
         { attachment, item })
     return not err or nil, err
 end

@@ -8,11 +8,10 @@ local UP: { string } = {
         board_id TEXT NOT NULL,
         feed_epoch BIGINT NOT NULL DEFAULT 0,
         scope_revision BIGINT NOT NULL DEFAULT 0,
-        retired_at_ms BIGINT,
-        drained INTEGER NOT NULL DEFAULT 0 CHECK (drained IN (0, 1))
+        retired_at_ms BIGINT
     )]],
     [[CREATE INDEX kickside_work_time_attachment_retired ON kickside_work_time_attachment (retired_at_ms, attachment_id)
-        WHERE retired_at_ms IS NOT NULL AND drained = 0]],
+        WHERE retired_at_ms IS NOT NULL]],
     [[CREATE TABLE kickside_work_time_item (
         attachment_id TEXT NOT NULL,
         item_id TEXT NOT NULL,
@@ -20,11 +19,10 @@ local UP: { string } = {
         estimate_seq BIGINT,
         feed_epoch BIGINT NOT NULL DEFAULT 0,
         retired_at_ms BIGINT,
-        drained INTEGER NOT NULL DEFAULT 0 CHECK (drained IN (0, 1)),
         PRIMARY KEY (attachment_id, item_id)
     )]],
     [[CREATE INDEX kickside_work_time_item_retired ON kickside_work_time_item (retired_at_ms, attachment_id, item_id)
-        WHERE retired_at_ms IS NOT NULL AND drained = 0]],
+        WHERE retired_at_ms IS NOT NULL]],
     [[CREATE TABLE kickside_work_time_worklog (
         attachment_id TEXT NOT NULL,
         board_id TEXT NOT NULL,

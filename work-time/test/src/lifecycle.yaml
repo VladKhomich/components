@@ -17,7 +17,7 @@ entries:
   meta: {type: test, suite: work_time_lifecycle, timeout: 240s}
   source: file://lifecycle_test.lua
   method: run
-  modules: [funcs, sql, time, json]
+  modules: [sql, time, json]
   imports:
     scoped: app:scoped
     steps: app:steps
@@ -25,6 +25,8 @@ entries:
     storage: kickside.work.time.persist:db
     attachment_repo: kickside.work.time.persist:attachment_repo
     item_repo: kickside.work.time.persist:item_repo
+    worklog_repo: kickside.work.time.persist:worklog_repo
+    retention: kickside.work.time.jobs:sweep
     test: wippy.test:test
   security:
     policies: [kickside.work.time.security:db_config_access, kickside.work.time.security:db_access]

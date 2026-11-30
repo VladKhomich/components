@@ -128,13 +128,14 @@ local function deadline(db: storage.DB): (integer?, error?)
     return day:add(365 * DAY):unix_nano() // 1000000, nil
 end
 
-local function pass(db: storage.DB, now: time.Time): Result
+local function sweep(db: storage.DB, now: time.Time): Result
+    local now_ms = now:unix_nano() // 1000000
     local _, cutoff = dates.dates(now)
-    local attachments, attachment_err = attachment_repo.retired(db, SCOPE_BATCH)
+    local attachments, attachment_err = attachment_repo.retired(db, now_ms, SCOPE_BATCH)
     if attachment_err or not attachments then return { success = false, deleted = 0, error = attachment_err } end
     local retired, err = retire(db, attachments)
     if err or retired == nil then return { success = false, deleted = 0, error = err } end
-    local item_scopes, scope_err = item_repo.retired(db, SCOPE_BATCH)
+    local item_scopes, scope_err = item_repo.retired(db, now_ms, SCOPE_BATCH)
     if scope_err or not item_scopes then return { success = false, deleted = retired, error = scope_err } end
     local items, item_err = retire(db, item_scopes)
     if item_err or items == nil then return { success = false, deleted = retired, error = item_err } end
@@ -143,27 +144,23 @@ local function pass(db: storage.DB, now: time.Time): Result
     if log_err or expired == nil then return { success = false, deleted = deleted, error = log_err } end
     deleted = deleted + expired
 
-    local left, left_err = attachment_repo.retired(db, 1)
+    local left, left_err = attachment_repo.retired(db, math.maxinteger, 1)
     if left_err or not left then return { success = false, deleted = deleted, error = left_err } end
-    if left[1] then return { success = true, deleted = deleted, needs_continue = true } end
-    local left_items, left_item_err = item_repo.retired(db, 1)
+    if left[1] and left[1].retired_at_ms <= now_ms then
+        return { success = true, deleted = deleted, needs_continue = true }
+    end
+    local left_items, left_item_err = item_repo.retired(db, math.maxinteger, 1)
     if left_item_err or not left_items then return { success = false, deleted = deleted, error = left_item_err } end
-    if left_items[1] then return { success = true, deleted = deleted, needs_continue = true } end
+    if left_items[1] and left_items[1].retired_at_ms <= now_ms then
+        return { success = true, deleted = deleted, needs_continue = true }
+    end
 
     local next_ms, deadline_err = deadline(db)
     if deadline_err then return { success = false, deleted = deleted, error = deadline_err } end
-    local due = next_ms ~= nil and next_ms <= now:unix_nano() // 1000000
-    return { success = true, deleted = deleted, needs_continue = due, deadline_ms = not due and next_ms or nil }
+    local next_due = math.min(next_ms or math.maxinteger, left[1] and left[1].retired_at_ms or math.maxinteger,
+        left_items[1] and left_items[1].retired_at_ms or math.maxinteger)
+    local due = next_due <= now_ms
+    return { success = true, deleted = deleted, needs_continue = due, deadline_ms = not due and next_due < math.maxinteger and next_due or nil }
 end
 
-local function run(_input: unknown): Result
-    local deleted = 0
-    local result, err = storage.with_db(function(db: storage.DB): (Result?, error?)
-        local outcome = pass(db, time.now())
-        deleted = outcome.deleted
-        return outcome, outcome.error
-    end)
-    return result or { success = false, deleted = deleted, error = err }
-end
-
-return { run = run }
+return { sweep = sweep, Result = Result }

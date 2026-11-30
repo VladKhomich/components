@@ -40,14 +40,14 @@ function M.retire(tx: sql.Transaction, attachment: string, now_ms: integer): (bo
     return not err or nil, err
 end
 
-function M.retired(ex: sql.DB, limit: integer): ({ { attachment_id: string } }?, error?)
-    local rows, err = ex:query([[SELECT attachment_id FROM kickside_work_time_attachment
-        WHERE retired_at_ms IS NOT NULL AND drained = 0 ORDER BY retired_at_ms, attachment_id LIMIT $1]], { limit })
-    return rows :: { { attachment_id: string } }?, err
+function M.retired(ex: sql.DB | sql.Transaction, cutoff_ms: integer, limit: integer): ({ { attachment_id: string, retired_at_ms: integer } }?, error?)
+    local rows, err = ex:query([[SELECT attachment_id, retired_at_ms FROM kickside_work_time_attachment
+        WHERE retired_at_ms <= $1 ORDER BY retired_at_ms, attachment_id LIMIT $2]], { cutoff_ms, limit })
+    return rows :: { { attachment_id: string, retired_at_ms: integer } }?, err
 end
 
 function M.drain(tx: sql.Transaction, attachment: string): (boolean?, error?)
-    local _, err = tx:execute("UPDATE kickside_work_time_attachment SET drained = 1 WHERE attachment_id = $1", { attachment })
+    local _, err = tx:execute("DELETE FROM kickside_work_time_attachment WHERE attachment_id = $1", { attachment })
     return not err or nil, err
 end
 
