@@ -22,15 +22,11 @@ function M.arrived(board_id: string): boolean
     return rows[1] ~= nil and tonumber(rows[1].arrived) == 1
 end
 
-function M.release(board_id: string)
+function M.finish(board_id: string, pending: funcs.Future): (unknown, error?)
     local db = assert(sql.get("app:db"))
     assert(db:execute("UPDATE work_admission_gate SET released = 1 WHERE board_id = $1", { board_id }))
     db:release()
     gates.released(board_id, TABLE)
-end
-
-function M.finish(board_id: string, pending: funcs.Future): (unknown, error?)
-    M.release(board_id)
     local deadline = time.after("60s")
     local ready = channel.select({ pending:response():case_receive(), deadline:case_receive() })
     assert(ready.channel ~= deadline, "admitted request did not settle")

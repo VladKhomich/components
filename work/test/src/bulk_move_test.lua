@@ -215,12 +215,12 @@ local function define()
             local children = steps.apply_batches(a, creates)
             local targets: { steps.Map } = {}
             for i = 1, 51 do targets[i] = { op = "create", type = "task" } end
-            local peers = steps.apply_batches(b, targets)
+            local peers = steps.apply_batches(a, targets)
             local links: { steps.Map } = {}
             for _, source in ipairs(children) do
                 for _, peer in ipairs(peers) do
                     links[#links + 1] = { op = "link", item = source.item, type = "blocks",
-                        target = { board = b.id, item = peer.item } }
+                        target = { item = peer.item } }
                 end
             end
             steps.apply_batches(a, links)

@@ -103,11 +103,14 @@ local function define()
             local cutoff = steps.retention_visit(db, h.id, policy.DEFAULTS, now).cutoffs
             local tx = assert(db:begin())
             local cursor: string? = nil
-            local generations, approvals = false, false
+            local generations, approvals, exhausted = false, false, false
             for _ = 1, 80 do
                 local page = assert(retention_repo.prune_page(tx, db:type(), h.id, 8, cursor, cutoff, 0))
                 test.is_true((page.spent or page.removed) <= 8)
-                if not page.more then break end
+                if not page.more then
+                    exhausted = true
+                    break
+                end
                 local next_cursor = assert(page.cursor)
                 test.is_true(next_cursor ~= cursor)
                 if next_cursor:find("kickside_work_generation", 1, true) then
@@ -119,6 +122,7 @@ local function define()
                 end
                 cursor = next_cursor
             end
+            test.is_true(exhausted)
             test.is_true(generations)
             test.is_true(approvals)
             test.eq(assert(fixture.count(tx, "SELECT COUNT(*) AS n FROM kickside_work_generation WHERE board_id=$1", { h.id })), 13)
