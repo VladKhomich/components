@@ -81,11 +81,11 @@ end
 
 local function covered(h: fixture.Handle, state_seq: integer, event_seq: integer): (string, integer)
     local deadline = time.now():utc():add(60 * time.SECOND)
-    steps.wait_for("public feed projection registration", function(): boolean
-        local context = steps.call(h, "plugin_context", { plugin = PLUGIN })
-        assert(context.lifecycle.state ~= "failed", assert(json.encode(context.lifecycle)))
-        return context.lifecycle.state == "ready" and context.projections[KIND] ~= nil and context.projections[EVENT_KIND] ~= nil
-    end, deadline)
+    steps.plugins_settled(h)
+    local registration = steps.call(h, "plugin_context", { plugin = PLUGIN })
+    test.eq(registration.lifecycle.state, "ready", assert(json.encode(registration.lifecycle)))
+    test.not_nil(registration.projections[KIND])
+    test.not_nil(registration.projections[EVENT_KIND])
     local ticks = 0
     local targets = { [KIND] = state_seq, [EVENT_KIND] = event_seq }
     for kind, seq in pairs(targets) do

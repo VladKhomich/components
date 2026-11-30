@@ -26,11 +26,10 @@ local function enable(board: fixture.Handle)
 end
 
 local function catch_up(board: fixture.Handle): Map
-    local context: Map = {}
-    steps.wait_for("Example Shelf registration", function(): boolean
-        context = steps.call(board, "plugin_context", { plugin = PLUGIN })
-        return context.lifecycle.state == "ready" and context.projections[PROJECTION] ~= nil
-    end)
+    steps.plugins_settled(board)
+    local context = steps.call(board, "plugin_context", { plugin = PLUGIN })
+    test.eq(context.lifecycle.state, "ready")
+    test.not_nil(context.projections[PROJECTION])
     local caught = steps.call(board, "contract_request", {
         contract = "kickside.core:threads", method = "catch_up_projection",
         value = { thread_id = board.id, kind = PROJECTION, projection_key = "kickside.work.plugin:" .. PLUGIN,

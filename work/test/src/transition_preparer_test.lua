@@ -39,9 +39,8 @@ local function define()
                 visibility = { field = "level", bypass = "admin",
                     levels = { { id = "private", holders = { { user = owner.id } } } } },
             })
-            steps.wait_for("preparer attachment ready", function()
-                return steps.call(h, "plugin_context", { plugin = "app.review_plugin:competing_plugin" }).lifecycle.state == "ready"
-            end)
+            steps.plugins_settled(h)
+            test.eq(steps.call(h, "plugin_context", { plugin = "app.review_plugin:competing_plugin" }).lifecycle.state, "ready")
             assert(h.call("grant", { subject_id = member.id, mask = 3 }))
             local source = steps.create(h, "task")
             local public = steps.create(h, "task", { title = "Public" })

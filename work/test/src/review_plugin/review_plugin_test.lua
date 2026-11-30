@@ -189,9 +189,8 @@ local function define()
             end
             local core = steps.create(h, "task", { title = "Core still writes" })
             local seq = call(h, "get", { item = { id = core } }).as_of :: integer
-            steps.wait_for("other plugin registration", function(): boolean
-                return call(h, "plugin_context", { plugin = "app:folding_plugin" }).lifecycle.state == "ready"
-            end)
+            steps.plugins_settled(h)
+            test.eq(call(h, "plugin_context", { plugin = "app:folding_plugin" }).lifecycle.state, "ready")
             local caught = call(h, "contract_request", {
                 contract = "kickside.core:threads", method = "catch_up_projection",
                 value = { thread_id = h.id, kind = "app:item_fold", projection_key = "kickside.work.plugin:app:folding_plugin",
@@ -414,9 +413,7 @@ local function define()
             local id = create(h, "Change ahead of the index", 3)
             local seq = call(h, "get", { item = { id = id } }).as_of :: integer
             settled(h, seq)
-            steps.wait_for("neighbour attachment registration", function(): boolean
-                return call(h, "plugin_context", { plugin = neighbour }).lifecycle.state == "ready"
-            end)
+            test.eq(call(h, "plugin_context", { plugin = neighbour }).lifecycle.state, "ready")
             local db = assert(sql.get("app:db"))
             local stored = assert(db:query("SELECT config FROM kickside_work_plugin WHERE board_id = $1 AND plugin = $2", { h.id, neighbour }))
             assert(db:execute("UPDATE kickside_work_plugin SET config = '{' WHERE board_id = $1 AND plugin = $2", { h.id, neighbour }))
