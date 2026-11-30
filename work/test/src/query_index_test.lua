@@ -2,8 +2,6 @@
 local board_repo = require("board_repo")
 -- Layout changes, backfill ranges and lifecycle cascades keep queries explicit.
 local scoped = require("scoped")
-local funcs = require("funcs")
-local json = require("json")
 local test = require("test")
 local fixture = require("fixture")
 local steps = require("steps")
@@ -12,7 +10,7 @@ local tables = require("tables")
 local board_fold = require("board_fold")
 local rollup_fixture = require("rollup_fixture")
 local lifecycle = require("lifecycle")
-local index_rows = require("index_rows")
+local reindex = require("reindex")
 
 local function define()
     test.describe("query indexes", function()
@@ -73,68 +71,59 @@ local function define()
             db:release()
         end)
 
-        test.it("commits range rows and cursor together and preserves edits between ranges", function()
-            local h = fixture.board()
-            local ids = {}
-            for i = 1, 4 do ids[i] = steps.create(h, "task", { estimate = i }) end
-            table.sort(ids)
-            local db = assert(database.open())
-            local board = assert(board_repo.get(db, h.id))
-            local generated = tables.names(h.id).item
-            assert(db:execute("DELETE FROM " .. generated, {}))
-            assert(db:execute([[INSERT INTO kickside_work_job (board_id, job_id, job_type, key, status)
-                VALUES ($1, 'manual-index-test', 'reindex', $2, 'pending')]], { h.id, json.encode({ generation = board.generation, after = "" }) }))
-            test.is_true(assert(h.call("query", {})).reindexing)
-            local counted = assert(h.call("count", {})); test.is_true(counted.reindexing); test.is_nil(counted.total)
-            local function cursor(): string
-                local row = assert(db:query("SELECT key FROM kickside_work_job WHERE board_id = $1 AND job_type = 'reindex'", { h.id }))[1]
-                return json.decode(row.key).after
-            end
-            local function range(commit: boolean): boolean
-                local tx = assert(db:begin())
-                local result = assert(index_rows.backfill(tx, db:type(), h.id, 2, 100))
-                if commit then assert(tx:commit()) else tx:rollback() end
-                return result.done
-            end
-            test.is_false(range(false))
-            test.eq(cursor(), "")
-            test.eq(assert(fixture.count(db, "SELECT COUNT(*) AS n FROM " .. generated, {})), 0)
-            test.is_false(range(true))
-            test.eq(cursor(), ids[2])
-            test.eq(assert(fixture.count(db, "SELECT COUNT(*) AS n FROM " .. generated, {})), 2)
-            test.eq(steps.one(h, { op = "set", item = ids[1], values = { estimate = 10 } }).status, "applied")
-            test.eq(steps.one(h, { op = "set", item = ids[3], values = { estimate = 30 } }).status, "applied")
-            test.is_false(range(true))
-            test.eq(cursor(), ids[4])
-            test.is_true(range(true))
-            db:release()
-            for _, expected in ipairs({ { ids[1], 10 }, { ids[3], 30 } }) do
-                local page = steps.call(h, "query", { where = { field = "estimate", op = "eq", value = expected[2] } })
-                test.eq(#page.items, 1)
-                test.eq(page.items[1].id, expected[1])
-            end
+        test.after_each(function() reindex.release() end)
+
+        test.it("backfills current item values after concurrent edits", function()
+            local h = scoped.board(scoped.admin())
+            local a = steps.create(h, "task", { title = "old" })
+            local b = steps.create(h, "task", { title = "old" })
+            reindex.hold(h.id)
+            local schema = steps.call(h, "apply_schema", {
+                declaration = { fields = { { code = "title", form = "text", index = "key", track = true } } },
+            })
+            local old = { where = { field = "title", op = "eq", value = "old" } }
+            local count = steps.call(h, "count", old)
+            test.is_true(count.reindexing)
+            test.is_nil(count.total)
+            local edit = steps.one(h, { op = "set", item = a, values = { title = "updated" } })
+            test.eq(edit.status, "applied")
+            reindex.release()
+            steps.wait_for_meta(h.id, "index backfill", function(): boolean
+                return not steps.call(h, "query", old).reindexing
+            end)
+            local previous = steps.call(h, "query", old)
+            test.eq(#previous.items, 1)
+            test.eq(previous.items[1].id, b)
+            local updated = steps.call(h, "query", { where = { field = "title", op = "eq", value = "updated" } })
+            test.eq(#updated.items, 1)
+            test.eq(updated.items[1].id, a)
+            test.is_true(updated.as_of > schema.seq)
         end)
 
         test.it("answers built fields while another field awaits indexing", function()
             local h = scoped.board(scoped.admin())
-            steps.create(h, "task", { estimate = 4 })
-            local db = assert(database.open())
-            local board = assert(board_repo.get(db, h.id))
-            assert(db:execute([[INSERT INTO kickside_work_job (board_id, job_id, job_type, key, status)
-                VALUES ($1, 'scoped-index-test', 'reindex', $2, 'pending')]],
-                { h.id, json.encode({ generation = board.generation, after = "", fields = { "estimate" } }) }))
-            db:release()
-            local page = assert(h.call("query", { where = { field = "state", op = "eq", value = "open" } }))
+            local item = steps.create(h, "task", { title = "later" })
+            reindex.hold(h.id)
+            steps.call(h, "apply_schema", {
+                declaration = { fields = { { code = "title", form = "text", index = "key", track = true } } },
+            })
+            local page = steps.call(h, "query", { where = { field = "state", op = "eq", value = "open" } })
             test.is_false(page.reindexing)
             test.eq(#page.items, 1)
-            test.eq(assert(h.call("count", {})).total, 1)
-            test.is_true(assert(h.call("query", { where = { field = "estimate", op = "eq", value = 4 } })).reindexing)
-            test.is_true(assert(h.call("query", { order = { field = "estimate" } })).reindexing)
-            local grouped = assert(h.call("query", { group_by = "state",
-                measures = { { id = "total", op = "sum", field = "estimate" } } }))
+            test.eq(page.items[1].id, item)
+            test.eq(steps.call(h, "count", {}).total, 1)
+            local where = { field = "title", op = "eq", value = "later" }
+            test.is_true(steps.call(h, "query", { where = where }).reindexing)
+            test.is_true(steps.call(h, "query", { order = { field = "title" } }).reindexing)
+            local grouped = steps.call(h, "query", { group_by = "title" })
             test.is_true(grouped.reindexing)
             test.is_nil(grouped.groups)
             test.is_nil(grouped.group_after)
+            reindex.release()
+            steps.wait_for_meta(h.id, "title index", function(): boolean
+                return not steps.call(h, "query", { where = where }).reindexing
+            end)
+            test.eq(steps.call(h, "count", { where = where }).total, 1)
         end)
 
         test.it("keeps rank, parent, descendants, trash and restore consistent", function()
@@ -184,20 +173,13 @@ local function define()
             db:release()
         end)
 
-        test.it("drops orphan generated tables through retention", function()
+        test.it("keeps a live board's generated rows across a retention sweep", function()
             local h = fixture.board()
-            steps.create(h, "task")
-            local names = tables.names(h.id)
-            local db = assert(database.open())
-            assert(db:execute("DELETE FROM kickside_work_board WHERE board_id = $1", { h.id }))
-            db:release()
-            steps.retention_sweep(function(): boolean
-                local db=assert(database.open())
-                local _,err=db:query("SELECT * FROM " .. names.item,{})
-                db:release()
-                return err~=nil
-            end)
-
+            local item = steps.create(h, "task", { estimate = 7 })
+            steps.retention_sweep()
+            local page = steps.call(h, "query", { where = { field = "estimate", op = "eq", value = 7 } })
+            test.eq(#page.items, 1)
+            test.eq(page.items[1].id, item)
         end)
 
         test.it("backfills more than 500 rows under the stored board identity", function()

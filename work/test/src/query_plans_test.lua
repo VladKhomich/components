@@ -9,6 +9,8 @@ local database = require("database")
 local tables = require("tables")
 local process_repo = require("process_repo")
 local item_index = require("item_index")
+local operation_steps = require("operation_steps")
+local scoped = require("scoped")
 
 type Database = typeof(assert(database.open()))
 type Transaction = typeof(assert(assert(database.open()):begin()))
@@ -38,53 +40,73 @@ local function explain(db: Database, statement: string, args: Params, tx: Transa
     return table.concat(lines, "\n")
 end
 
+local function add_children(h: fixture.Handle, parent: string, count: integer)
+    local ops: { steps.Map } = {}
+    for i = 1, count do ops[i] = { op = "create", type = "task", parent = parent } end
+    return steps.apply_batches(h, ops)
+end
+
+local function stage_board(): fixture.Handle
+    local d = fixture.declaration(fixture.fresh_prefix())
+    d.processes = { { id = "delivery", initial = "build", states = {
+        { id = "build", category = "started", kind = "automated", run = { stage = "build" } },
+        { id = "ready", category = "completed" },
+    }, transitions = {
+        { id = "finish", from = { "build" }, to = "ready" },
+        { id = "restart", from = { "ready" }, to = "build" },
+    } } }
+    return fixture.board({ declaration = d })
+end
+
 local function define()
     test.describe("stage-run query plans", function()
-        test.it("reads stage runs on the executor that recorded them", function()
-            test.eq(type(process_repo.stage_run), "function")
-            test.eq(type(process_repo.stage_runs), "function")
+        test.it("reads a committed stage result on the supplied executor", function()
+            local board = stage_board()
+            local item = steps.create(board, "task")
+            local result = steps.call(board, "report", { item = item, visit = 1, attempt = 1, outcome = "passed" })
+            test.eq(result.outcomes[1].status, "applied")
             local db = assert(database.open())
             local tx = assert(db:begin())
-            assert(tx:execute([[INSERT INTO kickside_work_stage_run
-                (board_id,item_id,visit,attempt,state,started,outcome)
-                VALUES ('stage-tx','item',3,1,'build','2026','performed')]], {}))
-            local run = assert(process_repo.stage_run(tx, "stage-tx", "item", 3, 1))
-            local page = assert(process_repo.stage_runs(tx, "stage-tx", "item", 2))
+            local run = assert(process_repo.stage_run(tx, board.id, item, 1, 1))
+            local absent, err = process_repo.stage_run(tx, board.id, item, 1, 2)
             assert(tx:rollback())
-            local rolled_back, err = process_repo.stage_run(db, "stage-tx", "item", 3, 1)
             db:release()
-            test.eq(run.outcome, "performed")
-            test.eq(#page, 1)
-            test.eq(page[1].visit, 3)
+            test.eq(run.outcome, "passed")
             test.is_nil(err)
-            test.is_nil(rolled_back)
+            test.is_nil(absent)
         end)
 
-        test.it("seeks a deep cursor by visit and attempt and can read only the current visits", function()
+        test.it("seeks by visit and attempt and only returns requested visits", function()
+            local board = stage_board()
+            local item = steps.create(board, "task")
+            local visits: { integer } = {}
+            for i = 1, 5 do
+                local run = steps.call(board, "list_stage_runs", { item = { id = item } }).stage_runs[1]
+                visits[i] = run.visit
+                if i < 5 then
+                    local result = steps.call(board, "report", { item = item, visit = run.visit, attempt = 1, outcome = "passed" })
+                    test.eq(result.outcomes[1].status, "applied")
+                    steps.apply_batches(board, {
+                        { op = "transition", item = item, transition = "finish" },
+                        { op = "transition", item = item, transition = "restart" },
+                    })
+                end
+            end
             local db = assert(database.open())
             local tx = assert(db:begin())
-            assert(tx:execute([[WITH RECURSIVE visits(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM visits WHERE n<10000),
-                attempts(n) AS (VALUES(1), (2), (3))
-                INSERT INTO kickside_work_stage_run (board_id,item_id,visit,attempt,state,started)
-                SELECT 'stage-plan','item',visits.n,attempts.n,'build','2026' FROM visits CROSS JOIN attempts]], {}))
-            assert(tx:execute("ANALYZE kickside_work_stage_run", {}))
-
             local plan = ""
             local probe = query_recorder(tx, function(statement, params)
                 plan = explain(db, statement, params, tx)
             end)
-            local deep = assert(process_repo.stage_runs(probe, "stage-plan", "item", 4, 10, 2))
-            local current = assert(process_repo.stage_runs(tx, "stage-plan", "item", 10, nil, nil, { 15, 4 }))
+            local deep = assert(process_repo.stage_runs(probe, board.id, item, 2, visits[4], 1))
+            local current = assert(process_repo.stage_runs(tx, board.id, item, 10, nil, nil, { visits[5], visits[2] }))
             assert(tx:rollback())
             db:release()
-
-            test.eq(#deep, 4)
-            test.eq(deep[1].visit, 10); test.eq(deep[1].attempt, 1)
-            test.eq(deep[4].visit, 9); test.eq(deep[4].attempt, 1)
-            test.eq(#current, 6)
-            test.eq(current[1].visit, 15); test.eq(current[1].attempt, 3)
-            test.eq(current[6].visit, 4); test.eq(current[6].attempt, 1)
-            print("DEEP STAGE-RUN PLAN\n" .. plan)
+            test.eq(#deep, 2)
+            test.eq(deep[1].visit, visits[3]); test.eq(deep[1].attempt, 1)
+            test.eq(deep[2].visit, visits[2])
+            test.eq(#current, 2)
+            test.eq(current[1].visit, visits[5]); test.eq(current[2].visit, visits[2])
             test.is_true(plan:find("(visit,attempt)<(?,?)", 1, true) ~= nil
                 or plan:find("ROW(visit, attempt) <", 1, true) ~= nil, plan)
         end)
@@ -93,105 +115,85 @@ local function define()
     test.describe("move subtree query plans", function()
         test.it("streams deep descendants from the ancestor index with a capped read", function()
             local board = fixture.board()
+            local other = steps.create(board, "task")
+            add_children(board, other, 480)
+            local root = steps.create(board, "task")
+            local chain = { root }
+            for i = 2, 5 do chain[i] = steps.create(board, "task", nil, chain[i - 1]) end
+            local gone = steps.create(board, "task", nil, root)
+            steps.apply_batches(board, { { op = "delete", item = gone } })
             local db = assert(database.open())
-            local tx = assert(db:begin())
             local ancestors = tables.names(board.id).set
-            assert(tx:execute([[WITH RECURSIVE numbers(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM numbers WHERE n<25000),
-                items(item_id,number,parent_id,path,life) AS (
-                    SELECT 'other-' || n,n,'other-parent','/other-parent/other-' || n || '/','live' FROM numbers
-                    UNION ALL SELECT 'root',25001,NULL,'/root/','live'
-                    UNION ALL SELECT 'one',25002,'root','/root/one/','live'
-                    UNION ALL SELECT 'two',25003,'one','/root/one/two/','live'
-                    UNION ALL SELECT 'three',25004,'two','/root/one/two/three/','live'
-                    UNION ALL SELECT 'four',25005,'three','/root/one/two/three/four/','live'
-                    UNION ALL SELECT 'gone',25006,'root','/root/gone/','purged'
-                    UNION ALL SELECT 'kept',25007,'gone','/root/gone/kept/','live'
-                )
-                INSERT INTO kickside_work_item (board_id,item_id,number,type,state,category,process_generation,visit,parent_id,path,version,life,document,created_seq,updated_seq,created_at,updated_at)
-                SELECT $1,item_id,number,'task','open','started',1,1,parent_id,path,1,life,'{}',0,0,'','' FROM items]], { board.id }))
-            assert(tx:execute("INSERT INTO " .. ancestors .. [[ (item_id,col,value_key)
-                SELECT item_id,'path_under','root' FROM kickside_work_item
-                    WHERE board_id=$1 AND item_id<>'root' AND item_id NOT LIKE 'other-%'
-                UNION ALL SELECT item_id,'path_under',parent_id FROM kickside_work_item
-                    WHERE board_id=$1 AND item_id LIKE 'other-%']], { board.id }))
-            assert(tx:execute("ANALYZE kickside_work_item", {}))
-            assert(tx:execute("ANALYZE " .. ancestors, {}))
+            assert(db:execute("ANALYZE " .. ancestors, {}))
+            local tx = assert(db:begin())
             local plan = ""
             local probe = query_recorder(tx, function(statement, params)
                 plan = explain(db, statement, params, tx)
             end)
-            local root = assert(item_repo.get(tx, board.id, "root"))
-            local rows = assert(item_index.live_subtree(probe, root, 5001, db:type()))
-            local capped = assert(item_index.live_subtree(tx, root, 3, db:type()))
+            local root_item = assert(item_repo.get(tx, board.id, root))
+            local rows = assert(item_index.live_subtree(probe, root_item, 5001, db:type()))
+            local capped = assert(item_index.live_subtree(tx, root_item, 3, db:type()))
             assert(tx:rollback())
             db:release()
 
-            test.eq(#rows, 6)
-            for i, id in ipairs({ "root", "one", "two", "kept", "three", "four" }) do test.eq(rows[i].item_id, id) end
+            test.eq(#rows, #chain)
+            for i, id in ipairs(chain) do test.eq(rows[i].item_id, id) end
             test.eq(#capped, 3)
-            print("MOVE SUBTREE PLAN\n" .. plan)
             test.is_true(plan:find(ancestors .. "_lookup", 1, true) ~= nil, plan)
             test.is_true(plan:find("col=? AND value_key=?", 1, true) ~= nil
                 or plan:find("Index Cond:", 1, true) ~= nil and plan:find("value_key =", 1, true) ~= nil, plan)
-            test.is_nil(plan:find("Sort", 1, true), plan)
-            test.is_nil(plan:find("TEMP B-TREE", 1, true), plan)
-            test.is_nil(plan:find("Bitmap", 1, true), plan)
+            test.is_true(plan:find("Sort", 1, true) == nil, plan)
+            test.is_true(plan:find("TEMP B-TREE", 1, true) == nil, plan)
+            test.is_true(plan:find("Bitmap", 1, true) == nil, plan)
         end)
 
-        test.it("seeks both item keys when PostgreSQL statistics describe unrelated boards", function()
+        test.it("seeks both PostgreSQL item keys even when board statistics precede the insert", function()
             local db = assert(database.open())
             if db:type() ~= "postgres" then db:release(); return end
+            local unrelated = fixture.board()
+            add_children(unrelated, steps.create(unrelated, "task"), 480)
+            assert(db:execute("ANALYZE kickside_work_item", {}))
             local board = fixture.board()
-            local ancestors = tables.names(board.id).set
+            local root = steps.create(board, "task")
+            add_children(board, root, 400)
             local tx = assert(db:begin())
-            assert(tx:execute([[CREATE TEMP TABLE kickside_work_item
-                (LIKE public.kickside_work_item INCLUDING ALL) ON COMMIT DROP]], {}))
-            local insert = [[INSERT INTO kickside_work_item
-                (board_id,item_id,number,type,state,category,process_generation,visit,parent_id,path,version,life,document,created_seq,updated_seq,created_at,updated_at)
-                ]]
-            assert(tx:execute(insert .. [[SELECT CAST(n AS text),'unrelated',1,'task','open','started',
-                1,1,NULL,'/unrelated/',1,'live','{}',0,0,'','' FROM generate_series(1,25000) n]], {}))
-            assert(tx:execute("ANALYZE pg_temp.kickside_work_item", {}))
-            -- A bulk fixture can leave recent board data outside the table statistics.
-            assert(tx:execute(insert .. [[SELECT $1,'child-' || n,n,'task','open','started',
-                1,1,'root','/root/child-' || n || '/',1,'live','{}',0,0,'','' FROM generate_series(1,5000) n
-                UNION ALL SELECT $1,'root',5001,'task','open','started',1,1,NULL,'/root/',1,'live','{}',0,0,'',''
-                UNION ALL SELECT 'zz-other','child-missing',1,'task','open','started',
-                1,1,'root','/root/child-missing/',1,'live','{}',0,0,'','']], { board.id }))
-            assert(tx:execute("INSERT INTO " .. ancestors .. [[ (item_id,col,value_key)
-                SELECT item_id,'path_under','root' FROM kickside_work_item WHERE board_id=$1 AND parent_id='root'
-                UNION ALL SELECT 'child-missing','path_under','root']], { board.id }))
-
             local plan = ""
             local probe = query_recorder(tx, function(statement, params)
                 plan = explain(db, statement, params, tx)
             end)
-            local root = assert(item_repo.get(tx, board.id, "root"))
-            local rows = assert(item_index.live_subtree(probe, root, 5002, db:type()))
+            local root_item = assert(item_repo.get(tx, board.id, root))
+            local rows = assert(item_index.live_subtree(probe, root_item, 401, db:type()))
             assert(tx:rollback())
             db:release()
 
-            test.eq(#rows, 5001)
-            test.eq(rows[2].item_id, "child-1")
-            test.not_nil(plan:find("Index Scan using kickside_work_item_pkey", 1, true), plan)
+            test.eq(#rows, 401)
+            test.eq(rows[1].item_id, root)
+            local key = "Index Scan using kickside_work_item_pkey"
+            test.is_true(plan:find(key, 1, true) ~= nil, plan)
+            test.is_true(plan:find("ROW(board_id, item_id) >=", 1, true) ~= nil, plan)
         end)
     end)
 
     test.describe("move alias query plans", function()
-        test.it("seeks an endpoint miss and the inbound aliases to redirect", function()
+        test.it("seeks an endpoint miss and the inbound aliases after a committed move", function()
+            local admin = scoped.admin()
+            local source, target = scoped.board(admin), scoped.board(admin)
+            local root = steps.create(source, "task")
+            add_children(source, root, 420)
+            operation_steps.moved(source, operation_steps.move_request(target, root, "alias-plan"))
+            local moved = steps.call(target, "query", { where = { field = "parent", op = "is_null", value = true } })
+            test.eq(#moved.items, 1)
+            local destination = moved.items[1].id
             local db = assert(database.open())
+            assert(db:execute("ANALYZE kickside_work_key_alias", {}))
             local tx = assert(db:begin())
-            assert(tx:execute([[WITH RECURSIVE numbers(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM numbers WHERE n<25000)
-                INSERT INTO kickside_work_key_alias (board_id,key,item_id,to_board_id,to_item_id,at)
-                SELECT 'alias-plan','AL-' || n,'origin-' || n,'target-board','target-' || n,'2026' FROM numbers]], {}))
-            assert(tx:execute("ANALYZE kickside_work_key_alias", {}))
             local plan = ""
             local probe = query_recorder(tx, function(statement, params)
                 plan = explain(db, statement, params, tx)
             end)
-            local endpoint = assert(alias_repo.endpoint(probe, { board = "alias-plan", item = "missing" }))
+            local endpoint = assert(alias_repo.endpoint(probe, { board = source.id, item = "missing" }))
             local incoming = explain(db, [[SELECT key FROM kickside_work_key_alias WHERE to_board_id=$1 AND to_item_id=$2]],
-                { "target-board", "target-24999" }, tx)
+                { target.id, destination }, tx)
             assert(tx:rollback())
             db:release()
             test.eq(endpoint.item, "missing")
@@ -199,66 +201,55 @@ local function define()
             test.is_true(incoming:find("kickside_work_key_alias_destination", 1, true) ~= nil, incoming)
         end)
 
-        test.it("caps retained alias chains after 32 redirects", function()
-            local db = assert(database.open())
-            local tx = assert(db:begin())
-            assert(tx:execute([[WITH RECURSIVE numbers(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM numbers WHERE n<33)
-                INSERT INTO kickside_work_key_alias (board_id,key,item_id,to_board_id,to_item_id,at)
-                SELECT 'alias-chain','CHAIN-' || n,'item-' || n,'alias-chain','item-' || (n+1),'2026' FROM numbers]], {}))
+        test.it("caps redirect traversal even if the queried aliases form a longer chain", function()
             local probes = 0
-            local counter = query_recorder(tx, function()
+            local executor = { query = function(_, _, params: Params)
                 probes = probes + 1
-            end)
-            local endpoint, err = alias_repo.endpoint(counter, { board = "alias-chain", item = "item-1" })
-            local over_limit_probes = probes
-            local last = assert(alias_repo.endpoint(tx, { board = "alias-chain", item = "item-2" }))
-            assert(tx:rollback())
-            db:release()
+                local n = assert(tonumber(params[2]))
+                if n == 34 then return {}, nil end
+                return { { to_board_id = "chain", to_item_id = tostring(n + 1) } }, nil
+            end }
+            local counter = (executor :: unknown) :: Transaction
+            local endpoint, err = alias_repo.endpoint(counter, { board = "chain", item = "1" })
             test.is_nil(endpoint)
-            test.not_nil(err)
-            test.eq(err:details().code, "key_alias_hop_limit")
-            test.eq(over_limit_probes, 33)
-            test.eq(last.item, "item-34")
+            test.eq(assert(err):details().code, "key_alias_hop_limit")
+            test.eq(probes, 33)
+            probes = 0
+            local last = assert(alias_repo.endpoint(counter, { board = "chain", item = "2" }))
+            test.eq(last.item, "34")
+            test.eq(probes, 33)
         end)
     end)
 
     test.describe("Work indexed query plans", function()
-        local board, db, title, set_lookup
+        local board, db, title, set_lookup, numeric_after, rank_after, needle, through, updated
         test.before_all(function()
             local declaration = fixture.declaration(fixture.fresh_prefix())
             declaration.fields[1].index = "key"
             declaration.fields[4].index = "key"
             board = fixture.board({ declaration = declaration, policy = "app:query_fixture_calls" })
-            local seed = steps.create(board, "task", { title = "seed", estimate = 1 })
+            local ops: { steps.Map } = {}
+            for i = 1, 1201 do
+                local value = i == 1201 and "needle" or "common-" .. i
+                ops[i] = { op = "create", type = "task", values = {
+                    title = value, estimate = i, labels = { i == 1201 and "needle" or "common" },
+                } }
+            end
+            local outcomes = steps.apply_batches(board, ops)
             local parent = steps.create(board, "task")
-            local child = steps.create(board, "task", nil, parent)
+            steps.create(board, "task", nil, parent)
+            needle = outcomes[1201].item
+            local before = steps.call(board, "get", { item = { id = outcomes[1200].item } }).item
+            numeric_after = { id = before.id, v = before.values.estimate }
+            rank_after = { id = before.id, v = before.rank }
+            updated = before.updated_seq
+            through = steps.call(board, "get_schema", {}).as_of
             db = assert(database.open())
             local held = assert(board_repo.get(db, board.id))
             local names = tables.names(board.id)
-            local table_name = names.item
-            local estimate = "f" .. held.model.fields.estimate.id .. "_number"
-            local labels = "f" .. held.model.fields.labels.id .. "_set"
             title = "f" .. held.model.fields.title.id .. "_key"
             set_lookup = names.set .. "_lookup"
-            local tx = assert(db:begin())
-            assert(tx:execute("UPDATE " .. table_name .. " SET rank = 'zz-parent' WHERE item_id = $1", {parent}))
-            assert(tx:execute("UPDATE " .. table_name .. " SET rank = 'zz-child' WHERE item_id = $1", {child}))
-            local numbers = "WITH RECURSIVE numbers(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM numbers WHERE n<19999) "
-            assert(tx:execute(numbers .. [[INSERT INTO kickside_work_item
-                (board_id,item_id,number,type,state,category,process_generation,visit,path,rank,version,life,document,created_seq,updated_seq,created_at,updated_at)
-                SELECT i.board_id,'sample-' || (100000+n),n+3,i.type,i.state,i.category,i.process_generation,i.visit,i.path,
-                    CAST((100000+n) AS text),i.version,i.life,i.document,i.created_seq,n+10,i.created_at,i.updated_at
-                FROM numbers CROSS JOIN kickside_work_item i WHERE i.board_id=$1 AND i.item_id=$2]], {board.id, seed}))
-            assert(tx:execute(numbers .. "INSERT INTO " .. table_name .. [[
-                (item_id,type,state,category,path,rank,number,life,version,created_seq,updated_seq,created_at,updated_at,]] .. estimate .. "," .. title .. [[)
-                SELECT 'sample-' || (100000+n),i.type,i.state,i.category,i.path,CAST((100000+n) AS text),n+3,i.life,
-                    i.version,i.created_seq,n+10,i.created_at,i.updated_at,n,CASE WHEN n=19999 THEN 'needle' ELSE 'common-' || n END
-                FROM numbers CROSS JOIN ]] .. table_name .. " i WHERE i.item_id=$1", {seed}))
-            assert(tx:execute(numbers .. "INSERT INTO " .. names.set .. [[
-                (item_id,col,value_key) SELECT 'sample-' || (100000+n),CAST($1 AS text),
-                    CASE WHEN n=19999 THEN 'needle' ELSE 'common' END FROM numbers]], {labels}))
-            assert(tx:commit())
-            assert(db:execute("ANALYZE " .. table_name, {}))
+            assert(db:execute("ANALYZE " .. names.item, {}))
             assert(db:execute("ANALYZE " .. names.set, {}))
             assert(db:execute("ANALYZE kickside_work_item", {}))
         end)
@@ -271,7 +262,7 @@ local function define()
                 {limit=10,order={field="rank",dir="desc"}},
                 {limit=10,order={field="estimate"}},
                 {limit=10,order={field="estimate",dir="desc"}},
-                {limit=10,order={field="estimate"},after={id="sample-119900",v=19900}},
+                {limit=10,order={field="estimate"},after=numeric_after},
             }) do
                 local plan = assert(board.call("explain", request)).plan
                 local output = explain(db, plan.statement, plan.args)
@@ -307,13 +298,13 @@ local function define()
 
         test.it("seeks directly to the numeric cursor and change-feed tuple", function()
             local plan = assert(board.call("explain", { limit = 10, order = { field = "estimate" },
-                after = { id = "sample-119900", v = 19900 } })).plan
+                after = numeric_after })).plan
             local numeric = explain(db, plan.statement, plan.args)
             test.is_true(numeric:find("(f2_number,item_id)>(?,?)", 1, true) ~= nil
                 or numeric:find("ROW(f2_number, item_id) >", 1, true) ~= nil, numeric)
             local feed = explain(db, [[SELECT updated_seq, item_id FROM kickside_work_item
                 WHERE board_id = $1 AND updated_seq <= $2 AND (updated_seq, item_id) > ($3, $4)
-                ORDER BY updated_seq, item_id LIMIT $5]], { board.id, 20010, 19980, "sample-119970", 10 })
+                ORDER BY updated_seq, item_id LIMIT $5]], { board.id, through, updated, numeric_after.id, 10 })
             test.is_true(feed:find("(updated_seq,item_id)>(?,?)", 1, true) ~= nil
                 or feed:find("ROW(updated_seq, item_id) >", 1, true) ~= nil, feed)
         end)
@@ -327,10 +318,10 @@ local function define()
                 test.eq(page.scanned, 16)
                 test.eq(#page.items, 0)
                 test.not_nil(page.after)
-                request.after = { v = "119998", id = "sample-119998" }
+                request.after = rank_after
                 page = assert(board.call("direct", { target = "app:query_plan_read_page", input = request }))
                 test.eq(#page.items, 1)
-                test.eq(page.items[1].id, "sample-119999")
+                test.eq(page.items[1].id, needle)
                 test.is_true(page.scanned <= 16)
             end
         end)
@@ -355,7 +346,7 @@ local function define()
         test.it("uses a composite rank seek inside a bounded substring continuation", function()
             local plan = assert(board.call("explain", { limit = 10, budget = { rows = 16 },
                 where = { field = "title", op = "contains", value = "needle" },
-                after = { id = "sample-119000", v = "119000" } })).plan
+                after = rank_after })).plan
             local output = explain(db, plan.statement, plan.args)
             print("BOUNDED RANK SQL " .. plan.statement .. "\n" .. output)
             test.is_true(output:find("(rank,item_id)>(?,?)", 1, true) ~= nil

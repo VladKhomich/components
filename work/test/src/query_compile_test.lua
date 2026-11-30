@@ -186,12 +186,18 @@ local function define()
             h:release()
         end)
 
-        test.it("refuses a generated row without a system value before executing SQL", function()
-            local fake = { execute = function() error("incomplete generated row reached SQL") end }
+        test.it("refuses a generated row without a system value before inserting it", function()
+            local statements: { string } = {}
+            local fake = { execute = function(_, statement: string)
+                statements[#statements + 1] = statement
+                return nil, nil
+            end }
             local t = generated.spec(OWNER, LAYOUT)
             local err = generated.write_rows((fake :: unknown) :: sql.DB, t,
                 { { id = "x", system = { life = "live" }, values = {}, sets = {} } }, 100)
-            test.eq(assert(err):kind(), errors.INTERNAL)
+            test.eq(assert(err):details().code, "row_corrupt")
+            test.eq(#statements, 1)
+            test.is_true(statements[1]:find("DELETE", 1, true) == 1)
         end)
     end)
 
@@ -204,7 +210,7 @@ local function define()
             test.eq(#ids(h, t, { where = { field = "tags", op = "in", value = { hostile } } }), 0)
             local plan = assert(fixtures.plan(t.reader, t.table, h:type(), { after = { id = hostile } }, t.resolve, {}, {}, 10))
             local statement, args = query_sql.statement(plan, h:type())
-            test.is_nil(statement:find(hostile, 1, true))
+            test.is_true(statement:find(hostile, 1, true) == nil)
             local bound = false
             for _, value in ipairs(args) do if value == hostile then bound = true end end
             test.is_true(bound)
@@ -230,7 +236,8 @@ local function define()
             local first, second = t.items[9], t.items[10]
             if second < first then first, second = second, first end
             local out = assert((run(h, t, { sorts = { { field = "size" } }, after = { id = first } })))
-            test.eq(out, { t.labels[second] })
+            test.eq(#out, 1)
+            test.eq(out[1], t.labels[second])
             h:release()
         end)
 

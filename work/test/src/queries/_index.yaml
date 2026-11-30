@@ -23,9 +23,6 @@ entries:
     timeout: 600s
   source: file://../query_index_test.lua
   method: run
-  modules:
-  - json
-  - funcs
   imports:
     board_repo: kickside.work.persist:board_repo
     test: wippy.test:test
@@ -36,7 +33,7 @@ entries:
     board_fold: kickside.work.persist:board_fold
     rollup_fixture: app:rollup_fixture
     lifecycle: kickside.work.persist:retention_repo
-    index_rows: kickside.work.persist:fold_index
+    reindex: app:reindex_threads
     scoped: app:scoped
 - name: query_benchmark_test
   kind: function.lua

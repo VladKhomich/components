@@ -50,8 +50,9 @@ local function define()
             local whole = clock.timestamp(parsed)
             local second = whole:sub(1, 19) .. "Z"
             local later = clock.offset(1, assert(time.parse(time.RFC3339, second)))
-            local page = fixtures.ids(t, was({ during = { second, later } }))
-            test.not_nil(page:find("r3", 1, true))
+            local id = fixtures.leaf("id", "eq", t.items[3])
+            test.eq(fixtures.ids(t, { ["and"] = { id, was({ during = { second, later } }) } }), "r3")
+            test.eq(fixtures.ids(t, { ["and"] = { id, was({ during = { later, later } }) } }), "")
         end)
 
         test.it("answers was, by and during over committed field changes", function()
@@ -163,7 +164,7 @@ local function define()
                 test.not_nil(err, "case " .. i)
             end
             local node, err = filter.compile(fixtures.leaf("color", "eq", { ["$actor"] = "id" }),
-                { reader = { board_id = b.id, allows = fixtures.READER.allows }, resolve = fixtures.resolve })
+                { reader = { board_id = b.id, allows = fixtures.READER.allows }, resolve = fixtures.resolve, relations = {} })
             test.is_nil(node)
             test.not_nil(err)
         end)
