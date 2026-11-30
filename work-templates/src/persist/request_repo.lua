@@ -32,9 +32,11 @@ end
 
 function M.boards(ex: db.Executor, after: string, limit: integer): ({ string }?, error?)
     local rows, err = ex:query([[WITH RECURSIVE boards(board_id, n) AS (
-        SELECT (SELECT min(board_id) FROM kickside_work_templates_request WHERE board_id > $1), 1 WHERE $2 > 0
+        SELECT (SELECT board_id FROM kickside_work_templates_request
+            WHERE board_id > $1 ORDER BY board_id LIMIT 1), 1 WHERE $2 > 0
         UNION ALL
-        SELECT (SELECT min(board_id) FROM kickside_work_templates_request WHERE board_id > boards.board_id), n + 1
+        SELECT (SELECT board_id FROM kickside_work_templates_request
+            WHERE board_id > boards.board_id ORDER BY board_id LIMIT 1), n + 1
         FROM boards WHERE board_id IS NOT NULL AND n < $2
     ) SELECT board_id FROM boards WHERE board_id IS NOT NULL ORDER BY board_id]], { after, limit })
     if err or not rows then return nil, err end

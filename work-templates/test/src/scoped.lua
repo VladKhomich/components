@@ -85,7 +85,9 @@ end
 
 local function installed_scope(actor: security.Actor): security.Scope
     local definition = assert(contract.get("kickside.contract:scope_resolver"))
-    local resolver = assert(assert(assert(definition:with_actor(actor)):with_scope(security.scope())):open())
+    local as_actor = assert(definition:with_actor(actor))
+    local scoped = assert(as_actor:with_scope(security.scope()))
+    local resolver = assert(scoped:open())
     local resolved = assert(resolver:resolve({ principal = { kind = "user", id = actor:id() } }))
     return assert(execution_identity.scope_from_groups(resolved.scope_groups, resolved.scope_policy_ids))
 end
