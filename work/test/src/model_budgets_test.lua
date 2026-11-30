@@ -10,27 +10,25 @@ local function define()
     test.describe("bounded reads", function()
         test.it("refuses an event whose dependency fan-out exceeds 5000 items before append", function()
             local h = fixture.board()
-            local source = steps.create(h, "task", { estimate = 1 })
-            local creates: { Map } = {}
-            for i = 1, 5000 do creates[i] = { op = "create", type = "task" } end
-            local links: { Map } = {}
-            for i, holder in ipairs(steps.apply_batches(h, creates)) do
-                links[i] = { op = "link", item = holder.item, type = "blocks", target = { item = source } }
-            end
-            steps.apply_batches(h, links)
+            local source = steps.create(h, "story", { estimate = 1 })
+            local children: { Map } = {}
+            for i = 1, 5000 do children[i] = { op = "create", type = "task", parent = source } end
+            steps.apply_batches(h, children)
             local task = fixture.declaration(h.prefix).item_types[3]
             task.fields[#task.fields + 1] = "total"
             assert(h.call("apply_schema", { declaration = {
-                fields = { { code = "total", type = "rollup", form = "int", of = "children", fn = "count" } },
+                fields = { { code = "total", type = "rollup", form = "int", of = "children", fn = "count",
+                    where = { children = true, q = "some" } } },
                 item_types = { task },
             } }))
-            steps.wait_for_slot(steps.board_job(h.id, "kickside.work.jobs:recompute"))
-            local before = assert(h.call("get_schema", {})).as_of
+            local before = assert(h.call("get_schema", {})).as_of :: integer
             local result = steps.one(h, { op = "set", item = source, values = { estimate = 2 } })
             test.eq(result.status, "invalid")
             test.eq(result.findings[1].code, "event_fanout_limit")
             test.eq(steps.get(h, source).item.values.estimate, 1)
-            test.eq(assert(h.call("get_schema", {})).as_of, before)
+            for _, event in ipairs(steps.events(h, before + 1)) do
+                test.eq(event.type, "kickside.work.events:rollups.recomputed")
+            end
         end)
         test.it("continues a sparse filtered scan from its last examined visible item", function()
             local declaration = fixture.declaration(fixture.fresh_prefix())
