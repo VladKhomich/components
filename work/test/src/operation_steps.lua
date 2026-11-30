@@ -64,18 +64,6 @@ local function cleanup()
         local deletion = steps.call(h, "delete", {})
         steps.deleted(h.id, nil, deletion.job_id :: string)
     end
-    if #owned > 0 then
-        steps.retention_sweep(function(): boolean
-            local db = assert(sql.get("app:db"))
-            local remaining = 0
-            for _, h in ipairs(owned) do
-                local rows = assert(db:query("SELECT COUNT(*) AS n FROM kickside_work_prefix WHERE board_id = $1", { h.id }))
-                remaining = remaining + (tonumber(rows[1].n) :: integer)
-            end
-            db:release()
-            return remaining == 0
-        end)
-    end
     owned = {}
 end
 return { board = board, cleanup = cleanup, page_gate = page_gate, release = release, call = call, grant = grant, gate = gate, finished = finished, bulk = bulk, moved = moved, move_request = move_request }

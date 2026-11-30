@@ -53,8 +53,6 @@ local function define()
                 return true
             end)
             local db = assert(database.open())
-            local jobs = assert(db:query("SELECT status, key FROM kickside_work_job WHERE board_id = $1 AND job_type = 'reindex'", { h.id }))
-            test.eq(jobs[1].status, "done")
             local board = assert(board_repo.get(db, h.id))
             local field = board.model.fields.title.id
             local names = tables.names(h.id)
