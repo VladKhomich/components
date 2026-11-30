@@ -245,6 +245,8 @@ entries:
   - funcs
   - security
   - uuid
+  imports:
+    execution_identity: kickside.execution:execution_identity
 - name: fixture
   kind: library.lua
   meta:

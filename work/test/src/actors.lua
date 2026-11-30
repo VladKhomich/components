@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local contract = require("contract")
+local execution_identity = require("execution_identity")
 local funcs = require("funcs")
 local security = require("security")
 local uuid = require("uuid")
@@ -39,9 +40,13 @@ function M.set_groups(id: string, groups: { string })
 end
 
 function M.scope(actor: security.Actor, extra_policy: string?): security.Scope
-    local groups = actor:meta().security_groups
-    local group = groups[#groups]
-    local scope = group and assert(security.named_scope(group)) or assert(security.new_scope({}))
+    if #actor:meta().security_groups == 0 then return assert(security.new_scope({})) end
+    local definition = assert(contract.get("kickside.contract:scope_resolver"))
+    local caller = assert(definition:with_actor(actor))
+    local scoped = assert(caller:with_scope(security.scope()))
+    local resolver = assert(scoped:open())
+    local resolved = assert(resolver:resolve({ principal = { kind = "user", id = actor:id() } }))
+    local scope = assert(execution_identity.scope_from_groups(resolved.scope_groups, resolved.scope_policy_ids))
     if extra_policy then scope = scope:with(assert(security.policy(extra_policy))) end
     return scope
 end
