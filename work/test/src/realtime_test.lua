@@ -5,7 +5,7 @@ local steps = require("steps")
 local database = require("database")
 local json = require("json")
 local process = require("process")
-local failures = require("failures")
+local reindex = require("reindex")
 local function define()
     test.describe("board realtime", function()
         test.it("sets up the shared wait's notice listener before reading committed state", function()
@@ -135,32 +135,33 @@ local function define()
         end)
         test.it("publishes pending and failed rebuilds and keeps built queries available", function()
             local admin, member = scoped.admin(), scoped.member()
-            local h = scoped.board(admin)
-            assert(h.call("grant", { subject_id = member.id, mask = 1 }))
-            steps.create(h, "task", { estimate = 5 })
             for _, kind in ipairs({ "reindex", "recompute" }) do
-                local db = assert(database.open())
-                assert(db:execute([[INSERT INTO kickside_work_job (board_id, job_id, job_type, key, status)
-                    VALUES ($1, $2, $3, $4, 'pending')]], { h.id, "failed-" .. kind, kind,
-                    json.encode({ generation = 1, after = "", fields = { "estimate" } }) }))
-                db:release()
-                local failure = errors.new({ kind = errors.UNAVAILABLE, retryable = false, message = "rebuild test failure", details = { code = "rebuild_test" } })
-                local recorded = failures.record(h.id, "failed-" .. kind, failure)
-                test.eq(recorded:kind(), errors.UNAVAILABLE)
-                test.eq(recorded:details().code, "rebuild_test")
+                local h = scoped.board(admin)
+                assert(h.call("grant", { subject_id = member.id, mask = 1 }))
+                steps.create(h, "task", { title = "Indexed", estimate = 5 })
+                local patch
+                if kind == "reindex" then
+                    patch = { fields = { { code = "title", form = "text", index = "key", track = true } } }
+                else
+                    patch = { fields = { { code = "children", type = "rollup", form = "int", of = "children", fn = "count" } },
+                        item_types = { { id = "task", process = "delivery", fields = { "title", "estimate", "children" } } } }
+                end
+                reindex.hold(h.id)
+                steps.call(h, "apply_schema", { declaration = patch })
+                test.eq(steps.call(h, "get_meta", {}).meta.reindexing, "true")
+                reindex.refuse(h.id)
+                steps.wait_for_meta(h.id, "failed " .. kind, function(): boolean
+                    return assert(member.call("get_meta", {}, h.id)).meta.status == "error"
+                end)
+                reindex.release()
                 local meta = assert(member.call("get_meta", {}, h.id)).meta
                 test.eq(meta.reindexing, "false")
-                test.eq(meta.status, "error")
-                test.is_true(meta.rebuild_error:find("rebuild test failure", 1, true) ~= nil)
+                test.is_true(meta.rebuild_error:find("fixture refused index backfill", 1, true) ~= nil)
                 test.eq(#assert(member.call("query", {}, h.id)).items, 1)
                 if kind == "reindex" then
-                    local _, err = member.call("query", { where = { field = "estimate", op = "eq", value = 5 } }, h.id)
-                    test.not_nil(err)
-                    test.eq(err:details().code, "rebuild_failed")
+                    local _, err = member.call("query", { where = { field = "title", op = "eq", value = "Indexed" } }, h.id)
+                    test.eq(assert(err):details().code, "rebuild_failed")
                 end
-                db = assert(database.open())
-                assert(db:execute("DELETE FROM kickside_work_job WHERE board_id = $1 AND job_id = $2", { h.id, "failed-" .. kind }))
-                db:release()
             end
         end)
     end)

@@ -20,18 +20,27 @@ function M.hold(board_id: string, refuse: boolean?)
     db:release()
 end
 
+local function notify(board_id: string)
+    for job_type in pairs(REBUILD_JOBS) do
+        local name = listener(board_id, job_type)
+        local pid, err = process.registry.lookup(name, process.registry.LOCAL)
+        assert(not err or errors.is(err, errors.NOT_FOUND), tostring(err))
+        if pid then assert(process.send(pid, name)) end
+    end
+end
+
+function M.refuse(board_id: string)
+    local db = open()
+    assert(db:execute("UPDATE work_test_reindex_gate SET refuse = 1 WHERE board_id = $1", { board_id }))
+    db:release()
+    notify(board_id)
+end
+
 function M.release()
     local db = open()
     local released = assert(db:query("DELETE FROM work_test_reindex_gate RETURNING board_id", {}))
     db:release()
-    for _, row in ipairs(released) do
-        for job_type in pairs(REBUILD_JOBS) do
-            local name = listener(row.board_id, job_type)
-            local pid, err = process.registry.lookup(name, process.registry.LOCAL)
-            assert(not err or errors.is(err, errors.NOT_FOUND), tostring(err))
-            if pid then assert(process.send(pid, name)) end
-        end
-    end
+    for _, row in ipairs(released) do notify(row.board_id) end
 end
 
 function M.wait(board_id: string): error?

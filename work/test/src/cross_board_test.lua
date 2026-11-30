@@ -1,14 +1,11 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
-local item_repo = require("item_repo")
 local test = require("test")
 local actors = require("actors")
 local scoped = require("scoped")
 local fixture = require("fixture")
 local steps = require("steps")
-local database = require("database")
 local directory_probe = require("directory_probe")
 local component = require("component")
-local tables = require("tables")
 
 local function define()
     test.describe("cross-board query", function()
@@ -70,19 +67,15 @@ local function define()
         end)
 
         local function tied_ids(board: fixture.Handle): { string }
-            local ids = { "00000000-0000-4000-8000-F00000000001", "00000000-0000-4000-8000-a00000000002" }
-            local original = { steps.create(board, "task", { estimate = 1 }), steps.create(board, "task", { estimate = 1 }) }
-            local db = assert(database.open())
-            local tx = assert(db:begin())
-            local row = assert(item_repo.get(tx, board.id, original[2]))
-            for n, id in ipairs(ids) do
-                assert(tx:execute([[UPDATE kickside_work_item SET item_id = $1, updated_seq = $2
-                    WHERE board_id = $3 AND item_id = $4]], { id, row.updated_seq, board.id, original[n] }))
-                assert(tx:execute("UPDATE " .. tables.names(board.id).item .. " SET item_id = $1 WHERE item_id = $2",
-                    { id, original[n] }))
+            local creates: { steps.Map } = {
+                { op = "create", type = "task", values = { estimate = 1 } },
+                { op = "create", type = "task", values = { estimate = 1 } },
+            }
+            local ids: { string } = {}
+            for _, outcome in ipairs(steps.apply_batches(board, creates)) do
+                ids[#ids + 1] = outcome.item :: string
             end
-            assert(tx:commit())
-            db:release()
+            table.sort(ids)
             return ids
         end
 

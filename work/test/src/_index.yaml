@@ -483,7 +483,7 @@ entries:
     scoped: app:scoped
     steps: app:steps
     database: kickside.work.persist:db
-    failures: kickside.work.jobs:failures
+    reindex: app:reindex_threads
 - name: realtime_broadcast
   kind: function.lua
   source: file://realtime_capture.lua
@@ -516,8 +516,6 @@ entries:
     timeout: 600s
   source: file://configuration_test.lua
   method: run
-  modules:
-  - sql
   imports:
     attachments: kickside.work.command:attachments
     attachment_rows: app:attachment_rows

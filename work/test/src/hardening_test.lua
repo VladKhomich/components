@@ -202,17 +202,19 @@ local function define()
         end)
 
         test.it("fences discovery counts while visibility indexes rebuild", function()
-            local h = fixture.board({ declaration = declaration() })
+            local d = declaration()
+            local visibility = d.visibility
+            d.visibility = nil
+            local h = fixture.board({ declaration = d })
             local member = scoped.member()
             assert(h.call("grant", { subject_id = member.id, mask = 1 }))
             steps.create(h, "task", { level = "private" })
-            local db = assert(database.open())
-            assert(db:execute([[INSERT INTO kickside_work_job (board_id,job_id,job_type,key,status)
-                VALUES ($1,'discovery-fence','reindex','{"fields":["level"]}','pending')]], { h.id }))
-            db:release()
+            reindex.hold(h.id)
+            steps.call(h, "apply_schema", { declaration = { visibility = visibility } })
             local out, err = member.call("list", {})
-            test.is_nil(out); test.not_nil(err); test.eq(err:details().code, "projection_pending")
-            db = assert(database.open()); assert(db:execute("DELETE FROM kickside_work_job WHERE board_id=$1", { h.id })); db:release()
+            reindex.release()
+            test.is_nil(out)
+            test.eq(assert(err):details().code, "projection_pending")
         end)
 
         test.it("keeps pending move phase receipts at the supplied prune boundary", function()
@@ -248,28 +250,30 @@ local function define()
         end)
 
         test.it("bounds comments at admission including additions in one atomic command", function()
-            local h = fixture.board()
+            local declaration = fixture.declaration(fixture.fresh_prefix())
+            declaration.policy = { comments_per_item = 3 }
+            local h = fixture.board({ declaration = declaration })
             local id = steps.create(h, "task")
-            local db = assert(database.open())
-            assert(db:execute([[WITH RECURSIVE numbers(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM numbers WHERE n<9999)
-                INSERT INTO kickside_work_comment (board_id,comment_id,item_id,body,mentions,author,version,deleted,created_at)
-                SELECT $1,'cap-' || n,$2,'existing','[]','fixture',1,0,'2020-01-01T00:00:00Z' FROM numbers]], { h.id,id }))
-            db:release()
+            local existing = steps.apply_batches(h, {
+                { op = "comment", item = id, body = "First" },
+                { op = "comment", item = id, body = "Second" },
+            })
+            local first = existing[1].comment
             local result = assert(steps.apply(h, { { op = "comment", item = id, body = "last" }, { op = "comment", item = id, body = "too many" } }))
             test.is_false(result.applied)
             test.eq(result.outcomes[2].findings[1].code, "comments_limit")
             test.eq(steps.one(h, { op = "comment", item = id, body = "last" }).status, "applied")
             test.eq(steps.one(h, { op = "comment", item = id, body = "refused" }).status, "invalid")
             local repeated = assert(steps.apply(h, {
-                { op = "comment", item = id, comment = "cap-1", delete = true },
-                { op = "comment", item = id, comment = "cap-1", delete = true },
+                { op = "comment", item = id, comment = first, delete = true },
+                { op = "comment", item = id, comment = first, delete = true },
                 { op = "comment", item = id, body = "replacement" },
                 { op = "comment", item = id, body = "still too many" },
             }))
             test.is_false(repeated.applied)
             test.eq(repeated.outcomes[2].findings[1].code, "unknown_comment")
             local db = assert(database.open())
-            test.eq(assert(fixture.count(db, "SELECT COUNT(*) AS n FROM kickside_work_comment WHERE board_id=$1 AND item_id=$2 AND deleted=0", { h.id, id })), 10000)
+            test.eq(assert(fixture.count(db, "SELECT COUNT(*) AS n FROM kickside_work_comment WHERE board_id=$1 AND item_id=$2 AND deleted=0", { h.id, id })), 3)
             db:release()
         end)
 
@@ -278,11 +282,9 @@ local function define()
             d.policy = { comments_per_item = 20000 }
             local h = fixture.board({ declaration = d })
             local id = steps.create(h, "task")
-            local db = assert(database.open())
-            assert(db:execute([[WITH RECURSIVE numbers(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM numbers WHERE n<10001)
-                INSERT INTO kickside_work_comment (board_id,comment_id,item_id,body,mentions,author,version,deleted,created_at)
-                SELECT $1,'feed-' || n,$2,'existing','[]','fixture',1,0,'2020-01-01T00:00:00Z' FROM numbers]], { h.id,id }))
-            db:release()
+            local comments: { steps.Map } = {}
+            for i = 1, 10001 do comments[i] = { op = "comment", item = id, body = "Comment " .. i } end
+            steps.apply_batches(h, comments)
             local page=assert(h.call("list_changes",{}))
             test.eq(#page.items,1);test.eq(#page.items[1].comments,10000)
             test.is_true(page.items[1].comments_truncated)

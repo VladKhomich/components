@@ -2,7 +2,7 @@
 local test = require("test")
 local fixture = require("fixture")
 local steps = require("steps")
-local database = require("database")
+local reindex = require("reindex")
 local directory_probe = require("directory_probe")
 
 local function with_field(field: { [string]: unknown }): { [string]: unknown }
@@ -147,19 +147,22 @@ local function define()
             test.eq(#item.findings, 0)
         end)
         test.it("withholds formula-index queries until their recompute finishes", function()
-            local d = with_field({ code = "double", type = "formula", form = "int", expression = "estimate * 2", index = "number" })
-            local h = fixture.board({ declaration = d })
+            local h = fixture.board()
             steps.create(h, "task", { estimate = 3 })
-            local db = assert(database.open())
-            assert(db:execute([[INSERT INTO kickside_work_job (board_id,job_id,job_type,key,status)
-                VALUES ($1,'pending-formula','recompute','{}','pending')]], { h.id }))
-            db:release()
+            reindex.hold(h.id)
+            local task = fixture.declaration(h.prefix).item_types[3]
+            table.insert(task.fields, "double")
+            steps.call(h, "apply_schema", { declaration = {
+                fields = { { code = "double", type = "formula", form = "int", expression = "estimate * 2", index = "number" } },
+                item_types = { task },
+            } })
             for _, method in ipairs({ "query", "count" }) do
                 local page = assert(h.call(method, { where = { field = "double", op = "eq", value = 6 } }))
                 test.is_true(page.reindexing, method)
                 test.is_nil(page.total)
                 if method == "query" then test.eq(#page.items, 0) end
             end
+            reindex.release()
         end)
         test.it("backfills an existing formula when an item type starts carrying it", function()
             local d = with_field({ code = "double", type = "formula", form = "int", expression = "estimate * 2", index = "number" })

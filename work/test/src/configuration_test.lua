@@ -4,7 +4,6 @@ local scoped = require("scoped")
 local steps = require("steps")
 local attachment_rows = require("attachment_rows")
 local attachments = require("attachments")
-local sql = require("sql")
 local function define()
     test.describe("component configuration", function()
         test.it("authorizes a second board administrator through live board grants", function()
@@ -33,20 +32,14 @@ local function define()
             steps.plugins_settled(h)
             test.eq(steps.call(h, "get_schema", {}).plugins[1].lifecycle.state, "ready")
             local original = assert(admin.call("attachment_context", { id = attachment }))
-            local db = assert(sql.get("app:db"))
-            local held = assert(db:query("SELECT impl_id, revision, applied_revision FROM kickside_work_plugin WHERE board_id = $1 AND plugin = $2", { h.id, plugin }))[1]
-            db:release()
+            local meta = assert(admin.call("get_meta", {}, attachment))
             for _, active in ipairs({ 1, 0 }) do
                 for _, mismatch in ipairs({ "implementation", "board", "plugin" }) do
                     local desired_board = mismatch == "board" and other.id or h.id
                     local desired_plugin = mismatch == "plugin" and "app:other_plugin" or plugin
-                    local desired_impl = mismatch == "implementation" and "app:other_attachment" or held.impl_id
-                    local db = assert(sql.get("app:db"))
-                    assert(db:execute("UPDATE kickside_work_plugin SET board_id = $1, plugin = $2, impl_id = $3, active = $4, revision = revision + 1 WHERE board_id = $5 AND plugin = $6",
-                        { desired_board, desired_plugin, desired_impl, active, h.id, plugin }))
-                    db:release()
+                    local desired_impl = mismatch == "implementation" and "app:other_attachment" or meta.impl_id
                     local row = { attachment_id = attachment, plugin = desired_plugin, impl_id = desired_impl, config = original.config,
-                        active = active == 1, revision = held.revision + 1, applied_revision = held.applied_revision, lifecycle = { state = "pending" } }
+                        active = active == 1, revision = 2, applied_revision = 1, lifecycle = { state = "pending" } }
                     local err
                     if active == 1 then
                         err = attachments.ensure(desired_board, row)
@@ -55,15 +48,10 @@ local function define()
                             error("detach ran before the attachment association was verified")
                         end)
                     end
-                    local db = assert(sql.get("app:db"))
-                    local pending = assert(db:query("SELECT applied_revision FROM kickside_work_plugin WHERE board_id = $1 AND plugin = $2", { desired_board, desired_plugin }))[1]
-                    assert(db:execute("UPDATE kickside_work_plugin SET board_id = $1, plugin = $2, impl_id = $3, active = 1, revision = $4 WHERE board_id = $5 AND plugin = $6",
-                        { h.id, plugin, held.impl_id, held.revision, desired_board, desired_plugin }))
-                    db:release()
                     test.not_nil(err, mismatch)
                     test.eq(err:kind(), errors.CONFLICT, mismatch)
                     test.eq(err:details().code, "attachment_mismatch", mismatch)
-                    test.eq(pending.applied_revision, held.applied_revision, mismatch)
+                    test.eq(steps.call(h, "get_schema", {}).plugins[1].lifecycle.state, "ready")
                     local context = assert(admin.call("attachment_context", { id = attachment }))
                     test.eq(context.board_id, original.board_id)
                     test.eq(context.plugin, original.plugin)

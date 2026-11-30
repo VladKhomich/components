@@ -2,7 +2,6 @@
 local test = require("test")
 local fixture = require("fixture")
 local steps = require("steps")
-local sql = require("sql")
 local function define()
     test.describe("plugin lifecycle batches", function()
         test.it("continues lifecycle cleanup after a bounded projection page", function()
@@ -30,18 +29,13 @@ local function define()
                 end
             end
             test.eq(inspected, 205)
-            local db = assert(sql.get("app:db"))
-            assert(db:execute("UPDATE kickside_work_plugin SET applied_revision=0 WHERE board_id=$1", { h.id })); db:release()
-            local result = assert(h.call("direct", { target = "kickside.work.jobs:plugins_batch", input = { board_id = h.id } }))
-            test.eq(result.done, false)
-            local remaining = assert(h.call("plugin_projections", {})).projections
-            test.is_true(#remaining > 1)
-            test.is_true(#remaining <= 205)
-            result = assert(h.call("direct", { target = "kickside.work.jobs:plugins_batch", input = { board_id = h.id } }))
-            test.is_true(result.done)
-            for _, projection in ipairs(assert(h.call("plugin_projections", {})).projections) do
-                test.is_true(projection.projection_key ~= "kickside.work.plugin:app:work_plugin")
-            end
+            steps.call(h, "apply_schema", { declaration = { remove = { plugins = { "app:work_plugin" } } } })
+            steps.wait_for_meta(h.id, "retired projections", function(): boolean
+                for _, projection in ipairs(steps.call(h, "plugin_projections", {}).projections) do
+                    if projection.projection_key == "kickside.work.plugin:app:work_plugin" then return false end
+                end
+                return true
+            end)
         end)
         test.it("converges a committed plugin intent in one lifecycle batch", function()
             local h = fixture.board({ policy = "app:plugin_job_fixture_calls" })

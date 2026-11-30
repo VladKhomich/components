@@ -123,11 +123,8 @@ entries:
   method: run
   imports:
     actors: app:actors
-    item_repo: kickside.work.persist:item_repo
     component: kickside.component:component
     directory_probe: app:directory_probe
-    database: kickside.work.persist:db
-    tables: kickside.work.persist:generated
     test: wippy.test:test
     scoped: app:scoped
     fixture: app:fixture
