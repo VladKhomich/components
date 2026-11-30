@@ -71,7 +71,7 @@ local function seed(db, board, attachment, items, sprint, now)
     local tx = assert(db:begin())
     assert(tx:execute([[CREATE TEMP TABLE work_time_stress_seed (
         entry_id TEXT, item_id TEXT, person_id TEXT, work_date TEXT, sprint_id TEXT)]], {}))
-    local args = { TOTAL // BOARD_COUNT - 1, EXPIRED_PER_BOARD, date(now, -365), sprint or "" }
+    local args = { TOTAL // BOARD_COUNT - 1, EXPIRED_PER_BOARD, date(now, -363), sprint or "" }
     local dates, slots = {}, {}
     for i = 1, ITEMS do
         args[#args + 1] = items[i]
@@ -197,7 +197,8 @@ local function grow_totals(db, subjects, cardinality)
 end
 
 local function drain(admin, db, subjects, now)
-    local today, cutoff = date(now, 0), date(now, -364)
+    local sweep_at = now:add(48 * time.HOUR)
+    local today, cutoff = date(now, 0), date(sweep_at, -364)
     local expected = BOARD_COUNT * EXPIRED_PER_BOARD
     local start = time.now():unix_nano()
     local removed, writes = 0, 0
@@ -207,7 +208,7 @@ local function drain(admin, db, subjects, now)
             board_id = subject.board.id, item = subject.items[1], key = "concurrent-" .. i,
             minutes = 5, work_date = today,
         } }))
-        local result = retention.sweep(db, now)
+        local result = retention.sweep(db, sweep_at)
         assert(result.success, steps.detail(result.error))
         test.eq(result.deleted, BATCH, "one batch of expired worklogs")
         test.eq(result.needs_continue, i < expected // BATCH)
