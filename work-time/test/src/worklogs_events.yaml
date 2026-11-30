@@ -7,13 +7,9 @@ entries:
   meta: {type: test, suite: work_time_worklogs_events, timeout: 60s}
   source: file://worklogs_events_test.lua
   method: run
-  modules: [funcs, json, registry, sql, time]
+  modules: [json, registry, time]
   imports:
     test: wippy.test:test
     scoped: app:scoped
     steps: app:steps
     fixture: app:fixture
-    storage: kickside.work.time.persist:db
-    retention: kickside.work.time.jobs:sweep
-  security:
-    policies: [kickside.work.time.security:db_config_access, kickside.work.time.security:db_access]

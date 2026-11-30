@@ -17,7 +17,7 @@ entries:
   meta: {type: test, suite: work_time_lifecycle, timeout: 240s}
   source: file://lifecycle_test.lua
   method: run
-  modules: [sql, time, json]
+  modules: [time, json]
   imports:
     scoped: app:scoped
     steps: app:steps

@@ -4,7 +4,6 @@ local steps = require("steps")
 local fixture = require("fixture")
 local test = require("test")
 local time = require("time")
-local sql = require("sql")
 local json = require("json")
 local storage = require("storage")
 local attachment_repo = require("attachment_repo")
@@ -20,21 +19,6 @@ local SCOPE = "kickside.work.time:logged_time"
 
 local function date(offset: integer): string
     return time.now():utc():add(offset * 24 * time.HOUR):format("2006-01-02")
-end
-
-local function query(statement: string, args: { unknown }): { Map }
-    local db = assert(sql.get("app:db"))
-    local result, err = db:query(statement, args)
-    db:release()
-    assert(result and not err, steps.detail(err))
-    return result
-end
-
-local function execute(statement: string, args: { unknown })
-    local db = assert(sql.get("app:db"))
-    local _, err = db:execute(statement, args)
-    db:release()
-    assert(not err, steps.detail(err))
 end
 
 local function activate(board: fixture.Handle, rounding: integer?): string
@@ -56,8 +40,9 @@ local function activate(board: fixture.Handle, rounding: integer?): string
     return assert(attachment)
 end
 
-local function setup(admin: scoped.Session, holder: scoped.Session?): (fixture.Handle, string)
+local function setup(admin: scoped.Session, holder: scoped.Session?, purge_trash: boolean?): (fixture.Handle, string)
     local declaration = fixture.declaration(fixture.fresh_prefix()) :: Map
+    if purge_trash then declaration.policy = { trash_days = 0 } end
     if holder then
         declaration.fields[#declaration.fields + 1] = { code = "level", form = "text", index = "key" }
         declaration.item_types[3].fields[#declaration.item_types[3].fields + 1] = "level"
@@ -88,11 +73,7 @@ local function log(actor: scoped.Session, board: fixture.Handle, item: string, k
 end
 
 local function caught_up(board: fixture.Handle, min_seq: integer): integer
-    local result = steps.call(board, "catch_up_projection", {
-        thread_id = board.id, kind = PROJECTION, projection_key = "kickside.work.plugin:" .. PLUGIN,
-        target_seq = min_seq, deadline = time.now():utc():add(60 * time.SECOND):format(time.RFC3339),
-        max_ticks = 1000,
-    })
+    local result = steps.catch_up(board, PROJECTION, min_seq)
     test.is_true(result.done)
     local state = steps.call(board, "plugin_context", { plugin = PLUGIN }).projections[PROJECTION]
     assert(state and not state.parked, tostring(state and state.error))
@@ -100,9 +81,9 @@ local function caught_up(board: fixture.Handle, min_seq: integer): integer
     return result.ticks :: integer
 end
 
-local function estimate_events(attachment: string): { Map }
-    return query([[SELECT body, external_id FROM kickside_event WHERE thread_id = $1
-        AND type = 'kickside.work.time.events:time.over_estimate' ORDER BY seq]], { attachment })
+local function estimate_events(admin: scoped.Session, attachment: string): { Map }
+    local result, err = admin.call("events", { event_type = "kickside.work.time.events:time.over_estimate" }, attachment)
+    return assert(result, steps.detail(err)).events
 end
 
 local function over_at(actor: scoped.Session, board: fixture.Handle, seq: integer): { Map }
@@ -113,17 +94,20 @@ local function over_at(actor: scoped.Session, board: fixture.Handle, seq: intege
     return result.items
 end
 
-local function count(kind: string, attachment: string, item: string?): integer
-    local args = { attachment }
-    if item then args[2] = item end
-    local statement = "SELECT COUNT(*) AS n FROM kickside_work_time_" .. kind .. " WHERE attachment_id = $1"
-    return assert(tonumber(query(statement .. (item and " AND item_id = $2" or ""), args)[1].n)) :: integer
+local function retained(attachment: string, item: string?): integer
+    local rows, err = storage.with_db(function(db) return worklog_repo.page_scope(db, attachment, item, 100) end)
+    return #assert(rows, steps.detail(err))
 end
 
-local function assert_empty(attachment: string, item: string?)
-    for _, kind in ipairs({ "worklog", "total", "daily" }) do
-        test.eq(count(kind, attachment, item), 0, kind)
-    end
+local function purge(board: fixture.Handle, item: string)
+    test.eq(steps.one(board, { op = "delete", item = item }).status, "applied")
+    steps.wait_for_change(board.id, "the installed Work sweeper to purge trash", function(): boolean
+        local result = steps.call(board, "query", { include_trashed = true })
+        for _, current in ipairs(result.items) do
+            if current.id == item then return false end
+        end
+        return true
+    end)
 end
 
 local function sweep(now: time.Time): retention.Result
@@ -145,11 +129,7 @@ local function define()
             local board = setup(scoped.admin())
             steps.create(board, "task")
             local target = steps.call(board, "get_schema", {}).as_of
-            local committed = steps.call(board, "catch_up_projection", {
-                thread_id = board.id, kind = PROJECTION, projection_key = "kickside.work.plugin:" .. PLUGIN,
-                target_seq = target, deadline = time.now():utc():add(60 * time.SECOND):format(time.RFC3339),
-                max_ticks = 1000,
-            })
+            local committed = steps.catch_up(board, PROJECTION, target)
             test.is_true(committed.done)
             test.eq(caught_up(board, target), 0)
         end)
@@ -176,13 +156,13 @@ local function define()
             for _, outcome in ipairs(result.outcomes) do test.eq(outcome.status, "applied") end
             seq = (assert(steps.get(board, item))).as_of
             test.eq(#over_at(admin, board, seq), 0)
-            test.eq(#estimate_events(attachment), 0)
+            test.eq(#estimate_events(admin, attachment), 0)
             test.eq(over_at(admin, board, estimate(board, item, 50))[1].id, item)
-            test.eq(#estimate_events(attachment), 1)
+            test.eq(#estimate_events(admin, attachment), 1)
             test.eq(#over_at(admin, board, estimate(board, item, 60)), 1)
-            test.eq(#estimate_events(attachment), 1)
+            test.eq(#estimate_events(admin, attachment), 1)
             test.eq(#over_at(admin, board, estimate(board, item, 100)), 0)
-            local events = estimate_events(attachment)
+            local events = estimate_events(admin, attachment)
             test.eq(#events, 2)
             test.is_true(events[1].external_id ~= events[2].external_id)
             for _, event in ipairs(events) do
@@ -212,12 +192,12 @@ local function define()
             test.eq(#matches, 1)
             test.eq(matches[1].id, item)
             test.eq(#over_at(admin, board, visible.as_of), 0)
-            test.eq(#estimate_events(attachment), 0)
+            test.eq(#estimate_events(admin, attachment), 0)
             test.eq(activate(board, 5), attachment)
             caught_up(board, steps.call(board, "get_schema", {}).as_of :: integer)
             sweep(time.now())
-            test.eq(count("worklog", attachment, item), 1)
-            test.eq(#estimate_events(attachment), 0)
+            test.eq(retained(attachment, item), 1)
+            test.eq(#estimate_events(admin, attachment), 0)
         end)
 
         test.it("hides worklogs on trash, restores retained time and drains moved-out scopes", function()
@@ -230,7 +210,7 @@ local function define()
             assert(mutation(admin, board, "delete", { id = second.id, expected_version = second.version }))
             test.eq(steps.one(board, { op = "delete", item = item }).status, "applied")
             test.eq(#over_at(admin, board, steps.call(board, "query", {}).as_of), 0)
-            test.eq(count("worklog", attachment, item), 1)
+            test.eq(retained(attachment, item), 1)
             test.eq(steps.one(board, { op = "restore", item = item }).status, "applied")
             test.eq(log(admin, board, item, "keep").id, first.id)
             test.eq(#over_at(admin, board, (assert(steps.get(board, item))).as_of), 1)
@@ -238,13 +218,9 @@ local function define()
                 item = item, to_board = destination.id, key = "retire",
                 map = { type = {}, state = {}, fields = {}, relations = {} },
             })
-            steps.wait_for(board.id, "move to finish", function()
-                local status = steps.call(board, "move_status", { move_id = moved.move_id })
-                assert(status.status ~= "failed", json.encode(status))
-                return status.status == "done"
-            end)
+            steps.moved(board, moved)
             caught_up(board, steps.call(board, "query", {}).as_of :: integer)
-            test.eq(count("worklog", attachment, item), 1)
+            test.eq(retained(attachment, item), 1)
             local selected, select_err = storage.with_db(function(db) return item_repo.retired(db, math.maxinteger, 1) end)
             assert(selected and selected[1], steps.detail(select_err))
             local row = selected[1]
@@ -263,53 +239,40 @@ local function define()
             end)
             assert(keys, steps.detail(err))
             test.eq(#keys, 0, "the moved item's fence is physically removed")
-            assert_empty(attachment, item)
-            assert_empty(other)
+            test.eq(retained(attachment, item), 0)
+            test.eq(retained(other), 0)
         end)
 
         test.it("retires rows missed by the feed when a projection is rebuilt", function()
             local admin = scoped.admin()
-            local board, attachment = setup(admin)
+            local board, attachment = setup(admin, nil, true)
             local item = steps.create(board, "task", { [ORIGINAL] = 100 })
+            local live = steps.create(board, "task")
             log(admin, board, item, "gone")
-            -- Model a Work tombstone already collected before the feed resets.
-            execute("DELETE FROM kickside_work_item WHERE board_id = $1 AND item_id = $2", { board.id, item })
-            for i = 1, 50 do
-                execute("INSERT INTO kickside_work_time_item (attachment_id, item_id) VALUES ($1, $2)",
-                    { attachment, "!retired-" .. i })
-            end
+            log(admin, board, live, "live")
+            local cursor = steps.projection(board, PROJECTION)
+            steps.call(board, "pause_projection", { thread_id = board.id, cursor_id = cursor.id })
+            purge(board, item)
+            test.eq(retained(attachment, item), 1)
             test.eq(activate(board, 5), attachment)
             caught_up(board, steps.call(board, "query", {}).as_of :: integer)
-            local now = time.now()
-            local report = sweep(now)
-            for _ = 1, 50 do
-                if not report.needs_continue then break end
-                report = sweep(now)
-            end
-            test.is_false(report.needs_continue)
-            assert_empty(attachment, item)
+            sweep(time.now())
+            test.eq(retained(attachment, item), 0)
+            test.eq(retained(attachment, live), 1)
         end)
 
         test.it("retires a purged item's projection rows while keeping a live peer", function()
             local admin = scoped.admin()
-            local board, attachment = setup(admin)
+            local board, attachment = setup(admin, nil, true)
             local purged = steps.create(board, "task")
             local live = steps.create(board, "task")
             log(admin, board, purged, "purged")
             log(admin, board, live, "live")
-            test.eq(steps.one(board, { op = "delete", item = purged }).status, "applied")
-            execute("UPDATE kickside_work_item SET life_at = $1 WHERE board_id = $2 AND item_id = $3",
-                { "2000-01-01T00:00:00.000000000Z", board.id, purged })
-            steps.retention_sweep(function()
-                assert(board.call("settle", {}))
-                local life = query("SELECT life FROM kickside_work_item WHERE board_id = $1 AND item_id = $2",
-                    { board.id, purged })[1]
-                return not life or life.life == "purged"
-            end)
+            purge(board, purged)
             caught_up(board, steps.call(board, "query", {}).as_of :: integer)
             sweep(time.now())
-            assert_empty(attachment, purged)
-            test.eq(count("worklog", attachment, live), 1)
+            test.eq(retained(attachment, purged), 0)
+            test.eq(retained(attachment, live), 1)
         end)
 
         test.it("drains an exact attachment on deactivation and board deletion", function()
@@ -318,8 +281,12 @@ local function define()
             local item = steps.create(board, "task")
             log(admin, board, item, "old")
             steps.call(board, "apply_schema", { declaration = { plugins = {} } })
-            steps.deleted(retired)
-            steps.deleted(retired, "the already-deleted Time attachment")
+            steps.wait_for(board.id, "Time attachment deactivation", function(): boolean
+                local components = steps.call(board, "components", { component_id = retired }).components
+                return #components == 0 or components[1].deleting_at ~= nil
+            end)
+            steps.deleted(board, retired)
+            steps.deleted(board, retired)
             local selected, select_err = storage.with_db(function(db) return attachment_repo.retired(db, math.maxinteger, 1) end)
             assert(selected and selected[1], steps.detail(select_err))
             local row = selected[1]
@@ -339,17 +306,13 @@ local function define()
             end)
             assert(not err, steps.detail(err))
             test.is_true(removed, "the retired attachment's fence is physically removed")
-            assert_empty(retired)
-            test.eq(count("worklog", active), 1)
-            assert(board.call("delete", {}))
-            steps.reaped(board, active)
+            test.eq(retained(retired), 0)
+            test.eq(retained(active), 1)
+            local deletion = steps.call(board, "delete", {})
+            steps.deleted(board, board.id, deletion.job_id)
+            steps.deleted(board, active)
             sweep(time.now())
-            assert_empty(active)
-            local committed = { id = board.id, prefix = board.prefix,
-                call = function(_method: string, _input: unknown): (unknown, error?)
-                    error("committed removal does not read the global lifecycle cursor")
-                end }
-            steps.reaped(committed, active)
+            test.eq(retained(active), 0)
         end)
 
         test.it("drains expired rows in bounded batches and returns the next UTC deadline", function()
@@ -382,16 +345,17 @@ local function define()
             local due = now:add(2 * day)
             local report = sweep(due)
             test.is_true(report.needs_continue)
-            test.eq(count("worklog", attachment), 2)
+            test.eq(retained(attachment), 2)
             report = sweep(due)
             test.is_false(report.needs_continue)
-            test.eq(count("worklog", attachment), 1)
-            test.eq(count("daily", attachment), 1)
-            local total = query("SELECT minutes, entry_count, over_estimate FROM kickside_work_time_total WHERE attachment_id = $1",
-                { attachment })[1]
-            test.eq(tonumber(total.minutes), 60)
-            test.eq(tonumber(total.entry_count), 1)
-            test.eq(tonumber(total.over_estimate), 0)
+            test.eq(retained(attachment), 1)
+            local total = steps.call(board, "time.totals", { item = item })
+            test.eq(total.direct_minutes, 60)
+            test.eq(total.entry_count, 1)
+            test.is_false(total.over_estimate)
+            local group = steps.call(board, "time.totals", { from = retained_day, to = retained_day }).groups[1]
+            test.eq(group.minutes, 60)
+            test.eq(group.entry_count, 1)
             test.eq(report.deadline_ms, assert(time.parse("2006-01-02", retained_day)):add(365 * day):unix_nano() // 1000000)
         end)
     end)

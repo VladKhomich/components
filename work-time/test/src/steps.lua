@@ -1,11 +1,10 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- Typed shortcuts for harness tests: one-op commands and item reads.
-local funcs = require("funcs")
 local json = require("json")
 local time = require("time")
 local channel = require("channel")
-local process = require("process")
-local component = require("component")
+local events = require("events")
+local jobs = require("jobs")
 local domain = require("domain")
 local fixture = require("fixture")
 
@@ -27,48 +26,95 @@ function M.call(h: fixture.Handle, method: string, input: unknown): Map
     return out :: Map
 end
 
-function M.wait_for(owner_id: string?, what: string, check: () -> boolean)
-    local listener = "kickside.core.jobs:lease_release_listener"
-    local inbox = assert(process.listen("kickside.jobs.lease_released"))
-    assert(process.registry.register(listener, nil, process.registry.CONSISTENT))
+function M.wait_for_change(id: string, what: string, check: () -> boolean)
+    local subscription = assert(events.subscribe("work.time.fixture.realtime", "component." .. id))
+    local inbox = subscription:channel()
     local deadline = time.after("60s")
     local ready = check()
     while not ready do
-        local selected = channel.select({ inbox:case_receive(), deadline:case_receive() })
-        if selected.channel == deadline then break end
-        local owner = selected.value.owner_locator
-        if not owner_id or (owner and owner.kind == "component" and owner.id == owner_id) then ready = check() end
+        if channel.select({ inbox:case_receive(), deadline:case_receive() }).channel == deadline then break end
+        ready = check()
     end
-    assert(process.registry.unregister(listener, process.registry.CONSISTENT))
-    process.unlisten(inbox)
+    subscription:close()
     assert(ready, "timed out waiting for " .. what)
 end
 
--- A board behind the retention cursor becomes visible in the next complete sweep.
-function M.retention_sweep(check: () -> boolean)
-    local completed = 0
+local function settled(job: Map): boolean
+    return job.status == "done" or job.status == "dead" or job.status == "cancelled"
+        or (job.slot == true and job.status == "pending" and job.scheduled_at == nil)
+end
+
+local function wait_jobs(ids: { string }, what: string)
+    assert(#ids > 0, "missing Jobs record for " .. what)
+    local ticker = time.ticker("100ms")
+    local ticks = ticker:channel()
+    local deadline = time.after("60s")
+    local current, err
     repeat
-        local result, err = funcs.call("kickside.work.jobs:owner", {})
-        assert(not err and result, M.detail(err))
-        assert(result.success == true, M.detail(result.error))
-        if check() then return end
-        if result.needs_continue ~= true then completed = completed + 1 end
-    until completed == 2
-    error("retention does not reach the declared result after a complete sweep", 0)
+        current, err = jobs.get_jobs(ids)
+        if err or not current then break end
+        local done = true
+        for _, id in ipairs(ids) do
+            if not current[id] or not settled(current[id]) then done = false end
+        end
+        if done then
+            ticker:stop()
+            return
+        end
+    until channel.select({ ticks:case_receive(), deadline:case_receive() }).channel == deadline
+    ticker:stop()
+    assert(not err, M.detail(err))
+    error("timed out waiting for " .. what .. ": " .. json.encode(current), 0)
 end
 
-local function component_exists(id: string): boolean
-    return #assert(component.list_system({ component_ids = { id }, limit = 1 })) ~= 0
+-- Work's attachment enrollment reports its final state without a realtime notice.
+function M.wait_for(owner_id: string, what: string, check: () -> boolean)
+    if check() then return end
+    local rows = assert(jobs.list_owner_jobs({ kind = "component", id = owner_id }))
+    local ids: { string } = {}
+    for _, row in ipairs(rows) do
+        if row.slot then ids[#ids + 1] = row.id end
+    end
+    if #ids > 0 then wait_jobs(ids, what) end
+    assert(check(), "Jobs settled before " .. what)
 end
 
-function M.deleted(id: string, what: string?)
-    M.wait_for(id, what or "component deletion", function(): boolean return not component_exists(id) end)
+function M.moved(board: fixture.Handle, move: Map)
+    wait_jobs({ move.job_id :: string }, "move " .. (move.move_id :: string))
+    local status = M.call(board, "move_status", { move_id = move.move_id })
+    assert(status.status == "done", json.encode(status))
 end
 
-function M.reaped(board: fixture.Handle, attachment: string)
-    M.wait_for(nil, "board and owned attachment deletion", function(): boolean
-        return not component_exists(board.id) and not component_exists(attachment)
-    end)
+function M.deleted(board: fixture.Handle, id: string, job_id: string?)
+    local function exists(): boolean
+        local reply = M.call(board, "components", { component_id = id })
+        return #reply.components > 0
+    end
+    if not exists() then return end
+    if not job_id then
+        local rows = assert(jobs.list_owner_jobs({ kind = "component", id = id }))
+        if #rows == 0 and not exists() then return end
+        job_id = assert(rows[1], "missing deletion job for " .. id).id
+    end
+    wait_jobs({ job_id :: string }, "component deletion " .. id)
+    assert(not exists(), "component deletion left " .. id .. " present")
+end
+
+function M.projection(board: fixture.Handle, kind: string): Map
+    local listing = M.call(board, "list_projections", { thread_id = board.id })
+    for _, cursor in ipairs(listing.cursors) do
+        if cursor.kind == kind then return cursor end
+    end
+    error("missing projection " .. kind, 0)
+end
+
+function M.catch_up(board: fixture.Handle, kind: string, target: integer): Map
+    local cursor = M.projection(board, kind)
+    return M.call(board, "catch_up_projection", {
+        thread_id = board.id, kind = kind, cursor_key = cursor.cursor_key,
+        target_seq = target, deadline = time.now():utc():add(60 * time.SECOND):format(time.RFC3339),
+        max_ticks = 1000,
+    })
 end
 
 -- apply runs one command and returns its result.

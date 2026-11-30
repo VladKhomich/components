@@ -58,6 +58,15 @@ entries:
     comment: Harness realtime notify accepts each delivery.
   source: file://realtime_fake.lua
   method: notify
+  modules: [events]
+  security:
+    policies: [app:realtime_notices]
+- name: realtime_notices
+  kind: security.policy
+  policy:
+    resources: [work.time.fixture.realtime]
+    actions: [events.send, events.subscribe]
+    effect: allow
 - name: realtime_broadcast
   kind: function.lua
   meta:
@@ -304,8 +313,8 @@ entries:
 - name: steps
   kind: library.lua
   source: file://steps.lua
-  modules: [funcs, json, time, process, channel]
+  modules: [json, time, events, channel]
   imports:
     domain: kickside.work:types
     fixture: app:fixture
-    component: kickside.component:component
+    jobs: kickside.core.jobs:jobs

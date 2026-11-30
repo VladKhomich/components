@@ -21,16 +21,25 @@ local function run(input: Map): (unknown, error?)
     local request = (input.request or {}) :: Map
     if op == "events" then
         return open("kickside.core:threads"):list_events({
-            thread_id = id, from_seq = 1, ascending = true, limit = 1000,
+            thread_id = id, from_seq = 1, ascending = true, limit = 1000, event_type = request.event_type,
         })
     end
     if op == "append" then
         return open("kickside.core:threads"):append_events(request)
     end
-    if op == "settle" then
-        return open("kickside.core:threads"):catch_up_projection({
-            thread_id = id, kind = "kickside.work:board_model", max_ticks = 1000,
-        })
+    if op == "components" then
+        local rows, err = component.query({ component_ids = { request.component_id :: string }, limit = 1 })
+        if err then return nil, err end
+        return { components = rows }
+    end
+    if op == "list_projections" then
+        return open("kickside.core:threads"):list_projections(request)
+    end
+    if op == "pause_projection" then
+        return open("kickside.core:threads"):pause_projection(request)
+    end
+    if op == "resume_projection" then
+        return open("kickside.core:threads"):resume_projection(request)
     end
     if op == "catch_up_projection" then
         return open("kickside.core:threads"):catch_up_projection(request)
