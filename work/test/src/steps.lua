@@ -119,22 +119,17 @@ end
 
 function M.wait_for(what: string, check: () -> boolean, until_at: time.Time?)
     local meta = "work.fixture.realtime"
-    local lease = "kickside.core.jobs:lease_release_listener"
     local updates = assert(process.listen(meta))
-    local releases = assert(process.listen("kickside.jobs.lease_released"))
     assert(process.registry.register(meta))
-    assert(process.registry.register(lease, nil, process.registry.CONSISTENT))
     local deadline = time.after(until_at and until_at:sub(time.now()) or 60 * time.SECOND)
     local ready = check()
     while not ready do
-        local selected = channel.select({ updates:case_receive(), releases:case_receive(), deadline:case_receive() })
+        local selected = channel.select({ updates:case_receive(), deadline:case_receive() })
         if selected.channel == deadline then break end
         ready = check()
     end
-    assert(process.registry.unregister(lease, process.registry.CONSISTENT))
     assert(process.registry.unregister(meta))
     process.unlisten(updates)
-    process.unlisten(releases)
     assert(ready, "timed out waiting for " .. what)
 end
 
