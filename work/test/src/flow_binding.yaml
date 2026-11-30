@@ -33,6 +33,10 @@ entries:
 - name: flow_fixture_pack_write
   kind: security.policy
   policy: {resources: ['app.pack_catalog:binding_pack'], actions: registry.apply, effect: allow}
+- name: binding_block_run
+  kind: function.lua
+  source: file://flow_binding_block.lua
+  method: run
 - name: binding_block
   kind: registry.entry
   meta: { type: kickside.block, title: Binding test block }
@@ -43,7 +47,7 @@ entries:
       config: { type: object, additionalProperties: true }
       output: { type: object, additionalProperties: true }
       ports: [{ id: result, direction: out }]
-      execution: { kind: function, function_id: app:flow_binding_actor }
+      execution: { kind: function, function_id: app:binding_block_run }
 - name: dep.binding_workflows
   kind: ns.dependency
   component: kickside/workflows

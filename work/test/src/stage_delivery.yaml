@@ -38,6 +38,13 @@ entries:
     resources: [app:binding_block, app:delivery_crash_block, app.pack_catalog:binding_pack]
     actions: [registry.get, registry.find]
     effect: allow
+- name: stage_fixture_block_runtime
+  kind: security.policy
+  groups: [kickside.security.groups:members]
+  policy:
+    resources: [app:binding_block_run, app:delivery_crash]
+    actions: [registry.get, funcs.call, funcs.security]
+    effect: allow
 - name: stage_delivery_probe
   kind: library.lua
   source: file://stage_delivery_probe.lua

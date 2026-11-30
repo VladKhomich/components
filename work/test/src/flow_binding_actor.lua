@@ -11,7 +11,6 @@ local schema_commands = require("schema_commands")
 local security = require("security")
 local M = {}
 function M.run(input)
-    if input.op == nil then return {} end
     if input.op == "grant_flow_read" then
         local granted, err = assert(component.get_service()):grant_subtree({ root_component_id = input.ref.id,
             subject = { subject_type = "user", subject_id = input.subject_id }, access_mask = input.mask or component.ACCESS.READ })
@@ -109,7 +108,7 @@ function M.run(input)
         return true
     end
     if input.op == "delete_flow" then return repo.delete(input.id) end
-    if input.op == "block" then return input end
     return nil, errors.new({ kind = errors.INVALID, message = "unknown binding fixture operation" })
 end
+
 return M
