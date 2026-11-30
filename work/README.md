@@ -204,7 +204,7 @@ Filter and query-plan fixtures use committed board data. The index cases check r
 
 The bulk admission regression compares an indexed selection with a residual public query that exhausts its row allowance. The fixed 200,000-candidate bulk ceiling would require creating more than 200,000 board items and is outside the normal runtime suite. Move tests exercise the full 5,000-item and 5,000-edge ceilings with command-created data. The cross-board tie tests use generated item IDs. The original mixed-case item IDs and multi-hop alias rows cannot be assigned by a Work command. Successive moves test the original locator against the final destination.
 
-For atomic reports, the harness pauses the installed projection before a real append and drops the acknowledgement. The retry must recover the final sequence and both original outcomes. The public Threads API cannot pause the projection at a caller-selected intermediate event inside that commit. The attachment mismatch check compares malformed input with a committed Component association. The SQL state of the attachment remains command-created.
+For atomic reports, the harness pauses the installed projection before a real append and refuses the acknowledgement catch-up. The retry must recover the final sequence and both original outcomes. The public Threads API cannot pause the projection at a caller-selected intermediate event inside that commit. The attachment mismatch check compares malformed input with a committed Component association. The SQL state of the attachment remains command-created.
 
 ### Task templates and recurring creation
 

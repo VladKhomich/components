@@ -1,5 +1,8 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local sql = require("sql")
+local channel = require("channel")
+local time = require("time")
+local funcs = require("funcs")
 local gates = require("gates")
 local M = {}
 
@@ -24,6 +27,15 @@ function M.release(board_id: string)
     assert(db:execute("UPDATE work_admission_gate SET released = 1 WHERE board_id = $1", { board_id }))
     db:release()
     gates.released(board_id, TABLE)
+end
+
+function M.finish(board_id: string, pending: funcs.Future): (unknown, error?)
+    M.release(board_id)
+    local deadline = time.after("60s")
+    local ready = channel.select({ pending:response():case_receive(), deadline:case_receive() })
+    assert(ready.channel ~= deadline, "admitted request did not settle")
+    local payload, err = pending:result()
+    return payload, err
 end
 
 function M.block(board_id: string, principal: string, mask: integer): error?

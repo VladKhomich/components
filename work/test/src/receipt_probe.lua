@@ -25,11 +25,24 @@ function M.hold(client: ProjectionControl, board: string, writes: { { events: { 
     return false
 end
 
-function M.resume(client: ProjectionControl, board: string)
+function M.cover(client: ProjectionControl, board: string, target: unknown): error?
     local db = assert(sql.get("app:db"))
+    if target ~= nil then
+        local held = assert(db:query("SELECT board_id FROM work_receipt_probe WHERE board_id = $1", { board }))
+        db:release()
+        if held[1] then
+            return errors.new({ kind = errors.TIMEOUT, message = "fixture projection remains paused",
+                details = { code = "fixture_ack_lost" } })
+        end
+        return nil
+    end
     local held = assert(db:query("DELETE FROM work_receipt_probe WHERE board_id = $1 RETURNING board_id", { board }))
     db:release()
-    if held[1] then assert(client:resume_projection({ thread_id = board, kind = kind })) end
+    if held[1] then
+        local _, err = client:resume_projection({ thread_id = board, kind = kind })
+        return err
+    end
+    return nil
 end
 
 return M

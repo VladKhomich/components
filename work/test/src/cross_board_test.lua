@@ -118,13 +118,22 @@ local function define()
 
         test.it("resumes change feed ties in byte order", function()
             local board = fixture.board()
-            local ids = tied_ids(board)
-            local first = assert(board.call("list_changes", { limit = 1 }))
-            test.eq(first.items[1].item_id, ids[1])
-            test.is_true(first.has_more)
-            local last = assert(board.call("list_changes", { cursor = first.next, limit = 1 }))
-            test.eq(last.items[1].item_id, ids[2])
-            test.is_false(last.has_more)
+            local root = steps.create(board, "task")
+            local destination = steps.create(board, "task")
+            local first_child = steps.create(board, "task", nil, root)
+            local second_child = steps.create(board, "task", nil, root)
+            local cursor = steps.call(board, "list_changes", {}).next
+            local moved = steps.one(board, { op = "parent", item = root, parent = destination })
+            test.eq(moved.status, "applied")
+            local ids = { root, first_child, second_child }
+            table.sort(ids)
+            for i, id in ipairs(ids) do
+                local page = steps.call(board, "list_changes", { cursor = cursor, limit = 1 })
+                test.eq(#page.items, 1)
+                test.eq(page.items[1].item_id, id)
+                test.eq(page.has_more, i < #ids)
+                cursor = page.next
+            end
         end)
 
         test.it("rejects 51 boards, unreadable boards and incompatible forms", function()
@@ -261,8 +270,7 @@ local function define()
                 steps.call(h, "apply_schema", { declaration = { fields = {
                     { code = "title", form = "text", track = true, title = "Changed during admission" },
                 } } })
-                admission.release(h.id)
-                local result, err = pending:result()
+                local result, err = admission.finish(h.id, pending)
                 test.is_nil(result)
                 test.eq(assert(err):kind(), errors.UNAVAILABLE)
                 test.eq(err:details().code, "access_projection_changed")

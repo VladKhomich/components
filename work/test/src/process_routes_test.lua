@@ -402,7 +402,7 @@ local function define()
             test.eq(facts(h, second, "kickside.work.events:stage.reported"), 1)
         end)
 
-        test.it("recovers the final atomic sequence after losing the append acknowledgement", function()
+        test.it("recovers the final atomic sequence after a post-append catch-up timeout", function()
             local h = fixture.board({ declaration = declaration() })
             local first, second = start(h), start(h)
             local input = { key = receipt_probe.key, ops = {

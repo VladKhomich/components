@@ -95,12 +95,9 @@ function M.append_events(input: domain.ThreadRequest): (unknown, error?)
         } } } }))
     end
     local observed = schema_guard.interleave(client, board_id)
-    local held = receipt.hold(observed :: receipt.ProjectionControl, board_id, writes)
+    local held = receipt.hold(client :: receipt.ProjectionControl, board_id, writes)
     local out, append_err = observed:append_events(input)
-    if held and out and not append_err then
-        return nil, errors.new({ kind = errors.TIMEOUT, message = "fixture lost the append acknowledgement",
-            details = { code = "fixture_ack_lost" } })
-    end
+    if held and append_err then assert(not receipt.cover(client :: receipt.ProjectionControl, board_id, nil)) end
     if not append_err and out then
         local top = 0
         for _, result in ipairs((out :: {writes: {{thread_id: string, max_seq: integer}}}).writes) do
@@ -115,9 +112,8 @@ end
 function M.catch_up_projection(input: domain.ThreadRequest): (unknown, error?)
     local client, err = real()
     if err or not client then return nil, err end
-    if input.target_seq == nil then
-        receipt.resume(client :: receipt.ProjectionControl, input.thread_id :: string)
-    end
+    local receipt_err = receipt.cover(client :: receipt.ProjectionControl, input.thread_id :: string, input.target_seq)
+    if receipt_err then return nil, receipt_err end
     local covered, covered_err = apply_ack.covered(client, input)
     if covered or covered_err then return covered, covered_err end
     local out, catch_err = client:catch_up_projection(input)

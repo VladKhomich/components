@@ -63,7 +63,7 @@ entries:
 - name: admission_gate
   kind: library.lua
   source: file://admission_gate.lua
-  modules: [sql]
+  modules: [sql, channel, time, funcs]
   imports: {gates: 'app:bulk_threads_fixture'}
 - name: operation_steps
   kind: library.lua

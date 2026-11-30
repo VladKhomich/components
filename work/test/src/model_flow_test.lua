@@ -54,8 +54,7 @@ local function define()
             steps.call(foreign, "apply_schema", { declaration = { fields = {
                 { code = "title", form = "text", track = true, title = "Changed during admission" },
             } } })
-            admission.release(foreign.id)
-            local result, err = pending:result()
+            local result, err = admission.finish(foreign.id, pending)
             test.is_nil(result)
             test.not_nil(err)
             test.eq(err:kind(), errors.UNAVAILABLE)

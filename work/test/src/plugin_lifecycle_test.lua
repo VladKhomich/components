@@ -30,12 +30,10 @@ local function define()
             end
             test.eq(inspected, 205)
             steps.call(h, "apply_schema", { declaration = { plugins = {} } })
-            steps.wait_for_meta(h.id, "retired projections", function(): boolean
-                for _, projection in ipairs(steps.call(h, "plugin_projections", {}).projections) do
-                    if projection.projection_key == "kickside.work.plugin:app:work_plugin" then return false end
-                end
-                return true
-            end)
+            steps.plugins_settled(h)
+            for _, projection in ipairs(steps.call(h, "plugin_projections", {}).projections) do
+                test.is_true(projection.projection_key ~= "kickside.work.plugin:app:work_plugin")
+            end
         end)
         test.it("converges a committed plugin intent in one lifecycle batch", function()
             local h = fixture.board({ policy = "app:plugin_job_fixture_calls" })
