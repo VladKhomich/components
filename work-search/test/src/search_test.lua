@@ -128,7 +128,7 @@ local function define()
         test.it("gives Search callers only the installed public surface", function()
             local member = session(false)
             local access = checked(member("caller_access", {}))
-            test.is_false(access.foreign_db)
+            test.is_false(access.index_db)
             test.is_false(access.arbitrary_method)
         end)
 

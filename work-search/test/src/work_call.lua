@@ -19,7 +19,7 @@ local function run(input: Input): (unknown, error?)
     if input.op == "caller_access" then
         local security = require("security")
         return {
-            foreign_db = security.can("db.get", "app:db"),
+            index_db = security.can("db.get", "app:search_db"),
             arbitrary_method = security.can("contract.call", "unrelated_contract_method"),
         }, nil
     end

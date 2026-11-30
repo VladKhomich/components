@@ -72,6 +72,14 @@ entries:
       actions: [contract.context, funcs.context]
       effect: allow
 
+  - name: user.runtime_db
+    kind: security.policy
+    groups: [app.security:user]
+    policy:
+      resources: [app:db]
+      actions: [db.get]
+      effect: allow
+
   - name: user.runtime_contracts
     kind: security.policy
     meta: {type: app.security.policy_binding, surface: app.runtime.contracts, intent: trusted_product_runtime}
