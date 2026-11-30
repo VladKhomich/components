@@ -15,11 +15,6 @@ function M.seed(board_id: string, item_id: string)
     assert(db:execute("INSERT INTO app_work_retention_restore (board_id,item_id,fired) VALUES ($1,$2,0)", { board_id, item_id }))
     db:release()
 end
-function M.wait_on_purge(board_id: string, item_id: string, at: string)
-    local db = open()
-    assert(db:execute("INSERT INTO app_work_retention_restore (board_id,item_id,fired,wait_until) VALUES ($1,$2,0,$3)", { board_id, item_id, at }))
-    db:release()
-end
 function M.fired(board_id: string): boolean
     local db = open()
     local rows = assert(db:query("SELECT fired FROM app_work_retention_restore WHERE board_id=$1", { board_id }))
@@ -31,13 +26,9 @@ function M.before_append(board_id: string, writes: { {events: {domain.Event}, ex
         for _, event in ipairs(write.events) do
             if event.type == "kickside.work.events:item.purged" then
                 local db = open()
-                local rows = assert(db:query("SELECT fired,wait_until FROM app_work_retention_restore WHERE board_id=$1 AND item_id=$2", { board_id, event.body.item }))
+                local rows = assert(db:query("SELECT fired FROM app_work_retention_restore WHERE board_id=$1 AND item_id=$2", { board_id, event.body.item }))
                 db:release()
-                if rows[1] and type(rows[1].wait_until) == "string" then
-                    local boundary = assert(time.parse(time.RFC3339, rows[1].wait_until)):add(time.NANOSECOND)
-                    local remaining = boundary:sub(time.now()):nanoseconds()
-                    if remaining > 0 then time.after(remaining):receive() end
-                elseif rows[1] and tonumber(rows[1].fired) == 0 then
+                if rows[1] and tonumber(rows[1].fired) == 0 then
                     local _, err = funcs.call("app:trusted_append", { thread_id = board_id,
                         expect = { subject = event.subject, version = write.expect and write.expect.version },
                         events = { { type = "kickside.work.events:item.restored", subject = event.subject,

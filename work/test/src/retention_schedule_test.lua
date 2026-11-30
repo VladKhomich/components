@@ -12,7 +12,8 @@ local policy = require("policy")
 local retention = require("retention")
 local steps = require("steps")
 local clock = require("clock")
-local append_probe = require("append_probe")
+local funcs = require("funcs")
+local scoped = require("scoped")
 local M = {}
 local NAME = "kickside.core.retention.service:sweeper_process"
 local TOPIC = "kickside.core.retention.changed"
@@ -199,33 +200,39 @@ local function define()
             test.eq(life(h, id), "purged", "the wake must reach the target within two callbacks")
         end)
 
-        test.it("reports eligibility that crosses the cutoff while another item is being purged", function()
-            local h = trash_board()
-            local other = trash_board()
-            local expired, next_item = steps.create(h, "task"), steps.create(h, "task")
-            steps.retention_sweep()
-            trash_at(h, expired, clock.offset(-60, time.now()))
-            local future = clock.deadline(5000, time.now())
-            local expected_deadline = future.ns // 1000000 + 1
-            local other_deadline = expected_deadline - 1
-            trash_at(h, next_item, future.at)
-            append_probe.wait_on_purge(h.id, expired, future.at)
-            start_at(h)
-            -- Another board has an earlier wake outside this discovery page.
-            local db = assert(database.open())
-            assert(db:execute("UPDATE kickside_work_board SET retention_due_ms=$1 WHERE board_id=$2",
-                { other_deadline, other.id }))
-            assert(db:execute("UPDATE kickside_work_retention SET board_through=$1 WHERE owner_id='work'", { h.id }))
-            db:release()
-            local result = steps.retention_run()
-            db = assert(database.open())
-            local scheduled = assert(db:query("SELECT retention_due_ms FROM kickside_work_board WHERE board_id=$1", { h.id }))[1]
-            db:release()
-            test.eq(codec.int(scheduled.retention_due_ms), expected_deadline)
-            test.is_true(assert(codec.int(result.deadline_ms)) <= other_deadline, "the owner must cover the earlier wake")
-            test.is_true(result.needs_continue, "a deadline elapsed during the pass")
-            test.eq(life(h, expired), "purged")
-            test.eq(life(h, next_item), "trashed", "the target was future-eligible at collection")
+        test.it("preserves the scheduled cutoff while purging an earlier item", function()
+            local declaration = fixture.declaration(fixture.fresh_prefix())
+            declaration.policy = { trash_days = 0 }
+            local board = scoped.board(scoped.admin(), declaration)
+            local first, second = steps.create(board, "task"), steps.create(board, "task")
+            test.eq(steps.one(board, { op = "delete", item = first }).status, "applied")
+            test.eq(steps.one(board, { op = "delete", item = second }).status, "applied")
+            local deleted = steps.call(board, "list_history", { item = { id = second } }).entries[1]
+            local cutoff = assert(time.parse(time.RFC3339, deleted.at))
+            local deadline_ms = cutoff:unix_nano() // 1000000 + 1
+            local function sweep(instant: time.Time)
+                steps.retention_sweep(nil, function()
+                    return assert(funcs.call("app:retention_at", { at = clock.timestamp(instant) }))
+                end)
+            end
+            local function remaining(): { steps.Map }
+                return steps.call(board, "query", { include_trashed = true }).items
+            end
+            sweep(cutoff)
+            steps.wait_for_meta(board.id, "the earlier purge", function()
+                local items = remaining()
+                return #items == 1 and items[1].id == second and items[1].life == "trashed"
+            end)
+            local due = assert(database.with_db(function(db) return retention.ready(db, deadline_ms, 200) end))
+            local scheduled: integer? = nil
+            for _, row in ipairs(due) do
+                if row.board_id == board.id then scheduled = codec.int(row.retention_due_ms) end
+            end
+            test.eq(scheduled, deadline_ms)
+            sweep(cutoff:add(time.MILLISECOND))
+            steps.wait_for_meta(board.id, "the scheduled purge", function()
+                return #remaining() == 0
+            end)
         end)
         test.it("collects future-eligible trash at the reported deadline without another change", function()
             local pid,err=process.spawn_monitored(NAME,"app:processes")

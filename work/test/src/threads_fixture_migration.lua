@@ -8,7 +8,7 @@ local statements = {
     [[CREATE TABLE work_delivery_probe (board_id TEXT PRIMARY KEY, mode TEXT NOT NULL,
         calls INTEGER NOT NULL DEFAULT 0, request TEXT)]],
     [[CREATE TABLE app_work_retention_restore (board_id TEXT NOT NULL, item_id TEXT NOT NULL,
-        fired INTEGER NOT NULL, wait_until TEXT, PRIMARY KEY (board_id, item_id))]],
+        fired INTEGER NOT NULL, PRIMARY KEY (board_id, item_id))]],
     [[CREATE TABLE work_test_reindex_gate (board_id TEXT PRIMARY KEY)]],
     [[CREATE TABLE work_receipt_probe (board_id TEXT PRIMARY KEY, seq BIGINT NOT NULL)]],
     [[CREATE TABLE work_receipt_probe_hidden AS SELECT * FROM kickside_work_receipt WHERE 1 = 0]],

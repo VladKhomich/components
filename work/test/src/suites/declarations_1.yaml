@@ -367,10 +367,12 @@ entries:
     timeout: 300s
   source: file://../retention_schedule_test.lua
   method: run
-  modules: [process, channel, time]
+  modules: [process, channel, time, funcs]
+  security:
+    policies: [app:retention_at_call]
   imports:
     item_repo: kickside.work.persist:item_repo
-    append_probe: app:retention_append
+    scoped: app:scoped
     runner: kickside.core.retention.service:runner
     clock: kickside.work.domain:clock
     test: wippy.test:test
