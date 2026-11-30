@@ -84,6 +84,8 @@ entries:
     value: app:api
   - name: kickside.users:ui_server
     value: app:gateway
+  - name: kickside.users:baseline_security_scope
+    value: app.security:user
   - name: kickside.users:user_security_scope
     value: kickside.security.groups:members
   - name: kickside.users:admin_security_scope

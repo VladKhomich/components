@@ -30,11 +30,12 @@ function M.member(): security.Actor
     return provision({ MEMBERS })
 end
 
-function M.remove_membership(actor: security.Actor)
+function M.remove_membership(actor: security.Actor): integer
     local changed = assert(provisioning():apply_sourced_groups({
         identifier = actor:id(), source = SOURCE, group_ids = {},
     }))
     assert(changed.ok, tostring(changed.error))
+    return changed.groups_removed :: integer
 end
 
 local function resolve(actor: security.Actor)
