@@ -6,7 +6,7 @@ entries:
   kind: ns.definition
   meta:
     title: Work Kanban
-    description: Issue tracking and sprint planning on KickSide Work.
+    description: Issue tracking on KickSide Work boards.
 - name: dep.work
   kind: ns.dependency
   component: kickside/work
@@ -36,7 +36,7 @@ entries:
   meta:
     type: view.component
     title: Kanban
-    description: Open a Work board and switch between its Board, Backlog, Sprints and Search views.
+    description: Open a Work board and switch between its Board and Backlog views and the views its plugins add.
     announced: true
     auto_register: true
     tag_name: kickside-work-kanban
@@ -60,7 +60,7 @@ entries:
     path: /work-kanban
     route_name: work-kanban
     title: Kanban
-    comment: Track issues and plan sprints on Work boards.
+    comment: Track issues on Work boards.
     icon: tabler:layout-kanban
     order: 34
     render: component
@@ -109,7 +109,7 @@ entries:
     title: Kanban
     version: 1.0.0
     icon: tabler:layout-kanban
-    description: Track issues, defects and sprint commitments on a Work board.
+    description: Track issues and defects on a Work board.
   data:
     ui_app: kickside.work.kanban:board_app
     requires: []
