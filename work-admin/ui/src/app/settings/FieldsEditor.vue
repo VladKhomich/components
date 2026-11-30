@@ -51,8 +51,10 @@ async function remove(field: Field) {
 const forms = Object.entries({ text: 'Text', int: 'Whole number', dec: 'Decimal number', quantity: 'Measurement', bool: 'Yes or no', time: 'Date or time', ref: 'Reference', record: 'Structured data', option: 'Choice', principal: 'Person or group', item: 'Work item', rank: 'Order', rich_text: 'Formatted text', formula: 'Formula', rollup: 'Related item calculation', counter: 'Counter' }).map(([value, label]) => ({ value, label }))
 const indexes = [{ label: 'None', value: 'none' }, { label: 'Exact matches', value: 'key' }, { label: 'Numeric ranges', value: 'number' }]
 const numericForms = ['int', 'dec', 'quantity']
-const descriptors = computed(() => new Map(props.installedTypes?.map(type => [type.id, type])))
-const kindOptions = computed(() => [...forms, ...(props.installedTypes ?? []).map(type => ({ value: type.id, label: type.title }))])
+const descriptors = computed(() => new Map(props.installedTypes
+  ?.filter(type => !forms.some(form => form.value === type.id))
+  .map(type => [type.id, type])))
+const kindOptions = computed(() => [...forms, ...Array.from(descriptors.value.values(), type => ({ value: type.id, label: type.title }))])
 const emptyConfig: Record<string, unknown> = {}
 const schemaForm = useTag('wc-schema-form')
 watch(() => fields.value.some(field => configSchema(field)), needed => { if (needed) void schemaForm.load() }, { immediate: true })

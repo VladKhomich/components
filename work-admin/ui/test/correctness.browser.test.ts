@@ -81,7 +81,11 @@ async function fixture(mode: string, missing = false, width = 1500, input: { has
       }
       return reply({ packs: [{ id: 'broken:pack', title: 'Broken installed pack', problem: { code: 'invalid_pack', message: 'Pack data is malformed' } }, { id: 'release:pack', title: 'Release pipeline', version: '1.0.0', icon: 'tabler:route', description: 'Release work', requires: [], plugins: [] }] })
     }
-    if (path.endsWith('/options')) return reply({ access, schema_options: { plugins: [mode === 'plugin-validation' ? requiredPlugin : plugin] }, board_apps: [{ id: 'fixture:tracker', title: 'Tracker' }], installed_types: [{ id: 'fixture:rating', title: 'Rating' }] })
+    if (path.endsWith('/options')) return reply({ access, schema_options: {
+      plugins: [mode === 'plugin-validation' ? requiredPlugin : plugin],
+      ui_apps: [{ id: 'fixture:tracker', title: 'Tracker' }],
+      field_types: [{ id: 'fixture:rating', title: 'Rating' }],
+    } })
     if (path.endsWith('/pack_plan')) return reply({
       pack: 'release:pack', version: '1.0.0', digest: 'pack', generation: 2,
       class: 'cosmetic', declaration: view.declaration, changes: [], refused: [], conflicts: [], maps: {},

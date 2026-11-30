@@ -38,14 +38,11 @@ view, asset and helper entry grants into the configured
 administration rights. Its two helper routes are:
 
 - `GET /api/v1/work-admin/boards/{id}/options`: reads the board under the
-  caller's scope and reports independent READ/WRITE/ADMIN access. Only board
-  administrators receive plugin and installed field-type choices. They also
-  receive `guards` and `filters` from installed plugin manifests and
-  `board_apps` from registered Work board UI apps. Registry visibility
-  applies to all choices. Discovery returns an `options_limit` error if a
-  choice category exceeds 200 entries. `installed_types`
-  carries the same descriptors as `schema_options.field_types`. The Fields picker uses
-  each descriptor's value form, index choices and configuration schema.
+  caller's scope and returns `access` and `schema_options`. Board READ is
+  required. Board administrators receive Work's caller-scoped catalog of
+  `plugins`, `field_types`, `guards`, `scopes` and `ui_apps`. Readers without
+  ADMIN receive an empty catalog. The Fields picker uses the type descriptor's
+  value form, index choices and configuration schema.
 - `POST /api/v1/work-admin/boards/{id}/principal_labels`: requires board ADMIN
   and resolves up to 200 user/group references through the scoped Directory
   contract. It accepts `{ "refs": [{ "type": "user", "id": "…" }] }` and returns

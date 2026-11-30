@@ -38,11 +38,17 @@ export const work = {
   item: (id: string, item: { id?: string; key?: string }) => post<GetResult>(`${board(id)}/get`, { item }, 'Item choice'),
   async options(id: string): Promise<AdminOptions> {
     const options = await get<AdminOptions>(`/api/v1/work-admin/boards/${encodeURIComponent(id)}/options`, 'Configuration options')
+    const catalog = options.schema_options
     return {
       ...options,
-      guards: Array.isArray(options.guards) ? options.guards : [],
-      filters: Array.isArray(options.filters) ? options.filters : [],
-      board_apps: Array.isArray(options.board_apps) ? options.board_apps : [],
+      schema_options: {
+        ...catalog,
+        plugins: Array.isArray(catalog.plugins) ? catalog.plugins : [],
+        field_types: Array.isArray(catalog.field_types) ? catalog.field_types : [],
+        guards: Array.isArray(catalog.guards) ? catalog.guards : [],
+        scopes: Array.isArray(catalog.scopes) ? catalog.scopes : [],
+        ui_apps: Array.isArray(catalog.ui_apps) ? catalog.ui_apps : [],
+      },
     }
   },
 }

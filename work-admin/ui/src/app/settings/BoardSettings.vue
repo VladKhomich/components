@@ -435,7 +435,7 @@ onUnmounted(() => { stop(); beginRead(); beginReview(); beginCounts(); pack.inva
             </div>
 
             <GeneralSettings v-show="tab === 'General'" :draft="draft" :schema="latest ?? schema" :board="board"
-              :active="tab === 'General'" :board-apps="options?.board_apps"
+              :active="tab === 'General'" :board-apps="options?.schema_options.ui_apps"
               :draft-form="draftForm" :disabled="busy || checkingRemoval"
               :pack-title="schema.pack ? pack.title : undefined" :outdated="schema.outdated" :upgrade-reason="pack.upgradeReason"
               :can-upgrade="pack.upgradeAvailable && pack.canManage" :can-install="pack.canManage"
@@ -450,7 +450,7 @@ onUnmounted(() => { stop(); beginRead(); beginReview(); beginCounts(); pack.inva
                   @create-workflow="(type, event) => startCreation('Workflow', type, event)" />
 
                 <FieldsEditor v-if="visited.has('Fields')" v-show="tab === 'Fields'" class="work-ia-section"
-                  :board-id="boardId" :installed-types="options?.installed_types" :draft="draft" :compiled="schema.compiled" :guard-removal="guardRemoval"
+                  :board-id="boardId" :installed-types="options?.schema_options.field_types" :draft="draft" :compiled="schema.compiled" :guard-removal="guardRemoval"
                   :issues="issues" v-model:item-type="fieldType" :create-for-item-type="creation?.section === 'Fields'"
                   @created="finishCreation()" @cancel-creation="finishCreation()" @validity="(key, valid) => validity('fields:' + key, valid)" />
 
@@ -459,7 +459,7 @@ onUnmounted(() => { stop(); beginRead(); beginReview(); beginCounts(); pack.inva
 
                 <section v-if="visited.has('Workflow')" v-show="tab === 'Workflow'" class="work-ia-section">
                   <p v-if="countsError" class="work-muted">Item counts are unavailable. <Button label="Reload counts" text @click="loadCounts(boardId)" /></p>
-                  <ProcessEditor :board-id="boardId" :draft="draft" :guard-removal="guardRemoval" :issues="issues" :counts="stateCounts" :count-types="schema.declaration.item_types" :guards="options?.guards"
+                  <ProcessEditor :board-id="boardId" :draft="draft" :guard-removal="guardRemoval" :issues="issues" :counts="stateCounts" :count-types="schema.declaration.item_types" :guards="options?.schema_options.guards"
                     :create-for-item-type="creation?.section === 'Workflow'" :creation-opener="creation?.opener"
                     @created="finishCreation" @cancel-creation="finishCreation()" @validity="(key, valid) => validity('process:' + key, valid)" />
                 </section>
@@ -469,7 +469,7 @@ onUnmounted(() => { stop(); beginRead(); beginReview(); beginCounts(); pack.inva
 
                 <section v-if="visited.has('Plugins')" v-show="tab === 'Plugins'" class="work-ia-section">
                   <PluginsEditor :board-id="boardId" :draft="draft" :schema="latest ?? schema" :options="options?.schema_options.plugins ?? []"
-                    :filters="options?.filters" :configs="configs" :disabled="busy" :pack="installedPack" @configured="invalidate(); load()" @refresh="load()" @review="openReview" @upgrade="pack.upgrade"
+                    :filters="options?.schema_options.scopes" :configs="configs" :disabled="busy" :pack="installedPack" @configured="invalidate(); load()" @refresh="load()" @review="openReview" @upgrade="pack.upgrade"
                     @validity="(key, valid) => validity('plugin:' + key, valid)" />
                 </section>
               </fieldset>
