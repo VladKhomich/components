@@ -67,6 +67,7 @@ entries:
         - pause_projection
         - plan_schema
         - plugin_context
+        - plugin_feed
         - prune_boundary
         - query
         - reconfigure

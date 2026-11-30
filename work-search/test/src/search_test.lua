@@ -90,10 +90,15 @@ local function await_search(call: Call, id: string): Map
         context = checked(call("plugin_context", { plugin = PLUGIN }, id))
     end
     test.eq(context.lifecycle.state, "ready", json.encode(context.lifecycle))
-    local result = checked(call("catch_up_projection", {
+    local caught, err = call("catch_up_projection", {
         thread_id = id, kind = PROJECTION, target_seq = context.as_of,
         deadline = time.now():utc():add(30 * time.SECOND):format(time.RFC3339NANO), max_ticks = 1000,
-    }, id))
+    }, id)
+    if err then
+        local current = checked(call("plugin_context", { plugin = PLUGIN }, id))
+        error(tostring(err) .. ": " .. json.encode(current.projections[PROJECTION]), 0)
+    end
+    local result = checked(caught)
     test.is_true(result.done)
     return result
 end
