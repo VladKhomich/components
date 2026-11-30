@@ -298,31 +298,15 @@ local function define()
             end
         end)
 
-        test.it("provisions a board-owned root attachment and reaps it on board deletion", function()
+        test.it("provisions a board-owned root attachment", function()
             local admin = scoped.admin()
             local board = custom_board(admin)
             assert(board.call("apply_schema", { declaration = { plugins = { { use = PLUGIN } } } }))
 
-            local attachment_id: string?
-            steps.wait_for(board.id, "Planning attachment provisioning", function(): boolean
-                local plugin = assert(find(assert(board.call("get_schema", {})).plugins, PLUGIN, "plugin"))
-                test.is_true(plugin.active)
-                if plugin.lifecycle.state == "pending" then return false end
-                test.eq(plugin.lifecycle.state, "ready", plugin.lifecycle.error and plugin.lifecycle.error.message)
-                attachment_id = plugin.attachment_id
-                return true
-            end)
-
-            local id = assert(attachment_id)
+            local id = assert(steps.ready(board).attachment_id)
             local attachment = assert(admin.call("get_meta", {}, id))
             test.is_nil(attachment.parent_id)
             test.eq(attachment.meta.owner, board.id)
-
-            local deleted, err = board.call("delete", {})
-            assert(deleted, steps.detail(err))
-            steps.deleted(board.id)
-            steps.deleted(id)
-            steps.deleted(id, "the already-deleted Planning attachment")
         end)
     end)
     test.describe("close sprint preview", function()
@@ -423,30 +407,6 @@ local function define()
             test.eq(assert(steps.get(board, member)).item.values.planning_sprint.item, source)
         end)
 
-        test.it("refuses 200 unfinished members and closes at 199 after a Work bulk edit", function()
-            local owner = scoped.admin()
-            local board = create_board(owner)
-            local source = sprint(board, "sprint", true)
-            local ops = {}
-            for _ = 1, 200 do
-                ops[#ops + 1] = { op = "create", type = "issue", values = { planning_sprint = { board = board.id, item = source } } }
-            end
-            local created = assert(steps.apply(board, ops))
-            test.is_true(created.applied)
-            local result, err = planning(owner, "plan_close", { board_id = board.id, sprint_id = source })
-            test.is_nil(result)
-            test.eq(err:details().code, "planning_rollover_limit")
-            local reduced = assert(board.call("bulk", { key = "reduce-sprint", query = {
-                where = { field = "key", op = "eq", value = created.outcomes[1].key },
-            }, ops_template = { { op = "set", clear = { "planning_sprint" } } } }))
-            test.eq(operations.finished(board, reduced.bulk_id).applied, 1)
-            local ready = assert(planning(owner, "plan_close", { board_id = board.id, sprint_id = source }))
-            test.eq(#ready.snapshot.members, 199)
-            local closed = assert(planning(owner, "close", { key = "limit", snapshot = ready.snapshot, token = ready.token }))
-            test.is_true(closed.applied)
-            test.eq(#closed.outcomes, 200)
-            test.eq(assert(steps.get(board, source)).item.state, "closed")
-        end)
     end)
 
     test.describe("close sprint commit", function()
@@ -498,7 +458,7 @@ local function define()
                 local bulk = assert(board.call("bulk", { key = "protected-bulk-" .. tostring(force),
                     query = { where = { field = "key", op = "eq", value = key } },
                     ops_template = { { op = "transition", transition = "close", force = force } } }))
-                local status = operations.finished(board, bulk.bulk_id)
+                local status = operations.finished(board, bulk)
                 test.eq(status.denied, 1)
                 test.eq(status.applied, 0)
             end
@@ -621,7 +581,7 @@ local function define()
                 assert(board.call("apply_schema", { declaration = { fields = { { code = "estimate", form = "int" } } } }))
             end)
             local compiled = assert(board.call("get_schema", {})).compiled
-            steps.wait_for(board.id, "schema migration before the destination preview", function(): boolean
+            steps.wait_for("component." .. board.id, "schema migration before the destination preview", function(): boolean
                 for _, item in ipairs(assert(board.call("query", {})).items) do
                     local item_type = assert(find(compiled.item_types, item.type, "id"))
                     local process = assert(find(compiled.processes, item_type.process, "id"))

@@ -13,9 +13,7 @@ local TRAITS = "kickside.work.planning.traits:"
 
 local function board(admin)
     local h = scoped.board(admin, { key_prefix = fixture.fresh_prefix() }, "kickside.work.planning:pack")
-    steps.wait_for(h.id, "Planning attachment ready", function()
-        return steps.call(h, "plugin_context", { plugin = PLUGIN }).lifecycle.state == "ready"
-    end)
+    steps.ready(h)
     return h
 end
 

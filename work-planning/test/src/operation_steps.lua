@@ -2,13 +2,8 @@
 local fixture = require("fixture")
 local steps = require("steps")
 type Status = steps.Map & { status: string }
-local function finished(h: fixture.Handle, id: unknown): Status
-    local status: Status?
-    steps.wait_for(h.id, "bulk completion", function(): boolean
-        local current = steps.call(h, "bulk_status", { bulk_id = id }) :: Status
-        status = current
-        return current.status == "done" or current.status == "failed" or current.status == "cancelled"
-    end)
-    return assert(status)
+local function finished(h: fixture.Handle, operation: steps.Map): Status
+    steps.wait_for_job(operation.job_id :: string, true)
+    return steps.call(h, "bulk_status", { bulk_id = operation.bulk_id }) :: Status
 end
 return { finished = finished }

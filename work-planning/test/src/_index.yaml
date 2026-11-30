@@ -301,14 +301,13 @@ entries:
   source: file://steps.lua
   modules:
   - json
-  - sql
   - time
-  - funcs
+  - events
   - process
   - channel
   imports:
     fixture: app:fixture
-    component: kickside.component:component
+    jobs: kickside.core.jobs:jobs
 - name: work_call
   kind: function.lua
   source: file://work_call.lua
@@ -353,6 +352,17 @@ entries:
   kind: function.lua
   source: file://realtime_fake.lua
   method: notify
+  modules: [events, process, uuid]
+  security:
+    actor: {id: 'system:work-planning.fixture.realtime'}
+    policies: [app:realtime_events]
+- name: realtime_events
+  kind: security.policy
+  meta: {private: true, service_only: true}
+  policy:
+    resources: [work_planning.fixture]
+    actions: [events.send, events.subscribe]
+    effect: allow
 - name: realtime_binding
   kind: contract.binding
   contracts:

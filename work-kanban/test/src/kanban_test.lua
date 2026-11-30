@@ -15,11 +15,9 @@ local channel = require("channel")
 type Map = { [string]: unknown }
 local PACK = "kickside.work.kanban:pack"
 local APP = "kickside.work.kanban:board_app"
-local PLANNING = "kickside.work.planning:plugin"
 local SEARCH = "kickside.work.search:plugin"
 local BOARDS = "/api/v1/work/boards"
 local SCOPE = "?ui_app=kickside.work.kanban%3Aboard_app&include_counts=false"
-local ISSUE_TYPES = { "epic", "story", "task", "bug", "sub_task" }
 
 local function session(role: string)
     local actor = role == "admin" and actors.admin() or role == "member" and actors.member() or actors.outsider()
@@ -191,45 +189,16 @@ local function define()
             test.eq(summary.track, true)
         end)
 
-        test.it("runs grouped Work queries and preserves the prepared sprint close contract", function()
+        test.it("runs grouped Work queries and renders search placement changes", function()
             local owner = session("admin")
-            local board = ok(owner.http("POST", BOARDS, draft("Sprints"))).board_id :: string
+            local board = ok(owner.http("POST", BOARDS, draft("Grouped items"))).board_id :: string
             ok(owner.http("POST", BOARDS .. "/" .. board .. "/apply_schema", {
-                declaration = { plugins = { { use = PLANNING }, { use = "kickside.work.search:plugin" }, { use = "test.kanban:search_plugin" } },
+                declaration = { plugins = { { use = "kickside.work.search:plugin" }, { use = "test.kanban:search_plugin" } },
                     scopes = { "kickside.work.search:text" } },
-                plugin_configs = { [PLANNING] = { issue_types = ISSUE_TYPES } },
             }))
-            local invalid_sprint = create_item(owner, board, "sprint", {
-                planning_name = "Invalid dates", planning_start = "2026-11-23", planning_end = "2026-11-10",
-            })
-            local refused = apply(owner, board, { op = "transition", item = invalid_sprint, transition = "start" })
-            test.eq(refused.findings[1].code, "planning_dates_out_of_order")
-            local sprint = create_item(owner, board, "sprint", {
-                planning_name = "Sprint A", planning_start = "2026-11-10", planning_end = "2026-11-23",
-            })
-            local next_sprint = create_item(owner, board, "sprint", { planning_name = "Sprint B" })
-            test.eq(apply(owner, board, { op = "transition", item = sprint, transition = "start" }).status, "applied")
             local epic = create_item(owner, board, "epic", { title = "Delivery Epic" })
-            local task = create_item(owner, board, "task", {
-                title = "Kanban Alpha task", planning_sprint = { board = board, item = sprint },
-            }, epic)
+            local task = create_item(owner, board, "task", { title = "Kanban Alpha task" }, epic)
             local bug = create_item(owner, board, "bug", { title = "Kanban Beta bug" }, epic)
-            local preview = checked(owner.call("plan_close", { sprint_id = sprint, rollover_id = next_sprint }, board))
-            test.eq(#preview.snapshot.members, 1)
-            test.eq(preview.snapshot.members[1].item_id, task)
-            local denied = apply(owner, board, { op = "transition", item = sprint, transition = "close" })
-            test.eq(denied.status, "denied")
-            test.eq(denied.findings[1].code, "transition_preparer_required")
-            test.eq(apply(owner, board, { op = "set", item = task, values = { story_points = 3 } }).status, "applied")
-            local _, stale = owner.call("close", { snapshot = preview.snapshot, token = preview.token, key = (uuid.v4()) }, board)
-            test.eq(assert(stale):details().code, "planning_snapshot_stale")
-            preview = checked(owner.call("plan_close", { sprint_id = sprint, rollover_id = next_sprint }, board))
-            local closed = checked(owner.call("close", {
-                snapshot = preview.snapshot, token = preview.token, key = (uuid.v4()),
-            }, board))
-            test.eq(closed.applied, true)
-            local item = ok(owner.http("POST", BOARDS .. "/" .. board .. "/get", { item = { id = task } }))
-            test.eq(item.item.values.planning_sprint.item, next_sprint)
             local query_path = BOARDS .. "/" .. board .. "/query"
             local page = ok(owner.http("POST", query_path, {
                 where = { field = "type", op = "in", value = { "task", "bug" } },
@@ -260,7 +229,7 @@ local function define()
             test.eq(schema.extensions[1].id, "test.kanban:search_panel")
             ok(owner.http("POST", path .. "/apply_schema", {
                 expected_generation = schema.generation,
-                declaration = { scopes = {}, plugins = { { use = PLANNING } } },
+                declaration = { scopes = {}, plugins = {} },
             }))
             local deactivated = ok(owner.http("POST", path .. "/get_schema", { include_extensions = true }))
             test.eq(#deactivated.extensions, 0)

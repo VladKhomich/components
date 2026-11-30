@@ -3,10 +3,9 @@
 local json = require("json")
 local time = require("time")
 local channel = require("channel")
+local events = require("events")
 local process = require("process")
-local component = require("component")
-local sql = require("sql")
-local funcs = require("funcs")
+local jobs = require("jobs")
 local fixture = require("fixture")
 
 local M = {}
@@ -26,68 +25,70 @@ function M.call(h: fixture.Handle, method: string, input: unknown): Map
     return out :: Map
 end
 
-function M.retention_run(): Map
-    local out, err = funcs.call("kickside.work.jobs:owner", {})
-    assert(not err, M.detail(err))
-    local result = out :: Map
-    assert(result.success == true, M.detail(result.error))
-    return result
-end
-
-function M.count_rows(name: string, board_id: string, suffix: string?): integer
-    local db = assert(sql.get("app:db"))
-    local rows = assert(db:query("SELECT COUNT(*) AS n FROM " .. name .. " WHERE board_id = $1" .. (suffix or ""), { board_id }))
-    db:release()
-    return tonumber(rows[1].n) :: integer
-end
-
--- A fixture behind the cursor becomes visible in the next complete sweep.
-function M.retention_sweep(check: (() -> boolean)?, invoke: (() -> Map)?): (integer, Map)
-    local runs, completed = 0, 0
-    local call = invoke or M.retention_run
-    while true do
-        local result = call()
-        runs = runs + 1
-        if check and check() then return runs, result end
-        if result.needs_continue ~= true then
-            if not check then return runs, result end
-            completed = completed + 1
-            assert(completed < 2, "retention does not reach the declared result after a complete sweep")
-        end
-    end
-end
-
-function M.wait_for(owner_id: string, what: string, check: () -> boolean)
-    local listener = "kickside.core.jobs:lease_release_listener"
-    local inbox = assert(process.listen("kickside.jobs.lease_released"))
-    assert(process.registry.register(listener, nil, process.registry.CONSISTENT))
+function M.wait_for(topic: string, what: string, check: () -> boolean)
+    local subscription = assert(events.subscribe("work_planning.fixture"))
+    local inbox = subscription:channel()
+    local subscriber = "work_planning.fixture." .. topic
+    assert(process.registry.register(subscriber))
     local deadline = time.after("60s")
     local ready = check()
     while not ready do
         local selected = channel.select({ inbox:case_receive(), deadline:case_receive() })
         if selected.channel == deadline then break end
-        local owner = selected.value.owner_locator
-        if owner and owner.kind == "component" and owner.id == owner_id then ready = check() end
+        if selected.value.path == topic then ready = check() end
     end
-    assert(process.registry.unregister(listener, process.registry.CONSISTENT))
-    process.unlisten(inbox)
+    assert(process.registry.unregister(subscriber))
+    subscription:close()
     assert(ready, "timed out waiting for " .. what)
 end
 
+function M.wait_for_job(id: string, slot: boolean?)
+    local deadline = time.after("60s")
+    local ticker = time.ticker("100ms")
+    local ticks = ticker:channel()
+    local last
+    repeat
+        last = assert(jobs.get_job(id))
+        if last.status == "done" or last.status == "dead" or last.status == "cancelled"
+            or (slot and last.status == "pending" and last.scheduled_at == nil) then
+            ticker:stop()
+            assert(last.status ~= "dead" and last.status ~= "cancelled" and last.last_error == nil, json.encode(last))
+            return
+        end
+    until channel.select({ ticks:case_receive(), deadline:case_receive() }).channel == deadline
+    ticker:stop()
+    error("job " .. id .. " did not settle: " .. json.encode(last))
+end
+
+function M.wait_for_plugins(h: fixture.Handle)
+    local owned = assert(jobs.list_owner_jobs({ kind = "component", id = h.id }))
+    -- Jobs encodes its public identity as length-prefixed namespace, scope and key.
+    local identity = ("13:kickside.work7:plugins%d:%s"):format(#h.id, h.id)
+    for _, job in ipairs(owned) do
+        if job.job_identity == identity then
+            M.wait_for_job(job.id, true)
+            return
+        end
+    end
+    error("missing plugin reconciliation slot for " .. h.id)
+end
+
+function M.ready(h: fixture.Handle): Map
+    local request = { plugin = "kickside.work.planning:plugin" }
+    local state = M.call(h, "plugin_context", request)
+    if state.lifecycle.state == "pending" then
+        M.wait_for_plugins(h)
+        state = M.call(h, "plugin_context", request)
+    end
+    assert(state.lifecycle.state == "ready", json.encode(state.lifecycle))
+    return state
+end
+
 function M.rebuilt(h: fixture.Handle, field: string, value: unknown)
-    M.wait_for(h.id, field .. " rebuild", function(): boolean
+    M.wait_for("component." .. h.id, field .. " rebuild", function(): boolean
         local page = M.call(h, "query", { where = { field = field, op = "eq", value = value }, limit = 1 })
         return page.reindexing == false
     end)
-end
-
-local function component_exists(id: string): boolean
-    return #assert(component.list_system({ component_ids = { id }, limit = 1 })) ~= 0
-end
-
--- deleted waits until the component deletion job has removed the component.
-function M.deleted(id: string, what: string?)
-    M.wait_for(id, what or "component deletion", function(): boolean return not component_exists(id) end)
 end
 
 -- apply runs one command and returns its result.

@@ -16,14 +16,13 @@ local BOARD_METHODS = {
 
 type Service = { [string]: (Service, unknown) -> (unknown, error?) }
 
-local function open(contract_id: string, binding: string?, context: { [string]: string }?): (Service?, error?)
+local function open(contract_id: string, binding: string?): (Service?, error?)
     local def, err = contract.get(contract_id)
     if err or not def then return nil, err or errors.new({ kind = errors.NOT_FOUND, message = "no contract " .. contract_id }) end
     local acting, aerr = def:with_actor(security.actor())
     if aerr or not acting then return nil, aerr or errors.new({ kind = errors.PERMISSION_DENIED, message = "actor refused" }) end
     local scoped, serr = acting:with_scope(security.scope())
     if serr or not scoped then return nil, serr or errors.new({ kind = errors.PERMISSION_DENIED, message = "scope refused" }) end
-    if context then scoped = scoped:with_context(context) end
     local opened, oerr = scoped:open(binding)
     if oerr or not opened then return nil, oerr or errors.new({ kind = errors.PERMISSION_DENIED, message = "open refused" }) end
     return opened :: Service, nil
@@ -49,11 +48,6 @@ function M.run(input: unknown): (unknown, error?)
         return invoke(service, op, req)
     end
     if op == "declaration" then return registry.get(req.id) end
-    if op == "settle" then
-        local threads, err = open("kickside.core:threads")
-        if not threads then return nil, err end
-        return invoke(threads, "catch_up_projection", { thread_id = id, kind = "kickside.work:board_model", max_ticks = 1000 })
-    end
     if op == "grant" then
         local service = assert(component.get_service())
         return service:grant_subtree({ root_component_id = id, subject = { subject_id = req.subject_id, subject_type = req.subject_type or "user" },

@@ -7,47 +7,10 @@ entries:
   meta: {type: test, suite: kickside_work_planning_capacity, timeout: 120s}
   source: file://capacity_reads.lua
   method: run
-  modules: [funcs, security]
   imports:
     test: wippy.test:test
     fixture: app:fixture
     scoped: app:scoped
     steps: app:steps
-    database: kickside.work.persist:db
-- name: capacity_report_call
-  kind: function.lua
-  source: |
-    local contract = require("contract")
-    return { run = function(request)
-        local definition, err = contract.get("kickside.work.planning:planning")
-        if not definition then return nil, err end
-        local client, open_err = definition:open()
-        if not client then return nil, open_err end
-        return client[request.method](client, request.input)
-    end }
-  method: run
-  modules: [contract]
-- name: capacity_budget_report
-  kind: function.lua
-  source: |
-    local reads = require("reads")
-    return { run = reads.check_capacity }
-  method: run
-  imports:
-    reads: kickside.work.planning.read:capacity
-  security:
-    policies: [app:capacity_budget_config]
-- name: capacity_budget_config
-  kind: security.policy
-  meta: {private: true, service_only: true}
-  policy:
-    resources: [kickside.work.planning:db_config]
-    actions: [registry.get]
-    effect: allow
-- name: capacity_test_call
-  kind: security.policy
-  groups: []
-  policy:
-    resources: [app:capacity_report_call, app:capacity_budget_report]
-    actions: [funcs.call, funcs.security]
-    effect: allow
+    capacity_repo: kickside.work.planning.persist:capacity_repo
+    planning_db: kickside.work.planning.persist:db
