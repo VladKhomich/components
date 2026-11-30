@@ -4,7 +4,7 @@ local sql = require("sql")
 local gates = require("gates")
 
 local function resolve(input)
-    if input.deferred_owner ~= nil then
+    if input.deferred_owner ~= nil and input.execution_root == nil then
         local db = assert(sql.get("app:db"))
         local waiting = assert(db:query([[UPDATE work_deferred_gate SET arrived = 1
             WHERE principal_id = $1 AND released = 0 AND mode = 'execution' RETURNING board_id]], { input.principal.id }))

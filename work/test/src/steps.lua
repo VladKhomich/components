@@ -41,12 +41,19 @@ end
 
 function M.purge(h: fixture.Handle, id: string)
     local now = time.now():add(15 * 24 * time.HOUR)
+    local seq = 0
     M.retention_sweep(function(): boolean
         for _, event in ipairs(M.events(h)) do
-            if event.type == "kickside.work.events:item.purged" and event.body.item == id then return true end
+            if event.type == "kickside.work.events:item.purged" and event.body.item == id then
+                seq = event.seq :: integer
+                return true
+            end
         end
         return false
     end, function() return M.retention_run(now) end)
+    M.wait_for_meta(h.id, "the purge to reach the board projection", function(): boolean
+        return (M.call(h, "get_schema", {}).as_of :: integer) >= seq
+    end)
 end
 
 function M.archive_fields(h: fixture.Handle, declaration: unknown): Map
