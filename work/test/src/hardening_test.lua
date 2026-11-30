@@ -3,7 +3,6 @@ local board_repo = require("board_repo")
 local item_repo = require("item_repo")
 local test = require("test")
 local actors = require("actors")
-local funcs = require("funcs")
 local fixture = require("fixture")
 local scoped = require("scoped")
 local steps = require("steps")
@@ -210,7 +209,8 @@ local function define()
             local imported=assert(target.call("query",{})).items[1].id
             steps.one(target,{op="set",item=imported,values={title="Edited after import"}})
             steps.retention_sweep()
-            local protected = assert(funcs.call("app:hardening_probe",
+            local scope = actors.scope(h.actor, "app:hardening_probe_call")
+            local protected = assert(actors.executor(h.actor, scope):call("app:hardening_probe",
                 { op = "receipt", board_id = target.id, key = "move/" .. started.move_id .. "/in" }))
             test.is_true(protected.found)
             operations.gate(h, true)
