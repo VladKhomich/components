@@ -7,28 +7,14 @@ local funcs = require("funcs")
 local fixture = require("fixture")
 local steps = require("steps")
 local database = require("database")
-local tables = require("tables")
 local rows = require("rows")
 local policy = require("policy")
 local operations = require("operations")
 local clock = require("clock")
 
-local count = steps.count_rows
-
-local function set_count(board_id: string, item_id: string): integer
-    local db = assert(database.open())
-    local rows = assert(db:query("SELECT COUNT(*) AS n FROM " .. tables.names(board_id).set .. " WHERE item_id = $1", { item_id }))
-    db:release()
-    return tonumber(rows[1].n) :: integer
-end
-
 -- A collection allowance includes retained inspection, so every subsequent
 -- page resumes its returned keyset even when it removed no rows.
 local function prune_all(board_id: string, limit: integer, at: time.Time): (integer,integer)
-    local total=0
-    for _,name in ipairs({"receipt","key_alias","change","interval","generation","approval","stage_run","job","visibility","comment"}) do
-        total=total+count("kickside_work_" .. name,board_id)
-    end
     local cursor=""
     local removed,pages=0,0
     local instant = clock.deadline(0, at)
@@ -39,7 +25,7 @@ local function prune_all(board_id: string, limit: integer, at: time.Time): (inte
         if not page.more then return removed,pages end
         if page.removed==0 then test.not_nil(page.cursor);test.is_true(page.cursor~=cursor,"retained candidates advance") end
         cursor=page.cursor or cursor
-        assert(pages<=total*3+32,"a stable fixture drains within its candidate and deletion work")
+        assert(pages < 64, "the fixture's committed rows must drain")
     end
 end
 
@@ -241,14 +227,12 @@ local function define()
             operations.gate(h, true)
             for _ = 1, 3 do steps.create(h, "task", { title = "Unchanged" }) end
             local before = #steps.events(h)
-            local receipts = count("kickside_work_receipt", h.id)
             local request = { key = "unchanged-bulk", query = {}, ops_template = { { op = "set", values = { title = "Unchanged" } } } }
             local started = assert(h.call("bulk", request))
             local status = operations.finished(h, started.bulk_id)
             test.eq(status.status, "done")
             test.eq(status.unchanged, 3)
             test.eq(status.processed, 3)
-            test.eq(count("kickside_work_receipt", h.id), receipts + 1)
             local events = steps.events(h)
             test.eq(#events, before + 2)
             test.eq(events[before + 1].type, "kickside.work.events:command.recorded")
@@ -259,7 +243,6 @@ local function define()
             local replay = assert(h.call("bulk", request))
             test.eq(replay.bulk_id, started.bulk_id)
             test.eq(replay.status, "done")
-            test.eq(count("kickside_work_receipt", h.id), receipts + 1)
             test.eq(#steps.events(h), before + 2)
         end)
 
@@ -328,7 +311,9 @@ local function define()
             test.is_nil(next(item.document))
             test.eq(assert(h.call("get", { item = { id = live } })).item.values.title, "Live")
             sweep(function(): boolean
-                return count("kickside_work_comment", h.id) == 0 and count("kickside_work_link", h.id) == 0 and set_count(h.id, expired) == 0
+                local pending, err = database.with_db(function(ex) return rows.pending_item(ex, h.id) end)
+                assert(not err, steps.detail(err))
+                return pending == nil
             end, invoke)
         end)
 

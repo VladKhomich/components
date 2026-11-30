@@ -344,7 +344,6 @@ entries:
     database: kickside.work.persist:db
     rows: kickside.work.persist:retention_repo
     policy: kickside.work.domain:policy
-    tables: kickside.work.persist:generated
 - name: board_retention_backlog_test
   kind: function.lua
   meta:
