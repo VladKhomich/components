@@ -148,6 +148,7 @@ entries:
       - update
       - validate_access
       - validate_config
+      - verify_identity_command
       - write
       actions: contract.call
       effect: allow
