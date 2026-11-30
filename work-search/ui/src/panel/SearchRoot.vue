@@ -1,0 +1,66 @@
+<!-- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0 -->
+<script setup lang="ts">
+import { latestRequest } from '@kickside/ui-kit/latestRequest'
+import { useEvents, useHostVisibilityRefresh, useProps } from '@wippy-fe/webcomponent-vue'
+import Button from 'primevue/button'
+import { ref, shallowRef, watch } from 'vue'
+import { isAccessLoss, problem } from '../model'
+import type { Schema } from '../types'
+import { readSchema } from '../work'
+import type { SearchEvents, SearchProps } from './protocol'
+import RowsSkeleton from './RowsSkeleton.vue'
+import SearchPanel from './SearchPanel.vue'
+
+const props = useProps<SearchProps>()
+const emit = useEvents<SearchEvents>()
+const schema = shallowRef<Schema>()
+const error = shallowRef<unknown>()
+const panel = ref<InstanceType<typeof SearchPanel>>()
+const begin = latestRequest()
+
+async function loadSchema() {
+  const board = props.value.boardId
+  const current = begin()
+  error.value = undefined
+  if (!board) {
+    schema.value = undefined
+    return
+  }
+  try {
+    const result = await readSchema(board)
+    if (current()) schema.value = result.compiled
+  } catch (failed) {
+    if (!current()) return
+    error.value = failed
+    if (isAccessLoss(failed)) unavailable(failed)
+  }
+}
+
+function unavailable(failed: unknown) {
+  emit('error', { message: problem(failed).message })
+}
+
+let mounted = false
+useHostVisibilityRefresh(async () => {
+  await loadSchema()
+  if (mounted) await panel.value?.refresh()
+  mounted = true
+})
+watch(() => props.value.boardId, (board, previous) => {
+  if (board === previous) return
+  schema.value = undefined
+  void loadSchema()
+})
+</script>
+
+<template>
+  <div class="search-root">
+    <div v-if="error" class="kx-notice error" role="alert">
+      <span>{{ problem(error).message }}</span>
+      <Button type="button" label="Retry" size="small" text @click="loadSchema" />
+    </div>
+    <RowsSkeleton v-else-if="!schema && props.boardId" label="Loading search…" />
+    <SearchPanel v-else-if="schema && props.boardId" ref="panel" :board="props.boardId" :schema="schema" :sequence="props.sequence"
+      @open="itemId => emit('issue-open', { itemId })" @denied="unavailable" />
+  </div>
+</template>
