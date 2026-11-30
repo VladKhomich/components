@@ -28,7 +28,7 @@ entries:
     steps: app:steps
 - name: planning_capability_test_access
   kind: security.policy
-  groups: [app.security:work_test, app.security:work_admin, kickside.security.groups:members]
+  groups: [kickside.security.groups:members]
   policy: {resources: ['app:planning_capability'], actions: [funcs.call], effect: allow}
 - name: planning_capability_dispatch
   kind: security.policy
