@@ -70,7 +70,8 @@ local function run(input: types.ThreadRequest): (unknown, error?)
         end
     end
     if append_err or not appended then return nil, append_err end
-    return catch_up(threads, id, (appended :: { max_seq: integer }).max_seq, deadline)
+    local seq = (appended :: { max_seq: integer }).max_seq :: integer
+    return catch_up(threads, id, seq, deadline)
 end
 
 return { run = run }
