@@ -7,16 +7,13 @@ entries:
   meta: {type: test, suite: work_time_worklogs_events, timeout: 60s}
   source: file://worklogs_events_test.lua
   method: run
-  modules: [contract, funcs, registry, security, sql, time, uuid]
+  modules: [funcs, json, registry, sql, time]
   imports:
     test: wippy.test:test
     scoped: app:scoped
-- name: work_time_fact_fixture
-  kind: security.policy
-  policy:
-    resources: [kickside.work.time.events:worklog.created]
-    actions: [threads.output.publish]
-    effect: allow
-- name: work_time_projection_fixture_actor
-  kind: registry.entry
-  meta: {type: kickside.execution.maintenance_actor, actor_id: 'system:work_time_projection_fixture'}
+    steps: app:steps
+    fixture: app:fixture
+    storage: kickside.work.time.persist:db
+    retention: kickside.work.time.jobs:sweep
+  security:
+    policies: [kickside.work.time.security:db_config_access, kickside.work.time.security:db_access]

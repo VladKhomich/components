@@ -12,7 +12,7 @@ entries:
   modules: [time]
   imports:
     storage: kickside.work.time.persist:db
-    retention: sweep
+    retention: kickside.work.time.jobs:sweep
   security:
     actor: {id: 'system:kickside.work.time.retention'}
     policies: [kickside.work.time.security:db_config_access, kickside.work.time.security:db_access]

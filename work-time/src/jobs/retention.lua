@@ -146,19 +146,15 @@ local function sweep(db: storage.DB, now: time.Time): Result
 
     local left, left_err = attachment_repo.retired(db, math.maxinteger, 1)
     if left_err or not left then return { success = false, deleted = deleted, error = left_err } end
-    if left[1] and left[1].retired_at_ms <= now_ms then
-        return { success = true, deleted = deleted, needs_continue = true }
-    end
     local left_items, left_item_err = item_repo.retired(db, math.maxinteger, 1)
     if left_item_err or not left_items then return { success = false, deleted = deleted, error = left_item_err } end
-    if left_items[1] and left_items[1].retired_at_ms <= now_ms then
-        return { success = true, deleted = deleted, needs_continue = true }
-    end
+    local scope_due = math.min(left[1] and left[1].retired_at_ms or math.maxinteger,
+        left_items[1] and left_items[1].retired_at_ms or math.maxinteger)
+    if scope_due <= now_ms then return { success = true, deleted = deleted, needs_continue = true } end
 
     local next_ms, deadline_err = deadline(db)
     if deadline_err then return { success = false, deleted = deleted, error = deadline_err } end
-    local next_due = math.min(next_ms or math.maxinteger, left[1] and left[1].retired_at_ms or math.maxinteger,
-        left_items[1] and left_items[1].retired_at_ms or math.maxinteger)
+    local next_due = math.min(next_ms or math.maxinteger, scope_due)
     local due = next_due <= now_ms
     return { success = true, deleted = deleted, needs_continue = due, deadline_ms = not due and next_due < math.maxinteger and next_due or nil }
 end
