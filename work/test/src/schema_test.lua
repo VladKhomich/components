@@ -45,7 +45,9 @@ local function define()
             for _, event in ipairs(steps.events(h)) do if event.type == "kickside.work.events:schema.applied" then event_id = event.id end end
             local payload
             local started = assert(jobs.list_owner_jobs({ kind = "component", id = h.id }, nil, 16))
-            for _, job in ipairs(started) do
+            local ids: { string } = {}
+            for _, job in ipairs(started) do ids[#ids + 1] = job.id end
+            for _, job in pairs(assert(jobs.get_jobs(ids))) do
                 local value = job.payload
                 if type(value) == "string" then value = assert(json.decode(value)) end
                 if value and value.trace_context and value.trace_context.trace_id == "schema-trace" then
