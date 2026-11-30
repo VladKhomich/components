@@ -195,6 +195,7 @@ entries:
     policies:
     - kickside.work.security:board_meta_call
     - kickside.work.security:database_config
+    - kickside.work.security:reindex_recompute_declaration
     - kickside.work.security:sync_call
 - name: types
   kind: library.lua
