@@ -7,7 +7,7 @@ entries:
   meta: {type: test, suite: work_time_lifecycle, timeout: 120s}
   source: file://lifecycle_registration_test.lua
   method: run
-  modules: [registry]
+  modules: [registry, contract]
   imports:
     scoped: app:scoped
     steps: app:steps

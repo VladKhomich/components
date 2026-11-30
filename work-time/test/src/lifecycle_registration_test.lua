@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local registry = require("registry")
+local contract = require("contract")
 local scoped = require("scoped")
 local steps = require("steps")
 local test = require("test")
@@ -8,6 +9,18 @@ local PLUGIN = "kickside.work.time:plugin"
 
 local function define()
     test.describe("Work Time lifecycle wiring", function()
+        test.it("runs board operations with an active passwordless member", function()
+            local member = scoped.member()
+            local users = assert(assert(contract.get("kickside.users:user_provisioning")):open())
+            local loaded = assert(users:get_user({ identifier = member.id }))
+            test.is_true(loaded.ok)
+            test.eq(loaded.user.status, "active")
+            test.is_false(loaded.user.has_password)
+            test.eq(loaded.user.security_groups[1], "kickside.security.groups:members")
+            local _, denied = member.call("create", { title = "Unprivileged board" })
+            test.not_nil(denied)
+        end)
+
         test.it("registers a Work-managed projection when a board enables Time", function()
             local admin = scoped.admin()
             local board = scoped.board(admin)
