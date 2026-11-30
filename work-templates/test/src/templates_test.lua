@@ -69,6 +69,13 @@ end
 return { run = test.run_cases(function()
     test.describe("Work Templates HTTP", function()
 
+        test.it("runs against the installed Work request deadlines", function()
+            local command = assert(registry.get("kickside.work.settings:command_deadline_ms"))
+            local read = assert(registry.get("kickside.work.settings:read_deadline_ms"))
+            test.eq(command.data.default, 5000)
+            test.eq(read.data.default, 2000)
+        end)
+
         test.it("requires authentication and module access for template endpoints", function()
             local outsider = scoped.outsider()
             local board = "00000000-0000-0000-0000-000000000000"
