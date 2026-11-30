@@ -27,12 +27,6 @@ local function begin(): (http.Response?, http.Request?)
     local res, req = http.response(), http.request()
     if not res or not req then return nil, nil end
     res:set_content_type(http.CONTENT.JSON)
-    if not security.actor() then
-        local err = errors.new({ kind = errors.PERMISSION_DENIED, retryable = false, message = "authentication required",
-            details = { code = "access_denied" } })
-        respond(res, http.STATUS.UNAUTHORIZED, http_errors.response(err) :: types.Envelope)
-        return nil, nil
-    end
     return res, req
 end
 
@@ -46,7 +40,7 @@ end
 
 local function endpoint<Client>(open: () -> (Client?, error?),
     run: (Client, types.Body) -> (unknown, error?), param: string?,
-    query: ((http.Request, types.Body) -> ())?, decorate: ((types.Body) -> error?)?): () -> ()
+    query: ((http.Request, types.Body) -> ())?): () -> ()
     return function()
         local res, req = begin()
         if not res or not req then return end
@@ -58,10 +52,6 @@ local function endpoint<Client>(open: () -> (Client?, error?),
         if not client then return reject(res, open_err :: error) end
         local data, err = run(client, input)
         if err then return reject(res, err) end
-        if decorate then
-            local decoration_err = decorate(data :: types.Body)
-            if decoration_err then return reject(res, decoration_err) end
-        end
         respond(res, http.STATUS.OK, { success = true, data = data })
     end
 end
@@ -85,18 +75,6 @@ end
 local function pack_list(req: http.Request, input: types.Body)
     page(req, input)
     input.pack = req:query("pack")
-end
-
-local function add_create_access(data: types.Body): error?
-    local endpoint, endpoint_err = security.can("access", "kickside.work.api:create.endpoint")
-    if endpoint_err then return endpoint_err end
-    local can_create = false
-    if endpoint then
-        local allowed, err = security.can("work.board.create", "kickside.work.binding:board")
-        if err then return err end
-        can_create = allowed == true
-    end
-    data.can_create_board = can_create
 end
 
 M.list = endpoint(board_client.board, function(handle, input)
@@ -232,8 +210,19 @@ M.update = endpoint(board_client.board, function(handle, input)
 end, "board_id")
 
 M.list_packs = endpoint(board_client.board, function(handle, input)
-    return handle:list_packs(input :: {})
-end, nil, nil, add_create_access)
+    local packs, err = handle:list_packs(input :: {})
+    if err or not packs then return nil, err end
+    local can_post, endpoint_err = security.can("access", "kickside.work.api:create.endpoint")
+    if endpoint_err then return nil, endpoint_err end
+    local data = packs :: types.Body
+    data.can_create_board = false
+    if can_post then
+        local allowed, create_err = security.can("work.board.create", "kickside.work.binding:board")
+        if create_err then return nil, create_err end
+        data.can_create_board = allowed == true
+    end
+    return data, nil
+end)
 
 M.pack_plan = endpoint(board_client.board, function(handle, input)
     return handle:pack_plan(input :: work.PackRequest)
