@@ -521,11 +521,9 @@ local function define()
         end)
         test.it("exposes sprint operations alongside the Work agent's pack administration tools", function()
             local owner = scoped.admin("app:work_agent_tools")
-            local created = assert(owner.call("create", { idempotency_key = uuid.v4(), title = "Planning agent tools" }))
-            local board = { id = created.board_id, call = function(op, request)
-                return owner.call(op, request, created.board_id)
-            end }
-            test.eq(assert(board.call("pack_apply", { pack = PACK, expected_generation = created.generation,
+            local board = scoped.board(owner, { key_prefix = fixture.fresh_prefix() })
+            local schema = steps.call(board, "get_schema", {})
+            test.eq(assert(board.call("pack_apply", { pack = PACK, expected_generation = schema.generation,
                 key = "planning-trait" })).status, "done")
             local executor = funcs.new():with_actor(owner.actor):with_scope(owner.scope)
             local agent, err = executor:call("app:compile_work_agent", { board_id = board.id })
