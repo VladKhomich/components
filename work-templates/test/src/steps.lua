@@ -3,9 +3,7 @@ local json = require("json")
 local time = require("time")
 local channel = require("channel")
 local jobs = require("jobs")
-local sql = require("sql")
-local core_prune = require("core_prune")
-local component = require("component")
+local process = require("process")
 local fixture = require("fixture")
 
 type Map = { [string]: unknown }
@@ -33,52 +31,52 @@ function M.archive_fields(h: fixture.Handle, declaration: unknown): Map
     return M.call(h, "apply_schema", { declaration = declaration, expected_generation = (plan.generation :: integer) - 1, resolutions = choices })
 end
 
-function M.prune_events(db: sql.DB, board_id: string): integer
-    local pruned = assert(core_prune.prune_thread(db, board_id, { cutoff = time.now():add(24 * time.HOUR):utc():format("2006-01-02T15:04:05.000000000Z") }))
-    return pruned.max_pruned_seq :: integer
-end
-
-function M.owner_job(kind: string, id: string, job_type: string?): string
-    local rows = assert(jobs.list_owner_jobs({ kind = kind, id = id }, job_type and { job_type = job_type }, 1))
-    return assert(rows[1], "missing job for " .. id).id :: string
-end
-
-function M.wait_for_job(id: string, ready: (Map) -> boolean)
+local function wait_for_job(id: string, settled: (Map) -> boolean)
     local ticker = time.ticker("100ms")
     local ticks = ticker:channel()
     local deadline = time.after("60s")
+    local job, err
     repeat
-        local job, err = jobs.get_job(id)
-        if err then
+        job, err = jobs.get_job(id)
+        if err then break end
+        if job and settled(job :: Map) then
             ticker:stop()
-            error(err)
-        end
-        if job and ready(job :: Map) then
-            ticker:stop()
+            assert(not job.last_error, tostring(job.last_error))
             return
         end
     until channel.select({ ticks:case_receive(), deadline:case_receive() }).channel == deadline
     ticker:stop()
-    error("job " .. id .. " did not reach the expected state", 0)
+    error("job " .. id .. " did not settle: " .. (err and M.detail(err) or json.encode(job)), 0)
 end
 
 function M.plugins_settled(board_id: string)
-    M.wait_for_job(M.owner_job("component", board_id), function(job): boolean
+    local rows = assert(jobs.list_owner_jobs({ kind = "component", id = board_id }, nil, 1))
+    local job = assert(rows[1], "missing attachment lifecycle job for " .. board_id)
+    wait_for_job(job.id, function(job): boolean
         return job.status == "pending" and job.scheduled_at == nil
     end)
 end
 
--- Wait for Work to hand the attachment to Component, then for deletion to finish.
-function M.deleted(board_id: string, id: string)
-    M.plugins_settled(board_id)
-    local function exists(): boolean
-        return #assert(component.list_system({ component_ids = { id }, limit = 1 })) ~= 0
+function M.detached(h: fixture.Handle, id: string)
+    M.plugins_settled(h.id)
+    local rows = M.call(h, "components", { component_id = id })
+    assert(not rows[1] or rows[1].deleting_at, "attachment was not handed off for deletion: " .. id)
+end
+
+function M.wait_for_board(id: string, description: string, ready: () -> boolean)
+    local name = "work.templates.fixture.component." .. id
+    local inbox = assert(process.listen(name))
+    assert(process.registry.register(name))
+    local deadline = time.after("60s")
+    local observed = ready()
+    while not observed do
+        local selected = channel.select({ inbox:case_receive(), deadline:case_receive() })
+        if selected.channel == deadline then break end
+        observed = ready()
     end
-    if not exists() then return end
-    M.wait_for_job(M.owner_job("component", id, "kickside.component:delete_worker"), function(job): boolean
-        return job.status == "done"
-    end)
-    assert(not exists(), "deletion job left attachment " .. id .. " present")
+    assert(process.registry.unregister(name))
+    process.unlisten(inbox)
+    assert(observed, "timed out waiting for " .. description)
 end
 
 function M.apply(h: fixture.Handle, ops: { Map }, extra: Map?): (Map?, error?)

@@ -5,12 +5,12 @@ local scoped = require("scoped")
 local steps = require("steps")
 local uuid = require("uuid")
 local sql = require("sql")
-local funcs = require("funcs")
 local hash = require("hash")
 local delivery_identity = require("delivery_identity")
 local registry = require("registry")
 local http_client = require("http_client")
 local gateway = require("gateway")
+local catalog = require("catalog")
 local requests = require("requests")
 
 local CONTRACT = "kickside.work.templates:templates"
@@ -25,10 +25,18 @@ end
 
 local function activate(h: fixture.Handle): string
     assert(h.call("apply_schema", { declaration = { plugins = { { use = PLUGIN } } } }))
-    steps.plugins_settled(h.id)
     local state = steps.call(h, "plugin_context", { plugin = PLUGIN })
+    if state.lifecycle.state == "pending" then
+        steps.plugins_settled(h.id)
+        state = steps.call(h, "plugin_context", { plugin = PLUGIN })
+    end
     assert(state.lifecycle.state == "ready", "Templates attachment did not become ready")
     return assert(state.attachment_id) :: string
+end
+
+local function catalog_events(h: fixture.Handle, attachment: string): { Map }
+    return steps.call(h, "contract_request", { contract = "kickside.core:threads", method = "list_events",
+        value = { thread_id = attachment, from_seq = 1, limit = 10 } }).events :: { Map }
 end
 
 local function publish(h: fixture.Handle, title: string, values: Map?): Map
@@ -375,7 +383,7 @@ return { run = test.run_cases(function()
             test.eq(replay.outcomes[1].item, receipt.outcomes[1].item)
         end)
 
-        test.it("replays a pinned occurrence across Core retention overrides until its receipt is pruned", function()
+        test.it("replays a pinned occurrence across Core retention policy changes", function()
             local h = scoped.board(scoped.admin())
             local operator = scoped.admin()
             assert(h.call("grant", { subject_id = operator.id, mask = 3 }))
@@ -402,13 +410,10 @@ return { run = test.run_cases(function()
             test.eq(replay.dest_ref.id, created.dest_ref.id)
             test.eq(steps.call(h, "count", {}).total, 1)
 
-            local db = assert(sql.get("app:db"))
-            test.is_true(steps.prune_events(db, h.id) > 0)
-            db:release()
             override(60)
-            local expired = deliver(h, first, occurrence, 2)
-            test.is_false(expired.success)
-            test.eq(expired.error.code, "template_replay_unavailable")
+            local replay_after_override = deliver(h, first, occurrence, 2)
+            test.is_true(replay_after_override.success)
+            test.eq(replay_after_override.dest_ref.id, created.dest_ref.id)
             test.eq(steps.call(h, "count", {}).total, 1)
 
             local next_occurrence = deliver(h, first, uuid.v4(), 0)
@@ -472,17 +477,20 @@ return { run = test.run_cases(function()
             local second = publish(h, "Second")
             local created = assert(instantiate(h, first, "receipt", { title = "Result" }))
             assert(invoke(h.call, "archive", { board_id = h.id, template_id = "weekly", version = first.version }))
+            local events = catalog_events(h, attachment)
+            local archived = assert(events[#events])
+            test.eq(archived.type, "kickside.work.templates:template.archived")
             local db = assert(sql.get("app:db"))
-            test.is_true(steps.prune_events(db, attachment) > 0)
-            db:release()
-            local retired = assert(funcs.call("kickside.work.templates.jobs:retire"))
-            test.is_true(retired.deleted >= 1)
+            local retired, err = catalog.retire(db, attachment, archived.seq :: integer, 1)
+            assert(db:release())
+            test.is_nil(err)
+            test.eq(retired, 1)
             local replay, replay_err = instantiate(h, first, "receipt", { title = "Result" })
             assert(replay, steps.detail(replay_err))
             test.is_true(replay.replayed)
             test.eq(replay.outcomes[1].item, created.outcomes[1].item)
             assert(h.call("apply_schema", { declaration = { plugins = {} } }))
-            steps.deleted(h.id, attachment)
+            steps.detached(h, attachment)
             local detached = assert(instantiate(h, first, "receipt", { title = "Result" }))
             test.is_true(detached.replayed)
             test.eq(detached.seq, created.seq)
@@ -502,32 +510,37 @@ return { run = test.run_cases(function()
             local identity = uuid.v4()
             test.is_true(deliver(h, first, identity, 0).success)
             assert(h.call("apply_schema", { declaration = { plugins = {} } }))
-            steps.deleted(h.id, attachment)
+            steps.detached(h, attachment)
             local replay = deliver(h, first, identity, 1)
             test.is_true(replay.success, tostring(replay.error and replay.error.code))
-            local db = assert(sql.get("app:db"))
-            test.is_true(steps.prune_events(db, h.id) > 0)
-            db:release()
-            local expired = deliver(h, first, identity, 2)
-            test.is_false(expired.success)
-            test.eq(expired.error.code, "template_replay_unavailable")
+            local missing = deliver(h, first, uuid.v4(), 1)
+            test.is_false(missing.success)
+            test.eq(missing.error.code, "template_replay_unavailable")
             test.eq(#assert(h.call("query", {})).items, 1)
         end)
 
-        test.it("retires a submitted request after Work prunes its receipt", function()
+        test.it("retires only submitted requests at or below the receipt boundary", function()
             local h = scoped.board(scoped.admin())
             activate(h)
             local preset = publish(h, "Retired request")
             local first = assert(instantiate(h, preset, "retired"))
+            local later = assert(instantiate(h, preset, "retained"))
+            local boundary = first.seq :: integer
+            test.is_true(later.seq > boundary)
             local db = assert(sql.get("app:db"))
-            test.is_true(steps.prune_events(db, h.id) >= first.seq)
-            db:release()
-            local retired = assert(funcs.call("kickside.work.templates.jobs:retire"))
-            test.is_true(retired.deleted >= 1)
-            test.is_false(retired.needs_continue)
-            local second = assert(instantiate(h, preset, "retired"))
-            test.is_true(second.applied)
-            test.is_true(first.outcomes[1].item ~= second.outcomes[1].item)
+            local premature, before_err = requests.retire(db, h.id, boundary - 1, 10)
+            local retired, retire_err = requests.retire(db, h.id, boundary, 10)
+            local repeated, repeat_err = requests.retire(db, h.id, boundary, 10)
+            assert(db:release())
+            test.is_nil(before_err)
+            test.is_nil(retire_err)
+            test.is_nil(repeat_err)
+            test.eq(premature, 0)
+            test.eq(retired, 1)
+            test.eq(repeated, 0)
+            local replay = assert(instantiate(h, preset, "retained"))
+            test.is_true(replay.replayed)
+            test.eq(replay.outcomes[1].item, later.outcomes[1].item)
         end)
 
         test.it("expires archived versions, emits catalog facts, and drops versions on plugin teardown", function()
@@ -538,32 +551,36 @@ return { run = test.run_cases(function()
             local emit = { board_id = h.id, template_id = "weekly", version = first.version }
             assert(invoke(h.call, "archive", emit))
             assert(invoke(h.call, "archive", emit))
-            local events = assert(h.call("contract_request", { contract = "kickside.core:threads", method = "list_events",
-                value = { thread_id = attachment, from_seq = 1, limit = 10 } })).events
+            local events = catalog_events(h, attachment)
             local published, archived = 0, 0
+            local boundary = 0
             for _, event in ipairs(events) do
                 if event.type == "kickside.work.templates:template.published" then published = published + 1 end
-                if event.type == "kickside.work.templates:template.archived" then archived = archived + 1 end
+                if event.type == "kickside.work.templates:template.archived" then
+                    archived = archived + 1
+                    boundary = event.seq :: integer
+                end
             end
             test.eq(published, 2)
             test.eq(archived, 1)
+            local db = assert(sql.get("app:db"))
+            local premature, before_err = catalog.retire(db, attachment, boundary - 1, 10)
+            assert(db:release())
+            test.is_nil(before_err)
+            test.eq(premature, 0)
             local _, retained = instantiate(h, first, "still-archived")
             code(retained, "template_archived")
-            assert(funcs.call("kickside.work.templates.jobs:retire"))
             local db = assert(sql.get("app:db"))
-            test.is_true(steps.prune_events(db, attachment) > 0)
-            db:release()
+            local retired, retire_err = catalog.retire(db, attachment, boundary, 10)
+            assert(db:release())
+            test.is_nil(retire_err)
+            test.eq(retired, 1)
             local _, expired = instantiate(h, first, "expired")
             code(expired, "template_version_not_found")
-            local retired = assert(funcs.call("kickside.work.templates.jobs:retire"))
-            test.is_true(retired.deleted >= 1)
+            test.is_true(assert(instantiate(h, second, "active")).applied)
             assert(h.call("apply_schema", { declaration = { plugins = {} } }))
-            steps.deleted(h.id, attachment)
-            local db = assert(sql.get("app:db"))
-            local rows = assert(db:query("SELECT version FROM kickside_work_templates_version WHERE attachment_id = $1", { attachment }))
-            db:release()
-            test.eq(#rows, 0)
-            activate(h)
+            steps.detached(h, attachment)
+            test.is_true(activate(h) ~= attachment)
             local _, missing = instantiate(h, second, "new-attachment")
             code(missing, "template_version_not_found")
         end)
@@ -580,9 +597,8 @@ return { run = test.run_cases(function()
             local function control(action: string, key: string)
                 automation(h, { op = "control", automation_id = id, control = action, request_id = key })
             end
-            local job = steps.owner_job("automation", id)
             control("run_now", "first-occurrence")
-            steps.wait_for_job(job, function(): boolean
+            steps.wait_for_board(h.id, "the pinned recurring item", function(): boolean
                 local items = assert(h.call("query", {})).items
                 return #items == 1 and items[1].values.title == "Pinned title"
             end)
@@ -597,7 +613,7 @@ return { run = test.run_cases(function()
                 version = second.version, overrides = { title = "Reconfigured" } })
             control("resume", "resume")
             control("run_now", "second-occurrence")
-            steps.wait_for_job(steps.owner_job("automation", id), function(): boolean
+            steps.wait_for_board(h.id, "the reconfigured recurring item", function(): boolean
                 local items = assert(h.call("query", {})).items
                 return #items == 2 and items[2].values.title == "Reconfigured"
             end)

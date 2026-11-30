@@ -163,8 +163,6 @@ entries:
   version: '*'
   component: kickside/work
   parameters:
-  - name: kickside.work:board_event_retention_days
-    value: 17
   - name: kickside.work:target_db
     value: app:db
   - name: kickside.work:api_router
@@ -267,12 +265,31 @@ entries:
 - name: steps
   kind: library.lua
   source: file://steps.lua
-  modules: [json, time, channel, sql]
+  modules: [json, time, channel, process]
   imports:
     fixture: app:fixture
     jobs: kickside.core.jobs:jobs
-    core_prune: kickside.core.retention:prune
-    component: kickside.component:component
+- name: realtime_notify
+  kind: function.lua
+  source: file://realtime.lua
+  method: notify
+  modules: [process]
+  security:
+    policies: [app:realtime_notices]
+- name: realtime_notices
+  kind: security.policy
+  meta: {private: true, service_only: true}
+  policy:
+    resources: [app:realtime_notify]
+    actions: [process.send]
+    effect: allow
+- name: realtime_binding
+  kind: contract.binding
+  contracts:
+  - contract: kickside.contract:realtime
+    default: true
+    methods:
+      notify: app:realtime_notify
 - name: work_call
   kind: function.lua
   source: file://work_call.lua
@@ -285,7 +302,7 @@ entries:
   meta: {type: test, suite: work_templates}
   source: file://templates_test.lua
   method: run
-  modules: [uuid, sql, funcs, hash, registry, http_client]
+  modules: [uuid, sql, hash, registry, http_client]
   imports:
     test: wippy.test:test
     fixture: app:fixture
@@ -293,6 +310,7 @@ entries:
     steps: app:steps
     delivery_identity: kickside.automation:delivery_identity
     gateway: app:gateway_url
+    catalog: kickside.work.templates.persist:catalog_repo
     requests: kickside.work.templates.persist:request_repo
 - name: templates_recurring
   kind: function.lua
