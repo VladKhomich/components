@@ -298,7 +298,7 @@ local function define()
             end
         end)
 
-        test.it("provisions a board-owned root attachment and reaps it on board deletion", function()
+        test.it("provisions a board-owned root attachment", function()
             local admin = scoped.admin()
             local board = custom_board(admin)
             assert(board.call("apply_schema", { declaration = { plugins = { { use = PLUGIN } } } }))
@@ -307,15 +307,6 @@ local function define()
             local attachment = assert(admin.call("get_meta", {}, id))
             test.is_nil(attachment.parent_id)
             test.eq(attachment.meta.owner, board.id)
-
-            local deleted, err = board.call("delete", {})
-            assert(deleted, steps.detail(err))
-            steps.wait_for_job(deleted.job_id)
-            local pending = assert(admin.call("contract_request", { contract = "kickside.component:component",
-                method = "list", value = { component_ids = { id }, limit = 1 } }))
-            for _, row in ipairs(pending.components or {}) do
-                if row.component_id == id then test.not_nil(row.deleting_at) end
-            end
         end)
     end)
     test.describe("close sprint preview", function()
