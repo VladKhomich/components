@@ -55,6 +55,7 @@ entries:
       - attached
       - bulk
       - bulk_status
+      - broadcast
       - cancel_bulk
       - catch_up_projection
       - configure_plugin
@@ -70,15 +71,22 @@ entries:
       - find_event_by_external
       - get
       - get_access_context
+      - get_access_context_by_meta
+      - get_namespace
       - get_projection_cursor
       - get_schema
       - get_status
       - get_time_in_state
       - grant_subtree
       - groups
+      - install
       - list
+      - list_access
       - list_changes
+      - list_children
+      - list_classes
       - list_comments
+      - list_edges
       - list_events
       - list_history
       - list_links
@@ -87,8 +95,10 @@ entries:
       - list_projections
       - list_stage_runs
       - match
+      - members
       - move
       - move_status
+      - notify
       - pack_apply
       - pack_plan
       - pause_projection
@@ -97,7 +107,9 @@ entries:
       - plugin_context
       - plugin_feed
       - prepare
+      - prepare_install
       - prune_boundary
+      - pull
       - query
       - reconfigure
       - register
@@ -115,6 +127,7 @@ entries:
       - save
       - schedule
       - schema_options
+      - search
       - set
       - set_meta
       - set_placement
