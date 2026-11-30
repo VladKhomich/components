@@ -1,12 +1,12 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 local sql = require("sql")
-local events = require("events")
+local process = require("process")
 local ctx = require("ctx")
 local M = {}
 local REBUILD_JOBS = { ["kickside.work.jobs:reindex"] = true, ["kickside.work.jobs:recompute"] = true }
 
 local function listener(board_id: string, job_type: string): string
-    return "reindex." .. board_id .. "." .. job_type
+    return "work.fixture.reindex." .. board_id .. "." .. job_type
 end
 
 local function open(): sql.DB
@@ -22,7 +22,10 @@ end
 
 local function notify(board_id: string)
     for job_type in pairs(REBUILD_JOBS) do
-        assert(events.send("work.fixture.realtime", listener(board_id, job_type), "released"))
+        local name = listener(board_id, job_type)
+        local pid, err = process.registry.lookup(name, process.registry.LOCAL)
+        assert(not err or errors.is(err, errors.NOT_FOUND), tostring(err))
+        if pid then assert(process.send(pid, name)) end
     end
 end
 
@@ -43,8 +46,9 @@ end
 function M.wait(board_id: string): error?
     local job_type = ctx.get("job_type")
     if type(job_type) ~= "string" or not REBUILD_JOBS[job_type] then return nil end
-    local subscription = assert(events.subscribe("work.fixture.realtime", listener(board_id, job_type)))
-    local inbox = subscription:channel()
+    local name = listener(board_id, job_type)
+    local inbox = assert(process.listen(name))
+    assert(process.registry.register(name))
     while true do
         local db = open()
         local rows, err = db:query("SELECT refuse FROM work_test_reindex_gate WHERE board_id=$1", { board_id })
@@ -54,7 +58,8 @@ function M.wait(board_id: string): error?
                 message = "fixture refused index backfill", details = { code = "fixture_reindex_refused" } })
         end
         if err or not rows or not rows[1] then
-            subscription:close()
+            assert(process.registry.unregister(name))
+            process.unlisten(inbox)
             return err
         end
         local _, open = inbox:receive()

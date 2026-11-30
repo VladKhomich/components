@@ -4,7 +4,7 @@ local json = require("json")
 local time = require("time")
 local sql = require("sql")
 local channel = require("channel")
-local events = require("events")
+local process = require("process")
 local funcs = require("funcs")
 local fixture = require("fixture")
 local actors = require("actors")
@@ -127,8 +127,9 @@ function M.collect_tombstone(h: fixture.Handle, cursor: unknown): Map
 end
 
 function M.wait_for(what: string, check: () -> boolean, until_at: time.Time?)
-    local subscription = assert(events.subscribe("work.fixture.realtime", "changed"))
-    local updates = subscription:channel()
+    local meta = "work.fixture.realtime"
+    local updates = assert(process.listen(meta))
+    assert(process.registry.register(meta))
     local deadline = time.after(until_at and until_at:sub(time.now()) or 60 * time.SECOND)
     local ready = check()
     while not ready do
@@ -136,13 +137,15 @@ function M.wait_for(what: string, check: () -> boolean, until_at: time.Time?)
         if selected.channel == deadline then break end
         ready = check()
     end
-    subscription:close()
+    assert(process.registry.unregister(meta))
+    process.unlisten(updates)
     assert(ready, "timed out waiting for " .. what)
 end
 
 function M.wait_for_meta(id: string, what: string, check: () -> boolean, budget: string?)
-    local subscription = assert(events.subscribe("work.fixture.realtime", "component." .. id))
-    local inbox = subscription:channel()
+    local name = "work.fixture.realtime.component." .. id
+    local inbox = assert(process.listen(name))
+    assert(process.registry.register(name))
     local deadline = time.after(budget or "60s")
     local timed_out = false
     while not check() do
@@ -152,7 +155,8 @@ function M.wait_for_meta(id: string, what: string, check: () -> boolean, budget:
             break
         end
     end
-    subscription:close()
+    assert(process.registry.unregister(name))
+    process.unlisten(inbox)
     if timed_out then error("timed out waiting for " .. what, 0) end
 end
 

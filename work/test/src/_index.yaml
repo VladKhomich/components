@@ -291,7 +291,7 @@ entries:
   - time
   - channel
   - funcs
-  - events
+  - process
   imports:
     actors: app:actors
     fixture: app:fixture
@@ -381,14 +381,20 @@ entries:
   - sql
   - json
   - security
-  - events
+  - process
   security:
     policies: [app:realtime_capture_events]
 - name: realtime_capture_events
   kind: security.policy
   policy:
-    resources: [work.fixture.realtime]
-    actions: [events.send, events.subscribe]
+    resources: ['*']
+    actions: [process.send]
+    effect: allow
+- name: fixture_gate_registry
+  kind: security.policy
+  policy:
+    resources: ['work.fixture.operation.*', 'work.fixture.reindex.*']
+    actions: [process.registry.register, process.registry.unregister]
     effect: allow
 - name: realtime_binding
   kind: contract.binding
@@ -406,7 +412,9 @@ entries:
     timeout: 600s
   source: file://realtime_test.lua
   method: run
-  modules: [json]
+  modules:
+  - json
+  - process
   imports:
     test: wippy.test:test
     scoped: app:scoped
@@ -418,7 +426,10 @@ entries:
   kind: function.lua
   source: file://realtime_capture.lua
   method: broadcast
-  modules: [sql, json, security, events]
+  modules:
+  - sql
+  - json
+  - security
 - name: read_surface_test
   kind: function.lua
   meta:
