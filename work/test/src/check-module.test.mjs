@@ -72,6 +72,9 @@ test('the Work harness exercises retention with the installed sweeper and explic
     if (/\bUPDATE\s+kickside_work_\w+\s+SET\s+[^;"\n]*\b\w+_at\s*=/i.test(source)) {
       violations.push(`${path}: rewritten timestamps`)
     }
+    if (/\bINSERT\s+INTO\s+kickside_work_job\s*\([^)]*\bfailed_at\b/i.test(source)) {
+      violations.push(`${path}: fabricated job failure age`)
+    }
     if (/\bDELETE\s+FROM\s+kickside_event\b/i.test(source)) violations.push(`${path}: deleted Core events`)
     if (/\b(?:SET\s+tombstone_floor_seq|UPDATE\s+kickside_work_retention|INSERT\s+INTO\s+kickside_work_visibility)\b/i.test(source)) {
       violations.push(`${path}: fabricated retention state`)
