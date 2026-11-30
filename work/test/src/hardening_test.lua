@@ -473,9 +473,8 @@ local function define()
             assert(admin.call("placement",{parent_id=folder},h.id))
             local out,err=admin.call("delete",{child_policy="reparent_root"},folder)
             test.is_nil(err);test.not_nil(out)
-            steps.wait_for("board reroot",function()
-                return assert(admin.call("get_meta",{},h.id)).parent_id==nil
-            end)
+            steps.deleted(folder, nil, (out :: Map).job_id :: string)
+            test.is_nil(assert(admin.call("get_meta",{},h.id)).parent_id)
         end)
 
         test.it("denies member calls to private board metadata publication", function()
