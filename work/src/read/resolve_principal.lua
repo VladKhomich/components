@@ -11,9 +11,9 @@ function M.resolve_principal(input: unknown): (types.PrincipalResult?, error?)
     local groups = (input :: { groups: { unknown } }).groups
     for _, id in ipairs(groups) do
         if type(id) ~= "string" or id == "" then return nil, principals.unavailable("holder group is malformed") end
-        local exists, err = principals.group_exists(id)
+        local group, err = security.named_scope(id)
         if err then return nil, err end
-        if not exists then return nil, errors.new({ kind = errors.UNAVAILABLE, retryable = false,
+        if not group then return nil, errors.new({ kind = errors.UNAVAILABLE, retryable = false,
             message = "holder group " .. id .. " is absent", details = { code = "access_group_missing", group = id } }) end
     end
     if (input :: { validate_only: boolean? }).validate_only == true then return true, nil end

@@ -329,8 +329,21 @@ entries:
   kind: security.policy
   meta: {private: true, service_only: true}
   policy:
-    resources: [groups, exists]
+    resources: [groups]
     actions: [contract.call]
+    effect: allow
+- name: principal_groups
+  kind: security.policy
+  meta:
+    private: true
+    service_only: true
+    producers:
+    - kickside.work.read:resolve_principal
+    - kickside.work.read:resolve_memberships
+    comment: Checks declared holder group identities inside the principal resolver.
+  policy:
+    resources: '*'
+    actions: security.policy_group.get
     effect: allow
 - name: execution_threads_open
   kind: security.policy
