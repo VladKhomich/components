@@ -5,7 +5,7 @@ local schema_repo = require("schema_repo")
 local test = require("test")
 local fixture = require("fixture")
 local steps = require("steps")
-local database = require("database")
+local sql = require("sql")
 local board_fold = require("board_fold")
 local domain = require("domain")
 
@@ -104,7 +104,7 @@ local function define()
             local h = fixture.board({ declaration = d })
             local p = steps.create(h, "parent")
             local child = steps.create(h, "child", { points = 2 }, p)
-            local db = assert(database.open())
+            local db = assert(sql.get("app:db"))
             local board = assert(board_repo.get(db, h.id))
             local field = board.model.fields.points.id
             local seq = board.applied_seq + 1

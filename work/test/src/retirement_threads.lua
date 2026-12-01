@@ -1,26 +1,26 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
 -- Simulate a lost response after Core commits; the Work page must remain intact.
-local database = require("database")
-local codec = require("codec")
+local sql = require("sql")
+local json = require("json")
 local M = {}
 function M.after(board_id: string, subjects: {string}): error?
-    local db,err=database.open()
+    local db,err=sql.get("app:db")
     if not db then return err end
     local present,perr=db:query("SELECT phase,names FROM app_work_retirement_retry WHERE board_id=$1",{board_id})
     db:release()
     if perr then return perr end
     local row=present and present[1]
     if row and row.phase==0 then
-        db,err=database.open()
+        db,err=sql.get("app:db")
         if not db then return err end
-        local _,uerr=db:execute("UPDATE app_work_retirement_retry SET phase=1,names=$1 WHERE board_id=$2",{codec.encode(subjects),board_id})
+        local _,uerr=db:execute("UPDATE app_work_retirement_retry SET phase=1,names=$1 WHERE board_id=$2",{json.encode(subjects),board_id})
         db:release()
         if uerr then return uerr end
         return errors.new({kind=errors.UNAVAILABLE,message="fixture lost retirement response",retryable=true,
             details={code="fixture_retirement_response_lost"}})
     elseif row and row.phase==1 then
-        if row.names~=codec.encode(subjects) then return errors.new({kind=errors.INTERNAL,message="retirement retry changed exact names"}) end
-        db,err=database.open()
+        if row.names~=json.encode(subjects) then return errors.new({kind=errors.INTERNAL,message="retirement retry changed exact names"}) end
+        db,err=sql.get("app:db")
         if not db then return err end
         local _,uerr=db:execute("UPDATE app_work_retirement_retry SET phase=2 WHERE board_id=$1",{board_id})
         db:release()

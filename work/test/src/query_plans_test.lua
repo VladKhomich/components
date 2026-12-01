@@ -5,7 +5,7 @@ local alias_repo = require("alias_repo")
 local test = require("test")
 local fixture = require("fixture")
 local steps = require("steps")
-local database = require("database")
+local sql = require("sql")
 local tables = require("tables")
 local process_repo = require("process_repo")
 local item_index = require("item_index")
@@ -13,8 +13,8 @@ local operation_steps = require("operation_steps")
 local authorization = require("authorization")
 local scoped = require("scoped")
 
-type Database = typeof(assert(database.open()))
-type Transaction = typeof(assert(assert(database.open()):begin()))
+type Database = typeof(assert(sql.get("app:db")))
+type Transaction = typeof(assert(assert(sql.get("app:db")):begin()))
 type Params = { unknown }
 type QueryRecorder = { query: (self: QueryRecorder, statement: string, params: Params) -> ({ { [string]: unknown } }, error?) }
 
@@ -66,7 +66,7 @@ local function define()
             local item = steps.create(board, "task")
             local result = steps.call(board, "report", { item = item, visit = 1, attempt = 1, outcome = "passed" })
             test.eq(result.outcomes[1].status, "applied")
-            local db = assert(database.open())
+            local db = assert(sql.get("app:db"))
             local tx = assert(db:begin())
             local run = assert(process_repo.stage_run(tx, board.id, item, 1, 1))
             local absent, err = process_repo.stage_run(tx, board.id, item, 1, 2)
@@ -93,7 +93,7 @@ local function define()
                     })
                 end
             end
-            local db = assert(database.open())
+            local db = assert(sql.get("app:db"))
             local tx = assert(db:begin())
             local plan = ""
             local probe = query_recorder(tx, function(statement, params)
@@ -123,7 +123,7 @@ local function define()
             for i = 2, 5 do chain[i] = steps.create(board, "task", nil, chain[i - 1]) end
             local gone = steps.create(board, "task", nil, root)
             steps.apply_batches(board, { { op = "delete", item = gone } })
-            local db = assert(database.open())
+            local db = assert(sql.get("app:db"))
             local ancestors = tables.names(board.id).set
             assert(db:execute("ANALYZE " .. ancestors, {}))
             local tx = assert(db:begin())
@@ -157,7 +157,7 @@ local function define()
         end)
 
         test.it("seeks both PostgreSQL item keys even when board statistics precede the insert", function()
-            local db = assert(database.open())
+            local db = assert(sql.get("app:db"))
             if db:type() ~= "postgres" then db:release(); return end
             local unrelated = fixture.board()
             add_children(unrelated, steps.create(unrelated, "task"), 480)
@@ -203,7 +203,7 @@ local function define()
             test.eq(#moved.items, 1)
             local destination = moved.items[1].id
             test.eq(destination, status.item)
-            local db = assert(database.open())
+            local db = assert(sql.get("app:db"))
             assert(db:execute("ANALYZE kickside_work_key_alias", {}))
             local tx = assert(db:begin())
             local plan = ""
@@ -264,7 +264,7 @@ local function define()
             rank_after = { id = before.id, v = before.rank }
             updated = before.updated_seq
             through = steps.call(board, "get_schema", {}).as_of
-            db = assert(database.open())
+            db = assert(sql.get("app:db"))
             local held = assert(board_repo.get(db, board.id))
             local names = tables.names(board.id)
             title = "f" .. held.model.fields.title.id .. "_key"

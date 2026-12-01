@@ -117,8 +117,6 @@ entries:
     value: app:db
   - name: kickside.component:api_router
     value: app:api
-  - name: kickside.component:lifecycle_impl
-    value: kickside.core.lifecycle:component_lifecycle_impl
 - name: dep.jobs
   kind: ns.dependency
   version: '*'
@@ -253,8 +251,8 @@ entries:
   - uuid
   - json
   - registry
+  - sql
   imports:
-    storage: kickside.work.persist:types
     actors: app:actors
 - name: scoped
   kind: library.lua
@@ -276,8 +274,7 @@ entries:
   meta:
     comment: Row-level checks over the fixed work tables.
   source: file://rows.lua
-  imports:
-    database: kickside.work.persist:db
+  modules: [sql]
 - name: steps
   kind: library.lua
   meta:
@@ -294,13 +291,9 @@ entries:
     actors: app:actors
     fixture: app:fixture
     retention: kickside.work.persist:retention_repo
-    retention_types: kickside.work.persist:types
-    codec: kickside.work.persist:codec
-    database: kickside.work.persist:db
     policy: kickside.work.domain:policy
     retention_rules: kickside.work.domain:retention
     domain: kickside.work:types
-    read_threads: kickside.work.read:threads
     clock: kickside.work.domain:clock
     component: kickside.component:component
     jobs: kickside.core.jobs:jobs
@@ -318,7 +311,6 @@ entries:
   - uuid
   - json
   imports: &work_call_imports
-    threads: kickside.work.read:threads
     board_client: kickside.work:client
     automations: kickside.automation:automation
     component: kickside.component:component
@@ -413,11 +405,11 @@ entries:
   modules:
   - json
   - process
+  - sql
   imports:
     test: wippy.test:test
     scoped: app:scoped
     steps: app:steps
-    database: kickside.work.persist:db
     reindex: app:reindex_threads
     fixture: app:fixture
 - name: realtime_broadcast

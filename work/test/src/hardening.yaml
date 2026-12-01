@@ -26,7 +26,6 @@ entries:
     retention: kickside.work.persist:retention_repo
     plans: kickside.work.domain:plans
     outcomes: kickside.work.domain:outcomes
-    database: kickside.work.persist:db
 
 - name: hardening_probe
   kind: function.lua
@@ -54,6 +53,4 @@ entries:
 - name: retirement_threads
   kind: library.lua
   source: file://retirement_threads.lua
-  imports:
-    database: kickside.work.persist:db
-    codec: kickside.work.persist:codec
+  modules: [sql, json]

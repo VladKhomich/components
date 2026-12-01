@@ -6,8 +6,7 @@ local uuid = require("uuid")
 local json = require("json")
 local registry = require("registry")
 local actors = require("actors")
-
-local storage = require("storage")
+local sql = require("sql")
 local M = {}
 
 function M.bare_profile(): boolean
@@ -175,7 +174,7 @@ function M.user(h: Handle?, role: string?, extra_policy: string?): (Call, string
     return call, actor:id()
 end
 
-function M.count(db: storage.Executor, statement: string, params: { unknown }): integer
+function M.count(db: sql.DB | sql.Transaction, statement: string, params: { unknown }): integer
     local rows = assert(db:query(statement, params))
     return assert(math.tointeger(rows[1].n))
 end
