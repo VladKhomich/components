@@ -3,6 +3,7 @@ local sql = require("sql")
 local time = require("time")
 local channel = require("channel")
 local events = require("events")
+local process = require("process")
 local domain = require("domain")
 local M = {}
 
@@ -10,16 +11,16 @@ local function interrupted(message: string, code: string): error
     return errors.new({ kind = errors.UNAVAILABLE, retryable = true, message = message, details = { code = code } })
 end
 
-local function signal(system: string, kind: string)
-    assert(events.send(system, kind, "/" .. kind))
-end
-
 function M.arrived()
-    signal("work.fixture.realtime", "arrived")
+    local name = "work.fixture.realtime"
+    local pid, err = process.registry.lookup(name, process.registry.LOCAL)
+    assert(not err or errors.is(err, errors.NOT_FOUND), tostring(err))
+    if pid then assert(process.send(pid, name)) end
 end
 
 function M.released(board_id: string, gate: string)
-    signal("work.fixture.operation", gate .. "." .. board_id)
+    local kind = gate .. "." .. board_id
+    assert(events.send("work.fixture.operation", kind, "/" .. kind))
 end
 
 function M.wait_for_release(board_id: string, gate: string): boolean

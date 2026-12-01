@@ -283,7 +283,7 @@ entries:
   - time
   - channel
   - funcs
-  - events
+  - process
   imports:
     actors: app:actors
     fixture: app:fixture
@@ -375,14 +375,20 @@ entries:
   - sql
   - json
   - security
-  - events
+  - process
   security:
-    policies: [app:fixture_signals]
-- name: fixture_signals
+    policies: [app:realtime_capture_events]
+- name: realtime_capture_events
   kind: security.policy
   policy:
-    resources: [work.fixture.realtime, work.fixture.operation]
-    actions: [events.send, events.subscribe]
+    resources: ['*']
+    actions: [process.send]
+    effect: allow
+- name: fixture_gate_signals
+  kind: security.policy
+  policy:
+    resources: [work.fixture.operation]
+    actions: [events.subscribe]
     effect: allow
 - name: fixture_gate_registry
   kind: security.policy
@@ -408,6 +414,7 @@ entries:
   method: run
   modules:
   - json
+  - process
   - sql
   imports:
     test: wippy.test:test

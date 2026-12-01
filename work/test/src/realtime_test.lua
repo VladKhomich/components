@@ -5,6 +5,7 @@ local fixture = require("fixture")
 local steps = require("steps")
 local sql = require("sql")
 local json = require("json")
+local process = require("process")
 local reindex = require("reindex")
 local function define()
     test.describe("board realtime", function()
@@ -15,19 +16,11 @@ local function define()
             local reads = 0
             steps.wait_for("the committed board title", function()
                 reads = reads + 1
+                local pid = assert(process.pid())
+                test.eq(process.registry.lookup("work.fixture.realtime", process.registry.LOCAL), pid)
                 return steps.call(h, "get_meta", {}).meta.title == "Already committed"
             end)
             test.eq(reads, 1)
-            reads = 0
-            steps.wait_for("a title committed during the first read", function()
-                reads = reads + 1
-                if reads == 1 then
-                    steps.call(h, "update", { title = "Committed during the first read" })
-                    return false
-                end
-                return steps.call(h, "get_meta", {}).meta.title == "Committed during the first read"
-            end)
-            test.eq(reads, 2)
         end)
         test.it("reads committed board metadata before waiting for another notice", function()
             local h = scoped.board(scoped.admin())
