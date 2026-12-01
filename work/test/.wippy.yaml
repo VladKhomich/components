@@ -178,11 +178,15 @@ profiles:
       - app:wrong_worker_plugin
       # Every case in these test entries requires an installed plugin.
       - app:agent_queue_test
+      - app:configuration_unit_test
       - app:example_shelf_test
       - app:model_seams_test
+      - app:model_seams_unit_test
       - app:plugin_discovery_test
       - app:plugin_lifecycle_test
+      - app:plugin_lifecycle_unit_test
       - app:plugin_schema_test
+      - app:plugin_schema_unit_test
       - app:third_plugin_test
       - app:trait_plugins_test
       - app:transition_preparer_test

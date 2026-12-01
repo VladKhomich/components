@@ -95,16 +95,28 @@ local function define()
             end
             local deletion = steps.call(holder, "delete", {})
             steps.deleted(holder.id, nil, deletion.job_id :: string)
-            local applied, aerr
+            -- Retention releases orphaned prefixes in prefix order over bounded pages, so each
+            -- claim of the deleted board frees on the run whose page reaches it.
+            local claims: { { board: fixture.Handle, prefix: string, applied: Map? } } =
+                { { board = first, prefix = holder.prefix }, { board = second, prefix = renamed } }
             steps.retention_sweep(function(): boolean
-                applied, aerr = first.call("apply_schema", { declaration = fixture.declaration(holder.prefix) })
-                return aerr == nil
+                local free = true
+                for _, claim in ipairs(claims) do
+                    if not claim.applied then
+                        local applied, err = claim.board.call("apply_schema", { declaration = fixture.declaration(claim.prefix) })
+                        if err then
+                            test.eq((err :: error):details().code, "key_prefix_taken", steps.detail(err))
+                            free = false
+                        else
+                            claim.applied = applied
+                        end
+                    end
+                end
+                return free
             end)
-            test.is_nil(aerr, steps.detail(aerr))
-            test.eq((applied :: Map).generation, 1)
-            local other, oerr = second.call("apply_schema", { declaration = fixture.declaration(renamed) })
-            test.is_nil(oerr, steps.detail(oerr))
-            test.eq((other :: Map).generation, 1)
+            for _, claim in ipairs(claims) do
+                test.eq((claim.applied :: Map).generation, 1)
+            end
             test.eq(steps.call(first, "get_schema", {}).key_prefix, holder.prefix)
             refused(holder.prefix)
         end)
