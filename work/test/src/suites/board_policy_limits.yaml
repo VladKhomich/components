@@ -6,18 +6,10 @@ entries:
   kind: function.lua
   meta: {type: test, suite: kickside_work}
   source: file://../board_policy_limits_test.lua
-  modules: [time]
   method: run
   imports:
     operations: app:operation_steps
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps
-    database: kickside.work.persist:db
-    scoped: app:scoped
-    retention: kickside.work.persist:retention_repo
-    links: kickside.work.persist:link_repo
     durations: kickside.work.domain:process_time
-    budget: kickside.work.read:budget
-    job_deadline: kickside.work.command:deadline
-    clock: kickside.work.domain:clock

@@ -228,3 +228,75 @@ entries:
     database: kickside.work.persist:db
     board_fold: kickside.work.persist:board_fold
     domain: kickside.work.persist:types
+- name: board_policy_limits_engine_test
+  kind: function.lua
+  meta: {type: test, suite: kickside_work}
+  source: file://board_policy_limits_engine_test.lua
+  modules: [time]
+  method: run
+  imports:
+    test: wippy.test:test
+    fixture: app:fixture
+    steps: app:steps
+    database: kickside.work.persist:db
+    scoped: app:scoped
+    retention: kickside.work.persist:retention_repo
+    links: kickside.work.persist:link_repo
+    budget: kickside.work.read:budget
+    job_deadline: kickside.work.command:deadline
+    clock: kickside.work.domain:clock
+- name: retired_item_budgets_engine_test
+  kind: function.lua
+  meta:
+    type: test
+    suite: kickside_work
+  source: file://retired_item_budgets_engine_test.lua
+  method: run
+  modules:
+  - time
+  - sql
+  imports:
+    item_repo: kickside.work.persist:item_repo
+    test: wippy.test:test
+    fixture: app:fixture
+    steps: app:steps
+    database: kickside.work.persist:db
+    limits: kickside.work.settings:limits
+    policy: kickside.work.domain:policy
+    retention_repo: kickside.work.persist:retention_repo
+    clock: kickside.work.domain:clock
+- name: rollup_engine_test
+  kind: function.lua
+  meta:
+    type: test
+    suite: kickside_work
+    timeout: 600s
+  source: file://rollup_engine_test.lua
+  method: run
+  imports:
+    schema_repo: kickside.work.persist:schema_repo
+    board_repo: kickside.work.persist:board_repo
+    rollup_fixture: app:rollup_fixture
+    test: wippy.test:test
+    fixture: app:fixture
+    steps: app:steps
+    database: kickside.work.persist:db
+- name: retention_policy_engine_test
+  kind: function.lua
+  meta:
+    type: test
+    suite: kickside_work
+    timeout: 600s
+  source: file://retention_policy_engine_test.lua
+  method: run
+  modules: [funcs, time]
+  imports:
+    item_repo: kickside.work.persist:item_repo
+    comments: kickside.work.persist:comment_repo
+    clock: kickside.work.domain:clock
+    test: wippy.test:test
+    fixture: app:fixture
+    steps: app:steps
+    database: kickside.work.persist:db
+    rows: kickside.work.persist:retention_repo
+    policy: kickside.work.domain:policy

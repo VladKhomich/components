@@ -11,13 +11,10 @@ entries:
   source: file://../rollup_test.lua
   method: run
   imports:
-    schema_repo: kickside.work.persist:schema_repo
-    board_repo: kickside.work.persist:board_repo
     rollup_fixture: app:rollup_fixture
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps
-    database: kickside.work.persist:db
 - name: rollup_schema_test
   kind: function.lua
   meta:
@@ -210,17 +207,13 @@ entries:
     timeout: 600s
   source: file://../retention_policy_test.lua
   method: run
-  modules: [funcs, time]
+  modules: [time]
   imports:
-    item_repo: kickside.work.persist:item_repo
-    comments: kickside.work.persist:comment_repo
     operations: app:operation_steps
     clock: kickside.work.domain:clock
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps
-    database: kickside.work.persist:db
-    rows: kickside.work.persist:retention_repo
     policy: kickside.work.domain:policy
 - name: board_retention_backlog_test
   kind: function.lua
