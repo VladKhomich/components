@@ -41,7 +41,6 @@ entries:
     resources:
     - app:work_call
     - app:publish_flow
-    - app:register_schemaless_board
     actions:
     - funcs.call
     effect: allow
@@ -313,30 +312,13 @@ entries:
   kind: function.lua
   source: file://work_call.lua
   method: run
-  modules: &work_call_modules
+  modules:
   - contract
   - security
   - registry
   - funcs
-  - uuid
-  imports: &work_call_imports
+  imports:
     component: kickside.component:component
-    envelope: kickside.component:envelope
-- name: register_schemaless_board
-  kind: function.lua
-  source: file://work_call.lua
-  method: register_schemaless
-  modules: *work_call_modules
-  imports: *work_call_imports
-  security:
-    policies: [app:schemaless_fixture_create]
-- name: schemaless_fixture_create
-  kind: security.policy
-  meta: {private: true, service_only: true, producers: [app:register_schemaless_board]}
-  policy:
-    resources: [kickside.work.binding:board]
-    actions: [component.kind.create, component.kind.update]
-    effect: allow
 - name: fixture
   kind: library.lua
   source: file://fixture.lua

@@ -178,9 +178,11 @@ entries:
     type: test
     suite: kickside_work
     timeout: 300s
-    comment: Field usage under a redelivered fold batch.
+    comment: Field usage under a redelivered fold batch and the classification of a first schema.
   source: file://evolve_engine_test.lua
   method: run
+  modules:
+  - uuid
   imports:
     test: wippy.test:test
     fixture: app:fixture
@@ -189,6 +191,7 @@ entries:
     database: kickside.work.persist:db
     board_fold: kickside.work.persist:board_fold
     domain: kickside.work.persist:types
+    schema_plan: kickside.work.command:schema_plan
 - name: rank_engine_test
   kind: function.lua
   meta:

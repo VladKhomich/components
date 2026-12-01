@@ -95,12 +95,12 @@ end
 
 local function board(): (fixture.Handle, Call, string)
     local h = fixture.board({ bare = true })
-    local install = { pack = PACK, expected_generation = 0 }
+    local install = { pack = PACK, expected_generation = 1 }
     local plan, err = h.call("pack_plan", install)
     assert(plan, steps.detail(err))
     test.eq(plan.class, "initial")
     local installed, install_err = h.call("pack_apply", {
-        pack = PACK, expected_generation = 0, key = "maintainer-pipeline-pack", starter = false,
+        pack = PACK, expected_generation = 1, key = "maintainer-pipeline-pack", starter = false,
     })
     assert(installed, steps.detail(install_err))
     test.eq(installed.status, "done")

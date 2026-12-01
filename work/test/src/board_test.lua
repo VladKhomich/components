@@ -80,11 +80,11 @@ local function define()
             test.is_nil(boards[second].ui_app)
             test.is_nil(boards[unbound].ui_app)
         end)
-        extension_case("lists admitted authoring options before the first schema", function()
+        extension_case("lists admitted authoring options on an empty first schema", function()
             local board = fixture.board({ bare = true })
             local options = assert(board.call("schema_options", {}))
-            test.eq(options.as_of, 0)
-            test.eq(options.generation, 0)
+            test.is_true(options.as_of > 0)
+            test.eq(options.generation, 1)
             local guards, scopes, apps = {}, {}, {}
             for _, guard in ipairs(options.guards) do guards[guard.id] = guard end
             for _, scope in ipairs(options.scopes) do scopes[scope.id] = scope end
@@ -224,7 +224,7 @@ local function define()
             test.eq(response.body.data.status, "updated")
         end)
 
-        test.it("edits metadata before a first schema and retains it when the schema arrives", function()
+        test.it("edits metadata on an empty schema and retains it when the full schema arrives", function()
             local h = fixture.board({ bare = true })
             test.eq(assert(h.call("update", { title = "New board", description = "Before schema" })).status, "updated")
             assert(h.call("apply_schema", { declaration = fixture.declaration(h.prefix) }))

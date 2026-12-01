@@ -94,17 +94,6 @@ local function define()
                 test.eq(assert(h.call("plan_schema", request)).class, "semantic")
             end
         end)
-        test.it("classifies the first schema as initial with an empty change list", function()
-            local h = fixture.board({ bare = true })
-            local d = fixture.declaration(h.prefix)
-            local plan = assert(h.call("plan_schema", { declaration = d }))
-            test.eq(plan.class, "initial")
-            test.eq(#plan.changes, 0)
-            local applied = assert(h.call("apply_schema", { declaration = d }))
-            test.eq(applied.class, "initial")
-            test.eq(#applied.changes, 0)
-        end)
-
         test.it("merges a partial field declaration and stamps the effective schema", function()
             local h = fixture.board()
             local request = { fields = { { code = "title", form = "text", track = true, intervals = true } } }

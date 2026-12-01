@@ -55,12 +55,12 @@ local function define()
             test.eq(err:details().code, "plugin_not_admitted")
         end)
 
-        test.it("offers admitted plugins and field types before the first schema", function()
+        test.it("offers admitted plugins and field types on an empty first schema", function()
             local board = fixture.board({ bare = true })
             local session = scoped.admin()
             steps.call(board, "grant", { subject_id = session.id, mask = 15 })
             local options = assert(session.call("schema_options", {}, board.id))
-            test.eq(options.generation, 0)
+            test.eq(options.generation, 1)
             local field_types: { [string]: string } = {}
             for _, descriptor in ipairs(options.field_types) do field_types[descriptor.id] = descriptor.form end
             test.eq(field_types.option, "text")

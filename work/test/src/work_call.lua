@@ -9,7 +9,6 @@ local funcs = require("funcs")
 local automations = require("automations")
 local registry = require("registry")
 local component_envelope = require("component_envelope")
-local uuid = require("uuid")
 local json = require("json")
 
 local M = {}
@@ -38,32 +37,8 @@ local function invoke(service: Service, method: string, arg: unknown): (unknown,
     return fn(service, arg)
 end
 
-function M.register_schemaless(input: { impl_id: string }): (unknown, error?)
-    local id = uuid.v4()
-    local result, err = assert(component.get_service()):register({
-        component_id = id, impl_id = input.impl_id, meta = { title = "Schema-less board" },
-        additional_access = { { subject_id = "kickside.work.execution", subject_type = "service",
-            access_mask = component.ACCESS.ADMIN | component.ACCESS.READ | component.ACCESS.WRITE } },
-    })
-    if err then return nil, err end
-    local failure = component_envelope.error_of(result, "register")
-    if failure then return nil, failure end
-    local threads, open_err = open("kickside.core:threads")
-    if not threads then return nil, open_err end
-    local _, thread_err = invoke(threads, "ensure_thread", { component_id = id, impl_id = input.impl_id, thread_class = "work.board" })
-    if thread_err then return nil, thread_err end
-    return { board_id = id }, nil
-end
-
 function M.run(input: unknown): (unknown, error?)
     local op, id, req = input.op, input.board_id, input.request or {}
-    if op == "register_schemaless" then
-        local kinds, err = registry.find({ [".kind"] = "contract.binding", ["meta.thread_class"] = "work.board" })
-        if err or not kinds or #kinds ~= 1 then
-            return nil, err or errors.new({ kind = errors.NOT_FOUND, message = "no single Work board kind" })
-        end
-        return funcs.call("app:register_schemaless_board", { impl_id = tostring(kinds[1].id) })
-    end
     if op == "open_board" then
         local board, err = board_client.board()
         return board and true or nil, err

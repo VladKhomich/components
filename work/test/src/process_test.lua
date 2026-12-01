@@ -132,7 +132,7 @@ local function define()
             local h = fixture.board({ bare = true })
             local out, err = h.call("apply_schema", { declaration = flow(h.prefix) })
             test.is_nil(err)
-            test.eq(out.generation, 1)
+            test.eq(out.generation, 2)
             local view = assert(h.call("get_schema", {}))
             local p = view.compiled.processes[1]
             test.eq(p.initial, "todo")
@@ -254,7 +254,7 @@ local function define()
             }
             local out, err = h.call("apply_schema", { declaration = d })
             test.is_nil(err)
-            test.eq(out.generation, 1)
+            test.eq(out.generation, 2)
             local compiled = assert(h.call("get_schema", {})).compiled.processes[1]
             test.eq(compiled.states[2].kind, "automated")
             test.eq(compiled.states[3].release_when.approvals.min, 1)
