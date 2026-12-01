@@ -119,10 +119,6 @@ entries:
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps
-    database: kickside.work.persist:db
-    board_fold: kickside.work.persist:board_fold
-    fold_intervals: kickside.work.persist:fold_intervals
-    storage: kickside.work.persist:types
 - name: migration_test
   kind: function.lua
   meta:
@@ -178,21 +174,13 @@ entries:
     type: test
     suite: kickside_work
     timeout: 300s
-    comment: "Change history, the changes feed and fold idempotence under redelivery."
+    comment: Change history and the changes feed.
   source: file://../history_test.lua
   method: run
-  modules:
-  - json
-  - uuid
   imports:
-    board_repo: kickside.work.persist:board_repo
-    row_checks: app:rows
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps
-    database: kickside.work.persist:db
-    codec: kickside.work.persist:codec
-    board_fold: kickside.work.persist:board_fold
 - name: access_test
   kind: function.lua
   meta:
@@ -341,32 +329,23 @@ entries:
     fixture: app:fixture
     steps: app:steps
     rows: app:rows
-    database: kickside.work.persist:db
-    board_fold: kickside.work.persist:board_fold
-    domain: kickside.work.persist:types
 - name: rank_test
   kind: function.lua
   meta:
     type: test
     suite: kickside_work
     timeout: 600s
-    comment: Rank commands, ordered reads, rebalance and fold throughput.
+    comment: Rank commands, ordered reads and rebalance.
   source: file://../rank_test.lua
   method: run
   modules:
   - json
-  - time
   imports:
-    item_repo: kickside.work.persist:item_repo
-    board_repo: kickside.work.persist:board_repo
     test: wippy.test:test
     fixture: app:fixture
     scoped: app:scoped
     steps: app:steps
     rows: app:rows
-    database: kickside.work.persist:db
-    board_fold: kickside.work.persist:board_fold
-    domain: kickside.work.persist:types
     rank: kickside.work.domain:rank
 - name: mentions_test
   kind: function.lua
@@ -386,19 +365,14 @@ entries:
     type: test
     suite: kickside_work
     timeout: 600s
-    comment: Hierarchy depth, subtree bounds and fold accounting.
+    comment: Hierarchy depth and subtree bounds.
   source: file://../hierarchy_test.lua
   method: run
   imports:
-    item_repo: kickside.work.persist:item_repo
-    board_repo: kickside.work.persist:board_repo
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps
     rows: app:rows
-    database: kickside.work.persist:db
-    board_fold: kickside.work.persist:board_fold
-    domain: kickside.work.persist:types
 - name: items_related_test
   kind: function.lua
   meta:

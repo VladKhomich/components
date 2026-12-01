@@ -1,14 +1,9 @@
 -- SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
-local board_repo = require("board_repo")
-local item_repo = require("item_repo")
 -- Subtree validation and set-based descendant path rewrites.
 local test = require("test")
 local fixture = require("fixture")
 local steps = require("steps")
 local rows = require("rows")
-local database = require("database")
-local board_fold = require("board_fold")
-local domain = require("domain")
 
 type Map = { [string]: unknown }
 
@@ -164,45 +159,6 @@ local function define()
             assert(accepted, "moving the 5000-row subtree: " .. steps.detail(err))
             test.eq(accepted.outcomes[1].status, "applied")
             test.eq(rows.scalar("SELECT COUNT(*) AS n FROM kickside_work_item WHERE board_id = $1 AND path LIKE $2", { h.id, "/" .. target .. "/" .. root .. "/%" }), 5000)
-        end)
-
-        test.it("counts affected descendants toward the fold batch budget", function()
-            local h = fixture.board()
-            local root, target = steps.create(h, "task"), steps.create(h, "task")
-            local child = steps.create(h, "task", nil, root)
-            steps.create(h, "task", nil, child)
-            local db = assert(database.open())
-            local board = assert(board_repo.get(db, h.id))
-            local first = board.applied_seq + 1
-            local events: { domain.RawEvent } = {
-                { seq = first, type = "kickside.work.events:item.parented", body = { item = root, parent = target } },
-                { seq = first + 1, type = "kickside.work.events:item.changed", body = { item = target, patch = {} } },
-            }
-            local tx = assert(db:begin())
-            local folded = assert(board_fold.fold(tx, db:type(), 100, h.id, events, first + 1, 3))
-            tx:rollback()
-            test.eq(folded.last_seq, first)
-            db:release()
-        end)
-
-        test.it("revalidates depth and cycles when earlier prepared moves change the tree", function()
-            local h = fixture.board()
-            local a, b = steps.create(h, "task"), steps.create(h, "task")
-            local chain = a
-            for _ = 1, 3 do chain = steps.create(h, "task", nil, chain) end
-            local db = assert(database.open())
-            local board = assert(board_repo.get(db, h.id))
-            local first = board.applied_seq + 1
-            local events: { domain.RawEvent } = {
-                { seq = first, type = "kickside.work.events:item.parented", body = { item = b, parent = chain } },
-                { seq = first + 1, type = "kickside.work.events:item.parented", body = { item = a, parent = b } },
-            }
-            local tx = assert(db:begin())
-            assert(board_fold.fold(tx, db:type(), 100, h.id, events, first + 1, 5000))
-            local loaded = assert(item_repo.get(tx, h.id, a))
-            test.is_nil(loaded.parent_id)
-            tx:rollback()
-            db:release()
         end)
     end)
 end

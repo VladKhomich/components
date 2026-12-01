@@ -11,14 +11,8 @@ entries:
   method: run
   modules:
   - time
-  - sql
   imports:
-    item_repo: kickside.work.persist:item_repo
     test: wippy.test:test
     fixture: app:fixture
     steps: app:steps
-    database: kickside.work.persist:db
-    limits: kickside.work.settings:limits
-    policy: kickside.work.domain:policy
-    retention_repo: kickside.work.persist:retention_repo
     clock: kickside.work.domain:clock
