@@ -416,8 +416,6 @@ entries:
     fixture: app:fixture
     steps: app:steps
     shape: kickside.work.domain:shape
-    database: kickside.work.persist:db
-    tables: kickside.work.persist:generated
 - name: model_data_test
   kind: function.lua
   meta:
@@ -506,17 +504,11 @@ entries:
   - funcs
   - json
   imports:
-    item_repo: kickside.work.persist:item_repo
-    retention: kickside.work.persist:retention_repo
-    process_repo: kickside.work.persist:process_repo
-    board_repo: kickside.work.persist:board_repo
     test: wippy.test:test
     scoped: app:scoped
     fixture: app:fixture
     steps: app:steps
-    database: kickside.work.persist:db
-    codec: kickside.work.persist:codec
-    board_fold: kickside.work.persist:board_fold
+    stage_fixture: app:stage_fixture
 - name: gate_reads_test
   kind: function.lua
   meta: {type: test, suite: kickside_work, timeout: 300s}

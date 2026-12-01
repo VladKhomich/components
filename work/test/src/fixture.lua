@@ -103,6 +103,24 @@ function M.workflow(prefix: string): { [string]: unknown }
     return d
 end
 
+-- regional_workflow returns a declaration whose parallel state runs qa and security regions from a shared review state.
+function M.regional_workflow(): { [string]: unknown }
+    return { key_prefix = M.fresh_prefix(), fields = { { code = "owner", type = "principal" } },
+        item_types = { { id = "task", process = "flow", fields = { "owner" } } },
+        processes = { { id = "flow", initial = "todo", states = {
+            { id = "todo", category = "unstarted" },
+            { id = "parallel", category = "started", kind = "parallel", join = "all", regions = {
+                { id = "qa", initial = "review" }, { id = "security", initial = "review" },
+            } },
+            { id = "review", category = "started" }, { id = "done", category = "completed" },
+            { id = "canceled", category = "canceled" },
+        }, transitions = {
+            { id = "start", from = { "todo" }, to = "parallel" },
+            { id = "pass", from = { "review" }, to = "done" },
+            { id = "cancel", from = { "review" }, to = "canceled" },
+        } } } }
+end
+
 type Call = (string, unknown) -> (unknown, error?)
 type Handle = { id: string, prefix: string, actor: security.Actor, executor: unknown, call: Call }
 M.Handle = Handle

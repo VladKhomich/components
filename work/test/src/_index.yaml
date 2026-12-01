@@ -349,6 +349,13 @@ entries:
   source: file://rollup_fixture.lua
   imports:
     fixture: app:fixture
+- name: stage_fixture
+  kind: library.lua
+  source: file://stage_fixture.lua
+  imports:
+    test: wippy.test:test
+    fixture: app:fixture
+    steps: app:steps
 - name: system_delete
   kind: function.lua
   source: file://system_delete.lua

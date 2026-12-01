@@ -26,14 +26,10 @@ entries:
   modules:
   - json
   imports:
-    schema_repo: kickside.work.persist:schema_repo
-    board_repo: kickside.work.persist:board_repo
     test: wippy.test:test
     fixture: app:fixture
     rollup_fixture: app:rollup_fixture
     steps: app:steps
-    database: kickside.work.persist:db
-    scoped: app:scoped
     reindex: app:reindex_threads
     jobs: kickside.core.jobs:jobs
 - name: event_security_test

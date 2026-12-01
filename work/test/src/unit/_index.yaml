@@ -300,3 +300,56 @@ entries:
     database: kickside.work.persist:db
     rows: kickside.work.persist:retention_repo
     policy: kickside.work.domain:policy
+- name: stage_runs_unit_test
+  kind: function.lua
+  meta:
+    type: test
+    suite: kickside_work
+    timeout: 300s
+  source: file://stage_runs_test.lua
+  method: run
+  modules: [json]
+  imports:
+    item_repo: kickside.work.persist:item_repo
+    retention: kickside.work.persist:retention_repo
+    process_repo: kickside.work.persist:process_repo
+    board_repo: kickside.work.persist:board_repo
+    test: wippy.test:test
+    fixture: app:fixture
+    steps: app:steps
+    database: kickside.work.persist:db
+    codec: kickside.work.persist:codec
+    board_fold: kickside.work.persist:board_fold
+    stage_fixture: app:stage_fixture
+- name: process_regions_unit_test
+  kind: function.lua
+  meta:
+    type: test
+    suite: kickside_work
+    timeout: 300s
+  source: file://process_regions_test.lua
+  method: run
+  imports:
+    test: wippy.test:test
+    fixture: app:fixture
+    steps: app:steps
+    database: kickside.work.persist:db
+    tables: kickside.work.persist:generated
+- name: rollup_schema_unit_test
+  kind: function.lua
+  meta:
+    type: test
+    suite: kickside_work
+    timeout: 600s
+  source: file://rollup_schema_test.lua
+  method: run
+  modules: [json]
+  imports:
+    schema_repo: kickside.work.persist:schema_repo
+    board_repo: kickside.work.persist:board_repo
+    test: wippy.test:test
+    fixture: app:fixture
+    steps: app:steps
+    database: kickside.work.persist:db
+    scoped: app:scoped
+    reindex: app:reindex_threads
