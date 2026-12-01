@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: '1.0'
+namespace: app
+entries:
+- name: capacity_retirement
+  kind: function.lua
+  meta: {type: test, suite: kickside_work_planning_capacity, timeout: 120s}
+  source: file://capacity_retirement_test.lua
+  method: run
+  imports:
+    test: wippy.test:test
+    scoped: app:scoped
+    steps: app:steps
+    capacity_board: app:capacity_board
+    capacity_repo: kickside.work.planning.persist:capacity_repo
+    planning_db: kickside.work.planning.persist:db

@@ -3,84 +3,18 @@ local test = require("test")
 local fixture = require("fixture")
 local scoped = require("scoped")
 local steps = require("steps")
-local capacity_repo = require("capacity_repo")
-local planning_db = require("planning_db")
+local capacity_board = require("capacity_board")
 
-local PLUGIN = "kickside.work.planning:plugin"
-local PACK = "kickside.work.planning:pack"
-local PROJECTION = "kickside.work.planning:capacity_lifecycle"
-
-local function report(caller, method, input)
-    return caller.call("contract_request", {
-        contract = "kickside.work.planning:planning", method = method, value = input,
-    })
-end
-
-local function board(caller)
-    local h = scoped.board(caller, {
-        key_prefix = fixture.fresh_prefix(),
-        fields = {
-            { code = "title", form = "text" },
-            { code = "assignee", type = "principal", index = "key" },
-            { code = "estimate", form = "int", index = "number" },
-            { code = "visibility_level", form = "text", index = "key" },
-        },
-        item_types = {
-            { id = "task", process = "delivery", fields = { "title", "assignee", "estimate", "visibility_level" } },
-        },
-        processes = { { id = "delivery", initial = "open", states = {
-            { id = "open", category = "started" }, { id = "done", category = "completed" },
-            { id = "canceled", category = "canceled" },
-        }, transitions = {
-            { id = "finish", from = { "open" }, to = "done" }, { id = "cancel", from = { "open" }, to = "canceled" },
-        } } },
-        visibility = { field = "visibility_level", bypass = "admin", levels = { { id = "private", holders = {} } } },
-    })
-    assert(h.call("pack_apply", { pack = PACK, expected_generation = 1, key = "planning",
-        plugin_configs = { [PLUGIN] = { issue_types = { "task" }, points_field = "estimate" } } }))
-    return h
-end
-
-local function capacity(h, sprint, unit, rows)
-    local state = steps.ready(h)
-    local result, err = report(h.executor, "set_capacity", {
-        board_id = h.id, sprint_id = sprint, expected_version = 0, unit = unit,
-        rows = rows or { { person = h.executor.id, amount = 8 }, { person = scoped.member().id, amount = 0 } },
-    })
-    assert(result, steps.detail(err))
-    test.eq(result.version, 1)
-    return assert(state.attachment_id)
-end
-
-local function stored(attachment, sprint)
-    return assert(planning_db.with_db(function(db)
-        return capacity_repo.get(db, attachment, sprint)
-    end))
-end
+local PLUGIN = capacity_board.PLUGIN
+local PACK = capacity_board.PACK
+local report = capacity_board.report
+local board = capacity_board.board
+local capacity = capacity_board.capacity
+local caught_up = capacity_board.caught_up
 
 local function task(h, sprint, person, estimate, visibility)
     return steps.create(h, "task", { title = "Task", planning_sprint = sprint and { board = h.id, item = sprint },
         assignee = person and { kind = "user", id = person }, estimate = estimate, visibility_level = visibility })
-end
-
-local function caught_up(h): integer
-    local target = steps.ready(h).as_of
-    local listed = steps.call(h, "contract_request", {
-        contract = "kickside.core:threads", method = "list_projections", value = { thread_id = h.id },
-    })
-    local key
-    for _, projection in ipairs(listed.projections) do
-        if projection.kind == PROJECTION then key = projection.projection_key end
-    end
-    local result = steps.call(h, "contract_request", {
-        contract = "kickside.core:threads", method = "catch_up_projection",
-        value = { thread_id = h.id, kind = PROJECTION, projection_key = assert(key), target_seq = target, max_ticks = 40 },
-    })
-    test.is_true(result.done)
-    local cursor = steps.ready(h).projections[PROJECTION]
-    test.is_false(cursor.bootstrapping)
-    test.is_true(cursor.last_seq >= target)
-    return result.ticks
 end
 
 local function define()
@@ -208,35 +142,6 @@ local function define()
             test.eq(#held.rows, 2)
         end)
 
-        test.it("retires capacity after the installed sweep purges a sprint", function()
-            local h = board(scoped.admin())
-            assert(h.call("apply_schema", { declaration = { policy = { trash_days = 0, tombstone_days = 30 } } }))
-            local sprint = steps.create(h, "sprint", { planning_name = "Sprint" })
-            local id = capacity(h, sprint, "points")
-            test.eq(steps.one(h, { op = "delete", item = sprint }).status, "applied")
-            steps.wait_for("component." .. h.id, "sprint purge", function(): boolean
-                local page = steps.call(h, "query", {
-                    include_trashed = true, where = { field = "id", op = "eq", value = sprint },
-                })
-                return #page.items == 0
-            end)
-            caught_up(h)
-            test.is_nil(stored(id, sprint).version)
-        end)
-
-        test.it("retires capacity when its sprint moves to another board", function()
-            local admin = scoped.admin()
-            local source, target = board(admin), board(admin)
-            local sprint = steps.create(source, "sprint", { planning_name = "Sprint" })
-            local id = capacity(source, sprint, "points")
-            local started = assert(source.call("move", { item = sprint, to_board = target.id, key = "move-capacity",
-                map = { type = {}, state = {}, fields = {}, relations = {} } }))
-            steps.wait_for_job(started.job_id, true)
-            test.eq(steps.call(source, "move_status", { move_id = started.move_id }).status, "done")
-            caught_up(source)
-            test.is_nil(stored(id, sprint).version)
-        end)
-
         test.it("keeps restorable capacity when the lifecycle feed resets after a board prefix change", function()
             local admin = scoped.admin()
             local h = board(admin)
@@ -251,26 +156,6 @@ local function define()
             local result = assert(report(admin, "check_capacity", { board_id = h.id, sprint_id = sprint }))
             test.eq(result.version, 1)
             test.eq(result.total.capacity, 8)
-        end)
-
-        test.it("drains the deleted attachment without changing another board's capacity", function()
-            local admin = scoped.admin()
-            local h, other = board(admin), scoped.board(admin)
-            assert(other.call("apply_schema", { declaration = { plugins = { { use = PLUGIN } } } }))
-            local sprint = steps.create(h, "sprint", { planning_name = "Sprint" })
-            local other_sprint = steps.create(other, "sprint", { planning_name = "Another sprint" })
-            local id = capacity(h, sprint, "points")
-            capacity(other, other_sprint, "minutes")
-            local refused, err = other.call("apply_schema", { declaration = { plugins = {} } })
-            test.is_nil(refused)
-            test.eq(assert(err):details().code, "migration_required")
-            local deletion = steps.call(h, "delete", {})
-            steps.wait_for_job(deletion.job_id)
-            steps.wait_for("component." .. id, "Planning attachment cleanup", function(): boolean
-                return stored(id, sprint).version == nil
-            end)
-            local held = assert(report(admin, "check_capacity", { board_id = other.id, sprint_id = other_sprint }))
-            test.eq(held.version, 1)
         end)
 
         test.it("reactivates Planning with a new attachment and unset capacity", function()
