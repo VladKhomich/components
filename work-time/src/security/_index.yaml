@@ -130,7 +130,7 @@ entries:
   kind: security.policy
   meta: {private: true, service_only: true}
   policy:
-    resources: [find, ensure_thread, find_event_by_external, catch_up_projection, append_events]
+    resources: [find, ensure_thread, get_projection_cursor, find_event_by_external, catch_up_projection, append_events]
     actions: [contract.call]
     effect: allow
 - name: publish_worklog

@@ -28,6 +28,9 @@ local function run(input: Request): (unknown, error?)
         return nil, errors.new({ kind = errors.NOT_FOUND, message = "Time's attachment thread is unavailable",
             details = { code = "time_thread_unavailable" } })
     elseif input.method == "ensure" then
+        local cursor, cursor_err = threads:get_projection_cursor({ thread_id = attachment, kind = KIND })
+        if cursor then return cursor, nil end
+        if cursor_err and not errors.is(cursor_err, errors.NOT_FOUND) then return nil, cursor_err end
         return threads:ensure_thread({ component_id = attachment, impl_id = "kickside.work.time:attachment" })
     elseif input.method == "receipt" then
         return threads:find_event_by_external({ thread_id = attachment, event_type = "kickside.work.time.events:worklog.created",
