@@ -105,9 +105,12 @@ local function define()
             local board_row = assert(board_repo.get(db, h.id))
             local field = board_row.model.fields.points.id
             local seq = board_row.applied_seq
+            local at, actor = time.now():utc():format(time.RFC3339), h.actor:id()
             local events: { domain.RawEvent } = {
-                { seq = seq + 1, type = "kickside.work.events:item.changed", body = { item = a, patch = { { f = field, v = 9 } } } },
-                { seq = seq + 2, type = "kickside.work.events:item.changed", body = { item = b, patch = { { f = field, v = 7 } } } },
+                { seq = seq + 1, type = "kickside.work.events:item.changed",
+                    body = { item = a, at = at, actor = actor, patch = { { f = field, v = 9 } } } },
+                { seq = seq + 2, type = "kickside.work.events:item.changed",
+                    body = { item = b, at = at, actor = actor, patch = { { f = field, v = 7 } } } },
             }
             local tx = assert(db:begin())
             local out = assert(board_fold.fold(tx, db:type(), 100, h.id, events, seq + 2, 2))
