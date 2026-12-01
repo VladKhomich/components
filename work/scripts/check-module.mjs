@@ -50,6 +50,34 @@ for (const file of (await walk(resolve(root, 'src'))).filter(path => path.endsWi
 
 const family = ['work', 'work-planning', 'work-time', 'work-search', 'work-kanban', 'work-admin', 'work-templates', 'work-agent-queue']
 const hostScoped = new Set(['work-admin'])
+// Hold and fault fixtures. Work has no public pause, sweep-at-instant or fault hook, and the runtime checks
+// process.send against a process id, so these exact references stay until a public way exists.
+const declaredFixtures = new Set([
+  // Scope resolver fixture that holds a bulk job delegates to the installed resolver.
+  'work/test/src/bulk_move.yaml: private platform reference: kickside.users.binding:scope_resolver_func',
+  // Sync fixture that holds a stage install delegates to the installed sync method.
+  'work/test/src/flow_binding.yaml: private platform reference: kickside.sync:sync_prepare_install',
+  // Frozen-plan fixture reads the schema command the held install replays.
+  'work/test/src/flow_binding.yaml: private Work reference: kickside.work.command:schema_commands',
+  // Threads fixture holds rebuild jobs by their job type.
+  'work/test/src/reindex_threads.lua: private Work reference: kickside.work.jobs:reindex',
+  'work/test/src/reindex_threads.lua: private Work reference: kickside.work.jobs:recompute',
+  'work/test/src/_index.yaml: wildcard allow policy: fixture_gate_registry',
+  // Retention runs at a supplied instant.
+  'work/test/src/retention_fleet.yaml: private Work reference: kickside.work.jobs:retention',
+  // Realtime capture receives process.send, which the runtime checks against the target process id.
+  'work/test/src/_index.yaml: wildcard allow policy: realtime_capture_events',
+  // Parked-migration case injects a fault into the migration command.
+  'work-admin/test/.wippy.yaml: override of a private or production entry: kickside.work.command:migration:imports.component',
+  'work-admin/test/.wippy.yaml: private Work reference: kickside.work.command:migration',
+])
+const usedFixtures = new Set()
+function fixture(path, message, token) {
+  const key = `${path}: ${message}: ${token}`
+  if (!declaredFixtures.has(key)) return false
+  usedFixtures.add(key)
+  return true
+}
 const table = 'kickside_(?:work_|job|event|component|thread|setting|retention|user|projection)\\w*|app_users?\\w*|wippy_\\w+'
 const tableStart = '(?:"?\\w+"?\\s*\\.\\s*)?"?'
 const writes = new RegExp(`\\b(?:insert\\s+(?:or\\s+\\w+\\s+)?into|replace\\s+into|update(?:\\s+or\\s+\\w+)?|delete\\s+from|truncate(?:\\s+table)?)\\s+${tableStart}(?:${table})\\b`, 'i')
@@ -137,7 +165,8 @@ for (const { module, files, sources } of registrySources) {
       for (const match of matches) {
         if (boundedJobsWait && message === 'wall-clock wait' && /^\btime\.after\(\s*["']\d+ms["']/.test(match[0])) continue
         const line = source.slice(0, match.index).split(newline).length
-        if (!/^\s*(?:--|#|\/\/)/.test(lines[line - 1])) report(`${path}:${line}: ${message}`)
+        const token = match[0].trim().replace(/^["']|["']?\s*:$/g, '')
+        if (!/^\s*(?:--|#|\/\/)/.test(lines[line - 1]) && !fixture(path, message, token)) report(`${path}:${line}: ${message}`)
       }
     }
     // Engine unit tests live under test/src/unit and may import their own module's private entries.
@@ -149,7 +178,8 @@ for (const { module, files, sources } of registrySources) {
         && !(id.startsWith(namespace + '.persist:') && retentionRepo.test(id))
         && !(module === 'work' && publicJobLocator.exec(line)?.[1] === id)
         && !workRetentionImports.get(path)?.has(id)
-        && !(timeRetentionFixtures.has(path) && timeRetentionImports.has(id)))) {
+        && !(timeRetentionFixtures.has(path) && timeRetentionImports.has(id))
+        && !fixture(path, 'private Work reference', id))) {
         report(`${path}:${index + 1}: private Work reference`)
       }
     }
@@ -166,10 +196,17 @@ for (const { module, files, sources } of registrySources) {
     for (const entry of policiesByFile[index]?.entries ?? []) {
       if (entry.kind !== 'security.policy' || entry.policy?.effect !== 'allow') continue
       if ([entry.policy.resources].flat().some(resource => typeof resource === 'string' && resource.includes('*'))
-          || [entry.policy.actions].flat().includes('*')) report(`${path}:${entry.name}: wildcard allow policy`)
+          || [entry.policy.actions].flat().includes('*')) {
+        if (!fixture(path, 'wildcard allow policy', entry.name)) report(`${path}:${entry.name}: wildcard allow policy`)
+      }
       if ([entry.groups].flat().includes('wippy.security:process')) report(`${path}:${entry.name}: process group grant`)
     }
   }
+}
+
+for (const key of declaredFixtures) {
+  const [path] = key.split(': ')
+  if (!usedFixtures.has(key) && await exists(resolve(root, '..', path))) report(`${key}: declared fixture is no longer present`)
 }
 
 if (process.argv.includes('--conformance')) {
