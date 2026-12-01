@@ -123,6 +123,8 @@ entries:
     steps: app:steps
     database: kickside.work.persist:db
     board_fold: kickside.work.persist:board_fold
+    fold_intervals: kickside.work.persist:fold_intervals
+    storage: kickside.work.persist:types
 - name: migration_test
   kind: function.lua
   meta:

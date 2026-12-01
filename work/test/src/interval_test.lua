@@ -8,6 +8,8 @@ local fixture = require("fixture")
 local steps = require("steps")
 local database = require("database")
 local board_fold = require("board_fold")
+local fold_intervals = require("fold_intervals")
+local storage = require("storage")
 
 type Map = { [string]: unknown }
 
@@ -44,6 +46,24 @@ end
 
 local function define()
     test.describe("intervals", function()
+        test.it("closes and opens independent migration intervals in storage batches", function()
+            local writes = 0
+            local recorder = {
+                execute = function(_, _, _) writes = writes + 1; return { rows_affected = 1 }, nil end,
+            }
+            local tx = (recorder :: unknown) :: storage.Executor
+            local batch: storage.FoldBatch = {
+                per = 100, board_id = "board", cache = {}, dirty = {}, history = {}, rows = 0, written = {}, usage = {},
+            }
+            for i = 1, 12 do
+                local err = fold_intervals.shift(tx, batch, "board", "item-" .. i, "state", i, "review",
+                    "2026-11-30T12:00:00Z", "actor", "todo")
+                test.is_nil(err)
+            end
+            test.is_nil(fold_intervals.flush(tx, batch))
+            test.eq(writes, 2, "one statement closes the old intervals and one opens the new intervals")
+        end)
+
         test.it("stores large text values in declared intervals", function()
             local declaration = fixture.declaration(fixture.fresh_prefix())
             declaration.fields[1].intervals = true
