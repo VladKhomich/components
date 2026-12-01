@@ -63,18 +63,25 @@ local function await_current_live()
     await_live(rows[1] and rows[1].template_seq or 0)
 end
 
-local function sync_jobs()
-    return assert(jobs.list_owner_jobs({kind = "mail-library", id = library_component_id()}))
+local function sync_jobs(status)
+    return assert(jobs.list_owner_jobs({kind = "mail-library", id = library_component_id()}, {status = status}))
 end
 
-local function sync_job(seq, after_id)
-    for _, job in ipairs(sync_jobs()) do
+local function sync_job(seq, after_id, status)
+    for _, job in ipairs(sync_jobs(status)) do
         if job.id ~= after_id then
             local stored = assert(jobs.get_job(job.id))
             if assert(json.decode(stored.payload)).seq == seq then return stored end
         end
     end
     return nil
+end
+
+local function await_sync_exhaustion(seq)
+    return assert(retention_fixture.observe_release(function()
+        local job = sync_job(seq, nil, "dead")
+        if job and job.attempts == 3 then return job end
+    end), "Library sync did not exhaust three failed publications")
 end
 
 local function await_sync_failure(seq)
@@ -173,7 +180,7 @@ local function foreign_list(input)
     return library:list(input)
 end
 
-return {sync_jobs = sync_jobs, sync_job = sync_job, await_current_live = await_current_live, await_sync_idle = await_sync_idle, await_live = await_live, await_sync_failure = await_sync_failure, await = await, remove = remove, invoke = invoke, call = call, async = async, editor = editor, foreign_list = foreign_list,
+return {sync_jobs = sync_jobs, sync_job = sync_job, await_sync_exhaustion = await_sync_exhaustion, await_current_live = await_current_live, await_sync_idle = await_sync_idle, await_live = await_live, await_sync_failure = await_sync_failure, await = await, remove = remove, invoke = invoke, call = call, async = async, editor = editor, foreign_list = foreign_list,
     render = render, mailer = mailer, invoke_mailer = invoke_mailer,
     library_component_id = library_component_id, retention_id = retention_id, boot = boot,
     start_retention = retention_fixture.start}
