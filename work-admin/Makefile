@@ -6,7 +6,7 @@ WORK_ADMIN_PG_PORT ?= 5434
 SHELL := bash
 .SHELLFLAGS := -o pipefail -ec
 
-.PHONY: setup lockrefresh ui-kit ui-widgets ui-setup ui-lock ui-test test-ui typecheck build lint strict check test test-pg structure test-published test-scope pack verify publish
+.PHONY: setup lockrefresh ui-kit ui-widgets ui-setup ui-lock ui-test test-ui test-browser test-browser-shell typecheck build lint strict check test test-pg structure test-published test-scope pack verify publish
 setup: ui-setup
 	cd test && $(WIPPY) install
 	$(MAKE) ui-widgets
@@ -25,6 +25,18 @@ ui-lock: ui-kit
 	npm --prefix ui install --package-lock-only --cache "$(CURDIR)/.wippy/npm-cache"
 ui-test test-ui:
 	npm --prefix ui test -- $(UI_TEST_ARGS)
+test-browser:
+	npm --prefix ui test -- .browser.test.ts
+test-browser-shell:
+	@test -n "$$WORK_ADMIN_BROWSER_PORT" || { echo 'Set WORK_ADMIN_BROWSER_PORT to the test shell tunnel port.' >&2; exit 2; }
+	@read -r session && read -r board && read -r fixture || \
+		{ echo 'Pipe a fresh session, scratch board ID and unique fixture ID on separate lines.' >&2; exit 2; }; \
+	read -r workflow || :; \
+	printf '%s\n' "$$session" | node ui/test/admin-shell.browser.mjs; \
+	printf '%s\n' "$$session" "$$board" | node ui/test/board-definition-flow.shell.browser.mjs; \
+	printf '%s\n' "$$session" "$$fixture" | node ui/test/setup-and-share.browser.mjs; \
+	printf '%s\n' "$$session" | node ui/test/system-navigation.browser.mjs; \
+	printf '%s\n' "$$session" "$$workflow" | node ui/test/workflow-information.browser.mjs
 typecheck:
 	npm --prefix ui run type-check
 build: ui-kit

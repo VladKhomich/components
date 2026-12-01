@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { chromium } from 'playwright'
 
 const origin = 'http://localhost:18160'
-const tunnel = process.env.ADMIN_SHELL_FIRE_PORT || '18160'
+const tunnel = process.env.WORK_ADMIN_BROWSER_PORT || '18160'
 const evidence = process.env.ADMIN_SHELL_SHOTS || 'shots'
 const runs = Number(process.env.ADMIN_SHELL_RUNS || 1)
 assert.ok(Number.isSafeInteger(runs) && runs > 0, 'ADMIN_SHELL_RUNS must be a positive integer')

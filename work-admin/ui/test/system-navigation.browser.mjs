@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
-// Run in Chromium on Fire with a short-lived administrator session on stdin.
+// Read a short-lived administrator session from stdin.
 import assert from 'node:assert/strict'
 import { access } from 'node:fs/promises'
 import { chromium } from 'playwright'
@@ -8,7 +8,7 @@ const input = []
 for await (const chunk of process.stdin) input.push(chunk)
 const token = Buffer.concat(input).toString().trim()
 assert.ok(token, 'Administrator session expected on stdin')
-const tunnelPort = process.env.ADMIN_SYSTEM_FIRE_PORT || '18187'
+const tunnelPort = process.env.WORK_ADMIN_BROWSER_PORT || '18187'
 assert.match(tunnelPort, /^\d{1,5}$/)
 const browser = await chromium.launch({ args: ['--host-resolver-rules=MAP localhost 127.0.0.1:' + tunnelPort] })
 const page = await browser.newPage()

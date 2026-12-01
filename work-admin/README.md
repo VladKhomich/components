@@ -111,3 +111,12 @@ form during pack review. Packed creation uses each required plugin’s declared 
 It submits values under the exact plugin IDs and includes them in the retry
 identity so Work can validate the required configuration. Refresh status explicitly reloads plugin
 lifecycle/projection progress while preserving a schema draft.
+
+## Browser tests
+
+Run `make test-browser` on the browser test VM to run the Playwright cases
+that start their own UI fixture. To run the shell flows against a scratch
+KickSide install, set `WORK_ADMIN_BROWSER_PORT` to the forwarded port and
+pipe the fresh administrator session, scratch board ID and unique fixture ID
+to `make test-browser-shell` on separate lines. The optional fourth line is
+the workflow fixture JSON used by the workflow information flow.
