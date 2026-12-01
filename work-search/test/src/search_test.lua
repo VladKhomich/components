@@ -528,7 +528,7 @@ local function define()
             local denied, err = member("query", { where = { match = "citrine" } }, id)
             test.is_nil(denied)
             test.not_nil(err)
-            test.is_true(err:kind() == errors.PERMISSION_DENIED or err:kind() == errors.NOT_FOUND)
+            test.eq(err:kind(), errors.PERMISSION_DENIED)
         end)
     end)
 end

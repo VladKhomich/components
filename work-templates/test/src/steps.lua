@@ -32,24 +32,39 @@ function M.archive_fields(h: fixture.Handle, declaration: unknown): Map
     return M.call(h, "apply_schema", { declaration = declaration, expected_generation = (plan.generation :: integer) - 1, resolutions = choices })
 end
 
+-- plugins_settled waits until every job slot the board owns is idle, the attachment lifecycle slot among them.
 function M.plugins_settled(board_id: string)
-    local rows = assert(jobs.list_owner_jobs({ kind = "component", id = board_id }, { job_type = "kickside.work.jobs:plugins" }, 1))
-    local id = assert(rows[1], "missing attachment lifecycle job for " .. board_id).id
+    local ids: { string } = {}
+    for _, row in ipairs(assert(jobs.list_owner_jobs({ kind = "component", id = board_id }))) do
+        if row.slot then ids[#ids + 1] = row.id end
+    end
+    assert(#ids > 0, "missing attachment lifecycle job for " .. board_id)
     local ticker = time.ticker("100ms")
     local ticks = ticker:channel()
     local deadline = time.after("60s")
-    local job, err
+    local current: { [string]: unknown } = {}
+    local err
     repeat
-        job, err = jobs.get_job(id)
+        local idle = true
+        for _, id in ipairs(ids) do
+            local job
+            job, err = jobs.get_job(id)
+            if err then break end
+            current[id] = job or "missing"
+            if not job or job.status ~= "pending" or job.scheduled_at ~= nil then idle = false end
+        end
         if err then break end
-        if job and job.status == "pending" and job.scheduled_at == nil then
+        if idle then
             ticker:stop()
-            assert(not job.last_error, tostring(job.last_error))
+            for _, job in pairs(current) do
+                local settled = job :: Map
+                assert(not settled.last_error, tostring(settled.last_error))
+            end
             return
         end
     until channel.select({ ticks:case_receive(), deadline:case_receive() }).channel == deadline
     ticker:stop()
-    error("job " .. id .. " did not settle: " .. (err and M.detail(err) or json.encode(job)), 0)
+    error("jobs of " .. board_id .. " did not settle: " .. (err and M.detail(err) or json.encode(current)), 0)
 end
 
 function M.detached(h: fixture.Handle, id: string)

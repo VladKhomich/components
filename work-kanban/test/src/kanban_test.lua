@@ -67,10 +67,10 @@ local function create_item(owner, board: string, issue_type: string, values: Map
     return reply.item :: string
 end
 
-local function await_attachment(owner, board: string, plugin: string, budget: string): Map
+local function await_attachment(owner, board: string, plugin: string): Map
     local request = { plugin = plugin }
     local context: Map = {}
-    job_wait.until_ready(board, budget, function(): boolean
+    job_wait.until_ready(board, function(): boolean
         context = checked(owner.call("plugin_context", request, board))
         return context.lifecycle.state == "ready"
     end)
@@ -225,7 +225,7 @@ local function define()
             local root = create_item(owner, board, "epic", { title = "Time tracker" })
             local logged = create_item(owner, board, "task", { title = "Logged time" }, root)
             create_item(owner, board, "task", { title = "Without time" }, root)
-            await_attachment(owner, board, plugin, "30s")
+            await_attachment(owner, board, plugin)
             ok(owner.http("POST", path .. "/time/worklogs", {
                 item = logged, key = (uuid.v4()), minutes = 15, work_date = time.now():utc():format("2006-01-02"),
             }))

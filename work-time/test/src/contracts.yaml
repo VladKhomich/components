@@ -15,7 +15,6 @@ entries:
     schemas: kickside.work.time.domain:schemas
     canonical_json: kickside.contract:canonical_json
     fixtures: app:work_time_contract_cases
-    csv: kickside.work.time.api:csv
 - name: work_time_contract_cases
   kind: library.lua
   source: file://contracts_fixtures.lua

@@ -13,7 +13,6 @@ local steps = require("steps")
 local test = require("test")
 local canonical = require("canonical")
 
-local API = "kickside.work.planning.api:"
 local TRAITS = "kickside.work.planning.traits:"
 local PLANNING = "kickside.work.planning:"
 
@@ -28,8 +27,19 @@ local METHODS = {
     close = "WorkCloseSprint",
 }
 
+local ENDPOINTS = {
+    plan_sprint = "kickside.work.planning.api:plan_sprint.endpoint",
+    move_dates = "kickside.work.planning.api:move_dates.endpoint",
+    check_capacity = "kickside.work.planning.api:check_capacity.endpoint",
+    set_capacity = "kickside.work.planning.api:set_capacity.endpoint",
+    workload = "kickside.work.planning.api:workload.endpoint",
+    roadmap = "kickside.work.planning.api:roadmap.endpoint",
+    plan_close = "kickside.work.planning.api:plan_close.endpoint",
+    close = "kickside.work.planning.api:close.endpoint",
+}
+
 local PLANNING_ENDPOINTS = {}
-for method in pairs(METHODS) do PLANNING_ENDPOINTS[API .. method .. ".endpoint"] = true end
+for method in pairs(METHODS) do PLANNING_ENDPOINTS[ENDPOINTS[method]] = true end
 
 local function exact(policy_id: string, expected: { [string]: boolean })
     local declaration = assert(registry.get(policy_id))
@@ -52,7 +62,7 @@ local function exact(policy_id: string, expected: { [string]: boolean })
         end
     end
     test.eq(seen, 8)
-    test.eq(policy:evaluate(actor, "access", API .. "unlisted.endpoint"), "undefined")
+    test.eq(policy:evaluate(actor, "access", "kickside.work.planning.api:unlisted.endpoint"), "undefined")
 end
 
 return { run = test.run_cases(function()
@@ -125,7 +135,7 @@ return { run = test.run_cases(function()
                         local tool = assert(registry.get(TRAITS .. method.name))
                         test.eq(tool.meta.llm_alias, METHODS[method.name])
                         test.eq(canonical.encode(assert(json.decode(tool.meta.input_schema))), canonical.encode(input))
-                        local endpoint = assert(registry.get(API .. method.name .. ".endpoint"))
+                        local endpoint = assert(registry.get(ENDPOINTS[method.name]))
                         test.eq(endpoint.data.method, "POST")
                         local prefix = id == "sprints" and "/work/sprints/" or "/work/planning/"
                         test.eq(endpoint.data.path, prefix .. method.name)

@@ -11,8 +11,8 @@ local http_client = require("http_client")
 local gateway = require("gateway")
 local NS = "kickside.work.traits:"
 
-local function wait_for_job(board_id: string, budget: string, check: () -> boolean)
-    assert(job_wait.until_ready(board_id, budget, check), "timed out waiting for the Work job on " .. board_id)
+local function wait_for_job(board_id: string, check: () -> boolean)
+    assert(job_wait.until_ready(board_id, check), "timed out waiting for the Work job on " .. board_id)
 end
 
 local function create(owner: session.Session, declaration: unknown?): string
@@ -225,13 +225,13 @@ local function cases()
             test.is_true(call("WorkPlanMove", move).allowed)
             local moved = call("WorkMove", move)
             local status
-            wait_for_job(id, "4s", function()
+            wait_for_job(id, function()
                 status = call("WorkMoveStatus", { move_id = moved.move_id })
                 return status.status == "done"
             end)
             test.eq(status.status, "done", json.encode(status))
             local reads = 0
-            wait_for_job(id, "4s", function()
+            wait_for_job(id, function()
                 reads = reads + 1
                 return call("WorkMoveStatus", { move_id = moved.move_id }).status == "done"
             end)
@@ -308,7 +308,7 @@ local function cases()
             })
             test.eq(applied.generation, 2)
             local parked
-            wait_for_job(id, "8s", function()
+            wait_for_job(id, function()
                 parked = call("WorkGetSchema").migration_error
                 return parked ~= nil
             end)
@@ -318,7 +318,7 @@ local function cases()
             test.is_true(resumed.resumed)
             test.not_nil(resumed.job_id)
             local state
-            wait_for_job(id, "8s", function()
+            wait_for_job(id, function()
                 state = call("WorkGetItem", { item = { id = item } }).item.state
                 return state == "queued"
             end)

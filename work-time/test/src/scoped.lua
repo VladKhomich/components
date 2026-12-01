@@ -78,9 +78,9 @@ function M.member(): Session
     return open(actor, actors.scope(actor))
 end
 
--- admin is a user of the Members group and the work administration group.
-function M.admin(): Session
-    local actor = actors.user(true)
+-- admin is a user of the Members group and the work administration group, named full_name when given.
+function M.admin(full_name: string?): Session
+    local actor = actors.user(true, full_name)
     return open(actor, actors.scope(actor))
 end
 

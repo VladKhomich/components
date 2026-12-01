@@ -101,8 +101,6 @@ entries:
     value: app:db
   - name: kickside.component:api_router
     value: app:api
-  - name: kickside.component:lifecycle_impl
-    value: kickside.core.lifecycle:component_lifecycle_impl
 - name: dep.jobs
   kind: ns.dependency
   version: '*'

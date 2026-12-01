@@ -43,7 +43,7 @@ local function cases()
                 test.is_false(bundle:exists(name), "consumer bundle must not ship: " .. name)
             end
             test.is_false(member.allows("access", "kickside.work.admin.api:unlisted.endpoint"))
-            test.is_false(member.allows("funcs.call", "kickside.work.admin.api:unlisted"))
+            test.is_false(member.allows("funcs.call", "kickside.work.admin.api:unlisted.endpoint"))
         end)
         test.it("requires a session and board read access before configuration discovery", function()
             local owner, stranger, outsider = session.admin(), session.member(), session.outsider()

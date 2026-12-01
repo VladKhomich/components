@@ -9,11 +9,9 @@ local steps = require("steps")
 local schemas = require("schemas")
 local canonical_json = require("canonical_json")
 local fixtures = require("fixtures")
-local csv = require("csv")
 local test = require("test")
 
 local PLUGIN = "kickside.work.time:plugin"
-local API = "kickside.work.time.api:"
 local TRAITS = "kickside.work.time.traits:"
 
 local M = {}
@@ -34,8 +32,17 @@ M.run = test.run_cases(function()
                 resources[target.entry] = nil
             end
             test.is_nil(next(resources))
-            for _, method in ipairs({ "create", "edit", "delete", "list", "totals", "summary", "export", "context" }) do
-                test.is_true(targets[API .. method .. ".endpoint"] == true, method)
+            for _, endpoint in ipairs({
+                "kickside.work.time.api:create.endpoint",
+                "kickside.work.time.api:edit.endpoint",
+                "kickside.work.time.api:delete.endpoint",
+                "kickside.work.time.api:list.endpoint",
+                "kickside.work.time.api:totals.endpoint",
+                "kickside.work.time.api:summary.endpoint",
+                "kickside.work.time.api:export.endpoint",
+                "kickside.work.time.api:context.endpoint",
+            }) do
+                test.is_true(targets[endpoint] == true, endpoint)
             end
             test.eq(#router.data.targets, 8)
         end)
@@ -181,11 +188,27 @@ M.run = test.run_cases(function()
         end)
 
         test.it("quotes all CSV cells and neutralizes formulas in resolved display names", function()
-            local rendered = csv.render({ coverage = "complete", groups = { {
-                board_id = "board", person = "id", person_name = ' =HYPERLINK("link")', entry_count = 1, minutes = 25,
-            } } })
-            test.is_true(rendered:find('"' .. "'" .. ' =HYPERLINK(""link"")"', 1, true) ~= nil)
-            test.is_true(rendered:find('"1","25"', 1, true) ~= nil)
+            local admin = scoped.admin(' =HYPERLINK("link")')
+            local board = scoped.board(admin)
+            local route = "/" .. board.id
+            local active = admin.http("POST", route .. "/apply_schema", {
+                declaration = { plugins = { { use = PLUGIN } } },
+                plugin_configs = { [PLUGIN] = { item_types = { "task" } } },
+            })
+            test.eq(active.status, 200, active.raw)
+            steps.wait_for(board.id, "Time attachment ready", function()
+                return steps.call(board, "plugin_context", { plugin = PLUGIN }).lifecycle.state == "ready"
+            end)
+            local item = steps.create(board, "task")
+            local today = time.now():utc():format("2006-01-02")
+            local logged = admin.http("POST", route .. "/time/worklogs", {
+                item = item, key = "formula-name", minutes = 25, work_date = today,
+            })
+            test.eq(logged.status, 200, logged.raw)
+            local export = admin.http("GET", route .. "/time/export.csv?group_by=person_week&from=" .. today .. "&to=" .. today)
+            test.eq(export.status, 200, export.raw)
+            test.is_true(export.raw:find('"' .. "'" .. ' =HYPERLINK(""link"")"', 1, true) ~= nil, export.raw)
+            test.is_true(export.raw:find('"1","25"', 1, true) ~= nil, export.raw)
         end)
 
         test.it("returns a structured HTTP error when a CSV report request is invalid", function()

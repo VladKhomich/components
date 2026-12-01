@@ -356,8 +356,13 @@ local function define()
             test.is_true((updated == nil) ~= (competing == nil))
             local err = assert(uerr or cerr)
             test.eq(err:kind(), errors.CONFLICT)
-            test.is_true(err:details().code == "time_item_changed" or err:details().code == "worklog_version_conflict")
             local expected = updated and 15 or 20
+            if err:retryable() then
+                test.eq(err:details().code, "time_item_changed")
+                local _, retry_err = complete(edit(updated and 20 or 15))
+                err = assert(retry_err)
+            end
+            test.eq(err:details().code, "worklog_version_conflict")
             test.eq(direct(board, item).direct_minutes, expected)
             test.eq(daily(board).minutes, expected)
             test.eq(#facts(admin, attachment), 2)

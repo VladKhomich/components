@@ -62,11 +62,11 @@ local function settled(job: Map): boolean
         or (job.slot == true and job.status == "pending" and job.scheduled_at == nil)
 end
 
-local function wait_jobs(ids: { string }, what: string, until_at: time.Time?)
+local function wait_jobs(ids: { string }, what: string)
     assert(#ids > 0, "missing Jobs record for " .. what)
     local ticker = time.ticker("100ms")
     local ticks = ticker:channel()
-    local deadline = time.after(until_at and math.max(1, until_at:sub(time.now()):nanoseconds()) or 60 * time.SECOND)
+    local deadline = time.after("60s")
     local current, err
     repeat
         current = {}
@@ -123,7 +123,7 @@ function M.deleted(board: fixture.Handle, id: string, job_id: string?, start: ((
         end, until_at)
     end
     if not job_id or not exists() then return end
-    wait_jobs({ job_id }, "component deletion " .. id, until_at)
+    wait_jobs({ job_id }, "component deletion " .. id)
     assert(not exists(), "component deletion left " .. id .. " present")
 end
 
