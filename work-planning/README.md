@@ -80,3 +80,7 @@ items for those mappings.
 
 The agent and MCP tools use the same inputs and caller permissions as HTTP.
 Both MCP tools require `state.read`.
+
+## Limits
+
+The cross-plugin provider policies (`sprint_reference_providers`, `estimate_fields_providers`) stay declared when the other plugin is not installed, because the runtime rejects a missing provider group before the caller can handle its absence.
