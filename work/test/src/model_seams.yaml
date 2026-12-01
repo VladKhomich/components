@@ -14,11 +14,7 @@ entries:
     fixture: app:fixture
     steps: app:steps
     scoped: app:scoped
-    database: kickside.work.persist:db
-    board_fold: kickside.work.persist:board_fold
-    item_repo: kickside.work.persist:item_repo
     domain: kickside.work:types
-    storage: kickside.work.persist:types
 - name: model_plugin
   kind: contract.binding
   contracts:

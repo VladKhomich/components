@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: '1.0'
+namespace: app
+entries:
+- name: plugin_schema_unit_test
+  kind: function.lua
+  meta:
+    type: test
+    suite: kickside_work
+    timeout: 600s
+  source: file://plugin_schema_test.lua
+  method: run
+  modules: [json, uuid, sql]
+  imports:
+    test: wippy.test:test
+    scoped: app:scoped
+    fixture: app:fixture
+    steps: app:steps
+    provider: app:plugin_provider
+    reindex: app:reindex_threads
+    schema_repo: kickside.work.persist:schema_repo
+    board_repo: kickside.work.persist:board_repo
+    tables: kickside.work.persist:generated
+    board_fold: kickside.work.persist:board_fold
+    values: kickside.work.domain:values
+    domain: kickside.work.persist:types
