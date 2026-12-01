@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: LicenseRef-KickSide-Community-1.0
+version: '1.0'
+namespace: app
+entries:
+- name: restored_0_pack_test
+  kind: function.lua
+  meta: {type: test, suite: kickside_work, timeout: 120s}
+  source: file://restored_0_pack_test.lua
+  method: run
+  modules: [registry]
+  imports:
+    test: wippy.test:test
+    identifiers: kickside.work.domain:identifiers
+    scoped: app:scoped
+    fixture: app:fixture
+    probe: app:pack_pause_fixture
+- name: restored_0_retention_test
+  kind: function.lua
+  meta: {type: test, suite: kickside_work, timeout: 120s}
+  source: file://restored_0_retention_test.lua
+  method: run
+  modules: [sql]
+  imports:
+    test: wippy.test:test
+    fixture: app:fixture
+    retention: kickside.work.persist:retention_repo
+    steps: app:steps
