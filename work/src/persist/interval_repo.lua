@@ -78,7 +78,8 @@ end
 
 function M.close_many(tx: storage.Executor, board_id: string, rows: { storage.SqlParams }, per: integer,
     by_field: boolean?): (boolean?, error?)
-    local columns = by_field and "item_id, ended_at, field_id" or "item_id, ended_at"
+    local cte = by_field and "WITH closing(item_id, ended_at, field_id) AS (VALUES "
+        or "WITH closing(item_id, ended_at) AS (VALUES "
     for first = 1, #rows, per do
         local params: storage.SqlParams = {}
         local tuples: { string } = {}
@@ -93,7 +94,7 @@ function M.close_many(tx: storage.Executor, board_id: string, rows: { storage.Sq
             tuples[#tuples + 1] = tuple .. ")"
         end
         params[#params + 1] = board_id
-        local statement = "WITH closing(" .. columns .. ") AS (VALUES " .. table.concat(tuples, ", ") .. ")"
+        local statement = cte .. table.concat(tuples, ", ") .. ")"
         if by_field then
             statement = statement .. [[
                 UPDATE kickside_work_interval AS spans SET ended_at = closing.ended_at FROM closing
